@@ -34,6 +34,8 @@ import {
 } from "../utils/edit-display";
 import { liveEntryState } from "./live-entry";
 import {
+  applyPreviewPage,
+  pagePathsDef,
   paramBoundStateKeys,
   resolveParamBoundState,
   substitutePreviewParams,
@@ -588,6 +590,18 @@ export async function resolveCanvasDocument(
       // A rebuild, not a write: the render doc shares nodes with the tab's source document.
       renderDoc = { ...renderDoc, state: { ...renderDoc.state, ...context } };
     }
+  }
+
+  /* A paged route (site-architecture.md §4.3): its list is cut to the chosen page and `$page`
+     carries the pager, after the context injection that would otherwise replace `$page`. */
+  if (isPage && tab && Object.keys(tab.session.ui.previewParams).length > 0) {
+    await applyPreviewPage(
+      renderDoc,
+      pagePathsDef({ document: doc, frontmatter: tab.doc.content.frontmatter }),
+      tab.session.ui.previewParams,
+      S.documentPath,
+      docBase,
+    );
   }
 
   /* Class-backed state resolved before the render rather than by it (repeater-sources.ts), in every
