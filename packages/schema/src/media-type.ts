@@ -1,9 +1,9 @@
 /**
  * Media types (RFC 6838), parsed rather than passed through.
  *
- * A format declares `mediaType` and the string reaches an HTTP header, an editor's file association
- * and a Studio label. Until now nothing checked it, so `text/markdown;variant GFM` — missing an `=`
- * — would have been served verbatim to a browser as a malformed header value.
+ * A format declares `mediaType` and the string reaches an HTTP header, a file picker's `accept`
+ * filter and an editor's language id. Until now nothing checked it, so `text/markdown;variant GFM`
+ * — missing an `=` — would have been served verbatim to a browser as a malformed header value.
  *
  * The grammar is `type "/" [tree "."] subtype ["+" suffix] *(";" parameter)`, with both halves
  * limited to 127 characters of a restricted character set. Registration trees (`vnd.`, `prs.`,
@@ -195,6 +195,9 @@ export const YAML_MEDIA_TYPE = "application/yaml";
  * Keys are lower-cased extensions including the dot; values carry `charset` because all of these
  * are text and a browser that guesses the encoding of a UTF-8 document guesses wrong for exactly
  * the non-Latin content the rest of this repo works to support.
+ *
+ * A registered format's declaration answers first (see {@link mediaTypeForPath}), so the table
+ * speaks for extensions no enabled format claims.
  */
 export const MEDIA_TYPE_BY_EXTENSION = {
   ".jxn": "text/plain; charset=utf-8",
@@ -215,20 +218,67 @@ function isOverriddenExtension(
 }
 
 /**
+ * A registry's answer by extension, typed structurally so this module imports nothing. A
+ * `FormatRegistry` satisfies it, and so can any answerer a Worker host or a test supplies.
+ */
+export interface DeclaredMediaTypes {
+  /** The served media type an enabled format declares for the extension, or null. */
+  mediaTypeFor: (ext: string) => string | null;
+}
+
+/** RFC 9110 §5.6.2 `token`: what a parameter value may be without quoting. */
+const TOKEN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
+
+/**
+ * The form a server sends a declared media type in: the parsed value rendered canonically, with
+ * `charset=utf-8` added to a `text` type that names none (RFC 7763 §2 requires one for
+ * `text/markdown`, and every host reads a format's source as UTF-8), and any parameter value that
+ * is not an RFC 9110 token re-quoted.
+ *
+ * @param {JsonValue | undefined} declared - A format's `mediaType`
+ * @returns {string | null} Null when the value is not a media type
+ */
+export function servedMediaType(declared: JsonValue | undefined): string | null {
+  const media = parseMediaType(declared);
+  if (media === null) {
+    return null;
+  }
+  const parameters = { ...media.parameters };
+  if (media.type === "text" && !("charset" in parameters)) {
+    parameters.charset = "utf8";
+  }
+  for (const [name, value] of Object.entries(parameters)) {
+    if (!TOKEN.test(value)) {
+      parameters[name] =
+        `"${value.replaceAll("\\", String.raw`\\`).replaceAll('"', String.raw`\"`)}"`;
+    }
+  }
+  return formatMediaType({ ...media, parameters });
+}
+
+/**
  * The media type for a path, or null to leave the host's own answer alone.
  *
- * Null is the common case and the point: a host calls this to _correct_ its table, not to replace
- * it, so anything absent from {@link MEDIA_TYPE_BY_EXTENSION} keeps whatever the host already
- * decided.
+ * A registry answer for the extension comes first, the {@link MEDIA_TYPE_BY_EXTENSION} correction
+ * second. Null is the common case and the point: anything neither answers keeps whatever the host
+ * already decided.
  *
  * @param {string} path - A file path or name; only its extension is read
+ * @param {DeclaredMediaTypes | null} [declared] - The enabled formats' declarations, when known
  * @returns {string | null}
  */
-export function mediaTypeForPath(path: string): string | null {
+export function mediaTypeForPath(
+  path: string,
+  declared?: DeclaredMediaTypes | null,
+): string | null {
   const dot = path.lastIndexOf(".");
   if (dot <= path.lastIndexOf("/") || dot <= path.lastIndexOf("\\")) {
     return null;
   }
   const extension = path.slice(dot).toLowerCase();
+  const fromFormat = declared?.mediaTypeFor(extension) ?? null;
+  if (fromFormat !== null) {
+    return fromFormat;
+  }
   return isOverriddenExtension(extension) ? MEDIA_TYPE_BY_EXTENSION[extension] : null;
 }

@@ -203,7 +203,7 @@ Options:
     }
     const { startPreviewServer } = await import("./site/preview-server.ts");
     const port = portArg ?? 4173;
-    startPreviewServer(distDir, port);
+    startPreviewServer(distDir, port, projectRoot);
     console.log(`Previewing ${distDir} at http://localhost:${port}`);
   } else if (command === "schema") {
     try {

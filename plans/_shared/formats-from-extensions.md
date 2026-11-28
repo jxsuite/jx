@@ -153,7 +153,7 @@ Coverage: no source file and no function is added or removed, and every changed 
 
 **Graduation.** A reconcile's graduation rides on its execution, so it is `minor`. Before landing, run `bun run plans:status --spec imports`, `--spec site-architecture` and `--spec studio`. For each spec whose only open item left is this plan's (imports.md §1.2, site-architecture.md §6.5, studio.md §8.1), set its header to `**Status:** Implemented`, run `bun run spec:bump <spec>.md minor -m "<that spec's fragment sentence above>"` in place of its fragment, and delete `plans/<stem>/`. Otherwise no spec graduates.
 
-Landing deletes this file and rewords every `plan:_shared/formats-from-extensions` citation left in a plan that still exists, or `plans:check` reports `citation-unknown`: today `plans/extensions/capability-timing-dispatch.md` (lines 71 and 154), `plans/extensions/declared-media-type-responses.md` (line 91) and `plans/imports/canvas-project-context.md` (line 154). No audit record cites it.
+Landing deletes this file and rewords every `plan:_shared/formats-from-extensions` citation left in a plan that still exists, or `plans:check` reports `citation-unknown`: today `plans/extensions/capability-timing-dispatch.md` (lines 71 and 154), `plans/imports/canvas-project-context.md` (line 154). No audit record cites it.
 
 ## Acceptance
 

@@ -176,7 +176,8 @@ export const formatDefSchema = {
       type: "array",
     },
     mediaType: {
-      description: "MIME type for the format (icons, labels, HTTP).",
+      description:
+        "Media type (RFC 6838) of the claimed files: every Jx server sends it as their Content-Type, and its essence keys Studio's file pickers and editor language id.",
       type: "string",
     },
     remote: {

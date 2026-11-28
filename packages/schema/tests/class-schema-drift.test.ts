@@ -10,7 +10,12 @@ import { join, resolve } from "node:path";
 import { CLASS_METHOD_ROLES } from "../defs/class-def.schema";
 import { EXTENSION_CAPABILITIES } from "../src/format-registry";
 import { isJsonObject, isString } from "../src/guards";
-import { MEDIA_TYPE_BY_EXTENSION, mediaTypeEssence, parseMediaType } from "../src/media-type";
+import {
+  MEDIA_TYPE_BY_EXTENSION,
+  mediaTypeEssence,
+  parseMediaType,
+  servedMediaType,
+} from "../src/media-type";
 import { generateClassSchema, validateClass, validateWithSchema } from "../src/schema";
 
 describe("class schema ↔ format-registry drift guard", () => {
@@ -96,6 +101,18 @@ describe("class schema ↔ format-registry drift guard", () => {
     expect(parseMediaType(declared)?.parameters.variant).toBe(
       parseMediaType(served)?.parameters.variant,
     );
+  });
+
+  test("the parser's declared markdown type is served byte-for-byte as the core table's .md entry", () => {
+    const classFile = resolve(
+      import.meta.dir,
+      "../../../extensions/parser/src/Markdown.class.json",
+    );
+    const classDoc: unknown = JSON.parse(readFileSync(classFile, "utf8"));
+    const format = isJsonObject(classDoc) ? classDoc.format : undefined;
+    const declared =
+      isJsonObject(format) && isString(format.mediaType) ? format.mediaType : undefined;
+    expect(servedMediaType(declared)).toBe(MEDIA_TYPE_BY_EXTENSION[".md"]);
   });
 
   test("validateWithSchema validates against an arbitrary self-contained schema", async () => {

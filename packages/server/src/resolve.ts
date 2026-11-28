@@ -5,6 +5,8 @@ import { siteBasePath } from "@jxsuite/schema/asset-paths";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { errorMessage, parseClassDef } from "@jxsuite/schema/parse";
 import { isScriptSpecifier } from "@jxsuite/schema/document-scripts";
+import { mediaTypeForPath } from "@jxsuite/schema/media-type";
+import { isJxnPath } from "@jxsuite/schema/jxn";
 import { isFunction, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -335,6 +337,44 @@ async function readProjectEntry(
 export async function projectSiteBase(projectRoot: string): Promise<string> {
   const entry = await loadProjectEntry(projectRoot);
   return siteBasePath(entry?.config.url);
+}
+
+/**
+ * The `Content-Type` a server sends for a project file: the media type an enabled format declares
+ * for its extension, else the core correction table (specs/extensions.md §7).
+ *
+ * @param {string} projectRoot
+ * @param {string} path - A file path or name; only its extension is read
+ * @returns {Promise<string | null>} Null leaves the host's own answer alone
+ */
+export async function projectMediaType(projectRoot: string, path: string): Promise<string | null> {
+  const entry = await loadProjectEntry(projectRoot);
+  return mediaTypeForPath(path, entry?.registry.formats);
+}
+
+/**
+ * Set `Content-Type` on a static response when {@link projectMediaType} answers.
+ *
+ * A `.jxn` file is left alone: its responder already serves it as the JSON a reader parses.
+ *
+ * @param {Response} res
+ * @param {string} projectRoot
+ * @param {string} path
+ * @returns {Promise<Response>} `res`
+ */
+export async function withProjectMediaType(
+  res: Response,
+  projectRoot: string,
+  path: string,
+): Promise<Response> {
+  if (isJxnPath(path)) {
+    return res;
+  }
+  const type = await projectMediaType(projectRoot, path);
+  if (type !== null) {
+    res.headers.set("Content-Type", type);
+  }
+  return res;
 }
 
 /**
