@@ -20,10 +20,12 @@ import {
   DEFAULT_LIT_HTML_SRC,
   DEFAULT_REACTIVITY_SRC,
   compileStyles,
+  createDroppedStyleReport,
   escapeHtml,
   isDynamic,
   pageImportMap,
   tagNameToClassName,
+  takeDroppedReactiveStyles,
 } from "./shared.ts";
 
 import { emitElementModule } from "./targets/compile-element.ts";
@@ -232,7 +234,13 @@ function pageTargetOverrides(opts: CompileOptions): PageTargetOverrides {
  * @param {string} [out]
  */
 export async function runCli(src: string, out?: string) {
+  takeDroppedReactiveStyles();
   const result = await compile(src);
+  const dropped = createDroppedStyleReport();
+  dropped.note(src);
+  for (const message of dropped.messages()) {
+    console.warn(message);
+  }
   const { writeFileSync, mkdirSync } = await import("node:fs");
   const { dirname, join } = await import("node:path");
   if (out) {

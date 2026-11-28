@@ -120,6 +120,8 @@ import {
   cloneValue,
   collectStyles,
   colorSchemePrePaintScript,
+  createDroppedStyleReport,
+  takeDroppedReactiveStyles,
   computeLiveTags,
   createSlotFill,
   definitionHasSlot,
@@ -300,6 +302,11 @@ export async function buildSite(
   // ── 1. Load project configuration ──────────────────────────────────────────
   log("Loading project.json...");
   const { config: projectConfig } = loadProjectConfig(projectRoot);
+  /* A reactive style declaration the built page lacks is warned once, after the routes, naming the
+     files it was built into. Anything an earlier compile in this process left is not this build's. */
+  takeDroppedReactiveStyles();
+  const droppedStyles = createDroppedStyleReport(basename(projectFilePath(projectRoot)));
+  const relativeSource = (path: string) => relative(projectRoot, path).replaceAll("\\", "/");
   if (!optimizeImages && projectConfig.images.optimize) {
     projectConfig.images = { ...projectConfig.images, optimize: false };
     console.log("Image optimization is off for this build: images are published as they are.");
@@ -875,6 +882,8 @@ export async function buildSite(
         const file = relative(projectRoot, componentPath).replaceAll("\\", "/");
         errors.push(`Error compiling component ${file}: ${message}`);
         console.error(`Error compiling component ${file}: ${message}`);
+      } finally {
+        droppedStyles.note(relativeSource(componentPath));
       }
     }
     /* A shadow component's file carries its own rules and those of every light component it can
@@ -1268,7 +1277,12 @@ export async function buildSite(
       const msg = `Error compiling ${route.urlPattern}: ${errorMessage(error)}`;
       errors.push(msg);
       console.error(msg);
+    } finally {
+      droppedStyles.note(relativeSource(route.sourcePath));
     }
+  }
+  for (const message of droppedStyles.messages()) {
+    console.warn(message);
   }
 
   closePhase("routes");
@@ -3011,7 +3025,9 @@ function expandComponents(
     const childScope = (): JxScope => slotScope?.() ?? {};
     const renderSlotted = (c: StaticChild | JxMappedArray) => {
       if (slotCss && isNonNullObject(c) && !Array.isArray(c)) {
-        collectStyles(c, slotCss.rules, slotCss.media, "", slotCss.counter, "jxs");
+        collectStyles(c, slotCss.rules, slotCss.media, "", slotCss.counter, "jxs", {
+          origin: "slot",
+        });
       }
       return renderStaticNode(c, childScope(), null);
     };

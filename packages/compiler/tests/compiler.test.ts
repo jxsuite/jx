@@ -752,6 +752,31 @@ describe("runCli", () => {
     }
   });
 
+  test("warns about each dropped declaration, naming the source file", async () => {
+    const { writeFileSync, mkdirSync, rmSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const fixDir = join(import.meta.dir, "_fixtures_cli_drop");
+    mkdirSync(fixDir, { recursive: true });
+    const srcPath = join(fixDir, "page.json");
+    writeFileSync(
+      srcPath,
+      JSON.stringify({ style: { ":hover": { color: "${state.c}" } }, tagName: "p" }),
+    );
+    const warnSpy = spyOn(console, "warn").mockImplementation(() => {});
+    const writeSpy = spyOn(process.stdout, "write").mockImplementation(() => true);
+    try {
+      await runCli(srcPath);
+      expect(warnSpy.mock.calls).toHaveLength(1);
+      const message = String(warnSpy.mock.calls[0]![0]);
+      expect(message).toContain("`color: ${state.c}`");
+      expect(message).toContain(srcPath);
+    } finally {
+      warnSpy.mockRestore();
+      writeSpy.mockRestore();
+      rmSync(fixDir, { force: true, recursive: true });
+    }
+  });
+
   test("writes to stdout when no output path given", async () => {
     const { writeFileSync, mkdirSync, rmSync } = await import("node:fs");
     const { join } = await import("node:path");

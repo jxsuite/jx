@@ -11,6 +11,7 @@ import {
   declaresBodyAndSrc,
   handlerParamNames,
 } from "@jxsuite/schema/function-role";
+import { PROJECT_FILE_NAMES } from "@jxsuite/schema/project-file";
 import type { FunctionRole } from "@jxsuite/schema/function-role";
 import {
   COLOR_SCHEME_ATTR,
@@ -2183,68 +2184,159 @@ export type StyleTreeOptions = Pick<CssBuildOptions, "host" | "shadowTree">;
  * @param {JxStyle} style
  * @param {string | null} selector - The scope, or null for a bare declaration-body at-rule
  * @param {Record<string, string>} mediaQueries
- * @param {StyleTreeOptions} [options] - Which tree the rules are written into
+ * @param {StyleTreeOptions & { origin?: "element" | "slot" | null }} [options] - Which tree the
+ *   rules are written into, and whose drops are recorded: `origin` defaults to `"element"`, and
+ *   `null` records nothing (a pass that only stamps classes and discards its rules)
  */
 function pushStyleRules(
   rules: string[],
   style: JxStyle,
   selector: string | null,
   mediaQueries: Record<string, string>,
-  options: StyleTreeOptions = {},
+  options: StyleTreeOptions & { origin?: "element" | "slot" | null } = {},
 ) {
+  const { origin = "element", ...tree } = options;
   for (const rule of buildStyleRules(style, {
-    ...options,
+    ...tree,
     mediaQueries,
-    /* Records what a STATIC build drops, and returns `null` so it drops exactly as before — the
-       emitted bytes are unchanged. A reactive declaration is a runtime declaration: it resolves
-       against a live scope, which a compiled page has only where the runtime is present, so a
-       static emitter has always dropped it. Silently, which is the defect: a document is correct
-       in Studio and simply unstyled in the built page, with nothing said. */
-    resolveValue: (property, value) => recordDroppedReactive(property, value, selector),
+    /* Records what a STATIC build drops, and returns `null` so it drops exactly as before. A base
+       `${…}` string on an element or a component host is CARRIED, not dropped: the build resolves
+       it where a build-time scope exists (`resolveDocTemplates`, `inlineStyleDeclarations`,
+       `resolveHostStyle`) and otherwise the compiled element binds it (the `:style.` binding and
+       `emitStyleString`). Every other reactive value, a base `{ $ref }` included, reaches no
+       target, which is what this reports. */
+    resolveValue: (property, value, _target, site) => {
+      if (origin === null || (origin === "element" && site.path.length === 0 && isString(value))) {
+        return null;
+      }
+      return recordDroppedReactive({
+        origin,
+        path: site.path,
+        property,
+        selector,
+        source: isString(value) ? value : value.$ref,
+      });
+    },
     scope: selector,
   })) {
     rules.push(commentedRuleText(rule));
   }
 }
 
+/** Where a dropped reactive declaration was authored. */
+export type DroppedStyleOrigin = "element" | "slot" | "project";
+
+/** One reactive style declaration a built page lacks. */
+export interface DroppedReactiveStyle {
+  origin: DroppedStyleOrigin;
+  /** The property as authored. */
+  property: string;
+  /** The template text, or the `$ref` pointer. */
+  source: string;
+  selector: string | null;
+  /** The authored keys from the style object's root down to the declaring block. */
+  path: readonly string[];
+}
+
+const dropKey = (entry: DroppedReactiveStyle): string =>
+  [entry.origin, entry.property, entry.source, entry.selector ?? "", ...entry.path].join("\u0000");
+
+/** Declarations a static build dropped since the last drain, deduplicated, in insertion order. */
+const _droppedReactive = new Map<string, DroppedReactiveStyle>();
+
 /**
  * Record a reactive declaration a static build drops, and answer `null` so it is dropped.
  *
- * One recorder for both emitters the build reaches — `pushStyleRules` for element styles, and
- * `buildSiteStyleCSS` for the project block, which takes it as its resolver — so a `${…}` in
- * `project.json#/style` is reported the way one in an element's `style` is.
+ * One recorder for both emitters the build reaches: `pushStyleRules` for element styles, and
+ * `buildSiteStyleCSS` for the project block, which takes it as its resolver.
  */
-function recordDroppedReactive(
-  property: string,
-  value: string | JxRef,
-  selector: string | null,
-): null {
-  const source = isString(value) ? value : value.$ref;
-  _droppedReactive.push({ property, selector, source });
+function recordDroppedReactive(entry: DroppedReactiveStyle): null {
+  _droppedReactive.set(dropKey(entry), entry);
   return null;
 }
 
-/** One entry per reactive declaration a static build dropped, since the last drain. */
-const _droppedReactive: { property: string; selector: string | null; source: string }[] = [];
+/**
+ * Take the reactive declarations dropped since the last call, and clear them. `buildSite` and
+ * `runCli` drain it, through {@link createDroppedStyleReport}; draining keeps two builds in one
+ * process from inheriting each other's drops and the list from growing without bound.
+ *
+ * @returns {DroppedReactiveStyle[]}
+ */
+export function takeDroppedReactiveStyles(): DroppedReactiveStyle[] {
+  const entries = [..._droppedReactive.values()];
+  _droppedReactive.clear();
+  return entries;
+}
 
 /**
- * Take the reactive declarations dropped since the last call, as warning lines, and clear them.
+ * One warning for a dropped declaration: the declaration, its selector, the block path, up to three
+ * files and a count of the rest, then the remedy for where it was authored.
  *
- * A build drains this once and reports what it finds. Draining is what keeps two builds in one
- * process from inheriting each other's, and what keeps the list from growing without bound.
- *
- * @returns {string[]} One line per dropped declaration, naming the property and where it was.
+ * @param {DroppedReactiveStyle} entry
+ * @param {readonly string[]} files
+ * @returns {string}
+ * @docs framework/concepts/styling
  */
-export function takeDroppedReactiveStyles(): string[] {
-  const lines = _droppedReactive.map(
-    ({ property, selector, source }) =>
-      `A static build drops the reactive style declaration \`${property}: ${source}\`` +
-      `${selector ? ` on \`${selector}\`` : ""}. It resolves against a live scope, which a ` +
-      "built page has only where the runtime is present, so the declaration is absent from the " +
-      "page. Give it a static value, or move it to an element the runtime renders.",
+export function droppedReactiveStyleMessage(
+  entry: DroppedReactiveStyle,
+  files: readonly string[],
+): string {
+  const where = entry.selector === null ? "" : ` on \`${entry.selector}\``;
+  const under =
+    entry.path.length === 0 ? "" : ` under ${entry.path.map((key) => `\`${key}\``).join(" › ")}`;
+  const shown = files.slice(0, 3).join(", ");
+  const rest = files.length > 3 ? ` and ${files.length - 3} more` : "";
+  const remedy = {
+    element:
+      "A built page carries a reactive style value only as a `${…}` template in an element's own " +
+      "base style, so give this one a static value or move it there.",
+    project:
+      "The project's style block becomes the site stylesheet with no state to read, so it takes " +
+      "static values only, and `jx validate` refuses this one.",
+    slot:
+      "Content passed into a component's slot is rendered once, at build time, and this value " +
+      "could not be resolved then.",
+  }[entry.origin];
+  return (
+    `The built page lacks the reactive style declaration \`${entry.property}: ${entry.source}\`` +
+    `${where}${under} (${shown}${rest}). ${remedy}`
   );
-  _droppedReactive.length = 0;
-  return lines;
+}
+
+/** What a build keeps of the drops it meets: see {@link createDroppedStyleReport}. */
+export interface DroppedStyleReport {
+  note: (file: string) => void;
+  messages: () => string[];
+}
+
+/**
+ * Collect the drops of a build. `note(file)` drains the recorder and attributes what it found to
+ * `file` (a project entry to `project.json`, whatever page noted it); `messages()` formats each
+ * declaration once, in first-seen order.
+ *
+ * @param {string} [projectFile] - What a project entry is attributed to; `project.json` unless the
+ *   project is written as `project.jxn`
+ * @returns {DroppedStyleReport}
+ */
+export function createDroppedStyleReport(
+  projectFile: string = PROJECT_FILE_NAMES[1],
+): DroppedStyleReport {
+  const found = new Map<string, { entry: DroppedReactiveStyle; files: Set<string> }>();
+  return {
+    messages: () =>
+      [...found.values()].map(({ entry, files }) => droppedReactiveStyleMessage(entry, [...files])),
+    note(file) {
+      for (const entry of takeDroppedReactiveStyles()) {
+        const key = dropKey(entry);
+        let hit = found.get(key);
+        if (hit === undefined) {
+          hit = { entry, files: new Set() };
+          found.set(key, hit);
+        }
+        hit.files.add(entry.origin === "project" ? projectFile : file);
+      }
+    },
+  };
 }
 
 /**
@@ -3246,7 +3338,14 @@ export function compileStyles(
     isNonNullObject(projectStyle) ? projectStyle : {},
     mediaQueries,
     (value) => value,
-    recordDroppedReactive,
+    (property, value, selector, site) =>
+      recordDroppedReactive({
+        origin: "project",
+        path: site.path,
+        property,
+        selector,
+        source: isString(value) ? value : value.$ref,
+      }),
     undefined,
     { comments: true },
   );
@@ -3373,7 +3472,7 @@ function walkStyleScopes(
 /**
  * Give every node under `def` that carries a `style` object its handle, without building a rule.
  * The element target stamps its template with this: its sheet is `buildComponentCSS`'s, and
- * building the rules a second time would record each dropped reactive declaration twice.
+ * building the rules a second time would write a sheet nobody ships.
  *
  * @param {StyleScopeNode | string} def
  * @param {{ n: number }} counter
@@ -3432,7 +3531,9 @@ export function authorClassValue(def: JxElement | JxMutableNode): JxDocumentValu
  * @param {{ n: number }} [counterArg]
  * @param {string} [prefix] - Names the sheet that holds the rules: `jx`, `jxs`, or a component's
  *   tag
- * @param {{ shadowTree?: boolean }} [options] - Set `shadowTree` for nodes inside a shadow root
+ * @param {{ shadowTree?: boolean; origin?: "element" | "slot" | null }} [options] - Set
+ *   `shadowTree` for nodes inside a shadow root; `origin` names whose drops are recorded (default
+ *   `"element"`, `null` records none)
  */
 export function collectStyles(
   def: StyleScopeNode | string,
@@ -3441,7 +3542,7 @@ export function collectStyles(
   _parentSel = "",
   counterArg?: { n: number },
   prefix = "jx",
-  options: Pick<StyleTreeOptions, "shadowTree"> = {},
+  options: Pick<StyleTreeOptions, "shadowTree"> & { origin?: "element" | "slot" | null } = {},
 ) {
   const counter = counterArg ?? { n: 0 };
   walkStyleScopes(def, (node) => {

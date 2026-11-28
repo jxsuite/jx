@@ -232,7 +232,7 @@ That is how a row renders in the thing it names: a font row set in its own face,
 
 Written that way every row shares one rule and sets one variable of its own, so a list of two hundred costs one rule rather than two hundred. Bind a normal property directly if you prefer, and a single element will do the right thing either way.
 
-A built page is the exception. These values resolve against live state, which a built page has only where the runtime is present, so the compiler leaves them out and tells you which ones it left out. A project's own `style` block cannot use them at all, because it becomes the site stylesheet before there is any state to read.
+A built page keeps a reactive value when it sits in an element's own top-level style as a `${...}` template. The build fills it in when it can, and otherwise the page's script keeps it current. Anywhere else the built page leaves it out: inside `:hover` or a breakpoint, or written as a `{ "$ref": ... }`. `jx build` prints a warning for each one it leaves out, naming the property, the value, the selector, the keys that lead to it and the pages or components it was built into. A value from a layout is named by the pages built from that layout. Give such a value a fixed value, or move it to the element's top-level style. A project's own `style` block cannot use reactive values at all, because it becomes the site stylesheet before there is any state to read: `jx validate` and the editor reject one, and a build leaves it out with a warning.
 
 ## Styling a component from outside it
 

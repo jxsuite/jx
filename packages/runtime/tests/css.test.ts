@@ -386,6 +386,61 @@ describe("buildStyleRules on values", () => {
     });
   });
 
+  test("the resolver is told where a value sits, as authored keys", () => {
+    const paths: [string, readonly string[]][] = [];
+    css.buildStyleRules(
+      {
+        "@--md": { "& .nav": { color: { $ref: "#/state/c" } } },
+        color: "${a}",
+        ":hover": { color: "${b}" },
+      },
+      {
+        mediaQueries: { "--md": "(min-width: 768px)" },
+        resolveValue: (property, _value, _target, site) => {
+          paths.push([property, site.path]);
+          return null;
+        },
+        scope: ".s",
+      },
+    );
+    expect(paths).toEqual([
+      ["color", []],
+      ["color", ["@--md", "& .nav"]],
+      ["color", [":hover"]],
+    ]);
+  });
+
+  test("both copies of a scheme-query block report one path", () => {
+    const paths: (readonly string[])[] = [];
+    css.buildStyleRules(
+      { "@--dark": { color: "${a}" } },
+      {
+        mediaQueries: { "--dark": "(prefers-color-scheme: dark)" },
+        resolveValue: (_property, _value, _target, site) => {
+          paths.push(site.path);
+          return null;
+        },
+        scope: ".s",
+      },
+    );
+    expect(paths).toEqual([["@--dark"], ["@--dark"]]);
+  });
+
+  test("a declaration at-rule reports its key", () => {
+    const paths: (readonly string[])[] = [];
+    css.buildStyleRules(
+      { "@property --x": { "initial-value": "${a}" } },
+      {
+        resolveValue: (_property, _value, _target, site) => {
+          paths.push(site.path);
+          return null;
+        },
+        scope: ".s",
+      },
+    );
+    expect(paths).toEqual([["@property --x"]]);
+  });
+
   test("with no resolver, a $ref and a template are dropped rather than emitted", () => {
     const rules = css.buildStyleRules(
       { color: { $ref: "#/state/tint" }, fontSize: "${state.size}", margin: "0" },

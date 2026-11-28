@@ -1,4 +1,5 @@
 import { LANGUAGE_TAG_PATTERN } from "../src/locale.ts";
+import { staticStyleValueSchema } from "./style-object.schema";
 
 /**
  * The RFC 9110 §15.4 redirection statuses a static host can express. 303 preserves the "see other,
@@ -561,7 +562,7 @@ export const projectConfigSchema = {
     },
     style: {
       additionalProperties: {
-        oneOf: [{ type: "string" }, { type: "number" }, { $ref: "#/$defs/StyleObject" }],
+        oneOf: [staticStyleValueSchema, { type: "number" }, { $ref: "#/$defs/StyleObject" }],
       },
       description:
         "Global CSS styles applied to the <body> element. " +
