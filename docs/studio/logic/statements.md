@@ -35,7 +35,7 @@ Every list of steps ends in an **Add statement** button. It opens a menu with fi
 - **Switch**: pick one of several branches by matching a value.
 - **Dispatch event**: send an event out of a component, so the page using it can react.
 
-Each card has a header naming its kind, a delete button, and a drag handle (⠿). Drag cards to reorder them within their list.
+Each card has a header naming its kind, **Move up** and **Move down** buttons, a delete button, and a drag handle (⠿). Drag cards, or use their move buttons, to reorder them within their list.
 
 ## Branch with If / Else
 

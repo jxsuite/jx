@@ -52,6 +52,8 @@ import {
   deleteSavedView,
   listSavedViews,
   loadGridLayout,
+  moveInOrder,
+  orderedFields,
   resetGridLayout,
   saveGridLayout,
   saveViewAs,
@@ -227,12 +229,31 @@ function projectViews(controller: GridController, at: { x: number; y: number }):
   const sort = layout.sort ?? null;
   const { columns } = controller.state;
   const fields = columns.map((column) => ({ label: column.title, value: column.field }));
+  /* In the table's own order, so top to bottom is left to right and the list never disagrees with
+     the grid it controls. */
+  const byField = new Map(columns.map((column) => [column.field, column]));
+  const drawn = orderedFields(
+    columns.map((column) => column.field),
+    layout.order,
+  ).map((field) => byField.get(field)!);
   return {
-    columns: columns.map((column) => ({
-      field: column.field,
-      title: column.title,
-      visible: !hidden.has(column.field),
-    })),
+    columns: drawn.map((column, place) => {
+      const first = place === 0;
+      const last = place === drawn.length - 1;
+      return {
+        downDisabled: last,
+        downHint: last
+          ? `${column.title} is already the last column`
+          : `Move ${column.title} right`,
+        downLabel: `Move ${column.title} right`,
+        field: column.field,
+        title: column.title,
+        upDisabled: first,
+        upHint: first ? `${column.title} is already the first column` : `Move ${column.title} left`,
+        upLabel: `Move ${column.title} left`,
+        visible: !hidden.has(column.field),
+      };
+    }),
     dirOptions: [
       { label: "Ascending", value: "asc" },
       { label: "Descending", value: "desc" },
@@ -333,6 +354,23 @@ function openViewPopover(
       setSortField: (field) => {
         const sort = loadGridLayout(gridId)?.sort ?? null;
         setSort(field === "" ? null : { dir: sort?.dir ?? "asc", field });
+      },
+      moveColumn: (field, step) => {
+        const order = orderedFields(
+          controller.state.columns.map((column) => column.field),
+          loadGridLayout(gridId)?.order,
+        );
+        const next = moveInOrder(order, field, step);
+        // Null at either end, where the button is drawn disabled: this guards a scripted call.
+        if (next !== null) {
+          const title =
+            controller.state.columns.find((column) => column.field === field)?.title ?? field;
+          change({ order: next }, () => panel.remount());
+          notify.success(`Moved ${title} ${step < 0 ? "left" : "right"}`, {
+            key: "grid-column-move",
+            source: "Grid",
+          });
+        }
       },
       toggleColumn: (field, visible) => {
         const hidden = new Set(loadGridLayout(gridId)?.hidden);

@@ -16,6 +16,7 @@
  * drag adapter reads.
  */
 import { flush, pointer, stubRect } from "./harness";
+import { resetNotifications, toasts } from "../src/services/notify";
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { extractInstruction } from "@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item";
 import {
@@ -103,8 +104,14 @@ void mock.module("../src/surfaces/menu", () => ({
   },
 }));
 
-const { flattenStatements, laneListAt, mountStatementEditor, statementKind, withLaneList } =
-  await import("../src/panels/statement-editor");
+const {
+  flattenStatements,
+  laneListAt,
+  mountStatementEditor,
+  reorderLane,
+  statementKind,
+  withLaneList,
+} = await import("../src/panels/statement-editor");
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -413,10 +420,12 @@ describe("the document draws the four kinds", () => {
     expect(rows[5]!.dataset.stmtIndex).toBe("5");
   });
 
-  test("every card has a drag handle and a delete button", async () => {
+  test("every card has a drag handle, move buttons and a delete button", async () => {
     const m = await mount([{ dispatchEvent: "x" }]);
     const card = cards(m.host)[0]!;
     expect(card.querySelector('[part="drag"]')).toBeTruthy();
+    expect(card.querySelector('[part="move-up"]')).toBeTruthy();
+    expect(card.querySelector('[part="move-down"]')).toBeTruthy();
     expect(card.querySelector('[part="delete"]')).toBeTruthy();
   });
 
@@ -634,6 +643,126 @@ describe("statement editing", () => {
     ]);
     press(cards(m.host)[1]!.querySelector('[part="delete"]'));
     expect(m.changes[0]).toEqual([{ dispatchEvent: "one" }, { dispatchEvent: "three" }]);
+  });
+});
+
+// ─── Moving a statement without dragging ─────────────────────────────────────
+
+describe("move up and move down", () => {
+  const abc: JxStatement[] = [
+    { dispatchEvent: "A" },
+    { dispatchEvent: "B" },
+    { dispatchEvent: "C" },
+  ];
+  const names = (list: JxStatement[]) =>
+    list.map((s) => ("dispatchEvent" in s ? s.dispatchEvent : "?"));
+
+  const raf = () =>
+    new Promise((resolve) => {
+      requestAnimationFrame(resolve);
+    });
+
+  test("reorderLane moves one statement and leaves the input untouched", () => {
+    const input = [...abc];
+    expect(names(reorderLane(input, 0, 2))).toEqual(["B", "C", "A"]);
+    expect(names(reorderLane(input, 2, 0))).toEqual(["C", "A", "B"]);
+    expect(input).toEqual(abc);
+    const unchanged = reorderLane(input, 1, 1);
+    expect(unchanged).toEqual(abc);
+    expect(unchanged).not.toBe(input);
+    expect(reorderLane(input, -1, 1)).toEqual(abc);
+    expect(reorderLane(input, 0, 3)).toEqual(abc);
+    expect(reorderLane(input, 0, -1)).toEqual(abc);
+    expect(reorderLane(input, 3, 0)).toEqual(abc);
+  });
+
+  test("the first card's Move up and the last card's Move down are disabled, and each says why in its hint", async () => {
+    const m = await mount(abc);
+    const [first, middle, last] = cards(m.host);
+    const native = (c: Element, part: string) =>
+      c.querySelector<HTMLElement>(`[part="${part}"] [part="control"]`)!;
+    expect(native(first!, "move-up").hasAttribute("disabled")).toBe(true);
+    // A disabled button's hint is its native title, because it can open no tip.
+    expect(native(first!, "move-up").getAttribute("title")).toBe(
+      "This is the first statement in its list",
+    );
+    expect(native(last!, "move-down").hasAttribute("disabled")).toBe(true);
+    expect(native(last!, "move-down").getAttribute("title")).toBe(
+      "This is the last statement in its list",
+    );
+    expect(native(middle!, "move-up").hasAttribute("disabled")).toBe(false);
+    expect(native(middle!, "move-down").hasAttribute("disabled")).toBe(false);
+    expect(native(first!, "move-down").hasAttribute("disabled")).toBe(false);
+    expect(native(last!, "move-up").hasAttribute("disabled")).toBe(false);
+  });
+
+  test("Move down swaps a top-level statement with the one below it through onChange", async () => {
+    const m = await mount(abc);
+    press(cards(m.host)[0]!.querySelector('[part="move-down"]'));
+    expect(names(m.changes[0]!)).toEqual(["B", "A", "C"]);
+  });
+
+  test("Move up inside a Then lane writes through the branch statement", async () => {
+    const m = await mount([{ if: true, then: [{ dispatchEvent: "x" }, { dispatchEvent: "y" }] }]);
+    const inner = cards(m.host).filter((c) => c.dataset.stmtLane !== "[]");
+    press(inner[1]!.querySelector('[part="move-up"]'));
+    expect(m.changes[0]).toEqual([
+      { if: true, then: [{ dispatchEvent: "y" }, { dispatchEvent: "x" }] },
+    ]);
+  });
+
+  test("a move reports through notify under the statement-move key", async () => {
+    resetNotifications();
+    const m = await mount(abc);
+    press(cards(m.host)[0]!.querySelector('[part="move-down"]'));
+    await m.update(m.changes[0]!);
+    press(cards(m.host)[1]!.querySelector('[part="move-down"]'));
+    const said = toasts.filter((t) => t.key === "statement-move");
+    expect(said).toHaveLength(1);
+    expect(said[0]!.message).toBe("Moved the statement down");
+  });
+
+  test("the disabled end buttons write nothing", async () => {
+    const m = await mount(abc);
+    const [first, , last] = cards(m.host);
+    press(first!.querySelector('[part="move-up"]'));
+    press(last!.querySelector('[part="move-down"]'));
+    expect(m.changes).toHaveLength(0);
+  });
+
+  test("after a move the pressed button's part is focused on the moved card", async () => {
+    const m = await mount(abc);
+    press(cards(m.host)[1]!.querySelector('[part="move-down"]'));
+    await m.update(m.changes[0]!);
+    await raf();
+    await flush(2);
+    const moved = cards(m.host)[2]!;
+    // The moved card is now last, so Move down is disabled and focus falls to Move up.
+    expect(document.activeElement).toBe(moved.querySelector('[part="move-up"] [part="control"]'));
+    press(cards(m.host)[2]!.querySelector('[part="move-up"]'));
+    await m.update(m.changes[1]!);
+    await raf();
+    await flush(2);
+    expect(document.activeElement).toBe(
+      cards(m.host)[1]!.querySelector('[part="move-up"] [part="control"]'),
+    );
+  });
+
+  test("after update(), a second Move down acts on the updated tree", async () => {
+    const m = await mount(abc);
+    press(cards(m.host)[0]!.querySelector('[part="move-down"]'));
+    expect(names(m.changes[0]!)).toEqual(["B", "A", "C"]);
+    await m.update(m.changes[0]!);
+    press(cards(m.host)[1]!.querySelector('[part="move-down"]'));
+    expect(names(m.changes[1]!)).toEqual(["B", "C", "A"]);
+  });
+
+  test("after update(), Delete removes from the updated tree", async () => {
+    const m = await mount(abc);
+    press(cards(m.host)[0]!.querySelector('[part="move-down"]'));
+    await m.update(m.changes[0]!);
+    press(cards(m.host)[0]!.querySelector('[part="delete"]'));
+    expect(names(m.changes[1]!)).toEqual(["A", "C"]);
   });
 });
 

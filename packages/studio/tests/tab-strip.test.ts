@@ -1368,12 +1368,31 @@ describe("tab context menu", () => {
       "Keep Document Open",
       "Pin / Unpin Document",
       "Reopen Closed Document",
+      "Move Tab Left",
+      "Move Tab Right",
       "Set Hold",
       "Split Right",
     ]);
-    // A group change draws a divider: 1_file → 3_document → 5_pane is two of them. The kit menu
+    // A group change draws a divider: 1_file → 3_arrange → 3_document → 5_pane is three of them. The kit menu
     // Draws it as an `<hr>` between rows rather than as a Spectrum element of its own.
-    expect(document.querySelectorAll("#layer-popover jx-menu hr")).toHaveLength(2);
+    expect(document.querySelectorAll("#layer-popover jx-menu hr")).toHaveLength(3);
+  });
+
+  test("the menu offers Move Tab Left and Right, and running one moves the right-clicked chip", async () => {
+    open("a");
+    open("b");
+    open("c");
+    publishRegistry();
+    await flush();
+
+    rightClick(tabs()[0]!);
+    await flush(3);
+    expect(workspace.activeTabId).toBe("a");
+    expect(rowFor("Move Tab Left").getAttribute("aria-disabled")).toBe("true");
+    expect(rowFor("Move Tab Right").getAttribute("aria-disabled")).not.toBe("true");
+    rowFor("Move Tab Right").click();
+    await flush(3);
+    expect(workspace.tabOrder).toEqual(["b", "a", "c"]);
   });
 
   test("with no registry published there are no rows — so no menu opens at all", async () => {

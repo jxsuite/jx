@@ -90,6 +90,14 @@ export interface StatementRowView {
   editable: boolean;
   /** A lane that may be taken away — an `else`, or one case of a `$switch`. */
   removable: boolean;
+  /** A card with nothing above it in its own lane: Move up cannot act. `true` on every other row. */
+  moveUpDisabled: boolean;
+  /** A card with nothing below it in its own lane: Move down cannot act. `true` on every other row. */
+  moveDownDisabled: boolean;
+  /** Move up's tooltip: its label while it can act, the reason it cannot while it cannot. */
+  moveUpHint: string;
+  /** Move down's tooltip, by the same rule. */
+  moveDownHint: string;
 }
 
 /** What a row may ask the flow to do. Every one of them names a row (or field) by its key. */
@@ -98,6 +106,8 @@ export interface StatementActions {
   remove: (key: string) => void;
   /** Open the add-statement menu for a lane, anchored on the button that asked. */
   add: (key: string, anchor: HTMLElement) => void;
+  /** Move a card one place along its own lane: `-1` is up, `1` is down. */
+  move: (key: string, step: -1 | 1) => void;
   /** Run an `+ Add else` / `+ Add case` row. */
   act: (key: string) => void;
   /** Commit a `text` or `select` operand. */
@@ -141,7 +151,9 @@ const mounts = new Map<HTMLElement, Mounted>();
  * @param {HTMLElement} host The element the panel left for this editor.
  * @param {StatementRowView[]} rows The flattened tree, in the order it is read.
  * @param {string} region The host's region id — supplied by the host, never invented here.
- * @param {StatementActions} actions What a row may do; read once, when the surface is mounted.
+ * @param {StatementActions} actions What a row may do; written again on every render, because a
+ *   flow's closures read the tree they were projected from and a stale set would write over later
+ *   edits.
  * @param {StatementIslands} islands Where the operand editors land.
  */
 export function renderStatementsSurface(
@@ -157,7 +169,10 @@ export function renderStatementsSurface(
     !existing.disposed &&
     (existing.handle === null || existing.handle.root.isConnected)
   ) {
-    existing.scope.rows = rows;
+    /* The actions go in WITH the rows. They close over the projection they were built beside, so a
+       standing host that kept its first set would run every card action against the tree as it was
+       at mount and write over every edit since. */
+    Object.assign(existing.scope, actions, { rows });
     return;
   }
   takeDown(host, existing);

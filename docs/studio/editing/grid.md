@@ -48,13 +48,13 @@ Edited cells are highlighted, and nothing touches your files yet. Everything wai
 - **Replace** opens find & replace across all text cells; **Replace All** buffers the whole replacement as one undoable change; save to apply it.
 - **Filter rows** searches across every column, including ones you've hidden, because the rows still carry those values.
 - Each column header has its own filter box, and clicking a header re-sorts what's on screen. Those are quick looks, not part of the arrangement Studio remembers.
-- Drag column headers to reorder them and drag their edges to resize. Those do stick, along with everything in the next section.
+- Drag column headers, or use the move buttons in **View** › **Columns**, to reorder them and drag their edges to resize. Those do stick, along with everything in the next section.
 
 ## Arrange the table
 
 The **View** button in the toolbar holds everything about how the table is arranged. Each choice takes effect as you make it. There's no Apply step, so the panel never shows something the grid isn't already doing. Pressing **View** again closes it.
 
-- **Columns**: tick a column to show it, untick it to hide it. A hidden column isn't drawn, but its values are still loaded and still searched by **Filter rows**.
+- **Columns**: the list is in the table's order, top to bottom is left to right, and the buttons beside a column move it a place. Tick a column to show it, untick it to hide it. A hidden column isn't drawn, but its values are still loaded and still searched by **Filter rows**.
 - **Sort**: choose a column and a direction, or **Source order** for none. Empty cells sort last in both directions, and a row you just added stays at the bottom where you added it until you save. Source order is the source's own: a collection lists its entry files by path, a CSV keeps its file's row order, and a table keeps what the query returned, so it is the same order every time you open the grid.
 - **Group by**: choose a column and rows sharing a value are gathered together, in the order those values first appear. The toolbar then reads "Grouped by Status · 3 groups", because grouping is a row order and the rows themselves don't announce it.
 

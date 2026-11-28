@@ -4,8 +4,8 @@
  * `src/surfaces/panel-stylebook-layers.{json,ts}`.
  *
  * Everything is addressed by `part` and by `data-path` / `data-kind` / `aria-current`, because the
- * catalogue is a document now: there is no `.layer-row` here any more, and the classes of that name
- * that survive in `styles/panels.css` belong to the Outline's own tree.
+ * catalogue is a document now: there is no `.layer-row` here any more, and no stylesheet rule of
+ * that name is left in `styles/panels.css`.
  *
  * Two halves, tested as two things. {@link stylebookLayersValues} is a pure function of the open
  * document, the shell and the component registry, and every question about WHAT the catalogue

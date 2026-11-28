@@ -307,6 +307,7 @@ describe("a popover surface owns its own slot", () => {
       setGroup: NOTHING,
       setSortDir: NOTHING,
       setSortField: NOTHING,
+      moveColumn: NOTHING,
       toggleColumn: NOTHING,
     };
     if (onDismissed) {
@@ -393,7 +394,19 @@ describe("a popover surface owns its own slot", () => {
        disposed document is what this guard exists to drop. */
     expect(() =>
       handle.update({
-        columns: [{ field: "a", title: "A", visible: true }],
+        columns: [
+          {
+            downDisabled: true,
+            downHint: "",
+            downLabel: "",
+            field: "a",
+            title: "A",
+            upDisabled: true,
+            upHint: "",
+            upLabel: "",
+            visible: true,
+          },
+        ],
         dirOptions: [],
         fieldOptions: [],
         groupField: "",

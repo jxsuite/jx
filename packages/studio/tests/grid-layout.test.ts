@@ -9,9 +9,12 @@ import {
   deleteSavedView,
   listSavedViews,
   loadGridLayout,
+  moveInOrder,
+  orderedFields,
   resetGridLayout,
   saveGridLayout,
   saveViewAs,
+  withVisibleOrder,
 } from "../src/grid/grid-layout";
 
 beforeEach(() => {
@@ -183,5 +186,27 @@ describe("applyGridLayout hidden columns", () => {
     });
     expect(out.map((d) => d.field)).toEqual(["c", "b"]);
     expect(out[0]!.width).toBe(300);
+  });
+});
+
+describe("moving columns without a drag", () => {
+  test("orderedFields puts saved order first and unknown fields after in source order", () => {
+    expect(orderedFields(["a", "b", "c", "d"])).toEqual(["a", "b", "c", "d"]);
+    expect(orderedFields(["a", "b", "c", "d"], ["c", "gone", "a"])).toEqual(["c", "a", "b", "d"]);
+  });
+
+  test("moveInOrder swaps with a neighbour and is null at either end", () => {
+    const order = ["a", "b", "c"];
+    expect(moveInOrder(order, "b", -1)).toEqual(["b", "a", "c"]);
+    expect(moveInOrder(order, "b", 1)).toEqual(["a", "c", "b"]);
+    expect(moveInOrder(order, "a", -1)).toBeNull();
+    expect(moveInOrder(order, "c", 1)).toBeNull();
+    expect(moveInOrder(order, "zzz", 1)).toBeNull();
+    expect(order).toEqual(["a", "b", "c"]);
+  });
+
+  test("withVisibleOrder reorders drawn fields and keeps hidden fields in their slots", () => {
+    expect(withVisibleOrder(["a", "h", "b", "c"], ["c", "a", "b"])).toEqual(["c", "h", "a", "b"]);
+    expect(withVisibleOrder(["a", "b"], ["b", "a", "new"])).toEqual(["b", "a", "new"]);
   });
 });

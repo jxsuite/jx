@@ -17,6 +17,8 @@ import {
   focusOtherPane,
   focusPane,
   moveTab,
+  moveTabBy,
+  tabStepTarget,
   openTab,
   activeTab,
   paneBeside,
@@ -39,6 +41,7 @@ import {
   noopDerivationDeps,
   setPaneDerivation,
 } from "../src/workspace/pane-derive";
+import { resetNotifications, toasts } from "../src/services/notify";
 import { BUFFER_COMMIT, bufferWrites } from "../src/services/monaco-buffer";
 import type { MonacoBuffer } from "../src/services/monaco-buffer";
 import { view } from "../src/view";
@@ -513,6 +516,37 @@ describe("pinning and reorder", () => {
     expect(activePane().tabOrder).toEqual(["b", "c", "a"]);
   });
 
+  test("tabStepTarget is null at the strip's ends and at the pinned boundary", () => {
+    open("a");
+    open("b");
+    open("c");
+    open("d");
+    setTabPinned("a", true);
+    expect(tabStepTarget("a", -1)).toBeNull();
+    expect(tabStepTarget("a", 1)).toBeNull(); // Last pinned tab stays ahead of the rest
+    expect(tabStepTarget("b", -1)).toBeNull(); // First unpinned tab cannot enter the pinned group
+    expect(tabStepTarget("b", 1)).toBe(2);
+    expect(tabStepTarget("d", 1)).toBeNull();
+    expect(tabStepTarget("d", -1)).toBe(2);
+    expect(tabStepTarget("ghost", 1)).toBeNull();
+    expect(tabStepTarget(null, 1)).toBeNull();
+  });
+
+  test("moveTabBy moves one slot, leaves a preview tab a preview as the same-strip drop does, and never interleaves pinned with unpinned", () => {
+    open("a");
+    open("b");
+    open("c", { preview: true });
+    expect(moveTabBy("c", -1)).toBe(true);
+    expect(activePane().tabOrder).toEqual(["a", "c", "b"]);
+    expect(workspace.tabs.get("c")!.preview).toBe(true);
+    expect(moveTabBy("a", -1)).toBe(false);
+    setTabPinned("b", true);
+    expect(activePane().tabOrder).toEqual(["b", "a", "c"]);
+    expect(moveTabBy("a", -1)).toBe(false);
+    expect(moveTabBy(null, 1)).toBe(false);
+    expect(activePane().tabOrder).toEqual(["b", "a", "c"]);
+  });
+
   test("pin and reorder ignore ids no pane holds", () => {
     open("a");
     setTabPinned("ghost", true);
@@ -746,6 +780,41 @@ describe("the two new tab commands", () => {
     expect(workspace.tabs.get("a")!.pinned).toBe(true);
     await registry.run("document.togglePinned");
     expect(workspace.tabs.get("a")!.pinned).toBe(false);
+  });
+
+  test("Move Tab Left and Right are disabled with their requires at the ends and run moveTabBy on the active tab", async () => {
+    resetNotifications();
+    const registry = registryWith(tabCommands(deps));
+    open("a");
+    open("b");
+    open("c");
+    activateTab("a");
+    expect(registry.isEnabled("document.moveTabLeft")).toBe(false);
+    expect(registry.disabledReason("document.moveTabLeft")).toBe(
+      "a tab with room to its left in its own group: pinned tabs stay ahead of the rest",
+    );
+    expect(registry.isEnabled("document.moveTabRight")).toBe(true);
+    await registry.run("document.moveTabRight");
+    expect(activePane().tabOrder).toEqual(["b", "a", "c"]);
+    await registry.run("document.moveTabLeft");
+    expect(activePane().tabOrder).toEqual(["a", "b", "c"]);
+    activateTab("c");
+    expect(registry.isEnabled("document.moveTabRight")).toBe(false);
+    expect(registry.disabledReason("document.moveTabRight")).toContain("to its right");
+  });
+
+  test("a move reports its position under the tab-move key", async () => {
+    resetNotifications();
+    const registry = registryWith(tabCommands(deps));
+    open("a");
+    open("b");
+    open("c");
+    activateTab("a");
+    await registry.run("document.moveTabRight");
+    await registry.run("document.moveTabRight");
+    const moved = [...toasts].filter((t) => t.message.startsWith("Moved the tab"));
+    expect(moved.length).toBe(1);
+    expect(moved[0]!.message).toBe("Moved the tab to position 3 of 3");
   });
 
   test("Keep Document Open is available only for a preview tab", async () => {

@@ -86,7 +86,7 @@ studio.md §8.2.8 → Implemented. Focus Block Actions (`view.focusBlockActions`
 - Entering from a caret in the canvas makes the caret's block the selection; entering from elsewhere ends a caret session on a block outside the selection.
 - `plan:studio-ui-guidelines/caret-escape` is independent: its Escape lives at the editing host, and the bar's Escape never reaches the frame. Once it lands, Focus Block Actions from its no-caret state works unchanged.
 - `plan:studio/keyboard-shortcut-tables` finds the row already in §10's first table, and the generated sheet lists the record.
-- `plan:studio-ui-guidelines/moves-without-dragging` may cite the bar's Move Up and Move Down as keyboard-reachable from a caret.
+- `studio-ui-guidelines.md` §8.2 may cite the bar's Move Up and Move Down as keyboard-reachable from a caret.
 
 ## Tests
 

@@ -99,6 +99,8 @@ export interface FilesPanelValues {
   rows: FileRowView[];
   /** The row the tree's cursor is on, or `""`. */
   selectedPath: string;
+  /** The row cut and waiting for a Paste, or `""`. Drawn faded by `jx-tree-item`'s `cut`. */
+  cutPath: string;
   /** The row the reader is dragging, or `""`. */
   dragPath: string;
   /** The row a drag is currently over, or `""`. */
@@ -189,6 +191,7 @@ function project(scope: FilesPanelScope, values: FilesPanelValues): void {
   scope.padBottom = values.padBottom;
   scope.rows = values.rows;
   scope.selectedPath = values.selectedPath;
+  scope.cutPath = values.cutPath;
   scope.dragPath = values.dragPath;
   scope.dropPath = values.dropPath;
   scope.rootDrop = values.rootDrop;
@@ -199,6 +202,7 @@ function project(scope: FilesPanelScope, values: FilesPanelValues): void {
 export function emptyFilesPanelValues(): FilesPanelValues {
   return {
     currentPath: "",
+    cutPath: "",
     dragPath: "",
     dropPath: "",
     headerState: "hidden",

@@ -6,6 +6,7 @@ import { ensureCollab, rekeyCollab } from "../collab/collab-session";
 import { createTab, disposeTab } from "../tabs/tab";
 import { noteBufferClosed } from "../project-state/buffer";
 import { projectState } from "../state";
+import { notify } from "../services/notify";
 import {
   argsSchema,
   booleanArg,
@@ -1130,6 +1131,42 @@ export function moveTab(tabId: string, toIndex: number) {
 }
 
 /**
+ * Where `moveTab` would put `tabId` after stepping one slot along its strip, or `null` when there
+ * is no such tab or the step leaves it where it is (an end of the strip, or the pinned boundary).
+ * `studio-ui-guidelines.md` §8.2's route without a drag for reordering a strip.
+ *
+ * @param {string | null} tabId
+ * @param {-1 | 1} step
+ * @returns {number | null} The `toIndex` `moveTab` takes.
+ */
+export function tabStepTarget(tabId: string | null, step: -1 | 1): number | null {
+  const pane = tabId ? paneOfTab(tabId) : undefined;
+  if (!tabId || !pane) {
+    return null;
+  }
+  const at = pane.tabOrder.indexOf(tabId);
+  const target = at + step;
+  return reorderWithinPane(pane, tabId, target)[target] === tabId ? target : null;
+}
+
+/**
+ * Move a tab one slot along its own strip, under the clamp a same-strip drop uses and without
+ * promoting a preview tab (only the cross-pane landing does).
+ *
+ * @param {string | null} tabId
+ * @param {-1 | 1} step
+ * @returns {boolean} Whether the tab moved.
+ */
+export function moveTabBy(tabId: string | null, step: -1 | 1): boolean {
+  const target = tabStepTarget(tabId, step);
+  if (!tabId || target === null) {
+    return false;
+  }
+  moveTab(tabId, target);
+  return true;
+}
+
+/**
  * The order `pane`'s strip takes when `tabId` moves to `toIndex`, clamped into the region the tab's
  * pinned state allows — the pinned prefix and the unpinned tail never interleave.
  *
@@ -1153,6 +1190,17 @@ function reorderWithinPane(pane: Pane, tabId: string, toIndex: number): string[]
   const upper = tab.pinned ? boundary : without.length;
   const at = Math.min(Math.max(toIndex, lower), upper);
   return [...without.slice(0, at), tabId, ...without.slice(at)];
+}
+
+/** Report a command-driven tab move through `notify`, one toast replaced by the next move. */
+function notifyTabMoved(tabId: string) {
+  const pane = paneOfTab(tabId);
+  if (pane) {
+    notify.success(
+      `Moved the tab to position ${pane.tabOrder.indexOf(tabId) + 1} of ${pane.tabOrder.length}`,
+      { key: "tab-move", source: "Tabs" },
+    );
+  }
 }
 
 /**
@@ -1616,6 +1664,44 @@ export function tabCommands(deps: TabCommandDeps): AnyCommand[] {
         const tab = id ? workspace.tabs.get(id) : null;
         if (id && tab) {
           setTabPinned(id, !tab.pinned);
+        }
+      },
+    },
+    {
+      id: "document.moveTabLeft",
+      title: "Move Tab Left",
+      category: "Document",
+      level: "document",
+      keybinding: "mod+shift+pageup",
+      menus: ["context/tab", "palette"],
+      group: "3_arrange",
+      when: (ctx) => ctx.document.open,
+      enablement: () => tabStepTarget(workspace.activeTabId, -1) !== null,
+      requires: "a tab with room to its left in its own group: pinned tabs stay ahead of the rest",
+      undo: "none",
+      run: () => {
+        const id = workspace.activeTabId;
+        if (id && moveTabBy(id, -1)) {
+          notifyTabMoved(id);
+        }
+      },
+    },
+    {
+      id: "document.moveTabRight",
+      title: "Move Tab Right",
+      category: "Document",
+      level: "document",
+      keybinding: "mod+shift+pagedown",
+      menus: ["context/tab", "palette"],
+      group: "3_arrange",
+      when: (ctx) => ctx.document.open,
+      enablement: () => tabStepTarget(workspace.activeTabId, 1) !== null,
+      requires: "a tab with room to its right in its own group: pinned tabs stay ahead of the rest",
+      undo: "none",
+      run: () => {
+        const id = workspace.activeTabId;
+        if (id && moveTabBy(id, 1)) {
+          notifyTabMoved(id);
         }
       },
     },

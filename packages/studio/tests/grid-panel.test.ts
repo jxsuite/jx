@@ -735,6 +735,69 @@ describe("saved views", () => {
     expect(loadGridLayout(VIEW_GRID)?.hidden).toEqual([]);
   });
 
+  /** The View panel's Columns list, in the order it is drawn. */
+  const listedColumns = (panel: ParentNode) =>
+    [...panel.querySelectorAll<HTMLElement>('[part="column"]')].map(
+      (el) => el.dataset["field"] ?? "",
+    );
+  const moveButton = (panel: ParentNode, column: string, which: "column-up" | "column-down") =>
+    panel.querySelector<HTMLElement>(`[part="${which}"][data-field="${column}"]`)!;
+
+  test("the Columns list is drawn in the working order, hidden columns included", async () => {
+    saveGridLayout(VIEW_GRID, { hidden: ["body"], order: ["status", "body", "title"] });
+    const { wrap } = await mountGrid(viewSource());
+    const panel = await openViews(wrap);
+    expect(listedColumns(panel)).toEqual(["status", "body", "title"]);
+    expect(columnBox(panel, "body").checked).toBeFalse();
+  });
+
+  test("a column's move buttons are disabled at the ends, and each says why in its hint", async () => {
+    const { wrap } = await mountGrid(viewSource());
+    const panel = await openViews(wrap);
+    const [first, , last] = listedColumns(panel);
+    const native = (column: string, which: "column-up" | "column-down") =>
+      moveButton(panel, column, which).querySelector<HTMLElement>('[part="control"]')!;
+    expect(native(first!, "column-up").hasAttribute("disabled")).toBeTrue();
+    expect(native(first!, "column-up").getAttribute("title")).toMatch(
+      /is already the first column$/,
+    );
+    expect(native(first!, "column-down").hasAttribute("disabled")).toBeFalse();
+    expect(native(last!, "column-down").hasAttribute("disabled")).toBeTrue();
+    expect(native(last!, "column-down").getAttribute("title")).toMatch(
+      /is already the last column$/,
+    );
+    expect(native(last!, "column-up").hasAttribute("disabled")).toBeFalse();
+  });
+
+  test("Move right saves the order, remounts the engine and reports under grid-column-move", async () => {
+    const { wrap } = await mountGrid(viewSource());
+    const before = FakeTabulator.instances.at(-1)!;
+    const panel = await openViews(wrap);
+    const [first, second] = listedColumns(panel);
+    notifications.length = 0;
+
+    moveButton(panel, first!, "column-down")
+      .querySelector<HTMLElement>('[part="control"]')!
+      .click();
+    await flush(3);
+
+    expect(loadGridLayout(VIEW_GRID)?.order?.slice(0, 2)).toEqual([second!, first!]);
+    expect(before.destroyed).toBeTrue();
+    expect(columnFields(FakeTabulator.instances.at(-1)!).slice(0, 2)).toEqual([second!, first!]);
+    expect(listedColumns(viewsPanel()!).slice(0, 2)).toEqual([second!, first!]);
+    const moved = notifications.filter((call) => call.options.key === "grid-column-move");
+    expect(moved).toHaveLength(1);
+    expect(moved[0]!.message).toMatch(/^Moved .+ right$/);
+    expect(moved[0]!.severity).toBe("success");
+
+    moveButton(viewsPanel()!, first!, "column-up")
+      .querySelector<HTMLElement>('[part="control"]')!
+      .click();
+    await flush(3);
+    expect(loadGridLayout(VIEW_GRID)?.order?.slice(0, 2)).toEqual([first!, second!]);
+    expect(notifications.at(-1)!.message).toMatch(/^Moved .+ left$/);
+  });
+
   test("the sort and group selects drive the controller and persist", async () => {
     const { controller, wrap } = await mountGrid(viewSource());
     const panel = await openViews(wrap);

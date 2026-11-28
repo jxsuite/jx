@@ -48,6 +48,7 @@ import { formatByExtension, setFormats } from "../src/format/format-host";
 import { defaultExtensionIn } from "../src/files/files";
 import { parseJxn } from "@jxsuite/schema/jxn";
 import { registerFileFormatCommands } from "../src/format/convert-file";
+import { cutEntry, registerFileMoveCommands, setCutEntry } from "../src/files/file-move";
 import { problems, resetNotifications, toasts } from "../src/services/notify";
 import { loadUsages, peekUsages } from "../src/services/references";
 import { MARKDOWN_FORMAT, mockFormatAction, seedMarkdownFormat } from "./format-fixture";
@@ -92,8 +93,14 @@ void mock.module("@atlaskit/pragmatic-drag-and-drop/element/adapter", () => ({
   },
 }));
 
-const { loadDirectory, mountFilesPanel, openFileInTab, setShowIgnoredFiles, unmountFilesPanel } =
-  await import("../src/files/files");
+const {
+  fileMoveDeps,
+  loadDirectory,
+  mountFilesPanel,
+  openFileInTab,
+  setShowIgnoredFiles,
+  unmountFilesPanel,
+} = await import("../src/files/files");
 const { resetIgnoreCache } = await import("../src/files/gitignore");
 const { createCommandRegistry } = await import("../src/commands/registry");
 const { emptyContext } = await import("../src/commands/context");
@@ -1776,6 +1783,172 @@ describe("the tree's keyboard", () => {
 });
 
 // ─── Drag and drop ────────────────────────────────────────────────────────────
+
+describe("moving without a drag", () => {
+  async function movingTree() {
+    const handle = installFsPlatform({ "beta.md": "# b", "pages/index.json": "{}" });
+    siteState();
+    seedTreeState();
+    requireProjectState().dirs.set("assets", [
+      { name: "logo.png", path: "assets/logo.png", type: "file" },
+    ]);
+    const registry = createCommandRegistry({ getContext: openProjectContext });
+    registry.registerAll(tabCommands({ openFile: openFileInTab, openFileInPane: () => {} }));
+    registerFileFormatCommands(registry);
+    registerFileMoveCommands(registry, fileMoveDeps());
+    setActiveRegistry(registry);
+    resetNotifications();
+    setCutEntry(null);
+    await mountTree();
+    return { handle, registry };
+  }
+
+  afterEach(() => {
+    setCutEntry(null);
+  });
+
+  function chord(path: string, pressed: string, modifier: "meta" | "ctrl" | "none" = "meta") {
+    const event = new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      ctrlKey: modifier === "ctrl",
+      key: pressed,
+      metaKey: modifier === "meta",
+    });
+    rowFor(path).dispatchEvent(event);
+    return event;
+  }
+
+  test("a file row's menu offers Cut, and Paste disabled until something is cut", async () => {
+    await movingTree();
+    await openMenuOn("beta.md");
+    expect(menuIds()).toEqual(expect.arrayContaining(["file.cut", "file.paste"]));
+    expect(menuRow("file.paste").getAttribute("aria-disabled")).toBe("true");
+  });
+
+  test("after a cut, Paste is offered on a folder and on a file in another folder, and not on the cut row or its own folder", async () => {
+    await movingTree();
+    await openMenuOn("beta.md");
+    await clickMenuRow("file.cut");
+    expect(cutEntry()).toBe("beta.md");
+
+    await openMenuOn("assets");
+    expect(menuRow("file.paste").getAttribute("aria-disabled")).not.toBe("true");
+    await openMenuOn("pages/index.json");
+    expect(menuIds()).toContain("file.paste");
+    await openMenuOn("beta.md");
+    expect(menuIds()).not.toContain("file.paste");
+    await openMenuOn("zeta.json");
+    expect(menuIds()).not.toContain("file.paste");
+  });
+
+  test("the cut row carries jx-tree-item's cut", async () => {
+    await movingTree();
+    chord("beta.md", "x");
+    await flush(3);
+    expect(rowFor("beta.md").hasAttribute("cut")).toBe(true);
+    expect(rowFor("zeta.json").hasAttribute("cut")).toBe(false);
+  });
+
+  test('⌘X then ⌘V on focused rows moves the file, reports "Moved to", and clears the cut', async () => {
+    const { handle } = await movingTree();
+    expect(chord("beta.md", "x").defaultPrevented).toBe(true);
+    await flush(3);
+    expect(cutEntry()).toBe("beta.md");
+    expect(chord("assets", "v").defaultPrevented).toBe(true);
+    await flush(5);
+    expect(
+      handle.state.calls.some(
+        ([name, from, to]) =>
+          name === "renameFile" && from === "beta.md" && to === "assets/beta.md",
+      ),
+    ).toBe(true);
+    expect(cutEntry()).toBeNull();
+    expect(toasts.some((t) => t.message === "Moved to assets/beta.md")).toBe(true);
+  });
+
+  test("Paste on a root-level file lands the entry at the project root", async () => {
+    const { handle } = await movingTree();
+    chord("pages/index.json", "x", "ctrl");
+    await flush(3);
+    chord("zeta.json", "v", "ctrl");
+    await flush(5);
+    expect(
+      handle.state.calls.some(
+        ([name, from, to]) =>
+          name === "renameFile" && from === "pages/index.json" && to === "index.json",
+      ),
+    ).toBe(true);
+  });
+
+  test("with nothing cut, ⌘V and Escape on a row are not prevented and file no Problem", async () => {
+    await movingTree();
+    expect(chord("beta.md", "v").defaultPrevented).toBe(false);
+    expect(chord("beta.md", "Escape", "none").defaultPrevented).toBe(false);
+    expect(chord("beta.md", "c").defaultPrevented).toBe(false);
+    await flush(3);
+    expect(problems).toHaveLength(0);
+  });
+
+  test("⌘V on a row that would refuse the cut says so and moves nothing", async () => {
+    const { handle } = await movingTree();
+    chord("beta.md", "x");
+    await flush(3);
+    chord("zeta.json", "v");
+    await flush(3);
+    expect(handle.state.calls.some(([name]) => name === "renameFile")).toBe(false);
+    expect(cutEntry()).toBe("beta.md");
+    expect(toasts.some((t) => t.message === "beta.md cannot be pasted there.")).toBe(true);
+    expect(problems).toHaveLength(0);
+  });
+
+  test("with a cut pending, a key the tree does not answer is left alone", async () => {
+    await movingTree();
+    chord("beta.md", "x");
+    await flush(3);
+    expect(chord("zeta.json", "c").defaultPrevented).toBe(false);
+    expect(chord("zeta.json", "v", "none").defaultPrevented).toBe(false);
+    expect(cutEntry()).toBe("beta.md");
+  });
+
+  test("Escape on the tree cancels a pending cut", async () => {
+    await movingTree();
+    chord("beta.md", "x");
+    await flush(3);
+    expect(chord("zeta.json", "Escape", "none").defaultPrevented).toBe(true);
+    await flush(3);
+    expect(cutEntry()).toBeNull();
+    expect(rowFor("beta.md").hasAttribute("cut")).toBe(false);
+    expect(toasts.map((t) => t.message)).toEqual(["Cut cancelled"]);
+  });
+
+  test("deleting the cut entry forgets the cut", async () => {
+    await movingTree();
+    chord("beta.md", "x");
+    await flush(3);
+    await openMenuOn("beta.md");
+    await clickMenuRow("files.delete");
+    await flush();
+    dialogWrapper()!.dispatchEvent(new Event("confirm"));
+    await flush(3);
+    expect(cutEntry()).toBeNull();
+  });
+
+  test("renaming the cut entry forgets the cut", async () => {
+    await movingTree();
+    chord("beta.md", "x");
+    await flush(3);
+    await openMenuOn("beta.md");
+    await clickMenuRow("files.rename");
+    await flush();
+    const field = dialogField();
+    field.value = "renamed.md";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    dialogWrapper()!.dispatchEvent(new Event("confirm"));
+    await flush(3);
+    expect(cutEntry()).toBeNull();
+  });
+});
 
 describe("the drag island", () => {
   async function seededTree(seed: Record<string, string> = {}) {
