@@ -16,6 +16,7 @@ import { displayTagName, isString } from "@jxsuite/schema/guards";
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { identities } from "@jxsuite/test-support/inspect-dom";
 import { notifyModule } from "./notify-mock";
+import { REFUSAL, publishRefusing } from "./refusing-registry";
 import { problems } from "../src/services/notify";
 import { initShellRefs, setProjectState } from "../src/store";
 import {
@@ -109,6 +110,8 @@ const renderWelcome = mock((host: HTMLElement) => {
 });
 const renderFunctionEditor = mock(() => {});
 const notified = mock((_message: string) => {});
+/** `[source, message]` per error reported, which `notified` (one argument) cannot say. */
+const errorsFiled: [string | undefined, string][] = [];
 const overlaysRender = mock(() => {});
 /* Async, because the real one is: the stage is a mounted document and the artboards land one
    microtask after the view is written, so `renderCanvasImpl` chains its fit off the promise. */
@@ -385,7 +388,14 @@ void mock.module("../src/panels/formula-workspace.js", () => ({
   revealLogicPanel: () => {},
 }));
 
-void mock.module("../src/services/notify.js", () => notifyModule((call) => notified(call.message)));
+void mock.module("../src/services/notify.js", () =>
+  notifyModule((call) => {
+    notified(call.message);
+    if (call.severity === "error") {
+      errorsFiled.push([call.options.source, call.message]);
+    }
+  }),
+);
 
 /* The Code view's type check, doubled: the real one needs a TypeScript worker, and what this suite
    asserts is that the mount ASKS for a check at the right moments (`source-type-check.test.ts` and
@@ -3085,6 +3095,39 @@ describe("a derived pane's stage", () => {
       expect(wrap.querySelector('[part="empty-action"]')?.textContent.trim()).toBe(
         "Keep This Document",
       );
+    } finally {
+      setActiveRegistry(null);
+      wrap.remove();
+    }
+  });
+
+  test("Keep This Document files a refusal under Canvas", async () => {
+    const page = openSyncedTab();
+    setMode("design");
+    publishRefusing("pane.pin");
+    const wrap = document.createElement("div");
+    document.body.append(wrap);
+    workspace.panes.push({
+      activeTabId: page.id,
+      derived: {
+        kind: "companion",
+        preset: "layout",
+        reason: "This page has no layout.",
+        resolved: page.documentPath,
+        sourcePaneId: PRIMARY_PANE,
+        status: "unavailable",
+      },
+      id: SECONDARY_PANE,
+      tabOrder: [page.id],
+    });
+    registerCanvasSurface(SECONDARY_PANE, wrap);
+    try {
+      renderCanvas(SECONDARY_PANE);
+      await flush();
+      errorsFiled.length = 0;
+      const action = wrap.querySelector<HTMLElement>('[part="empty-action"]');
+      expect(() => action?.click()).not.toThrow();
+      expect(errorsFiled).toEqual([["Canvas", REFUSAL]]);
     } finally {
       setActiveRegistry(null);
       wrap.remove();

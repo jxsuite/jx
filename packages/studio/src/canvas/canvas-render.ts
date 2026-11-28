@@ -159,6 +159,7 @@ import { dismissSlashMenu } from "../editor/slash-menu";
 import { mediaDisplayName } from "../panels/shared";
 import { tabLabel } from "../panels/tab-strip";
 import { activeRegistry } from "../commands/active-registry";
+import { runActiveReported } from "../commands/run-reported";
 import { clearProblems, notify } from "../services/notify";
 import * as overlaysPanel from "../panels/overlays";
 
@@ -1086,7 +1087,7 @@ function renderDerivationNotice(
             {
               label: pin.title,
               run: () => {
-                void registry?.run(pin.id);
+                void runActiveReported(pin.id, undefined, "Canvas");
               },
             },
           ],

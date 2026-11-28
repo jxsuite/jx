@@ -31,7 +31,7 @@
  * @docs studio/editing/frontmatter
  */
 
-import { activeRegistry } from "../commands/active-registry";
+import { runActiveReported } from "../commands/run-reported";
 import { HEAD_EDIT_DEBOUNCE } from "../ui/timing";
 import { previewAssetSrc } from "../canvas/asset-refs";
 import { layerHost } from "../ui/layers";
@@ -52,6 +52,7 @@ import {
   findMetaEntry,
   seoField,
   reportSeoProblems,
+  SEO_PROBLEM_SOURCE,
   seoPreviewFor,
   upsertLink,
   upsertMeta,
@@ -93,7 +94,7 @@ import type { AnyCommand, CommandRegistry } from "../commands/registry";
  */
 function seoProvenance(field: SeoField): FieldProvenance {
   const open = (section: string) => () => {
-    void activeRegistry()?.run("settings.open", { section });
+    void runActiveReported("settings.open", { section }, SEO_PROBLEM_SOURCE);
   };
   switch (field.source) {
     case "page": {

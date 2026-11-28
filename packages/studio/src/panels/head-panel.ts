@@ -34,7 +34,7 @@ import { layoutLevels } from "@jxsuite/site/layout";
 import { projectState, renderOnly, updateSession } from "../store";
 import type { DirEntry, JsonValue } from "../types";
 import { activeTab } from "../workspace/workspace";
-import { activeRegistry } from "../commands/active-registry";
+import { runActiveReported } from "../commands/run-reported";
 import { clearProblems, notify } from "../services/notify";
 import type { NotifyOptions } from "../services/notify";
 import { mutateUpdateFrontmatter, transact, transactDoc } from "../tabs/transact";
@@ -619,7 +619,7 @@ export function visibleLength(value: string): number {
   return count;
 }
 
-/** The Problems `source` the SEO warnings carry, so a re-run replaces rather than stacks. */
+/** The Problems `source` the SEO warnings carry; their `seo.` keys make a re-run replace them. */
 export const SEO_PROBLEM_SOURCE = "Search appearance";
 
 /**
@@ -630,15 +630,18 @@ export const SEO_PROBLEM_SOURCE = "Search appearance";
  * that outlive the frame you were not watching — which is the same argument the accessibility
  * report makes, and the redirects checks before it.
  *
- * Cleared first, so a fixed page stops being listed; keyed by warning id, so the two surfaces name
- * the same thing.
+ * Cleared first by its own `seo.` keys, not by source, so a refusal filed from the modal under the
+ * same name survives a re-check. A fixed page stops being listed; keyed by warning id, so the two
+ * surfaces name the same thing.
  *
  * @param {SeoPreview} preview
  * @param {string} [path] The document's path, so a row can open the file it is about.
  * @returns {number} How many Problems were filed.
  */
 export function reportSeoProblems(preview: SeoPreview, path?: string): number {
-  clearProblems((record) => record.source === SEO_PROBLEM_SOURCE);
+  clearProblems(
+    (record) => record.source === SEO_PROBLEM_SOURCE && record.key?.startsWith("seo.") === true,
+  );
   for (const warning of preview.warnings) {
     const opts: NotifyOptions = {
       action: "document.openSeo",
@@ -1854,7 +1857,7 @@ const ACTIONS: PagePanelActions = {
   openSeo: () => {
     /* The COMMAND, not a local open(): no surface owns the capability, so the palette has it by
        name. */
-    void activeRegistry()?.run("document.openSeo");
+    void runActiveReported("document.openSeo", undefined, "Page");
   },
   removeEntry,
   runRowAction: (key) => {
