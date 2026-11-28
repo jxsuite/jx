@@ -225,7 +225,6 @@ const OWNS_ITS_REFUSAL = new Set([
  * cannot take the spelling up.
  */
 const NOT_YET_CONVERTED = new Set([
-  "canvas/canvas-render.ts",
   "canvas/iframe-host.ts",
   "content/entry-editor.ts",
   "editor/context-menu.ts",

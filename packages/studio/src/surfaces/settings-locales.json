@@ -146,7 +146,7 @@
                   "attributes": {
                     "part": "empty"
                   },
-                  "textContent": "No languages declared."
+                  "textContent": "Until a language is added, the site is written in one language."
                 },
                 "listed": {
                   "tagName": "div",

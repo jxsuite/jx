@@ -119,6 +119,7 @@ import type { CommandArgValues } from "../commands/command-args";
 import type { FormatFrontmatter } from "../format/format-host";
 import type { ResolvedI18n } from "@jxsuite/schema/locale";
 import type { ChoiceOption, PromptDialogOptions } from "../ui/layers";
+import { commandEmptyAction, emptyActionView } from "../panels/empty-state";
 import { emptyFilesPanelValues, mountFilesPanelSurface } from "../surfaces/files-panel";
 import { openMenu } from "../surfaces/menu";
 import type {
@@ -870,25 +871,42 @@ function fileRowView(row: FileRow): FileRowView {
 /**
  * Everything the Files document draws right now.
  *
- * Three shapes, discriminated by one word, because "there is no project", "this is a monorepo root
- * that has not been pointed at a site" and "here is a tree" are three different things to say and
- * the first two have different offers. The rows are the WINDOW, and the scroll of everything either
- * side of it is reserved by the two spacers — so the array this hands over is a dozen rows whether
- * the project holds twelve files or ten thousand.
+ * Three shapes, discriminated by one word: an empty region (no project, or a monorepo root that has
+ * not been pointed at a site, which differ only in the detail line), the address instruction for a
+ * host that opens its project from the URL, and a tree. The rows are the WINDOW, and the scroll of
+ * everything either side of it is reserved by the two spacers — so the array this hands over is a
+ * dozen rows whether the project holds twelve files or ten thousand.
  */
+function emptyRegionValues(emptyDetail: string): FilesPanelValues {
+  const action = commandEmptyAction(activeRegistry(), "project.open", { source: "Files" });
+  const values: FilesPanelValues = {
+    ...emptyFilesPanelValues(),
+    emptyDetail,
+    hasEmptyDetail: emptyDetail !== "",
+    hasOpenProjectAction: action !== null,
+  };
+  if (action) {
+    values.openProjectAction = emptyActionView(action);
+  }
+  return values;
+}
+
 function filesPanelValues(): FilesPanelValues {
   sweepRowElements();
   if (!projectState) {
     _fileRows = [];
-    const values: FilesPanelValues = { ...emptyFilesPanelValues(), view: "none" };
+    const values = emptyRegionValues("");
     _lastValues = values;
     return values;
   }
   if (!projectState.isSiteProject && projectState.projectRoot === ".") {
     _fileRows = [];
     // A host with no Open Project (the dev server) is told how its windows DO open one instead.
-    const view = canOpenProject(getPlatform()) ? "welcome" : "address";
-    const values: FilesPanelValues = { ...emptyFilesPanelValues(), view };
+    const values = canOpenProject(getPlatform())
+      ? emptyRegionValues(
+          "This folder has no project.json, so it is not a Jx site; open a site folder instead.",
+        )
+      : { ...emptyFilesPanelValues(), view: "address" as const };
     _lastValues = values;
     return values;
   }
@@ -920,6 +938,7 @@ function filesPanelValues(): FilesPanelValues {
   const showingIgnored = showIgnoredFiles();
 
   const values: FilesPanelValues = {
+    ...emptyFilesPanelValues(),
     currentPath: caret,
     dragPath: _dragPath,
     dropPath: _dropPath,

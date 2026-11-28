@@ -168,21 +168,6 @@
   text-align: center;
   font-family: var(--font-mono);
 }
-.empty-state-detail {
-  max-width: 34ch;
-  font-size: var(--jx-text-sm, 11px);
-  color: var(--fg-dim);
-  opacity: 0.8;
-}
-/* Inline section inside an otherwise populated panel — reads as a note above its
-   own add form rather than as a whole empty region. */
-.empty-state.empty-state--compact {
-  align-items: flex-start;
-  gap: 4px;
-  padding: 8px 12px;
-  text-align: left;
-  font-size: var(--jx-text-sm, 11px);
-}
 
 /* ─── Canvas drop indicator ───────────────────── */
 .canvas-drop-indicator {

@@ -492,7 +492,11 @@ function keyboardView(): KeyboardView {
   const commands: readonly AnyCommand[] = registry ? [...registry.list()] : [];
   const rows = registry ? shortcutReference(commands, registry.keymap.overrides()) : [];
   if (!registry || rows.length === 0) {
-    return { ...KEYBOARD_IDLE, keyboardEmpty: "No commands are registered in this window." };
+    return {
+      ...KEYBOARD_IDLE,
+      keyboardEmpty:
+        "Every shortcut in Studio is listed here once this window has loaded its commands.",
+    };
   }
   const format = (chord: string) => registry.keymap.format(chord);
   const known = new Set(commands.map((command) => command.id));

@@ -42,6 +42,7 @@
 
 import { activeRegistry } from "../commands/active-registry";
 import { runReported } from "../commands/run-reported";
+import { commandEmptyAction, emptyActionView } from "./empty-state";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { getEffectiveLocales } from "../site-context";
 import { getPlatform } from "../platform";
@@ -478,12 +479,17 @@ function summaryText(rows: readonly ParityRow[]): string {
 
 /** An empty projection, so the two bodies that draw no grid do not have to spell one out. */
 function blankValues(mode: I18nValues["mode"]): I18nValues {
+  const settings = commandEmptyAction(activeRegistry(), SETTINGS_COMMAND, {
+    args: { section: "locales" },
+    source: "Languages",
+  });
   return {
     heads: [],
     incomplete: "",
     mode,
     rows: [],
-    settingsDisabled: activeRegistry()?.get(SETTINGS_COMMAND) === undefined,
+    hasSettingsAction: settings !== null,
+    settingsAction: settings ? emptyActionView(settings) : { disabled: false, hint: "", label: "" },
     summary: "",
     truncated: "",
   };

@@ -145,7 +145,7 @@ The Content workspace renders what fits the window, not what is in the project: 
 A short list has more than one cause, and the Content workspace says which:
 
 - **Scanning the project…**: the scan is still running. Nothing is claimed yet.
-- **No posts yet.**: the scan finished and the collection is empty. The fix is **New post**.
+- **Every post in this collection is listed here.**: the scan finished and found nothing yet. Use **New** to create the first post.
 - **No posts match "hero"**: your search matched nothing, with the collection's total beside it and a **Clear filters** button.
 - **Nothing to show, and the scan did not finish**: Studio could not read one or more of your project's directories, so the list is incomplete rather than empty. It offers **Retry**.
 

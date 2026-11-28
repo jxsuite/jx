@@ -12,6 +12,9 @@ import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { html } from "lit-html";
 import type { TemplateResult } from "lit-html";
 import { mount, render, unmount } from "../src/panels/left-panel";
+import { createCommandRegistry } from "../src/commands/registry";
+import { emptyContext } from "../src/commands/context";
+import { setActiveRegistry } from "../src/commands/active-registry";
 import { initShellRefs, leftPanel, requireShellRef } from "../src/store";
 import { activeTab, closeAllTabs } from "../src/workspace/workspace";
 import { mountSignalsPanel } from "../src/panels/signals-panel";
@@ -249,7 +252,7 @@ describe("left panel — document tabs", () => {
     await mountWith();
     const body = required(navigatorHost(), '[part="panel-body"]');
     expect(body.querySelector('[part="empty-message"]')?.textContent).toBe(
-      'No Navigator panel is registered as "state".',
+      'The "state" panel is not available in this window.',
     );
   });
 
@@ -259,8 +262,28 @@ describe("left panel — document tabs", () => {
     const body = required(navigatorHost(), '[part="panel-body"]');
     expect(body).not.toBeNull();
     expect(body.querySelector('[part="empty-message"]')?.textContent).toBe(
-      'No Navigator panel is registered as "bogus".',
+      'The "bogus" panel is not available in this window.',
     );
+  });
+
+  test("an unknown panel offers Show Files when the record is registered", async () => {
+    const registry = createCommandRegistry({ getContext: emptyContext });
+    registry.register({
+      category: "View",
+      id: "panel.focus.files",
+      level: "application",
+      run: () => {},
+      title: "Show Files",
+    });
+    setActiveRegistry(registry);
+    try {
+      shell.leftTab = "bogus";
+      await mountWith();
+      const body = required(navigatorHost(), '[part="panel-body"]');
+      expect(required(body, '[part="empty-action"]').textContent.trim()).toBe("Show Files");
+    } finally {
+      setActiveRegistry(null);
+    }
   });
 
   test("no active tab teaches what each document tab is for instead of painting a blank body", async () => {

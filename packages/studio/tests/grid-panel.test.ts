@@ -848,7 +848,7 @@ describe("saved views", () => {
   test("an empty list says so instead of showing nothing", async () => {
     const { wrap } = await mountGrid(viewSource());
     const panel = await openViews(wrap);
-    expect(part(panel, "empty")?.textContent).toContain("No saved views yet");
+    expect(part(panel, "empty")?.textContent).toContain("A saved view keeps this grid");
   });
 
   test("cancelling the name prompt saves nothing", async () => {

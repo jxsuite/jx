@@ -112,7 +112,8 @@ export type LogicTarget =
 const NOTHING_OPEN = "Open a formula or a function to edit it here, beside the page it computes.";
 
 /** The target names a document position that holds no expression: say so, keep the header. */
-const NO_EXPRESSION = "No expression found at this document position.";
+const NO_EXPRESSION =
+  "That expression is no longer in this document. Close it to pick another one.";
 
 /** The sides a document has a module for (`spec.md` §23.2), as the palette offers them. */
 const SCRIPT_SIDES: readonly ScriptSide[] = ["client", "server"];

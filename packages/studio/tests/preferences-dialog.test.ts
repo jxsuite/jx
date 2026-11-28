@@ -644,7 +644,7 @@ describe("Keyboard", () => {
     setActiveRegistry(null);
     void openPreferences("keyboard");
     await flush(3);
-    expect(part("empty")!.textContent).toContain("No commands are registered");
+    expect(part("empty")!.textContent).toContain("Every shortcut in Studio is listed here");
     // And there is no search box over a sheet that has nothing in it.
     expect(part("keys")).toBeNull();
   });
@@ -852,7 +852,7 @@ describe("Keyboard — rebinding", () => {
     key(keyRow("file.save"), "s", { metaKey: true, altKey: true });
     await flush(3);
     expect(localStorage.getItem("jx.keybindings")).toBeNull();
-    expect(part("empty")!.textContent).toContain("No commands are registered");
+    expect(part("empty")!.textContent).toContain("Every shortcut in Studio is listed here");
   });
 
   test("leaving the section abandons the capture rather than arming the next visit", async () => {

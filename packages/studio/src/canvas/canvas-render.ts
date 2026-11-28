@@ -98,6 +98,7 @@ import { unreadProblemKey } from "../tabs/tab";
 import { diffModelUrisFor, modelUriFor, monacoLangForPath } from "../services/model-uri";
 import { renderWelcome } from "../surfaces/welcome";
 import { emptyState } from "../surfaces/empty-state";
+import { commandEmptyAction } from "../panels/empty-state";
 import {
   attachWritingBanner,
   detachWritingBanner,
@@ -1074,23 +1075,12 @@ function renderDerivationNotice(
   held: Tab | null = null,
 ): void {
   surface.wrap.style.display = "block";
-  const registry = activeRegistry();
-  const pin = registry?.get("pane.pin");
+  const pin = held ? commandEmptyAction(activeRegistry(), "pane.pin", { source: "Canvas" }) : null;
   render(
     emptyState(surface.wrap, {
       message,
       ...(held && { detail: `${tabLabel(held)} is still open here.` }),
-      ...(held &&
-        pin && {
-          actions: [
-            {
-              label: pin.title,
-              run: () => {
-                void registry?.run(pin.id);
-              },
-            },
-          ],
-        }),
+      ...(pin && { actions: [pin] }),
     }),
     surface.wrap,
   );

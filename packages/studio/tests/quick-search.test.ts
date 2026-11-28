@@ -848,7 +848,9 @@ describe("projects mode", () => {
     setProjectState(null);
     initQuickSearch({ openRecentProject: mock((_root: string) => {}) });
     await open("files");
-    expect(document.querySelector('[part="empty"]')?.textContent).toContain("No recent projects");
+    expect(document.querySelector('[part="empty"]')?.textContent).toContain(
+      "Projects you open are listed here",
+    );
   });
 
   test("selecting a project with no init context is inert rather than a crash", async () => {

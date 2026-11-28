@@ -66,7 +66,7 @@ interface HeadScope {
   fonts: FontRow[];
   /**
    * Whether to draw the font list or the empty line, as a `$switch` discriminant. Two states, not a
-   * length test: the document says "No fonts imported." rather than drawing an empty box.
+   * length test: the document says what the list is for rather than drawing an empty box.
    */
   fontsState: "empty" | "listed";
   /** What is in the family field. The document reads it back, so clearing it is an assignment. */

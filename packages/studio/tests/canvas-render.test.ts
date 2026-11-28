@@ -51,6 +51,7 @@ import {
 } from "../src/canvas/diff-view";
 import { MARKDOWN_FORMAT } from "./format-fixture";
 import { createCommandRegistry } from "../src/commands/registry";
+import { hintOf } from "./kit-readers";
 import { makeContext } from "../src/commands/context";
 import { setActiveRegistry } from "../src/commands/active-registry";
 import { derivationCommands, noopDerivationDeps } from "../src/workspace/pane-derive";
@@ -3085,6 +3086,52 @@ describe("a derived pane's stage", () => {
       expect(wrap.querySelector('[part="empty-action"]')?.textContent.trim()).toBe(
         "Keep This Document",
       );
+      expect(wrap.querySelector('[part="empty-action"] button')?.hasAttribute("disabled")).toBe(
+        false,
+      );
+    } finally {
+      setActiveRegistry(null);
+      wrap.remove();
+    }
+  });
+
+  test("the notice's action is the pane.pin record: refused, it is drawn disabled with its reason", async () => {
+    const page = openSyncedTab();
+    setMode("design");
+    const registry = createCommandRegistry({ getContext: () => makeContext({}) });
+    registry.register({
+      category: "View",
+      enablement: () => false,
+      id: "pane.pin",
+      level: "application",
+      requires: "a derived pane",
+      run: () => {},
+      title: "Keep This Document",
+    });
+    setActiveRegistry(registry);
+    const wrap = document.createElement("div");
+    document.body.append(wrap);
+    workspace.panes.push({
+      activeTabId: page.id,
+      derived: {
+        kind: "companion",
+        preset: "layout",
+        reason: "This page has no layout.",
+        resolved: page.documentPath,
+        sourcePaneId: PRIMARY_PANE,
+        status: "unavailable",
+      },
+      id: SECONDARY_PANE,
+      tabOrder: [page.id],
+    });
+    registerCanvasSurface(SECONDARY_PANE, wrap);
+    try {
+      renderCanvas(SECONDARY_PANE);
+      await flush();
+
+      const button = wrap.querySelector<HTMLElement>('[part="empty-action"]');
+      expect(button?.querySelector("button")?.disabled).toBe(true);
+      expect(hintOf(button)).toBe("Keep This Document — requires a derived pane");
     } finally {
       setActiveRegistry(null);
       wrap.remove();

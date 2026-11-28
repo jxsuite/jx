@@ -158,7 +158,7 @@ function sourceGroups(
       title: "Project",
     },
     ...connections.map((conn): GridSourceGroup => ({
-      emptyMessage: "No tables — push a schema first.",
+      emptyMessage: "This connection's tables are listed here once its schema is pushed.",
       key: `data:${conn.name}`,
       rows: conn.tables.map((table) => ({
         id: makeGridTabId({ connection: conn.name, kind: "data", table }),

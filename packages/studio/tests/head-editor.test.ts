@@ -360,7 +360,7 @@ describe("google fonts", () => {
 
   test("shows an empty message without fonts and family names with them", async () => {
     const empty = await setup([]);
-    expect(fontsSection(empty.host).textContent).toContain("No fonts imported.");
+    expect(fontsSection(empty.host).textContent).toContain("Until a family is added below");
     expect(fontRows(empty.host).length).toBe(0);
 
     const withFonts = await setup([
@@ -446,7 +446,7 @@ describe("google fonts", () => {
     pointer(fontRows(host)[0]!.querySelector('[part="remove-font"]')!, "click");
     await settle();
     expect(head.length).toBe(0);
-    expect(fontsSection(host).textContent).toContain("No fonts imported.");
+    expect(fontsSection(host).textContent).toContain("Until a family is added below");
     expect(entries(host).length).toBe(0);
     expect(headSection(host).textContent).toContain("Head");
   });
