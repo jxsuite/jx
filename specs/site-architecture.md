@@ -818,8 +818,6 @@ The value `"jane-doe"` is resolved at build time to the matching entry in the `a
 
 ### 6.5 Filesystem Correlation
 
-> **Status: Partial.** The key rules ship except the source of format classes: `format` resolves only through the extension registry built from project `extensions` (`registry.byName` in `extensions/parser/src/content-loader.ts`, `buildProjectExtensionRegistry` in `packages/compiler/src/site/format-host.ts`), never the `imports` map, so a class declared only in `imports` is refused as "not a registered format class". §6.2 already states the shipped rule.
-
 The filesystem structure directly mirrors the logical model:
 
 ```
@@ -839,7 +837,7 @@ content/                         # Schemas live in project.json `content`
 **Key rules:**
 
 - One directory per collection (named after the collection)
-- `format` names a **format class** from the project `imports` map (e.g. `"Markdown"`, `"Csv"`) — see specs/extensions.md. `"json"` is the only built-in. When omitted, the format is derived from the source file extension via the format registry; directory sources require an explicit `format`.
+- `format` names a **format class** provided by an extension the project enables in `extensions` (e.g. `"Markdown"`, `"Csv"` from `@jxsuite/parser`; see `extensions.md` §3 and §4). A name no enabled extension provides is refused as not a registered format class; declaring the class in `imports` does not register it. `"json"` is the only built-in. When omitted, the format is derived from the source file extension via the format registry; directory sources require an explicit `format`.
 - Remote `http(s)` sources require an explicit `format` whose class declares `"remote": true` (e.g. `Csv`). There is no implicit remote format.
 - For directory-based collections, the format class's `discover` capability lists entry files; each file is one entry
 - Discovery is **recursive**: a document in a subdirectory of the source (`content/blog/2026/hello.md`) is an entry of that collection, while a co-located media file in the same subdirectory is not — an entry is a file whose extension the collection's format claims

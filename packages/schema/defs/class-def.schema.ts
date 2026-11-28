@@ -155,8 +155,10 @@ export const classMethodDefSchema = {
 
 export const formatDefSchema = {
   description:
-    "Format participation marker. A class carrying this block is auto-discovered from the " +
-    "project imports map and used for file-extension dispatch by the compiler, server, and studio.",
+    "Format participation marker. A class carrying this block is a format class: once an " +
+    'extension the project enables in project.json "extensions" lists it in its manifest, the ' +
+    'compiler, server and studio dispatch file-extension work to it. Declaring the class in "imports" ' +
+    "registers no format.",
   properties: {
     documentKinds: {
       description:

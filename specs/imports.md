@@ -20,7 +20,7 @@ Class imports map short names to file paths, enabling `$prototype` resolution wi
 ```json
 {
   "imports": {
-    "MyLayout": "./layouts/main.json",
+    "GeoLocation": "./lib/GeoLocation.class.json",
     "PostCard": "./components/post-card.class.json"
   }
 }
@@ -28,22 +28,15 @@ Class imports map short names to file paths, enabling `$prototype` resolution wi
 
 These cascade from site level into every page. Page-level `imports` merge on top (page wins on conflict).
 
-### 1.2 Format Class Auto-Discovery
+### 1.2 Format Classes Come From Extensions
 
-> **Status: Partial.** No host reads the project `imports` map for format classes: the compiler, the dev server and the desktop session build the format registry from the project.json `extensions` array through each package's `jx-extension.json` manifest (`buildExtensionRegistry` in `packages/schema/src/extension-registry.ts`, `buildProjectExtensionRegistry` in `packages/compiler/src/site/format-host.ts`), and the studio reads theirs, which is the model extensions.md §3 specifies. The imports-scanning `buildFormatRegistry` in `packages/schema/src/format-registry.ts` is still exported but only tests call it; what still holds below is that a project with no extension enabled handles only `.json`, with no implicit format defaults, and that page-level imports take no part in dispatch.
-
-Imports are also the registration mechanism for **format-extension classes** (see `specs/extensions.md`). Hosts (compiler, dev server, studio) scan the **project-level** `imports` map for `.class.json` files carrying a top-level `format` block and build a format registry from them:
+Format-extension classes (a `.class.json` carrying a top-level `format` block, `extensions.md` §7) are registered by the extensions a project enables, never by `imports`. Hosts build the format registry from the `project.json` `extensions` array (`extensions.md` §3), each package contributing the classes its `jx-extension.json` manifest lists (`extensions.md` §4), and the studio reads its host's (`studio.md` §8.1):
 
 ```json
-{
-  "imports": {
-    "Markdown": "@jxsuite/parser/Markdown.class.json",
-    "Csv": "@jxsuite/parser/Csv.class.json"
-  }
-}
+{ "extensions": ["@jxsuite/parser"] }
 ```
 
-With these imports in place, `.md` files are discoverable as pages/components, content types can use `"format": "Markdown"` / `"format": "Csv"`, and the studio offers the formats' editing surfaces. Without them, only `.json` is handled — there are no implicit format defaults. Page-level imports continue to drive `$prototype` state resolution but do not participate in file-extension dispatch (they cannot be read before the page itself is parsed).
+With `@jxsuite/parser` enabled, `.md` files are discoverable as pages and components, content types can use `"format": "Markdown"` / `"format": "Csv"`, and the studio offers the formats' editing surfaces. A project that enables no format extension handles only `.json`; there are no implicit format defaults. An `imports` entry that names a format class is a `$prototype` mapping like any other (§1.1) and registers no format, and page-level imports take no part in file-extension dispatch.
 
 ### 1.3 `$elements` - Component Registration
 
