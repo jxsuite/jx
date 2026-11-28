@@ -861,6 +861,20 @@ describe("applyDropInstruction — uncovered branches", () => {
     expect(tab.doc.document.$elements).toEqual([{ $ref: "../components/card.json" }]);
   });
 
+  test("a local component imported under another spelling is not imported again", () => {
+    const doc = makeDoc();
+    doc.$elements = [{ $ref: "./parts/../../components/card.json" }];
+    const tab = resetWorkspaceWithTab(doc, { documentPath: "pages/index.json" });
+    componentRegistry.push({ path: "components/card.json", tagName: "my-card" });
+    dnd.applyDropInstruction(
+      activeTab.value,
+      { type: "make-child" },
+      { fragment: { tagName: "my-card" }, type: "block" },
+      ["children", 0],
+    );
+    expect(tab.doc.document.$elements).toEqual([{ $ref: "./parts/../../components/card.json" }]);
+  });
+
   test("…but a DIFFERENT file with the same name is a different component", () => {
     /*
      * This asserted the opposite. The drop matched a local component by `ref.endsWith(basename)`,

@@ -1453,16 +1453,16 @@ Two rules, and both are about the stack rather than about any one target.
 
 ### 9.1.3 Importing a component
 
-> **Status: Partial.** The one service ships and every surface goes through it (`hasElement`, `enableElement` and `disableElement` in `packages/studio/src/files/elements.ts`), with the package-subpath and uninstall rules below. Paths are not quite compared resolved: the wanted side is computed relative to the document, but an authored `$ref` only has leading `./` segments stripped (`normalizeRef`), so a ref with an interior `.` or `..` segment (`./x/../card.json`) does not match the component it names.
+> **Status: Implemented.** One service writes every `$elements` list (`hasElement`, `enableElement`, `disableElement` and `removeElementRef` in `packages/studio/src/files/elements.ts`), and each surface that changes one goes through it: the canvas drop (`packages/studio/src/panels/dnd.ts`), the Packages panel (`packages/studio/src/panels/imports-panel.ts`) and Convert to Component (`packages/studio/src/editor/convert-to-component.ts`). A local import is compared by the project path its `$ref` names.
 
-A document's `$elements` — and the project's — is written through **one service**: `hasElement` answers whether a component is already imported, `enableElement` and `disableElement` return the new list, and every surface that changes it goes through them. Four surfaces did it their own way, and they disagreed:
+A document's `$elements` — and the project's — is written through **one service**: `hasElement` answers whether a component is already imported, `enableElement`, `disableElement` and `removeElementRef` (the × on one import) return the new list, and every surface that changes it goes through them. Four surfaces did it their own way, and they disagreed:
 
-- A local component was matched by its FILE NAME by the canvas drop, so a page importing `../shared/card.json` counted `./components/card.json` as already imported and the drop produced an element the page could not resolve. Paths are compared resolved.
+- A local component was matched by its FILE NAME by the canvas drop, so a page importing `../shared/card.json` counted `./components/card.json` as already imported and the drop produced an element the page could not resolve. Paths are compared resolved: a `$ref` is read from the importing document's directory to the project path it names, so `./x/../card.json`, `.\card.json` and `./card.json` are one file, and a ref that names no file in the project (one that climbs above the project root, starts with `/`, or is a URL) is never taken for a component and is removed only by its own spelling.
 - The "Add component…" picker checked nothing and appended a duplicate `$ref` per use.
 - Only the cherry-pick checkbox knew that a whole-package entry (`@acme/ui`) satisfies a subpath one (`@acme/ui/card`), and only it dropped the package entry when a subpath import superseded it.
 - Uninstalling a package removed its `@acme/ui/…` entries and left `@acme/ui` behind, importing a package that was gone.
 
-The functions are pure and return the list. The two levels persist differently and should: a document's `$elements` goes through `transact` and is undoable, the project's through `updateSiteConfig` and is not. What they must not differ on is which entries the list holds.
+The functions are pure and return the list. The two levels persist differently and should: a document's `$elements` goes through `transact` and is undoable, the project's through `updateSiteConfig` and is not. What they must not differ on is which entries the list holds. Nor do they respell an entry: enabling a component the list already imports under another spelling leaves the list as it is, and disabling or removing it takes every spelling.
 
 ### 9.1.4 Files masked by `.gitignore`
 

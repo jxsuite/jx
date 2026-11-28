@@ -349,7 +349,7 @@ function onRemoveRef(elementRef: string): void {
     return;
   }
   ctx.applyMutation((doc: JxMutableNode) => {
-    doc.$elements = removeElementRef(doc.$elements ?? [], elementRef);
+    doc.$elements = removeElementRef(doc.$elements ?? [], elementRef, ctx.documentPath);
   });
   ctx.renderLeftPanel();
 }
