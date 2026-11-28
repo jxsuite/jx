@@ -39,6 +39,7 @@ import { rectOf } from "../utils/geometry";
 import { activeTab, workspace } from "../workspace/workspace";
 import { createGridController, getGridController } from "./grid-controller";
 import { createCsvFileSource } from "./sources/csv-file-source";
+import { collectionInfo } from "./sources/content-source";
 import { loadedGridEngine, loadGridEngine } from "./grid-lazy";
 import { parseGridTabId } from "./grid-source";
 import { clearGridReveal, pendingGridReveal } from "./grid-reveal";
@@ -163,6 +164,17 @@ function viewButtonLabel(gridId: string): string {
   return activeViewModified(gridId) ? `${name} •` : name;
 }
 
+/**
+ * Whether saving this grid re-serializes frontmatter, so the toolbar says so. A JSON collection's
+ * save writes its document back in the layout it was read in, and has no frontmatter to rewrite.
+ */
+function rewritesFrontmatter(ref: ReturnType<typeof parseGridTabId>): boolean {
+  if (ref?.kind === "collection") {
+    return collectionInfo(ref.name)?.def.format !== "json";
+  }
+  return ref?.kind === "pages";
+}
+
 /** "Grouped by Status · 3 groups" — the grouping is invisible in the rows, so the toolbar says it. */
 function groupNote(controller: GridController): string {
   const field = controller.state.grouping;
@@ -201,8 +213,7 @@ function projectPanel(controller: GridController): GridPanelView {
     filter: loadGridLayout(gridId)?.filter ?? "",
     groupNote: note,
     groupState: note === "" ? "hidden" : "shown",
-    lossyState:
-      sourceRef?.kind === "collection" || sourceRef?.kind === "pages" ? "shown" : "hidden",
+    lossyState: rewritesFrontmatter(sourceRef) ? "shown" : "hidden",
     nextDisabled: offset + limit >= state.total || state.loading,
     pageRange: pageRange(controller),
     pagerState: controller.source.capabilities.remotePaging ? "shown" : "hidden",

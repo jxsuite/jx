@@ -1,5 +1,5 @@
 ---
-status: drafted
+status: ready
 disposition: implement
 claims:
   - site-architecture.md#7.2
@@ -56,13 +56,27 @@ The census also marked three layout cells (lines 845 to 847): Cards `**Partial**
 - **Decided:** `library.setCollection` takes a `derivedEnumProperty` and ships with no screenshot shot. The palette prompts only for an enum (`paletteArgs` in `panels/quick-search.ts`), so a string argument would silently drop the verb from it. `bun scripts/check-shot-contract.ts` validates a shot's args against the records loaded in a bare Bun process with no project, where the derived enum is `["all"]`, so a shot naming `posts` would fail the contract. The docs section is prose. A shot can follow once the contract reads a derived enum against the shot's own project.
 - **Decided:** `library.setCollection` is gated on the project's collections: `when: ctx.project.open`, `enablement: () => entryCollections().length > 0`, `requires: "a project with a directory-backed content collection"`. No new `CommandContext` fact is added.
 - **Decided:** no edge to the kit's table. The Library's Table writes the table roles and whole-set counts on its own `div`s (ui.md §5.4 records why a windowed list does), and this plan changes that table's projection (collection columns, a per-cell width style) and not its structure.
-- **Open:** re-detail against the shipped Content home. This plan required the workspace redesign (in place of the library-upload-destination-text plan, deleted when the redesign rewrote studio.md §9.3), and that redesign has landed. It turned the Library into the Content workspace's per-collection home (studio.md §9.1.2, §22.5), deleted the All and folder categories, and moved uploads with no context to `public/media/`; this plan's collection scope, field roles and saved-view layout are now the Content home's, and its Library-row upload rule becomes the Content home's. The Implementation below has not been re-detailed against it yet: `library.setCollection`, the Library's category select and `uploadDirForScope` assume the Library tab that the redesign deletes.
-- **Open:** does a scoped Library share the collection grid's saved-view record (`grid://collection/<name>`), so one view of a collection applies in both surfaces? Recommendation: share it, because a view is a view of the collection and `grid-layout.ts`'s header already names two stores as the §7.2 drift to avoid; the cost is that a filter or grouping set in the Library also opens the grid that way, which the View button's name and drift dot state.
-- **Open:** how Cards and Calendar choose their fields. Recommendation: derive them, no per-view chooser in this plan: title `title`, `name`, `heading`, else the first required string; summary `description`, `summary`, `excerpt`, `bio`, else the first `text` column; image `heroImage`, `hero`, `cover`, `image`, `thumbnail`, `avatar`, else the first image-kind column; date the first date-kind column (`format: "date"` or `"date-time"`) preferring `pubDate`, `publishDate`, `publishedAt`, `date`, else a string column with one of those names whose loaded values all parse. The Calendar dates by the view's sort field when that column qualifies as a date by the same rule, so choosing another date is choosing the sort, and it says which field it used. This covers every starter and §6.1's example; a chooser is an additive later change.
-- **Open:** single-file (CSV) collections. Recommendation: no Library scope. A CSV collection's entries are rows of one file, with no path to open or preview. Its CSV grid is already its browser, and `entryCollections()` (the New menu's list) already leaves it out.
-- **Open:** entries with no image field. Recommendation: the card keeps its live document preview (today's island) under the entry's title and summary, because a glyph would make a collection without images look worse than the file view it replaces.
+- **Decided:** re-detailed against the shipped Content home. The workspace redesign landed and the Library tab is the Content home (studio.md §9.1.2, §22.5): one collection at a time (`contentView.collection`, `collectionView(key)` in `library-pane.ts`), with the category select, `library.setCollection`, the file categories and `uploadDirForScope` gone. Its entry facts (`content/entry-summaries.ts`: title, status, date, picture, field texts) already feed Cards, Calendar and Board, and the localized-source listing (`collectionSourceDirs`) already ships. So the collection scope, the Collection picker, the second entry reader and the upload rule in the decisions above are no longer this plan's, and the remaining work is the saved view (below). Where an earlier decision names a picker or a category, read the Content home's own collection switch.
+- **Decided:** a Content home view shares the collection grid's saved-view record (`grid://collection/<name>`, `grid://pages` for Pages), because a view is a view of the collection and `grid-layout.ts`'s header already names two stores as the drift to avoid. The home writes the `layout` and `filter` facets through `saveGridLayout`, reads them on first use and again on each paint (`adoptStoredView`), and reads `groupBy` for the Board. Shipped.
+- **Decided:** Cards and Calendar derive their fields, with no per-view chooser. Shipped parts: title, picture and date come from the entry facts (the schema's declared fields, by kind then by conventional name); a card's second line is the entry's description, summary, excerpt or bio (`entrySummary`, any capitalisation); a collection that declares a date field never dates an entry by its modification time, and says which field it lacks. A chooser is an additive later change.
+- **Decided:** single-file (CSV) collections have no scope of their own; the home already lists their records, dated by their own date field, and the same rules apply to them.
+- **Decided:** an entry with no image keeps its live preview island under its title and summary (unchanged by the redesign).
+
+## Delivered
+
+- `grid/grid-layout.ts`: `GridLayout.layout`, a seventh facet that a saved view snapshots and a drift check compares; the grid ignores it.
+- `browse/library-pane.ts`: `savedViewId`, `adoptStoredView`; `setLibraryLayout` and `setLibrarySearch` write the grid's record, a new `collectionView` reads it, and the Board groups by the record's `groupBy` when it names a listed field. `browse/library-layouts.ts`: `entrySummary` on a card, `calendarView(…, dateTitle)`, `boardView(…, chosen)`. `browse/library-model.ts`: `filenameDate`.
+- `grid/sources/content-source.ts`: `CollectionSource.unreadable()` with one error-tier Problem, `.json` entries read with `parseJsonDocument` and written with `serializeJson` (and `insertFormatName` answering `json`), and `grid-panel.ts` hiding the frontmatter note for a JSON collection.
+
+## Remaining
+
+- The View panel in the Content home. Move `openViewPopover`, `projectViews`, `promptSaveView`, `confirmDeleteView`, `viewButtonLabel` and the four `grid.*View` commands out of `grid/grid-panel.ts` into `grid/saved-views.ts` over a `ViewHost` (paneId, tabId, gridId, label, columns, grouping, setSort, setGrouping, remount, applyLayout, bump), have the grid panel and the Content home each register one, and let the commands resolve the host on screen in the active pane. The home's `applyLayout` sets the collection's `layout` and `query` from the applied record and its Table honours hidden columns, order and widths. Until this lands a named view is saved and applied from the grid, and the home follows it through the shared record.
+- `grid/row-order.ts`: sort, grouping and text filter out of `createGridController`'s closure into a pure module the grid and the home both call, so the Board's groups and the grid's groups cannot disagree on blanks or order. The Board's grouping today is its own (`groupByField` in `library-layouts.ts`).
+- The §7.2 marker flips to Implemented only when the View panel is in the home; its Cards, Calendar and Board cells already are. The studio.md §9.3 upload sentence of the old plan is dropped: the Content home's destination is the redesign's.
 
 ## Implementation
+
+The text below predates the Content home and is kept for its View panel steps (3 to 5) and its tests list; the shipped parts are in Delivered and the rest in Remaining.
 
 All paths under `packages/studio/src/` unless noted.
 
@@ -143,8 +157,8 @@ LCV1.1 carries the `grid.md` sentence on JSON and localized collections; LCV1.2 
 
 ## Slices
 
-| Slice  | Scope                                                                                                                  | Claims                   | State |
-| ------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------ | ----- |
-| LCV1.1 | `grid/row-order.ts`; the collection source reads JSON, localized and nested collections and reports unreadable entries | —                        | open  |
-| LCV1.2 | `layout` facet; `grid/saved-views.ts` and the grid panel as its first `ViewHost`                                       | —                        | open  |
-| LCV1.3 | the Library's collection scope, fields, layouts, View button, upload, command; spec and docs                           | site-architecture.md#7.2 | open  |
+| Slice  | Scope                                                                                                                  | Claims                   | State                                                        |
+| ------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------ |
+| LCV1.1 | `grid/row-order.ts`; the collection source reads JSON, localized and nested collections and reports unreadable entries | —                        | partly shipped: JSON and unreadable; `row-order.ts` open     |
+| LCV1.2 | `layout` facet; `grid/saved-views.ts` and the grid panel as its first `ViewHost`                                       | —                        | partly shipped: the facet; the `ViewHost` extraction is open |
+| LCV1.3 | the Content home's saved view: fields, layouts, View button; spec and docs                                             | site-architecture.md#7.2 | partly shipped: fields and layouts; the View button is open  |

@@ -24,7 +24,7 @@ import { localDay } from "../utils/local-day";
 import { localeLabel } from "@jxsuite/schema/locale";
 import { fileToRoute } from "@jxsuite/site/routes";
 import { PAGES_COLLECTION } from "../content/content-collections";
-import { groupByDate, groupByFolder, libraryDate } from "./library-model";
+import { filenameDate, groupByDate, groupByFolder, libraryDate } from "./library-model";
 import { entryFieldOfKey } from "./library-source";
 import type { EntryFieldColumn } from "./library-source";
 import type { EntryFieldTexts } from "../content/entry-summaries";
@@ -48,6 +48,28 @@ export interface EntryFacts {
    * `cover`), from `content/entry-summaries.ts`'s `entryThumb`. "" or absent for none.
    */
   thumb?: string | undefined;
+}
+
+/**
+ * The fields a collection says the names an entry's summary goes by, in the order a card prefers
+ * them.
+ */
+const SUMMARY_FIELDS = ["description", "summary", "excerpt", "bio"] as const;
+
+/**
+ * What a card says under an entry's title: its description, summary, excerpt or bio, by the
+ * schema's own field name, as written. "" when the entry has none (or has not been read yet).
+ */
+export function entrySummary(entry: EntryFacts | undefined): string {
+  const fields = Object.entries(entry?.fields ?? {});
+  for (const name of SUMMARY_FIELDS) {
+    // Whatever its capitalisation: a CSV's header row is often `Description`.
+    const text = fields.find(([key]) => key.toLowerCase() === name)?.[1].trim() ?? "";
+    if (text !== "") {
+      return text;
+    }
+  }
+  return "";
 }
 
 /** The field a Board groups a collection by when it has no draft workflow, and its heading. */
@@ -283,7 +305,7 @@ export function libraryRow(
     })),
     checked: false,
     coverState: image || thumb !== "" ? "image" : "none",
-    meta: file.type,
+    meta: entrySummary(entry) || file.type,
     name: entry?.title ?? file.name,
     path: file.path,
     rowIndex: 0,
@@ -324,16 +346,22 @@ export interface CalendarView {
  * parked on today, because a calendar that invents dates is worse than one that admits it cannot
  * place a file.
  *
+ * A collection that DECLARES a date field never falls back to the mtime: that is the day of the
+ * last save, and placing a post on it asserts a publication date it does not have. Its undated
+ * entries are listed under "No date", naming the field they lack.
+ *
  * @param factsOf What each entry says about itself; its `date` wins over the file's.
+ * @param dateTitle The heading of the collection's declared date field, or null when it has none.
  * @returns The day sections, and the sentence naming the older days it did not draw.
  */
 export function calendarView(
   files: readonly LibraryFile[],
   factsOf: EntryFactsOf = NO_FACTS,
+  dateTitle: string | null = null,
 ): CalendarView {
   const { days, undated } = groupByDate(files, (file) => {
     const own = factsOf(file)?.date;
-    return own || libraryDate(file);
+    return own || (dateTitle === null ? libraryDate(file) : filenameDate(file));
   });
   const shown = days.slice(0, CALENDAR_DAY_LIMIT);
   const hiddenDays = days.length - shown.length;
@@ -353,7 +381,10 @@ export function calendarView(
       /* Not a date, and it must never collide with one: the section's identity is what keeps its
          node across a repaint, and a day is always `YYYY-MM-DD`, so a leading underscore pair cannot be one. */
       id: "__undated",
-      note: `${undated.length} file${undated.length === 1 ? "" : "s"} with no dated name and no modification time.`,
+      note:
+        dateTitle === null
+          ? `${undated.length} file${undated.length === 1 ? "" : "s"} with no dated name and no modification time.`
+          : `${undated.length} ${undated.length === 1 ? "entry" : "entries"} with no ${dateTitle} and no dated name.`,
       noteState: "shown",
       title: "No date",
       undated: "true",
@@ -434,13 +465,17 @@ function groupByField(
  *
  * @param factsOf What each entry says about itself.
  * @param field The field to group by when the entries have no status.
+ * @param chosen Whether `field` was chosen in the collection's saved view, which then outranks the
+ *   status: a reader who grouped by Tag asked for tags, not for the draft workflow.
  */
 export function boardView(
   files: readonly LibraryFile[],
   factsOf: EntryFactsOf = NO_FACTS,
   field: BoardField | null = null,
+  chosen = false,
 ): LibraryGroup[] {
-  const byStatus = files.some((file) => (factsOf(file)?.status ?? "") !== "");
+  const byStatus =
+    !(chosen && field !== null) && files.some((file) => (factsOf(file)?.status ?? "") !== "");
   const groups = byStatus
     ? groupByStatus(files, factsOf)
     : field

@@ -124,6 +124,7 @@ const {
   shownCollection,
 } = await import("../src/browse/library-pane");
 const { invalidatePreviews } = await import("../src/browse/library-preview");
+const { loadGridLayout, saveGridLayout } = await import("../src/grid/grid-layout");
 const { invalidateCollectionPages } = await import("../src/content/collection-pages");
 const { templateDisplayName } = await import("../src/content/content-collections");
 const { invalidateEntrySummaries } = await import("../src/content/entry-summaries");
@@ -361,6 +362,8 @@ beforeEach(() => {
   resetNotifications();
   resetActivities();
   detachLibraryPane("primary");
+  // A collection's view is stored with its grid's (`grid-layout.ts`), which outlives a test.
+  localStorage.clear();
   resetContentView();
   invalidateCollectionPages();
   invalidateEntrySummaries();
@@ -1229,8 +1232,11 @@ describe("collections", () => {
     const shown = text();
     expect(shown).toContain("2026-06-03");
     expect(shown).toContain("2026-05-20");
-    // A record with no date of its own falls back to its file's, as an entry file does.
-    expect(shown).toContain("2026-10-06");
+    // A record with no date is listed as undated, naming the field: the file's mtime is its last
+    // Save, and a collection that declares a date never dates an entry by it.
+    expect(shown).not.toContain("2026-10-06");
+    expect(shown).toContain("No date");
+    expect(shown).toContain("1 entry with no Date and no dated name.");
     expect(shown.indexOf("Kitchen")).toBeLessThan(shown.indexOf("Patio"));
   });
 
@@ -2137,5 +2143,132 @@ describe("the per-file context menu", () => {
     await flush();
     await flush();
     expect(librarySource().scanned()).toBe(true);
+  });
+});
+
+// ─── The view is the collection's saved view ─────────────────────────────────
+
+describe("a collection's view is its grid's saved record", () => {
+  /** A CSV collection with a summary, a kind, a list of tags and a declared date. */
+  function projectsSetup() {
+    const csv = "content/projects.csv";
+    installMockPlatform(
+      {
+        listDirectory: (path: string) =>
+          path === "content"
+            ? Promise.resolve([
+                { modified: "2026-10-06T12:00:00Z", name: "projects.csv", path: csv, type: "file" },
+              ])
+            : Promise.resolve([]),
+      },
+      {
+        [csv]:
+          "Title,Description,Kind,Tags,Date\n" +
+          'Kitchen,A bright room,Indoor,"Stone, Oak",6/3/2026\n' +
+          "Patio,,Outdoor,Stone,\n",
+      },
+    );
+    resetStudioState({
+      projectConfig: {
+        content: {
+          projects: {
+            format: "Csv",
+            schema: {
+              properties: {
+                Date: { format: "date", type: "string" },
+                Description: { type: "string" },
+                Kind: { enum: ["Indoor", "Outdoor"], type: "string" },
+                Tags: { items: { type: "string" }, type: "array" },
+                Title: { type: "string" },
+              },
+            },
+            source: "./content/projects.csv",
+          },
+        },
+      },
+      projectDirs: ["content"],
+      projectRoot: "",
+    });
+    invalidateLibrary();
+    setContentCollection("projects");
+  }
+
+  const columnTitles = () =>
+    parts("column").map(
+      (column) => column.querySelector('[part="column-title"] span')?.textContent,
+    );
+
+  test("the layout and the search are written to the grid's record, and read back", () => {
+    setLibraryLayout("calendar", "posts");
+    setLibrarySearch("slow", "posts");
+    expect(loadGridLayout("grid://collection/posts")).toEqual({
+      filter: "slow",
+      layout: "calendar",
+      widths: {},
+    });
+    setLibraryLayout("board", "pages");
+    expect(loadGridLayout("grid://pages")?.layout).toBe("board");
+    // A new session reads them back.
+    resetContentView();
+    expect(collectionView("posts").layout).toBe("calendar");
+    expect(collectionView("posts").query).toBe("slow");
+    expect(collectionView("pages").layout).toBe("board");
+  });
+
+  test("a stored layout this version does not draw reads as the default", () => {
+    saveGridLayout("grid://collection/posts", { layout: "gallery" });
+    resetContentView();
+    expect(collectionView("posts").layout).toBe("table");
+  });
+
+  test("a view applied or reset in the grid reaches the home on screen", async () => {
+    await mount();
+    setContentCollection("posts");
+    await flush();
+    saveGridLayout("grid://collection/posts", { filter: "hello", layout: "table" });
+    contentView.revision += 1;
+    await flush();
+    expect(collectionView("posts").layout).toBe("table");
+    expect(collectionView("posts").query).toBe("hello");
+    expect(parts("table-row").length + parts("cell").length).toBeGreaterThan(0);
+    // A record with neither facet (a reset) leaves the view as the reader has it.
+    localStorage.clear();
+    contentView.revision += 1;
+    await flush();
+    expect(collectionView("posts").query).toBe("hello");
+  });
+
+  test("a card says the entry's summary under its title", async () => {
+    projectsSetup();
+    setLibraryLayout("cards", "projects");
+    await mount();
+    const metas = parts("card-meta").map((meta) => meta.textContent);
+    expect(metas).toContain("A bright room");
+  });
+
+  test("the Board groups by the field the saved view groups by, else by the schema's own", async () => {
+    projectsSetup();
+    setLibraryLayout("board", "projects");
+    await mount();
+    expect(columnTitles()).toEqual(["Indoor", "Outdoor"]);
+    saveGridLayout("grid://collection/projects", { groupBy: "Tags" });
+    contentView.revision += 1;
+    await flush();
+    expect(columnTitles()).toEqual(["Oak", "Stone"]);
+    // A field that is not a listed field of the collection chooses nothing.
+    saveGridLayout("grid://collection/projects", { groupBy: "Nope" });
+    contentView.revision += 1;
+    await flush();
+    expect(columnTitles()).toEqual(["Indoor", "Outdoor"]);
+  });
+
+  test("a Calendar names the date field a record is missing, and never uses the mtime", async () => {
+    projectsSetup();
+    setLibraryLayout("calendar", "projects");
+    await mount();
+    const shown = text();
+    expect(shown).toContain("2026-06-03");
+    expect(shown).toContain("1 entry with no Date and no dated name.");
+    expect(shown).not.toContain("2026-10-06");
   });
 });
