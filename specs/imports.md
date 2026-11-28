@@ -160,26 +160,31 @@ Body: `{ "name": "<package-name>" }`. Runs `bun add <name>`.
 
 Body: `{ "name": "<package-name>" }`. Runs `bun remove <name>`.
 
-## 5. Studio Imports Panel
+## 5. Studio Packages Panel
 
-> **Status: Partial.** There is no "Imports" tab with three sections. The Packages panel (`registerPackagesPanel` in `packages/studio/src/panels/imports-panel.ts`, markup `packages/studio/src/surfaces/panel-imports.json`) shows the imported modules, dependency add and remove and a cherry-pick checkbox per package element over `project.json`, and the document's `$ref` imports, a component picker and the same checkboxes over any other document. The checkboxes need the `source: "npm"` entries §2 describes, so they appear only under the dev server. Component cards with live preview and drag-drop are the Insert panel's (`registerInsertPanel` in `packages/studio/src/panels/elements-panel.ts`), as studio.md §5.1 and §5.3 describe.
+The Packages panel (`packages`, in the Activity Bar's Document group, studio.md §5.1) manages what the project and the open document import. It follows the focused document and has two moods; with no document open it says it needs one.
 
-The left sidebar "Imports" tab provides three sections:
+When the focused document is `project.json`, it manages the project:
 
-1. **Imported Modules** - Name-to-path mappings from `project.json` `imports`. Add/remove with write-back.
-2. **Components** - JX custom elements (`source: "jx"`) with live preview and drag-drop.
-3. **Packages** - npm web components (`source: "npm"`) grouped by package, with drag-drop of individual tags and package add/remove.
+1. **Imported Modules**: the name-to-path mappings in `project.json` `imports`, each removable, with a name and path form that adds one. Written back to `project.json`.
+2. **One section per installed package** whose components §2 discovers, headed by the package name and a control that uninstalls the package (§4.5) after a confirmation and removes the package's entries from the project's `$elements`. Beneath it, one checkbox per element, ticked when the project's `$elements` imports that element.
+3. **Add Dependency**: a package-name field that installs the package (§4.4) and rediscovers components, so a package that ships a manifest gains its section.
 
-### 5.1 Auto-Import on Drag-Drop
+For any other document, it manages that document's own `$elements`:
 
-> **Status: Partial.** A dropped hyphenated tag gains its `$elements` entry through the one service studio.md §9.1.3 names (`enableElement` in `packages/studio/src/files/elements.ts`, called from `packages/studio/src/panels/dnd.ts`), deduplicated by resolved `$ref`. It differs from this section in two ways: the drag source is the Insert panel's component cards, and an npm component is written as its cherry-picked `package/modulePath` specifier (`npmSpecifier`) rather than the bare package name.
+1. **Components**: the document's `{ "$ref" }` entries, each removable, and a picker offering the project components the document does not already import. A pick adds the component's `{ "$ref" }`, relative to the document.
+2. **The same package sections**, without the uninstall control: a checkbox imports an element into this document, or removes it.
 
-When a component is dragged from the imports panel onto the canvas:
+A checkbox writes an element's cherry-picked `package/modulePath` specifier rather than the bare package name, and every write goes through the one service studio.md §9.1.3 specifies, so the checkboxes, the picker and §5.1 agree on what is already imported. The project's list is written through the project configuration and is not undoable; a document's is an undoable edit. Component cards, with their live previews, are the Insert panel's (studio.md §5.3 and §5.4); this panel draws none.
 
-- **JX component**: a `{ $ref: "./relative/path.json" }` entry is added to the page's `$elements`
-- **npm component**: the package name string is added to the page's `$elements`
+### 5.1 Auto-Import on Insert
 
-Duplicates are not added if the component is already imported.
+Placing a component from the Insert panel (studio.md §5.3 and §5.4), by dropping its card on the canvas or the Outline or by clicking it, also imports the component into the open document's `$elements` unless that list already imports it:
+
+- **JX component**: a `{ "$ref" }` relative to the document is added.
+- **npm component**: its cherry-picked `package/modulePath` specifier is added, or the package name when the component has no module path.
+
+"Already imported" is studio.md §9.1.3's comparison over the document's own list, so a whole-package entry satisfies an element's specifier; an entry in `project.json`'s `$elements` does not count, and the document records what it places. The element and its import are one edit, undone together. A tag the component registry does not name is placed without an import.
 
 ## 6. Content Collection `$elements`
 

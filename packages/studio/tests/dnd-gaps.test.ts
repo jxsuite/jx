@@ -9,6 +9,7 @@
 import { flush, resetWorkspaceWithTab } from "./harness";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { isNodeObject } from "@jxsuite/schema/guards";
+import { undo } from "../src/tabs/transact";
 import type { JxMutableNode, JxPath } from "@jxsuite/schema/types";
 import type { ComponentEntry } from "../src/files/components";
 
@@ -807,6 +808,54 @@ describe("applyDropInstruction — uncovered branches", () => {
     expect(tab.doc.document.$elements).toEqual(["@acme/ui/button.js"]);
     dnd.applyDropInstruction(activeTab.value, { type: "make-child" }, src, ["children", 0]);
     expect(tab.doc.document.$elements).toEqual(["@acme/ui/button.js"]);
+  });
+
+  test("a component drop and its import are one undo step", () => {
+    const tab = resetWorkspaceWithTab(makeDoc(), { documentPath: "pages/index.json" });
+    componentRegistry.push({ path: "components/card.json", tagName: "my-card" });
+    const before = JSON.stringify(tab.doc.document);
+    dnd.applyDropInstruction(
+      activeTab.value,
+      { type: "make-child" },
+      { fragment: { tagName: "my-card" }, type: "block" },
+      ["children", 0],
+    );
+    expect(tab.doc.document.$elements).toEqual([{ $ref: "../components/card.json" }]);
+    undo(tab);
+    expect(JSON.stringify(tab.doc.document)).toBe(before);
+    expect(tab.doc.document.$elements).toBeUndefined();
+  });
+
+  test("a drop onto a page whose whole-package entry imports the component writes nothing", () => {
+    const doc = makeDoc();
+    doc.$elements = ["@acme/ui"];
+    const tab = resetWorkspaceWithTab(doc);
+    componentRegistry.push({
+      modulePath: "button.js",
+      package: "@acme/ui",
+      source: "npm",
+      tagName: "x-button",
+    });
+    dnd.applyDropInstruction(
+      activeTab.value,
+      { type: "make-child" },
+      { fragment: { tagName: "x-button" }, type: "block" },
+      ["children", 0],
+    );
+    expect(tab.doc.document.$elements).toEqual(["@acme/ui"]);
+  });
+
+  test("an unknown instruction places and imports no component", () => {
+    const tab = resetWorkspaceWithTab(makeDoc());
+    componentRegistry.push({ path: "components/card.json", tagName: "my-card" });
+    const before = JSON.stringify(tab.doc.document);
+    dnd.applyDropInstruction(
+      activeTab.value,
+      { type: "mystery" },
+      { fragment: { tagName: "my-card" }, type: "block" },
+      ["children", 2],
+    );
+    expect(JSON.stringify(tab.doc.document)).toBe(before);
   });
 
   test("npm component without modulePath imports the bare package", () => {
