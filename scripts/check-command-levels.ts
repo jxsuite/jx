@@ -4,7 +4,7 @@
 // Every Studio command declares a containment level — what it acts on — and a set of `menus`
 // Placements — where it renders. Each placement admits a fixed set of levels: `blockbar` is a
 // Selection surface and nothing else; `commandbar/primary` takes application and document verbs
-// Only; the status bar is three separate single-level placements rather than one "mixed" region.
+// Only; the rail is two single-level groups rather than one "mixed" region.
 // Mixed regions are mixed IN THE TABLE, so there are no prose exemptions to argue about in review.
 //
 // This is the check that stops the rail, the toolbar and the context menus re-accreting: without

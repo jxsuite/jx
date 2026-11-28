@@ -32,7 +32,7 @@ Verified against the tree (paths under `packages/studio/src/`):
 - **Docs.** `docs/studio/design/layers.md` ("Rearrange the page") already describes the hover rule, the greyed moves and the More actions menu. Its `spec:` names only `studio.md#6.7`.
 - Drift noticed in passing: the `OUTLINE_ROW_MAX_ITEMS` doc comment ends "The four moves are on none of those" (the block action bar, the row's context menu, ⌘D / Delete), but Move Up and Move Down are on the block action bar. Implementation step 3 corrects it.
 
-Related: `plan:studio-ui-guidelines/unrendered-placements` retires `context/layer` and makes the outline's right-click the element menu; the text below says "the element menu", which is true before and after it lands.
+Related: `context/layer` is retired and the outline's right-click is the element menu (`studio-ui-guidelines.md` §12.1); the text below says "the element menu".
 
 ## Outcome
 

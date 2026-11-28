@@ -297,15 +297,16 @@ describe("the context bar in a lens pane", () => {
 describe("the preset menu's rows", () => {
   test("every row is a COMMAND with its arguments — there is no `pane.showDerivePresets`", () => {
     lensGrid();
-    const rows = paneContext.presetRows(PRIMARY_PANE);
+    const rows = paneContext.paneMenuRows(PRIMARY_PANE);
     expect(rows.map((row) => row.command)).toEqual([
       "pane.derive",
       "pane.derive",
       "pane.derive",
       "pane.derive",
       "pane.derive", // "Same page at Base" — one row per declared breakpoint
-      "pane.pin",
       "pane.unsplit",
+      "pane.pin",
+      "pane.splitRight",
     ]);
     expect(rows[0]).toMatchObject({ args: { preset: "code" }, label: "Code" });
     expect(rows[1]).toMatchObject({ args: { preset: "layout" } });
@@ -317,17 +318,78 @@ describe("the preset menu's rows", () => {
     expect(base.args).toEqual({ preset: "breakpoint" });
   });
 
+  test("the first exit row carries a divider and no derive row does", () => {
+    lensGrid();
+    const rows = paneContext.paneMenuRows(PRIMARY_PANE);
+    const exits = rows.filter((row) => row.command !== "pane.derive");
+    expect(
+      rows.filter((row) => row.command === "pane.derive").some((row) => row.dividerAbove),
+    ).toBe(false);
+    expect(exits.map((row) => row.dividerAbove)).toEqual([true, false, false]);
+  });
+
+  test("Split Right is offered in the primary pane only, with its chord", () => {
+    twoPaneGrid();
+    const registry = createCommandRegistry({
+      getContext: () => makeContext({ document: { open: true } }),
+      mac: true,
+    });
+    registry.registerAll([
+      ...paneCommands({ openFile: () => {}, openFileInPane: () => {} }),
+      ...derivationCommands(noopDerivationDeps()),
+    ]);
+    setActiveRegistry(registry);
+    const split = (paneId: string) =>
+      paneContext.paneMenuRows(paneId).filter((row) => row.command === "pane.splitRight");
+    expect(split(PRIMARY_PANE)).toMatchObject([{ chord: "⌘\\", disabled: null }]);
+    expect(split(SECONDARY_PANE)).toEqual([]);
+    lensGrid();
+    expect(split(SECONDARY_PANE)).toEqual([]);
+  });
+
+  test("Split Right says why when the primary pane holds no document", () => {
+    resetWorkspaceWithTab({ tagName: "div" }, { documentPath: "a.json", id: "a.json" });
+    workspace.tabs.clear();
+    const pane = paneById(PRIMARY_PANE)!;
+    pane.activeTabId = null;
+    const split = paneContext
+      .paneMenuRows(PRIMARY_PANE)
+      .find((row) => row.command === "pane.splitRight");
+    expect(split?.disabled).toBe("an open document");
+  });
+
+  test("with no registry the menu has no rows", () => {
+    twoPaneGrid();
+    setActiveRegistry(null);
+    expect(paneContext.paneMenuRows(PRIMARY_PANE)).toEqual([]);
+  });
+
+  test("a context/pane record with no paneRows draws nothing", () => {
+    twoPaneGrid();
+    activeRegistry()!.register({
+      id: "pane.fixture",
+      title: "Fixture",
+      category: "View",
+      level: "document",
+      menus: ["context/pane"],
+      run: () => {},
+    });
+    expect(paneContext.paneMenuRows(PRIMARY_PANE).map((row) => row.command)).not.toContain(
+      "pane.fixture",
+    );
+  });
+
   test("a row that cannot run carries the sentence saying why, not a hidden row", () => {
     const page = lensGrid();
     page.session.ui.canvasMode = "source";
-    const code = paneContext.presetRows(PRIMARY_PANE).find((row) => row.label === "Code")!;
+    const code = paneContext.paneMenuRows(PRIMARY_PANE).find((row) => row.label === "Code")!;
     expect(code.disabled).toBe("a source pane that is not already showing Code");
     // …and Pin is refused for a lens with the sentence §18.4 is wrong about.
-    const pin = paneContext.presetRows(PRIMARY_PANE).find((row) => row.command === "pane.pin")!;
+    const pin = paneContext.paneMenuRows(PRIMARY_PANE).find((row) => row.command === "pane.pin")!;
     expect(pin.disabled).toContain("project the document already open beside them");
   });
 
-  /* FINDING 5. `presetRows(paneId)` asked `registry.disabledReason("pane.derive")`, and a registry
+  /* FINDING 5. `paneMenuRows(paneId)` asked `registry.disabledReason("pane.derive")`, and a registry
      resolves its context from the FOCUS — so the same pane's rows changed answer depending on where
      the author had last clicked. The audit's probe:
 
@@ -342,7 +404,7 @@ describe("the preset menu's rows", () => {
     lensGrid();
     const reasonsFor = (paneId: string) =>
       paneContext
-        .presetRows(paneId)
+        .paneMenuRows(paneId)
         .filter((row) => row.command === "pane.derive")
         .map((row) => row.disabled);
 
@@ -373,7 +435,7 @@ describe("the preset menu's rows", () => {
   test("a derived pane is offered no breakpoint rows at all", () => {
     const page = lensGrid();
     page.doc.document.$media = { "--": "400px", tablet: "(min-width: 768px)" };
-    const labels = (paneId: string) => paneContext.presetRows(paneId).map((row) => row.label);
+    const labels = (paneId: string) => paneContext.paneMenuRows(paneId).map((row) => row.label);
 
     // The pane that owns the document gets one row per declared size, plus base.
     expect(labels(PRIMARY_PANE).filter((l) => l.startsWith("Same page at"))).toEqual([
@@ -396,7 +458,7 @@ describe("the preset menu's rows", () => {
     const page = twoPaneGrid();
     page.capabilities.modes = ["stylebook", "source"];
     const breakpoints = paneContext
-      .presetRows(PRIMARY_PANE)
+      .paneMenuRows(PRIMARY_PANE)
       .filter((row) => row.args["preset"] === "breakpoint");
 
     expect(breakpoints.length).toBeGreaterThan(0);
@@ -408,7 +470,7 @@ describe("the preset menu's rows", () => {
     page.capabilities.modes = ["edit", "design", "source"];
     expect(
       paneContext
-        .presetRows(PRIMARY_PANE)
+        .paneMenuRows(PRIMARY_PANE)
         .filter((row) => row.args["preset"] === "breakpoint")
         .every((row) => row.disabled === null),
     ).toBe(true);
@@ -422,7 +484,7 @@ describe("the preset menu's rows", () => {
   test("a locale row per declared locale, labelled in that language, carrying its tag", () => {
     twoPaneGrid();
     const localeRows = () =>
-      paneContext.presetRows(PRIMARY_PANE).filter((row) => row.args["preset"] === "locale");
+      paneContext.paneMenuRows(PRIMARY_PANE).filter((row) => row.args["preset"] === "locale");
 
     // A project with no `i18n` block: the menu is the menu it has always been.
     expect(localeRows()).toEqual([]);
@@ -455,7 +517,7 @@ describe("the preset menu's rows", () => {
     const page = twoPaneGrid();
     resetStudioState({ projectConfig: { i18n: { defaultLocale: "en", locales: ["en"] } } });
     const localeRows = () =>
-      paneContext.presetRows(PRIMARY_PANE).filter((row) => row.args["preset"] === "locale");
+      paneContext.paneMenuRows(PRIMARY_PANE).filter((row) => row.args["preset"] === "locale");
 
     expect(localeRows()).toHaveLength(1);
     expect(localeRows()[0]?.disabled).toBe(
@@ -481,7 +543,7 @@ describe("the preset menu's rows", () => {
     resetStudioState({ projectConfig: { i18n: { defaultLocale: "en", locales: ["en", "fr"] } } });
     const localeLabels = (paneId: string) =>
       paneContext
-        .presetRows(paneId)
+        .paneMenuRows(paneId)
         .map((row) => row.label)
         .filter((label) => label.startsWith("Same page in"));
 
@@ -500,7 +562,7 @@ describe("the preset menu's rows", () => {
       { documentPath: "pages/index.json", id: "pages/index.json" },
     );
     const unsplit = () =>
-      paneContext.presetRows(PRIMARY_PANE).find((row) => row.command === "pane.unsplit")!;
+      paneContext.paneMenuRows(PRIMARY_PANE).find((row) => row.command === "pane.unsplit")!;
     expect(workspace.panes).toHaveLength(1);
     expect(unsplit().disabled).toBe("a second pane");
 
@@ -511,7 +573,8 @@ describe("the preset menu's rows", () => {
 
   test("Layout is refused up front on a page that declares none, with the sentence saying so", () => {
     const page = lensGrid();
-    const layoutRow = () => paneContext.presetRows(PRIMARY_PANE).find((r) => r.label === "Layout")!;
+    const layoutRow = () =>
+      paneContext.paneMenuRows(PRIMARY_PANE).find((r) => r.label === "Layout")!;
     expect(layoutRow().disabled).toBe("a page with a layout — this one declares none");
     page.doc.document.$layout = "layouts/base.json";
     expect(layoutRow().disabled).toBeNull();
@@ -665,7 +728,32 @@ describe("the preset menu, opened", () => {
     });
     expect(derivationOfPane(SECONDARY_PANE)).toBeNull();
     // …and the row said so before it ran, which is the half `PresetRow` could not express.
-    expect(paneContext.presetRows(SECONDARY_PANE).every((row) => row.pane === SECONDARY_PANE)).toBe(
+    expect(
+      paneContext.paneMenuRows(SECONDARY_PANE).every((row) => row.pane === SECONDARY_PANE),
+    ).toBe(true);
+  });
+
+  test("a row's refusal is filed under Pane", async () => {
+    twoPaneGrid();
+    activeRegistry()!.register({
+      id: "pane.fixture",
+      title: "Fixture Row",
+      category: "View",
+      level: "document",
+      menus: ["context/pane"],
+      paneRows: () => [{ disabled: null }],
+      run: () => {
+        throw new RangeError("fixture refused");
+      },
+    });
+    paneContext.mount(primaryHost, makeCtx());
+    await flush(8);
+    chromePart(primaryHost, "preset")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await flush(8);
+    selectRow(rowNamed("Fixture Row"));
+    await flush(8);
+    const { problems } = await import("../src/services/notify");
+    expect(problems.some((p) => p.source === "Pane" && p.message.includes("fixture refused"))).toBe(
       true,
     );
   });

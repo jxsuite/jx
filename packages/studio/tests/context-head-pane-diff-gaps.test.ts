@@ -62,7 +62,7 @@ const {
 const paneContext = await import("../src/panels/pane-context");
 const paneGrid = await import("../src/panels/pane-grid");
 const { PANE_SELECTOR } = await import("../src/surfaces/pane-grid");
-const { setActiveRegistry } = await import("../src/commands/active-registry");
+const { activeRegistry, setActiveRegistry } = await import("../src/commands/active-registry");
 const { createCommandRegistry } = await import("../src/commands/registry");
 const { emptyContext, makeContext } = await import("../src/commands/context");
 const { componentRegistry } = await import("../src/files/components");
@@ -525,8 +525,13 @@ describe("the preset menu", () => {
     expect(opened.length).toBeGreaterThan(0);
     /* Each row's identity begins with the id it runs; studio-ui-guidelines.md §12.5 forbids a
        second list beside them. */
+    const declared = new Set(
+      activeRegistry()!
+        .declaredIn("context/pane")
+        .map((command) => command.id),
+    );
     for (const row of opened) {
-      expect(row.dataset["commandId"]).toMatch(/^pane\.(derive|pin|unsplit)/);
+      expect(declared.has(row.dataset["commandId"]!.split(":")[0]!)).toBe(true);
     }
     expect(opened.map((row) => row.dataset["commandId"])).toContain("pane.unsplit");
   });

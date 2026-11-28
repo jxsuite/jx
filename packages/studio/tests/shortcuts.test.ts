@@ -971,9 +971,9 @@ describe("the old dispatch — twelve modifier chords", () => {
     expect(setPan).not.toHaveBeenCalled();
   });
 
-  test("the zoom verbs declare the status bar's zoom field as a placement", () => {
+  test("the zoom verbs declare the palette alone: the status bar's zoom field is not a placement", () => {
     for (const id of ["canvas.zoomIn", "canvas.zoomOut", "canvas.zoomReset"]) {
-      expect(registry.get(id)?.menus, id).toEqual(["statusbar/zoom", "palette"]);
+      expect(registry.get(id)?.menus, id).toEqual(["palette"]);
     }
   });
 

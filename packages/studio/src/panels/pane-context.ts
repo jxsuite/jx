@@ -53,14 +53,6 @@ import {
   derivationOfPane,
   tabOfPane,
 } from "../canvas/canvas-surface";
-import {
-  DERIVE_PRESETS,
-  PRESET_LABELS,
-  declaredMedia,
-  deriveRefusal,
-  pinRefusal,
-  presetRefusal,
-} from "../workspace/pane-derive";
 import { openMenu } from "../surfaces/menu";
 import { emptyPaneContextView, mountPaneContextSurface } from "../surfaces/pane-context";
 import { PANE_SELECTOR } from "../surfaces/pane-grid";
@@ -73,6 +65,7 @@ import { isPlainStateEntry } from "../canvas/state-values";
 import { editorKindOf, editorKindsOf, isFileTab, modeForEditorKind } from "../tabs/tab";
 import { collabState } from "../collab/collab-state";
 import { activeRegistry } from "../commands/active-registry";
+import { runActiveReported } from "../commands/run-reported";
 import {
   getEffectiveLayoutPath,
   getEffectiveLocales,
@@ -460,7 +453,7 @@ function openPresetMenu(paneId: string, anchor: HTMLElement): void {
   if (!registry) {
     return;
   }
-  const rows = presetRows(paneId);
+  const rows = paneMenuRows(paneId);
   _presetMenu = openMenu({
     label: "Show beside this pane",
     opener: anchor,
@@ -489,24 +482,27 @@ function openPresetMenu(paneId: string, anchor: HTMLElement): void {
  * Keeping both left the projection's own flag with nothing able to tell right from wrong about it —
  * `check-lens-mutants.ts` said so, by surviving.
  */
-function menuRow(row: PresetRow): MenuRowProjection {
+function menuRow(row: PaneMenuRow): MenuRowProjection {
   const projection: MenuRowProjection = {
     destructive: false,
     disabled: row.disabled !== null,
-    dividerAbove: false,
+    dividerAbove: row.dividerAbove,
     id: rowId(row),
     run: () => {
       /* THE PANE THE MENU IS ABOUT, before the verb that resolves the focus runs.
-         See {@link PresetRow.pane}: all three of these commands take the focused pane as their
+         See {@link PaneMenuRow.pane}: all three of these commands take the focused pane as their
          subject, and a pointer gesture on this pane has already focused it — but a keyboard
          activation has not, because `panels/pane-grid.ts` focuses on pointerdown. Without this line
          the secondary pane's menu derived from the primary and its Unsplit closed the wrong pane,
          by keyboard only. */
       focusPane(row.pane);
-      void activeRegistry()?.run(row.command, row.args);
+      void runActiveReported(row.command, row.args, "Pane");
     },
     title: row.label,
   };
+  if (row.chord !== undefined) {
+    projection.chord = row.chord;
+  }
   if (row.disabled !== null) {
     projection.requires = row.disabled;
   }
@@ -518,7 +514,7 @@ function menuRow(row: PresetRow): MenuRowProjection {
  * projection, once per declared breakpoint and once per declared locale, and a keyed `$map` cannot
  * reconcile three rows that all call themselves `pane.derive`.
  */
-function rowId(row: PresetRow): string {
+function rowId(row: PaneMenuRow): string {
   const parts = [row.command];
   for (const key of ["preset", "media", "locale"] as const) {
     const value = row.args[key];
@@ -529,8 +525,12 @@ function rowId(row: PresetRow): string {
   return parts.join(":");
 }
 
-/** One row of the preset menu: a command, its arguments, and why it cannot run when it cannot. */
-export interface PresetRow {
+/** One row of the pane menu: a command, its arguments, and why it cannot run when it cannot. */
+export interface PaneMenuRow {
+  /** The formatted chord of the record, when it has one. */
+  chord?: string;
+  /** True when the row follows an emitted row of another menu group. */
+  dividerAbove: boolean;
   label: string;
   command: string;
   args: CommandArgValues;
@@ -557,94 +557,41 @@ export interface PresetRow {
 }
 
 /**
- * The rows, built from the registry and from {@link presetRefusal} — one per projection, one per
- * declared breakpoint, then the two exits.
+ * The menu's rows: every record declaring `context/pane` (`registry.declaredIn`) asked for its rows
+ * for THIS pane (`paneRows`), in menu order. The menu decides nothing: each answer is the record's
+ * own precondition asked of the named pane, never of the focus (`studio-ui-guidelines.md` §12.1),
+ * so the same pane's rows read the same wherever the keyboard is.
  *
  * Exported because it is the whole content of the menu and it is a pure function of the pane: the
  * widget is untestable in a DOM with no layout, and this is not.
  *
  * @param {string} paneId
- * @returns {PresetRow[]}
+ * @returns {PaneMenuRow[]}
  */
-export function presetRows(paneId: string): PresetRow[] {
+export function paneMenuRows(paneId: string): PaneMenuRow[] {
   const registry = activeRegistry();
-  const tab = tabOfPane(paneId);
-  const derived = derivationOfPane(paneId);
-  /* {@link deriveRefusal}, not `registry.disabledReason("pane.derive")`.
-     The registry resolves its context from the FOCUS, so a menu built for a pane it was handed by
-     name got the answer for whichever pane the keyboard happened to be in: the same pane's rows
-     read "enabled" or "an open document in a pane that is not itself derived" depending on where
-     the author had last clicked. `scripts/check-pane-singletons.ts` rule 4 could not see it — the
-     focus read was a method call on a registry value, dispatched by a string id into a closure in
-     another module. It counts `disabledReason` and `isEnabled` themselves as focus reads now,
-     which names the shape without pretending to follow the dispatch. */
-  const deriveReason = deriveRefusal(paneId);
-  const rows: PresetRow[] = [];
-  for (const preset of DERIVE_PRESETS) {
-    if (preset === "breakpoint" || preset === "locale") {
-      continue;
-    }
-    rows.push({
-      args: { preset },
-      command: "pane.derive",
-      disabled: deriveReason ?? presetRefusal(preset, paneId, null),
-      label: PRESET_LABELS[preset],
-      pane: paneId,
-    });
+  if (!registry) {
+    return [];
   }
-  // "Same page at ⟨breakpoint⟩" — one row per breakpoint the document declares, because the item IS
-  // The command and a submenu would be a second control between the author and it.
-  for (const media of tab && !derived ? declaredMedia(tab) : []) {
-    rows.push({
-      /* BASE omits `media` rather than passing `""`. `optionalStringArg` refuses an empty string
-         by design — "present but blank" is the shape that hides a missing value — so the base row
-         has to say nothing rather than say nothing loudly. Caught by opening the menu in a real
-         browser: every row ran, and the base one threw `expected a non-empty string, got ""`. */
-      args: media === null ? { preset: "breakpoint" } : { media, preset: "breakpoint" },
-      command: "pane.derive",
-      disabled: deriveReason ?? presetRefusal("breakpoint", paneId, media),
-      label: `${PRESET_LABELS.breakpoint} ${media ? mediaDisplayName(media) : "Base"}`,
-      pane: paneId,
-    });
-  }
-  /* "Same page in ⟨language⟩" — one row per locale the PROJECT declares, in the same shape as the
-     breakpoint rows above and with one difference: there is no omit-the-argument row. A breakpoint
-     has a base size that is spelled by saying nothing; every locale is a real tag, including the
-     default one, whose file `translationPathFor` puts at the unprefixed path under
-     `prefix-except-default`. The label is the locale's own AUTONYM — "français", not "French" —
-     because that is what the person looking for their language scans a list for.
-     A project that declares no `i18n` block at all contributes no rows: `getEffectiveLocales()`
-     answers null, and the menu is the same menu it has always been. One that declares exactly one
-     locale gets its one row carrying {@link presetRefusal}'s sentence, which names Project
-     Settings › Locales — the author asked for languages, so the answer is where to add the second
-     one rather than silence. */
-  for (const locale of tab && !derived ? (getEffectiveLocales()?.locales ?? []) : []) {
-    rows.push({
-      args: { locale, preset: "locale" },
-      command: "pane.derive",
-      disabled: deriveReason ?? presetRefusal("locale", paneId, null, locale),
-      label: `${PRESET_LABELS.locale} ${localeLabel(locale)}`,
-      pane: paneId,
-    });
-  }
-  /* The two exits, and the reason only ONE of them takes a pane.
-     `pane.pin`'s subject is the grid's derived pane — the author reaches it from the palette while
-     the keyboard is in the page they are editing — and {@link pinRefusal} answers about a named
-     pane without reading the focus, so the menu can ask it about its own. `pane.unsplit`'s
-     enablement is `workspace.panes.length > 1`, a fact about the grid with no pane in it at all;
-     its `requires` is data on the record and the boolean is the same from anywhere. Its RUN is a
-     focus read, like `pane.derive`'s — which is what {@link PresetRow.pane} is for. */
-  const exits: [string, string | null][] = [
-    ["pane.pin", pinRefusal(paneId)],
-    [
-      "pane.unsplit",
-      workspace.panes.length > 1 ? null : (registry?.get("pane.unsplit")?.requires ?? null),
-    ],
-  ];
-  for (const [id, disabled] of exits) {
-    const command = registry?.get(id);
-    if (command) {
-      rows.push({ args: {}, command: id, disabled, label: command.title, pane: paneId });
+  const rows: PaneMenuRow[] = [];
+  let lastGroup: string | null = null;
+  for (const command of registry.declaredIn("context/pane")) {
+    const group = command.group ?? "";
+    const chord = registry.keymap.formatBinding(command.id);
+    for (const row of command.paneRows?.(paneId) ?? []) {
+      const entry: PaneMenuRow = {
+        args: row.args ?? {},
+        command: command.id,
+        disabled: row.disabled,
+        dividerAbove: lastGroup !== null && lastGroup !== group,
+        label: row.label ?? command.title,
+        pane: paneId,
+      };
+      if (chord !== undefined) {
+        entry.chord = chord;
+      }
+      rows.push(entry);
+      lastGroup = group;
     }
   }
   return rows;
