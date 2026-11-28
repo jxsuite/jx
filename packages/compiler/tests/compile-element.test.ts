@@ -1770,6 +1770,23 @@ describe("compileElement — declared handler parameters", () => {
     );
   });
 
+  test("an inline structured body is an async listener", async () => {
+    const result = await compileElement({
+      children: [
+        {
+          onclick: {
+            $prototype: "Function",
+            body: [{ operator: "+=", target: { $ref: "#/state/n" }, value: 1 }],
+          },
+          tagName: "i",
+        },
+      ],
+      state: { n: 0 },
+      tagName: "test-inline-structured",
+    });
+    expect(result.files[0]!.content).toContain("async (e) =>");
+  });
+
   test("leaves an inline handler that declares nothing on the plain rewrite", async () => {
     const result = await compileElement({
       children: [{ onclick: { $prototype: "Function", body: "state.text = 1" }, tagName: "i" }],

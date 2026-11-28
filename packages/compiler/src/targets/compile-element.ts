@@ -9,6 +9,7 @@ import { joinChildren, padChildren } from "../child-separator.ts";
 import { erasedDocument } from "../erased.ts";
 import { qualifyScripts } from "@jxsuite/schema/document-scripts";
 import {
+  LIFECYCLE_KEYS,
   classifyFunctionEntries,
   declaresParameters,
   handlerParamNames,
@@ -718,8 +719,11 @@ export function emitElementModule(
           `    ${refAccessor("this.state", escapeToken(key))} = ${emitStatementsFn(def, compiled)};`,
         );
       } else {
+        /* A lifecycle hook takes no event: the host the element passes second never reaches a verb. */
+        const lifecycle = LIFECYCLE_KEYS.has(key);
         lines.push(
-          `    ${refAccessor("this.state", escapeToken(key))} = (s, e) => {`,
+          `    ${refAccessor("this.state", escapeToken(key))} = ${lifecycle ? "async (s)" : "async (s, e)"} => {`,
+          ...(lifecycle ? ["      const e = null;"] : []),
           compiled,
           "    };",
         );
@@ -1978,7 +1982,7 @@ function handlerSource(val: JxDocumentValue | undefined, mapCtx: string): string
     return `(e) => { ${mapCtx}${compiled}; }`;
   }
   if (isFunctionDef(val)) {
-    return `(e) => { ${mapCtx}${inlineHandlerBody(val)} }`;
+    return `${hasStructuredBody(val) ? "async " : ""}(e) => { ${mapCtx}${inlineHandlerBody(val)} }`;
   }
   return null;
 }

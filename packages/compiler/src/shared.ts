@@ -212,14 +212,15 @@ export function hasCallableEntries(defs: Record<string, JxStateDefinition>): boo
 
 /**
  * The positional callable a structured body with `parameters` lowers to (spec.md §20.3): arguments
- * bind to `$args/` names, and the body runs without an event.
+ * bind to `$args/` names, and the body runs without an event. The callable is `async`: a `call` of
+ * it always suspends its caller (spec.md §20.2).
  */
 export function emitStatementsFn(
   def: { parameters?: readonly FormulaParameter[] | undefined },
   compiledStatements: string,
   eventParam = "e",
 ): string {
-  return `(..._a) => ${FORMULA_GUARD}(() => {\nconst _args = ${formulaArgsSource(def.parameters)};\nconst ${eventParam} = null;\n${compiledStatements}\n})`;
+  return `async (..._a) => ${FORMULA_GUARD}(async () => {\nconst _args = ${formulaArgsSource(def.parameters)};\nconst ${eventParam} = null;\n${compiledStatements}\n})`;
 }
 
 /**
@@ -1377,13 +1378,13 @@ export function buildInitialScope(
           // A non-empty `parameters` list makes a positional callable (spec.md §20.3). No dispatch
           // Target: the build has no DOM.
           const params: readonly FormulaParameter[] = def.parameters;
-          setOwnScopeValue(scope, key, (...argValues: JxScope[string][]) => {
-            void runStatements(body, scope, null, { args: bindFormulaArgs(params, argValues) });
-          });
+          setOwnScopeValue(scope, key, (...argValues: JxScope[string][]) =>
+            runStatements(body, scope, null, { args: bindFormulaArgs(params, argValues) }),
+          );
         } else {
-          setOwnScopeValue(scope, key, (s?: JxScope, event?: Event) => {
-            void runStatements(body, s ?? scope, event ?? null);
-          });
+          setOwnScopeValue(scope, key, (s?: JxScope, event?: Event) =>
+            runStatements(body, s ?? scope, event ?? null),
+          );
         }
       } else if (isString(def.body)) {
         const { body } = def;

@@ -158,6 +158,8 @@ interface HandlerDef {
   /** The parameters the body is built with: `state` first, then the event under some name. */
   args: string[];
   body?: string | undefined;
+  /** A structured body (spec §20.2): emitted as an `async` function so a `call` can suspend it. */
+  async?: boolean;
 }
 
 /**
@@ -289,7 +291,7 @@ export function compileClient(
           initBlocks.push(`state[${JSON.stringify(key)}] = ${emitStatementsFn(def, compiled)};`);
         } else {
           const compiled = compileStatements(body, { eventParam: "e", statePrefix: "state" });
-          onEntries.push([key, { args: ["state", "e"], body: compiled }]);
+          onEntries.push([key, { args: ["state", "e"], async: true, body: compiled }]);
         }
       } else if (def.$src) {
         if (roles.get(key) === "computed") {
@@ -397,7 +399,7 @@ export function compileClient(
     const target = `state[${JSON.stringify(key)}] =`;
     if (propRefKeys.has(key) && !initBlocks.some((block) => block.startsWith(target))) {
       initBlocks.push(
-        `${target} (state, e) => { const fn = (${def.args.join(", ")}) => { ${def.body ?? ""}\n}; return fn(state, e); };`,
+        `${target} (state, e) => { const fn = ${def.async ? "async " : ""}(${def.args.join(", ")}) => { ${def.body ?? ""}\n}; return fn(state, e); };`,
       );
     }
   }
@@ -565,6 +567,7 @@ function buildClientNode(
         Array.isArray(body)
           ? {
               args: ["state", "e"],
+              async: true,
               body: compileStatements(body, { eventParam: "e", statePrefix: "state" }),
             }
           : {
@@ -972,7 +975,7 @@ function emitLitMapTemplate(def: JxMutableNode | null | undefined, preformatted 
       attrs += ` @${eventName}=\${(e) => { state.$map = { item, index }; on.${key}(e); }}`;
     } else if (hasStructuredBody(val)) {
       const compiled = compileStatements(val.body, { eventParam: "e", statePrefix: "state" });
-      attrs += ` @${eventName}=\${(e) => { state.$map = { item, index }; ${compiled} }}`;
+      attrs += ` @${eventName}=\${async (e) => { state.$map = { item, index }; ${compiled} }}`;
     } else if (isFunctionDef(val)) {
       /*
        * SAFETY: hasStructuredBody above took every statement-array body, so `body` is source text
@@ -1349,7 +1352,7 @@ function emitClientModule(
       }
       // Every entry's list starts with `state`, and the event is the one argument after it.
       lines.push(
-        `  ${objectKey(key)}: (e) => { const fn = (${def.args.join(", ")}) => { ${def.body}\n}; fn(state, e); },`,
+        `  ${objectKey(key)}: (e) => { const fn = ${def.async ? "async " : ""}(${def.args.join(", ")}) => { ${def.body}\n}; fn(state, e); },`,
       );
     }
     lines.push("};");
