@@ -138,7 +138,7 @@ Docs (no page's `spec:` cites `studio-ui-guidelines.md#13.2`; these are the page
   - Replace the first bullet with "**It doesn't talk over your typing.** Some fields check a value as you type it and others once you commit it. Either way a screen reader reads the message at your next pause, not over the letters you are typing."
   - Delete the "A repeat is counted" bullet.
   - Add `packages/studio/src/ui/schema-form.ts` to `code:`.
-  - Leave the "New changes" tip to `plan:studio/panel-scheduler-text`, which owns `studio.md` §16.5.
+  - The "New changes" tip is already replaced by the draft tip.
 - `docs/extending/ui-kit.md`, the `jx-field` paragraph (line 344): after "leaves the sentence alone.", add "When a row carries both, `invalid` wins the label."
 - No change: `docs/studio/projects/create.md` (the name refusal is still "directly under that field"), `docs/studio/projects/settings.md`, `docs/studio/design/breakpoints.md`, `docs/studio/interface/preferences.md` and `docs/studio/logic/data.md` describe where a refusal appears, and none of them moves. Docs pages ban em dashes; the text above has none.
 
