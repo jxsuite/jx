@@ -1723,6 +1723,14 @@ describe("custom section", () => {
     expect(selectedNode().style?.foo).toBe("baz");
   });
 
+  test("a custom property's value writes at once on change", async () => {
+    setupTab({ foo: "bar" });
+    const c = await renderPanel();
+    fire(input(row(c, "foo"), "kv-value"), "change", "baz");
+    await settle();
+    expect(selectedNode().style?.foo).toBe("baz");
+  });
+
   test("renaming the key moves the value; same or empty name is a no-op", async () => {
     const tab = setupTab({ foo: "bar" });
     let c = await renderPanel();

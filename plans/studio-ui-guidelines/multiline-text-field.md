@@ -29,7 +29,7 @@ The table's last row (line 265) is `` `textarea` with `[part="field-input"]` `` 
 
 Other native text controls exist in `src/surfaces/`: the listbox-overlay filters in `palette.json`, `slash-menu.json` and `formula-palette.json`, the outline's inline rename (`panel-outline.json`) and the Library's file picker (`library-pane.json`). `src/grid/cell-editors.ts` renders the data grid's cell editors as `<input>`/`<select>` in lit templates. None of these is a form row, and the table as written does not say which it covers.
 
-**Not this plan's.** §4.1's CSS example (`.style-row > textarea`) is rewritten by `plan:studio-ui-guidelines/form-row-part-vocabulary`. §4.4's "(500ms for code/expression textareas)" is rewritten by `plan:studio-ui-guidelines/debounce-draft-layer`, which also re-reads §4.5's table.
+**Not this plan's.** §4.1's CSS example (`.style-row > textarea`) is rewritten by `plan:studio-ui-guidelines/form-row-part-vocabulary`. §4.4 and §4.5's table are already rewritten (the code delay is a row of §4.4's table).
 
 ## Outcome
 
@@ -43,7 +43,7 @@ Other native text controls exist in `src/surfaces/`: the listbox-overlay filters
 - **Decided:** `reconcile`, because every multi-line form field already is the kit's `multiline` text field, and the row's `[part="field-input"]` was a rename that never had an emitter.
 - **Open:** does the CSS Variables colour well stay a native well beside a free-text field, recorded in §4.3 as the one form-row exception? The alternative is for the kit's colour field to learn to commit a typed colour expression verbatim, after which the well is ported to `jx-color-field`. Recommendation: record the exception. The port needs `ui.md` §5.6's commit-time refusal changed first. That change also reaches the Style and Content tabs, where a mistyped colour would become a written declaration instead of a refusal, so it is a kit design question for its own plan. It is not a row of this table. If maintainers choose the port, this plan becomes `implement`, and it requires a new enabling plan in `plans/ui/` for the kit change.
 - **Decided:** state that the table covers form rows, and name the non-form native controls by kind in one sentence, without an allow-list gate. Deciding whether a field is "a combobox filter" or "a form field" is a judgement, not a tag test, and an allow-list of six controls would restate an enumeration that goes stale. The composer is named, with the reason its own document gives. Adding a height ceiling to `jx-textfield` would be a `ui.md` §5.1 addition, and that is for whoever wants the port.
-- **Decided:** rename §4.5's clause here and leave the rest of §4.5 to `plan:studio-ui-guidelines/debounce-draft-layer`. The clause states the same fact this plan corrects. That plan rewrites all of §4.5, and its new paragraph already names the kit field "single-line or `multiline`", so if it lands first this step is skipped; if this lands first, it overwrites the clause.
+- **Decided:** §4.5 is already rewritten, and its paragraph already names the kit field "single-line or `multiline`", so this plan has no §4.5 step.
 - **Decided:** fix the stale reason in `settings-css-vars.ts`, although a comment edit under `packages/studio/src/` runs the studio and desktop legs and `lens-mutants`. The spec sentence this plan writes gives the opposite reason. A contributor who read the source first would port the well into the regression the spec warns against.
 
 ## Implementation
@@ -62,9 +62,9 @@ Other native text controls exist in `src/surfaces/`: the listbox-overlay filters
    Keep the citations qualified: in `packages/studio` a bare `§` means `studio.md`, and `bun run docs:section-refs` checks both.
 
 3. **Fragment**, as given in Specs & docs.
-4. **Plan housekeeping in the landing pull request.** Delete this file. No plan requires it, but `plan:studio-ui-guidelines/debounce-draft-layer` cites it (its paragraph on this plan's §4.5 clause); if that plan is still open, reword the sentence to cite §4.3 and §4.5 instead, or `plans:check` fails with `citation-unknown`.
+4. **Plan housekeeping in the landing pull request.** Delete this file.
 
-**Integration contract.** No plan requires this one. Once it lands, §4.3 names `jx-textfield` with `multiline` as the multi-line form control, and the CSS Variables well as the only native control in a form row. The two plans that also remove a `textarea` from this spec do not wait for it: `plan:studio-ui-guidelines/form-row-part-vocabulary` replaces §4.1's body (and its `.style-row > textarea` selector) whole, and `plan:studio-ui-guidelines/debounce-draft-layer` replaces §4.4's body and §4.5 whole, with no `textarea` in either.
+**Integration contract.** No plan requires this one. Once it lands, §4.3 names `jx-textfield` with `multiline` as the multi-line form control, and the CSS Variables well as the only native control in a form row. `plan:studio-ui-guidelines/form-row-part-vocabulary` does not wait for it: it replaces §4.1's body (and its `.style-row > textarea` selector) whole.
 
 A future change that lets `jx-color-field` commit a typed colour expression, or that ports any control §4.3 names as outside the kit, deletes that control's sentence in the same pull request.
 
@@ -96,7 +96,7 @@ A future change that lets `jx-color-field` commit a typed colour expression, or 
 >
 > **The table is for form rows.** A field that is part of another control belongs to its surface: a listbox overlay's filter (the command palette, the slash menu, the formula palette), a tree row's inline rename, a data grid's cell editor and a file picker are native controls. So is the Assistant's composer (`surfaces/ai-chat.json`), a `textarea` because it needs a height ceiling the kit field has no token for.
 
-**§4.5**, line 300: "For `jx-textfield` and `textarea`, always debounce `@input`." becomes "For `jx-textfield`, single-line or `multiline`, always debounce `@input`." Skip this when `plan:studio-ui-guidelines/debounce-draft-layer` has landed: its §4.5 already says it.
+**§4.5**, line 300: "For `jx-textfield` and `textarea`, always debounce `@input`." becomes "For `jx-textfield`, single-line or `multiline`, always debounce `@input`." §4.5 already says it (the pause-and-change rewrite of §4.4 and §4.5 landed), so this step is skipped.
 
 **Fragment:** `bun run spec:change studio-ui-guidelines.md minor -m "§4.3 answers multi-line text with the kit's multiline text field, scopes the input table to form rows, and records the CSS Variables colour well as the one form row that reaches past the kit and why; §4.5 names the kit field only"`. The level is minor: a reconcile that changes a contributor guideline and nothing an author builds on. If the Open decision goes to the port, this fragment moves to that plan's landing pull request, without the colour-well clause.
 

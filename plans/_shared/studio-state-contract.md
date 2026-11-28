@@ -5,6 +5,8 @@ claims:
   - studio.md#3.3
   - studio-ui-guidelines.md#9.1
   - studio-ui-guidelines.md#9.2
+requires:
+  - studio-ui-guidelines/pending-field-writes
 size: M
 workspaces:
   - packages/studio
@@ -58,7 +60,7 @@ The census stubbed these as two `reconcile` plans; the cross-spec review merged 
 **What is missing**
 
 1. **The cap breaks on the batch path.** `endBatch` shifts on overflow without promoting the new base. A scratch run (99 edits, then one batch) left a base with no checkpoint; every later edit was applied, then threw `history-missing-checkpoint` out of `pushHistoryEntry` after the root replacement and before the dirty mark and the observer, and one undo went back past all of them and the batch.
-2. **The batch holds every tab, and entries record nothing.** `transactDoc` tests `!_batchTab`, so while an assistant turn batches tab A, a person's edit to tab B gets no entry and B's log goes stale. For a co-edited B it is worse: collab's `publishRecord` (`src/collab/collab-session.ts`) buffers any tab's ops while `isBatching()`, and `onBatchEnd` flushes only the batch tab's session, so B's edits reach neither the peers nor B's delegated undo manager. `endBatch` pushes a snapshot even when nothing was written, so a read-only turn costs an undo step that does nothing. And a transaction whose ops write back the values they found (a debounced field's `change` after its pause commit) still pushes an entry; `plan:studio-ui-guidelines/debounce-draft-layer` hands that one to §9.2 and to this plan.
+2. **The batch holds every tab, and entries record nothing.** `transactDoc` tests `!_batchTab`, so while an assistant turn batches tab A, a person's edit to tab B gets no entry and B's log goes stale. For a co-edited B it is worse: collab's `publishRecord` (`src/collab/collab-session.ts`) buffers any tab's ops while `isBatching()`, and `onBatchEnd` flushes only the batch tab's session, so B's edits reach neither the peers nor B's delegated undo manager. `endBatch` pushes a snapshot even when nothing was written, so a read-only turn costs an undo step that does nothing. And a transaction whose ops write back the values they found (a debounced field's `change` after its pause commit) still pushes an entry; §4.4 hands that one to §9.2 and to this plan, and `plan:studio-ui-guidelines/pending-field-writes` takes the write still pending at ⌘Z.
 3. **Four writers leave the log describing a tree that is gone.**
    - `mountSourceEditor`'s buffer commit (`src/canvas/canvas-render.ts`, `BUFFER_COMMIT`, 600 ms, solo tabs only) assigns the reparsed document and frontmatter to the tab and marks it dirty.
    - `reloadFileInTab` (`src/files/files.ts`) does the same when the file changes under a clean tab (`reloadCleanTab`), after the assistant writes an open file (`ai-tools.ts`, `ai-project-tools.ts`), after a grid save (`grid/sources/content-source.ts`) and after a rename rewrites references (`reloadRewrittenTabs`).

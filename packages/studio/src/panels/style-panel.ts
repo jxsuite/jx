@@ -89,6 +89,7 @@ import { stringArg } from "../commands/command-args";
 import type { CommandArgValues, PropertySchema } from "../commands/command-args";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import { showPromptDialog } from "../ui/layers";
+import { INPUT_DEBOUNCE } from "../ui/timing";
 import { parseMediaEntries, schemeOfQuery } from "../utils/canvas-media";
 import { getEffectiveMedia, getEffectiveStyle } from "../site-context";
 import { computeInheritedSources } from "../utils/inherited-style";
@@ -1996,6 +1997,7 @@ function customSection(ctx: EditorCtx): StyleSectionView[] {
     row.removeLabel = `Remove ${prop}`;
     _rows.set(key, {
       chip: () => ctx.commit(prop),
+      commit: (value) => ctx.commit(prop, value),
       debounceId: `custom:${key}`,
       edit: (value) => ctx.commit(prop, value),
       rename: (raw) => {
@@ -2147,7 +2149,7 @@ const ACTIONS: StylePanelActions = {
       return;
     }
     if (actions.debounceId) {
-      debouncedStyleCommit(actions.debounceId, 400, actions.edit)(value);
+      debouncedStyleCommit(actions.debounceId, INPUT_DEBOUNCE, actions.edit)(value);
       return;
     }
     actions.edit(value);

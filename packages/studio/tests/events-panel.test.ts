@@ -19,7 +19,7 @@
  *   nothing else, so a test states it by giving the document a hyphenated tag — one source of truth
  *   instead of a helper a caller could disagree with.
  */
-import { answerPromptDialog, flush, installMockPlatform, pointer } from "./harness";
+import { answerPromptDialog, flush, installMockPlatform, pause, pointer } from "./harness";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
@@ -53,6 +53,7 @@ installMockPlatform();
 const { activeTab, closeAllTabs } = await import("../src/workspace/workspace");
 const { getNodeAtPath } = await import("../src/store");
 const { initLayers } = await import("../src/ui/layers");
+const { CODE_DEBOUNCE, INPUT_DEBOUNCE } = await import("../src/ui/timing");
 const { resetSlotModeMemory } = await import("../src/ui/dynamic-slot");
 const { resetWorkspaceWithTab } = await import("./harness");
 const { EVENT_NAMES, bindLogicPanelHost } = await import("../src/panels/events-panel");
@@ -506,15 +507,62 @@ describe("Logic tab — editing bindings", () => {
     expect(selectedNode().onchange).toBeUndefined();
   });
 
-  test("typing in the inline body updates the function def", async () => {
+  test("a body keystroke writes once typing pauses", async () => {
     const c = await logic(makeDoc());
     type(binding(c, "onclick")!.querySelector('[part="body-field"]'), "save();");
+    await settle();
+    expect(selectedNode().onclick).toEqual({
+      $prototype: "Function",
+      body: "doIt()",
+      parameters: [],
+    });
+    await pause(CODE_DEBOUNCE + 60);
+    expect(selectedNode().onclick).toEqual({
+      $prototype: "Function",
+      body: "save();",
+      parameters: [],
+    });
+  });
+
+  test("leaving the body writes it at once", async () => {
+    const c = await logic(makeDoc());
+    const field = binding(c, "onclick")!.querySelector('[part="body-field"]');
+    type(field, "sav");
+    commit(field, "save();");
     await settle();
     expect(selectedNode().onclick).toEqual({
       $prototype: "Function",
       body: "save();",
       parameters: [],
     });
+    // The keystroke's timer was cancelled: it would otherwise write the shorter text back.
+    await pause(CODE_DEBOUNCE + 60);
+    expect(selectedNode().onclick).toEqual({
+      $prototype: "Function",
+      body: "save();",
+      parameters: [],
+    });
+  });
+
+  test("a burst of typing is one undo entry", async () => {
+    const c = await logic(makeDoc());
+    const field = binding(c, "onclick")!.querySelector('[part="body-field"]');
+    const before = activeTab.value!.history.snapshots.length;
+    type(field, "s");
+    type(field, "sa");
+    type(field, "sav");
+    await pause(CODE_DEBOUNCE + 60);
+    expect(activeTab.value!.history.snapshots.length).toBe(before + 1);
+  });
+
+  test("a keystroke pending when the selection changes is dropped", async () => {
+    const c = await logic(makeDoc());
+    type(binding(c, "onclick")!.querySelector('[part="body-field"]'), "save();");
+    activeTab.value!.session.selection = [["children", 1]];
+    await settle();
+    await pause(CODE_DEBOUNCE + 60);
+    const first = getNodeAtPath(activeTab.value!.doc.document, ["children", 0]);
+    expect(first?.onclick).toEqual({ $prototype: "Function", body: "doIt()", parameters: [] });
   });
 
   test("open-in-editor sets editingFunction, and the formula body opens the workspace", async () => {
@@ -756,13 +804,27 @@ describe("Logic tab — repeating list", () => {
 
   test("typing a filter sets it; emptying it removes the key", async () => {
     const c = await logic(repeaterDoc());
-    type(row(c, "filter")!.querySelector('[part="text"]'), "a > 1");
+    commit(row(c, "filter")!.querySelector('[part="text"]'), "a > 1");
     await settle();
     expect(repeaterNow().filter).toBe("a > 1");
 
-    type(row(c, "filter")!.querySelector('[part="text"]'), "");
+    commit(row(c, "filter")!.querySelector('[part="text"]'), "");
     await settle();
     expect(repeaterNow().filter).toBeUndefined();
+  });
+
+  test("a repeater field's keystroke waits out INPUT_DEBOUNCE and its change writes at once", async () => {
+    const c = await logic(repeaterDoc());
+    type(row(c, "filter")!.querySelector('[part="text"]'), "a > 1");
+    await settle();
+    expect(repeaterNow().filter).toBeUndefined();
+    await pause(INPUT_DEBOUNCE + 60);
+    expect(repeaterNow().filter).toBe("a > 1");
+
+    type(row(c, "filter")!.querySelector('[part="text"]'), "a > 2");
+    commit(row(c, "filter")!.querySelector('[part="text"]'), "a > 3");
+    await settle();
+    expect(repeaterNow().filter).toBe("a > 3");
   });
 
   test("the Filter row's set dot removes the key outright", async () => {

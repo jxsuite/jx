@@ -64,6 +64,7 @@ import { mountStatementEditor } from "./statement-editor";
 import { NAVIGATOR_STATEMENTS_REGION } from "../ui/regions";
 import { livePreviewExpression } from "../services/live-preview";
 import { mountMediaPicker } from "../ui/media-picker";
+import { CODE_DEBOUNCE } from "../ui/timing";
 import { renderOnly } from "../store";
 import { mountSchemaForm } from "../ui/schema-form";
 import { resolveContextPointer } from "../services/context-resolver";
@@ -223,9 +224,6 @@ const STUDIO_RESERVED_KEYS = new Set([
   "deprecated",
   "emits",
 ]);
-
-/** How long a typed value waits before it is written, where typing commits at all. */
-const DEBOUNCE_MS = 500;
 
 // ─── Signals / defs helpers ──────────────────────────────────────────────────
 
@@ -515,8 +513,8 @@ function asText(value: JsonValue | undefined, indent = false): string {
 interface FieldPlan {
   /** What the projection put in the control — a commit equal to it is nothing happening. */
   value: string;
-  /** What a KEYSTROKE is worth here: nothing (commit on leaving), a debounce, or a write. */
-  live: "none" | "debounce" | "commit";
+  /** What a KEYSTROKE is worth here: nothing (commit on leaving) or a debounced write. */
+  live: "none" | "debounce";
   write?: (value: string) => void;
   check?: (checked: boolean) => void;
   press?: (action: string) => void;
@@ -1454,7 +1452,7 @@ function functionFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
         signal: name,
         value: source,
       },
-      { live: "commit", value: source, write: (v: string) => patch({ body: v }) },
+      { live: "debounce", value: source, write: (v: string) => patch({ body: v }) },
     ),
   );
   return out;
@@ -2086,17 +2084,13 @@ const ACTIONS: SignalsActions = {
     if (!plan?.write || plan.live === "none") {
       return;
     }
-    if (plan.live === "commit") {
-      plan.write(value);
-      return;
-    }
     clearTimeout(timers.get(key));
     timers.set(
       key,
       setTimeout(() => {
         timers.delete(key);
         plans.get(key)?.write?.(value);
-      }, DEBOUNCE_MS),
+      }, CODE_DEBOUNCE),
     );
   },
   pressField: (signal, fieldKey, action) => planFor(signal, fieldKey)?.press?.(action),

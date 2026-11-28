@@ -108,7 +108,7 @@ studio.md does not graduate: other items stay open with their own plans.
    - Delete `collectCssParts`.
 9. `spec.md` §16.5's no-spelling sentence (Specs & docs) and its docs line; the camel-case rule the controls rest on is already stated by the prerequisite.
 
-**Integration contract.** Once this lands, `@jxsuite/schema/guards` exports `isObservedAttributeName` and `observedAttributeFor`, and `@jxsuite/schema/cem-manifest` exports `cssPartCarriers` (with `cssPartNames` derived from it, root excluded). Studio writes the root `observedAttributes` and a typed entry's `attribute` together, only through the `mutate*Attribute` writers and the rename and remove carry in `transact.ts`. No plan requires this one. `plan:studio-ui-guidelines/conventions-checklist-controls` (live `aria-expanded` on this document's openers) and `plan:studio-ui-guidelines/debounce-draft-layer` (`LogicActions`) edit the same files, so whichever lands second rebases; the new opener already binds `expanded`.
+**Integration contract.** Once this lands, `@jxsuite/schema/guards` exports `isObservedAttributeName` and `observedAttributeFor`, and `@jxsuite/schema/cem-manifest` exports `cssPartCarriers` (with `cssPartNames` derived from it, root excluded). Studio writes the root `observedAttributes` and a typed entry's `attribute` together, only through the `mutate*Attribute` writers and the rename and remove carry in `transact.ts`. No plan requires this one. `plan:studio-ui-guidelines/conventions-checklist-controls` (live `aria-expanded` on this document's openers) edits the same files, and `LogicActions` has gained `editField` and `editCode` (§4.4),, so whichever lands second rebases; the new opener already binds `expanded`.
 
 ## Tests
 
