@@ -74,7 +74,7 @@ export interface SearchSurfaceHandle {
 }
 
 /** The scope the document reads: the projection and the four things a control can ask for. */
-interface SearchScope extends SearchValues, SearchActions {}
+export interface SearchScope extends SearchValues, SearchActions {}
 
 /** Write a projection into the scope. */
 function project(scope: SearchScope, values: SearchValues): void {
