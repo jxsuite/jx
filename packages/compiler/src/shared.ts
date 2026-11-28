@@ -2288,6 +2288,32 @@ export function attrHelperSource(): string {
   );
 }
 
+/**
+ * The source of `_jxSwitch`, the loader a compiled `$switch` calls for an external case (spec.md
+ * §14.1, compiler.md §11). It returns the case's template for the key and, the first time a key
+ * with a module is active, starts `import()`ing that module, which defines the case's element.
+ * Inlined for the reason {@link attrHelperSource} gives, and only into a module that holds a
+ * lowered case, so a module without one is byte-identical to what it was.
+ *
+ * @returns {string} A `const` and one `function` declaration, ready to push into a module's lines.
+ */
+export function caseLoaderSource(): string {
+  return (
+    "const _jxCaseLoads = new Set();\n" +
+    "function _jxSwitch(templates, modules, key) {\n" +
+    "  const spec = Object.hasOwn(modules, key) ? modules[key] : undefined;\n" +
+    "  if (spec !== undefined && !_jxCaseLoads.has(spec)) {\n" +
+    "    _jxCaseLoads.add(spec);\n" +
+    "    import(spec).catch((e) => {\n" +
+    "      _jxCaseLoads.delete(spec);\n" +
+    '      console.error("Jx $switch: failed to load external case", spec, e);\n' +
+    "    });\n" +
+    "  }\n" +
+    "  return templates[key];\n" +
+    "}"
+  );
+}
+
 /** The cookie-reading helper the generated modules call; prefixed like {@link ATTR_HELPER}. */
 export const COOKIE_READ_HELPER = "__jxCookieRead";
 
@@ -4170,8 +4196,9 @@ export function renderStaticNode(
   }
 
   // $switch/cases — resolve the key statically and render the matched case inside a container
-  // Element (mirrors the runtime's renderSwitch DOM shape). External $ref cases can't be fetched
-  // At compile time, so they render the empty container.
+  // Element (mirrors the runtime's renderSwitch DOM shape). A site build lowers an external $ref
+  // Case to a registered tag, which is expanded like any component; an unlowered one only exists
+  // Outside a site build, and renders the empty container.
   if (node.$switch) {
     const switchTag = node.tagName ?? "div";
     const attrs = buildAttrs(node, scope);

@@ -819,6 +819,8 @@ Each prop the site build could not settle (§8.1), or every prop when no site bu
 
 A bound text, attribute or style is prerendered with whatever its template resolves to at build time, the initial value of an entry a handler writes included (§8.1): the element carries its binding and that value together, and the module's first effect writes the same text over it. Only a read with no build-time value is emitted empty. A repeater and a `$switch` container are still emitted empty (§9.2).
 
+**An external case is its compiled element, loaded on first use.** In a site build an external `$ref` case arrives lowered to an instance of the element the build compiled it to (spec.md §14.1), and the lookup renders it like any case. A lookup holding one is called through `_jxSwitch` (§11, `caseLoaderSource()`), which imports the case's module the first time its key is active; element modules name each other as `./<tag>.js`, and nothing imports a case module statically. Outside a site build an external case is skipped with a warning.
+
 > **Status: Implemented.** `compile-client.ts` handles dynamic page compilation.
 
 ### 9.2 `$switch` on a Dynamic Page
@@ -827,7 +829,7 @@ A `$switch` node compiles to a render binding on its container element, mirrorin
 
 Inside a lit-rendered region (a mapped row's template, or another switch's case) the same lookup is emitted as a template hole in place of the container's content, and its discriminant may be a `$map/item` or `$map/index` pointer (spec.md §14.1).
 
-An external `$ref` case cannot be fetched at compile time and is skipped, exactly as in the static renderer.
+An external `$ref` case renders as the element the site build compiled it to, and the binding imports its module the first time its key is active (§4.8), through a specifier relative to the page module so a base-path deployment resolves it.
 
 The container is emitted **empty**, with the matched case supplied at hydration. lit's `render` inserts into a container rather than replacing its existing children, so a prerendered branch would survive alongside the rendered one — the same reason the mapped-array binding prerenders nothing.
 
@@ -868,6 +870,10 @@ The `__jxKeyed` directive of §4.7 and the `__jxLiteral` holder, emitted after `
 ### `attrHelperSource()` — the boolean-attribute rule, inlined for a generated module
 
 The element and client targets emit modules that load with `lit-html` and `@vue/reactivity` and nothing else, so they cannot call `booleanAttrValue` — they carry a copy whose enumerated-name list is serialized from `@jxsuite/runtime`'s `enumeratedAttrNames()`. A test asserts the emitted literal still equals that export, which is what keeps the four writers of the rule one decision (spec.md §8.3).
+
+### `caseLoaderSource()` — the external-case loader, inlined for a generated module
+
+A module whose `$switch` holds a lowered external case (§4.8) carries `_jxSwitch(templates, modules, key)`, for the reason `attrHelperSource()` gives. It returns the case's template for the key and, the first time a key that has a module is active, `import()`s that module, which defines the case's element. A key whose load fails is reported with `console.error` and tried again the next time it is active. A module with no lowered case carries none of it.
 
 ### `formulaGuardSource()` — the call-depth bound, inlined for a generated module
 

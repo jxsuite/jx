@@ -95,6 +95,7 @@ import {
   scriptRefSide,
 } from "@jxsuite/schema/document-scripts";
 import { layoutChain, resolveLayout } from "./layout-resolver.ts";
+import { lowerExternalCases, wrapCaseDocument } from "../switch-cases.ts";
 import { dedupeServerEntries, documentServerEntries } from "./server-entries.ts";
 import type { DedupedServerEntries, ServerEntryRecord } from "./server-entries.ts";
 import { unrenderedHeadWarnings, mergeHead, renderHead } from "@jxsuite/site/head-merger";
@@ -679,7 +680,12 @@ export async function buildSite(
   const componentPathByTag = new Map<string, string>();
   /* What this build compiles: every file directly in `components/`, plus every component a page,
      a layout or project.json names by `$ref`, wherever it lives (site-architecture.md §10.3). */
-  const { components: siteComponents, errors: componentErrors } = await collectSiteComponents({
+  const {
+    components: siteComponents,
+    errors: componentErrors,
+    cases: siteCases,
+    caseReach,
+  } = await collectSiteComponents({
     formatRegistry,
     pageSources: routes.map((route) => route.sourcePath),
     projectConfig,
@@ -689,7 +695,15 @@ export async function buildSite(
     errors.push(message);
     console.error(message);
   }
-  if (siteComponents.length > 0) {
+  /* Each external `$switch` case the build accepted is a compiled element under its generated tag
+     (spec.md §14.1). Every document is lowered against the file that declares it, so a case
+     reference becomes an instance of that element before any merge or compile. */
+  const casePathToTag = new Map(siteCases.map((c) => [c.path, c.tagName]));
+  const lowerCases = (doc: JxDocument, filePath: string): JxDocument =>
+    lowerExternalCases(doc, dirname(filePath), (path) => casePathToTag.get(path));
+  const caseTags = new Set(casePathToTag.values());
+  const elementCaseModules = new Map([...caseTags].map((tag) => [tag, `./${tag}.js`]));
+  if (siteComponents.length > 0 || siteCases.length > 0) {
     log("Compiling components...");
     const componentOutDir = resolve(outDir, "components");
     mkdirSync(componentOutDir, { recursive: true });
@@ -697,7 +711,9 @@ export async function buildSite(
     // Emitted modules are named after the component's `tagName` — the name the page's loader
     // `<script>` and the CSS sidecar both use, wherever the source file lives. So a component's
     // `$elements` imports are renamed to match, which needs every component's tag up front.
-    const componentTagByPath = new Map(siteComponents.map((c) => [c.path, c.tagName]));
+    const componentTagByPath = new Map(
+      [...siteComponents, ...siteCases].map((c) => [c.path, c.tagName]),
+    );
     // The components whose stylesheet this build writes, and so the only ones a module may link.
     const localTags = new Set(componentTagByPath.values());
     // Each component's own rules, and which of them render into a shadow root (spec.md §16.6).
@@ -771,13 +787,23 @@ export async function buildSite(
       }
     };
 
-    for (const { doc: written, path: componentPath } of siteComponents) {
+    const toCompile: { doc: JxDocument; path: string; caseTag?: string }[] = [
+      ...siteComponents.map((c) => ({ doc: c.doc, path: c.path })),
+      ...siteCases.map((c) => ({ caseTag: c.tagName, doc: c.doc, path: c.path })),
+    ];
+    for (const { doc: written, path: componentPath, caseTag } of toCompile) {
       /* The definition every page prerenders from, with the project formulas it reads (spec.md
-         §13.4). The module is compiled from the file, and is given the same project state. */
-      const doc = inheritProjectFormulas(written, projectConfig.state);
+         §13.4). The module is compiled from the file, and is given the same project state. A case
+         is its generated host holding the document's root, as `compileElement` wraps it. */
+      const lowered = lowerCases(written, componentPath);
+      const doc = inheritProjectFormulas(
+        caseTag === undefined ? lowered : wrapCaseDocument(lowered, caseTag),
+        projectConfig.state,
+      );
       try {
         await prepareComponent(doc, componentPath);
         const elementOptions: CompileElementOptions = {
+          caseModules: elementCaseModules,
           formats: formatRegistry,
           /* The module's own copy of the definition is re-rooted after its images are decided, so
              what the module draws is what the page rewrite makes of the prerender. The copy every
@@ -798,6 +824,7 @@ export async function buildSite(
           rewriteSrc: (specifier: string, docDir: string | null) =>
             withBase(componentBase, rewriteSidecarSrc(specifier, docDir)),
           serverBaseUrl,
+          transformDocument: lowerCases,
           /* A root the module attaches itself links the sheet its prerender would have. Only for
              a component whose sheet is written below; a `$elements` dependency compiled from
              elsewhere has none. */
@@ -811,6 +838,9 @@ export async function buildSite(
            it a page shipped a declarative root and a module that cleared the light DOM and
            rendered into the host beside it. */
         elementOptions.defaults = projectConfig.defaults;
+        if (caseTag !== undefined) {
+          elementOptions.caseTag = caseTag;
+        }
         const result = await compileElement(componentPath, elementOptions);
         for (const f of result.files) {
           // Name the output after the tag. `injectComponentScripts` emits
@@ -873,8 +903,9 @@ export async function buildSite(
       } catch (error) {
         const message = errorMessage(error);
         const file = relative(projectRoot, componentPath).replaceAll("\\", "/");
-        errors.push(`Error compiling component ${file}: ${message}`);
-        console.error(`Error compiling component ${file}: ${message}`);
+        const kind = caseTag === undefined ? "component" : "case";
+        errors.push(`Error compiling ${kind} ${file}: ${message}`);
+        console.error(`Error compiling ${kind} ${file}: ${message}`);
       }
     }
     /* A shadow component's file carries its own rules and those of every light component it can
@@ -903,8 +934,11 @@ export async function buildSite(
    * its own `package.json` and nothing else has to be rewritten. A build that compiled no
    * component writes none.
    */
-  if (componentDefs.size > 0) {
-    const definitions = [...componentDefs].map(([tag, doc]): CemDefinition => ({
+  /* The generated host of an external `$switch` case is the build's, not the project's own element
+     (spec.md §14.1), so the manifest leaves it out. */
+  const manifestDefs = [...componentDefs].filter(([tag]) => !caseTags.has(tag));
+  if (manifestDefs.length > 0) {
+    const definitions = manifestDefs.map(([tag, doc]): CemDefinition => ({
       className: tagNameToClassName(tag),
       doc,
       modulePath: relative(projectRoot, resolve(outDir, "components", `${tag}.js`))
@@ -1085,6 +1119,18 @@ export async function buildSite(
    * therefore on every page.
    */
   const warnedRelations = new Set<string>();
+  /* Each case module's specifier from this route's own module, which is written beside its HTML:
+     relative, so a base-path deployment resolves it as it resolves the module itself. */
+  const pageCaseModules = (route: PageRoute): Map<string, string> => {
+    const pageDir = dirname(routeToOutputPath(route.urlPattern, outDir, trailingSlash));
+    return new Map(
+      [...caseTags].map((tag) => {
+        const target = relative(pageDir, resolve(outDir, "components", `${tag}.js`));
+        const specifier = target.split(sep).join("/");
+        return [tag, specifier.startsWith(".") ? specifier : `./${specifier}`];
+      }),
+    );
+  };
   /* Head material the build does not render (a flat attribute key, a `<title>` entry) is as silent
      as a mistyped `rel`, and lives in the same shared heads, so it is warned once per message too. */
   const warnedUnrenderedHead = new Set<string>();
@@ -1122,6 +1168,8 @@ export async function buildSite(
         runtimeImports,
         registerElementBundle,
         deliverClass,
+        lowerCases,
+        pageCaseModules(route),
       );
       siteServerEntries.push(...result.serverEntries);
 
@@ -1157,6 +1205,7 @@ export async function buildSite(
           result.files.map((f: { content: string }) => f.content).join("\n"),
           runtimeImports,
           scriptOrder,
+          { reach: caseReach, tags: caseTags },
         );
       }
 
@@ -1827,6 +1876,10 @@ async function compilePage(
     docDir: string | null,
     imports: Record<string, string>,
   ) => string,
+  /** Lowers a document's external `$switch` cases against the file that declares them. */
+  lower: (doc: JxDocument, filePath: string) => JxDocument,
+  /** Generated case tag to its module's specifier from this page's module (spec.md §14.1). */
+  caseModules: ReadonlyMap<string, string>,
 ) {
   /* Derived rather than passed as one more parameter: it is a pure function of
      `projectConfig.url`, which is already here, so the two cannot disagree. */
@@ -1834,14 +1887,17 @@ async function compilePage(
 
   // Load the raw page document (.json natively, other formats via the registry). Its `#client` and
   // `#server` name this page from here on, before a layout's can meet them (spec.md §23.2).
-  const pageDoc = qualifiedDocument(
-    await readPageDocument(route.sourcePath, formatRegistry),
+  const pageDoc = lower(
+    qualifiedDocument(
+      await readPageDocument(route.sourcePath, formatRegistry),
+      route.sourcePath,
+      projectRoot,
+    ),
     route.sourcePath,
-    projectRoot,
   );
 
   // Resolve layout (wraps page in layout with slot distribution)
-  const layoutDoc = await resolveLayout(pageDoc, projectConfig, projectRoot);
+  const layoutDoc = await resolveLayout(pageDoc, projectConfig, projectRoot, lower);
 
   /*
    * This page's and its layouts' server entries, each read from the file that declares it, so a
@@ -2183,6 +2239,7 @@ async function compilePage(
 
   // Compile the document using the existing compiler
   const compileOptions: CompileOptions = {
+    caseModules,
     lang: language.lang,
     prePaintScheme: false, // Injected via the merged <head> above, not the target template
     projectStyle: projectConfig.style ?? null,
@@ -3165,23 +3222,30 @@ function expandComponents(
  *
  * @param {string} html
  * @param {string[]} allComponentTags - All compiled component tag names
- * @param {Map<string, string>} [cssMap] - TagName → CSS text (for link injection)
- * @param {Set<string>} [staticTags] - Tags where ALL instances are fully static (skip JS)
- * @param {string} [islandSource] - Concatenated island modules emitted for this page
- * @param {Record<string, string>} [runtimeImports] - The import map's `imports` object
- * @param {readonly string[]} [scriptOrder] - The tags in the order their module scripts are written
+ * @param {Map<string, string>} cssMap - TagName → CSS text (for link injection)
+ * @param {Set<string>} staticTags - Tags where ALL instances are fully static (skip JS)
+ * @param {string} islandSource - Concatenated island modules emitted for this page
+ * @param {Record<string, string>} runtimeImports - The import map's `imports` object
+ * @param {readonly string[]} scriptOrder - The tags in the order their module scripts are written
  *   (`orderComponentTags`); the component CSS keeps the order of `allComponentTags`, so the cascade
  *   does not move
+ * @param {object} cases - The external `$switch` cases (spec.md §14.1): every generated case tag,
+ *   and what each module that renders a case, or a component a case declares, reaches. A case is
+ *   loaded by the switch that renders it, never by a `<script>`.
  * @returns {string}
  */
 function injectComponentScripts(
   html: string,
   allComponentTags: string[],
-  cssMap = new Map<string, string>(),
-  staticTags = new Set<string>(),
-  islandSource = "",
-  runtimeImports: Record<string, string> = {},
-  scriptOrder: readonly string[] = allComponentTags,
+  cssMap: Map<string, string>,
+  staticTags: Set<string>,
+  islandSource: string,
+  runtimeImports: Record<string, string>,
+  scriptOrder: readonly string[],
+  cases: {
+    tags: ReadonlySet<string>;
+    reach: ReadonlyMap<string, readonly string[]>;
+  },
 ) {
   // A component reaches a page two ways: as a literal tag in the static HTML, or referenced only
   // From inside an island's client template — in which case the tag exists solely in the island's
@@ -3189,7 +3253,17 @@ function injectComponentScripts(
   // Kind entirely, so its module was never loaded and the element sat in the DOM un-upgraded.
   const inHtml = (tag: string) => html.includes(`<${tag}`); // Matches <tag> and <tag ...>
   const inIsland = (tag: string) => islandSource.includes(`<${tag}`);
-  const usedTags = allComponentTags.filter((tag: string) => inHtml(tag) || inIsland(tag));
+  const direct = new Set(allComponentTags.filter((tag: string) => inHtml(tag) || inIsland(tag)));
+  /* A module that renders a case imports it, and one that declares a component imports that: no
+     scan of this page sees either. They count as used for the sheets, in first-seen order, and for
+     no script (a case's module is loaded by the switch that renders it). */
+  const reached = new Set(direct);
+  for (const tag of reached) {
+    for (const next of cases.reach.get(tag) ?? []) {
+      reached.add(next);
+    }
+  }
+  const usedTags = allComponentTags.filter((tag: string) => reached.has(tag));
   if (usedTags.length === 0) {
     return html;
   }
@@ -3226,9 +3300,9 @@ function injectComponentScripts(
   // Never prerendered, so it needs its module even when the component itself is fully static —
   // That module is what fills the element in client-side. This holds when the tag ALSO appears in
   // The static HTML: those instances are prerendered, but the ones the island creates are not.
-  const used = new Set(usedTags);
   const jsTags = scriptOrder.filter(
-    (tag: string) => used.has(tag) && (inIsland(tag) || !staticTags.has(tag)),
+    (tag: string) =>
+      direct.has(tag) && !cases.tags.has(tag) && (inIsland(tag) || !staticTags.has(tag)),
   );
   if (jsTags.length === 0) {
     return intoHead([styleBlock]);
@@ -3250,7 +3324,13 @@ function injectComponentScripts(
    * where each hop is a round trip. The component modules are hinted too so the whole set starts
    * downloading while the HTML is still being parsed.
    */
-  const preloads = [...pageRuntimeAssets, ...jsTags.map((tag: string) => `/components/${tag}.js`)]
+  // A case the prerendered markup already holds is part of the first visit, so it is hinted.
+  const prerenderedCases = [...cases.tags].filter((tag) => inHtml(tag));
+  const preloads = [
+    ...pageRuntimeAssets,
+    ...jsTags.map((tag: string) => `/components/${tag}.js`),
+    ...prerenderedCases.map((tag) => `/components/${tag}.js`),
+  ]
     .map((href) => `<link rel="modulepreload" href="${href}">`)
     .join("\n  ");
 
