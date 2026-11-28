@@ -41,6 +41,7 @@
     "./project-state/host": "./src/project-state/host.ts",
     "./project-state/overlays": "./src/project-state/overlays.ts",
     "./project-state/settle": "./src/project-state/settle.ts",
+    "./class-schema": "./src/class-schema.ts",
     "./resolve": "./src/resolve.ts",
     "./types": "./src/types.ts",
     "./jx-mounts": "./src/jx-mounts.ts",

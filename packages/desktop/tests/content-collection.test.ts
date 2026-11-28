@@ -62,6 +62,8 @@ describe("ContentCollection desktop integration", () => {
     expect(Object.keys(schema.properties)).toEqual(
       expect.arrayContaining(["contentType", "filter", "sort", "limit"]),
     );
+    // What the Repeat dialog reads to offer the collection as an items source.
+    expect(schema.returnType).toEqual({ type: "array" });
     setProjectRoot(null);
   });
 

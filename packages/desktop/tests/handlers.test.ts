@@ -961,6 +961,30 @@ describe("fetchPluginSchema", () => {
     }
   });
 
+  test("fetchPluginSchema surfaces a resolved returnType", async () => {
+    setup();
+    try {
+      writeFileSync(
+        join(FIXTURES, "Rows.class.json"),
+        JSON.stringify({
+          $defs: {
+            methods: {
+              resolve: { returnType: { $ref: "#/$defs/returnTypes/Rows" }, role: "method" },
+            },
+            returnTypes: { Rows: { type: "array" } },
+          },
+          $prototype: "Class",
+          title: "Rows",
+        }),
+      );
+      const schema = await fetchPluginSchema({ prototype: "Rows", src: "./something.ts" });
+      expectStudioSchema(schema);
+      expect(schema.returnType).toEqual({ type: "array" });
+    } finally {
+      cleanup();
+    }
+  });
+
   test("returns null for invalid base URL", async () => {
     setup();
     try {

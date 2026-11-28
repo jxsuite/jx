@@ -4,8 +4,7 @@ disposition: implement
 claims:
   - spec.md#12.3
   - spec.md#12.4
-requires:
-  - spec/external-class-contract-return-type
+requires: []
 workspaces:
   - packages/runtime
   - packages/compiler
@@ -29,7 +28,7 @@ size: M
 Re-verified on 2026-09-27, and the markers re-quoted when `compiler.md` §3 and §5.4 landed. The markers named five gaps; three are closed, one is this plan's prerequisite's, and for those this plan only flips the markers:
 
 - **Compiled instantiation, `.value` at build time, self-contained classes at build time**: landed with `compiler.md` §3 and §5.4. `resolvePrototypes` reads `.value` and constructs a self-contained class through `loadClass` (`packages/compiler/src/site/external-class.ts`); a `timing: "client"` class is delivered to a built page, which holds instances in the page module's `_jxInstances` map and the element's `#jxInstances` map, resolved through `emitExternalClassResolution` in `packages/compiler/src/shared.ts` behind `this.#jxReady ??= …`. The element map is where a teardown adds `unsubscribe()`. An element with a client class draws in `#jxRender()`, which keeps its own first-draw flag (`#jxDrawn`).
-- **`returnType` tooling**: `plan:spec/external-class-contract-return-type` (split from this stub while detailing; claims nothing). It turned out wider than the marker says, see correction 6.
+- **`returnType` tooling**: landed separately (split from this stub while detailing; it claimed nothing): Studio reads `returnType` through one shared extractor, and the `returnType` clause is gone from both markers. It turned out wider than the marker says, see correction 6.
 
 What remains is `unsubscribe()`, which nothing calls in either tier:
 

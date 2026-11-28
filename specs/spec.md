@@ -1442,7 +1442,7 @@ For **third-party or project-local** classes, `$src` on any `state` entry with a
 
 ### 12.3 External Class Contract
 
-> **Status: Partial.** The constructor config, the `resolve()`/`.value`/instance order and `subscribe(callback)` ship in the interpreter (`importAndInstantiate` and `resolveClassJson` in `packages/runtime/src/runtime.ts`). A site build applies the same config and order, during the build and in a built page (compiler.md §3). `unsubscribe()` is never called, so a subscription outlives its component, and no tool reads `returnType`: the Studio repeater check (`packages/studio/src/editor/convert-to-repeater.ts`) reads a `returns` key that `packages/server/src/studio-api.ts` copies from `methods.resolve.returns`, which only `ContentCollection.class.json` declares.
+> **Status: Partial.** The constructor config, the `resolve()`/`.value`/instance order and `subscribe(callback)` ship in the interpreter (`importAndInstantiate` and `resolveClassJson` in `packages/runtime/src/runtime.ts`). A site build applies the same config and order, during the build and in a built page (compiler.md §3). `unsubscribe()` is never called, so a subscription outlives its component.
 
 **Constructor:** Receives a single configuration object containing all `state` properties except reserved keywords (`$prototype`, `$src`, `$export`, `timing`, `default`, `description`).
 
@@ -1458,11 +1458,13 @@ For **third-party or project-local** classes, `$src` on any `state` entry with a
 "resolve": {
   "role": "method",
   "$prototype": "Function",
-  "returnType": { "type": "array", "items": { "$ref": "#/$defs/ContentLoaderEntry" } }
+  "returnType": { "type": "array", "items": { "$ref": "#/$defs/returnTypes/ContentLoaderEntry" } }
 }
 ```
 
 The `returnType` value is a standard JSON Schema object (`type`, `items`, `properties`, `$ref`, etc.). It may reference local `$defs` within the same `.class.json` file; named return types conventionally live under the `returnTypes` `$defs` category (compiler spec §5.3) and are referenced as `{ "$ref": "#/$defs/returnTypes/<Name>" }`. For classes whose `resolve()` returns an array, this signals to tooling that instances are valid sources for mapped iteration (§10).
+
+Studio reads the `returnType` of `resolve()` through the class document: it follows a local `$ref`, takes the parent's when a class that `extends` another declares no `resolve()` of its own, and offers the class as a repeater's items when the type is `array` or a list that includes it.
 
 **Reactivity (optional):**
 
@@ -1473,26 +1475,32 @@ instance.unsubscribe();
 
 ### 12.4 `.class.json` Schema-Defined Classes
 
-> **Status: Partial.** The `.class.json` entrypoint, `$implementation` and self-contained mode ship: `classFromSchema` in the interpreter, and the class a site build generates from the schema (compiler.md §5.4). "Tooling uses this metadata" does not hold: nothing reads `returnType` except `packages/compiler/src/targets/compile-class.ts`, which only sniffs it for an async prefix (§12.3).
+> **Status: Partial.** The `.class.json` entrypoint, `$implementation` and self-contained mode ship: `classFromSchema` in the interpreter, and the class a site build generates from the schema (compiler.md §5.4).
 
 All non-Function external classes **must** use a `.class.json` file as their `$src` entrypoint. These are JSON Schema 2020-12 documents describing a class structure with an optional `$implementation` key:
 
 ```json
 {
-  "$schema": "https://jxsuite.com/schema/v1/class",
+  "$schema": "https://jxsuite.com/schema/class/v1",
   "$id": "WeatherForecast",
+  "$prototype": "Class",
   "title": "WeatherForecast",
   "description": "Fetches weather data for a location",
   "$defs": {
     "parameters": {
-      "location": { "type": "string", "description": "City and state" },
-      "days": { "type": "integer", "default": 3 }
+      "location": {
+        "identifier": "location",
+        "type": { "type": "string" },
+        "description": "City and state"
+      },
+      "days": { "identifier": "days", "type": { "type": "integer", "default": 3 } }
     },
     "fields": {
-      "forecasts": { "type": "array" }
+      "forecasts": { "role": "field", "identifier": "forecasts", "type": { "type": "array" } }
     },
     "methods": {
       "resolve": {
+        "identifier": "resolve",
         "role": "method",
         "$prototype": "Function",
         "returnType": {
@@ -1518,7 +1526,7 @@ All non-Function external classes **must** use a `.class.json` file as their `$s
 
 When `$src` points to a `.class.json` file, the runtime reads the schema and follows `$implementation` to instantiate the class from the JS module. If no `$implementation` is present, the runtime dynamically constructs a class from the schema definition (self-contained mode).
 
-The `returnType` field on a method uses standard JSON Schema to describe the output type. It may use `$ref` to reference `$defs` entries within the same class definition — by convention named schemas under the `returnTypes` category. Tooling uses this metadata to determine capabilities — for example, a method whose `returnType` declares `"type": "array"` indicates the class is a valid data source for mapped iteration (§10).
+The `returnType` field on a method uses standard JSON Schema to describe the output type. It may use `$ref` to reference `$defs` entries within the same class definition — by convention named schemas under the `returnTypes` category. Tooling uses this metadata to determine capabilities — for example, a `resolve()` whose `returnType` declares `"type": "array"` indicates the class is a valid data source for mapped iteration (§10).
 
 > **Status: Implemented.** Runtime enforces `.class.json` entrypoint for all non-Function external prototypes. `$implementation` in the schema optionally redirects to a JS module. Dev server handles resolution via proxy. Compiler emits `.class.json` → ES class.
 
