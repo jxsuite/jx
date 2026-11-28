@@ -1106,3 +1106,46 @@ describe("Logic tab — a repeater inside a repeater", () => {
     expect(options).toEqual(["#/state/trips"]);
   });
 });
+
+// ─── From data… addresses the pointer grammar (studio.md §6.8) ───────────────
+
+describe("Logic tab — Items addresses the pointer grammar (§6.8)", () => {
+  const itemOptions = (c: HTMLElement) =>
+    [...row(c, "items")!.querySelectorAll('[part="select"] [part="option"]')].map((o) =>
+      o.getAttribute("value"),
+    );
+  const entryDoc = (): JxMutableNode => ({
+    children: {
+      $prototype: "Array",
+      items: { $ref: "#/state/entry" },
+      map: { tagName: "li" },
+    },
+    state: { entry: { default: {} }, "a/b": { default: [] } },
+    tagName: "ul",
+  });
+
+  test("lists entry › $children from the scope, and writes the pointer picked", async () => {
+    const tab = resetWorkspaceWithTab(entryDoc());
+    tab.session.canvas.scope = { entry: { $children: [1, 2] }, "a/b": [] };
+    tab.session.selection = [["children", 0]];
+    host = document.createElement("div");
+    document.body.append(host);
+    bindLogicPanelHost(host);
+    await flush(6);
+    const c = host;
+    expect(itemOptions(c)).toEqual(
+      expect.arrayContaining(["#/state/entry/$children", "#/state/a~1b"]),
+    );
+    commit(row(c, "items")!.querySelector('[part="select"]'), "#/state/entry/$children");
+    await settle();
+    expect(repeaterNow().items).toEqual({ $ref: "#/state/entry/$children" });
+  });
+
+  test("a scope assigned after the first render adds the path rows", async () => {
+    const c = await logic(entryDoc());
+    expect(itemOptions(c)).not.toContain("#/state/entry/$children");
+    activeTab.value!.session.canvas.scope = { entry: { $children: [1] } };
+    await settle();
+    expect(itemOptions(c)).toContain("#/state/entry/$children");
+  });
+});

@@ -4,6 +4,7 @@ description: "Build dynamic values without code: the value source chip on bindab
 code:
   - packages/studio/src/ui/value-source.ts
   - packages/studio/src/ui/dynamic-slot.ts
+  - packages/studio/src/ui/state-pointer.ts
   - packages/studio/src/ui/expression-editor.ts
   - packages/studio/src/surfaces/expression-editor.ts
   - packages/studio/src/ui/formula-chips.ts
@@ -20,7 +21,7 @@ A formula is a value Studio calculates instead of one you type: a price times a 
 Bindable value rows across the Inspector (**[Content](/docs/studio/design/properties)**, **[Style](/docs/studio/design/style-inspector)** and **[Logic](/docs/studio/logic/events)**) carry a **value source** chip beside their label. It names, in plain language, how that value is produced: gray while the value is fixed, accent-colored once it comes from somewhere else. Click it and a picker opens, listing every source the row accepts with a line of explanation each:
 
 - **Fixed value**: a value you type here, the same every time.
-- **From data…**: the current value of a signal, picked from a list.
+- **From data…**: the current value of a signal, or of a value inside it, picked from a list.
 - **Mixed text**: text with placeholders that fill in from your data, like "Hello" followed by a name. The row draws each placeholder as a [tag](/docs/studio/editing/dynamic-tags) with its name and current value; click one to change it, or **Edit as text** to type the `${…}` form, like `Hello ${state.$name}`.
 - **Formula**: computed from other values, built up operator by operator.
 
@@ -39,7 +40,7 @@ Formulas also appear as their own state entries (_+ Add… > Expression_ in the 
 A formula is a tree of small operations, and the editor edits one operation at a time:
 
 - **Operator**: what this step does. The picker groups the whole vocabulary: assignment, arithmetic, comparison, logical, conditional, array methods, pure string/array/number methods, aggregates (`map`, `filter`, `reduce`), and `call` for invoking a named formula. The complete list, with what each operator means, is the **[operator reference](/docs/framework/reference/operators)**.
-- **Target** and **Value**: the operands. Each carries its own **Value source** picker, using the same names as everywhere else: **Fixed value** (a typed-in string, number, boolean, or null), **From data…** (a state value), or **Formula**, a nested formula of its own, drawn indented beneath its parent. Operands that can only be a signal (a `map`'s or `filter`'s target) show the signal picker alone, with no choice to make. Inside a **[repeating list](/docs/studio/design/repeaters)**, the signal picker also has a **List item** group holding the current item, its fields and its index.
+- **Target** and **Value**: the operands. Each carries its own **Value source** picker, using the same names as everywhere else: **Fixed value** (a typed-in string, number, boolean, or null), **From data…** (a state value, or a value inside one), or **Formula**, a nested formula of its own, drawn indented beneath its parent. Operands that can only be a signal (a `map`'s or `filter`'s target) show the signal picker alone, with no choice to make. Inside a **[repeating list](/docs/studio/design/repeaters)**, the signal picker also has a **List item** group holding the current item, its fields and its index.
 
 A **From data…** operand on a page that holds no values yet has nothing to pick from, so instead of an empty picker the row explains what a binding is and points you at the **[Data panel](/docs/studio/logic/data)** to declare one.
 

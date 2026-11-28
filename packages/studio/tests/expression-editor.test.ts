@@ -1326,3 +1326,17 @@ describe("the editor offers only the operators the position admits", () => {
     expect(p.plans.get("target::operator")?.browse).toBeDefined();
   });
 });
+
+describe("expression operands address the pointer grammar (§6.8)", () => {
+  test("expressionHint decodes an escaped pointer", () => {
+    expect(expressionHint({ operator: "=", target: { $ref: "#/state/a~1b" } })).toBe("= a/b");
+  });
+
+  test("an operand offers escaped names", () => {
+    const { rows } = flattenOperand(null, () => {}, {
+      ...DEFAULT_OPTS,
+      stateDefs: ["a/b"],
+    });
+    expect(rows[0]!.refOptions).toEqual([{ label: "a/b", value: "#/state/a~1b" }]);
+  });
+});

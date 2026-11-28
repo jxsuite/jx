@@ -12,6 +12,7 @@
  *
  * @docs studio/design/repeaters
  */
+import { stateRef } from "../ui/state-pointer";
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
 import { isJsonObject, isPrototypeDef } from "@jxsuite/schema/guards";
 import { childIndex, childList, parentElementPath } from "../store";
@@ -188,13 +189,13 @@ async function promptRepeaterConfig(defs: StateDefs): Promise<RepeaterConfig | n
 
     /** The optional halves, which are the same two lines whichever source was chosen. */
     const optional = () => ({
-      ...(view.filter && { filter: { $ref: `#/state/${view.filter}` } }),
-      ...(view.sort && { sort: { $ref: `#/state/${view.sort}` } }),
+      ...(view.filter && { filter: { $ref: stateRef(view.filter) } }),
+      ...(view.sort && { sort: { $ref: stateRef(view.sort) } }),
     });
 
     const confirm = (): void => {
       if (view.source !== CREATE_NEW_SOURCE) {
-        finish({ items: { $ref: `#/state/${view.source}` }, ...optional() });
+        finish({ items: { $ref: stateRef(view.source) }, ...optional() });
         return;
       }
       const name = view.newName.trim();
@@ -211,7 +212,7 @@ async function promptRepeaterConfig(defs: StateDefs): Promise<RepeaterConfig | n
         return;
       }
       finish({
-        items: { $ref: `#/state/${name}` },
+        items: { $ref: stateRef(name) },
         ...optional(),
         newDef: { name },
       });
