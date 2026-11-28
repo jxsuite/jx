@@ -262,23 +262,27 @@ Three rules follow, and they are what stop the chip becoming decoration:
 
 ### 4.3 Input Components
 
-> **Status: Partial.** Every kit row ships and is drawn by the surfaces, the colour field and the field-plus-menu hybrid included (`packages/studio/src/surfaces/style-panel.json`, `properties-panel.json`). The multi-line row does not: multi-line text is `jx-textfield multiline`, and no surface emits a `textarea` with `[part="field-input"]`.
+> **Status: Implemented.** Every row is drawn by the surfaces: the colour field and the field-plus-menu hybrid in `packages/studio/src/surfaces/style-panel.json` and `properties-panel.json`, and the multiline text field in `properties-panel.json`, `logic-panel.json`, `panel-signals.json`, `schema-form.json`, `settings-head.json`, `git-panel.json` and `dialog.json`, among others.
 
-The catalogue is `ui.md` §5; this is which of it answers which question. Every row was a Spectrum element and is a kit one — the mapping is not a rename, because two of the old rows had no kit counterpart and were answered by composition instead.
+The catalogue is `ui.md` §5; this is which of it answers which question in a form row. Every row is a kit element or a composition of kit elements. The mapping from the Spectrum-era table was not a rename: its hybrid row had no kit counterpart and is composed instead, and its multi-line row, a styled native `textarea`, is the kit text field's `multiline` branch.
 
-| Component                              | When to Use                                                                                      |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `jx-textfield`                         | Free-text string values                                                                          |
-| `jx-number-field`                      | Numeric values with optional min/max/step                                                        |
-| `jx-select`                            | Fixed option sets (enums)                                                                        |
-| `jx-checkbox`                          | Boolean toggles                                                                                  |
-| `jx-switch`                            | On/off feature toggles                                                                           |
-| `jx-action-group` (toggle buttons)     | Small mutually-exclusive mode sets in bar chrome (e.g. the Auto/Light/Dark color-scheme preview) |
-| `jx-color-field`                       | A colour, with its area, its sliders and the project's named swatches (`ui.md` §5.6)             |
-| a field beside a `jx-menu` trigger     | Hybrid: fixed options with a styled preview and a free-text fallback                             |
-| `textarea` with `[part="field-input"]` | Multi-line text (code, JSON, expressions)                                                        |
+| Component                          | When to Use                                                                                                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `jx-textfield`                     | Free-text string values                                                                                                               |
+| `jx-number-field`                  | Numeric values with optional min/max/step                                                                                             |
+| `jx-select`                        | Fixed option sets (enums)                                                                                                             |
+| `jx-checkbox`                      | Boolean toggles                                                                                                                       |
+| `jx-switch`                        | On/off feature toggles                                                                                                                |
+| `jx-action-group` (toggle buttons) | Small mutually-exclusive mode sets in bar chrome (e.g. the Auto/Light/Dark color-scheme preview)                                      |
+| `jx-color-field`                   | A colour, with its area, its sliders and the project's named swatches (`ui.md` §5.6)                                                  |
+| a field beside a `jx-menu` trigger | Hybrid: fixed options with a styled preview and a free-text fallback                                                                  |
+| `jx-textfield` with `multiline`    | Multi-line text. Code, JSON and expressions add `mono`; `rows` sets the height, and with `grows` the text sets it, never below `rows` |
 
 The hybrid row is the one worth reading twice. It was `jx-value-selector`, a `LitElement` over `sp-picker`/`sp-textfield` that snapped to an option or accepted free text, and it is not a kit element — it is a field and a menu, composed by the two surfaces that wanted it. §6.2 records why that was a deletion rather than a port.
+
+**One form row reaches past the kit.** A design token's value in Project Settings › CSS Variables is a `jx-textfield` with a native colour well beside it (`surfaces/settings-css-vars.json`), not a `jx-color-field`. A token's value is typed CSS and may be any colour the cascade accepts: an alias `var()`, an `hsl()`, a `color-mix()` or a keyword. `jx-color-field` commits only a typed hex, `rgb()` or `oklch()` it can decompose (`ui.md` §5.6). The text field holds the value, and the well is a quick pick that writes an opaque hex.
+
+**The table is for form rows.** A field that is part of another control belongs to its surface: a listbox overlay's filter (the command palette, the slash menu, the formula palette), a tree row's inline rename, a data grid's cell editor and a file picker are native controls. So is the Assistant's composer (`surfaces/ai-chat.json`), a `textarea` because it needs a height ceiling the kit field has no token for.
 
 ### 4.4 Debounce Pattern
 
@@ -311,7 +315,7 @@ let debounce;
 | `@input`  | Value is changing (keystroke)          | Debounced |
 | `@change` | Value committed (menu selection, blur) | Immediate |
 
-For `jx-select` and menu-based inputs, use `@change` directly — no debounce needed. For `jx-textfield` and `textarea`, always debounce `@input`.
+For `jx-select` and menu-based inputs, use `@change` directly — no debounce needed. For `jx-textfield`, single-line or `multiline`, always debounce `@input`.
 
 ### 4.6 A Row Wraps; It Never Overflows
 
