@@ -514,6 +514,8 @@ Rendered as a `jx-menu` in a popover layer slot, opened through `openMenu()` (§
 
 **A menu's rows come from a placement** (§12.1), never from an array beside the trigger (§12.5). Dividers fall where the record's `group` changes — or, where a placement admits two levels, where the **level** changes, which is the same boundary the Navigator rail draws between its own groups.
 
+**A menu that picks one of several draws radio rows.** Where the rows are exclusive answers to one question (the tab strip's hidden tabs, a Value source or Event name picker, a jump bar segment's siblings, a Style row's keyword or unit list), each row is `radio` as well as `checked`, so it is a `menuitemradio` and the answer in force is ticked (`ui.md` §5.1). A row that states a fact of its own stays a checkbox: the tab menu's Set Draft, the selector list's declared rules.
+
 #### Submenus
 
 A row may own a submenu. It is a second popover, and the levels form a stack:

@@ -866,6 +866,19 @@ describe("component props section", () => {
     expect(firstChild().$props!.title).toBe("Hi");
   });
 
+  test("the Value source rows are radio rows, the rung in force checked", async () => {
+    registerCard();
+    openDoc(cardDoc({ title: "Hi" }), ["children", 0]);
+    const c = await renderPanel();
+    const menu = await openSourceMenu(c, "title");
+    const rows = [...menu.querySelectorAll<HTMLElement>("jx-menu-item")];
+    expect(rows.every((r) => r.getAttribute("role") === "menuitemradio")).toBe(true);
+    expect(rows.filter((r) => r.getAttribute("aria-checked") === "true")).toHaveLength(1);
+    expect(rows.find((r) => r.getAttribute("aria-checked") === "true")!.dataset["commandId"]).toBe(
+      "literal",
+    );
+  });
+
   test("a prop opened already-bound drops to the signal's declared default", async () => {
     registerCard();
     openDoc(cardDoc({ title: { $ref: "#/state/username" } }), ["children", 0]);

@@ -980,6 +980,7 @@ function openSourceMenu(key: string, anchor: HTMLElement): void {
     region: "value-source",
     rows: offered.map((rung) => ({
       checked: rung === mode ? ("true" as const) : ("false" as const),
+      radio: true,
       destructive: false,
       disabled: false,
       dividerAbove: false,
