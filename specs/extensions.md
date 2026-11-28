@@ -555,7 +555,7 @@ A class contributes routes to the deployed-site worker (and the dev server) iff 
 Contract:
 
 - `mount(options, ctx)` is static, `timing: ["server"]`. It returns a **fetch-style handler** `(request: Request, env: Record<string, unknown>) => Promise<Response>`. Mount providers need no HTTP framework; the generated worker wraps handlers (`app.all('<basePath>/*', c => handler(c.req.raw, c.env))`), and the dev server dispatches to them directly.
-- `options` is JSON inlined at generation time (identifiers only — see §13) plus host-provided values (the section manifest, resolved class constructors).
+- `options` is JSON inlined at generation time plus host-provided values: the section manifest, resolved class constructors, and `references`, the entries of every file-based section the mount's own section points into ([relationships.md](./relationships.md) §2), a snapshot in the generated worker and a function over the loaded project context in the dev server. What is inlined is identifiers and `projectData` output only, never a secret value (§13).
 - `ctx` is one shared mutable `JxServerContext` object created per worker isolate and passed to every mount in `order`. Mounts communicate through it. The auth extension (order 10) sets `ctx.auth`; the connector data mount (order 20) consumes it:
 
 ```ts

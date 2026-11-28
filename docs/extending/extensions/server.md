@@ -46,7 +46,7 @@ You need no HTTP framework: the generated worker wraps each handler itself (`app
 
 `mount(options, ctx)` receives:
 
-- `options`: JSON inlined at generation time, plus host-provided values (the section manifest, resolved class constructors). Because it is baked into the worker, it may carry identifiers only, never secret values. See [Security and secrets](/docs/extending/extensions/security).
+- `options`: JSON inlined at generation time, plus host-provided values: the section manifest, resolved class constructors, and `references`, the entries of every file-based section the mount's own section points into. Because it is baked into the worker, it may carry identifiers and `projectData` output only, never secret values. See [Security and secrets](/docs/extending/extensions/security).
 - `ctx`: the shared server context, described below.
 
 Here is the auth extension's real mount, abbreviated from `extensions/auth/src/worker.ts`:
@@ -125,6 +125,6 @@ Hosts stay extension-agnostic throughout: registry dispatch only, no extension i
 ## Related
 
 - [Capability methods](/docs/extending/extensions/capabilities): roles, `timing`, and how hosts invoke statics.
-- [Security and secrets](/docs/extending/extensions/security): why mount options carry identifiers only.
+- [Security and secrets](/docs/extending/extensions/security): why mount options carry identifiers and `projectData` output only.
 - [Tutorial: a guestbook extension](/docs/extending/extensions/tutorial-guestbook): a mount built end to end.
 - [Protocol route reference](/docs/extending/reference/studio-routes): the `/__studio/*` routes, a separate surface from `/_jx/*` mounts.
