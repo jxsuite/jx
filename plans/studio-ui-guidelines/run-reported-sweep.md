@@ -55,12 +55,12 @@ The refusals these sites let out are real, not theoretical. `pane.derive` refuse
 **Three sites have a second converter.** Three drafted plans rewrite a function that holds one of these calls, and each converts that call as part of its own claim:
 
 - `plan:studio-ui-guidelines/empty-state-copy` step 6 rebuilds `renderDerivationNotice`'s action with `commandEmptyAction(registry, "pane.pin", { source: "Canvas" })` and drops `canvas/canvas-render.ts` from the ratchet. After it, a refused `pane.pin` draws the button disabled.
-- `plan:studio-ui-guidelines/git-panel-action-list` GPA1.1 step 6 converts `runNextStep` to `runActiveReported(next.command, undefined, "Publish")` (a Decided there, because its new `git.createGithubRepository` refusal rejects), drops `publish/deploy-checklist.ts` from the ratchet, adds "a refused step is filed in Problems under Publish" to `tests/deploy-checklist.test.ts`, and edits this section's marker (the module count drops by one, and the `git.*` clause goes).
+- the landed §12.5 work step 6 converts `runNextStep` to `runActiveReported(next.command, undefined, "Publish")` (a Decided there, because its new `git.createGithubRepository` refusal rejects), drops `publish/deploy-checklist.ts` from the ratchet, adds "a refused step is filed in Problems under Publish" to `tests/deploy-checklist.test.ts`, and edits this section's marker (the module count drops by one, and the `git.*` clause goes).
 - `plan:studio-ui-guidelines/unrendered-placements` step 4 rewrites `menuRow` to `runReported(registry, row.command, row.args, "Pane")`, keeps `panels/pane-context.ts` on the ratchet for its two other calls, and adds "a row's refusal is filed under Pane" to `tests/lens-chrome.test.ts`.
 
 None of them is a prerequisite: this plan converts all three sites itself if it lands first. So the names below match theirs, and whichever plan lands second finds the call already converted, under the same name, and keeps the test already there rather than adding a second one.
 
-**Not this plan's**: the `git.*` row's return path through `ACTIONS` in `git-panel.ts` is a direct call, not a `registry.run`. `plan:studio-ui-guidelines/git-panel-action-list` owns it under §12.5, whose marker states it. `plan:studio-ui-guidelines/name-and-chord-gaps` edits `context-menu.ts`'s `buildRows` and leaves `activateRow` here by its own Decided line. `plan:studio-ui-guidelines/retire-renderer-registry` edits `canvas-render.ts` elsewhere.
+**Not this plan's**: the `git.*` row's return path through `ACTIONS` in `git-panel.ts` is a direct call, not a `registry.run`. the landed §12.5 work owns it under §12.5, whose marker states it. `plan:studio-ui-guidelines/name-and-chord-gaps` edits `context-menu.ts`'s `buildRows` and leaves `activateRow` here by its own Decided line. `plan:studio-ui-guidelines/retire-renderer-registry` edits `canvas-render.ts` elsewhere.
 
 ## Outcome
 
@@ -97,7 +97,7 @@ All paths are under `packages/studio/src/` unless noted. Each conversion imports
 14. `tests/run-reported.test.ts`: delete `NOT_YET_CONVERTED` and its JSDoc. The first sweep test becomes "every bare `.run(` on a registry is an owner of its refusal" (`unexplained` filters on `OWNS_ITS_REFUSAL` alone). The second becomes "each owner named still spells it bare" (`stale` over `OWNS_ITS_REFUSAL` alone). In the file header, delete the sentence that describes the `?.run(` ratchet.
 15. `commands/run-reported.ts`, header: replace "and the `?.run(` spelling issue 333 did not list survives in a RATCHET … must drop its entry" with "and no other file may spell it bare." Add to `runReported`'s `source` JSDoc: "the name the person sees on the surface the control belongs to, and never a source a report clears wholesale (`clearProblems` by source), which would erase the refusal on a re-check that fixed nothing."
 
-**Integration contract.** Once this lands, `tests/run-reported.test.ts` fails on any `registry.run(`, `registry?.run(`, `activeRegistry()?.run(` or `contextMenuRegistry().run(` in `packages/studio/src` outside `commands/run-reported.ts`, `services/ai-command-tools.ts` and `services/automation.ts`, with no ratchet to add a file to. A plan that adds a control running a command (`plan:studio-ui-guidelines/git-panel-action-list`, `plan:studio-ui-guidelines/name-and-chord-gaps`, `plan:studio-ui-guidelines/unrendered-placements`, `plan:studio/file-tree-command-records`) must call `runReported`/`runActiveReported` with a surface name, and a step of theirs that edits `NOT_YET_CONVERTED` or §12.4's marker has nothing left to edit. `reportSeoProblems` clears only `seo.`-keyed rows. The pane menu's rows file under "Pane" and the context bar's own controls under "Context Bar". studio-ui-guidelines.md §12.4 is `Implemented`.
+**Integration contract.** Once this lands, `tests/run-reported.test.ts` fails on any `registry.run(`, `registry?.run(`, `activeRegistry()?.run(` or `contextMenuRegistry().run(` in `packages/studio/src` outside `commands/run-reported.ts`, `services/ai-command-tools.ts` and `services/automation.ts`, with no ratchet to add a file to. A plan that adds a control running a command (the landed §12.5 work, `plan:studio-ui-guidelines/name-and-chord-gaps`, `plan:studio-ui-guidelines/unrendered-placements`, `plan:studio/file-tree-command-records`) must call `runReported`/`runActiveReported` with a surface name, and a step of theirs that edits `NOT_YET_CONVERTED` or §12.4's marker has nothing left to edit. `reportSeoProblems` clears only `seo.`-keyed rows. The pane menu's rows file under "Pane" and the context bar's own controls under "Context Bar". studio-ui-guidelines.md §12.4 is `Implemented`.
 
 ## Tests
 
@@ -115,7 +115,7 @@ From `packages/studio`: `bun test --isolate --coverage`. The sweep reads the who
 - `tests/properties-panel.test.ts`: "Open Layout's refusal is filed under Content" (a fake `{ run }` that throws `RangeError`, in the shape of "Open Layout → runs ONE command"). Next to the existing `data.expandRow` assertion: "a bound chip runs both reveal verbs, and a refused first verb does not stop the second".
 - `tests/seo-modal.test.ts`, in "SEO warnings are Problems too": "a provenance chip's refusal is filed under Search appearance and survives the modal's re-check". Click the site-head chip with `settings.open` gated off (the chip does not draw enablement), reopen the modal, and assert that the refusal row is still listed beside the re-filed warnings.
 - `tests/style-panel.test.ts`: "a Target Line refusal is filed under Style" (`runMock.mockImplementationOnce` throwing `RangeError`, then the contexts segment).
-- `tests/deploy-checklist.test.ts`, in "the deploy-checklist surface": "a refused step is filed in Problems under Publish" (a `git.init` whose `run` throws `RangeError`; a gated-off record draws the action disabled). Skip it if `plan:studio-ui-guidelines/git-panel-action-list` GPA1.1 has landed the same case.
+- `tests/deploy-checklist.test.ts`, in "the deploy-checklist surface": "a refused step is filed in Problems under Publish" (a `git.init` whose `run` throws `RangeError`; a gated-off record draws the action disabled). Skip it if the landed §12.5 work has landed the same case.
 - `tests/publish-panel.test.ts`, beside the `app.preferences` case: "the Accounts link's refusal is filed under Publish".
 - `tests/general-settings.test.ts`, in "global styles shortcut": "Open Project Styles' refusal is filed under Settings".
 
@@ -125,7 +125,7 @@ Coverage: no source file is added, so the manifest check (`bun scripts/check-cov
 
 **`specs/studio-ui-guidelines.md` §12.4**, in place:
 
-- The marker becomes (replacing the whole blockquote, whatever `plan:studio-ui-guidelines/git-panel-action-list` GPA1.1 has left in it):
+- The marker becomes (replacing the whole blockquote, whatever the landed §12.5 work has left in it):
 
   ```markdown
   > **Status: Implemented.** The assistant projection and its undo witness, `coerceArgs` and `runReported` ship (`packages/studio/src/services/ai-command-tools.ts`, `src/commands/registry.ts`, `src/commands/run-reported.ts`), the six family fixes recorded below hold, and every surface runs a command through `runReported` or `runActiveReported`: the sweep in `tests/run-reported.test.ts` allows a bare `registry.run` only in the helper and in the two callers that hand the refusal to its reader.

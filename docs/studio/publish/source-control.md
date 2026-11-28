@@ -25,7 +25,7 @@ Source control is Studio's built-in git client: it records your work as commits 
 
 ![The Publish workspace's Review changes: sync status, the changed files with their checkboxes, and the publish card](https://jxsuite.com/content/docs/images/git-panel.png)
 
-If the project isn't tracked by git yet, Review changes explains what a repository buys you and offers **Initialize Repository** to start tracking it. Once it is, **Create GitHub repository** puts it on GitHub; see **[GitHub](/docs/studio/publish/github)**. Projects created from the [New Project wizard](/docs/studio/projects/create) are already tracked, so you'll only meet this on a folder that came from somewhere else.
+If the project isn't tracked by git yet, Review changes explains what a repository buys you and offers **Initialize Repository** to start tracking it. **Create GitHub Repository** waits beside it, disabled until the project is tracked and has a commit, and hovering it says why. Once it is, **Create GitHub Repository** puts it on GitHub; see **[GitHub](/docs/studio/publish/github)**. Projects created from the [New Project wizard](/docs/studio/projects/create) are already tracked, so you'll only meet this on a folder that came from somewhere else.
 
 A project copied into a folder that another repository ignores (a scratch copy inside a larger checkout, say) counts as not tracked too. Studio never publishes, switches branches or syncs in the repository around it, because none of the project's files could be committed there. A site that is a tracked folder of a larger repository is tracked as usual.
 
@@ -89,11 +89,11 @@ The buttons drop to a line of their own under the status whenever the column can
 
 Studio also pulls automatically when you open a project that has a remote, so a session starts from the current state. If a pull can't merge cleanly, Studio reports the error and changes nothing. There is one exception: conflicts caused purely by Studio's own automated package updates are resolved for you (Studio discards its own machine-generated edits, pulls, and re-applies them; if _you_ edited those files it asks before discarding anything).
 
-A project with no remote yet shows **Local only (no remote)** here, with a **Create GitHub repository** shortcut.
+A project with no remote yet shows **Local only (no remote)** here, with a **Create GitHub Repository** shortcut.
 
 ## Branches
 
-**Publish › Branches** lists your branches. The one you are on is marked **Current**, with how far ahead or behind its remote it is; every other has **Switch**. **New branch** opens a **New Branch** dialog; type a name and click **Create**, and Studio creates it from the branch you are on and switches to it. Branches let you try a redesign on the side and only merge it when it's ready.
+**Publish › Branches** lists your branches. The one you are on is marked **Current**, with how far ahead or behind its remote it is; every other has **Switch**. **Create Branch…** opens a **New Branch** dialog; type a name and click **Create**, and Studio creates it from the branch you are on and switches to it. Branches let you try a redesign on the side and only merge it when it's ready.
 
 :::doc-note
 In Jx Cloud each branch opens in a session of its own, so switching reloads Studio on that branch. The button there reads **Switch and reload**, and Studio asks before it does.
@@ -105,14 +105,16 @@ In Jx Cloud each branch opens in a session of its own, so switching reloads Stud
 
 ## As commands
 
-Four source-control verbs are also commands, listed in [Quick Access](/docs/studio/interface/quick-access) under **Source Control**:
+Every source-control verb is a command, listed in [Quick Access](/docs/studio/interface/quick-access) under **Source Control**, and every button in Review changes and Branches is that command: it prints the command's name, and when the command is off, its tooltip says what it needs. The four that change how the project is set up:
 
-| Command                      | What it does                                            |
-| ---------------------------- | ------------------------------------------------------- |
-| **Initialize Repository**    | starts tracking the open project with git               |
-| **Create GitHub Repository** | creates a repository, sets it as the remote, and pushes |
-| **Push**                     | sends the current branch to its remote                  |
-| **Sign In to GitHub**        | authorizes this machine, with or without a project open |
+| Command                      | What it does                                                                              |
+| ---------------------------- | ----------------------------------------------------------------------------------------- |
+| **Initialize Repository**    | starts tracking the open project with git                                                 |
+| **Create GitHub Repository** | creates a repository, sets it as the remote, and pushes; needs a commit and no remote yet |
+| **Push**                     | sends the current branch to its remote                                                    |
+| **Sign In to GitHub**        | authorizes this machine, with or without a project open                                   |
+
+The rest (**Fetch**, **Pull**, **Refresh**, **Stage**, **Unstage**, **Discard Changes**, **Switch Branch**, **Create Branch…** and **Clone Git Repository…**) are listed in the [command reference](/docs/studio/interface/commands). **Push**, **Fetch** and **Pull** need a remote. The assistant does not run any of them, because it cannot read your working tree.
 
 Naming them gives everything else something to point at: the [deploy checklist](/docs/studio/publish) puts them on its steps, Review changes and **Publish › Hosting** draw their buttons from them, and a failed push can put **Push** itself on the Problem as a working button. **Initialize Repository** is offered only where it makes sense (on a project git isn't already tracking), and says so when it isn't.
 

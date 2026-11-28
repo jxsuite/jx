@@ -44,6 +44,7 @@ import {
 } from "../account-status";
 import { getPlatform } from "../platform";
 import { layerHost } from "../ui/layers";
+import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import { normalizeProjectDir } from "../utils/project-dir";
 import { openAddRepoSurface } from "../surfaces/add-repo";
 import type {
@@ -686,4 +687,48 @@ function viewOf(): AddRepoView {
         : "",
     title: _mode === "open" ? "Open Project" : "Add existing repository",
   };
+}
+
+/** What the bootstrap injects: what to do with the repository that was added. */
+export interface AddRepositoryDeps {
+  onAdded?: (root: string) => void;
+}
+
+/**
+ * The Add Existing Repository verb: the welcome screen's tile, the palette's entry and the Studio
+ * menu's, one record (`studio-ui-guidelines.md` §12.5).
+ *
+ * `run` does not await the picker, for `project.new`'s reason: a command that resolves only when a
+ * dialog closes holds the registry's run open for as long as the dialog is.
+ */
+export function addRepositoryCommands(deps: AddRepositoryDeps = {}): AnyCommand[] {
+  return [
+    {
+      category: "Project",
+      group: "1_file",
+      icon: "cube",
+      id: "project.addRepository",
+      level: "application",
+      menus: ["palette"],
+      requires: "a host that can list and adopt repositories",
+      /* No `aiTool`: application-level, and it waits on a person choosing a repository. */
+      run: () => {
+        void openAddRepoModal().then((result) => {
+          if (result) {
+            deps.onAdded?.(result.root);
+          }
+        });
+      },
+      title: "Add Existing Repository…",
+      when: (ctx) => ctx.capability.addRepository,
+    },
+  ];
+}
+
+/** Register the Add Existing Repository verb. */
+export function registerAddRepositoryCommands(
+  registry: CommandRegistry,
+  deps?: AddRepositoryDeps,
+): void {
+  registry.registerAll(addRepositoryCommands(deps));
 }

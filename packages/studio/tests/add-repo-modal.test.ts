@@ -1126,3 +1126,63 @@ describe("openProjectPickerModal", () => {
     expect(await first).toBeNull();
   });
 });
+
+describe("project.addRepository", () => {
+  /** A registry holding the record, with the capability on or off. */
+  async function registry(capable: boolean, deps?: { onAdded?: (root: string) => void }) {
+    const { createCommandRegistry } = await import("../src/commands/registry");
+    const { makeContext } = await import("../src/commands/context");
+    const { registerAddRepositoryCommands } = await import("../src/new-project/add-repo-modal");
+    const reg = createCommandRegistry({
+      getContext: () => makeContext({ capability: { addRepository: capable } }),
+    });
+    registerAddRepositoryCommands(reg, deps);
+    return reg;
+  }
+
+  function installRepos() {
+    installMockPlatform({
+      importProject: () => Promise.resolve({ root: "octocat/site@main" }),
+      listRepoProjects: () => Promise.resolve(found({ dir: "", name: "Site" })),
+      listRepos: () => Promise.resolve(REPOS),
+    });
+  }
+
+  test("is gated on the capability", async () => {
+    const off = await registry(false);
+    expect(off.isVisible("project.addRepository")).toBe(false);
+    const on = await registry(true);
+    expect(on.isVisible("project.addRepository")).toBe(true);
+    expect(on.get("project.addRepository")?.title).toBe("Add Existing Repository…");
+  });
+
+  test("hands the added root on, and nothing when the picker is dismissed", async () => {
+    const added: string[] = [];
+    const reg = await registry(true, { onAdded: (root) => added.push(root) });
+    installRepos();
+    void reg.run("project.addRepository");
+    await flush(3);
+    dismiss();
+    await flush(2);
+    expect(added).toEqual([]);
+    void reg.run("project.addRepository");
+    await flush(3);
+    click(rows()[0]!);
+    await flush(3);
+    pressOpen();
+    await flush(3);
+    expect(added).toEqual(["octocat/site@main"]);
+  });
+
+  test("with no deps an added repository is dropped quietly", async () => {
+    const reg = await registry(true);
+    installRepos();
+    void reg.run("project.addRepository");
+    await flush(3);
+    click(rows()[0]!);
+    await flush(3);
+    pressOpen();
+    await flush(3);
+    expect(dialog()).toBeNull();
+  });
+});

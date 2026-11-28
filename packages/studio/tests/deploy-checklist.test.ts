@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { GitStatusResult } from "@jxsuite/protocol";
 
 const { shell } = await import("../src/shell");
+const { problems, resetNotifications } = await import("../src/services/notify");
 const { setProjectState } = await import("../src/store");
 const { createCommandRegistry } = await import("../src/commands/registry");
 const { emptyContext } = await import("../src/commands/context");
@@ -298,6 +299,30 @@ describe("the deploy-checklist surface", () => {
     action.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await flush();
     expect(runs).toEqual(["git.init"]);
+  });
+
+  test("a refused step is filed in Problems under Publish", async () => {
+    shell.git.status = gitStatus({ branch: "", isRepo: false });
+    const registry = createCommandRegistry({ getContext: emptyContext });
+    registry.register({
+      category: "Source Control",
+      id: "git.init",
+      level: "project",
+      run: async () => {
+        throw new RangeError("git init refused");
+      },
+      title: "Initialize Repository",
+    });
+    setActiveRegistry(registry);
+    resetNotifications();
+    const host = await paint();
+    host
+      .querySelector<HTMLElement>('[part="action"]')!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await flush();
+    expect(problems.map((record) => [record.source, record.message])).toEqual([
+      ["Publish", "git init refused"],
+    ]);
   });
 
   test("a disabled command keeps its row and states the requirement", async () => {

@@ -1,7 +1,7 @@
 {
   "$schema": "https://jxsuite.com/schema/v1",
   "$id": "StudioPublishWorkspace",
-  "$description": "The Publish workspace's home (studio.md §22.8): four sub-tabs over one body. Review changes is the change list grouped the way the site is organised (Pages, each content collection, Components, Layouts, Styles, Media, Other), each file's checkbox including it in the next publish (staging it), its Before and after opening the comparison (§21), then the checks, the destination, the summary and the one primary button. Deploys is the live site, any deploy running now with its steps, the history the host returns and the branch previews. Branches is the branch list with switch and create. Hosting is where the project is saved, where the site is hosted, the build adapter (an island: the Deploy section that moved here from Project Settings) and the address, with the deploy checklist under them. `publish/publish-workspace.ts` keeps every decision and hands this document strings and booleans; nothing here knows what a status letter means, which destination a host allows or what a deployment's stage is called.",
+  "$description": "The Publish workspace's home (studio.md §22.8): four sub-tabs over one body. Review changes is the change list grouped the way the site is organised (Pages, each content collection, Components, Layouts, Styles, Media, Other), each file's checkbox including it in the next publish (staging it), its Before and after opening the comparison (§21), then the checks, the destination, the summary and the one primary button. Deploys is the live site, any deploy running now with its steps, the history the host returns and the branch previews. Branches is the branch list with switch and create. Hosting is where the project is saved, where the site is hosted, the build adapter (an island: the Deploy section that moved here from Project Settings) and the address, with the deploy checklist under them. `publish/publish-workspace.ts` keeps every decision and hands this document strings and booleans, and every source-control button prints the label, the tooltip and the disabled state of its command record (`controls`), so none offers what a record refuses (studio-ui-guidelines.md §12.5); nothing here knows what a status letter means, which destination a host allows or what a deployment's stage is called.",
   "tagName": "div",
   "attributes": {
     "part": "publish-region"
@@ -808,7 +808,7 @@
                             "display": "contents"
                           },
                           "$switch": {
-                            "$ref": "#/state/canClone"
+                            "$ref": "#/state/controls/clone/visible"
                           },
                           "cases": {
                             "true": {
@@ -817,7 +817,13 @@
                                 "part": "clone"
                               },
                               "$props": {
-                                "size": "sm"
+                                "size": "sm",
+                                "disabled": {
+                                  "$ref": "#/state/controls/clone/disabled"
+                                },
+                                "hint": {
+                                  "$ref": "#/state/controls/clone/hint"
+                                }
                               },
                               "onclick": {
                                 "$prototype": "Function",
@@ -840,7 +846,7 @@
                                 },
                                 {
                                   "tagName": "span",
-                                  "textContent": "Clone Git Repository"
+                                  "textContent": "${state.controls.clone.label}"
                                 }
                               ]
                             }
@@ -883,7 +889,10 @@
                                 "size": "sm",
                                 "variant": "accent",
                                 "disabled": {
-                                  "$ref": "#/state/busy"
+                                  "$ref": "#/state/controls/init/disabled"
+                                },
+                                "hint": {
+                                  "$ref": "#/state/controls/init/hint"
                                 }
                               },
                               "onclick": {
@@ -907,7 +916,46 @@
                                 },
                                 {
                                   "tagName": "span",
-                                  "textContent": "Initialize Repository"
+                                  "textContent": "${state.controls.init.label}"
+                                }
+                              ]
+                            },
+                            {
+                              "tagName": "jx-button",
+                              "attributes": {
+                                "part": "create-repository"
+                              },
+                              "$props": {
+                                "size": "sm",
+                                "disabled": {
+                                  "$ref": "#/state/controls/createRepository/disabled"
+                                },
+                                "hint": {
+                                  "$ref": "#/state/controls/createRepository/hint"
+                                }
+                              },
+                              "onclick": {
+                                "$prototype": "Function",
+                                "body": [
+                                  {
+                                    "operator": "call",
+                                    "target": {
+                                      "$ref": "#/state/createRepository"
+                                    },
+                                    "value": []
+                                  }
+                                ]
+                              },
+                              "children": [
+                                {
+                                  "tagName": "jx-icon",
+                                  "$props": {
+                                    "name": "share-network"
+                                  }
+                                },
+                                {
+                                  "tagName": "span",
+                                  "textContent": "${state.controls.createRepository.label}"
                                 }
                               ]
                             }
@@ -936,10 +984,14 @@
                                 "icon": "arrows-clockwise",
                                 "size": "sm",
                                 "quiet": true,
-                                "label": "Refresh",
-                                "hint": "Refresh source control",
+                                "label": {
+                                  "$ref": "#/state/controls/refresh/label"
+                                },
+                                "hint": {
+                                  "$ref": "#/state/controls/refresh/hint"
+                                },
                                 "disabled": {
-                                  "$ref": "#/state/busy"
+                                  "$ref": "#/state/controls/refresh/disabled"
                                 }
                               },
                               "onclick": {
@@ -1024,10 +1076,14 @@
                                         "icon": "download-simple",
                                         "size": "sm",
                                         "quiet": true,
-                                        "label": "Fetch",
-                                        "hint": "Fetch from the remote",
+                                        "label": {
+                                          "$ref": "#/state/controls/fetch/label"
+                                        },
+                                        "hint": {
+                                          "$ref": "#/state/controls/fetch/hint"
+                                        },
                                         "disabled": {
-                                          "$ref": "#/state/busy"
+                                          "$ref": "#/state/controls/fetch/disabled"
                                         }
                                       },
                                       "onclick": {
@@ -1053,13 +1109,13 @@
                                         "size": "sm",
                                         "quiet": true,
                                         "label": {
-                                          "$ref": "#/state/pullLabel"
+                                          "$ref": "#/state/controls/pull/label"
                                         },
                                         "hint": {
-                                          "$ref": "#/state/pullLabel"
+                                          "$ref": "#/state/controls/pull/hint"
                                         },
                                         "disabled": {
-                                          "$ref": "#/state/busy"
+                                          "$ref": "#/state/controls/pull/disabled"
                                         }
                                       },
                                       "onclick": {
@@ -1085,13 +1141,13 @@
                                         "size": "sm",
                                         "quiet": true,
                                         "label": {
-                                          "$ref": "#/state/pushLabel"
+                                          "$ref": "#/state/controls/push/label"
                                         },
                                         "hint": {
-                                          "$ref": "#/state/pushLabel"
+                                          "$ref": "#/state/controls/push/hint"
                                         },
                                         "disabled": {
-                                          "$ref": "#/state/busy"
+                                          "$ref": "#/state/controls/push/disabled"
                                         }
                                       },
                                       "onclick": {
@@ -1117,7 +1173,10 @@
                                   "$props": {
                                     "size": "sm",
                                     "disabled": {
-                                      "$ref": "#/state/busy"
+                                      "$ref": "#/state/controls/createRepository/disabled"
+                                    },
+                                    "hint": {
+                                      "$ref": "#/state/controls/createRepository/hint"
                                     }
                                   },
                                   "onclick": {
@@ -1141,7 +1200,7 @@
                                     },
                                     {
                                       "tagName": "span",
-                                      "textContent": "Create GitHub repository"
+                                      "textContent": "${state.controls.createRepository.label}"
                                     }
                                   ]
                                 }
@@ -1862,7 +1921,10 @@
                               "$props": {
                                 "size": "sm",
                                 "disabled": {
-                                  "$ref": "#/state/newBranchDisabled"
+                                  "$ref": "#/state/controls/newBranch/disabled"
+                                },
+                                "hint": {
+                                  "$ref": "#/state/controls/newBranch/hint"
                                 }
                               },
                               "onclick": {
@@ -1886,7 +1948,7 @@
                                 },
                                 {
                                   "tagName": "span",
-                                  "textContent": "New branch"
+                                  "textContent": "${state.controls.newBranch.label}"
                                 }
                               ]
                             }
@@ -3022,10 +3084,14 @@
                     "icon": "arrows-clockwise",
                     "size": "sm",
                     "quiet": true,
-                    "label": "Refresh",
-                    "hint": "Refresh source control",
+                    "label": {
+                      "$ref": "#/state/controls/refresh/label"
+                    },
+                    "hint": {
+                      "$ref": "#/state/controls/refresh/hint"
+                    },
                     "disabled": {
-                      "$ref": "#/state/busy"
+                      "$ref": "#/state/controls/refresh/disabled"
                     }
                   },
                   "onclick": {
@@ -3110,10 +3176,14 @@
                             "icon": "download-simple",
                             "size": "sm",
                             "quiet": true,
-                            "label": "Fetch",
-                            "hint": "Fetch from the remote",
+                            "label": {
+                              "$ref": "#/state/controls/fetch/label"
+                            },
+                            "hint": {
+                              "$ref": "#/state/controls/fetch/hint"
+                            },
                             "disabled": {
-                              "$ref": "#/state/busy"
+                              "$ref": "#/state/controls/fetch/disabled"
                             }
                           },
                           "onclick": {
@@ -3139,13 +3209,13 @@
                             "size": "sm",
                             "quiet": true,
                             "label": {
-                              "$ref": "#/state/pullLabel"
+                              "$ref": "#/state/controls/pull/label"
                             },
                             "hint": {
-                              "$ref": "#/state/pullLabel"
+                              "$ref": "#/state/controls/pull/hint"
                             },
                             "disabled": {
-                              "$ref": "#/state/busy"
+                              "$ref": "#/state/controls/pull/disabled"
                             }
                           },
                           "onclick": {
@@ -3171,13 +3241,13 @@
                             "size": "sm",
                             "quiet": true,
                             "label": {
-                              "$ref": "#/state/pushLabel"
+                              "$ref": "#/state/controls/push/label"
                             },
                             "hint": {
-                              "$ref": "#/state/pushLabel"
+                              "$ref": "#/state/controls/push/hint"
                             },
                             "disabled": {
-                              "$ref": "#/state/busy"
+                              "$ref": "#/state/controls/push/disabled"
                             }
                           },
                           "onclick": {
@@ -3203,7 +3273,10 @@
                       "$props": {
                         "size": "sm",
                         "disabled": {
-                          "$ref": "#/state/busy"
+                          "$ref": "#/state/controls/createRepository/disabled"
+                        },
+                        "hint": {
+                          "$ref": "#/state/controls/createRepository/hint"
                         }
                       },
                       "onclick": {
@@ -3227,7 +3300,7 @@
                         },
                         {
                           "tagName": "span",
-                          "textContent": "Create GitHub repository"
+                          "textContent": "${state.controls.createRepository.label}"
                         }
                       ]
                     }

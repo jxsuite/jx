@@ -57,6 +57,7 @@ import { assistantCommands } from "../panels/ai-panel";
 import { preferencesCommands } from "../settings/preferences-dialog";
 import { aboutCommands } from "../about/about-modal";
 import { contentViewCommands } from "../browse/library-commands";
+import { addRepositoryCommands } from "../new-project/add-repo-modal";
 import { sourceControlCommands } from "../publish/source-control";
 import { publishCommands } from "../publish/publish-commands";
 import { gridViewCommands } from "../grid/grid-panel";
@@ -176,6 +177,7 @@ export function appCommandSet(): AnyCommand[] {
     ...gridViewCommands(),
     ...redirectsCommands(),
     ...newProjectCommands(),
+    ...addRepositoryCommands(),
     ...styleCommands(),
     // Inline formatting — the eight `format.*` records. Registered in the bootstrap beside the bar
     // That renders them, and projected here so the palette, the level check and the generated

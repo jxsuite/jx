@@ -68,7 +68,7 @@ Publishing first saves any file you are co-editing with someone else. If one of 
 
 - **Review changes** is three columns: your changes on the left, each named as your site names it (a page by its name and address, a post by its title) with a tag saying what happened, the comparison of the change you pick in the middle, and the destination, the summary and the publish button on the right. The checks sit at the foot of the list. See **[Source control](/docs/studio/publish/source-control)**.
 - **Deploys** is the live site (its address and its latest deployment), any deploy running now with its steps, every deployment your host reports, and the branch previews: the deployments built from a branch rather than for production. The address is the one your host reports, or else the **Production URL** in Project Settings › Overview. Until a host is connected, Deploys offers **Set Up Publishing** rather than **Deploy**.
-- **Branches** lists your branches, with **Switch** on every one but the current, which shows how far ahead or behind its remote it is. **New branch** asks for a name and creates it from the one you are on.
+- **Branches** lists your branches, with **Switch** on every one but the current, which shows how far ahead or behind its remote it is. **Create Branch…** asks for a name and creates it from the one you are on.
 - **Hosting** sets up publishing in three numbered steps, each marked **Done** or **To do**. It is where the site is published from and to: where the project is saved (git, and the GitHub connection), where it is hosted (Jx Cloud or your own Cloudflare account), how it is built (the build adapter) and its address (the host's, or the Production URL you set), with the deploy checklist underneath. **Open Deployment Dashboard** appears once a host is connected.
 
 ## The checks
@@ -78,7 +78,7 @@ Review changes lists two checks above the destination, and quick publish folds t
 - **The next deploy step**, from the checklist below, with the button that fixes it.
 - **Does the site build**, where your host can build it. **Check build** runs a build of the changes as they stand and reports the page count or the first error. A check run before you changed something else is shown as not run, rather than as passed.
 
-Each check starts with an icon for its state: a tick when it passed, a warning when there is something to do, a question mark when it has not been checked yet, and a cross when it failed. A screen reader reads the state out in words. The steps of the deploy checklist are marked the same way.
+Each check starts with an icon for its state: a tick when it passed, a warning when there is something to do, a question mark when it has not been checked yet, and a cross when it failed. A screen reader reads the state out in words. The steps of the deploy checklist are marked the same way. **Create GitHub Repository** needs a commit to push, so on a project without one it says so in Problems and creates nothing.
 
 ## What's missing, before you start
 

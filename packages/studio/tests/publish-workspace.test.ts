@@ -26,12 +26,15 @@ void mock.module("../src/ui/layers.js", () => ({
 
 const { createCommandRegistry } = await import("../src/commands/registry");
 const { setActiveRegistry } = await import("../src/commands/active-registry");
+const { problems, resetNotifications } = await import("../src/services/notify");
 const { makeContext } = await import("../src/commands/context");
+const { getPlatform } = await import("../src/platform");
 const { resetProjectShell, shell } = await import("../src/shell");
 const { setPreviewNavigateHandler } = await import("../src/canvas/preview-navigate");
 const { beginActivity, resetActivities } = await import("../src/panels/activity-panel");
 const { forgetDeployment } = await import("../src/publish/deploy-checklist");
-const { cleanupSourceControl } = await import("../src/publish/source-control");
+const { cleanupSourceControl, sourceControlCommands } =
+  await import("../src/publish/source-control");
 const { openWorkspaceHome } = await import("../src/workspace/workspace-home");
 const { closeAllTabs } = await import("../src/workspace/workspace");
 const pw = await import("../src/publish/publish-workspace");
@@ -94,7 +97,14 @@ const ran: { id: string; args: unknown }[] = [];
 
 /** A registry carrying stand-ins for every record the workspace draws a button for. */
 function registry(disabled: readonly string[] = []) {
-  const reg = createCommandRegistry({ getContext: () => makeContext({ project: { open: true } }) });
+  const reg = createCommandRegistry({
+    getContext: () =>
+      makeContext({
+        capability: { gitClone: getPlatform().gitClone !== undefined },
+        git: { hasRemote: (shell.git.status?.remotes.length ?? 0) > 0 },
+        project: { isRepo: Boolean(shell.git.status?.isRepo), open: true },
+      }),
+  });
   const ids = [
     "git.init",
     "git.createGithubRepository",
@@ -118,6 +128,9 @@ function registry(disabled: readonly string[] = []) {
     };
     reg.register(record);
   }
+  // The verbs with no stand-in are the real records, so the controls run what ships.
+  const standIns = new Set(ids);
+  reg.registerAll(sourceControlCommands().filter((command) => !standIns.has(command.id)));
   setActiveRegistry(reg);
   return reg;
 }
@@ -163,6 +176,7 @@ beforeEach(async () => {
   install();
   registry();
   ran.length = 0;
+  resetNotifications();
   confirmAnswer = true;
   promptAnswer = null;
   // The first read, as the workspace's own mount would start it.
@@ -335,6 +349,55 @@ describe("Review changes", () => {
     expect(ran.map((entry) => entry.id)).toEqual(["git.createGithubRepository"]);
   });
 
+  test("a click that reaches the refused record files the refusal under Publish and creates nothing", async () => {
+    current = { ...repo([]), isRepo: false };
+    // The real records, no stand-ins: the gate is the record's own.
+    const reg = createCommandRegistry({
+      getContext: () =>
+        makeContext({
+          git: { hasRemote: false },
+          project: { isRepo: Boolean(shell.git.status?.isRepo), open: true },
+        }),
+    });
+    reg.registerAll(sourceControlCommands());
+    setActiveRegistry(reg);
+    const { refreshGitStatus } = await import("../src/publish/source-control");
+    await refreshGitStatus();
+    await draw();
+    const create = part("create-repository")!;
+    expect(create.querySelector<HTMLElement>('[part="control"]')?.getAttribute("title")).toBe(
+      "Create GitHub Repository — requires a project tracked by git, with no remote yet",
+    );
+    // The click lands on the host, which fires `onclick` even while the inner control is disabled.
+    create.click();
+    await flush(2);
+    expect(problems.map((record) => [record.source, record.message.includes("requires")])).toEqual([
+      ["Publish", true],
+    ]);
+    expect(asked()).not.toContain("gitAddRemote");
+  });
+
+  test("with no registry published, the command-backed controls draw disabled rather than guessing", async () => {
+    setActiveRegistry(null);
+    await draw();
+    const view = pw.publishWorkspaceView("pane.primary/publish");
+    expect(view.controls.push).toMatchObject({ disabled: true, label: "", visible: false });
+    expect(view.controls.init.disabled).toBe(true);
+  });
+
+  test("ahead and behind counts join the labels, never the titles, and a busy repository disables them", async () => {
+    current = repo(FILES, { remotes: ["origin"] });
+    const { refreshGitStatus } = await import("../src/publish/source-control");
+    await refreshGitStatus();
+    const view = pw.publishWorkspaceView("pane.primary/publish");
+    expect(view.controls.push.label).toBe("Run git.push (1 ahead)");
+    expect(view.controls.pull.label).toBe("Pull (2 behind)");
+    expect(view.controls.pull.title).toBe("Pull");
+    shell.git.loading = true;
+    expect(pw.publishWorkspaceView("pane.primary/publish").controls.fetch.disabled).toBe(true);
+    shell.git.loading = false;
+  });
+
   test("the destination card is stamped as its own region; Send for review is refused here", async () => {
     await drawReview();
     const destination = host.querySelector<HTMLElement>(
@@ -421,12 +484,21 @@ describe("Review changes", () => {
 
   test("the moods: no project, no repository, nothing to publish", async () => {
     current = { ...repo([]), isRepo: false };
+    // The real gate is `isRepo`; the stand-in refuses the same way, with a reason to print.
+    registry(["git.createGithubRepository"]);
     const { refreshGitStatus } = await import("../src/publish/source-control");
     await refreshGitStatus();
     await draw();
-    // Initialize is the one way forward offered, as its record: nothing here creates a GitHub
-    // Repository for a project git does not track (studio-ui-guidelines.md §12.5).
-    expect(part("create-repository")).toBeNull();
+    // Initialize is the way forward. Create GitHub Repository stands beside it from its record,
+    // Disabled with the record's reason, so the pair teaches the order: nothing creates a
+    // Repository for a project git does not track.
+    const create = part("create-repository")!;
+    expect(create.textContent).toContain("Run git.createGithubRepository");
+    const control = create.querySelector<HTMLElement>('[part="control"]')!;
+    expect(control.hasAttribute("disabled")).toBe(true);
+    expect(control.getAttribute("title")).toBe(
+      "Run git.createGithubRepository — requires a reason",
+    );
     part("init")!.click();
     await flush(2);
     expect(ran.map((entry) => entry.id)).toEqual(["git.init"]);

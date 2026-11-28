@@ -234,7 +234,6 @@ const NOT_YET_CONVERTED = new Set([
   "panels/properties-panel.ts",
   "panels/seo-modal.ts",
   "panels/style-panel.ts",
-  "publish/deploy-checklist.ts",
   "publish/publish-panel.ts",
 ]);
 

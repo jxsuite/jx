@@ -11,7 +11,7 @@
  * draws, and the two buttons on it are named after that package rather than after the verb, so the
  * queries below say which row they act on.
  */
-import { flush, installMockPlatform, pointer } from "./harness";
+import { flush, installMockPlatform, pointer, resetStudioState } from "./harness";
 import { afterEach, beforeAll, describe, expect, mock, test } from "bun:test";
 import { initLayers } from "../src/ui/layers";
 import type { PackageInfo, StudioPlatform } from "../src/types";
@@ -230,6 +230,21 @@ describe("renderDependenciesEditor", () => {
     pointer(row(c, "@jxsuite/compiler")!.querySelector('[part="remove"]')!, "click");
     await flush(4);
     expect(removed).toBe("@jxsuite/compiler");
+  });
+
+  test("remove refuses a package an enabled extension still needs, and removes nothing", async () => {
+    resetStudioState({ projectConfig: { extensions: ["@jxsuite/compiler"] } });
+    let removed: string | undefined;
+    const c = await setup({
+      ...TWO_DEPS,
+      removePackage: async (name: string) => {
+        removed = name;
+      },
+    });
+    pointer(row(c, "@jxsuite/compiler")!.querySelector('[part="remove"]')!, "click");
+    await flush(4);
+    expect(removed).toBeUndefined();
+    expect(document.body.textContent).toContain("is still enabled in");
   });
 
   test("add installs the typed package name and empties the field", async () => {
