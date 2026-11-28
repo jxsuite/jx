@@ -44,7 +44,7 @@ The marker is right about the setter shape and wrong in four places:
 **Related**
 
 - `ui.md` §5.4 (`jx-accordion-item` re-announces `toggle` and stops it at the element).
-- `studio.md` §3.3 (state model). The rewrite does not cite it: §3.3 says nothing about `session.ui`, and `plan:_shared/studio-state-contract` rewrites it around the document transaction.
+- `studio.md` §3.3 (state model). The rewrite does not cite it: §3.3 says nothing about `session.ui`, and it is already written around the document transaction.
 
 ## Outcome
 

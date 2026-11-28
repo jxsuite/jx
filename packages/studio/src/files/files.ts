@@ -120,6 +120,7 @@ import type { FormatFrontmatter } from "../format/format-host";
 import type { ResolvedI18n } from "@jxsuite/schema/locale";
 import type { ChoiceOption, PromptDialogOptions } from "../ui/layers";
 import { emptyFilesPanelValues, mountFilesPanelSurface } from "../surfaces/files-panel";
+import { reloadDocument } from "../tabs/transact";
 import { openMenu } from "../surfaces/menu";
 import type {
   FileRowView,
@@ -2631,8 +2632,7 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
           ) {
             return;
           }
-          tab.doc.document = document;
-          tab.doc.content.frontmatter = frontmatter;
+          reloadDocument(tab, document, frontmatter);
           tab.doc.source = content;
         } else if (path.endsWith(".json")) {
           // The file changed under the tab, so its layout is whatever the new text says.
@@ -2648,7 +2648,7 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
           if (opts.onlyIfChanged && deepEqual(document, tab.doc.document)) {
             return;
           }
-          tab.doc.document = document;
+          reloadDocument(tab, document);
         }
         tab.doc.dirty = false;
       } catch (error) {
