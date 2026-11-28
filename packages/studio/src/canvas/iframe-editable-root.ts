@@ -44,7 +44,7 @@ import {
   toDocPos,
   toDomPosition,
 } from "./iframe-position";
-import { keepSelectionOutOfEchoRows } from "./iframe-rows";
+import { keepSelectionOutOfEchoRows, nearestStampedEl } from "./iframe-rows";
 import { serializeJxPath } from "./path-mapping";
 import { isFunction } from "@jxsuite/schema/guards";
 import type { DocPos, DocRange, EditablePredicate } from "./iframe-position";
@@ -204,6 +204,14 @@ function hasDataset(el: Element): el is Element & HTMLOrSVGElement {
   return "dataset" in el;
 }
 
+/** The keys that move a caret from one block into the next. */
+const ARROW_KEYS: ReadonlySet<string> = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+]);
+
 /** Wire the editing host on `container`. */
 export function startEditableRoot(
   container: HTMLElement,
@@ -357,6 +365,26 @@ export function startEditableRoot(
     return snapSelectionOutOfChips(block.el, sel);
   };
 
+  /**
+   * The block an arrow key was pressed in, and which edge that arrow heads for. Where the engine
+   * lets the caret cross a block's edge, an arrow can carry it into the next row of a repeater, an
+   * echo row, where it takes no typing (studio.md §4.5). The selection keys are the way from block
+   * to block, so a caret that lands in one is put back at the edge of the block it left.
+   */
+  let arrowFrom: { block: HTMLElement; toEnd: boolean } | null = null;
+
+  const keepArrowOutOfEchoRow = (sel: Selection): void => {
+    const from = arrowFrom;
+    const focus = sel.focusNode;
+    if (!from || !focus || !sel.isCollapsed) {
+      return;
+    }
+    const at = nearestStampedEl(focus instanceof Element ? focus : focus.parentElement);
+    if (at?.dataset.jxEchoPath !== undefined) {
+      sel.collapse(from.block, from.toEnd ? from.block.childNodes.length : 0);
+    }
+  };
+
   const syncActiveBlock = () => {
     if (!editingAllowed()) {
       deactivate();
@@ -369,6 +397,7 @@ export function startEditableRoot(
       /* A selection dragged or Shift-pressed into another row of a repeater ends at this row's
          edge (studio.md §4.5): the other rows are the same template, closed to the caret. */
       keepSelectionOutOfEchoRows(sel, container);
+      keepArrowOutOfEchoRow(sel);
     }
     const focus = sel?.focusNode ?? null;
     if (!focus) {
@@ -542,7 +571,24 @@ export function startEditableRoot(
     return true;
   };
 
+  const onKeyUp = () => {
+    arrowFrom = null;
+  };
+
   const onKeyDown = (e: KeyboardEvent) => {
+    arrowFrom = null;
+    if (
+      ARROW_KEYS.has(e.key) &&
+      !e.shiftKey &&
+      !e.altKey &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      activeEl &&
+      activeKey !== null &&
+      editingAllowed()
+    ) {
+      arrowFrom = { block: activeEl, toEnd: e.key === "ArrowDown" || e.key === "ArrowRight" };
+    }
     if (editingAllowed() && lineBoundaryInBlock(e)) {
       return;
     }
@@ -772,6 +818,7 @@ export function startEditableRoot(
   container.addEventListener("beforeinput", onBeforeInput);
   container.addEventListener("input", onInput);
   container.addEventListener("keydown", onKeyDown);
+  container.addEventListener("keyup", onKeyUp);
   container.addEventListener("compositionstart", onCompositionStart);
   container.addEventListener("compositionend", onCompositionEnd);
   container.addEventListener("dragstart", onDragStart);
@@ -815,6 +862,7 @@ export function startEditableRoot(
       container.removeEventListener("beforeinput", onBeforeInput);
       container.removeEventListener("input", onInput);
       container.removeEventListener("keydown", onKeyDown);
+      container.removeEventListener("keyup", onKeyUp);
       container.removeEventListener("compositionstart", onCompositionStart);
       container.removeEventListener("compositionend", onCompositionEnd);
       container.removeEventListener("dragstart", onDragStart);

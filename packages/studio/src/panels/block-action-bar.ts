@@ -58,7 +58,7 @@ import { activeTab } from "../workspace/workspace";
 import { activeCanvasSurface, stageContaining } from "../canvas/canvas-surface";
 import { stageOf } from "../canvas/surface-registry";
 import { panelOfSurface } from "../canvas/canvas-helpers";
-import { primarySelection, structuralBatch } from "../tabs/selection";
+import { isSelected, primarySelection, structuralBatch } from "../tabs/selection";
 import {
   mutateDuplicateNodes,
   mutateMoveNode,
@@ -78,20 +78,22 @@ import { projectState } from "../state";
 import { componentRegistry } from "../files/components";
 import { convertToComponent } from "../editor/convert-to-component";
 import {
+  commitActiveEditSession,
   getEditBarAnchorRect,
   getEditSnapshot,
   postApplyFormat,
   requestTemplateEval,
+  resumeCanvasCaret,
   revealCanvasPath,
 } from "../canvas/iframe-host";
-import { getLayerSlot, isModalOpen } from "../ui/layers";
+import { getLayerSlot } from "../ui/layers";
 import { showSlashMenu } from "../editor/slash-menu";
 import { getConvertTargets } from "../editor/convert-targets";
 import { rectOf } from "../utils/geometry";
 import { outlineCommands } from "./outline-expansion";
 import { createCommandRegistry } from "../commands/registry";
 import { runActiveReported, runReported } from "../commands/run-reported";
-import { editorKindForMode, makeContext } from "../commands/context";
+import { editorKindForMode, hasSelection, makeContext } from "../commands/context";
 import { defaultCommands, noopCommandDeps } from "../commands/defaults";
 import { emptyBlockBarView, mountBlockActionBar } from "../surfaces/block-action-bar";
 import { openMenu } from "../surfaces/menu";
@@ -156,8 +158,6 @@ export function initBlockActionBar(ctx: {
        early return — a second keyboard authority for four verbs that now hold their chords as
        records ({@link formatCommands}). Leaving it in place would fire ⌘K twice, and the second
        call re-mounts the link popover over the URL field the first one opened. */
-    // ⌥↑ is the keyboard way INTO the bar. The audit found it unreachable without a mouse.
-    document.addEventListener("keydown", handleBlockBarEntryKey);
     // `scroll` doesn't bubble but IS deliverable capture-phase at the document — one app-lifetime
     // Listener covers .content-edit-canvas (edit mode), window scrolls, and any future scroll
     // Container, keeping the position:fixed bar tracking its (scrolling) anchor.
@@ -166,7 +166,7 @@ export function initBlockActionBar(ctx: {
   }
 }
 
-/** Register the parent-document format-shortcut + scroll handlers exactly once. */
+/** Register the parent-document scroll listener exactly once. */
 let _formatShortcutBound = false;
 
 /** One reposition per frame, no matter how many scroll events land in it. */
@@ -975,10 +975,7 @@ function ensureSurface(): BlockBarSurface {
     applyLink: (href) => {
       postApplyFormat({ command: "link", href: href || "" });
     },
-    leaveBar: () => {
-      dismissBlockBarOverflow();
-      returnFocusToCanvas();
-    },
+    leaveBar: leaveBlockBar,
     onDragHandle: attachDragHandle,
     openCaseMenu,
     openMergeTags: openMergeTagMenu,
@@ -1115,7 +1112,7 @@ export function showCommandOverflow(
 
 // ─── Keyboard ────────────────────────────────────────────────────────────────
 
-/** Put the keyboard back where it came from — the canvas iframe, else its wrapper. */
+/** Put the keyboard back in the canvas iframe, else its wrapper (the dynamic-tag popover's way out). */
 export function returnFocusToCanvas(): void {
   // The FOCUSED pane's stage: the keyboard came from there and is going back there. Resolving it
   // From the active tab answered with whichever pane displays that document first.
@@ -1124,32 +1121,107 @@ export function returnFocusToCanvas(): void {
   (iframe ?? stage)?.focus();
 }
 
+/** Where the keyboard was when Focus Block Actions ran; Escape gives it back (§8.2.8). */
+let _entryOrigin: HTMLElement | null = null;
+
+const CANVAS_FRAME = "iframe.jx-canvas-iframe";
+
 /**
- * ⌥↑ enters the bar from the canvas.
+ * Focus Block Actions: move focus to the bar's first control that can act.
  *
- * Bound on the PARENT document, so it fires whenever the parent chrome owns focus. A press from
- * inside the canvas iframe does not arrive: `canvas/iframe-keys.ts` forwards bare navigation keys
- * only when the target is not editable, and the canvas root is permanently `contenteditable`.
- * Exported so a test can dispatch it directly.
+ * The caret and the selection are made to agree first, keyed on where the key came from. From the
+ * canvas frame with a caret live, the caret's block becomes the selection when it is not already in
+ * it, because the bar is drawn over the caret and the author means that block. From anywhere else
+ * the selection is what the author chose there, so a session still live on a block outside it is
+ * ended. Entering also releases a suppressed bar, since asking for the bar is attention returning.
  *
- * The caret it places is the kit's: `jx-action-group` owns the roving tabindex and every arrow key
- * after this one, so entering the bar is the only part of the toolbar keyboard this module holds.
- *
- * @param {KeyboardEvent} e
+ * @returns Whether a bar control took focus.
  */
-export function handleBlockBarEntryKey(e: KeyboardEvent): void {
-  if (e.key !== "ArrowUp" || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) {
+export async function focusBlockBar(): Promise<boolean> {
+  const active = document.activeElement;
+  const inBar = active !== null && view.blockActionBarEl?.contains(active) === true;
+  let pending: HTMLElement | null = _entryOrigin;
+  if (!inBar) {
+    pending = active instanceof HTMLElement && active !== document.body ? active : null;
+  }
+  const tab = activeTab.value;
+  const { editing, snapshot } = getEditSnapshot();
+  if (tab && editing && snapshot && !isSelected(tab.session.selection, snapshot.path)) {
+    if (pending?.matches(CANVAS_FRAME)) {
+      tab.session.selection = [[...snapshot.path]];
+    } else {
+      commitActiveEditSession();
+    }
+  }
+  const wasDrawn = _surface?.toolbar() != null;
+  _suppressedFor = null;
+  renderBlockActionBar();
+  let toolbar = _surface?.toolbar();
+  if (!wasDrawn || !toolbar) {
+    // The clamp waits a frame for the reconcile; so does a toolbar the render has just brought back.
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => {
+        resolve();
+      });
+    });
+    toolbar = _surface?.toolbar();
+  }
+  if (!toolbar || !focusItem(toolbar, 0)) {
+    return false;
+  }
+  _entryOrigin = pending;
+  return true;
+}
+
+/**
+ * Focus Block Actions as a command record.
+ *
+ * It is a record, not a listener on the parent document, because the canvas frame forwards exactly
+ * the chords the keymap binds (§13.3): a listener would never fire from a caret inside the frame.
+ * `global` is the one scope live under the caret, in the canvas and in a dock, and a modal's
+ * palette-only stack already refuses it. `when` follows the selection verbs; `enablement` asks
+ * whether the bar can draw at all.
+ */
+export function blockBarCommands(): AnyCommand[] {
+  return [
+    {
+      category: "View",
+      enablement: () => projectBar() !== null,
+      group: "4_docks",
+      id: "view.focusBlockActions",
+      keybinding: "alt+f10",
+      keyScope: "global",
+      level: "application",
+      menus: ["palette"],
+      requires: "a block selected in the design or edit canvas",
+      run: async () => {
+        await focusBlockBar();
+      },
+      title: "Focus Block Actions",
+      when: hasSelection,
+    },
+  ];
+}
+
+/**
+ * Escape on the bar: hand the keyboard back to where it came from (studio.md §8.2.8). A control in
+ * the parent gets its focus back; the canvas gets its caret back, resumed by the frame.
+ */
+export function leaveBlockBar(): void {
+  dismissBlockBarOverflow();
+  const origin = _entryOrigin;
+  _entryOrigin = null;
+  if (origin?.isConnected && !origin.matches(CANVAS_FRAME)) {
+    origin.focus();
     return;
   }
-  if (isModalOpen()) {
+  // The FOCUSED pane's stage when there is no origin: the keyboard goes back to the pane in use.
+  const stage = stageOf(activeCanvasSurface());
+  const frame = origin?.isConnected ? origin : stage?.querySelector<HTMLElement>(CANVAS_FRAME);
+  if (frame && resumeCanvasCaret(frame, primarySelection(activeTab.value?.session.selection))) {
     return;
   }
-  const toolbar = _surface?.toolbar();
-  if (!toolbar) {
-    return;
-  }
-  e.preventDefault();
-  focusItem(toolbar, 0);
+  (frame ?? stage)?.focus();
 }
 
 // ─── The badge's convert list and the merge-tag list ─────────────────────────
@@ -1639,6 +1711,7 @@ export function dismissBlockActionBar(): void {
      torn down and again on a mode transition — so it also drops any suppression. The bar it would
      otherwise be holding down does not exist any more; what comes back is a different one. */
   _suppressedFor = null;
+  _entryOrigin = null;
   dismissBlockBarOverflow();
   hideBar();
 }

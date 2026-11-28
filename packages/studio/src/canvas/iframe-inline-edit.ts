@@ -55,7 +55,7 @@ import type {
   SelectionSnapshot,
   SerializableRect,
 } from "./iframe-protocol";
-import type { DocPos } from "./iframe-position";
+import type { DocPos, DocRange } from "./iframe-position";
 import { isString } from "@jxsuite/schema/guards";
 import type { JxPath } from "../state";
 import type { TagTitles } from "../utils/edit-display";
@@ -650,7 +650,16 @@ export function startIframeInlineEdit(
   const onMouseUp = () => cacheRange();
   const onKeyUp = () => cacheRange();
   // Capture-phase blur: cache the range before focus moves out (the bubbling blur fires too late).
-  const onBlurCapture = () => cacheRange();
+  /* The caret as it stood when focus left, in document coordinates, with the text of the block it
+     was in. Focus Block Actions' Escape asks for it back (`resumeCaret`, studio.md §8.2.8). */
+  let parked: { range: DocRange; text: string } | null = null;
+  const onBlurCapture = () => {
+    cacheRange();
+    const range = root.capture();
+    if (range) {
+      parked = { range, text: elementForPath(container, range.anchor.path)?.textContent ?? "" };
+    }
+  };
 
   /**
    * The editing host. Activation is now purely a consequence of where the caret is — there is no
@@ -718,6 +727,40 @@ export function startIframeInlineEdit(
   doc.addEventListener("keyup", onKeyUp, true);
   doc.addEventListener("blur", onBlurCapture, true);
 
+  /**
+   * Put the keyboard back in the canvas after the block action bar (studio.md §8.2.8). The parked
+   * caret returns to the selected block when that block still has the text the caret left, which
+   * carries it through Move Up, Move Down and formatting; a different block gets its start; a node
+   * that cannot hold a caret ends any session and keeps focus with none.
+   */
+  const resumeCaret = (path: (string | number)[] | null) => {
+    if (!editingAllowed()) {
+      return;
+    }
+    const was = parked;
+    parked = null;
+    container.focus({ preventScroll: true });
+    const el = path ? elementForPath(container, path) : null;
+    if (path && el && isEditableBlock(el)) {
+      const at = was?.range;
+      if (at && was.text === el.textContent) {
+        const single = serializeJxPath(at.anchor.path) === serializeJxPath(at.head.path);
+        const next = single ? { anchor: { ...at.anchor, path }, head: { ...at.head, path } } : at;
+        if (root.restore(next)) {
+          return;
+        }
+      }
+      root.placeCaret({ offset: 0, path });
+      return;
+    }
+    root.forget();
+    if (isEditing()) {
+      stopEditing();
+    }
+    doc.getSelection()?.removeAllRanges();
+    container.blur();
+  };
+
   const off = channel.onMessage((msg) => {
     if (msg.kind === "applyFormat") {
       applyFormatIntent(msg.intent);
@@ -729,6 +772,10 @@ export function startIframeInlineEdit(
          refuses when no caret session is live, which is the same refusal the record's `requires`
          sentence states. */
       openSlashMenu({ anchored: false });
+      return;
+    }
+    if (msg.kind === "resumeCaret") {
+      resumeCaret(msg.path);
       return;
     }
     if (msg.kind === "flushEdits") {
@@ -798,6 +845,7 @@ export function startIframeInlineEdit(
     off();
     clearHighlight();
     lastNonEmptyRange = null;
+    parked = null;
     if (isEditing()) {
       stopEditing();
     }

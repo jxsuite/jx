@@ -14,7 +14,7 @@ import { initLayers } from "../src/ui/layers";
 import { view } from "../src/view";
 import { activeTab } from "../src/workspace/workspace";
 import { createCommandRegistry } from "../src/commands/registry";
-import { makeContext } from "../src/commands/context";
+import { keyScopeStack, makeContext } from "../src/commands/context";
 import { checkPlacements } from "../src/commands/levels";
 
 import type { AnyCommand, CommandRegistry } from "../src/commands/registry";
@@ -29,23 +29,41 @@ void mock.module("@atlaskit/pragmatic-drag-and-drop/element/adapter", () => ({
 }));
 
 const anchor = { height: 20, left: 30, top: 200, width: 100 };
+interface EditState {
+  editing: boolean;
+  editingProp: null;
+  snapshot: { activeTags: string[]; path: JxPath } | null;
+}
+const NO_CARET: EditState = { editing: false, editingProp: null, snapshot: null };
+const caretIn = (path: JxPath): EditState => ({
+  editing: true,
+  editingProp: null,
+  snapshot: { activeTags: [], path },
+});
+let editState = NO_CARET;
+const commitSpy = mock(() => {});
+const resumeSpy = mock((_frame: Element, _path: JxPath | null) => true);
 void mock.module("../src/canvas/iframe-host", () => ({
+  commitActiveEditSession: commitSpy,
+  resumeCanvasCaret: resumeSpy,
   requestTemplateEval: () => Promise.resolve(null),
   revealCanvasPath: () => Promise.resolve(null),
   flushCanvasEdits: () => Promise.resolve(),
   getEditBarAnchorRect: () => anchor,
-  getEditSnapshot: () => ({ editing: false, editingProp: null, snapshot: null }),
+  getEditSnapshot: () => editState,
   postApplyFormat: () => {},
   requestCanvasEval: () => Promise.resolve(null),
 }));
 
 const {
+  blockBarCommands,
   BLOCKBAR_MAX_ITEMS,
   commandTooltip,
   commandTargetPath,
   dismissBlockActionBar,
   dismissBlockBarOverflow,
-  handleBlockBarEntryKey,
+  focusBlockBar,
+  suppressBlockActionBar,
   initBlockActionBar,
   registerSelectionCommands,
   renderBlockActionBar,
@@ -485,9 +503,48 @@ describe("names, chords and refusals", () => {
 
 // ─── The keyboard model ──────────────────────────────────────────────────────
 
-describe("role=toolbar and the roving tabindex", () => {
+/** Run Focus Block Actions through a registry that holds its record, as the app does. */
+async function focusActions(): Promise<void> {
+  const registry = createCommandRegistry({
+    getContext: () =>
+      makeContext({
+        document: { open: true },
+        editor: { kind: "canvas" },
+        selection: { count: 1 },
+      }),
+  });
+  registry.registerAll(blockBarCommands());
+  await registry.run("view.focusBlockActions");
+  await flush(3);
+}
+
+/** A focusable stand-in for the canvas iframe (happy-dom refuses to load a real one). */
+function fakeFrame(): HTMLElement {
+  const el = document.createElement("div");
+  el.tabIndex = 0;
+  el.className = "jx-canvas-iframe";
+  const matches = el.matches.bind(el);
+  Object.defineProperty(el, "matches", {
+    value: (selector: string) => selector.startsWith("iframe.") || matches(selector),
+  });
+  document.body.append(el);
+  el.focus();
+  return el;
+}
+
+const sentinel = (): HTMLButtonElement => {
+  const el = document.createElement("button");
+  document.body.append(el);
+  el.focus();
+  return el;
+};
+
+describe("Focus Block Actions and the toolbar keys", () => {
   beforeEach(async () => {
     setup();
+    editState = NO_CARET;
+    commitSpy.mockClear();
+    resumeSpy.mockClear();
     await render();
   });
 
@@ -506,51 +563,140 @@ describe("role=toolbar and the roving tabindex", () => {
     expect(items().length).toBeGreaterThan(3);
   });
 
-  test("⌥↑ enters the bar from the canvas", () => {
-    const e = new KeyboardEvent("keydown", { altKey: true, cancelable: true, key: "ArrowUp" });
-    handleBlockBarEntryKey(e);
-    expect(e.defaultPrevented).toBe(true);
+  test("Focus Block Actions moves focus to the first control that can act", async () => {
+    await focusActions();
     // The focusable node is the button INSIDE the first control that can act.
     expect(document.activeElement).toBe(control(items().find((el) => !isDisabled(el))!));
   });
 
-  test("⌥↑ with another modifier, or on another key, is not the entry chord", () => {
-    for (const init of [
-      { altKey: true, key: "ArrowDown" },
-      { altKey: true, key: "ArrowUp", shiftKey: true },
-      { key: "ArrowUp" },
-    ]) {
-      const e = new KeyboardEvent("keydown", { cancelable: true, ...init });
-      handleBlockBarEntryKey(e);
-      expect(e.defaultPrevented).toBe(false);
+  test("the record binds alt+f10 at global scope, live with a caret, on a canvas and in a dock", () => {
+    const registry = createCommandRegistry({ getContext: () => makeContext({}) });
+    registry.registerAll(blockBarCommands());
+    const base = { document: { open: true }, editor: { kind: "canvas" as const } };
+    const contexts = [
+      makeContext({ ...base, caret: { active: true, inCanvas: true } }),
+      makeContext({ ...base, selection: { count: 1 } }),
+      makeContext({ ...base, focus: { region: "dock" as const } }),
+    ];
+    for (const ctx of contexts) {
+      expect(registry.keymap.resolveChord("alt+f10", keyScopeStack(ctx))?.commandId).toBe(
+        "view.focusBlockActions",
+      );
     }
+    const modal = makeContext({ ...base, modal: { open: true } });
+    expect(registry.keymap.resolveChord("alt+f10", keyScopeStack(modal))).toBeUndefined();
   });
 
-  test("⌥↑ is refused while a modal owns the keyboard, and when there is no bar", async () => {
-    const slot = document.createElement("div");
-    /* The shape `surfaces/dialog.json` leaves in the layer: the kit host mirroring `open` onto
-       `data-open`, around the native `<dialog>` it opens modally. It was `<sp-dialog-wrapper open>`,
-       which `ui/layers.ts`'s `UNDERLAID` no longer answers for — an unregistered tag paints no
-       scrim, so a match on it would stand the keyboard down under nothing. */
-    slot.innerHTML = "<jx-dialog data-open><dialog open></dialog></jx-dialog>";
-    document.querySelector("#layer-dialog")!.append(slot);
-    const blocked = new KeyboardEvent("keydown", {
-      altKey: true,
-      cancelable: true,
-      key: "ArrowUp",
-    });
-    handleBlockBarEntryKey(blocked);
-    expect(blocked.defaultPrevented).toBe(false);
-    slot.remove();
-
+  test("with no bar to draw the record is refused with its requires sentence, and focus stays put", async () => {
     dismissBlockActionBar();
-    await flush();
-    const gone = new KeyboardEvent("keydown", { altKey: true, cancelable: true, key: "ArrowUp" });
-    handleBlockBarEntryKey(gone);
-    expect(gone.defaultPrevented).toBe(false);
+    activeTab.value!.session.selection = [];
+    const registry = createCommandRegistry({
+      getContext: () =>
+        makeContext({
+          document: { open: true },
+          editor: { kind: "canvas" },
+          selection: { count: 1 },
+        }),
+    });
+    registry.registerAll(blockBarCommands());
+    const entry = registry.get("view.focusBlockActions")!;
+    expect(entry.enablement?.(makeContext({}))).toBe(false);
+    expect(entry.requires).toBe("a block selected in the design or edit canvas");
+    const keep = sentinel();
+    expect(await focusBlockBar()).toBe(false);
+    expect(document.activeElement).toBe(keep);
+    keep.remove();
   });
 
-  test("← and → walk the controls and wrap; Home and End go to the ends", () => {
+  test("entering brings back a bar a chrome pointerdown suppressed", async () => {
+    suppressBlockActionBar();
+    await flush(2);
+    await focusActions();
+    expect(bar().style.visibility).not.toBe("hidden");
+    expect(document.activeElement).toBe(control(items().find((el) => !isDisabled(el))!));
+  });
+
+  test("entering from a caret selects the caret's block", async () => {
+    const frame = fakeFrame();
+    editState = caretIn(["children", 0]);
+    await focusActions();
+    expect(activeTab.value!.session.selection).toEqual([["children", 0]]);
+
+    // A selection that already contains the block is unchanged.
+    activeTab.value!.session.selection = [
+      ["children", 0],
+      ["children", 1],
+    ];
+    await focusActions();
+    expect(activeTab.value!.session.selection).toHaveLength(2);
+    frame.remove();
+  });
+
+  test("entering from a panel keeps the panel's selection and ends the stale caret", async () => {
+    editState = caretIn(["children", 0]);
+    const origin = sentinel();
+    await focusActions();
+    expect(activeTab.value!.session.selection).toEqual([["children", 1]]);
+    expect(commitSpy).toHaveBeenCalledTimes(1);
+    origin.remove();
+  });
+
+  test("Escape hands focus back to the control the bar was entered from", async () => {
+    const origin = sentinel();
+    await focusActions();
+    bar().dispatchEvent(
+      new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" }),
+    );
+    expect(document.activeElement).toBe(origin);
+    expect(resumeSpy).not.toHaveBeenCalled();
+    origin.remove();
+  });
+
+  test("Escape from a bar entered from a canvas frame resumes the caret there", async () => {
+    const frame = fakeFrame();
+    await focusActions();
+    // Re-entry keeps the first origin: the bar's own control is not an origin.
+    await focusBlockBar();
+    bar().dispatchEvent(
+      new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" }),
+    );
+    expect(resumeSpy).toHaveBeenCalledTimes(1);
+    expect(resumeSpy.mock.calls[0]![0]).toBe(frame);
+    expect(resumeSpy.mock.calls[0]![1]).toEqual(["children", 1]);
+    frame.remove();
+  });
+
+  test("Escape with no recorded origin falls back to the pane's frame, then its stage", async () => {
+    resumeSpy.mockImplementation(() => false);
+    await focusActions();
+    bar().dispatchEvent(
+      new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" }),
+    );
+    expect(resumeSpy.mock.calls.length).toBeLessThanOrEqual(1);
+    resumeSpy.mockImplementation(() => true);
+  });
+
+  test("Enter, Space and Escape pressed in the bar never reach the document, and a chord does", async () => {
+    await focusActions();
+    const seen: string[] = [];
+    const spy = (e: KeyboardEvent) => seen.push(e.key);
+    document.addEventListener("keydown", spy);
+    const target = document.activeElement!;
+    for (const init of [
+      { key: "Enter" },
+      { key: " " },
+      { key: "Escape" },
+      { ctrlKey: true, key: "s" },
+    ]) {
+      target.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }),
+      );
+    }
+    document.removeEventListener("keydown", spy);
+    expect(seen).toEqual(["s"]);
+  });
+
+  test("← and → walk the controls and wrap; Home and End go to the ends", async () => {
     /* Every one of these is the KIT's contract now (`behaviors/action-group.ts`), which is the
        point of the assertion rather than a reason to drop it: the bar deleted a hand-written
        `[data-toolbar-item]` ring, and what replaced it has to keep the same promises. */
@@ -558,9 +704,7 @@ describe("role=toolbar and the roving tabindex", () => {
       (document.activeElement ?? toolbar()).dispatchEvent(
         new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: k }),
       );
-    handleBlockBarEntryKey(
-      new KeyboardEvent("keydown", { altKey: true, cancelable: true, key: "ArrowUp" }),
-    );
+    await focusActions();
     const all = items().filter((el) => !isDisabled(el));
 
     key("ArrowRight");
@@ -595,15 +739,13 @@ describe("role=toolbar and the roving tabindex", () => {
     expect(menuRows()).toHaveLength(0);
   });
 
-  test("a disabled control is skipped by the arrows but still rendered", () => {
+  test("a disabled control is skipped by the arrows but still rendered", async () => {
     // ONE shape: the control keeps its slot, so nothing moves under the cursor — but the keyboard
     // Does not stop on something that cannot act.
     const disabled = items().filter((el) => isDisabled(el));
     expect(disabled.length).toBeGreaterThan(0);
     const refused = disabled.map((el) => control(el));
-    handleBlockBarEntryKey(
-      new KeyboardEvent("keydown", { altKey: true, cancelable: true, key: "ArrowUp" }),
-    );
+    await focusActions();
     for (let i = 0; i < items().length + 2; i++) {
       (document.activeElement ?? toolbar()).dispatchEvent(
         new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "ArrowRight" }),

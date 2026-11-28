@@ -244,6 +244,7 @@ import { defaultDef } from "./panels/shared";
 import { registerFormulaEditorCommands } from "./panels/formula-workspace";
 import { closeFunctionEditor } from "./panels/editors";
 import {
+  blockBarCommands,
   formatCommands,
   initBlockActionBar,
   isEditChromeTarget,
@@ -1963,6 +1964,8 @@ registerSelectionCommands(commandRegistry, { convertToComponent, navigateToCompo
    as a hand-written keydown switch rather than records, and the switch returned early whenever
    focus was inside the canvas iframe — which is the only place a canvas caret can be. */
 commandRegistry.registerAll(formatCommands());
+// Focus Block Actions: a record beside the bar it focuses, so the canvas frame forwards its chord.
+commandRegistry.registerAll(blockBarCommands());
 
 initShortcuts(commandRegistry, stageContext);
 
