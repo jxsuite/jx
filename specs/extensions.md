@@ -495,8 +495,6 @@ Built-in controls: `"schema-builder"` (visual JSON-Schema field editor), `"secre
 
 ### 9.2 The extension catalogue
 
-> **Status: Partial.** The dev server and desktop answer the full contract (`packages/server/src/extension-catalog.ts`, `probeExtension` in `packages/compiler/src/site/format-host.ts`). No host populates `specifier`, and the cloud host declares rather than probes: `listExtensionCatalog` in `packages/studio/src/platforms/cloud.ts` derives `installed` from `package.json` declarations.
-
 §3 says a project opts in with one line, and that line is only half the truth: the package must also be a dependency, or the registry cannot resolve it. Nothing in the model connects the two, so a host that lets a person type a package name into `extensions` produces a project that fails to build.
 
 The **catalogue** is what a host offers instead: the extensions it can run, whether or not this project enables them, each annotated with what the project would still have to do.
@@ -504,7 +502,6 @@ The **catalogue** is what a host offers instead: the extensions it can run, whet
 | Key           | Type                         | Meaning                                                                   |
 | ------------- | ---------------------------- | ------------------------------------------------------------------------- |
 | `name`        | `string`                     | Package name; the `extensions` entry and the install argument.            |
-| `specifier`   | `string`                     | The `extensions` entry, when it differs from `name` (a linked package).   |
 | `title`       | `string`                     | Manifest `title`.                                                         |
 | `description` | `string`                     | Manifest `description`.                                                   |
 | `sections`    | `{ key, title? }[]`          | The sections enabling it makes legal, from its classes' `project` blocks. |
@@ -512,13 +509,16 @@ The **catalogue** is what a host offers instead: the extensions it can run, whet
 | `requires`    | `string[]`                   | Other catalogue members it depends on.                                    |
 | `installed`   | `boolean`                    | The project resolves it.                                                  |
 | `source`      | `"first-party" \| "project"` | The shipped catalogue, or a package found in the project's dependencies.  |
+| `docs`        | `string`                     | Documentation link, for a first-party entry.                              |
 | `problem`     | `string`                     | Why it cannot be enabled as it stands.                                    |
+
+Every entry enables under its `name`. A bare `extensions` entry must equal its manifest's `name`, so a linked or path-installed package enables under its package name too; the one entry that differs, a relative path (§3), is the project's own code rather than something a host offers.
 
 Three rules make it correct rather than merely convenient.
 
 **It is a host capability, not a constant.** Not every host can run every extension: a Worker ships a fixed set of packages (§5.5), and one it does not bundle is dropped from the registry before composition. A host that served a shipped list would offer an action it would then refuse, so a host answers for itself and one that cannot answer offers nothing.
 
-**`installed` is probed, never declared.** Whether the project resolves a package is a fact about its install, not about its manifest, so it is answered by resolving `<name>/jx-extension.json` from the project the way §3 says every host resolves it. Enabling an entry that is not installed is therefore always install-then-enable, first-party or not. There is no "ships with this host" state: a host that answered for an extension the project lacks would offer a project that edits on one machine and fails to build on the next (§3).
+**`installed` answers for the build that will load the package.** A host that builds the project where it runs answers by resolving `<name>/jx-extension.json` from the project the way §3 says every host resolves it, because whether the project resolves a package is a fact about its install, not about its manifest. A host whose project is built somewhere else cannot see that build's resolution, so it reports the project's `package.json` declaration, which is what that build installs from. The cloud session is such a host: its Worker resolves no modules and the deployed site is built from the repository. Enabling an entry that is not installed is therefore always install-then-enable, first-party or not. There is no "ships with this host" state: a host that answered for an extension the project lacks would offer a project that edits on one machine and fails to build on the next (§3).
 
 **Discovery follows the exports map, and `"jx"` is a hint.** A package is an extension to a host exactly when `<name>/jx-extension.json` resolves, because that is the only path §4 gives. A package declaring `"jx"` whose `exports` omit that subpath will fail to enable, so it is reported with a `problem` naming the missing entry rather than silently dropped: the difference between an omission and a message the reader can act on.
 
