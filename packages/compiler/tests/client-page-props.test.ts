@@ -32,7 +32,9 @@ const DOC: JxDocument = {
       id: "card",
       onpicked: {
         $prototype: "Function",
-        body: [{ operator: "=", target: { $ref: "#/state/n" }, value: { $ref: "event#/detail" } }],
+        body: [
+          { operator: "=", target: { $ref: "#/state/n" }, value: { $ref: "event#/detail/value" } },
+        ],
       },
       tagName: "my-count",
     },
@@ -129,7 +131,7 @@ describe("a page-level instance and its compiled child", () => {
 
   test("an event dispatched at the instance runs the page's handler", () => {
     const card = found(win.document.querySelector("#card"), "#card");
-    card.dispatchEvent(new win.CustomEvent("picked", { detail: 40 }));
+    card.dispatchEvent(new win.CustomEvent("picked", { detail: { value: 40 } }));
     expect(shown()).toBe("40");
     expect(rendered()).toBe("40");
   });

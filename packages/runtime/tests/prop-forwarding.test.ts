@@ -9,6 +9,7 @@ import { describe, expect, test } from "bun:test";
 import { effect, reactive } from "@vue/reactivity";
 import { defineElement, renderNode as _renderNode } from "../src/runtime";
 import type { JxDocument } from "@jxsuite/schema/types";
+import type { JxScope } from "../src/types";
 
 try {
   GlobalRegistrator.register();
@@ -29,15 +30,8 @@ const wait = (ms = 0) =>
     setTimeout(r, ms);
   });
 
-/** The parent scopes these cases render against. */
-interface ParentState {
-  n?: number;
-  items?: number[];
-  bump?: (state: { n: number }) => void;
-}
-
 /** Render `instance` against `parent`, attached so the child connects. */
-async function mount(def: JxDocument, instance: JxDocument, parent: ParentState) {
+async function mount(def: JxDocument, instance: JxDocument, parent: JxScope) {
   await defineElement(def);
   const el = renderNode(instance, parent);
   document.body.append(el);
