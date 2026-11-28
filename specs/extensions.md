@@ -538,7 +538,7 @@ Additional generic hint: `$studio.stateDefaults` — an object merged into state
 
 ## 11. The `server` block
 
-> **Status: Partial.** The block ships as specified except `module`'s fallback: the site build throws when `server.module` is absent (`buildMountSpecs`, `packages/compiler/src/site/site-build.ts`) rather than falling back to `$implementation`, which only the dev server dispatches through.
+> **Status: Implemented.**
 
 A class contributes routes to the deployed-site worker (and the dev server) iff it has a top-level `server` object plus a `mount` capability, and, when it owns a project section, the project declares a non-empty value for it (§8.4):
 
@@ -546,11 +546,11 @@ A class contributes routes to the deployed-site worker (and the dev server) iff 
 "server": { "basePath": "/_jx/auth", "order": 10, "module": "@jxsuite/auth/worker" }
 ```
 
-| Key        | Meaning                                                                                               |
-| ---------- | ----------------------------------------------------------------------------------------------------- |
-| `basePath` | The route subtree this mount owns. Must be under `/_jx/`. Conflicts are a registry error.             |
-| `order`    | Mount order (ascending). Earlier mounts run first and may populate the shared context.                |
-| `module`   | Bare specifier the generated worker imports (robust under bundlers); falls back to `$implementation`. |
+| Key        | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `basePath` | The route subtree this mount owns. Must be under `/_jx/`. Conflicts are a registry error.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `order`    | Mount order (ascending). Earlier mounts run first and may populate the shared context.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `module`   | Import specifier the generated worker imports the mount class from, by its `title` (`import { Auth } from "@jxsuite/auth/worker"`). It resolves from the project root, as the project's own imports do: a package export for a published extension, a project-relative path for a local one (§3). A deployable build requires it and has no fallback, because the worker's imports are the package's to declare. The site build, which `jx build` runs and `jx dev` runs before it serves, fails before it writes any output when a mount it activates has none. The dev server's mount runtime does not read it: it invokes `mount` through `$implementation`, as it invokes every capability (§6.1). |
 
 Contract:
 
@@ -769,7 +769,7 @@ With that entry in place: the content loader discovers and loads `.toml` entries
 
    > **Open design note.** There is no registry hook yet by which a non-connector section could _materialize_ a `data`-section table definition — one that would ride the connector's own DDL sync, standard data mount, and permission rules (`permissions: { read: "public", insert: "authenticated" }`) without declaring its own `deploySchema`. Until that hook is designed, the section-owner `deploySchema` channel is today's supported mechanism for extension-owned tables.
 
-3. **Mount** — a `server` block (`/_jx/guestbook`, order 30) with a `mount` returning a fetch handler that reads `ctx.auth` for session lookups and performs moderated guestbook reads/writes against the connection through the shared connector providers (`options.connectors`).
+3. **Mount** — a `server` block (`/_jx/guestbook`, order 30, module `@acme/jx-guestbook/worker`) with a `mount` returning a fetch handler that reads `ctx.auth` for session lookups and performs moderated guestbook reads/writes against the connection through the shared connector providers (`options.connectors`).
 4. **Page** — a form posting via a lowered `TableInsert` action; a `TableQuery` state entry listing approved entries.
 
 A project adds `"@acme/jx-guestbook"` to `extensions`, runs `jx schema && jx db push`, and has a moderated, auth-gated guestbook — with project.json validation, a studio settings section, and dev-server parity, none of it requiring changes to any core package.

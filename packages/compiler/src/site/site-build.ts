@@ -560,6 +560,11 @@ export async function buildSite(
     );
   }
 
+  // The worker's imports, resolved here rather than at step 6c so a mount or connector with no
+  // Import specifier (specs/extensions.md §11, §12) fails before dist/ is cleaned. Mount options
+  // Inline the project's section manifest, never a secret value (§13).
+  const workerImports = buildMountSpecs(activeMounts, registry, projectConfig);
+
   closePhase("setup");
 
   // ── 2. Clean output directory ───────────────────────────────────────────
@@ -1338,9 +1343,7 @@ export async function buildSite(
       console.error(error);
     }
 
-    // Extension server mounts: static imports of the mount modules and used connector classes,
-    // Inlined JSON options (the project's section manifest — identifiers only, never secrets).
-    const { mounts, connectors } = buildMountSpecs(activeMounts, registry, projectConfig);
+    const { mounts, connectors } = workerImports;
     if (mounts.length > 0) {
       log(
         `  Mounting ${mounts.length} extension route(s): ${mounts.map((m) => m.basePath).join(", ")}`,
@@ -2280,8 +2283,11 @@ async function compilePage(
  *
  * Mount options inline the extension-contributed sections from project.json — identifiers only,
  * never secrets (§13). Connector classes are included when any section entry names their
- * `connector.provider`; the import specifier comes from the descriptor's `connector.module` (bare
- * specifier — Workers cannot import filesystem paths).
+ * `connector.provider`; the import specifier comes from the descriptor's `connector.module`.
+ *
+ * Runs at step 1c of `buildSite`, before `dist/` is cleaned, so a missing import specifier leaves
+ * the previous build in place. Specifiers resolve from the project root when the worker is bundled
+ * (`bundleWorkerSource`).
  *
  * @param {FormatEntry[]} activeMounts - Server-mount classes with active sections
  * @param {ExtensionRegistry} registry
@@ -2309,10 +2315,12 @@ function buildMountSpecs(
   const mounts: SiteMountSpec[] = activeMounts.map((entry) => {
     const server = entry.server!;
     const { module } = server;
+    const className = entry.classDef.title ?? entry.name;
     if (!isString(module) || module === "") {
       throw new Error(
-        `Extension class "${entry.name}": server.module (a bare import specifier) is required ` +
-          `to generate a deployable worker`,
+        `Extension class "${entry.name}" mounts ${server.basePath} but declares no server.module, ` +
+          `the import specifier (resolved from the project root) a deployable worker imports ` +
+          `"${className}" from. The dev server's $implementation is not used for a build.`,
       );
     }
     /* Both are request paths in the deployed worker: the route it registers, and the prefix the
@@ -2321,7 +2329,7 @@ function buildMountSpecs(
     const mountBase = withBase(base, server.basePath);
     return {
       basePath: mountBase,
-      className: entry.classDef.title ?? entry.name,
+      className,
       module,
       options: { basePath: mountBase, sections },
       order: server.order ?? 100,

@@ -57,14 +57,14 @@ The section was unmarked before the census. Verified at the audited tree:
 4. **`git rm packages/schema/--cwd`.**
 5. **Tests**, as in Tests.
 6. **`specs/extensions.md` §12, `specs/schema.md` §3.3, `docs/extending/extensions/connectors.md`** and the two fragments, as in Specs & docs.
-7. **Plan housekeeping in the landing pull request.** Delete this file, then remove every `plan:extensions/connector-serve-key` citation from a plan that has not landed (`grep -rn 'plan:extensions/connector-serve-key' plans/`), or `plans:check` reports `citation-unknown`. Today there are two: the integration contract in `plan:schema/generator-inventory` (the §3.3 adjacency note), and the §11 row decision and merge-adjacency note in `plan:extensions/server-module-required`. Where the sentence still matters, cite extensions.md §12 or schema.md §3.3 instead.
+7. **Plan housekeeping in the landing pull request.** Delete this file, then remove every `plan:extensions/connector-serve-key` citation from a plan that has not landed (`grep -rn 'plan:extensions/connector-serve-key' plans/`), or `plans:check` reports `citation-unknown`. Today there are two: the integration contract in `plan:schema/generator-inventory` (the §3.3 adjacency note), and nothing else. Where the sentence still matters, cite extensions.md §12 or schema.md §3.3 instead.
 
 **Integration contract.** No plan requires this one. Once it lands:
 
 - `ConnectorBlock` is `{ provider; kind; local?; module?; [key: string]: unknown }`, and `ConnectorBlockDef` declares exactly `kind`, `local`, `module` and `provider`, stays open, and is guarded by a drift test.
 - extensions.md §12 says that a connector names no mount and that the data mount reaches providers only through `options.connectors`. A plan that adds a connector key a host reads has to add it to the table, the interface, the schema and that test together.
 - §12 cites no function, so nothing there depends on where `resolveConnectorStandins` lives.
-- `plan:extensions/server-module-required` rewrites §11's `module` row. §12's `module` row is untouched here, so either plan can land first.
+- extensions.md §11's `module` row is already rewritten. §12's `module` row is untouched here.
 
 ## Tests
 
