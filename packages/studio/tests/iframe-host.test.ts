@@ -4386,7 +4386,7 @@ describe("iframe canvas host viewport plumbing", () => {
     expect(wrap.dataset.jxPanArmed).toBe("");
     channels[0]!.deliver({ held: false, kind: "panKey" });
     expect(isPanHeld()).toBe(false);
-    expect(wrap.dataset.jxPanArmed).toBeNull();
+    expect(wrap.dataset.jxPanArmed).toBeUndefined();
     setPanHeld(false);
   });
 
@@ -4403,7 +4403,7 @@ describe("iframe canvas host viewport plumbing", () => {
     channels[0]!.deliver({ dx: 5, dy: 6, kind: "forwardPan", phase: "start" });
     channels[0]!.deliver({ dx: 5, dy: 6, kind: "forwardPan", phase: "move" });
     expect(setPan).not.toHaveBeenCalled();
-    expect(surface.wrap.dataset.jxPanning).toBeNull();
+    expect(surface.wrap.dataset.jxPanning).toBeUndefined();
 
     surface.panzoomWrap = panzoom;
     channels[0]!.deliver({ dx: 0, dy: 0, kind: "forwardPan", phase: "start" });
@@ -4412,7 +4412,7 @@ describe("iframe canvas host viewport plumbing", () => {
     expect(setPan).toHaveBeenCalledWith(8, 10);
     expect(applyTransform).toHaveBeenCalled();
     channels[0]!.deliver({ dx: 0, dy: 0, kind: "forwardPan", phase: "end" });
-    expect(surface.wrap.dataset.jxPanning).toBeNull();
+    expect(surface.wrap.dataset.jxPanning).toBeUndefined();
     surface.panzoomWrap = had;
   });
 

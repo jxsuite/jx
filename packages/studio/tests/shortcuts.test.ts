@@ -738,7 +738,7 @@ describe("middle-mouse panning", () => {
     expect(down.defaultPrevented).toBe(true);
     expect(wrapEl().dataset.jxPanArmed).toBe("");
     document.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: " " }));
-    expect(wrapEl().dataset.jxPanArmed).toBeNull();
+    expect(wrapEl().dataset.jxPanArmed).toBeUndefined();
     // Another key's release leaves the arm alone.
     pressDoc(" ");
     document.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: "a" }));
@@ -758,7 +758,7 @@ describe("middle-mouse panning", () => {
       pointer("pointerdown", { button: 1, pointerId: 8 });
       expect(wrapEl().dataset.jxPanning).toBe("");
       pointer(end, { pointerId: 8 });
-      expect(wrapEl().dataset.jxPanning).toBeNull();
+      expect(wrapEl().dataset.jxPanning).toBeUndefined();
     }
   });
 
@@ -789,7 +789,7 @@ describe("middle-mouse panning", () => {
     caretActive = true;
     const down = pressDoc(" ");
     expect(down.defaultPrevented).toBe(false);
-    expect(wrapEl().dataset.jxPanArmed).toBeNull();
+    expect(wrapEl().dataset.jxPanArmed).toBeUndefined();
   });
 
   test("a focused button keeps Space", () => {
@@ -798,14 +798,14 @@ describe("middle-mouse panning", () => {
     const e = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: " " });
     btn.dispatchEvent(e);
     expect(e.defaultPrevented).toBe(false);
-    expect(wrapEl().dataset.jxPanArmed).toBeNull();
+    expect(wrapEl().dataset.jxPanArmed).toBeUndefined();
     btn.remove();
   });
 
   test("window blur disarms", () => {
     pressDoc(" ");
     window.dispatchEvent(new Event("blur"));
-    expect(wrapEl().dataset.jxPanArmed).toBeNull();
+    expect(wrapEl().dataset.jxPanArmed).toBeUndefined();
   });
 });
 
