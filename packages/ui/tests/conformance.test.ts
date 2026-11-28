@@ -427,7 +427,9 @@ describe("the kit keeps its principles (ui.md §2)", () => {
   /* Two of the five principles are statements about the kit's OWN sources rather than about what
      a document renders, so nothing above them holds either one: a definition could opt into a
      shadow root, or a sidecar could reach into another element and write an attribute, and every
-     per-document check would still pass. These are what make §2 a claim with evidence. */
+     per-document check would still pass. Principle 2's anchoring and the light-DOM host are
+     statements about the kit's own sources too, which is why they live here. These are what make
+     §2 a claim with evidence. */
 
   /**
    * Every key path in a document, so a `$shadow` anywhere — root, child, nested definition — is
@@ -460,6 +462,83 @@ describe("the kit keeps its principles (ui.md §2)", () => {
          crosses a shadow boundary. `$shadow` stays a per-element opt-in taken on evidence of a
          leak, and there has been none. */
       expect([...shadowKeys(jsonOf(doc))]).toEqual([]);
+    });
+  }
+
+  /**
+   * Every entry under a `style` object, however deeply nested, so a nested selector or at-rule
+   * cannot hide a key. `$`-prefixed keys are prose and skipped.
+   *
+   * @param node The document or subtree.
+   * @yields {[string, string, unknown]} The path, key and value of each style entry.
+   */
+  function* styleEntries(node: JsonValue, path = "root"): Generator<[string, string, JsonValue]> {
+    if (Array.isArray(node)) {
+      for (const [i, item] of node.entries()) {
+        yield* styleEntries(item, `${path}[${i}]`);
+      }
+      return;
+    }
+    if (!isJsonObject(node)) {
+      return;
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (key === "style" && isJsonObject(value)) {
+        yield* descend(value, `${path}.style`);
+      }
+      yield* styleEntries(value, `${path}.${key}`);
+    }
+  }
+
+  function* descend(node: JsonObject, path: string): Generator<[string, string, JsonValue]> {
+    for (const [key, value] of Object.entries(node)) {
+      if (key.startsWith("$")) {
+        continue;
+      }
+      yield [path, key, value];
+      if (isJsonObject(value)) {
+        yield* descend(value, `${path}.${key}`);
+      }
+    }
+  }
+
+  const OWN_ANCHOR_KEYS = new Set([
+    "anchorName",
+    "anchor-name",
+    "positionAnchor",
+    "position-anchor",
+  ]);
+  const ANCHOR_FN = /(?<![\w-])anchor\(/;
+
+  const ownAnchors = (doc: JsonValue) =>
+    [...styleEntries(doc)].filter(
+      ([, key, value]) => OWN_ANCHOR_KEYS.has(key) || ANCHOR_FN.test(String(value)),
+    );
+  const hostKeys = (doc: JsonValue) =>
+    [...styleEntries(doc)].filter(([, key]) => key.includes(":host"));
+
+  test("the style scan reaches nested selectors, at-rules and internal nodes", () => {
+    const probe = {
+      tagName: "jx-probe",
+      style: { '& [part="a"]': { "@media (width > 1px)": { anchorName: "--a" } } },
+      children: [
+        { tagName: "span", attributes: { part: "b" }, style: { ":host": { color: "red" } } },
+      ],
+    };
+    expect(ownAnchors(probe).map(([, key]) => key)).toEqual(["anchorName"]);
+    expect(hostKeys(probe).map(([, key]) => key)).toEqual([":host"]);
+    expect(
+      ownAnchors({ style: { width: "anchor-size(width)", $description: "anchor-name" } }),
+    ).toEqual([]);
+    expect(ownAnchors({ style: { top: "anchor(bottom)" } })).toHaveLength(1);
+  });
+
+  for (const [tag, doc] of Object.entries(documents)) {
+    test(`${tag} leaves anchoring to the platform's implicit anchor`, () => {
+      expect(ownAnchors(jsonOf(doc))).toEqual([]);
+    });
+    test(`${tag} writes no :host`, () => {
+      expect(hostKeys(jsonOf(doc))).toEqual([]);
     });
   }
 
