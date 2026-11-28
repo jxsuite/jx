@@ -1011,6 +1011,60 @@
           "type": "object"
         },
         "ExternalClassDef": {
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "$prototype": {
+                    "const": "Request"
+                  }
+                },
+                "required": [
+                  "$prototype"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "urlParams": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/v1/$defs/RefObject"
+                      },
+                      {
+                        "additionalProperties": {
+                          "anyOf": [
+                            {
+                              "type": [
+                                "string",
+                                "number",
+                                "boolean",
+                                "null"
+                              ]
+                            },
+                            {
+                              "$ref": "#/$defs/v1/$defs/RefObject"
+                            },
+                            {
+                              "items": {
+                                "type": [
+                                  "string",
+                                  "number",
+                                  "boolean"
+                                ]
+                              },
+                              "type": "array"
+                            }
+                          ]
+                        },
+                        "type": "object"
+                      }
+                    ],
+                    "description": "Query parameters appended to url: a map of parameter names to literals, $refs or ${} templates, or one $ref to an object or query string."
+                  }
+                }
+              }
+            }
+          ],
           "description": "An external class / data source. $prototype is a constructor name (not \"Function\"). When $prototype is not in the built-in registry, $src is required. All state entries are reactive by default.",
           "properties": {
             "$export": {

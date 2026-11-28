@@ -113,15 +113,15 @@ There are no `.get()` or `.set()` calls and no `this`. All component state is re
 
 Built-in prototypes for common web APIs:
 
-| `$prototype`      | Web API      | Description                   |
-| ----------------- | ------------ | ----------------------------- |
-| `Request`         | Fetch API    | Reactive URL, debounce, abort |
-| `URLSearchParams` | URL API      | Computed `.toString()`        |
-| `FormData`        | FormData API | Field population              |
-| `LocalStorage`    | Storage API  | Reactive persistence          |
-| `SessionStorage`  | Storage API  | Session-scoped storage        |
-| `IndexedDB`       | IDB API      | Store creation, CRUD          |
-| `Array`           | —            | Dynamic mapped lists          |
+| `$prototype`      | Web API      | Description                             |
+| ----------------- | ------------ | --------------------------------------- |
+| `Request`         | Fetch API    | Reactive URL and query, debounce, abort |
+| `URLSearchParams` | URL API      | Computed `.toString()`                  |
+| `FormData`        | FormData API | Field population                        |
+| `LocalStorage`    | Storage API  | Reactive persistence                    |
+| `SessionStorage`  | Storage API  | Session-scoped storage                  |
+| `IndexedDB`       | IDB API      | Store creation, CRUD                    |
+| `Array`           | —            | Dynamic mapped lists                    |
 
 ## Timing
 

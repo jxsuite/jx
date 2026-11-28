@@ -20,6 +20,8 @@ import {
   DEFAULT_REACTIVITY_SRC,
   assertNoCallCycles,
   attrHelperSource,
+  requestNeedsUrlHelper,
+  requestUrlHelperSource,
   formulaGuardSource,
   hasCallableEntries,
   booleanAttrValue,
@@ -520,6 +522,10 @@ export function emitElementModule(
     ...(lists.keyed ? KEYED_LIST_IMPORTS : []),
     attrHelperSource(),
   );
+  // Like the import above, the URL helper is emitted only when a Request needs it.
+  if (requestEntries.some(([, d]) => requestNeedsUrlHelper(d))) {
+    lines.push(requestUrlHelperSource());
+  }
   if (hasCallableEntries(defs)) {
     lines.push(formulaGuardSource());
   }

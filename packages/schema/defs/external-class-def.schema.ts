@@ -15,6 +15,37 @@ export const BUILT_IN_PROTOTYPES = [
 ] as const;
 
 export const externalClassDefSchema = {
+  /* A name only one built-in reads is bound to that prototype here, not declared flat above: a flat
+     declaration would constrain an extension class's parameter of the same name, as `filter` and
+     `sort` do. `required` keeps the `if` from passing vacuously. */
+  allOf: [
+    {
+      if: { properties: { $prototype: { const: "Request" } }, required: ["$prototype"] },
+      // oxlint-disable-next-line unicorn/no-thenable -- `then` is the JSON Schema conditional keyword, not a promise
+      then: {
+        properties: {
+          urlParams: {
+            anyOf: [
+              { $ref: "#/$defs/RefObject" },
+              {
+                additionalProperties: {
+                  anyOf: [
+                    { type: ["string", "number", "boolean", "null"] },
+                    { $ref: "#/$defs/RefObject" },
+                    { items: { type: ["string", "number", "boolean"] }, type: "array" },
+                  ],
+                },
+                type: "object",
+              },
+            ],
+            description:
+              "Query parameters appended to url: a map of parameter names to literals, $refs or " +
+              "${} templates, or one $ref to an object or query string.",
+          },
+        },
+      },
+    },
+  ],
   description:
     'An external class / data source. $prototype is a constructor name (not "Function"). ' +
     "When $prototype is not in the built-in registry, $src is required. " +

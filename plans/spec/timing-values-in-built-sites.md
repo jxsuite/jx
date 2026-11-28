@@ -39,7 +39,7 @@ The trailing `> **Status: Implemented.**` note (line 1281) describes the externa
 
 **Tests today:** `packages/compiler/tests/prototype-resolver.test.ts` ("skips builtin prototypes", "skips entries with no $src and no matching import"), `connector-mounts.test.ts` (swaps `globalThis.fetch` in a `try`/`finally`, the precedent for a stubbed fetch), `site-build.test.ts` ("strips compiler-timing state entries after resolution"), `compile-client.test.ts`, `compile-element.test.ts`, and `packages/studio/tests/signals-panel-template.test.ts` ("Request: url, method and timing commit", which picks `server`).
 
-**Related, no edge.** `plan:extensions/local-imports-precedence` edits the lowering branch of the same loop; this plan adds a branch above it and sends no unset entry into it (the reconcile keeps unset classes on the build-time path), so the order of the two does not matter here. `plan:spec/reconcile-built-in-prototypes` replaces `SKIP_PROTOTYPES` with an `isBuiltInPrototype` skip; this plan's branch sits above the skip in either order (Implementation step 2). spec.md §11.2 (the landed compiled Request fetch) and `plan:spec/request-url-params` rewrite `emitRequestFetch`, which this plan does not touch. `plan:spec/web-api-prototype-parity` owns each built-in's compiled support, which §11.3 cites rather than restates.
+**Related, no edge.** `plan:extensions/local-imports-precedence` edits the lowering branch of the same loop; this plan adds a branch above it and sends no unset entry into it (the reconcile keeps unset classes on the build-time path), so the order of the two does not matter here. `plan:spec/reconcile-built-in-prototypes` replaces `SKIP_PROTOTYPES` with an `isBuiltInPrototype` skip; this plan's branch sits above the skip in either order (Implementation step 2). spec.md §11.2 (the landed compiled Request fetch) and spec.md §11.1's `urlParams` rewrote `emitRequestFetch`, which this plan does not touch. `plan:spec/web-api-prototype-parity` owns each built-in's compiled support, which §11.3 cites rather than restates.
 
 ## Outcome
 
@@ -86,7 +86,7 @@ All steps build on the landed external-class work (`compiler.md` §3): `resolveP
 
 **Integration contract.** Once this lands:
 
-- `build-time-request.ts` exports `buildRequest`, `fetchAtBuildTime`, `BUILD_REQUEST_TIMEOUT_MS` and `BuildRequestCache`. `buildRequest` is the one place a build reads a `Request` definition. `plan:spec/request-url-params` appends `urlParams` to the URL there, and to the interpreter and `emitRequestFetch`, so the three tiers agree.
+- `build-time-request.ts` exports `buildRequest`, `fetchAtBuildTime`, `BUILD_REQUEST_TIMEOUT_MS` and `BuildRequestCache`. `buildRequest` is the one place a build reads a `Request` definition. `buildRequest` builds its URL with `requestUrl` (`@jxsuite/runtime`) over `resolveStaticValue`d `urlParams` values, so the three tiers agree; an `undefined` result throws the "does not resolve at build time" error, and its §11.3 paragraph names `urlParams` beside `url`, `method`, `headers` and `body`.
 - `resolvePrototypes` resolves every `"compiler"` entry or fails the build: an external class (compiler.md §3), a `Request` (this plan's), anything else refused. An unset-`timing` external class it cannot locate fails too.
 - `compilePage` strips every key declared `"compiler"`, whatever the resolved value's shape.
 - No compile target accepts a built-in marked `"compiler"`; `plan:spec/web-api-prototype-parity`'s dispatcher, if it lands later, sits below that check and may keep ignoring `timing`.

@@ -295,6 +295,118 @@ type SrcExportOwner =
   | null
   | undefined;
 
+/** The inlined `Request` URL builder's function name in a generated module. */
+export const REQUEST_URL_HELPER = "__jxRequestUrl";
+
+/**
+ * The `Request` URL rule a generated module inlines (spec.md §11.1): a copy of the runtime's
+ * `requestUrl` (`packages/runtime/src/request-url.ts`), so a built module carries no runtime import
+ * for it. It lives here rather than in the runtime so `dist/runtime.js` does not carry text it
+ * never runs, as `attrHelperSource` does. `request-url-helper.test.ts` holds the two equal by
+ * comparing their outputs. A caller emitting an entry for which {@link requestNeedsUrlHelper} holds
+ * must emit this once.
+ *
+ * @returns {string} The helper's source, ready to push into a module's line list.
+ */
+export function requestUrlHelperSource(): string {
+  return `function ${REQUEST_URL_HELPER}(u, p) {
+  if (typeof u !== "string" || u === "" || u.includes("undefined") || p === undefined) return undefined;
+  const q = new URLSearchParams();
+  if (typeof p === "string") {
+    for (const [k, v] of new URLSearchParams(p)) q.append(k, v);
+  } else if (typeof p === "object" && p !== null) {
+    for (const [k, v] of Object.entries(p)) {
+      for (const i of Array.isArray(v) ? v : [v]) {
+        if (i === undefined) return undefined;
+        if (i !== null) q.append(k, String(i));
+      }
+    }
+  }
+  const t = q.toString();
+  if (t === "") return u;
+  const h = u.indexOf("#");
+  const b = h === -1 ? u : u.slice(0, h);
+  const f = h === -1 ? "" : u.slice(h);
+  let j = "?";
+  if (b.includes("?")) j = b.endsWith("?") || b.endsWith("&") ? "" : "&";
+  return b + j + t + f;
+}`;
+}
+
+/**
+ * Whether a `Request` entry's emitted fetch builds its URL through {@link requestUrlHelperSource}:
+ * it reads `urlParams` or a `$ref` `url`, and is not `manual`.
+ *
+ * @param {JxPrototypeDef} def
+ * @returns {boolean}
+ */
+export function requestNeedsUrlHelper(def: JxPrototypeDef): boolean {
+  return !def.manual && (def.urlParams !== undefined || isRef(def.url));
+}
+
+/**
+ * One `$ref` read as `resolveRef` reads it, optional past the first member so a path through a
+ * pending entry yields `undefined` rather than throwing.
+ */
+function refReadExpr(ref: string, statePrefix: string): string {
+  let base = statePrefix;
+  let path = ref;
+  let fallback = false;
+  if (ref.startsWith("#/state/")) {
+    path = ref.slice("#/state/".length);
+  } else if (ref.startsWith("parent#/")) {
+    path = ref.slice("parent#/".length);
+  } else if (ref.startsWith("window#/")) {
+    base = "window";
+    path = ref.slice("window#/".length);
+  } else if (ref.startsWith("document#/")) {
+    base = "document";
+    path = ref.slice("document#/".length);
+  } else {
+    fallback = true;
+  }
+  let read = base;
+  for (const [i, seg] of refSegments(path).entries()) {
+    const plain = objectKey(seg) === seg;
+    if (i === 0) {
+      read += plain ? `.${seg}` : `[${JSON.stringify(seg)}]`;
+    } else {
+      read += plain ? `?.${seg}` : `?.[${JSON.stringify(seg)}]`;
+    }
+  }
+  return fallback ? `(${read} ?? null)` : read;
+}
+
+/** One `urlParams` value lowered to an expression. */
+function requestValueExpr(v: JsonValue | JxRef, statePrefix: string): string {
+  if (isRef(v)) {
+    return refReadExpr(v.$ref, statePrefix);
+  }
+  if (isTemplateString(v)) {
+    return isSingleExpression(v)
+      ? `(${withStatePrefix(v, statePrefix).slice(2, -1)})`
+      : `\`${withStatePrefix(v, statePrefix)}\``;
+  }
+  return JSON.stringify(v);
+}
+
+/** A `Request`'s `urlParams` lowered to the expression passed to the inlined helper. */
+function requestParamsExpr(p: JxPrototypeDef["urlParams"], statePrefix: string): string {
+  if (p === undefined) {
+    return "null";
+  }
+  if (isRef(p)) {
+    return refReadExpr(p.$ref, statePrefix);
+  }
+  if (isNonNullObject(p) && !Array.isArray(p)) {
+    const entries = Object.entries(p).map(
+      ([k, v]) => `${objectKey(k)}: ${requestValueExpr(v, statePrefix)}`,
+    );
+    return `{ ${entries.join(", ")} }`;
+  }
+  return JSON.stringify(p);
+}
+
 /**
  * Emit the auto-fetch `effect()` for a `$prototype: "Request"` state entry.
  *
@@ -311,6 +423,9 @@ type SrcExportOwner =
  * still in flight. An `AbortError` is never written to the entry. A caller that emits a
  * non-`manual` entry must import `onEffectCleanup` from `@vue/reactivity`; every tracked read has
  * to happen synchronously before the timer.
+ *
+ * A `urlParams`, or a `$ref` `url`, builds the URL through {@link requestUrlHelperSource}, so a
+ * caller emitting such an entry must emit that helper once.
  *
  * @param {string} key - State key receiving the response
  * @param {JxPrototypeDef} def - The Request definition
@@ -329,6 +444,7 @@ export function emitRequestFetch(
   const { statePrefix = "state", indent = "", collect } = opts;
   const { url } = def;
   const isTemplateUrl = isTemplateString(url);
+  const usesHelper = requestNeedsUrlHelper(def);
   const method = def.method ?? "GET";
   const debounceMs =
     isNumber(def.debounce) && Number.isFinite(def.debounce) && def.debounce > 0 ? def.debounce : 0;
@@ -338,11 +454,22 @@ export function emitRequestFetch(
   }
 
   const lines: string[] = [
-    `// ${key}: auto-fetch from ${isTemplateUrl ? "(dynamic URL)" : url}`,
+    `// ${key}: auto-fetch from ${isTemplateUrl || usesHelper ? "(dynamic URL)" : url}`,
     collect ? `${collect}.push(effect(() => {` : "effect(() => {",
   ];
 
-  if (isTemplateUrl) {
+  if (usesHelper) {
+    let base = JSON.stringify(url);
+    if (isRef(url)) {
+      base = refReadExpr(url.$ref, statePrefix);
+    } else if (isTemplateUrl) {
+      base = `\`${withStatePrefix(url, statePrefix)}\``;
+    }
+    lines.push(
+      `  const url = ${REQUEST_URL_HELPER}(${base}, ${requestParamsExpr(def.urlParams, statePrefix)});`,
+      "  if (url === undefined) return;",
+    );
+  } else if (isTemplateUrl) {
     lines.push(
       `  const url = \`${withStatePrefix(url, statePrefix)}\`;`,
       '  if (!url || url === "undefined" || url.includes("undefined")) return;',

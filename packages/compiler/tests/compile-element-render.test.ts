@@ -1284,6 +1284,33 @@ describe("compiled element: Request fetch", () => {
     expect(el.state.d).toBeNull();
   });
 
+  test("a urlParams change re-fetches through the inlined helper", async () => {
+    const { files } = await compileElement({
+      children: [],
+      state: {
+        d: {
+          $prototype: "Request",
+          url: "/api/s",
+          urlParams: { q: "${state.q}", tag: ["x", "y"] },
+        },
+        q: "a",
+      },
+      tagName: "ls-req-params",
+    });
+    writeFileSync(resolve(TMP, "req-params.js"), files[0]!.content, "utf8");
+    await import(resolve(TMP, "req-params.js"));
+    win.document.body.innerHTML = "<ls-req-params></ls-req-params>";
+    await tick();
+    const el = rendered(win.document.querySelector("ls-req-params"), "ls-req-params");
+    if (!isReqElement(el)) {
+      throw new Error("Expected <ls-req-params> to expose its state");
+    }
+    el.state.q = "b";
+    await tick();
+
+    expect(seen.map((s) => s.url)).toEqual(["/api/s?q=a&tag=x&tag=y", "/api/s?q=b&tag=x&tag=y"]);
+  });
+
   test("disconnect aborts a fetch still in flight and writes no error", async () => {
     const el = await mount();
     el.remove();
