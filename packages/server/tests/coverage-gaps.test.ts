@@ -192,7 +192,7 @@ describe("dev server — absolute paths under the active project", () => {
       method: "POST",
     });
     expect(activate.status).toBe(200);
-    expect(await activate.json()).toEqual({ ok: true, root: ownedProject });
+    expect(await activate.json()).toEqual({ canvasUrl: null, ok: true, root: ownedProject });
 
     // Activation is what makes the filesystem API answer for the project — the listing that
     // Followed the deep link used to 400 with "Path outside project root".

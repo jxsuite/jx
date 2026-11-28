@@ -309,7 +309,7 @@ export interface StudioPlatform {
    * server under the studio namespace), the iframe host uses it; otherwise the host falls back to
    * the default dev-server path. Not keyed on `id`.
    */
-  canvasUrl?: string;
+  canvasUrl?: string | undefined;
   /**
    * Base URL the canvas fetches PROJECT FILES from — component `$ref`s, `$src` modules, images.
    *

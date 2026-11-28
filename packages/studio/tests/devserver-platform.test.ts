@@ -174,6 +174,23 @@ describe("devserver platform basics", () => {
     expect(callsTo("/__studio/activate")[0]!.body).toEqual({ root: "some/dir" });
   });
 
+  test("registers the origin the server answers as canvasUrl, so the canvas loads from its own project", async () => {
+    const origin = "http://127.0.0.1:41000/__studio__/canvas.html?rpcToken=t";
+    route("/__studio/activate", () => json({ canvasUrl: origin, ok: true }));
+    const p = createDevServerPlatform();
+    expect(p.canvasUrl).toBeUndefined();
+    await p.activate("a/site");
+    expect(p.canvasUrl).toBe(origin);
+    // A server with no Studio directory answers none, and the canvas falls back to the shell's own.
+    route("/__studio/activate", () => json({ canvasUrl: null, ok: true }));
+    await p.activate("a/site");
+    expect(p.canvasUrl).toBeUndefined();
+    // A reply that is not JSON leaves it unset rather than failing the activation.
+    route("/__studio/activate", () => new Response("ok"));
+    await p.activate("a/site");
+    expect(p.canvasUrl).toBeUndefined();
+  });
+
   test("activate with no root posts nothing — it must not unbind another tab's project", async () => {
     const p = createDevServerPlatform();
     await p.activate();

@@ -2,9 +2,9 @@
 
 ## Development Server with Live Reload, Proxy Resolution, and Studio API
 
-**Version:** 0.4.10-draft\
-**Status:** Partial\
-**Updated:** 2026-11-23\
+**Version:** 0.4.11\
+**Status:** Implemented\
+**Updated:** 2026-11-28\
 **License:** MIT
 
 ---
@@ -73,7 +73,7 @@ The request path is matched in this order (`src/server.ts`), after a leading **d
 4. `/_jx/*` — extension server mounts; a `/_jx/server/*` path no mount owns falls through to the custom `middleware` (item 6), where `jx dev` answers it (§2)
 5. `/__studio/*` — Studio API (collab WebSocket/probe, the project state stream, activate, AI proxy, site import, code services, then the main studio handler)
 6. Custom `middleware`
-7. Static files (answered from the active project, not the request's: §3.5) — the active project's extension asset mounts ([extensions.md §8.5](./extensions.md)), then the server root, then the active project's `public/`, then the active project root, then npm bare specifiers resolved through the active project's `node_modules` first and the server root's after it (a project pins its own versions, and one outside the root has no other way to reach its packages), honouring each package's `exports`, and bundled on demand with `Bun.build`. Served HTML gets the live-reload client injected (except the Studio shell, which manages its own state); all responses carry `Cache-Control: no-cache`. Content types come from `Bun.file`'s own inference, corrected only where a registration disagrees with it — `.md` carries the `variant` that names its dialect and `.yaml` is `application/yaml` rather than the retired `text/yaml` (`MEDIA_TYPE_BY_EXTENSION` in `@jxsuite/schema/media-type`, shared with `jx preview`); every other extension keeps the inferred type.
+7. Static files (a project's own origin answers from that project alone; the server's own origin answers from the last activated one: §3.5) — the active project's extension asset mounts ([extensions.md §8.5](./extensions.md)), then the server root, then the active project's `public/`, then the active project root, then npm bare specifiers resolved through the active project's `node_modules` first and the server root's after it (a project pins its own versions, and one outside the root has no other way to reach its packages), honouring each package's `exports`, and bundled on demand with `Bun.build`. Served HTML gets the live-reload client injected (except the Studio shell, which manages its own state); all responses carry `Cache-Control: no-cache`. Content types come from `Bun.file`'s own inference, corrected only where a registration disagrees with it — `.md` carries the `variant` that names its dialect and `.yaml` is `application/yaml` rather than the retired `text/yaml` (`MEDIA_TYPE_BY_EXTENSION` in `@jxsuite/schema/media-type`, shared with `jx preview`); every other extension keeps the inferred type.
 
 **`public/` precedes the project root, and the project root is a compatibility lane.** The order above is the order a BUILD resolves in ([site-architecture.md §9.3](./site-architecture.md)): a site-absolute `/x` names `public/x` and nothing else. This server also serves the PROJECT TREE's own URL space at the same paths — that is how a Studio canvas fetches a component `$ref` — so the project root still answers, and the two spaces collide wherever a file exists in both.
 
@@ -192,11 +192,13 @@ A `.jxn` file under a servable root is answered as `application/json`, parsed on
 
 ### 3.5 Static Files per Session
 
-> **Status: Pending.** The static lanes (§3, step 7) answer from the server's one `activeProjectRoot`, which is whichever project was activated last. Two Studio tabs on one dev server, each with its own project, therefore read each other's media: the tab that activated first gets the other project's `/images/hero.jpg`, or a 404 for a file only its own project has. The git routes had the same defect and are scoped per request now (§4.1, `?dir=`); the static lanes are not, and cannot be by that mechanism.
+> **Status: Implemented.** Each activated project is served from an origin of its own, so two Studio tabs on one dev server, each with its own project, no longer read each other's media.
 
-**Why `?dir=` does not carry over.** A git call is a URL Studio builds, so Studio can name its project on it. A static request mostly is not. The canvas iframe on this server is same-origin with the Studio shell (`/packages/studio/canvas.html`), and what it loads is what the author wrote: a site-absolute `/images/hero.jpg` in a page, a `url()` inside a project stylesheet, a font that stylesheet names, a module a component imports. The browser resolves each of those against the one origin, with nothing Studio can add to it, and a `url()` inside a stylesheet is requested with the stylesheet as its referrer, not the page. A `Referer`-keyed lookup would scope the first request and lose the chain behind it; a cookie is per origin, so it is shared by both tabs. Scoping only the URLs Studio does build (media thumbnails, picker tiles) would make a tab's Media grid right and its canvas wrong about the same file, which is worse than consistently wrong.
+**Why `?dir=` cannot carry it.** A git call is a URL Studio builds, so Studio names its project on it (§4.1). A static request mostly is not: the canvas loads what the author wrote, a site-absolute `/images/hero.jpg` in a page, a `url()` inside a project stylesheet, a font that stylesheet names, a module a component imports. The browser resolves each of those against one origin, with nothing Studio can add to it, and a `url()` inside a stylesheet is requested with the stylesheet as its referrer, not the page. A `Referer`-keyed lookup would scope the first request and lose the chain behind it; a cookie is per origin, so it is shared by both tabs. One origin per project is a URL space that means one project, which is what every authored URL needs.
 
-**What closes it is an origin per project.** One origin per project root is a URL space that means one project, which is what every authored URL needs. Two pieces already work that way: the live preview (§3.4) keys an origin by normalized project root, and the desktop shells load the canvas from a loopback project server (`project-server.ts`) rather than from the shell's own origin. The dev server would hand each activated project such an origin and serve the canvas, and the project's static lanes, from it; the shell's own origin keeps the Studio bundle and the `/__studio/*` API, whose routes already name their project. Until then, one dev server serves one project at a time to the canvas, and a second tab on another project re-binds it.
+**What ships.** `POST /__studio/activate` starts, on first use of a project root, the desktop's loopback project server (`project-server.ts`) bound to that root and answers its canvas document as `canvasUrl` (`http://<host>:<port>/__studio__/canvas.html?rpcToken=…`). The origin is keyed by the normalized root and lives for the life of the dev server, the live preview's lifetime rule (§3.4); re-activating the root answers the same URL. It serves `canvas.html` and its bundle from the Studio directory (`studioDir`, default `packages/studio` under the server root), the project's static lanes (an asset mount, the absolute path, `public/`, the project root, npm bare specifiers) and the resolve routes, gated exactly as §4.2 gates the desktop loopback, with a token minted per origin. A request on a project origin is answered from that project only, whatever any other tab activated. When the Studio directory holds no `canvas.html`, the answer's `canvasUrl` is `null` and the canvas loads from the server's own origin as before.
+
+**What stays.** The server's own origin keeps the Studio bundle, `/__studio/*` and the static lanes of §3 step 7, which still answer from the last activated project for a client that never learned a project origin (a bare `curl`, a page opened by hand). Every `/__studio/*` route already names its project, by `?dir=` or a path, so it needs no origin of its own. Studio's dev-server platform registers the answered `canvasUrl` after each activation, so the canvas, `documentBase()` and `loopbackAssetSrc()` address the tab's own project origin; a canvas already mounted is rebuilt against it.
 
 ---
 
@@ -385,6 +387,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.4.11** (2026-11-28) — §3.5: each activated project is served from an origin of its own, so two Studio tabs on one dev server no longer read each other's media; the spec is Implemented.
 - **0.4.10-draft** (2026-11-23) — §3.1 the reload stream's fs frames carry no resync reason; the project state stream repairs their gaps.
 - **0.4.9-draft** (2026-11-23) — The dev server serves the project state stream at GET /__studio/project/events and conditional file writes and deletes, refuses a stream naming another project than the active one, keys a collaboration room and the preview overlay inside the active project by its document (§3.1, §4.1).
 - **0.4.8-draft** (2026-11-23) — §3.1 names the project state stream of project-state.md as the replaying one, leaving the reload stream's non-replay unchanged.
@@ -459,4 +462,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/server` Specification v0.4.10-draft_
+_`@jxsuite/server` Specification v0.4.11_

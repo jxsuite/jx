@@ -74,6 +74,11 @@ import type {
 import type { CfProxyEnvelope } from "./cloud";
 import type { UploadResult } from "@jxsuite/protocol";
 
+/** What `POST /__studio/activate` answers that Studio reads: the project origin's canvas document. */
+interface ActivateReply {
+  canvasUrl?: string | null;
+}
+
 /** Parse a fetch Response body as JSON, asserting the expected shape at the boundary. */
 async function readJson<T>(res: Response): Promise<T> {
   /* SAFETY: every route read here is a `/__studio/*` route of @jxsuite/server (specs/server.md §4),
@@ -238,6 +243,12 @@ interface DataRowWrite {
 export function createDevServerPlatform() {
   let _projectRoot = "";
   /**
+   * The canvas document on this tab's own project origin, as the server answered the last
+   * activation (specs/server.md §3.5); undefined until then, and when the server has no Studio
+   * directory to serve it from, in which case the canvas loads from the shell's own origin.
+   */
+  let _canvasUrl: string | undefined;
+  /**
    * The in-flight `activate()` for the current root, so a query whose answer depends on the
    * server's project binding can await it.
    *
@@ -306,6 +317,8 @@ export function createDevServerPlatform() {
         `Could not open ${root}: ${problemDetail(body) ?? `activation failed (${res.status})`}`,
       );
     }
+    const answer = await readJson<ActivateReply>(res).catch(() => null);
+    _canvasUrl = answer?.canvasUrl || undefined;
   }
 
   /**
@@ -487,6 +500,14 @@ export function createDevServerPlatform() {
 
   return {
     id: "devserver",
+
+    /**
+     * The canvas document on this tab's project origin: every authored URL the canvas loads
+     * resolves against an origin that means this project alone, whatever another tab activated.
+     */
+    get canvasUrl() {
+      return _canvasUrl;
+    },
 
     /* New projects go where the user says — the server refuses a create without a destination
        rather than defaulting to its own root, which is the jx checkout when serving this
