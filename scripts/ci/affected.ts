@@ -69,6 +69,12 @@ export interface ExtraEdge {
 
 const EXTRA_EDGES: ExtraEdge[] = [
   {
+    patterns: ["specs/schema.md"],
+    seeds: ["packages/schema"],
+    evidence: ["packages/schema/tests/project-schema-spec.test.ts"],
+    why: "packages/schema's project-schema-spec test reads specs/schema.md §3.2 and holds its key list to projectConfigSchema in both directions, so an edit to that spec must retest schema. The spec is read by a test, not by schema's output, so schema's dependents are not retested.",
+  },
+  {
     patterns: ["packages/server/tests/fixtures/ai-upstream/**"],
     seeds: ["packages/ai"],
     evidence: ["packages/ai/tests/upstream-divergence.test.ts"],

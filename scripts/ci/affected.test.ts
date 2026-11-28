@@ -296,6 +296,11 @@ describe("edges package.json cannot see", () => {
     expect(flagsFor("examples/components/todo-app.json")).toEqual(["compiler"]);
   });
 
+  test("a schema.md edit retests schema alone, and another spec retests nothing", () => {
+    expect(flagsFor("specs/schema.md")).toEqual(["schema"]);
+    expect(flagsFor("specs/compiler.md")).toEqual([]);
+  });
+
   test("an extension's source retests schema — the inverted edge", () => {
     // No workspace depends on @jxsuite/search: a project installs its extensions, and the host
     // Lends it none (specs/extensions.md). Without the edge this would be `search` alone, and

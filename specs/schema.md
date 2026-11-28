@@ -113,24 +113,35 @@ All 13 built-in prototypes with their specific configuration properties:
 
 ### 3.2 Project Schema (`project-schema.json`)
 
-> **Status: Partial.** The top-level keys of `projectConfigSchema` (`packages/schema/defs/project-config.schema.ts`) are described and the three language-tag keys carry `LANGUAGE_TAG_PATTERN`, but the list below names a `collections` key the core schema does not declare (content collections are the parser extension's `content` section, `extensions/parser/schemas/project.fragment.schema.json`) and omits the declared `$defs`, `$schema`, `extensions`, `manifest`, `serviceWorker`, `securityTxt`, `images` and `copy`.
+> **Status: Implemented.** Every top-level key the core project schema declares is listed below, and the three language-tag keys carry `LANGUAGE_TAG_PATTERN`.
 
 **`$id`:** `https://jxsuite.com/schema/project/v1`
 
-Validates `project.json` files with:
+Validates `project.json` files. Its properties are `projectConfigSchema.properties` (`packages/schema/defs/project-config.schema.ts`), which the core fragment `schemas/project.core.schema.json` shares (extensions.md §5.1):
 
+- `$schema` — the editor binding to the generated per-project entry document, conventionally `./project.schema.json`; `jx validate` reads that file from the project root whatever this says (extensions.md §5.2, §5.4)
 - `name`, `url` — project metadata
-- `defaults` — default page settings (`layout`, `lang`, `charset`)
+- `defaults` — default page settings (`layout`, `lang`, `charset`, `dir`, `shadow`, `format`)
 - `$head` — global `<head>` entries
 - `$elements` — global custom element dependencies
+- `$defs` — project-wide JSON Schema type definitions (site-architecture.md §3.1)
 - `imports` — global prototype-to-path import map
+- `extensions` — the extension packages the project enables (extensions.md §3)
 - `$media` — named media breakpoints
 - `style` — global CSS styles
 - `state` — site-wide reactive state
-- `collections` — content collection definitions (`source`, `schema`, `$elements`)
-- `redirects` — static redirect rules
-- `build` — build configuration (`outDir`, `format`, `trailingSlash`, `adapter`)
-- `i18n` — internationalization (`defaultLocale`, `locales`, `routing`)
+- `redirects` — static redirect and rewrite rules; a redirect's status is one of `REDIRECT_STATUSES` (site-architecture.md §11.3)
+- `i18n` — internationalization (`defaultLocale`, `locales`, `routing`), site-architecture.md §13.2
+- `images` — image optimization, the `ImageConfig` definition (site-architecture.md §9.2)
+- `copy` — declarative file copy map, project-relative source to `outDir`-relative destination
+- `build` — build configuration (`outDir`, `trailingSlash`, `adapter`, `sitemap`, `headers`, `deploy`, `format`); `format` is reserved and unused (site-architecture.md §14.1.1), and `headers` is site-architecture.md §14.3
+- `manifest` — the Web App Manifest; absent means none (site-architecture.md §14.5)
+- `securityTxt` — the RFC 9116 `security.txt` (site-architecture.md §14.5)
+- `serviceWorker` — the service worker, where `false` emits the tombstone that removes one (site-architecture.md §14.6)
+
+**Extension sections are not core keys.** The schema declares no top-level `additionalProperties`, so a section an extension contributes (extensions.md §3.1) is an opaque key here: content collections are the parser extension's `content` section (parser.md §9, `extensions/parser/schemas/project.fragment.schema.json`), and every other first-party section (the connector's `connections` and `data`, `auth`, `search`, `feed`) arrives the same way. The generated entry document closes the composition with `unevaluatedProperties: false` (extensions.md §5.2), which is where an unknown key fails `jx validate`.
+
+Every top-level key carries a `description` (for `images`, on the `ImageConfig` definition it references), and a test holds the list above to the declared keys in both directions, sub-key lists included.
 
 **Language-tag keys carry a `pattern`.** `i18n.defaultLocale`, `i18n.locales[]` and `securityTxt.preferredLanguages[]` are all BCP 47 tags, and all three are validated at author time against `LANGUAGE_TAG_PATTERN` — one exported constant in `packages/schema/src/locale.ts`, so the schema and the build read the same source.
 
