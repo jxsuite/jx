@@ -5,7 +5,6 @@ claims:
   - studio.md#10
 requires:
   - studio/space-drag-pan
-  - studio-ui-guidelines/caret-escape
 workspaces:
   - packages/studio
   - scripts/docs
@@ -43,14 +42,14 @@ Verified against the tree on 2026-09-27; paths are under `packages/studio/src/` 
 
 ## Outcome
 
-- studio.md §10 → Implemented. It flips once `plan:studio/space-drag-pan` and `plan:studio-ui-guidelines/caret-escape` have made its Space+drag and caret-Escape rows true. The tables are grouped by the scope that resolves them, every row for a record names that command (per the first Open), and `scripts/docs/studio-keyboard-tables.test.ts` fails when a row and the registry disagree.
+- studio.md §10 → Implemented. It flips once `plan:studio/space-drag-pan` and `studio-ui-guidelines.md` §8.3 (caret Escape, landed) have made its Space+drag and caret-Escape rows true. The tables are grouped by the scope that resolves them, every row for a record names that command (per the first Open), and `scripts/docs/studio-keyboard-tables.test.ts` fails when a row and the registry disagree.
 - As recommended below: with a caret, ⌘A selects the caret's block first and the whole canvas on a second press, and ⌘= / ⌘- zoom whether or not a caret is live.
 - §10.2 names the Command Bar's overflow menu. The zoom pod's tooltips take their chords from the keymap, print one only over a pane where it fires (Design and Edit), and none names ⌘0. `docs/studio/interface/canvas.md` and `docs/studio/editing/writing.md` match the keymap.
 
 ## Decisions
 
 - **Decided:** disposition `implement`, not `reconcile`. Most rows are the spec catching up with the keymap, but the plan ships code whatever the Opens decide (the pod's tooltips and the drift guard), so it is not a paper plan and cannot land with its detailing pull request. Both readings release at minor.
-- **Decided:** require both gesture plans, because §10 carries the Space+drag and caret-Escape rows and can read Implemented only once both are true, and the caret ⌘A branch below goes into the `keydown` listener `plan:studio-ui-guidelines/caret-escape` adds. This plan keeps those two rows exactly as those plans leave them (`plan:studio-ui-guidelines/caret-escape` asks that "Escape | Dismiss the caret" be kept). Both are drafted and neither requires anything, so waiting for them is cheaper than splitting off an enabling plan that would land the text early.
+- **Decided:** require both gesture plans, because §10 carries the Space+drag and caret-Escape rows and can read Implemented only once both are true, and the caret ⌘A branch below goes into the `keydown` listener `studio-ui-guidelines.md` §8.3 (caret Escape, landed) adds. This plan keeps those two rows exactly as those plans leave them (`studio-ui-guidelines.md` §8.3 (caret Escape, landed) asks that "Escape | Dismiss the caret" be kept). Both are drafted and neither requires anything, so waiting for them is cheaper than splitting off an enabling plan that would land the text early.
 - **Open:** do §10's tables stay hand-written, now that `shortcutReference()` generates the complete list? Recommendation: keep them, as the keyboard's model rather than its full listing. They are grouped by scope, every record row names its command id, and the section names the generated sheet as the complete list. A script test holds every row to the registry. This keeps the spec the contract for the default chords that define the editing model, so rebinding one is a spec release, and it makes the ⌘0 drift a red test instead of a stale table. Alternative: drop the record rows and point at the generated sheet, keeping only the rows no record carries (the caret's host keys and the stage's gestures). The test would then shrink to its "claimed by no record" half.
 - **Open:** what ⌘A does with a caret. Recommendation: block first. The first ⌘A selects the caret's block. A press when the selection already covers that block is left to the browser, which selects the whole canvas. It is a gesture of the editing host, in the `keydown` listener that caret Escape adds to `startEditableRoot`. Reasons: the spec row and writing.md both promise the block. A page-wide selection followed by Backspace goes through the cross-block delete and collapses the page into one block. The second-press fallback needs the frame's view of the selection, which a parent-side record does not have. If declined, the row becomes "Select all the text on the canvas, natively", writing.md line 33 says the same, and no code changes.
 - **Open:** whether the zoom chords work with a caret. Recommendation: move `canvas.zoomIn`, `canvas.zoomOut` and `canvas.zoomReset` to `global` scope, gated on `when: document open and a canvas editor` (Preview, which this gate once excluded, is removed: studio.md §4.2). Reasons: the old table promised it. `canvasCommands`' own reason for `canvas` scope covers node verbs, not the view. Edit, the mode with a content zoom, almost always has a caret, so today its keyboard zoom works only after the caret is gone and otherwise zooms the browser page, which §4.3 blocks for Ctrl+wheel everywhere. Consequences: with focus in a dock or a panel field the chords zoom the active canvas as well, so keyboard page zoom is unavailable whenever a Design or Edit canvas is the active editor, which matches §4.3's "Studio blocks page zoom everywhere" for Ctrl+wheel. If declined, the zoom row goes in the no-caret table and the scope stays.
@@ -139,7 +138,7 @@ The bridge-fact paragraph is unchanged. The caret table's heading becomes "**Wit
 - The format row becomes "Bold / italic / underline / code (`format.bold`, `format.italic`, `format.underline`, `format.code`)".
 - The link row becomes "Link the selected run of text (`format.link`)".
 
-The Escape row stays as `plan:studio-ui-guidelines/caret-escape` leaves it. The slash-menu paragraph is unchanged.
+The Escape row stays as `studio-ui-guidelines.md` §8.3 (caret Escape, landed) leaves it. The slash-menu paragraph is unchanged.
 
 The third table's heading becomes "**With a block selected and no caret** (`canvas` scope: a Design or Edit canvas, no caret live, and no dock holding the keyboard, §13.3):". Its rows are:
 

@@ -35,7 +35,7 @@ There is nothing to start or stop. The cursor is simply on the page, the way it 
 - :kbd[Home] / :kbd[End], word motion, and :kbd[Page Up] / :kbd[Page Down] all work as they do anywhere else.
 - :kbd[⌘A] / :kbd[Ctrl+A] selects the text of the block you are in. With no cursor (a block selected from the Outline, say), the same keys select every element beside it instead.
 - **Drag** to select, including across several blocks at once; holding :kbd[Shift] and moving does the same.
-- :kbd[Esc] puts the cursor away.
+- :kbd[Esc] puts the cursor away and keeps what you typed. The block you were in stays selected, so the [selection keys](/docs/studio/interface/canvas#selecting-elements) work on it straight away: :kbd[Esc] again steps out to its parent, and :kbd[Delete] removes it. With the slash menu open, :kbd[Esc] closes the menu and the cursor stays.
 
 Placing the cursor also selects the block it lands in, and only that one. So clicking into a paragraph while [several elements are selected](/docs/studio/design/layers#select-several-at-once) narrows the selection back to that paragraph, and the toolbar above it is that paragraph's. To add a block to a selection instead of replacing it, hold :kbd[⌘] (macOS) / :kbd[Ctrl] (Windows/Linux) as you click.
 

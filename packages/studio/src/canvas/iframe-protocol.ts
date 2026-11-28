@@ -1004,6 +1004,9 @@ export type IframeToParent =
     }
   // The inline-edit session ended.
   | { kind: "editEnd" }
+  // The author dismissed the document caret with Escape. Posted after the release commit and
+  // `editEnd`; the host makes the block the selection.
+  | { kind: "caretDismissed"; path: (string | number)[] }
   // ─── Slash-menu bridge ──────────────────────────────────────────────────────
   // The engine (in the iframe) detected "/" in a live edit session; the parent shows the real
   // Host-realm menu. Re-posted with a new `filter` as the author keeps typing (the engine's

@@ -1053,3 +1053,110 @@ describe("a block redrawn under the caret is a new block", () => {
     expect(rec.activated).toHaveLength(2);
   });
 });
+
+describe("Escape dismisses the caret", () => {
+  const esc = (init: KeyboardEventInit = {}) =>
+    new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape", ...init });
+
+  /** A mounted editing host with a dismissal recorder and a focused editable container. */
+  function setup(overrides: Partial<EditableRootDeps> = {}) {
+    const dismissed: unknown[] = [];
+    const m = mount(TWO_BLOCKS, { onDismiss: (path) => dismissed.push(path), ...overrides });
+    m.container.contentEditable = "true";
+    m.container.focus();
+    return { ...m, dismissed };
+  }
+
+  test("Escape releases the block through onDeactivate, clears the selection and reports its path", () => {
+    const { container, rec, dismissed } = setup();
+    caretInto(nth(container, "p"), 2);
+    const e = esc();
+    container.dispatchEvent(e);
+    expect(rec.deactivated).toBe(1);
+    expect(dismissed).toEqual([["children", 0]]);
+    expect(document.getSelection()!.rangeCount).toBe(0);
+    expect(document.activeElement).not.toBe(container);
+    expect(e.defaultPrevented).toBe(true);
+  });
+
+  test("a caret placed back in the same block after Escape re-activates it", () => {
+    const { container, rec } = setup();
+    const p = nth(container, "p");
+    caretInto(p, 2);
+    container.dispatchEvent(esc());
+    caretInto(p, 1);
+    expect(rec.activated.map((a) => a.path)).toEqual([
+      ["children", 0],
+      ["children", 0],
+    ]);
+  });
+
+  test("a pending idle tick is cancelled, not fired after the release", async () => {
+    let ticks = 0;
+    const { container } = setup({
+      commitDelayMs: 5,
+      onCommitTick: () => {
+        ticks += 1;
+      },
+    });
+    const p = nth(container, "p");
+    caretInto(p, 2);
+    p.dispatchEvent(new Event("input", { bubbles: true }));
+    container.dispatchEvent(esc());
+    await new Promise<void>((r) => {
+      setTimeout(r, 30);
+    });
+    expect(ticks).toBe(0);
+  });
+
+  const cases: [string, (ctx: ReturnType<typeof setup>, mode: { v: string }) => KeyboardEvent][] = [
+    ["no block is active", () => esc()],
+    [
+      "the mode has left the canvas",
+      (ctx, mode) => {
+        caretInto(nth(ctx.container, "p"), 2);
+        mode.v = "stylebook";
+        return esc();
+      },
+    ],
+    [
+      "shift is held",
+      (ctx) => {
+        caretInto(nth(ctx.container, "p"), 2);
+        return esc({ shiftKey: true });
+      },
+    ],
+    [
+      "the event is already prevented",
+      (ctx) => {
+        caretInto(nth(ctx.container, "p"), 2);
+        const e = esc();
+        e.preventDefault();
+        return e;
+      },
+    ],
+  ];
+  test.each(cases)("Escape is not a dismissal when %s", (_name, arrange) => {
+    const mode = { v: "edit" };
+    const ctx = setup({ getMode: () => mode.v });
+    const e = arrange(ctx, mode);
+    const before = ctx.rec.deactivated;
+    ctx.container.dispatchEvent(e);
+    expect(ctx.rec.deactivated).toBe(before);
+    expect(ctx.dismissed).toEqual([]);
+  });
+
+  test("Escape in an adopted prop host is left to the engine", () => {
+    const dismissed2: unknown[] = [];
+    const { container, rec } = mount(
+      `<x-card data-jx-path='["children",0]' contenteditable="false"><span data-jx-bound-prop="title">Card</span></x-card>`,
+      { onPropActivate: () => true, onDismiss: (p) => dismissed2.push(p) },
+    );
+    const marker = nth(container, "[data-jx-bound-prop]");
+    marker.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    caretInto(marker, 2);
+    container.dispatchEvent(esc());
+    expect(rec.deactivated).toBe(0);
+    expect(dismissed2).toEqual([]);
+  });
+});

@@ -2540,6 +2540,16 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
       }
       return;
     }
+    case "caretDismissed": {
+      /* Escape at the editing host (studio-ui-guidelines.md §8.3): the caret is gone and its block
+         is the selection, so the no-caret keys act on it. A stylebook host's paths are not
+         document paths. */
+      const tab = state.stylebook ? null : hostTab(state);
+      if (tab && !tab.session.selection.some((p) => pathsEqual(p, msg.path))) {
+        tab.session.selection = [[...msg.path]];
+      }
+      return;
+    }
     case "tagClick": {
       /* A press on a chip (studio.md §6.9), after the `hit` the same click posted. The block is
          the author's already when the frame says it held the caret, or when it was the selection
