@@ -27,7 +27,7 @@
  */
 import { activityBar } from "../store";
 import { effect, effectScope, reactive } from "../reactivity";
-import { requireNavigatorPanelId, shell, toggleActivityTab } from "../shell";
+import { isDockOpen, requireNavigatorPanelId, shell, toggleActivityTab } from "../shell";
 import { refreshGitStatus } from "../publish/source-control";
 import { panelContext, railGroups } from "../panels/panel-registry";
 import { registerNavigatorPanels } from "../panels/navigator-panels";
@@ -76,7 +76,7 @@ let _handle: SurfaceHandle | null = null;
  * @param {PanelRecord} panel
  */
 export function isRailPanelShowing(panel: PanelRecord): boolean {
-  return !shell.docks.left.collapsed && shell.leftTab === panel.id;
+  return isDockOpen("left") && shell.leftTab === panel.id;
 }
 
 /**
