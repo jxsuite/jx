@@ -1067,6 +1067,25 @@ describe("guidelineTokenFindings", () => {
     expect(findings[0]!.file).toBe("specs/studio-ui-guidelines.md");
   });
 
+  test("a documented token tokens.css does not declare is itself a finding", () => {
+    const findings = guidelineTokenFindings("| `--accent-12` | Tint | `x` |", css);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.file).toBe("specs/studio-ui-guidelines.md");
+    expect(findings[0]!.text).toContain("declares no such token");
+  });
+
+  test("an accent tint row is held to its whole declaration", () => {
+    const tint = "var(--jx-accent-8, color-mix(in oklab, var(--accent) 8%, transparent))";
+    const tintCss = `:root {\n  --accent-8: ${tint};\n}`;
+    expect(guidelineTokenFindings(`| \`--accent-8\` | Tint | \`${tint}\` |`, tintCss)).toEqual([]);
+    const findings = guidelineTokenFindings(
+      `| \`--accent-8\` | Tint | \`${tint.replace("oklab", "srgb")}\` |`,
+      tintCss,
+    );
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.text).toContain("--accent-8");
+  });
+
   test("a table that stopped parsing is itself the finding", () => {
     // Otherwise moving the table would silently turn the rule into a no-op that always passes.
     const findings = guidelineTokenFindings("no table here", css);

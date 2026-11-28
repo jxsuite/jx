@@ -47,7 +47,7 @@ Outside this claim, and not an item of §8.1: the forced-colours opt-out in `sty
   If maintainers choose the canvas change instead, the disposition becomes `implement` in `packages/studio`: `.overlay-hover` goes dashed, and co-selection needs a different encoding.
 
 - **Decided:** §8.1 enumerates every box the overlay draws for a selection: the primary, co-selected members, hover, the label and a collaborator's selection. This is the one place the spec says what the canvas draws for a selection, and a list that stopped at two boxes left the dashed box unexplained, which is the drift that opened this item. The drop indicator and the replace target stay where §8.2 specifies them, and the insertion "+" is not a selection highlight (`studio.md` §4 does not name it as a highlight).
-- **Decided:** the bullets name the tokens (`--accent`, `--accent-50`), not their colour mix. §1.1 owns the definitions, and `plan:studio-ui-guidelines/token-pipeline-prose` is correcting that section's `in srgb` to `in oklab`. Naming only the token keeps §8.1 true whichever way that lands, so there is no `requires` edge.
+- **Decided:** the bullets name the tokens (`--accent`, `--accent-50`), not their colour mix. §1.1 owns the definitions, and that section now says `in oklab`. Naming only the token keeps §8.1 true whichever way that lands, so there is no `requires` edge.
 - **Decided:** no code or test change. The class structure is already pinned by the tests in Context. The look is a stylesheet fact that no suite can observe, because none loads `canvas.css` and happy-dom lays nothing out. A test that string-matched the stylesheet would pin bytes, not what draws. The spec cites the stylesheet as evidence instead.
 
 ## Implementation
