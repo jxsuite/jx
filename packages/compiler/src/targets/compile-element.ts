@@ -544,7 +544,7 @@ export function emitElementModule(
   lines.push(`const __jxProps = ${JSON.stringify(propKeys)};`);
   /* The bridged keys the scope DERIVES (spec.md §16.2): each gets a getter and no setter, from
      the verdict the interpreter reads, and is never merged from a property. */
-  const derived = derivedStateKeys(doc);
+  const derived = derivedStateKeys(doc, roles);
   const derivedKeys = bridgedKeys.filter((key) => derived.has(key));
   if (bridgedKeys.length > 0) {
     lines.push(`const __jxBridged = ${JSON.stringify(bridgedKeys)};`, propSupplyHelperSource());
