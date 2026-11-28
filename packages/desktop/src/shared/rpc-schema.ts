@@ -16,8 +16,9 @@ import type {
 } from "@jxsuite/protocol/project-state-frames";
 import type { StarterMeta } from "@jxsuite/starters";
 import type { FormatActionRequest } from "@jxsuite/studio/types";
-import type { FormatEntry } from "@jxsuite/schema/format-registry";
 import type {
+  ResolvePathsRequest,
+  ResolvePathsResult,
   AppInfo,
   CodeServiceResult,
   ComponentMeta,
@@ -44,6 +45,7 @@ import type {
   KeyValuePatch,
   SecretsSetResponse,
 } from "@jxsuite/protocol";
+import type { FormatEntry } from "@jxsuite/schema/format-registry";
 
 // ─── Domain types ─────────────────────────────────────────────────────────────
 
@@ -389,6 +391,10 @@ export interface StudioRPC {
       formatAction: {
         params: FormatActionRequest;
         response: JxMutableNode | string;
+      };
+      resolvePaths: {
+        params: ResolvePathsRequest;
+        response: ResolvePathsResult;
       };
       // Data surface + secrets — desktop twins of /__studio/data/* + /__studio/secrets
       // (@jxsuite/protocol shapes; names-only secrets, owner-console row CRUD)

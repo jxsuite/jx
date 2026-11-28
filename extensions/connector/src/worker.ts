@@ -15,7 +15,8 @@
  * carry `setColumns` (forced payload columns, e.g. the owner id) and `whereOwner` (row scoping) per
  * the connector types contract. Kysely instances are memoized per connection inside the mount
  * closure — one per isolate, since the generated worker mounts at module init. Runs on Workers,
- * Bun, and node: no framework, no node imports, no `new Function`.
+ * Bun, and node: no framework, no node imports, no `new Function`. `Data.resolvePaths` is the one
+ * node-only capability: it is never reached in a Worker and loads its reader on demand.
  */
 
 import { isJsonObject } from "@jxsuite/schema/guards";
@@ -39,7 +40,13 @@ import type {
   TableDef,
 } from "./types.ts";
 import type { ValidationIssue } from "./validate.ts";
+import type { TablePathsContext, TablePathsSource, tablePathEntries } from "./table-node.ts";
 import { DEFAULT_PERMISSIONS } from "./types.ts";
+
+/** The node-only reader `resolvePaths` loads on demand. */
+interface TableNodeModule {
+  tablePathEntries: typeof tablePathEntries;
+}
 
 /** The provider surface the data mount needs (a slice of ConnectorProvider). */
 export interface DataMountProvider {
@@ -215,7 +222,25 @@ export const Data = {
   projectData(sectionValue: Record<string, TableDef> | null | undefined) {
     return { ...sectionValue };
   },
+
+  /**
+   * Static `resolvePaths` capability, discriminator `table` (specs/extensions.md §8): one route per
+   * row of a data table. The one node-only capability: it is never reached inside a Worker, and the
+   * node reader loads through an opaque specifier so the generated worker bundle never follows it.
+   */
+  async resolvePaths(pathsDef: TablePathsSource, ctx: TablePathsContext) {
+    const node = await tableNode();
+    return node.tablePathEntries(pathsDef, ctx);
+  },
 };
+
+/** Import the node-only reader through an opaque specifier (bundlers must not follow it). */
+async function tableNode(): Promise<TableNodeModule> {
+  const specifier = "./table-node.ts";
+  /* SAFETY: the opaque specifier is the literal "./table-node.ts" sibling, whose exports include
+     `tablePathEntries` with exactly the type imported above. */
+  return (await import(specifier)) as TableNodeModule;
+}
 
 // ─── Authorization ────────────────────────────────────────────────────────────
 

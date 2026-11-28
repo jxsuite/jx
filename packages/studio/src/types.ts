@@ -48,6 +48,8 @@ import type {
   ProjectListEntry,
   ProjectSchemasResponse,
   RecentProjectEntry,
+  ResolvePathsRequest,
+  ResolvePathsResult,
   ReferencesResult,
   RenameResult,
   KeyValuePatch,
@@ -594,11 +596,17 @@ export interface StudioPlatform {
   fetchPluginSchema: (src: string, prototype?: string, base?: string) => Promise<JsonValue>;
   /**
    * Resolve a class-prototype config through the backend's `/__jx_resolve__` pipeline (with the
-   * project's content types loaded) and return the parsed result. Used by the tab-bar's dynamic
-   * route-param picker to enumerate ContentCollection entries. Optional: platforms without a
-   * resolve backend omit it and the picker falls back to a plain fetch.
+   * project's content types loaded) and return the parsed result. Bakes a dynamic page's
+   * param-bound state for preview (`resolveParamBoundState`). Optional: platforms without a resolve
+   * backend omit it and the canvas leaves such an entry to the runtime.
    */
   resolveClass?: (body: JsonObject) => Promise<JsonValue>;
+  /**
+   * Expand a page's `$paths` with the site build's own resolver (`POST /__studio/paths`). The
+   * route-parameter picker's source for every extension `$paths` source; the core shapes resolve in
+   * the studio itself. Optional: a backend without the route offers values for those alone.
+   */
+  resolvePaths?: (request: ResolvePathsRequest) => Promise<ResolvePathsResult>;
   gitStatus: () => Promise<GitStatusResult>;
   gitBranches: () => Promise<GitBranchesResult>;
   gitLog: (limit?: number) => Promise<GitLogEntry[]>;

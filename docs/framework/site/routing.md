@@ -63,9 +63,9 @@ A static build has to know every URL in advance, so a dynamic page declares whic
 }
 ```
 
-The compiler iterates `$paths` at build time and emits one HTML page per entry, substituting each entry's value into the route pattern. A dynamic page without `$paths` generates nothing (the build warns and skips it).
+The compiler iterates `$paths` at build time and emits one HTML page per entry, substituting each entry's value into the route pattern. A dynamic page without `$paths` generates nothing (the build warns and skips it). A source that fails is a build error naming the route, and the rest of the site still builds.
 
-`$paths` takes three shapes here, and a fourth, a [paged list](#paging-a-list), below:
+`$paths` takes these shapes, and one more, a [paged list](#paging-a-list), below:
 
 ```json
 { "contentType": "blog", "param": "slug", "field": "id" }
@@ -80,6 +80,12 @@ A content type that declares a [`route`](/docs/framework/site/content-collection
 ```
 
 The compiler passes the page's own URL pattern to the collection, and each entry's route is matched against it to produce the parameters that page needs. The same `$paths` serves `pages/kb/[...path].json`, which receives the rest of each route, and a `[category]/[slug].json` plus `[category].json` pair, which receive one segment each. A `ContentEntry` with no `id` binds to the entry whose route is the page's URL. A route that no dynamic page of the project produces is reported once, because the links to it point at a page that was never generated. See [Obsidian vault as content](/docs/framework/site/obsidian-vault) for a worked example.
+
+```json
+{ "table": "products", "param": "id", "field": "id" }
+```
+
+One page per row of a [data table](/docs/studio/data/tables), when the project enables `@jxsuite/connector`. `param` and `field` both default to `id`, and `filter` narrows the rows with the rules a table query takes. The build reads the table through the connection as declared, so a D1 table needs `CLOUDFLARE_API_TOKEN` and the account id wherever you build, in the environment or in `.dev.vars`.
 
 ```json
 { "values": ["en", "fr", "de"], "param": "lang" }

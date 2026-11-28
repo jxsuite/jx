@@ -7,6 +7,7 @@
  * All paths are relative to the project root. Directory traversal above root is rejected.
  */
 
+import { resolveProjectPaths } from "./resolve.ts";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
 import { errorMessage } from "@jxsuite/schema/parse";
@@ -47,7 +48,14 @@ import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
 import type { FormatRegistry } from "@jxsuite/schema/format-registry";
 import type { ClassJsonDef } from "./types.ts";
 import type { DesignOptions, ProjectOptions } from "@jxsuite/create/generate";
-import type { JsonObject, JsonPrimitive, JsonValue, ProjectConfig } from "@jxsuite/schema/types";
+import type {
+  JsonObject,
+  JsonPrimitive,
+  JsonValue,
+  JxPathsDef,
+  ProjectConfig,
+} from "@jxsuite/schema/types";
+import type { ResolvePathsRequest } from "@jxsuite/protocol/types";
 import { isFunction, isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { problem } from "./problem.ts";
 import { scanFiles } from "./fs-glob.ts";
@@ -1617,6 +1625,30 @@ export async function handleStudioApi(
           ? await entry.call("parse", source ?? "", options)
           : await entry.call("serialize", doc ?? {}, options);
       return Response.json({ result });
+    } catch (error) {
+      return problem("internalError", errorMessage(error));
+    }
+  }
+
+  // Expand a page's `$paths` with the build's own resolver — the studio's route-parameter picker
+  // Asks for every extension source this way, so no discriminator is mirrored in the studio.
+  if (path === "/__studio/paths" && req.method === "POST") {
+    try {
+      /* SAFETY: `paths` is checked below to be an object or array, and the resolver owns the rest
+         of its validation; any throw answers from this try. */
+      const body = (await req.json()) as { paths?: JxPathsDef; page?: string; dir?: string };
+      const dir = body.dir || activeProjectRoot || root;
+      const projectRoot = isAbsolute(dir) ? dir : resolve(root, dir);
+      assertAccessible(projectRoot, root, activeProjectRoot);
+      const { paths, page } = body;
+      if (!isJsonObject(paths) && !Array.isArray(paths)) {
+        return problem("invalidRequest", "Missing paths");
+      }
+      const request: ResolvePathsRequest = { paths };
+      if (isString(page)) {
+        request.page = page;
+      }
+      return Response.json(await resolveProjectPaths(projectRoot, request));
     } catch (error) {
       return problem("internalError", errorMessage(error));
     }

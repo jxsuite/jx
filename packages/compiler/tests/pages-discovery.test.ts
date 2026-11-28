@@ -3,6 +3,7 @@ import {
   discoverPages,
   expandDynamicRoutes,
   readPageDocument,
+  resolvePathEntries,
   resolveRouteCollisions,
 } from "../src/site/pages-discovery";
 import { buildProjectExtensionRegistry } from "../src/site/format-host";
@@ -843,5 +844,153 @@ describe("resolveRouteCollisions", () => {
     });
     expect(collisions).toEqual([]);
     expect(routes).toEqual(expanded);
+  });
+});
+
+describe("a discriminated $paths source's context", () => {
+  const route = {
+    $layout: null,
+    isCatchAll: false,
+    isDynamic: true,
+    params: ["id"],
+    relativePath: "",
+    sourcePath: join(FIXTURES, "p.json"),
+    urlPattern: "/p/:id",
+  };
+
+  /**
+   * A local extension whose `probe` source echoes the context it was handed, or throws when asked
+   * to, in a project whose one dynamic page declares `$paths: { probe: <mode> }`.
+   */
+  async function probeProject(mode: string) {
+    setup();
+    mkdirSync(join(FIXTURES, "ext"), { recursive: true });
+    writeFileSync(
+      join(FIXTURES, "ext/jx-extension.json"),
+      JSON.stringify({ classes: { Probe: "./Probe.class.json" }, name: "probe-ext" }),
+    );
+    writeFileSync(
+      join(FIXTURES, "ext/Probe.class.json"),
+      JSON.stringify({
+        $defs: {
+          methods: {
+            resolvePaths: {
+              discriminator: "probe",
+              identifier: "resolvePaths",
+              role: "resolvePaths",
+              scope: "static",
+            },
+          },
+        },
+        $implementation: "./probe.js",
+        project: { key: "probe" },
+        title: "Probe",
+      }),
+    );
+    writeFileSync(
+      join(FIXTURES, "ext/probe.js"),
+      `export class Probe {
+  static resolvePaths(pathsDef, ctx) {
+    if (pathsDef.probe === "throw") {
+      throw new Error("boom");
+    }
+    return [{ id: "a", token: String(ctx.env?.TOKEN), locale: String(ctx.locale), root: ctx.root, data: JSON.stringify(ctx.data) }];
+  }
+}
+`,
+    );
+    writeFileSync(route.sourcePath, JSON.stringify({ $paths: { probe: mode }, tagName: "div" }));
+    return buildProjectExtensionRegistry(FIXTURES, {
+      extensions: ["./ext"],
+      probe: { enabled: true },
+    });
+  }
+
+  test("resolvePathEntries hands a discriminated source its data, locale, projectConfig, root and env", async () => {
+    const registry = await probeProject("echo");
+    const [entry] = await resolvePathEntries(
+      { probe: "echo" },
+      {
+        env: { TOKEN: "t" },
+        locale: "fr",
+        projectRoot: FIXTURES,
+        registry,
+        sections: { probe: { rows: 1 } },
+      },
+    );
+    expect(entry).toEqual({
+      data: '{"rows":1}',
+      id: "a",
+      locale: "fr",
+      root: FIXTURES,
+      token: "t",
+    });
+    cleanup();
+  });
+
+  test("expandDynamicRoutes forwards options.env to the source", async () => {
+    const registry = await probeProject("echo");
+    const [expanded] = await expandDynamicRoutes([route], FIXTURES, {}, registry, undefined, null, {
+      env: { TOKEN: "t" },
+    });
+    expect(expanded?.urlPattern).toBe("/p/a");
+    expect(expanded?._pathParams).toMatchObject({ token: "t" });
+    cleanup();
+  });
+
+  test("a throwing source is collected as a route error and the route is skipped", async () => {
+    const registry = await probeProject("throw");
+    const errors: string[] = [];
+    const staticRoute = { ...route, isDynamic: false, urlPattern: "/about" };
+    const result = await expandDynamicRoutes(
+      [staticRoute, route],
+      FIXTURES,
+      {},
+      registry,
+      undefined,
+      null,
+      { errors },
+    );
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/Dynamic route \/p\/:id: \$paths could not be expanded: boom/);
+    expect(result.map((r) => r.urlPattern)).toEqual(["/about"]);
+    cleanup();
+  });
+
+  test("a throwing paged source is collected as a route error", async () => {
+    const registry = await probeProject("throw");
+    writeFileSync(
+      route.sourcePath,
+      JSON.stringify({
+        $paths: { each: { probe: "throw" }, pageSize: 1, paginate: { $ref: "#/state/posts" } },
+        state: { posts: [{ id: 1 }] },
+        tagName: "div",
+      }),
+    );
+    const errors: string[] = [];
+    const result = await expandDynamicRoutes(
+      [{ ...route, params: ["id", "page"], urlPattern: "/p/:id/*" }],
+      FIXTURES,
+      {},
+      registry,
+      undefined,
+      null,
+      { errors },
+    );
+    expect(errors).toHaveLength(1);
+    expect(result).toEqual([]);
+    cleanup();
+  });
+
+  test("without an errors sink a throwing source rejects", async () => {
+    const registry = await probeProject("throw");
+    let failure = "";
+    try {
+      await expandDynamicRoutes([route], FIXTURES, {}, registry);
+    } catch (error) {
+      failure = error instanceof Error ? error.message : "";
+    }
+    expect(failure).toBe("boom");
+    cleanup();
   });
 });

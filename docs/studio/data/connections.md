@@ -40,7 +40,7 @@ Cloudflare's hosted SQLite, for sites deployed to Workers or Pages (see **[Publi
 - **databaseId**: the database's UUID from the Cloudflare dashboard. An identifier, not a secret.
 - **accountId**: your Cloudflare account id; leave it empty to use the `CLOUDFLARE_ACCOUNT_ID` environment variable.
 
-While you develop, a D1 connection is stood in by a local SQLite file at `.jx/data/<name>.sqlite`, so you build and test against your own machine, and the real D1 database is only touched when you push the schema to it or the deployed site runs. Reaching real D1 from outside a deployed Worker uses Cloudflare's API and needs a `CLOUDFLARE_API_TOKEN` value in your secrets.
+While you develop, a D1 connection is stood in by a local SQLite file at `.jx/data/<name>.sqlite`, so you build and test against your own machine, and the real D1 database is only touched when you push the schema to it, when a build or the **resolving with** popover lists a page's routes from one of its tables, and when the deployed site runs. Reaching real D1 from outside a deployed Worker uses Cloudflare's API and needs a `CLOUDFLARE_API_TOKEN` value in your secrets.
 
 ## Supabase: provider `supabase`
 

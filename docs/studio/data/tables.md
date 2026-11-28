@@ -68,6 +68,8 @@ Rows never pass through your project files. Pages talk to the tables live. In th
 - **Table entry**: one row by **id**. The id can be a fixed value, a `${…}` expression, or the current route's parameter, which is how a detail page like `pages/posts/[id].json` fetches exactly the row its URL names.
 - **Table insert**, **update**, and **delete**: write actions, made to be wired to a form's submit event. After a successful write, every query on the page refreshes itself.
 
+A detail page needs its list of addresses before it can be built. Give it `"$paths": { "table": "posts" }` and the build writes one page per row, reading the table through the connection as declared; the **resolving with** popover offers the same ids, so you can preview any row.
+
 Filtering, sorting, and paging all happen in the database rather than in the browser, so a query with a limit fetches only that many rows.
 
 :::doc-note

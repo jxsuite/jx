@@ -995,6 +995,28 @@ describe("formats", () => {
   });
 });
 
+describe("resolvePaths", () => {
+  test("resolvePaths posts paths, page and dir to /__studio/paths", async () => {
+    route("/__studio/paths", (c) => {
+      expect(c.body).toEqual({ dir: ".", page: "pages/p/[id].json", paths: { table: "t" } });
+      return json({ entries: [{ id: "a" }] });
+    });
+    const p = createDevServerPlatform();
+    const result = await p.resolvePaths({ page: "pages/p/[id].json", paths: { table: "t" } });
+    expect(result).toEqual({ entries: [{ id: "a" }] });
+  });
+
+  test("resolvePaths throws the problem detail or a fallback", async () => {
+    route("/__studio/paths", () => json({ error: "no table" }, 500));
+    const p = createDevServerPlatform();
+    expect(p.resolvePaths({ paths: { table: "t" } })).rejects.toThrow("no table");
+    route("/__studio/paths", () => json({}, 500));
+    expect(p.resolvePaths({ paths: { table: "t" } })).rejects.toThrow(
+      "Route parameters could not be resolved",
+    );
+  });
+});
+
 describe("fetchPluginSchema", () => {
   test("passes src/prototype/base params and unwraps schema", async () => {
     route("/__studio/plugin-schema", (c) => {

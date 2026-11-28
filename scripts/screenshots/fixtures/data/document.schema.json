@@ -93,6 +93,9 @@
         },
         {
           "$ref": "#/$defs/ext-parser-document-v1/$defs/ContentPathsSource"
+        },
+        {
+          "$ref": "#/$defs/ext-connector-document-v1/$defs/TablePathsSource"
         }
       ]
     },
@@ -28848,6 +28851,42 @@
           "required": [
             "contentType"
           ]
+        }
+      }
+    },
+    "ext-connector-document-v1": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "Connector document fragment",
+      "description": "Document-schema fragment contributed by @jxsuite/connector: the data-table `$paths` source shape unioned into the document paths resource.",
+      "$defs": {
+        "TablePathsSource": {
+          "description": "Data-table $paths source: expands a dynamic route from the rows of a table in the project.json `data` section.",
+          "type": "object",
+          "properties": {
+            "table": {
+              "description": "Name of a table, a key of the project.json `data` section.",
+              "type": "string"
+            },
+            "param": {
+              "description": "Route parameter to fill from each row (default \"id\").",
+              "type": "string"
+            },
+            "field": {
+              "description": "Column providing the parameter value (default \"id\"); a reference field names its target row's id.",
+              "type": "string"
+            },
+            "filter": {
+              "description": "Rows to include, in the content filter grammar TableQuery takes.",
+              "type": [
+                "array",
+                "object"
+              ]
+            }
+          },
+          "required": [
+            "table"
+          ],
+          "additionalProperties": false
         }
       }
     }

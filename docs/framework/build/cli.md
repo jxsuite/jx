@@ -71,7 +71,7 @@ jx build [root] [--verbose] [--no-clean] [--include-held] [--no-optimize-images]
 | `--include-held`       | Keep entries a content type's [`hold` rules](/docs/framework/site/content-collections#holding-entries-back) match, for a preview deploy. Without it, they are left out.                                  |
 | `--no-optimize-images` | Publish images as they are, whatever `images.optimize` says. `JX_IMAGES_OPTIMIZE=false` in the environment does the same. See [Images](/docs/framework/site/images#skipping-optimization-for-one-build). |
 
-Prints a summary (`Done: 12 routes → 34 files`) on success; lists route errors and exits `1` if any page failed to compile.
+Prints a summary (`Done: 12 routes → 34 files`) on success; lists route errors and exits `1` if any page failed to compile or a `$paths` source could not be expanded. A page whose `$paths` names a data table reads it during the build, with credentials from the environment merged with the project's `.dev.vars`, as `jx db push` does.
 
 ## `jx dev`
 

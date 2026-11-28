@@ -72,6 +72,30 @@ interface Route {
 export interface ExpandOptions {
   /** Collects one message per misconfigured route; without it the first one throws. */
   errors?: string[];
+  /** The host's environment, handed to every `resolvePaths` source (extensions.md §8). */
+  env?: Readonly<Record<string, string | undefined>>;
+}
+
+/**
+ * Expand one route's `$paths`, reporting a throwing source as that route's error. Null means the
+ * route was reported and generates no pages.
+ */
+async function expandSource(
+  route: Route,
+  $paths: JxPathsDef,
+  ctx: PathsContext,
+  report: (route: Route, message: string) => void,
+  collects: boolean,
+): Promise<PathParams[] | null> {
+  try {
+    return await resolvePathEntries($paths, ctx);
+  } catch (error) {
+    if (!collects) {
+      throw error;
+    }
+    report(route, `$paths could not be expanded: ${errorMessage(error)}`);
+    return null;
+  }
 }
 
 /**
@@ -495,17 +519,26 @@ export async function expandDynamicRoutes(
       const each =
         paged.each === undefined
           ? [{}]
-          : await resolvePathEntries(
+          : await expandSource(
+              route,
               // SAFETY: `pagedSource` proved `each` an object or an array, the two `$paths` forms.
               paged.each as JxPathsDef,
-              projectRoot,
-              sections,
-              registry,
-              projectConfig,
-              locale,
-              route,
-              dynamicPatterns,
+              {
+                env: options.env,
+                locale,
+                patterns: dynamicPatterns,
+                projectConfig,
+                projectRoot,
+                registry,
+                route,
+                sections,
+              },
+              report,
+              options.errors !== undefined,
             );
+      if (each === null) {
+        continue;
+      }
       for (const outer of each) {
         const pages = await expandPagedRoute(route, raw, paged, outer, {
           locale,
@@ -520,18 +553,27 @@ export async function expandDynamicRoutes(
       continue;
     }
 
-    const pathEntries = await resolvePathEntries(
-      raw.$paths,
-      projectRoot,
-      sections,
-      registry,
-      projectConfig,
-      // The template's OWN prefix, read before expansion: `/fr/blog/:slug` is a French route
-      // Whatever its entries turn out to be called, and that is what scopes a localized collection.
-      localeOfRoute(route.urlPattern, i18n ?? null),
+    const pathEntries = await expandSource(
       route,
-      dynamicPatterns,
+      raw.$paths,
+      {
+        env: options.env,
+        // The template's OWN prefix, read before expansion: `/fr/blog/:slug` is a French route
+        // Whatever its entries turn out to be called, and that is what scopes a localized collection.
+        locale: localeOfRoute(route.urlPattern, i18n ?? null),
+        patterns: dynamicPatterns,
+        projectConfig,
+        projectRoot,
+        registry,
+        route,
+        sections,
+      },
+      report,
+      options.errors !== undefined,
     );
+    if (pathEntries === null) {
+      continue;
+    }
 
     for (const pathEntry of pathEntries) {
       let concreteUrl = route.urlPattern;
@@ -746,34 +788,44 @@ async function resolvePagedEntry(
   return mini.state?.[key] as JsonValue | undefined;
 }
 
+/** What {@link resolvePathEntries} needs from its host: the project, and the route when one exists. */
+export interface PathsContext {
+  projectRoot: string;
+  /** Loaded project sections keyed by section key. */
+  sections?: ProjectSections | undefined;
+  registry?: ExtensionRegistry | undefined;
+  projectConfig?: ProjectConfig | undefined;
+  /** The locale the route being expanded belongs to. */
+  locale?: string | null | undefined;
+  /**
+   * The dynamic page being expanded; its pattern and parameter names reach an extension's
+   * `resolvePaths` so it can produce exactly the parameters this page needs.
+   */
+  route?: Pick<Route, "urlPattern" | "params"> | undefined;
+  /** The pattern of every dynamic page in the project. */
+  patterns?: readonly string[] | undefined;
+  /** The host's environment, where a source that reads a database finds its credentials. */
+  env?: Readonly<Record<string, string | undefined>> | undefined;
+}
+
 /**
- * Resolve $paths into an array of param objects.
+ * The one `$paths` expansion: the site build calls it per route, and the dev server and the desktop
+ * session call it for the studio's route-parameter picker (extensions.md §8).
  *
  * Core shapes (array / `values` / `$ref`) are handled inline; any other object dispatches through
  * the extension registry — the first key with a registered `resolvePaths` discriminator routes the
  * whole $paths value to the owning class, with its section's loaded data as context.
  *
  * @param {import("@jxsuite/schema/types").JxPathsDef} $paths - The $paths declaration
- * @param {string} projectRoot
- * @param {ProjectSections} sections - Loaded project sections keyed by section key
- * @param {ExtensionRegistry} [registry]
- * @param {ProjectConfig} [projectConfig]
- * @param {string | null} [locale] - The locale the route being expanded belongs to
- * @param {Route} [route] - The dynamic page being expanded; its pattern and parameter names reach
- *   an extension's `resolvePaths` so it can produce exactly the parameters this page needs
- * @param {readonly string[]} [patterns] - The pattern of every dynamic page in the project
+ * @param {PathsContext} ctx - The project, its sections and registry, and the route being expanded
  * @returns {Promise<PathParams[]>} Array of { paramName: value } objects
  */
-async function resolvePathEntries(
+export async function resolvePathEntries(
   $paths: JxPathsDef,
-  projectRoot: string,
-  sections: ProjectSections,
-  registry?: ExtensionRegistry,
-  projectConfig?: ProjectConfig,
-  locale?: string | null,
-  route?: Pick<Route, "urlPattern" | "params">,
-  patterns?: readonly string[],
+  ctx: PathsContext,
 ): Promise<PathParams[]> {
+  const { projectRoot, registry, projectConfig, locale, route, patterns, env } = ctx;
+  const sections = ctx.sections ?? {};
   // Legacy: array of param objects
   if (Array.isArray($paths)) {
     return $paths;
@@ -828,6 +880,9 @@ async function resolvePathEntries(
       projectConfig,
       root: projectRoot,
     };
+    if (env !== undefined) {
+      context.env = env;
+    }
     if (route !== undefined) {
       context.params = route.params;
       context.urlPattern = route.urlPattern;

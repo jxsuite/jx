@@ -18,6 +18,7 @@ const responses = {
     root: "/tmp/fresh",
   },
   formatAction: { doc: { title: "Hello" }, ok: true },
+  resolvePaths: { entries: [{ id: "a" }] },
   gitAddRemote: null,
   gitInit: null,
   gitShow: "old file content",
@@ -182,6 +183,12 @@ describe("chromium platform: search, formats and packages", () => {
       method: "formatAction",
       params: { action: "parse", format: "markdown", source: "# Hello" },
     });
+  });
+
+  test("resolvePaths requests the resolvePaths RPC", async () => {
+    const result = await platform.resolvePaths({ paths: { table: "t" } });
+    expect(result).toEqual({ entries: [{ id: "a" }] });
+    expect(lastRequest()).toEqual({ method: "resolvePaths", params: { paths: { table: "t" } } });
   });
 
   test("addPackage sends package name", async () => {

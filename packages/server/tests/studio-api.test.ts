@@ -1932,6 +1932,39 @@ describe("format endpoints", () => {
     expect(res.status).toBe(404);
   });
 
+  test("POST /__studio/paths answers the expanded entries", async () => {
+    const url = new URL("http://localhost/__studio/paths");
+    const req = new Request(url, {
+      body: JSON.stringify({
+        dir: FMT_DIR,
+        page: "pages/blog/[slug].json",
+        paths: { param: "slug", values: ["a"] },
+      }),
+      method: "POST",
+    });
+    const res = await callApi(req, url, FMT_DIR);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ entries: [{ slug: "a" }] });
+  });
+
+  test("POST /__studio/paths without paths is invalid-request", async () => {
+    const url = new URL("http://localhost/__studio/paths");
+    const req = new Request(url, { body: JSON.stringify({ dir: FMT_DIR }), method: "POST" });
+    const res = await callApi(req, url, FMT_DIR);
+    expect(res.status).toBe(400);
+  });
+
+  test("POST /__studio/paths answers a throwing source as internal-error with its message", async () => {
+    const url = new URL("http://localhost/__studio/paths");
+    const req = new Request(url, {
+      body: JSON.stringify({ dir: FMT_DIR, paths: { $ref: "../x.json" } }),
+      method: "POST",
+    });
+    const res = await callApi(req, url, FMT_DIR);
+    expect(res.status).toBe(500);
+    expect(JSON.stringify(await res.json())).toContain("$paths.$ref escapes the project");
+  });
+
   test("plugin-schema surfaces format, $studio, and capabilities", async () => {
     const url = new URL(
       "http://localhost/__studio/plugin-schema?src=@jxsuite/parser/Markdown.class.json&prototype=Markdown",

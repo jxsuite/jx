@@ -37,6 +37,7 @@
     "./dialects/d1-http": "./src/dialects/d1-http.ts",
     "./jx-extension.json": "./jx-extension.json",
     "./schemas/project.fragment.schema.json": "./schemas/project.fragment.schema.json",
+    "./schemas/document.fragment.schema.json": "./schemas/document.fragment.schema.json",
     "./D1.class.json": "./src/D1.class.json",
     "./Supabase.class.json": "./src/Supabase.class.json",
     "./Sqlite.class.json": "./src/Sqlite.class.json",

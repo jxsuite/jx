@@ -9,7 +9,8 @@
  * Cloud omissions (Studio degrades per @jxsuite/protocol's route table): pickDirectory, package
  * install and the install-on-open check (a cloud session has no `node_modules`; add, remove and
  * set-versions update `package.json` and `package-lock.json` through the session's package
- * service), multi-window, gitClone, resolveClass, component discovery, code services.
+ * service), multi-window, gitClone, resolveClass, resolvePaths, component discovery, code
+ * services.
  */
 
 import { negotiateCollab } from "@jxsuite/collab/negotiate";

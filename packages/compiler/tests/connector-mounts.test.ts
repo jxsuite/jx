@@ -16,7 +16,9 @@ import { compileSiteServer } from "../src/targets/compile-server";
 import { buildProjectExtensionRegistry } from "../src/site/format-host";
 import { resolvePrototypes } from "../src/site/prototype-resolver";
 import { buildSite } from "../src/site/site-build";
-import { dbPush, readDevVars } from "../src/site/db-push";
+import { dbPush, projectEnv, readDevVars } from "../src/site/db-push";
+import { loadProjectSections } from "../src/site/project-sections";
+import { discoverPages, expandDynamicRoutes } from "../src/site/pages-discovery";
 import { writeProjectSchemas } from "../src/site/schema-command";
 import type { TableDef } from "@jxsuite/connector/types";
 import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
@@ -182,6 +184,8 @@ describe("buildSite with the connector extension", () => {
     expect(worker).not.toMatch(/from\s*["']@jxsuite\//);
     expect(worker).not.toMatch(/from\s*["']hono["']/);
     expect(worker).not.toMatch(/from\s*["']kysely["']/);
+    // `Data.resolvePaths` loads the node reader through an opaque specifier, so it stays out.
+    expect(worker).not.toContain("must name a data table");
     // Cold-bundles kysely + hono via Bun.build (~1s+ unloaded); headroom over the 5s default so a
     // Heavily parallel `bun test --isolate` run can't time it out under filesystem load.
   }, 30_000);
@@ -413,6 +417,100 @@ describe("prototype-resolver lower", () => {
     }
   });
 
+  test("a table $paths source expands one route per row through the real connector", async () => {
+    const pathsDir = `${TMP}-paths`;
+    rmSync(pathsDir, { force: true, recursive: true });
+    try {
+      mkdirSync(resolve(pathsDir, "pages/products"), { recursive: true });
+      const pathTables = {
+        products: {
+          connection: "main",
+          permissions: { insert: "public", read: "public" },
+          schema: { properties: { name: { type: "string" } }, type: "object" },
+        },
+      } satisfies Record<string, TableDef>;
+      const pathsConfig = {
+        connections: { main: { provider: "sqlite" } },
+        data: pathTables,
+        extensions: ["@jxsuite/parser", "@jxsuite/connector"],
+        name: "Paths",
+      } satisfies ProjectConfig;
+      writeFileSync(resolve(pathsDir, "project.json"), JSON.stringify(pathsConfig), "utf8");
+      writeFileSync(
+        resolve(pathsDir, "pages/products/[id].json"),
+        JSON.stringify({ $paths: { table: "products" }, tagName: "main" }),
+        "utf8",
+      );
+      const pathsRegistry = await buildProjectExtensionRegistry(pathsDir, pathsConfig);
+
+      const { Sqlite } = await import("@jxsuite/connector/sqlite");
+      const env = { JX_PROJECT_ROOT: pathsDir };
+      await Sqlite.deploySchema(pathTables, { $name: "main", provider: "sqlite" }, { env });
+      const { handleDataRequest } = await import("@jxsuite/connector/worker");
+      const created: string[] = [];
+      for (const name of ["Widget", "Gadget"]) {
+        const response = await handleDataRequest(
+          new Request("http://x/_jx/data/products", {
+            body: JSON.stringify({ name }),
+            headers: { "Content-Type": "application/json" },
+            method: "POST",
+          }),
+          env,
+          {
+            connectors: { sqlite: Sqlite },
+            sections: { connections: pathsConfig.connections, data: pathTables },
+          },
+          {},
+        );
+        expect(response.status).toBe(201);
+        const body: JsonValue = await response.json();
+        created.push(String(isJsonObject(body) ? body.id : ""));
+      }
+
+      const sections = await loadProjectSections(pathsDir, pathsConfig, pathsRegistry);
+      const routes = await discoverPages(resolve(pathsDir, "pages"), pathsRegistry.formats);
+      const errors: string[] = [];
+      const expanded = await expandDynamicRoutes(
+        routes,
+        pathsDir,
+        sections,
+        pathsRegistry,
+        pathsConfig,
+        null,
+        { env: projectEnv(pathsDir), errors },
+      );
+      expect(errors).toEqual([]);
+      const urls = expanded.map((r) => r.urlPattern).toSorted();
+      const want = created.map((id) => `/products/${id}`).toSorted();
+      expect(urls).toEqual(want);
+      const dates = expanded.map((r) => Date.parse(String(r.sourceMtime)));
+      expect(dates.some((date) => Number.isNaN(date))).toBe(false);
+
+      // An unknown table is a collected route error, not a thrown build.
+      writeFileSync(
+        resolve(pathsDir, "pages/products/[id].json"),
+        JSON.stringify({ $paths: { table: "ghost" }, tagName: "main" }),
+        "utf8",
+      );
+      const failures: string[] = [];
+      const none = await expandDynamicRoutes(
+        routes,
+        pathsDir,
+        sections,
+        pathsRegistry,
+        pathsConfig,
+        null,
+        { env: projectEnv(pathsDir), errors: failures },
+      );
+      expect(none).toEqual([]);
+      expect(failures).toEqual([
+        'Dynamic route /products/:id: $paths could not be expanded: unknown table "ghost" (no data section entry)',
+      ]);
+    } finally {
+      rmSync(pathsDir, { force: true, recursive: true });
+    }
+  });
+
   test("unreachable databases bake to [] with a warning, never a failed build", async () => {
     // D1 with no binding and no CLOUDFLARE_API_TOKEN: the SSG bake degrades to an empty result.
     const doc: JxDocument = {
@@ -554,6 +652,13 @@ describe("dbPush", () => {
     const vars = readDevVars(TMP);
     expect(vars).toEqual({ CLOUDFLARE_ACCOUNT_ID: "acct", CLOUDFLARE_API_TOKEN: "tok" });
     expect(readDevVars(`${TMP}/nope`)).toEqual({});
+  });
+
+  test("projectEnv lays .dev.vars over the process environment and names the project root", () => {
+    const env = projectEnv(TMP);
+    expect(env["CLOUDFLARE_API_TOKEN"]).toBe("tok");
+    expect(env["JX_PROJECT_ROOT"]).toBe(TMP);
+    expect(env["PATH"]).toBe(process.env["PATH"]);
   });
 
   test("a project without connections fails with guidance", async () => {

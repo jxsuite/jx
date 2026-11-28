@@ -64,6 +64,7 @@ import {
 import type { BundleRequest } from "./bundler.ts";
 import { negotiatesRoot } from "./locale-negotiation.ts";
 import { pageRelativePath, routePatternProblem } from "@jxsuite/site/routes";
+import { projectEnv } from "./db-push.ts";
 import { loadProjectConfig } from "./site-loader.ts";
 import type { ResolvedProjectConfig } from "./site-loader.ts";
 import {
@@ -621,6 +622,7 @@ export async function buildSite(
 
   const { collisions, routes: expandedRoutes } = resolveRouteCollisions(
     await expandDynamicRoutes(staticRoutes, projectRoot, sections, registry, projectConfig, i18n, {
+      env: projectEnv(projectRoot),
       errors,
     }),
   );
