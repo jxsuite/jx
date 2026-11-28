@@ -5271,15 +5271,20 @@ const _derivedKeys = new WeakMap<JxElement, ReadonlySet<string>>();
  * verdict.
  *
  * @param def The element definition
+ * @param knownRoles The verdicts for `def` the caller already computed from this same document;
+ *   passed, the usage walk is not run a second time
  * @returns {ReadonlySet<string>}
  */
-export function derivedStateKeys(def: JxElement): ReadonlySet<string> {
+export function derivedStateKeys(
+  def: JxElement,
+  knownRoles?: ReadonlyMap<string, FunctionRole>,
+): ReadonlySet<string> {
   const known = _derivedKeys.get(def);
   if (known) {
     return known;
   }
   const derived = new Set<string>();
-  const roles = classifyFunctionEntries(def);
+  const roles = knownRoles ?? classifyFunctionEntries(def);
   for (const [key, entry] of Object.entries(def.state ?? {})) {
     const computes = isString(entry)
       ? isTemplateString(entry)
