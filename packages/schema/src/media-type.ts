@@ -245,7 +245,8 @@ export function servedMediaType(declared: JsonValue | undefined): string | null 
   }
   const parameters = { ...media.parameters };
   if (media.type === "text" && !("charset" in parameters)) {
-    parameters.charset = "utf8";
+    // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- the IANA charset name is `utf-8`
+    parameters.charset = "utf-8";
   }
   for (const [name, value] of Object.entries(parameters)) {
     if (!TOKEN.test(value)) {
