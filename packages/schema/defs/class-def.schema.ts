@@ -235,8 +235,9 @@ export const serverBlockDefSchema = {
 } as const;
 
 export const connectorBlockDefSchema = {
-  // Open by design: the block mirrors format-registry's ConnectorBlock ([key: string]: unknown) —
-  // Providers carry extra keys (e.g. D1's `module`), so additionalProperties stays true.
+  // Open by design: the block mirrors format-registry's ConnectorBlock ([key: string]: unknown),
+  // So a provider may carry keys of its own. `properties` names only the keys a host reads
+  // (specs/extensions.md §12).
   description:
     "Connection-provider admission block (specs/extensions.md §12). A class carrying this block " +
     "provides database connections of the given provider/kind.",
@@ -256,10 +257,6 @@ export const connectorBlockDefSchema = {
     },
     provider: {
       description: "Provider identifier (e.g. d1, supabase, sqlite).",
-      type: "string",
-    },
-    serve: {
-      description: "Module specifier exporting the serve-time worker binding.",
       type: "string",
     },
   },
