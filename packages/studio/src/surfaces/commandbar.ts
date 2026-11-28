@@ -9,9 +9,9 @@
  * `scripts/check-chrome-budget.ts`), `docks` is the three dock records with the shell's state
  * beside them, `workspaces` is the five-workspace switcher with `shell.workspace` selected, the ⚙
  * gear is the `settings/menu` placement, and the ⬢ Studio menu is
- * `forPlacement("commandbar/overflow")` opened on the `menu` surface. With no project open the same
- * document renders; the records' own `when` clauses empty it (§13.1: enablement is a predicate with
- * a sentence, never a second template).
+ * `forPlacement("commandbar/overflow")` opened on the `menu` surface, below whatever the primary
+ * cluster had no room for. With no project open the same document renders; the records' own `when`
+ * clauses empty it (§13.1: enablement is a predicate with a sentence, never a second template).
  *
  * What is decided here, and nowhere in the document:
  *
@@ -21,6 +21,10 @@
  * - The **Command Center pill** is the app's address bar: `◈ project › document › selection`,
  *   right-aligned ⌘K, each segment opening the palette pre-scoped. It gives Studio a persistent
  *   project name — the desktop titlebar is `titleBarStyle:"hidden"`.
+ * - **The fit** (`studio-ui-guidelines.md` §12.2): the primary cluster keeps every label at every
+ *   width. A crowded bar shrinks the pill to {@link PILL_FLOOR}, then gives up whole commands a
+ *   `group` at a time, the last group first, which the Studio menu draws at its top. The fit is
+ *   MEASURED ({@link fitPrimary} over the drawn widths), never a breakpoint.
  * - The window controls, which are the one thing in the band that is not an action, and whose ORDER
  *   is the platform's.
  *
@@ -68,7 +72,7 @@ import type { Tab } from "../tabs/tab";
 import { componentPropEntries } from "../component-props";
 import { isPlainStateEntry } from "../canvas/state-values";
 import type { JsonValue, SiteBuildResult, SitePreviewResult, StudioPlatform } from "../types";
-import type { CommandRegistry } from "../commands/registry";
+import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import type { EffectScope } from "@vue/reactivity";
 
 registerSurface("commandbar", commandbarDoc);
@@ -112,6 +116,8 @@ function isMacPlatform(): boolean {
 /** One command of the primary cluster, as the document draws it. */
 export interface PrimaryProjection {
   id: string;
+  /** The record's group: commands of one group yield to the Studio menu together. */
+  group: string;
   title: string;
   /** {@link commandTooltip}: the name with its chord, or with why it is off. */
   tooltip: string;
@@ -235,6 +241,22 @@ let _state: CommandBarScope | null = null;
 let _mount: Promise<SurfaceHandle> | null = null;
 let _handle: SurfaceHandle | null = null;
 let _menu: MenuHandle | null = null;
+
+/** What the pill keeps, in CSS px, before a primary command leaves the bar. */
+const PILL_FLOOR = 200;
+/** The slack a yielded unit needs beyond its own width to return, so a boundary cannot flicker. */
+const FIT_HYSTERESIS = 8;
+/** The `gap` of `[part="primary"]` in the document, which each button's width carries. */
+const CLUSTER_GAP = 2;
+
+/** The full projection of `commandbar/primary`, before the fit takes some of it out of the bar. */
+let _projected: PrimaryProjection[] = [];
+/** How many units of {@link _projected} the bar keeps. */
+let _kept = Number.POSITIVE_INFINITY;
+/** Command id to its drawn width plus {@link CLUSTER_GAP}. */
+const _widths = new Map<string, number>();
+let _fitFrame = 0;
+let _observer: ResizeObserver | null = null;
 
 /**
  * The tooltip a control shows: the action's name, plus its chord, or plus WHY it is off.
@@ -735,11 +757,115 @@ function projectPrimary(registry: CommandRegistry | null): PrimaryProjection[] {
     .map((command) => ({
       disabled: !registry.isEnabled(command.id),
       hasIcon: Boolean(command.icon),
+      group: command.group ?? "",
       icon: command.icon ?? "",
       id: command.id,
       title: command.title,
       tooltip: commandTooltip(registry, command.id),
     }));
+}
+
+/** Consecutive runs of one `group`, as id lists: the unit a crowded bar gives up. */
+function primaryUnits(projected: readonly PrimaryProjection[]): string[][] {
+  const units: { group: string; ids: string[] }[] = [];
+  for (const entry of projected) {
+    const last = units.at(-1);
+    if (last && last.group === entry.group) {
+      last.ids.push(entry.id);
+    } else {
+      units.push({ group: entry.group, ids: [entry.id] });
+    }
+  }
+  return units.map((unit) => unit.ids);
+}
+
+/** The commands the bar draws: the first {@link _kept} units. */
+function shownPrimary(): PrimaryProjection[] {
+  const units = primaryUnits(_projected);
+  const shown = new Set(units.slice(0, _kept).flat());
+  return _projected.filter((entry) => shown.has(entry.id));
+}
+
+/** The commands the bar gave up, which the Studio menu draws. */
+function yieldedIds(): Set<string> {
+  const shown = new Set(shownPrimary().map((entry) => entry.id));
+  return new Set(_projected.filter((entry) => !shown.has(entry.id)).map((entry) => entry.id));
+}
+
+/**
+ * How many units of the primary cluster the bar keeps. Pure over measured widths: while `slack` is
+ * short the last kept unit leaves, and a yielded unit returns only when the slack covers its width
+ * plus `hysteresis`, so one measurement after the other writes nothing (a fixed point, not a
+ * loop).
+ *
+ * @param widths Each unit's drawn width.
+ * @param kept How many units are kept now.
+ * @param slack The room left beyond what the pill needs; negative when the bar is crowded.
+ */
+export function fitPrimary(
+  widths: readonly number[],
+  kept: number,
+  slack: number,
+  hysteresis: number = FIT_HYSTERESIS,
+): number {
+  let room = slack;
+  let count = Math.min(kept, widths.length);
+  while (room < 0 && count > 0) {
+    count -= 1;
+    room += widths[count]!;
+  }
+  while (count < widths.length && room >= widths[count]! + hysteresis) {
+    room -= widths[count]!;
+    count += 1;
+  }
+  return count;
+}
+
+/** Measure the bar and give up, or take back, whole units of the primary cluster. */
+function fit(): void {
+  _fitFrame = 0;
+  const root = _rootEl;
+  const scope = _state;
+  if (!root || !scope || root.clientWidth <= 0) {
+    return;
+  }
+  for (const button of root.querySelectorAll<HTMLElement>(
+    '[part="primary"] jx-button[data-command-id]',
+  )) {
+    _widths.set(button.dataset.commandId!, rectOf(button).width + CLUSTER_GAP);
+  }
+  const units = primaryUnits(_projected);
+  if (units.flat().some((id) => !_widths.has(id))) {
+    /* A command never drawn has no width yet: draw them all, and the cluster's own resize runs the
+       fit again against real boxes. */
+    _kept = units.length;
+    scope.primary = shownPrimary();
+    return;
+  }
+  const spacers = [...root.querySelectorAll<HTMLElement>('[part="spacer"]')];
+  const center = root.querySelector<HTMLElement>('[part="center"]');
+  const room =
+    spacers.reduce((sum, spacer) => sum + rectOf(spacer).width, 0) +
+    (center ? rectOf(center).width : 0) -
+    PILL_FLOOR -
+    Math.max(0, root.scrollWidth - root.clientWidth);
+  const widths = units.map((ids) => ids.reduce((sum, id) => sum + _widths.get(id)!, 0));
+  const next = fitPrimary(widths, Math.min(_kept, units.length), room);
+  if (next !== _kept) {
+    _kept = next;
+    scope.primary = shownPrimary();
+    const registry = activeRegistry();
+    if (_menu && registry) {
+      _menu.setRows(studioMenuRows(registry));
+    }
+  }
+}
+
+/** Fit on the next frame, once: the measurement reads the layout the last write produced. */
+function scheduleFit(): void {
+  if (_fitFrame === 0) {
+    _fitFrame = requestAnimationFrame(fit);
+  }
 }
 
 /**
@@ -775,13 +901,16 @@ function projectDocks(registry: CommandRegistry | null): DockProjection[] {
 // ─── The ⬢ Studio menu (commandbar/overflow) ─────────────────────────────────
 
 /**
- * Everything that declared `commandbar/overflow` — the chrome's residue for retired controls —
- * projected as rows for the `menu` surface, so a command that moves from the primary cluster to the
- * overflow keeps its name, its chord and its gate, and the move is one edit to its `menus`.
+ * Commands projected as rows for the `menu` surface, so a command that moves from the primary
+ * cluster to the overflow keeps its name, its chord and its gate, and the move is one edit to its
+ * `menus`. A divider is drawn at each group change.
  */
-function overflowRows(registry: CommandRegistry): MenuRowProjection[] {
+function menuRowsOf(
+  registry: CommandRegistry,
+  commands: readonly AnyCommand[],
+): MenuRowProjection[] {
   let group: string | undefined;
-  return registry.forPlacement("commandbar/overflow").map((command, index) => {
+  return commands.map((command, index) => {
     const dividerAbove = index > 0 && command.group !== group;
     ({ group } = command);
     const enabled = registry.isEnabled(command.id);
@@ -802,6 +931,23 @@ function overflowRows(registry: CommandRegistry): MenuRowProjection[] {
     }
     return row;
   });
+}
+
+/**
+ * The Studio menu's rows: the primary commands the bar had no room for, then everything that
+ * declared `commandbar/overflow` (the chrome's residue for retired controls) below a divider.
+ */
+function studioMenuRows(registry: CommandRegistry): MenuRowProjection[] {
+  const yielded = yieldedIds();
+  const given = menuRowsOf(
+    registry,
+    registry.forPlacement("commandbar/primary").filter((command) => yielded.has(command.id)),
+  );
+  const rest = menuRowsOf(registry, registry.forPlacement("commandbar/overflow"));
+  if (given.length > 0 && rest.length > 0) {
+    rest[0]!.dividerAbove = true;
+  }
+  return [...given, ...rest];
 }
 
 /** Open the Studio menu under its button, or close the one that is up: the button is a toggle. */
@@ -830,7 +976,7 @@ function openStudioMenu(opener: HTMLElement): void {
       return { x: box.left, y: box.bottom + 4 };
     },
     region: "studio",
-    rows: overflowRows(registry),
+    rows: studioMenuRows(registry),
     run: (id) => {
       if (registry.isEnabled(id)) {
         void runReported(registry, id, undefined, "Command Bar");
@@ -933,15 +1079,17 @@ function project(): void {
   scope.segments = projectSegments(tab);
   scope.chord = registry?.keymap.formatBinding("palette.open") ?? "";
   scope.hasChord = scope.chord !== "";
-  scope.primary = projectPrimary(registry);
+  _projected = projectPrimary(registry);
+  scope.primary = shownPrimary();
   const presence = presenceProjection(tab);
   // The object before the flag, so the case that reads it never renders against the empty one.
   scope.presence = presence ?? NO_PRESENCE;
   scope.presenceVisible = presence !== null;
   scope.docks = projectDocks(registry);
   if (_menu && registry) {
-    _menu.setRows(overflowRows(registry));
+    _menu.setRows(studioMenuRows(registry));
   }
+  scheduleFit();
 }
 
 // ─── Mount ────────────────────────────────────────────────────────────────────
@@ -1004,10 +1152,25 @@ export function mount(rootEl: HTMLElement, _ctx: ToolbarCtx = {}): void {
   _mount = mountSurface("commandbar", state(), rootEl);
   void _mount.then((handle) => {
     _handle = handle;
+    const cluster = rootEl.querySelector('[part="primary"]');
+    if (cluster) {
+      _observer?.observe(cluster);
+    }
   });
+  if (typeof ResizeObserver !== "undefined") {
+    _observer = new ResizeObserver(scheduleFit);
+    _observer.observe(rootEl);
+  }
 }
 
 export function unmount(): void {
+  _observer?.disconnect();
+  _observer = null;
+  cancelAnimationFrame(_fitFrame);
+  _fitFrame = 0;
+  _kept = Number.POSITIVE_INFINITY;
+  _widths.clear();
+  _projected = [];
   _menu?.close();
   dismissSettingsMenu();
   _scope?.stop();
