@@ -39,7 +39,7 @@
     },
     {
       "key": "other",
-      "label": "Other"
+      "label": "Custom"
     }
   ],
   "$defs": {
