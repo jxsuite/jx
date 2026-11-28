@@ -148,6 +148,12 @@ const EXTRA_EDGES: ExtraEdge[] = [
     why: "An INVERTED edge: extensions depend on schema, yet schema's tests read parser's committed fragment and walk every extension's src for class definitions.",
   },
   {
+    patterns: ["extensions/*/src/**/*.class.json"],
+    seeds: ["packages/studio"],
+    evidence: ["packages/studio/tests/icons.test.ts", "packages/studio/tests/format-fixture.ts"],
+    why: "Studio's icon check walks every extension class for the glyph names it declares, and its format fixture reads the parser's Markdown class, so editing a class descriptor has to re-run Studio's suite. Scoped to descriptors: an extension's code is not read.",
+  },
+  {
     patterns: ["extensions/feed/src/**", "extensions/parser/src/**", "extensions/search/src/**"],
     seeds: ["packages/compiler", "packages/server"],
     evidence: [
@@ -385,8 +391,10 @@ export function decide(changed: string[], workspaces: Workspace[]): Decision {
       return all(`${path} invalidates every assumption`);
     }
 
-    const edge = EXTRA_EDGES.find((e) => matches(path, e.patterns));
-    if (edge) {
+    // A path may trigger several edges (a class descriptor is read by the catalogue, schema's drift
+    // Test and Studio), so every match seeds, not the first.
+    const hits = EXTRA_EDGES.filter((e) => matches(path, e.patterns));
+    for (const edge of hits) {
       for (const seed of edge.seeds) {
         if (!edgeTargets.has(seed)) {
           edgeTargets.add(seed);
@@ -403,7 +411,7 @@ export function decide(changed: string[], workspaces: Workspace[]): Decision {
       continue;
     }
 
-    if (edge || matches(path, NO_TESTS)) {
+    if (hits.length > 0 || matches(path, NO_TESTS)) {
       continue;
     }
 

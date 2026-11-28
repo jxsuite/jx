@@ -299,15 +299,30 @@ describe("edges package.json cannot see", () => {
   test("an extension's source retests schema — the inverted edge", () => {
     // No workspace depends on @jxsuite/search: a project installs its extensions, and the host
     // Lends it none (specs/extensions.md). Without the edge this would be `search` alone, and
-    // Schema's class-drift test, which walks every extension's src, would not have run.
-    expect(flagsFor("extensions/search/src/index.ts")).toEqual(["schema", "search"]);
+    // Schema's class-drift test, which walks every extension's src, would not have run. The
+    // Compiler edge fires too (search's src is read by compiler tests): every matching edge applies.
+    expect(flagsFor("extensions/search/src/index.ts")).toEqual([
+      "compiler",
+      "schema",
+      "search",
+      "server",
+    ]);
   });
 
-  test("the inverted edge adds schema WITHOUT dragging in schema's sixteen dependents", () => {
+  test("a class descriptor retests every suite that reads it, each through its own edge", () => {
+    const path = "extensions/search/src/SearchIndex.class.json";
+    const flags = flagsFor(path);
+    for (const flag of ["catalog", "schema", "search", "studio"]) {
+      expect(flags).toContain(flag);
+    }
+    expect(decide([path], workspaces).lensMutants).toBe(true);
+  });
+
+  test("the inverted edge adds schema WITHOUT dragging in schema's dependents", () => {
     const flags = flagsFor("extensions/search/src/index.ts");
     expect(flags).not.toContain("studio");
-    expect(flags).not.toContain("server");
-    expect(flags.length).toBe(2);
+    expect(flags).not.toContain("desktop");
+    expect(flags.length).toBe(4);
   });
 
   test("an extension change still expands its own real dependents", () => {
