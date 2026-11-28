@@ -51,6 +51,8 @@ import {
   isPureNamedFormula,
 } from "@jxsuite/runtime/expression";
 import { runStatements } from "@jxsuite/runtime/statements";
+import { findExpressionDefects } from "@jxsuite/schema/expressions";
+import type { ExpressionSource } from "@jxsuite/schema/expressions";
 import { BUILT_IN_PROTOTYPES } from "@jxsuite/schema/defs";
 import { buildSiteStyleCSS } from "@jxsuite/site/site-style";
 import {
@@ -197,6 +199,23 @@ export function assertNoCallCycles(defs: Record<string, JxStateDefinition>): voi
   const cycles = findCallCycles(defs);
   if (cycles.length > 0) {
     throw new Error(cycles.map((c) => callCycleMessage(c)).join("\n"));
+  }
+}
+
+/**
+ * Refuse a document that breaks a compile-time expression rule: an unknown operator, a mutating
+ * node outside a handler boundary, or an `event#/` pointer outside handler position (spec.md §19.3
+ * to §19.5). `jx validate` reports the same findings as issues.
+ *
+ * @param doc The document, or `project.json`
+ * @throws {Error} One line per defect, each naming its JSON Pointer
+ */
+export function assertExpressionRules(doc: ExpressionSource): void {
+  const defects = findExpressionDefects(doc);
+  if (defects.length > 0) {
+    throw new Error(
+      `expression rules (spec.md §19):\n${defects.map((d) => `  ${d.pointer}: ${d.message}`).join("\n")}`,
+    );
   }
 }
 

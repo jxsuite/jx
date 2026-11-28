@@ -554,6 +554,7 @@ function paintEditor(): void {
     depth: 1,
     extraRefs: held.extraRefs,
     onInsertDef: insertDef,
+    operand: held.selectedPath.length > 0,
     path: held.selectedPath,
     preview: held.preview,
     stateDefs: Object.keys(held.stateEntries),

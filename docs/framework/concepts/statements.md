@@ -117,6 +117,8 @@ The event dispatches from the handler's `event.currentTarget` (or the component 
 
 Stop the event when an ancestor handles the same one and must not see this occurrence: a row nested inside another row, a button inside a clickable card. Cancel the default when the element's built-in behavior is not wanted: a link that opens in place, a form the body submits itself, an arrow key that would otherwise scroll. Outside a handler, where there is no event, both steps do nothing.
 
+A body with `parameters` runs with no event, and so does a lifecycle hook (`onMount`, `onUnmount`, `onAdopted`), so reading `event#/` in either is a build error.
+
 ## Parameters
 
 A structured body follows the named-formula pattern. Without `parameters`, the entry is an event handler, and statements see `state` and the `event#/` scheme. With `parameters`, it is a callable invoked positionally, its arguments bound to `$args/` names:

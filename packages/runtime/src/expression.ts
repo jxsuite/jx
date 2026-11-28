@@ -364,6 +364,11 @@ export function isBlessedGlobal(ref: string): boolean {
   return ref.startsWith("window#/") && BLESSED_GLOBALS.has(ref.slice("window#/".length));
 }
 
+/** The refusal for an operator outside the closed set (spec §19.4), shared by both tiers. */
+function unknownOperator(operator: string): Error {
+  return new Error(`$expression: unknown operator "${operator}"`);
+}
+
 /**
  * @param {string} op
  * @returns {boolean}
@@ -1028,7 +1033,7 @@ function evaluateNode(
   const { operator, target, value, initial } = node;
 
   if (!BLESSED_OPERATORS.has(operator)) {
-    throw new Error(`$expression: unknown operator "${operator}"`);
+    throw unknownOperator(operator);
   }
 
   // ─── Unary ───
@@ -1474,6 +1479,10 @@ function compileHelperCall(path: string, args: string[], opts: CompileOpts): str
 export function compileExpression(node: JxExpressionNode, opts: CompileOpts = {}): string {
   const { operator, target, value, initial } = node;
 
+  if (!BLESSED_OPERATORS.has(operator)) {
+    throw unknownOperator(operator);
+  }
+
   // ─── Unary ───
   if (UNARY_OPS.has(operator) && !("value" in node)) {
     const operand: string = compileOperand(target, opts);
@@ -1592,7 +1601,7 @@ export function compileExpression(node: JxExpressionNode, opts: CompileOpts = {}
     }
   }
 
-  return "undefined";
+  throw new Error(`$expression: "${operator}" cannot take the operands given (spec §19.3)`);
 }
 
 // ─── Statement-Engine Surface (spec §20) ─────────────────────────────────────

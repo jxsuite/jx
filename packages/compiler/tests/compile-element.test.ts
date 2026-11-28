@@ -1865,7 +1865,7 @@ describe("compileElement — $map context for map handlers", () => {
           children: [
             { onclick: { $prototype: "Function", body: "state.n++" }, tagName: "b" },
             {
-              onclick: { $expression: { operator: "increment", target: { $ref: "#/state/n" } } },
+              onclick: { $expression: { operator: "+=", target: { $ref: "#/state/n" }, value: 1 } },
               tagName: "i",
             },
           ],

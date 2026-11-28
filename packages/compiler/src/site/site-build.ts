@@ -149,6 +149,7 @@ import {
   refuseTemplateItems,
   buildListRows,
   tagNameToClassName,
+  assertExpressionRules,
 } from "../shared.ts";
 import type { ComponentPrerenderContext, StaticChild } from "../shared.ts";
 import { SLOT_ATTR } from "@jxsuite/runtime";
@@ -1873,6 +1874,9 @@ async function compilePage(
     locale.translations,
     facts,
   );
+  /* Before `resolvePrototypes` and `buildInitialScope` evaluate anything, so a refused page is never
+     run at build time, and `project.json`'s state, merged in just above, is judged with it. */
+  assertExpressionRules(layoutDoc);
   /* The title is page metadata and never the root's `title` attribute, which would be a tooltip over
      the whole page. `pageTitle` was read above and `injectContext` has just read `$page.title`; with
      no layout this is `pageDoc` itself, and with one it is a clone of the outermost layout, whose own
