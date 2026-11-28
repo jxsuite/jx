@@ -782,10 +782,10 @@ function resetCanvasView(surface: CanvasSurface) {
  * path and the only one with no post-await guard: `renderCanvasImpl` sets `surface.prevCanvasMode`
  * BEFORE it reaches here, so a second synchronous `renderCanvas()` inside the cold load sees
  * `modeChanged === false` and a still-null `view.monacoEditor`, skips the source fast path and
- * falls through to mount again. `store.ts`'s `render()`/`renderOnly()` coalesce nothing, so two
- * mounts is a plain sequence of two renders. {@link mountStillWanted} is asked before `createModel`
- * rather than after, because the duplicate is not just a wasted editor — the second `createModel`
- * claims a URI the first already registered, which real Monaco throws on.
+ * falls through to mount again. nothing coalesces a second `renderCanvas()`, so two mounts is a
+ * plain sequence of two renders. {@link mountStillWanted} is asked before `createModel` rather than
+ * after, because the duplicate is not just a wasted editor — the second `createModel` claims a URI
+ * the first already registered, which real Monaco throws on.
  */
 async function mountSourceEditor(
   tab: Tab,

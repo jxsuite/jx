@@ -34,7 +34,8 @@
  */
 
 import { getPlatform, hasPlatform } from "../platform";
-import { debouncedStyleCommit, renderOnly } from "../store";
+import { debouncedStyleCommit } from "../store";
+import { shallowRef } from "../reactivity";
 import { mountMediaFieldSurface } from "../surfaces/media-field";
 import { openMediaBrowserSurface } from "../surfaces/media-browser";
 import { rectOf } from "../utils/geometry";
@@ -81,8 +82,14 @@ export interface ProjectMediaFile {
   kind: MediaFileKind;
 }
 
-let mediaCache: ProjectMediaFile[] = [];
-let mediaCacheLoaded = false;
+/**
+ * The listing and whether it has landed, as one reactive value: the Navigator and the Inspector
+ * read it inside their own effects, so a walk that resolves repaints whichever of them asked.
+ */
+const mediaListing = shallowRef<{ files: ProjectMediaFile[]; loaded: boolean }>({
+  files: [],
+  loaded: false,
+});
 
 /**
  * The directory every collection co-locates its uploads in (`files/media-upload.ts`
@@ -226,7 +233,7 @@ function announce(): void {
 }
 
 function loadMediaCache(): Promise<void> {
-  if (mediaCacheLoaded) {
+  if (mediaListing.value.loaded) {
     return Promise.resolve();
   }
   if (_mediaLoading) {
@@ -251,12 +258,8 @@ function loadMediaCache(): Promise<void> {
       // Superseded: this listing is older than the invalidation, and a newer walk owns the cache.
       return;
     }
-    mediaCache = [...published, ...collections];
-    mediaCacheLoaded = true;
+    mediaListing.value = { files: [...published, ...collections], loaded: true };
     _mediaLoading = null;
-    // Re-render the host panels so the browse panel has entries to show once the async listing
-    // Resolves. Mirrors loadLayoutEntries()'s renderOnly() in head-panel.
-    renderOnly("leftPanel", "rightPanel");
     announce();
   })();
   _mediaLoading = walk;
@@ -270,11 +273,17 @@ function loadMediaCache(): Promise<void> {
  * lands, and tells every {@link onProjectMediaChange} listener.
  */
 export function projectMediaFiles(): readonly ProjectMediaFile[] | null {
-  if (!mediaCacheLoaded) {
+  const listing = mediaListing.value;
+  if (!listing.loaded) {
     void loadMediaCache();
     return null;
   }
-  return mediaCache;
+  return listing.files;
+}
+
+/** Subscribe the running effect to the listing landing or being dropped; it reads nothing else. */
+export function trackProjectMedia(): void {
+  void mediaListing.value;
 }
 
 /**
@@ -284,8 +293,7 @@ export function projectMediaFiles(): readonly ProjectMediaFile[] | null {
  * is now out of date, and a size that survives the write it contradicts is worse than no size.
  */
 export function invalidateMediaCache() {
-  mediaCache = [];
-  mediaCacheLoaded = false;
+  mediaListing.value = { files: [], loaded: false };
   _mediaEpoch += 1;
   _mediaLoading = null;
   invalidateMediaMeta();
@@ -347,7 +355,9 @@ let _browserOrigin = { x: 0, y: 0 };
 /** What the panel shows for the filter that stands now. */
 function browserView(): MediaBrowserView {
   const query = _browserFilter.toLowerCase();
-  const offered = _browserOptions.images ? mediaCache.filter((m) => m.isImage) : mediaCache;
+  const offered = _browserOptions.images
+    ? mediaListing.value.files.filter((m) => m.isImage)
+    : mediaListing.value.files;
   const filtered = query
     ? offered.filter(
         (m) => m.ref.toLowerCase().includes(query) || m.name.toLowerCase().includes(query),

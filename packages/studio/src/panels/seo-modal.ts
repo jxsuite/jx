@@ -32,6 +32,8 @@
  */
 
 import { activeRegistry } from "../commands/active-registry";
+import { effect, effectScope } from "../reactivity";
+import type { EffectScope } from "../reactivity";
 import { HEAD_EDIT_DEBOUNCE } from "../ui/timing";
 import { previewAssetSrc } from "../canvas/asset-refs";
 import { layerHost } from "../ui/layers";
@@ -259,6 +261,9 @@ function cancelPending(key?: string): void {
 /** The open surface, or `null`. One at a time: it is about the focused document. */
 let _handle: SeoSurfaceHandle | null = null;
 
+/** The effect that repaints the open modal, stopped when it closes. */
+let _following: EffectScope | null = null;
+
 /** The tab it was opened over, so a re-render draws the same document the author opened. */
 let _tab: Tab | null = null;
 
@@ -433,6 +438,14 @@ export function openSeoModal(tab: Tab): void {
       onUpload: uploadInto,
       view: buildView(tab, headDoc, head),
     });
+    /* The modal follows what it read: the document's head, and the layout layer that arrives from a
+       file afterwards. One effect for as long as the modal is open, so nothing repaints it by name. */
+    _following = effectScope();
+    _following.run(() => {
+      effect(() => {
+        renderSeoModal();
+      });
+    });
   }
   renderSeoModal();
   /*
@@ -456,6 +469,8 @@ export function closeSeoModal(): void {
   _handle = null;
   _tab = null;
   _donors = new Map();
+  _following?.stop();
+  _following = null;
   handle?.close();
 }
 

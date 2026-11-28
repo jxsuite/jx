@@ -274,3 +274,33 @@ describe("trackRecentFile", () => {
     expect(getRecentProjects()).toEqual([]);
   });
 });
+
+describe("a surface follows the list", () => {
+  test("an effect that read it runs again on a write, in either store", async () => {
+    const { effect } = await import("../src/reactivity");
+    const seen: number[] = [];
+    const runner = effect(() => {
+      seen.push(getRecentProjects().length);
+    });
+    addRecentProject("One", "/one");
+    addRecentProject("Two", "/two");
+    clearRecentProjects();
+    runner.effect.stop();
+    expect(seen).toEqual([0, 1, 2, 0]);
+  });
+
+  test("and when the backend's list hydrates", async () => {
+    const { effect } = await import("../src/reactivity");
+    installMockPlatform({
+      getRecentProjects: () => Promise.resolve([{ name: "A", root: "/a", timestamp: 1 }]),
+      saveRecentProjects: () => Promise.resolve(),
+    });
+    const seen: number[] = [];
+    const runner = effect(() => {
+      seen.push(getRecentProjects().length);
+    });
+    await hydrateRecentProjects();
+    runner.effect.stop();
+    expect(seen).toEqual([0, 1]);
+  });
+});

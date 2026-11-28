@@ -9,7 +9,6 @@
 
 // ─── Re-exports from state.js ────────────────────────────────────────────────
 
-import { isFunction, isNonNullObject } from "@jxsuite/schema/guards";
 import { INPUT_DEBOUNCE } from "./ui/timing";
 import type { JxPath } from "./state";
 import type { Tab, TabUi } from "./tabs/tab";
@@ -146,88 +145,6 @@ export function cancelStyleDebounce(prop: string) {
 // `stripEventHandlers` moved to ./utils/strip-events (dependency-light, shared with the iframe
 // Subtree renderer); re-exported here so existing `from "../store"` imports keep working.
 export { stripEventHandlers } from "./utils/strip-events";
-
-// ─── Render orchestration ────────────────────────────────────────────────────
-
-const _renderers = new Map<string, () => void>();
-
-/** Whether a renderer's return value is a thenable — an `async` renderer that is still painting. */
-function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return (isNonNullObject(value) || isFunction(value)) && "then" in value && isFunction(value.then);
-}
-
-/**
- * How many registered renderers are mid-paint right now.
- *
- * Condition 1 of the `probe.idle()` predicate (`services/idle.ts`, studio.md §13.5). A renderer is
- * declared `() => void`, but TypeScript happily assigns an `async` function to that type, so a
- * renderer that awaits keeps repainting long after `render()` returned. Counting the returned
- * thenable is what makes "no queued lit render" an answerable question instead of an assumption —
- * the alternative is a sleep, and a sleep cannot name what it is waiting for.
- */
-let _rendersInFlight = 0;
-
-/** Renderers currently mid-paint — zero when the shell's DOM has caught up with its state. */
-export function rendersInFlight(): number {
-  return _rendersInFlight;
-}
-
-/** Run one renderer, counting it as in-flight until it returns (or its promise settles). */
-function runRenderer(name: string, fn: () => void) {
-  _rendersInFlight += 1;
-  const done = () => {
-    _rendersInFlight -= 1;
-  };
-  let pending: PromiseLike<unknown> | null = null;
-  try {
-    const result = fn();
-    if (isThenable(result)) {
-      pending = result;
-    }
-  } catch (error) {
-    console.error(`Renderer "${name}" failed:`, error);
-  }
-  if (!pending) {
-    done();
-    return;
-  }
-  pending.then(done, (error) => {
-    console.error(`Renderer "${name}" failed:`, error);
-    done();
-  });
-}
-
-/**
- * Register a named renderer. Called at module import time by each module.
- *
- * @param {string} name
- * @param {() => void} fn
- */
-export function registerRenderer(name: string, fn: () => void) {
-  _renderers.set(name, fn);
-}
-
-/** Call all registered renderers (full repaint). */
-export function render() {
-  for (const [name, fn] of _renderers.entries()) {
-    runRenderer(name, fn);
-  }
-}
-
-/**
- * Call specific renderers by name.
- *
- * @param {...string} names
- */
-export function renderOnly(...names: string[]) {
-  for (const name of names) {
-    const fn = _renderers.get(name);
-    if (!fn) {
-      continue;
-    }
-    runRenderer(name, fn);
-  }
-}
 
 // ─── Session dispatch ──────────────────────────────────────────────────────
 

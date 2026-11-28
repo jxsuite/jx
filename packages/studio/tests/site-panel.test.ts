@@ -58,7 +58,8 @@ void mock.module("@atlaskit/pragmatic-drag-and-drop/element/adapter", () => ({
   monitorForElements: () => () => {},
 }));
 
-const { registerRenderer, setProjectState } = await import("../src/store");
+const { setProjectState } = await import("../src/store");
+const { effect } = await import("../src/reactivity");
 const { getPanel, resetPanels } = await import("../src/panels/panel-registry");
 const { loadComponentRegistry, noteComponentSaved } = await import("../src/files/components");
 const { loadFormats, refreshFormats } = await import("../src/format/format-host");
@@ -152,14 +153,27 @@ const MARKDOWN_PAGES = {
   studio: null,
 };
 
-/** Paint the panel the way the Navigator does, and repaint whenever the flow asks it to. */
-async function paint(): Promise<void> {
+let stopPainting: (() => void) | null = null;
+
+/**
+ * Paint the panel the way the Navigator does: inside an effect that first reads what the record
+ * declares it tracks, so state landing later repaints it with nobody asking by name.
+ */
+function paintFollowing(): void {
   const record = getPanel("site")!;
   const draw = () => {
     record.afterRender!({ deps: NO_DEPS, doc: null, rerender: draw }, host);
   };
-  registerRenderer("leftPanel", draw);
-  draw();
+  stopPainting?.();
+  const runner = effect(() => {
+    record.track?.(null);
+    draw();
+  });
+  stopPainting = () => runner.effect.stop();
+}
+
+async function paint(): Promise<void> {
+  paintFollowing();
   await flush(10);
 }
 
@@ -181,6 +195,7 @@ async function typeFilter(value: string): Promise<void> {
 }
 
 beforeEach(async () => {
+  stopPainting?.();
   resetStudioState();
   resetSitePanel();
   resetPanels();
@@ -668,11 +683,7 @@ describe("reading each dynamic page's collection", () => {
 
 describe("staying current", () => {
   test("an invalidation mid-read discards the read that was in flight", async () => {
-    const record = getPanel("site")!;
-    registerRenderer("leftPanel", () => {
-      record.afterRender!({ deps: NO_DEPS, doc: null, rerender: () => {} }, host);
-    });
-    record.afterRender!({ deps: NO_DEPS, doc: null, rerender: () => {} }, host);
+    paintFollowing();
     await getPlatform().writeFile("pages/late.json", '{"tagName":"main"}');
     invalidateSiteIndex();
     await flush(10);

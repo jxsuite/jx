@@ -41,7 +41,7 @@ import { showConfirmDialog, showPromptDialog } from "../ui/layers";
 import type { PromptDialogOptions } from "../ui/layers";
 import { openMenu } from "../surfaces/menu";
 import { getPlatform } from "../platform";
-import { projectState, renderOnly } from "../store";
+import { projectState } from "../store";
 import { invalidateUsages } from "../services/references";
 import { confirmFileDelete, renamePromptMessage } from "../files/file-ops";
 import { duplicateAsset } from "../files/media-upload";
@@ -280,7 +280,6 @@ export function setContentCollection(key: string): void {
   contentView.collection = key;
   collectionView(key);
   bump();
-  renderOnly("leftPanel");
 }
 
 export function setLibraryLayout(layout: LibraryLayout, key: string = shownCollectionKey()): void {
@@ -429,9 +428,8 @@ async function loadLibrary(): Promise<void> {
     contentView.loading = false;
     // A finished scan is new input: a preview that failed before it is worth asking again.
     invalidatePreviews();
+    // The Collections panel draws the counts this scan just produced; it tracks this revision.
     bump();
-    // The Collections panel draws the counts this scan just produced.
-    renderOnly("leftPanel");
   }
 }
 

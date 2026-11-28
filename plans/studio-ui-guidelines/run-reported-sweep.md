@@ -60,7 +60,7 @@ The refusals these sites let out are real, not theoretical. `pane.derive` refuse
 
 None of them is a prerequisite: this plan converts all three sites itself if it lands first. So the names below match theirs, and whichever plan lands second finds the call already converted, under the same name, and keeps the test already there rather than adding a second one.
 
-**Not this plan's**: the `git.*` row's return path through `ACTIONS` in `git-panel.ts` is a direct call, not a `registry.run`. `plan:studio-ui-guidelines/git-panel-action-list` owns it under §12.5, whose marker states it. `plan:studio-ui-guidelines/name-and-chord-gaps` edits `context-menu.ts`'s `buildRows` and leaves `activateRow` here by its own Decided line. `plan:studio-ui-guidelines/retire-renderer-registry` edits `canvas-render.ts` elsewhere.
+**Not this plan's**: the `git.*` row's return path through `ACTIONS` in `git-panel.ts` is a direct call, not a `registry.run`. `plan:studio-ui-guidelines/git-panel-action-list` owns it under §12.5, whose marker states it. `plan:studio-ui-guidelines/name-and-chord-gaps` edits `context-menu.ts`'s `buildRows` and leaves `activateRow` here by its own Decided line.
 
 ## Outcome
 

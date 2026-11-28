@@ -53,7 +53,15 @@ import {
   shell,
 } from "../shell";
 import { INSPECTOR_STRIP, INSPECTOR_TABS } from "../commands/defaults";
-import { bindPageHost, PAGE_TAB_EMPTY, pageTabTitle, renderPageTab } from "./head-panel";
+import {
+  bindPageHost,
+  PAGE_TAB_EMPTY,
+  pageTabTitle,
+  renderPageTab,
+  trackLayoutHead,
+} from "./head-panel";
+import { trackProjectMedia } from "../ui/media-picker";
+import { trackLivePreviews } from "../services/live-preview-revision";
 import { inspectorTabRegion } from "../ui/regions";
 import { bindStyleHost } from "./style-panel";
 import { mountInspectorDock } from "../surfaces/inspector-dock";
@@ -240,8 +248,8 @@ export function mount(ctx: RightPanelCtx) {
     effect(() => {
       const tab = activeTab.value;
       // Layout chrome is not IN the document, so nothing per-tab changes when the canvas reports a
-      // `layoutHit` — and the panel that answers it (the Content tab's Layout Element card) spent a
-      // Release cycle repainting only because the canvas host happened to call `renderOnly` too.
+      // `layoutHit` — and the panel that answers it (the Content tab's Layout Element card) repainted
+      // Only because the canvas host happened to ask the panel by name too.
       // Reading it here makes the dock's dependency on it real.
       void shell.layoutSelection;
       // No tab is a state the inspector renders (its no-document empty state), not one it skips.
@@ -259,6 +267,12 @@ export function mount(ctx: RightPanelCtx) {
         followSelection(tab);
       }
       void _detached.tab;
+      /* What the tabs draw from outside the document, each landing after the paint that asked: the
+         layout listing and head the Page tab previews, the project's media a field browses, and a
+         live preview result an expression card shows. */
+      trackLayoutHead();
+      trackProjectMedia();
+      trackLivePreviews();
       render();
     });
   });

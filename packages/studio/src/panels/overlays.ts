@@ -8,6 +8,7 @@
 import { effect, effectScope } from "../reactivity";
 import { activeTab } from "../workspace/workspace";
 import { updateActivePanelHeaders } from "../canvas/canvas-utils";
+import { trackCanvasGeometry } from "../canvas/canvas-geometry";
 import type { EffectScope } from "@vue/reactivity";
 
 interface OverlaysCtx {
@@ -53,6 +54,8 @@ export function mount(ctx: OverlaysCtx) {
       void tab.session.ui.activeRows;
       void tab.session.ui.repeaterRows;
       void tab.session.ui.switchCases;
+      // The bar is fixed to the viewport, so a pan or a zoom moves where it belongs.
+      trackCanvasGeometry();
       render();
     });
   });

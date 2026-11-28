@@ -10,7 +10,7 @@ import { expect, mock, test } from "bun:test";
 import { notifyModule } from "./notify-mock";
 import { nothing } from "lit-html";
 import { hasPlatform, getPlatform } from "../src/platform";
-import { renderOnly, setProjectState } from "../src/store";
+import { setProjectState } from "../src/store";
 import { shell } from "../src/shell";
 import type { PaneContextCtx } from "../src/panels/pane-context";
 import type { JxPath } from "../src/state";
@@ -245,7 +245,6 @@ test("the files tab renders through studio's left-panel wiring", async () => {
   installMockPlatform();
   setProjectState(null);
   shell.leftTab = "files";
-  renderOnly("leftPanel");
   await rafTurn();
   await flush();
   const leftPanel = document.querySelector("#left-panel")!;

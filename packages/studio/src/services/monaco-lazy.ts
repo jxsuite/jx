@@ -129,8 +129,7 @@ export function loadedMonaco(): Monaco | null {
  * reaches the mount, so a second synchronous `renderCanvas()` during the load sees `modeChanged ===
  * false` and a null `view.monacoEditor`, skips the fast path and mounts again. The second mount
  * then calls `createModel` with a URI the first already registered, which real Monaco throws on
- * ("ERR: Another model with the same URI"), and `store.ts`'s `render()`/`renderOnly()` coalesce
- * nothing.
+ * ("ERR: Another model with the same URI"), and nothing coalesces a second `renderCanvas()`.
  *
  * Returning false means creating NOTHING — no model, no editor, no `automaticLayout` observer. That
  * is strictly better than creating and disposing: there is no window in which a doomed editor is

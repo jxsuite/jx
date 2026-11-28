@@ -309,6 +309,24 @@ describe("media cache collection", () => {
     ]);
   });
 
+  test("a surface that tracked the listing runs again when the walk lands, and when it is dropped", async () => {
+    const { effect } = await import("../src/reactivity");
+    const { trackProjectMedia } = await import("../src/ui/media-picker");
+    installMockPlatform({ listDirectory: (dir: string) => Promise.resolve(defaultListing(dir)) });
+    const seen: (number | null)[] = [];
+    const runner = effect(() => {
+      trackProjectMedia();
+      seen.push(projectMediaFiles()?.length ?? null);
+    });
+    await flush();
+    invalidateMediaCache();
+    await flush();
+    runner.effect.stop();
+    expect(seen[0]).toBeNull();
+    expect(seen).toContain(3);
+    expect(seen.filter((n) => n === null).length).toBeGreaterThan(1);
+  });
+
   test("a walk that started before an invalidation cannot land after it", async () => {
     let release: (entries: DirEntry[]) => void = () => {};
     let held = true;

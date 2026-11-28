@@ -2,7 +2,7 @@
 /**
  * Idle.ts — "settled" is a predicate, and it can fail.
  *
- * One question — _has Studio finished reacting?_ — asked of the five subsystems that can still be
+ * One question — _has Studio finished reacting?_ — asked of the subsystems that can still be
  * mid-flight, over two consecutive animation frames (spec studio.md §13.5, and "Determinism" in
  * `scripts/screenshots/README.md`).
  *
@@ -15,7 +15,12 @@
  * Nothing here polls a subsystem it does not own. Each source is a function the owning module
  * already had to write for its own reasons.
  *
- * There WAS a seventh, `panel-scheduler.pendingSchedulers()`, and it went with the scheduler. It
+ * There was a `store.rendersInFlight()` source too, and it went with the renderer registry: every
+ * surface paints synchronously inside its own effect (studio-ui-guidelines.md §9.3), and none is an
+ * `async` function, so there is no renderer left to be mid-paint. The async part of the canvas is
+ * the `canvas` source below.
+ *
+ * There WAS another, `panel-scheduler.pendingSchedulers()`, and it went with the scheduler. It
  * reported a panel with an animation frame queued or a render withheld while a field had focus —
  * both facts about a lit dock repainting itself. The Navigator and the Inspector are documents now
  * (`surfaces/navigator-dock.json`, `surfaces/inspector-dock.json`): a projection is written
@@ -23,22 +28,21 @@
  * to be outstanding and no withheld render to wait for. The panel bodies that ARE still lit are
  * painted synchronously from the same call.
  *
- * 1. `store.rendersInFlight()` — renderers mid-paint.
- * 2. `iframe-host.canvasIdleBlockers()` — per host: unacked generations and patches, plus the frame's
+ * 1. `iframe-host.canvasIdleBlockers()` — per host: unacked generations and patches, plus the frame's
  *    own cross-realm report of fonts, running animations and pending image retries.
- * 3. `platform.platformInFlight()` — unsettled PAL calls, counted at the one seam every adapter and
+ * 2. `platform.platformInFlight()` — unsettled PAL calls, counted at the one seam every adapter and
  *    all thirty-odd `git*`/fs/fetch methods pass through.
- * 4. `layers.overlayIdleBlockers()` — overlays still in transition. Only the SETTLING window counts: a
+ * 3. `layers.overlayIdleBlockers()` — overlays still in transition. Only the SETTLING window counts: a
  *    resting toast is not a blocker, which is what lets `toastsAreHeld()` hold one open for a
  *    capture without `probeIdle()` waiting forever alongside it (§13.5's toast exception).
- * 5. `activity-panel.activityIdleBlockers()` — operations still RUNNING in the Activity tab. Not a
+ * 4. `activity-panel.activityIdleBlockers()` — operations still RUNNING in the Activity tab. Not a
  *    duplicate of `platform`: an activity spans a whole operation (an install, a deploy, a clone)
  *    across many PAL calls, so the gaps between them look quiet at the seam while the operation is
  *    plainly mid-flight. A finished entry never blocks — the list stays on screen forever.
- * 6. `grid-idle.gridIdleBlockers()` — tables still building, or built but not yet showing the
+ * 5. `grid-idle.gridIdleBlockers()` — tables still building, or built but not yet showing the
  *    selection range `selectableRange: 1` gives them. Nothing else covered Tabulator: a grid
  *    command resolves when the panel mounts, which is several frames before the table is drawn.
- * 7. `preview-realm/client.previewRealmIdleBlockers()` — previews asked of the preview realm and not
+ * 6. `preview-realm/client.previewRealmIdleBlockers()` — previews asked of the preview realm and not
  *    answered yet (`project-state.md` §11.2). A preview's read is a PAL call, but its render is a
  *    round trip to another frame that no PAL call spans.
  *
@@ -46,7 +50,6 @@
  * tracker of §16.4 (this is a read-only projection of the same in-flight set that dock renders).
  */
 
-import { rendersInFlight } from "../store";
 import { activityIdleBlockers } from "../panels/activity-panel";
 import { canvasIdleBlockers } from "../canvas/iframe-host";
 import { platformInFlight } from "../platform";
@@ -56,7 +59,7 @@ import { previewRealmIdleBlockers } from "../preview-realm/client";
 
 /** One subsystem that can be outstanding, and its account of why. */
 export interface IdleSource {
-  /** Stable name — `render`, `canvas`, `platform`, `overlay`. */
+  /** Stable name — `canvas`, `platform`, `overlay`. */
   readonly name: string;
   /** Empty when quiet; otherwise one human-readable line per outstanding item. */
   blockers: () => readonly string[];
@@ -84,7 +87,7 @@ export class NotIdleError extends Error {
 }
 
 /**
- * The seven live sources.
+ * The six live sources.
  *
  * Built per call rather than held in a module constant so a test can substitute one without
  * unpicking the others, and so a second window's hosts are never read through the first window's
@@ -92,13 +95,6 @@ export class NotIdleError extends Error {
  */
 export function defaultIdleSources(): IdleSource[] {
   return [
-    {
-      blockers: () => {
-        const count = rendersInFlight();
-        return count > 0 ? [`render: ${count} renderer(s) mid-paint`] : [];
-      },
-      name: "render",
-    },
     { blockers: canvasIdleBlockers, name: "canvas" },
     {
       blockers: () => {
