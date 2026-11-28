@@ -90,7 +90,7 @@ Paths under `packages/studio/src/` unless stated. Code comments cite qualified s
 - `layers.ts` exports `focusToastStack()` and `inToastLayer()`. `overlayIdleBlockers()`, `toastsAreHeld()` and `TOAST_ENTER_MS` keep their meaning.
 - A key pressed inside the toast layer reaches only `global`-scoped records.
 - `#layer-toast` is not a live region. A new toast surface must not add one, because `notify()` is the one voice.
-- Under the recommendation, F8 is the registry's `view.focusNotifications`, so `plan:studio/preferences-keyboard-rebinding` and `plan:studio/keyboard-shortcut-tables` see it as an ordinary record, and `plan:studio/canvas-block-keyboard-access` must not bind F8.
+- Under the recommendation, F8 is the registry's `view.focusNotifications`, so the Keyboard sheet (studio.md §15) and `plan:studio/keyboard-shortcut-tables` see it as an ordinary record, and `plan:studio/canvas-block-keyboard-access` must not bind F8.
 - `plan:studio/grid-save-activity` is independent. It changes the Activity quiescence source, and this plan changes only the overlay one.
 
 ## Tests

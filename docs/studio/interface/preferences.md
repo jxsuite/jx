@@ -10,6 +10,7 @@ code:
   - packages/studio/src/panels/settings-menu.ts
   - packages/studio/src/settings/preferences-accounts.ts
   - packages/studio/src/settings/preferences-keymap.ts
+  - packages/studio/src/services/settings/kernel.ts
   - packages/studio/src/ui/ai-credentials-form.ts
   - packages/studio/src/settings/developer-panels.ts
 ---
@@ -75,13 +76,13 @@ Studio refuses three bindings, tells you which one you hit, and leaves the short
 
 - **That is not a shortcut.** Modifiers on their own are not a chord: hold a key as well.
 - **It would fire while you type.** A plain letter, digit or punctuation key needs :kbd[⌘], :kbd[Ctrl] or :kbd[Alt] with it, because Studio listens for shortcuts across the whole window. Keys that type nothing may be bound bare: :kbd[Escape], :kbd[Enter], :kbd[Tab], :kbd[Backspace], :kbd[Delete], the arrows, :kbd[Home], :kbd[End], the page keys, and :kbd[F1]–:kbd[F24].
-- **Something already has it.** The refusal names the holder (_⌘D is already Duplicate._) and offers **Show Duplicate**, which filters the sheet to that row so you can move it out of the way first. Only the same group conflicts: the same keys can mean one thing in the canvas and another in the data grid, and each group is checked on its own.
+- **Something already has it.** The refusal names the holder (_⌘D is already Duplicate._) and offers **Show Duplicate**, which filters the sheet to that row so you can move it out of the way first. A shortcut in **Anywhere** is live whichever group has focus, so it conflicts with every group, and the refusal says where the holder is live (_⌘S is already Save, which is live everywhere._). The other groups never have focus at once, so the same keys can mean one thing on the canvas and another in the data grid. **Palette** shortcuts only conflict with each other, because nothing else runs while the palette is open.
 
 A row you have changed is marked **changed** beside its name and grows a **Reset**, which gives the command the shortcut Studio ships with. Choosing that shipped shortcut yourself is the same as resetting: Studio records that you never changed it, so if the default moves in a later release your keyboard moves with it.
 
 A command that ships with two shortcuts has a row each; changing either leaves it with just the one you chose, and **Reset** brings both back.
 
-Your changes take effect immediately, are kept on this machine, and survive a reload. They are yours rather than the project's. Nothing is written into your repository, so a teammate opening the same project keeps their own keyboard.
+Your changes take effect immediately in every Studio window you have open, are kept on this machine, and survive a reload. They are yours rather than the project's. Nothing is written into your repository, so a teammate opening the same project keeps their own keyboard.
 
 ## Related
 
