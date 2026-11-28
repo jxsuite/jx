@@ -498,6 +498,10 @@ export interface StudioPlatform {
      reads an answer, and the desktop RPC carries none. */
   addPackage: (name: string) => Promise<void>;
   removePackage: (name: string) => Promise<void>;
+  /**
+   * The dependencies and devDependencies `package.json` declares, installed or not (imports.md
+   * §4.2).
+   */
   listPackages: () => Promise<PackageInfo[]>;
   /**
    * Install the project's dependencies (npm's installer, writing `package-lock.json`). Optional:
@@ -554,11 +558,11 @@ export interface StudioPlatform {
    * advertised a shipped list would offer rows the host would refuse.
    *
    * Each entry additionally carries one fact only a backend holds: whether the project has it
-   * installed (`installed`), because `listPackages` does not mean one thing across backends. No
-   * host answers for an extension the project lacks (specs/extensions.md §3), so a row that is not
-   * installed is always install-then-enable. `enabled` is deliberately absent: it is
-   * `projectConfig.extensions.includes(name)`, which Studio already owns and rewrites through the
-   * `updateSiteConfig` chokepoint.
+   * installed (`installed`), because `listPackages` lists declarations, not what resolves
+   * (imports.md §4.2). No host answers for an extension the project lacks (specs/extensions.md §3),
+   * so a row that is not installed is always install-then-enable. `enabled` is deliberately absent:
+   * it is `projectConfig.extensions.includes(name)`, which Studio already owns and rewrites through
+   * the `updateSiteConfig` chokepoint.
    *
    * Optional: platforms without it offer no catalogue, and adding an extension stays a typed
    * package name.

@@ -375,10 +375,9 @@ export interface ExtensionCatalogEntry {
   /**
    * The PROJECT resolves it.
    *
-   * Answered here rather than derived from `listPackages`, because that member does not mean one
-   * thing across backends: the dev server drops a declared dependency it cannot resolve, while the
-   * desktop reads the manifest and keeps it. A host with no module resolution at all degrades this
-   * to "declared in package.json" and says so in its own documentation.
+   * Answered here rather than derived from `listPackages`, because that member lists what
+   * `package.json` declares, installed or not (imports.md §4.2). A host with no module resolution
+   * at all degrades this to "declared in package.json" and says so in its own documentation.
    */
   installed?: boolean;
   /** The shipped catalogue, or a package discovered in this project's own dependencies. */

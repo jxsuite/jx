@@ -55,18 +55,19 @@ export function enabledSpecifiers(): string[] {
  * that one for real; for an offer it comes from the catalogue, which is the only source that can
  * describe a package the project has not installed yet.
  *
- * @param {PackageInfo[] | null} packages - The project's dependencies, when they have been read
+ * @param {PackageInfo[] | null} packages - The project's declared dependencies, when they have been
+ *   read
  * @returns {ExtensionRow[]}
  */
 export function buildRows(packages: PackageInfo[] | null = null): ExtensionRow[] {
   const enabled = new Set(enabledSpecifiers());
-  const installed = new Set((packages ?? []).map((p) => p.name));
+  const declared = new Set((packages ?? []).map((p) => p.name));
   const resolved = new Map(getExtensions().map((e) => [e.name, e]));
   const rows: ExtensionRow[] = [];
 
   for (const entry of getExtensionCatalog()) {
     const specifier = entry.specifier ?? entry.name;
-    const here = entry.installed ?? installed.has(entry.name);
+    const here = entry.installed ?? declared.has(entry.name);
     const info = resolved.get(entry.name);
     const row: ExtensionRow = {
       broken: enabled.has(specifier) && !here,
@@ -97,9 +98,9 @@ export function buildRows(packages: PackageInfo[] | null = null): ExtensionRow[]
     }
     const info = resolved.get(specifier);
     const row: ExtensionRow = {
-      broken: !installed.has(specifier) && info === undefined,
+      broken: info === undefined,
       enabled: true,
-      installed: installed.has(specifier),
+      installed: declared.has(specifier),
       name: specifier,
       origin: "configured",
       sections: info ? info.contributions.map((c) => c.project.key) : [],

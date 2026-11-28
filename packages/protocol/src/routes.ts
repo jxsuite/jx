@@ -374,7 +374,11 @@ export const STUDIO_ROUTES = {
   ),
 
   // ─── Packages ─────────────────────────────────────────────────────────────
-  packages: route("GET", "/__studio/packages", "List dependencies (PackageInfo[])"),
+  packages: route(
+    "GET",
+    "/__studio/packages",
+    "List declared dependencies, installed or not (PackageInfo[])",
+  ),
   packagesAdd: route(
     "POST",
     "/__studio/packages/add",

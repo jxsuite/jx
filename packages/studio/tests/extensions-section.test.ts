@@ -227,6 +227,15 @@ describe("what the section shows", () => {
     expect(switchIn(row).disabled).toBe(false);
   });
 
+  test("a configured extension package.json declares but the backend did not resolve still renders as broken", async () => {
+    await mount({ extensions: ["@acme/mystery"] }, [], {}, [
+      { name: "@acme/mystery", version: "^1.0.0" },
+    ]);
+    const row = rowFor("@acme/mystery");
+    expect(row?.dataset.broken).toBe("");
+    expect(part(row, "note-warn")?.textContent).toContain("the next build will fail");
+  });
+
   test("enabled but not installed renders as broken and says why", async () => {
     await mount({ extensions: ["@jxsuite/parser"] });
     const row = rowFor("@jxsuite/parser");
@@ -417,6 +426,7 @@ describe("an enabled extension is described by what the backend resolved", () =>
     ]);
     await redraw();
     const row = rowFor("@acme/mystery");
+    expect(row?.dataset.broken).toBeUndefined();
     expect(part(row, "row-title")?.textContent).toContain("Guestbook");
     expect(part(row, "section")?.textContent).toBe("guestbook");
     expect(part(row, "desc")?.textContent).toContain("guestbook");
