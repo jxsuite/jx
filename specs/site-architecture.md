@@ -1235,7 +1235,7 @@ The compiler serializes the `textContent` object to a JSON string within the `<s
 
 ### 8.6 Studio SEO Panel
 
-> **Status: Partial.** The `Search appearance` modal ships the merged-`$head` previews with provenance, the counters, the warnings and the grouped live fields (`packages/studio/src/panels/seo-modal.ts`, `packages/studio/src/panels/head-panel.ts`). The Schema.org editor does not exist anywhere in `packages/studio`, and `document.openSeo` deliberately declares no `aiTool` (`studio-ui-guidelines.md` §12.4), where this section says it has one.
+> **Status: Implemented.** The `Search appearance` modal ships the merged-`$head` previews with provenance, the counters, the warnings, the grouped live fields and the structured-data form (`packages/studio/src/panels/seo-modal.ts`, `packages/studio/src/panels/head-panel.ts`, `packages/studio/src/panels/structured-data.ts`).
 >
 > The previews live in a **modal**, `Search appearance`, rather than an inspector tab: they describe the document rather than a selection, and a rendered SERP row is a picture you study at width, not a field you fill in beside four others. They began as a disclosure inside the Document Header card, which Edit no longer draws (`studio.md` §4.2), and outgrew it: a card's job is the handful of values you type while writing, and those are the Inspector's Page tab now.
 
@@ -1243,17 +1243,21 @@ The compiler serializes the `textContent` object to a JSON string within the `<s
 
 **There is no score.** Counters and named warnings only. A number out of 100 invites optimising the number, and the number is not the thing.
 
-**One door and a command.** The surface is opened by `document.openSeo` — a document-level command in the palette, with an `aiTool` projection — and projected onto one button in the Inspector's Page tab, beside its `Page` heading, whether the tab is drawing a page's settings or a collection entry's (`studio.md` §6). The tab does not own it, so the palette reaches it by name. (A second button stood at the foot of the Document Header card until Edit stopped drawing that card, `studio.md` §4.2.)
+**One door and a command.** The surface is opened by `document.openSeo` — a document-level command in the palette, with no `aiTool` projection, because a verb whose whole effect is opening a surface for a person is not a tool (`studio-ui-guidelines.md` §12.4) — and projected onto one button in the Inspector's Page tab, beside its `Page` heading, whether the tab is drawing a page's settings or a collection entry's (`studio.md` §6). The tab does not own it, so the palette reaches it by name. (A second button stood at the foot of the Document Header card until Edit stopped drawing that card, `studio.md` §4.2.)
 
 For any page or content entry it shows:
 
 - **Title preview:** Shows how the title will appear in Google search results (truncated to ~60 chars)
-- **Description preview:** Shows the meta description (truncated to ~155 chars)
+- **Description preview:** Shows the meta description (truncated to ~160 chars)
 - **OG preview:** Renders a social media card preview (Facebook/Twitter)
-- **Schema.org editor:** Form-based JSON-LD editor for structured data
-- **Warnings:** Missing title, missing description, description too long, missing OG image
+- **Structured data:** a form over one Schema.org JSON-LD block (below)
+- **Warnings:** missing title, description, Open Graph title, description or image; a counted field over its budget; no site URL; a `<title>` in `$head`; and structured data that is not valid JSON or lacks a property its type requires
 
-The editable fields sit **below** the previews and the warnings, grouped by the preview each group feeds — `Search result` (description, viewport, icon) and `Social card` (the Open Graph four). Ungrouped they collide: Open Graph carries its own `Title`, `Description` and `Image`, so one flat column gave `Description` two meanings. Every field commits live, and the previews redraw with it.
+The editable fields sit **below** the previews and the warnings, grouped by the preview each group feeds — `Search result` (description, viewport, icon) and `Social card` (the Open Graph four), then `Structured data`, which feeds no preview. Ungrouped they collide: Open Graph carries its own `Title`, `Description` and `Image`, so one flat column gave `Description` two meanings. Every field commits live, and the previews redraw with it.
+
+**Structured data is a form over one block.** The `Structured data` group edits one entry of the page's own `$head`, written as `{ "tagName": "script", "attributes": { "type": "application/ld+json" }, "textContent": { "@context": "https://schema.org", "@type": … } }`, which §8.5 serializes. A type picker offers Article, BlogPosting, NewsArticle, Event, LocalBusiness, Organization, Person and Product, each drawing its common properties as fields; a nested property (`author`, `offers`, `location`, `address`) creates its object with the Schema.org type it needs. Every field takes a template string, resolved as §8.5 says. Changing the type keeps every property; `None` removes the block. The warnings judge this block: text that is not valid JSON, and a property the type's table marks required, where required means what the search engine the table cites requires, since Schema.org requires nothing.
+
+**What the form cannot model it keeps and names.** It edits the first block whose `@type` it offers. A property with no field is kept as written and listed; every other JSON-LD block on the page, and every block the page inherits from the site or its layout, is listed read-only with its donor, the provenance rule the previews follow. The Page panel's custom tags remain where a block is removed.
 
 ### 8.7 Bare Specifiers in `$head` and `$elements`
 
