@@ -793,7 +793,7 @@
                         {
                           "operator": "call",
                           "target": {
-                            "$ref": "#/state/toggleSection"
+                            "$ref": "#/state/setSection"
                           },
                           "value": [
                             {

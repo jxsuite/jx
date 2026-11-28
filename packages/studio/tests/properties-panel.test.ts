@@ -34,6 +34,7 @@ import {
   bindContentHost,
   invalidatePageRouteCache,
   renderPropertiesPanel,
+  setInspectorSection,
 } from "../src/panels/properties-panel";
 import { componentRegistry } from "../src/files/components";
 import { resetSlotModeMemory } from "../src/ui/dynamic-slot";
@@ -438,6 +439,25 @@ describe("layout selection panel", () => {
     expect(c.textContent).toContain("header");
     expect(c.textContent).toContain("site-header");
     expect(c.textContent).toContain("layouts/base.json");
+  });
+
+  test("the Layout Element card's disclosure is an Inspector section like the rest", async () => {
+    const tab = openDoc({ children: [], tagName: "div" });
+    shell.layoutSelection = headerHit;
+    const c = await renderPanel();
+    const details = section(c, "__layout")!.querySelector("details")!;
+    expect(details.open).toBe(true);
+
+    details.open = false;
+    details.dispatchEvent(new Event("toggle"));
+    await flush();
+    expect(tab.session.ui.inspectorSections.__layout).toBe(false);
+    await renderPanel();
+    expect(section(c, "__layout")!.open).toBe(false);
+
+    setInspectorSection("__layout", true);
+    await renderPanel();
+    expect(section(c, "__layout")!.open).toBe(true);
   });
 
   test("a layout selection wins over the document selection (a layout node is not in this doc)", async () => {

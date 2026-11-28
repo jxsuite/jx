@@ -280,7 +280,7 @@ export interface StylePanelActions {
   /** The empty state's one button. */
   runEmptyAction: () => void;
   setFilter: (value: string) => void;
-  toggleSection: (key: string, open: boolean) => void;
+  setSection: (key: string, open: boolean) => void;
   clearSection: (key: string) => void;
   /** The reader is typing: commit after a pause, so the canvas follows without a write per key. */
   editText: (key: string, value: string) => void;

@@ -1889,7 +1889,7 @@ describe("the surface's own seam", () => {
     openComponent: () => {},
     runEmptyAction: () => {},
     setFilter: () => {},
-    toggleSection: () => {},
+    setSection: () => {},
     toggleShorthand: () => {},
   };
   const VIEW = {

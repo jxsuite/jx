@@ -70,7 +70,7 @@ studio-ui-guidelines.md §5.2 → Implemented. §5.2 states what the kit draws a
 - The Data panel's category headers draw the kit's summary unaltered: full label, `--jx-fg`, at 11px through the `--jx-text-md` re-declaration on `[part="category"]`, with the kit's hairline between visible categories.
 - The entry's one-line summary is `[part="entry-summary"]`, and the test helpers `summaryText`/`summaryTone` read it.
 - `studio-ui-guidelines.md` §5.2 names `--jx-text-md` as the item's size and the Signals and document-header overrides as the pattern. `plan:studio-ui-guidelines/chrome-type-scale` may cite them from §2.2, and its "Signals category header computes 11px" check holds.
-- `plan:studio-ui-guidelines/section-open-state` finds §5.1's example unchanged apart from the dropped `size` and the corrected citation.
+- §5.1's example has already lost its `open` line; this plan drops `size` and corrects the citation.
 
 ## Tests
 

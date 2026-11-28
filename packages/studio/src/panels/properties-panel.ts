@@ -527,8 +527,10 @@ export function invalidatePageRouteCache() {
  * `inspector.toggleSection` step passed ("Element", not `__element`) and silently do nothing.
  *
  * `__media` left with the breakpoint definitions, which are Project Settings › Contexts now
- * (§17.1). `__observed`, `__cssprops` and `__cssparts` are drawn by the Logic tab; the key space is
- * the INSPECTOR's, not one tab's, so `inspector.setSection` keeps addressing all of them.
+ * (§17.1). `__repeater`, `__condition`, `__events`, `__observed`, `__cssprops` and `__cssparts` are
+ * drawn by the Logic tab and `__layout` by the Layout Element card; the key space is the
+ * INSPECTOR's, not one tab's, so `inspector.setSection` keeps addressing all of them before any has
+ * been touched.
  */
 export const INSPECTOR_SECTION_KEYS = [
   "__element",
@@ -537,6 +539,10 @@ export const INSPECTOR_SECTION_KEYS = [
   "__custom",
   "__cssprops",
   "__cssparts",
+  "__layout",
+  "__repeater",
+  "__condition",
+  "__events",
 ] as const;
 
 export type InspectorSectionKey = (typeof INSPECTOR_SECTION_KEYS)[number];
@@ -1296,6 +1302,7 @@ function layoutView(selection: LayoutHit): ContentPanelView {
     layoutNote:
       `This element comes from ${displayPath}, which wraps every page that uses it. ` +
       "Open the layout to edit it.",
+    layoutOpen: isInspectorSectionOpen("__layout", true),
     layoutTag: selection.tagName || "element",
     view: "layout",
   };
@@ -2281,7 +2288,7 @@ export function inspectorCommands(): AnyCommand[] {
         open: booleanProperty("True to expand the section, false to collapse it."),
         section: stringProperty(
           "The section key — one of the fixed rows (__element, __observed, __usages, " +
-            "__custom, __cssprops, __cssparts) or an attribute schema's own $section.",
+            "__custom, __cssprops, __cssparts, __layout, __repeater, __condition, __events) or an attribute schema's own $section.",
         ),
       }),
       category: "View",
