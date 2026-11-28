@@ -13,6 +13,7 @@ code:
   - extensions/parser/src/Content.class.json
   - extensions/parser/src/Markdown.class.json
   - extensions/connector/src/TableQuery.class.json
+  - packages/compiler/src/site/prototype-resolver.ts
 ---
 
 # Capability methods
@@ -124,7 +125,7 @@ Because the types, enums, and defaults are right there in the descriptor, Studio
 }
 ```
 
-A page authored with `{ "$prototype": "TableQuery", "table": "posts", "timing": "client" }` compiles into a plain reactive fetch of `/_jx/data/posts?…`. Dynamic-data queries work in compiled sites with **no extension code shipped to the browser**. `lower` may appear on a class with any admission block (or none). If `lower` throws, the build fails and names the entry. A page and a component are lowered alike.
+A page authored with `{ "$prototype": "TableQuery", "table": "posts", "timing": "client" }` compiles into a plain reactive fetch of `/_jx/data/posts?…`. Dynamic-data queries work in compiled sites with **no extension code shipped to the browser**. `lower` may appear on a class with any admission block (or none). Only a class an enabled extension's manifest lists is lowered, and only for an entry that resolves to it. An entry whose own `$src` or `imports` entry names a different class file keeps that class even when its `$prototype` matches a lowering class. If `lower` throws, the build fails and names the entry. A page and a component are lowered alike.
 
 ## `assets`
 
