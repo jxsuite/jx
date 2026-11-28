@@ -35,6 +35,7 @@ import { isString } from "@jxsuite/schema/guards";
 import { validateComponentSlots } from "../services/component-slots";
 import { reportModuleAdvice } from "../services/module-report";
 import { reportPopoverProblems } from "../services/popover-report";
+import { reportExpressionProblems } from "../services/expression-report";
 import { getPlatform } from "../platform";
 import { getGridController } from "../grid/grid-controller";
 import { activeTab, openTab } from "../workspace/workspace";
@@ -294,6 +295,8 @@ function reportSaved(tab: Tab) {
      lint would be the alternative and is the wrong shape — there is no render-lint pipeline, and a
      record re-filed every frame is exactly the noise `NotifyOptions.key` exists to prevent. */
   reportPopoverProblems(doc, tab.documentPath ?? undefined);
+  // A chosen tag is read once, so a write to what it reads is worth a Problem (`spec.md` §19.6).
+  reportExpressionProblems(doc, tab.documentPath ?? undefined);
   // And what there is to say about its modules, which is advice rather than a defect (spec.md §23.2).
   reportModuleAdvice(doc, tab.documentPath ?? undefined);
 }
