@@ -16,6 +16,16 @@
 
 /// <reference lib="dom" />
 
+import type { RepoOptions } from "../surfaces/github-publish";
+
+/** What the launcher is asked to create is the dialog's own answer. */
+export type { RepoOptions as GithubRepositoryRequest } from "../surfaces/github-publish";
+
+/** The launcher's answer: the new repository's URLs, or a refusal that is a value, not a throw. */
+export type GithubRepositoryResult =
+  | { ok: true; cloneUrl: string; htmlUrl: string }
+  | { ok: false; reason: "signed-out" | "unreachable" | "refused"; detail: string };
+
 const STORAGE_KEY = "jx_github_token";
 
 /**
@@ -33,7 +43,9 @@ export const GITHUB_OAUTH_CLIENT_ID = "Ov23liYVlMFpgjOEPXJH";
  * redirect needs a loopback server, which a page in a browser does not have.
  */
 export interface NativeGithubAuth {
-  signIn: (force?: boolean) => Promise<{ token: string }>;
+  /** Create a repository from the launcher, which holds the token. */
+  createRepository: (opts: RepoOptions) => Promise<GithubRepositoryResult>;
+  signIn: (force?: boolean) => Promise<{ stored: boolean }>;
   signOut: () => Promise<{ ok: boolean }>;
   status: () => Promise<{ stored: boolean }>;
 }
@@ -54,38 +66,27 @@ function carriesNativeAuth(platform: unknown): platform is { githubAuth: NativeG
   );
 }
 
-export function nativeAuth(): NativeGithubAuth | null {
+export function nativeGithubAuth(): NativeGithubAuth | null {
   // `globalThis` as a plain object: its declared type knows nothing of the launcher's slot.
   const host: object = globalThis;
   const platform = "__jxPlatform" in host ? host.__jxPlatform : undefined;
   return carriesNativeAuth(platform) ? platform.githubAuth : null;
 }
 
-/**
- * The token the desktop store handed us this session.
- *
- * On the desktop the token at rest is a `0600` file in the user's config directory, **not**
- * `localStorage` — so it is not readable by script in the webview between sessions, and it does not
- * survive in a place a stray extension or a copied profile can reach. Holding it in a module
- * variable is what keeps {@link getGithubToken} synchronous for its callers.
- */
-let nativeToken: string | null = null;
-
 /** Whether the desktop store holds a token, as of the last time it was asked. */
 let nativeStored = false;
 
-/** Record the token a native sign-in just returned — {@link authenticateGithub}'s own setter. */
-export function setNativeToken(token: string | null): void {
-  nativeToken = token;
+/** Record that the launcher holds a token: {@link authenticateGithub}'s own setter. */
+export function markGithubTokenStored(): void {
+  nativeStored = true;
 }
 
 /**
  * Record that the desktop's credential store does (or does not) hold a token.
  *
- * The launcher calls this once at startup. It carries a **boolean, not the token**: the accounts
- * pane only needs to know whether one exists, and handing the webview a credential it has not been
- * asked to use is the exposure the 0600 store exists to remove. When a sign-in does happen the
- * token arrives through {@link setNativeToken} and lives in memory for that session.
+ * The launcher calls this once at startup. It carries a **boolean, not the token**: on the desktop
+ * the token never reaches this module, and the accounts pane only needs to know whether one
+ * exists.
  *
  * @param {boolean} stored
  */
@@ -104,25 +105,25 @@ export function hydrateGithubToken(stored: boolean): void {
  * @returns {boolean}
  */
 export function githubTokenStored(): boolean {
-  return nativeToken !== null || nativeStored || localStorage.getItem(STORAGE_KEY) !== null;
+  return nativeStored || getGithubToken() !== null;
 }
 
 /** Where the credential this build would use actually lives, for text that says so. */
 export function githubTokenLocation(): "desktop" | "browser" {
-  return nativeAuth() ? "desktop" : "browser";
+  return nativeGithubAuth() ? "desktop" : "browser";
 }
 
+/** The browser's device-flow token, or `null` whenever a launcher is present (it holds its own). */
 export function getGithubToken(): string | null {
-  return nativeToken ?? localStorage.getItem(STORAGE_KEY);
+  return nativeGithubAuth() ? null : localStorage.getItem(STORAGE_KEY);
 }
 
 export function clearGithubToken(): void {
-  nativeToken = null;
   nativeStored = false;
   localStorage.removeItem(STORAGE_KEY);
   // Fire-and-forget: the accounts pane's revoke is synchronous, and a store that failed to forget
   // The token is not something the user can act on from there.
-  void nativeAuth()
+  void nativeGithubAuth()
     ?.signOut()
     .catch(() => {});
 }
