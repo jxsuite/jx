@@ -435,8 +435,6 @@ Studio's chrome is Jx documents (`studio-ui-guidelines.md` §9.3), and `packages
 
 ### 5.1 Activity Bar
 
-> **Status: Partial.** The level-grouped rail, the `railLabel` rule, the rail-less panels and the ⚙ Settings menu's rows ship (`packages/studio/src/panels/navigator-panels.ts`, `panels/panel-registry.ts`'s `railGroups`, `panels/settings-menu.ts`, `surfaces/rail.ts`), and so does the table below: Site above the divider, Insert, Outline and Data below it, with Files and Packages registered `rail: "developer"` and put back by **Show developer panels** (`settings/developer-panels.ts`, Preferences › Appearance). The rail is drawn in the Design workspace alone (§22.3) and has no foot: the Library button is gone and the ⚙ Settings menu is in the Command Bar (§22.2, `surfaces/commandbar.json`). Search does not ship: its record is registered with `when: NOT_YET_BUILT` and a placeholder render, so there is no Search surface to reach.
-
 Vertical tab strip for switching panel views, drawn from the panel registry in two labelled groups. **The rail belongs to the Design workspace** (§22.3): Content, Media, Styles and Publish each name their Navigator panel, or none, in their frame, so a rail there would offer panels the workspace does not use. A panel's `level` decides its group, so the rail says what a panel writes to before you open it: **Project** panels change the project, **Document** panels change the open document.
 
 | Group    | Tab     | Id       | Panel                                                                    |
@@ -452,7 +450,7 @@ A record's `title` is the button's accessible name, its tooltip and the panel he
 
 **Developer panels are off the rail by default.** Files (`files`) and Packages (`packages`) are registered `rail: false` unless the Preferences switch **Show developer panels** (default off, §15) is on, which puts Files back in the Project group and Packages in the Document group. A site author works in pages, templates, components and media, and the Site panel lists those by what they are rather than by where they are stored; an author who wants the tree turns it on once. With the switch off both stay reachable by `view.setActivity` and from the palette, so the switch hides a button and not a capability.
 
-Two more panels are registered `rail: false` whatever the switch says — **Search** (`search`, project level) and **Languages** (`i18n`, project level, §20.4). They have records, regions and `panel.focus.<id>` commands like any other panel; what they give up is a rail button, because the group is a glance and a glance does not scale.
+Two more panels are registered `rail: false` whatever the switch says: **Search** (`search`, project level, §5.8) and **Languages** (`i18n`, project level, §20.4). They have records, regions and `panel.focus.<id>` commands like any other panel; what they give up is a rail button, because the group is a glance and a glance does not scale. Search is reached from the palette's **Show Search** and `view.setActivity`, and nothing else in Studio finds a word across the project.
 
 **Insert leads the Document group.** It is where an author picks an element or a component and drags it onto the canvas, the way a block editor's inserter works, and it stays open while they keep working: a drop selects what was placed and leaves the Navigator on Insert, so the next card is one drag away. It was rail-less for a release, on the reasoning that a palette belongs at the caret, and that left the one surface an author browses for "what can I put here?" behind a command name, which is a surface only someone who already knew it existed could open. The slash menu and the canvas **+** stay the inserts at the caret; Insert is the one an author looks through. Two former Navigator panels are not panels of this dock at all: **Page** is the Inspector's first tab (§6), and **Source Control** is hosted by the Publish workspace (§5.5, §22.8). `RENAMED_PANEL_IDS` maps a stored `page` to `site`, so a remembered Page panel reopens the Navigator on the Site panel rather than on nothing.
 
@@ -664,6 +662,30 @@ Expanding a row opens the entry's editor — name, type, prototype fields, expre
 **Insertion has one meaning everywhere.** A click on an Insert panel component card imports the component as its drag does; the slash menu and the canvas **+** gain a **Components** group that inserts `buildComponentInstance` and calls `enableElement`. A component that can be dropped but not clicked in, or that inserts from one menu without being imported, is a page that does not resolve the element it shows. The import is part of the insert's own transaction, so one undo takes back the instance and its `$elements` entry together; two steps would leave, after the first, a document using a component it no longer imports. A component, an image or any other block dropped over a paragraph, a heading or text inside one lands above or below that paragraph, never inside it: only text-level content (`strong`, `em`, `a`, `code`, …) is placed within a sentence, since a block nested in a `<p>` is saved glued to its text (an inline directive in Markdown).
 
 The body is a surface document (`src/surfaces/site-panel.json`) over its adapter, like every Navigator panel body (`studio-ui-guidelines.md` §9.3).
+
+### 5.8 Search Panel
+
+Search finds text across the project's documents. The palette matches file names, and with `@` the open document's elements; nothing else looks inside every page. It is a project-level panel with no rail button (§5.1), reached from the palette and `view.setActivity`.
+
+**What it reads.** Every document under the project's directories as the Library lists them (§9.1.2) that a tab would open as a document: a `.json` that is a Jx document, and every file a format class parses except a CSV, which opens in the grid. A document open in a tab is read from the tab, so unsaved edits are found. No backend route serves it: the panel reads each file through the PAL and parses and normalizes it exactly as opening it in a tab does, which is why a hit's path is the path the tab holds. The entries live for the session and are built when the panel first shows a query; a filesystem event, Studio's own writes included, re-reads only the files it names, and a new directory makes the next build list again.
+
+**What matches.** The query is a case-insensitive literal substring, tried against each string on its own, with leading and trailing space ignored. A `${…}` expression inside a string is not text and is not matched; the literal text around it is.
+
+| Kind      | Strings                                                                   | A hit addresses           |
+| --------- | ------------------------------------------------------------------------- | ------------------------- |
+| text      | a text child, `textContent`                                               | its Outline row           |
+| attribute | a string attribute value                                                  | the element, and the name |
+| prop      | a component instance's string `$props` value                              | the element, and the prop |
+| name      | `$id`, `$title`, a custom element's tag name                              | the element               |
+| page      | a page's `title` and `$head` strings, a format file's frontmatter strings | the document, and the key |
+
+State entries, `$defs`, styles, `$switch` expressions and function bodies are not searched; they are the Data panel's (§5.6) and the Logic tab's. A phrase split by inline markup is not found as one string.
+
+**Results** are grouped by file in path order, then in document order, each row showing the match in context, the element's Outline label, and the attribute, prop or key it came from. At most 500 rows are drawn and the summary says so ("First 500 of 1,284 matches in 96 files"). A directory or file that could not be read is named in the summary, for the reason §9.1.1 never renders an uncountable reference count as 0: "nothing matched" and "some files were not searched" are different answers.
+
+**Activating a row** opens its file as a preview tab (§14) and selects the element through `selection.set`; a page row opens the file and selects nothing. A row whose path no longer addresses an element opens the file, selects nothing, and re-reads it. The Navigator stays on Search.
+
+`search.setQuery { query }` is the one setter, and the field writes the same state; omitting the query clears the results. It is not a palette row, because the palette cannot prompt for free text, and it does not reveal the panel or declare an `aiTool`.
 
 ## 6. Inspector (Right Panel)
 

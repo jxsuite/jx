@@ -172,7 +172,10 @@ export interface PanelRecord {
    * you have chosen where to put anything.
    */
   requiresDocument?: string;
-  /** Hide entirely — for a surface that does not exist yet. Default: always present. */
+  /**
+   * Hide entirely in a context that cannot use the panel (Languages, in one language). Default:
+   * always present.
+   */
   when?: (ctx: CommandContext) => boolean;
   /** The rail badge, e.g. Source Control's changed-file count. `null`/`0` renders nothing. */
   badge?: (ctx: CommandContext) => number | string | null;
@@ -356,8 +359,8 @@ export function railPanelSet(): PanelRecord[] {
  * counts, observed rather than written down. `commands/budget.ts` no longer carries a copy.
  *
  * `when` is deliberately NOT applied: the budget caps what the shell may GROW to, not what happens
- * to be visible in one context. Search is registered and hidden today, and it still spends its rail
- * slot — which is the point, because its arrival must not silently push the rail to five.
+ * to be visible in one context. A rail panel its `when` hides still spends its rail slot, so its
+ * arrival must not silently push the rail past its budget.
  */
 export function railDeclarations(): DockDeclaration[] {
   const railable = railablePanels();
