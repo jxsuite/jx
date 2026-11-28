@@ -655,22 +655,60 @@ describe("the value editor", () => {
     expect(docState().$s!.description).toBeUndefined();
   });
 
-  test("a custom element gets the CEM fields: attribute, reflects, deprecated", async () => {
+  test("a typed entry is observed through a checkbox, and Reflects follows it", async () => {
+    const { panel } = await drawSignals(
+      { open: { default: false, type: "boolean" } },
+      { tagName: "my-card" },
+    );
+    const editor = await openEntry(panel, "open");
+    const props = fieldProps(editor);
+    expect(props).not.toContain("Attribute");
+    expect(props).not.toContain("reflects");
+
+    await tick(control(editor, "observed", "checkbox"), true);
+    expect(docState().open!.attribute).toBe("open");
+    expect(activeTab.value!.doc.document.observedAttributes).toEqual(["open"]);
+
+    await tick(control(editorFor(panel, "open"), "reflects", "checkbox"), true);
+    expect(docState().open!.reflects).toBe(true);
+    await tick(control(editorFor(panel, "open"), "reflects", "checkbox"), false);
+    expect(docState().open!.reflects).toBeUndefined();
+
+    await tick(control(editorFor(panel, "open"), "observed", "checkbox"), false);
+    expect(docState().open!.attribute).toBeUndefined();
+    expect(activeTab.value!.doc.document.observedAttributes).toBeUndefined();
+
+    await commitText(control(editorFor(panel, "open"), "Deprecated", "text"), "use visible");
+    expect(docState().open!.deprecated).toBe("use visible");
+  });
+
+  test("an entry whose name has no attribute spelling gets no Observed control", async () => {
     const { panel } = await drawSignals(
       { $open: { default: false, type: "boolean" } },
       { tagName: "my-card" },
     );
-    const editor = await openEntry(panel, "$open");
-    await commitText(control(editor, "Attribute", "text"), "open");
-    expect(docState().$open!.attribute).toBe("open");
+    const props = fieldProps(await openEntry(panel, "$open"));
+    expect(props).not.toContain("observed");
+    expect(props).not.toContain("reflects");
+  });
 
-    await tick(control(editorFor(panel, "$open"), "reflects", "checkbox"), true);
-    expect(docState().$open!.reflects).toBe(true);
-    await tick(control(editorFor(panel, "$open"), "reflects", "checkbox"), false);
-    expect(docState().$open!.reflects).toBeUndefined();
+  test("an array entry gets no Observed control", async () => {
+    const { panel } = await drawSignals(
+      { items: { default: [], type: "array" } },
+      {
+        tagName: "my-card",
+      },
+    );
+    expect(fieldProps(await openEntry(panel, "items"))).not.toContain("observed");
+  });
 
-    await commitText(control(editorFor(panel, "$open"), "Deprecated", "text"), "use $visible");
-    expect(docState().$open!.deprecated).toBe("use $visible");
+  test("Reflects on an observed Shape 1 value writes attribute with it", async () => {
+    const { panel } = await drawSignals({ count: 2 }, { tagName: "my-card" });
+    await tick(control(await openEntry(panel, "count"), "observed", "checkbox"), true);
+    // A Shape 1 value stays a value when it is observed.
+    expect(activeTab.value!.doc.document.state?.count).toBe(2);
+    await tick(control(editorFor(panel, "count"), "reflects", "checkbox"), true);
+    expect(docState().count).toEqual({ attribute: "count", default: 2, reflects: true });
   });
 
   test("a plain document has no CEM fields", async () => {

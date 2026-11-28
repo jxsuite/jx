@@ -28,6 +28,7 @@ import {
   isNumber,
   isRef,
   isString,
+  observedAttributeFor,
 } from "@jxsuite/schema/guards";
 import {
   DEFS_POINTER_PREFIX,
@@ -42,11 +43,14 @@ import type { JsonValue } from "../types";
 import { activeTab } from "../workspace/workspace";
 import {
   mutateAddDef,
+  mutateObserveAttribute,
   mutateRemoveDef,
   mutateRenameDef,
+  mutateUnobserveAttribute,
   mutateUpdateDef,
   transactDoc,
 } from "../tabs/transact";
+import { attributeCoercion } from "../services/component-contract";
 import { expressionHint, isActionExpression, mountExpressionEditor } from "../ui/expression-editor";
 import {
   dataTypeLabel,
@@ -384,30 +388,6 @@ function typeHint(type: SignalDef["type"]): string {
  */
 export function isCustomElementDoc(S: SignalsPanelState) {
   return displayTagName(S.document.tagName).includes("-");
-}
-
-/**
- * Recursively collect CSS `part` attributes from the document tree.
- *
- * @param {JxMutableNode | null | undefined} node
- * @param {{ name: string; tag: string }[]} [parts]
- */
-export function collectCssParts(
-  node: JxMutableNode | null | undefined,
-  parts: { name: string; tag: string }[] = [],
-) {
-  const part = node?.attributes?.part;
-  if (isString(part) && part) {
-    parts.push({ name: part, tag: displayTagName(node.tagName) || "div" });
-  }
-  if (Array.isArray(node?.children)) {
-    for (const c of node.children) {
-      if (!isString(c)) {
-        collectCssParts(c, parts);
-      }
-    }
-  }
-  return parts;
 }
 
 /**
@@ -831,25 +811,62 @@ function stateFields(S: SignalsPanelState, name: string, def: SignalDef): Signal
     ),
   );
   if (isCustomElementDoc(S)) {
+    /* An attribute writes the entry its camel-cased name spells (spec.md §16.5), so the one name an
+       entry can be observed as is its key in kebab case; an entry without one gets no control. */
+    const spelling = observedAttributeFor(name);
+    const observed =
+      spelling !== null && Boolean(S.document.observedAttributes?.includes(spelling));
+    if (spelling !== null && (observed || attributeCoercion(S.document.state?.[name]) !== null)) {
+      out.push(
+        field(
+          {
+            checked: observed,
+            key: "observed",
+            kind: "checkbox",
+            label: `Observed as ${spelling}`,
+            prop: "observed",
+            signal: name,
+          },
+          {
+            check: (checked) =>
+              transactDoc(activeTab.value, (t) =>
+                checked
+                  ? mutateObserveAttribute(t, spelling)
+                  : mutateUnobserveAttribute(t, spelling),
+              ),
+            live: "none",
+            value: "",
+          },
+        ),
+      );
+    }
+    if (observed || def.reflects) {
+      out.push(
+        field(
+          {
+            checked: Boolean(def.reflects),
+            key: "reflects",
+            kind: "checkbox",
+            label: "Reflects",
+            prop: "reflects",
+            signal: name,
+          },
+          {
+            check: (checked) =>
+              /* One write: a typed observed entry carries its `attribute`, and this makes a Shape 1
+                 value typed. */
+              patch(
+                checked && observed
+                  ? { attribute: spelling, reflects: true }
+                  : { reflects: checked || undefined },
+              ),
+            live: "none",
+            value: "",
+          },
+        ),
+      );
+    }
     out.push(
-      textField(name, "attribute", "Attribute", def.attribute || "", (v) =>
-        patch({ attribute: v || undefined }),
-      ),
-      field(
-        {
-          checked: Boolean(def.reflects),
-          key: "reflects",
-          kind: "checkbox",
-          label: "Reflects",
-          prop: "reflects",
-          signal: name,
-        },
-        {
-          check: (checked) => patch({ reflects: checked || undefined }),
-          live: "none",
-          value: "",
-        },
-      ),
       textField(
         name,
         "deprecated",

@@ -136,7 +136,7 @@ In a built site each component's module carries the formulas that component call
 
 ## Attribute props
 
-A component that lists an entry in `observedAttributes` can also be given that prop from markup, which is how a component reached from plain HTML or from another framework gets its values:
+A component that lists an entry in `observedAttributes` can also be given that prop from markup, which is how a component reached from plain HTML or from another framework gets its values. The attribute's name is the entry's name in kebab case: `userName` is set by `user-name`, and an entry whose name has none, such as one starting with `$`, cannot be set from markup.
 
 ```json
 {

@@ -1808,7 +1808,7 @@ A document mounted by a host through `mount()` ([embedding.md](./embedding.md) �
 }
 ```
 
-An observed attribute writes the state entry whose key is its name in camel case: each hyphen followed by a lowercase letter is dropped and the letter uppercased, so `user-name` writes `userName` (`attributeStateKey` in `@jxsuite/schema/guards`).
+An observed attribute writes the state entry whose key is its name in camel case: each hyphen followed by a lowercase letter is dropped and the letter uppercased, so `user-name` writes `userName` (`attributeStateKey` in `@jxsuite/schema/guards`). An entry whose key has no such spelling, such as `URL` or `$open`, cannot be set from markup.
 
 Type coercion: `string` → no conversion, `number` → `Number()`, `boolean` → presence check. Coercion follows the type of the value the entry holds, so an entry declared by `type` alone, which holds nothing until an attribute sets it, takes the text as a string.
 

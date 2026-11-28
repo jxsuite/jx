@@ -95,7 +95,7 @@ A function the document's own script exports shows **Script** with an **Open in 
 
 When the open file is a component, its plain state entries double as the component's options, the values a page can set when it uses the component. Component files add a few fields:
 
-- On plain values: **Attribute** (the HTML attribute that sets this value), **Reflects**, and **Deprecated**. Every entry that names an attribute is listed back on the Logic tab's **Observed Attributes** section when the component's root is selected. That section is the read-out; this panel is where you declare it.
+- On plain values: **Observed as** (a checkbox that lets a page set this value from an HTML attribute, named after the value, so `userName` answers to `user-name`), **Reflects** (once it is observed), and **Deprecated**. The Logic tab's **Observed Attributes** section on the component's root edits the same list. A value whose name has no attribute spelling, such as one starting with `$`, has no checkbox.
 - On functions: an **Emits** list declaring the events the component can send, each with a name, type, and description. Declared events show up in the Inspector's **[Logic tab](/docs/studio/logic/events)** wherever the component is used.
 
 An entry's **Default** is what an instance falls back to, and it is what the instance's provenance chip names: a setting left alone on the instance reads _from the component default_, and clicking that chip opens the component file this panel belongs to. See **[Working with components](/docs/studio/design/components)**.
