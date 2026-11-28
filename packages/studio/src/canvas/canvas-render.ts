@@ -47,7 +47,7 @@ import { clearDiffView, diffShowsCode, setDiffChangeMap, setDiffRenderable } fro
 import { canRenderComparison, comparisonSideLabels } from "../panels/git-diff-open";
 import { renderDiffToolbar, setDiffRepaint, setDiffToolbarHost } from "./diff-toolbar";
 import { attachCursorStyles } from "../collab/monaco-cursors";
-import { monacoTheme, shell } from "../shell";
+import { MONACO_FONT_FAMILY, monacoTheme, shell } from "../shell";
 import { parseSourceForPath } from "../files/file-ops";
 import { serializeDocument } from "../files/serialize-document";
 import { parseJsonDocument, serializeJson } from "@jxsuite/schema/json-layout";
@@ -715,7 +715,7 @@ async function mountDiffEditor(
     container,
     {
       automaticLayout: true,
-      fontFamily: "'JetBrains Mono', 'SF Mono', 'Fira Code', 'Consolas', monospace",
+      fontFamily: MONACO_FONT_FAMILY,
       fontSize: 12,
       minimap: { enabled: false },
       originalEditable: false,
@@ -888,7 +888,7 @@ async function mountSourceEditor(
     editorContainer,
     {
       automaticLayout: true,
-      fontFamily: "'JetBrains Mono', 'SF Mono', 'Fira Code', 'Consolas', monospace",
+      fontFamily: MONACO_FONT_FAMILY,
       fontSize: 12,
       lineNumbers: "on",
       minimap: { enabled: false },

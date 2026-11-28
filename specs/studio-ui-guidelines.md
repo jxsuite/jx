@@ -79,13 +79,21 @@ Use CSS custom properties from `:root` — never hardcode color values.
 
 ### 2.1 Font Stacks
 
-> **Status: Partial.** The chrome draws the kit's font tokens: `--jx-font-sans` is `"Inter Variable", "Inter", system-ui, …` and `--font-mono` leads with the bundled JetBrains Mono (`packages/ui/project.json`, `packages/studio/styles/tokens.json`), so the sans stack in the table is only `tokens.css`'s pre-paint fallback. No content mode and no Georgia canvas face exist: `CANVAS_MODES` is design, edit, stylebook and git-diff.
+> **Status: Implemented.** The chrome draws the kit's two font tokens, JetBrains Mono ships with Studio, and the canvas draws the document's own faces.
 
-| Context            | Font Stack                                                             |
-| ------------------ | ---------------------------------------------------------------------- |
-| UI chrome          | `-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif` |
-| Code / identifiers | `"SF Mono", "Fira Code", monospace`                                    |
-| Canvas content     | Georgia, serif (content mode only)                                     |
+The stacks are the kit's `--jx-font-sans` and `--jx-font-mono` (`ui.md` §4.3), declared once in `packages/ui/project.json`. This section says which surface draws which, and repeats neither.
+
+| Context            | Draws                                                                                                              | Face                                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| UI chrome          | `--jx-font-sans`, set on the root by `styles/tokens.json` and declared by the kit's elements on the text they draw | Inter where the machine has it installed, else the platform's system face                                                             |
+| Code / identifiers | `--font-mono`, Studio's alias of `--jx-font-mono`                                                                  | JetBrains Mono, which ships with Studio                                                                                               |
+| Canvas             | The document's own `font-family`                                                                                   | What the page declares. Studio sets none, so a page that declares none draws in the browser's default face, as it will when published |
+
+- **JetBrains Mono ships; Inter does not.** `styles/tokens.json` declares three `@font-face` weights (400, 500 and 700) over the woff2 files in `fonts/`, so a code view draws JetBrains Mono whatever the machine has installed (`font-display: swap` paints the fallback only until it loads). Inter is named first and drawn where the machine has it.
+- **Each fallback is the kit's own stack.** The `var()` fallback in the root rule's `font-family` and in `--font-mono` is the kit token's value verbatim, so whatever paints before the kit's theme is adopted (§1.1) is the face the theme will draw.
+- **Monaco is given the stack as a string.** Monaco measures glyphs from the family its options name and cannot resolve a `var()`, so every Monaco editor is created with `MONACO_FONT_FAMILY` (`src/shell.ts`), the kit's mono stack read from `@jxsuite/ui/theme`, for the reason `monacoTheme()` exists beside it.
+- **Outside a `var()` fallback, only the canvas frame spells a stack out.** The frame carries nothing of Studio's cascade, because anything declared there is a stylesheet the published page does not have, so the placeholders, badges and stylebook scaffolding Studio injects into it (`src/canvas/iframe-render.ts`) name their stacks directly. Everywhere else a family is a token: `tests/kit-tokens.test.ts` refuses a font declaration in Studio's own styles that names a family outside a `var()`, with that file and the Media view's font specimen (`src/surfaces/media-pane.json`, `src/surfaces/media-library.json`) as its only allowances.
+- **There is no content-mode face.** A format-backed document (`documentMode` `content`, `studio.md` §4.2) renders like any other, in the faces its layout and project declare.
 
 ### 2.2 Type Scale
 
