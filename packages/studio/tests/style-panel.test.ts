@@ -568,7 +568,8 @@ describe("base style rows", () => {
     const dot = chip(c, "display")!;
     expect(dot.tagName.toLowerCase()).toBe("button");
     expect(dot.dataset.state).toBe("set");
-    expect(dot.getAttribute("aria-label")).toContain("clear display");
+    expect(dot.getAttribute("title")).toContain("clear display");
+    expect(dot.hasAttribute("aria-label")).toBe(false);
     click(dot);
     await settle();
     expect(selectedNode().style?.display).toBeUndefined();
@@ -966,6 +967,15 @@ describe("filter bar", () => {
     // Carrying the words "nothing set" for a screen reader to read out on every closed heading.
     const quiet = section(c, "effects")!.querySelector('[part="dots"]')!;
     expect(quiet.hasAttribute("hidden")).toBe(true);
+  });
+
+  test("the section tally is an image named by its sentence", async () => {
+    setupTab({ display: "flex" });
+    const c = await renderPanel();
+    const dots = section(c, "layout")!.querySelector('[part="dots"]')!;
+    expect(dots.getAttribute("role")).toBe("img");
+    expect(dots.getAttribute("title")).not.toBe("");
+    expect(dots.hasAttribute("aria-label")).toBe(false);
   });
 });
 
