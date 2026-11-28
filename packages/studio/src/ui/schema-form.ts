@@ -192,8 +192,6 @@ export interface RenderFormOptions {
    * straight through.
    */
   errors?: Record<string, string> | undefined;
-  /** How many times each field has been refused in a row; drives the row's repeat counter. */
-  errorCounts?: Record<string, number> | undefined;
   /**
    * Report required-but-empty fields inline. Off by default, and that default is §16.5's rule
    * literally applied: a form the user has not touched yet has not committed anything, so painting
@@ -1050,7 +1048,6 @@ function deriveField(prop: string, ps: JsonSchema, args: DeriveArgs): SchemaForm
   // Host diagnostics win over the intrinsic check — see RenderFormOptions.errors.
   const error =
     opts.errors?.[prop] || validateFieldValue(ps, current, Boolean(opts.showRequired) && required);
-  const count = opts.errorCounts?.[prop];
 
   /* A `ui.control` override owns its whole field — the secret control writes an env-var NAME rather
      than the value it was handed, so a rung switch above it would be editing a different thing than
@@ -1065,11 +1062,8 @@ function deriveField(prop: string, ps: JsonSchema, args: DeriveArgs): SchemaForm
     chips: [],
     description: ps.description ?? "",
     error,
-    errorCount: count !== undefined && count > 1 ? `×${count}` : "",
     hasChip: false,
     hasChips: false,
-    hasCount: count !== undefined && count > 1,
-    hasError: error !== "",
     hasOptions: false,
     invalid: error !== "",
     key: prop,

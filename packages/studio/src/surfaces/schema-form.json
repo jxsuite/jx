@@ -97,10 +97,19 @@
       "lineHeight": "1.35",
       "color": "var(--danger)"
     },
-    "& [part=\"field-error-count\"]": {
-      "marginLeft": "var(--jx-space-1)",
-      "fontFamily": "var(--font-mono)",
-      "opacity": "0.75"
+    "& [part=\"field-error\"]:empty": {
+      "$description": "A refusal line is permanent: it is mounted before the refusal and out of flow while it is empty, never `display: none`, which would take the region out of the accessibility tree, so the sentence is announced when it arrives (studio-ui-guidelines.md §13.2).",
+      "position": "absolute",
+      "top": "0",
+      "left": "0",
+      "width": "0",
+      "height": "0",
+      "overflow": "hidden",
+      "margin": "0",
+      "padding": "0",
+      "border": "0",
+      "clipPath": "inset(50%)",
+      "pointerEvents": "none"
     }
   },
   "children": [
@@ -961,58 +970,14 @@
             ]
           },
           {
-            "tagName": "span",
+            "$description": "Permanent and polite: the line exists before the refusal and is out of flow while empty, so the sentence is announced when it arrives (studio-ui-guidelines.md §13.2).",
+            "tagName": "p",
             "attributes": {
-              "part": "error-slot",
-              "role": "none"
+              "part": "field-error",
+              "role": "status",
+              "aria-live": "polite"
             },
-            "style": {
-              "display": "contents"
-            },
-            "$switch": {
-              "$ref": "$map/item/hasError"
-            },
-            "cases": {
-              "true": {
-                "$description": "§16.1's inline tier: why this value is refused, said AT the control that refuses it and for exactly as long as the value stays bad. `role=\"alert\"` so it is announced when it appears, and a repeat counter from two up — “it refused me again” is otherwise indistinguishable from “the field is still red from last time”.",
-                "tagName": "p",
-                "attributes": {
-                  "part": "field-error",
-                  "role": "alert"
-                },
-                "children": [
-                  {
-                    "tagName": "span",
-                    "attributes": {
-                      "part": "field-error-text"
-                    },
-                    "textContent": "${$map.item.error}"
-                  },
-                  {
-                    "tagName": "span",
-                    "attributes": {
-                      "part": "error-count-slot",
-                      "role": "none"
-                    },
-                    "style": {
-                      "display": "contents"
-                    },
-                    "$switch": {
-                      "$ref": "$map/item/hasCount"
-                    },
-                    "cases": {
-                      "true": {
-                        "tagName": "span",
-                        "attributes": {
-                          "part": "field-error-count"
-                        },
-                        "textContent": "${$map.item.errorCount}"
-                      }
-                    }
-                  }
-                ]
-              }
-            }
+            "textContent": "${$map.item.error}"
           }
         ]
       }

@@ -173,8 +173,8 @@ function baseField(container: HTMLElement): Element {
 }
 
 function errorTexts(container: HTMLElement): string[] {
-  return [...container.querySelectorAll('[part="row-error"], [part="section-error"]')].map((el) =>
-    el.textContent.trim(),
+  return [...container.querySelectorAll('[part="row-error"], [part="section-error"]')].flatMap(
+    (el) => (el.textContent.trim() === "" ? [] : [el.textContent.trim()]),
   );
 }
 

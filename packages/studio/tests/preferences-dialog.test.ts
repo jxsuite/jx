@@ -768,6 +768,8 @@ describe("Keyboard — rebinding", () => {
     key(keyRow("file.save"), "y", { metaKey: true });
     await flush(3);
     expect(part("refusal-reason")!.textContent).toContain("⌘Y is already Redo.");
+    expect(part("refusal-reason")!.getAttribute("role")).toBe("status");
+    expect(part("refusal")!.dataset.shown).toBe("true");
     // Neither silently winning nor silently losing: nothing moved.
     expect(registry.keymap.bindingsFor("file.save")).toEqual(["mod+s"]);
     expect(registry.keymap.bindingsFor("edit.redo")).toEqual(["mod+y"]);
@@ -777,7 +779,8 @@ describe("Keyboard — rebinding", () => {
     pointer(part("show-conflict")!, "click");
     await flush(3);
     expect(boundIds()).toEqual(["edit.redo"]);
-    expect(part("refusal-reason")).toBeNull();
+    expect(part("refusal-reason")!.textContent).toBe("");
+    expect(part("refusal")!.dataset.shown).toBeUndefined();
   });
 
   test("a bare printable key is refused with what to do instead", async () => {

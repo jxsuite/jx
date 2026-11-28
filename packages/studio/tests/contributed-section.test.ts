@@ -99,14 +99,13 @@ function field(root: ParentNode, prop: string): HTMLElement {
 }
 
 /**
- * The message under one field, or `""`.
- *
- * `[part="error-slot"]` and not `[part="error"]`: a kit textfield carries an error part of its own,
- * so the second selector finds the CONTROL's empty one on every field whether or not anything is
- * wrong.
+ * The message under one field, or `""`. `[part="field-error"]` and not `[part="error"]`: a kit
+ * textfield carries an error part of its own, `[part="error-slot"]` and not `[part="error"]`: a kit
+ * textfield carries an error part of its own, so the second selector finds the CONTROL's empty one
+ * on every field whether or not anything is wrong.
  */
 function fieldError(root: ParentNode, prop: string): string {
-  return field(root, prop).querySelector('[part="error-slot"]')?.textContent.trim() ?? "";
+  return field(root, prop).querySelector('[part="field-error"]')?.textContent.trim() ?? "";
 }
 
 /** Tick a checkbox the way a reader does. */

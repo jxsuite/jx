@@ -137,7 +137,7 @@ describe("the rename field's own name", () => {
   /** The refusal under the Name field, if there is one. */
   function alertText(panel: HTMLElement): string | undefined {
     return editorFor(panel, "$a")
-      .querySelector('[part="field"][data-prop="Name"] [role="alert"]')
+      .querySelector('[part="field"][data-prop="Name"] [part="field-error"]')
       ?.textContent.trim();
   }
 
@@ -158,10 +158,7 @@ describe("the rename field's own name", () => {
     // The panel shows it on its next paint.
     repaint();
     await settle();
-    expect(alertText(panel)).toBeUndefined();
-    expect(
-      editorFor(panel, "$a").querySelector('[part="field"][data-prop="Name"] [role="alert"]'),
-    ).toBeNull();
+    expect(alertText(panel)).toBe("");
   });
 
   test("it leaves the document exactly as it found it — no second entry, no reorder", async () => {
@@ -174,7 +171,7 @@ describe("the rename field's own name", () => {
     // Through into the collision check would report.
     repaint();
     await settle();
-    expect(alertText(panel)).toBeUndefined();
+    expect(alertText(panel)).toBe("");
   });
 });
 
