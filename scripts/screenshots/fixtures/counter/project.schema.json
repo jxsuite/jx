@@ -9,7 +9,10 @@
         {
           "$ref": "#/$defs/project-core-v2/$defs/RelationshipRef"
         }
-      ]
+      ],
+      "properties": {
+        "$ref": false
+      }
     },
     "project-core-v2": {
       "$defs": {
