@@ -83,7 +83,7 @@ A Jx document is a JSON value. It is not a JavaScript object literal, not JSX, n
 
 Signal scope does not leak across component boundaries. Every dependency a component has on external state must be explicitly declared as a `$prop`. This makes data flow statically knowable — a requirement for both the compiler and visual builder tooling.
 
-Within a single component, state declared in `state` is available to all descendant elements of that component without explicit passing.
+Within a single component, state declared in `state` is available to all descendant elements of that component without explicit passing. Children written inside a component instance are within the document that wrote them, not the component they are given to: a binding among them reads the writer's `state` in every tier, before and after the instance places them in its slots (§8.5).
 
 ### 2.5 Platform Precedents
 
@@ -1687,8 +1687,6 @@ The interpreter is told the project's `state` once per realm (`setProjectFormula
 | Component  | Custom element boundary | CSS Custom Property scope |
 
 ### 15.2 Within-Component Scope
-
-> **Status: Partial.** The interpreter renders the children written inside a component instance in the scope of the document that wrote them, before the instance distributes them. Built output does not for an instance written on a page or a layout: `expandComponents` (`packages/compiler/src/site/site-build.ts`) serialises those children before the page compiles, so a binding among them is not hydrated: one the build can resolve shows its value, the initial value of an entry a handler writes included, and never changes, and one it cannot resolve renders empty. A bound `$props` on an instance among them is lost the same way.
 
 All `state` entries are available to all descendant elements within that component without explicit passing.
 

@@ -23,6 +23,9 @@ import {
   compileStyles,
   createCompileContext,
   createSlotFill,
+  fillSlotted,
+  keepSlotted,
+  slotPlaceholder,
   definitionHasSlot,
   nextSlotId,
   escapeHtml,
@@ -46,6 +49,7 @@ import {
   tagNameToClassName,
   titleToTagName,
 } from "../src/shared";
+import type { SlottedChild } from "../src/shared";
 import { BUILT_IN_PROTOTYPES } from "@jxsuite/schema/defs";
 import { isPureTypeDef as guardsIsPureTypeDef } from "@jxsuite/schema/guards";
 import type { JsonObject, JxElement, JxMutableNode } from "@jxsuite/schema/types";
@@ -2608,5 +2612,33 @@ describe("emitStatementsFn", () => {
     });
     expect(() => make({}, target)(7)).not.toThrow();
     expect(seen).toEqual([7]);
+  });
+});
+
+describe("fillSlotted", () => {
+  test("each placeholder takes its child's render", () => {
+    const slotted: SlottedChild[] = [];
+    const a = slotPlaceholder(slotted, "a");
+    const b = slotPlaceholder(slotted, "b");
+    expect(fillSlotted(`<i>${a}</i>${b}`, slotted, (c) => `[${String(c)}]`)).toBe("<i>[a]</i>[b]");
+  });
+
+  test("a missing entry throws naming the instance", () => {
+    expect(() => fillSlotted("<!--jx-slotted 3-->", [], String)).toThrow(/component instance/);
+  });
+
+  test("renderStaticNode fills a static render's placeholders in the scope it was given", () => {
+    const node: JxElement = { innerHTML: "<!--jx-slotted 0-->", tagName: "my-box" };
+    keepSlotted(node, [{ tagName: "b", textContent: "${state.v}" }]);
+    expect(renderStaticNode(node, { v: "hi" }, null)).toBe("<my-box><b>hi</b></my-box>");
+  });
+
+  test("isDynamic sees a template among an instance's slotted children", () => {
+    const bound: JxElement = { tagName: "my-box" };
+    keepSlotted(bound, [{ tagName: "span", textContent: "${state.n}" }]);
+    const plain: JxElement = { tagName: "my-box" };
+    keepSlotted(plain, [{ tagName: "span", textContent: "x" }]);
+    expect(isDynamic(bound)).toBe(true);
+    expect(isDynamic(plain)).toBe(false);
   });
 });

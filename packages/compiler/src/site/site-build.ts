@@ -122,6 +122,8 @@ import {
   colorSchemePrePaintScript,
   computeLiveTags,
   createSlotFill,
+  keepSlotted,
+  slotPlaceholder,
   definitionHasSlot,
   escapeStyleText,
   evaluateStaticTemplate,
@@ -143,14 +145,13 @@ import {
   resolveStaticValue,
   pureSchemeOf,
   referencesStateKey,
-  renderStaticNode,
   resolveHostAttributes,
   resolveHostStyle,
   refuseTemplateItems,
   buildListRows,
   tagNameToClassName,
 } from "../shared.ts";
-import type { ComponentPrerenderContext, StaticChild } from "../shared.ts";
+import type { ComponentPrerenderContext, SlottedChild, StaticChild } from "../shared.ts";
 import { SLOT_ATTR } from "@jxsuite/runtime";
 import { resolvePrototypes } from "./prototype-resolver.ts";
 import { classEntrySource, locateClass, readsBuildContext } from "./external-class.ts";
@@ -1997,16 +1998,6 @@ async function compilePage(
   };
   // One counter per page, so every `data-jx-slots` id on it is unique (spec.md §8.5).
   const slotIds = { n: 0 };
-  /* Children written inside an instance are serialized here, before the page compiles, so nothing
-     binds them afterwards (spec.md §15.2). A template the pass above left for the client would
-     therefore be lost, so it is resolved against a scope that does not hold: the entry's initial
-     value is what the page shows. Built on first use: most pages place no such template, and the
-     scope clones the page's whole state. */
-  let slotScopeMemo: JxScope | undefined;
-  const slotScope = () =>
-    (slotScopeMemo ??= buildInitialScope(layoutDoc.state ?? {}, null, {
-      roles: classifyFunctionEntries(layoutDoc),
-    }));
   /*
    * Which components ship their module on this page (compiler.md §8.1): a definition that is not
    * fully static, and every registered tag such a definition renders when this page draws it,
@@ -2023,7 +2014,6 @@ async function compilePage(
     scope,
     slotCss,
     slotIds,
-    slotScope,
   });
 
   // Strip resolved timing: "compiler" state entries — they're now baked into the tree
@@ -2943,8 +2933,6 @@ interface ExpandOptions {
   slotIds?: { n: number };
   /** The tags whose instances ship their module (`computeLiveTags`). */
   liveTags?: ReadonlySet<string>;
-  /** The scope the children written inside an instance resolve in: the page's, not holding. */
-  slotScope?: () => JxScope;
   /** The page's build-time scope, which a `$ref` prop of an instance resolves against. */
   scope?: JxScope;
   /** Collects the tags of instances left with a prop the page's module delivers (compiler.md §8.1). */
@@ -2966,7 +2954,7 @@ function expandComponents(
   componentDefs: Map<string, JxElement>,
   options: ExpandOptions = {},
 ) {
-  const { defaults, liveTags, slotCss, slotIds, slotScope, scope, liveInstanceTags } = options;
+  const { defaults, liveTags, slotCss, slotIds, scope, liveInstanceTags } = options;
   if (!isNonNullObject(node)) {
     return;
   }
@@ -3008,12 +2996,15 @@ function expandComponents(
      * was given. Instances written inside `def` itself are another matter — those are reached
      * below, through `preRenderComponentHtml`, with `node` as the first frame of the path.
      */
-    const childScope = (): JxScope => slotScope?.() ?? {};
-    const renderSlotted = (c: StaticChild | JxMappedArray) => {
+    /* The children stay nodes on the instance and the markup holds a placeholder for each: the
+       target that compiles the page renders them in the page's scope, so a binding among them is
+       bound by the page's module (spec.md §15.2). Their styles are collected here, as before. */
+    const slotted: SlottedChild[] = [];
+    const renderSlotted = (c: SlottedChild) => {
       if (slotCss && isNonNullObject(c) && !Array.isArray(c)) {
         collectStyles(c, slotCss.rules, slotCss.media, "", slotCss.counter, "jxs");
       }
-      return renderStaticNode(c, childScope(), null);
+      return slotPlaceholder(slotted, c);
     };
 
     /*
@@ -3077,7 +3068,7 @@ function expandComponents(
     const innerHTML = preRenderComponentHtml(
       def,
       props,
-      shadow ? null : createSlotFill(children, childScope(), renderSlotted, slotId),
+      shadow ? null : createSlotFill(children, scope ?? null, renderSlotted, slotId),
       context,
     );
     if (slotId !== null) {
@@ -3096,6 +3087,9 @@ function expandComponents(
         `${innerHTML}</template>${slotContent ?? ""}`
       : innerHTML;
     delete node.children;
+    if (slotted.length > 0) {
+      keepSlotted(node, slotted);
+    }
 
     /*
      * Resolve template-string host styles against the instance (per-instance values like
