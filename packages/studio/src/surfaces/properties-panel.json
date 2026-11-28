@@ -7,7 +7,7 @@
     "part": "content"
   },
   "style": {
-    "$description": "What this block replaces is thirty-odd rules spread over `styles/inspector.css` and `styles/panels.css` — `.style-sidebar`, `.style-row`, `.style-row-label`, `.set-dot`, `.provenance-chip`, `.kv-row`, `.kv-add`, `.usage-row`, `.layout-origin*` and the teaching empty state — and they are TRANSCRIBED rather than shared, because a document emits no class and a class it does not emit cannot style it. The Style and Logic tabs still draw `.style-row`, so the stylesheet keeps those rules until they convert too. Two things changed on the way in. Every `--spectrum-font-size-*` is re-pointed at the kit's scale: this document is mounted in the Inspector's tab body, outside `<sp-theme>`, where each of those would have silently taken its hard-coded pixel fallback and stopped following the theme. And the provenance chip's four states are an ATTRIBUTE rather than four class names, because the state is a fact about the row's value and a document says such things with data.",
+    "$description": "What this block replaces is thirty-odd rules spread over `styles/inspector.css` and `styles/panels.css` — `.style-sidebar`, `.style-row`, `.style-row-label`, `.set-dot`, `.provenance-chip`, `.kv-row`, `.kv-add`, `.usage-row`, `.layout-origin*` and the teaching empty state — and they are TRANSCRIBED rather than shared, because a document emits no class and a class it does not emit cannot style it. Nothing draws those classes any more, and their rules have left the stylesheets. Two things changed on the way in. Every `--spectrum-font-size-*` is re-pointed at the kit's scale: this document is mounted in the Inspector's tab body, outside `<sp-theme>`, where each of those would have silently taken its hard-coded pixel fallback and stopped following the theme. And the provenance chip's four states are an ATTRIBUTE rather than four class names, because the state is a fact about the row's value and a document says such things with data.",
     "display": "flex",
     "flexDirection": "column",
     "minHeight": "0",
@@ -47,8 +47,8 @@
       "padding": "0 var(--jx-space-2) var(--jx-space-2)",
       "minWidth": "0"
     },
-    "& [part=\"section-body\"] > [part=\"row\"], & [part=\"layout-class-slot\"] > [part=\"row\"]": {
-      "$description": "studio-ui-guidelines.md §4.1's standard form row, stacked: the label sits above a control that takes the whole width. `min-width: 0` is what keeps it honest in a narrow dock — a field refuses to shrink below its own min-content without it. Scoped to the tab's OWN rows rather than to every `part=\"row\"` beneath it, which a colour row made load-bearing: the kit is light DOM and one cascade, so a bare descendant selector also matches `jx-color-field`'s internal row — and at equal specificity with the kit's own `& > [part=\"row\"]` the winner is whichever sheet was interned later, which is not a thing a stylesheet may depend on. `[part=\"chip\"]` moved under `[part=\"chip-slot\"]` for the same reason and a sharper one: its `background: transparent` and its border would otherwise have erased a swatch's colour and drawn a box round it. The `layout-class-slot` half of the pair is there because that slot is `display: contents`, so its row is a grandchild in the DOM even though it is a child in the box tree.",
+    "& [part=\"section-body\"] > [part=\"row\"], & [part=\"row-slot\"] > [part=\"row\"], & [part=\"layout-class-slot\"] > [part=\"row\"]": {
+      "$description": "studio-ui-guidelines.md §4.1's standard form row, stacked: the label sits above a control that takes the whole width. `min-width: 0` is what keeps it honest in a narrow dock — a field refuses to shrink below its own min-content without it. Scoped to the tab's OWN rows rather than to every `part=\"row\"` beneath it, which a colour row made load-bearing: the kit is light DOM and one cascade, so a bare descendant selector also matches `jx-color-field`'s internal row — and at equal specificity with the kit's own `& > [part=\"row\"]` the winner is whichever sheet was interned later, which is not a thing a stylesheet may depend on. `[part=\"chip\"]` moved under `[part=\"chip-slot\"]` for the same reason and a sharper one: its `background: transparent` and its border would otherwise have erased a swatch's colour and drawn a box round it. The `row-slot` and `layout-class-slot` halves of the selector are there because both slots are `display: contents`, so the row is a grandchild in the DOM even though it is a child in the box tree: every section row is drawn inside a `$switch`, and `renderSwitch` always renders its `row-slot` container.",
       "display": "flex",
       "flexDirection": "column",
       "alignItems": "stretch",
@@ -91,68 +91,85 @@
       "inlineSize": "auto",
       "minInlineSize": "0"
     },
-    "& [part=\"chip-slot\"] > [part=\"chip\"]": {
-      "$description": "§6.7's provenance chip. `set` is the 6px accent dot it has always been — a circle is not a button, whatever element draws it — and the three states that carry a donor are bordered chips naming it. The fourth state, `default`, draws nothing at all: a ghost dot on every unset row says less than silence.",
-      "flexShrink": "0",
-      "display": "inline-flex",
-      "alignItems": "center",
-      "maxWidth": "14ch",
-      "overflow": "hidden",
-      "padding": "0 5px",
-      "border": "1px solid currentcolor",
-      "borderRadius": "var(--radius)",
-      "background": "transparent",
-      "font": "inherit",
-      "fontSize": "var(--jx-text-xs)",
-      "lineHeight": "14px",
-      "whiteSpace": "nowrap",
-      "textOverflow": "ellipsis",
-      "cursor": "default"
-    },
-    "& [part=\"chip-slot\"] > button[part=\"chip\"]": {
-      "cursor": "pointer"
-    },
-    "& [part=\"chip-slot\"] > button[part=\"chip\"]:hover": {
-      "background": "var(--hover-bg)"
-    },
-    "& [part=\"chip-slot\"] > button[part=\"chip\"]:focus-visible": {
-      "background": "var(--hover-bg)",
-      "outline": "2px solid var(--accent)",
-      "outlineOffset": "1px"
-    },
-    "& [part=\"chip-slot\"] > [part=\"chip\"][data-state=\"inherited\"]": {
-      "color": "var(--warning)"
-    },
-    "& [part=\"chip-slot\"] > [part=\"chip\"][data-state=\"bound\"]": {
-      "color": "var(--handler)"
-    },
-    "& [part=\"chip-slot\"] > [part=\"chip\"][data-state=\"mixed\"]": {
-      "color": "var(--text-secondary)"
-    },
-    "& [part=\"chip-slot\"] > [part=\"chip\"][data-state=\"set\"]": {
-      "width": "6px",
-      "height": "6px",
-      "padding": "0",
-      "border": "none",
-      "borderRadius": "50%",
-      "background": "var(--accent)"
-    },
-    "& [part=\"chip-slot\"] > [part=\"chip\"][data-state=\"set\"]:hover": {
-      "background": "var(--danger)"
-    },
     "& [part=\"source\"][data-source=\"fixed\"]": {
       "color": "var(--fg-dim)"
     },
     "& [part=\"source\"][data-source=\"bound\"]": {
       "color": "var(--accent)"
     },
-    "& [part=\"section-dot\"]": {
+    "& [part=\"chip-slot\"] > [part=\"chip\"]": {
+      "$description": "One vocabulary, five states (§6.7). `default` draws nothing at all — absence IS the ghost — which is why there is no rule for it: the document never makes the node. `set` is the 6px accent disc `.set-dot` has always been; the two that carry information wear their donor's name in a bordered pill, and `mixed` is neutral on purpose because it says nothing about WHERE a value came from, only that the selection disagrees.",
+      "display": "inline-flex",
+      "alignItems": "center",
+      "flexShrink": "0",
+      "margin": "0",
+      "padding": "0",
+      "border": "none",
+      "background": "none",
+      "color": "inherit",
+      "font": "inherit",
+      "fontSize": "var(--jx-text-xs)"
+    },
+    "& [part=\"chip-slot\"] > button[part=\"chip\"]": {
+      "cursor": "pointer",
+      ":focus-visible": {
+        "outline": "var(--jx-focus-ring)",
+        "outlineOffset": "1px"
+      }
+    },
+    "& [part=\"chip-slot\"] > [part=\"chip\"][data-state=\"set\"]": {
+      "width": "6px",
+      "height": "6px",
+      "borderRadius": "50%",
+      "background": "var(--jx-accent)"
+    },
+    "& [part=\"chip-slot\"] > button[part=\"chip\"][data-state=\"set\"]:hover": {
+      "background": "var(--jx-danger)"
+    },
+    "& [part=\"chip-slot\"] > [part=\"chip\"][data-state=\"inherited\"], & [part=\"chip-slot\"] > [part=\"chip\"][data-state=\"bound\"], & [part=\"chip-slot\"] > [part=\"chip\"][data-state=\"mixed\"]": {
+      "maxWidth": "16ch",
+      "overflow": "hidden",
+      "padding": "0 var(--jx-space-2)",
+      "border": "1px solid currentcolor",
+      "borderRadius": "var(--jx-radius-sm)",
+      "lineHeight": "14px",
+      "whiteSpace": "nowrap",
+      "textOverflow": "ellipsis"
+    },
+    "& [part=\"chip-slot\"] > [part=\"chip\"][data-state=\"inherited\"]": {
+      "color": "var(--jx-warning)"
+    },
+    "& [part=\"chip-slot\"] > [part=\"chip\"][data-state=\"bound\"]": {
+      "color": "var(--jx-handler)"
+    },
+    "& [part=\"chip-slot\"] > [part=\"chip\"][data-state=\"mixed\"]": {
+      "color": "var(--jx-fg-muted)"
+    },
+    "& [part=\"dots\"]": {
+      "display": "inline-flex",
+      "alignItems": "center",
+      "gap": "3px"
+    },
+    "& [part=\"dot\"]": {
+      "$description": "A collapsed heading has room for a tally, not for three labelled chips, so the two states that normally carry text collapse to coloured discs beside the accent one. That tally is what retired the tab's Active filter toggle: the toggle existed only because a closed section could not say whether anything inside it was set.",
       "display": "inline-block",
+      "flex": "none",
       "width": "7px",
       "height": "7px",
+      "margin": "0",
+      "padding": "0",
+      "border": "none",
       "borderRadius": "50%",
-      "background": "var(--accent)",
-      "flexShrink": "0"
+      "background": "var(--jx-fg-muted)"
+    },
+    "& [part=\"dot\"][data-state=\"set\"]": {
+      "background": "var(--jx-accent)"
+    },
+    "& [part=\"dot\"][data-state=\"inherited\"]": {
+      "background": "var(--jx-warning)"
+    },
+    "& [part=\"dot\"][data-state=\"bound\"]": {
+      "background": "var(--jx-handler)"
     },
     "& [part=\"kv-row\"]": {
       "display": "flex",
@@ -277,6 +294,12 @@
       "fontSize": "var(--jx-text-xs)",
       "fontStyle": "italic",
       "color": "var(--fg-dim)"
+    },
+    "@(forced-colors: active)": {
+      "$description": "In forced colours the fill is replaced by a system colour, so the mark keeps a 1px `CanvasText` border: its whole meaning is its fill (studio-ui-guidelines.md §4.2).",
+      "& [part=\"chip-slot\"] > [part=\"chip\"][data-state=\"set\"], & [part=\"dot\"]": {
+        "border": "1px solid CanvasText"
+      }
     }
   },
   "children": [
@@ -585,25 +608,33 @@
                 },
                 "children": [
                   {
-                    "$description": "§6.7's collapsed-header tally. It is an indicator and not a control: the heading's own click already toggles the section, so a second meaning for the same click would be worse than the silence. It says how many values in the section are set, which is what a closed section otherwise cannot say.",
+                    "$description": "§6.7's collapsed-header tally, drawn as the Style tab draws it. It is an indicator and not a control: the heading's own click already toggles the section, so every mark stays inert, `set` included, and a second meaning for the same click would be worse than the silence.",
                     "tagName": "span",
                     "attributes": {
+                      "part": "dots",
                       "slot": "heading",
-                      "role": "none"
+                      "hidden": "${$map.item.hasMarks ? null : ''}",
+                      "title": "${$map.item.tally}",
+                      "aria-label": "${$map.item.tally}"
                     },
-                    "$switch": {
-                      "$ref": "$map/item/hasDot"
-                    },
-                    "cases": {
-                      "true": {
-                        "tagName": "span",
-                        "attributes": {
-                          "part": "section-dot",
-                          "aria-hidden": "true",
-                          "title": "${$map.item.dotTitle}"
+                    "children": [
+                      {
+                        "$prototype": "Array",
+                        "items": {
+                          "$ref": "$map/item/marks"
+                        },
+                        "key": {
+                          "$ref": "$map/item/state"
+                        },
+                        "map": {
+                          "tagName": "span",
+                          "attributes": {
+                            "part": "dot",
+                            "data-state": "${$map.item.state}"
+                          }
                         }
                       }
-                    }
+                    ]
                   },
                   {
                     "tagName": "div",

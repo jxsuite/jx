@@ -123,15 +123,21 @@ export interface ContentRowView {
   title: string;
 }
 
-/** One accordion section: a heading, a disclosure state, a tally dot, and its rows. */
+/** One accordion section: a heading, a disclosure state, a tally, and its rows. */
 export interface ContentSectionView {
   /** The section key — its reconcile identity and what `inspector.setSection` addresses. */
   key: string;
   label: string;
   open: boolean;
-  /** Whether anything in this section is set, so a closed section still says so (§6.7). */
-  hasDot: boolean;
-  dotTitle: string;
+  /**
+   * The states present in this section, one inert mark each, so a closed section still says so
+   * (§6.7).
+   */
+  marks: { state: string }[];
+  /** Whether `marks` is non-empty; the heading hides its `[part="dots"]` when it is not. */
+  hasMarks: boolean;
+  /** The sentence the marks carry as their title: "3 set here · 1 bound". */
+  tally: string;
   rows: ContentRowView[];
 }
 

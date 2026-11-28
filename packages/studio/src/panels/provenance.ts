@@ -32,10 +32,11 @@
  *
  * **This module is the vocabulary, not the drawing.** It used to hold the chip's lit template as
  * well, and the `.provenance-chip*` / `.set-dot` rules in `styles/inspector.css` were what styled
- * it. Both cascades are documents now and each draws its own `[part="provenance-chip"]` from the
- * words below, so what is left here is the ANSWER — which state a value is in, what the chip reads,
- * what its tooltip says, and how a section tallies a group of them — and nothing about how it
- * looks. That is the split the header above always described; it is now the whole file.
+ * it. Both cascades are documents now and each draws its own `[part="chip"]` in a
+ * `[part="chip-slot"]` (studio-ui-guidelines.md §4.2) from the words below, so what is left here is
+ * the ANSWER — which state a value is in, what the chip reads, what its tooltip says, and how a
+ * section tallies a group of them — and nothing about how it looks. That is the split the header
+ * above always described; it is now the whole file.
  */
 
 /** §6.7's four chip states plus its multi-selection `mixed`, in the order the table lists them. */
@@ -123,8 +124,8 @@ export function provenanceTitle(prop: string, p: FieldProvenance): string {
  *
  * **What it stood for did not go with it.** The chip is drawn by the surfaces that own the fields:
  * `surfaces/style-panel.json` and `surfaces/properties-panel.json` each draw a
- * `[part="provenance-chip"]` from the words below, which is why {@link provenanceText} and
- * {@link provenanceTitle} are exported and why they are still the ONE place either sentence is
+ * `[part="chip"]` in a `[part="chip-slot"]` (studio-ui-guidelines.md §4.2) from the words below,
+ * which is why {@link provenanceText} and {@link provenanceTitle} are exported and why they are still the ONE place either sentence is
  * written. The two decisions the template carried are theirs now and are stated in their own
  * documents: `default` draws nothing, because a dot on every unset row is 138 dots on the Style tab
  * and says less than silence; and a chip that acts is a `button` rather than a 6px circle, because
@@ -155,6 +156,27 @@ export function countProvenance(states: Iterable<ProvenanceState>): ProvenanceCo
     }
   }
   return counts;
+}
+
+/**
+ * The heading marks a section draws: one per state with a non-zero count, in the chip table's
+ * order. `set` is included only when `opts.set` is true, because the Style tab draws its own `set`
+ * mark as the clear-section button rather than as an inert dot.
+ */
+export function provenanceMarks(
+  counts: ProvenanceCounts,
+  opts: { set: boolean },
+): { state: ProvenanceState }[] {
+  const marks: { state: ProvenanceState }[] = [];
+  if (opts.set && counts.set > 0) {
+    marks.push({ state: "set" });
+  }
+  for (const state of ["inherited", "bound", "mixed"] as const) {
+    if (counts[state] > 0) {
+      marks.push({ state });
+    }
+  }
+  return marks;
 }
 
 /** "3 set here · 2 inherited · 1 bound" — the summary a collapsed section states on hover. */

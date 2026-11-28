@@ -25,6 +25,7 @@ import {
   resetWorkspaceWithTab,
 } from "./harness";
 import { hintOf } from "./kit-readers";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { initLayers } from "../src/ui/layers";
 import { capsForPosition } from "../src/ui/value-source";
@@ -53,7 +54,7 @@ import {
   focusPane,
   workspace,
 } from "../src/workspace/workspace";
-import { isString } from "@jxsuite/schema/guards";
+import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonValue, JxAttributeValue, JxMutableNode } from "@jxsuite/schema/types";
 
 installMockPlatform();
@@ -1792,7 +1793,7 @@ describe("html attribute sections", () => {
     expect(labels).not.toContain("Table");
   });
 
-  test("a set attribute auto-opens its section and marks it with a dot", async () => {
+  test("a set attribute auto-opens its section and marks it with a set dot", async () => {
     openDoc({ children: [{ attributes: { href: "/x" }, tagName: "a" }], tagName: "div" }, [
       "children",
       0,
@@ -1801,10 +1802,10 @@ describe("html attribute sections", () => {
     const link = sectionNamed(c, "Link")!;
     expect(link).not.toBeNull();
     expect(link.open).toBe(true);
-    expect(link.querySelector('[part="section-dot"]')).not.toBeNull();
+    expect(link.querySelector('[part="dots"] [part="dot"][data-state="set"]')).not.toBeNull();
   });
 
-  test("the section dot states a count and no longer pretends to be a control", async () => {
+  test("the section tally names its states and is not a control", async () => {
     openDoc(
       {
         children: [{ attributes: { href: "/x", target: "_blank" }, tagName: "a" }],
@@ -1813,17 +1814,69 @@ describe("html attribute sections", () => {
       ["children", 0],
     );
     const c = await renderPanel();
-    const dot = sectionNamed(c, "Link")!.querySelector('[part="section-dot"]')!;
-    expect(dot.getAttribute("title")).toBe("2 values set in this section");
-    expect(dot.getAttribute("aria-hidden")).toBe("true");
-    // It was a <span class="set-dot"> with a pointer cursor, a danger hover and no handler at all.
-    expect(dot.tagName.toLowerCase()).toBe("span");
+    const dots = sectionNamed(c, "Link")!.querySelector('[part="dots"]')!;
+    expect(dots.getAttribute("title")).toBe("2 set here");
+    const marks = [...dots.querySelectorAll('[part="dot"]')];
+    expect(marks.length).toBeGreaterThan(0);
+    for (const mark of marks) {
+      expect(mark.tagName.toLowerCase()).toBe("span");
+    }
   });
 
-  test("a section with nothing set draws no dot", async () => {
+  test("a section with nothing set hides its tally and draws no dot", async () => {
     openDoc({ children: [{ tagName: "a" }], tagName: "div" }, ["children", 0]);
     const c = await renderPanel();
-    expect(sectionNamed(c, "Link")!.querySelector('[part="section-dot"]')).toBeNull();
+    const dots = sectionNamed(c, "Link")!.querySelector('[part="dots"]')!;
+    expect(dots.hasAttribute("hidden")).toBe(true);
+    expect(dots.querySelector('[part="dot"]')).toBeNull();
+  });
+
+  test("a bound attribute tallies as bound, not set", async () => {
+    openDoc(
+      { children: [{ attributes: { href: "${$state.url}" }, tagName: "a" }], tagName: "div" },
+      ["children", 0],
+    );
+    const c = await renderPanel();
+    const dots = sectionNamed(c, "Link")!.querySelector('[part="dots"]')!;
+    expect(dots.querySelector('[part="dot"][data-state="bound"]')).not.toBeNull();
+    expect(dots.querySelector('[part="dot"][data-state="set"]')).toBeNull();
+    expect(dots.getAttribute("title")).toBe("1 bound");
+  });
+
+  test("the Element section tallies its own rows", async () => {
+    openDoc({ children: [{ $id: "hero", tagName: "p" }], tagName: "div" }, ["children", 0]);
+    const c = await renderPanel();
+    const dots = section(c, "__element")!.querySelector('[part="dots"]')!;
+    expect(dots.querySelector('[part="dot"][data-state="set"]')).not.toBeNull();
+  });
+
+  test("every field row is reached by the tab's row rule", async () => {
+    openDoc(
+      {
+        children: [{ attributes: { href: "/x", target: "_blank", title: "t" }, tagName: "a" }],
+        tagName: "div",
+      },
+      ["children", 0],
+    );
+    const c = await renderPanel();
+    const surface: unknown = JSON.parse(
+      readFileSync(new URL("../src/surfaces/properties-panel.json", import.meta.url), "utf8"),
+    );
+    if (!isJsonObject(surface) || !isJsonObject(surface.style)) {
+      throw new TypeError("properties-panel.json has no style object");
+    }
+    const key = Object.keys(surface.style).find((k) =>
+      k.includes('[part="row-slot"] > [part="row"]'),
+    );
+    expect(key).toBeDefined();
+    const selectors = key!.split(",").map((part) => part.trim().replace(/^& /, ""));
+    const rows = [...c.querySelectorAll('[part="row"]')].filter(
+      (r) => r.closest('[part="color-field"]') === null,
+    );
+    expect(rows.length).toBeGreaterThan(3);
+    for (const r of rows) {
+      expect(selectors.some((sel) => r.matches(sel))).toBe(true);
+    }
   });
 
   test("text attribute commits after its debounce and clears via the set-dot", async () => {
@@ -2219,7 +2272,7 @@ describe("custom attributes section", () => {
     const custom = section(c, "__custom")!;
     expect(custom).not.toBeNull();
     expect(custom.open).toBe(true);
-    expect(custom.querySelector('[part="section-dot"]')).not.toBeNull();
+    expect(custom.querySelector('[part="dot"][data-state="set"]')).not.toBeNull();
     // Only data-x is custom; id is a known html attribute
     expect(kvKeys(custom)).toEqual(["data-x"]);
   });

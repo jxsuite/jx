@@ -97,6 +97,7 @@ import { loadUsages, peekUsages, usageFiles } from "../services/references";
 import { mediaDisplayName } from "./shared";
 import {
   countProvenance,
+  provenanceMarks,
   provenanceSummaryText,
   provenanceText,
   provenanceTitle,
@@ -1873,16 +1874,7 @@ function sectionShell(
   counts: ReturnType<typeof countProvenance>,
   opts: { canClear: boolean; clearTitle: string; layout: string; onClear: () => void },
 ): StyleSectionView {
-  const marks: { state: string }[] = [];
-  if (counts.inherited > 0) {
-    marks.push({ state: "inherited" });
-  }
-  if (counts.bound > 0) {
-    marks.push({ state: "bound" });
-  }
-  if (counts.mixed > 0) {
-    marks.push({ state: "mixed" });
-  }
+  const marks = provenanceMarks(counts, { set: false });
   const canClear = counts.set > 0 && opts.canClear;
   if (canClear) {
     _sectionClears.set(key, opts.onClear);

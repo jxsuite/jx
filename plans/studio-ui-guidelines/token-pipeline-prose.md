@@ -51,7 +51,7 @@ No docs page cites §1.1 or lists any file this plan changes in its `code:`. The
 
 ## Implementation
 
-1. **`packages/studio/styles/inspector.css`**: delete the `@keyframes pulse { … }` block (lines 135 to 143 at the census; find it by content, because `plan:studio-ui-guidelines/form-row-part-vocabulary` deletes the rules just above it and may land first). Nothing else in the sheet changes.
+1. **`packages/studio/styles/inspector.css`**: delete the `@keyframes pulse { … }` block (lines 135 to 143 at the census; find it by content, because the rules just above it have already been deleted). Nothing else in the sheet changes.
 2. **`packages/studio/scripts/check-styles.ts`**:
    - In `guidelineTokenFindings()`, replace the `if (declared === undefined) { continue; }` branch with a finding in `specs/studio-ui-guidelines.md` (line 0) whose text is "`${token}` is documented in studio-ui-guidelines.md but tokens.css declares no such token.", followed by `continue`. Extend the `guidelineTokens` field comment on `StyleCheckResult` to "…that disagree with `tokens.css`, or name a token it does not declare".
    - Rewrite the block comment above that branch. It still says `--radius` "is a Spectrum token with a `3px` fallback" and `--hover-bg` "is a literal `rgba()`". The new comment says that `--radius` falls back to `4px`, that `--hover-bg` and the accent tints fall back to a `color-mix()`, and that those rows quote the whole declaration.

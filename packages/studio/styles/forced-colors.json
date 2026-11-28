@@ -27,8 +27,8 @@
         "$description": "The canvas renders the USER'S OWN DOCUMENT, and forcing colours over it would misrepresent what they are building: an author in high-contrast mode would see their site's palette replaced by the system's and have no way to tell what visitors see. `forced-color-adjust: none` opts the artboard — and only the artboard — back out. Every affordance the editor draws ON TOP of it (selection outlines, hover rules, the grid) lives outside this element and keeps the mode.",
         "forced-color-adjust": "none"
       },
-      ".status-dot, .severity-dot, .provenance-chip": {
-        "$description": "A dot or a bar whose whole meaning is its fill loses that meaning when every fill becomes the same system colour. A border restores the shape distinction the fill was carrying.",
+      ".status-dot, .severity-dot": {
+        "$description": "A dot or a bar whose whole meaning is its fill loses that meaning when every fill becomes the same system colour. A border restores the shape distinction the fill was carrying. The provenance chip left this list when the Inspector became documents: each document that draws it redraws it in its own forced-colours block.",
         "border": "1px solid CanvasText"
       },
       "[disabled], [aria-disabled=\"true\"]": {

@@ -197,6 +197,8 @@ describe("the forced-colours sheet", () => {
     }
     // The artboard opts OUT, because it renders the reader's own document rather than the chrome.
     expect(forced).toContain("forced-color-adjust: none;");
+    // The provenance chip is redrawn by each document that draws it, not by this sheet.
+    expect(forced).not.toContain(".provenance-chip");
   });
 
   test("every rule sits inside the forced-colours query and nowhere else", () => {

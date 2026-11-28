@@ -29,7 +29,7 @@ The table's last row (line 265) is `` `textarea` with `[part="field-input"]` `` 
 
 Other native text controls exist in `src/surfaces/`: the listbox-overlay filters in `palette.json`, `slash-menu.json` and `formula-palette.json`, the outline's inline rename (`panel-outline.json`) and the Library's file picker (`library-pane.json`). `src/grid/cell-editors.ts` renders the data grid's cell editors as `<input>`/`<select>` in lit templates. None of these is a form row, and the table as written does not say which it covers.
 
-**Not this plan's.** §4.1's CSS example (`.style-row > textarea`) is rewritten by `plan:studio-ui-guidelines/form-row-part-vocabulary`. §4.4's "(500ms for code/expression textareas)" is rewritten by `plan:studio-ui-guidelines/debounce-draft-layer`, which also re-reads §4.5's table.
+**Not this plan's.** §4.1's CSS example (`.style-row > textarea`) is already rewritten to the `[part="row"]` vocabulary (studio-ui-guidelines.md §4.1). §4.4's "(500ms for code/expression textareas)" is rewritten by `plan:studio-ui-guidelines/debounce-draft-layer`, which also re-reads §4.5's table.
 
 ## Outcome
 
@@ -64,7 +64,7 @@ Other native text controls exist in `src/surfaces/`: the listbox-overlay filters
 3. **Fragment**, as given in Specs & docs.
 4. **Plan housekeeping in the landing pull request.** Delete this file. No plan requires it, but `plan:studio-ui-guidelines/debounce-draft-layer` cites it (its paragraph on this plan's §4.5 clause); if that plan is still open, reword the sentence to cite §4.3 and §4.5 instead, or `plans:check` fails with `citation-unknown`.
 
-**Integration contract.** No plan requires this one. Once it lands, §4.3 names `jx-textfield` with `multiline` as the multi-line form control, and the CSS Variables well as the only native control in a form row. The two plans that also remove a `textarea` from this spec do not wait for it: `plan:studio-ui-guidelines/form-row-part-vocabulary` replaces §4.1's body (and its `.style-row > textarea` selector) whole, and `plan:studio-ui-guidelines/debounce-draft-layer` replaces §4.4's body and §4.5 whole, with no `textarea` in either.
+**Integration contract.** No plan requires this one. Once it lands, §4.3 names `jx-textfield` with `multiline` as the multi-line form control, and the CSS Variables well as the only native control in a form row. The other plan that also removes a `textarea` from this spec does not wait for it: §4.1's body is already replaced whole, and `plan:studio-ui-guidelines/debounce-draft-layer` replaces §4.4's body and §4.5 whole, with no `textarea` in either.
 
 A future change that lets `jx-color-field` commit a typed colour expression, or that ports any control §4.3 names as outside the kit, deletes that control's sentence in the same pull request.
 
