@@ -78,18 +78,18 @@ Declaration remains what a page needs for anything the project does not define �
 
 ## 2. npm Web Component Discovery
 
-> **Status: Partial.** Only the dev server discovers CEM components: its `GET /__studio/components` handler (`packages/server/src/studio-api.ts`) reads each installed dependency's `customElements` manifest and lists its elements as `source: "npm"` entries. The desktop session's `discoverComponents` (`packages/desktop/src/backend/project-session.ts`) and the cloud adapter's (`packages/studio/src/platforms/cloud.ts`) list only JSON project components, so in the desktop app no npm element reaches the property inspector, the Packages panel's cherry-pick or the Insert panel.
-
-Packages that ship a [Custom Elements Manifest](https://custom-elements-manifest.open-wc.org/) (CEM) are auto-discovered. The server scans `package.json` dependencies for packages whose own `package.json` declares a `customElements` field pointing to their CEM JSON.
+Packages that ship a [Custom Elements Manifest](https://custom-elements-manifest.open-wc.org/) (CEM) are auto-discovered. A Studio backend reads the project's `package.json` `dependencies` and `devDependencies`, looks each one up in the project's `node_modules` and then in the host's own root when the project is a subdirectory of it (where a workspace install hoists packages), and reads the manifest named by the installed package's `customElements` field, relative to that package. Each declaration with `customElement: true` and a `tagName` becomes one `source: "npm"` entry of the component registry (§4.1), naming its `package` and the declaring module's path as `modulePath`. A dependency that is not installed, declares no `customElements`, or names a missing or malformed manifest contributes nothing. The dev server and the desktop app run the same scan, so they list the same entries for the same project.
 
 The CEM provides:
 
-- Tag names (`declarations[].tagName`)
-- Attributes and their types
-- Slots, events, CSS custom properties
-- Member properties with defaults
+- Tag names (`declarations[].tagName`), as `tagName`
+- Attributes and their types, as `props` (`name`, `type` from `type.text`, `default`, `description`)
+- Slots, events, CSS custom properties, as `slots`, `events` and `cssProperties`
+- Member properties, as `members` (public fields only)
 
 This metadata powers the Studio property inspector and enables drag-and-drop of npm web components onto the canvas.
+
+A cloud session discovers no npm components. Its project is a repository whose dependencies are not installed (a package change there edits `package.json`, and the site's build resolves it), so there is no manifest to read and no module its canvas could load. Its registry lists the project's own components (desktop.md §10.1).
 
 ## 3. Runtime Behavior
 
@@ -162,7 +162,7 @@ Body: `{ "name": "<package-name>" }`. Runs `bun remove <name>`.
 
 ## 5. Studio Imports Panel
 
-> **Status: Partial.** There is no "Imports" tab with three sections. The Packages panel (`registerPackagesPanel` in `packages/studio/src/panels/imports-panel.ts`, markup `packages/studio/src/surfaces/panel-imports.json`) shows the imported modules, dependency add and remove and a cherry-pick checkbox per package element over `project.json`, and the document's `$ref` imports, a component picker and the same checkboxes over any other document. The checkboxes need the `source: "npm"` entries §2 describes, so they appear only under the dev server. Component cards with live preview and drag-drop are the Insert panel's (`registerInsertPanel` in `packages/studio/src/panels/elements-panel.ts`), as studio.md §5.1 and §5.3 describe.
+> **Status: Partial.** There is no "Imports" tab with three sections. The Packages panel (`registerPackagesPanel` in `packages/studio/src/panels/imports-panel.ts`, markup `packages/studio/src/surfaces/panel-imports.json`) shows the imported modules, dependency add and remove and a cherry-pick checkbox per package element over `project.json`, and the document's `$ref` imports, a component picker and the same checkboxes over any other document. The checkboxes need the `source: "npm"` entries §2 describes, so they appear under the dev server and in the desktop app, and not in a cloud session (§2). Component cards with live preview and drag-drop are the Insert panel's (`registerInsertPanel` in `packages/studio/src/panels/elements-panel.ts`), as studio.md §5.1 and §5.3 describe.
 
 The left sidebar "Imports" tab provides three sections:
 

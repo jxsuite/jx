@@ -13,6 +13,7 @@
     "./asset-paths": "./src/asset-paths.ts",
     "./cem-manifest": "./src/cem-manifest.ts",
     "./component-meta": "./src/component-meta.ts",
+    "./npm-components": "./src/npm-components.ts",
     "./content-query": "./src/content-query.ts",
     "./extension-registry": "./src/extension-registry.ts",
     "./format-registry": "./src/format-registry.ts",

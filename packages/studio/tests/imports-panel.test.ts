@@ -31,8 +31,8 @@ const REGISTRY: ComponentEntry[] = [
   { modulePath: "thing.js", package: "legacy-pkg", source: "npm", tagName: "y-thing" },
   // Missing modulePath — skipped by groupByPackage
   { package: "badpkg", source: "npm", tagName: "z-bad" },
-  { path: "components/card.json", source: "project", tagName: "my-card" },
-  { path: "components/hero.json", source: "project", tagName: "my-hero" },
+  { path: "components/card.json", source: "jx", tagName: "my-card" },
+  { path: "components/hero.json", source: "jx", tagName: "my-hero" },
 ];
 
 let platform: StudioPlatform;

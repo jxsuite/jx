@@ -9,7 +9,8 @@
  * Cloud omissions (Studio degrades per @jxsuite/protocol's route table): pickDirectory, package
  * install and the install-on-open check (a cloud session has no `node_modules`; add, remove and
  * set-versions update `package.json` and `package-lock.json` through the session's package
- * service), multi-window, gitClone, resolveClass, component discovery, code services.
+ * service), multi-window, gitClone, resolveClass, npm component discovery (imports.md §2), code
+ * services.
  */
 
 import { negotiateCollab } from "@jxsuite/collab/negotiate";
@@ -1428,6 +1429,9 @@ export function createCloudPlatform(project: CloudProject | null): StudioPlatfor
      * Bounded rather than unbounded: the walk skips the directories a scan has no business in and
      * stops at a depth and a file count, because this runs against a remote session over HTTP and a
      * pathological tree must not turn opening a project into thousands of requests.
+     *
+     * Dependency components are not discovered (imports.md §2): the session's repository has no
+     * installed dependencies to read a manifest from, and its canvas cannot load their modules.
      */
     async discoverComponents() {
       const SKIP = new Set(["node_modules", "dist", ".git", ".claude", ".obsidian", "build"]);

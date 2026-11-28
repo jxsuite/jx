@@ -431,7 +431,7 @@ describe("Insert panel — components", () => {
   const projectComp: ComponentEntry = {
     path: "components/my-card.json",
     props: [{ name: "title" }],
-    source: "project",
+    source: "jx",
     tagName: "my-card",
   };
   const npmModuleComp: ComponentEntry = {
@@ -572,7 +572,7 @@ describe("Insert panel — empty states", () => {
 
   test("a tab the filter empties offers the other tab's matches, and the offer switches tabs", async () => {
     await seedRegistry([
-      { path: "components/my-card.json", props: [], source: "project", tagName: "my-card" },
+      { path: "components/my-card.json", props: [], source: "jx", tagName: "my-card" },
     ]);
     await renderElements();
     await typeFilter("card");

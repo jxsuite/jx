@@ -660,6 +660,76 @@ describe("discoverComponents", () => {
       cleanup();
     }
   });
+
+  /** Install `fake-els` (one `fake-alert` element with a `variant` attribute) under `modulesRoot`. */
+  function installFakeEls(modulesRoot: string) {
+    const pkgDir = join(modulesRoot, "node_modules", "fake-els");
+    mkdirSync(pkgDir, { recursive: true });
+    writeFileSync(
+      join(pkgDir, "package.json"),
+      JSON.stringify({ customElements: "custom-elements.json", name: "fake-els" }),
+    );
+    writeFileSync(
+      join(pkgDir, "custom-elements.json"),
+      JSON.stringify({
+        modules: [
+          {
+            declarations: [
+              {
+                attributes: [{ name: "variant", type: { text: "string" } }],
+                customElement: true,
+                tagName: "fake-alert",
+              },
+            ],
+            path: "dist/alert.js",
+          },
+        ],
+      }),
+    );
+  }
+
+  test("lists a dependency's Custom Elements Manifest elements as npm entries", async () => {
+    setup();
+    try {
+      mkdirSync(join(FIXTURES, "components"), { recursive: true });
+      writeFileSync(
+        join(FIXTURES, "components", "my-card.json"),
+        JSON.stringify({ children: [], tagName: "my-card" }),
+      );
+      writeFileSync(
+        join(FIXTURES, "package.json"),
+        JSON.stringify({ dependencies: { "fake-els": "1.0.0" } }),
+      );
+      installFakeEls(FIXTURES);
+
+      const components = await discoverComponents({ dir: "." });
+      expect(components[0]!.tagName).toBe("my-card");
+      const alert = components.find((c: ComponentMeta) => c.tagName === "fake-alert")!;
+      expect(alert.source).toBe("npm");
+      expect(alert.package).toBe("fake-els");
+      expect(alert.modulePath).toBe("dist/alert.js");
+      expect(alert.props![0]!.name).toBe("variant");
+    } finally {
+      cleanup();
+    }
+  });
+
+  test("finds a dependency hoisted to the session root when scanning a subdirectory", async () => {
+    setup();
+    try {
+      mkdirSync(join(FIXTURES, "site"), { recursive: true });
+      writeFileSync(
+        join(FIXTURES, "site", "package.json"),
+        JSON.stringify({ dependencies: { "fake-els": "1.0.0" } }),
+      );
+      installFakeEls(FIXTURES);
+
+      const components = await discoverComponents({ dir: "site" });
+      expect(components.map((c: ComponentMeta) => c.tagName)).toContain("fake-alert");
+    } finally {
+      cleanup();
+    }
+  });
 });
 
 // ─── codeService ───────────────────────────────────────────────────────────

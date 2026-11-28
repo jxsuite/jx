@@ -41,6 +41,7 @@ import {
 } from "@jxsuite/compiler/format-host";
 import { readBundledProjectSchemas } from "@jxsuite/compiler/schema-command";
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
+import { discoverNpmComponents } from "@jxsuite/schema/npm-components";
 import {
   classifyProjectFile,
   isProjectFileName,
@@ -1482,6 +1483,14 @@ export function createProjectSession(
         }
       } catch {}
     }
+
+    /* The dev server's scan of installed dependencies' Custom Elements Manifests (imports.md §2).
+       `roots` mirrors that host's hoisted-install fallback: the scanned directory, then the session
+       root. */
+    const npmComponents = await discoverNpmComponents(scanRoot, { roots: [scanRoot, root] });
+    /* SAFETY: the same cast as above: the shared entry type sits under the protocol's, and every
+       member of it is one ComponentMeta declares. */
+    components.push(...(npmComponents as ComponentMeta[]));
 
     return components;
   }

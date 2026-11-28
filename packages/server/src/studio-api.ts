@@ -9,6 +9,7 @@
 
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
+import { discoverNpmComponents } from "@jxsuite/schema/npm-components";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { mkdir, readFile, readdir, rename, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -85,33 +86,6 @@ interface PackageJson {
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   customElements?: string;
-}
-
-/** A custom-element-manifest declaration (subset consumed here). */
-interface CemDeclaration {
-  customElement?: boolean;
-  tagName?: string;
-  description?: string;
-  cssProperties?: JsonValue[];
-  events?: JsonValue[];
-  slots?: JsonValue[];
-  /** Relayed verbatim once filtered on `kind` and `privacy`. */
-  members?: JsonObject[];
-  attributes?: {
-    name?: string;
-    default?: JsonValue;
-    description?: string;
-    type?: { text?: string };
-  }[];
-}
-
-interface CemModule {
-  path?: string;
-  declarations?: CemDeclaration[];
-}
-
-interface Cem {
-  modules?: CemModule[];
 }
 
 // ─── Extension registry (per project root, invalidated on a project file change) ──
@@ -854,84 +828,9 @@ export async function handleStudioApi(
         } catch {} // Skip non-JSON or parse errors
       }
 
-      // Discover CEM-bearing npm packages
-      try {
-        const projectPkgPath = resolve(scanRoot, "package.json");
-        if (existsSync(projectPkgPath)) {
-          /* SAFETY: only the keys of the dependency maps are used, each as a package name that must
-             resolve to node_modules/<name>/package.json before anything else is read, so a name
-             that does not is skipped; a throw skips this whole scan. */
-          const pkg = JSON.parse(await readFile(projectPkgPath, "utf8")) as PackageJson;
-          const deps = { ...pkg.dependencies, ...pkg.devDependencies };
-          for (const name of Object.keys(deps)) {
-            try {
-              const depPkgPath = resolve(
-                scanRoot,
-                "node_modules",
-                ...name.split("/"),
-                "package.json",
-              );
-              // Fall back to root node_modules for hoisted packages
-              const fallbackPath = resolve(
-                root,
-                "node_modules",
-                ...name.split("/"),
-                "package.json",
-              );
-              const actualPath = existsSync(depPkgPath)
-                ? depPkgPath
-                : existsSync(fallbackPath)
-                  ? fallbackPath
-                  : null;
-              if (!actualPath) {
-                continue;
-              }
-              /* SAFETY: `customElements` is the one member read; npm defines it as the manifest
-                 path, and a non-string value makes resolve() throw into this package's catch. */
-              const depPkg = JSON.parse(await readFile(actualPath, "utf8")) as PackageJson;
-              if (!depPkg.customElements) {
-                continue;
-              }
-              const cemPath = resolve(dirname(actualPath), depPkg.customElements);
-              if (!existsSync(cemPath)) {
-                continue;
-              }
-              /* SAFETY: the package names this file as its custom-elements manifest, and every
-                 member read below has a fallback; a manifest of another shape either throws into
-                 this package's catch or contributes no declarations. */
-              const cem = JSON.parse(await readFile(cemPath, "utf8")) as Cem;
-              for (const mod of cem.modules || []) {
-                for (const decl of mod.declarations || []) {
-                  if (decl.customElement && decl.tagName) {
-                    components.push({
-                      $id: null,
-                      cssProperties: decl.cssProperties || [],
-                      description: decl.description || null,
-                      events: decl.events || [],
-                      hasElements: false,
-                      members: (decl.members || []).filter(
-                        (m) => m.kind === "field" && m.privacy !== "private",
-                      ),
-                      modulePath: mod.path,
-                      package: name,
-                      path: null,
-                      props: (decl.attributes || []).map((a) => ({
-                        default: a.default,
-                        description: a.description || null,
-                        name: a.name,
-                        type: a.type?.text,
-                      })),
-                      slots: decl.slots || [],
-                      source: "npm",
-                      tagName: decl.tagName,
-                    });
-                  }
-                }
-              }
-            } catch {} // Skip packages without valid CEM
-          }
-        }
-      } catch {} // Skip if no project package.json
+      /* Dependencies' custom elements: the scan shared with the desktop session. `roots` falls back
+         to the server root for a hoisted install, as this route always has. */
+      components.push(...(await discoverNpmComponents(scanRoot, { roots: [scanRoot, root] })));
 
       return Response.json(components);
     } catch (error) {
