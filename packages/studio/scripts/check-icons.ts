@@ -55,7 +55,7 @@ import { KIT_TAGS } from "@jxsuite/ui";
 import { join } from "node:path";
 import { Glob } from "bun";
 import { classDefFrom } from "@jxsuite/schema/format-registry";
-import { isString } from "@jxsuite/schema/guards";
+import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { toPosixPath } from "./lib/posix-path";
 
 const STUDIO = fileURLToPath(new URL("..", import.meta.url));
@@ -159,9 +159,9 @@ export function extensionIconKeys(root: string): Map<string, string> {
     if (isString(studio?.icon)) {
       found.set(`${rel} $studio.icon`, studio.icon);
     }
-    const settingsIcon = studio?.settings?.icon;
-    if (isString(settingsIcon)) {
-      found.set(`${rel} $studio.settings.icon`, settingsIcon);
+    const settings = studio?.settings;
+    if (isJsonObject(settings) && isString(settings.icon)) {
+      found.set(`${rel} $studio.settings.icon`, settings.icon);
     }
   }
   return found;
