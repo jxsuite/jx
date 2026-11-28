@@ -16,6 +16,7 @@ code:
   - packages/studio/src/canvas/edit-width-drag.ts
   - packages/studio/src/surfaces/canvas-stage.ts
   - packages/studio/src/editor/shortcuts.ts
+  - packages/studio/src/canvas/stage-pan.ts
   - packages/studio/src/panels/block-action-bar.ts
   - packages/studio/src/surfaces/block-action-bar.ts
   - packages/studio/src/editor/context-menu.ts
@@ -44,9 +45,11 @@ In **Edit** the canvas is a single centered column with a handle on each side. D
 
 In **Design** and **Project Styles** the canvas is an open surface you move around:
 
-- **Pan** with the mouse wheel or trackpad. Hold :kbd[Shift] while scrolling to pan sideways, or drag with the middle mouse button.
+- **Pan** with the mouse wheel or trackpad, and hold :kbd[Shift] while scrolling to pan sideways. To drag the canvas, hold :kbd[Space] and drag with the main button (the pointer turns into a hand), or drag with the middle mouse button. Either drag works over the page as well as around it.
 - **Zoom** by holding :kbd[⌘] (macOS) or :kbd[Ctrl] (Windows/Linux) and scrolling; the canvas zooms toward your cursor, so whatever is under the pointer stays under it. :kbd[⌘=] / :kbd[Ctrl+=] zooms in, :kbd[⌘-] / :kbd[Ctrl+-] zooms out, and the **100%** button resets. The chords and the status bar's buttons zoom around the middle of the view. (:kbd[⌘0] / :kbd[Ctrl+0] is not a zoom reset: it moves the keyboard to the first pane.)
 - The **zoom controls sit at the right end of the status bar**, on the focused pane. From left to right: a **fit** picker offering **Fit page**, **Fit width**, **Actual size** and **No fit**, remembered per document; **−** and **+**; a **slider**; and the current percentage, which is also the **100%** button. Drag the slider to zoom smoothly, or press :kbd[←] and :kbd[→] on it to step; :kbd[Shift] with an arrow moves ten steps. **Double-click the slider to reset to 100%.** The slider is logarithmic, because zooming is multiplicative: it runs from 5% to 500%, with 100% about two thirds of the way along. **Fit page** here may scale a small page up to fill the view, where the automatic fit on opening never goes past 100%.
+
+:kbd[Space] pans only while nothing else is using it. With the text cursor in the page or in a field it types a space, and a focused button, tab or Outline row keeps its own :kbd[Space]. Click an empty part of the canvas first and :kbd[Space] pans from anywhere on it.
 
 The controls follow whichever pane you last clicked into, so with two panes open the readout re-points when you click the other one. They are not announced by screen readers on every change, and they are absent where there is nothing to zoom (see below).
 

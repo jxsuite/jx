@@ -23,6 +23,7 @@ import { initShellRefs, registerRenderer, setProjectState } from "../src/store";
 import { activeCanvasSurface, surfaceForPane } from "../src/canvas/canvas-surface";
 import { canvasPerf, resetCanvasPerf } from "../src/canvas/canvas-perf";
 import { clearDragGhost, setDragGhost } from "../src/panels/drag-ghost";
+import { isPanHeld, publishStageContext, setPanHeld } from "../src/canvas/stage-pan";
 import type {
   DropPreview,
   FileDropHit,
@@ -4372,6 +4373,47 @@ describe("iframe canvas host viewport plumbing", () => {
     canvasEl.style.transform = "";
     channels[0]!.deliver({ fragment: false, height: 900, kind: "contentHeight" });
     expect(viewport.style.height).toBe("");
+  });
+
+  test("panKey arms and releases the stage pan", async () => {
+    await mountReady();
+    const { wrap } = surfaceForPane(PRIMARY_PANE);
+    const panzoom = document.createElement("div");
+    wrap.append(panzoom);
+    surfaceForPane(PRIMARY_PANE).panzoomWrap = panzoom;
+    channels[0]!.deliver({ held: true, kind: "panKey" });
+    expect(isPanHeld()).toBe(true);
+    expect(wrap.dataset.jxPanArmed).toBe("");
+    channels[0]!.deliver({ held: false, kind: "panKey" });
+    expect(isPanHeld()).toBe(false);
+    expect(wrap.dataset.jxPanArmed).toBeNull();
+    setPanHeld(false);
+  });
+
+  test("forwardPan pans the frame's own stage, and is refused on a stage without a pan surface", async () => {
+    await mountReady();
+    const surface = surfaceForPane(PRIMARY_PANE);
+    const setPan = mock(() => {});
+    const applyTransform = mock(() => {});
+    publishStageContext(() => ({ applyTransform, canvasMode: "design", panX: 3, panY: 4, setPan }));
+    const panzoom = surface.panzoomWrap ?? document.createElement("div");
+    const had = surface.panzoomWrap;
+
+    surface.panzoomWrap = null;
+    channels[0]!.deliver({ dx: 5, dy: 6, kind: "forwardPan", phase: "start" });
+    channels[0]!.deliver({ dx: 5, dy: 6, kind: "forwardPan", phase: "move" });
+    expect(setPan).not.toHaveBeenCalled();
+    expect(surface.wrap.dataset.jxPanning).toBeNull();
+
+    surface.panzoomWrap = panzoom;
+    channels[0]!.deliver({ dx: 0, dy: 0, kind: "forwardPan", phase: "start" });
+    expect(surface.wrap.dataset.jxPanning).toBe("");
+    channels[0]!.deliver({ dx: 5, dy: 6, kind: "forwardPan", phase: "move" });
+    expect(setPan).toHaveBeenCalledWith(8, 10);
+    expect(applyTransform).toHaveBeenCalled();
+    channels[0]!.deliver({ dx: 0, dy: 0, kind: "forwardPan", phase: "end" });
+    expect(surface.wrap.dataset.jxPanning).toBeNull();
+    surface.panzoomWrap = had;
   });
 
   test("forwardWheel re-dispatches a wheel on wrap with the deltas and mapped cursor", async () => {

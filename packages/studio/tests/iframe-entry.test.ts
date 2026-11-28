@@ -1651,6 +1651,109 @@ describe("startCanvasIframe — content-height auto-sizing + wheel forwarding", 
     expect(evt.defaultPrevented).toBe(true);
   });
 
+  test("Space with no caret session reports panKey, and a rebinding on Space is forwarded instead", async () => {
+    const { acks, container, pair } = await bootRendered(1);
+    acks.length = 0;
+    const doc = container.ownerDocument;
+    const space = () => new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: " " });
+    const held = space();
+    doc.body.dispatchEvent(held);
+    doc.body.dispatchEvent(
+      new KeyboardEvent("keyup", { bubbles: true, cancelable: true, key: " " }),
+    );
+    pair.flush();
+    expect(held.defaultPrevented).toBe(true);
+    expect(acks.filter((m) => m.kind === "panKey")).toEqual([
+      { held: true, kind: "panKey" },
+      { held: false, kind: "panKey" },
+    ]);
+
+    acks.length = 0;
+    pair.parent.post({ chords: [{ chord: " ", scope: "global" }], kind: "keymap", mac: false });
+    pair.flush();
+    doc.body.dispatchEvent(space());
+    pair.flush();
+    expect(acks.map((m) => m.kind)).toEqual(["forwardKey"]);
+  });
+
+  describe("a middle-button drag", () => {
+    function middle(type: string, init: PointerEventInit & { screenX?: number; screenY?: number }) {
+      const e = new PointerEvent(type, { bubbles: true, button: 1, cancelable: true, ...init });
+      for (const k of ["screenX", "screenY"] as const) {
+        if (init[k] !== undefined) {
+          Object.defineProperty(e, k, { value: init[k] });
+        }
+      }
+      return e;
+    }
+
+    test("in Design relays forwardPan in screen space, and Edit relays nothing", async () => {
+      const { acks, container, pair } = await bootRendered(1);
+      const doc = container.ownerDocument;
+      const root = doc.documentElement;
+      root.setPointerCapture = () => {};
+      acks.length = 0;
+
+      const down = middle("pointerdown", { pointerId: 1, screenX: 10, screenY: 10 });
+      doc.body.dispatchEvent(down);
+      expect(down.defaultPrevented).toBe(true);
+      expect(root.style.cursor).toBe("grabbing");
+      root.dispatchEvent(middle("pointermove", { pointerId: 1, screenX: 14, screenY: 25 }));
+      root.dispatchEvent(middle("pointerup", { pointerId: 1 }));
+      const aux = new MouseEvent("auxclick", { bubbles: true, button: 1, cancelable: true });
+      doc.body.dispatchEvent(aux);
+      pair.flush();
+      expect(root.style.cursor).toBe("");
+      expect(aux.defaultPrevented).toBe(true);
+      expect(acks.map((m) => m.kind)).toEqual([
+        "paneFocus",
+        "forwardPan",
+        "forwardPan",
+        "forwardPan",
+      ]);
+      expect(acks.filter((m) => m.kind === "forwardPan")).toEqual([
+        { dx: 0, dy: 0, kind: "forwardPan", phase: "start" },
+        { dx: 4, dy: 15, kind: "forwardPan", phase: "move" },
+        { dx: 0, dy: 0, kind: "forwardPan", phase: "end" },
+      ]);
+
+      // A cancelled drag ends the relay too.
+      acks.length = 0;
+      doc.body.dispatchEvent(middle("pointerdown", { pointerId: 2, screenX: 0, screenY: 0 }));
+      root.dispatchEvent(middle("pointercancel", { pointerId: 2 }));
+      pair.flush();
+      expect(acks.at(-1)).toEqual({ dx: 0, dy: 0, kind: "forwardPan", phase: "end" });
+
+      // Edit owns its own scroll: nothing is relayed, nothing prevented.
+      pair.parent.post(renderMsg(2, freshH1(), freshH1(), { mode: "edit" }));
+      pair.flush();
+      await flush();
+      pair.flush();
+      acks.length = 0;
+      const editDown = middle("pointerdown", { pointerId: 3, screenX: 1, screenY: 1 });
+      doc.body.dispatchEvent(editDown);
+      const editAux = new MouseEvent("auxclick", { bubbles: true, button: 1, cancelable: true });
+      doc.body.dispatchEvent(editAux);
+      pair.flush();
+      expect(acks.some((m) => m.kind === "forwardPan")).toBe(false);
+      expect(editAux.defaultPrevented).toBe(false);
+    });
+
+    test("a primary press is not a pan, and teardown removes the relay", async () => {
+      const { acks, container, pair } = await bootRendered(1);
+      const doc = container.ownerDocument;
+      acks.length = 0;
+      doc.body.dispatchEvent(middle("pointerdown", { button: 0, pointerId: 4 }));
+      pair.flush();
+      expect(acks.some((m) => m.kind === "forwardPan")).toBe(false);
+      teardown!();
+      teardown = undefined;
+      doc.body.dispatchEvent(middle("pointerdown", { pointerId: 5 }));
+      pair.flush();
+      expect(acks.some((m) => m.kind === "forwardPan")).toBe(false);
+    });
+  });
+
   test("teardown removes the wheel listener: a later wheel dispatch posts nothing", async () => {
     const { acks, container, pair } = await bootRendered(1);
     teardown!();
