@@ -74,7 +74,7 @@
           },
           "$props": {
             "span": true,
-            "label": "Items source"
+            "label": "Items Source"
           },
           "children": [
             {
@@ -127,7 +127,7 @@
               },
               "$props": {
                 "span": true,
-                "label": "New definition name",
+                "label": "New Definition Name",
                 "invalid": {
                   "$ref": "#/state/invalid"
                 }

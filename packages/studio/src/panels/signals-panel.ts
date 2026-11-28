@@ -21,6 +21,7 @@
  * @docs studio/logic/data
  */
 
+import { keyToLabel } from "../utils/labels";
 import {
   displayTagName,
   isJsonObject,
@@ -1022,11 +1023,11 @@ function externalFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
     out.push(field({ key: "prototype", kind: "hint", signal: name, value: def.$prototype || "" }));
   } else {
     out.push(
-      textField(name, "src", "Source", def.$src || "", (v) => {
+      textField(name, "src", keyToLabel("$src"), def.$src || "", (v) => {
         patch({ $src: v || undefined });
         pluginSchemaCache.delete(`${v}::${def.$prototype}`);
       }),
-      textField(name, "kind", "Kind", def.$prototype || "", (v) => {
+      textField(name, "kind", keyToLabel("$prototype"), def.$prototype || "", (v) => {
         patch({ $prototype: v || undefined });
         pluginSchemaCache.delete(`${def.$src}::${v}`);
       }),
@@ -1035,7 +1036,7 @@ function externalFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
   out.push(...scriptFields(name, def));
   if (def.$export) {
     out.push(
-      textField(name, "export", "Export", def.$export || "", (v) =>
+      textField(name, "export", keyToLabel("$export"), def.$export || "", (v) =>
         patch({ $export: v || undefined }),
       ),
     );
@@ -1354,8 +1355,10 @@ function functionFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
 
   if (def.$src) {
     out.push(
-      textField(name, "src", "Source", def.$src || "", (v) => patch({ $src: v || undefined })),
-      textField(name, "export", "Export", def.$export || "", (v) =>
+      textField(name, "src", keyToLabel("$src"), def.$src || "", (v) =>
+        patch({ $src: v || undefined }),
+      ),
+      textField(name, "export", keyToLabel("$export"), def.$export || "", (v) =>
         patch({ $export: v || undefined }),
       ),
       ...scriptFields(name, def),

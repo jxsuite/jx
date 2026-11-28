@@ -10,7 +10,6 @@ requires:
   - studio-ui-guidelines/empty-state-copy
   - studio-ui-guidelines/form-row-part-vocabulary
   - studio-ui-guidelines/git-panel-action-list
-  - studio-ui-guidelines/label-abbreviations
   - studio-ui-guidelines/name-and-chord-gaps
   - studio-ui-guidelines/unrendered-placements
 size: S
@@ -38,7 +37,7 @@ size: S
 
 - "A surface's actions arrive as a projection … prints title, chord and `requires`" and "A control that invokes an action renders it from its command record": §12.3 (`plan:studio-ui-guidelines/name-and-chord-gaps`) and §12.5's `ACTIONS` (`plan:studio-ui-guidelines/git-panel-action-list`).
 - "An inspector row is a `jx-field` inside the tab's own document" is false for the Style and Content tabs, the Page panel and the Document Header card, whose rows are `div[part="row"]` > `div[part="row-label"]` plus a kit field with its own `label` (`style-panel.json`, `properties-panel.json`, `panel-page.json`, `doc-header.json`); only the Logic tab (`logic-panel.json`), `schema-form.json` and some settings forms use `jx-field`. "Labels … are the field element's own label rather than a sibling of the control" contradicts §4.1's own rule, which allows the row's label part. §4.1 is `plan:studio-ui-guidelines/form-row-part-vocabulary`'s, which names `row`, `row-label` and `row-name` and asks for this edge.
-- "Labels are Title Case": `ui/schema-form.ts` labels every schema-driven row with its raw key (`label: prop`), and twelve literal field labels in `src/surfaces/*.json` are sentence case ("Repository name", "Production branch", …). §2.3 (`plan:studio-ui-guidelines/label-abbreviations`) routes every generated label through one helper and holds the literal ones to Title Case with a test, and asks for this edge.
+- "Labels are Title Case": true now. Every generated label goes through `utils/labels.ts` and a test holds the literal field labels to Title Case (§2.3 Implemented), so this item needs no further work.
 - "Text inputs are debounced (400ms standard)": §4.4 (`plan:studio-ui-guidelines/debounce-draft-layer`).
 - "State mutations are immutable (produce new objects)": §9.1 (`plan:_shared/studio-state-contract`, whose integration contract names this rewrite).
 - "An empty region says its piece through `EmptyStateSpec`" and, for the empty-state action, "renders disabled with the reason in its tooltip": §11 (`plan:studio-ui-guidelines/empty-state-copy`).
@@ -77,7 +76,6 @@ The work is the §10 rewrite in **Specs & docs**, made in place in `specs/studio
 | `plan:_shared/studio-state-contract`                       | §9.1 Implemented, headed "Transactions", reading "A tab's document is written only inside a transaction"                                                                  | state writes                                             |
 | `plan:studio-ui-guidelines/debounce-draft-layer`           | §4.4 Implemented; every text commit takes its delay from `src/ui/timing.ts`                                                                                               | debounce, pickers                                        |
 | `plan:studio-ui-guidelines/form-row-part-vocabulary`       | §4.1 and §4.2 Implemented, naming `row`, `row-label`, `row-name`, `chip-slot` and `chip`                                                                                  | inspector row, labels, input size                        |
-| `plan:studio-ui-guidelines/label-abbreviations`            | §2.3 Implemented; every generated label goes through `utils/labels.ts` and a test holds literal field labels to Title Case                                                | labels                                                   |
 | `plan:studio-ui-guidelines/empty-state-copy`               | §11 Implemented; no allowance left in `DISABLED_ALLOWANCES`                                                                                                               | empty regions, disabled reason                           |
 | `plan:studio-ui-guidelines/name-and-chord-gaps`            | §12.3 Implemented, including NAC1.3 and the Open decision above                                                                                                           | projection prints, command record                        |
 | `plan:studio-ui-guidelines/git-panel-action-list`          | §12.5 Implemented; no Source Control control is drawn from a list that duplicates a record, and the commit menu's row is the `git.commit` record                          | command record, menu rows                                |

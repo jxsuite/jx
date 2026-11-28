@@ -198,7 +198,7 @@ describe("head entry rendering", () => {
   test("a body box is named by the row it sits in, not by a label beside it", async () => {
     const { host } = await setup([{ tagName: "style", textContent: "" }]);
     const row = required(host, '[part="body-row"]');
-    expect(row.querySelector('[part="label"]')?.textContent).toBe("Style body");
+    expect(row.querySelector('[part="label"]')?.textContent).toBe("Style Body");
     const area = host.querySelector("textarea")!;
     const labelledBy = area.getAttribute("aria-labelledby");
     expect(labelledBy).toBe(row.querySelector("label")!.id);

@@ -144,7 +144,7 @@ A control in one of these sections that opens a tab, such as **Open Data Grid** 
 
 The conditions your pages are rendered under, and the only place they are defined:
 
-- **Base width**: how wide the Base canvas renders when no other context applies.
+- **Base Width**: how wide the Base canvas renders when no other context applies.
 - **Size breakpoints**: width conditions like `(max-width: 768px)`. Each one gets its own canvas panel in Design view. See **[Breakpoints](/docs/studio/design/breakpoints)**.
 - **Color schemes**: a Light/Dark picker that writes the `prefers-color-scheme` query for you. Declaring one turns on the **Auto / Light / Dark** control in the pane's context bar.
 - **Feature queries**: anything else a media query can ask, such as reduced motion, print, hover, orientation. These become toggles in the context bar rather than canvas panels.

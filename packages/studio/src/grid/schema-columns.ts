@@ -8,6 +8,7 @@
  * parser extension's `coerceCSVRows` (currency-stripped numbers, `"true"` booleans, comma-split
  * arrays) so grid edits round-trip identically to the runtime content loader.
  */
+import { keyToLabel, propLabel } from "../utils/labels";
 import {
   isBoolean,
   isJsonObject,
@@ -80,15 +81,6 @@ export function kindForProp(prop: PropSchema): GridColumnKind {
   }
 }
 
-/** Human column title from a camelCase/snake_case field name. */
-export function titleForField(field: string): string {
-  const spaced = field
-    .replaceAll(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replaceAll(/[_-]+/g, " ")
-    .trim();
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
-}
-
 export interface ColumnsFromSchemaOptions {
   /** Field to pin as the identity column (frozen first, still editable unless readonly). */
   idField?: string | undefined;
@@ -120,7 +112,7 @@ export function columnsFromSchema(
       pk: field === opts.idField,
       required: required.has(field),
       schema: prop,
-      title: titleForField(field),
+      title: propLabel(prop, field),
       widthHint: kind === "enum" ? clampWidth(enumLen + 3) : KIND_WIDTHS[kind],
     };
   });
@@ -162,7 +154,7 @@ export function inferColumnsFromRows(
       editable: true,
       field,
       kind,
-      title: titleForField(field),
+      title: keyToLabel(field),
       widthHint: kind === "string" || kind === "text" ? clampWidth(maxLen) : KIND_WIDTHS[kind],
     };
   });

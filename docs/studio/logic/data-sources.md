@@ -70,33 +70,33 @@ Two small structural sources round out the built-ins: **Set** (a list without du
 
 **ContentCollection** turns your project's content (the entries behind your **[content types](/docs/studio/projects/content-types)**) into a queryable list: "the six newest posts", "properties under $500k". It's provided by the parser extension, so it appears in the **+ Add…** picker via your project's imports. Its form is generated from the source's own description:
 
-- **contentType**: which content type to query, picked from the ones your project defines.
-- **filter**: zero or more rules, each a **field** (picked from the content type's own fields), an **op** (`==`, `!=`, `>`, `<`, `>=`, `<=`, `contains`, `not contains`, `empty`, `not empty`), and a **value**.
-- **sort**: zero or more rules, each a **field** and an **order** (`asc` or `desc`).
-- **limit**: the maximum number of entries to return.
+- **Content Type** (`contentType`): which content type to query, picked from the ones your project defines.
+- **Filter**: zero or more rules, each a **Field** (picked from the content type's own fields), an **Op** (`==`, `!=`, `>`, `<`, `>=`, `<=`, `contains`, `not contains`, `empty`, `not empty`), and a **Value**.
+- **Sort**: zero or more rules, each a **Field** and an **Order** (`asc` or `desc`).
+- **Limit**: the maximum number of entries to return.
 
 A field that already holds a reference is edited with a binding picker instead of a plain value. The picker lists **Static value** (which clears the binding and hands the field back its ordinary editor), then one entry per URL parameter the page's address declares (`$params/slug` and friends), then **Custom…**, which reveals a free-form `#/$params/…` field for any other pointer. That is how a detail page queries "the entry this URL names".
 
 ## Database sources
 
-Everything above reads from the browser, the network, or your project's files. With the connector extension enabled, your **[data tables](/docs/studio/data)** join the picker too. They hold the data that appears and changes while the site runs. Each of these sources starts with a **table**, the name of a table your project defines:
+Everything above reads from the browser, the network, or your project's files. With the connector extension enabled, your **[data tables](/docs/studio/data)** join the picker too. They hold the data that appears and changes while the site runs. Each of these sources starts with a **Table**, the name of a table your project defines:
 
-- **TableQuery**: the rows matching a query. **filter** and **sort** take the same rules as ContentCollection above, and **limit** and **offset** page through the results; **include** names reference fields to expand, so a query for posts can carry each post's author with it.
-- **TableEntry**: a single row, named by **id**, with the same **include**. On a page with a dynamic address the id can bind to a URL parameter, which is how a detail page shows the row its URL names.
-- **TableInsert**, **TableUpdate**, and **TableDelete**: writes rather than reads. Insert and update take **values**, literal columns merged over the fields of the form that submits them; update and delete take an **id**. Each resolves to a handler, so you point a form's submit event at one instead of displaying it. Once a write lands, the queries on the page refresh themselves.
+- **TableQuery**: the rows matching a query. **Filter** and **Sort** take the same rules as ContentCollection above, and **Limit** and **Offset** page through the results; **Include** names reference fields to expand, so a query for posts can carry each post's author with it.
+- **TableEntry**: a single row, named by **ID**, with the same **Include**. On a page with a dynamic address the id can bind to a URL parameter, which is how a detail page shows the row its URL names.
+- **TableInsert**, **TableUpdate**, and **TableDelete**: writes rather than reads. Insert and update take **Values**, literal columns merged over the fields of the form that submits them; update and delete take an **ID**. Each resolves to a handler, so you point a form's submit event at one instead of displaying it. Once a write lands, the queries on the page refresh themselves.
 
 ## Account sources
 
 The auth extension adds two more, both about who is looking at the page:
 
-- **Session** holds the signed-in visitor: a `userId`, their `role` if your project defines roles, and the user record. The whole entry is `null` when nobody is signed in (not an empty object), so test the entry itself before reaching into it for a `userId`. It updates live when someone signs in or out, and it is also always `null` on a page as it is generated: every prerendered page ships its signed-out view and fills in once the browser has checked. The one field, **baseUrl**, defaults to your own site's `/_jx/auth`.
-- **AuthActions** holds the handlers behind sign-up, sign-in, social sign-in, and sign-out, wired to a form's submit event like the table actions. **redirects** sets where a visitor lands after signing in or out, **provider** names the default social provider, and **baseUrl** is the same as above.
+- **Session** holds the signed-in visitor: a `userId`, their `role` if your project defines roles, and the user record. The whole entry is `null` when nobody is signed in (not an empty object), so test the entry itself before reaching into it for a `userId`. It updates live when someone signs in or out, and it is also always `null` on a page as it is generated: every prerendered page ships its signed-out view and fills in once the browser has checked. The one field, **Base URL** (`baseUrl`), defaults to your own site's `/_jx/auth`.
+- **AuthActions** holds the handlers behind sign-up, sign-in, social sign-in, and sign-out, wired to a form's submit event like the table actions. **Redirects** sets where a visitor lands after signing in or out, **Provider** names the default social provider, and **Base URL** is the same as above.
 
 Both extensions are covered from the other side in **[Databases](/docs/studio/data)** and **[Auth and secrets](/docs/studio/data/auth-and-secrets)**: the tables, the settings, the secrets.
 
 ## External sources
 
-**From a module…** points an entry at a JavaScript module of your own (**Source** and **Kind** fields); if the module describes its options, Studio renders them as a form, the same way it does for ContentCollection. Sources added by any other installed extension list themselves in the **+ Add…** picker the same way.
+**From a module…** points an entry at a JavaScript module of your own (**Source** and **Prototype** fields); if the module describes its options, Studio renders them as a form, the same way it does for ContentCollection. Sources added by any other installed extension list themselves in the **+ Add…** picker the same way.
 
 :::doc-note
 Every source is stored as a small JSON object in the file's `state`, a `$prototype` naming the kind plus the fields above. Nothing here is code; the runtime interprets these declarations, as described in **[Reactivity](/docs/framework/concepts/reactivity)**. The table sources are rewritten at build time into ordinary fetches against `/_jx/data`, so no extension code ships to the browser.

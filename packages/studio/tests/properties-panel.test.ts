@@ -2234,6 +2234,20 @@ describe("custom attributes section", () => {
     expect(kvKeys(section(c, "__custom")!)).toEqual(["title2"]);
   });
 
+  test("attribute rows use metadata labels and keep abbreviations uppercase", async () => {
+    openDoc(
+      {
+        children: [{ attributes: { "aria-label": "x", tabindex: "0" }, tagName: "div" }],
+        tagName: "div",
+      },
+      ["children", 0],
+    );
+    const c = await renderPanel();
+    const name = (attr: string) => row(c, attr).querySelector('[part="row-name"]')?.textContent;
+    expect(name("aria-label")).toBe("ARIA Label");
+    expect(name("tabindex")).toBe("Tab Index");
+  });
+
   test("the remove button takes the attribute away immediately", async () => {
     openDoc({ children: [{ attributes: { "data-x": "1" }, tagName: "div" }], tagName: "div" }, [
       "children",

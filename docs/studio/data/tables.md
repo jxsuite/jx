@@ -25,7 +25,7 @@ A data table is like a content type for live data: a name, a set of fields, and 
 1. Click **New table** at the bottom of the table list.
 2. Type a name and click **Create**. "Comments" becomes `comments`.
 
-The new table starts empty, readable by everyone and writable by no one. First pick its **connection**, a dropdown of the entries from **[Connections](/docs/studio/data/connections)**.
+The new table starts empty, readable by everyone and writable by no one. First pick its **Connection**, a dropdown of the entries from **[Connections](/docs/studio/data/connections)**.
 
 ## Build the fields
 
@@ -41,11 +41,11 @@ Under the hood a table's fields are ordinary Jx field schemas in the `data` sect
 
 ## Table options
 
-- **id**: whether rows are identified by `uuid` (random text ids, the default) or `integer` (1, 2, 3…).
-- **timestamps**: on by default; every row gets `created_at` and `updated_at` columns the server maintains for you.
-- **indexes**: column names to index for faster lookups; an inner list makes one composite index.
-- **permissions**: who may do what, one rule per action (`read`, `insert`, `update`, `delete`). Rules are `public` (anyone), `none` (no one), `authenticated` (any signed-in user), `owner` (the row's owner), or `role:<name>`. Defaults are read `public` and every write `none`, so nothing is writable until you say so. Every rule beyond `public` and `none` needs the auth extension; without it those actions are simply denied. The rules are explained in **[Auth and secrets](/docs/studio/data/auth-and-secrets)**.
-- **ownerField**: the column that records which user a row belongs to; required for `owner` rules, and stamped automatically on signed-in inserts.
+- **ID** (`id`): whether rows are identified by `uuid` (random text ids, the default) or `integer` (1, 2, 3…).
+- **Timestamps** (`timestamps`): on by default; every row gets `created_at` and `updated_at` columns the server maintains for you.
+- **Indexes** (`indexes`): column names to index for faster lookups; an inner list makes one composite index.
+- **Permissions** (`permissions`): who may do what, one rule per action (`read`, `insert`, `update`, `delete`). Rules are `public` (anyone), `none` (no one), `authenticated` (any signed-in user), `owner` (the row's owner), or `role:<name>`. Defaults are read `public` and every write `none`, so nothing is writable until you say so. Every rule beyond `public` and `none` needs the auth extension; without it those actions are simply denied. The rules are explained in **[Auth and secrets](/docs/studio/data/auth-and-secrets)**.
+- **Owner Field** (`ownerField`): the column that records which user a row belongs to; required for `owner` rules, and stamped automatically on signed-in inserts.
 
 ## Push the schema
 
@@ -64,8 +64,8 @@ A terminal or CI can push too: `jx db push` applies the same additive rules and 
 
 Rows never pass through your project files. Pages talk to the tables live. In the **[Data panel](/docs/studio/logic/data)**, the connector's sources appear in the **+ Add…** picker alongside the built-in **[data sources](/docs/studio/logic/data-sources)**:
 
-- **Table query**: a list of rows. **filter** and **sort** take the same rules as a content collection query; **limit** and **offset** page through a longer list; **include** names reference fields to expand, so a query on `comments` can come back with each row's linked `post` filled in (the whole row, not just its id), and to-many references expand into arrays the same way.
-- **Table entry**: one row by **id**. The id can be a fixed value, a `${…}` expression, or the current route's parameter, which is how a detail page like `pages/posts/[id].json` fetches exactly the row its URL names.
+- **Table query**: a list of rows. **Filter** and **Sort** take the same rules as a content collection query; **Limit** and **Offset** page through a longer list; **Include** names reference fields to expand, so a query on `comments` can come back with each row's linked `post` filled in (the whole row, not just its id), and to-many references expand into arrays the same way.
+- **Table entry**: one row by **ID**. The ID can be a fixed value, a `${…}` expression, or the current route's parameter, which is how a detail page like `pages/posts/[id].json` fetches exactly the row its URL names.
 - **Table insert**, **update**, and **delete**: write actions, made to be wired to a form's submit event. After a successful write, every query on the page refreshes itself.
 
 Filtering, sorting, and paging all happen in the database rather than in the browser, so a query with a limit fetches only that many rows.

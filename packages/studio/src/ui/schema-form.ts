@@ -39,6 +39,7 @@
  * mount, updated rather than rebuilt on every repaint (specs/extensions.md §9.1).
  */
 
+import { keyToLabel, keyToPhrase, propLabel } from "../utils/labels";
 import {
   isBoolean,
   isJsonObject,
@@ -79,6 +80,7 @@ import type { SurfaceOption } from "./surface";
 export interface JsonSchema {
   /** One JSON Schema type, or a union of them (`["object", "boolean"]`). */
   type?: string | string[];
+  title?: string;
   properties?: Record<string, JsonSchema>;
   required?: string[];
   description?: string;
@@ -1027,7 +1029,7 @@ function imageAltRow(prop: string, args: DeriveArgs): SchemaFormFieldView {
   }
   return {
     ...row,
-    label: `${args.opts.ui?.[prop]?.label ?? prop} alt text`,
+    label: `${args.opts.ui?.[prop]?.label ?? keyToLabel(prop)} alt text`,
     value: isString(alt) ? alt : "",
   };
 }
@@ -1060,7 +1062,7 @@ function deriveField(prop: string, ps: JsonSchema, args: DeriveArgs): SchemaForm
   const laddered = sources.length > 0 && isBindableField(ps) && !overrideName;
 
   const row: SchemaFormFieldView = {
-    addLabel: `Add ${prop}`,
+    addLabel: `Add ${keyToPhrase(prop)}`,
     checked: false,
     chips: [],
     description: ps.description ?? "",
@@ -1074,7 +1076,7 @@ function deriveField(prop: string, ps: JsonSchema, args: DeriveArgs): SchemaForm
     invalid: error !== "",
     key: prop,
     kind: "text",
-    label: opts.ui?.[prop]?.label ?? prop,
+    label: opts.ui?.[prop]?.label ?? propLabel(ps, prop),
     max: "",
     min: "",
     mono: false,
@@ -1392,7 +1394,7 @@ function deriveRow(
     ),
     field: prop,
     key,
-    removeLabel: `Remove ${prop} ${Number(key) + 1}`,
+    removeLabel: `Remove ${keyToPhrase(prop)} ${Number(key) + 1}`,
   };
 }
 
@@ -1412,7 +1414,7 @@ function deriveCell(
     id,
     key: cellKey,
     kind: "text",
-    label: cellKey,
+    label: propLabel(cellSchema, cellKey),
     options: [],
     row: rowKey,
     value: "",

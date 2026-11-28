@@ -294,6 +294,22 @@ describe("validateFieldValue", () => {
 
 // ─── Basic dispatch and patch semantics ──────────────────────────────────────
 
+describe("row labels", () => {
+  test("a row is labelled by its schema title, else by its key as a label", async () => {
+    const m = await mountForm(
+      {
+        properties: {
+          baseUrl: { type: "string" },
+          urlEnv: { title: "Connection URL", type: "string" },
+        },
+      },
+      {},
+    );
+    expect(part(m, "baseUrl", "label").textContent).toBe("Base URL");
+    expect(part(m, "urlEnv", "label").textContent).toBe("Connection URL");
+  });
+});
+
 describe("form dispatch", () => {
   test("required props are marked; ps.name overrides the row's identity", async () => {
     const m = await mountForm(
@@ -307,7 +323,7 @@ describe("form dispatch", () => {
       {},
     );
     expect(row(m, "title").dataset["required"]).toBeDefined();
-    expect(part(m, "title", "label").textContent).toBe("title");
+    expect(part(m, "title", "label").textContent).toBe("Title");
     expect(m.container.querySelector('[data-prop="customProp"]')).not.toBeNull();
   });
 
@@ -335,7 +351,7 @@ describe("form dispatch", () => {
     ]);
     expect(control(m, "stamp", "text").value).toBe("2026-10-01");
     expect(part(m, "publishedAt", "label").textContent).toBe("Published at");
-    expect(part(m, "title", "label").textContent).toBe("title");
+    expect(part(m, "title", "label").textContent).toBe("Title");
   });
 
   test("string fields commit debounced patches; blank clears to undefined", async () => {
@@ -654,7 +670,7 @@ describe("an image object field", () => {
 
     // The alt text row writes the object back with that one member changed, or removed.
     const alt = row(m, "featuredImage/alt");
-    expect(alt.textContent).toContain("featuredImage alt text");
+    expect(alt.textContent).toContain("Featured Image alt text");
     commit(control(m, "featuredImage/alt", "text"), "A red barn");
     commit(control(m, "featuredImage/alt", "text"), "");
     expect(m.patches.slice(2)).toEqual([
@@ -782,6 +798,35 @@ describe("array-of-objects fields", () => {
       },
     },
   };
+
+  test("an array row's cells are labelled like rows, and its buttons name the field in words", async () => {
+    const m = await mountForm(
+      {
+        properties: {
+          trustedOrigins: {
+            items: {
+              properties: { field: { type: "string" }, order: { type: "string" } },
+              type: "object",
+            },
+            type: "array",
+          },
+        },
+      },
+      { trustedOrigins: [{ field: "a", order: "b" }] },
+    );
+    const r = row(m, "trustedOrigins");
+    const cells = [...r.querySelectorAll('[part="cell-text"]')];
+    /* SAFETY: the kit's `jx-textfield` carries its accessible name as a `label` property. */
+    expect(cells.map((c) => (c as HTMLElement & { label?: string }).label)).toEqual([
+      "Field",
+      "Order",
+    ]);
+    /* SAFETY: the kit's `jx-action-button` carries its accessible name as a `label` property. */
+    const labelOf = (name: string) =>
+      (r.querySelector(`[part="${name}"]`) as { label?: string } | null)?.label;
+    expect(labelOf("row-add")).toBe("Add trusted origins");
+    expect(labelOf("row-remove")).toBe("Remove trusted origins 1");
+  });
 
   test("draws a typed control per declared property and edits an item in place", async () => {
     const m = await mountForm(columnsSchema, {

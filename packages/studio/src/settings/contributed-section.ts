@@ -39,6 +39,7 @@
  *   text. It is one value now, and the field shows it.
  */
 
+import { keyToLabel } from "../utils/labels";
 import { isFunction, isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { getPlatform } from "../platform";
@@ -463,7 +464,7 @@ export function entryWords(noun?: string): EntryWords {
 function project(record: SectionMount): ContributedView {
   const { contribution, opts } = record;
   const sectionKey = contribution.key;
-  const title = contribution.title ?? sectionKey;
+  const title = contribution.title ?? keyToLabel(sectionKey);
   const actionsState = opts.actions ? "slot" : "none";
   const editorRegion = sectionRegion(record.container, "editor");
   const words = entryWords(contribution.settings.entry?.noun);

@@ -44,6 +44,7 @@
  * @docs studio/design/style-inspector
  */
 
+import { keyToLabel, propLabel } from "../utils/labels";
 import {
   getNestedStyle,
   isFunctionDef,
@@ -78,13 +79,7 @@ import {
   mutateUpdateStyle,
   transactDoc,
 } from "../tabs/transact";
-import {
-  friendlyNameToVar,
-  inferInputType,
-  kebabToLabel,
-  propLabel,
-  varDisplayName,
-} from "../utils/studio-utils";
+import { friendlyNameToVar, inferInputType, varDisplayName } from "../utils/studio-utils";
 import { stringArg } from "../commands/command-args";
 import type { CommandArgValues, PropertySchema } from "../commands/command-args";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
@@ -838,9 +833,12 @@ function buttonGroup(entry: CssMetaEntry, rowKey: string, value: string): Button
   return { buttons, extra };
 }
 
-/** How a keyword reads in a list: `Inline block` for `inline-block`, `Flex` for `flex`. */
+/** A bare keyword (`inline-block`, `top left`) reads in words; any other value is its own label. */
+const KEYWORD = /^[a-z]+(?:[- ][a-z]+)*$/;
+
+/** How a keyword reads in a list: `Inline Block` for `inline-block`, `Flex` for `flex`. */
 function keywordLabel(value: string): string {
-  return value.includes("-") ? kebabToLabel(value) : value.replace(/^./, (c) => c.toUpperCase());
+  return KEYWORD.test(value) ? keyToLabel(value) : value;
 }
 
 /** The keyword list a button row's overflow menu offers, in the words the menu prints. */

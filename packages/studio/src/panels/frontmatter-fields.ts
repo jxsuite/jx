@@ -20,6 +20,7 @@
  * the two hosts. The Page panel was the last one, and the renderer went with it.
  */
 
+import { propLabel } from "../utils/labels";
 import { isBoolean, isString } from "@jxsuite/schema/guards";
 import { previewAssetSrc } from "../canvas/asset-refs";
 import { IMAGE_EXTENSIONS, extensionOf } from "../files/media-upload";
@@ -34,6 +35,7 @@ import type { SurfaceOption } from "../ui/surface";
 
 export interface FmSchemaEntry {
   type?: string;
+  title?: string;
   enum?: string[];
   format?: string;
   /** A nested object field's own field schemas. */
@@ -206,7 +208,7 @@ export function projectFmField(
   requiredFields: Set<string>,
   opts: { rerender: () => void },
 ): FmRowProjection {
-  const label = field.replaceAll(/([A-Z])/g, " $1").replace(/^./, (s) => s.toUpperCase());
+  const label = propLabel(entry, field);
   const row = blankRow(label + (requiredFields.has(field) ? " *" : ""));
   row.isSet = value !== undefined && value !== "" && value !== false;
   const asText = (raw: string | boolean): JsonValue | undefined => String(raw) || undefined;

@@ -101,12 +101,13 @@ Use CSS custom properties from `:root` — never hardcode color values.
 
 ### 2.3 Label Conventions
 
-> **Status: Partial.** Title Case through `camelToLabel()` ships (`packages/studio/src/utils/studio-utils.ts`). The helpers do not keep abbreviations uppercase (`camelToLabel("url")` gives "Url"), and `$prototype` is labelled "Kind", not "Prototype" (`src/panels/signals-panel.ts`).
+> **Status: Implemented.** Every label Studio generates from a key goes through `packages/studio/src/utils/labels.ts`, and a test holds every literal field label to Title Case.
 
-- **Title Case** for all form labels: "Font Family", "Default", "Description" — not "fontFamily", "default", "desc"
-- Use `camelToLabel()` from `studio-utils.js` to convert prop names automatically
-- Abbreviations stay uppercase: "URL", "CSS", "ID"
-- Framework-internal keys ($src, $prototype) are displayed as friendly names: "Source", "Prototype", "Export"
+- **Title Case** for all form labels, generated or written by hand: "Font Family", "Default", "Description", "Base Width" — not "fontFamily", "default", "desc". A label phrased as a question stays a sentence.
+- A label from a key is generated, never hand-cased: `keyToLabel()` (`src/utils/labels.ts`) splits camelCase, kebab-case and snake_case into words and capitalises each, and `propLabel()` lets metadata name the label first (a `$label` in the Inspector's `data/*-meta.json`, then a JSON Schema `title`). The Inspector's rows, the schema builder and `$defs` editor, the frontmatter fields, every schema-driven form, a settings section without a title and a content collection's grid columns use them; a sentence that names the field uses `keyToPhrase()` ("Add trusted origins").
+- Abbreviations stay uppercase: a run of capitals is one word ("imageURL" → "Image URL"), and a whole word in `LABEL_ABBREVIATIONS` is uppercased ("url" → "URL", "aria-label" → "ARIA Label", "ids" → "IDs").
+- An attribute whose name HTML runs together names its words in its `$label`: "tabindex" → "Tab Index", "maxlength" → "Max Length".
+- Framework-internal keys are displayed as friendly names from `FRAMEWORK_KEY_LABELS`: `$src` → "Source", `$prototype` → "Prototype", `$export` → "Export".
 
 ---
 
