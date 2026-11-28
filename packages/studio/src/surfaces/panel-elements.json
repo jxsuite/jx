@@ -1,7 +1,7 @@
 {
   "$schema": "https://jxsuite.com/schema/v1",
   "$id": "StudioPanelElements",
-  "$description": "The Insert panel: the palette a page is built out of. Two tabs, Elements and Components, then one filter for whichever is showing, then that tab's cards: the HTML elements in an accordion of categories, or the project's components. The adapter (`surfaces/panel-elements.ts`) is handed cards that are already filtered, already named in the reader's language and already sorted into sections that know whether they are open, so nothing here asks what an element is called, which npm components the document has enabled, or what the filter means. A card is inserted by CLICK from this document and by DRAG from `panels/dnd.ts`, which registers against the painted card — that seam is why three class names survive the conversion, and the style block says why.",
+  "$description": "The Insert panel: the palette a page is built out of. Two tabs, Elements and Components, then one filter for whichever is showing, then that tab's cards: the HTML elements in an accordion of categories, or the project's components in sections by scope. The adapter (`surfaces/panel-elements.ts`) is handed cards that are already filtered, already named in the reader's language and already sorted into sections that know whether they are open, so nothing here asks what an element is called, which npm components the document has enabled, or what the filter means. A card is inserted by CLICK from this document and by DRAG from `panels/dnd.ts`, which registers against the painted card — that seam is why three class names survive the conversion, and the style block says why.",
   "tagName": "div",
   "attributes": {
     "part": "palette"
@@ -56,10 +56,6 @@
       "$description": "The kit's tab panel pads itself for a dialog; here the filter above it already sets the inset, and the accordion runs edge to edge as it did before the tabs.",
       "padding": "0",
       "minHeight": "0"
-    },
-    "& [part=\"components-section\"]": {
-      "$description": "The component cards sit in one column with the inset an accordion item gives its body, since this tab has no accordion around them.",
-      "padding": "0 var(--jx-space-2) var(--jx-space-2)"
     },
     "& [part=\"element-name\"]": {
       "$description": "A card's caption leads with the element's name in the reader's language, in the chrome's own type. `.element-card-label` (styles/panels.css) is monospace for the tag it used to hold alone; the name is prose, so it takes the sans face back.",
@@ -548,38 +544,46 @@
           }
         },
         {
-          "tagName": "div",
+          "tagName": "jx-accordion",
           "attributes": {
-            "class": "components-section",
-            "part": "components-section"
+            "part": "components-list"
           },
           "children": [
             {
               "$prototype": "Array",
               "items": {
-                "$ref": "#/state/components"
+                "$ref": "#/state/componentSections"
               },
               "key": {
-                "$ref": "$map/item/tagName"
+                "$ref": "$map/item/key"
               },
               "map": {
-                "tagName": "div",
-                "attributes": {
-                  "class": "element-card",
-                  "data-component-tag": "${$map.item.tagName}",
-                  "title": "${$map.item.title}"
+                "tagName": "jx-accordion-item",
+                "$props": {
+                  "label": {
+                    "$ref": "$map/item/label"
+                  },
+                  "open": {
+                    "$ref": "$map/item/open"
+                  }
                 },
-                "onclick": {
+                "attributes": {
+                  "data-section": "${$map.item.key}"
+                },
+                "ontoggle": {
                   "$prototype": "Function",
                   "body": [
                     {
                       "operator": "call",
                       "target": {
-                        "$ref": "#/state/insertComponent"
+                        "$ref": "#/state/setSectionOpen"
                       },
                       "value": [
                         {
-                          "$ref": "$map/item/tagName"
+                          "$ref": "$map/item/key"
+                        },
+                        {
+                          "$ref": "event#/detail"
                         }
                       ]
                     }
@@ -589,30 +593,74 @@
                   {
                     "tagName": "div",
                     "attributes": {
-                      "class": "element-card-preview"
+                      "class": "components-section",
+                      "part": "components-section"
                     },
                     "children": [
                       {
-                        "tagName": "span",
-                        "attributes": {
-                          "part": "component-tag"
+                        "$prototype": "Array",
+                        "items": {
+                          "$ref": "$map/item/cards"
                         },
-                        "textContent": "<${$map.item.tagName}>"
-                      }
-                    ]
-                  },
-                  {
-                    "tagName": "div",
-                    "attributes": {
-                      "class": "element-card-label"
-                    },
-                    "children": [
-                      {
-                        "tagName": "span",
-                        "attributes": {
-                          "part": "element-name"
+                        "key": {
+                          "$ref": "$map/item/tagName"
                         },
-                        "textContent": "${$map.item.tagName}"
+                        "map": {
+                          "tagName": "div",
+                          "attributes": {
+                            "class": "element-card",
+                            "data-component-tag": "${$map.item.tagName}",
+                            "title": "${$map.item.title}"
+                          },
+                          "onclick": {
+                            "$prototype": "Function",
+                            "body": [
+                              {
+                                "operator": "call",
+                                "target": {
+                                  "$ref": "#/state/insertComponent"
+                                },
+                                "value": [
+                                  {
+                                    "$ref": "$map/item/tagName"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "children": [
+                            {
+                              "tagName": "div",
+                              "attributes": {
+                                "class": "element-card-preview"
+                              },
+                              "children": [
+                                {
+                                  "tagName": "span",
+                                  "attributes": {
+                                    "part": "component-tag"
+                                  },
+                                  "textContent": "<${$map.item.tagName}>"
+                                }
+                              ]
+                            },
+                            {
+                              "tagName": "div",
+                              "attributes": {
+                                "class": "element-card-label"
+                              },
+                              "children": [
+                                {
+                                  "tagName": "span",
+                                  "attributes": {
+                                    "part": "element-name"
+                                  },
+                                  "textContent": "${$map.item.tagName}"
+                                }
+                              ]
+                            }
+                          ]
+                        }
                       }
                     ]
                   }
