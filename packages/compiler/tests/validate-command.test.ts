@@ -205,21 +205,48 @@ describe("validateProjectTree", () => {
     }
   });
 
-  it("skips a malformed class definition when building the overlay scope", async () => {
-    /* The scope is read before the document walk so custom elements are judged as what they
-       render. A definition that is not JSON must not abort that read: the walk it feeds is the one
-       that lints every page, and the class-schema pass is the walk that owns the file. Two
-       malformed files prove the order from outside — the document walk only runs once the scope
-       is built, so the error that surfaces must be the document's, named by its own identifier,
-       and never the class file's `Unexpected EOF`. */
+  it("a file that does not parse is an issue naming it, and the walk goes on", async () => {
+    /* The scope is read before the document walk, and a definition that is not JSON must not abort
+       it. Each file that fails to read is reported against its own name, and the files after it are
+       still checked, so a run that finds one bad file does not hide the others. */
     writeFile("classes/Broken.class.json", "[");
     writeFile("pages/broken.json", "document_walk_reached");
+    writeFile("pages/after.json", "also { broken");
     try {
-      // oxlint-disable-next-line typescript/await-thenable -- Bun types `.rejects.toThrow` as void, but it resolves a Promise at runtime; the await is required.
-      await expect(validateProjectTree(TMP)).rejects.toThrow("document_walk_reached");
+      const result = await validateProjectTree(TMP);
+      expect(result.valid).toBe(false);
+      const files = result.issues.map((issue) => issue.file);
+      expect(files).toContain("classes/Broken.class.json");
+      expect(files).toContain("pages/broken.json");
+      expect(files).toContain("pages/after.json");
+      const page = result.issues.find((issue) => issue.file === "pages/broken.json");
+      expect(JSON.stringify(page?.errors)).toContain("document_walk_reached");
     } finally {
       rmSync(resolve(TMP, "classes/Broken.class.json"), { force: true });
       rmSync(resolve(TMP, "pages/broken.json"), { force: true });
+      rmSync(resolve(TMP, "pages/after.json"), { force: true });
+    }
+  });
+
+  it("a repeated key is an issue naming the file and the key", async () => {
+    writeFile("pages/repeat.json", '{"tagName":"div","state":{"a":1},"state":{"b":2}}');
+    try {
+      const result = await validateProjectTree(TMP);
+      const issue = result.issues.find((entry) => entry.file === "pages/repeat.json");
+      expect(JSON.stringify(issue?.errors)).toContain(String.raw`duplicate key \"state\"`);
+    } finally {
+      rmSync(resolve(TMP, "pages/repeat.json"), { force: true });
+    }
+  });
+
+  it("an overflowing literal in a class definition is an issue", async () => {
+    writeFile("classes/Big.class.json", '{"tagName":"x-big","n":1e400}');
+    try {
+      const result = await validateProjectTree(TMP);
+      const issue = result.issues.find((entry) => entry.file === "classes/Big.class.json");
+      expect(JSON.stringify(issue?.errors)).toContain("outside the range of a double");
+    } finally {
+      rmSync(resolve(TMP, "classes/Big.class.json"), { force: true });
     }
   });
 
@@ -422,6 +449,20 @@ describe("validateProjectTree", () => {
       rmSync(resolve(TMP, "pages/overlay-page.json"), { force: true });
       rmSync(resolve(TMP, "components/x-panel.class.json"), { force: true });
       rmSync(resolve(TMP, "components/x-trigger.class.json"), { force: true });
+    }
+  });
+
+  it("an invoker and its popover typed in different normalization forms are one id", async () => {
+    writeFile(
+      "pages/forms-page.json",
+      `{"tagName":"div","children":[{"tagName":"button","attributes":{"popovertarget":"e\\u0301tat"}},{"tagName":"div","attributes":{"popover":"auto","id":"\\u00e9tat"}}]}`,
+    );
+    try {
+      const result = await validateProjectTree(TMP);
+      const onPage = result.lint.filter((f) => f.file === "pages/forms-page.json");
+      expect(onPage.map((f) => f.rule).filter((rule) => rule.includes("target"))).toEqual([]);
+    } finally {
+      rmSync(resolve(TMP, "pages/forms-page.json"), { force: true });
     }
   });
 

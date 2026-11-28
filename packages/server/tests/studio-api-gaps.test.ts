@@ -198,6 +198,16 @@ beforeAll(() => {
       title: "Schema",
     }),
   );
+  // Boundary fixtures: a class and a component that repeat a key, and one spelt decomposed.
+  writeFileSync(join(ROOT, "Repeat.class.json"), '{"title":"A","title":"B"}');
+  writeFileSync(
+    join(ROOT, "comp-proj", "repeat.json"),
+    '{"$id":"x-repeat","tagName":"x-repeat","state":{"a":1},"state":{"b":2}}',
+  );
+  writeFileSync(
+    join(ROOT, "comp-proj", "decomposed.json"),
+    String.raw`{"tagName":"x-decomposed","state":{"e\u0301tat":"x"}}`,
+  );
   writeFileSync(
     join(ROOT, "Init.class.json"),
     JSON.stringify({
@@ -640,6 +650,16 @@ describe("components — gaps", () => {
     expect(label.type).toBe("string");
   });
 
+  test("a component with a repeated key is not listed, and one spelt decomposed is listed composed", async () => {
+    const { req, url } = getReq("/__studio/components?dir=comp-proj");
+    const res = await callApi(req, url);
+    const components = await res.json();
+    const tags = components.map((c: { tagName: string }) => c.tagName);
+    expect(tags).not.toContain("x-repeat");
+    const decomposed = components.find((c: { tagName: string }) => c.tagName === "x-decomposed");
+    expect(decomposed.props.map((p: { name: string }) => p.name)).toEqual(["\u00E9tat"]);
+  });
+
   test("includes extension-declared component formats in the scan", async () => {
     const { req, url } = getReq("/__studio/components?dir=comp-ext-proj");
     const res = await callApi(req, url);
@@ -922,6 +942,14 @@ describe("plugin-schema — gaps", () => {
     } finally {
       rmSync(tmpRoot, { force: true, recursive: true });
     }
+  });
+
+  test("a class definition with a repeated key answers as a malformed one does", async () => {
+    const { req, url } = getReq("/__studio/plugin-schema?src=./Repeat.class.json");
+    const res = await callApi(req, url);
+    const body = await res.json();
+    expect(body.schema).toBeNull();
+    expect(body.error).toContain("duplicate key");
   });
 
   test("falls through to JS import when the sibling .class.json is invalid", async () => {

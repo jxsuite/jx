@@ -216,7 +216,7 @@ function seedCommitted(): Promise<void> {
     }
     _read = text;
     try {
-      const { document, layout } = parseJsonDocument(text);
+      const { document, layout } = parseJsonDocument(text, path);
       _layout = layout;
       // {@link serializeProjectConfig}'s serialisation, over the file's parse rather than a config.
       _committed = serializeJson(document, configLayout());

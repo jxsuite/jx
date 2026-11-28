@@ -12,7 +12,7 @@ import { loadedMonaco, loadMonaco, mountStillWanted } from "../services/monaco-l
 
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
 import { isString } from "@jxsuite/schema/guards";
-import { errorMessage } from "@jxsuite/schema/parse";
+import { errorMessage, parseJxDocument } from "@jxsuite/schema/parse";
 import { stageOf } from "./surface-registry";
 import { updateCanvas } from "../store";
 import { activeTab, tabIsLive, workspace } from "../workspace/workspace";
@@ -981,7 +981,7 @@ async function mountSourceEditor(
         try {
           // The buffer's text is the author's own layout now — the objects they opened up or
           // Closed, the blank lines they left — so it is what the next save preserves.
-          const parsed = parseJsonDocument(sourceEditor.getValue());
+          const parsed = parseJsonDocument(sourceEditor.getValue(), tab.documentPath ?? tab.id);
           /* SAFETY: a JSON source tab holds a Jx document, whose schema makes the top-level object
              parseJsonDocument returns a node; text that does not parse throws into the catch. */
           const document = parsed.document as JxMutableNode;
@@ -1680,9 +1680,10 @@ function renderCanvasImpl(surface: CanvasSurface) {
       return Promise.resolve().then(() => {
         try {
           /* SAFETY: a side of a VISUAL comparison is a revision of a document the canvas renders
-             (canRenderComparison chose this half), a JSON Jx document; unparseable text throws into
-             the catch, which draws the failure instead. */
-          return JSON.parse(content) as JxMutableNode;
+             (canRenderComparison chose this half), a JSON Jx document read through the parse
+             boundary; text that does not cross it throws into the catch, which draws the failure
+             instead. */
+          return parseJxDocument(content, fmtPath) as JxMutableNode;
         } catch {
           return {
             children: [{ tagName: "p", textContent: "Failed to parse" }],
