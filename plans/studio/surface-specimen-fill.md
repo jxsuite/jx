@@ -1,5 +1,5 @@
 ---
-status: drafted
+status: ready
 disposition: implement
 claims:
   - studio.md#4.6

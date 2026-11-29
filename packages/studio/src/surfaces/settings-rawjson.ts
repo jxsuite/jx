@@ -44,7 +44,7 @@ export interface RawJsonSurfaceHandle {
 }
 
 /** The scope the document reads. */
-interface RawJsonScope {
+export interface RawJsonScope {
   file: string;
   json: string;
   editAsCode: () => void;
