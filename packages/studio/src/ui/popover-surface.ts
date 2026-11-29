@@ -24,9 +24,13 @@
  * its own panel down with it. The region id is still `overlay.<kind>:<id>`, so the surface stays
  * addressable by name.
  *
+ * A panel opened from a control inside an open `jx-dialog` is mounted in that dialog's overlay slot
+ * (ui.md section 6), and closes with it.
+ *
  * @docs extending/ui-kit
  */
 
+import { overlaySlotFor } from "@jxsuite/ui/behaviors/dialog";
 import { layerHost } from "./layers";
 import { overlayRegion, REGION_ATTR } from "./regions";
 import { whenOwnReady } from "./own-ready";
@@ -87,7 +91,7 @@ export function openPopoverSurface<S extends JxHostScope<S>>(
   const host = document.createElement("div");
   host.style.pointerEvents = "auto";
   host.setAttribute(REGION_ATTR, overlayRegion("popover", slotId));
-  layerHost("popover").append(host);
+  (overlaySlotFor(anchor) ?? layerHost("popover")).append(host);
   const controller = new AbortController();
   let panel: PanelElement | null = null;
   let mounted: SurfaceHandle | null = null;
@@ -108,6 +112,20 @@ export function openPopoverSurface<S extends JxHostScope<S>>(
       options.onDismissed?.();
     }
   };
+
+  /* Removing a showing popover hides it without a `toggle`, so a panel routed into a dialog hears
+     the dialog's own `close` instead. `false`: the dialog tells its caller, the platform did not
+     dismiss the panel. */
+  host.closest("dialog")?.addEventListener(
+    "close",
+    () => {
+      if (panel?.isConnected && panel.open) {
+        panel.hidePopover();
+      }
+      finish(false);
+    },
+    { once: true, signal: controller.signal },
+  );
 
   const ready = (async () => {
     const mountOptions: MountSurfaceOptions = { signal: controller.signal };

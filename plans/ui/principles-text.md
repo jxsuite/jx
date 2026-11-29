@@ -90,7 +90,7 @@ One pull request. The ui.md §3.3 and §7 text it cites has landed. This plan's 
 **Integration contract.** No plan requires this one. Once it lands:
 
 - ui.md §2 principle 2 is the normative cascade rule. An element's rules are unlayered `[data-jx]` rules adopted after linked sheets, and a host overrides one by weight or order. `plan:ui/surface-classes-to-parts` must re-key the dock handles to a part selector heavier than `jx-split`'s hover (0,2,0). It may add that rule to §5.5 as a second example, but it need not edit §2.
-- The principles block refuses an own anchor (`anchor-name`, `position-anchor`, `anchor()`) and `:host` in every component document. `plan:ui/overlay-transitions-and-slot`, `plan:ui/menu-radio-rows` and any new component must keep to it; the four table elements of ui.md §5.4 already do.
+- The principles block refuses an own anchor (`anchor-name`, `position-anchor`, `anchor()`) and `:host` in every component document. `plan:ui/menu-radio-rows` and any new component must keep to it; the four table elements of ui.md §5.4 already do.
 - the landed shadow-DOM parity change (`spec.md` §16.6): if it lands after this plan, its ui.md §11 edit swaps variant A of the CSS Scoping row for variant B (both quoted below). If it wants kit documents to use `:host`, it deletes the `:host` case and the note's "the conformance test refuses one" clause together.
 - ui.md §3.3 and §7 own the principle 5 allowed set (line 29), which already names `click()`, declared-prop writes and the selection API. That is what makes the new marker's principle 5 sentence true.
 - `plan:ui/studio-toast-host` need not edit §2. Principle 1's "never redraws" clause points at §5.2, whose marker carries the toast stack until that plan lands.

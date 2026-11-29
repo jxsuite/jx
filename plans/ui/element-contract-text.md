@@ -103,7 +103,7 @@ All spec edits are in `specs/ui.md`, in place. Every paragraph and bullet is one
 
 - ui.md §3.2 is Implemented, and `conformance.test.ts` refuses five things in any kit document: a state key or `attribute` starting `aria-`; a declared `label`, `labelledby` or `describedby` that the document never references; a `<slot>` whose name is not in `SLOT_NAMES`; a `dispatchEvent` in a document's own function body without `bubbles: true`, with `composed`, or missing from its function's `emits`; and `composed:` in any behaviour module.
 - A plan that adds an element must pass all five. One that adds a named slot adds the name to §3.2's table and to `SLOT_NAMES` in the same pull request. That covers the four table elements of ui.md §5.4 (each has one default slot and nothing else), `plan:ui/menu-radio-rows` (`jx-menu-group`, if built, may want `heading`, which already means an inert mark beside a label) and `plan:ui/studio-toast-host`, which uses `jx-toast`'s existing `action` slot.
-- `plan:ui/overlay-transitions-and-slot`'s `[part="overlay-slot"]` is a part, not a slot name, and is unaffected.
+- ui.md §6's `[part="overlay-slot"]` is a part, not a slot name, and is unaffected.
 
 ## Tests
 

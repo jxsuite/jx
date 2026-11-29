@@ -12,6 +12,7 @@ spec:
   - ui.md#5.4 # containers
   - ui.md#5.5 # builder: trees, toolbars, splitters
   - ui.md#5.6 # colour
+  - ui.md#6 # the overlay model
   - ui.md#8 # icons
   - ui.md#9 # build and distribution
   - ui.md#10 # the canvas frame's kit
@@ -450,7 +451,9 @@ The header and the buttons stay put and only the body scrolls, so a long body ne
 
 **The dialog opens with its confirm button focused**, so a reader who answers the way people answer dialogs, with Enter, gets the primary action. A `destructive` dialog hands that focus to **cancel** instead, because the primary action there destroys something. Without this the browser focuses whichever button comes first in the markup, which for a Save, Discard and Cancel footer is Discard.
 
-`open` reports what the platform did, mirrored from the dialog's own `toggle`, and is not a way to open one. The parts are `dialog`, `header`, `headline`, `body` and `footer`; `confirm`, `secondary` and `cancel`, each with a `-label` part inside it and a `-slot` box around it; and `overlay-slot`, the box a popover opened from a control inside the dialog renders into, since a modal makes everything outside itself inert.
+`open` reports what the platform did, mirrored from the dialog's own `toggle`, and is not a way to open one. The parts are `dialog`, `header`, `headline`, `body` and `footer`; `confirm`, `secondary` and `cancel`, each with a `-label` part inside it and a `-slot` box around it; and `overlay-slot`, the box a popover opened from a control inside the dialog must render into, because a modal makes everything outside itself inert and the top layer does not change that. `overlaySlotFor(control)` from `@jxsuite/ui/behaviors/dialog` returns it for the open dialog around a control, or null; mount the panel there before you open it. A panel that already sits inside its control, like a combobox's list, needs nothing.
+
+The dialog and its backdrop fade in and out, and a reader who asks for reduced motion gets no fade.
 
 ## Show a menu
 
@@ -487,7 +490,7 @@ openAt(document.getElementById("actions"), triggerButton);
 
 Each row is a `jx-menu-item`, and it dispatches a bubbling `select` event whose `detail` is its `value`. Listen for it on the menu. A disabled row stays in the list and shows its `requires` text as its native `title`. That is deliberately not the tooltip a button's `hint` gets: `requires` is the reason a disabled row cannot act, a disabled row can open no tip, and an enabled row never carries one, so the title is the whole of it. Put the same sentence in the row's `description` slot as well, as Studio's menus do, so a keyboard reader hears it. Set `destructive` on a row that deletes, and `checked` to `"true"` or `"false"` on one that toggles. A row with `haspopup` takes a child menu in its `submenu` slot, which opens on hover, on ArrowRight and on the chevron; the row itself still runs its own command. A row's other slots are `icon` before the words, `description` for one secondary line and `value` for a chord at the end; its parts are `icon`, `text`, `label`, `description`, `value`, `chevron` and `chevron-icon`. The click stops at the row, because a row inside a submenu is a descendant of the row that owns it and would otherwise activate both.
 
-Arrow keys, Home, End and typing a letter move between rows. Enter and Space activate. Escape closes one level, and a click outside closes the whole stack.
+Arrow keys, Home, End and typing a letter move between rows. Enter and Space activate. Escape closes one level, and a click outside closes the whole stack. A menu fades in and out at every level, as a panel does.
 
 A menu that hangs from a button sets `placement`, a CSS `position-area` value such as `block-end span-inline-end`, and opens it from that button: the platform places the menu against it, follows it as the page scrolls, and flips it when it would run off the screen. A submenu is placed beside its row the same way without being asked, and flips to the other side when it would leave the viewport. A menu with no `placement` is placed by `x` and `y` in viewport pixels, which is what a context menu at the pointer wants, and `floor` is the lowest edge it and its submenus may reach, `0` meaning the viewport: a menu opened from a rail that abuts a status bar sets it to the rail's bottom, so a tall submenu never runs down over the bar, and a menu with a floor is always placed by its coordinates. `open` follows the platform and is not a way to show the menu. The menu has no parts: it is the panel, and its rows are its children.
 

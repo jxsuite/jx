@@ -8,10 +8,10 @@
  * so nothing here binds a key, and the one window listener is the record of which pointers are held
  * ({@link pointersReleased}): a menu asked for mid-press is shown on the release.
  *
- * Every menu opens in a `getLayerSlot("popover", id)` slot, which is what carries the
- * `overlay.menu:<id>` region the screenshot pipeline addresses, and is torn down when the popover
- * closes — by a row, by a key, or by a click outside — through the one `toggle` event the platform
- * fires for all three.
+ * Every menu opens in a `getLayerSlot("popover", id)` slot (inside the opener's dialog when the
+ * opener is in an open one, ui.md section 6), which is what carries the `overlay.menu:<id>` region
+ * the screenshot pipeline addresses, and is torn down when the popover closes — by a row, by a key,
+ * or by a click outside — through the one `toggle` event the platform fires for all three.
  *
  * The rows are HOST STATE: the scope is reactive, so `setRows()` reconciles the open menu through
  * the document's keyed `$map` — a row whose id survives keeps its node and the caret, a new one is
@@ -219,7 +219,7 @@ function rowById(rows: readonly ProjectedRow[], id: string): ProjectedRow | unde
  * @returns {MenuHandle}
  */
 export function openMenu(options: OpenMenuOptions): MenuHandle {
-  const slot = getLayerSlot("popover", options.region);
+  const slot = getLayerSlot("popover", options.region, { opener: options.opener ?? null });
   const controller = new AbortController();
   let menu: MenuElement | null = null;
   let dispose: (() => void) | null = null;
@@ -237,6 +237,16 @@ export function openMenu(options: OpenMenuOptions): MenuHandle {
     restoreFocus(options.opener ?? null);
     options.onClosed?.(handle);
   };
+
+  /* A menu routed into a dialog closes with it: removing a showing popover hides it without a
+     `toggle`, so `finish()` would never run. */
+  slot.closest("dialog")?.addEventListener(
+    "close",
+    () => {
+      handle.close();
+    },
+    { once: true, signal: controller.signal },
+  );
 
   /* `place` is first asked before anything is laid out, so it is handed an empty box: a real
      `DOMRect` whose every edge and dimension is zero. */
@@ -329,7 +339,7 @@ export function openMenu(options: OpenMenuOptions): MenuHandle {
       if (closed) {
         return;
       }
-      if (menu?.open) {
+      if (menu?.isConnected && menu.open) {
         menu.hidePopover();
       }
       finish();
