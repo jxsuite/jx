@@ -976,7 +976,7 @@ A specimen is drawn in Edit and in Design, in the chrome's own type and colours.
 
 A specimen can declare **variants**, other states of the same surface: the status bar with no document open, the Style tab with nothing selected. Choose one from the **resolving with** control on the context bar, which reads `Specimen` until you do. The same choice is the `canvas.setSpecimenVariant` command.
 
-Seven surfaces have a specimen today: the status bar, the menu, the Style tab, the progress dialog, the model picker, the Deploy settings section and the Data panel's value tree. Every other surface still opens as its bare structure, with no text, until its specimen is written.
+Twenty surfaces have a specimen today: the status bar, the menu, the Style tab, the progress dialog, the model picker, the Data panel's value tree, the Variables view, and the project settings pane with each of its sections. Every other surface still opens as its bare structure, with no text, until its specimen is written.
 
 To write one, export the scope interface from the surface's adapter and type the specimen against it:
 

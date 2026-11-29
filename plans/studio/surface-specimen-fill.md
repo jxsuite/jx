@@ -1,5 +1,5 @@
 ---
-status: ready
+status: active
 disposition: implement
 claims:
   - studio.md#4.6
@@ -9,6 +9,8 @@ workspaces:
   - specs
   - docs
 size: L
+prs:
+  - jxsuite/jx#870
 ---
 
 # Every Studio surface opens on the canvas as a realistic instance, drawn with its own specimen
@@ -83,7 +85,7 @@ Integration contract for dependents: none. Nothing reads a specimen but the canv
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ----- |
 | SSF1.1 | Dialogs: the 14 remaining `jx-dialog` roots (`about`, `add-new`, `add-repo`, `cf-account-picker`, `convert-repeater`, `dialog`, `github-auth`, `github-publish`, `jxsuite-update`, `media-pick-dialog`, `new-project`, `preferences`, `publish`, `seo`)                                                                                                                                                      |               | open  |
 | SSF1.2 | Pickers and popovers: the 6 `jx-popover` roots, and `ai-credentials-form`, `ai-managed-connect`, `dynamic-tag`, `expression-editor`, `formula-palette`, `media-field`, `reference-field`, `secret-field`, `schema-form`, `schema-builder`                                                                                                                                                                    |               | open  |
-| SSF1.3 | `settings-*`: the 10 remaining sections and `settings-pane`, `styles-variables`                                                                                                                                                                                                                                                                                                                              |               | open  |
+| SSF1.3 | `settings-*`: the 10 remaining sections and `settings-pane`, `styles-variables`                                                                                                                                                                                                                                                                                                                              |               | done  |
 | SSF1.4 | `panel-*`: the 10 remaining panels, and `properties-panel`, `collections-panel`, `files-panel`, `site-panel`, `styles-panel`, `logic-panel`, `statements`                                                                                                                                                                                                                                                    |               | open  |
 | SSF1.5 | What SSF1.1 and SSF1.2 leave of `grid-*`, `media-*`, `entry-*` and `publish-*`, and `push-plan`, `image-editor`, `library-pane`, `logic-workspace`                                                                                                                                                                                                                                                           |               | open  |
 | SSF1.6 | The shell's own chrome: `shell`, `rail`, `commandbar`, `tab-strip`, `tag-strip`, `jump-bar`, `pane-context`, `pane-grid`, `canvas-stage`, `bottom-dock`, `inspector-dock`, `navigator-dock`, `block-action-bar`, `diff-toolbar`, `stylebook-chrome`, `target-line`, `data-actions`, `ai-chat`, `empty-state`, `welcome`, `boot-failure`, `palette`, `toasts`, `writing-banner`, `entry-preview`; closes §4.6 | studio.md#4.6 | open  |
