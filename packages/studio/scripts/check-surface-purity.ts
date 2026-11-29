@@ -9,6 +9,10 @@
  *    document beside it.
  * 3. A specimen (`src/surfaces/*.specimen.ts`) that imports a value from anywhere but the reactivity
  *    primitives and the specimen contract: its chunk runs in the canvas frame.
+ * 4. A class (ui.md §3.1). A surface document, or an adapter writing onto one, names a box with `part`
+ *    and a state with an attribute; a class is legal only for a platform contract
+ *    ({@link CLASS_CONTRACTS}), and a surface's `style` selects one only on third-party or island
+ *    markup no document draws ({@link ISLAND_CLASS_PREFIXES}, `isVendorClass`).
  *
  * **There were three, and the third is retired rather than kept as a matcher over a dead string.**
  * It failed on a surface document whose `tagName` began `sp-`, because a document could only use
@@ -28,6 +32,13 @@ import { relative, resolve } from "node:path";
 import { KIT_TAGS } from "@jxsuite/ui";
 import type { CliReport } from "../../../scripts/lib/cli-report.ts";
 import type { Finding } from "./check-styles.ts";
+import {
+  extractEmittedClasses,
+  isVendorClass,
+  stripComments,
+  surfaceClasses,
+  surfaceSelectedClasses,
+} from "./check-styles.ts";
 import { toPosixPath } from "./lib/posix-path";
 
 export interface SourceFile {
@@ -40,6 +51,17 @@ const ADAPTER_TS = /^src\/surfaces\/.*\.ts$/;
 const STUDIO_TS = /^src\/.*\.ts$/;
 const LIT_IMPORT = /from\s+["'](?:lit|lit-html)(?:\/[^"']*)?["']/;
 const KIT_TAG_IN_TEMPLATE = /<(jx-[a-z0-9-]+)/g;
+const SURFACE_JSON = /^src\/surfaces\/[^/]+\.json$/;
+/** A `class` key whose value is an object, an array or a `${…}` template: a computed class. */
+const COMPUTED_CLASS = /"class(?:Name)?"\s*:\s*(?:[{[]|"[^"]*\$\{)/g;
+/**
+ * An adapter's class write whose class is not a plain quoted literal: `classList.add|remove|toggle|
+ * replace(` over a variable, a `.className =` or `+=` (not a `==` comparison), or a
+ * `setAttribute("class", …)`. `extractEmittedClasses` drops a computed name silently, which is the
+ * shape `DOCK_CLASS[id]` had.
+ */
+const COMPUTED_CLASS_WRITE =
+  /\bclassList\s*\.\s*(?:add|remove|toggle|replace)\s*\(\s*(?!["'])|\.className\s*\+?=(?!=)\s*(?!["'`])|\.setAttribute\(\s*["']class["']\s*,\s*(?!["'])/g;
 const SPECIMEN_TS = /^src\/surfaces\/.*\.specimen\.ts$/;
 /**
  * An import: the clause between the keyword and the module (empty for a side-effect import, a
@@ -51,6 +73,84 @@ const IMPORT_STATEMENT =
 const TYPE_ONLY = /^\s+type\s/;
 /** The modules a specimen may import a VALUE from: the reactivity primitives and the contract. */
 const SPECIMEN_VALUE_IMPORTS: ReadonlySet<string> = new Set(["../reactivity", "./specimen"]);
+
+/**
+ * The classes a surface may write: platform contracts the schema does not own (ui.md §3.1). Both
+ * are the window-drag regions Electron and Tauri read, written by `surfaces/commandbar.json`,
+ * `surfaces/boot-failure.json` and `surfaces/commandbar.ts`.
+ */
+export const CLASS_CONTRACTS: ReadonlySet<string> = new Set([
+  "app-region-drag",
+  "app-region-no-drag",
+]);
+
+/**
+ * Class prefixes of markup no document draws, written by an island and styled by a surface's
+ * `style`. `jx-grid-` is `grid/grid-view.ts`'s row and cell state on the rows and cells Tabulator
+ * hands its formatters, styled by `surfaces/grid-panel.json`.
+ */
+export const ISLAND_CLASS_PREFIXES: readonly string[] = ["jx-grid-"];
+
+const lineAt = (text: string, index: number): number => text.slice(0, index).split("\n").length;
+
+/** A surface document's class findings: written, computed, or selected outside a contract. */
+function documentClassFindings({ path, text }: SourceFile): Finding[] {
+  const findings: Finding[] = [];
+  for (const [name, line] of surfaceClasses(text)) {
+    if (!CLASS_CONTRACTS.has(name)) {
+      findings.push({
+        file: path,
+        line,
+        text: `a surface document writes the class \`${name}\`; name the box with \`part\` and style it from the document's own \`style\` (ui.md §3.1)`,
+      });
+    }
+  }
+  for (const match of text.matchAll(COMPUTED_CLASS)) {
+    findings.push({
+      file: path,
+      line: lineAt(text, match.index),
+      text: "a surface document computes a class; no platform contract is computed, so write the state as an attribute (ui.md §3.1)",
+    });
+  }
+  for (const [name, line] of surfaceSelectedClasses(text)) {
+    if (
+      !CLASS_CONTRACTS.has(name) &&
+      !isVendorClass(name) &&
+      !ISLAND_CLASS_PREFIXES.some((prefix) => name.startsWith(prefix))
+    ) {
+      findings.push({
+        file: path,
+        line,
+        text: `a surface's style selects \`.${name}\`, which only third-party or island markup may carry; key the rule on \`part\` or an attribute (ui.md §3.1)`,
+      });
+    }
+  }
+  return findings;
+}
+
+/** An adapter's class findings: a class it writes onto its document, or computes. */
+function adapterClassFindings({ path, text }: SourceFile): Finding[] {
+  const findings: Finding[] = [];
+  // `stripComments` blanks rather than removes, so the lines hold.
+  const code = stripComments(text);
+  for (const [name, line] of extractEmittedClasses(code)) {
+    if (!CLASS_CONTRACTS.has(name)) {
+      findings.push({
+        file: path,
+        line,
+        text: `an adapter writes the class \`${name}\` onto its document; write the state as an attribute (ui.md §3.1)`,
+      });
+    }
+  }
+  for (const match of code.matchAll(COMPUTED_CLASS_WRITE)) {
+    findings.push({
+      file: path,
+      line: lineAt(code, match.index),
+      text: "an adapter computes a class; write the state as an attribute (ui.md §3.1)",
+    });
+  }
+  return findings;
+}
 
 /**
  * A specimen that imports a value from the shell (studio-ui-guidelines.md §9.4).
@@ -95,10 +195,17 @@ export function surfacePurityFindings(
   const findings: Finding[] = [];
   for (const { path, text } of files) {
     const lines = text.split("\n");
+    if (SURFACE_JSON.test(path)) {
+      findings.push(...documentClassFindings({ path, text }));
+      continue;
+    }
     if (!STUDIO_TS.test(path)) {
       continue;
     }
     const adapter = ADAPTER_TS.test(path);
+    if (adapter) {
+      findings.push(...adapterClassFindings({ path, text }));
+    }
     if (SPECIMEN_TS.test(path)) {
       findings.push(...specimenImportFindings({ path, text }));
     }
@@ -157,7 +264,7 @@ export function report(findings: Finding[], root: string): CliReport {
   return {
     failed: false,
     lines: [
-      "✓ check-surface-purity: no kit tag in a lit template, no lit import in an adapter, no shell import in a specimen",
+      "✓ check-surface-purity: no kit tag in a lit template, no lit import in an adapter, no shell import in a specimen, no class outside a platform contract",
     ],
   };
 }

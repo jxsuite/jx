@@ -315,7 +315,7 @@ function releaseHostDnD(host: HTMLElement): void {
 
 function render() {
   /* A workspace that draws no strip (Media, Styles, Publish) has its strips out of the grid
-     (`TAB_STRIP_HIDDEN_CLASS`), so painting them would be work nobody sees, and measuring a strip
+     (`TAB_STRIP_HIDDEN_ATTR`), so painting them would be work nobody sees, and measuring a strip
      that is not laid out reads zeros that flip the overflow chevron on every switch. They are left
      standing as they were and repainted on the way back: this effect tracks `shell.workspace`.
      A DERIVED pane is the exception. It follows the author into every workspace, and its row is

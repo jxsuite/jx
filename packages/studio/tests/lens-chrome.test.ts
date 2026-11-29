@@ -748,10 +748,10 @@ describe("the tab strip in a derived pane", () => {
     const source = await Bun.file(new URL("../styles/shell-frame.json", import.meta.url)).text();
     const frame: { style: object } = JSON.parse(source);
     const hiding = Object.keys(frame.style).filter((selector) =>
-      selector.startsWith("#app.tabs-hidden"),
+      selector.startsWith("#app[data-tabs-hidden]"),
     );
     expect(hiding).toEqual([
-      '#app.tabs-hidden #pane-grid [data-pane-id] > [part="strip"]:not(:has([part="derivation"]))',
+      '#app[data-tabs-hidden] #pane-grid [data-pane-id] > [part="strip"]:not(:has([part="derivation"]))',
     ]);
   });
 

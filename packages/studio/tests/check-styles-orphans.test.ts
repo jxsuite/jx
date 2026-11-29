@@ -40,6 +40,7 @@ import {
   jsonStyleBlocks,
   surfaceClasses,
   surfaceDefinedClasses,
+  surfaceSelectedClasses,
   stackedClasses,
   SPECTRUM_ALLOWED,
   overlayOrderFindings,
@@ -1188,6 +1189,13 @@ describe("surfaceDefinedClasses", () => {
   test("a class emitted by an island and styled by its document is not an orphan", () => {
     const doc = '{ "style": { "& .tabulator-row.jx-grid-row--stale": { "opacity": "0.5" } } }';
     expect(surfaceDefinedClasses(doc)).toContain("jx-grid-row--stale");
+  });
+});
+
+describe("surfaceSelectedClasses", () => {
+  test("pairs each selected class with its key's line", () => {
+    const src = '{\n  "style": {\n    "& [part=\\"a\\"].is-open": { "color": "red" }\n  }\n}';
+    expect(surfaceSelectedClasses(src)).toEqual([["is-open", 3]]);
   });
 });
 
