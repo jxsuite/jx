@@ -161,11 +161,12 @@ describe("the overlay layers", () => {
     }
   });
 
-  /* A live region has to exist before the first thing it announces. */
-  test("the toast host is a live region before any toast is raised", () => {
+  /* Every record is announced once by the notify service, so the layer must not speak again. */
+  test("the toast layer is not a live region", () => {
     const toast = layers().querySelector("#layer-toast")!;
-    expect(toast.getAttribute("role")).toBe("status");
-    expect(toast.getAttribute("aria-live")).toBe("polite");
+    expect(toast.hasAttribute("role")).toBe(false);
+    expect(toast.hasAttribute("aria-live")).toBe(false);
+    expect(toast instanceof HTMLElement ? toast.dataset["jxRegion"] : null).toBe("overlay.toasts");
   });
 });
 

@@ -119,6 +119,11 @@ function recordingDeps() {
     cycleRegion: (direction: 1 | -1) => {
       calls.push(`cycleRegion:${direction}`);
     },
+    focusNotifications: () => {
+      calls.push("focusNotifications");
+      return true;
+    },
+    hasNotifications: () => true,
   };
   return { calls, deps };
 }
@@ -491,6 +496,7 @@ describe("the implementations", () => {
       ...INSPECTOR_TABS.map((tab) => `focusInspectorTab:${tab.id}`),
       "cycleRegion:1",
       "cycleRegion:-1",
+      "focusNotifications",
     ]);
   });
 
@@ -521,6 +527,8 @@ describe("the implementations", () => {
       deps.focusPanel("files");
       deps.focusInspectorTab("style");
       deps.cycleRegion(1);
+      expect(deps.focusNotifications()).toBe(false);
+      expect(deps.hasNotifications()).toBe(true);
     }).not.toThrow();
   });
 });
@@ -642,6 +650,23 @@ describe("the direct keys (§5.1, §6)", () => {
       "view.cycleRegionBack",
     );
     expect(registry.keymap.formatBinding("view.cycleRegionBack")).toBe("⇧F6");
+  });
+
+  test("F8 focuses the notifications while one is on screen, and says what it needs", () => {
+    const registry = registryWithRail();
+    const record = registry.get("view.focusNotifications")!;
+    expect(registry.keymap.resolveChord("f8", ["global"])?.commandId).toBe(
+      "view.focusNotifications",
+    );
+    expect(record.keyScope).toBeUndefined();
+    expect(record.requires).toBe("a notification on screen");
+    let present = false;
+    const { deps } = recordingDeps();
+    const gated = defaultCommands({ ...deps, hasNotifications: () => present });
+    const command = gated.find((c) => c.id === "view.focusNotifications")!;
+    expect(command.enablement?.(everythingContext())).toBe(false);
+    present = true;
+    expect(command.enablement?.(everythingContext())).toBe(true);
   });
 
   test("Select Parent owns both its spellings — Escape and ←", () => {

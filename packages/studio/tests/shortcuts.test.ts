@@ -139,7 +139,8 @@ const { activeCanvasSurface } = await import("../src/canvas/canvas-surface");
 const surface = activeCanvasSurface();
 const { initShellRefs } = store;
 const { activeTab, closeAllTabs, openTab, workspace } = await import("../src/workspace/workspace");
-const { initLayers, isModalOpen } = await import("../src/ui/layers");
+const { initLayers, isModalOpen, layerHost } = await import("../src/ui/layers");
+const { toasts } = await import("../src/services/notify");
 const { isInspectorTabId, registerShellViewCommands, shell, resetProjectShell, setDockCollapsed } =
   await import("../src/shell");
 
@@ -1464,6 +1465,44 @@ describe("deliberate divergences", () => {
 // ─── The dispatcher itself ────────────────────────────────────────────────────
 
 describe("dispatcher", () => {
+  test("a key pressed inside the toast stack reaches only global chords", () => {
+    activeTab.value!.session.selection = [["children", 0]];
+    const before = documentChildren().length;
+    const button = document.createElement("button");
+    layerHost("toast").append(button);
+    try {
+      button.focus();
+      const inside = new KeyboardEvent("keydown", {
+        bubbles: true,
+        cancelable: true,
+        key: "Enter",
+      });
+      button.dispatchEvent(inside);
+      expect(inside.defaultPrevented).toBe(false);
+      expect(documentChildren()).toHaveLength(before);
+      // The same key on the stage still runs the canvas chord.
+      pressDoc("Enter");
+      expect(documentChildren()).toHaveLength(before + 1);
+    } finally {
+      button.remove();
+    }
+  });
+
+  test("F8 runs view.focusNotifications from the canvas stack", async () => {
+    activeTab.value!.session.selection = [["children", 0]];
+    // The real store, which the notify mock re-exports; the mock's own recorder stores nothing.
+    toasts.push({ at: 0, id: "t1", message: "Copied", severity: "info", tier: "toast" });
+    await flush();
+    try {
+      const e = pressDoc("F8");
+      expect(e.defaultPrevented).toBe(true);
+      expect(layerHost("toast").contains(document.activeElement)).toBe(true);
+    } finally {
+      toasts.length = 0;
+      await flush();
+    }
+  });
+
   test("a chord with no command anywhere is left to the browser", () => {
     const e = pressDoc("F5");
     expect(e.defaultPrevented).toBe(false);
