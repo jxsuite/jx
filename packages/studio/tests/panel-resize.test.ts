@@ -113,7 +113,7 @@ describe("import-time restore", () => {
   test("saved collapse flags restore shell state and #app attributes", () => {
     expect(shell.docks.left.collapsed).toBe(true);
     expect(shell.docks.right.collapsed).toBe(true);
-    const app = document.querySelector("#app");
+    const app = document.querySelector<HTMLElement>("#app");
     expect(app?.dataset.leftCollapsed !== undefined).toBe(true);
     expect(app?.dataset.rightCollapsed !== undefined).toBe(true);
   });
