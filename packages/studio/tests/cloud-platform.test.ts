@@ -251,6 +251,28 @@ describe("file operations", () => {
     });
   });
 
+  test("createDirectory sends nothing: a git tree holds no empty directory", async () => {
+    const calls = mockFetch();
+    await createCloudPlatform(PROJECT).createDirectory("pages/sub");
+    expect(calls).toEqual([]);
+  });
+
+  test("uploadFile answers the path the gateway reports, not the one it asked for", async () => {
+    mockFetch({
+      "path=public%2Fhero.png": { body: { path: "public/hero-1.png", size: 3 } },
+      "path=public%2Flogo.png": { body: { ok: true } },
+    });
+    const platform = createCloudPlatform(PROJECT);
+    const bytes = new Uint8Array([1, 2, 3]).buffer;
+    expect(await platform.uploadFile("public/hero.png", bytes)).toEqual({
+      path: "public/hero-1.png",
+      size: 3,
+    });
+    expect(await platform.uploadFile("public/logo.png", bytes)).toEqual({
+      path: "public/logo.png",
+    });
+  });
+
   test("deleteFile tolerates 404", async () => {
     mockFetch({ "/file?path=": { status: 404, body: { error: "gone" } } });
     const platform = createCloudPlatform(PROJECT);
@@ -2173,6 +2195,31 @@ describe("discoverComponents", () => {
         url: `${CLOUD_SESSION_BASE}/files/read`,
       },
     ]);
+  });
+
+  test("the walk reads the tree through files and the batch read, never the components route", async () => {
+    session(
+      {
+        "": [dir("components", "components")],
+        components: [file("card.json", "components/card.json")],
+      },
+      { "components/card.json": { tagName: "my-card" } },
+    );
+    const urls: string[] = [];
+    const inner = globalThis.fetch;
+    stubFetch((url: string, init?: RequestInit) => {
+      urls.push(url);
+      return inner(url, init);
+    });
+    await createCloudPlatform(PROJECT).discoverComponents();
+    expect(urls.length).toBeGreaterThan(0);
+    for (const url of urls) {
+      expect(
+        url.startsWith(`${CLOUD_SESSION_BASE}/files?dir=`) ||
+          url.startsWith(`${CLOUD_SESSION_BASE}/file?path=`) ||
+          url === `${CLOUD_SESSION_BASE}/files/read`,
+      ).toBe(true);
+    }
   });
 
   test("unreadable or non-JSON files are skipped, not fatal", async () => {

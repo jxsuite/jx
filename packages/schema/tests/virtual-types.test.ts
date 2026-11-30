@@ -50,6 +50,27 @@ function stateOf(text: string): string[] {
 }
 
 describe("State", () => {
+  test("takes a $type as the entry's type, beside a default, a prototype or an expression", () => {
+    const doc = asDoc({
+      state: {
+        a: { $type: "Task[]", default: [] },
+        b: { $prototype: "Request", $type: "Response", url: "/x" },
+        c: { $expression: ["+", 1, 2], $type: "number" },
+        d: { $type: "Task", name: "x" },
+      },
+    });
+    const { text } = generateBodyTypes(doc, { key: "a", kind: "state" }, "");
+    expect(stateOf(text)).toEqual([
+      "a: (Task[]",
+      ");",
+      "b: (Response",
+      ");",
+      "c: (number",
+      ");",
+      "d: { $type: string; name: string };",
+    ]);
+  });
+
   test("is what the document proves: literals, shapes and items", () => {
     const doc = asDoc({
       state: {

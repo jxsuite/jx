@@ -4,7 +4,6 @@ disposition: reconcile
 claims:
   - studio-ui-guidelines.md#10
 requires:
-  - _shared/studio-state-contract
   - studio-ui-guidelines/conventions-checklist-controls
   - studio-ui-guidelines/empty-state-copy
   - studio-ui-guidelines/form-row-part-vocabulary
@@ -39,7 +38,7 @@ size: S
 - "An inspector row is a `jx-field` inside the tab's own document" is false for the Style and Content tabs, the Page panel and the Document Header card, whose rows are `div[part="row"]` > `div[part="row-label"]` plus a kit field with its own `label` (`style-panel.json`, `properties-panel.json`, `panel-page.json`, `doc-header.json`); only the Logic tab (`logic-panel.json`), `schema-form.json` and some settings forms use `jx-field`. "Labels … are the field element's own label rather than a sibling of the control" contradicts §4.1's own rule, which allows the row's label part. §4.1 is `plan:studio-ui-guidelines/form-row-part-vocabulary`'s, which names `row`, `row-label` and `row-name` and asks for this edge.
 - "Labels are Title Case": `ui/schema-form.ts` labels every schema-driven row with its raw key (`label: prop`), and twelve literal field labels in `src/surfaces/*.json` are sentence case ("Repository name", "Production branch", …). §2.3 (`plan:studio-ui-guidelines/label-abbreviations`) routes every generated label through one helper and holds the literal ones to Title Case with a test, and asks for this edge.
 - "Text inputs are debounced (400ms standard)": §4.4, now Implemented.
-- "State mutations are immutable (produce new objects)": §9.1 (`plan:_shared/studio-state-contract`, whose integration contract names this rewrite).
+- "State mutations are immutable (produce new objects)": §9.1, now Implemented and headed "Transactions", reading "A tab's document is written only inside a transaction"; rewrite the item to that rule.
 - "An empty region says its piece through `EmptyStateSpec`" and, for the empty-state action, "renders disabled with the reason in its tooltip": §11 (`plan:studio-ui-guidelines/empty-state-copy`).
 - "A control that opens a MENU … draws its rows from a placement": the pane context bar's preset menu builds its rows by id (§12.1, `plan:studio-ui-guidelines/unrendered-placements`, which moves it onto `context/pane`), and Source Control's commit menu is hand-built (§12.5). `plan:studio-ui-guidelines/git-panel-action-list` draws that menu's one row from the `git.commit` record by id, not from a placement, and asks this plan to word the item to admit it, so the item is reworded to rows drawn from records rather than from a placement alone.
 
@@ -74,6 +73,7 @@ The work is the §10 rewrite in **Specs & docs**, made in place in `specs/studio
 | Prerequisite                                               | What must hold                                                                                                                                                            | Items it makes true                                      |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | `plan:_shared/studio-state-contract`                       | §9.1 Implemented, headed "Transactions", reading "A tab's document is written only inside a transaction"                                                                  | state writes                                             |
+| `plan:studio-ui-guidelines/debounce-draft-layer`           | §4.4 Implemented; every text commit takes its delay from `src/ui/timing.ts`                                                                                               | debounce, pickers                                        |
 | `plan:studio-ui-guidelines/form-row-part-vocabulary`       | §4.1 and §4.2 Implemented, naming `row`, `row-label`, `row-name`, `chip-slot` and `chip`                                                                                  | inspector row, labels, input size                        |
 | `plan:studio-ui-guidelines/label-abbreviations`            | §2.3 Implemented; every generated label goes through `utils/labels.ts` and a test holds literal field labels to Title Case                                                | labels                                                   |
 | `plan:studio-ui-guidelines/empty-state-copy`               | §11 Implemented; no allowance left in `DISABLED_ALLOWANCES`                                                                                                               | empty regions, disabled reason                           |

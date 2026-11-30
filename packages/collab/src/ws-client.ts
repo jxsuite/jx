@@ -18,6 +18,7 @@ import {
 import * as syncProtocol from "y-protocols/sync";
 import { decodeFrame, encodeFrame } from "./envelope.ts";
 import { createReconnectScheduler } from "./reconnect.ts";
+import { COLLAB_SCHEMA_VERSION } from "./schema.ts";
 import type { ReconnectPolicy } from "./reconnect.ts";
 import type { CollabFrame, ControlMessage } from "./envelope.ts";
 import type { CollabConflict, CollabHandle, CollabIdentity, CollabStatus } from "./provider.ts";
@@ -175,7 +176,10 @@ export function createWsCollabConnection(options: WsCollabConnectionOptions): Ws
   };
 
   const sendOpen = (path: string) => {
-    sendFrame({ message: { path, type: "open" }, type: "control" });
+    sendFrame({
+      message: { path, schemaVersion: COLLAB_SCHEMA_VERSION, type: "open" },
+      type: "control",
+    });
   };
 
   // Local awareness changes always go to the wire (queued sends drop; awareness self-heals on
@@ -302,6 +306,13 @@ export function createWsCollabConnection(options: WsCollabConnectionOptions): Ws
               entry.resolveOpen = null;
             },
           );
+          return;
+        }
+        if (!entry.opened && entry.resolveOpen === null) {
+          /* The re-open of a live handle was refused: its room is gone for good, and the host never
+             subscribed it, so no `doc-close` follows. The reset re-attaches and shows why (collab.md
+             §4, §5). */
+          fireReset(message.path, entry);
           return;
         }
         if (!entry.opened) {
