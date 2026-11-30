@@ -218,6 +218,10 @@ export interface StoredLivePreview {
   error: string | null;
 }
 
+/**
+ * One history entry (studio-ui-guidelines.md §9.2). `document` is set only on a checkpoint: the
+ * tab's first entry, every 20th, one whose transaction recorded no ops, and a batch's.
+ */
 export interface HistorySnapshot {
   /** Full document at this state (checkpoint), or null when the ops describe the transition. */
   document: JxMutableNode | null;

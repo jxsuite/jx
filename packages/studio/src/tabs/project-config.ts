@@ -67,7 +67,7 @@ import { noteBufferRead } from "../project-state/buffer";
 import { projectState, requireProjectState, setProjectState } from "../state";
 import { setWorkspaceProject, workspace } from "../workspace/workspace";
 import { projectConfigPath, createTab, disposeTab } from "./tab";
-import { transactDoc } from "./transact";
+import { rebaseHistory, transactDoc } from "./transact";
 import { deriveJsonLayout, parseJsonDocument, serializeJson } from "@jxsuite/schema/json-layout";
 import { isJxnPath } from "@jxsuite/schema/jxn";
 import {
@@ -587,7 +587,9 @@ export async function commitProjectConfig(
  *
  * `skipHistory`, because this is a RELOAD and not an edit: the file already says this, and
  * `write_file` tells the model in as many words that its disk writes are not undoable. A history
- * entry here would offer ⌘Z a change it could not take back from the file.
+ * entry here would offer ⌘Z a change it could not take back from the file. A reload re-bases, so ⌘Z
+ * cannot replay an entry recorded against the previous configuration (studio-ui-guidelines.md
+ * §9.1).
  *
  * @param {ProjectConfig} config The configuration as written — already past the schema gate.
  * @param {string} text The bytes that reached the file, which `config` is the parse of.
@@ -602,6 +604,7 @@ export async function adoptProjectConfig(config: ProjectConfig, text: string): P
   }
   const tab = projectConfigDocument();
   transactDoc(tab, (t) => replaceContents(t.doc.document, config), { skipHistory: true });
+  rebaseHistory(tab);
   tab.doc.dirty = false;
   // Settle a read already in flight before saying what the file holds, or it would resolve after
   // These lines with the PREVIOUS bytes and record, and make the next real commit look like a

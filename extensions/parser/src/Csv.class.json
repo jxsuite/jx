@@ -16,7 +16,7 @@
   },
 
   "$studio": {
-    "icon": "table",
+    "icon": "file-csv",
     "modes": ["grid", "source"]
   },
 

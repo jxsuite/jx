@@ -262,7 +262,7 @@ Layouts wrap page content. Use `{ "tagName": "slot" }` for the page content inse
     { "tagName": "link", "attributes": { "rel": "icon", "href": "/favicon.svg" } }
   ],
   "$elements": [ ... ],
-  "imports": { "MarkdownCollection": "@jxsuite/parser/MarkdownCollection.class.json" },
+  "imports": { "GeoLocation": "./lib/GeoLocation.class.json" },
   "$media": { "--sm": "(min-width: 640px)", "--md": "(min-width: 768px)" },
   "style": { "fontFamily": "system-ui, sans-serif", "margin": "0" },
   "contentTypes": {

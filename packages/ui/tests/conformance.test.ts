@@ -1,7 +1,9 @@
 /**
  * Every kit document, held to the kit contract (specs/ui.md §3.2): valid against the schema, clean
  * under the overlay lint, a `part` on every internal node, no raw colour in a style, and every icon
- * a stylebook page names actually shipped.
+ * a stylebook page names actually shipped. Three more clauses of §3.2 are held here: an element
+ * takes its name as props and never as `aria-*`, its slots come from the one table, and the events
+ * it dispatches bubble, are not composed and are declared in `emits`.
  */
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
@@ -202,6 +204,51 @@ function handlerKeys(node: JsonValue, out = new Set<string>()): Set<string> {
 
 const HEX = /#[0-9a-f]{3,8}\b/i;
 
+/**
+ * The slot vocabulary: ui.md §3.2's slot table. A new named slot joins that table and this set in
+ * the same change.
+ */
+const SLOT_NAMES = new Set([
+  "icon",
+  "status",
+  "actions",
+  "heading",
+  "description",
+  "value",
+  "end",
+  "submenu",
+  "help",
+  "action",
+  "tokens",
+]);
+
+/** The name props §3.2 says an element takes in place of an `aria-*` attribute. */
+const NAME_PROPS = ["label", "labelledby", "describedby"] as const;
+
+/**
+ * Every `dispatchEvent` node in a function body, wherever it nests.
+ *
+ * @param node A function body or any subtree of one.
+ * @yields {JsonObject} One node carrying a string `dispatchEvent`
+ */
+function* dispatchNodes(node: JsonValue): Generator<JsonObject> {
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      yield* dispatchNodes(item);
+    }
+    return;
+  }
+  if (!isJsonObject(node)) {
+    return;
+  }
+  if (isString(node["dispatchEvent"])) {
+    yield node;
+  }
+  for (const value of Object.values(node)) {
+    yield* dispatchNodes(value);
+  }
+}
+
 describe("kit documents", () => {
   for (const [tag, doc] of Object.entries(documents)) {
     describe(tag, () => {
@@ -350,6 +397,56 @@ describe("kit documents", () => {
         }
       });
 
+      test("takes its name as props, never as aria-* attributes, and reads every one it declares", () => {
+        for (const [key, entry] of Object.entries(doc.state ?? {})) {
+          expect(key.startsWith("aria-"), `state.${key}`).toBe(false);
+          const attribute = isJsonObject(entry) ? entry["attribute"] : undefined;
+          expect(isString(attribute) && attribute.startsWith("aria-"), `state.${key}`).toBe(false);
+        }
+        for (const key of NAME_PROPS) {
+          if (!(key in (doc.state ?? {}))) {
+            continue;
+          }
+          const { [key]: _declared, ...rest } = doc.state ?? {};
+          const text = JSON.stringify({ ...doc, state: rest });
+          const read = new RegExp(String.raw`\bstate\.${key}\b|#/state/${key}\b`);
+          expect(read.test(text), `${doc.tagName} declares ${key} and never reads it`).toBe(true);
+        }
+      });
+
+      test("names its slots only from ui.md §3.2's table", () => {
+        for (const [label, node] of internalNodes(doc)) {
+          if (node.tagName !== "slot") {
+            continue;
+          }
+          const name = node.attributes?.name;
+          if (name === undefined) {
+            continue;
+          }
+          expect(
+            isString(name) && SLOT_NAMES.has(name),
+            `${doc.tagName} ${label} <slot name=${String(name)}>`,
+          ).toBe(true);
+        }
+      });
+
+      test("dispatches every event bubbling, uncomposed and declared", () => {
+        for (const [key, entry] of Object.entries(doc.state ?? {})) {
+          if (!isJsonObject(entry) || entry["$prototype"] !== "Function") {
+            continue;
+          }
+          const emitted = Array.isArray(entry["emits"])
+            ? entry["emits"].map((one) => (isJsonObject(one) ? one["name"] : undefined))
+            : [];
+          for (const node of dispatchNodes(entry["body"] ?? null)) {
+            const where = `${doc.tagName} state.${key} dispatches ${String(node["dispatchEvent"])}`;
+            expect(node["bubbles"], `${where} with bubbles`).toBe(true);
+            expect(node["composed"], `${where} uncomposed`).toBeUndefined();
+            expect(emitted, `${where} and declares it in emits`).toContain(node["dispatchEvent"]);
+          }
+        }
+      });
+
       test("documents every prop", () => {
         for (const [key, entry] of Object.entries(doc.state ?? {})) {
           if (isJsonObject(entry) && "default" in entry) {
@@ -427,7 +524,9 @@ describe("the kit keeps its principles (ui.md §2)", () => {
   /* Two of the five principles are statements about the kit's OWN sources rather than about what
      a document renders, so nothing above them holds either one: a definition could opt into a
      shadow root, or a sidecar could reach into another element and write an attribute, and every
-     per-document check would still pass. These are what make §2 a claim with evidence. */
+     per-document check would still pass. Principle 2's anchoring and the light-DOM host are
+     statements about the kit's own sources too, which is why they live here. These are what make
+     §2 a claim with evidence. */
 
   /**
    * Every key path in a document, so a `$shadow` anywhere — root, child, nested definition — is
@@ -460,6 +559,83 @@ describe("the kit keeps its principles (ui.md §2)", () => {
          crosses a shadow boundary. `$shadow` stays a per-element opt-in taken on evidence of a
          leak, and there has been none. */
       expect([...shadowKeys(jsonOf(doc))]).toEqual([]);
+    });
+  }
+
+  /**
+   * Every entry under a `style` object, however deeply nested, so a nested selector or at-rule
+   * cannot hide a key. `$`-prefixed keys are prose and skipped.
+   *
+   * @param node The document or subtree.
+   * @yields {[string, string, unknown]} The path, key and value of each style entry.
+   */
+  function* styleEntries(node: JsonValue, path = "root"): Generator<[string, string, JsonValue]> {
+    if (Array.isArray(node)) {
+      for (const [i, item] of node.entries()) {
+        yield* styleEntries(item, `${path}[${i}]`);
+      }
+      return;
+    }
+    if (!isJsonObject(node)) {
+      return;
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (key === "style" && isJsonObject(value)) {
+        yield* descend(value, `${path}.style`);
+      }
+      yield* styleEntries(value, `${path}.${key}`);
+    }
+  }
+
+  function* descend(node: JsonObject, path: string): Generator<[string, string, JsonValue]> {
+    for (const [key, value] of Object.entries(node)) {
+      if (key.startsWith("$")) {
+        continue;
+      }
+      yield [path, key, value];
+      if (isJsonObject(value)) {
+        yield* descend(value, `${path}.${key}`);
+      }
+    }
+  }
+
+  const OWN_ANCHOR_KEYS = new Set([
+    "anchorName",
+    "anchor-name",
+    "positionAnchor",
+    "position-anchor",
+  ]);
+  const ANCHOR_FN = /(?<![\w-])anchor\(/;
+
+  const ownAnchors = (doc: JsonValue) =>
+    [...styleEntries(doc)].filter(
+      ([, key, value]) => OWN_ANCHOR_KEYS.has(key) || ANCHOR_FN.test(String(value)),
+    );
+  const hostKeys = (doc: JsonValue) =>
+    [...styleEntries(doc)].filter(([, key]) => key.includes(":host"));
+
+  test("the style scan reaches nested selectors, at-rules and internal nodes", () => {
+    const probe = {
+      tagName: "jx-probe",
+      style: { '& [part="a"]': { "@media (width > 1px)": { anchorName: "--a" } } },
+      children: [
+        { tagName: "span", attributes: { part: "b" }, style: { ":host": { color: "red" } } },
+      ],
+    };
+    expect(ownAnchors(probe).map(([, key]) => key)).toEqual(["anchorName"]);
+    expect(hostKeys(probe).map(([, key]) => key)).toEqual([":host"]);
+    expect(
+      ownAnchors({ style: { width: "anchor-size(width)", $description: "anchor-name" } }),
+    ).toEqual([]);
+    expect(ownAnchors({ style: { top: "anchor(bottom)" } })).toHaveLength(1);
+  });
+
+  for (const [tag, doc] of Object.entries(documents)) {
+    test(`${tag} leaves anchoring to the platform's implicit anchor`, () => {
+      expect(ownAnchors(jsonOf(doc))).toEqual([]);
+    });
+    test(`${tag} writes no :host`, () => {
+      expect(hostKeys(jsonOf(doc))).toEqual([]);
     });
   }
 
@@ -510,7 +686,29 @@ describe("the kit keeps its principles (ui.md §2)", () => {
       const found = FORBIDDEN_WRITES.filter((needle) => code.includes(needle));
       expect(found).toEqual([]);
     });
+
+    test(`behaviors/${name} dispatches nothing composed`, () => {
+      /* §3.2: the kit has no shadow root for an event to leave, so a custom event is bubbling and
+         uncomposed everywhere. */
+      const code = codeOnly(readFileSync(resolve(behaviorsDir, name), "utf8"));
+      expect(/\bcomposed\s*:/.test(code)).toBe(false);
+    });
   }
+
+  test("the slot table and the kit agree", () => {
+    /* A retired name cannot linger in the table: the set of named slots the documents use is the
+       set the table lists. */
+    const used = new Set<string>();
+    for (const doc of Object.values(documents)) {
+      for (const [, node] of internalNodes(doc)) {
+        const name = node.attributes?.name;
+        if (node.tagName === "slot" && isString(name)) {
+          used.add(name);
+        }
+      }
+    }
+    expect([...used].toSorted()).toEqual([...SLOT_NAMES].toSorted());
+  });
 });
 
 describe("the kit keeps a visible focus (WCAG 2.2 SC 2.4.7)", () => {
