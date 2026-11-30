@@ -1237,9 +1237,8 @@ export async function buildScope(
       } else {
         /* The event is optional in fact: a `call` operator or a host invokes a handler with the
            scope alone, and the body then runs with no event rather than an undefined one. */
-        const handler = (s: JxScope, event?: Event | null): void => {
-          void runStatements(body, s, event ?? null, { target: dispatchRoot });
-        };
+        const handler = (s?: JxScope, event?: Event | null): Promise<void> =>
+          runStatements(body, s ?? state, event ?? null, { target: dispatchRoot });
         state[key] = handler;
       }
     } else if (isFunctionDef(def)) {

@@ -12,7 +12,7 @@
  *   substring, so full-path fuzzy matching has to happen on this side of it.
  */
 import { flush, installMockPlatform, resetStudioState, mountOverlayLayers } from "./harness";
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import type { AnyCommand } from "../src/commands/registry";
 import type { PaletteMode } from "../src/panels/quick-search";
 import type { StudioFormat } from "../src/format/format-host";
@@ -479,6 +479,25 @@ describe("files mode", () => {
     expect(firstRowIcon()).toBe("file-text");
     await type("blob");
     expect(firstRowIcon()).toBe("file");
+  });
+
+  test("a file row draws the glyph its format declares", async () => {
+    setFormats([{ ...MARKDOWN_FORMAT, studio: { icon: "file-md" } }]);
+    await open("files");
+    await type("hello");
+    expect(firstRowIcon()).toBe("file-md");
+  });
+
+  test("an unknown declared glyph keeps the claimed-file glyph", async () => {
+    setFormats([{ ...MARKDOWN_FORMAT, studio: { icon: "quick-search-ghost" } }]);
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      await open("files");
+      await type("hello");
+      expect(firstRowIcon()).toBe("file-text");
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   test("a file at the search root has an empty directory subtitle", async () => {

@@ -582,13 +582,35 @@ describe("structured bodies — compileElement", () => {
       tagName: "test-structured-body",
     });
     const { content } = result.files[0]!;
-    expect(content).toContain("this.state.addToCart = (s, e) => {");
+    expect(content).toContain("this.state.addToCart = async (s, e) => {");
     expect(content).toContain("this.state.cart.push(1);");
     expect(content).toContain("if ((this.state.cart.length > 2)) {");
     expect(content).toContain('this?.dispatchEvent(new CustomEvent("cart-full"));');
     expect(content).toContain(
       'this?.dispatchEvent(new CustomEvent("cart-changed", { detail: this.state.cart, bubbles: true }));',
     );
+  });
+});
+
+describe("structured bodies — lifecycle hooks", () => {
+  test("a lifecycle hook's structured body takes no event", async () => {
+    const result = await compileElement({
+      children: [],
+      state: {
+        n: 0,
+        onMount: {
+          $prototype: "Function",
+          body: [
+            { stopPropagation: true },
+            { operator: "+=", target: { $ref: "#/state/n" }, value: 1 },
+          ],
+        },
+      },
+      tagName: "test-lifecycle-body",
+    });
+    const { content } = result.files[0]!;
+    expect(content).toContain("this.state.onMount = async (s) => {");
+    expect(content).toContain("const e = null;");
   });
 });
 
@@ -612,7 +634,7 @@ describe("structured bodies — parameterised compileElement", () => {
   test("a parameterised statement body compiles to a positional callable", async () => {
     const result = await compileElement(addToCart({ parameters: ["item"] }));
     const { content } = result.files[0]!;
-    expect(content).toContain("this.state.addToCart = (..._a) => __jxFormula(() => {");
+    expect(content).toContain("this.state.addToCart = async (..._a) => __jxFormula(async () => {");
     expect(content).toContain('const _args = { "item": _a[0] };');
     expect(content).toContain("const e = null;");
     expect(content).toContain("this.state.cart.push(_args.item);");
@@ -624,7 +646,7 @@ describe("structured bodies — parameterised compileElement", () => {
     for (const extra of [{ parameters: [] }, { arguments: ["item"] }]) {
       const result = await compileElement(addToCart(extra));
       const { content } = result.files[0]!;
-      expect(content).toContain("this.state.addToCart = (s, e) => {");
+      expect(content).toContain("this.state.addToCart = async (s, e) => {");
     }
   });
 });

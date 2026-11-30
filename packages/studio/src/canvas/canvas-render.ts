@@ -26,6 +26,8 @@ import {
   tabOfPane,
 } from "./canvas-surface";
 import type { CanvasSurface } from "./canvas-surface";
+import { toRaw } from "../reactivity";
+import { mutateReplaceDocument, transactDoc } from "../tabs/transact";
 import { primarySelection, uniquePaths } from "../tabs/selection";
 import {
   argsSchema,
@@ -966,8 +968,15 @@ async function mountSourceEditor(
           if (!tabIsLive(tab)) {
             return;
           }
-          tab.doc.document = document;
-          tab.doc.content.frontmatter = frontmatter;
+          /* The commit is one transaction, so a hand edit is one undo step like any other
+             (studio-ui-guidelines.md §9.1). A parse equal to the document opens none. A refused
+             commit leaves the buffer ahead, which is the dock editor's rule. */
+          const same =
+            JSON.stringify(document) === JSON.stringify(toRaw(tab.doc.document)) &&
+            JSON.stringify(frontmatter) === JSON.stringify(toRaw(tab.doc.content.frontmatter));
+          if (!same && !transactDoc(tab, (t) => mutateReplaceDocument(t, document, frontmatter))) {
+            return;
+          }
           // The buffer is the author's own spelling now, so it is what the next save keeps.
           tab.doc.source = sourceEditor.getValue();
           settleUnread(tab);
@@ -987,7 +996,10 @@ async function mountSourceEditor(
           const document = parsed.document as JxMutableNode;
           // The member form every edit assumes, and the record of the bare repeaters the text wrote.
           tab.doc.bareRepeaters = normalizeDocument(document);
-          tab.doc.document = document;
+          const same = JSON.stringify(document) === JSON.stringify(toRaw(tab.doc.document));
+          if (!same && !transactDoc(tab, (t) => mutateReplaceDocument(t, document))) {
+            return;
+          }
           tab.doc.layout = parsed.layout;
           // A JSON document's record is its layout; the text it was shown as while unread is done.
           tab.doc.source = null;
