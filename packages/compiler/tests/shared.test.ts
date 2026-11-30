@@ -2581,21 +2581,28 @@ describe("emitStatementsFn", () => {
     return new Function("state", "target", `${formulaGuardSource()}\nreturn ${src}`) as (
       state: Target,
       target: EventTarget,
-    ) => (...a: number[] | string[]) => void;
+    ) => (...a: number[] | string[]) => Promise<void>;
   };
 
-  test("maps positional arguments onto parameter names and applies defaults", () => {
+  test("maps positional arguments onto parameter names and applies defaults", async () => {
     const make = build({ parameters: ["item", { name: "qty", default: 2 }] }, [
       { operator: "push", target: { $ref: "#/state/cart" }, value: { $ref: "$args/item" } },
       { operator: "=", target: { $ref: "#/state/qty" }, value: { $ref: "$args/qty" } },
     ]);
     const state: Target = { cart: [], qty: 0 };
-    make(state, new EventTarget())("apple");
+    await make(state, new EventTarget())("apple");
     expect(state.cart).toEqual(["apple"]);
     expect(state.qty).toBe(2);
   });
 
-  test("runs without an event: the event verbs are no-ops and dispatch uses the given target", () => {
+  test("returns a promise", () => {
+    const make = build({ parameters: ["x"] }, [
+      { operator: "pop", target: { $ref: "#/state/cart" } },
+    ]);
+    expect(make({ cart: [] }, new EventTarget())(1)).toBeInstanceOf(Promise);
+  });
+
+  test("runs without an event: the event verbs are no-ops and dispatch uses the given target", async () => {
     const make = build({ parameters: ["x"] }, [
       { stopPropagation: true },
       { preventDefault: true },
@@ -2606,7 +2613,8 @@ describe("emitStatementsFn", () => {
     target.addEventListener("ping", (ev) => {
       seen.push(ev instanceof CustomEvent ? ev.detail : undefined);
     });
-    expect(() => make({}, target)(7)).not.toThrow();
+    // oxlint-disable-next-line typescript/await-thenable -- Bun types `.resolves` as void, but it returns a Promise at runtime.
+    await expect(make({}, target)(7)).resolves.toBeUndefined();
     expect(seen).toEqual([7]);
   });
 });

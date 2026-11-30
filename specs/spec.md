@@ -2561,7 +2561,7 @@ The interpreter accepts an optional **trace** — a `report(path, value)` callba
 
 ### 20.2 Statement Kinds
 
-> **Status: Partial.** All six kinds ship in both halves (`packages/runtime/src/statements.ts`). Awaiting a thenable holds only in the interpreter's `runStatements`: `compileStatements` emits plain statements with no `await`, and the compiled handlers are synchronous arrows, so a compiled body runs its next statement before an async call settles.
+> **Status: Implemented.** Both halves run a body as an async function that suspends only on a thenable `call` result: `runStatements` and the `async` functions every compiled target wraps `compileStatements` in (`packages/runtime/src/statements.ts`; `packages/runtime/tests/statements.test.ts`, `packages/compiler/tests/compile-element-render.test.ts`, `packages/compiler/tests/compile-client-render.test.ts`).
 
 Every statement kind reuses a web-platform name — §19.4's law extended to statement position:
 
@@ -2575,10 +2575,10 @@ Every statement kind reuses a web-platform name — §19.4's law extended to sta
 | Cancel     | `{ preventDefault: true }`                           | WHATWG DOM `Event.preventDefault()`          |
 
 - The branch `if` and the `$switch` discriminant hold **pure** operands; `$switch` matches by string form, exactly like §19.4b.
-- `stopPropagation` and `preventDefault` act on the handler's own event — the one the body is running for — and are no-ops in a body run without one (a parameterised callable, a lifecycle hook). Each is spelled as the member set to `true`, so the statement reads as the call it lowers to. They exist because bubbling composes badly with nesting: a click inside a menu row that owns a submenu is also a click on the row that owns it, and without `stopPropagation` both activate.
-- **Result capture** composes — an assignment statement whose `value` is a `call` node — so no dedicated capture field exists.
-- `dispatchEvent` dispatches from the handler's `event.currentTarget` (interpreter and client islands) or the component instance (compiled custom elements); the entry's `emits` (CEM) remains the declaration the editor autocompletes from.
-- Statements execute sequentially; a statement whose value is a thenable is awaited before the next (ECMA async/await semantics).
+- `stopPropagation` and `preventDefault` act on the handler's own event — the one the body is running for — and are no-ops in a body run without one (a parameterised callable, a lifecycle hook). They are guaranteed to act only before the body first suspends (below): once the body waits, its event may finish dispatching, after which its propagation and default action are settled and a verb does nothing, so a body that must stop or cancel its event states the verb before its first `call`. Each is spelled as the member set to `true`, so the statement reads as the call it lowers to. They exist because bubbling composes badly with nesting: a click inside a menu row that owns a submenu is also a click on the row that owns it, and without `stopPropagation` both activate.
+- **Result capture** composes — an assignment statement whose `value` is a `call` node — so no dedicated capture field exists. When the call returns a thenable, the assignment stores its settled value.
+- `dispatchEvent` dispatches from the `event.currentTarget` the handler started with, read on entry because the platform clears it once dispatch ends (interpreter, client islands, and handlers written inline in a compiled custom element), or from the component instance (a `state` entry of a compiled custom element); the entry's `emits` (CEM) remains the declaration the editor autocompletes from.
+- Statements execute sequentially, and a body is an ECMAScript async function: it runs synchronously until a statement suspends, and returns a promise that settles when the body completes. Two shapes suspend, and only when the call's result is a thenable: a `call` statement, and an assignment whose `value` is a `call`; the next statement runs once it settles. A structured function is itself such a body, so a `call` of one always suspends its caller. No operand is awaited, so an `if` test, a `$switch` discriminant, a `detail` or an array-method argument that evaluates to a thenable is used as the thenable itself. After a suspension `event#/currentTarget` may read `null`, as in any async listener.
 
 ### 20.3 Lowering
 
