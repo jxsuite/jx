@@ -4385,6 +4385,62 @@
                 }
               ]
             },
+            "onoverscrollcancel": {
+              "description": "Event handler for the \"overscrollcancel\" event.",
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/ExpressionEntry"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/FunctionDef"
+                }
+              ]
+            },
+            "onoverscrollchanging": {
+              "description": "Event handler for the \"overscrollchanging\" event.",
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/ExpressionEntry"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/FunctionDef"
+                }
+              ]
+            },
+            "onoverscrollend": {
+              "description": "Event handler for the \"overscrollend\" event.",
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/ExpressionEntry"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/FunctionDef"
+                }
+              ]
+            },
+            "onoverscrollstart": {
+              "description": "Event handler for the \"overscrollstart\" event.",
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/ExpressionEntry"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/FunctionDef"
+                }
+              ]
+            },
             "onpagehide": {
               "description": "Event handler for the \"pagehide\" event.",
               "oneOf": [
@@ -14658,6 +14714,97 @@
                 }
               ]
             },
+            "environment": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "environment-intensity": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "environment-map": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "environment-rotate": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "environmentIntensity": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "environmentMap": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "environmentRotate": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
             "event-trigger": {
               "oneOf": [
                 {
@@ -16231,6 +16378,32 @@
                 }
               ]
             },
+            "front-limit": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "frontLimit": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
             "gap": {
               "oneOf": [
                 {
@@ -17180,6 +17353,19 @@
                 }
               ]
             },
+            "inset-back": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
             "inset-block": {
               "oneOf": [
                 {
@@ -17207,6 +17393,32 @@
               ]
             },
             "inset-block-start": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "inset-bottom": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "inset-front": {
               "oneOf": [
                 {
                   "type": "string"
@@ -17258,6 +17470,58 @@
                 }
               ]
             },
+            "inset-left": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "inset-right": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "inset-top": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "insetBack": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
             "insetBlock": {
               "oneOf": [
                 {
@@ -17297,6 +17561,32 @@
                 }
               ]
             },
+            "insetBottom": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "insetFront": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
             "insetInline": {
               "oneOf": [
                 {
@@ -17324,6 +17614,45 @@
               ]
             },
             "insetInlineStart": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "insetLeft": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "insetRight": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "insetTop": {
               "oneOf": [
                 {
                   "type": "string"
@@ -20248,6 +20577,19 @@
                 }
               ]
             },
+            "overscroll-container-type": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
             "overscrollBehavior": {
               "oneOf": [
                 {
@@ -20301,6 +20643,19 @@
               ]
             },
             "overscrollBehaviorY": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "overscrollContainerType": {
               "oneOf": [
                 {
                   "type": "string"
@@ -21015,6 +21370,84 @@
                 }
               ]
             },
+            "portal-action": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "portal-stage": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "portal-transform": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "portalAction": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "portalStage": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "portalTransform": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
             "position": {
               "oneOf": [
                 {
@@ -21042,6 +21475,19 @@
               ]
             },
             "position-area": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "position-context": {
               "oneOf": [
                 {
                   "type": "string"
@@ -21120,6 +21566,19 @@
               ]
             },
             "positionArea": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "positionContext": {
               "oneOf": [
                 {
                   "type": "string"
@@ -23395,6 +23854,19 @@
               ]
             },
             "sliderOrientation": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "spatial": {
               "oneOf": [
                 {
                   "type": "string"
@@ -27788,7 +28260,59 @@
                 }
               ]
             },
+            "z-align-items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "z-align-self": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
             "z-index": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "zAlignItems": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "zAlignSelf": {
               "oneOf": [
                 {
                   "type": "string"
