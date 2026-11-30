@@ -1035,6 +1035,13 @@ async function attachSession(tab: Tab): Promise<void> {
         handle.destroy();
         return;
       }
+      /* Leave a room another shared-document version seeded before writing anything into it: the
+         host refuses most such opens, but the separately shipped gateway may predate that check
+         (collab.md §5). */
+      const skew = collab.roomSchemaSkew(handle.doc);
+      if (skew !== null) {
+        throw new Error(skew);
+      }
       runtime.session = createSession(tab, path, collab, handle);
       state.active = true;
       state.status = "synced";
