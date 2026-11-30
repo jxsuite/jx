@@ -666,6 +666,49 @@ describe("Focus Block Actions and the toolbar keys", () => {
     frame.remove();
   });
 
+  test("a verb that disables the control the keyboard is on keeps focus in the bar, so Escape reaches it", async () => {
+    const frame = fakeFrame();
+    await focusActions();
+    // Move Up is live on the second block. Once it moves that block to the top it disables itself.
+    const moveUp = bar().querySelector<HTMLElement>('[data-command-id="selection.moveUp"]')!;
+    control(moveUp).focus();
+    press(moveUp);
+    // The canvas's selection snapshot repaints the bar after the move, as `toolbarRefresh` does live.
+    await render();
+    expect(isDisabled(moveUp)).toBe(true);
+    // A browser drops focus from a control that became disabled, and the repaint settles a frame later.
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => {
+        resolve();
+      });
+    });
+    await flush(3);
+    const focused = document.activeElement;
+    expect(toolbar().contains(focused)).toBe(true);
+    expect(focused instanceof HTMLElement && focused.hasAttribute("disabled")).toBe(false);
+    bar().dispatchEvent(
+      new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" }),
+    );
+    expect(resumeSpy).toHaveBeenCalledTimes(1);
+    expect(resumeSpy.mock.calls[0]![0]).toBe(frame);
+    expect(resumeSpy.mock.calls[0]![1]).toEqual(["children", 0]);
+    frame.remove();
+  });
+
+  test("a repaint leaves focus that is not on a bar control where it is", async () => {
+    await focusActions();
+    const keep = sentinel();
+    await render();
+    expect(document.activeElement).toBe(keep);
+    // Focus on the group itself names no control, so there is no place to carry over.
+    const group = toolbar();
+    group.tabIndex = -1;
+    group.focus();
+    await render();
+    expect(document.activeElement).toBe(group);
+    keep.remove();
+  });
+
   test("Escape with no recorded origin falls back to the pane's frame, then its stage", async () => {
     resumeSpy.mockImplementation(() => false);
     await focusActions();

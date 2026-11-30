@@ -42,7 +42,7 @@ import {
   isRef,
   isString,
 } from "@jxsuite/schema/guards";
-import { focusItem } from "@jxsuite/ui/behaviors/action-group";
+import { focusItem, itemsOf } from "@jxsuite/ui/behaviors/action-group";
 import { draggable } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { disableNativeDragPreview } from "@atlaskit/pragmatic-drag-and-drop/element/disable-native-drag-preview";
 
@@ -957,7 +957,51 @@ let _view: BlockBarView = emptyBlockBarView();
 /** Hand the surface a projection, remembering it. */
 function applyBarView(next: BlockBarView): void {
   _view = next;
+  const toolbar = _surface?.toolbar() ?? null;
+  const slot = toolbar ? keyboardSlot(toolbar) : -1;
   _surface?.update(next);
+  if (toolbar && slot >= 0) {
+    keepKeyboardInBar(toolbar, slot);
+  }
+}
+
+/**
+ * Where the keyboard is in the bar, as a place among the controls that can act, or -1 when focus is
+ * not on the bar. The place is what lets focus go to the control that takes it over after a
+ * repaint.
+ */
+function keyboardSlot(toolbar: HTMLElement): number {
+  const active = document.activeElement;
+  if (!active || !toolbar.contains(active)) {
+    return -1;
+  }
+  let slot = 0;
+  for (const item of itemsOf(toolbar)) {
+    if (item === active || item.contains(active)) {
+      return slot;
+    }
+    if (!(item.disabled ?? item.hasAttribute("disabled"))) {
+      slot += 1;
+    }
+  }
+  return -1;
+}
+
+/**
+ * A verb that disables the control the keyboard is on takes the focus with it: Move Up at the top
+ * of the document disables itself once the block is there. The bar's Escape never sees a key
+ * pressed with nothing focused, so Escape would not return the caret (studio.md §8.2.8). Once the
+ * repaint has settled, focus the bar has lost, or left on a control that can no longer act, goes to
+ * the control that now holds the same place.
+ */
+function keepKeyboardInBar(toolbar: HTMLElement, slot: number): void {
+  requestAnimationFrame(() => {
+    const active = document.activeElement;
+    const dropped = active === null || active === document.body || active.hasAttribute("disabled");
+    if (dropped && toolbar.isConnected) {
+      focusItem(toolbar, slot);
+    }
+  });
 }
 
 /**
