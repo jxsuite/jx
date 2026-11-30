@@ -7,12 +7,15 @@ import { diffDocs, replaceYStructure } from "../src/diff.ts";
 import { decodeFrame, encodeFrame } from "../src/envelope.ts";
 import { applyDocOpsToY, yEventsToDocOps } from "../src/op-bridge.ts";
 import { isStructureMirror } from "../src/source-lock.ts";
-import { seedStructure, yDocToJson } from "../src/schema.ts";
+import { describeSchemaSkew, roomSchemaSkew, seedStructure, yDocToJson } from "../src/schema.ts";
 
 describe("package barrel", () => {
   test("exposes the schema, bridge, diff, envelope, and awareness surface", () => {
     // Identity, not just presence: the barrel must hand out the very functions its modules define.
     expect(collab.seedStructure).toBe(seedStructure);
+    expect(collab.UNDECLARED_SCHEMA_VERSION).toBe(2);
+    expect(collab.describeSchemaSkew).toBe(describeSchemaSkew);
+    expect(collab.roomSchemaSkew).toBe(roomSchemaSkew);
     expect(collab.yDocToJson).toBe(yDocToJson);
     expect(collab.applyDocOpsToY).toBe(applyDocOpsToY);
     expect(collab.yEventsToDocOps).toBe(yEventsToDocOps);

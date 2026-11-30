@@ -23,6 +23,7 @@ const {
   loadExtensionCatalog,
   loadExtensions,
   loadFormats,
+  noFormatError,
   onFormatsChanged,
   refreshExtensionUi,
   refreshFormats,
@@ -32,7 +33,7 @@ const {
 
 /* A backend that cannot answer must leave the studio with an EMPTY registry, not a rejected promise:
    every caller of loadFormats() is on a UI path (opening a file, the New Document picker), and a
-   throw there takes the panel down. The cost of degrading is a "No format class imported" error on
+   throw there takes the panel down. The cost of degrading is a "No format class registered" error on
    the specific file, which is the honest message. */
 describe("format registry when the backend fails", () => {
   test("loadFormats degrades to an empty registry when listFormats throws", async () => {
@@ -243,5 +244,15 @@ describe("onFormatsChanged", () => {
     }
     expect(heard).toEqual([["one"], ["two"]]);
     setFormats([]);
+  });
+});
+
+describe("noFormatError", () => {
+  test("names the extensions fix, not imports", () => {
+    const { message } = noFormatError("notes/a.toml");
+    expect(message).toContain('No format class registered for "notes/a.toml"');
+    expect(message).toContain('project.json "extensions"');
+    expect(message).toContain("@jxsuite/parser");
+    expect(message).not.toContain("imports");
   });
 });

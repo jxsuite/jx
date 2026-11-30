@@ -123,9 +123,10 @@ export interface SubprotocolAnswer {
  *   refusing it would break every Studio built before this shipped.
  * - **An offer we speak** — echo exactly that token. Echoing a token the client did not offer is
  *   itself a protocol violation, so the echo is always a member of the offer.
- * - **An offer we do not speak** — refuse. This is the whole point: two peers whose envelopes
- *   disagree about merge granularity (see `collab.md` §3.1) must not end up in one room, and a
- *   refused handshake is a far better outcome than a divergent-history merge.
+ * - **An offer we do not speak** — refuse. This is the whole point: two peers that would mis-parse
+ *   each other's frames must not end up in one room, and a refused handshake is a far better
+ *   outcome than a divergent-history merge. Peers that parse alike but store the document
+ *   differently are `collab.md` §5's shared-document version, not this token.
  *
  * @param {string[]} offered
  * @returns {SubprotocolAnswer}
