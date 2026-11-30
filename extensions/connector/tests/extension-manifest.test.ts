@@ -114,7 +114,6 @@ describe("jx-extension.json manifest", () => {
 
     for (const provider of ["D1", "Supabase", "Sqlite"]) {
       const connector = at(classDef(provider), "connector");
-      expect(at(connector, "serve")).toBe("@jxsuite/connector/worker");
       expect(at(connector, "provider")).toBeTypeOf("string");
       expect(["sqlite", "postgres"]).toContain(String(at(connector, "kind")));
     }
@@ -143,6 +142,29 @@ describe("jx-extension.json manifest", () => {
       expect(at(def, "$studio", "stateDefaults")).toEqual({ timing: "client" });
       expect(at(lower, "role")).toBe("lower");
       expect(at(lower, "timing")).toEqual(["compiler"]);
+    }
+  });
+});
+
+describe("connector blocks", () => {
+  const pkg = loadJson(resolve(import.meta.dir, "../package.json"));
+  const exportsMap = objectOf(pkg.exports, "package.json exports");
+
+  test("each provider's connector block names only keys a host reads, and its module is a package export", () => {
+    const expectedKeys = {
+      D1: ["kind", "local", "module", "provider"],
+      Sqlite: ["kind", "module", "provider"],
+      Supabase: ["kind", "module", "provider"],
+    } satisfies Record<string, string[]>;
+    for (const [name, keys] of Object.entries(expectedKeys)) {
+      const def = loadJson(
+        resolve(dirname(MANIFEST_PATH), stringOf(manifestClasses[name], `classes.${name}`)),
+      );
+      const connector = objectOf(def.connector, `${name}.connector`);
+      expect(Object.keys(connector).toSorted()).toEqual(keys);
+      const mod = stringOf(connector.module, `${name}.connector.module`);
+      expect(mod.startsWith("@jxsuite/connector/")).toBe(true);
+      expect(exportsMap[mod.replace("@jxsuite/connector", ".")]).toBeDefined();
     }
   });
 });
