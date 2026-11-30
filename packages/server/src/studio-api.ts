@@ -1509,7 +1509,10 @@ export async function handleStudioApi(
       const registry = await getFormatRegistry(projectRoot);
       const entry = registry.byName(format);
       if (!entry) {
-        return problem("notFound", `Format "${format}" is not an imported format class`);
+        return problem(
+          "notFound",
+          `Format "${format}" is not a registered format class. Enable an extension providing it in project.json "extensions", e.g. "@jxsuite/parser".`,
+        );
       }
       const result =
         action === "parse"
