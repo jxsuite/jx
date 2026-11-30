@@ -438,15 +438,18 @@ Studio's spacing is the kit's space scale: `--jx-space-1` to `--jx-space-7`, 2, 
 
 ### 8.1 Selection
 
-> **Status: Partial.** Selection as a list, the anchor and the primary, Shift-range and Ctrl/Cmd toggle, and one transaction per batch ship (`packages/studio/src/tabs/selection.ts`, `src/canvas/iframe-host.ts`). The highlight bullets do not match what the canvas draws: the overlay boxes are borders rather than outlines (`packages/studio/styles/canvas.css`, `src/canvas/iframe-overlay.ts`), the hover box is a 1px solid `--accent-50` border rather than a dashed one, and the dashed boxes are a multi-selection's co-selected members, which the bullets do not mention.
+> **Status: Implemented.** Selection as a list, the anchor and the primary, Shift-range and Ctrl/Cmd toggle, one transaction per batch, and the highlight boxes below ship (`packages/studio/src/tabs/selection.ts`, `src/canvas/iframe-host.ts`, `src/canvas/iframe-overlay.ts`, `styles/canvas.css`).
 
 A canvas click does two things at once: it places the text caret at the clicked character and selects that block. There is no separate gesture for "select" versus "edit".
 
 - Canvas click resolves the target through its stamped `data-jx-path`
 - Selection path format: `["children", 0, "children", 2]`
-- Selection highlight: 2px solid accent outline
-- Hover highlight: 1px dashed accent outline at reduced opacity
+- Selection highlight: a 2px solid `--accent` border around the primary. A stylebook specimen and a layout element also carry a label just above the box's top edge (`.overlay-label`) naming the tag or the layout file
+- Co-selection highlight: a 1px solid `--accent` border around each other member of a multi-selection. A selection of one draws none
+- Hover highlight: a 1px dashed `--accent-50` border, never drawn over the primary
 - A block may also be selected WITHOUT a caret (from the layers panel, or by a structural edit moving the selection); surfaces that act on a text range must handle that state
+
+**A highlight is a box on the host's overlay layer, never a style on the author's element.** The frame is the document and the host does not reach into it, so each box is a positioned element over the iframe, placed from the rect the frame measures and posts back (`src/canvas/iframe-overlay.ts`, `styles/canvas.css`). The boxes draw borders, which Studio's `box-sizing: border-box` keeps inside the node's rect, so a node flush with the frame's edge is not clipped by the layer's `overflow: hidden`. The three differ in width or line style, not in colour alone, so they stay apart for a reader who cannot tell the colours apart, and in forced colours, where every border takes one system colour: the primary is thick and solid, a co-selected member thin and solid, and hover dashed. A collaborator's selection is the one box drawn differently: a 1.5px outline in that peer's colour, offset 1px outside the rect and tagged with their name, so it rings the local boxes rather than covering them.
 
 **Selection is a list.** `session.selection` is a `JxPath[]`; `[]` means nothing is selected and the root path is `[[]]`. The first entry is the range anchor, the last is the **primary**, and every surface that addresses one node resolves it through a single shared function so that a one-element selection is indistinguishable from the single-path field it replaced.
 
