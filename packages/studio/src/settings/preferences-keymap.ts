@@ -27,16 +27,23 @@
  *    chord AND where that command is live, so the sheet can say who has it and offer to show that
  *    row.
  *
- * Storage is `localStorage`, the same place the chrome theme lives, and it is read defensively at
- * every layer: unavailable storage, invalid JSON, a non-array value and an unparseable chord all
- * degrade to "this author has no override for that command" rather than to a keyboard that throws
- * during boot.
+ * The layer is the user setting `jx.keybindings`, owned by the settings kernel, and it is read
+ * defensively at every layer: unavailable storage, invalid JSON, a non-array value and an
+ * unparseable chord all degrade to "this author has no override for that command" rather than to a
+ * keyboard that throws during boot. This window's keymap follows the setting, and a write is
+ * computed from the stored layer, so a window that booted before another window's rebinding cannot
+ * erase it (§15 rule 5).
  */
 
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { normalizeChord, overlappingScopes, parseChord } from "../commands/keymap";
 import { SETTINGS } from "../services/settings/definitions";
-import { clearSettings, readStoredSetting, setSetting } from "../services/settings/kernel";
+import {
+  clearSettings,
+  onSettingsChanged,
+  readStoredSetting,
+  setSetting,
+} from "../services/settings/kernel";
 import type { JsonValue } from "@jxsuite/schema/types";
 import type { KeybindingOverrides } from "../commands/keymap";
 import type { KeyScope } from "../commands/levels";
@@ -184,13 +191,54 @@ function store(layer: KeybindingOverrides): void {
 /**
  * Lay the stored overrides over a registry's keymap.
  *
- * Called from `registerPreferencesCommands`, which is the bootstrap's one contact point with
- * Preferences. Because the layer lives INSIDE the keymap, applying it before the rest of the
- * bootstrap has finished registering is safe: a record registered afterwards is indexed against the
- * layer that is already there.
+ * Called from `followKeybindingOverrides`, itself called from `registerPreferencesCommands`, the
+ * bootstrap's one contact point with Preferences. Because the layer lives INSIDE the keymap,
+ * applying it before the rest of the bootstrap has finished registering is safe: a record
+ * registered afterwards is indexed against the layer that is already there.
  */
 export function applyKeybindingOverrides(registry: CommandRegistry): void {
   registry.keymap.setOverrides(loadKeybindingOverrides());
+}
+
+function sameLayer(a: KeybindingOverrides, b: KeybindingOverrides): boolean {
+  if (a.size !== b.size) {
+    return false;
+  }
+  for (const [id, chords] of a) {
+    const other = b.get(id);
+    if (!other || other.length !== chords.length || chords.some((c, i) => c !== other[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Apply the stored layer now, and keep this window's keymap equal to it.
+ *
+ * The kernel announces every local write, remote adoption and hydration; the layer is re-applied
+ * only when it differs from the live one, so this window's own write (already applied by
+ * `rebindCommand`) neither rebuilds the keymap nor reposts the canvas chord table twice.
+ *
+ * @param onApplied - Called after a layer that changed elsewhere is laid over the keymap.
+ * @returns The unsubscribe.
+ */
+export function followKeybindingOverrides(
+  registry: CommandRegistry,
+  onApplied?: () => void,
+): () => void {
+  applyKeybindingOverrides(registry);
+  return onSettingsChanged((keys) => {
+    if (!keys.includes(KEYBINDINGS_STORAGE_KEY)) {
+      return;
+    }
+    const loaded = loadKeybindingOverrides();
+    if (sameLayer(loaded, registry.keymap.overrides())) {
+      return;
+    }
+    registry.keymap.setOverrides(loaded);
+    onApplied?.();
+  });
 }
 
 /**
@@ -234,7 +282,7 @@ export function rebindCommand(
       conflict: { chord: canonical, commandId: held.commandId, scope: held.scope, title },
     };
   }
-  const next = new Map(registry.keymap.overrides());
+  const next = loadKeybindingOverrides();
   const declared = registry.keymap.declaredFor(command.id);
   if (declared.length === 1 && declared[0] === canonical) {
     next.delete(command.id);
@@ -252,7 +300,7 @@ export function rebindCommand(
  * @returns Whether there was one to drop, so a caller does not repaint over nothing.
  */
 export function resetKeybinding(registry: CommandRegistry, commandId: string): boolean {
-  const next = new Map(registry.keymap.overrides());
+  const next = loadKeybindingOverrides();
   if (!next.delete(commandId)) {
     return false;
   }
