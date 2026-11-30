@@ -16,10 +16,21 @@
 
 /// <reference lib="dom" />
 
-import type { RepoOptions } from "../surfaces/github-publish";
+/**
+ * What the dialog collects, and what the launcher is asked to create with it.
+ *
+ * It lives here, in the module with no UI dependency, because the launcher imports this file and
+ * the dialog in `surfaces/github-publish.ts` imports the type back. A type declared in the dialog
+ * would pull the whole surface graph into every typecheck that reaches this file.
+ */
+export interface RepoOptions {
+  name: string;
+  description: string;
+  isPrivate: boolean;
+}
 
 /** What the launcher is asked to create is the dialog's own answer. */
-export type { RepoOptions as GithubRepositoryRequest } from "../surfaces/github-publish";
+export type { RepoOptions as GithubRepositoryRequest };
 
 /** The launcher's answer: the new repository's URLs, or a refusal that is a value, not a throw. */
 export type GithubRepositoryResult =
