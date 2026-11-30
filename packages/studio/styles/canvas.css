@@ -139,19 +139,20 @@
   border: 2px solid var(--accent);
 }
 .overlay-hover {
-  border: 1px solid var(--accent-50);
+  border: 1px dashed var(--accent-50);
 }
 /* A container only — its children are absolutely positioned against the overlay root, so it must
    not introduce a box of its own between them and it. */
 .overlay-coselection-group {
   display: contents;
 }
-/* The other members of a multi-selection (§6.7). Same accent, thinner: one box is the primary —
-   what the Inspector, the block action bar and the status bar address — and the rest are along for
-   the batch. A selection of one draws no co-selection boxes at all. */
+/* The other members of a multi-selection (§6.7). Same accent, thinner and still solid: one box is
+   the primary — what the Inspector, the block action bar and the status bar address — and the rest
+   are along for the batch. Dashed is hover's encoding (§8.1), so a co-selected member differs from
+   the primary by width and from hover by line style, never by colour alone. A selection of one
+   draws no co-selection boxes at all. */
 .overlay-coselection {
   border-width: 1px;
-  border-style: dashed;
 }
 .overlay-label {
   position: absolute;

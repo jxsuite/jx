@@ -283,6 +283,15 @@ describe("turning one on", () => {
     expect(written(state)?.extensions).toEqual(["@jxsuite/parser"]);
   });
 
+  test("a catalogue entry enables under its name, whatever else the backend sends", async () => {
+    const state = await mount({ extensions: [] }, [
+      // oxlint-disable-next-line typescript/no-deprecated -- the test sends the deprecated key to prove it is ignored
+      { ...PARSER, installed: true, specifier: "./vendor/parser" },
+    ]);
+    await flip(rowFor("@jxsuite/parser"));
+    expect(written(state)?.extensions).toEqual(["@jxsuite/parser"]);
+  });
+
   test("a failed install does NOT write project.json", async () => {
     /*
      * The defect the section exists to remove. Writing the entry anyway would manufacture exactly
@@ -420,6 +429,26 @@ describe("an enabled extension is described by what the backend resolved", () =>
     expect(part(row, "row-title")?.textContent).toContain("Guestbook");
     expect(part(row, "section")?.textContent).toBe("guestbook");
     expect(part(row, "desc")?.textContent).toContain("guestbook");
+    expect(part(row, "note")).toBeNull();
+  });
+
+  test("a relative-path extension is described by its manifest and is not broken", async () => {
+    await mount({ extensions: ["./extensions/guestbook"] }, []);
+    setExtensions([
+      {
+        contributions: [{ className: "Guest", project: { key: "guestbook" } }],
+        name: "@acme/guestbook",
+        specifier: "./extensions/guestbook",
+        title: "Guestbook",
+      },
+    ]);
+    await redraw();
+    const row = rowFor("./extensions/guestbook");
+    expect(Object.hasOwn(row?.dataset ?? {}, "broken")).toBe(false);
+    expect(part(row, "row-title")?.textContent).toContain("Guestbook");
+    expect(part(row, "section")?.textContent).toBe("guestbook");
+    expect(part(row, "note")).toBeNull();
+    expect(part(row, "note-warn")).toBeNull();
   });
 });
 

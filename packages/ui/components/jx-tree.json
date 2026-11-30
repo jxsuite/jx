@@ -134,6 +134,12 @@
           "bubbles": true
         }
       ],
+      "emits": [
+        {
+          "name": "jx-ready",
+          "description": "The tree has rendered and taken its slotted rows, so its caret can be placed."
+        }
+      ],
       "description": "Announces that the tree has rendered and taken its slotted rows, which is how onReady reaches the element itself."
     }
   },

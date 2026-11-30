@@ -18,11 +18,21 @@ import { resolveLayout as resolveLayoutWith } from "@jxsuite/site/layout";
 import type { JxDocument, ProjectConfig } from "@jxsuite/schema/types";
 
 /**
+ * A rewrite of each layout as it is read, given the layout's absolute path. A site build lowers the
+ * layout's external `$switch` cases here, against the directory that declares them, before the
+ * merge forgets which file did.
+ */
+export type LayoutTransform = (doc: JxDocument, layoutPath: string) => JxDocument;
+
+/**
  * A layout loader (`LayoutLoader` in `@jxsuite/site/layout`) over the project's own directory. It
  * reads synchronously, which is what lets {@link layoutChain} walk a chain without awaiting each
  * level, and a synchronous loader is still one `resolveLayout` accepts.
  */
-export function nodeLayoutLoader(projectRoot: string): (layoutRef: string) => JxDocument {
+export function nodeLayoutLoader(
+  projectRoot: string,
+  transform?: LayoutTransform,
+): (layoutRef: string) => JxDocument {
   return (layoutRef: string) => {
     const layoutPath = resolve(projectRoot, layoutRef);
     if (!existsSync(layoutPath)) {
@@ -32,7 +42,12 @@ export function nodeLayoutLoader(projectRoot: string): (layoutRef: string) => Jx
       // Qualified here, as the layout is read, so its `#client` and the page's stay two modules
       // Through the merge (spec.md §23.2).
       const layout = parseNativeDocument(readFileSync(layoutPath, "utf8"), layoutPath);
-      return qualifiedDocument(erasedDocument(layout, layoutPath), layoutPath, projectRoot);
+      const qualified = qualifiedDocument(
+        erasedDocument(layout, layoutPath),
+        layoutPath,
+        projectRoot,
+      );
+      return transform ? transform(qualified, layoutPath) : qualified;
     } catch (error) {
       throw new Error(`Invalid layout at ${layoutPath}: ${errorMessage(error)}`, {
         cause: error,
@@ -47,14 +62,16 @@ export function nodeLayoutLoader(projectRoot: string): (layoutRef: string) => Jx
  * @param {JxDocument} pageDoc - The raw page document
  * @param {ProjectConfig} projectConfig - Site configuration (for defaults.layout)
  * @param {string} projectRoot - Project root directory
+ * @param {LayoutTransform} [transform] - Applied to each layout as it is read
  * @returns {Promise<JxDocument>} The merged document (layout wrapping page content)
  */
 export function resolveLayout(
   pageDoc: JxDocument,
   projectConfig: ProjectConfig,
   projectRoot: string,
+  transform?: LayoutTransform,
 ): Promise<JxDocument> {
-  return resolveLayoutWith(pageDoc, projectConfig, nodeLayoutLoader(projectRoot));
+  return resolveLayoutWith(pageDoc, projectConfig, nodeLayoutLoader(projectRoot, transform));
 }
 
 /**

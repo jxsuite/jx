@@ -171,7 +171,7 @@ A project enables the extension with one line, then names the format on a conten
 
 Run `jx schema` to regenerate the project's entry schema documents. This extension ships no [schema fragment](/docs/extending/extensions/schema-composition) (it contributes no project file section), but the generator still picks up the class, so `"format": "Toml"` validates in the regenerated format-name enum.
 
-You should now see the whole surface light up: the content loader discovers and loads `.toml` entries through your class, `ContentCollection`/`ContentEntry` queries work unchanged, pages can declare `{ "$prototype": "Toml", "src": "./x.toml" }` state for runtime access, and Studio lists `.toml` files (add a `$studio` block to the descriptor to refine its icon and editing modes).
+You should now see the whole surface light up: the content loader discovers and loads `.toml` entries through your class, `ContentCollection`/`ContentEntry` queries work unchanged, pages can declare `{ "$prototype": "Toml", "src": "./x.toml" }` state for runtime access, and Studio lists `.toml` files (add a `$studio` block to the descriptor to give its files a glyph from the Jx UI kit and choose its editing modes).
 
 ## What you built
 

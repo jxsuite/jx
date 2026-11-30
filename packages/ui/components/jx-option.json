@@ -136,8 +136,7 @@
               "detail": {
                 "$ref": "#/state/value"
               },
-              "bubbles": true,
-              "composed": true
+              "bubbles": true
             }
           ]
         }
