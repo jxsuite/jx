@@ -534,7 +534,7 @@ Project component library discovered via the platform (`discoverComponents()`), 
 - **Live preview**: Component rendered via `defineElement(url)` + `document.createElement(tagName)` through the runtime — real component instances, not placeholders
 - **Tag label**: Component tag name below the preview
 
-Components are drag-and-drop sources for inserting into the canvas. A dropped project component is recorded in the open document's `$elements` as a `{ "$ref" }` relative to that document (§9.1.3), which is what a build compiles it from.
+Components are drag-and-drop sources for inserting into the canvas. A placed project component (by drop or by click, imports.md §5.1) is recorded in the open document's `$elements` as a `{ "$ref" }` relative to that document (§9.1.3), which is what a build compiles it from.
 
 **The Site panel's Components section (§5.7) is a second door onto this catalogue, not a second catalogue.** It reads the same registry and the same preview cache, and a drop from either inserts through the one path §9.1.3 names, so the two cannot disagree about which components a project has or whether one is imported.
 
