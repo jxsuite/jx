@@ -9,6 +9,7 @@
  * so a host with no extension runtime has it too.
  */
 
+import { hasIcon } from "@jxsuite/ui/icons";
 import { setProjectSchemasForMonaco } from "../services/monaco-lazy";
 import { getPlatform } from "../platform";
 import { contentStore } from "../project-state/store";
@@ -37,6 +38,7 @@ import type {
 } from "@jxsuite/schema/types";
 
 export interface StudioFormatHints {
+  /** A Jx UI kit glyph name, drawn for the format's files by {@link formatIcon}. */
   icon?: string;
   modes?: string[];
   documentMode?: {
@@ -400,6 +402,61 @@ export function noFormatError(path: string): Error {
       `project.json "extensions" (e.g. "@jxsuite/parser") and make sure the project's ` +
       `dependencies are installed.`,
   );
+}
+
+const warnedGlyphs = new Set<string>();
+
+/**
+ * Resolve an extension-declared icon name against the Jx UI kit's glyph manifest (extensions.md §10
+ * for a format's `icon`, §9.1 for a settings section's). A name the kit ships is returned; a
+ * missing, empty or non-string value is undeclared, silently; any other name is undeclared too,
+ * with one console warning per name, because a third-party author has no other signal.
+ *
+ * @param name The declared value, as it arrived over the wire.
+ * @param owner Who declared it, for the warning.
+ * @returns The glyph name, or undefined when it is undeclared.
+ */
+export function declaredGlyph(name: string | undefined, owner: string): string | undefined {
+  if (!isString(name) || name === "") {
+    return undefined;
+  }
+  if (hasIcon(name)) {
+    return name;
+  }
+  if (!warnedGlyphs.has(name)) {
+    warnedGlyphs.add(name);
+    console.warn(
+      `${owner} declares icon "${name}", which the Jx UI kit does not ship; treating it as undeclared (extensions.md §10)`,
+    );
+  }
+  return undefined;
+}
+
+/**
+ * The glyph a file row draws for the format claiming its extension: the first class, in registry
+ * order, whose declared `icon` the kit ships. Never answers `.json`, which no registry claims.
+ *
+ * @param path A file name or path; only the last segment's extension is read.
+ * @returns A kit glyph name, or undefined when no claiming class declares a usable one.
+ * @docs extending/extensions/formats
+ */
+export function formatIcon(path: string): string | undefined {
+  const base = path.slice(path.lastIndexOf("/") + 1);
+  const dot = base.lastIndexOf(".");
+  if (dot === -1) {
+    return undefined;
+  }
+  const ext = base.slice(dot).toLowerCase();
+  for (const f of _formats) {
+    if (!f.extensions.includes(ext)) {
+      continue;
+    }
+    const glyph = declaredGlyph(f.studio?.icon, `Format "${f.name}"`);
+    if (glyph) {
+      return glyph;
+    }
+  }
+  return undefined;
 }
 
 /** The format claiming a file path's extension, if any. */

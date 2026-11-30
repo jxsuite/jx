@@ -76,7 +76,7 @@ Three library facts decide the fix, each measured:
 
 - §9's standard-Markdown coverage has landed and edited `serialize.ts`: a tight list item's text no longer keeps its `p` (the list-item Open below); this plan owns `mdastToJx`'s fate. `convertJxNode` calls `footnoteRefId` and `plainGfm` first, and `needsDirective` and `holdsNatively` judge `plainGfm`'s copy, as `hasJxProps` did. `jxToMdast` maps a root `section[data-footnotes]` before `flowChildren` sees it.
 - jx-markdown.md §3.1 says the empty paragraph Studio seeds a content document with serializes to nothing, and `jx-markdown.test.ts` pins it with a string-level test. This plan keeps that true (Decisions).
-- `plan:extensions/format-icon-hint` makes the same `EXTRA_EDGES.find` → `filter` change to `scripts/ci/affected.ts` (step 3). Whichever lands second finds it made and adds only its own entry and tests.
+- `decide` in `scripts/ci/affected.ts` already applies every matching `EXTRA_EDGES` entry (the `find` → `filter` change landed with extensions.md §10's icon work), so this plan adds only its own entry and tests.
 
 ## Outcome
 
@@ -157,7 +157,7 @@ Written for the recommended answer to every Open.
    - `mdastToJx(node)`: a `root` returns `{ children: convertChildren(node.children ?? []) }` (or §9's root converter, `mdastRootToJx`, which has landed); any other node returns `mdastNodeToJx(node)`, whose return type the export takes. Delete `MDAST_TAG_MAP`, `convertMdastNode`, `convertDirective` and the local `prototypeDirectiveToJx`. The JSDoc says it is the transpiler's own tree walk.
    - The module header and `jxToMdast`'s comment describe the inverse, the normalizations and the refusals, citing jx-markdown.md §12.8.
 3. **`scripts/ci/affected.ts`**:
-   - `decide` collects the seeds of every edge whose patterns match (`EXTRA_EDGES.filter`), not the first (`find`). Without it, the new edge never fires for `examples/**` or the two starters the refactor edge names, whichever order the entries take. `plan:extensions/format-icon-hint` makes the same change; if it has landed, this bullet and its test are already done.
+   - `decide` collects the seeds of every edge whose patterns match (`EXTRA_EDGES.filter`), not the first (`find`). Without it, the new edge never fires for `examples/**` or the two starters the refactor edge names, whichever order the entries take. That change has landed (with extensions.md §10's icon work), so this bullet and its test are already done.
    - A new `EXTRA_EDGES` entry: `patterns` `examples/**/*.md`, `packages/create/template/**/*.md`, `packages/create/templates/**/*.md`, `packages/starters/sites/**/*.md` and `specs/jx-markdown.md`; `seeds: ["extensions/parser"]`; `evidence: ["extensions/parser/tests/roundtrip-corpus.test.ts"]`; and a `why` saying the corpus reads those documents and the spec's examples while those workspaces depend on the parser, never the reverse.
 4. On landing, delete this file. If this pull request graduates the spec, delete `plans/jx-markdown/` with it.
 

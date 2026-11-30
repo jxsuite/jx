@@ -20,6 +20,7 @@ import { join } from "node:path";
 import { KIT_TAGS } from "@jxsuite/ui";
 import {
   checkIcons,
+  extensionIconKeys,
   iconKeysDeclared,
   iconProblems,
   kitTagsUsed,
@@ -38,7 +39,8 @@ describe("check-icons", () => {
   });
 
   test("it actually read the tree — a walk that found nothing would pass every rule", () => {
-    const { keyCount, tagCount } = checkIcons();
+    const { extensionKeyCount, keyCount, tagCount } = checkIcons();
+    expect(extensionKeyCount).toBeGreaterThan(5);
     expect(tagCount).toBeGreaterThan(10);
     expect(keyCount).toBeGreaterThan(3);
   });
@@ -113,6 +115,7 @@ describe("check-icons", () => {
 
   describe("the rules, over stated inputs", () => {
     const base = {
+      declared: new Map<string, string>(),
       keys: new Map<string, string>(),
       registered: new Set<string>(),
       rows: new Set<string>(),
@@ -157,6 +160,28 @@ describe("check-icons", () => {
       expect(problem).toContain("manifest");
     });
 
+    test("THE §10 REGRESSION: an extension key the manifest lacks names the class and says it is treated as undeclared", () => {
+      const [problem] = iconProblems({
+        ...base,
+        declared: new Map([["parser/src/Markdown.class.json $studio.icon", "markdown"]]),
+        rows: new Set(["file-md"]),
+      });
+      expect(problem).toContain("parser/src/Markdown.class.json $studio.icon");
+      expect(problem).toContain("treats it as undeclared");
+    });
+
+    test("extension findings are ordered by where", () => {
+      expect(
+        iconProblems({
+          ...base,
+          declared: new Map([
+            ["z/src/Z.class.json $studio.icon", "nope"],
+            ["a/src/A.class.json $studio.icon", "nope"],
+          ]),
+        }).map((line) => line.slice(0, 1)),
+      ).toEqual(["a", "z"]);
+    });
+
     test("a kit tag no document declares is not a finding — the direction that left with Spectrum", () => {
       /* The old rule 2 failed a REGISTERED tag nothing wrote, held back by an `UNWRITTEN`
          allow-list, because Spectrum's registry was hand-written and a stale row was a real
@@ -179,6 +204,33 @@ describe("check-icons", () => {
     });
   });
 
+  describe("extensionIconKeys", () => {
+    test("extension keys are read from $studio.icon and $studio.settings.icon", () => {
+      const root = join(tmpdir(), `jx-ext-icons-${process.pid}`);
+      rmSync(root, { force: true, recursive: true });
+      mkdirSync(join(root, "a", "src"), { recursive: true });
+      writeFileSync(
+        join(root, "a", "src", "Both.class.json"),
+        JSON.stringify({ $studio: { icon: "file-md", settings: { icon: "database" } } }),
+      );
+      writeFileSync(join(root, "a", "src", "None.class.json"), JSON.stringify({ title: "x" }));
+      writeFileSync(
+        join(root, "a", "src", "Plain.json"),
+        JSON.stringify({ $studio: { icon: "x" } }),
+      );
+      try {
+        expect(extensionIconKeys(root)).toEqual(
+          new Map([
+            ["a/src/Both.class.json $studio.icon", "file-md"],
+            ["a/src/Both.class.json $studio.settings.icon", "database"],
+          ]),
+        );
+      } finally {
+        rmSync(root, { force: true, recursive: true });
+      }
+    });
+  });
+
   describe("report", () => {
     test("returns 1 and names both fixes, 0 with both counts", () => {
       const errors: unknown[][] = [];
@@ -188,8 +240,8 @@ describe("check-icons", () => {
       console.error = (...a: unknown[]) => errors.push(a);
       console.log = (...a: unknown[]) => logs.push(a);
       try {
-        expect(report(['git-panel.ts:995 declares icon "branch-1"'], 3, 2)).toBe(1);
-        expect(report([], 74, 11)).toBe(0);
+        expect(report(['git-panel.ts:995 declares icon "branch-1"'], 3, 2, 1)).toBe(1);
+        expect(report([], 74, 11, 7)).toBe(0);
       } finally {
         console.error = realError;
         console.log = realLog;
@@ -204,6 +256,7 @@ describe("check-icons", () => {
       const logged = logs.flat().join(" ");
       expect(logged).toContain("74 kit tag(s)");
       expect(logged).toContain("11 panel key(s)");
+      expect(logged).toContain("7 extension key(s)");
     });
   });
 });

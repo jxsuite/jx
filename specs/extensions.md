@@ -528,9 +528,11 @@ Three rules make it correct rather than merely convenient.
 
 ## 10. Studio format hints
 
-> **Status: Partial.** `modes`, `documentMode`, `newFileTemplate`, `elements` and `stateDefaults` ship (`packages/studio/src/tabs/tab.ts`, `packages/studio/src/files/files.ts`, `packages/studio/src/format/constraints.ts`, `packages/studio/src/panels/signals-panel.ts`). `icon` is carried to the studio (`StudioFormatHints`, `packages/studio/src/format/format-host.ts`) and drawn nowhere: the file tree (`fileIconName`, `packages/studio/src/files/files.ts`) and quick search (`fileIcon`, `packages/studio/src/panels/quick-search.ts`) choose glyphs by extension, so the `markdown` and `table` icons `Markdown` and `Csv` declare never appear.
+> **Status: Implemented.**
 
 Unchanged from v1: format classes describe their studio control surface declaratively in `$studio` — `icon`, `modes`, `documentMode`, `newFileTemplate`, and the `elements` allowlist/nesting constraints gating structural editing. The studio interprets this data generically; it never hard-codes per-format element sets.
+
+**`icon` names a glyph, and every file row draws it.** The value is a glyph name from the Jx UI kit's icon set (`@jxsuite/ui/icons`), the key space §9.1's settings `icon` uses, never an element tag. The studio's file tree and its palette's file rows draw it for a file whose extension the class claims; where two classes claim the extension, the first in registry order whose name the kit ships is drawn. A name the kit does not ship is treated as undeclared: the row keeps the glyph the studio draws for a file with no hint, and the studio warns once per name. The registry build does not check the name, since the registry is host-agnostic and the kit is the studio's; first-party classes are held to the kit's manifest by the studio's icon check (`packages/studio/scripts/check-icons.ts`).
 
 Additional generic hint: `$studio.stateDefaults` — an object merged into state defs the studio creates for this prototype (e.g. `{ "timing": "client" }` for browser-only classes).
 
