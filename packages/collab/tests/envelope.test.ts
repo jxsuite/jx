@@ -40,6 +40,7 @@ describe("envelope roundtrip", () => {
         type: "hello",
       },
       { path: "p.md", type: "open" },
+      { path: "p.md", schemaVersion: 2, type: "open" },
       { epoch: 3, path: "p.md", type: "opened" },
       { epoch: 4, path: "p.md", type: "doc-reset" },
       { path: "p.md", type: "flush" },

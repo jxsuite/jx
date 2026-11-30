@@ -626,6 +626,17 @@ describe("adoptProjectConfig", () => {
     });
   });
 
+  test("adoption re-bases the configuration tab's history", async () => {
+    const cfg = { name: "Site" };
+    setup(structuredClone(cfg), { onDisk: serializeProjectConfig(cfg) });
+    await updateSiteConfig({ name: "Edited" });
+    const tab = projectConfigDocument();
+    expect(canUndo(tab)).toBe(true);
+    await adopt({ name: "Assistant Site" });
+    expect(canUndo(tab)).toBe(false);
+    expect(tab.history.snapshots).toHaveLength(1);
+  });
+
   test("the next no-op commit knows the file already says it", async () => {
     const cfg = { name: "Site" };
     const state = setup(structuredClone(cfg), { onDisk: serializeProjectConfig(cfg) });

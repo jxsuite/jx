@@ -423,6 +423,62 @@ describe("the move verbs", () => {
     expect(overflowItems()).toHaveLength(0);
   });
 
+  test("every selected row carries its cluster, and a row's Delete removes that row alone", async () => {
+    activeTab.value!.session.selection = [
+      ["children", 1],
+      ["children", 4],
+    ];
+    await draw();
+    for (const path of [
+      ["children", 1],
+      ["children", 4],
+    ]) {
+      const ids = Object.keys(rowActions(at(path)));
+      expect(ids).toEqual([
+        "selection.moveUp",
+        "selection.moveDown",
+        "selection.moveIn",
+        "selection.moveOut",
+      ]);
+    }
+    const unselected = rowActions(at(["children", 0]));
+    expect(Object.keys(unselected)).toHaveLength(0);
+
+    required(at(["children", 4]), '[part="overflow"]').click();
+    await flush(3);
+    overflowItems()
+      .find((el) => el.dataset.commandId === "selection.delete")!
+      .click();
+    await flush(3);
+
+    const children = elementsOf(activeTab.value!.doc.document);
+    expect(children).toHaveLength(4);
+    const tags = children.map((c) => c.tagName);
+    expect(tags).toContain("p");
+    expect(tags).not.toContain("img");
+    expect(activeTab.value!.session.selection).toEqual([[]]);
+  });
+
+  test("a row's Duplicate copies that row alone while others are selected", async () => {
+    activeTab.value!.session.selection = [
+      ["children", 1],
+      ["children", 4],
+    ];
+    await draw();
+    required(at(["children", 1]), '[part="overflow"]').click();
+    await flush(3);
+    overflowItems()
+      .find((el) => el.dataset.commandId === "selection.duplicate")!
+      .click();
+    await flush(3);
+
+    const children = elementsOf(activeTab.value!.doc.document);
+    expect(children).toHaveLength(6);
+    expect(children[2]!.tagName).toBe("p");
+    const imgs = children.filter((c) => c.tagName === "img");
+    expect(imgs).toHaveLength(1);
+  });
+
   /*
    * The panel ASKS; `panels/dnd.ts` decides. The release used to happen here, on the caller's side
    * of a `requestAnimationFrame`, which is why two repaints in one frame each released an empty
