@@ -466,27 +466,34 @@ With no project open the project row renders **disabled, carrying its `requires`
 
 ### 5.2 Layers Panel
 
-> **Status: Partial.** The drag-and-drop rows, the text rows and the single-walk collapse ship (`packages/studio/src/panels/layers-panel.ts`). The row actions diverge from the text: they are `registry.forPlacement("outline/row")`, shown on the selected and the hovered row, the four move verbs always drawn and disabled with their `requires` sentence when they cannot act, and Delete folded with Duplicate into a ⋮ overflow; the rows are also windowed.
-
-Flattened tree of all elements in the document with indentation representing nesting depth. Each row shows element tag name, label, a grab affordance on hover, and — for the selected row — move controls and a delete button.
+The Outline (`layers`, §5.1): a flattened tree of all elements in the document, with indentation representing nesting depth. Each row shows a badge (the tag, or the mark of a repeater, condition, case or slot), a label, a grab handle on every row that can move, and, on each selected row and the hovered one, the row's actions.
 
 **A row's label is the node's own identity, never a descendant's** (`outlineLabel` in `packages/studio/src/panels/layers-panel.ts`). The first that applies wins: its `$title`; a repeater's or slot's composed name; its `$id` as `#id`; its own `textContent`; its first plain class as `.class`; a landmark's human name (`main` reads Main, `nav` Navigation); the text it owns, quoted — its string children, and the words of its inline children, which have no rows of their own; otherwise its child count, or nothing. A block child's text is that child's row's to show. Borrowing it is what made a `section > div > div > h2` read the heading on all four rows.
 
-**Drag and Drop** — The entire layer row is draggable via Atlassian Pragmatic Drag and Drop. Users can grab any part of the row to drag; a grip glyph appears on hover to advertise it. Drop indicators show reorder (above/below) and reparent (make-child) targets.
+**Drag and Drop** — The entire layer row is draggable via Atlassian Pragmatic Drag and Drop. Users can grab any part of the row to drag; a grip glyph on the hovered, selected or focused row advertises it. Drop indicators show reorder (above/below) and reparent (make-child) targets.
 
-**Move Action Buttons** — The row carrying the **primary** selection carries contextual move buttons. They stay single-target under a multiple selection (§6.7): moving several non-sibling nodes one slot has no single meaning, and each step is arithmetic against a parent the previous step renumbered. Selection rather than hover, because the buttons are Spectrum custom elements and building five of them for every visible row made the panel's render cost scale with document size; a click on a row both selects it and reveals its actions. The grab affordance is a plain glyph and therefore stays on every row.
+**Row Actions** — A row's actions are `registry.forPlacement("outline/row")` (§13.1), each evaluated against the row's own node, because a row action acts on the row's node (`studio-ui-guidelines.md` §12.1): the hovered row is acted on although it is not selected, and under a multiple selection a row's verbs act on that row alone, where the chords and the block action bar act on the selection (§6.7). The moves would stay single-target regardless, for §6.7's reason: moving several non-sibling nodes one slot has no single meaning, and each step is arithmetic against a parent the previous step renumbered. The panel decides only which rows carry the records; each button's name, glyph, chord and availability are its record's.
 
-| Button | Icon          | Action                                             | Shown when                                        |
-| ------ | ------------- | -------------------------------------------------- | ------------------------------------------------- |
-| Up     | `arrow-up`    | Move up among siblings                             | Not the first child                               |
-| Down   | `arrow-down`  | Move down among siblings                           | Not the last child                                |
-| In     | `arrow-right` | Nest into the previous sibling (become last child) | Previous sibling exists and is not a void element |
-| Out    | `arrow-left`  | Un-nest from parent (place after parent)           | Has a grandparent (not already at root level)     |
-| Delete | `close`       | Remove element from document                       | Always (non-root elements)                        |
+**The actions are drawn on the selected rows and the row under the pointer.** Every other row is projected with an empty command list rather than a hidden cluster, because a hidden kit button is still an upgraded custom element, and only the rows in the window are projected at all (below), so the panel's cost does not grow with the document. A row with no sibling position (the document root, a repeater's template, a `$switch` case) has no actions, and neither does a row being renamed, whose input takes the row's width. A click on a verb runs it without first selecting the row.
 
-Only applicable buttons render for each row's position in the tree. Clicking a move button updates the document, re-renders the layers panel, and tracks the selection to the node's new position.
+The records sort by `group`. The first four draw inline (`OUTLINE_ROW_MAX_ITEMS`, what a 240px column holds) and the rest fold into a ⋮ **More actions** menu that prints each row's title and chord, with a divider above the destructive row:
+
+| Record                | Title              | Icon          | Drawn  | Enabled when                                                                                                                   |
+| --------------------- | ------------------ | ------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `selection.moveUp`    | Move Up            | `arrow-up`    | inline | the node has a sibling above it                                                                                                |
+| `selection.moveDown`  | Move Down          | `arrow-down`  | inline | the node has a sibling below it                                                                                                |
+| `selection.moveIn`    | Move Into Previous | `arrow-right` | inline | the sibling above is a container (a repeater, or a child list that is empty or holds a block); the node becomes its last child |
+| `selection.moveOut`   | Move Out of Parent | `arrow-left`  | inline | the parent is not the document root and has a sibling position; the node lands directly after its parent                       |
+| `selection.duplicate` | Duplicate          | —             | ⋮      | the node has a sibling position, as every row with actions does                                                                |
+| `selection.delete`    | Delete             | —             | ⋮      | the node has a sibling position, as every row with actions does                                                                |
+
+**A verb that cannot act is drawn disabled, never omitted** (`studio-ui-guidelines.md` §12.3). Its tooltip gives the record's `requires` sentence after its title, and its accessible name stays the record's `title`, so the four moves are always four buttons in the same places and the cluster keeps its shape as the pointer crosses rows. The moves take the inline slots because they are what an outline exists to offer, and Move Into Previous and Move Out of Parent are drawn nowhere else; Duplicate and Delete also have chords (⌘D, Delete), the block action bar and the element menu.
+
+Each verb is one transaction and so one undo step. A move selects the node at its new position, a duplicate selects the copy, and a delete selects the row's parent.
 
 **Rendering cost** — The flattened row list is produced by a single pre-order walk that appends into one accumulator, and "is an ancestor closed?" is answered by a running depth comparison over that pre-order sequence rather than by re-deriving each row's ancestor keys. Both exist so panel render time scales with the number of rows, not with rows × depth.
+
+**The rows are a model, and the tree draws a window onto it.** The walk yields every row the panel would draw; the tree draws only the rows in its scroller's viewport plus three rows of overscan either side (`listWindow` in `packages/studio/src/ui/virtual-window.ts`), and spacers reserve the height of the rest. Every question about which rows exist and in what order (a Shift range, the arrow walk, Home and End, ← to the parent, typeahead, the reveal that follows a selection made on the canvas) is answered from the model, never from the drawn rows, and each row's `aria-posinset` and `aria-setsize` count its place in the document rather than in the window (`ui.md` §5.5). A scroll during a drag does not repaint the window, because the drag holds the rows it registered.
 
 **Expansion** — The Outline remembers what is open, per tab (`TabUi.outlineOpen`, keyed by row path), and a row's children are drawn only while its key is in that record. A tab opens with only the document root open, so a page shows its top level and nothing deeper; in the content mode, where the root has no row, its children are shown whatever the record says. The rule that follows the selection is exact:
 
@@ -499,7 +506,7 @@ Only applicable buttons render for each row's position in the tree. Clicking a m
 
 **A twisty press never starts a drag.** The row is the drag handle, but the twisty is a pointer-cursor toggle that spans the row's height: the drag is refused at the press, so a click that drifts a few pixels still toggles the row instead of being swallowed by the browser's drag start. The same holds for the Files tree.
 
-**Text Node Rows** — Bare string children appear as display-only rows with a "text" badge and truncated preview (max 40 characters). These rows do not support selection, drag, or action buttons.
+**Text Node Rows** — Bare string children appear as display-only rows with a "text" badge and truncated preview (max 40 characters). These rows do not support selection, drag, or action buttons, and they are not tree items, so the arrow keys and typeahead step over them.
 
 ### 5.3 Elements Panel
 
