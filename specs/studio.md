@@ -1134,9 +1134,7 @@ Stylebook's own compound target is stated by the Target Line (§6.2), whose scop
 
 ### 8.1 Format-Class Dispatch
 
-> **Status: Partial.** Dispatch ships as described except the registry's source: no host reads the project-level `imports` map for format classes. The dev server and the desktop session (`getFormatRegistry` in `packages/server/src/studio-api.ts` and `packages/desktop/src/backend/project-session.ts`) build the registry from the project.json `extensions` array (`buildProjectExtensionRegistry` in `packages/compiler/src/site/format-host.ts`) and serve it through `listFormats`, the model `extensions.md` §3 specifies, as `imports.md` §1.2 records.
-
-The studio holds no format knowledge: `.json` is native, and every other extension dispatches through the project's **format registry** (see `specs/extensions.md`), built from the project-level `imports` map and fetched via the PAL (`listFormats`). Opening a format file invokes the class's `parse` capability; saving invokes `serialize` (`formatAction` → `POST /__studio/format` on the dev server, RPC on desktop).
+The studio holds no format knowledge: `.json` is native, and every other extension dispatches through the project's **format registry** (see `specs/extensions.md`), which the host builds from the extensions the project enables in `project.json` (`extensions.md` §3) and the studio fetches via the PAL (`listFormats`). Opening a format file invokes the class's `parse` capability; saving invokes `serialize` (`formatAction` → `POST /__studio/format` on the dev server, RPC on desktop).
 
 The registry answers three more questions, all derived from the same declarations and none of them a list this app maintains: which formats a new file may be created as (§9.1.1), which pairs a document may be converted between (§8.4), and which extensions the rename refactor can write back. `.json` is the endpoint every one of them shares, because a registry never claims it. A format extension that declares `parse` and `serialize` therefore reaches all three with no edit to the studio. The refactor alone also accepts `rewrite` in place of `serialize`, which is how a format that is read but never round-tripped still has its references repaired.
 
@@ -1247,7 +1245,7 @@ The match is by name against that one prop, so an unrelated `class` or `classNam
 
 ### 8.3 Format File Loading
 
-The studio loads any registered format file (e.g. `.md` with the `Markdown` class imported), converts it to Jx for visual editing via the class's `parse` capability, and saves back through its `serialize` capability. Projects without format imports handle only `.json`.
+The studio loads any registered format file (e.g. `.md` when `@jxsuite/parser` is enabled), converts it to Jx for visual editing via the class's `parse` capability, and saves back through its `serialize` capability. A project that enables no format extension handles only `.json`.
 
 ### 8.4 Converting a Document Between Formats
 

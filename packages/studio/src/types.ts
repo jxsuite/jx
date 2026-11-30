@@ -536,7 +536,10 @@ export interface StudioPlatform {
   }>;
   locateFile: (name: string) => Promise<string | null>;
   searchFiles: (query: string, extensions?: string[]) => Promise<DirEntry[]>;
-  /** List the project's registered format classes (auto-discovered from imports). */
+  /**
+   * List the project's registered format classes (built by the host from the extensions
+   * project.json enables).
+   */
   listFormats?: () => Promise<unknown[]>;
   /**
    * List the project's enabled extension packages with their project-section contributions

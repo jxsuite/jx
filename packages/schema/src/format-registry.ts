@@ -1,8 +1,9 @@
 /**
- * Format registry — auto-discovery of format-extension classes from a project imports map.
+ * Format registry — the format-dispatch view of a set of class descriptors.
  *
  * A class participates in format dispatch iff its .class.json carries a top-level `format` block.
- * Hosts (compiler, server, studio) build a registry from the project-level imports map and dispatch
+ * Hosts build theirs from the extensions a project enables (`buildExtensionRegistry` in
+ * ./extension-registry.ts, whose `formats` is a FormatRegistry; extensions.md §3) and dispatch
  * file-extension work (parse, serialize, discover, load) through it. `.json` is native and never
  * appears in a registry. `.jxn` is native too, and is the one entry every registry answers for
  * without a class (`spec.md` §22), so no project and no extension can change what it means.
@@ -828,18 +829,19 @@ export class FormatRegistry {
 }
 
 /**
- * Build a registry by scanning an imports map ({name: path}) for format classes.
- *
- * Only values ending in ".class.json" are inspected; other imports (layouts, components) are
- * skipped, as are class files that fail to load or carry no `format` block.
+ * Build a registry from an explicit map of class names to class-descriptor paths. No host builds
+ * its registry this way, and a project's `imports` map registers no format (imports.md §1.2); this
+ * entry point is for tests and tools that name descriptor files directly. Values that are not
+ * `.class.json` paths are skipped, as are class files that fail to load or carry no `format`
+ * block.
  */
 export async function buildFormatRegistry(
-  imports: Record<string, string> | undefined,
+  classes: Record<string, string> | undefined,
   io: FormatHostIO,
   base?: string,
 ): Promise<FormatRegistry> {
   const entries: FormatEntry[] = [];
-  for (const [name, ref] of Object.entries(imports ?? {})) {
+  for (const [name, ref] of Object.entries(classes ?? {})) {
     if (!isString(ref) || !ref.endsWith(".class.json")) {
       continue;
     }

@@ -1,12 +1,12 @@
 /**
  * Format-host — the studio's view of the project's format registry.
  *
- * Format classes are auto-discovered server-side from the project imports map
- * (specs/extensions.md); the studio introspects them via the PAL (`listFormats`) and invokes
- * parse/serialize capabilities via `formatAction` (POST /__studio/format in the dev server, RPC on
- * desktop). The studio holds no other format knowledge: `.json` is native, and `.jxn` is read and
- * written here in the same process with the same code as everywhere else (`spec.md` §22), so a host
- * with no extension runtime has it too.
+ * The host builds the registry from the extensions the project enables in project.json
+ * (extensions.md §3, studio.md §8.1); the studio introspects it via the PAL (`listFormats`) and
+ * invokes parse/serialize capabilities via `formatAction` (POST /__studio/format in the dev server,
+ * RPC on desktop). The studio holds no other format knowledge: `.json` is native, and `.jxn` is
+ * read and written here in the same process with the same code as everywhere else (`spec.md` §22),
+ * so a host with no extension runtime has it too.
  */
 
 import { setProjectSchemasForMonaco } from "../services/monaco-lazy";
@@ -380,7 +380,7 @@ export function formatByExtension(ext: string, capability?: string): StudioForma
   );
 }
 
-/** Look up a format by its import name. */
+/** Look up a format by its class name (the key its extension's manifest lists it under). */
 export function formatByName(name: string | null | undefined): StudioFormat | undefined {
   if (!name) {
     return undefined;
@@ -393,12 +393,12 @@ export function formatByName(name: string | null | undefined): StudioFormat | un
     : _formats.find((f) => f.name === name);
 }
 
-/** Error for opening a non-JSON file when no imported format class claims its extension. */
+/** Error for opening a non-JSON file when no registered format class claims its extension. */
 export function noFormatError(path: string): Error {
   return new Error(
-    `No format class imported for "${path}" — add one to the project file's imports ` +
-      `(e.g. "Markdown": "@jxsuite/parser/Markdown.class.json") and make sure the ` +
-      `project's dependencies are installed`,
+    `No format class registered for "${path}". Enable an extension that provides one in ` +
+      `project.json "extensions" (e.g. "@jxsuite/parser") and make sure the project's ` +
+      `dependencies are installed.`,
   );
 }
 

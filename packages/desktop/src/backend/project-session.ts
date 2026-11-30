@@ -1021,9 +1021,12 @@ export function createProjectSession(
     startWatching();
   }
 
-  /** List the project's registered format classes (auto-discovered from imports). */
+  /**
+   * List the project's registered format classes (built by the host from the extensions
+   * project.json enables).
+   */
   async function listFormats(): Promise<FormatSummary[]> {
-    // No project open yet (e.g. a fresh welcome window): there are no imported formats to list, and
+    // No project open yet (e.g. a fresh welcome window): there are no formats to list, and
     // Building a registry would throw "No project open". Return empty quietly instead of logging a
     // Spurious error — the studio's welcome screen calls this before any project is loaded.
     if (!projectRoot) {
@@ -1127,7 +1130,9 @@ export function createProjectSession(
       const registry = await getFormatRegistry();
       const entry = registry.byName(params.format);
       if (!entry) {
-        throw new Error(`Format "${params.format}" is not an imported format class`);
+        throw new Error(
+          `Format "${params.format}" is not a registered format class. Enable an extension providing it in project.json "extensions", e.g. "@jxsuite/parser".`,
+        );
       }
       if (params.action !== "parse" && params.action !== "serialize") {
         throw new Error(`Unsupported action "${params.action}"`);
