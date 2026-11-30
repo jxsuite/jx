@@ -331,13 +331,12 @@ The rule is checkable without a browser — assert the structure that produces t
 
 ### 5.1 Structure
 
-Use the kit's `jx-accordion` for collapsible sections in all panels (`ui.md` §5.3).
+Use the kit's `jx-accordion` for collapsible sections in all panels (`ui.md` §5.4).
 
 ```json
 {
   "tagName": "jx-accordion",
   "multiple": true,
-  "size": "sm",
   "children": [
     {
       "tagName": "jx-accordion-item",
@@ -351,9 +350,9 @@ Use the kit's `jx-accordion` for collapsible sections in all panels (`ui.md` §5
 
 ### 5.2 Styling
 
-> **Status: Partial.** The part-keyed style block ships. Both facts beside it are stale: `jx-accordion` draws a 1px `--jx-border` rule between items (`packages/ui/components/jx-accordion.json`), and `jx-accordion-item`'s header text is `--jx-text-md`, which is why `packages/studio/src/surfaces/panel-signals.json` sets `border: none` and re-declares `--jx-text-md` to reach 11px.
+A section's look is the kit's, and a surface adjusts it from its own `style` block, keyed on `part`. `jx-accordion` draws one 1px `--jx-border` hairline between visible sections and none above the first (`ui.md` §5.4), as the `border-block-start` of each later section, and no Studio panel removes it. `jx-accordion-item` draws its header and its body at `--jx-text-md`. A panel whose own text runs a step smaller re-sizes its sections from its own block: the Signals panel re-declares `--jx-text-md` as `--jx-text-sm` on its `[part="category"]` sections, header and body alike, and the document header sets only its Raw head tags' `[part="summary"]` to `--jx-text-sm`.
 
-A section's look is the surface's own `style` block, keyed on `part` — the kit element carries no border of its own to remove, and its header text is `--jx-text-sm`. What this used to say instead is the shape of the difference: `.panel-class sp-accordion { border: none }` deleted a border the component drew, and `--mod-accordion-item-header-font-size` reached into it to re-size text, both from a stylesheet that had to know the component's internals to say anything at all.
+A surface's rule is a descendant selector under the surface's own scope, so a rule keyed on one of the item's part names (`heading`, `details`, `summary`, `marker`, `marker-icon`, `label`, `actions`, `body`) reaches that part of every section the surface draws. The document header's rule means to. A surface part that shares one of those names restyles the headers beside it whether it means to or not, which is why the Signals panel qualifies its entry preview's rules with the preview's own tag, `span[part="summary"]`.
 
 ### 5.3 State Tracking
 
