@@ -159,6 +159,26 @@ describe("findTagExpressionDefects", () => {
     ]);
   });
 
+  test("every ref in an array operand of a nested-node discriminant is a read", () => {
+    const tag = {
+      $expression: {
+        initial: "div",
+        operator: "?:",
+        target: {
+          operator: "&&",
+          target: { $ref: "#/state/a" },
+          value: [{ $ref: "#/state/b" }, "literal"],
+        },
+        value: "a",
+      },
+    };
+    const state = { x: assign("#/state/a"), y: assign("#/state/b") };
+    expect(rows([{ tagName: tag }], state)).toEqual([
+      "tag-discriminant-written #/state/a",
+      "tag-discriminant-written #/state/b",
+    ]);
+  });
+
   test("a $map/ read is judged against writes in its own repeater and writes to its list's items, and not against another repeater's", () => {
     const row = (write: JsonObject | null): JsonObject => ({
       $prototype: "Array",
