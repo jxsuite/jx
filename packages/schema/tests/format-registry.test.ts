@@ -81,7 +81,7 @@ function makeIO(
 }
 
 describe("buildFormatRegistry", () => {
-  test("discovers format classes from imports map", async () => {
+  test("builds a registry from an explicit name-to-class map", async () => {
     const io = makeIO({ "/proj/Markdown.class.json": MARKDOWN_CLASS });
     const registry = await buildFormatRegistry(
       { Layout: "./layouts/main.json", Markdown: "./Markdown.class.json" },

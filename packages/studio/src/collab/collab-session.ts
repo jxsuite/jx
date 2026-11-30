@@ -28,6 +28,7 @@ import {
   applyExternalDocOps,
   isBatched,
   setBatchEndNotifier,
+  rebaseHistory,
   setHistoryDelegate,
   setTransactGate,
   setTransactObserver,
@@ -1035,6 +1036,13 @@ async function attachSession(tab: Tab): Promise<void> {
         handle.destroy();
         return;
       }
+      /* Leave a room another shared-document version seeded before writing anything into it: the
+         host refuses most such opens, but the separately shipped gateway may predate that check
+         (collab.md §5). */
+      const skew = collab.roomSchemaSkew(handle.doc);
+      if (skew !== null) {
+        throw new Error(skew);
+      }
       runtime.session = createSession(tab, path, collab, handle);
       state.active = true;
       state.status = "synced";
@@ -1143,13 +1151,7 @@ function detachSession(tab: Tab): void {
   }
   setHistoryDelegate(tab, null);
   // Re-base the op-log history on the current document for solo editing.
-  tab.history.snapshots = [
-    {
-      document: jsonClone(toRaw(tab.doc.document)),
-      selection: cloneSelection(tab.session.selection),
-    },
-  ];
-  tab.history.index = 0;
+  rebaseHistory(tab);
   session.undoManager?.destroy();
   session.handle.destroy();
 }
@@ -1379,7 +1381,7 @@ function createSession(
   frontmatter.observe(frontmatterObserver);
   session.disposers.push(() => frontmatter.unobserve(frontmatterObserver));
 
-  // Outbound frontmatter: mutateUpdateFrontmatter bypasses transactDoc, so watch the map deeply.
+  // Outbound frontmatter: frontmatter ops are not doc ops and never reach publishRecord, so watch the map deeply.
   tab.scope.run(() => {
     let lastJson = JSON.stringify(tab.doc.content.frontmatter);
     effect(() => {

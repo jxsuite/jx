@@ -1294,4 +1294,12 @@ describe("the panel's own parts never reach into the kit's", () => {
       keys.filter((selector) => !selector.includes(String.raw`span[part=\"summary\"]`)),
     ).toEqual([]);
   });
+
+  test("the categories stack keeps the kit's hairline: no rule strikes a border its container never draws", () => {
+    const surface = readFileSync(
+      new URL("../src/surfaces/panel-signals.json", import.meta.url),
+      "utf8",
+    );
+    expect(surface).not.toContain(String.raw`& [part=\"categories\"]`);
+  });
 });

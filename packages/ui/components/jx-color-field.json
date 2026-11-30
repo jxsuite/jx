@@ -194,6 +194,16 @@
       "$prototype": "Function",
       "$src": "jx-ui:/behaviors/color-field.ts",
       "$export": "onEyeDropper",
+      "emits": [
+        {
+          "name": "input",
+          "description": "The colour is moving under the reader's hand. It comes from the ELEMENT, so e.target.value is the colour whichever of the five controls moved it."
+        },
+        {
+          "name": "change",
+          "description": "The reader committed a colour; e.target is the element."
+        }
+      ],
       "description": "Opens the system's screen picker and takes what comes back. A reader who dismisses it has cancelled rather than failed, so the rejection is swallowed and the colour is left where it was."
     },
     "onReady": {

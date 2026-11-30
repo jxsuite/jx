@@ -99,6 +99,16 @@
       "$prototype": "Function",
       "$src": "jx-ui:/behaviors/color-slider.ts",
       "$export": "onSliderKeydown",
+      "emits": [
+        {
+          "name": "input",
+          "description": "The value is moving under the reader's hand. It comes from the ELEMENT, so e.target.value is the number in the track's own units."
+        },
+        {
+          "name": "change",
+          "description": "The reader committed the value; e.target is the element."
+        }
+      ],
       "description": "Shift+Arrow moves ten steps, which no range has of its own. A plain arrow, Home, End and the Page keys are the platform's and are not touched."
     }
   },

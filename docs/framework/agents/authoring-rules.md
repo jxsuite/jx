@@ -318,12 +318,13 @@ A new project's file is `project.jxn`, the same members in [Jx Notation](/docs/f
   "extensions": ["@jxsuite/parser"],
   "defaults": { "layout": "./layouts/base.json", "lang": "en" },
   "$head": [{ "tagName": "link", "attributes": { "rel": "icon", "href": "/favicon.svg" } }],
-  "imports": { "MarkdownCollection": "@jxsuite/parser/MarkdownCollection.class.json" },
+  "imports": { "GeoLocation": "./lib/GeoLocation.class.json" },
   "$media": { "--sm": "(min-width: 640px)", "--md": "(min-width: 768px)" },
   "style": { "fontFamily": "system-ui, sans-serif", "margin": "0" },
   "content": {
     "blog": {
       "source": "./content/blog/",
+      "format": "Markdown",
       "schema": {
         "type": "object",
         "properties": { "title": { "type": "string" } },
