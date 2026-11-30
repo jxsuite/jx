@@ -273,10 +273,6 @@
         "provider": {
           "description": "Provider identifier (e.g. d1, supabase, sqlite).",
           "type": "string"
-        },
-        "serve": {
-          "description": "Module specifier exporting the serve-time worker binding.",
-          "type": "string"
         }
       },
       "required": [

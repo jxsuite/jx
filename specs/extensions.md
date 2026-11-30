@@ -597,7 +597,7 @@ deploySchema(sectionValue, projectConfig, { env, dryRun?, connection?, connector
 
 ## 12. The `connector` block
 
-> **Status: Partial.** `provider`, `kind`, `local` and `module` ship (`packages/server/src/data-api.ts`, `resolveConnectorStandins` in `packages/server/src/jx-mounts.ts`, `buildMountSpecs` in `packages/compiler/src/site/site-build.ts`). `serve` is declared by `D1`, `Sqlite` and `Supabase` and read by no host: the data mount is found through `Data.class.json`'s own `server` block.
+> **Status: Implemented.**
 
 A class provides database connections iff it has a top-level `connector` object plus the connector capabilities (§8):
 
@@ -606,18 +606,18 @@ A class provides database connections iff it has a top-level `connector` object 
   "provider": "d1",
   "kind": "sqlite",
   "local": "sqlite",
-  "serve": "@jxsuite/connector/worker",
   "module": "@jxsuite/connector/d1"
 }
 ```
 
-| Key        | Meaning                                                                                                                                                                                                                                                                                                                                                 |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `provider` | Identifier for the backing service (`d1`, `supabase`, `sqlite`).                                                                                                                                                                                                                                                                                        |
-| `kind`     | SQL dialect family: `"sqlite"` \| `"postgres"`. Consumed by dependents needing a dialect type (e.g. auth).                                                                                                                                                                                                                                              |
-| `local`    | When `"sqlite"`, the dev server stands this connector in with a local SQLite file (auto-synced on first use).                                                                                                                                                                                                                                           |
-| `serve`    | The data-mount module serving this connector's tables.                                                                                                                                                                                                                                                                                                  |
-| `module`   | Bare import specifier for the provider's implementation. The generated site worker imports the provider class from it statically (`import { D1 } from "@jxsuite/connector/d1"`) and hands it to mounts via `options.connectors`; required for a deployable build when any section entry names this `provider` (Workers cannot import filesystem paths). |
+| Key        | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `provider` | Identifier for the backing service (`d1`, `supabase`, `sqlite`).                                                                                                                                                                                                                                                                                                                                                                                             |
+| `kind`     | SQL dialect family: `"sqlite"` \| `"postgres"`. Consumed by dependents needing a dialect type (e.g. auth).                                                                                                                                                                                                                                                                                                                                                   |
+| `local`    | The provider whose class stands in for this one in the dev and desktop servers. Their data mount, studio data routes and studio schema push resolve this connector to the registered class whose `provider` equals `local`, or to its own class when none is registered. `"sqlite"` stands it in with a local SQLite file (`.jx/data/<connection>.sqlite`, auto-synced on first use). The generated site worker always imports the connector's own `module`. |
+| `module`   | Bare import specifier for the provider's implementation. The generated site worker imports the provider class from it statically (`import { D1 } from "@jxsuite/connector/d1"`) and hands it to mounts via `options.connectors`; required for a deployable build when any section entry names this `provider` (Workers cannot import filesystem paths).                                                                                                      |
+
+A connector names no serving module. The `data` section's owner, `Data.class.json`, is the one data mount (§11: `/_jx/data`, order 20). Hosts hand it the provider classes in `options.connectors`, keyed by `provider`, and it opens each connection through that class's `dialect` capability (§8). A provider therefore joins the data mount by declaring this block and the connector capabilities. The block is open: a key a provider adds for its own use validates, and no host reads it.
 
 ---
 

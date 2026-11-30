@@ -165,7 +165,8 @@ export interface ConnectorBlock {
   provider: string;
   kind: "sqlite" | "postgres";
   local?: string;
-  serve?: string;
+  /** Bare import specifier the generated site worker imports the provider class from (§12). */
+  module?: string;
   /** Provider-specific settings; the block is open by design and, like its descriptor, JSON. */
   [key: string]: JsonValue | undefined;
 }
