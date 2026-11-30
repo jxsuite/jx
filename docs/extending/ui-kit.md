@@ -3,6 +3,7 @@ title: "The Jx UI kit"
 description: "Register the interface elements Jx Studio is built from, use its theme tokens and Phosphor icons in a site, and open the kit as a project."
 spec:
   - ui.md#1 # what the kit is
+  - ui.md#2 # principles: light DOM, one cascade
   - ui.md#3.1 # element, part, surface
   - ui.md#4 # theme and tokens
   - ui.md#5 # the element catalogue
@@ -122,7 +123,9 @@ The kit ships no CSS class. Every node inside an element carries a `part`, and t
 }
 ```
 
-A `style` object written where the element is used merges with the element's own and wins, so one instance can be drawn differently without a rule reaching into the kit. A rule on an ancestor works the same way: `"& jx-button > [part=\"control\"]"`. Each section below names an element's parts. A part whose name ends in `-slot` is the box around something that may not be there: a named slot, or a branch the element draws only in some states. It is what the element asks `:empty` of, since a slot itself leaves no node.
+A `style` object written where the element is used merges with the element's own and wins, so one instance can be drawn differently without a rule reaching into the kit. A rule on an ancestor, such as `"& jx-button > [part=\"control\"]"`, reaches the part as well, but as an ordinary rule rather than a merge. Each section below names an element's parts. A part whose name ends in `-slot` is the box around something that may not be there: a named slot, or a branch the element draws only in some states. It is what the element asks `:empty` of, since a slot itself leaves no node.
+
+There is no cascade layer between your rules and an element's. The element's rules are keyed on its `data-jx` attribute, which makes each one an attribute heavier than what it selects, and they are adopted after your page's stylesheets. A rule of yours therefore wins by being heavier. In a linked stylesheet, `jx-button > [part="control"]` loses to the button's own rule, and a rule that changes the look in a variant or a state the element styles, such as `[data-variant="accent"]` or `:hover`, has to outweigh that rule as well. Only the theme sits in a layer, which is why a token you set always wins.
 
 A rule on an ancestor reaches every matching part inside it, in every element. A text field, select or combobox always carries an empty `error` paragraph, so that the first refusal is announced when it arrives. A rule such as `& [part="error"]` that you meant for your own banner therefore lands on those paragraphs too: the fields keep the empty one from drawing, but once a field has a refusal to show, your rule restyles it. Name your own nodes something the kit does not use, such as `failure`, or anchor the rule with `>`.
 
