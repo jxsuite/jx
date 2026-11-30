@@ -612,6 +612,10 @@ export function createProjectEventsService(options: ProjectEventsOptions = {}) {
       if (previous !== null) {
         // A start still in flight for the one before finishes first, so its rooms are saved.
         await starting.get(previous)?.catch(() => null);
+        // Activated again while its start was in flight: it is the active root, nothing retires it.
+        if (root === previous) {
+          return;
+        }
         await notifyRetiring(hosts.get(previous) ?? null);
         for (const follower of followers) {
           follower.retired?.(previous);

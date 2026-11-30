@@ -483,6 +483,44 @@ describe("activation (§10.2)", () => {
     await svc.close();
     expect(hosts[0]!.closed).toBe(true);
   });
+
+  test("A to B and back to A while A is starting retires neither A's followers nor its rooms", async () => {
+    let release!: (host: FakeHost) => void;
+    const pending = fakeHost(ROOT);
+    const svc = createProjectEventsService({
+      createHost: () =>
+        new Promise<ProjectStateHost>((resolve) => {
+          release = resolve;
+        }),
+    });
+    const retired: string[] = [];
+    const retiring: string[] = [];
+    svc.follow({
+      events: () => {},
+      retired: (root) => {
+        retired.push(root);
+      },
+      retiring: (running) => {
+        retiring.push(running.root);
+        return Promise.resolve();
+      },
+    });
+    await svc.activate(ROOT);
+    const starting = svc.start();
+    // The switch to B waits for A's start to land; A is the active root again before it does.
+    const leaving = svc.activate("/other");
+    const back = svc.activate(ROOT);
+    release(pending);
+    await Promise.all([leaving, back]);
+    expect(await starting).toBe(pending);
+    // A is served again: its followers are not told to let go, and its host keeps its rooms.
+    expect(retiring).toEqual([]);
+    expect(retired).not.toContain(ROOT);
+    expect(pending.closed).toBe(false);
+    expect(await svc.start(ROOT)).toBe(pending);
+    await svc.close();
+    expect(pending.closed).toBe(true);
+  });
 });
 
 // ─── The live preview overlay (§11.3) ─────────────────────────────────────────
