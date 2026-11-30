@@ -9,6 +9,7 @@ code:
   - extensions/parser/src/Markdown.class.json
   - packages/schema/src/format-registry.ts
   - packages/schema/src/media-type.ts
+  - packages/studio/src/format/format-host.ts
 ---
 
 # Custom formats
@@ -130,7 +131,7 @@ Format classes describe their Studio control surface declaratively in a top-leve
 
 ```json
 "$studio": {
-  "icon": "markdown",
+  "icon": "file-md",
   "modes": ["edit", "design", "preview", "source"],
   "documentMode": {
     "default": "content",
@@ -151,7 +152,7 @@ Format classes describe their Studio control surface declaratively in a top-leve
 }
 ```
 
-- `icon`: file icon in the Files panel.
+- `icon`: the glyph Studio draws for your files in the Files panel and in Quick Access. It names a glyph the [Jx UI kit](/docs/extending/ui-kit#draw-an-icon) ships, not an element. A name the kit doesn't ship is ignored, and your files keep the default file glyph.
 - `modes`: which canvas modes the format supports.
 - `documentMode`: whether files open as prose content or as components, with an optional frontmatter-based override (here: a hyphenated `tagName` means "this .md file defines a custom element").
 - `newFileTemplate`: the seed content for **New File** in this format.

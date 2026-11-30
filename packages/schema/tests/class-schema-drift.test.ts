@@ -49,6 +49,22 @@ describe("class schema ↔ format-registry drift guard", () => {
     ]);
   });
 
+  test("the connector block declares exactly the keys a host reads", async () => {
+    const defs = generateClassSchema().$defs;
+    expect(Object.keys(defs.ConnectorBlockDef.properties).toSorted()).toEqual([
+      "kind",
+      "local",
+      "module",
+      "provider",
+    ]);
+    const { valid } = await validateClass({
+      $prototype: "Class",
+      title: "Acme",
+      connector: { provider: "acme", kind: "sqlite", serve: "@acme/worker" },
+    });
+    expect(valid).toBe(true);
+  });
+
   test("every shipped extension class validates against the class schema", async () => {
     const extensionsDir = resolve(import.meta.dir, "../../../extensions");
     const classFiles: string[] = [];
