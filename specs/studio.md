@@ -702,11 +702,11 @@ When a Jx component is selected, the property panel renders its declared `state`
 
 **A closed set has two spellings, and they are one list** (`utils/prop-choices.ts`). A Jx component declares it as JSON Schema `enum` on the state entry (`spec.md` §5.3), which discovery carries as the prop's `enum` (`componentMetaFrom` in `@jxsuite/schema/component-meta`); a Custom Elements Manifest declares it as a union of literals in the member's `type.text` (`'sm' | 'lg'`, `"a" | "b"`, `1 | 2`, `true | 'auto'`), which is what an npm package's attribute carries. The entry's own `enum` wins when a prop carries both. A list holding a member a select cannot offer (an object, an array, `null`) is no closed set, and the row falls through. The set is checked before the base type, so a numeric `enum` is picked rather than typed, and each option commits the member itself: `2` goes back as a number, `"2"` as a string. A value the instance holds that the list no longer names is kept as one more option, labelled "(not an option)", so the select never reads blank over a value the instance still has.
 
-| `format`  | Control                                                          |
-| --------- | ---------------------------------------------------------------- |
-| `"image"` | `renderMediaPicker()` — thumbnail + upload + file browser (§9.3) |
-| `"date"`  | Text field with `placeholder="YYYY-MM-DD"`                       |
-| `"color"` | Color picker (reuses style panel `renderColorSelector`)          |
+| `format`                     | Control                                                                                                                          |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `"image"`, `"uri-reference"` | The media field (`mountMediaPicker`, `packages/studio/src/ui/media-picker.ts`): a thumbnail, the value, Upload and Browse (§9.3) |
+| `"date"`                     | Text field with `placeholder="YYYY-MM-DD"`                                                                                       |
+| `"color"`                    | The kit's `jx-color-field` (`ui.md` §5.6) with the project's named colours, the field the Style tab's colour rows draw (§6.2)    |
 
 Each prop's value source is chosen from the shared ladder (§6.6) rather than a cycle button, and each prop row carries a provenance chip (§6.7) distinguishing a value set here from the component's own default — the same vocabulary the Style tab uses, because it is the same question asked of a second cascade.
 
@@ -722,8 +722,6 @@ A write goes back to the winning route when that route can carry the value: a li
 
 ### 6.2 Style Sidebar (Metadata-Driven)
 
-> **Status: Partial.** The Target Line and its element-aware selector axis, `:popover-open` shown on the canvas, the axis and test-data commands, breakpoint sizing and the Edit column's width drag, the resolving-with popover, the input types, the colour picker and the font-family combobox ship (`packages/studio/src/surfaces/target-line.ts`, `canvas/edit-width-drag.ts`, `panels/style-panel.ts`, `ui/color-selector.ts`). The Sections table is stale: the panel draws the sections `packages/studio/data/css-meta.json` declares in `$sections`, which include a Size section the table omits (width, height, their minimums and maximums, `aspectRatio`, `objectFit`, `overflow`, `boxSizing`) and file `opacity` under Background and `overflow` under Size, where the table puts both under Effects.
-
 **The Target Line states the compound target before you type.** A style edit is addressed by a tuple — element, breakpoint, selector, colour-scheme variant — that the panel has always computed internally as its per-field key, and never showed. It is now one sentence at the top of the tab, region `inspector/target`, each segment a control:
 
 ```text
@@ -732,7 +730,7 @@ A write goes back to the winning route when that route can carry the value: a li
 
 The segments are the element, the breakpoint, the colour-scheme variant when there is one, and the selector last. A scheme variant appears **only at Base**: scheme × breakpoint compound blocks are not supported (`spec.md` §9.5's pure-query limitation), so at a breakpoint the line reads `⌖ h1 · @md · :hover`.
 
-The trailing **scope chip** states the blast radius: _this element_, _all `<h1>` in this document_, or _all `<h1>` in this project_. The project case renders as a warning band with a count of affected files and a way to list them, and where the count cannot be answered it says **unknown** — never a confident zero. This is what makes Stylebook safe: entering it used to convert every subsequent edit from "this element" to "every element of this tag" with one line of after-the-fact text as the only signal.
+The trailing **scope chip** states the blast radius: _this element_, _all `<h1>` in this document_, or _all `<h1>` in this project_. A Stylebook part (§7.3) names itself inside its element, _all `<li>` in `<ul>` in this document_, and the project band counts the files that use the element, which can only overstate what the rule reaches. The project case renders as a warning band with a count of affected files and a way to list them, and where the count cannot be answered it says **unknown** — never a confident zero. This is what makes Stylebook safe: entering it used to convert every subsequent edit from "this element" to "every element of this tag" with one line of after-the-fact text as the only signal.
 
 **Applies to: this element, or every one of its tag.** Under the Target Line in Design, with one plain HTML element selected (not the document root, not a component, not a set), the Style tab offers the pair the Design-Element board names: **This `<h1>`**, which is what an edit here changes and is chosen, and **All `<h1>`s**, which is the site's default for the tag. That default is Project Styles' to edit (§7), so choosing it does not retarget this tab; it opens Project Styles on the tag (`styles.open { view: "elements" }`, then the tag chosen as the Styles panel chooses one), where the scope chip reads _all `<h1>` in this project_. A page-level tag rule is still written from a page's own Elements view; the pair does not offer it, because a site's element defaults kept in one place is the reason Project Styles exists (`appliesToView` and `styleAllOfTag` in `panels/style-panel.ts`).
 
@@ -770,31 +768,30 @@ They were a row of fields open on the bar, on a 28px band that also carries the 
 
 These are SETTERS. The cycle chords once proposed for the size and scheme axes (`⌘⌥↑`/`⌘⌥↓`, `⌘⌥⇧S`) carry no argument, so they would need `next`/`prev` records of their own — each a delta, which the shot contract's R1 (`scripts/screenshots/README.md`) forbids a screenshot from naming. Naming the state you end in works from every surface, and the cycle chords are a separate decision.
 
-Organized, metadata-driven style sections. Metadata loaded from `css-meta.json` (JSON Schema definitions for each CSS property).
-
 #### Sections
 
-| Section     | Properties                                                                                                               |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Layout      | `display`, `flexDirection`, `flexWrap`, `alignItems`, `justifyContent`, `gap`, `gridTemplateColumns`, `gridTemplateRows` |
-| Spacing     | `margin*`, `padding*`                                                                                                    |
-| Positioning | `position`, `top`, `right`, `bottom`, `left`, `zIndex`                                                                   |
-| Typography  | `fontFamily`, `fontSize`, `fontWeight`, `lineHeight`, `textAlign`, `color`, `textDecoration`                             |
-| Background  | `backgroundColor`, `backgroundImage`, `backgroundSize`, `backgroundPosition`                                             |
-| Border      | `border*`, `borderRadius`, `outline`                                                                                     |
-| Effects     | `opacity`, `boxShadow`, `transform`, `transition`, `cursor`, `overflow`                                                  |
-| Other       | Unlisted properties                                                                                                      |
+**The sections are data, not a list kept here.** `packages/studio/data/css-meta.json` declares them in `$sections`, each a `key` and a `label`. It describes every property the panel knows in `$defs`, as JSON Schema (`type`, `enum`, `format`, `examples`, `minimum`, `maximum`) plus annotations this section reads, among them the property's `$section` and its `$order` within it. `propertySections` in `packages/studio/src/panels/style-panel.ts` is the one reader. It draws the declared sections in declared order, each holding the properties filed under it in `$order` order. A longhand whose `$shorthand` names its shorthand is drawn inside that shorthand's row rather than on its own. A section declaring `$layout: "grid"` lays its rows out in two columns, where a property with `$span: 2` takes both.
+
+The last declared section, `other`, files no property. It is drawn last, labelled as declared, after one section the metadata does not declare:
+
+- **Relative Styling** lists the nested rules declared at the current coordinate: a state such as `:hover`, or a rule for elements inside this one such as `th`. Opening one points the tab at it, compounded onto the active selector, as choosing it on the Target Line would, and the element stays selected. A compound resolves through the rules the style declares, so a rule inside a state (`:hover`, then `.icon`) or one whose own name has a space (`& > tr`) opens on its own block. In Project Styles it selects that tag path, as a Layers row does (§7.3). **+ Add** names a rule through the prompt dialog (`studio-ui-guidelines.md` §8.7) and opens it without writing anything, by the rule under Nested Selector Context. The section is drawn only when there is a rule to list.
+- **Custom** (`other`) lists every declaration css-meta does not describe, a `--*` custom property included. Each is a name and a value, both editable, with the CSS initial value as the placeholder. The section ends in a field that adds a property by name. A declaration css-meta describes belongs to its own section and never to Custom.
 
 #### Input Types
 
-| Schema pattern             | Control                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `"type": "string"`         | Text field                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `"enum": [...]`            | Select dropdown                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Number with unit           | Number + unit picker                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Color values               | Color picker                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Shorthand properties       | Expandable group                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `"$input": "button-group"` | Row of kit action buttons, one per `$buttonValues` value (or `enum`), each drawing its `$icons` glyph (a kit manifest name) or, where it has none, the CSS keyword in full and in lower case, which is the only kind of button in a row that carries any text; the value is each button's name and tooltip, a second press clears, and values beyond the row open from a ··· menu. The row is a `selects="single"` radiogroup whose buttons bind `checked` and never `toggles`: the document owns the value and the button only draws it, so the arrow keys move the choice along the row as they do in any radiogroup |
+A row's control is decided by its css-meta entry, first match wins (`inferInputType`, `packages/studio/src/utils/studio-utils.ts`):
+
+| Entry                           | Control                                                                                                                                                                                                                         |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `$shorthand: true`              | The combined value, with a chevron that expands its `$longhands` as child rows. A `$shorthandType: "border-side"` shorthand expands into width, style and colour. The sides are written back in the shortest form               |
+| `$input: "button-group"`        | One button per value (`$buttonValues`, else `enum`), with its `$icons` glyph where the kit has one. The current value is pressed, and pressing it again clears it. The `enum` values without a button are in a menu beside them |
+| `format: "color"`               | `jx-color-field` (Color Picker below)                                                                                                                                                                                           |
+| `$units`                        | A number field beside a menu of the units, then the entry's `$keywords` (The dual-mode row below)                                                                                                                               |
+| `type: "number"`                | A number field bounded by `minimum` and `maximum`                                                                                                                                                                               |
+| `enum`, `examples` or `presets` | `jx-combobox` with `allows-custom-value` over the `enum`, else the `examples`; `fontFamily` lists the project's font tokens and its `presets` instead (Font Family and The dual-mode row below)                                 |
+| anything else                   | A text field                                                                                                                                                                                                                    |
+
+A row on the Mixed text rung of the value-source ladder (§6.6) is a monospaced text field, whatever its entry says. `inferInputType` also answers `media`, for `$input: "media"` (before `format: "color"`) or an `image` or `uri-reference` format (after it); the Content tab draws that as the media field (§6.1), the Style tab as a text field, and css-meta declares no such entry.
 
 #### Color Picker
 
@@ -848,7 +845,7 @@ The composition is for a row whose list runs a VERB: the unit row, where a choic
 
 #### Conditional Display (`$show`)
 
-Properties conditionally appear based on other property values (e.g. flex properties when `display: flex`).
+A property whose entry carries `$show` is drawn only while its conditions hold against the same coordinate's values. Each condition names a `prop` and the `values` that satisfy it, and an empty list means any value but `initial`. The flex properties, for example, appear once `display` is `flex` or `inline-flex`. A property that is set is drawn whatever its conditions, flagged when they fail, so a value that no longer applies stays visible and removable.
 
 #### The breakpoint and scheme axes
 
@@ -856,11 +853,11 @@ Neither is chosen here. Both are selected on the pane context bar and defined in
 
 #### Nested Selector Context
 
-Nested CSS selectors (`:hover`, `:focus`, `:active`, `& childTag`) are editable as separate style contexts, and the active one is the Target Line's last segment. Naming a new selector opens a prompt dialog (`studio-ui-guidelines.md` §8.7) with validation; accepting it **points the tab at that selector without writing anything** — the rule is created by the first property set, so an abandoned selector leaves no empty rule behind.
+Nested CSS selectors (`:hover`, `:focus`, `:active`, `& childTag`) are editable as separate style contexts, and the active one is the Target Line's last segment. Naming a new selector opens a prompt dialog (`studio-ui-guidelines.md` §8.7) with validation; accepting it **points the tab at that selector without writing anything** — the rule is created by the first property set, so an abandoned selector leaves no empty rule behind. Relative Styling's **+ Add** (Sections above) follows the same rule.
 
 #### Property Filter
 
-One control: a search input filtering CSS properties by name or label (case-insensitive substring), which force-opens matching sections and hides empty ones. There is deliberately **no second control isolating properties that have values** — that is what the provenance tally on each collapsed section header now says, continuously, without the author having to toggle a mode to find out.
+One control: a search input that matches a property by its name as the document spells it (`flexWrap`), its CSS name (`flex-wrap`) or its label (`Flex Wrap`), as a case-insensitive substring. While it holds text every property section opens, and a section it empties is not drawn. Relative Styling and Custom are drawn as they would be without it. There is deliberately **no second control isolating properties that have values** — that is what the provenance tally on each collapsed section header now says, continuously, without the author having to toggle a mode to find out.
 
 ### 6.3 State Editor
 
