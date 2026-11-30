@@ -10,6 +10,8 @@
  * (`project-state.md` §11.3). Each subscriber is answered under the path it opened the room by, so
  * a peer that opened a document before it moved keeps talking to the same room at its old path
  * while a peer opening the new path joins it.
+ *
+ * @docs studio/publish/collaboration
  */
 
 import * as Y from "yjs";
@@ -26,7 +28,7 @@ import { isString } from "@jxsuite/schema/guards";
 import { decodeFrame, encodeFrame } from "./envelope.ts";
 import type { CollabFrame, ControlMessage } from "./envelope.ts";
 import type { CollabConflict, CollabIdentity } from "./provider.ts";
-import { sourceText } from "./schema.ts";
+import { declaredVersion, describeSchemaSkew, sourceText } from "./schema.ts";
 
 export interface RoomSocket {
   send: (data: Uint8Array) => void;
@@ -77,6 +79,10 @@ interface Room {
   baseline: string;
   /** True while the live source differs from `baseline`; mirrored to peers via `doc-dirty`. */
   dirty: boolean;
+  /** The shared-document version of the `open` that created the room (collab.md §5). */
+  schemaVersion: number;
+  /** Opens still awaiting the room's seed: such a room is held, though it has no subscriber yet. */
+  opening: number;
 }
 
 export interface HostConnection {
@@ -193,7 +199,7 @@ export function createCollabHost(options: CollabHostOptions): CollabHost {
     }
   };
 
-  const ensureRoom = (key: string, path: string): Room => {
+  const ensureRoom = (key: string, path: string, schemaVersion: number): Room => {
     const existing = rooms.get(key);
     if (existing) {
       return existing;
@@ -206,7 +212,9 @@ export function createCollabHost(options: CollabHostOptions): CollabHost {
       dirty: false,
       doc,
       epoch,
+      opening: 0,
       ready: Promise.resolve(),
+      schemaVersion,
       subscribers: new Map(),
     };
     room.ready = (async () => {
@@ -251,14 +259,53 @@ export function createCollabHost(options: CollabHostOptions): CollabHost {
     return room;
   };
 
-  const handleOpen = async (conn: InternalConnection, path: string) => {
+  /**
+   * Drop a room's history: clear it from every subscriber, destroy the doc and bump the key's
+   * epoch, which is returned. `room.subscribers` stays intact for a caller that still has to tell
+   * them.
+   */
+  const discardRoom = (key: string, room: Room): number => {
+    const nextEpoch = (epochs.get(key) ?? 0) + 1;
+    epochs.set(key, nextEpoch);
+    for (const [subscriber, paths] of room.subscribers) {
+      for (const path of paths) {
+        subscriber.subscribed.delete(path);
+        notePathEpoch(path, nextEpoch);
+      }
+    }
+    room.doc.destroy();
+    rooms.delete(key);
+    return nextEpoch;
+  };
+
+  const handleOpen = async (
+    conn: InternalConnection,
+    path: string,
+    declared: number | undefined,
+  ) => {
     const rejection = options.rejectPath?.(path) ?? null;
     if (rejection) {
       sendControl(conn, { code: rejection, message: `Refused: ${rejection}`, path, type: "error" });
       return;
     }
     const key = keyOf(path);
-    const room = ensureRoom(key, path);
+    const version = declaredVersion(declared);
+    const live = rooms.get(key);
+    if (live && live.schemaVersion !== version) {
+      if (live.subscribers.size > 0 || live.opening > 0) {
+        sendControl(conn, {
+          code: "schema-version-mismatch",
+          message: describeSchemaSkew(live.schemaVersion, version),
+          path,
+          type: "error",
+        });
+        return;
+      }
+      // Nobody holds the room: it is re-created at the opener's version (collab.md §5).
+      discardRoom(key, live);
+    }
+    const room = ensureRoom(key, path, version);
+    room.opening += 1;
     try {
       await room.ready;
     } catch {
@@ -272,6 +319,8 @@ export function createCollabHost(options: CollabHostOptions): CollabHost {
         type: "error",
       });
       return;
+    } finally {
+      room.opening -= 1;
     }
     if (conn.closed || rooms.get(key) !== room) {
       return;
@@ -477,7 +526,7 @@ export function createCollabHost(options: CollabHostOptions): CollabHost {
             case "control": {
               const { message } = frame;
               if (message.type === "open") {
-                void handleOpen(conn, message.path);
+                void handleOpen(conn, message.path, message.schemaVersion);
               } else if (message.type === "flush") {
                 handleFlush(conn, message.path, message.baseHash);
               } else if (message.type === "revert") {
@@ -563,7 +612,7 @@ export function createCollabHost(options: CollabHostOptions): CollabHost {
 
     destroyRoomIfEmpty(key) {
       const room = rooms.get(key);
-      if (room && room.subscribers.size === 0) {
+      if (room && room.subscribers.size === 0 && room.opening === 0) {
         room.doc.destroy();
         rooms.delete(key);
       }
@@ -586,24 +635,16 @@ export function createCollabHost(options: CollabHostOptions): CollabHost {
     },
 
     resetDoc(key) {
-      const nextEpoch = (epochs.get(key) ?? 0) + 1;
-      epochs.set(key, nextEpoch);
       const room = rooms.get(key);
       if (!room) {
+        epochs.set(key, (epochs.get(key) ?? 0) + 1);
         return;
       }
+      const nextEpoch = discardRoom(key, room);
       broadcastToRoom(room, (at) => ({
         message: { epoch: nextEpoch, path: at, type: "doc-reset" },
         type: "control",
       }));
-      for (const [subscriber, paths] of room.subscribers) {
-        for (const path of paths) {
-          subscriber.subscribed.delete(path);
-          notePathEpoch(path, nextEpoch);
-        }
-      }
-      room.doc.destroy();
-      rooms.delete(key);
     },
 
     sourceOf(key) {
