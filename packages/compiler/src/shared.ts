@@ -788,6 +788,12 @@ export function isDynamic(def: JxElement | JxMutableNode | string) {
   if (Array.isArray(def.children) && def.children.some((c) => isDynamic(c))) {
     return true;
   }
+  // The children an instance was given wait on it until the page's target compiles them.
+  /* SAFETY: a slotted child is a child of the instance as written: an element, a string or a
+     repeater, and `isDynamic` answers true for the repeater before reading it as an element. */
+  if (slottedChildren(def)?.some((c) => isDynamic(c as JxElement | string))) {
+    return true;
+  }
 
   const finished = isExpandedInstance(def);
   for (const [key, val] of Object.entries(def)) {
@@ -828,6 +834,78 @@ export function isDynamic(def: JxElement | JxMutableNode | string) {
   }
 
   return false;
+}
+
+/** The key an expanded page-level instance holds its slotted children under (compiler.md §8.1). */
+export const SLOTTED_KEY = "$slotted";
+
+const SLOTTED_PLACEHOLDER = /<!--jx-slotted (\d+)-->/g;
+
+/** A child written inside a component instance: what `createSlotFill` is given. */
+export type SlottedChild = StaticChild | JxMappedArray;
+
+/**
+ * The children an expanded page-level instance waits to have compiled by the page's target.
+ *
+ * @param {JxElement | JxMutableNode} def
+ * @returns {readonly SlottedChild[] | undefined}
+ */
+export function slottedChildren(
+  def: JxElement | JxMutableNode,
+): readonly SlottedChild[] | undefined {
+  const slotted = def[SLOTTED_KEY];
+  /* SAFETY: `keepSlotted` is the only writer of `$slotted`, and it writes a `SlottedChild[]`. */
+  return Array.isArray(slotted) ? (slotted as SlottedChild[]) : undefined;
+}
+
+/**
+ * Hand an instance the children it was written with, for the page's target to compile.
+ *
+ * @param {JxElement | JxMutableNode} node
+ * @param {SlottedChild[]} slotted
+ */
+export function keepSlotted(node: JxElement | JxMutableNode, slotted: SlottedChild[]): void {
+  /* SAFETY: `$slotted` is internal: only the page's target reads it, between the expansion and the
+     compile, so its nodes are never serialised as document values. */
+  node[SLOTTED_KEY] = slotted as JxDocumentValue;
+}
+
+/**
+ * Keep a child written inside an instance for the page's target and return the placeholder that
+ * stands where its markup goes (`fillSlotted` swaps it back).
+ *
+ * @param {SlottedChild[]} slotted - The instance's list, appended to
+ * @param {SlottedChild} child
+ * @returns {string}
+ */
+export function slotPlaceholder(slotted: SlottedChild[], child: SlottedChild): string {
+  slotted.push(child);
+  return `<!--jx-slotted ${slotted.length - 1}-->`;
+}
+
+/**
+ * Replace each slotted placeholder in an instance's markup with its child as the page's target
+ * renders it, so the child is compiled in the page's scope (spec.md §15.2).
+ *
+ * @param {string} html - The instance's `innerHTML`
+ * @param {readonly SlottedChild[]} slotted - The instance's `$slotted`
+ * @param {(child: SlottedChild) => string} render
+ * @returns {string}
+ */
+export function fillSlotted(
+  html: string,
+  slotted: readonly SlottedChild[],
+  render: (child: SlottedChild) => string,
+): string {
+  return html.replaceAll(SLOTTED_PLACEHOLDER, (_match, index: string) => {
+    const n = Number(index);
+    if (n >= slotted.length) {
+      throw new Error(
+        `A slotted placeholder (${n}) names no child of its component instance: a pass rewrote the markup.`,
+      );
+    }
+    return render(slotted[n]!);
+  });
 }
 
 /**
@@ -4018,7 +4096,11 @@ function renderInner(
   }
   if (node.innerHTML) {
     const val = literal ? node.innerHTML : resolveStaticValue(node.innerHTML, scope);
-    return val != null ? String(val) : node.innerHTML;
+    const html = val != null ? String(val) : node.innerHTML;
+    const slotted = slottedChildren(node);
+    return slotted
+      ? fillSlotted(html, slotted, (c) => renderStaticNode(c, scope, null, context, preformatted))
+      : html;
   }
   // A content property is the element's text (spec.md §8.1).
   const content = literal

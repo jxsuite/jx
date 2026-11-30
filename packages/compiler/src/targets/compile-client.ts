@@ -66,6 +66,8 @@ import {
   LIT_PART_GUARD,
   PREFORMATTED_TAGS,
   pureSchemeOf,
+  fillSlotted,
+  slottedChildren,
   isExpandedInstance,
   isLiteralNode,
   renderStaticNode,
@@ -775,6 +777,16 @@ function buildClientNode(
       ? source.innerHTML
       : resolveStaticValue(source.innerHTML, nextContext.scope);
     inner = resolved == null ? source.innerHTML : String(resolved);
+    /* The children written inside a page-level instance are compiled here, in the page's scope, so
+       their bindings join the page's table (spec.md §15.2). */
+    const slotted = slottedChildren(source);
+    if (slotted) {
+      /* SAFETY: a slotted child is one the instance was written with, which `buildClientNode` reads
+         as it reads any child; a repeater among them is the same pseudo-element the tree holds. */
+      inner = fillSlotted(inner, slotted, (c) =>
+        buildClientNode(c as JxMutableNode, nextContext, bindings, handlers, counter),
+      );
+    }
   } else if (contentText !== undefined) {
     inner = contentText;
   } else if (isMappedArray(source.children)) {
