@@ -42,6 +42,6 @@
     "yjs": "13.6.33"
   },
   "devDependencies": {
-    "@webref/css": "^8.7.10"
+    "@webref/css": "^8.8.0"
   }
 }
