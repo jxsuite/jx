@@ -6,6 +6,11 @@ export const typedStateDefSchema = {
   not: { required: ["$prototype"] },
   properties: {
     $ref: { description: "Reference to a shared type definition.", type: "string" },
+    $type: {
+      description:
+        "TypeScript type the checker reads for this entry, such as `Task[]`. No other tier reads it.",
+      type: "string",
+    },
     attribute: {
       description: "Linked HTML attribute name for CEM extraction.",
       type: "string",

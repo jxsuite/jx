@@ -44,8 +44,12 @@ export type ControlMessage =
       color: string;
       permission: CollabPermission;
     }
-  /** Client → server: subscribe to a document (the client's Y.Doc must start EMPTY). */
-  | { type: "open"; path: string }
+  /**
+   * Client → server: subscribe to a document (the client's Y.Doc must start EMPTY). `schemaVersion`
+   * is the shared-document version the client writes (collab.md §5); an `open` that omits it counts
+   * as the version before the declaration shipped.
+   */
+  | { type: "open"; path: string; schemaVersion?: number }
   /** Server → client: the room is ready at this epoch; sync follows. */
   | { type: "opened"; path: string; epoch: number }
   /** Server → client: the doc's history was replaced; destroy the local Y.Doc and re-open. */
@@ -88,7 +92,7 @@ export type ControlMessage =
   | { type: "doc-conflict"; path: string; diskHash: string | null; docId: string | null }
   /**
    * Server → client: a request was refused (codes: read-only, content-not-loaded, too-large,
-   * rate-limited, binary-file, unknown-frame).
+   * rate-limited, binary-file, schema-version-mismatch, unknown-frame).
    */
   | { type: "error"; path?: string; code: string; message: string };
 

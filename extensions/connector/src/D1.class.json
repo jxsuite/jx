@@ -11,7 +11,6 @@
     "provider": "d1",
     "kind": "sqlite",
     "local": "sqlite",
-    "serve": "@jxsuite/connector/worker",
     "module": "@jxsuite/connector/d1"
   },
 

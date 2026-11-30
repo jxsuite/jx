@@ -191,6 +191,10 @@
               "description": "Reference to a shared type definition.",
               "type": "string"
             },
+            "$type": {
+              "description": "TypeScript type the checker reads for this entry, such as `Task[]`. No other tier reads it.",
+              "type": "string"
+            },
             "attribute": {
               "description": "Linked HTML attribute name for CEM extraction.",
               "type": "string"
@@ -787,7 +791,7 @@
           "type": "object"
         },
         "FormatDef": {
-          "description": "Format participation marker. A class carrying this block is auto-discovered from the project imports map and used for file-extension dispatch by the compiler, server, and studio.",
+          "description": "Format participation marker. A class carrying this block is a format class: once an extension the project enables in project.json \"extensions\" lists it in its manifest, the compiler, server and studio dispatch file-extension work to it. Declaring the class in \"imports\" registers no format.",
           "properties": {
             "documentKinds": {
               "description": "\"page\"/\"component\" allow the extension in pages/components discovery; \"content\" allows it as a content-type source.",
@@ -899,10 +903,6 @@
             },
             "provider": {
               "description": "Provider identifier (e.g. d1, supabase, sqlite).",
-              "type": "string"
-            },
-            "serve": {
-              "description": "Module specifier exporting the serve-time worker binding.",
               "type": "string"
             }
           },

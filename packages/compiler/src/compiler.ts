@@ -78,6 +78,11 @@ export interface CompileOptions {
    * it today: the document's own `lang` is what reaches the emitted markup.
    */
   lang?: string;
+  /**
+   * Generated case tag to the module specifier (relative to the page module) that defines it. A
+   * site build supplies it so a lowered external `$switch` case loads its module on first use.
+   */
+  caseModules?: ReadonlyMap<string, string>;
 }
 
 /** The page-target options {@link compile} forwards only when its caller set them. */
@@ -164,6 +169,8 @@ export async function compile(sourcePath: string | JxDocument, opts: CompileOpti
       opts.serverBaseUrl,
       [],
       opts.resolveClass,
+      null,
+      opts.caseModules,
     );
     const moduleFile = {
       content: moduleContent,
@@ -206,6 +213,9 @@ export async function compile(sourcePath: string | JxDocument, opts: CompileOpti
   }
   if (opts.runtimeImports !== undefined) {
     clientOptions.runtimeImports = opts.runtimeImports;
+  }
+  if (opts.caseModules !== undefined) {
+    clientOptions.caseModules = opts.caseModules;
   }
   return compileClient(raw, clientOptions);
 }
