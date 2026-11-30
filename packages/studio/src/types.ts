@@ -917,8 +917,9 @@ export interface StudioPlatform {
    * unsubscribe.
    *
    * Optional, and a display concern rather than a correctness one: `patchSettings` already stops a
-   * window from clobbering another's keys, so a platform without this leaves a second window
-   * showing a stale value until its next boot rather than losing anything.
+   * window from clobbering another's keys. A platform without this no longer leaves a second window
+   * stale until its next boot; the kernel falls back to the browser's `storage` event, which
+   * reaches tabs of one origin.
    */
   subscribeSettings?: (handler: (settings: Record<string, string>) => void) => () => void;
   /**
