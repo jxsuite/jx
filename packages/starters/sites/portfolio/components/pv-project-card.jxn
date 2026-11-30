@@ -2,12 +2,32 @@
 
 pv-project-card {
     state {
-        number ""
-        title ""
-        category ""
-        year ""
+        number type=string default="" {
+            examples {
+                - "01"
+            }
+        }
+        title type=string default="" {
+            examples {
+                - "Harbor at Dusk"
+            }
+        }
+        category type=string default="" {
+            examples {
+                - "Architecture"
+            }
+        }
+        year type=string default="" {
+            examples {
+                - "2025"
+            }
+        }
         href "#"
-        cover type=string format=image default=""
+        cover type=string format=image default="" {
+            examples {
+                - "/images/project-1.jpg"
+            }
+        }
         alt ""
     }
     style display=block minWidth="0"

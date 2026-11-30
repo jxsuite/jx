@@ -1,7 +1,23 @@
 /- kdl-version 2
 
 pv-section-header {
-    state eyebrow="" heading="" subheading=""
+    state {
+        eyebrow type=string default="" {
+            examples {
+                - "Selected work"
+            }
+        }
+        heading type=string default="" {
+            examples {
+                - "Recent projects"
+            }
+        }
+        subheading type=string default="" {
+            examples {
+                - "A few commissions from the last two seasons."
+            }
+        }
+    }
     style {
         display block
         maxWidth "var(--max-width)"
