@@ -10,7 +10,6 @@
   "connector": {
     "provider": "supabase",
     "kind": "postgres",
-    "serve": "@jxsuite/connector/worker",
     "module": "@jxsuite/connector/supabase"
   },
 

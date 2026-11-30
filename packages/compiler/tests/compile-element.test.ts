@@ -11,7 +11,9 @@ import {
   takeDroppedReactiveStyles,
 } from "../src/shared";
 import { emitElementModule } from "../src/targets/compile-element";
-import { resolve } from "node:path";
+import * as fs from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import type {
   JsonObject,
   JsonValue,
@@ -1770,6 +1772,23 @@ describe("compileElement — declared handler parameters", () => {
     );
   });
 
+  test("an inline structured body is an async listener", async () => {
+    const result = await compileElement({
+      children: [
+        {
+          onclick: {
+            $prototype: "Function",
+            body: [{ operator: "+=", target: { $ref: "#/state/n" }, value: 1 }],
+          },
+          tagName: "i",
+        },
+      ],
+      state: { n: 0 },
+      tagName: "test-inline-structured",
+    });
+    expect(result.files[0]!.content).toContain("async (e) =>");
+  });
+
   test("leaves an inline handler that declares nothing on the plain rewrite", async () => {
     const result = await compileElement({
       children: [{ onclick: { $prototype: "Function", body: "state.text = 1" }, tagName: "i" }],
@@ -2840,5 +2859,100 @@ describe("compileElement — client-timed external classes", () => {
     );
     expect(prepared).toEqual([null]);
     expect(js).toContain("      n: 7,");
+  });
+});
+
+// ─── External $switch cases (spec.md §14.1) ─────────────────────────────────
+
+/** A node whose `cases` holds the null and bare-string slots that unvalidated JSON can carry. */
+function slotNode(json: JsonObject): JxElement {
+  // SAFETY: the schema types a case as an element or a reference; the compiler skips a null slot.
+  return json as JxElement;
+}
+
+describe("compileElement — external $switch cases", () => {
+  const CASE_MODULES = new Map([["jx-case-a-1", "./jx-case-a-1.js"]]);
+
+  test("caseTag compiles a document as its case host", async () => {
+    const { files } = await compileElement(
+      {
+        $id: "Case",
+        children: [{ tagName: "p", textContent: "${state.n}" }],
+        state: { n: 1, onMount: { $prototype: "Function", body: "state.n = 2" } },
+        tagName: "section",
+      },
+      { caseTag: "jx-case-a-1" },
+    );
+    const js = files[0]!.content;
+    expect(files[0]!.tagName).toBe("jx-case-a-1");
+    expect(js).toContain("customElements.define('jx-case-a-1'");
+    // The document's root is the host's one child, and its hook gets the scope alone.
+    expect(js).toContain("<section");
+    expect(js).toContain("this.state.onMount(this.state)");
+    expect(js).not.toContain("this.state.onMount.call");
+  });
+
+  test("transformDocument applies to the root and to each $elements dependency", async () => {
+    const dir = fs.mkdtempSync(join(tmpdir(), "jx-transform-"));
+    try {
+      fs.writeFileSync(
+        join(dir, "root.json"),
+        JSON.stringify({ $elements: [{ $ref: "./dep.json" }], tagName: "x-root" }),
+      );
+      fs.writeFileSync(join(dir, "dep.json"), JSON.stringify({ tagName: "x-dep" }));
+      const seen: string[] = [];
+      await compileElement(join(dir, "root.json"), {
+        transformDocument: (doc, filePath) => {
+          seen.push(filePath);
+          return doc;
+        },
+      });
+      expect(seen).toEqual([join(dir, "root.json"), join(dir, "dep.json")]);
+    } finally {
+      fs.rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
+  test("a lowered case loads lazily and is never imported statically", async () => {
+    const { files } = await compileElement(
+      {
+        children: [
+          {
+            $switch: { $ref: "#/state/view" },
+            cases: { a: { tagName: "jx-case-a-1" }, b: { tagName: "p", textContent: "inline" } },
+            tagName: "div",
+          },
+        ],
+        state: { view: "a" },
+        tagName: "x-owner",
+      },
+      { caseModules: CASE_MODULES },
+    );
+    const js = files[0]!.content;
+    expect(js).toContain("_jxSwitch({");
+    expect(js).toContain('{"a": "./jx-case-a-1.js"}, String(s.view))');
+    expect(js.match(/function _jxSwitch/gu)).toHaveLength(1);
+    expect(js).not.toMatch(/^import .*jx-case/mu);
+  });
+
+  test("a null case slot renders nothing", async () => {
+    const { files } = await compileElement({
+      children: [
+        slotNode({
+          $switch: "a",
+          cases: { a: null, b: { tagName: "p", textContent: "BBB" }, c: "bare text" },
+          tagName: "div",
+        }),
+      ],
+      tagName: "x-null-case",
+    });
+    expect(files[0]!.content).toContain("BBB");
+    expect(files[0]!.content).not.toContain('"a":');
+  });
+
+  test("a module with no lowered case is unchanged by the loader marker", async () => {
+    const { files } = await compileElement({ tagName: "x-plain" });
+    expect(files[0]!.content).not.toContain("_jxSwitch");
+    expect(files[0]!.content).not.toContain("@jx-case-loader");
   });
 });

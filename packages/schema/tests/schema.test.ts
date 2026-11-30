@@ -98,6 +98,8 @@ describe("generateProjectSchema", () => {
   test("is open — extension sections are opaque top-level keys", () => {
     expect("additionalProperties" in schema).toBe(false);
     expect("contentTypes" in schema.properties).toBe(false);
+    expect("content" in schema.properties).toBe(false);
+    expect("collections" in schema.properties).toBe(false);
     expect("ContentTypeDef" in schema.$defs).toBe(false);
   });
 });

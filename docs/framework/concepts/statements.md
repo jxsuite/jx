@@ -56,6 +56,8 @@ To capture a result, make the step an assignment whose `value` is a `call` node.
 }
 ```
 
+If the function returns a promise, the step waits for it and stores the settled value.
+
 ## Branches
 
 `if` holds a **pure** expression operand; `then` and `else` hold statement lists. `else` is optional:
@@ -96,7 +98,7 @@ To capture a result, make the step an assignment whose `value` is a `call` node.
 }
 ```
 
-The event dispatches from the handler's `event.currentTarget` (or the component instance in compiled custom elements). Declare the events a function fires in its `emits` array so Studio can autocomplete them.
+The event dispatches from the element the handler started on, its `event.currentTarget` when the body began, even after a step that waited (or the component instance in compiled custom elements). Declare the events a function fires in its `emits` array so Studio can autocomplete them.
 
 ## Stopping and cancelling events
 
@@ -118,6 +120,8 @@ The event dispatches from the handler's `event.currentTarget` (or the component 
 Stop the event when an ancestor handles the same one and must not see this occurrence: a row nested inside another row, a button inside a clickable card. Cancel the default when the element's built-in behavior is not wanted: a link that opens in place, a form the body submits itself, an arrow key that would otherwise scroll. Outside a handler, where there is no event, both steps do nothing.
 
 A body with `parameters` runs with no event, and so does a lifecycle hook (`onMount`, `onUnmount`, `onAdopted`), so reading `event#/` in either is a build error.
+
+Put these steps before any step that calls a function returning a promise. The event may finish dispatching while the body waits, and a stop or a cancel after that does nothing. The example above puts them first for that reason.
 
 ## Parameters
 
@@ -141,36 +145,39 @@ A structured body follows the named-formula pattern. Without `parameters`, the e
 
 Call it with a `call` node, or as `state.addToCart(item)` from another body. Only a non-empty `parameters` list makes a callable; a body written on an `on*` property is always a handler. A callable runs without an event, so `stopPropagation` and `preventDefault` do nothing inside it, and `dispatchEvent` fires from the component itself: the custom element in a component, the page's root element on a page.
 
+Calling a structured function always waits for it, because it returns a promise even when it has nothing to wait for.
+
 Like a named formula, a callable body may not reach itself through `call`. See [Expressions](/docs/framework/concepts/expressions).
 
 ## Statements, expressions, or a body string?
 
 The escalation ladder continues inside Shape 4. Prefer the least powerful form:
 
-| Form                          | Use when                                                                          |
-| ----------------------------- | --------------------------------------------------------------------------------- |
-| A single `$expression`        | One operation: toggle, increment, push, a computed value                          |
-| `body` as a statement array   | Multiple steps, branching, or dispatching events, still with no code              |
-| `body` as a JavaScript string | Loops, `await` chains, try/catch, browser APIs: anything statements can't express |
+| Form                          | Use when                                                             |
+| ----------------------------- | -------------------------------------------------------------------- |
+| A single `$expression`        | One operation: toggle, increment, push, a computed value             |
+| `body` as a statement array   | Multiple steps, branching, or dispatching events, still with no code |
+| `body` as a JavaScript string | Loops, try/catch, browser APIs: anything statements can't express    |
 
 A statement body stays fully analyzable and visually editable; a source string is opaque to tooling. Reach for the string only when structure genuinely runs out.
 
 ## How it works
 
-One engine serves both halves: an interpreter (`runStatements`) executes statement arrays directly against the reactive `state` proxy, and a compiler (`compileStatements`) emits the genuine ECMAScript forms: `if`/`else` statements, a `switch` over the discriminant's string form, `dispatchEvent(new CustomEvent(type, init))`, and `event.stopPropagation()` / `event.preventDefault()`. The emitted function is identical in shape to a hand-written handler, so [reactivity](/docs/framework/concepts/reactivity) tracking works unchanged.
+One engine serves both halves: an interpreter (`runStatements`) executes statement arrays directly against the reactive `state` proxy, and a compiler (`compileStatements`) emits the genuine ECMAScript forms: `if`/`else` statements, a `switch` over the discriminant's string form, `dispatchEvent(new CustomEvent(type, init))`, and `event.stopPropagation()` / `event.preventDefault()`. The emitted function is an `async` function, identical in shape to a hand-written async handler, so [reactivity](/docs/framework/concepts/reactivity) tracking works unchanged.
 
-Statements execute sequentially. A step whose value is a promise is awaited before the next step runs, giving async/await semantics without writing `await`.
+Statements execute sequentially. A `call` step, or an assignment that captures one, waits for a returned promise before the next step runs. A body with nothing to wait for runs to completion synchronously.
 
 ## Rules
 
 - A `body` is either a statement array or a source string, one representation per entry.
 - Branch tests (`if`) and `$switch` discriminants are **pure** operands: no mutations, no `call` to a mutating entry.
 - `$switch` matches `String(discriminant)` against `cases` keys, because JSON keys are strings.
-- Statements run in order; thenable results are awaited before the next step.
+- Statements run in order; a `call` step that returns a promise, captured or not, is awaited before the next step; nothing else is awaited.
 - There is no capture field; assign a `call`'s result with an `=` statement.
 - `dispatchEvent` needs a dispatch target; outside a handler (no `event`), such as in a callable, it dispatches from the component instance in a component and from the page's root element on a page.
 - Declare dispatched events in `emits`, which is the declaration tooling reads.
 - `stopPropagation` and `preventDefault` need the handler's event; outside a handler they do nothing.
+- `stopPropagation` and `preventDefault` are only certain to take effect before the first awaited step.
 
 ## Related
 

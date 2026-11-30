@@ -177,13 +177,29 @@ describe("structure", () => {
     expectViolation(check(src, { catalog: [] }), "section-missing");
   });
 
+  test("section-missing names the spec it is about", () => {
+    const src =
+      "# F\n\n## 1. Overview\n\n> **Status: Partial.** …\n\n## Changelog\n\n- **0.1.0-draft** (2026-01-01) — x.";
+    const out = check(src, { catalog: [] }).filter((x) => x.code === "section-missing");
+    expect(out).toHaveLength(1);
+    expect(out[0]).toEqual({
+      code: "section-missing",
+      file: "f.md",
+      message: expect.stringContaining("Standards Alignment"),
+    });
+    expect(out[0]).not.toHaveProperty("line");
+  });
+
   test("section-unnumbered: the appendix trap, named in the message", () => {
     const out = check(fixtureSpec(OK_ROW, "## Appendix D — Standards Alignment"), {
       catalog: [],
     });
     expectViolation(out, "section-unnumbered");
     // The fix-it that explains WHY must not be silently deleted.
-    expect(out.find((x) => x.code === "section-unnumbered")!.message).toContain("check-doc-refs");
+    const { message } = out.find((x) => x.code === "section-unnumbered")!;
+    expect(message).toContain("check-doc-refs");
+    expect(message).toContain("belongs to no numbered section");
+    expect(message).not.toContain("last numbered section above");
   });
 
   test("section-duplicate", () => {
