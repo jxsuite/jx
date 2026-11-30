@@ -353,9 +353,10 @@ export interface ExtensionCatalogEntry {
   /** Package name: the identity, and the argument an add passes the installer. */
   name: string;
   /**
-   * The string that goes in `project.json` `extensions[]`. Usually `name`, but a linked or
-   * path-installed package enables under a different specifier — the same distinction
-   * {@link ExtensionsInfo} draws between `specifier` and `name`. Absent means they agree.
+   * @deprecated No host sets it and Studio ignores it. Every catalogue entry enables under
+   *   {@link name}: a bare `extensions` entry must equal its manifest name, and a relative-path
+   *   extension is the project's own code, never an offer (specs/extensions.md §9.2). Removed at
+   *   the next major.
    */
   specifier?: string;
   title?: string;
@@ -376,8 +377,9 @@ export interface ExtensionCatalogEntry {
    * The PROJECT resolves it.
    *
    * Answered here rather than derived from `listPackages`, because that member lists what
-   * `package.json` declares, installed or not (imports.md §4.2). A host with no module resolution
-   * at all degrades this to "declared in package.json" and says so in its own documentation.
+   * `package.json` declares, installed or not (imports.md §4.2). A host whose project is built
+   * elsewhere reports the package.json declaration, which is what that build installs from
+   * (specs/extensions.md §9.2).
    */
   installed?: boolean;
   /** The shipped catalogue, or a package discovered in this project's own dependencies. */

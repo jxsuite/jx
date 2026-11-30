@@ -540,7 +540,10 @@ export interface StudioPlatform {
   }>;
   locateFile: (name: string) => Promise<string | null>;
   searchFiles: (query: string, extensions?: string[]) => Promise<DirEntry[]>;
-  /** List the project's registered format classes (auto-discovered from imports). */
+  /**
+   * List the project's registered format classes (built by the host from the extensions
+   * project.json enables).
+   */
   listFormats?: () => Promise<unknown[]>;
   /**
    * List the project's enabled extension packages with their project-section contributions
@@ -918,8 +921,9 @@ export interface StudioPlatform {
    * unsubscribe.
    *
    * Optional, and a display concern rather than a correctness one: `patchSettings` already stops a
-   * window from clobbering another's keys, so a platform without this leaves a second window
-   * showing a stale value until its next boot rather than losing anything.
+   * window from clobbering another's keys. A platform without this no longer leaves a second window
+   * stale until its next boot; the kernel falls back to the browser's `storage` event, which
+   * reaches tabs of one origin.
    */
   subscribeSettings?: (handler: (settings: Record<string, string>) => void) => () => void;
   /**

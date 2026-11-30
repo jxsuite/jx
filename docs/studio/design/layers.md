@@ -89,12 +89,12 @@ The name is a display title only. Studio stores it as a `$title` key on the elem
 
 Select a row, or just hover it, and its actions appear on the right:
 
-- **Move up** / **Move down** arrows swap the element with its neighbors.
-- The **right arrow** moves the element inside the sibling above it.
-- The **left arrow** moves the element out of its parent, to sit just after it.
-- **More actions** holds **Duplicate** and **Delete**.
+- **Move Up** / **Move Down** (the up and down arrows) swap the element with its neighbors.
+- **Move Into Previous** (the right arrow) moves the element inside the sibling above it, as its last child.
+- **Move Out of Parent** (the left arrow) moves the element out of its parent, to sit just after it.
+- **More actions** (⋮) holds **Duplicate** and **Delete**, each with its shortcut.
 
-A row's buttons act on **that row**, the one under your pointer, which is not always the one you selected. An action that cannot apply (moving the first child up, say) is shown grayed rather than hidden, with a tooltip saying what it needs. The buttons never move under your cursor.
+A row's buttons act on **that row**, the one under your pointer, which is not always the one you selected. That holds with several rows selected too: a row's **Delete** removes that row alone, while :kbd[Delete] and :kbd[⌘D] act on the whole selection. An action that cannot apply (moving the first child up, say) is shown grayed rather than hidden, with a tooltip saying what it needs. The buttons never move under your cursor.
 
 :::doc-tip
 The tree is keyboard-navigable. :kbd[↑] and :kbd[↓] walk the rows and take the selection with them, :kbd[→] expands a row or steps into it, :kbd[←] collapses it or climbs to its parent, and :kbd[Home] / :kbd[End] jump to the ends. Typing a letter jumps to the next row whose name starts with it, which beats arrowing through a long page. It searches the whole document, not only the rows currently on screen. The arrows stop at the ends rather than wrapping around, so a long walk never quietly puts you back where you started.
