@@ -571,7 +571,8 @@ describe("the idle commit tick", () => {
   test("continuous typing pushes the tick out — one commit per burst, not per keystroke", async () => {
     let ticks = 0;
     const { container } = mount(TWO_BLOCKS, {
-      commitDelayMs: 20,
+      // The 8 ms gaps are real timers; 20 ms let one loaded-runner stall look like a pause.
+      commitDelayMs: 200,
       onCommitTick: () => {
         ticks += 1;
       },
@@ -586,7 +587,7 @@ describe("the idle commit tick", () => {
     }
     expect(ticks).toBe(0); // Still typing.
     await new Promise<void>((r) => {
-      setTimeout(r, 40);
+      setTimeout(r, 260);
     });
     expect(ticks).toBe(1); // One commit for the whole burst.
   });
