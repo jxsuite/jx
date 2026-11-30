@@ -30,7 +30,7 @@ Paths are under `packages/studio/` unless they name another workspace.
 - §18–§18.4 (panes): src/workspace/workspace.ts, src/panels/pane-grid.ts, src/canvas/canvas-perf.ts, src/workspace/pane-derive.ts, scripts/check-pane-singletons.ts, tests/panes.test.ts, tests/two-pane-hosts.test.ts, tests/pane-grid.test.ts, tests/pane-derive.test.ts
 - §20.1, §20.3–§20.5 (locale reader, companion, parity, declaring locales): packages/schema/src/locale.ts, src/site-context.ts, src/panels/i18n-panel.ts, src/i18n/i18n-commands.ts, src/settings/locales-section.ts, packages/schema/tests/locale.test.ts, tests/i18n-panel.test.ts, tests/locales-section.test.ts
 - §21–§21.5 (change review): src/canvas/diff-marks.ts, src/canvas/diff-view.ts, src/canvas/diff-toolbar.ts, src/panels/git-diff-open.ts, tests/diff-view.test.ts, tests/diff-marks.test.ts, tests/diff-toolbar.test.ts, tests/git-diff-open.test.ts
-- Informative: §1, §2, §3, §3.2, §4, §5, §7, §8, §9, and §19 (Standards Alignment: `**Subset**` and `**Borrowed**` are conformance classes, and ATAG's partial B.3.2 is the row's own Subset). §1's Spectrum clause was corrected with §11's table; §3.2's "(immutable)" rides with `plan:_shared/studio-state-contract`.
+- Informative: §1, §2, §3, §3.2, §4, §5, §7, §8, §9, and §19 (Standards Alignment: `**Subset**` and `**Borrowed**` are conformance classes, and ATAG's partial B.3.2 is the row's own Subset). §1's Spectrum clause was corrected with §11's table.
 
 ## Dispositioned without a plan
 

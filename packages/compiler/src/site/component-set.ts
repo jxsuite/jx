@@ -15,7 +15,7 @@
  * @docs framework/build
  */
 
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
@@ -25,6 +25,7 @@ import type { JxDocument, ProjectConfig } from "@jxsuite/schema/types";
 import { qualifiedDocument } from "./document-scripts.ts";
 import { layoutChain } from "./layout-resolver.ts";
 import { readPageDocument } from "./pages-discovery.ts";
+import { caseTagName, forEachExternalCase } from "../switch-cases.ts";
 
 /** One component a build compiles: where it was read from, the tag it defines, and its document. */
 export interface SiteComponent {
@@ -74,14 +75,27 @@ function refEntries(doc: { $elements?: unknown }): string[] {
  * tag. Nothing here throws: a page or layout that cannot be read is skipped, because compiling its
  * route reports it with the route.
  */
-export async function collectSiteComponents(
-  input: SiteComponentInput,
-): Promise<{ components: SiteComponent[]; errors: string[] }> {
+export async function collectSiteComponents(input: SiteComponentInput): Promise<{
+  components: SiteComponent[];
+  errors: string[];
+  /** Every external `$switch` case accepted, in first-seen order, each once. */
+  cases: SiteComponent[];
+  /**
+   * The tags a module renders or imports that no page scan can see: a component's or case's own
+   * external cases, and the components a case declares (each with its own `$elements`).
+   */
+  caseReach: Map<string, string[]>;
+}> {
   const { formatRegistry, pageSources, projectConfig, projectRoot } = input;
   const components: SiteComponent[] = [];
   const errors: string[] = [];
   const visited = new Set<string>();
   const pathByTag = new Map<string, string>();
+  const cases: SiteComponent[] = [];
+  const caseTagByPath = new Map<string, string>();
+  const caseReach = new Map<string, string[]>();
+  const componentByPath = new Map<string, SiteComponent>();
+  const reported = new Set<string>();
   const rel = (path: string) => relative(projectRoot, path).replaceAll("\\", "/");
 
   const visit = async (path: string, from: Declaration | null): Promise<void> => {
@@ -126,8 +140,101 @@ export async function collectSiteComponents(
       return;
     }
     pathByTag.set(tagName, path);
-    components.push({ doc, path, tagName });
+    const component = { doc, path, tagName };
+    components.push(component);
+    componentByPath.set(path, component);
     await visitDeclared(doc, path);
+    await visitCases(path, doc, tagName);
+  };
+
+  const reach = (owner: string, tag: string): void => {
+    const held = caseReach.get(owner) ?? [];
+    if (!held.includes(tag) && owner !== tag) {
+      held.push(tag);
+    }
+    caseReach.set(owner, held);
+  };
+
+  /** The tags of the components a document's `$elements` name, and theirs in turn. */
+  const declaredTags = (doc: { $elements?: unknown }, declarerPath: string, seen: Set<string>) => {
+    for (const ref of refEntries(doc)) {
+      const component = componentByPath.get(resolve(dirname(declarerPath), ref));
+      if (component && !seen.has(component.tagName)) {
+        seen.add(component.tagName);
+        declaredTags(component.doc, component.path, seen);
+      }
+    }
+    return seen;
+  };
+
+  const refuse = (declarerPath: string, key: string, ref: string, because: string): void => {
+    const message = `${rel(declarerPath)}: $switch case "${key}" names ${ref}, ${because}`;
+    if (!reported.has(message)) {
+      reported.add(message);
+      errors.push(message);
+    }
+  };
+
+  /**
+   * Visit the external `$switch` cases one declaring document names, each reference against that
+   * document's directory. An accepted case is read once, compiled under one generated tag, and
+   * followed through its own `$elements` and cases (spec.md §14.1).
+   */
+  const visitCases = async (
+    declarerPath: string,
+    doc: JxDocument,
+    owner: string | null,
+  ): Promise<void> => {
+    const found: [string, string][] = [];
+    forEachExternalCase(doc, (key, ref) => {
+      found.push([key, ref]);
+    });
+    for (const [key, ref] of found) {
+      if (/^[a-z][a-z0-9+.-]*:/iu.test(ref)) {
+        refuse(declarerPath, key, ref, "a URL, which a build cannot compile");
+        continue;
+      }
+      const path = resolve(dirname(declarerPath), ref);
+      const where = rel(path);
+      if (where.startsWith("..") || isAbsolute(where)) {
+        refuse(declarerPath, key, ref, `outside the project (${where})`);
+        continue;
+      }
+      if (!existsSync(path) || !statSync(path).isFile()) {
+        refuse(declarerPath, key, ref, `which is not a file (${where})`);
+        continue;
+      }
+      let tag = caseTagByPath.get(path);
+      if (tag === undefined) {
+        let caseDoc: JxDocument;
+        try {
+          // Each `#client` and `#server` names this document from here on (spec.md §23.2).
+          // oxlint-disable-next-line no-await-in-loop -- Compile order is declaration order.
+          caseDoc = qualifiedDocument(
+            await readPageDocument(path, formatRegistry),
+            path,
+            projectRoot,
+          );
+        } catch (error) {
+          refuse(declarerPath, key, ref, `which does not read (${where}): ${errorMessage(error)}`);
+          continue;
+        }
+        tag = caseTagName(projectRoot, path);
+        caseTagByPath.set(path, tag);
+        cases.push({ doc: caseDoc, path, tagName: tag });
+        // The case's own components, then its own cases.
+        // oxlint-disable-next-line no-await-in-loop
+        await visitDeclared(caseDoc, path);
+        for (const declared of declaredTags(caseDoc, path, new Set())) {
+          reach(tag, declared);
+        }
+        // oxlint-disable-next-line no-await-in-loop
+        await visitCases(path, caseDoc, tag);
+      }
+      if (owner !== null) {
+        reach(owner, tag);
+      }
+    }
   };
 
   /** Visit what one declaring document names, each `$ref` against that document's directory. */
@@ -166,14 +273,18 @@ export async function collectSiteComponents(
       const levels = layoutChain(pageDoc, projectConfig, projectRoot);
       // oxlint-disable-next-line no-await-in-loop
       await visitDeclared(pageDoc, pagePath);
+      // oxlint-disable-next-line no-await-in-loop
+      await visitCases(pagePath, pageDoc, null);
       for (const level of levels) {
         // oxlint-disable-next-line no-await-in-loop
         await visitDeclared(level.doc, level.path);
+        // oxlint-disable-next-line no-await-in-loop
+        await visitCases(level.path, level.doc, null);
       }
     } catch {
       // A page or layout that cannot be read is reported by its route's compile, with the route.
     }
   }
 
-  return { components, errors };
+  return { caseReach, cases, components, errors };
 }
