@@ -1044,7 +1044,7 @@ The snap cannot use the Chromium snap a user already has: a strictly confined sn
 
 ## 10. SaaS / Cloud Mode
 
-> **Status: Implemented.** The adapter shipped and is deployed (§10.1), and collaboration shipped as a CRDT (§10.3). The open part is §10.2's storage table, which sketches a database the git-backed backend was never built on.
+> **Status: Implemented.** The adapter shipped and is deployed (§10.1), it keeps a project in its git repository (§10.2), and collaboration shipped as a CRDT (§10.3).
 
 ### 10.1 Cloud Platform Adapter
 
@@ -1078,18 +1078,20 @@ Because a cloud project _is_ a repository, the adapter sets `createDestination: 
 
 ### 10.2 Storage Backend
 
-> **Status: Partial.** The mapping below is one possible one and not the one that shipped: the deployed backend is **git-backed**, a cloud project IS a repository, which is why `packages/studio/src/platforms/cloud.ts` sets `createDestination: "repo"` and carries the whole git family. What a backend MUST declare ships: `documentBaseUrl` and `assetSpace` in `cloud.ts`, `uploadFile` answering `UploadResult`, `assetCapabilities` read by `packages/studio/src/files/media-upload.ts`, and lossless `readFileBytes`.
+> **Status: Implemented.** `packages/studio/src/platforms/cloud.ts` (`packages/studio/tests/cloud-platform.test.ts`); the upload answer is read by `packages/studio/src/files/media-upload.ts` (`packages/studio/tests/media-upload.test.ts`). The gateway is deployed from outside this repository, so this section states what the adapter asks of it, not how it stores a session.
 
-The cloud backend stores projects in a database with an abstraction equivalent to the filesystem:
+The cloud backend is **git-backed**. A cloud project is a repository (§10.1), and a session is bound to one repository and one branch. It answers the protocol's routes (§5.1) under the session's base path, over a working tree of that branch:
 
-| Filesystem concept  | Cloud equivalent                       |
-| ------------------- | -------------------------------------- |
-| `project.json`      | Project record with config JSON column |
-| Directory listing   | Query files table by parent path       |
-| File read/write     | Row-level CRUD on files table          |
-| Component discovery | Query files table by naming convention |
+| Filesystem concept  | Cloud equivalent                                                                                                                                                                                                                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project.json`      | The file at the repository root on the session's branch. `project-info` answers it parsed, as `projectConfig`, and answers `null` for a repository that has none, which `probeRootProject` reports as not a site project.                                                                                                                               |
+| Directory listing   | `files` lists the session's working tree: the branch's tree with the session's uncommitted writes applied. A git tree holds no empty directory, so a directory exists while a file is under it, and `createDirectory` sends nothing.                                                                                                                    |
+| File read/write     | `file`, `file/bytes`, `file/upload`, `file/rename` and a `file` DELETE, all against the working tree. A write stays uncommitted until `git/commit`, which lands the commit on the repository's branch at once and fails when that branch has moved since the session read it. Every commit is already on the remote, so `git/push` is a sync check.     |
+| Component discovery | A walk of the working tree in the adapter: `files` for each directory, the coalesced read (`files/read`) for each document file it finds, `componentMetaFrom` for the answer. It skips `node_modules`, build output and dot-directories and stops at a depth and a file count, because every step is a request. The adapter does not call `components`. |
+| A file at a URL     | `raw/` under the session's base path, declared as `documentBaseUrl` together with `assetSpace: "repo"` (§3.1), because the editor's origin is shared and does not serve the site's URL space.                                                                                                                                                           |
+| A branch            | A session of its own: `gitCheckout` navigates to that branch's editor URL instead of switching the tree in place.                                                                                                                                                                                                                                       |
 
-The same PAL interface means Studio code doesn't change — only the adapter implementation.
+The same PAL interface means Studio code doesn't change — only the adapter implementation. Another backend may keep projects in anything it likes: the table is the deployed backend's mapping, and what binds every backend is the list below.
 
 #### What a storage backend MUST declare
 

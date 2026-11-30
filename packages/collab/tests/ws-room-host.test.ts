@@ -514,3 +514,107 @@ describe("flush answers", () => {
     });
   });
 });
+
+describe("shared-document version (collab.md §5)", () => {
+  /** Open `path` declaring `schemaVersion` (absent when `undefined`) and wait for the answer. */
+  async function openAt(
+    host: CollabHost,
+    schemaVersion: number | string | null,
+    path = "a.json",
+  ): Promise<{
+    conn: ReturnType<CollabHost["connect"]>;
+    messages: ControlMessage[];
+    frames: CollabFrame[];
+  }> {
+    const { frames, socket } = recordingSocket();
+    const conn = host.connect(socket, IDENTITY);
+    const version =
+      schemaVersion === null ? "" : `,"schemaVersion":${JSON.stringify(schemaVersion)}`;
+    // The wire carries whatever JSON a peer sends, so the message is parsed the way a decoder would.
+    const message: ControlMessage = JSON.parse(
+      `{"type":"open","path":${JSON.stringify(path)}${version}}`,
+    );
+    conn.handleMessage(encodeFrame({ message, type: "control" }));
+    await settle();
+    return { conn, frames, messages: controls(frames) };
+  }
+
+  const opened = (messages: ControlMessage[]) => messages.some((m) => m.type === "opened");
+  const mismatch = (messages: ControlMessage[]) =>
+    messages.find((m) => m.type === "error" && m.code === "schema-version-mismatch");
+
+  test("an open declaring another version than its room's is refused before opened", async () => {
+    const host = makeHost(() => Promise.resolve("x"));
+    await openAt(host, 2);
+    const b = await openAt(host, 3);
+    expect(opened(b.messages)).toBe(false);
+    expect(mismatch(b.messages)).toMatchObject({ path: "a.json", type: "error" });
+    expect(host.subscriberCount("a.json")).toBe(1);
+  });
+
+  test("an open that declares nothing counts as version 2", async () => {
+    const host = makeHost(() => Promise.resolve("x"));
+    await openAt(host, null);
+    const same = await openAt(host, 2);
+    const other = await openAt(host, 3);
+    expect(opened(same.messages)).toBe(true);
+    expect(mismatch(other.messages)).toBeDefined();
+  });
+
+  test("a value that is not a non-negative integer counts as undeclared", async () => {
+    const host = makeHost(() => Promise.resolve("x"));
+    await openAt(host, null);
+    const text = await openAt(host, "3");
+    const negative = await openAt(host, -1);
+    expect(opened(text.messages)).toBe(true);
+    expect(opened(negative.messages)).toBe(true);
+    expect(host.subscriberCount("a.json")).toBe(3);
+  });
+
+  test("a room nobody holds is re-created at the opener's version", async () => {
+    const host = makeHost(() => Promise.resolve("x"));
+    const a = await openAt(host, 2);
+    const first = a.messages.find((m) => m.type === "opened");
+    a.conn.handleMessage(encodeFrame({ path: "a.json", type: "doc-close" }));
+    const b = await openAt(host, 3);
+    const second = b.messages.find((m) => m.type === "opened");
+    expect(second?.type === "opened" && first?.type === "opened" && second.epoch).not.toBe(
+      first?.type === "opened" ? first.epoch : -1,
+    );
+    expect(second?.type).toBe("opened");
+    const again = await openAt(host, 2);
+    expect(mismatch(again.messages)).toBeDefined();
+  });
+
+  test("a room still seeding is held by its open", async () => {
+    let release: (value: string | null) => void = () => {};
+    const gate = new Promise<string | null>((resolve) => {
+      release = resolve;
+    });
+    const host = makeHost(() => gate);
+    const a = openAt(host, 2);
+    await settle();
+    const b = await openAt(host, 3);
+    expect(mismatch(b.messages)).toBeDefined();
+    release("x");
+    const first = await a;
+    await settle();
+    expect(opened(controls(first.frames))).toBe(true);
+  });
+
+  test("destroyRoomIfEmpty spares a room whose open is still seeding", async () => {
+    let release: (value: string | null) => void = () => {};
+    const gate = new Promise<string | null>((resolve) => {
+      release = resolve;
+    });
+    const host = makeHost(() => gate);
+    const a = openAt(host, 2);
+    await settle();
+    host.destroyRoomIfEmpty("a.json");
+    release("x");
+    const first = await a;
+    await settle();
+    expect(opened(controls(first.frames))).toBe(true);
+    expect(host.sourceOf("a.json")).toBe("x");
+  });
+});

@@ -968,3 +968,58 @@ describe("epoch continuity", () => {
     expect(yDocToJson(peer!.doc).tagName).toBe("edited-offline");
   });
 });
+
+describe("shared-document version (collab.md §5)", () => {
+  /** A raw host connection that opens `path` declaring `schemaVersion`, and what it was sent. */
+  async function rawOpen(fx: Fixture, schemaVersion: number, path = "pages/index.json") {
+    const received: unknown[] = [];
+    const conn = fx.host.connect(
+      { close: () => {}, send: (data) => received.push(data) },
+      { color: "#fff", login: "raw", permission: "write" },
+    );
+    conn.handleMessage(
+      encodeFrame({ message: { path, schemaVersion, type: "open" }, type: "control" }),
+    );
+    await settle();
+    return conn;
+  }
+
+  test("a client is refused from a room another version created", async () => {
+    const fx = fixture();
+    await rawOpen(fx, 3);
+    const error = await openError(fx.connect(), "pages/index.json");
+    expect(error?.code).toBe("schema-version-mismatch");
+    expect(error?.message).toContain("newer version of Studio");
+    expect(error?.message).toContain("version 3, this editor 2");
+  });
+
+  test("a refusal answering a re-open resets the live handle", async () => {
+    const fx = fixture();
+    const connection = createWsCollabConnection({
+      openTimeoutMs: 1000,
+      reconnectDelayMs: 1,
+      reconnectRandom: () => 1,
+      url: "ws://loopback",
+      webSocketImpl: socketImplFor(
+        fx.host,
+        { color: "#fff", login: "octocat", permission: "write" },
+        fx.sockets,
+      ),
+    });
+    cleanups.push(() => connection.destroy());
+    const handle = await connection.openDoc("pages/index.json");
+    await handle!.whenSynced;
+    let resets = 0;
+    handle!.onReset(() => {
+      resets += 1;
+    });
+    fx.sockets[0]!.dropFromServer();
+    // While the client is away its room is replaced by one a newer editor created.
+    fx.host.resetDoc("pages/index.json");
+    await rawOpen(fx, 3);
+    await settle(30);
+    expect(resets).toBe(1);
+    const error = await openError(connection, "pages/index.json");
+    expect(error?.code).toBe("schema-version-mismatch");
+  });
+});

@@ -2834,6 +2834,64 @@ describe("buildScope — structured function bodies", () => {
     await expect(statementsFnOf(state, "f")(1)).rejects.toThrow(CALL_DEPTH_EXCEEDED);
   });
 
+  test("a handler-form body returns its promise, and a call of it waits for it", async () => {
+    const scope = await buildScope(
+      {
+        state: {
+          done: false,
+          log: [],
+          slow: {
+            $prototype: "Function",
+            body: [
+              { operator: "call", target: { $ref: "#/state/wait" }, value: [] },
+              { operator: "=", target: { $ref: "#/state/done" }, value: true },
+            ],
+          },
+          caller: {
+            $prototype: "Function",
+            body: [
+              { operator: "call", target: { $ref: "#/state/slow" }, value: [] },
+              {
+                operator: "push",
+                target: { $ref: "#/state/log" },
+                value: { $ref: "#/state/done" },
+              },
+            ],
+          },
+        },
+      },
+      {},
+      BASE,
+    );
+    scope.wait = () =>
+      new Promise<void>((done) => {
+        setTimeout(done, 5);
+      });
+    /* SAFETY: a parameterless structured entry is a handler returning its body's promise. */
+    await (scopeCallable(scope, "caller") as (s: JxScope, e: null) => Promise<void>)(scope, null);
+    expect(scope.log).toEqual([true]);
+  });
+
+  test("called without a scope, a handler-form body runs against its own", async () => {
+    const scope = await buildScope(
+      {
+        state: {
+          n: 0,
+          bump: {
+            $prototype: "Function",
+            body: [{ operator: "+=", target: { $ref: "#/state/n" }, value: 1 }],
+          },
+        },
+      },
+      {},
+      BASE,
+    );
+    /* SAFETY: a parameterless structured entry is a handler that runs against its own scope when
+       called bare, and returns its body's promise. */
+    await (scopeCallable(scope, "bump") as () => Promise<void>)();
+    expect(scope.n).toBe(1);
+  });
+
   test("parameterless structured body becomes an event handler", async () => {
     const state = await buildScope(
       {
