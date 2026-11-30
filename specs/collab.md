@@ -2,9 +2,9 @@
 
 ## Real-Time Co-Editing for Jx Projects
 
-**Version:** 0.2.15-draft\
-**Status:** Partial\
-**Updated:** 2026-11-23\
+**Version:** 0.2.16\
+**Status:** Implemented\
+**Updated:** 2026-11-30\
 **License:** MIT
 
 ---
@@ -268,6 +268,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.2.16** (2026-11-30) — Every section is Implemented: the epoch invariant holds across reconnects, empty-room teardown and host restarts, and the spec graduates out of draft.
 - **0.2.15-draft** (2026-11-23) — §2 names the cloud session as a host that keys every room by its document (by its path while the host has not indexed it) and answers a refused save with doc-conflict.
 - **0.2.14-draft** (2026-11-23) — A room whose file changes under unsaved edits keeps them and reports doc-conflict; flush takes a baseHash and revert discards the room.
 - **0.2.13-draft** (2026-11-23) — A room is keyed by whatever its host's keyOf names while peers keep addressing it by path, and a refused save reaches every participant as the additive doc-conflict control message (§2).
@@ -289,4 +290,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx `@jxsuite/collab` Specification v0.2.15-draft_
+_Jx `@jxsuite/collab` Specification v0.2.16_
