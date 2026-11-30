@@ -433,7 +433,7 @@ export async function createDevServer(options: {
             await watchActiveProject(requested);
           }
           activeProjectRoot = requested;
-          // Another project ends every subscription and starts a new epoch (`project-state.md` §10.2).
+          // The project state of the one before keeps its streams; the collaboration rooms move (§10.2, §11.3).
           await projectEvents.activate(requested);
           return Response.json({
             canvasUrl: await canvasUrlFor(requested, url.hostname),

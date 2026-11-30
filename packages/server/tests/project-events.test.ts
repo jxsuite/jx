@@ -207,7 +207,7 @@ describe("the project stream (§3.2)", () => {
     expect(hosts[0]!.sinks.filter((entry) => entry.open)).toHaveLength(1);
   });
 
-  test("a stream naming another project than the one served is refused", async () => {
+  test("a stream naming a project activated before is served; one never activated is refused", async () => {
     const { hosts, svc } = service();
     await svc.activate(ROOT);
     const refused = await svc.handleEvents(events(), url("?root=/other"));
@@ -255,7 +255,9 @@ describe("the project stream (§3.2)", () => {
     const { svc } = service();
     const subscribe = () => statusOf(svc.handleEvents(events(), url()));
     expect(svc.root).toBeNull();
+    expect(svc.host).toBeNull();
     expect(await subscribe()).toBe(500);
+    await expect(svc.start("/never")).rejects.toThrow("No project is active.");
     await svc.activate(ROOT);
     await svc.close();
     await svc.close();
@@ -290,7 +292,7 @@ describe("the project stream (§3.2)", () => {
 // ─── Activation and followers ─────────────────────────────────────────────────
 
 describe("activation (§10.2)", () => {
-  test("activating the same project changes nothing; another ends every stream", async () => {
+  test("activating the same project changes nothing; another leaves a stream open on its host", async () => {
     const { hosts, svc } = service();
     const seen: string[] = [];
     const retired: string[] = [];
@@ -312,16 +314,22 @@ describe("activation (§10.2)", () => {
     await stream.next();
 
     await svc.activate("/other");
-    expect(hosts[0]!.closed).toBe(true);
+    // The stream carries on over the host of the project it names; the followers let go of it.
+    expect(hosts[0]!.closed).toBe(false);
     expect(retired).toEqual([ROOT]);
-    expect(await stream.next()).toBeNull();
+    hosts[0]!.emit([changed(2)]);
+    expect(await stream.next()).toMatchObject({ message: { events: [changed(2)] } });
+    expect(seen).toEqual([`${ROOT}:1`]);
     expect(svc.host).toBeNull();
-    // The next request starts a host over the new root.
+    // The next request starts a host over the new root, and the first one is still there.
     const next = await svc.start();
     expect(next.root).toBe("/other");
+    expect(hosts).toHaveLength(2);
+    await svc.close();
+    expect(hosts[0]!.closed).toBe(true);
   });
 
-  test("a start still in flight when another project is activated is closed", async () => {
+  test("a start still in flight when another project is activated completes and serves", async () => {
     let release!: (host: FakeHost) => void;
     const pending = fakeHost(ROOT);
     const svc = createProjectEventsService({
@@ -335,9 +343,74 @@ describe("activation (§10.2)", () => {
     const switching = svc.activate("/other");
     release(pending);
     await switching;
-    await expect(starting).rejects.toThrow("no longer active");
+    expect(await starting).toBe(pending);
+    expect(pending.closed).toBe(false);
+    // A start over the same project in flight is the one started.
+    expect(svc.start(ROOT)).toBe(starting);
+    await svc.close();
     expect(pending.closed).toBe(true);
-    expect(svc.host).toBeNull();
+  });
+
+  test("a start still in flight when the service closes is closed as it lands, and refused", async () => {
+    let release!: (host: FakeHost) => void;
+    const pending = fakeHost(ROOT);
+    const svc = createProjectEventsService({
+      createHost: () =>
+        new Promise<ProjectStateHost>((resolve) => {
+          release = resolve;
+        }),
+    });
+    await svc.activate(ROOT);
+    const starting = svc.start();
+    const closing = svc.close();
+    release(pending);
+    await closing;
+    await expect(starting).rejects.toThrow("stopping");
+    expect(pending.closed).toBe(true);
+  });
+
+  test("a project whose host never started leaves nothing for its followers to save", async () => {
+    const svc = createProjectEventsService({
+      createHost: () => Promise.reject(new Error("no watcher")),
+    });
+    const retired: string[] = [];
+    const retiring: string[] = [];
+    svc.follow({
+      events: () => {},
+      retired: (root) => {
+        retired.push(root);
+      },
+      retiring: (running) => {
+        retiring.push(running.root);
+        return Promise.resolve();
+      },
+    });
+    await svc.activate(ROOT);
+    await svc.activate("/other");
+    expect(retiring).toEqual([]);
+    expect(retired).toEqual([ROOT]);
+    await svc.close();
+  });
+
+  test("events of a project that is not active reach neither the followers nor the overlays", async () => {
+    const { hosts, svc } = service();
+    await svc.activate(ROOT);
+    await svc.activate("/other");
+    expect(await svc.start(ROOT)).toBe(hosts[0]!);
+    // Events from a project that is not active reach neither the followers nor the overlays.
+    const seen: string[] = [];
+    svc.follow({
+      events: (root, batch) => {
+        seen.push(`${root}:${batch.length}`);
+      },
+      resynced: (root) => {
+        seen.push(`resynced ${root}`);
+      },
+    });
+    hosts[0]!.emit([changed(1)]);
+    hosts[0]!.end();
+    expect(seen).toEqual([]);
+    await svc.close();
   });
 
   test("followers keep following across the host ending a subscription, and can stop", async () => {
@@ -383,7 +456,7 @@ describe("activation (§10.2)", () => {
     await svc.close();
   });
 
-  test("a retiring follower saves through the host before it closes; a failure is reported", async () => {
+  test("a retiring follower saves through the host it leaves; a failure is reported", async () => {
     const { hosts, svc } = service();
     const order: string[] = [];
     svc.follow({
@@ -404,8 +477,11 @@ describe("activation (§10.2)", () => {
       console.error = original;
     }
     expect(order).toEqual([`retiring ${ROOT} closed=false`]);
-    expect(hosts[0]!.closed).toBe(true);
+    // The host keeps serving its streams; it closes with the service.
+    expect(hosts[0]!.closed).toBe(false);
     expect(errors[0]).toContain("disk full");
+    await svc.close();
+    expect(hosts[0]!.closed).toBe(true);
   });
 });
 
@@ -491,6 +567,21 @@ describe("the live preview overlay (§11.3)", () => {
     expect(log).toEqual([`${ROOT} pages/a.json=mine`]);
     await until(() => log.length === 2);
     expect(log[1]).toBe(`${ROOT} pages/a.json=`);
+    await svc.close();
+  });
+
+  test("a stream of a project that is not active leaves the active project's overlays alone", async () => {
+    const { log, svc } = overlaid(20);
+    await svc.activate(ROOT);
+    await svc.activate("/other");
+    const stream = sseReader(
+      await svc.handleEvents(events(), url(`?root=${ROOT}&${PROJECT_CLIENT_PARAM}=tab-1`)),
+    );
+    await stream.next();
+    svc.setOverlay({ clientId: "tab-1", contents: "mine", path: "pages/a.json" });
+    await stream.cancel();
+    await Bun.sleep(40);
+    expect(log).toEqual(["/other pages/a.json=mine"]);
     await svc.close();
   });
 
@@ -631,6 +722,24 @@ describe("conditional writes and deletes (§5)", () => {
     expect(hosts).toEqual([]);
   });
 
+  test("a write goes to the innermost activated project that contains its path", async () => {
+    const site = `${ROOT}/packages/site`;
+    const { hosts, svc } = service();
+    await svc.activate(ROOT);
+    await svc.activate(site);
+    const headers = {
+      ...writePreconditionHeaders(null),
+      ...writeIdentityHeaders({ writeId: "w" }),
+    };
+    const inner = await svc.handleWrite(put(headers), `${site}/pages/a.json`);
+    const outer = await svc.handleWrite(put(headers), `${ROOT}/pages/b.json`);
+    expect([inner.status, outer.status]).toEqual([200, 200]);
+    const writesOf = (root: string) => hosts.find((host) => host.root === root)!.writes;
+    expect(writesOf(site).map((write) => write.path)).toEqual(["pages/a.json"]);
+    expect(writesOf(ROOT).map((write) => write.path)).toEqual(["pages/b.json"]);
+    await svc.close();
+  });
+
   test("a directory delete carries its files in the body", async () => {
     const { hosts, svc } = service();
     await svc.activate(ROOT);
@@ -724,7 +833,7 @@ describe("a rename as one operation (§9)", () => {
     expect(await statusOfRename(good)).toBe(500);
   });
 
-  test("a rename naming another project than the one served is refused, untouched", async () => {
+  test("a rename naming a project never activated is refused, untouched", async () => {
     const { hosts, svc } = service();
     await svc.activate(ROOT);
     await svc.start();
@@ -738,11 +847,46 @@ describe("a rename as one operation (§9)", () => {
     expect(res.status).toBe(409);
     expect(seen).toEqual([]);
   });
+
+  test("a rename naming a project activated before reaches its host and tells its project", async () => {
+    const { hosts, svc } = service();
+    await svc.activate(ROOT);
+    await svc.activate("/other");
+    await svc.start(ROOT);
+    const seen: RenameOperation[] = [];
+    hosts[0]!.rename = (operation) => {
+      seen.push(operation);
+      return Promise.resolve(applied);
+    };
+    const moved: string[] = [];
+    const named = new URL(`http://x/__studio/project/rename?${PROJECT_ROOT_PARAM}=${ROOT}`);
+    const res = await svc.handleRename(
+      post(JSON.stringify(op)),
+      named,
+      undefined,
+      (path, project) => moved.push(`${project}:${path}`),
+    );
+    expect(res.status).toBe(200);
+    expect(seen).toEqual([op]);
+    expect(moved).toEqual([`${ROOT}:media/a.png`]);
+    await svc.close();
+  });
 });
 
 // ─── The usage query (§12) ────────────────────────────────────────────────────
 
 describe("the usage query reads the graph (§12)", () => {
+  test("a project's graph answers from its own host while another project is active", async () => {
+    const { hosts, svc } = service({ settleLimitMs: 5 });
+    await svc.activate(ROOT);
+    await svc.start();
+    await svc.activate("/other");
+    expect(await svc.references(ROOT)).toEqual({ documents: [], extensions: [], mounts: [] });
+    expect(await svc.references("/other")).toBeNull();
+    expect(hosts).toHaveLength(1);
+    await svc.close();
+  });
+
   test("only the running host of the project asked about, once it is indexed and settled", async () => {
     const { hosts, svc } = service({ settleLimitMs: 5 });
     await svc.activate(ROOT);
@@ -864,7 +1008,7 @@ describe("the dev server's stream", () => {
     }
   }, 30_000);
 
-  test("activating another project ends the stream; the next one is a new epoch", async () => {
+  test("activating another project leaves each project's stream on its own host", async () => {
     const root = project("first");
     const other = project("second");
     const server = await createDevServer({ allowedRoots: [other], port: 0, root, watch: false });
@@ -875,28 +1019,48 @@ describe("the dev server's stream", () => {
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
+    const naming = `?root=${encodeURIComponent(root)}`;
     try {
-      const naming = `${base}${PROJECT_EVENTS_PATH}?root=${encodeURIComponent(root)}`;
-      const stream = sseReader(await fetch(naming));
-      const answer = await stream.next();
-      expect(await statusOf(activate(other))).toBe(200);
-      // A tab still naming the first project is refused rather than served the second's state.
-      expect(await statusOf(fetch(naming))).toBe(409);
-      while ((await stream.next()) !== null) {
-        // Events the first host sent before it ended.
-      }
-      const next = sseReader(await fetch(`${base}${PROJECT_EVENTS_PATH}`));
-      const fresh = await next.next();
-      if (answer?.message.kind !== "subscribe" || fresh?.message.kind !== "subscribe") {
+      const first = sseReader(await fetch(`${base}${PROJECT_EVENTS_PATH}${naming}`));
+      const answer = await first.next();
+      if (answer?.message.kind !== "subscribe") {
         throw new Error("no answer");
       }
-      expect(fresh.message.response.epoch).not.toBe(answer.message.response.epoch);
+      const { epoch } = answer.message.response;
+      expect(await statusOf(activate(other))).toBe(200);
+      // The first project's stream is not ended: a write to it reaches that stream.
+      const hash = await contentHash('{ "tagName": "main" }\n');
+      const written = await fetch(`${base}/__studio/file?path=pages/index.json`, {
+        body: '{ "tagName": "main", "id": 1 }\n',
+        headers: {
+          ...writePreconditionHeaders(hash),
+          ...writeIdentityHeaders({ writeId: "w1" }),
+        },
+        method: "PUT",
+      });
+      expect(written.status).toBe(200);
+      // SAFETY: a 200 from the conditional write route is the JSON `handleWrite` builds, with a `rev`.
+      const { rev } = (await written.json()) as { rev: number };
+      const seen = await untilRev(first, epoch, rev);
+      expect(seen.at(-1)!.rev).toBeGreaterThanOrEqual(rev);
+      // A tab that names no project gets the active one's host, in a new epoch.
+      const second = sseReader(await fetch(`${base}${PROJECT_EVENTS_PATH}`));
+      const fresh = await second.next();
+      if (fresh?.message.kind !== "subscribe") {
+        throw new Error("no answer");
+      }
+      expect(fresh.message.response.epoch).not.toBe(epoch);
+      await second.cancel();
+      // A tab still naming the first project is served by that project's host, in its epoch.
+      const named = sseReader(await fetch(`${base}${PROJECT_EVENTS_PATH}${naming}`));
+      const same = await named.next();
+      expect(same?.message.kind === "subscribe" && same.message.response.epoch).toBe(epoch);
+      await named.cancel();
+      // A project never activated is refused.
+      const unknown = `${base}${PROJECT_EVENTS_PATH}?root=nowhere`;
+      expect(await statusOf(fetch(unknown))).toBe(409);
+      await first.cancel();
       expect(await statusOf(activate(null))).toBe(200);
-      expect(
-        await next.next().then(async function drain(message): Promise<null> {
-          return message === null ? null : drain(await next.next());
-        }),
-      ).toBeNull();
     } finally {
       await server.stop(true);
     }

@@ -661,15 +661,12 @@ describe("a room keyed by document (§11.3)", () => {
     await edit(a, "# A\n\nunsaved\n");
     // The activation's own save fails, so the room is still unsaved when the racing one arrives.
     refuseNext = new Error("disk full");
-    let release!: () => void;
-    hosts[0]!.close = () =>
-      new Promise<void>((resolve) => {
-        release = resolve;
-      });
     const switching = events.activate(dir);
-    expect(await rejectionOf(a.flush())).toContain("no longer open");
-    release();
+    // Refused either as a room of a project no longer open, or as one the activation has reset.
+    expect(await rejectionOf(a.flush())).toMatch(/no longer open|was reset/);
     await switching;
+    // The project left keeps its host for its streams; only its rooms close.
+    expect(hosts[0]!.closed).toBe(false);
     expect(hosts[0]!.writes).toHaveLength(1);
     expect(hosts.slice(1).flatMap((made) => made.writes)).toEqual([]);
     expect(readFileSync(join(project, "pages/a.md"), "utf8")).toBe(ORIGINAL);

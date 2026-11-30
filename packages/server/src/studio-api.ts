@@ -1402,10 +1402,8 @@ export async function handleStudioApi(
       req,
       url,
       (named) => resolve(root, named),
-      (moved) => {
-        if (events.root !== null) {
-          opts.onFileMoved?.(resolve(events.root, moved));
-        }
+      (moved, project) => {
+        opts.onFileMoved?.(resolve(project, moved));
       },
     );
   }
