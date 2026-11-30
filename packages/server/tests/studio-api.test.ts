@@ -1930,6 +1930,9 @@ describe("format endpoints", () => {
     });
     const res = await callApi(req, url, FMT_DIR);
     expect(res.status).toBe(404);
+    const text = await res.text();
+    expect(text).toContain(String.raw`Format \"Toml\" is not a registered format class`);
+    expect(text).toContain(String.raw`project.json \"extensions\"`);
   });
 
   test("plugin-schema surfaces format, $studio, and capabilities", async () => {

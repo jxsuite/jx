@@ -130,7 +130,7 @@ Coverage: no new source file, so the manifest check is unaffected. `schema-form.
 
 `specs/studio.md` §5.6 (line 475, no marker): "prints the reason under the field (`role="alert"`)" becomes "prints the reason under the field, in a polite line that is there before the refusal (`studio-ui-guidelines.md` §13.2)". **Fragment:** `bun run spec:change studio.md minor -m "§5.6 a refused rename prints its reason in a polite line that exists before the refusal."`
 
-`specs/ui.md` §5.3, the `jx-field` row (line 251): "`invalid` recolouring the help line as a STATE rather than a second class" becomes "`invalid` recolouring the label and the help line as a STATE rather than a second class, and taking the label from `warning` when a row carries both". **Fragment:** `bun run spec:change ui.md minor -m "§5.3 jx-field's invalid takes the label from warning when a row carries both."` `plan:ui/element-contract-text` edits the same row (it names the `help` slot); the two clauses are independent, and whichever plan lands second keeps the other's.
+`specs/ui.md` §5.3, the `jx-field` row (line 251): "`invalid` recolouring the help line as a STATE rather than a second class" becomes "`invalid` recolouring the label and the help line as a STATE rather than a second class, and taking the label from `warning` when a row carries both". **Fragment:** `bun run spec:change ui.md minor -m "§5.3 jx-field's invalid takes the label from warning when a row carries both."` The `help` slot clause (ui.md §3.2's slot table, landed) is already in that row; the two clauses are independent, and this plan keeps it.
 
 Docs (no page's `spec:` cites `studio-ui-guidelines.md#13.2`; these are the pages that describe the behaviour or list a changed file):
 

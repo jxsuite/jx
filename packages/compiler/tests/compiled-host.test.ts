@@ -48,7 +48,7 @@ describe("compileElement — root-level handlers on the host (spec.md §16.1)", 
     expect(inConstructor("const s = this.state;")).toBe(true);
     expect(inConstructor('this.addEventListener("click", (e) => s.pick(s, e));')).toBe(true);
     expect(inConstructor('this.addEventListener("keydown", (e) => { s.n++')).toBe(true);
-    expect(inConstructor('this.addEventListener("jx-ready", (e) => {')).toBe(true);
+    expect(inConstructor('this.addEventListener("jx-ready", async (e) => {')).toBe(true);
     expect(inConstructor('this.addEventListener("toggle", (e) => {')).toBe(true);
   });
 
@@ -115,7 +115,7 @@ describe("compileElement — root-level handlers on the host (spec.md §16.1)", 
           body: [{ operator: "+=", target: { $ref: "#/state/n" }, value: 1 }],
         }),
       ),
-    ).toContain('@click="${(e) => { s.$map = $map; ');
+    ).toContain('@click="${async (e) => { s.$map = $map; ');
     // A value that is no handler binds nothing.
     expect(await moduleOf(list("text"))).not.toContain("@click");
   });

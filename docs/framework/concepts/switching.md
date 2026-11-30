@@ -6,6 +6,7 @@ spec:
 code:
   - packages/runtime/src/runtime.ts
   - packages/compiler/src/targets/compile-client.ts
+  - packages/compiler/src/switch-cases.ts
 ---
 
 # Dynamic switching
@@ -32,7 +33,9 @@ A `$switch` node swaps what renders in one spot based on a state value: the node
 
 ## External cases
 
-A case value that is a `$ref` to a `.json` file loads that [document](/docs/framework/concepts/documents) on demand, so a case is fetched only when its key first becomes active, so unvisited views cost nothing up front. Each external case is an independent component with its own `state` scope.
+A case value that is a `$ref` to a `.json` file loads that [document](/docs/framework/concepts/documents) on demand, so a case is fetched only when its key first becomes active and unvisited views cost nothing up front. Each external case is an independent component with its own `state` scope.
+
+In a built site each external case is compiled into a small module of its own, loaded the first time its key is active. The case renders inside a wrapper element that takes no space in the layout (`display: contents`), so a selector such as `main > section` written across the switch does not match in the built page. The file must live inside the project: `jx build` fails on a case it cannot find, naming the document, the key and the path. A case file under `pages/` is also built as a page of its own unless its name, or a directory above it, starts with `_`.
 
 ## Inline cases
 
@@ -74,7 +77,7 @@ The selector is ordinary state, so anything that writes state switches the view:
 
 ## How it works
 
-The runtime renders the `$switch` node as a container element (its `tagName`, or `div` when none is given) and watches the bound reference inside a reactive effect. On every change it clears the container and renders the matching case: inline cases render immediately with the current scope; external cases are fetched, their scope is built, and the result is appended, with stale responses discarded if the key changed again mid-load. A key with no matching case renders nothing.
+The runtime renders the `$switch` node as a container element (its `tagName`, or `div` when none is given) and watches the bound reference inside a reactive effect. On every change it clears the container and renders the matching case: inline cases render immediately with the current scope; external cases are fetched, their scope is built, and the result is appended, with stale responses discarded if the key changed again mid-load. A key with no matching case renders nothing. A built page does the same with compiled modules: the case's module is imported the first time its key is active.
 
 On a built site, a `$switch` inside a component is prerendered with the case its value starts on, so that content is in the page's HTML. A component that contains a `$switch` always ships its module, because the module is what changes the case later.
 
