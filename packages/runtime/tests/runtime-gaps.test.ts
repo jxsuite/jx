@@ -652,6 +652,23 @@ describe("Request prototype gaps", () => {
     expect(urls.at(-1)).toBe("/o?cat=b");
   });
 
+  test("a literal query string in urlParams is appended as written", async () => {
+    const urls: string[] = [];
+    stubFetch((url) => {
+      urls.push(url);
+      return jsonResponse({});
+    });
+    // The schema accepts only a map or a $ref for urlParams.
+    // A hand-edited document can still write the query string literally, and it is read as one.
+    await buildScope(
+      JSON.parse(
+        '{"state":{"result":{"$prototype":"Request","url":"/s","urlParams":"q=1&tag=a"}}}',
+      ),
+    );
+    await wait(5);
+    expect(urls).toEqual(["/s?q=1&tag=a"]);
+  });
+
   test("a reference url resolves and re-fetches when its entry changes", async () => {
     const urls: string[] = [];
     stubFetch((url) => {
