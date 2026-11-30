@@ -442,6 +442,58 @@ describe("compiled element — parameterised structured body", () => {
   });
 });
 
+describe("compiled element — a suspending structured body", () => {
+  test("holds later statements until a thenable call settles, and keeps the dispatch target", async () => {
+    writeFileSync(
+      resolve(TMP, "later.js"),
+      "export function later() { return new Promise((r) => setTimeout(r, 15)); }\n",
+      "utf8",
+    );
+    const { files } = await compileElement({
+      children: [
+        {
+          id: "go",
+          onclick: {
+            $prototype: "Function",
+            body: [
+              { preventDefault: true },
+              { operator: "call", target: { $ref: "#/state/later" }, value: [] },
+              { operator: "=", target: { $ref: "#/state/status" }, value: "done" },
+              { dispatchEvent: "loaded", bubbles: true },
+            ],
+          },
+          tagName: "button",
+        },
+        { id: "status", tagName: "p", textContent: "${state.status}" },
+      ],
+      state: {
+        later: { $prototype: "Function", $src: "./later.js" },
+        status: "idle",
+      },
+      tagName: "ls-suspend",
+    });
+    writeFileSync(resolve(TMP, "suspend.js"), files[0]!.content, "utf8");
+    await import(resolve(TMP, "suspend.js"));
+    win.document.body.innerHTML = "<ls-suspend></ls-suspend>";
+    await new Promise((r) => {
+      setTimeout(r, 20);
+    });
+    const el = rendered(win.document.querySelector("ls-suspend"), "ls-suspend");
+    const loaded: string[] = [];
+    el.addEventListener("loaded", () => loaded.push("loaded"));
+    const button = rendered(el.querySelector("button"), "button");
+    const click = new win.MouseEvent("click", { bubbles: true, cancelable: true });
+    button.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    expect(el.querySelector("#status")?.textContent).toBe("idle");
+    await new Promise((r) => {
+      setTimeout(r, 60);
+    });
+    expect(el.querySelector("#status")?.textContent).toBe("done");
+    expect(loaded).toEqual(["loaded"]);
+  });
+});
+
 describe("compiled element — the property bridge", () => {
   const CHILD: JxDocument = {
     children: [

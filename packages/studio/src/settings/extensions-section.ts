@@ -61,7 +61,7 @@ const GROUPS: { origin: ExtensionOrigin; label: string; blurb: string }[] = [
   },
   {
     blurb:
-      "Named in the project file, but this backend does not describe them. You can still turn them off.",
+      "Named in project.json but not offered here, such as an extension in this project's own folders. You can still turn them off.",
     label: "Named in the project file",
     origin: "configured",
   },
@@ -106,7 +106,7 @@ function noteFor(row: ExtensionRow): RowNote {
       noteTone: "warn",
     };
   }
-  if (!row.installed) {
+  if (!row.enabled && !row.installed) {
     return { note: "Not installed. Turning this on installs it first.", noteTone: "note" };
   }
   return { note: "", noteTone: "none" };
