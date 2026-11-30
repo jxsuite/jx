@@ -25,6 +25,7 @@ import {
   ATTR_HELPER,
   refuseBodyWithSrc,
   attrHelperSource,
+  caseLoaderSource,
   formulaGuardSource,
   hasCallableEntries,
   cookieHelperSource,
@@ -162,6 +163,47 @@ interface HandlerDef {
   async?: boolean;
 }
 
+/** What {@link compileClient} reads. */
+export interface CompileClientOptions {
+  title?: string;
+  reactivitySrc?: string;
+  litHtmlSrc?: string;
+  /** The build's whole import map, written in place of the two sources above (compiler.md §12). */
+  runtimeImports?: Record<string, string> | undefined;
+  modulePath?: string;
+  projectStyle?: JxStyle | null;
+  prePaintScheme?: boolean;
+  rewriteSrc?: (specifier: string) => string;
+  /**
+   * The route prefix a `timing: "server"` entry posts to, deployment base included
+   * (`serverRoutePrefix`). The call is written into the module, and no later pass rewrites a
+   * module, so the base has to be known when it is compiled.
+   */
+  serverBaseUrl?: string;
+  /**
+   * The URL a `timing: "client"` external class's module is served at (compiler.md §3, §12). Only a
+   * site build has one; without it such an entry is a compile error.
+   */
+  resolveClass?: (def: JxPrototypeDef) => string;
+  /**
+   * Generated case tag to the module specifier (relative to this page module) that defines it. A
+   * `$switch` case lowered to one of these tags loads its module the first time its key is active
+   * (spec.md §14.1). Only a site build has any.
+   */
+  caseModules?: ReadonlyMap<string, string>;
+}
+
+/**
+ * The external-case state of the compilation in progress. The emitters are synchronous and reach a
+ * `$switch` through helpers that take no options, so it is held here, set on entry and restored in
+ * `finally`.
+ */
+let caseState: {
+  modules: ReadonlyMap<string, string>;
+  needsLoader: boolean;
+  warned: Set<string>;
+} | null = null;
+
 /**
  * Compile a Jx document to pre-rendered HTML + reactive JS module.
  *
@@ -176,31 +218,17 @@ interface HandlerDef {
  * }} opts
  * @returns {{ html: string; files: { path: string; content: string }[] }}
  */
-export function compileClient(
-  raw: JxDocument,
-  opts: {
-    title?: string;
-    reactivitySrc?: string;
-    litHtmlSrc?: string;
-    /** The build's whole import map, written in place of the two sources above (compiler.md §12). */
-    runtimeImports?: Record<string, string> | undefined;
-    modulePath?: string;
-    projectStyle?: JxStyle | null;
-    prePaintScheme?: boolean;
-    rewriteSrc?: (specifier: string) => string;
-    /**
-     * The route prefix a `timing: "server"` entry posts to, deployment base included
-     * (`serverRoutePrefix`). The call is written into the module, and no later pass rewrites a
-     * module, so the base has to be known when it is compiled.
-     */
-    serverBaseUrl?: string;
-    /**
-     * The URL a `timing: "client"` external class's module is served at (compiler.md §3, §12). Only
-     * a site build has one; without it such an entry is a compile error.
-     */
-    resolveClass?: (def: JxPrototypeDef) => string;
-  },
-) {
+export function compileClient(raw: JxDocument, opts: CompileClientOptions = {}) {
+  const previous = caseState;
+  caseState = { modules: opts.caseModules ?? new Map(), needsLoader: false, warned: new Set() };
+  try {
+    return compileClientDocument(raw, opts);
+  } finally {
+    caseState = previous;
+  }
+}
+
+function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
   const {
     title = "Jx App",
     reactivitySrc = DEFAULT_REACTIVITY_SRC,
@@ -829,14 +857,45 @@ function emitSwitchLookup(
   discriminant: string,
   preformatted: boolean,
 ): string {
+  const templates: string[] = [];
+  const modules: string[] = [];
   // Parsed JSON, so a case slot can hold `null` or a bare value the declared type leaves out.
-  const caseEntries = Object.entries<JxMutableNode | JsonPrimitive>(node.cases ?? {})
-    // An external `$ref` case cannot be fetched at compile time, exactly as in the static target.
-    .filter(([, caseDef]) => caseDef && !isRefObject(caseDef))
-    .map(
-      ([key, caseDef]) => `${JSON.stringify(key)}: html\`${emitChildLit(caseDef, preformatted)}\``,
+  for (const [key, caseDef] of Object.entries<JxMutableNode | JsonPrimitive>(node.cases ?? {})) {
+    if (!caseDef) {
+      continue;
+    }
+    if (isRefObject(caseDef)) {
+      // Only a site build compiles an external case, by lowering it to a registered tag first.
+      warnExternalCase(key, caseDef.$ref);
+      continue;
+    }
+    templates.push(`${JSON.stringify(key)}: html\`${emitChildLit(caseDef, preformatted)}\``);
+    const specifier =
+      isNonNullObject(caseDef) && isString(caseDef.tagName)
+        ? caseState?.modules.get(caseDef.tagName)
+        : undefined;
+    if (specifier !== undefined) {
+      modules.push(`${JSON.stringify(key)}: ${JSON.stringify(specifier)}`);
+    }
+  }
+  const lookup = `({${templates.join(", ")}})`;
+  if (modules.length > 0 && caseState) {
+    caseState.needsLoader = true;
+    return `_jxSwitch(${lookup}, {${modules.join(", ")}}, String(${discriminant})) ?? html\`\``;
+  }
+  return `${lookup}[String(${discriminant})] ?? html\`\``;
+}
+
+/** Warn, once per compilation, that an external case reached a target outside a site build. */
+function warnExternalCase(key: string, ref: string): void {
+  const id = `${key}\u0000${ref}`;
+  if (caseState && !caseState.warned.has(id)) {
+    caseState.warned.add(id);
+    console.warn(
+      `Jx $switch: case "${key}" (${ref}) is an external document, which only a site build ` +
+        `compiles; it renders an empty container.`,
     );
-  return `({${caseEntries.join(", ")}})[String(${discriminant})] ?? html\`\``;
+  }
 }
 
 // ─── Lit-html map template generation ─────────────────────────────────────────
@@ -1262,6 +1321,9 @@ function emitClientModule(
   /* The boolean-attribute rule, inlined because this module loads with `@vue/reactivity` and
      nothing else — see `attrHelperSource`. The hydration script below is its only caller. */
   lines.push(...src.imports, ...clientClasses.imports, ...src.loaders, "", attrHelperSource());
+  if (caseState?.needsLoader) {
+    lines.push(caseLoaderSource());
+  }
   if (counter.needsFormulaGuard) {
     lines.push(formulaGuardSource());
   }

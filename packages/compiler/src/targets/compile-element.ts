@@ -7,6 +7,7 @@
 
 import { joinChildren, padChildren } from "../child-separator.ts";
 import { erasedDocument } from "../erased.ts";
+import { wrapCaseDocument } from "../switch-cases.ts";
 import { qualifyScripts } from "@jxsuite/schema/document-scripts";
 import {
   LIFECYCLE_KEYS,
@@ -21,6 +22,7 @@ import {
   DEFAULT_REACTIVITY_SRC,
   assertNoCallCycles,
   attrHelperSource,
+  caseLoaderSource,
   formulaGuardSource,
   hasCallableEntries,
   booleanAttrValue,
@@ -212,6 +214,23 @@ export interface CompileElementOptions {
    * Read for every `$elements` dependency too, and never for a light-DOM component.
    */
   stylesheetHref?: (tagName: string) => string | null;
+  /**
+   * Compile the root document as the host of this external `$switch` case (spec.md §14.1): the
+   * document is wrapped by `wrapCaseDocument` under this tag, and its `onMount` is called with the
+   * scope alone, as the interpreter calls a case's.
+   */
+  caseTag?: string;
+  /**
+   * Applied to every document read from disk, the root and each `$elements` dependency, before
+   * anything is compiled from it. A site build lowers each document's external `$switch` cases here
+   * (`lowerExternalCases`). Must not mutate its input.
+   */
+  transformDocument?: (doc: JxDocument, filePath: string) => JxDocument;
+  /**
+   * Generated case tag to the module specifier (relative to the emitted module) that defines it. A
+   * `$switch` case lowered to one of these tags loads its module the first time its key is active.
+   */
+  caseModules?: ReadonlyMap<string, string>;
 }
 
 /**
@@ -238,12 +257,16 @@ export async function compileElement(
   /** @type {{ path: string; content: string; tagName: string }[]} */
   const files: { path: string; content: string; tagName: string }[] = [];
   const visited = new Set<string>();
+  // The root call is the first one, and the only one `caseTag` applies to.
+  let rootPending = true;
 
   /**
    * @param {string | JxDocument} srcPath
    * @param {string | null} parentDir
    */
   async function processElement(srcPath: string | JxDocument, parentDir: string | null) {
+    const isRoot = rootPending;
+    rootPending = false;
     let doc: JxDocument;
     let filePath: string | null;
     if (isString(srcPath)) {
@@ -272,6 +295,9 @@ export async function compileElement(
         const { relative } = await import("node:path");
         doc = qualifyScripts(doc, relative(opts.projectRoot, filePath));
       }
+      if (opts.transformDocument) {
+        doc = opts.transformDocument(doc, filePath);
+      }
     } else {
       doc = erasedDocument(srcPath, srcPath.tagName ?? "a component");
       filePath = null;
@@ -281,6 +307,11 @@ export async function compileElement(
       if (doc.tagName) {
         visited.add(doc.tagName);
       }
+    }
+
+    const caseHost = isRoot && opts.caseTag !== undefined;
+    if (caseHost) {
+      doc = wrapCaseDocument(doc, opts.caseTag!);
     }
 
     await opts.prepareDocument?.(doc, filePath);
@@ -335,6 +366,8 @@ export async function compileElement(
         ? (def: JxPrototypeDef) => resolveClass(def, currentDir, classImports)
         : undefined,
       opts.stylesheetHref?.(tagName) ?? null,
+      opts.caseModules,
+      caseHost,
     );
     const outputPath = filePath ? filePath.replace(/\.(?:json|jxn)$/i, ".js") : `${tagName}.js`;
     files.push({ content: jsContent, path: outputPath, tagName });
@@ -459,7 +492,56 @@ export function emitElementModule(
   inherited: readonly string[] = [],
   resolveClass?: (def: JxPrototypeDef) => string,
   stylesheetHref: string | null = null,
-) {
+  caseModules?: ReadonlyMap<string, string>,
+  caseHost = false,
+): string {
+  const previous = caseState;
+  caseState = { modules: caseModules ?? new Map(), needsLoader: false, warned: new Set() };
+  try {
+    const text = emitElementModuleText(
+      doc,
+      className,
+      elementImports,
+      rewriteSrc,
+      shadow,
+      serverBaseUrl,
+      inherited,
+      resolveClass,
+      stylesheetHref,
+      caseHost,
+    );
+    return text.replace(CASE_LOADER_MARKER, caseState.needsLoader ? `\n${caseLoaderSource()}` : "");
+  } finally {
+    caseState = previous;
+  }
+}
+
+/** Where a module that holds a lowered `$switch` case gets `_jxSwitch`, before any class uses it. */
+const CASE_LOADER_MARKER = "\n// @jx-case-loader";
+
+/**
+ * The external-case state of the module being emitted. `emitNodeInner` is reached through helpers
+ * that take no options and the emitter is synchronous, so it is held here, set on entry to
+ * {@link emitElementModule} and restored in `finally`.
+ */
+let caseState: {
+  modules: ReadonlyMap<string, string>;
+  needsLoader: boolean;
+  warned: Set<string>;
+} | null = null;
+
+function emitElementModuleText(
+  doc: JxDocument,
+  className: string,
+  elementImports: string[],
+  rewriteSrc: ((specifier: string) => string) | undefined,
+  shadow: ShadowMode | null,
+  serverBaseUrl: string,
+  inherited: readonly string[],
+  resolveClass: ((def: JxPrototypeDef) => string) | undefined,
+  stylesheetHref: string | null,
+  caseHost: boolean,
+): string {
   const lines: string[] = ["// Generated by @jxsuite/compiler — do not edit manually"];
 
   if (doc.$id) {
@@ -520,6 +602,7 @@ export function emitElementModule(
     `import { render, html, nothing } from 'lit-html';`,
     ...(lists.keyed ? KEYED_LIST_IMPORTS : []),
     attrHelperSource(),
+    CASE_LOADER_MARKER.slice(1),
   );
   if (hasCallableEntries(defs)) {
     lines.push(formulaGuardSource());
@@ -1173,7 +1256,11 @@ export function emitElementModule(
        to an instance once. A parent's slot distribution moves a slotted element straight after it
        rendered, and a hook that ran per connection handed every slotted component its host twice. */
     "    if (_first && typeof this.state.onMount === 'function') {",
-    "      queueMicrotask(() => this.state.onMount.call(this, this.state, this));",
+    /* A case host is not the case document's element, so its hook is called as the interpreter
+       calls a case's: with the scope alone, and the scope as its receiver. */
+    caseHost
+      ? "      queueMicrotask(() => this.state.onMount(this.state));"
+      : "      queueMicrotask(() => this.state.onMount.call(this, this.state, this));",
     "    }",
     "  }",
     "",
@@ -1557,6 +1644,18 @@ ${no}
  * @param {HoistScope | null} scope
  * @returns {string}
  */
+/** Warn, once per module, that an external case reached a target outside a site build. */
+function warnExternalCase(key: string, ref: string): void {
+  const id = `${key}\u0000${ref}`;
+  if (caseState && !caseState.warned.has(id)) {
+    caseState.warned.add(id);
+    console.warn(
+      `Jx $switch: case "${key}" (${ref}) is an external document, which only a site build ` +
+        `compiles; it renders an empty container.`,
+    );
+  }
+}
+
 function emitNodeInner(
   def: JxMutableNode,
   indent: string,
@@ -1570,12 +1669,25 @@ function emitNodeInner(
     const switchRef = isRef(def.$switch) ? def.$switch.$ref : def.$switch;
     const switchExpr = refToExpr(switchRef);
     const rendered: [string, string][] = [];
+    const modules: string[] = [];
     // A case value is document data, so a `null` or empty one can reach here and is skipped.
     for (const [key, caseDef] of Object.entries<LitChild>(def.cases ?? {})) {
-      if (!caseDef || isRef(caseDef)) {
+      if (!caseDef) {
+        continue;
+      }
+      if (isRef(caseDef)) {
+        // Only a site build compiles an external case, by lowering it to a registered tag first.
+        warnExternalCase(key, caseDef.$ref);
         continue;
       }
       rendered.push([key, emitLitNode(caseDef, `${indent}  `, false, inMap, scope)]);
+      const specifier =
+        isNonNullObject(caseDef) && isString(caseDef.tagName)
+          ? caseState?.modules.get(caseDef.tagName)
+          : undefined;
+      if (specifier !== undefined) {
+        modules.push(`${JSON.stringify(key)}: ${JSON.stringify(specifier)}`);
+      }
     }
     // Cases that emit byte-identical subtrees share one hoisted `const` rather than repeating it
     // Once per case — the authored document names the subtree once (#126).
@@ -1587,6 +1699,10 @@ function emitNodeInner(
       const body = scope && repeated.has(text) ? hoistSubtree(scope, text) : text;
       return `  ${JSON.stringify(key)}: html\`\n${body}\n  \``;
     });
+    if (modules.length > 0 && caseState) {
+      caseState.needsLoader = true;
+      return `\${_jxSwitch({\n${caseEntries.join(",\n")}\n}, {${modules.join(", ")}}, String(${switchExpr}))}`;
+    }
     return `\${{\n${caseEntries.join(",\n")}\n}[${switchExpr}]}`;
   }
   if (def.textContent !== undefined) {

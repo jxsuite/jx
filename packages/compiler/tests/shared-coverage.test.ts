@@ -209,6 +209,24 @@ describe("renderStaticNode — $switch", () => {
     );
     expect(html).toBe("<div></div>");
   });
+
+  test("a lowered case prerenders as its registered element", () => {
+    const html = renderStaticNode(
+      { $switch: "a", cases: { a: { tagName: "jx-case-a-1" } }, tagName: "div" },
+      {},
+      null,
+      {
+        componentDefs: new Map([
+          [
+            "jx-case-a-1",
+            { children: [{ tagName: "p", textContent: "Hi" }], tagName: "jx-case-a-1" },
+          ],
+        ]),
+      },
+    );
+    expect(html).toContain("<jx-case-a-1");
+    expect(html).toContain("<p>Hi</p>");
+  });
 });
 
 describe("isComponentFullyStatic — dynamic markers", () => {
