@@ -605,29 +605,42 @@ A persistent modal is therefore a surface document, and the contract it once got
 
 ## 9. State Management
 
-### 9.1 Immutable State
+### 9.1 Transactions
 
-> **Status: Partial.** Documents are mutated in place inside a transaction: `transactDoc` (`packages/studio/src/tabs/transact.ts`) runs the mutation against the live document, records forward and inverse ops and replaces only the root reference, and the `mutate*` helpers write nested keys directly. `store.ts` exports no `update()`, and there is no `updateStyle(S, …)`.
+> **Status: Implemented.** `packages/studio/src/tabs/transact.ts`; `packages/studio/tests/transact.test.ts`, `tests/transact-batch.test.ts`, `tests/transact-history.test.ts`, `tests/document-writers.test.ts`.
 
-All mutations produce a new state object. Never modify state in place.
+**A tab's document is written only inside a transaction.** `transactDoc(tab, fn)` runs `fn` against the live document while a recorder listens. The `mutate*` helpers are how a transaction records what it writes: they write nested keys and splice children in place, and record a forward and inverse op pair for each change. A transaction may also assign keys directly; nothing is recorded then, so its history entry holds the whole document (§9.2). When `fn` returns, the transaction replaces the document's root reference, pushes one history entry unless nothing changed (§9.2), marks the tab dirty and tells the collaboration bridge. The nested objects stay shared, because the writes already changed them. The fresh root is what the canvas and the panels follow, and what the assistant's undo witness reads (§12.4).
 
-```javascript
-import { update } from "../store";
+- **All of it or none of it.** A mutation that throws is rolled back from the inverses it recorded (document, frontmatter, selection, dirty flag), and the error is rethrown.
+- **A transaction can be refused.** `transactDoc` returns `false` when there is no tab or a gate refuses it (the collaboration freeze, `collab.md` §4). The document is then exactly as it was, and a caller that settles a buffer or reports success checks the answer.
+- **The Code view commits a transaction too.** Its debounced commit replaces the document's keys with the parsed text's, in the text's key order, through `mutateReplaceDocument`, so a hand edit is one entry like any other.
+- **Writing outside a transaction is the defect.** A mutator called outside one changes the tree with nothing recorded and no new root, so undo, the collaboration bridge and every effect that follows the root miss it. `tests/document-writers.test.ts` refuses a root or frontmatter assignment anywhere but `src/tabs/transact.ts`.
+- **A reload is not an edit.** When the file under a tab with no collaboration session changes (another program, the assistant's file write, a grid save, a rename's reference rewrite), `reloadDocument` replaces the document and re-bases the tab's history on it, as opening the file does. `project.json` adopted from the assistant's write is replaced in a transaction that pushes no entry and then re-based the same way (`rebaseHistory`). The entries before a reload describe a tree that is gone.
 
-// Correct: produce new state via mutation helper
-update(updateStyle(S, path, prop, value));
+```ts
+import { mutateUpdateStyle, transactDoc } from "../tabs/transact";
 
-// Wrong: never mutate directly
-S.document.children[0].style.color = "red";
+// Correct: one transaction; the mutator writes in place and records its inverse.
+const applied = transactDoc(tab, (t) => mutateUpdateStyle(t, path, prop, value));
+if (!applied) {
+  // Refused: the document is exactly as it was.
+}
+
+// Wrong: no history entry, no dirty mark, and the canvas, which follows the root, never redraws.
+tab.doc.document.children[0].style.color = "red";
 ```
 
 ### 9.2 History
 
-> **Status: Partial.** The per-tab linear stack capped at 100, `project.json` as a tab, one entry per batch and the full rollback of a failed write ship (`packages/studio/src/tabs/transact.ts`, `tests/transact-history.test.ts`). Entries are not `{ document, selection }` snapshots: they carry forward and inverse ops with the selection before and after, plus a document checkpoint every 20th entry, and `undo(tab)` / `redo(tab)` live in `src/tabs/transact.ts`, not in `src/state.ts`.
+> **Status: Implemented.** `packages/studio/src/tabs/transact.ts`; `packages/studio/tests/transact-history.test.ts`, `tests/transact-batch.test.ts`, `tests/transact-gaps.test.ts`, `tests/transact-seams.test.ts`, `tests/collab-undo.test.ts`.
 
-- Linear undo/redo stack, max 100 entries
-- Each entry snapshots `{ document, selection }`
-- `undo()` / `redo()` from `state.js`
+- One linear stack per tab, at most 100 entries. Past the cap the oldest entry is dropped, and the entry that becomes the oldest is made a checkpoint first, so every state still in the stack can be rebuilt.
+- An **entry** records one transaction: its forward and inverse ops, its frontmatter changes, and the selection before and after it. `undo(tab)` replays the inverses and restores the selection before; `redo(tab)` replays the forwards. A replay the gate refuses (§9.1) moves nothing. A transaction that changed nothing, because every op wrote back the value it found, pushes no entry.
+- A **checkpoint** is an entry that also holds the whole document: the tab's first entry, every 20th, and one whose transaction recorded no ops. A state between checkpoints is rebuilt from the nearest one before it and the forward ops after it.
+- A structural command over a selection is one transaction, and so one entry (`studio.md` §6.7). Successive transactions that pass the same `coalesceKey` fold into one entry, whose inverse still restores the state before the first of them.
+- A **batch** is one actor's run of writes (an assistant turn) through a lane, `openBatchLane(owner)` (`ai.md` §3.3). The transactions of the lane's owner join one segment per tab, and the segment becomes one entry on that tab, tagged with the actor and the turn, pushed when the lane is flushed or closed, or when anyone else writes the tab. Only the batch's own tabs are held: an edit to another tab meanwhile is that tab's own entry. A segment that wrote nothing pushes no entry.
+- A tab attached to a collaboration session hands undo and redo to the session's undo manager, which tracks only local-origin edits (`collab.md` §3). `project.json` never has one (`studio.md` §17.1).
+- `undo(tab)`, `redo(tab)`, `canUndo(tab)` and `canRedo(tab)` live in `src/tabs/transact.ts`.
 
 **History covers project documents too.** `project.json` is a Tab (`studio.md` §17), so a settings mistake is undone with the same chord as a document mistake. This is not a convenience: it is the precondition for making configuration non-modal at all. A surface that can change the file defining the project, with no undo behind it, is more dangerous the easier it is to reach — so recoverability lands before, not after.
 
@@ -705,7 +718,7 @@ The template is the only writer of what it renders. Both halves of that have bee
 
 ## 10. Conventions Checklist
 
-> **Status: Partial.** Most items hold, many behind a gate (`check-surface-purity.ts`, `check-styles.ts`, `check-lit-conventions.ts`). Five inherit a section's open item. "State mutations are immutable (produce new objects)" inherits §9.1's divergence: `transactDoc` and the `mutate*` helpers mutate in place and replace only the root reference. "Text inputs are debounced (400ms standard)" inherits §4.4's. The two command-rendering items, a surface's actions arriving as a projection that prints title, chord and `requires`, and a control rendered from its command record rather than a hand-maintained list, inherit §12.3's and §12.5's: the rail prints no chord, the tab-strip and Files-tree menus carry none, and the Source Control panel draws from its own `ACTIONS`. The empty-region item inherits §11's: some empty regions still print a noun phrase.
+> **Status: Partial.** Most items hold, many behind a gate (`check-surface-purity.ts`, `check-styles.ts`, `check-lit-conventions.ts`). Four inherit a section's open item. "Text inputs are debounced (400ms standard)" inherits §4.4's. The two command-rendering items, a surface's actions arriving as a projection that prints title, chord and `requires`, and a control rendered from its command record rather than a hand-maintained list, inherit §12.3's and §12.5's: the rail prints no chord, the tab-strip and Files-tree menus carry none, and the Source Control panel draws from its own `ACTIONS`. The empty-region item inherits §11's: some empty regions still print a noun phrase.
 
 When building new UI in Studio, verify:
 

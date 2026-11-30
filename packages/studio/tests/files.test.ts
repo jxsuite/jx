@@ -5,6 +5,7 @@
  */
 import { flush, installMockPlatform } from "./harness";
 import type { MockPlatformState } from "./harness";
+import { canUndo, mutateUpdateProperty, transactDoc } from "../src/tabs/transact";
 import { beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { requireProjectState, setProjectState, projectState } from "../src/store";
 import {
@@ -992,6 +993,26 @@ describe("reloadFileInTab", () => {
 
     expect(tab.doc.document.tagName).toBe("header");
     expect(tab.doc.dirty).toBe(false);
+  });
+
+  test("a reload re-bases the tab's history", async () => {
+    const { state } = installFsPlatform({
+      "pages/a.json": JSON.stringify({ tagName: "div" }),
+    });
+    siteState();
+    const tab = openTab({
+      document: { tagName: "div" },
+      documentPath: "pages/a.json",
+      id: "pages/a.json",
+    });
+    transactDoc(tab, (t) => mutateUpdateProperty(t, [], "className", "x"));
+    expect(tab.history.snapshots).toHaveLength(2);
+    state.files.set("pages/a.json", JSON.stringify({ tagName: "header" }));
+
+    await reloadFileInTab("pages/a.json");
+
+    expect(tab.history.snapshots).toHaveLength(1);
+    expect(canUndo(tab)).toBe(false);
   });
 
   test("reloads a format tab, replacing document and frontmatter", async () => {
