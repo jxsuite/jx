@@ -10,7 +10,7 @@ size: M
 
 ## Context
 
-An enabling plan: it claims nothing, and `plan:_shared/studio-state-contract` (which owns `studio.md` §9.2 and its identity check) would require it and state the rule.
+An enabling plan: it claims nothing. It was written for the transaction contract (`specs/studio-ui-guidelines.md` §9.1 and §9.2, now Implemented), which landed without requiring it.
 
 `specs/studio-ui-guidelines.md` §4.4 says a text field writes when typing pauses and again on `change`, and promises nothing about a write still waiting when the author presses ⌘Z or changes tab by chord (`document.nextTab`, which need not blur the field). In that moment the timer fires, or leaving the field writes, and re-applies the typing: after ⌘Z it discards the redo entry, and across a chord tab switch it lands in the other document, because the writers resolve their target when the write fires, not when it was typed (`writeProperty` and `commitStyle` read `activeTab.value`; the signals panel reads its plans at fire time; the schema form calls its latest `onChange`; `debouncedStyleCommit`'s timers are never dropped).
 
