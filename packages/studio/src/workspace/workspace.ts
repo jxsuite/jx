@@ -1131,9 +1131,14 @@ export function moveTab(tabId: string, toIndex: number) {
 }
 
 /**
- * Where `moveTab` would put `tabId` after stepping one slot along its strip, or `null` when there
- * is no such tab or the step leaves it where it is (an end of the strip, or the pinned boundary).
+ * Where `moveTab` would put `tabId` after stepping past its neighbour along the strip the author
+ * sees (the tabs in scope, which is what the strip draws), or `null` when there is no such tab, it
+ * is not drawn, or the step leaves it where it is (an end of the strip, or the pinned boundary).
  * `studio-ui-guidelines.md` §8.2's route without a drag for reordering a strip.
+ *
+ * A hidden tab keeps its slot in `pane.tabOrder`, so stepping one slot in that order could pass a
+ * tab nobody sees and leave the strip exactly as it was. The neighbour's own index is the target: a
+ * left step lands before it, and a right step (whose removal shifts it one left) lands after it.
  *
  * @param {string | null} tabId
  * @param {-1 | 1} step
@@ -1144,8 +1149,13 @@ export function tabStepTarget(tabId: string | null, step: -1 | 1): number | null
   if (!tabId || !pane) {
     return null;
   }
-  const at = pane.tabOrder.indexOf(tabId);
-  const target = at + step;
+  const shown = pane.tabOrder.filter((id) => _tabScope(id));
+  const at = shown.indexOf(tabId);
+  const neighbour = at === -1 ? undefined : shown[at + step];
+  if (neighbour === undefined) {
+    return null;
+  }
+  const target = pane.tabOrder.indexOf(neighbour);
   return reorderWithinPane(pane, tabId, target)[target] === tabId ? target : null;
 }
 
@@ -1192,14 +1202,18 @@ function reorderWithinPane(pane: Pane, tabId: string, toIndex: number): string[]
   return [...without.slice(0, at), tabId, ...without.slice(at)];
 }
 
-/** Report a command-driven tab move through `notify`, one toast replaced by the next move. */
+/**
+ * Report a command-driven tab move through `notify`, one toast replaced by the next move. The
+ * position is counted among the tabs the strip draws, the same list {@link tabStepTarget} steps.
+ */
 function notifyTabMoved(tabId: string) {
   const pane = paneOfTab(tabId);
   if (pane) {
-    notify.success(
-      `Moved the tab to position ${pane.tabOrder.indexOf(tabId) + 1} of ${pane.tabOrder.length}`,
-      { key: "tab-move", source: "Tabs" },
-    );
+    const shown = pane.tabOrder.filter((id) => _tabScope(id));
+    notify.success(`Moved the tab to position ${shown.indexOf(tabId) + 1} of ${shown.length}`, {
+      key: "tab-move",
+      source: "Tabs",
+    });
   }
 }
 

@@ -547,6 +547,41 @@ describe("pinning and reorder", () => {
     expect(activePane().tabOrder).toEqual(["b", "a", "c"]);
   });
 
+  test("a step moves past the strip's visible neighbour, not a tab another workspace keeps in the order", () => {
+    /* The strip draws only the tabs in scope. A hidden tab keeps its slot in `tabOrder`, so a step
+       that counted it would move the tab past nothing the author can see. */
+    open("a");
+    open("b");
+    open("c");
+    setTabScope((id) => id !== "b");
+    try {
+      expect(tabStepTarget("c", -1)).toBe(0);
+      expect(tabStepTarget("b", -1)).toBeNull(); // Not drawn, so nothing to step from
+      expect(moveTabBy("c", -1)).toBe(true);
+      expect(activePane().tabOrder).toEqual(["c", "a", "b"]);
+      expect(moveTabBy("a", 1)).toBe(false); // "a" is the strip's last tab, so nothing is passed
+    } finally {
+      setTabScope(null);
+    }
+  });
+
+  test("a move reports its position among the tabs the strip draws", async () => {
+    resetNotifications();
+    const registry = registryWith(tabCommands({ openFile: () => {}, openFileInPane: () => {} }));
+    open("a");
+    open("b");
+    open("c");
+    setTabScope((id) => id !== "b");
+    try {
+      activateTab("a");
+      await registry.run("document.moveTabRight");
+      const moved = [...toasts].filter((t) => t.message.startsWith("Moved the tab"));
+      expect(moved.at(-1)!.message).toBe("Moved the tab to position 2 of 2");
+    } finally {
+      setTabScope(null);
+    }
+  });
+
   test("pin and reorder ignore ids no pane holds", () => {
     open("a");
     setTabPinned("ghost", true);
