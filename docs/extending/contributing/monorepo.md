@@ -115,7 +115,7 @@ Some changes run a workspace's whole suite, because imports cannot say who reads
 
 - a file no module imports, such as a fixture, a data file or a deleted file;
 - a workspace's `package.json`, `bunfig.toml` or `tsconfig`;
-- a file that reaches the workspace through an edge declared in `scripts/ci/affected.ts`.
+- a file that reaches the workspace through an edge declared in `scripts/ci/affected.ts`, such as `specs/schema.md`, whose key list a `packages/schema` test holds to the schema.
 
 A file that holds only types selects nothing. No test can load it, and `bun run typecheck` is what checks it.
 

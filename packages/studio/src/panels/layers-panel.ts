@@ -246,7 +246,8 @@ export function outlineLabel(node: JxMutableNode): string {
  * which are the reason a document tree has rows you can grab at all. Duplicate and Delete sort
  * after them (`3_structure`, `9_danger`) and so ride in the `⋮` menu with their names and chords
  * intact — they are also on the block action bar, in the row's context menu, and on ⌘D / Delete.
- * The four moves are on none of those.
+ * Move Up and Move Down are on the block action bar too; Move Into Previous and Move Out of Parent
+ * are drawn only here.
  */
 export const OUTLINE_ROW_MAX_ITEMS = 4;
 
