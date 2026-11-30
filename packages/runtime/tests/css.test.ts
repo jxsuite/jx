@@ -120,6 +120,24 @@ describe("buildStyleRules composes nesting and at-rules in both orders", () => {
     ]);
   });
 
+  test("a container query is a standard at-rule, emitted as written", () => {
+    const rules = css.buildStyleRules(
+      {
+        containerType: "inline-size",
+        containerName: "card",
+        "@container card (min-width: 30rem)": { "& .meta": { display: "flex" } },
+      },
+      { scope: ".s", mediaQueries: { "--md": "(min-width: 40rem)" } },
+    );
+    expect(textsOf(rules)).toEqual([
+      ".s { container-type: inline-size; container-name: card }",
+      "@container card (min-width: 30rem) { .s .meta { display: flex } }",
+    ]);
+    expect(
+      css.resolveAtQuery("@container card (min-width: 30rem)", { "--md": "(min-width: 40rem)" }),
+    ).toBeNull();
+  });
+
   test("@media then selector then pseudo — the order the compiler used to drop", () => {
     const rules = css.buildStyleRules(
       { "@(min-width: 40rem)": { li: { ":hover": { color: "blue" } } } },

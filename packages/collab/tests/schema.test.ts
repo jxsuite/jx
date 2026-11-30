@@ -12,6 +12,7 @@ import {
   mergeYObject,
   metaMap,
   resolveYPath,
+  roomSchemaSkew,
   seedStructure,
   sourceText,
   structureMap,
@@ -524,5 +525,45 @@ describe("breakpoint order on read (examples/components/responsive-card.json)", 
     };
     const paragraph = styles(yDocToJson(seeded(reordered))).at(2);
     expect(atRules(paragraph!)).toEqual(["@--dark", "@--md"]);
+  });
+});
+
+describe("roomSchemaSkew", () => {
+  test("an unseeded room is not skewed", () => {
+    expect(roomSchemaSkew(new Y.Doc())).toBeNull();
+  });
+
+  test("a room seeded at this editor's version is not skewed", () => {
+    expect(roomSchemaSkew(seeded())).toBeNull();
+  });
+
+  test("a room recorded at an older version names both values and says the older editors must reload", () => {
+    const doc = seeded();
+    metaMap(doc).set("schemaVersion", 1);
+    const reason = roomSchemaSkew(doc, 2);
+    expect(reason).toContain("older version of Studio");
+    expect(reason).toContain("version 1, this editor 2");
+    expect(reason).toContain("every older editor has reloaded or left");
+  });
+
+  test("a room recorded at a newer version tells this editor to reload", () => {
+    const doc = seeded();
+    metaMap(doc).set("schemaVersion", 3);
+    const reason = roomSchemaSkew(doc);
+    expect(reason).toContain("newer version of Studio");
+    expect(reason).toContain("version 3, this editor 2");
+    expect(reason).toContain("reload this editor");
+  });
+
+  test("a recorded value that is not a non-negative integer counts as 2", () => {
+    const doc = seeded();
+    metaMap(doc).delete("schemaVersion");
+    expect(roomSchemaSkew(doc, 2)).toBeNull();
+    expect(roomSchemaSkew(doc, 3)).not.toBeNull();
+    metaMap(doc).set("schemaVersion", "3");
+    expect(roomSchemaSkew(doc, 2)).toBeNull();
+    expect(roomSchemaSkew(doc, 3)).not.toBeNull();
+    metaMap(doc).set("schemaVersion", -1);
+    expect(roomSchemaSkew(doc, 2)).toBeNull();
   });
 });

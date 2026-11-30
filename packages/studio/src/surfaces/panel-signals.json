@@ -21,9 +21,6 @@
       "padding": "var(--jx-space-2) var(--jx-space-3)",
       "borderBottom": "1px solid var(--border)"
     },
-    "& [part=\"categories\"]": {
-      "border": "none"
-    },
     "& [part=\"category\"]": {
       "$description": "The accordion header reads at the panel's own size rather than the kit's default, which is what `--spectrum-accordion-item-header-font-size` was set for.",
       "--jx-text-md": "var(--jx-text-sm)"
