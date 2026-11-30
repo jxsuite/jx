@@ -124,7 +124,7 @@ Extensions add what Jx does not do on its own: content collections, site search,
 
 - **Available** lists what your setup can run. Turning one on installs its package first if you do not have it, then enables it. The row says so before you click.
 - **Installed** lists extensions already among your project's dependencies, including any third-party ones.
-- **Named in the project file** lists anything your configuration asks for that Studio could not describe. You can still turn those off, which is what you usually want.
+- **Named in project.json** lists anything your configuration enables that is not offered above, such as an extension in a folder of your own project. You can still turn those off, which is what you usually want.
 
 Each row names the settings sections the extension owns. Those sections appear under **Integrations** as soon as the change is saved, so a section an extension contributes shows up without reloading Studio, and disappears again when you turn it off.
 
