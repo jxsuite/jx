@@ -37,6 +37,7 @@ import {
 import { view } from "../src/view";
 import { commitTabBuffers, tabBufferUnsaved } from "../src/services/monaco-buffer";
 import { toRaw } from "../src/reactivity";
+import { redo, setTransactGate, undo } from "../src/tabs/transact";
 import { shell } from "../src/shell";
 import { setFormats } from "../src/format/format-host";
 import { serializeJson } from "@jxsuite/schema/json-layout";
@@ -1148,6 +1149,12 @@ describe("source mode", () => {
       await runPending();
       expect(tab.doc.document.tagName).toBe("main");
       expect(tab.doc.dirty).toBe(true);
+      // One commit is one undo step.
+      expect(tab.history.snapshots).toHaveLength(2);
+      undo(tab);
+      expect(tab.doc.document.tagName).toBe("div");
+      redo(tab);
+      expect(tab.doc.document.tagName).toBe("main");
       // The buffer's layout is the document's now: the root was typed on one line, and the next
       // Save keeps it there (issue 308).
       expect(tab.doc.layout?.inline.get("")).toBe(true);
@@ -1293,6 +1300,92 @@ describe("source mode", () => {
       expect(parseSourceForPathMock).toHaveBeenCalledWith("/project/post.md", "# Edited");
       expect(tab.doc.document.tagName).toBe("article");
       expect(tab.doc.content.frontmatter).toEqual({ title: "Parsed" });
+      expect(tab.doc.dirty).toBe(true);
+      undo(tab);
+      expect(tab.doc.document.tagName).not.toBe("article");
+      expect(tab.doc.content.frontmatter).not.toEqual({ title: "Parsed" });
+    });
+  });
+
+  test("a commit the gate refuses leaves the buffer typed and the document alone", async () => {
+    const tab = openSyncedTab();
+    setMode("source");
+    setTransactGate(() => "frozen");
+    try {
+      await withFastTimers(async (runPending) => {
+        renderCanvas();
+        await waitForEditors(1);
+        const [editor] = createdEditors;
+        editor!._ignoreNextChange = false;
+        editor!._model!._value = '{ "children": [], "tagName": "main" }';
+        fireModelChange(editor!);
+        await runPending();
+        expect(tab.doc.document.tagName).toBe("div");
+        expect(tab.history.snapshots).toHaveLength(1);
+      });
+    } finally {
+      setTransactGate(null);
+    }
+  });
+
+  test("a format commit the gate refuses leaves the document alone", async () => {
+    setFormats([MARKDOWN_FORMAT]);
+    closeAllTabs();
+    const tab = openSyncedTab(undefined, { documentPath: "/project/post.md" });
+    tab.doc.sourceFormat = "Markdown";
+    setMode("source");
+    setTransactGate(() => "frozen");
+    try {
+      await withFastTimers(async (runPending) => {
+        renderCanvas();
+        await waitForEditors(1);
+        const [editor] = createdEditors;
+        editor!._ignoreNextChange = false;
+        editor!._model!._value = "# Edited";
+        fireModelChange(editor!);
+        await runPending();
+        expect(tab.doc.document.tagName).not.toBe("article");
+        expect(tab.history.snapshots).toHaveLength(1);
+      });
+    } finally {
+      setTransactGate(null);
+    }
+  });
+
+  test("a format commit that parses to the same document and frontmatter pushes no entry", async () => {
+    setFormats([MARKDOWN_FORMAT]);
+    closeAllTabs();
+    const tab = openSyncedTab(undefined, { documentPath: "/project/post.md" });
+    tab.doc.sourceFormat = "Markdown";
+    const parsed = await parseSourceForPathMock("/project/post.md", "# Edited");
+    tab.doc.document = parsed.document;
+    tab.doc.content.frontmatter = parsed.frontmatter;
+    setMode("source");
+    await withFastTimers(async (runPending) => {
+      renderCanvas();
+      await waitForEditors(1);
+      const [editor] = createdEditors;
+      editor!._ignoreNextChange = false;
+      editor!._model!._value = "# Edited";
+      fireModelChange(editor!);
+      await runPending();
+      expect(tab.history.snapshots).toHaveLength(1);
+      expect(tab.doc.dirty).toBe(true);
+    });
+  });
+
+  test("a commit that parses to the same document pushes no entry", async () => {
+    const tab = openSyncedTab();
+    setMode("source");
+    await withFastTimers(async (runPending) => {
+      renderCanvas();
+      await waitForEditors(1);
+      const [editor] = createdEditors;
+      editor!._ignoreNextChange = false;
+      editor!._model!._value = JSON.stringify(toRaw(tab.doc.document));
+      fireModelChange(editor!);
+      await runPending();
+      expect(tab.history.snapshots).toHaveLength(1);
       expect(tab.doc.dirty).toBe(true);
     });
   });

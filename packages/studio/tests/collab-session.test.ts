@@ -25,7 +25,8 @@ import type { GridEditBatch, GridSource } from "../src/grid/grid-source";
 import { reloadCleanTab } from "../src/files/files";
 import { saveFile } from "../src/files/file-ops";
 import { getHistoryDelegate, mutateUpdateProperty, transactDoc } from "../src/tabs/transact";
-import { seedStructure, sourceText, yDocToJson } from "@jxsuite/collab";
+import * as Y from "yjs";
+import { metaMap, seedStructure, sourceText, yDocToJson } from "@jxsuite/collab";
 import type { JxMutableNode } from "@jxsuite/schema/types";
 import { problems, toasts } from "../src/services/notify";
 import { afterEach, describe, expect, test } from "bun:test";
@@ -189,6 +190,24 @@ describe("session attach", () => {
     transactDoc(tab, (t) => mutateUpdateProperty(t, ["children", 0], "textContent", "nope"));
     await settleCollab();
     expect(yDocToJson(hub.serverDoc(PATH))).toEqual({});
+  });
+});
+
+describe("shared-document version", () => {
+  test("a room seeded at another shared-document version fails with the reason and writes nothing", async () => {
+    const hub = createMockCollabHub();
+    seedStructure(hub.serverDoc(PATH), structuredClone(HELLO_DOC));
+    metaMap(hub.serverDoc(PATH)).set("schemaVersion", 3);
+    const before = Y.encodeStateVector(hub.serverDoc(PATH));
+    const tab = openCollabTab(hub);
+    await settleCollab();
+
+    const state = collabState(tab);
+    expect(state.status).toBe("failed");
+    expect(state.attachError).toContain("3");
+    expect(state.attachError).toContain("this editor 2");
+    expect(hub.connectionCount(PATH)).toBe(0);
+    expect(Y.encodeStateVector(hub.serverDoc(PATH))).toEqual(before);
   });
 });
 

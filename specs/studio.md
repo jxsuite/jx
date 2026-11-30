@@ -51,42 +51,34 @@ An AI provider key is an application-level setting configured once, so it is not
 ### 3.2 Data Flow
 
 ```
-.json file → Studio state (immutable) → Canvas (runtime render)
-                    ↓
-            Inspector panels → mutation → new state → write .json
+file ──parse──▶ tab.doc.document ──effects──▶ Canvas (runtime render), panels
+                      ▲
+                      │ transactDoc: mutators write in place, record ops,
+                      │ push a history entry, replace the root reference
+                      │
+       Canvas · Outline · Inspector · assistant
+
+tab.doc.document ──serialize (⌘S)──▶ file
 ```
 
 ### 3.3 State Model
 
-> **Status: Partial.** Only the 100-entry history limit and `projectState` / `setProjectState` hold. Documents belong to a tab and are edited in place inside `transactDoc()` (`packages/studio/src/tabs/transact.ts`), which records forward and inverse doc-op pairs with a checkpoint every 20 entries; the operations are `mutate*(tab, …)` with `undo(tab)` / `redo(tab)`; one actor's run of writes (an assistant turn) is folded by a batch lane (`openBatchLane`) into one entry per tab it wrote, tagged with the actor and the turn, and closed early by anyone else's write to that tab (`ai.md` §3.3); selection lives in `tab.session.selection`, and none of `createState`, `selectNode`, `hoverNode`, `pushDocument`, `popDocument` or a `state.js` exists (`packages/studio/src/state.ts` holds path utilities and `projectState` only).
+> **Status: Implemented.** `packages/studio/src/tabs/transact.ts` (transactions, mutators, history), `src/tabs/tab.ts` (the tab and its seeded history), `src/state.ts` (path utilities and `projectState`); `packages/studio/tests/transact-history.test.ts`, `tests/transact-batch.test.ts`, `tests/transact-gaps.test.ts`.
 
-Immutable state with undo/redo history (100 entries). All mutations produce a new state object — no in-place edits.
+A document belongs to a tab (§14.1). Every surface reads the tab's one reactive tree, `tab.doc.document`. It is edited in place, inside a transaction (`studio-ui-guidelines.md` §9.1). Mutators write nested keys directly and record each change as a forward and inverse op pair, and the transaction then replaces only the root reference, so every effect that read the document re-runs while unchanged subtrees keep their identity. Each tab keeps its own history of at most 100 entries, with a whole-document checkpoint every 20th (`studio-ui-guidelines.md` §9.2). One actor's run of writes (an assistant turn) is folded by a batch lane (`openBatchLane`) into one entry per tab it wrote, tagged with the actor and the turn, and closed early by anyone else's write to that tab (`ai.md` §3.3).
 
-**Key state operations** (from `state.js`):
+| Part                | Entry points                                                                                                          | Module                  |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| Document            | `tab.doc.document`, `tab.doc.content.frontmatter`, built by `createTab`                                               | `src/tabs/tab.ts`       |
+| Transaction         | `transactDoc(tab, fn, { skipHistory?, origin?, coalesceKey? })` → `boolean`, and `transact(tab, fn, opts?)`           | `src/tabs/transact.ts`  |
+| Mutators            | `mutate*(tab, …)`; the module's exports are the list                                                                  | `src/tabs/transact.ts`  |
+| History             | `undo(tab)`, `redo(tab)`, `canUndo(tab)`, `canRedo(tab)`, `openBatchLane(owner)`, `setHistoryDelegate(tab, delegate)` | `src/tabs/transact.ts`  |
+| Reload              | `reloadDocument(tab, document, frontmatter?)` and `rebaseHistory(tab)`                                                | `src/tabs/transact.ts`  |
+| Selection and hover | `tab.session.selection` (a `JxPath[]`, §6.7) and `tab.session.hover`                                                  | `src/tabs/selection.ts` |
+| Path utilities      | `getNodeAtPath`, `childList`, `flattenTree`, `pathsEqual`, `isAncestor`                                               | `src/state.ts`          |
+| Project state       | `projectState` / `setProjectState` / `requireProjectState`                                                            | `src/state.ts`          |
 
-| Operation                                         | Description                         |
-| ------------------------------------------------- | ----------------------------------- |
-| `createState(doc)`                                | Initialize from JSON document       |
-| `selectNode(path)`                                | Select element by path              |
-| `hoverNode(path)`                                 | Hover highlight                     |
-| `undo()` / `redo()`                               | History navigation                  |
-| `insertNode(path, def)`                           | Add child element                   |
-| `removeNode(path)`                                | Delete element                      |
-| `duplicateNode(path)`                             | Clone element                       |
-| `moveNode(fromPath, toPath)`                      | Reorder/reparent                    |
-| `updateProperty(path, key, value)`                | Set element property                |
-| `updateStyle(path, prop, value)`                  | Set style property                  |
-| `updateAttribute(path, key, value)`               | Set HTML attribute                  |
-| `addDef(key, value)`                              | Add state entry                     |
-| `removeDef(key)`                                  | Remove state entry                  |
-| `updateDef(key, value)`                           | Update state entry                  |
-| `renameDef(oldKey, newKey)`                       | Rename state entry                  |
-| `updateMediaStyle(path, breakpoint, prop, value)` | Responsive style                    |
-| `updateNestedStyle(path, selector, prop, value)`  | Nested CSS selector style           |
-| `addSwitchCase(path, key)`                        | Add `$switch` case                  |
-| `removeSwitchCase(path, key)`                     | Remove `$switch` case               |
-| `pushDocument(doc)` / `popDocument()`             | Navigate into/out of sub-components |
-| `projectState` / `setProjectState`                | File management state               |
+`state.js`'s single-document store is gone, and with it `createState`, `selectNode`, `hoverNode`, `pushDocument` and `popDocument`. A tab is created by `createTab`, selection and hover are fields of its session, and the document stack was withdrawn (§14.3).
 
 ### 3.4 Platform Abstraction Layer (PAL)
 
@@ -474,27 +466,34 @@ With no project open the project row renders **disabled, carrying its `requires`
 
 ### 5.2 Layers Panel
 
-> **Status: Partial.** The drag-and-drop rows, the text rows and the single-walk collapse ship (`packages/studio/src/panels/layers-panel.ts`). The row actions diverge from the text: they are `registry.forPlacement("outline/row")`, shown on the selected and the hovered row, the four move verbs always drawn and disabled with their `requires` sentence when they cannot act, and Delete folded with Duplicate into a ⋮ overflow; the rows are also windowed.
-
-Flattened tree of all elements in the document with indentation representing nesting depth. Each row shows element tag name, label, a grab affordance on hover, and — for the selected row — move controls and a delete button.
+The Outline (`layers`, §5.1): a flattened tree of all elements in the document, with indentation representing nesting depth. Each row shows a badge (the tag, or the mark of a repeater, condition, case or slot), a label, a grab handle on every row that can move, and, on each selected row and the hovered one, the row's actions.
 
 **A row's label is the node's own identity, never a descendant's** (`outlineLabel` in `packages/studio/src/panels/layers-panel.ts`). The first that applies wins: its `$title`; a repeater's or slot's composed name; its `$id` as `#id`; its own `textContent`; its first plain class as `.class`; a landmark's human name (`main` reads Main, `nav` Navigation); the text it owns, quoted — its string children, and the words of its inline children, which have no rows of their own; otherwise its child count, or nothing. A block child's text is that child's row's to show. Borrowing it is what made a `section > div > div > h2` read the heading on all four rows.
 
-**Drag and Drop** — The entire layer row is draggable via Atlassian Pragmatic Drag and Drop. Users can grab any part of the row to drag; a grip glyph appears on hover to advertise it. Drop indicators show reorder (above/below) and reparent (make-child) targets.
+**Drag and Drop** — The entire layer row is draggable via Atlassian Pragmatic Drag and Drop. Users can grab any part of the row to drag; a grip glyph on the hovered, selected or focused row advertises it. Drop indicators show reorder (above/below) and reparent (make-child) targets.
 
-**Move Action Buttons** — The row carrying the **primary** selection carries contextual move buttons. They stay single-target under a multiple selection (§6.7): moving several non-sibling nodes one slot has no single meaning, and each step is arithmetic against a parent the previous step renumbered. Selection rather than hover, because the buttons are Spectrum custom elements and building five of them for every visible row made the panel's render cost scale with document size; a click on a row both selects it and reveals its actions. The grab affordance is a plain glyph and therefore stays on every row.
+**Row Actions** — A row's actions are `registry.forPlacement("outline/row")` (§13.1), each evaluated against the row's own node, because a row action acts on the row's node (`studio-ui-guidelines.md` §12.1): the hovered row is acted on although it is not selected, and under a multiple selection a row's verbs act on that row alone, where the chords and the block action bar act on the selection (§6.7). The moves would stay single-target regardless, for §6.7's reason: moving several non-sibling nodes one slot has no single meaning, and each step is arithmetic against a parent the previous step renumbered. The panel decides only which rows carry the records; each button's name, glyph, chord and availability are its record's.
 
-| Button | Icon          | Action                                             | Shown when                                        |
-| ------ | ------------- | -------------------------------------------------- | ------------------------------------------------- |
-| Up     | `arrow-up`    | Move up among siblings                             | Not the first child                               |
-| Down   | `arrow-down`  | Move down among siblings                           | Not the last child                                |
-| In     | `arrow-right` | Nest into the previous sibling (become last child) | Previous sibling exists and is not a void element |
-| Out    | `arrow-left`  | Un-nest from parent (place after parent)           | Has a grandparent (not already at root level)     |
-| Delete | `close`       | Remove element from document                       | Always (non-root elements)                        |
+**The actions are drawn on the selected rows and the row under the pointer.** Every other row is projected with an empty command list rather than a hidden cluster, because a hidden kit button is still an upgraded custom element, and only the rows in the window are projected at all (below), so the panel's cost does not grow with the document. A row with no sibling position (the document root, a repeater's template, a `$switch` case) has no actions, and neither does a row being renamed, whose input takes the row's width. A click on a verb runs it without first selecting the row.
 
-Only applicable buttons render for each row's position in the tree. Clicking a move button updates the document, re-renders the layers panel, and tracks the selection to the node's new position.
+The records sort by `group`. The first four draw inline (`OUTLINE_ROW_MAX_ITEMS`, what a 240px column holds) and the rest fold into a ⋮ **More actions** menu that prints each row's title and chord, with a divider above the destructive row:
+
+| Record                | Title              | Icon          | Drawn  | Enabled when                                                                                                                   |
+| --------------------- | ------------------ | ------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `selection.moveUp`    | Move Up            | `arrow-up`    | inline | the node has a sibling above it                                                                                                |
+| `selection.moveDown`  | Move Down          | `arrow-down`  | inline | the node has a sibling below it                                                                                                |
+| `selection.moveIn`    | Move Into Previous | `arrow-right` | inline | the sibling above is a container (a repeater, or a child list that is empty or holds a block); the node becomes its last child |
+| `selection.moveOut`   | Move Out of Parent | `arrow-left`  | inline | the parent is not the document root and has a sibling position; the node lands directly after its parent                       |
+| `selection.duplicate` | Duplicate          | —             | ⋮      | the node has a sibling position, as every row with actions does                                                                |
+| `selection.delete`    | Delete             | —             | ⋮      | the node has a sibling position, as every row with actions does                                                                |
+
+**A verb that cannot act is drawn disabled, never omitted** (`studio-ui-guidelines.md` §12.3). Its tooltip gives the record's `requires` sentence after its title, and its accessible name stays the record's `title`, so the four moves are always four buttons in the same places and the cluster keeps its shape as the pointer crosses rows. The moves take the inline slots because they are what an outline exists to offer, and Move Into Previous and Move Out of Parent are drawn nowhere else; Duplicate and Delete also have chords (⌘D, Delete), the block action bar and the element menu.
+
+Each verb is one transaction and so one undo step. A move selects the node at its new position, a duplicate selects the copy, and a delete selects the row's parent.
 
 **Rendering cost** — The flattened row list is produced by a single pre-order walk that appends into one accumulator, and "is an ancestor closed?" is answered by a running depth comparison over that pre-order sequence rather than by re-deriving each row's ancestor keys. Both exist so panel render time scales with the number of rows, not with rows × depth.
+
+**The rows are a model, and the tree draws a window onto it.** The walk yields every row the panel would draw; the tree draws only the rows in its scroller's viewport plus three rows of overscan either side (`listWindow` in `packages/studio/src/ui/virtual-window.ts`), and spacers reserve the height of the rest. Every question about which rows exist and in what order (a Shift range, the arrow walk, Home and End, ← to the parent, typeahead, the reveal that follows a selection made on the canvas) is answered from the model, never from the drawn rows, and each row's `aria-posinset` and `aria-setsize` count its place in the document rather than in the window (`ui.md` §5.5). A scroll during a drag does not repaint the window, because the drag holds the rows it registered.
 
 **Expansion** — The Outline remembers what is open, per tab (`TabUi.outlineOpen`, keyed by row path), and a row's children are drawn only while its key is in that record. A tab opens with only the document root open, so a page shows its top level and nothing deeper; in the content mode, where the root has no row, its children are shown whatever the record says. The rule that follows the selection is exact:
 
@@ -507,7 +506,7 @@ Only applicable buttons render for each row's position in the tree. Clicking a m
 
 **A twisty press never starts a drag.** The row is the drag handle, but the twisty is a pointer-cursor toggle that spans the row's height: the drag is refused at the press, so a click that drifts a few pixels still toggles the row instead of being swallowed by the browser's drag start. The same holds for the Files tree.
 
-**Text Node Rows** — Bare string children appear as display-only rows with a "text" badge and truncated preview (max 40 characters). These rows do not support selection, drag, or action buttons.
+**Text Node Rows** — Bare string children appear as display-only rows with a "text" badge and truncated preview (max 40 characters). These rows do not support selection, drag, or action buttons, and they are not tree items, so the arrow keys and typeahead step over them.
 
 ### 5.3 Elements Panel
 
@@ -703,11 +702,11 @@ When a Jx component is selected, the property panel renders its declared `state`
 
 **A closed set has two spellings, and they are one list** (`utils/prop-choices.ts`). A Jx component declares it as JSON Schema `enum` on the state entry (`spec.md` §5.3), which discovery carries as the prop's `enum` (`componentMetaFrom` in `@jxsuite/schema/component-meta`); a Custom Elements Manifest declares it as a union of literals in the member's `type.text` (`'sm' | 'lg'`, `"a" | "b"`, `1 | 2`, `true | 'auto'`), which is what an npm package's attribute carries. The entry's own `enum` wins when a prop carries both. A list holding a member a select cannot offer (an object, an array, `null`) is no closed set, and the row falls through. The set is checked before the base type, so a numeric `enum` is picked rather than typed, and each option commits the member itself: `2` goes back as a number, `"2"` as a string. A value the instance holds that the list no longer names is kept as one more option, labelled "(not an option)", so the select never reads blank over a value the instance still has.
 
-| `format`  | Control                                                          |
-| --------- | ---------------------------------------------------------------- |
-| `"image"` | `renderMediaPicker()` — thumbnail + upload + file browser (§9.3) |
-| `"date"`  | Text field with `placeholder="YYYY-MM-DD"`                       |
-| `"color"` | Color picker (reuses style panel `renderColorSelector`)          |
+| `format`                     | Control                                                                                                                          |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `"image"`, `"uri-reference"` | The media field (`mountMediaPicker`, `packages/studio/src/ui/media-picker.ts`): a thumbnail, the value, Upload and Browse (§9.3) |
+| `"date"`                     | Text field with `placeholder="YYYY-MM-DD"`                                                                                       |
+| `"color"`                    | The kit's `jx-color-field` (`ui.md` §5.6) with the project's named colours, the field the Style tab's colour rows draw (§6.2)    |
 
 Each prop's value source is chosen from the shared ladder (§6.6) rather than a cycle button, and each prop row carries a provenance chip (§6.7) distinguishing a value set here from the component's own default — the same vocabulary the Style tab uses, because it is the same question asked of a second cascade.
 
@@ -723,8 +722,6 @@ A write goes back to the winning route when that route can carry the value: a li
 
 ### 6.2 Style Sidebar (Metadata-Driven)
 
-> **Status: Partial.** The Target Line and its element-aware selector axis, `:popover-open` shown on the canvas, the axis and test-data commands, breakpoint sizing and the Edit column's width drag, the resolving-with popover, the input types, the colour picker and the font-family combobox ship (`packages/studio/src/surfaces/target-line.ts`, `canvas/edit-width-drag.ts`, `panels/style-panel.ts`, `ui/color-selector.ts`). The Sections table is stale: the panel draws the sections `packages/studio/data/css-meta.json` declares in `$sections`, which include a Size section the table omits (width, height, their minimums and maximums, `aspectRatio`, `objectFit`, `overflow`, `boxSizing`) and file `opacity` under Background and `overflow` under Size, where the table puts both under Effects.
-
 **The Target Line states the compound target before you type.** A style edit is addressed by a tuple — element, breakpoint, selector, colour-scheme variant — that the panel has always computed internally as its per-field key, and never showed. It is now one sentence at the top of the tab, region `inspector/target`, each segment a control:
 
 ```text
@@ -733,7 +730,7 @@ A write goes back to the winning route when that route can carry the value: a li
 
 The segments are the element, the breakpoint, the colour-scheme variant when there is one, and the selector last. A scheme variant appears **only at Base**: scheme × breakpoint compound blocks are not supported (`spec.md` §9.5's pure-query limitation), so at a breakpoint the line reads `⌖ h1 · @md · :hover`.
 
-The trailing **scope chip** states the blast radius: _this element_, _all `<h1>` in this document_, or _all `<h1>` in this project_. The project case renders as a warning band with a count of affected files and a way to list them, and where the count cannot be answered it says **unknown** — never a confident zero. This is what makes Stylebook safe: entering it used to convert every subsequent edit from "this element" to "every element of this tag" with one line of after-the-fact text as the only signal.
+The trailing **scope chip** states the blast radius: _this element_, _all `<h1>` in this document_, or _all `<h1>` in this project_. A Stylebook part (§7.3) names itself inside its element, _all `<li>` in `<ul>` in this document_, and the project band counts the files that use the element, which can only overstate what the rule reaches. The project case renders as a warning band with a count of affected files and a way to list them, and where the count cannot be answered it says **unknown** — never a confident zero. This is what makes Stylebook safe: entering it used to convert every subsequent edit from "this element" to "every element of this tag" with one line of after-the-fact text as the only signal.
 
 **Applies to: this element, or every one of its tag.** Under the Target Line in Design, with one plain HTML element selected (not the document root, not a component, not a set), the Style tab offers the pair the Design-Element board names: **This `<h1>`**, which is what an edit here changes and is chosen, and **All `<h1>`s**, which is the site's default for the tag. That default is Project Styles' to edit (§7), so choosing it does not retarget this tab; it opens Project Styles on the tag (`styles.open { view: "elements" }`, then the tag chosen as the Styles panel chooses one), where the scope chip reads _all `<h1>` in this project_. A page-level tag rule is still written from a page's own Elements view; the pair does not offer it, because a site's element defaults kept in one place is the reason Project Styles exists (`appliesToView` and `styleAllOfTag` in `panels/style-panel.ts`).
 
@@ -771,31 +768,30 @@ They were a row of fields open on the bar, on a 28px band that also carries the 
 
 These are SETTERS. The cycle chords once proposed for the size and scheme axes (`⌘⌥↑`/`⌘⌥↓`, `⌘⌥⇧S`) carry no argument, so they would need `next`/`prev` records of their own — each a delta, which the shot contract's R1 (`scripts/screenshots/README.md`) forbids a screenshot from naming. Naming the state you end in works from every surface, and the cycle chords are a separate decision.
 
-Organized, metadata-driven style sections. Metadata loaded from `css-meta.json` (JSON Schema definitions for each CSS property).
-
 #### Sections
 
-| Section     | Properties                                                                                                               |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Layout      | `display`, `flexDirection`, `flexWrap`, `alignItems`, `justifyContent`, `gap`, `gridTemplateColumns`, `gridTemplateRows` |
-| Spacing     | `margin*`, `padding*`                                                                                                    |
-| Positioning | `position`, `top`, `right`, `bottom`, `left`, `zIndex`                                                                   |
-| Typography  | `fontFamily`, `fontSize`, `fontWeight`, `lineHeight`, `textAlign`, `color`, `textDecoration`                             |
-| Background  | `backgroundColor`, `backgroundImage`, `backgroundSize`, `backgroundPosition`                                             |
-| Border      | `border*`, `borderRadius`, `outline`                                                                                     |
-| Effects     | `opacity`, `boxShadow`, `transform`, `transition`, `cursor`, `overflow`                                                  |
-| Other       | Unlisted properties                                                                                                      |
+**The sections are data, not a list kept here.** `packages/studio/data/css-meta.json` declares them in `$sections`, each a `key` and a `label`. It describes every property the panel knows in `$defs`, as JSON Schema (`type`, `enum`, `format`, `examples`, `minimum`, `maximum`) plus annotations this section reads, among them the property's `$section` and its `$order` within it. `propertySections` in `packages/studio/src/panels/style-panel.ts` is the one reader. It draws the declared sections in declared order, each holding the properties filed under it in `$order` order. A longhand whose `$shorthand` names its shorthand is drawn inside that shorthand's row rather than on its own. A section declaring `$layout: "grid"` lays its rows out in two columns, where a property with `$span: 2` takes both.
+
+The last declared section, `other`, files no property. It is drawn last, labelled as declared, after one section the metadata does not declare:
+
+- **Relative Styling** lists the nested rules declared at the current coordinate: a state such as `:hover`, or a rule for elements inside this one such as `th`. Opening one points the tab at it, compounded onto the active selector, as choosing it on the Target Line would, and the element stays selected. A compound resolves through the rules the style declares, so a rule inside a state (`:hover`, then `.icon`) or one whose own name has a space (`& > tr`) opens on its own block. In Project Styles it selects that tag path, as a Layers row does (§7.3). **+ Add** names a rule through the prompt dialog (`studio-ui-guidelines.md` §8.7) and opens it without writing anything, by the rule under Nested Selector Context. The section is drawn only when there is a rule to list.
+- **Custom** (`other`) lists every declaration css-meta does not describe, a `--*` custom property included. Each is a name and a value, both editable, with the CSS initial value as the placeholder. The section ends in a field that adds a property by name. A declaration css-meta describes belongs to its own section and never to Custom.
 
 #### Input Types
 
-| Schema pattern             | Control                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `"type": "string"`         | Text field                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `"enum": [...]`            | Select dropdown                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Number with unit           | Number + unit picker                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Color values               | Color picker                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Shorthand properties       | Expandable group                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `"$input": "button-group"` | Row of kit action buttons, one per `$buttonValues` value (or `enum`), each drawing its `$icons` glyph (a kit manifest name) or, where it has none, the CSS keyword in full and in lower case, which is the only kind of button in a row that carries any text; the value is each button's name and tooltip, a second press clears, and values beyond the row open from a ··· menu. The row is a `selects="single"` radiogroup whose buttons bind `checked` and never `toggles`: the document owns the value and the button only draws it, so the arrow keys move the choice along the row as they do in any radiogroup |
+A row's control is decided by its css-meta entry, first match wins (`inferInputType`, `packages/studio/src/utils/studio-utils.ts`):
+
+| Entry                           | Control                                                                                                                                                                                                                         |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `$shorthand: true`              | The combined value, with a chevron that expands its `$longhands` as child rows. A `$shorthandType: "border-side"` shorthand expands into width, style and colour. The sides are written back in the shortest form               |
+| `$input: "button-group"`        | One button per value (`$buttonValues`, else `enum`), with its `$icons` glyph where the kit has one. The current value is pressed, and pressing it again clears it. The `enum` values without a button are in a menu beside them |
+| `format: "color"`               | `jx-color-field` (Color Picker below)                                                                                                                                                                                           |
+| `$units`                        | A number field beside a menu of the units, then the entry's `$keywords` (The dual-mode row below)                                                                                                                               |
+| `type: "number"`                | A number field bounded by `minimum` and `maximum`                                                                                                                                                                               |
+| `enum`, `examples` or `presets` | `jx-combobox` with `allows-custom-value` over the `enum`, else the `examples`; `fontFamily` lists the project's font tokens and its `presets` instead (Font Family and The dual-mode row below)                                 |
+| anything else                   | A text field                                                                                                                                                                                                                    |
+
+A row on the Mixed text rung of the value-source ladder (§6.6) is a monospaced text field, whatever its entry says. `inferInputType` also answers `media`, for `$input: "media"` (before `format: "color"`) or an `image` or `uri-reference` format (after it); the Content tab draws that as the media field (§6.1), the Style tab as a text field, and css-meta declares no such entry.
 
 #### Color Picker
 
@@ -849,7 +845,7 @@ The composition is for a row whose list runs a VERB: the unit row, where a choic
 
 #### Conditional Display (`$show`)
 
-Properties conditionally appear based on other property values (e.g. flex properties when `display: flex`).
+A property whose entry carries `$show` is drawn only while its conditions hold against the same coordinate's values. Each condition names a `prop` and the `values` that satisfy it, and an empty list means any value but `initial`. The flex properties, for example, appear once `display` is `flex` or `inline-flex`. A property that is set is drawn whatever its conditions, flagged when they fail, so a value that no longer applies stays visible and removable.
 
 #### The breakpoint and scheme axes
 
@@ -857,11 +853,11 @@ Neither is chosen here. Both are selected on the pane context bar and defined in
 
 #### Nested Selector Context
 
-Nested CSS selectors (`:hover`, `:focus`, `:active`, `& childTag`) are editable as separate style contexts, and the active one is the Target Line's last segment. Naming a new selector opens a prompt dialog (`studio-ui-guidelines.md` §8.7) with validation; accepting it **points the tab at that selector without writing anything** — the rule is created by the first property set, so an abandoned selector leaves no empty rule behind.
+Nested CSS selectors (`:hover`, `:focus`, `:active`, `& childTag`) are editable as separate style contexts, and the active one is the Target Line's last segment. Naming a new selector opens a prompt dialog (`studio-ui-guidelines.md` §8.7) with validation; accepting it **points the tab at that selector without writing anything** — the rule is created by the first property set, so an abandoned selector leaves no empty rule behind. Relative Styling's **+ Add** (Sections above) follows the same rule.
 
 #### Property Filter
 
-One control: a search input filtering CSS properties by name or label (case-insensitive substring), which force-opens matching sections and hides empty ones. There is deliberately **no second control isolating properties that have values** — that is what the provenance tally on each collapsed section header now says, continuously, without the author having to toggle a mode to find out.
+One control: a search input that matches a property by its name as the document spells it (`flexWrap`), its CSS name (`flex-wrap`) or its label (`Flex Wrap`), as a case-insensitive substring. While it holds text every property section opens, and a section it empties is not drawn. Relative Styling and Custom are drawn as they would be without it. There is deliberately **no second control isolating properties that have values** — that is what the provenance tally on each collapsed section header now says, continuously, without the author having to toggle a mode to find out.
 
 ### 6.3 State Editor
 
@@ -1142,9 +1138,7 @@ Stylebook's own compound target is stated by the Target Line (§6.2), whose scop
 
 ### 8.1 Format-Class Dispatch
 
-> **Status: Partial.** Dispatch ships as described except the registry's source: no host reads the project-level `imports` map for format classes. The dev server and the desktop session (`getFormatRegistry` in `packages/server/src/studio-api.ts` and `packages/desktop/src/backend/project-session.ts`) build the registry from the project.json `extensions` array (`buildProjectExtensionRegistry` in `packages/compiler/src/site/format-host.ts`) and serve it through `listFormats`, the model `extensions.md` §3 specifies, as `imports.md` §1.2 records.
-
-The studio holds no format knowledge: `.json` is native, and every other extension dispatches through the project's **format registry** (see `specs/extensions.md`), built from the project-level `imports` map and fetched via the PAL (`listFormats`). Opening a format file invokes the class's `parse` capability; saving invokes `serialize` (`formatAction` → `POST /__studio/format` on the dev server, RPC on desktop).
+The studio holds no format knowledge: `.json` is native, and every other extension dispatches through the project's **format registry** (see `specs/extensions.md`), which the host builds from the extensions the project enables in `project.json` (`extensions.md` §3) and the studio fetches via the PAL (`listFormats`). Opening a format file invokes the class's `parse` capability; saving invokes `serialize` (`formatAction` → `POST /__studio/format` on the dev server, RPC on desktop).
 
 The registry answers three more questions, all derived from the same declarations and none of them a list this app maintains: which formats a new file may be created as (§9.1.1), which pairs a document may be converted between (§8.4), and which extensions the rename refactor can write back. `.json` is the endpoint every one of them shares, because a registry never claims it. A format extension that declares `parse` and `serialize` therefore reaches all three with no edit to the studio. The refactor alone also accepts `rewrite` in place of `serialize`, which is how a format that is read but never round-tripped still has its references repaired.
 
@@ -1255,7 +1249,7 @@ The match is by name against that one prop, so an unrelated `class` or `classNam
 
 ### 8.3 Format File Loading
 
-The studio loads any registered format file (e.g. `.md` with the `Markdown` class imported), converts it to Jx for visual editing via the class's `parse` capability, and saves back through its `serialize` capability. Projects without format imports handle only `.json`.
+The studio loads any registered format file (e.g. `.md` when `@jxsuite/parser` is enabled), converts it to Jx for visual editing via the class's `parse` capability, and saves back through its `serialize` capability. A project that enables no format extension handles only `.json`.
 
 ### 8.4 Converting a Document Between Formats
 
@@ -2122,7 +2116,7 @@ A URL that NAMES a document — `?file=`, or a `?project=` pointing into the pro
 
 ## 15. Application Preferences
 
-> **Status: Partial.** Everything the body specifies ships: the four sections, the Settings-menu deep links, account rows that never print a secret, the brokered Cloudflare row and the three value rules (`packages/studio/src/settings/preferences-dialog.ts`, `preferences-sections.ts`, `preferences-accounts.ts`). The table's Keyboard row says read-only, but the sheet rebinds: `preferences-keymap.ts` captures a chord, `rebindCommand` refuses a conflicting one, and the result is an override map laid over the registry and remembered across windows.
+> **Status: Implemented.** The four sections, the Settings-menu deep links, account rows that never print a secret, the brokered Cloudflare row, the Keyboard sheet's search and its rebinding layer, and the five rules ship (`packages/studio/src/settings/preferences-dialog.ts`, `preferences-sections.ts`, `preferences-accounts.ts`, `preferences-keymap.ts`, `packages/studio/src/services/settings/kernel.ts`).
 
 > **Status: Future.** An Editor-behaviour pane and an Updates/About pane. Both were named in this section's status line from its first draft and never specified in its body, and `PREFERENCES_SECTIONS` is the four sections the table names.
 
@@ -2137,12 +2131,14 @@ Three doors reach it: ⌘,, the palette, and the first row of the Command Bar's 
 | Appearance | The chrome theme — Dark or Light (`shell.theme`, also settable by `view.setTheme`); it repaints the chrome, the overlays and any open code view, and the canvas stays a light document in both |
 | Assistant  | The AI provider key, model and endpoint, plus the keyless managed-connect path where a platform offers one                                                                                     |
 | Accounts   | Every credential Studio holds — GitHub, the AI provider, Cloudflare — listed with a Disconnect each; and any rows the platform adds (`desktop.md` §10.4)                                       |
-| Keyboard   | Read-only, **generated** from the command registry                                                                                                                                             |
+| Keyboard   | Every binding, **generated** from the command registry; searchable by name or by pressing the keystroke; rebindable as the author's own layer (rule 2)                                         |
 
 Two rules the sections must keep:
 
 1.  **An account row never prints the secret it describes.** It reports that something is stored and what it is for. Disconnecting is idempotent, and revoking one account never touches another.
-2.  **The Keyboard sheet is generated, never authored.** It is the same projection (`shortcutReference()`) that produces `docs/studio/interface/shortcuts.md`, so the in-app sheet cannot drift from the app or from the documentation, and a command contributed by an extension appears in it without anyone editing a list. One row per **binding**, not per command; a chordless command is not listed, because there is nothing to press. Per the screenshot contract there is deliberately **no screenshot** of it.
+2.  **The Keyboard sheet is generated, never authored, and a rebinding is a layer, never an edit.** It is the projection (`shortcutReference()`) that produces `docs/studio/interface/shortcuts.md`: the page passes no layer and prints what Studio ships with, the sheet passes the author's layer and prints it over the declared chords, so neither can drift from the app, and a command contributed by an extension appears in both without anyone editing a list. One row per **binding**, not per command; a chordless command is not listed, because there is nothing to press. Per the screenshot contract there is deliberately **no screenshot** of it.
+
+    **Change** captures the next chord (a modifier held alone is not one yet, and Escape cancels); while it listens no keystroke reaches the dispatcher, so capturing ⌘S does not save. The chord is stored as an override, command id to chords, in the user setting `jx.keybindings`, and the keymap lays it over what the records declare: an override outranks a default and a default never evicts one, so a later release shipping a default on an overridden chord leaves that newcomer unbound rather than failing the boot. Binding a command that declares one chord to that chord removes its override instead of pinning it, and **Reset** removes the override and restores every chord the record declares, so a default that moves in a later release moves this keyboard with it. Three chords are refused, with the reason and no change: one that is not a chord; a bare printable key, which would fire while the author types (a key that types nothing, such as Escape, Enter, Tab, the arrows, the page keys or F1 to F24, may stand alone); and one another command holds in a scope that can be live at the same instant (every stack in §13.3 is the overlay's alone or one engine scope over `global`, so a scope overlaps itself and `global`, `global` overlaps every scope but `palette`, and `palette` only itself). That refusal names the holder, says where it is live when that is another scope, and offers to show its row. A stored layer is untrusted input: an entry that is not a list of chords is dropped on its own, and its command keeps what it declares.
 
 Saving or revoking a credential announces itself, so surfaces that gate on one (the Assistant tab's setup notice) repaint without Preferences having to know they exist.
 
@@ -2154,7 +2150,7 @@ Three rules govern the values themselves, and each of them is a defect that ship
 
 3.  **A blank field never deletes.** Storing an empty value and forgetting a value are different operations, and only the second one forgets. Conflating them read as a convenience until a form blanked its own drafts on Save while the sheet stayed open: pressing Save a second time on the emptied form revoked the credentials the first press had stored. A form must therefore also show what it saved rather than clearing itself, and clearing is the Accounts section's Disconnect. A form offers Save and Cancel only while its drafts differ from what is stored, compared as the store would store them (trimmed, an endpoint without its trailing slash). At rest there is nothing to keep and nothing to abandon, so neither is drawn, and answering either moves focus to the form's first field rather than letting it fall out of the sheet with the button that was pressed. A draft the reader has not touched is a view of the store, so a credential changed or revoked elsewhere (a Disconnect in Accounts, another window) reaches it on the next repaint rather than surfacing as an unsaved edit that Save would write back.
 4.  **A default is not a stored value.** What a reader falls back to when nothing is stored must not be readable as a choice the author made — a form prefilled from the fallback and saved persists a decision nobody took, which is how a settings file came to name a model its owner had never picked for a provider that did not serve it. Where a backend declares its own preference, that preference is consulted before any default this app invents.
-5.  **A preference belongs to the author, not to the window.** Everything here roams: the theme, the keyboard layer, the AI provider, every account. Two windows are two views of one set of settings, so a change in either reaches the other, and a window that knows nothing about a setting can never be the reason it is lost. Per-window state — dock geometry, which tabs are open, a palette's recent commands — is the other thing and stays where it was written.
+5.  **A preference belongs to the author, not to the window.** Everything here roams: the theme, the keyboard layer, the AI provider, every account. Two windows are two views of one set of settings, so a change in either reaches the other, through the platform's settings store where it keeps one and through the browser's `storage` event between tabs of one origin where it does not, and a window that knows nothing about a setting can never be the reason it is lost. The keyboard layer is one setting holding every rebinding, so it is where this rule is sharpest: a window lays a layer that changed elsewhere over its live keymap at once, the canvas frame's chord table included (§13.3), and a rebinding or reset is merged into the layer as it is stored now, never into the copy the window booted with. Per-window state — dock geometry, which tabs are open, a palette's recent commands — is the other thing and stays where it was written.
 
 ---
 

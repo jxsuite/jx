@@ -473,7 +473,7 @@ describe("formatAction", () => {
     setup();
     try {
       await expect(formatAction({ action: "parse", format: "Nope" })).rejects.toThrow(
-        'Format "Nope" is not an imported format class',
+        'Format "Nope" is not a registered format class',
       );
     } finally {
       cleanup();
