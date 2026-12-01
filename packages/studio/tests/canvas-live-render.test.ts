@@ -245,7 +245,7 @@ describe("resolveCanvasDocument", () => {
     expect(state?.$page).toEqual({
       params: { sku: "mini-trencher" },
       title: "Jx Site",
-      url: "/products/:sku",
+      url: "/products/mini-trencher",
     });
     // The tab's source document keeps its $ref (it is what gets edited and saved).
     expect(tab.doc.document.state?.product).toHaveProperty("id", { $ref: "#/$params/sku" });
@@ -319,8 +319,16 @@ describe("resolveCanvasDocument", () => {
 
     // What every component the frame instantiates inherits: the formulas, never the data.
     expect(Object.keys(result.projectFormulas ?? {})).toEqual(["double", "triple"]);
-    // The definition itself: the formulas under its own entries, which win; no project data.
-    expect(Object.keys(result.renderDoc.state ?? {})).toEqual(["double", "triple", "title"]);
+    // The definition itself: the site context (§3.6, `$site` and the project's data) and the formulas
+    // Under its own entries, which win. It has no page, so no `$page`.
+    expect(Object.keys(result.renderDoc.state ?? {})).toEqual([
+      "double",
+      "triple",
+      "title",
+      "$site",
+      "brand",
+    ]);
+    expect(result.renderDoc.state).not.toHaveProperty("$page");
     expect(result.renderDoc.state?.triple).toEqual(own);
     // The tab's source document is what gets saved, and gained nothing.
     expect(Object.keys(tab.doc.document.state ?? {})).toEqual(["title", "triple"]);
@@ -334,7 +342,8 @@ describe("resolveCanvasDocument", () => {
     );
     const result = await resolveCanvasDocument(tab.doc.document, tab);
     expect(result.projectFormulas).toEqual({});
-    expect(Object.keys(result.renderDoc.state ?? {})).toEqual(["title"]);
+    // The project's data reaches the definition as the site context does (§3.6), beside its own state.
+    expect(Object.keys(result.renderDoc.state ?? {})).toEqual(["title", "$site", "brand"]);
   });
 
   test("auto-discovers project components in content mode and adds them to $elements", async () => {

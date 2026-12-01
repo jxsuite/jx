@@ -27,6 +27,8 @@ code:
   - packages/studio/src/canvas/iframe-interaction.ts
   - packages/studio/src/tabs/selection.ts
   - packages/studio/src/canvas/canvas-page-context.ts
+  - packages/studio/src/canvas/canvas-live-render.ts
+  - packages/studio/src/canvas/page-index.ts
   - packages/studio/src/canvas/repeater-sources.ts
   - packages/studio/src/canvas/npm-modules.ts
   - packages/studio/src/utils/edit-display.ts
@@ -163,6 +165,14 @@ Where a binding has no value, the canvas says why and never shows the expression
 :::doc-note
 Two things a built page has are still missing on the canvas: state declared at the project level, and the list of a page's translations (`$page.alternates`), so a language switcher built from it stays empty here.
 :::
+
+## What a page sees
+
+A page on the canvas renders with the site data the built page gets. Its layout wraps it, including a layout that sits inside another, and its bindings read the same values: `state.$site` (the site's `name`, `url` and languages, plus its shared `state`), `state.$page` (the page's `title`, `description`, `url`, `params`, `locale`, `dir` and `alternates`), and every project `state` entry the page does not declare itself. See [project.json](/docs/framework/site/project-json) for where each one comes from.
+
+A dynamic page such as `pages/blog/[slug].json` shows its real address once you pick a value for its route parameter in the tab bar's `$params` picker; until then `$page.url` is the pattern, `/blog/:slug`. The page's language is the one its folder gives it, as on the built site; the pane's [rendering language](/docs/studio/interface/languages#rendering-language) changes only the `lang` and `dir` the artboard draws in.
+
+One value needs the built site: a title or description written as a template reaches `$page` as written, so build the site and run `jx preview` to see it resolved. A layout, a component or a content entry opened on its own has no page, so it gets `$site` and the project's state but no `$page`; open a page that uses the layout to see the page's values.
 
 ## Next
 
