@@ -127,13 +127,18 @@ async function request(url: string, init: RequestInit, timeoutMs: number): Promi
   if (!response.ok) {
     throw new Error(`HTTP ${response.status} ${response.statusText}`.trimEnd());
   }
+  // Reading the body and parsing it fail for different reasons, and each keeps its own message.
+  // A connection dropped mid-body fails as itself; only a body that does not parse is "not JSON".
+  let text: string;
   try {
-    /* SAFETY: `response.json()` parsed the body, so the value is JSON, which is what JsonValue
-       names. */
-    return (await response.json()) as JsonValue;
+    text = await response.text();
   } catch (error) {
-    throw error instanceof DOMException && error.name === "TimeoutError"
-      ? timeout
-      : new Error("response is not JSON");
+    throw error instanceof DOMException && error.name === "TimeoutError" ? timeout : error;
+  }
+  try {
+    /* SAFETY: `JSON.parse` accepted the text, so the value is JSON, which is what JsonValue names. */
+    return JSON.parse(text) as JsonValue;
+  } catch {
+    throw new Error("response is not JSON");
   }
 }

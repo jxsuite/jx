@@ -621,10 +621,14 @@ export async function buildSite(
 
   // ── 4. Expand dynamic routes ────────────────────────────────────────────
   const extensionHead = await collectExtensionHead(registry, projectConfig, projectRoot);
+  // One build's `timing: "compiler"` `Request` fetches, shared by every page and component it serves.
+  // Declared before the expansion, which resolves a paged list's request from the same cache.
+  const requestCache: BuildRequestCache = new Map();
 
   const { collisions, routes: expandedRoutes } = resolveRouteCollisions(
     await expandDynamicRoutes(staticRoutes, projectRoot, sections, registry, projectConfig, i18n, {
       errors,
+      requestCache,
     }),
   );
   for (const collision of collisions) {
@@ -678,8 +682,6 @@ export async function buildSite(
   const compiledComponentTags: string[] = [];
   const componentCSS = new Map<string, string>(); // TagName → CSS text
   const componentDefs = new Map<string, JxElement>(); // TagName → parsed component definition
-  // One build's `timing: "compiler"` `Request` fetches, shared by every page and component it serves.
-  const requestCache: BuildRequestCache = new Map();
   // TagName → the absolute path its definition was read from, for what is relative to that file.
   const componentPathByTag = new Map<string, string>();
   /* What this build compiles: every file directly in `components/`, plus every component a page,

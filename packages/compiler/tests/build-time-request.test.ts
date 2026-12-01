@@ -199,12 +199,30 @@ describe("fetchAtBuildTime", () => {
       withFetch(
         async () =>
           Object.assign(new Response("late"), {
-            json: () => Promise.reject(new DOMException("late", "TimeoutError")),
+            text: () => Promise.reject(new DOMException("late", "TimeoutError")),
           }),
         () => fetchAtBuildTime({ $prototype: "Request", url: URL_A }, null),
       ),
     );
     expect(error.message).toBe(`no response within ${BUILD_REQUEST_TIMEOUT_MS / 1000} s`);
+  });
+
+  test("rethrows a connection dropped mid-body as it is, not as a body that is not JSON", async () => {
+    const error = await rejection(
+      withFetch(
+        async () => {
+          const body = new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('{"items":'));
+              controller.error(new TypeError("The socket connection was closed unexpectedly"));
+            },
+          });
+          return new Response(body);
+        },
+        () => fetchAtBuildTime({ $prototype: "Request", url: URL_A }, null),
+      ),
+    );
+    expect(error.message).toBe("The socket connection was closed unexpectedly");
   });
 
   test("rethrows a network failure as it is", async () => {
