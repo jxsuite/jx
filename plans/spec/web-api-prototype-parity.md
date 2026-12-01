@@ -66,7 +66,7 @@ This plan closes the rest: the element target's storage and cookie lowering, and
 - The landed external-class work (`compiler.md` §3) edited the element's `connectedCallback`, as the landed lifecycle and property-bridge work (`compiler.md` §4.1, §4.4) did: a definition with a `timing: "client"` class draws in `#jxRender()`. This plan leaves it untouched (see Decisions).
 - `isExternalClassDef` (`packages/compiler/src/shared.ts`, compiler.md §3) is "not in `BUILT_IN_PROTOTYPES`", and `plan:spec/reconcile-built-in-prototypes` recommends that a built-in name always means the built-in, in every tier. This plan's dispatcher lowers by name, which is the compiled half of both, so the three agree without an edge. If review signs the reconcile Open the other way, the plan that work needs adds a decline at the top of `lowerBuiltInPrototype`.
 - `plan:spec/request-url-params` edits `emitRequestFetch`, which this plan does not touch.
-- `plan:spec/timing-values-in-built-sites` owns what `timing` means on a built-in (§11.3).
+- `spec.md` §11.3 owns what `timing` means on a built-in.
 - `plan:schema/prototype-property-declarations` narrows what `FormData` and `Blob` accept. Nothing here depends on that, because the lowering mirrors the runtime for any value.
 
 ## Outcome
@@ -183,7 +183,7 @@ This plan closes the rest: the element target's storage and cookie lowering, and
 
 - `lowerBuiltInPrototype` is the one place a built-in other than `Request` is lowered, for both targets. A name added to `BUILT_IN_PROTOTYPES` fails a test until it gets a case there.
 - The dispatcher lowers a built-in name whatever its `$src` or the document's `imports` say, so an external-class predicate that excludes `BUILT_IN_PROTOTYPES` leaves no entry unlowered. A plan that makes `$src` or `imports` win over a built-in name adds its decline at the top of this one function.
-- It ignores `timing`. §11.3's rule on a built-in's `timing` is `plan:spec/timing-values-in-built-sites`', and that plan enforces it above this function, not in it: each target refuses a built-in marked `"compiler"` at the top of its `isPrototypeDef` block, before the dispatcher runs, in either landing order. So the dispatcher never sees one.
+- It ignores `timing`. §11.3's rule on a built-in's `timing` is enforced above this function, not in it: each target refuses a built-in marked `"compiler"` at the top of its `isPrototypeDef` block, before the dispatcher runs, in either landing order. So the dispatcher never sees one.
 - A compiled element binds storage and cookies in its constructor with uncollected effects, so a plan restructuring `connectedCallback` or `#effects` has nothing of these to preserve.
 - spec.md §11.2 reads Implemented and states when a component reads and persists storage.
 
@@ -194,7 +194,7 @@ Run `bun test --isolate --coverage` from `packages/compiler` and from `packages/
 **`packages/compiler/tests/builtin-prototypes.test.ts`** (new, emitted text):
 
 - "declines Request, Array, Function and an unknown name": each returns `null`.
-- "lowers by name": a `Set` entry with a `$src` and `timing: "client"` yields the same output as one without. (Not `"compiler"`: the dispatcher never sees one once `plan:spec/timing-values-in-built-sites` lands, and a unit test of it should not pin behaviour the targets refuse.)
+- "lowers by name": a `Set` entry with a `$src` and `timing: "client"` yields the same output as one without. (Not `"compiler"`: the dispatcher never sees one, since the targets refuse it (`spec.md` §11.3), and a unit test of it should not pin behaviour they refuse.)
 - "lowers every built-in but Function, Array and Request": loops over `BUILT_IN_PROTOTYPES` from `@jxsuite/schema/defs`, with a minimal config per name. If `plan:spec/web-api-prototype-parity-readable-stream` was signed as `defer`, `ReadableStream` joins the exclusions.
 - "a hostile key and storage key are data":
   - for `user.name` with `key: 'a"b c'`, the output contains `state["user.name"]`;
@@ -313,7 +313,7 @@ It renders each into a `p`. The file's `beforeAll` copies a fixed list of happy-
 
   None describes how a built-in lowers, so the pull request states that no update is needed. The implementation-status and spec-changelog pages are generated.
 
-**Landing.** spec.md does not graduate: other open items remain. The pull request deletes this file and rewrites every `plan:spec/web-api-prototype-parity` citation still in `plans/` to cite spec.md §11.2 (today `plans/schema/generator-inventory.md`, `plans/schema/prototype-property-declarations.md`, `plans/spec/request-url-params.md` and `plans/spec/timing-values-in-built-sites.md`, whichever have not landed); `bun run plans:check` names each `citation-unknown` left.
+**Landing.** spec.md does not graduate: other open items remain. The pull request deletes this file and rewrites every `plan:spec/web-api-prototype-parity` citation still in `plans/` to cite spec.md §11.2 (today `plans/schema/generator-inventory.md`, `plans/schema/prototype-property-declarations.md`, `plans/spec/request-url-params.md`, whichever have not landed); `bun run plans:check` names each `citation-unknown` left.
 
 ## Acceptance
 

@@ -904,6 +904,16 @@ function computedFields(name: string, def: SignalDef): SignalFieldView[] {
   return out;
 }
 
+/**
+ * The timings a `Request`'s Timing select lists: `client`, `compiler` (fetched once while the site
+ * builds) and `server`. A stored value none of those names stays listed, so an entry's timing is
+ * never silently shown as another one.
+ */
+function requestTimings(stored: string | undefined): string[] {
+  const offered = ["client", "compiler", "server"];
+  return stored && !offered.includes(stored) ? [...offered, stored] : offered;
+}
+
 /** A fetched, stored or constructed value — one case per `$prototype`. */
 function dataFields(S: SignalsPanelState, name: string, def: SignalDef): SignalFieldView[] {
   const patch = (value: DefPatch): void => {
@@ -922,8 +932,13 @@ function dataFields(S: SignalsPanelState, name: string, def: SignalDef): SignalF
         def.method || "GET",
         (v) => patch({ method: v }),
       ),
-      selectField(name, "timing", "Timing", ["client", "server"], def.timing || "client", (v) =>
-        patch({ timing: v }),
+      selectField(
+        name,
+        "timing",
+        "Timing",
+        requestTimings(def.timing),
+        def.timing || "client",
+        (v) => patch({ timing: v }),
       ),
     ];
   }
