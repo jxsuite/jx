@@ -162,10 +162,6 @@ Data a page fetches is drawn too. A `GET` request and a server function each run
 
 Where a binding has no value, the canvas says why and never shows the expression. The binding's name is drawn with one of three states, quietly underlined: **Loading** while its data is on the way, **Could not load** when the request failed (rest the pointer on it for the reason), and **Runs on the live page** for data the canvas does not fetch. A binding whose own expression fails says **Has an error**, which is a mistake in the expression and not in the data. A bound image is outlined the same way, and a list waiting for its data says so on its template row.
 
-:::doc-note
-Two things a built page has are still missing on the canvas: state declared at the project level, and the list of a page's translations (`$page.alternates`), so a language switcher built from it stays empty here.
-:::
-
 ## What a page sees
 
 A page on the canvas renders with the site data the built page gets. Its layout wraps it, including a layout that sits inside another, and its bindings read the same values: `state.$site` (the site's `name`, `url` and languages, plus its shared `state`), `state.$page` (the page's `title`, `description`, `url`, `params`, `locale`, `dir` and `alternates`), and every project `state` entry the page does not declare itself. See [project.json](/docs/framework/site/project-json) for where each one comes from.
