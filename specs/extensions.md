@@ -207,7 +207,7 @@ Standalone validation registers the shipped defaults (`@jxsuite/schema/schemas/p
 
 - **A validator does not write what it is checking.** `jx validate` composes a stale entry document in memory and leaves the committed file untouched; `jx schema` is the command that writes. Regenerating during validation made the check green on a machine with a shadowed core precisely because it validated against the narrower artifact it had just written over the repository's.
 
-- `jx validate` (compiler CLI) validates the WHOLE project tree: `project.json` against `./project.schema.json` (ajv-2020; a restricted file loader with a host-resolution fallback still handles legacy unbundled entry documents); every document under `components/`, `pages/`, and `layouts/` against the bundled document schema; that no named formula reaches itself through `call`, a page judged together with `project.json`'s `state` as the build merges them (spec.md §19.4c); every project-local `*.class.json` against the class schema; each enabled extension's fragments compiled standalone against the shipped default unions; and a self-containment check that flags any residual relative `$ref` in a committed entry document ("regenerate with `jx schema`"). CI runs this over every project root in the repo (`bun run schema:validate-all`).
+- `jx validate` (compiler CLI) validates the WHOLE project tree: `project.json` against `./project.schema.json` (ajv-2020; a restricted file loader with a host-resolution fallback still handles legacy unbundled entry documents); every document under `components/`, `pages/`, and `layouts/` against the bundled document schema; that no named formula reaches itself through `call`, a page judged together with `project.json`'s `state` as the build merges them (spec.md §19.4c); every one of those documents and `project.json`'s `state` against the expression rules (spec.md §19.3 to §19.5); every project-local `*.class.json` against the class schema; each enabled extension's fragments compiled standalone against the shipped default unions; and a self-containment check that flags any residual relative `$ref` in a committed entry document ("regenerate with `jx schema`"). CI runs this over every project root in the repo (`bun run schema:validate-all`).
 - The generic bundler (embed fragments under `$defs` keyed by `$id`, preserving resource boundaries) is the mechanism behind the committed form, not just an escape hatch: `jx schema` bundles before writing, and the dev server / cloud studio serve the same bundles via `fetchProjectSchemas`. Where a client fetches the canonical URLs instead, it gets the shipped defaults — degradation is _under-suggestion_ of extension field extras, never false errors. Every core schema artifact is served from jxsuite.com at its `$id`: the site's `copy` map publishes each one at its `$id`'s path as `index.json`, so `https://jxsuite.com/schema/project/fields/v2`, and the `project/core/v2` resource its members point into, resolve for a client holding no entry document. `scripts/docs/schema-publication.test.ts` fails when a core artifact's `$id`, or a canonical `$ref` in a core artifact or an extension fragment, names a path the map does not publish. First-party fragment `$id`s (`https://jxsuite.com/schema/ext/...`) are not served, because nothing resolves them (§5.1). The site publishes the released tree, so the served copies are the last release's.
 
 ### 5.5 Composition is host-agnostic
@@ -495,8 +495,6 @@ Built-in controls: `"schema-builder"` (visual JSON-Schema field editor), `"secre
 
 ### 9.2 The extension catalogue
 
-> **Status: Partial.** The dev server and desktop answer the full contract (`packages/server/src/extension-catalog.ts`, `probeExtension` in `packages/compiler/src/site/format-host.ts`). No host populates `specifier`, and the cloud host declares rather than probes: `listExtensionCatalog` in `packages/studio/src/platforms/cloud.ts` derives `installed` from `package.json` declarations.
-
 §3 says a project opts in with one line, and that line is only half the truth: the package must also be a dependency, or the registry cannot resolve it. Nothing in the model connects the two, so a host that lets a person type a package name into `extensions` produces a project that fails to build.
 
 The **catalogue** is what a host offers instead: the extensions it can run, whether or not this project enables them, each annotated with what the project would still have to do.
@@ -504,7 +502,6 @@ The **catalogue** is what a host offers instead: the extensions it can run, whet
 | Key           | Type                         | Meaning                                                                   |
 | ------------- | ---------------------------- | ------------------------------------------------------------------------- |
 | `name`        | `string`                     | Package name; the `extensions` entry and the install argument.            |
-| `specifier`   | `string`                     | The `extensions` entry, when it differs from `name` (a linked package).   |
 | `title`       | `string`                     | Manifest `title`.                                                         |
 | `description` | `string`                     | Manifest `description`.                                                   |
 | `sections`    | `{ key, title? }[]`          | The sections enabling it makes legal, from its classes' `project` blocks. |
@@ -512,13 +509,16 @@ The **catalogue** is what a host offers instead: the extensions it can run, whet
 | `requires`    | `string[]`                   | Other catalogue members it depends on.                                    |
 | `installed`   | `boolean`                    | The project resolves it.                                                  |
 | `source`      | `"first-party" \| "project"` | The shipped catalogue, or a package found in the project's dependencies.  |
+| `docs`        | `string`                     | Documentation link, for a first-party entry.                              |
 | `problem`     | `string`                     | Why it cannot be enabled as it stands.                                    |
+
+Every entry enables under its `name`. A bare `extensions` entry must equal its manifest's `name`, so a linked or path-installed package enables under its package name too; the one entry that differs, a relative path (§3), is the project's own code rather than something a host offers.
 
 Three rules make it correct rather than merely convenient.
 
 **It is a host capability, not a constant.** Not every host can run every extension: a Worker ships a fixed set of packages (§5.5), and one it does not bundle is dropped from the registry before composition. A host that served a shipped list would offer an action it would then refuse, so a host answers for itself and one that cannot answer offers nothing.
 
-**`installed` is probed, never declared.** Whether the project resolves a package is a fact about its install, not about its manifest, so it is answered by resolving `<name>/jx-extension.json` from the project the way §3 says every host resolves it. Enabling an entry that is not installed is therefore always install-then-enable, first-party or not. There is no "ships with this host" state: a host that answered for an extension the project lacks would offer a project that edits on one machine and fails to build on the next (§3).
+**`installed` answers for the build that will load the package.** A host that builds the project where it runs answers by resolving `<name>/jx-extension.json` from the project the way §3 says every host resolves it, because whether the project resolves a package is a fact about its install, not about its manifest. A host whose project is built somewhere else cannot see that build's resolution, so it reports the project's `package.json` declaration, which is what that build installs from. The cloud session is such a host: its Worker resolves no modules and the deployed site is built from the repository. Enabling an entry that is not installed is therefore always install-then-enable, first-party or not. There is no "ships with this host" state: a host that answered for an extension the project lacks would offer a project that edits on one machine and fails to build on the next (§3).
 
 **Discovery follows the exports map, and `"jx"` is a hint.** A package is an extension to a host exactly when `<name>/jx-extension.json` resolves, because that is the only path §4 gives. A package declaring `"jx"` whose `exports` omit that subpath will fail to enable, so it is reported with a `problem` naming the missing entry rather than silently dropped: the difference between an omission and a message the reader can act on.
 
@@ -528,9 +528,11 @@ Three rules make it correct rather than merely convenient.
 
 ## 10. Studio format hints
 
-> **Status: Partial.** `modes`, `documentMode`, `newFileTemplate`, `elements` and `stateDefaults` ship (`packages/studio/src/tabs/tab.ts`, `packages/studio/src/files/files.ts`, `packages/studio/src/format/constraints.ts`, `packages/studio/src/panels/signals-panel.ts`). `icon` is carried to the studio (`StudioFormatHints`, `packages/studio/src/format/format-host.ts`) and drawn nowhere: the file tree (`fileIconName`, `packages/studio/src/files/files.ts`) and quick search (`fileIcon`, `packages/studio/src/panels/quick-search.ts`) choose glyphs by extension, so the `markdown` and `table` icons `Markdown` and `Csv` declare never appear.
+> **Status: Implemented.**
 
 Unchanged from v1: format classes describe their studio control surface declaratively in `$studio` — `icon`, `modes`, `documentMode`, `newFileTemplate`, and the `elements` allowlist/nesting constraints gating structural editing. The studio interprets this data generically; it never hard-codes per-format element sets.
+
+**`icon` names a glyph, and every file row draws it.** The value is a glyph name from the Jx UI kit's icon set (`@jxsuite/ui/icons`), the key space §9.1's settings `icon` uses, never an element tag. The studio's file tree and its palette's file rows draw it for a file whose extension the class claims; where two classes claim the extension, the first in registry order whose name the kit ships is drawn. A name the kit does not ship is treated as undeclared: the row keeps the glyph the studio draws for a file with no hint, and the studio warns once per name. The registry build does not check the name, since the registry is host-agnostic and the kit is the studio's; first-party classes are held to the kit's manifest by the studio's icon check (`packages/studio/scripts/check-icons.ts`).
 
 Additional generic hint: `$studio.stateDefaults` — an object merged into state defs the studio creates for this prototype (e.g. `{ "timing": "client" }` for browser-only classes).
 
@@ -538,7 +540,7 @@ Additional generic hint: `$studio.stateDefaults` — an object merged into state
 
 ## 11. The `server` block
 
-> **Status: Partial.** The block ships as specified except `module`'s fallback: the site build throws when `server.module` is absent (`buildMountSpecs`, `packages/compiler/src/site/site-build.ts`) rather than falling back to `$implementation`, which only the dev server dispatches through.
+> **Status: Implemented.**
 
 A class contributes routes to the deployed-site worker (and the dev server) iff it has a top-level `server` object plus a `mount` capability, and, when it owns a project section, the project declares a non-empty value for it (§8.4):
 
@@ -546,11 +548,11 @@ A class contributes routes to the deployed-site worker (and the dev server) iff 
 "server": { "basePath": "/_jx/auth", "order": 10, "module": "@jxsuite/auth/worker" }
 ```
 
-| Key        | Meaning                                                                                               |
-| ---------- | ----------------------------------------------------------------------------------------------------- |
-| `basePath` | The route subtree this mount owns. Must be under `/_jx/`. Conflicts are a registry error.             |
-| `order`    | Mount order (ascending). Earlier mounts run first and may populate the shared context.                |
-| `module`   | Bare specifier the generated worker imports (robust under bundlers); falls back to `$implementation`. |
+| Key        | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `basePath` | The route subtree this mount owns. Must be under `/_jx/`. Conflicts are a registry error.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `order`    | Mount order (ascending). Earlier mounts run first and may populate the shared context.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `module`   | Import specifier the generated worker imports the mount class from, by its `title` (`import { Auth } from "@jxsuite/auth/worker"`). It resolves from the project root, as the project's own imports do: a package export for a published extension, a project-relative path for a local one (§3). A deployable build requires it and has no fallback, because the worker's imports are the package's to declare. The site build, which `jx build` runs and `jx dev` runs before it serves, fails before it writes any output when a mount it activates has none. The dev server's mount runtime does not read it: it invokes `mount` through `$implementation`, as it invokes every capability (§6.1). |
 
 Contract:
 
@@ -597,7 +599,7 @@ deploySchema(sectionValue, projectConfig, { env, dryRun?, connection?, connector
 
 ## 12. The `connector` block
 
-> **Status: Partial.** `provider`, `kind`, `local` and `module` ship (`packages/server/src/data-api.ts`, `resolveConnectorStandins` in `packages/server/src/jx-mounts.ts`, `buildMountSpecs` in `packages/compiler/src/site/site-build.ts`). `serve` is declared by `D1`, `Sqlite` and `Supabase` and read by no host: the data mount is found through `Data.class.json`'s own `server` block.
+> **Status: Implemented.**
 
 A class provides database connections iff it has a top-level `connector` object plus the connector capabilities (§8):
 
@@ -606,18 +608,18 @@ A class provides database connections iff it has a top-level `connector` object 
   "provider": "d1",
   "kind": "sqlite",
   "local": "sqlite",
-  "serve": "@jxsuite/connector/worker",
   "module": "@jxsuite/connector/d1"
 }
 ```
 
-| Key        | Meaning                                                                                                                                                                                                                                                                                                                                                 |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `provider` | Identifier for the backing service (`d1`, `supabase`, `sqlite`).                                                                                                                                                                                                                                                                                        |
-| `kind`     | SQL dialect family: `"sqlite"` \| `"postgres"`. Consumed by dependents needing a dialect type (e.g. auth).                                                                                                                                                                                                                                              |
-| `local`    | When `"sqlite"`, the dev server stands this connector in with a local SQLite file (auto-synced on first use).                                                                                                                                                                                                                                           |
-| `serve`    | The data-mount module serving this connector's tables.                                                                                                                                                                                                                                                                                                  |
-| `module`   | Bare import specifier for the provider's implementation. The generated site worker imports the provider class from it statically (`import { D1 } from "@jxsuite/connector/d1"`) and hands it to mounts via `options.connectors`; required for a deployable build when any section entry names this `provider` (Workers cannot import filesystem paths). |
+| Key        | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `provider` | Identifier for the backing service (`d1`, `supabase`, `sqlite`).                                                                                                                                                                                                                                                                                                                                                                                             |
+| `kind`     | SQL dialect family: `"sqlite"` \| `"postgres"`. Consumed by dependents needing a dialect type (e.g. auth).                                                                                                                                                                                                                                                                                                                                                   |
+| `local`    | The provider whose class stands in for this one in the dev and desktop servers. Their data mount, studio data routes and studio schema push resolve this connector to the registered class whose `provider` equals `local`, or to its own class when none is registered. `"sqlite"` stands it in with a local SQLite file (`.jx/data/<connection>.sqlite`, auto-synced on first use). The generated site worker always imports the connector's own `module`. |
+| `module`   | Bare import specifier for the provider's implementation. The generated site worker imports the provider class from it statically (`import { D1 } from "@jxsuite/connector/d1"`) and hands it to mounts via `options.connectors`; required for a deployable build when any section entry names this `provider` (Workers cannot import filesystem paths).                                                                                                      |
+
+A connector names no serving module. The `data` section's owner, `Data.class.json`, is the one data mount (§11: `/_jx/data`, order 20). Hosts hand it the provider classes in `options.connectors`, keyed by `provider`, and it opens each connection through that class's `dialect` capability (§8). A provider therefore joins the data mount by declaring this block and the connector capabilities. The block is open: a key a provider adds for its own use validates, and no host reads it.
 
 ---
 
@@ -769,7 +771,7 @@ With that entry in place: the content loader discovers and loads `.toml` entries
 
    > **Open design note.** There is no registry hook yet by which a non-connector section could _materialize_ a `data`-section table definition — one that would ride the connector's own DDL sync, standard data mount, and permission rules (`permissions: { read: "public", insert: "authenticated" }`) without declaring its own `deploySchema`. Until that hook is designed, the section-owner `deploySchema` channel is today's supported mechanism for extension-owned tables.
 
-3. **Mount** — a `server` block (`/_jx/guestbook`, order 30) with a `mount` returning a fetch handler that reads `ctx.auth` for session lookups and performs moderated guestbook reads/writes against the connection through the shared connector providers (`options.connectors`).
+3. **Mount** — a `server` block (`/_jx/guestbook`, order 30, module `@acme/jx-guestbook/worker`) with a `mount` returning a fetch handler that reads `ctx.auth` for session lookups and performs moderated guestbook reads/writes against the connection through the shared connector providers (`options.connectors`).
 4. **Page** — a form posting via a lowered `TableInsert` action; a `TableQuery` state entry listing approved entries.
 
 A project adds `"@acme/jx-guestbook"` to `extensions`, runs `jx schema && jx db push`, and has a moderated, auth-gated guestbook — with project.json validation, a studio settings section, and dev-server parity, none of it requiring changes to any core package.

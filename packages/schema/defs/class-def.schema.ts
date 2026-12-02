@@ -155,8 +155,10 @@ export const classMethodDefSchema = {
 
 export const formatDefSchema = {
   description:
-    "Format participation marker. A class carrying this block is auto-discovered from the " +
-    "project imports map and used for file-extension dispatch by the compiler, server, and studio.",
+    "Format participation marker. A class carrying this block is a format class: once an " +
+    'extension the project enables in project.json "extensions" lists it in its manifest, the ' +
+    'compiler, server and studio dispatch file-extension work to it. Declaring the class in "imports" ' +
+    "registers no format.",
   properties: {
     documentKinds: {
       description:
@@ -222,7 +224,8 @@ export const serverBlockDefSchema = {
       type: "string",
     },
     module: {
-      description: "Module specifier exporting the mount handler.",
+      description:
+        "Import specifier the generated site worker imports this class from, by its title, resolved from the project root (e.g. @jxsuite/auth/worker). Required for a deployable build; the dev server imports $implementation instead.",
       type: "string",
     },
     order: {
@@ -235,8 +238,9 @@ export const serverBlockDefSchema = {
 } as const;
 
 export const connectorBlockDefSchema = {
-  // Open by design: the block mirrors format-registry's ConnectorBlock ([key: string]: unknown) —
-  // Providers carry extra keys (e.g. D1's `module`), so additionalProperties stays true.
+  // Open by design: the block mirrors format-registry's ConnectorBlock ([key: string]: unknown),
+  // So a provider may carry keys of its own. `properties` names only the keys a host reads
+  // (specs/extensions.md §12).
   description:
     "Connection-provider admission block (specs/extensions.md §12). A class carrying this block " +
     "provides database connections of the given provider/kind.",
@@ -256,10 +260,6 @@ export const connectorBlockDefSchema = {
     },
     provider: {
       description: "Provider identifier (e.g. d1, supabase, sqlite).",
-      type: "string",
-    },
-    serve: {
-      description: "Module specifier exporting the serve-time worker binding.",
       type: "string",
     },
   },

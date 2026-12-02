@@ -46,6 +46,7 @@ import {
 import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
 import type { FormatRegistry } from "@jxsuite/schema/format-registry";
 import type { ClassJsonDef } from "./types.ts";
+import { extractStudioSchema } from "./class-schema.ts";
 import type { DesignOptions, ProjectOptions } from "@jxsuite/create/generate";
 import type { JsonObject, JsonPrimitive, JsonValue, ProjectConfig } from "@jxsuite/schema/types";
 import { isFunction, isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
@@ -1610,7 +1611,10 @@ export async function handleStudioApi(
       const registry = await getFormatRegistry(projectRoot);
       const entry = registry.byName(format);
       if (!entry) {
-        return problem("notFound", `Format "${format}" is not an imported format class`);
+        return problem(
+          "notFound",
+          `Format "${format}" is not a registered format class. Enable an extension providing it in project.json "extensions", e.g. "@jxsuite/parser".`,
+        );
       }
       const result =
         action === "parse"
@@ -2151,148 +2155,4 @@ export async function handleStudioApi(
   }
 
   return null;
-}
-
-/** The flat form-rendering schema the studio's renderSchemaFields() consumes. */
-interface StudioSchema {
-  description: string | undefined;
-  properties: Record<string, JsonObject>;
-  required: string[];
-  returns?: JsonValue;
-  format?: JsonValue;
-  $studio?: JsonValue;
-  capabilities?: Record<string, { identifier: string; timing: string[] }>;
-}
-
-/**
- * Extract a studio-friendly schema from a .class.json definition. Transforms $defs.parameters and
- * $defs.fields into the flat { description, properties, required } shape that renderSchemaFields()
- * in the studio already consumes.
- *
- * @param {ClassJsonDef} classDef
- * @param {string} classJsonPath
- */
-function extractStudioSchema(classDef: ClassJsonDef, classJsonPath: string): StudioSchema {
-  // If extends.$ref points to a parent, recursively merge
-  let parentSchema = null;
-  // `?.$ref` is undefined for a non-object `extends`, so a primitive never reaches resolve().
-  if (classDef.extends?.$ref) {
-    try {
-      const parentPath = resolve(dirname(classJsonPath), classDef.extends.$ref);
-      const parentContent = readFileSync(parentPath, "utf8");
-      /* SAFETY: every ClassJsonDef member is optional and each one read here is either guarded
-         (isNonNullObject on `type`, truthiness elsewhere) or relayed verbatim; a non-object file
-         throws into the catch below or yields no members. */
-      const parentDef = JSON.parse(parentContent) as ClassJsonDef;
-      parentSchema = extractStudioSchema(parentDef, parentPath);
-    } catch {
-      // Parent not found — proceed without inheritance
-    }
-  }
-
-  const params = classDef.$defs?.parameters ?? {};
-  const fields = classDef.$defs?.fields ?? {};
-  const properties: Record<string, JsonObject> = {};
-  const required: string[] = [];
-
-  // Start with parent properties (child overrides)
-  if (parentSchema?.properties) {
-    Object.assign(properties, parentSchema.properties);
-  }
-  if (parentSchema?.required) {
-    required.push(...parentSchema.required);
-  }
-
-  // Build properties from parameters (constructor config surface)
-  for (const [key, param] of Object.entries(params)) {
-    const id = param.identifier ?? key;
-    const prop: JsonObject = {};
-    if (isNonNullObject(param.type)) {
-      Object.assign(prop, param.type);
-    }
-    if (param.description) {
-      prop.description = param.description;
-    }
-    if (param.examples) {
-      prop.examples = param.examples;
-    }
-    if (param.format) {
-      prop.format = param.format;
-    }
-    properties[id] = prop;
-  }
-
-  // Build properties from fields (config-visible ones only)
-  for (const [key, field] of Object.entries(fields)) {
-    if (field.role !== "field") {
-      continue;
-    }
-    if (field.access === "private") {
-      continue;
-    }
-    const id = field.identifier ?? key;
-    const prop: JsonObject = {};
-    if (isNonNullObject(field.type)) {
-      Object.assign(prop, field.type);
-    }
-    if (field.description) {
-      prop.description = field.description;
-    }
-    if (field.default !== undefined) {
-      prop.default = field.default;
-    }
-    if (field.initializer !== undefined && prop.default === undefined) {
-      prop.default = field.initializer;
-    }
-    if (field.examples) {
-      prop.examples = field.examples;
-    }
-    properties[id] = prop;
-  }
-
-  // Determine required from constructor parameters that have no default
-  const ctorParams = classDef.$defs?.constructor?.parameters ?? [];
-  const requiredSet = new Set<string>(required);
-  for (const p of ctorParams) {
-    const name = p.$ref ? p.$ref.split("/").pop() : (p.identifier ?? p.name);
-    if (name && properties[name] && properties[name].default === undefined) {
-      requiredSet.add(name);
-    }
-  }
-
-  const resolveMethod = classDef.$defs?.methods?.resolve;
-
-  // Surface format-extension metadata: the format block, studio hints, and a
-  // Capability summary ({ parse: { timing }, serialize: { timing }, ... }).
-  const capabilityRoles = new Set(["parse", "serialize", "discover", "load"]);
-  const capabilities: Record<string, { identifier: string; timing: string[] }> = {};
-  const methods = classDef.$defs?.methods ?? {};
-  for (const [key, method] of Object.entries(methods)) {
-    if (method.role && capabilityRoles.has(method.role)) {
-      capabilities[method.role] = {
-        identifier: method.identifier ?? key,
-        timing: method.timing ?? ["compiler", "server"],
-      };
-    }
-  }
-
-  // Optional members are added in this order, which is the key order the studio receives.
-  const schema: StudioSchema = {
-    description: classDef.description ?? classDef.title,
-    properties,
-    required: [...requiredSet],
-  };
-  if (resolveMethod?.returns) {
-    schema.returns = resolveMethod.returns;
-  }
-  if (classDef.format) {
-    schema.format = classDef.format;
-  }
-  if (classDef.$studio) {
-    schema.$studio = classDef.$studio;
-  }
-  if (Object.keys(capabilities).length > 0) {
-    schema.capabilities = capabilities;
-  }
-  return schema;
 }

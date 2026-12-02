@@ -204,7 +204,7 @@ Refusal is a **return value**, not an exception — `{ ok: false }` — because 
 
 ### 3.6 Signing In
 
-> **Status: Partial.** The loopback redirect, PKCE, the callback's exemption and the owner-only credential store ship (`packages/server/src/oauth-loopback.ts`, `packages/desktop/src/backend/github-signin.ts`, `packages/desktop/src/backend/credential-store.ts`). The webview is handed the GitHub token: the `githubSignIn` request answers `{ token }` (`packages/desktop/src/shared/rpc-schema.ts`), Studio holds it in memory for the session (`packages/studio/src/github/github-auth.ts`), and Create GitHub Repository sends it from the webview to the GitHub REST API (`packages/studio/src/github/github-publish.ts`).
+> **Status: Implemented.** The loopback redirect, PKCE, the callback's exemption and the owner-only credential store ship (`packages/server/src/oauth-loopback.ts`, `packages/desktop/src/backend/github-signin.ts`, `packages/desktop/src/backend/credential-store.ts`). The webview is never handed the GitHub token: the `githubSignIn` request answers `{ stored }`, and Create GitHub Repository is the `githubCreateRepository` request, which calls the GitHub REST API from the Bun process (`packages/desktop/src/shared/rpc-schema.ts`, `packages/studio/src/github/github-publish.ts`).
 
 The desktop signs in to a provider with the **loopback redirect** of [RFC 8252](https://www.rfc-editor.org/rfc/rfc8252) §7.3, protected by [PKCE](https://www.rfc-editor.org/rfc/rfc7636). The browser Studio keeps GitHub's device flow, and must: it has no loopback server to redirect to, and GitHub's device endpoints send no CORS headers, so the page cannot reach them either.
 
@@ -223,9 +223,11 @@ Four properties are load-bearing, and each is a real attack or a real failure if
 
 **The callback route is exempt from the project server's token gate, and only from that.** The provider redirects the user's browser to the `redirect_uri` it was given, and a page cannot append a secret to a URL it does not compose — a token gate there would make the flow impossible rather than safe. The Host check and Fetch Metadata still apply (§4.2 of `server.md`), and an IdP redirect is exactly the one cross-site shape the strict policy admits: a top-level GET document navigation. The callback page carries `Referrer-Policy: no-referrer`, because the authorization code is in that request's query string until it is exchanged.
 
-**Where the token rests.** In the app's own config directory, in a file written owner-only (`0600`), **not** in `localStorage` and **not** in the settings store — the settings store is handed to the webview wholesale by `getSettings`. The RPC surface answers _whether_ a token exists and performs a sign-in; it never returns the store. The limitation is stated rather than hidden: the file is plaintext, and another process running as the same user can read it. The OS keychain is the right answer and a native dependency per platform; this is strictly better than a browser storage entry and no better than that.
+**Where the token rests.** In the app's own config directory, in a file written owner-only (`0600`), **not** in `localStorage` and **not** in the settings store — the settings store is handed to the webview wholesale by `getSettings`. The RPC surface answers _whether_ a token exists, performs a sign-in, and makes the GitHub requests the webview needs; it never returns the token or the store. The limitation is stated rather than hidden: the file is plaintext, and another process running as the same user can read it. The OS keychain is the right answer and a native dependency per platform; this is strictly better than a browser storage entry and no better than that.
 
-**Which store a credential belongs in** is decided by one question, and the two stores exist to answer it differently: **does the webview have to send this credential itself?** The GitHub token does not — only the launcher's sign-in flow touches it — so it lives in `credentials.json` and the webview is never handed it. The AI provider key does: the browser sends it as `X-Api-Key` on every request to the proxy, so withholding it from the webview and then transmitting it from the webview would be the same trust boundary with more moving parts. It therefore stays in the settings store. Both files are written owner-only, so the property that actually protects a credential at rest — a copied profile, a backup, another account on the machine — does not depend on which one it is in.
+**Which store a credential belongs in** is decided by one question, and the two stores exist to answer it differently: **does the webview have to send this credential itself?** The GitHub token does not — the launcher's sign-in flow writes it and the launcher's own requests to GitHub read it — so it lives in `credentials.json` and the webview is never handed it. The AI provider key does: the browser sends it as `X-Api-Key` on every request to the proxy, so withholding it from the webview and then transmitting it from the webview would be the same trust boundary with more moving parts. It therefore stays in the settings store. Both files are written owner-only, so the property that actually protects a credential at rest — a copied profile, a backup, another account on the machine — does not depend on which one it is in.
+
+**What the webview asks for is a verb, not a credential.** Each GitHub operation the webview needs is one launcher request that reads the token in the Bun process. `githubCreateRepository` takes a name, a description and a visibility (private unless the request says otherwise) and answers the new repository's clone and web URLs. A refusal is a return value, as in §3.5: `signed-out` when no token is stored (the request never starts a sign-in), `unreachable` when the request never reached GitHub, `refused` with GitHub's own message otherwise. `githubSignIn` answers only that a token is now stored. No request forwards an arbitrary path and body: that would hand script in the webview the token's whole `repo` scope under another name. The browser Studio has no launcher, so it keeps its device-flow token in `localStorage` and sends it itself.
 
 ---
 
@@ -1044,7 +1046,7 @@ The snap cannot use the Chromium snap a user already has: a strictly confined sn
 
 ## 10. SaaS / Cloud Mode
 
-> **Status: Implemented.** The adapter shipped and is deployed (§10.1), and collaboration shipped as a CRDT (§10.3). The open part is §10.2's storage table, which sketches a database the git-backed backend was never built on.
+> **Status: Implemented.** The adapter shipped and is deployed (§10.1), it keeps a project in its git repository (§10.2), and collaboration shipped as a CRDT (§10.3).
 
 ### 10.1 Cloud Platform Adapter
 
@@ -1078,18 +1080,20 @@ Because a cloud project _is_ a repository, the adapter sets `createDestination: 
 
 ### 10.2 Storage Backend
 
-> **Status: Partial.** The mapping below is one possible one and not the one that shipped: the deployed backend is **git-backed**, a cloud project IS a repository, which is why `packages/studio/src/platforms/cloud.ts` sets `createDestination: "repo"` and carries the whole git family. What a backend MUST declare ships: `documentBaseUrl` and `assetSpace` in `cloud.ts`, `uploadFile` answering `UploadResult`, `assetCapabilities` read by `packages/studio/src/files/media-upload.ts`, and lossless `readFileBytes`.
+> **Status: Implemented.** `packages/studio/src/platforms/cloud.ts` (`packages/studio/tests/cloud-platform.test.ts`); the upload answer is read by `packages/studio/src/files/media-upload.ts` (`packages/studio/tests/media-upload.test.ts`). The gateway is deployed from outside this repository, so this section states what the adapter asks of it, not how it stores a session.
 
-The cloud backend stores projects in a database with an abstraction equivalent to the filesystem:
+The cloud backend is **git-backed**. A cloud project is a repository (§10.1), and a session is bound to one repository and one branch. It answers the protocol's routes (§5.1) under the session's base path, over a working tree of that branch:
 
-| Filesystem concept  | Cloud equivalent                       |
-| ------------------- | -------------------------------------- |
-| `project.json`      | Project record with config JSON column |
-| Directory listing   | Query files table by parent path       |
-| File read/write     | Row-level CRUD on files table          |
-| Component discovery | Query files table by naming convention |
+| Filesystem concept  | Cloud equivalent                                                                                                                                                                                                                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project.json`      | The file at the repository root on the session's branch. `project-info` answers it parsed, as `projectConfig`, and answers `null` for a repository that has none, which `probeRootProject` reports as not a site project.                                                                                                                               |
+| Directory listing   | `files` lists the session's working tree: the branch's tree with the session's uncommitted writes applied. A git tree holds no empty directory, so a directory exists while a file is under it, and `createDirectory` sends nothing.                                                                                                                    |
+| File read/write     | `file`, `file/bytes`, `file/upload`, `file/rename` and a `file` DELETE, all against the working tree. A write stays uncommitted until `git/commit`, which lands the commit on the repository's branch at once and fails when that branch has moved since the session read it. Every commit is already on the remote, so `git/push` is a sync check.     |
+| Component discovery | A walk of the working tree in the adapter: `files` for each directory, the coalesced read (`files/read`) for each document file it finds, `componentMetaFrom` for the answer. It skips `node_modules`, build output and dot-directories and stops at a depth and a file count, because every step is a request. The adapter does not call `components`. |
+| A file at a URL     | `raw/` under the session's base path, declared as `documentBaseUrl` together with `assetSpace: "repo"` (§3.1), because the editor's origin is shared and does not serve the site's URL space.                                                                                                                                                           |
+| A branch            | A session of its own: `gitCheckout` navigates to that branch's editor URL instead of switching the tree in place.                                                                                                                                                                                                                                       |
 
-The same PAL interface means Studio code doesn't change — only the adapter implementation.
+The same PAL interface means Studio code doesn't change — only the adapter implementation. Another backend may keep projects in anything it likes: the table is the deployed backend's mapping, and what binds every backend is the list below.
 
 #### What a storage backend MUST declare
 

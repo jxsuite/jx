@@ -213,7 +213,7 @@ export interface SignalsView {
 
 /** What a control can ask the panel to do. Every one of them is a decision the flow owns. */
 export interface SignalsActions {
-  toggleCategory: (key: string, open: boolean) => void;
+  setCategory: (key: string, open: boolean) => void;
   toggleRow: (name: string) => void;
   dropSignal: (name: string) => void;
   /** Stop drawing the canvas with a value set for this entry; the document's own is drawn again. */

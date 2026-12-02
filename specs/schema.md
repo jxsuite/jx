@@ -45,7 +45,7 @@ Two subpaths let any host edit and write a Jx document the way Studio does, with
 
 ### 3.1 Component Schema (`schema.json`)
 
-> **Status: Partial.** The shapes below validate, but four statements outrun `generateSchema` (`packages/schema/src/schema.ts`). `computeWebData` takes only the `EventHandler` names from `@webref/idl`, so no DOM property set is derived (`ElementDef` hand-declares its common properties and admits the rest through `additionalProperties`), and the `@webref/elements` names are `examples` on the pattern-typed `TagName`, not an enumeration. `ExternalClassDef` declares none of Request `urlParams`, FormData `fields` or Blob `parts` and `type`, and a computed `state` entry is admitted by `StateEntry`'s plain string branch, not a pattern match.
+> **Status: Partial.** The shapes below validate, but four statements outrun `generateSchema` (`packages/schema/src/schema.ts`). `computeWebData` takes only the `EventHandler` names from `@webref/idl`, so no DOM property set is derived (`ElementDef` hand-declares its common properties and admits the rest through `additionalProperties`), and the `@webref/elements` names are `examples` on the pattern-typed `TagName`, not an enumeration. `ExternalClassDef` does not declare Request `urlParams`, and a computed `state` entry is admitted by `StateEntry`'s plain string branch, not a pattern match.
 
 **`$id`:** `https://jxsuite.com/schema/v1`
 
@@ -99,7 +99,7 @@ All 13 built-in prototypes with their specific configuration properties:
 - **`TagName` is a name, never an expression** — `pattern` `^[a-zA-Z][a-zA-Z0-9._-]*$`.
 - **`ElementTagName` = `TagName` | `{ $expression: TagExpression }`**, wired into `ElementDef` alone. `TagExpression` is a closed two-branch def (`?:` and `switch`) whose every RESULT operand `$ref`s `TagName` — so the pattern above is kept rather than relocated, and the candidate set is readable straight out of the JSON without evaluating anything. The document root and `SwitchNode`'s container keep the bare `TagName`; `HeadEntry` declares its own. `default` and `initial` are required here, unlike the expression-level `switch`, because an element with no tag cannot exist. Resolved once, at element creation — see spec.md §19.6.
 - **`$head` items are `HeadEntry`, not `ElementDef`.** They had been elements, which was harmless only while an element's tag was a plain name: the moment one could be chosen, a head tag could be too, and `head-merger.ts` splices it into the built page as `<${tag} …>`. This also un-orphaned `HeadEntry`, whose only inbound `$ref` had been its own recursive `children`. No position in the pipeline evaluates a `${…}` in tag position, and each consumer failed differently and silently when one was written: the runtime threw `InvalidCharacterError` from `createElement`, the compiler emitted a lit binding in tag position, and the static renderer re-resolved the emitted HTML against the _page_ scope — where a component's own `state` does not exist — so a built page collapsed to the fallback branch's tag carrying the other branch's attributes. Vary an element with `$switch`.
-- **`ExternalClassDef` is one flat property set shared by every state `$prototype`**, so a property name it defines for a built-in constrains every extension class that declares the same name. `filter` and `sort` are therefore unions (reactive `$ref`, single object, ordered rule array) rather than the `$ref`-only shape the built-in `Array` prototype wants: both `@jxsuite/parser`'s ContentCollection and `@jxsuite/connector`'s TableQuery declare `filter` as a rule array, and the narrower core shape silently overrode the class's own declaration.
+- **`ExternalClassDef` is one flat property set shared by every state `$prototype`**, so a property name it defines for a built-in constrains every extension class that declares the same name. `filter` and `sort` are therefore unions (reactive `$ref`, single object, ordered rule array) rather than the `$ref`-only shape the built-in `Array` prototype wants: both `@jxsuite/parser`'s ContentCollection and `@jxsuite/connector`'s TableQuery declare `filter` as a rule array, and the narrower core shape silently overrode the class's own declaration. The exceptions are names one built-in alone reads: `FormData`'s `fields` (an object of strings, numbers and booleans) and `Blob`'s `parts` (an array of strings) and `type` (a string) are declared under an `if`/`then` on `$prototype`, so they bind only that prototype's entries, and a `URLSearchParams` param or an extension class parameter of the same name keeps its own shape.
 
 #### CEM Annotations
 
@@ -113,24 +113,35 @@ All 13 built-in prototypes with their specific configuration properties:
 
 ### 3.2 Project Schema (`project-schema.json`)
 
-> **Status: Partial.** The top-level keys of `projectConfigSchema` (`packages/schema/defs/project-config.schema.ts`) are described and the three language-tag keys carry `LANGUAGE_TAG_PATTERN`, but the list below names a `collections` key the core schema does not declare (content collections are the parser extension's `content` section, `extensions/parser/schemas/project.fragment.schema.json`) and omits the declared `$defs`, `$schema`, `extensions`, `manifest`, `serviceWorker`, `securityTxt`, `images` and `copy`.
+> **Status: Implemented.** Every top-level key the core project schema declares is listed below, and the three language-tag keys carry `LANGUAGE_TAG_PATTERN`.
 
 **`$id`:** `https://jxsuite.com/schema/project/v1`
 
-Validates `project.json` files with:
+Validates `project.json` files. Its properties are `projectConfigSchema.properties` (`packages/schema/defs/project-config.schema.ts`), which the core fragment `schemas/project.core.schema.json` shares (extensions.md §5.1):
 
+- `$schema` — the editor binding to the generated per-project entry document, conventionally `./project.schema.json`; `jx validate` reads that file from the project root whatever this says (extensions.md §5.2, §5.4)
 - `name`, `url` — project metadata
-- `defaults` — default page settings (`layout`, `lang`, `charset`)
+- `defaults` — default page settings (`layout`, `lang`, `charset`, `dir`, `shadow`, `format`)
 - `$head` — global `<head>` entries
 - `$elements` — global custom element dependencies
+- `$defs` — project-wide JSON Schema type definitions (site-architecture.md §3.1)
 - `imports` — global prototype-to-path import map
+- `extensions` — the extension packages the project enables (extensions.md §3)
 - `$media` — named media breakpoints
 - `style` — global CSS styles
 - `state` — site-wide reactive state
-- `collections` — content collection definitions (`source`, `schema`, `$elements`)
-- `redirects` — static redirect rules
-- `build` — build configuration (`outDir`, `format`, `trailingSlash`, `adapter`)
-- `i18n` — internationalization (`defaultLocale`, `locales`, `routing`)
+- `redirects` — static redirect and rewrite rules; a redirect's status is one of `REDIRECT_STATUSES` (site-architecture.md §11.3)
+- `i18n` — internationalization (`defaultLocale`, `locales`, `routing`), site-architecture.md §13.2
+- `images` — image optimization, the `ImageConfig` definition (site-architecture.md §9.2)
+- `copy` — declarative file copy map, project-relative source to `outDir`-relative destination
+- `build` — build configuration (`outDir`, `trailingSlash`, `adapter`, `sitemap`, `headers`, `deploy`, `format`); `format` is reserved and unused (site-architecture.md §14.1.1), and `headers` is site-architecture.md §14.3
+- `manifest` — the Web App Manifest; absent means none (site-architecture.md §14.5)
+- `securityTxt` — the RFC 9116 `security.txt` (site-architecture.md §14.5)
+- `serviceWorker` — the service worker, where `false` emits the tombstone that removes one (site-architecture.md §14.6)
+
+**Extension sections are not core keys.** The schema declares no top-level `additionalProperties`, so a section an extension contributes (extensions.md §3.1) is an opaque key here: content collections are the parser extension's `content` section (parser.md §9, `extensions/parser/schemas/project.fragment.schema.json`), and every other first-party section (the connector's `connections` and `data`, `auth`, `search`, `feed`) arrives the same way. The generated entry document closes the composition with `unevaluatedProperties: false` (extensions.md §5.2), which is where an unknown key fails `jx validate`.
+
+Every top-level key carries a `description` (for `images`, on the `ImageConfig` definition it references), and a test holds the list above to the declared keys in both directions, sub-key lists included.
 
 **Language-tag keys carry a `pattern`.** `i18n.defaultLocale`, `i18n.locales[]` and `securityTxt.preferredLanguages[]` are all BCP 47 tags, and all three are validated at author time against `LANGUAGE_TAG_PATTERN` — one exported constant in `packages/schema/src/locale.ts`, so the schema and the build read the same source.
 
@@ -150,7 +161,7 @@ Validates `.class.json` files with:
 - `$defs.fields` — class fields with role, access, scope
 - `$defs.constructor` — constructor definition
 - `$defs.methods` — methods and accessors; the `role` enum covers `method`/`accessor` plus every static capability role hosts dispatch on (with a `timing` array): the format roles `parse`, `serialize`, `discover`, `load` and the admission-block roles `projectData`, `resolvePaths`, `lower`, `emit`, `mount`, `dialect`, `deploySchema`, `bindings`, `testConnection`. The enum is kept in lockstep with format-registry's `EXTENSION_CAPABILITIES` by the drift-guard test (`packages/schema/tests/class-schema-drift.test.ts`); see specs/extensions.md §8
-- Admission blocks (specs/extensions.md §6): `format` (`extensions`, `mediaType`, `documentKinds`, `exportTarget`, `remote`), `project` (`key` required; `title`, `description`, `referenceable`), `server` (`basePath` required; `order`, `module`), and `connector` (`provider` + `kind` required; `local`, `serve`, `module`, open for provider extras)
+- Admission blocks (specs/extensions.md §6): `format` (`extensions`, `mediaType`, `documentKinds`, `exportTarget`, `remote`), `project` (`key` required; `title`, `description`, `referenceable`), `server` (`basePath` required; `order`, `module`), and `connector` (`provider` + `kind` required; `local`, `module`, open for provider extras)
 - `$studio` — studio control-surface hints (modes, documentMode, newFileTemplate, element/nesting constraints)
 
 ### 3.4 I-JSON at the Parse Boundary

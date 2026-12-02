@@ -45,7 +45,9 @@ export interface I18nParityCell {
   state: string;
   /** The one character the square shows. `aria-hidden`; the sentence is in `title`. */
   glyph: string;
-  /** What the click does, or what it needs first. Both the tooltip and the accessible name. */
+  /** What the click does: the control's accessible name. */
+  name: string;
+  /** The name, plus what the click needs first when it is refused: the tooltip. */
   title: string;
   disabled: boolean;
   /** The command id the click runs. */
