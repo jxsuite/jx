@@ -125,7 +125,7 @@ Paths under `packages/studio/`. Comments cite `studio-ui-guidelines.md §4.4` qu
 - `src/ui/field-input.ts` exports `fieldCommits()` and `FieldCommits` as above.
 - `tests/timing.test.ts` fails on a new local form-delay constant or a literal delay.
 - §4.4 is Implemented with the text in Specs & docs, and §10's marker no longer names §4.4 (this plan's rider). `plan:studio-ui-guidelines/conventions-checklist`, which owns every §10 item's wording, rewrites "Text inputs are debounced (400ms standard)" to "A text field that writes as it is typed waits out `INPUT_DEBOUNCE` (`CODE_DEBOUNCE` for code) and writes at once on `change`; a field whose half-typed value means nothing (a name, a key) writes on `change` alone" (§4.4, `tests/timing.test.ts`), and "Pickers commit on `@change`" to `change` (§4.5).
-- A plan that adds a form field (`plan:site-architecture/seo-structured-data-editor`, `plan:site-architecture/entry-editor-widgets`) takes its delay from `timing.ts` and binds `onchange`.
+- A plan that adds a form field (the structured-data editor (`site-architecture.md` §8.6, landed), `plan:site-architecture/entry-editor-widgets`) takes its delay from `timing.ts` and binds `onchange`.
 
 ## Tests
 
