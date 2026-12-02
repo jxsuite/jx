@@ -154,7 +154,8 @@ The manifest is pure data, validated by the generated `extension-manifest.schema
       "anyOf": [
         { "$ref": "#/$defs/project-core-v2/$defs/JxFieldSchema" },
         { "$ref": "#/$defs/project-core-v2/$defs/RelationshipRef" }
-      ]
+      ],
+      "properties": { "$ref": { "pattern": "^#/(?:content)/[A-Za-z0-9._-]+$" } }
     },
     "project-core-v2": { "...": "embedded core fragment, $id dropped" },
     "ext-parser-project-v1": { "...": "embedded parser fragment, $id dropped" }
@@ -174,16 +175,16 @@ The emitter composes with project-relative fragment paths as an intermediate for
 
 Two positions are **open recursion points** where fragments must reference the _effective_ union without knowing it. Each is a well-known schema resource that core ships as a default and the generated entry document **re-embeds under the same `$id` with the effective union** — compound-document `$id` resolution then lands every reference on the entry document's embed instead of the shipped default. The override is decided during generation, not at validation time: the flattener (§5.4) rewrites each canonical-`$id` reference to the root pointer of the entry's embed, so the committed file states the outcome outright and no consumer has to implement `$id` shadowing to get it right.
 
-| Resource $id                                   | Position                                                                                                                               | Shipped default → entry-document union                                                                                                                                                                                                                                        |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `https://jxsuite.com/schema/project/fields/v2` | Field-schema values inside section entry schemas (content frontmatter fields, table columns) — recursive through `properties`/`items`. | Default: core `JxFieldSchema` + `RelationshipRef`. Entry adds the `$defs` members of each enabled extension's `schemas.fields` fragment (§4); no first-party extension ships one yet.                                                                                         |
-| `https://jxsuite.com/schema/document/paths/v2` | The `$paths` value of a document.                                                                                                      | Default: the core source shapes (`values`, data-file `$ref`, a `paginate` list, legacy array) plus an unknown-source escape hatch. Entry drops the escape hatch and unions each extension's paths shape (parser's `ContentPathsSource`; a connector table source is planned). |
+| Resource $id                                   | Position                                                                                                                               | Shipped default → entry-document union                                                                                                                                                                                                                                                             |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `https://jxsuite.com/schema/project/fields/v2` | Field-schema values inside section entry schemas (content frontmatter fields, table columns) — recursive through `properties`/`items`. | Default: core `JxFieldSchema` + `RelationshipRef`. Entry adds the `$defs` members of each enabled extension's `schemas.fields` fragment (§4); no first-party extension ships one yet. The entry also constrains every field's `$ref` to the referenceable sections of the enabled extensions (§9). |
+| `https://jxsuite.com/schema/document/paths/v2` | The `$paths` value of a document.                                                                                                      | Default: the core source shapes (`values`, data-file `$ref`, a `paginate` list, legacy array) plus an unknown-source escape hatch. Entry drops the escape hatch and unions each extension's paths shape (parser's `ContentPathsSource`; a connector table source is planned).                      |
 
 Fragments write `{ "$ref": "https://jxsuite.com/schema/project/fields/v2" }` at field positions — no local fallbacks needed.
 
 **Unions are additive, and the two differ in one member.** An entry embed shadows the shipped default outright rather than extending it, so it must restate the core members or they stop validating the moment an extension contributes one. The paths union carries one member the entry union does not: a permissive "source shape from an extension this schema cannot see" branch. A shipped default has no way to know which extensions a project enables, so without it every `{ "contentType": "blog" }` would be a false error wherever the default is what is in play — the studio's offline fallback before per-project schemas arrive, and clients fetching the canonical URL. The entry document does know, so it omits that branch and validates `$paths` exactly: an unrecognized source (a misspelled discriminator, a shape whose extension is not enabled) is an error rather than a route that silently expands to nothing.
 
-Standalone validation registers the shipped defaults (`@jxsuite/schema/schemas/project.fields.schema.json`, `schemas/document.paths.schema.json`); composed validation gets the entry embeds. Because `RelationshipRef` is part of the shipped default, and because the paths default carries its unknown-source branch, a validator that only sees the defaults never reports false errors — extension extras are the only entry-exclusive shapes, and the entry is where they are checked exactly.
+Standalone validation registers the shipped defaults (`@jxsuite/schema/schemas/project.fields.schema.json`, `schemas/document.paths.schema.json`); composed validation gets the entry embeds. Because `RelationshipRef` is part of the shipped default, and because the paths default carries its unknown-source branch, a validator that only sees the defaults never reports false errors . The entry differs from the defaults in two places, and checks both exactly: it adds extension extras, and it constrains a field's `$ref` to the project's referenceable sections (§9), which a default cannot know, so against the defaults a pointer into any section passes.
 
 > **Why not `$dynamicRef`?** The 2020-12 dynamic-anchor keywords are the textbook fit on paper, but ajv (8.x) supports `$dynamicAnchor` only at schema-resource roots — and our recursion unit (a field schema) is not the document root, so the entry document cannot legally host the override anchor. `$id` shadowing achieves the identical outermost-wins override with plain `$ref`s and first-class validator support (verified against ajv 8.20; see `packages/schema/tests/project-schemas.test.ts`).
 
@@ -212,7 +213,7 @@ Standalone validation registers the shipped defaults (`@jxsuite/schema/schemas/p
 
 ### 5.5 Composition is host-agnostic
 
-Composition itself — core fragment plus each enabled extension's fragments, bundled then flattened — is one pure function taking an injected JSON loader. Every host supplies only the loader and the refs; none supplies the algorithm. A project's entry documents therefore cannot depend on which host generated them, which is what lets a project move between a laptop, the desktop app and the cloud without its validation changing.
+Composition itself — core fragment plus each enabled extension's fragments, bundled then flattened — is one pure function taking an injected JSON loader. Every host supplies only the loader, the refs and the section keys its registry reports as referenceable (§9); none supplies the algorithm. A host that passes no keys gets an unconstrained field union, which under-validates (§5.3) rather than refusing a valid pointer. A project's entry documents therefore cannot depend on which host generated them, which is what lets a project move between a laptop, the desktop app and the cloud without its validation changing.
 
 The loader is the entire host-specific surface:
 
@@ -434,7 +435,7 @@ It is deliberately narrow: the context carries `projectConfig` and `root` and **
 
 ## 9. The `project` block
 
-> **Status: Partial.** Section ownership, key exclusivity, `projectData` into `_project[<key>]`, discriminator dispatch and the fragment-read entry shape ship (`packages/schema/src/extension-registry.ts`, `packages/compiler/src/site/project-sections.ts`). `referenceable` is validated and declared by `Content` and `Data` but read by no host: `parseRefPointer` (`extensions/connector/src/columns.ts`) accepts a pointer into any section, and the studio's reference control hard-codes `#/content/<type>` (`packages/studio/src/ui/schema-form.ts`).
+> **Status: Implemented.**
 
 A class owns a project.json section iff it has a top-level `project` object:
 
@@ -447,12 +448,14 @@ A class owns a project.json section iff it has a top-level `project` object:
 }
 ```
 
-| Key             | Type      | Default | Meaning                                                                                                      |
-| --------------- | --------- | ------- | ------------------------------------------------------------------------------------------------------------ |
-| `key`           | `string`  | —       | The project.json top-level property this class owns (single word by convention).                             |
-| `title`         | `string`  | —       | Studio label.                                                                                                |
-| `description`   | `string`  | —       | Studio help text.                                                                                            |
-| `referenceable` | `boolean` | `false` | Opts the section's named entries into the relationships vocabulary ([relationships.md](./relationships.md)). |
+| Key             | Type      | Default | Meaning                                                                                                                                                                              |
+| --------------- | --------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `key`           | `string`  | —       | The project.json top-level property this class owns (single word by convention).                                                                                                     |
+| `title`         | `string`  | —       | Studio label.                                                                                                                                                                        |
+| `description`   | `string`  | —       | Human-readable summary of the section. Carried to Studio on each contribution's `project` block; no host draws it.                                                                   |
+| `referenceable` | `boolean` | `false` | Opts the section's named entries into the relationships vocabulary ([relationships.md](./relationships.md)): a relationship pointer may target the section only when this is `true`. |
+
+**`referenceable` is enforced where the project is composed.** A relationship pointer `#/<key>/<name>` ([relationships.md](./relationships.md) §1) may target a section only when its owning class declares `referenceable: true`; an absent or non-boolean value is `false`. The registry reports those sections (`referenceableSections()`), and the generated entry document (§5.2) constrains the `$ref` of every field schema to a pointer into exactly their keys, so `jx validate` and every editor bound to the entry document report a pointer into any other section, including one whose extension the project does not enable. Hosts that read a pointer at load or request time (the parser's content references, the connector's columns) parse its shape and do not check the section again. The flag reaches Studio unchanged on each contribution's `project` block.
 
 The section's **value schema is not duplicated here** — it lives in the package's project fragment (`manifest.schemas.project`, §5.1). Hosts needing the entry shape (studio settings forms, reference pickers) read `properties[<key>]` from the fragment via the registry.
 

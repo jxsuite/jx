@@ -203,7 +203,7 @@ interface CssVarsFlags {
   hasError: boolean;
 }
 
-interface CssVarsScope extends CssVarsView, CssVarsActions, CssVarsFlags {}
+export interface CssVarsScope extends CssVarsView, CssVarsActions, CssVarsFlags {}
 
 interface Mounted {
   scope: CssVarsScope;

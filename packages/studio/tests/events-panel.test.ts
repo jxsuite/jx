@@ -408,6 +408,12 @@ describe("Logic tab — editing bindings", () => {
     expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
     // The current key is the checked row.
     expect(rows.find((r) => r.id === "onchange")!.checked).toBe("true");
+    // Every suggestion is a radio row and only the current name is checked; "Other…" is plain.
+    const suggestions = rows.slice(0, -1);
+    expect(suggestions.every((r) => r.radio === true)).toBe(true);
+    expect(suggestions.filter((r) => r.checked === "true").map((r) => r.id)).toEqual(["onchange"]);
+    expect(rows.at(-1)!.radio).toBeUndefined();
+    expect(rows.at(-1)!.checked).toBeUndefined();
   });
 
   test("an event NOT in the suggestion list can still be bound — the point of the field", async () => {

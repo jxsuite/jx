@@ -177,7 +177,7 @@ describe("buildStylebookDoc — tree shape", () => {
           { default: "'Jane'", name: "name" },
           { default: "false", name: "compact" },
         ],
-        source: "local",
+        source: "jx",
         tagName: "user-card",
       },
       { package: "sl", source: "npm", tagName: "sl-button" },
@@ -206,7 +206,7 @@ describe("buildStylebookDoc — tree shape", () => {
     const components: ComponentEntry[] = ["x-a", "x-c", "x-d"].map((tagName) => ({
       path: `components/${tagName}.json`,
       props: [{ default: "'dflt'", name: "label" }],
-      source: "local",
+      source: "jx",
       tagName,
     }));
     const { doc } = build({

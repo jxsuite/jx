@@ -25,7 +25,7 @@ void mock.module("../src/preview-realm/ask", () => ({
 const { componentSpecimen, definitionKey, loadStylebookSpecimens } =
   await import("../src/style/stylebook-specimens");
 
-const CARD: ComponentEntry = { path: "components/x-card.json", source: "local", tagName: "x-card" };
+const CARD: ComponentEntry = { path: "components/x-card.json", source: "jx", tagName: "x-card" };
 
 beforeEach(() => {
   definition = { tagName: "x-card" };

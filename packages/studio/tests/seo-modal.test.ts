@@ -24,6 +24,7 @@ import {
 } from "./harness";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { initShellRefs, registerRenderer } from "../src/store";
+import { REFUSAL, publishRefusing } from "./refusing-registry";
 import { initLayers } from "../src/ui/layers";
 import { activeTab, closeAllTabs } from "../src/workspace/workspace";
 import { problems, resetNotifications } from "../src/services/notify";
@@ -855,5 +856,22 @@ describe("SEO warnings are Problems too", () => {
     const before = filed.length;
     openSeoModal(activeTab.value!);
     expect(problems.filter((p) => p.source === "Search appearance")).toHaveLength(before);
+  });
+
+  test("a provenance chip's refusal is filed under Search appearance and survives the modal's re-check", async () => {
+    publishRefusing("settings.open");
+    setupSeoPage({ subtitle: "no title here" });
+    resetNotifications();
+    await mountAndFlush();
+    await flush(4);
+    expect(() => click(chipButton("title"))).not.toThrow();
+    const refusal = () => problems.filter((p) => p.message === REFUSAL);
+    expect(refusal().map((p) => p.source)).toEqual(["Search appearance"]);
+
+    // The re-check re-files the warnings by their own keys and leaves the refusal where it was.
+    openSeoModal(activeTab.value!);
+    expect(refusal()).toHaveLength(1);
+    expect(problems.filter((p) => p.key?.startsWith("seo."))).not.toHaveLength(0);
+    setActiveRegistry(null);
   });
 });

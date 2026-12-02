@@ -1,7 +1,7 @@
 {
   "$schema": "https://jxsuite.com/schema/v1",
   "$id": "StudioMenu",
-  "$description": "A Studio menu: one jx-menu whose rows are a projection of command records the adapter hands in as `rows`. Nothing here decides what a row says; a row prints its record's title, chord, disabled reason and destructive flag, a divider falls where the adapter marked a group boundary, and a row with children owns a one-level submenu of the same shape. The chord and the reason are rendered only when present, so a row's text is its title.",
+  "$description": "A Studio menu: one jx-menu whose rows are a projection of command records the adapter hands in as `rows`. Nothing here decides what a row says; a row prints its record's title, chord, disabled reason and destructive flag, a divider falls where the adapter marked a group boundary, a row is a radio when it is one of the menu's exclusive choices, and a row with children owns a one-level submenu of the same shape. The chord and the reason are rendered only when present, so a row's text is its title.",
   "tagName": "jx-menu",
   "$props": {
     "label": {
@@ -69,6 +69,9 @@
               },
               "checked": {
                 "$ref": "$map/item/checked"
+              },
+              "radio": {
+                "$ref": "$map/item/radio"
               },
               "haspopup": {
                 "$ref": "$map/item/haspopup"
@@ -174,6 +177,9 @@
                                 },
                                 "checked": {
                                   "$ref": "$map/item/checked"
+                                },
+                                "radio": {
+                                  "$ref": "$map/item/radio"
                                 }
                               },
                               "attributes": {

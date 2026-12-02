@@ -62,7 +62,7 @@ export type DefinitionHashes = Pick<ContentStore, "hashAt" | "pendingWriteAt">;
  */
 export function definitionKey(component: ComponentEntry, hashes: DefinitionHashes): string {
   const { path, tagName } = component;
-  if (path === undefined) {
+  if (!path) {
     return tagName;
   }
   return `${tagName}\n${hashes.hashAt(path) ?? ""}\n${hashes.pendingWriteAt(path) ?? ""}`;
@@ -71,7 +71,7 @@ export function definitionKey(component: ComponentEntry, hashes: DefinitionHashe
 /** One component's specimen. A component that is not a project JSON definition is drawn bare. */
 export async function componentSpecimen(component: ComponentEntry): Promise<StylebookSpecimen> {
   const { path } = component;
-  if (component.source === "npm" || path === undefined || !isNativeDocumentPath(path)) {
+  if (component.source === "npm" || !path || !isNativeDocumentPath(path)) {
     return { kind: "bare" };
   }
   const definition = await readDefinition(path);
