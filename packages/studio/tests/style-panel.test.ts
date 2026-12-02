@@ -698,6 +698,20 @@ describe("the Target Line", () => {
     expect(runMock).toHaveBeenCalledWith("view.setActivity", { tab: "layers" });
   });
 
+  test("a Target Line refusal is filed under Style", async () => {
+    const { problems, resetNotifications } = await import("../src/services/notify");
+    resetNotifications();
+    const tab = setupTab({}, { media: true });
+    tab.session.ui.activeMedia = "md";
+    const c = await renderPanel();
+    runMock.mockImplementationOnce(() => {
+      throw new RangeError("no such section");
+    });
+    expect(() => click(segment(c, "media"))).not.toThrow();
+    expect(problems.map((r) => [r.source, r.message])).toEqual([["Style", "no such section"]]);
+    resetNotifications();
+  });
+
   test("the selector segment names the rule and marks what the element declares", async () => {
     const tab = setupTab({ "&.active": { color: "red" } });
     tab.session.ui.activeSelector = "&.custom";

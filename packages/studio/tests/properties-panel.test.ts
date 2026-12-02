@@ -25,6 +25,8 @@ import {
   resetWorkspaceWithTab,
 } from "./harness";
 import { hintOf } from "./kit-readers";
+import { REFUSAL, publishRefusing } from "./refusing-registry";
+import { problems, resetNotifications } from "../src/services/notify";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { initLayers } from "../src/ui/layers";
 import { capsForPosition } from "../src/ui/value-source";
@@ -545,6 +547,19 @@ describe("layout selection panel", () => {
     // And the layout selection SURVIVES: it is the node the following pane keeps highlighting.
     expect(shell.layoutSelection).toEqual(headerHit);
     setActiveRegistry(null);
+  });
+
+  test("Open Layout's refusal is filed under Content", async () => {
+    resetNotifications();
+    openDoc({ children: [], tagName: "div" });
+    shell.layoutSelection = headerHit;
+    publishRefusing("pane.derive");
+    const c = await renderPanel();
+    expect(() => action(c, "Open Layout")!.click()).not.toThrow();
+    await flush();
+    expect(problems.map((r) => [r.source, r.message])).toEqual([["Content", REFUSAL]]);
+    setActiveRegistry(null);
+    resetNotifications();
   });
 
   /* FINDING 8. `canvas/iframe-host.ts`'s `layoutHit` handler calls `focusHostPane(state)`, which
@@ -1783,6 +1798,31 @@ describe("component prop provenance", () => {
       { args: { name: "username" }, id: "data.expandRow" },
     ]);
     setActiveRegistry(null);
+  });
+
+  test("a bound chip runs both reveal verbs, and a refused first verb does not stop the second", async () => {
+    resetNotifications();
+    const tab = openDoc(cardDoc({ title: { $ref: "#/state/username" } }), ["children", 0]);
+    registerDefaulted();
+    tab.doc.document.state = { username: { default: "" } };
+    const ran: RanCommand[] = [];
+    setActiveRegistry({
+      ...createCommandRegistry({ getContext: emptyContext }),
+      run: (id, args) => {
+        ran.push({ args, id });
+        if (id === "view.setActivity") {
+          throw new RangeError(REFUSAL);
+        }
+        return Promise.resolve();
+      },
+    });
+    const c = await renderPanel();
+    expect(() => chip(c, "title")!.click()).not.toThrow();
+    await flush();
+    expect(ran.map((r) => r.id)).toEqual(["view.setActivity", "data.expandRow"]);
+    expect(problems.map((r) => [r.source, r.message])).toEqual([["Content", REFUSAL]]);
+    setActiveRegistry(null);
+    resetNotifications();
   });
 
   test("a value delivered outside $props says where it is set", async () => {

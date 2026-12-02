@@ -67,7 +67,6 @@ import {
 import { activeTab } from "../workspace/workspace";
 import { primarySelection, unifyValues } from "../tabs/selection";
 import { shell } from "../shell";
-import { activeRegistry } from "../commands/active-registry";
 import { selectorsForNode } from "../utils/element-selectors";
 import { selectStylebookTag } from "./stylebook-panel";
 import {
@@ -354,7 +353,7 @@ export function resetAffectedDisclosure(): void {
  * "Manage contexts…" footer runs.
  */
 function runCommand(id: string, args?: CommandArgValues): void {
-  void activeRegistry()?.run(id, args);
+  void runActiveReported(id, args, "Style");
 }
 
 /**
