@@ -2108,7 +2108,7 @@ An `$expression` entry is an object containing a single `$expression` key whose 
 
 ### 19.3 Operator Arity
 
-> **Status: Partial.** Arity and mode routing ship (`isMutating` in `packages/runtime/src/expression.ts`; `buildScope` and the compiled targets route a mutating node to a handler and a pure node to a computed). Nothing enforces that a mutating node never appears as an operand: the schema's `ExpressionOperand` (`packages/schema/defs/expression-node.schema.ts`) admits the assignment and array-mutation branches, and the interpreter performs such a mutation as a side effect of evaluating the operand.
+> **Status: Implemented.** Arity and mode routing ship (`isMutating` in `packages/runtime/src/expression.ts`; `buildScope` and the compiled targets route a mutating node to a handler and a pure node to a computed). A mutating node outside a handler boundary fails `jx build` and `jx validate` (`findExpressionDefects`, `packages/schema/src/expressions.ts`), and the schema's `ExpressionOperand` admits only a `PureExpressionNode`.
 
 An expression node is one of two **modes**, determined entirely by its operator:
 
@@ -2116,6 +2116,8 @@ An expression node is one of two **modes**, determined entirely by its operator:
 - **Pure** — the node computes and returns a value, mutating nothing. Used as a computed `state` value or as a nested operand. (Unary, binary, and the aggregate operators.)
 
 The mode is not declared; it follows from the blessed operator set (§19.4). The compiler routes a mutating node to a handler and a pure node to a `computed()` (§19.8). A pure node may nest inside either mode; a mutating node may only appear at a handler boundary, never as an operand.
+
+A **handler boundary** is the root of a mutating `state` entry or of an inline event-handler `$expression` (§19.6), and a statement of a structured body (§20.2). Anywhere else a mutating node is a compile-time error that `jx build` and `jx validate` report: in an operand (a `target`, `value`, `initial`, `switch` case or `default`, `call` argument or aggregate per-item expression), in a statement's `if`, `$switch` or `detail`, at the root of a named formula (§19.4c), and in a `tagName` expression.
 
 | Arity       | Mode     | Uses `target`      | Uses `value`         | Operators                                      |
 | ----------- | -------- | ------------------ | -------------------- | ---------------------------------------------- |
@@ -2137,22 +2139,24 @@ For **binary** operators, `target` is the left operand and `value` the right; th
 
 ### 19.4 Blessed Operator Set
 
-> **Status: Partial.** The set is closed in the schema, so `jx validate` rejects an unknown operator, and in the interpreter, which throws on one. The compiler does not refuse it: `compileExpression` (`packages/runtime/src/expression.ts`) falls through to `"undefined"`, a test pins that, and `jx build` runs no schema validation, so a document with an unknown operator builds. The table also omits `call` (§19.4c) and the §19.4d methods, which the closed set includes.
+> **Status: Implemented.** The set is closed in every tier: `jx validate` rejects an unknown operator through the schema, the interpreter throws on one, `compileExpression` (`packages/runtime/src/expression.ts`) refuses to lower one, and `jx build` fails the page or component that uses one (`findExpressionDefects`, `packages/schema/src/expressions.ts`).
 
-The operator set is **closed**. An operator outside this list is a compile-time error; logic requiring it must use a `body` string. The set is chosen to cover the mutation patterns already present in `body` strings across the existing examples (e.g. Appendix A's `push`, `splice`, and `!`-toggle handlers).
+The operator set is **closed**. An operator outside this list is a compile-time error (`jx build` fails the page or component that uses it, and `jx validate` reports it); logic requiring it must use a `body` string. The set is chosen to cover the mutation patterns already present in `body` strings across the existing examples (e.g. Appendix A's `push`, `splice`, and `!`-toggle handlers).
 
-| Category               | Tokens                                  |
-| ---------------------- | --------------------------------------- |
-| Assignment             | `=` `+=` `-=` `*=` `/=`                 |
-| Unary                  | `!` `-`                                 |
-| Arithmetic (binary)    | `+` `-` `*` `/` `%`                     |
-| Comparison             | `===` `!==` `<` `<=` `>` `>=`           |
-| Logical (binary)       | `&&` `\|\|` `??`                        |
-| Conditional (pure)     | `?:` `switch` (see §19.4b)              |
-| Array mutation methods | `push` `pop` `shift` `unshift` `splice` |
-| Aggregate (pure)       | `reduce` `map` `filter`                 |
+| Category               | Tokens                                               |
+| ---------------------- | ---------------------------------------------------- |
+| Assignment             | `=` `+=` `-=` `*=` `/=`                              |
+| Unary                  | `!` `-`                                              |
+| Arithmetic (binary)    | `+` `-` `*` `/` `%`                                  |
+| Comparison             | `===` `!==` `<` `<=` `>` `>=`                        |
+| Logical (binary)       | `&&` `\|\|` `??`                                     |
+| Conditional (pure)     | `?:` `switch` (see §19.4b)                           |
+| Array mutation methods | `push` `pop` `shift` `unshift` `splice`              |
+| Aggregate (pure)       | `reduce` `map` `filter`                              |
+| Call (pure)            | `call` (see §19.4c)                                  |
+| Method (pure)          | the `String`, `Array` and `Number` methods of §19.4d |
 
-All tokens except the methods and `switch` are genuine ECMAScript operator punctuators (`?:` names the conditional operator's two punctuators as one token; `??` is nullish coalescing). `switch` is the ECMAScript selection keyword, mirroring the element-level `$switch` (§14). The array and aggregate methods are genuine `Array.prototype` methods. No token in this table is invented.
+All tokens except `call`, the methods and `switch` are genuine ECMAScript operator punctuators (`?:` names the conditional operator's two punctuators as one token; `??` is nullish coalescing). `switch` is the ECMAScript selection keyword, mirroring the element-level `$switch` (§14). The array, aggregate and §19.4d methods are genuine `Array.prototype`, `String.prototype` and `Number.prototype` methods, and `call` is a genuine `Function.prototype` name (§19.4c). No token in this table is invented.
 
 ### 19.4a Aggregate Operators
 
@@ -2360,7 +2364,7 @@ Evaluation is null-safe, matching path reads: a missing receiver or a method abs
 
 ### 19.5 The `event#` Reference Scheme
 
-> **Status: Partial.** The scheme resolves in the interpreter and compiles to the handler's event parameter (`packages/runtime/src/expression.ts`). The compile-time error is not implemented: no compiler, schema or `jx validate` check restricts `event#/` to handler position, so a pure computed that reads it resolves against a null event.
+> **Status: Implemented.** The scheme resolves in the interpreter and compiles to the handler's event parameter (`packages/runtime/src/expression.ts`). An `event#/` pointer outside handler position fails `jx build` and `jx validate` (`findExpressionDefects`, `packages/schema/src/expressions.ts`).
 
 Handlers receive `(state, event)` (§4.3). To allow `$expression` handlers to read event data without escalating to a `body` string, the reference system (§7.2) is extended with one scheme:
 
@@ -2368,7 +2372,7 @@ Handlers receive `(state, event)` (§4.3). To allow `$expression` handlers to re
 | ------------- | ----------------------- | ------------------------------------ |
 | Event context | `"event#/target/value"` | A property path on the handler event |
 
-`event#` is resolvable only within an expression node used as an event handler. Referencing it from a `state`-entry expression that is not invoked as a handler is a compile-time error. It is inserted into the §7.4 resolution order immediately below `$map/`:
+`event#` is resolvable only in **handler position**: the tree of an inline event-handler `$expression`, of a structured body (§20) bound inline to an event, and of a mutating `state` entry or a `state` structured body without `parameters` that is not a lifecycle hook. A pure `state` entry, a named formula (§19.4c), a structured body with `parameters` (§20.3), a lifecycle hook (§16.4) and a `tagName` expression are evaluated with no event, so an `event#/` pointer in any of them is a compile-time error that `jx build` and `jx validate` report. It is inserted into the §7.4 resolution order immediately below `$map/`:
 
 ```
 1. $map/       — iteration context
