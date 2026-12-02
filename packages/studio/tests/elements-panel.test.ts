@@ -17,6 +17,7 @@
  */
 import { flush, installMockPlatform, resetStudioState, resetWorkspaceWithTab } from "./harness";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { undo } from "../src/tabs/transact";
 import { mountElementsPanel } from "../src/panels/elements-panel";
 import { mountElementsSurface } from "../src/surfaces/panel-elements";
 import { loadComponentRegistry } from "../src/files/components";
@@ -404,6 +405,7 @@ describe("Insert panel — element insertion", () => {
     const children = childrenOf(activeTab.value?.doc.document);
     expect(children.length).toBe(1);
     expect(children[0]).toEqual({ tagName: "h1", textContent: "New h1" });
+    expect(activeTab.value?.doc.document.$elements).toBeUndefined();
   });
 
   test("inserts into the selected parent node", async () => {
@@ -545,6 +547,16 @@ describe("Insert panel — components", () => {
     hostElement('[data-component-tag="my-card"]').click();
     expect(childrenOf(activeTab.value?.doc.document)).toHaveLength(2);
     expect(activeTab.value?.doc.document.$elements).toHaveLength(1);
+  });
+
+  test("one undo removes a clicked component and its import", async () => {
+    await seedRegistry([projectComp]);
+    resetWorkspaceWithTab({ children: [], tagName: "div" }, { documentPath: "pages/index.json" });
+    await renderElements();
+    hostElement('[data-component-tag="my-card"]').click();
+    undo(activeTab.value!);
+    expect(childrenOf(activeTab.value?.doc.document)).toHaveLength(0);
+    expect(activeTab.value?.doc.document.$elements).toBeUndefined();
   });
 
   test("an HTML element click imports nothing", async () => {

@@ -36,12 +36,15 @@ import type {
   JxStyle,
 } from "@jxsuite/schema/types";
 import {
+  attributeStateKey,
   ensureNestedStyle,
   getNestedStyle,
   isEventBinding,
+  isExpandedSignal,
   isNonNullObject,
   isRef,
   isTemplateString,
+  observedAttributeFor,
 } from "@jxsuite/schema/guards";
 import { PAYLOAD_ATTRIBUTE, payloadOf, propSources, shorthandCarries } from "../utils/prop-source";
 import type { PropSource } from "../utils/prop-source";
@@ -521,7 +524,15 @@ function applySelectionEffect(tab: Tab, effect: SelectionEffect) {
 // ─── Document-op application ─────────────────────────────────────────────────
 
 /** Document-level keys whose changes require a full scope/panel rebuild on the canvas. */
-const DOC_META_KEYS = new Set(["state", "$media", "$head", "$elements", "imports", "$layout"]);
+const DOC_META_KEYS = new Set([
+  "state",
+  "$media",
+  "$head",
+  "$elements",
+  "imports",
+  "$layout",
+  "observedAttributes",
+]);
 
 /**
  * Apply a doc op to the live document AND record the matching canvas patch op, so undo/redo
@@ -1613,6 +1624,7 @@ export function mutateRemoveDef(tab: Tab, name: string) {
     }
     recordDocOp(setKeyPair([], "state", before, cloneValue(doc.state)));
     recordPatch({ key: "state", op: "doc-meta" });
+    retargetObserved(tab, name, null);
   }
 }
 
@@ -1666,8 +1678,118 @@ export function mutateRenameDef(tab: Tab, oldName: string, newName: string) {
   const before = cloneValue(doc.state);
   doc.state[newName] = doc.state[oldName];
   delete doc.state[oldName];
+  const moved = doc.state[newName];
+  if (isNonNullObject(moved) && !Array.isArray(moved) && "attribute" in moved) {
+    // The entry's own attribute annotation follows its key's spelling, or goes with its reflects.
+    const spelling = observedAttributeFor(newName);
+    if (spelling === null) {
+      delete moved.attribute;
+      delete moved.reflects;
+    } else {
+      moved.attribute = spelling;
+    }
+  }
   recordDocOp(setKeyPair([], "state", before, cloneValue(doc.state)));
   recordPatch({ key: "state", op: "doc-meta" });
+  retargetObserved(tab, oldName, newName);
+}
+
+/**
+ * Write the root `observedAttributes` list; an empty list deletes the key.
+ *
+ * @param {Tab} tab
+ * @param {string[]} names
+ */
+export function mutateSetObservedAttributes(tab: Tab, names: string[]) {
+  const doc = tab.doc.document;
+  const before = cloneValue(doc.observedAttributes);
+  if (names.length === 0) {
+    delete doc.observedAttributes;
+  } else {
+    doc.observedAttributes = [...names];
+  }
+  recordDocOp(setKeyPair([], "observedAttributes", before, cloneValue(doc.observedAttributes)));
+  recordPatch({ key: "observedAttributes", op: "doc-meta" });
+}
+
+/**
+ * Carry the observed names that write `oldKey` to `newKey`'s spelling, or drop them when `newKey`
+ * is `null` or has none. No list, no op.
+ *
+ * @param {Tab} tab
+ * @param {string} oldKey
+ * @param {string | null} newKey
+ */
+function retargetObserved(tab: Tab, oldKey: string, newKey: string | null) {
+  const list = tab.doc.document.observedAttributes;
+  if (!Array.isArray(list) || !list.some((name) => attributeStateKey(name) === oldKey)) {
+    return;
+  }
+  const spelling = newKey === null ? null : observedAttributeFor(newKey);
+  const next: string[] = [];
+  for (const name of list) {
+    const carried = attributeStateKey(name) === oldKey ? spelling : name;
+    if (carried !== null && !next.includes(carried)) {
+      next.push(carried);
+    }
+  }
+  mutateSetObservedAttributes(tab, next);
+}
+
+/**
+ * Observe an attribute: append it to the root list and, on a typed entry, write the same name as
+ * the entry's `attribute`. Any other entry gets only the list write, so no write leaves a document
+ * the schema rejects.
+ *
+ * @param {Tab} tab
+ * @param {string} name
+ */
+export function mutateObserveAttribute(tab: Tab, name: string) {
+  const list = tab.doc.document.observedAttributes ?? [];
+  if (!list.includes(name)) {
+    mutateSetObservedAttributes(tab, [...list, name]);
+  }
+  const key = attributeStateKey(name);
+  if (isExpandedSignal(tab.doc.document.state?.[key])) {
+    mutateUpdateDef(tab, key, { attribute: name });
+  }
+}
+
+/**
+ * Stop observing an attribute: drop it from the root list; the entry that names it loses
+ * `attribute` and `reflects`.
+ *
+ * @param {Tab} tab
+ * @param {string} name
+ */
+export function mutateUnobserveAttribute(tab: Tab, name: string) {
+  const doc = tab.doc.document;
+  mutateSetObservedAttributes(
+    tab,
+    (doc.observedAttributes ?? []).filter((n) => n !== name),
+  );
+  for (const [key, entry] of Object.entries(doc.state ?? {})) {
+    if (isNonNullObject(entry) && !Array.isArray(entry) && entry.attribute === name) {
+      mutateUpdateDef(tab, key, { attribute: undefined, reflects: undefined });
+    }
+  }
+}
+
+/**
+ * Repair an entry whose `attribute` no observed name writes: observe it under its own spelling, or
+ * clear `attribute` and `reflects` when the key has none.
+ *
+ * @param {Tab} tab
+ * @param {string} key
+ */
+export function mutateRepairAttribute(tab: Tab, key: string) {
+  const spelling = observedAttributeFor(key);
+  if (spelling === null) {
+    mutateUpdateDef(tab, key, { attribute: undefined, reflects: undefined });
+    return;
+  }
+  mutateUpdateDef(tab, key, { attribute: spelling });
+  mutateObserveAttribute(tab, spelling);
 }
 
 /**

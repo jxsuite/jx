@@ -982,38 +982,183 @@ describe("Logic tab — condition", () => {
 
 // ─── The custom element's outward contract ───────────────────────────────────
 
-function widgetDoc(overrides: Partial<JxMutableNode> = {}): JxMutableNode {
-  return {
+/** Fields to change on a fixture; `undefined` removes one. */
+type Overrides = { [K in keyof JxMutableNode]?: JxMutableNode[K] | undefined };
+
+function widgetDoc(overrides: Overrides = {}): JxMutableNode {
+  const doc: JxMutableNode = {
+    $shadow: "open",
     attributes: { part: "root" },
     children: [{ attributes: { part: "icon" }, tagName: "span" }],
+    observedAttributes: ["label"],
     state: {
       label: { attribute: "label", default: "x", reflects: true, type: "string" },
       plain: { default: 1 },
     },
     style: { "--accent": "red", color: "blue" },
     tagName: "my-widget",
-    ...overrides,
   };
+  for (const [key, value] of Object.entries(overrides)) {
+    if (value === undefined) {
+      Reflect.deleteProperty(doc, key);
+    } else {
+      Reflect.set(doc, key, value);
+    }
+  }
+  return doc;
 }
 
 describe("Logic tab — the custom element's outward contract", () => {
-  test("observed attributes list only state entries with an attribute, one static row each", async () => {
+  test("observed attributes list the root array, each row naming the entry it writes", async () => {
     const c = await logic(widgetDoc(), [[]]);
     const observed = section(c, "observed")!;
     expect(observed).not.toBeNull();
-    const kv = observed.querySelector('[part="kv"]')!;
+    const kv = htmlAt(observed, '[part="kv"]')!;
     expect(kv.querySelector('[part="kv-name"]')!.textContent).toBe("label");
     expect(kv.querySelector('[part="kv-detail"]')!.textContent).toBe("→ label");
     expect(kv.querySelector('[part="kv-value"]')!.textContent).toBe("string");
     expect(kv.querySelector('[part="kv-tags"]')!.textContent).toBe("reflects");
+    expect(kv.dataset.tone).toBe("");
     expect(observed.textContent).not.toContain("plain");
   });
 
   test("no attribute entries → the empty-state hint", async () => {
-    const c = await logic(widgetDoc({ state: { plain: { default: 1 } } }), [[]]);
+    const c = await logic(widgetDoc({ observedAttributes: undefined, state: { plain: 1 } }), [[]]);
     expect(section(c, "observed")!.textContent).toContain(
       "Attributes let a page set this component from markup",
     );
+  });
+
+  const userDoc = (overrides: Overrides = {}) =>
+    widgetDoc({
+      observedAttributes: undefined,
+      state: {
+        count: 3,
+        firstName: { default: "a", type: "string" },
+        fullName: { $prototype: "Function", body: "return 1" },
+        scoreLabel: { default: "${state.count}", type: "string" },
+      },
+      ...overrides,
+    });
+
+  test("Add attribute offers unobserved entries by attribute name and writes both places", async () => {
+    const c = await logic(userDoc(), [[]]);
+    press(c.querySelector('[part="add-observed"]'));
+    const menu = lastMenu();
+    expect(menu.rows.map((r) => r.id)).toEqual(["count", "first-name", "__custom__"]);
+    expect(menu.rows[1]!.title).toBe("first-name → firstName");
+    await settle();
+    const opener = c.querySelector('[part="add-observed"] [part="control"]');
+    expect(opener?.getAttribute("aria-expanded")).toBe("true");
+
+    runMenuRow("first-name");
+    /* SAFETY: the flow ignores the handle `onClosed` is given. */
+    menu.onClosed?.({} as never);
+    await settle();
+    const doc = activeTab.value!.doc.document;
+    expect(doc.observedAttributes).toEqual(["first-name"]);
+    expect(objectAt(doc.state?.firstName)?.attribute).toBe("first-name");
+    // A Shape 1 value stays a value: only the list is written.
+    runMenuRow("count");
+    await settle();
+    expect(activeTab.value!.doc.document.state?.count).toBe(3);
+    expect(activeTab.value!.doc.document.observedAttributes).toEqual(["first-name", "count"]);
+    expect(
+      c.querySelector('[part="add-observed"] [part="control"]')?.getAttribute("aria-expanded"),
+    ).not.toBe("true");
+  });
+
+  test("Add attribute is inert without a document", async () => {
+    const c = await logic(userDoc(), [[]]);
+    const button = c.querySelector('[part="add-observed"]')!;
+    closeAllTabs();
+    press(button);
+    expect(menus).toHaveLength(0);
+  });
+
+  test("Open in Style does nothing without a document", async () => {
+    const c = await logic(widgetDoc({ style: { color: "blue" } }), [[]]);
+    const button = section(c, "cssprops")!.querySelector('[part="open-style"]');
+    closeAllTabs();
+    press(button);
+    expect(activeTab.value ?? null).toBeNull();
+  });
+
+  test("Other name… observes a name the prompt accepted and refuses an uppercase or listed one", async () => {
+    const c = await logic(userDoc({ observedAttributes: ["taken"] }), [[]]);
+    press(c.querySelector('[part="add-observed"]'));
+    runLastMenuRow();
+    await flush(6);
+    await answerPromptDialog("MaxItems");
+    await settle();
+    await answerPromptDialog("taken");
+    await settle();
+    expect(activeTab.value!.doc.document.observedAttributes).toEqual(["taken"]);
+    await answerPromptDialog("max-items");
+    await settle();
+    expect(activeTab.value!.doc.document.observedAttributes).toEqual(["taken", "max-items"]);
+
+    press(c.querySelector('[part="add-observed"]'));
+    runLastMenuRow();
+    await flush(6);
+    await answerPromptDialog(null);
+    await settle();
+    expect(activeTab.value!.doc.document.observedAttributes).toEqual(["taken", "max-items"]);
+  });
+
+  test("the trash button stops observing", async () => {
+    const c = await logic(widgetDoc(), [[]]);
+    press(row(c, "attribute:label")!.querySelector('[part="kv-remove"]'));
+    await settle();
+    const doc = activeTab.value!.doc.document;
+    expect(doc.observedAttributes).toBeUndefined();
+    expect(objectAt(doc.state?.label)).toEqual({ default: "x", type: "string" });
+  });
+
+  test("a name that sets nothing declared is flagged", async () => {
+    const c = await logic(
+      widgetDoc({
+        observedAttributes: ["Label", "ghost", "fn", "tpl"],
+        state: {
+          fn: { $prototype: "Function", body: "" },
+          tpl: { default: "${state.fn}" },
+        },
+      }),
+      [[]],
+    );
+    const note = (name: string) =>
+      row(c, `attribute:${name}`)!.querySelector('[part="kv-note"]')!.textContent;
+    expect(note("Label")).toBe("Attribute names are lowercase in HTML, so this never matches");
+    expect(note("ghost")).toBe("Sets ghost, which this component does not declare");
+    expect(note("fn")).toBe("Sets fn, which an attribute cannot set");
+    expect(note("tpl")).toBe("Sets tpl, which an attribute cannot set");
+    expect(row(c, "attribute:ghost")!.dataset.tone).toBe("warning");
+  });
+
+  test("an entry whose attribute is not observed is listed with its fix, and the fix observes it", async () => {
+    const c = await logic(
+      widgetDoc({
+        observedAttributes: undefined,
+        state: {
+          $odd: { attribute: "odd", default: "x", reflects: true },
+          userName: { attribute: "user-name", default: "a" },
+        },
+      }),
+      [[]],
+    );
+    const user = row(c, "unlinked:userName")!;
+    expect(user.querySelector('[part="kv-note"]')!.textContent).toBe(
+      "Declared on userName, but not observed, so a page cannot set it",
+    );
+    expect(user.querySelector('[part="kv-fix"]')!.textContent).toContain("Observe as user-name");
+    press(user.querySelector('[part="kv-fix"]'));
+    await settle();
+    expect(activeTab.value!.doc.document.observedAttributes).toEqual(["user-name"]);
+    expect(row(c, "unlinked:userName")).toBeNull();
+
+    press(row(c, "unlinked:$odd")!.querySelector('[part="kv-fix"]'));
+    await settle();
+    expect(objectAt(activeTab.value!.doc.document.state?.$odd)).toEqual({ default: "x" });
   });
 
   test("CSS Properties lists only custom properties", async () => {
@@ -1024,22 +1169,72 @@ describe("Logic tab — the custom element's outward contract", () => {
     expect(cssProps.textContent).not.toContain("blue");
   });
 
-  test("CSS Properties is omitted without custom properties", async () => {
+  test("CSS Properties is present without custom properties, and a row opens the Style tab's Custom section", async () => {
     const c = await logic(widgetDoc({ style: { color: "blue" } }), [[]]);
-    expect(section(c, "cssprops")).toBeNull();
+    expect(section(c, "cssprops")!.textContent).toContain("No custom properties yet");
+    activeTab.value!.session.ui.activeSelector = ":hover";
+    press(section(c, "cssprops")!.querySelector('[part="open-style"]'));
+    await flush(6);
+    const { ui } = activeTab.value!.session;
+    expect(ui.activeSelector).toBeNull();
+    expect(ui.styleSections.other).toBe(true);
+
+    const d = await logic(widgetDoc(), [[]]);
+    activeTab.value!.session.ui.activeSelector = ":hover";
+    press(row(d, "cssprop:--accent")!.querySelector('[part="kv-open"]'));
+    await flush(6);
+    expect(activeTab.value!.session.ui.activeSelector).toBeNull();
+    expect(activeTab.value!.session.ui.styleSections.other).toBe(true);
   });
 
-  test("CSS Parts collects part attributes from the tree", async () => {
+  test("CSS Parts appear for a component's own $shadow or the project default, and not for light or $shadow: false", async () => {
+    const shown = async (overrides: Overrides) =>
+      section(await logic(widgetDoc(overrides), [[]]), "cssparts") !== null;
+    expect(await shown({})).toBe(true);
+    expect(await shown({ $shadow: undefined })).toBe(false);
+    expect(await shown({ $shadow: false })).toBe(false);
+    const { setProjectState } = await import("../src/state");
+    /* SAFETY: only `projectConfig.defaults` is read. */
+    setProjectState({ projectConfig: { defaults: { shadow: "open" } } } as never);
+    try {
+      expect(await shown({ $shadow: undefined })).toBe(true);
+      expect(await shown({ $shadow: false })).toBe(false);
+    } finally {
+      setProjectState(null);
+    }
+  });
+
+  test("CSS Parts lists the tree's parts, not the root's", async () => {
     const c = await logic(widgetDoc(), [[]]);
     const parts = section(c, "cssparts")!;
-    expect(parts.textContent).toContain("root");
+    expect(parts.textContent).not.toContain("root");
     expect(parts.textContent).toContain("icon");
     expect(parts.textContent).toContain("<span>");
   });
 
-  test("CSS Parts is omitted when no parts exist", async () => {
+  test("a shadow component with no parts shows the empty message", async () => {
     const c = await logic(widgetDoc({ attributes: {}, children: [{ tagName: "span" }] }), [[]]);
-    expect(section(c, "cssparts")).toBeNull();
+    expect(section(c, "cssparts")!.textContent).toContain("No parts yet");
+  });
+
+  test("a part list is split, the root's own part is not listed, and a row selects its element on the Content tab", async () => {
+    const c = await logic(
+      widgetDoc({
+        children: [
+          { tagName: "i", textContent: "x" },
+          { children: [{ attributes: { part: "a b" }, tagName: "em" }], tagName: "div" },
+        ],
+      }),
+      [[]],
+    );
+    const parts = section(c, "cssparts")!;
+    expect([...parts.querySelectorAll('[part="kv-name"]')].map((n) => n.textContent)).toEqual([
+      "a",
+      "b",
+    ]);
+    press(row(c, "csspart:b")!.querySelector('[part="kv-open"]'));
+    await flush(6);
+    expect(activeTab.value!.session.selection).toEqual([["children", 1, "children", 0]]);
   });
 
   test("the contract sections are omitted for a non-root selection", async () => {

@@ -119,12 +119,13 @@ describe("authenticateGithub", () => {
   test("returns existing token if already stored", async () => {
     localStorage.setItem(STORAGE_KEY, "ghp_existing");
     const result = await authenticateGithub();
-    expect(result).toBe("ghp_existing");
+    expect(result).toBe(true);
+    expect(getGithubToken()).toBe("ghp_existing");
   });
 
   test("an HTTP refusal from GitHub rests as a warning naming the status", async () => {
     setupFetch([{ json: { error: "server_error" }, ok: false, status: 500 }]);
-    expect(await authenticateGithub()).toBeNull();
+    expect(await authenticateGithub()).toBe(false);
     expect(notifications).toHaveLength(1);
     expect(notifications[0]!.severity).toBe("warn");
     expect(notifications[0]!.message).toBe("GitHub refused to start the sign-in.");
@@ -140,7 +141,7 @@ describe("authenticateGithub", () => {
     globalThis.fetch = async () => {
       throw new TypeError("Failed to fetch");
     };
-    expect(await authenticateGithub()).toBeNull();
+    expect(await authenticateGithub()).toBe(false);
     expect(notifications).toHaveLength(1);
     expect(notifications[0]!.severity).toBe("error");
     expect(notifications[0]!.message).toBe("Could not reach GitHub to sign in.");
@@ -174,7 +175,8 @@ describe("authenticateGithub", () => {
     const body = JSON.parse(mockFetchCalls[0]!.opts.body);
     expect(body.client_id).toBe("Ov23liYVlMFpgjOEPXJH");
     expect(body.scope).toBe("repo");
-    expect(result).toBe("ghp_new_token");
+    expect(result).toBe(true);
+    expect(getGithubToken()).toBe("ghp_new_token");
     expect(localStorage.getItem(STORAGE_KEY)).toBe("ghp_new_token");
   });
 
@@ -202,7 +204,7 @@ describe("authenticateGithub", () => {
 
     // The reader dismissed it: null, and the pending poll never fires.
     authDialogs[0]!.onCancel();
-    expect(await promise).toBeNull();
+    expect(await promise).toBe(false);
     await Bun.sleep(1200);
     expect(mockFetchCalls).toHaveLength(1);
   });
@@ -228,7 +230,8 @@ describe("authenticateGithub", () => {
     });
     const result = await promise;
 
-    expect(result).toBe("ghp_polled");
+    expect(result).toBe(true);
+    expect(getGithubToken()).toBe("ghp_polled");
     expect(mockFetchCalls.length).toBe(3);
 
     const tokenCall = mockFetchCalls[1]!;
@@ -260,7 +263,8 @@ describe("authenticateGithub", () => {
     });
     const result = await promise;
 
-    expect(result).toBe("ghp_slow");
+    expect(result).toBe(true);
+    expect(getGithubToken()).toBe("ghp_slow");
     expect(mockFetchCalls.length).toBe(3);
   }, 10_000);
 
@@ -282,7 +286,7 @@ describe("authenticateGithub", () => {
       setTimeout(r, 1200);
     });
     const result = await promise;
-    expect(result).toBeNull();
+    expect(result).toBe(false);
   });
 });
 
@@ -294,7 +298,10 @@ const { hydrateGithubToken, githubTokenStored, githubTokenLocation } =
 function installNative(stub: Partial<NativeGithubAuth>) {
   const counters = { signOuts: 0 };
   const githubAuth: NativeGithubAuth = {
-    signIn: stub.signIn ?? (async () => ({ token: "gho_native" })),
+    createRepository:
+      stub.createRepository ??
+      (async () => ({ cloneUrl: "https://x/r.git", htmlUrl: "https://x/r", ok: true })),
+    signIn: stub.signIn ?? (async () => ({ stored: true })),
     signOut:
       stub.signOut ??
       (async () => {
@@ -331,7 +338,8 @@ describe("the desktop loopback flow", () => {
     installNative({});
     // No fetch stub at all: a single call to GitHub's device endpoint would throw here.
     globalThis.fetch = originalFetch;
-    expect(await authenticateGithub()).toBe("gho_native");
+    expect(await authenticateGithub()).toBe(true);
+    expect(getGithubToken()).toBeNull();
     expect(githubTokenStored()).toBe(true);
     expect(githubTokenLocation()).toBe("desktop");
     // The token stays out of localStorage — the 0600 store is where it lives at rest.
@@ -345,8 +353,30 @@ describe("the desktop loopback flow", () => {
      */
     installNative({ signIn: () => Promise.reject(new Error("The user denied the request")) });
     globalThis.fetch = originalFetch;
-    expect(await authenticateGithub()).toBeNull();
+    expect(await authenticateGithub()).toBe(false);
     expect(notifications.at(-1)?.options.detail).toContain("The user denied the request");
+  });
+
+  test("the desktop never holds a token, even one a launcher offers", async () => {
+    const leaky = async () => ({ stored: true, token: "gho_leak" });
+    installNative({ signIn: leaky });
+    expect(await authenticateGithub()).toBe(true);
+    expect(getGithubToken()).toBeNull();
+  });
+
+  test("a browser-profile token is not consulted under a launcher", async () => {
+    let signIns = 0;
+    installNative({
+      signIn: async () => {
+        signIns += 1;
+        return { stored: true };
+      },
+    });
+    localStorage.setItem(STORAGE_KEY, "ghp_browser");
+    expect(getGithubToken()).toBeNull();
+    expect(await authenticateGithub()).toBe(true);
+    expect(signIns).toBe(1);
+    localStorage.removeItem(STORAGE_KEY);
   });
 
   test("hydration reports a stored token without the token crossing over", () => {

@@ -119,6 +119,8 @@ The event dispatches from the element the handler started on, its `event.current
 
 Stop the event when an ancestor handles the same one and must not see this occurrence: a row nested inside another row, a button inside a clickable card. Cancel the default when the element's built-in behavior is not wanted: a link that opens in place, a form the body submits itself, an arrow key that would otherwise scroll. Outside a handler, where there is no event, both steps do nothing.
 
+A body with `parameters` runs with no event, and so does a lifecycle hook (`onMount`, `onUnmount`, `onAdopted`), so reading `event#/` in either is a build error.
+
 Put these steps before any step that calls a function returning a promise. The event may finish dispatching while the body waits, and a stop or a cancel after that does nothing. The example above puts them first for that reason.
 
 ## Parameters

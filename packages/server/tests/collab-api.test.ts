@@ -17,7 +17,7 @@ import type { ServerWebSocket } from "bun";
 import type { HostConnection } from "@jxsuite/collab/room";
 import { createWsCollabConnection } from "@jxsuite/collab/client";
 import { COLLAB_SUBPROTOCOL, negotiateCollab } from "@jxsuite/collab/negotiate";
-import type { WsCollabConnection } from "@jxsuite/collab/client";
+import type { WsCollabConnection, WsLike } from "@jxsuite/collab/client";
 import { sourceText, updateSourceText } from "@jxsuite/collab";
 import { PROJECT_EVENTS_PATH } from "@jxsuite/protocol/project-state-frames";
 
@@ -707,5 +707,196 @@ describe("registry external changes", () => {
     }
     await registry.stop();
     rmSync(dir, { force: true, recursive: true });
+  });
+});
+
+/**
+ * A `WsLike` that drives the registry's websocket handlers through a fake server socket: closing it
+ * closes both ends, as a dropped network does. The registry is read through `current` so a restart
+ * can swap it, and while `hold.on` a socket the client builds waits in `hold.pending` until
+ * released, so a rejoin lands only after the event under test.
+ */
+function registryBridge(current: () => CollabRegistry) {
+  const pending: (() => void)[] = [];
+  const hold = { on: false, pending };
+  const sockets: { close: () => void }[] = [];
+  class Bridge implements WsLike {
+    binaryType = "arraybuffer";
+    readyState = 0;
+    onopen: (() => void) | null = null;
+    onclose: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    onmessage: ((event: { data: unknown }) => void) | null = null;
+    private registry: CollabRegistry | null = null;
+    private server: ReturnType<typeof loopbackSocket> | null = null;
+    constructor() {
+      sockets.push(this);
+      const start = () => {
+        if (this.readyState !== 0) {
+          return;
+        }
+        this.registry = current();
+        this.server = loopbackSocket((frame) => {
+          const copy = new Uint8Array(frame);
+          queueMicrotask(() => {
+            if (this.readyState === 1) {
+              this.onmessage?.({ data: copy.buffer });
+            }
+          });
+        });
+        this.server.ws.close = () => this.close();
+        void this.registry.websocket.open?.(this.server.ws);
+        this.readyState = 1;
+        this.onopen?.();
+      };
+      if (hold.on) {
+        hold.pending.push(start);
+      } else {
+        queueMicrotask(start);
+      }
+    }
+    send(data: Uint8Array): void {
+      const copy = Buffer.from(data);
+      queueMicrotask(() => {
+        if (this.server && this.registry) {
+          void this.registry.websocket.message?.(this.server.ws, copy);
+        }
+      });
+    }
+    close(): void {
+      if (this.readyState === 3) {
+        return;
+      }
+      this.readyState = 3;
+      if (this.server && this.registry) {
+        void this.registry.websocket.close?.(this.server.ws, 1000, "bye");
+      }
+      this.onclose?.();
+    }
+  }
+  const release = () => {
+    hold.on = false;
+    for (const start of hold.pending.splice(0)) {
+      start();
+    }
+  };
+  return { Bridge, hold, release, sockets };
+}
+
+/** Run `action` and return the 30 s empty-room grace callback it scheduled, without waiting it out. */
+async function captureGrace(action: () => void): Promise<() => void> {
+  const realSetTimeout = globalThis.setTimeout;
+  let graceCb: (() => void) | null = null;
+  /* SAFETY: the stub forwards every call it does not capture to the real timer with the same
+     callback, delay and extra arguments; only the 30 s grace timer is captured, and `__promisify__`
+     is never read while the stub is installed (restored in finally). */
+  globalThis.setTimeout = ((cb: () => void, ms?: number, ...rest: unknown[]) => {
+    if (ms === 30_000) {
+      graceCb = cb;
+      return realSetTimeout(() => {}, 0);
+    }
+    return realSetTimeout(cb, ms, ...rest);
+  }) as typeof setTimeout;
+  try {
+    action();
+    await until(() => graceCb !== null);
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+  }
+  return graceCb!;
+}
+
+describe("epoch continuity through the registry", () => {
+  const DIR = resolve(import.meta.dir, "_collab_epoch_fixtures");
+  const file = join(DIR, "doc.md");
+  let registry: CollabRegistry;
+
+  /** Open `doc.md` through the bridge and count its resets. */
+  async function joined() {
+    const bridge = registryBridge(() => registry);
+    const connection = createWsCollabConnection({
+      openTimeoutMs: 5000,
+      reconnectDelayMs: 1,
+      reconnectRandom: () => 1,
+      url: "ws://bridge",
+      webSocketImpl: bridge.Bridge,
+    });
+    connections.push(connection);
+    const handle = await connection.openDoc("doc.md");
+    await handle!.whenSynced;
+    const seen = { resets: 0 };
+    handle!.onReset(() => {
+      seen.resets += 1;
+    });
+    return { bridge, connection, seen };
+  }
+
+  const sleep = (ms: number) =>
+    new Promise((resolveSleep) => {
+      setTimeout(resolveSleep, ms);
+    });
+
+  async function textAfter(connection: WsCollabConnection): Promise<string> {
+    const fresh = await connection.openDoc("doc.md");
+    await fresh!.whenSynced;
+    return sourceText(fresh!.doc).toString();
+  }
+
+  /** A fresh project directory holding `doc.md`, and a registry over it. */
+  function startRegistry(text: string): void {
+    rmSync(DIR, { force: true, recursive: true });
+    mkdirSync(DIR, { recursive: true });
+    writeFileSync(file, text);
+    registry = createCollabRegistry({ absRoot: DIR, activeProjectRoot: () => null });
+  }
+
+  test("a client away past the empty-room grace rejoins with one reset and the file once", async () => {
+    startRegistry("original");
+    const { bridge, connection, seen } = await joined();
+    bridge.hold.on = true;
+    // The client drops: both ends close, the room empties and its grace timer starts.
+    const grace = await captureGrace(() => bridge.sockets[0]!.close());
+    grace();
+    bridge.release();
+    await until(() => seen.resets === 1);
+    await sleep(100);
+    expect(seen.resets).toBe(1);
+    expect(await textAfter(connection)).toBe("original");
+    await registry.stop();
+    rmSync(DIR, { force: true, recursive: true });
+  });
+
+  test("a client away across a registry restart rejoins with one reset", async () => {
+    startRegistry("original");
+    const { bridge, connection, seen } = await joined();
+    bridge.hold.on = true;
+    bridge.sockets[0]!.close();
+    await registry.stop();
+    registry = createCollabRegistry({ absRoot: DIR, activeProjectRoot: () => null });
+    bridge.release();
+    await until(() => seen.resets === 1);
+    await sleep(100);
+    expect(seen.resets).toBe(1);
+    expect(await textAfter(connection)).toBe("original");
+    await registry.stop();
+    rmSync(DIR, { force: true, recursive: true });
+  });
+
+  test("a client away across an external change rejoins with one reset and the new content", async () => {
+    startRegistry("original");
+    const { bridge, connection, seen } = await joined();
+    bridge.hold.on = true;
+    // The room stays alive in its grace while the file changes under it.
+    await captureGrace(() => bridge.sockets[0]!.close());
+    writeFileSync(file, "changed externally");
+    registry.handleExternalChange(file);
+    await sleep(150);
+    bridge.release();
+    await until(() => seen.resets === 1);
+    await sleep(100);
+    expect(seen.resets).toBe(1);
+    expect(await textAfter(connection)).toBe("changed externally");
+    await registry.stop();
+    rmSync(DIR, { force: true, recursive: true });
   });
 });

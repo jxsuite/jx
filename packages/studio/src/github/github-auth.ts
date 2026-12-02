@@ -42,10 +42,11 @@
  * a second time with `null` by the close that a successful sign-in itself provokes. Answering and
  * closing are two steps now, in that order.
  *
- * The token is returned to callers and never rendered. In a browser it is stored in `localStorage`;
- * on the desktop it is in the launcher's `0600` credential store and this module holds it only in
- * memory for the session. `settings/preferences-accounts.ts` lists it as _stored or not_ and is the
- * only place it can be revoked (`studio.md` §15 rule 1).
+ * The token is never rendered. In a browser it is stored in `localStorage`; on the desktop it is in
+ * the launcher's `0600` credential store and never reaches this module at all: sign-in answers only
+ * that one is stored, and the launcher makes the GitHub requests that need it.
+ * `settings/preferences-accounts.ts` lists it as _stored or not_ and is the only place it can be
+ * revoked (`studio.md` §15 rule 1).
  *
  * The credential STATE (whether one exists, where, how to clear it) lives in
  * `github-auth-status.ts` and is re-exported here. This module keeps only the sign-in FLOW, which
@@ -62,8 +63,8 @@ import { openGithubAuthSurface } from "../surfaces/github-auth";
 import {
   getGithubToken,
   GITHUB_OAUTH_CLIENT_ID,
-  nativeAuth,
-  setNativeToken,
+  markGithubTokenStored,
+  nativeGithubAuth,
   STORAGE_KEY,
 } from "./github-auth-status";
 import type { DialogLayerHandle } from "../ui/surface";
@@ -75,6 +76,12 @@ export {
   githubTokenLocation,
   githubTokenStored,
   hydrateGithubToken,
+  nativeGithubAuth,
+} from "./github-auth-status";
+export type {
+  GithubRepositoryRequest,
+  GithubRepositoryResult,
+  NativeGithubAuth,
 } from "./github-auth-status";
 
 /** One key for the whole sign-in, so a second attempt REPLACES the first report. */
@@ -165,41 +172,43 @@ async function requestDeviceCode(): Promise<DeviceCodeResponse | null> {
  * Authenticate with GitHub via the Device Flow. Shows a dialog with the user code and polls until
  * the user completes authorization or cancels.
  *
- * @returns {Promise<string | null>} The access token, or null if it failed or was cancelled. Every
- *   `null` that is not a cancellation has already been reported.
+ * @returns {Promise<boolean>} Whether a token is now available (in the launcher on the desktop, in
+ *   `localStorage` in a browser). Every `false` that is not a cancellation has already been
+ *   reported.
  */
-export async function authenticateGithub() {
-  const existing = getGithubToken();
-  if (existing) {
-    return existing;
-  }
-
+export async function authenticateGithub(): Promise<boolean> {
   /*
    * The desktop takes the loopback redirect (RFC 8252): its browser opens the provider's own page,
    * the code comes back to a loopback server, and PKCE binds the exchange. The device flow below is
    * for the browser Studio, which has no loopback server to redirect to — and whose first request
    * to GitHub's device endpoint is refused by CORS anyway.
    */
-  const native = nativeAuth();
+  const native = nativeGithubAuth();
   if (native) {
     try {
-      const { token } = await native.signIn();
-      setNativeToken(token);
-      return token;
+      // Asked every time: the launcher answers a stored token without a browser, and it sees a
+      // Sign-out made in another window.
+      await native.signIn();
+      markGithubTokenStored();
+      return true;
     } catch (error) {
       reportRefused("GitHub sign-in was not completed.", errorMessage(error));
-      return null;
+      return false;
     }
+  }
+
+  if (getGithubToken()) {
+    return true;
   }
 
   const codeData = await requestDeviceCode();
   if (!codeData) {
-    return null;
+    return false;
   }
 
   const { device_code, user_code, verification_uri, interval = 5 } = codeData;
 
-  return new Promise<string | null>((resolve) => {
+  return new Promise<boolean>((resolve) => {
     let cancelled = false;
     let pollTimer: ReturnType<typeof setTimeout> | null = null;
     let failures = 0;
@@ -213,7 +222,7 @@ export async function authenticateGithub() {
      * raises `onClosed` with no token at all. Answering here and closing there is what keeps the
      * second of those from overwriting the first with `null`.
      */
-    const settle = (token: string | null): void => {
+    const settle = (signedIn: boolean): void => {
       if (answered) {
         return;
       }
@@ -223,7 +232,7 @@ export async function authenticateGithub() {
         clearTimeout(pollTimer);
         pollTimer = null;
       }
-      resolve(token);
+      resolve(signedIn);
     };
 
     /**
@@ -242,8 +251,8 @@ export async function authenticateGithub() {
     };
 
     /** The poll's own exit: answer, then take the dialog down. */
-    const done = (token: string | null): void => {
-      settle(token);
+    const done = (signedIn: boolean): void => {
+      settle(signedIn);
       takeDown();
     };
 
@@ -272,7 +281,7 @@ export async function authenticateGithub() {
 
         if (tokenData.access_token) {
           localStorage.setItem(STORAGE_KEY, tokenData.access_token);
-          done(tokenData.access_token);
+          done(true);
           return;
         }
 
@@ -296,12 +305,12 @@ export async function authenticateGithub() {
               ? "The device code expired before it was entered."
               : `GitHub answered "${tokenData.error ?? "an unrecognised response"}".`,
         );
-        done(null);
+        done(false);
       } catch (error) {
         failures += 1;
         if (failures >= MAX_POLL_FAILURES) {
           reportUnreachable(error);
-          done(null);
+          done(false);
           return;
         }
         pollTimer = setTimeout(poll, interval * 1000);
@@ -323,7 +332,7 @@ export async function authenticateGithub() {
          outlives the dialog it drew. `settle` is idempotent, so a close that follows a token
          answers nothing and only cleans up. */
       onClosed: () => {
-        done(null);
+        done(false);
       },
       userCode: user_code,
       verificationUri: verification_uri,
