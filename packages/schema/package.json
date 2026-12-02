@@ -24,6 +24,7 @@
     "./expressions": "./src/expressions.ts",
     "./guards": "./src/guards.ts",
     "./locale": "./src/locale.ts",
+    "./reference-view": "./src/reference-view.ts",
     "./intl": "./src/intl.ts",
     "./media-type": "./src/media-type.ts",
     "./which": "./src/which.ts",
