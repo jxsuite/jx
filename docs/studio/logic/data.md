@@ -33,7 +33,7 @@ Every entry belongs to the open file, so each page or component carries its own 
 
 ## Read the list
 
-Entries are grouped into collapsible sections with counts: **State**, **Computed**, **Data**, **Expressions**, **Functions**. Only sections with entries appear, and each row shows:
+Entries are grouped into collapsible sections with counts: **State**, **Computed**, **Data**, **Expressions**, **Functions**. A section you collapse stays collapsed, and each open document remembers its own. Only sections with entries appear, and each row shows:
 
 - A colored badge for the kind of entry (**S** state, **C** computed, **E** expression, **F** function; data sources show their kind's initial).
 - The entry's name.

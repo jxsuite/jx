@@ -109,13 +109,21 @@ import type {
 } from "../surfaces/panel-signals";
 import type { SurfaceOptionGroup } from "../ui/surface";
 
+/**
+ * Whether a Data panel category is open: the tab's own record, open until the reader closes it. The
+ * record is the tab's session, not this panel's state object, which every Navigator paint replaces
+ * (`studio-ui-guidelines.md` §5.3).
+ */
+function categoryOpen(key: string): boolean {
+  return activeTab.value?.session.ui.dataCategories[key] ?? true;
+}
+
 interface SignalsPanelState {
   document: JxMutableNode;
   ui?: TabUi;
   mode?: string;
   selection?: (string | number)[][];
   canvas?: Tab["session"]["canvas"] | null;
-  _collapsedSignalCats?: Set<string>;
   documentPath?: string | null | undefined;
 }
 
@@ -1888,9 +1896,6 @@ export function signalsView(S: SignalsPanelState, ctx: SignalsPanelCtx): Signals
     grouped.get(defCategory(raw))?.push([name, asSignalDef(raw)]);
   }
 
-  S._collapsedSignalCats ??= new Set();
-  const collapsed = S._collapsedSignalCats;
-
   const categories: SignalCategoryView[] = [];
   for (const { key, label } of CATEGORY_LABELS) {
     const items = grouped.get(key) ?? [];
@@ -1929,7 +1934,7 @@ export function signalsView(S: SignalsPanelState, ctx: SignalsPanelCtx): Signals
         }),
       };
     });
-    categories.push({ key, label: `${label} (${items.length})`, open: !collapsed.has(key), rows });
+    categories.push({ key, label: `${label} (${items.length})`, open: categoryOpen(key), rows });
   }
 
   const groups = [...ADD_GROUPS];
@@ -2104,16 +2109,12 @@ const ACTIONS: SignalsActions = {
     panelCtx?.refreshData?.();
     repaint();
   },
-  toggleCategory: (key, open) => {
-    const collapsed = panelState?._collapsedSignalCats;
-    if (!collapsed) {
+  setCategory: (key, open) => {
+    const tab = activeTab.value;
+    if (!tab) {
       return;
     }
-    if (open) {
-      collapsed.delete(key);
-    } else {
-      collapsed.add(key);
-    }
+    tab.session.ui.dataCategories = { ...tab.session.ui.dataCategories, [key]: open };
     repaint();
   },
   toggleRow: (name) => {

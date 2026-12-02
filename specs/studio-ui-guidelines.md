@@ -345,7 +345,6 @@ Use the kit's `jx-accordion` for collapsible sections in all panels (`ui.md` §5
     {
       "tagName": "jx-accordion-item",
       "label": "Section Title",
-      "open": "${$scope/isOpen}",
       "children": ["…"]
     }
   ]
@@ -360,28 +359,40 @@ A surface's rule is a descendant selector under the surface's own scope, so a ru
 
 ### 5.3 State Tracking
 
-> **Status: Partial.** Neither pattern ships as written. Every section is driven by an explicit setter fed from the kit's toggle detail, `(key, open)`: `toggleSection` in `packages/studio/src/panels/style-panel.ts`, `setSectionOpen` in `panels/elements-panel.ts` (over `view.elementsCollapsed`), `toggleCategory` in `panels/signals-panel.ts`, and `setInspectorSection` behind `inspector.setSection`, which retired the flip-style toggle. The Inspector's state lives per tab in two maps, `session.ui.styleSections` for the Style tab and `session.ui.inspectorSections` for the Properties tab (`src/panels/properties-panel.ts`), not in the document.
+A section's open state belongs to Studio's session: never to the document, never to the element. Every `jx-accordion-item` a surface draws binds `open` to a value its projection supplies. It hands the element's re-announced `toggle` (`ui.md` §5.4), whose `detail` is the new open state, to a host setter. The setter takes that state, with the section's key where one setter serves several sections:
 
-Accordion open/closed state uses one of two patterns:
-
-**Module-local Set** (for left panel sections that don't need persistence):
-
-```javascript
-const collapsed = new Set();
-// The adapter's `onToggle` host callable, named by $ref in the document's handler position.
-export function onToggle(key) {
-  if (collapsed.has(key)) collapsed.delete(key);
-  else collapsed.add(key);
-  rerender();
+```json
+{
+  "tagName": "jx-accordion-item",
+  "attributes": { "part": "section", "data-section": "${$map.item.key}" },
+  "$props": { "label": { "$ref": "$map/item/label" }, "open": { "$ref": "$map/item/open" } },
+  "ontoggle": {
+    "$prototype": "Function",
+    "body": [
+      {
+        "operator": "call",
+        "target": { "$ref": "#/state/setSection" },
+        "value": [{ "$ref": "$map/item/key" }, { "$ref": "event#/detail" }]
+      }
+    ]
+  }
 }
 ```
 
-**State object** (for inspector sections that persist with the document):
+**The setter writes a state; it never flips one.** A flip means something only against whatever state the section happened to be in. A section that opens itself when it has something in it (a Style tab section with a value set, an attribute section with an attribute set) makes the same flip an open on one document and a close on the next. That is why `inspector.setSection` takes `{ section, open }` and replaced `inspector.toggleSection`, and why no surface names a section setter `toggle…`. A command that opens or closes a section calls the setter the accordion calls, so the two cannot disagree about what open means.
 
-```javascript
-// Read: isSectionOpen(key) — returns boolean, defaults to true
-// Write: toggleSection(key) — flips state and re-renders
-```
+The setter writes to the store for what the section describes:
+
+| Sections                                                       | Store                                                                              | Scope                                                                                                                                  |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Inspector, Style tab                                           | `tab.session.ui.styleSections`                                                     | per tab                                                                                                                                |
+| Inspector, Content and Logic tabs, and the Layout Element card | `tab.session.ui.inspectorSections`, the key space `inspector.setSection` addresses | per tab                                                                                                                                |
+| Navigator, Data panel categories                               | `tab.session.ui.dataCategories`                                                    | per tab                                                                                                                                |
+| Navigator, Insert palette                                      | `view.elementsCollapsed` (`src/view.ts`)                                           | per window, because it lists what can be inserted rather than a document's own entries, under the same section keys for every document |
+
+A section over a document keeps its state on that document's tab: a document gets its own sections back when it is focused again, and closing the tab discards them. Opening a section is not an edit. So the state is never written to the document, never dirties the tab, never enters its history and never reaches a collaborator. Nor is it held in a module-level variable, which outlives the tab it describes and is shared by every document, or on the object a projection is built from, which the next paint replaces. A missing key is the surface's own default, and only the surface knows it. The Style tab opens a section that has a value until the reader closes it (`autoOpenSections` tells "never decided" from "closed" by `undefined` against `false`). The Content tab opens an attribute section whose attribute is set, and Usage never opens itself. A transient dialog's disclosure (the dynamic tag dialog's Advanced section) is the dialog's own and has no session to belong to.
+
+`inspector.setSection` addresses the fixed sections the Content and Logic tabs draw (`INSPECTOR_SECTION_KEYS`) and any section already recorded for the tab. `packages/studio/tests/section-open-state.test.ts` holds every `jx-accordion-item` in `src/surfaces/*.json` to the binding above.
 
 ---
 
@@ -676,7 +687,7 @@ Three schedulers sit between an effect and its `litRender`, and each exists for 
 
 Re-render granularity is therefore per-surface, not per-app. Below that, per-pane canvas state lives on the pane's `CanvasSurface`, and below THAT an edit usually causes no render at all — the canvas patcher classifies the operation and posts it to the iframe instead (`studio.md` §4).
 
-Module-local state (Sets, variables) persists across renders and does not need to go through the state system.
+Module-local state that no surface reads (a timer, a pending write) may stay a plain variable. State a surface reads is reactive, by the rule above, and a section's open state lives where §5.3 says.
 
 ### 9.4 Template Conventions
 

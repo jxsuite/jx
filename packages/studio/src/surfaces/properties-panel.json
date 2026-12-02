@@ -407,7 +407,26 @@
               },
               "$props": {
                 "label": "Layout Element",
-                "open": true
+                "open": {
+                  "$ref": "#/state/layoutOpen"
+                }
+              },
+              "ontoggle": {
+                "$prototype": "Function",
+                "body": [
+                  {
+                    "operator": "call",
+                    "target": {
+                      "$ref": "#/state/setSection"
+                    },
+                    "value": [
+                      "__layout",
+                      {
+                        "$ref": "event#/detail"
+                      }
+                    ]
+                  }
+                ]
               },
               "children": [
                 {

@@ -2267,7 +2267,7 @@ const ACTIONS: StylePanelActions = {
       tab.session.ui.styleFilter = value;
     }
   },
-  toggleSection: (key, open) => {
+  setSection: (key, open) => {
     const tab = activeTab.value;
     if (!tab) {
       return;

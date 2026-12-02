@@ -45,7 +45,7 @@ import {
 } from "./signals-panel-fixture";
 import { flush, installMockPlatform, key, resetStudioState } from "./harness";
 import { beforeEach, describe, expect, test } from "bun:test";
-import { activeTab } from "../src/workspace/workspace";
+import { activateTab, activeTab, openTab } from "../src/workspace/workspace";
 import { setExtensions } from "../src/format/format-host";
 import { shell } from "../src/shell";
 import { pluginSchemaCache } from "../src/services/code-services";
@@ -219,14 +219,40 @@ describe("the entry list", () => {
   });
 
   test("a section collapses and re-expands, and the panel remembers which", async () => {
-    const { panel } = await drawSignals({ $a: { default: "" } });
+    const { panel, remount } = await drawSignals({ $a: { default: "" } });
     expect(isOpen(category(panel, "state"))).toBe(true);
 
     await openSection(category(panel, "state"), false);
     expect(isOpen(category(panel, "state"))).toBe(false);
+    expect(activeTab.value!.session.ui.dataCategories["state"]).toBe(false);
 
-    await openSection(category(panel, "state"), true);
-    expect(isOpen(category(panel, "state"))).toBe(true);
+    // A Navigator panel switch and back: a fresh host, painted from a fresh projection.
+    const again = await remount();
+    expect(isOpen(category(again, "state"))).toBe(false);
+
+    await openSection(category(again, "state"), true);
+    expect(activeTab.value!.session.ui.dataCategories["state"]).toBe(true);
+    const reopened = await remount();
+    expect(isOpen(category(reopened, "state"))).toBe(true);
+  });
+
+  test("a category's disclosure belongs to the tab", async () => {
+    const { panel } = await drawSignals({ $a: { default: "" } });
+    await openSection(category(panel, "state"), false);
+
+    openTab({
+      document: { children: [], state: { $a: { default: "" } }, tagName: "div" },
+      documentPath: "/project/b.json",
+      id: "second",
+    });
+    await settle();
+    const second = document.querySelector<HTMLElement>(".panel-content")!;
+    expect(isOpen(category(second, "state"))).toBe(true);
+
+    activateTab("test-tab");
+    await settle();
+    const first = document.querySelector<HTMLElement>(".panel-content")!;
+    expect(isOpen(category(first, "state"))).toBe(false);
   });
 
   test("the disclosure is a button that says whether the entry is open", async () => {
