@@ -640,10 +640,10 @@ export function undersizedText(rel: string, line: number, text: string, re: RegE
  * either way. Two surfaces that each define `pulse` therefore leave one of them animating the
  * other's timeline.
  *
- * That is a latent trap today, when the three animations live one per stylesheet, and a certain one
- * once the surfaces carry their own: the runtime hoists a declaration-body at-rule ONCE PER RULE
- * TEXT (`spec.md` §9.6), so two documents naming one animation with different bodies produce two
- * definitions of one name rather than a collision anybody notices.
+ * The surfaces carry their own animations, and the runtime hoists a declaration-body at-rule ONCE
+ * PER RULE TEXT (`spec.md` §9.6), so two documents naming one animation with different bodies
+ * produce two definitions of one name rather than a collision anybody notices. The kit's component
+ * documents are outside this scan.
  *
  * @param source A stylesheet, or a surface document's raw text
  * @returns Each name and the line it is defined on
@@ -1554,15 +1554,20 @@ export function guidelineTokenFindings(specMd: string, css: string): Finding[] {
     const actual = tokens.get(token!);
     if (actual === undefined) {
       /*
-       * Not every documented token carries a hex fallback — `--radius` is a Spectrum token with a
-       * `3px` fallback and `--hover-bg` is a literal `rgba()`. The documented value is compared
-       * against the declaration OR the fallback inside it, whitespace-insensitively: a spec that
-       * writes `3px` for `var(--spectrum-corner-radius-100, 3px)` is telling the truth about what a
-       * reader gets, and holding it to the declaration's exact text would only teach people to
-       * ignore this rule.
+       * Not every documented token carries a hex fallback — `--radius` falls back to `4px`, and
+       * `--hover-bg` and the accent tints fall back to a `color-mix()`, so those rows quote the whole
+       * declaration. The documented value is compared against the declaration OR the fallback
+       * inside it, whitespace-insensitively: a spec that writes `4px` for
+       * `var(--jx-radius-sm, 4px)` is telling the truth about what a reader gets, and holding it to
+       * the declaration's exact text would only teach people to ignore this rule.
        */
       const declared = new RegExp(`${token}:\\s*([^;]+);`).exec(css)?.[1]?.trim();
       if (declared === undefined) {
+        findings.push({
+          file: "specs/studio-ui-guidelines.md",
+          line: 0,
+          text: `${token} is documented in studio-ui-guidelines.md but tokens.css declares no such token.`,
+        });
         continue;
       }
       const fallback = /var\(\s*--[a-z0-9-]+\s*,\s*([^)]+)\)/.exec(declared)?.[1]?.trim();

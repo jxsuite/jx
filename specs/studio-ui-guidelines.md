@@ -21,15 +21,15 @@ The chrome ships two themes, dark (the default the app boots in) and light, chos
 
 ### 1.1 Theme Tokens
 
-> **Status: Partial.** The token table and its fallbacks ship and are gated (`guidelineTokenFindings()` in `packages/studio/scripts/check-styles.ts`). The pipeline prose below is stale: the generator is `scripts/build-styles.ts` behind `bun run styles:check` / `styles:sync` (there is no `build-tokens.ts` and no `tokens:*` script), the accent variants mix `in oklab` rather than `in srgb`, and the keyframes paragraph predates the move, since `shell.css` defines none, `inspector.css` keeps only an unreferenced `pulse`, and the live animations are in `src/surfaces/panel-signals.json` and `ai-chat.json`.
+> **Status: Implemented.** The token table, accent tints included, is gated against `styles/tokens.css` by `guidelineTokenFindings()` in `packages/studio/scripts/check-styles.ts`, and the three generated stylesheets are held to their sources by `bun run styles:check` in `packages/studio`.
 
 Use CSS custom properties from `:root` — never hardcode color values.
 
 > The **Fallback** column is checked against `styles/tokens.css` by `packages/studio/scripts/check-styles.ts`, and the check is why the values below are right. Seven of them had been wrong for months — this table named `#1e1e1e` for `--bg` where the app had shipped `#111111` since the brand ramp landed — so anyone designing against the documented palette was designing against one that no longer existed. A correction without a gate only resets the clock.
 >
-> Every token below is an **alias of a kit token** (`ui.md` §4): `--bg: var(--jx-bg, #111114)`, declared on `:root` where the kit's own declarations are in scope. The declaration is the contract and the fallback is merely checkable. The fallbacks are the dark values because dark is what the app boots in; the kit token is a `light-dark()` pair, so under `data-theme="light"` the same alias resolves to the light value (`--bg` `#f7f7f9`, `--bg-panel` `#ffffff`, `--fg` `#1d1d22`, `--accent` `#2563eb`) with nothing in `tokens.css` branching on the theme. A token that has to be spelled twice, once per theme, belongs in the kit's `project.json` instead.
+> Every token below is an **alias of a kit token** (`ui.md` §4): `--bg: var(--jx-bg, #111114)`, declared on `:root` where the kit's own declarations are in scope. The declaration is the contract and the fallback is merely checkable. The fallbacks are the dark values because dark is what the app boots in; the kit token is a `light-dark()` pair, so under `data-theme="light"` the same alias resolves to the kit's light value (`packages/ui/project.json`, `ui.md` §4.2) with nothing in `tokens.css` branching on the theme. A token that has to be spelled twice, once per theme, belongs in the kit's `project.json` instead.
 >
-> **`styles/tokens.css` is a BUILD OUTPUT.** Its source is `styles/tokens.json`, a Jx style block like any surface's, and `scripts/build-tokens.ts` writes the stylesheet from it: `bun run tokens:check` is the gate and `bun run tokens:sync` is the fixer, the same pair `schema:verify` and `schema:sync` are for the committed schemas. Never hand-edit the CSS; the fix belongs in the JSON.
+> **`styles/tokens.css` is a BUILD OUTPUT.** Its source is `styles/tokens.json`, a Jx style block like any surface's, and `scripts/build-styles.ts` writes the stylesheet from it: `bun run styles:check` is the gate and `bun run styles:sync` is the fixer, the same pair `schema:verify` and `schema:sync` are for the committed schemas. Never hand-edit the CSS; the fix belongs in the JSON. `SHEETS` in that script is the one list of generated stylesheets (`tokens.css`, `shell-frame.css`, `forced-colors.css`), and each is in `.oxfmtrc.json`'s ignore list so the generator is its only author. The other five sheets `index.html` links (`STUDIO_STYLESHEETS`, `src/hosting/layout.ts`: `shell.css`, `canvas.css`, `panels.css`, `inspector.css`, `overlays.css`) are hand-written shared chrome that `check-styles.ts` reads and that shrinks as the surfaces owning its rules take them.
 >
 > **It stays a linked stylesheet, and that is the design rather than an exception to it.** Every declaration in it is PRE-PAINT — the kit's own theme is adopted from JavaScript at boot, so these hex fallbacks are what paints the shell before that lands, and the `@font-face` rules are what keep the first frame out of a fallback face. Moving them into the adopted sheet would delete the thing they exist to be. So the SOURCE moves into the schema and the artifact stays a `<link>`, which is the only arrangement that is both. `styles/shell-frame.css` is generated too, from `styles/shell-frame.json`: the `#app` grid, the cells every surface mounts into, the resize handles and edges, the collapsed-dock variants and the four overlay layers. It stays a linked stylesheet for the reason the token layer does — the frame is what the first paint lays out — and it is emitted UNSCOPED because its cells are addressed by id rather than styled by a document: `store.ts`'s `initShellRefs` adopts five of them and the overlay API renders into four more, so those ids are a contract. The frame's MARKUP is `src/surfaces/shell.json`, mounted by `src/surfaces/shell.ts` — the frame is a Jx document, which is what makes the shell openable in its own editor. **`mountShellTree()` is therefore asynchronous and every caller must await it**: `store.ts`'s `initShellRefs` reads five of these cells with `querySelector` on the line after the mount and `ui/panel-resize.ts` reads three more, so a mount that has not settled hands each of them a null — silently, because a null host is only noticed by whatever renders into it later. The runtime renders one microtask after insertion and waits for the kit to be defined first, so there is no synchronous spelling to fall back on. The four overlay LAYERS stay a lit template: they belong to `ui/layers.ts` rather than to the frame, and they move when that module does.
 >
@@ -39,39 +39,42 @@ Use CSS custom properties from `:root` — never hardcode color values.
 >
 > **Await the element, not just the mount.** `mountSurface` resolving means the DOCUMENT rendered; the element's own template is one `connectedCallback` later. `showModal` in between finds no `<dialog>` to open, and every assertion about content passes against a dialog nobody can see — happy-dom renders it just as willingly. `whenReady` from `surfaces/dialog.ts` is the one answer for a `jx-dialog`.
 >
-> **The three `@keyframes` blocks stay where they are**, in `shell.css` and `inspector.css`, until the surfaces that use them become documents. Moving them now would delete no stylesheet — both files remain — and would separate each animation from its only consumer. What did land is the gate the move will need: a `@keyframes` name is document-global, and CSS keeps the LAST definition while ignoring every earlier one with no parse error either way, so `check-styles.ts` now fails when a name is defined twice and names both sites. That is a latent trap while the three sit one per stylesheet and a certain one once each surface hoists its own by rule text (`spec.md` §9.6).
+> **Each of Studio's animations lives in the surface document that plays it.** There are three: `jx-signals-pulse` in `src/surfaces/panel-signals.json`, for a pending value while a refresh is in flight, and `jx-ai-cursor` and `jx-ai-typing` in `src/surfaces/ai-chat.json`, for the streaming cursor and the typing dots. Each sits beside the one rule that plays it and is switched off under `prefers-reduced-motion: reduce` in the same style block, and a new one belongs in its surface's style block rather than in `styles/`. The spinner's `jx-spin` is the kit's, declared by `jx-spinner`, and reduced motion slows it rather than stopping it (`ui.md` §5.2). The runtime writes a document's `@keyframes` once for the whole page (`spec.md` §9.6), so a name is document-global, and CSS keeps the LAST definition of a name while ignoring every earlier one with no parse error either way. `check-styles.ts` therefore fails when a name is defined twice across `styles/*.css` and `src/surfaces/**/*.json`, and names both sites; the kit's documents are outside that scan.
 >
-> **`styles/spectrum.css` is gone, and where its declarations went is the substance of the deletion rather than a footnote.** It was the one hand-written sheet left: everything declared ON the `sp-theme` element, where Spectrum's own ramp was in scope and `:root` was not. The box is `#shell-root` in `shell-frame.json` — a plain div the mount owns, kept because `mountResizeEdges()` puts its own container on the body one line earlier and a clear-and-eject aimed at the body would take the four resize edges with it. The typography is four declarations on `:root` in `tokens.json`: the sans stack is the kit's, and 12px is `--jx-text-md`, which is what `--spectrum-font-size-75` resolved to. `--case-c` and `--slot-c` are aliases in the same idiom as `--switch-c`, at exactly the values `panel-outline.json` had already written down as their fallbacks. Four `--canvas-*` steps are mixed from the `black` and `white` KEYWORDS and deliberately do not follow the theme, because they colour surfaces that render as a light DOCUMENT in both chromes; seven more steps were declared beside them and no rule in the package ever read one, so those did not move. Nor did the four `--data-*` syntax colours, for the reason `panel-data.json` states outright: nothing read them either. Every stylesheet is generated now, and `check-styles.ts` fails on a `--spectrum-*` name in any of them.
+> **`styles/spectrum.css` is gone, and where its declarations went is the substance of the deletion rather than a footnote.** It held everything declared ON the `sp-theme` element, where Spectrum's own ramp was in scope and `:root` was not. The box is `#shell-root` in `shell-frame.json` — a plain div the mount owns, kept because `mountResizeEdges()` puts its own container on the body one line earlier and a clear-and-eject aimed at the body would take the four resize edges with it. The typography is four declarations on `:root` in `tokens.json`: the sans stack is the kit's, and 12px is `--jx-text-md`, which is what `--spectrum-font-size-75` resolved to. `--case-c` and `--slot-c` are aliases in the same idiom as `--switch-c`, at exactly the values `panel-outline.json` had already written down as their fallbacks. Four `--canvas-*` steps are mixed from the `black` and `white` KEYWORDS and deliberately do not follow the theme, because they colour surfaces that render as a light DOCUMENT in both chromes; seven more steps were declared beside them and no rule in the package ever read one, so those did not move. Nor did the four `--data-*` syntax colours, for the reason `panel-data.json` states outright: nothing read them either. `check-styles.ts` fails on a `--spectrum-*` name in any stylesheet, generated or hand-written.
 
-| Token         | Purpose                           | Fallback                                                             |
-| ------------- | --------------------------------- | -------------------------------------------------------------------- |
-| `--bg`        | App background                    | `#111114`                                                            |
-| `--bg-panel`  | Panel background                  | `#17171b`                                                            |
-| `--bg-input`  | Input field background            | `#1d1d22`                                                            |
-| `--border`    | Borders and separators            | `#2f2f36`                                                            |
-| `--fg`        | Primary text                      | `#eeeef2`                                                            |
-| `--fg-dim`    | Secondary text (labels, hints)    | `#a2a2af`                                                            |
-| `--accent`    | Interactive elements, focus rings | `#3b82f6`                                                            |
-| `--accent-fg` | Text on accent backgrounds        | `#ffffff`                                                            |
-| `--danger`    | Destructive actions, errors       | `#e86460`                                                            |
-| `--success`   | Positive states                   | `#4fb27a`                                                            |
-| `--warning`   | Caution states                    | `#e5ae4a`                                                            |
-| `--radius`    | Standard border radius            | `var(--jx-radius-sm, 4px)`                                           |
-| `--hover-bg`  | Hover overlay                     | `var(--jx-hover-bg, color-mix(in oklab, var(--fg) 6%, transparent))` |
-
-**Accent opacity variants** for backgrounds:
-
-- `--accent-8` through `--accent-50` — use `color-mix(in srgb, var(--accent) N%, transparent)`
+| Token         | Purpose                           | Fallback                                                                   |
+| ------------- | --------------------------------- | -------------------------------------------------------------------------- |
+| `--bg`        | App background                    | `#111114`                                                                  |
+| `--bg-panel`  | Panel background                  | `#17171b`                                                                  |
+| `--bg-input`  | Input field background            | `#1d1d22`                                                                  |
+| `--border`    | Borders and separators            | `#2f2f36`                                                                  |
+| `--fg`        | Primary text                      | `#eeeef2`                                                                  |
+| `--fg-dim`    | Secondary text (labels, hints)    | `#a2a2af`                                                                  |
+| `--accent`    | Interactive elements, focus rings | `#3b82f6`                                                                  |
+| `--accent-fg` | Text on accent backgrounds        | `#ffffff`                                                                  |
+| `--danger`    | Destructive actions, errors       | `#e86460`                                                                  |
+| `--success`   | Positive states                   | `#4fb27a`                                                                  |
+| `--warning`   | Caution states                    | `#e5ae4a`                                                                  |
+| `--radius`    | Standard border radius            | `var(--jx-radius-sm, 4px)`                                                 |
+| `--hover-bg`  | Hover overlay                     | `var(--jx-hover-bg, color-mix(in oklab, var(--fg) 6%, transparent))`       |
+| `--accent-8`  | Accent tint, 8%                   | `var(--jx-accent-8, color-mix(in oklab, var(--accent) 8%, transparent))`   |
+| `--accent-10` | Accent tint, 10%                  | `var(--jx-accent-10, color-mix(in oklab, var(--accent) 10%, transparent))` |
+| `--accent-15` | Accent tint, 15%                  | `var(--jx-accent-15, color-mix(in oklab, var(--accent) 15%, transparent))` |
+| `--accent-20` | Accent tint, 20%                  | `var(--jx-accent-20, color-mix(in oklab, var(--accent) 20%, transparent))` |
+| `--accent-50` | Accent tint, 50%                  | `var(--jx-accent-50, color-mix(in oklab, var(--accent) 50%, transparent))` |
 
 **Semantic tokens** for domain-specific highlighting:
 
-| Token        | Purpose                               |
-| ------------ | ------------------------------------- |
-| `--tag`      | Element tag names (`#8fb5fb`)         |
-| `--signal`   | State signals (`#f2cc7c`)             |
-| `--handler`  | Functions/handlers (`#c8a2e0`)        |
-| `--map`      | Repeaters (`#8b83e6`)                 |
-| `--switch-c` | Switch conditionals (uses `--danger`) |
+| Token        | Purpose                                       |
+| ------------ | --------------------------------------------- |
+| `--tag`      | Element tag names (`#8fb5fb`)                 |
+| `--signal`   | State signals (`#f2cc7c`)                     |
+| `--handler`  | Functions/handlers (`#c8a2e0`)                |
+| `--map`      | Repeaters (`#8b83e6`)                         |
+| `--switch-c` | Switch conditionals (uses `--danger`)         |
+| `--case-c`   | Case badges in the outline (uses `--accent`)  |
+| `--slot-c`   | Slot badges in the outline (uses `--success`) |
 
 ---
 
