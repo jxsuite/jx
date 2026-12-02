@@ -49,7 +49,7 @@ So what remains of this plan is GPA1.1's refusals (Create needs a commit; the re
 
 - `studio.md` §5.5 (the panel) and §13 (the registry). `plan:studio/file-tree-command-records` owns §13, waits on this plan's git records, and builds its Files controls with `commandControl`.
 - `studio-ui-guidelines.md` §12.3: `plan:studio-ui-guidelines/name-and-chord-gaps` requires this plan for the renamed Create button, and adds `placementRows` to the module this plan creates.
-- `studio-ui-guidelines.md` §12.4: `plan:studio-ui-guidelines/run-reported-sweep` converts `runNextStep` too. Whichever lands first converts it; the other drops that step.
+- `studio-ui-guidelines.md` §12.4: the landed sweep already converted `runNextStep` (`runActiveReported(next.command, undefined, "Publish")`), so this plan skips that step.
 - `studio-ui-guidelines.md` §10: `plan:studio-ui-guidelines/conventions-checklist`.
 - The inside of `createGithubRepository` now calls GitHub through a launcher request on the desktop (desktop.md §3.6); this plan depends only on its signature, which it keeps.
 
@@ -81,7 +81,7 @@ So what remains of this plan is GPA1.1's refusals (Create needs a commit; the re
 - **Decided:** The panel keeps its error contract. A git command that fails lands in the panel's banner (`shell.git.error`); a refusal lands in Problems. Each event is reported once (§13.3).
 - **Decided:** `git.commit` and `git.commitAndSync` take an optional `message`. Without one they read the field and clear it; an empty message is a `RangeError` saying "<title> requires a commit message.". The panel draws both buttons disabled while the field is empty, with the same noun phrase in the hint. Ctrl+Enter runs the record only when the field has text.
 - **Decided:** A row verb takes `path` as a `derivedEnumProperty` over the last status read: unstaged paths for `git.stage`, staged paths for `git.unstage`, and unstaged tracked paths for `git.discard`. So `coerceArgs` refuses a path that is not there, and `git.discard` refuses an untracked one. `git.discard` is `destructive: true` and keeps its confirmation.
-- **Decided:** `runNextStep` in the deploy checklist moves to `runActiveReported` in GPA1.1 unless `plan:studio-ui-guidelines/run-reported-sweep` has already moved it. The new refusal is asynchronous, and a bare `void activeRegistry()?.run()` would leave it as an unhandled rejection. The source is "Publish", the name that plan gives this file (it owns every surface's source name), so the two plans cannot file one surface under two names.
+- **Decided:** `runNextStep` in the deploy checklist already runs through `runActiveReported` (the §12.4 sweep landed first), so GPA1.1 does not move it. The new refusal is asynchronous, and a bare `void activeRegistry()?.run()` would leave it as an unhandled rejection. The source is "Publish", the name the sweep gave this file.
 - **Decided:** The Packages row's Remove calls `removeExtensionPackage`, the function `packages.remove` runs, as the Extensions rows already do, rather than running the record. The table reports through its own progress modal, which shows a rejected operation as its failure, and `runActiveReported` never rejects, so the modal would report success over a refusal.
 - **Decided:** A record that needs the bootstrap takes its dependencies with a no-op default, so `appCommandSet()`'s calls stay argument-free. That covers `sourceControlCommands({ openRecentProject })`, `newProjectCommands({ openCreated })` and `addRepositoryCommands({ onAdded })`.
 
@@ -215,7 +215,7 @@ Two suites share a harness for the git panel:
   - If the remote decision holds: "Create is refused on a repository that already has a remote" and "Push is refused without a remote", through `registry.isEnabled` and `disabledReason`.
 - `commands-live-context.test.ts`, if it holds: `hasRemote` from `status.remotes`, and `false` with no status or no array.
 - `dependencies-editor.test.ts`: "remove calls removePackage" stays green (no extension enables the package). New: "remove refuses a package an enabled extension still needs, and removes nothing" (`project.json` enabling it; `removePackage` not called; the progress modal fails with the function's sentence).
-- `deploy-checklist.test.ts`, unless the sweep has landed: "a refused step is filed in Problems under Publish", the case and name `plan:studio-ui-guidelines/run-reported-sweep` uses.
+- `deploy-checklist.test.ts`, already holds "a refused step is filed in Problems under Publish" (the sweep landed it); this plan adds no second case.
 - `run-reported.test.ts`, unless the sweep has landed: the ratchet entry goes, and "the ratchet names only files that still spell it bare" proves it.
 
 **GPA1.2**

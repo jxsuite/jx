@@ -61,7 +61,7 @@ The body under it still says the route "Lists CEM-bearing npm dependencies from 
 - **Open:** should the dev server change to match the desktop and cloud backends, or should §4.2 document the dev server's payload as it stands? Aligning means listing a declared dependency that is not installed, and dropping `hasCem` and `customElementsPath`. Recommendation: align, because:
   - the desktop is the end-user path to Studio and already answers the declared list, and so does the cloud adapter;
   - `PackageInfo` and the route table already declare that shape, and `packages.ts` already claims to be the shared implementation;
-  - no client reads either extra field. CEM metadata reaches the studio as §4.1's `source: "npm"` entries, and neither `plan:imports/cem-discovery-on-every-backend` nor `plan:imports/cem-route-payload` reads it from this route;
+  - no client reads either extra field. CEM metadata reaches the studio as §4.1's `source: "npm"` entries, and neither the shared npm scan (imports.md §2) nor `plan:imports/cem-route-payload` reads it from this route;
   - the installed-only filter hides a declared dependency from the Dependencies table exactly when the reader needs to see it: before an install, or after a pull that added it.
 
   Declining turns this plan into a `reconcile`. That version writes §4.2 as the dev server's installed-only payload with two dev-server-only fields, changes no code, and leaves the three comments true.
@@ -90,7 +90,7 @@ The body under it still says the route "Lists CEM-bearing npm dependencies from 
    - Replace everything after the parse (the merged `deps` object, the typed `packages` array, the per-dependency `node_modules` resolution and its inner `catch {}`) with `return Response.json(declaredPackages(pkg))`.
    - Add `declaredPackages` to the existing `./packages.ts` import.
    - The comment above the handler becomes "The dependencies package.json declares, installed or not (imports.md §4.2)".
-   - `PackageJson.customElements` stays while the components scan or the cem route reads it. If `plan:imports/cem-discovery-on-every-backend` and `plan:imports/cem-route-payload` have both landed, this handler was its last reader and this plan deletes the field (the imports audit record's spec-wide decisions).
+   - `PackageJson.customElements` stays while the components scan or the cem route reads it. If the shared npm scan (imports.md §2) and `plan:imports/cem-route-payload` have both landed, this handler was its last reader and this plan deletes the field (the imports audit record's spec-wide decisions).
 4. Comments that state the old divergence:
    - `packages/server/src/extension-catalog.ts` header: the `installed` paragraph becomes "**`installed` is answered here rather than by the client**, because `listPackages` reports what `package.json` declares, not what resolves under `node_modules` (imports.md §4.2). A surface deciding "do I need to install this first?" from a declaration would call a declared but uninstalled package installed."
    - `packages/protocol/src/types.ts`, `ExtensionCatalogEntry.installed`: "Answered here rather than derived from `listPackages`, because that member lists what `package.json` declares, installed or not (imports.md §4.2)." Keep the paragraph's last sentence, about a host with no module resolution, as it now stands ("A host whose project is built elsewhere reports the package.json declaration…", extensions.md §9.2).

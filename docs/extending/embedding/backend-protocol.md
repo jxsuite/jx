@@ -11,6 +11,7 @@ spec:
   - collab.md#2 # the wire protocol and compression
   - collab.md#3 # the epoch a room opens at
 code:
+  - packages/schema/src/npm-components.ts
   - packages/protocol/src/routes.ts
   - packages/collab/src/ws-room.ts
   - packages/protocol/src/problem.ts
@@ -113,6 +114,7 @@ Three surfaces deliberately answer **200 with an error field instead**, and a co
 
 Route shapes alone don't capture everything. These semantics are part of the contract:
 
+- **`components`** lists the project's component documents and, when the project's dependencies are installed, one `source: "npm"` entry per custom element a dependency's Custom Elements Manifest declares, carrying `package`, `modulePath`, `props` from its attributes, and its `slots`, `events`, `cssProperties` and public field `members`. `discoverNpmComponents` from `@jxsuite/schema/npm-components` is that scan for a backend running under Bun (the package ships TypeScript source). A backend whose project has no installed dependencies, like the cloud adapter, answers project components only.
 - **`code/format`** may be withheld: Studio formats a function body when its editor opens, and a backend whose formatter cannot load answers `501` (`capability-unavailable`), which Studio reads as no service. `code/lint` degrades on its own, to `{ "diagnostics": [] }`. There is no minify route, because a body is stored as written.
 - **`git/commit`** commits the staged files if any are staged, otherwise all dirty files. Cloud backends may make commit+push atomic and treat `git/push` as a sync check (`ahead` stays 0).
 - **`git/pull`** returns `409 { code: "pull_conflict", conflicts: [paths] }` when local dirty files overlap remote changes; a clean pull fast-forwards. A dirty file whose working copy is already exactly the remote's (the same bytes and mode, or a deletion the remote made too) is not a conflict: adopt it as clean. Otherwise a hosted commit that reached GitHub after its request failed leaves every later commit refused as conflicting with itself. A hosted `git/commit` that retries over a moved branch applies the same rule, and commits nothing when every file was adopted.

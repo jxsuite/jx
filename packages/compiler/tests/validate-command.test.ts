@@ -269,6 +269,38 @@ describe("validateProjectTree", () => {
     }
   });
 
+  it("reports a relationship pointer into a section that is not referenceable", async () => {
+    const withOwner = (ref: string) =>
+      writeFile("project.json", {
+        content: {
+          posts: {
+            schema: { properties: { owner: { $ref: ref } } },
+            source: "./content/posts/",
+          },
+        },
+        extensions: ["@jxsuite/parser"],
+        name: "Validate Command Fixture",
+      });
+    try {
+      withOwner("#/connections/main");
+      const result = await validateProjectTree(TMP);
+      expect(result.valid).toBe(false);
+      const issue = result.issues.find((entry) => entry.file === "project.json");
+      const text = JSON.stringify(issue?.errors);
+      expect(text).toContain("/content/posts/schema/properties/owner/$ref");
+      expect(text).toContain('"keyword":"pattern"');
+
+      withOwner("#/content/posts");
+      const valid = await validateProjectTree(TMP);
+      expect(valid.valid).toBe(true);
+    } finally {
+      writeFile("project.json", {
+        extensions: ["@jxsuite/parser"],
+        name: "Validate Command Fixture",
+      });
+    }
+  });
+
   it("reports extension schema fragments that fail to compile", async () => {
     writeFile("bad-ext/jx-extension.json", {
       name: "bad-ext",

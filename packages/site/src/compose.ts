@@ -39,6 +39,7 @@ import { LayoutCycleError, readPageFacts, resolveLayout } from "./layout.ts";
 import { mergeHead } from "./head-merger.ts";
 import type { HeadMergeContext } from "./head-merger.ts";
 import { injectContext } from "./context.ts";
+import { pageIndex, translationsFor } from "./page-index.ts";
 import { resolveShadowMode } from "@jxsuite/runtime/css";
 import type { ShadowMode } from "@jxsuite/runtime/css";
 import { inheritableFormulas } from "@jxsuite/runtime/expression";
@@ -395,7 +396,18 @@ export async function composePage(
     sourcePath: route.sourcePath,
     urlPattern: url,
   };
-  injectContext(merged, config, siteRoute, null, i18n, [], facts);
+  /* The page's translation set, from the project's pages (`page-index.ts`): the same `$page.alternates`
+     a built page gets, so the live preview and Studio's canvas answer with one derivation. */
+  const translations =
+    i18n === null
+      ? []
+      : translationsFor(
+          await pageIndex(io),
+          { sourcePath: route.sourcePath, urlPattern: url },
+          params,
+          i18n,
+        );
+  injectContext(merged, config, siteRoute, null, i18n, translations, facts);
 
   /* After `injectContext`, because that is what merges the PROJECT's `$elements` in — discovering
      before it would re-declare every component the project already names for every page. */

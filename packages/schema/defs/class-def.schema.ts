@@ -203,7 +203,8 @@ export const projectBlockDefSchema = {
       type: "string",
     },
     referenceable: {
-      description: "Whether section entries can be referenced from documents (e.g. content types).",
+      description:
+        "Whether relationship pointers (#/<key>/<name>, specs/relationships.md §1) may target this section's entries. Default false.",
       type: "boolean",
     },
     title: { type: "string" },
