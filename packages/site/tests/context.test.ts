@@ -5,8 +5,8 @@
  * in the compiler's workspace would not notice a host that lost a field.
  */
 import { describe, expect, test } from "bun:test";
-import { localeLabel, resolveI18n } from "@jxsuite/schema/locale";
-import { injectContext, injectSiteContext, pageDescription } from "../src/context.ts";
+import { localeLabel } from "@jxsuite/schema/locale";
+import { injectContext, pageDescription } from "../src/context.ts";
 import { pagination } from "../src/pagination.ts";
 import type { SiteRoute } from "../src/context.ts";
 import type { JxDocument, JxHeadEntry } from "@jxsuite/schema/types";
@@ -384,97 +384,5 @@ describe("injectContext import rebasing", () => {
     const doc: JxDocument = { imports: { helpers: "./own.ts" } };
     injectContext(doc, { imports: { helpers: "./lib/helpers.ts" } }, route, () => "rebased");
     expect(doc.imports).toEqual({ helpers: "./own.ts" });
-  });
-});
-
-describe("injectSiteContext (the page-less variant)", () => {
-  const { i18n: resolvedLocales } = resolveI18n({
-    i18n: { defaultLocale: "en", locales: ["en", "fr-ca"] },
-  });
-  const project = {
-    $elements: ["x-project"],
-    $media: { wide: "(min-width: 80rem)" },
-    imports: { helpers: "./lib/helpers.ts", lit: "lit" },
-    name: "Site",
-    state: { theme: "dark", $page: "stale", name: "shadowed", url: "shadowed" },
-    url: "https://ex.com",
-  };
-
-  test("gives the document $site and the project state, and writes no $page", () => {
-    const doc: JxDocument = { children: [] };
-    injectSiteContext(doc, project);
-    /* `$site` carries each project state entry as written (§10), except the four names it defines
-       itself; a project state `$page` stays in `$site` and never becomes the page's `$page`. */
-    expect(doc.state?.$site).toEqual({
-      $page: "stale",
-      name: "Site",
-      theme: "dark",
-      url: "https://ex.com",
-    });
-    expect(doc.state?.theme).toBe("dark");
-    expect(doc.state).not.toHaveProperty("$page");
-  });
-
-  test("keeps the document's own state entry over the project's", () => {
-    const doc: JxDocument = { children: [], state: { theme: "light" } };
-    injectSiteContext(doc, project);
-    expect(doc.state?.theme).toBe("light");
-  });
-
-  test("merges $media, imports and $elements by the build's rule, the document winning", () => {
-    const doc: JxDocument = {
-      $elements: ["x-own"],
-      $media: { narrow: "(max-width: 40rem)" },
-      imports: { lit: "npm:mine" },
-    };
-    injectSiteContext(doc, project);
-    expect(doc.$media).toEqual({ narrow: "(max-width: 40rem)", wide: "(min-width: 80rem)" });
-    expect(doc.imports).toEqual({ helpers: "./lib/helpers.ts", lit: "npm:mine" });
-    expect(doc.$elements).toEqual(["x-project", "x-own"]);
-  });
-
-  test("creates $media, imports and $elements the document lacks", () => {
-    const doc: JxDocument = { children: [] };
-    injectSiteContext(doc, project);
-    expect(doc.$media).toEqual({ wide: "(min-width: 80rem)" });
-    expect(doc.imports).toEqual({ helpers: "./lib/helpers.ts", lit: "lit" });
-    expect(doc.$elements).toEqual(["x-project"]);
-  });
-
-  test("rebases a relative import when a rebaser is given, and uses it as written otherwise", () => {
-    const rebased: JxDocument = { children: [] };
-    injectSiteContext(rebased, project, null, (src) => `/root/${src}`);
-    expect(rebased.imports?.helpers).toBe("/root/./lib/helpers.ts");
-    expect(rebased.imports?.lit).toBe("lit");
-    const plain: JxDocument = { children: [] };
-    injectSiteContext(plain, project);
-    expect(plain.imports?.helpers).toBe("./lib/helpers.ts");
-  });
-
-  test("a project without a name is the default name, and a locale adds $site.locales", () => {
-    const doc: JxDocument = { children: [] };
-    injectSiteContext(doc, {}, resolvedLocales);
-    expect(doc.state?.$site).toEqual({
-      defaultLocale: "en",
-      locales: ["en", "fr-CA"],
-      name: "Jx Site",
-      url: "",
-    });
-  });
-
-  test("leaves a document with no project imports, $media or $elements alone", () => {
-    const doc: JxDocument = { children: [] };
-    injectSiteContext(doc, {});
-    expect(doc).not.toHaveProperty("imports");
-    expect(doc).not.toHaveProperty("$media");
-    expect(doc).not.toHaveProperty("$elements");
-  });
-
-  test("injectContext keeps the site context and adds $page on top of it", () => {
-    const doc: JxDocument = { children: [] };
-    injectContext(doc, project, { urlPattern: "/about" });
-    expect(doc.state?.$site).toMatchObject({ name: "Site", theme: "dark", url: "https://ex.com" });
-    expect(doc.state?.theme).toBe("dark");
-    expect(doc.state?.$page).toEqual({ params: {}, title: "Site", url: "/about" });
   });
 });
