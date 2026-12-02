@@ -1,9 +1,9 @@
 {
   "dependencies": {
     "@bgotink/kdl": "0.4.2",
-    "@webref/css": "^8.7.10",
+    "@webref/css": "^8.8.1",
     "@webref/elements": "^2.9.2",
-    "@webref/idl": "^3.87.1",
+    "@webref/idl": "^3.88.0",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1"
   },
@@ -21,6 +21,7 @@
     "./validate-project": "./src/validate-project.ts",
     "./types": "./types.ts",
     "./function-role": "./src/function-role.ts",
+    "./expressions": "./src/expressions.ts",
     "./guards": "./src/guards.ts",
     "./locale": "./src/locale.ts",
     "./intl": "./src/intl.ts",

@@ -12,6 +12,7 @@ code:
   - packages/studio/src/packages/jxsuite-update.ts
   - packages/studio/src/packages/ensure-deps.ts
   - packages/studio/src/files/open-sequence.ts
+  - packages/studio/src/files/elements.ts
   - packages/studio/src/surfaces/panel-imports.json
   - packages/studio/src/surfaces/panel-imports.ts
   - packages/studio/src/surfaces/jxsuite-update.ts
@@ -51,7 +52,7 @@ The panel follows whatever document is focused, and its header says so, reading 
 
 With a document open, the **Components** section lists what it already imports. Use the **Add component…** picker to import another component from your project, and it becomes available to place in that document. The × beside an entry removes the import. A document that imports nothing yet says what the section is for, and tells you if the project has no components to offer at all.
 
-Dragging a component onto the canvas imports it for you, so the picker, the checkboxes and the drag all end at the same list. Importing the same component twice never adds a second entry, and two components that happen to share a file name are never mistaken for each other.
+Placing a component from the Insert palette, by clicking its card or dragging it onto the page, imports it for you, so the picker, the checkboxes and the palette all end at the same list. Importing the same component twice never adds a second entry, and two components that happen to share a file name are never mistaken for each other.
 
 If you mostly build by placing cards from the [Insert palette](/docs/studio/design/elements), you rarely open this list. It's the same wiring, made visible.
 
