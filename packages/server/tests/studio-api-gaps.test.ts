@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { discoverNpmComponents } from "@jxsuite/schema/npm-components";
 import { assertCreatableParent, handleStudioApi, isOwnedProjectDir } from "../src/studio-api";
 import type { StudioApiOptions } from "../src/studio-api";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
@@ -659,6 +660,16 @@ describe("components — gaps", () => {
     expect(btn.source).toBe("npm");
     expect(btn.package).toBe("cem-dep");
     expect(btn.props[0].name).toBe("color");
+  });
+
+  test("the components route answers the shared scan's npm entries", async () => {
+    const { req, url } = getReq("/__studio/components?dir=sub");
+    const res = await callApi(req, url);
+    const components: { source?: string }[] = await res.json();
+    const sub = join(ROOT, "sub");
+    expect(components.filter((c) => c.source === "npm")).toEqual(
+      await discoverNpmComponents(sub, { roots: [sub, ROOT] }),
+    );
   });
 });
 

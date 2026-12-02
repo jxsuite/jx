@@ -728,7 +728,7 @@ function registerCard(overrides: Partial<ComponentEntry> = {}) {
       { format: "color", name: "tint", type: "string" },
       { format: "date", name: "published", type: "string" },
     ],
-    source: "local",
+    source: "jx",
     tagName: "my-card",
     ...overrides,
   });
@@ -753,7 +753,7 @@ describe("component props section", () => {
     componentRegistry.push({
       path: "components/empty.json",
       props: [],
-      source: "local",
+      source: "jx",
       tagName: "my-card",
     });
     openDoc(cardDoc(), ["children", 0]);
@@ -1428,7 +1428,7 @@ describe("component settings read and write a prop where the instance delivers i
         { name: "cardLabel", type: "string" },
         { name: "title", type: "string" },
       ],
-      source: "local",
+      source: "jx",
       tagName: "deck-slide",
     });
   }
@@ -1720,7 +1720,7 @@ describe("component prop provenance", () => {
         { default: "Untitled", name: "title", type: "string" },
         { name: "subtitle", type: "string" },
       ],
-      source: "local",
+      source: "jx",
       tagName: "my-card",
     });
   }
@@ -2440,7 +2440,7 @@ describe("editing a component definition is not editing an instance of it", () =
     componentRegistry.push({
       path: "components/my-card.json",
       props: [{ default: "Untitled", name: "title", type: "string" }],
-      source: "project",
+      source: "jx",
       tagName: "my-card",
     });
     const tab = resetWorkspaceWithTab({
@@ -2468,7 +2468,7 @@ describe("editing a component definition is not editing an instance of it", () =
     componentRegistry.push({
       path: "components/my-card.json",
       props: [{ default: "Untitled", name: "title", type: "string" }],
-      source: "project",
+      source: "jx",
       tagName: "my-card",
     });
     const tab = resetWorkspaceWithTab({

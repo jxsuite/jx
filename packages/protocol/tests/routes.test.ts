@@ -16,6 +16,10 @@ import { PROJECT_EVENTS_PATH, PROJECT_RENAME_PATH } from "../src/project-state-f
 const entries = Object.entries(STUDIO_ROUTES);
 
 describe("STUDIO_ROUTES", () => {
+  test("components summary names the Custom Elements Manifest entries", () => {
+    expect(STUDIO_ROUTES.components.summary).toContain("Custom Elements Manifest");
+  });
+
   test("declares protocol version 1", () => {
     expect(STUDIO_PROTOCOL_VERSION).toBe(1);
   });

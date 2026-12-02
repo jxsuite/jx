@@ -422,9 +422,9 @@ describe("previewFor", () => {
       },
     );
     componentRegistry.push(
-      { path: "components/mu-card.json", source: "project", tagName: "mu-card" },
-      { path: "components/fine.json", source: "project", tagName: "mu-fine" },
-      { path: "components/not-an-object.json", source: "project", tagName: "mu-array" },
+      { path: "components/mu-card.json", source: "jx", tagName: "mu-card" },
+      { path: "components/fine.json", source: "jx", tagName: "mu-fine" },
+      { path: "components/not-an-object.json", source: "jx", tagName: "mu-array" },
     );
     const warn = spyOn(console, "warn").mockImplementation(() => {});
     try {
@@ -461,7 +461,7 @@ describe("previewFor", () => {
     installMockPlatform({}, { "components/dated.json": JSON.stringify(DATED) });
     componentRegistry.push({
       path: "components/dated.json",
-      source: "project",
+      source: "jx",
       tagName: "mu-dated",
     });
     exampleProps = new Map<string, JsonValue>([["date", "2026-06-20"]]);
@@ -470,7 +470,7 @@ describe("previewFor", () => {
   });
 
   test("a project component whose file is gone has no preview", async () => {
-    componentRegistry.push({ path: "components/gone.json", source: "project", tagName: "mu-gone" });
+    componentRegistry.push({ path: "components/gone.json", source: "jx", tagName: "mu-gone" });
     expect(await previewFor("components/gone.json", createPreviewCache())).toBeUndefined();
   });
 });
@@ -716,7 +716,7 @@ describe("retrying a failed preview", () => {
     invalidatePreviews();
     const invalidated = previewEpoch();
     expect(invalidated).not.toBe(start);
-    componentRegistry.push({ path: "components/new.json", source: "project", tagName: "x-new" });
+    componentRegistry.push({ path: "components/new.json", source: "jx", tagName: "x-new" });
     const registered = previewEpoch();
     expect(registered).not.toBe(invalidated);
     resetStudioState({ projectConfig: null, projectDirs: [] });
@@ -782,7 +782,7 @@ describe("retrying a failed preview", () => {
     try {
       componentRegistry.push({
         path: "components/loud.json",
-        source: "project",
+        source: "jx",
         tagName: "x-loud",
       });
       const cache = createPreviewCache();
@@ -800,7 +800,7 @@ describe("retrying a failed preview", () => {
   });
 
   test("a failed preview is not cached, so the next ask renders it once it can", async () => {
-    componentRegistry.push({ path: "components/late.json", source: "project", tagName: "x-late" });
+    componentRegistry.push({ path: "components/late.json", source: "jx", tagName: "x-late" });
     installMockPlatform({}, {});
     const warn = spyOn(console, "warn").mockImplementation(() => {});
     try {
@@ -874,7 +874,7 @@ describe("a changed definition reaches the preview realm", () => {
       );
       componentRegistry.push({
         path: "components/moved.json",
-        source: "project",
+        source: "jx",
         tagName: "x-moved",
       });
       expect(await previewFor("components/moved.json", createPreviewCache())).toBeDefined();

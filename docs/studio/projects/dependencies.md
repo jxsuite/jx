@@ -4,6 +4,7 @@ description: "The Packages panel in Jx Studio: add npm packages, cherry-pick the
 spec:
   - server.md#4.1 # the package routes and how they install
 code:
+  - packages/schema/src/npm-components.ts
   - packages/server/src/packages.ts
   - packages/server/src/packages-service.ts
   - packages/studio/src/panels/imports-panel.ts
