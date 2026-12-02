@@ -13,6 +13,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { PROJECT_ROOT_PARAM } from "@jxsuite/protocol/project-state-frames";
 import { isString } from "@jxsuite/schema/guards";
 import type { JsonObject } from "@jxsuite/schema/types";
 import type { LivePreview } from "../src/live-preview.ts";
@@ -81,13 +82,21 @@ async function callApi(body: RouteBody, root: string, activeProjectRoot: string 
   return res;
 }
 
+/**
+ * The overlay route, naming the project the request is for with `?root=` (`named`), or naming none
+ * when `named` is `null`.
+ */
 async function callOverlay(
   method: "POST" | "DELETE",
   body: RouteBody,
   root: string,
   activeProjectRoot: string | null,
+  named: string | null,
 ) {
   const url = new URL("http://localhost/__studio/preview/overlay");
+  if (named !== null) {
+    url.searchParams.set(PROJECT_ROOT_PARAM, named);
+  }
   const req = new Request(url, {
     body: isString(body) ? body : JSON.stringify(body),
     method,
@@ -217,6 +226,7 @@ describe("the unsaved bytes", () => {
       { contents: '{"tagName":"main"}', path: "pages/index.json" },
       SITE,
       null,
+      SITE,
     );
     expect(res.status).toBe(204);
     expect(overlaySets).toEqual([
@@ -226,29 +236,69 @@ describe("the unsaved bytes", () => {
 
   /*
    * The same directory the preview itself runs from. An overlay published against the server root
-   * while the origin serves the active project would be bytes nothing ever reads.
+   * while the origin serves the active project would be bytes nothing ever reads. The request names
+   * the active project, and that is the one published against.
    */
-  test("publishes against the ACTIVE project, not the server root", async () => {
-    await callOverlay("POST", { contents: "{}", path: "pages/index.json" }, PLAIN, SITE);
+  test("publishes against the ACTIVE project it names, not the server root", async () => {
+    const res = await callOverlay(
+      "POST",
+      { contents: "{}", path: "pages/index.json" },
+      PLAIN,
+      SITE,
+      SITE,
+    );
+    expect(res.status).toBe(204);
     expect(overlaySets.map((o) => o.root)).toEqual([SITE]);
   });
 
-  test("with nothing activated, the server root is the project", async () => {
-    await callOverlay("POST", { contents: "{}", path: "pages/index.json" }, SITE, null);
-    expect(overlaySets.map((o) => o.root)).toEqual([SITE]);
+  test("a POST naming the server root while another project is active is refused", async () => {
+    const res = await callOverlay(
+      "POST",
+      { contents: "{}", path: "pages/index.json" },
+      PLAIN,
+      SITE,
+      PLAIN,
+    );
+    expect(res.status).toBe(409);
+    expect(overlaySets).toEqual([]);
+  });
+
+  // An overlay that names no project has nothing to belong to, so it is not guessed at the active one.
+  test("a POST naming no project is refused, and nothing is published", async () => {
+    const res = await callOverlay(
+      "POST",
+      { contents: "{}", path: "pages/index.json" },
+      SITE,
+      null,
+      null,
+    );
+    expect(res.status).toBe(409);
+    expect(overlaySets).toEqual([]);
   });
 
   test("a DELETE naming a document retracts exactly that one", async () => {
-    const res = await callOverlay("DELETE", { path: "pages/index.json" }, SITE, null);
+    const res = await callOverlay("DELETE", { path: "pages/index.json" }, SITE, null, SITE);
     expect(res.status).toBe(204);
     expect(overlayClears).toEqual([{ path: "pages/index.json", root: SITE }]);
   });
 
   // Naming none means every one of this project's — how Studio lets go of a project it is leaving.
   test("a DELETE naming no document retracts the whole project's", async () => {
-    const res = await callOverlay("DELETE", {}, SITE, null);
+    const res = await callOverlay("DELETE", {}, SITE, null, SITE);
     expect(res.status).toBe(204);
     expect(overlayClears).toEqual([{ path: undefined, root: SITE }]);
+  });
+
+  test("a DELETE naming another project is refused, and retracts nothing", async () => {
+    const res = await callOverlay("DELETE", { path: "pages/index.json" }, PLAIN, SITE, PLAIN);
+    expect(res.status).toBe(409);
+    expect(overlayClears).toEqual([]);
+  });
+
+  test("a DELETE naming no project is refused, and retracts nothing", async () => {
+    const res = await callOverlay("DELETE", {}, SITE, null, null);
+    expect(res.status).toBe(409);
+    expect(overlayClears).toEqual([]);
   });
 });
 
@@ -258,8 +308,8 @@ describe("the unsaved bytes, refused", () => {
    * nothing, leaving the reader on stale bytes with no error anywhere.
    */
   test("a POST missing either half is refused, and nothing is published", async () => {
-    const noContents = await callOverlay("POST", { path: "pages/index.json" }, SITE, null);
-    const noPath = await callOverlay("POST", { contents: "{}" }, SITE, null);
+    const noContents = await callOverlay("POST", { path: "pages/index.json" }, SITE, null, SITE);
+    const noPath = await callOverlay("POST", { contents: "{}" }, SITE, null, SITE);
 
     expect(noContents.status).toBe(400);
     expect(noPath.status).toBe(400);
@@ -267,8 +317,8 @@ describe("the unsaved bytes, refused", () => {
   });
 
   test("a body that is not JSON is refused, for either method", async () => {
-    const posted = await callOverlay("POST", "{oops", SITE, null);
-    const deleted = await callOverlay("DELETE", "{oops", SITE, null);
+    const posted = await callOverlay("POST", "{oops", SITE, null, SITE);
+    const deleted = await callOverlay("DELETE", "{oops", SITE, null, SITE);
 
     expect(posted.status).toBe(400);
     expect(deleted.status).toBe(400);
@@ -303,10 +353,14 @@ describe("the unsaved bytes, refused", () => {
       unpublish: (root, path) => log.push(`${root} ${path}=`),
     });
     await projectEvents.activate(SITE);
-    const send = async (method: "POST" | "DELETE", body: JsonObject, active: string) => {
+    /* The request names its project with `?root=`, and `named` is that project (`null` for none). */
+    const send = async (method: "POST" | "DELETE", body: JsonObject, named: string | null) => {
       const url = new URL("http://localhost/__studio/preview/overlay");
+      if (named !== null) {
+        url.searchParams.set(PROJECT_ROOT_PARAM, named);
+      }
       const req = new Request(url, { body: JSON.stringify(body), method });
-      return (await handleStudioApi(req, url, PLAIN, active, { projectEvents }))!.status;
+      return (await handleStudioApi(req, url, PLAIN, SITE, { projectEvents }))!.status;
     };
     expect(await send("POST", { clientId: "tab-1", contents: "x", path: "a.json" }, SITE)).toBe(
       204,
@@ -322,9 +376,12 @@ describe("the unsaved bytes, refused", () => {
       `${SITE} a.json=`,
     ]);
     expect(overlaySets).toEqual([]);
-    // Another project than the one served keeps the path-keyed store.
-    expect(await send("POST", { contents: "z", path: "c.json" }, PLAIN)).toBe(204);
-    expect(overlaySets).toEqual([{ contents: "z", path: "c.json", root: PLAIN }]);
+    // A project never activated, and a request that names none, are refused: nothing is published.
+    expect(await send("POST", { contents: "z", path: "c.json" }, PLAIN)).toBe(409);
+    expect(await send("POST", { contents: "z", path: "c.json" }, null)).toBe(409);
+    expect(await send("DELETE", { path: "a.json" }, PLAIN)).toBe(409);
+    expect(log).toHaveLength(4);
+    expect(overlaySets).toEqual([]);
     await projectEvents.close();
   });
 });

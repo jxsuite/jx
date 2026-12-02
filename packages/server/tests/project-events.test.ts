@@ -552,7 +552,7 @@ describe("the live preview overlay (§11.3)", () => {
     await svc.activate(ROOT);
     await svc.start();
     hosts[0]!.docs.set("pages/a.json", "d1");
-    svc.setOverlay({ contents: "A", path: "pages/a.json" });
+    svc.setOverlay(ROOT, { contents: "A", path: "pages/a.json" });
     hosts[0]!.emit([renamed(1, "pages/a.json", "pages/b.json")]);
     hosts[0]!.emit([
       {
@@ -576,12 +576,12 @@ describe("the live preview overlay (§11.3)", () => {
   test("one client clearing its overlay shows another's, and clearing all clears its own", async () => {
     const { log, svc } = overlaid();
     await svc.activate(ROOT);
-    svc.setOverlay({ clientId: "tab-1", contents: "one", path: "pages/a.json" });
-    svc.setOverlay({ clientId: "tab-2", contents: "two", path: "pages/a.json" });
-    svc.clearOverlay({ clientId: "tab-2", path: "pages/a.json" });
-    svc.clearOverlay({ clientId: "tab-2", path: "pages/none.json" });
-    svc.setOverlay({ contents: "shared", path: "pages/b.json" });
-    svc.clearOverlay({});
+    svc.setOverlay(ROOT, { clientId: "tab-1", contents: "one", path: "pages/a.json" });
+    svc.setOverlay(ROOT, { clientId: "tab-2", contents: "two", path: "pages/a.json" });
+    svc.clearOverlay(ROOT, { clientId: "tab-2", path: "pages/a.json" });
+    svc.clearOverlay(ROOT, { clientId: "tab-2", path: "pages/none.json" });
+    svc.setOverlay(ROOT, { contents: "shared", path: "pages/b.json" });
+    svc.clearOverlay(ROOT, {});
     expect(log).toEqual([
       `${ROOT} pages/a.json=one`,
       `${ROOT} pages/a.json=two`,
@@ -600,7 +600,7 @@ describe("the live preview overlay (§11.3)", () => {
       await svc.handleEvents(events(), url(`?${PROJECT_CLIENT_PARAM}=tab-1`)),
     );
     await stream.next();
-    svc.setOverlay({ clientId: "tab-1", contents: "mine", path: "pages/a.json" });
+    svc.setOverlay(ROOT, { clientId: "tab-1", contents: "mine", path: "pages/a.json" });
     await stream.cancel();
     expect(log).toEqual([`${ROOT} pages/a.json=mine`]);
     await until(() => log.length === 2);
@@ -616,7 +616,7 @@ describe("the live preview overlay (§11.3)", () => {
       await svc.handleEvents(events(), url(`?root=${ROOT}&${PROJECT_CLIENT_PARAM}=tab-1`)),
     );
     await stream.next();
-    svc.setOverlay({ clientId: "tab-1", contents: "mine", path: "pages/a.json" });
+    svc.setOverlay("/other", { clientId: "tab-1", contents: "mine", path: "pages/a.json" });
     await stream.cancel();
     await Bun.sleep(40);
     expect(log).toEqual(["/other pages/a.json=mine"]);
@@ -625,11 +625,11 @@ describe("the live preview overlay (§11.3)", () => {
 
   test("activating another project unpublishes the overlays of the one before", async () => {
     const { log, svc } = overlaid();
-    svc.setOverlay({ contents: "before", path: "pages/a.json" });
+    svc.setOverlay(ROOT, { contents: "before", path: "pages/a.json" });
     await svc.activate(ROOT);
-    svc.setOverlay({ contents: "A", path: "pages/a.json" });
+    svc.setOverlay(ROOT, { contents: "A", path: "pages/a.json" });
     await svc.activate("/other");
-    svc.setOverlay({ contents: "O", path: "pages/a.json" });
+    svc.setOverlay("/other", { contents: "O", path: "pages/a.json" });
     expect(log).toEqual([
       `${ROOT} pages/a.json=A`,
       `${ROOT} pages/a.json=`,
@@ -642,8 +642,8 @@ describe("the live preview overlay (§11.3)", () => {
     const { hosts, log, svc } = overlaid();
     await svc.activate(ROOT);
     await svc.start();
-    svc.setOverlay({ contents: "A", path: "pages/a.json" });
-    svc.setOverlay({ contents: "B", path: "pages/b.json" });
+    svc.setOverlay(ROOT, { contents: "A", path: "pages/a.json" });
+    svc.setOverlay(ROOT, { contents: "B", path: "pages/b.json" });
     hosts[0]!.snapshot = () => ({
       components: [],
       files: [{ docId: "d2", indexed: true, isDir: false, kind: "page", path: "pages/b.json" }],
@@ -655,12 +655,90 @@ describe("the live preview overlay (§11.3)", () => {
     await svc.close();
   });
 
+  /*
+   * An overlay belongs to the active project alone (§11.3): the request names its project with
+   * `?root=`, and the one it names is the one checked and written.
+   */
+  test("an overlay naming the active project is published for it, beside that project's stream", async () => {
+    const { hosts, log, svc } = overlaid(20);
+    await svc.activate(ROOT);
+    const stream = sseReader(
+      await svc.handleEvents(
+        events(),
+        url(`?${PROJECT_ROOT_PARAM}=${ROOT}&${PROJECT_CLIENT_PARAM}=tab-1`),
+      ),
+    );
+    await stream.next();
+    const res = svc.setOverlay(ROOT, { clientId: "tab-1", contents: "mine", path: "pages/a.json" });
+    expect(res.status).toBe(204);
+    expect(log).toEqual([`${ROOT} pages/a.json=mine`]);
+    // The stream of that project still carries its events while it holds the overlay.
+    hosts[0]!.emit([changed(1)]);
+    const batch = await stream.next();
+    expect(batch?.message).toEqual({
+      epoch: "e1",
+      events: [changed(1)],
+      kind: "events",
+    });
+    await stream.cancel();
+    await until(() => log.length === 2);
+    expect(log[1]).toBe(`${ROOT} pages/a.json=`);
+    await svc.close();
+  });
+
+  test("an overlay naming an activated project that is not active is refused, and its stream is unchanged", async () => {
+    const { hosts, log, svc } = overlaid();
+    await svc.activate("/other");
+    await svc.activate(ROOT);
+    // `/other` is activated but no longer active: its stream is still served by its own host.
+    const stream = sseReader(
+      await svc.handleEvents(events(), url(`?${PROJECT_ROOT_PARAM}=/other`)),
+    );
+    await stream.next();
+    expect(svc.setOverlay("/other", { contents: "O", path: "pages/a.json" }).status).toBe(409);
+    expect(log).toEqual([]);
+    const other = hosts.find((host) => host.root === "/other")!;
+    other.emit([changed(1)]);
+    const batch = await stream.next();
+    expect(batch?.message).toEqual({
+      epoch: "e1",
+      events: [changed(1)],
+      kind: "events",
+    });
+    await stream.cancel();
+    await svc.close();
+  });
+
+  test("an overlay or a retraction naming no project, or one never activated, is refused", async () => {
+    const { log, svc } = overlaid();
+    await svc.activate(ROOT);
+    expect(svc.setOverlay(null, { contents: "A", path: "pages/a.json" }).status).toBe(409);
+    expect(svc.setOverlay("/never", { contents: "A", path: "pages/a.json" }).status).toBe(409);
+    expect(svc.clearOverlay(null, {}).status).toBe(409);
+    expect(svc.clearOverlay("/never", { path: "pages/a.json" }).status).toBe(409);
+    expect(log).toEqual([]);
+    await svc.close();
+  });
+
+  test("a DELETE naming another project is refused, and leaves the active project's overlay up", async () => {
+    const { log, svc } = overlaid();
+    await svc.activate("/other");
+    await svc.activate(ROOT);
+    expect(svc.setOverlay(ROOT, { contents: "A", path: "pages/a.json" }).status).toBe(204);
+    expect(svc.clearOverlay("/other", { path: "pages/a.json" }).status).toBe(409);
+    expect(svc.clearOverlay("/other", {}).status).toBe(409);
+    expect(log).toEqual([`${ROOT} pages/a.json=A`]);
+    expect(svc.clearOverlay(ROOT, { path: "pages/a.json" }).status).toBe(204);
+    expect(log).toEqual([`${ROOT} pages/a.json=A`, `${ROOT} pages/a.json=`]);
+    await svc.close();
+  });
+
   test("without an embedder to publish to, an overlay is kept and shown to no one", async () => {
     const { svc } = service();
     await svc.activate(ROOT);
     expect(() => {
-      svc.setOverlay({ contents: "A", path: "pages/a.json" });
-      svc.clearOverlay({ path: "pages/a.json" });
+      svc.setOverlay(ROOT, { contents: "A", path: "pages/a.json" });
+      svc.clearOverlay(ROOT, { path: "pages/a.json" });
     }).not.toThrow();
     await svc.close();
   });

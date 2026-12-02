@@ -354,6 +354,25 @@ export function createProjectEventsService(options: ProjectEventsOptions = {}) {
   };
 
   /**
+   * Why an overlay request may not write, as a `409 conflict`, or `null` when it names the active
+   * project (§11.3). Overlays belong to the active project alone: a request that names none, a
+   * project never activated, or one activated but not active is refused, as a stream naming a
+   * project never activated is (`servedBy`). `named` is the project's absolute root.
+   */
+  const overlayRefusal = (named: string | null): Response | null => {
+    if (named === null) {
+      return problem("conflict", "The overlay names no project; name the active one with ?root=.");
+    }
+    if (!activated.has(named)) {
+      return problem("conflict", `${named} is not a project this server serves.`);
+    }
+    if (named !== root) {
+      return problem("conflict", `${named} is not the active project, which alone has overlays.`);
+    }
+    return null;
+  };
+
+  /**
    * `GET /__studio/project/events`: answer the subscribe `Last-Event-ID` names (§3.1, §3.2) as the
    * first frame, then stream every later event, batched per turn. The stream is the host of the
    * project it names, or of the active one when it names none. It closes when the host ends the
@@ -622,25 +641,46 @@ export function createProjectEventsService(options: ProjectEventsOptions = {}) {
         }
       }
     },
-    /** Publish a client's unsaved bytes for the document at `params.path` (§11.3). */
-    setOverlay(params: OverlayParams & { path: string; contents: string }): void {
+    /**
+     * Publish a client's unsaved bytes for the document at `params.path` of the project `named`,
+     * which must be the active one (§11.3). A refused request publishes nothing and answers with
+     * the refusal; an accepted one answers `204`.
+     */
+    setOverlay(
+      named: string | null,
+      params: OverlayParams & { path: string; contents: string },
+    ): Response {
+      const refused = overlayRefusal(named);
+      if (refused !== null) {
+        return refused;
+      }
       const docId =
         overlays?.published().find((doc) => doc.path === params.path)?.docId ??
         activeHost()?.docIdAt(params.path) ??
         `path:${params.path}`;
       overlays?.set(ownerOf(params.clientId), docId, params.path, params.contents);
+      return new Response(null, { status: 204 });
     },
-    /** Drop a client's overlay of the document at `params.path`, or every overlay it set. */
-    clearOverlay(params: OverlayParams): void {
+    /**
+     * Drop a client's overlay of the document at `params.path` of the project `named`, or every
+     * overlay it set. A project other than the active one is refused, and its overlays are left
+     * alone.
+     */
+    clearOverlay(named: string | null, params: OverlayParams): Response {
+      const refused = overlayRefusal(named);
+      if (refused !== null) {
+        return refused;
+      }
       const owner = ownerOf(params.clientId);
       if (params.path === undefined) {
         overlays?.clear(owner);
-        return;
+      } else {
+        const at = overlays?.published().find((doc) => doc.path === params.path);
+        if (at !== undefined) {
+          overlays?.clear(owner, at.docId);
+        }
       }
-      const at = overlays?.published().find((doc) => doc.path === params.path);
-      if (at !== undefined) {
-        overlays?.clear(owner, at.docId);
-      }
+      return new Response(null, { status: 204 });
     },
     /** Follow the active project's events beside the streams; the returned call stops following. */
     follow(follower: ProjectEventsFollower): () => void {
