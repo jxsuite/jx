@@ -2512,7 +2512,7 @@ export async function openFileInTab(path: string, opts: OpenFileOpts = {}) {
       ({ document } = result);
       ({ frontmatter } = result);
     } else if (path.endsWith(".json")) {
-      ({ document, layout } = parseJsonDocument(content));
+      ({ document, layout } = parseJsonDocument(content, path));
     } else {
       throw noFormatError(path);
     }
@@ -2644,7 +2644,7 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
           tab.doc.source = content;
         } else if (path.endsWith(".json")) {
           // The file changed under the tab, so its layout is whatever the new text says.
-          const parsed = parseJsonDocument(content);
+          const parsed = parseJsonDocument(content, path);
           void noteBufferRead(tab, content, path);
           tab.doc.layout = parsed.layout;
           /* SAFETY: this tab was opened on this `.json` path as a Jx document, and the file's schema

@@ -44,6 +44,7 @@ import {
 import { readBundledProjectSchemas } from "@jxsuite/compiler/schema-command";
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
 import { discoverNpmComponents } from "@jxsuite/schema/npm-components";
+import { parseClassDef, parseJxDocument } from "@jxsuite/schema/parse";
 import {
   classifyProjectFile,
   isProjectFileName,
@@ -342,8 +343,8 @@ function readComponentSource(text: string, path: string): JsonValue {
     const document = parseJxn(text);
     return isJsonObject(document) ? document : null;
   }
-  // SAFETY: JSON.parse with no reviver yields only JSON values.
-  return JSON.parse(text) as JsonValue;
+  // SAFETY: a parsed document is a JSON object, which is a JsonValue.
+  return parseJxDocument(text, path) as JsonValue;
 }
 
 function toPosix(p: string): string {
@@ -1440,7 +1441,7 @@ export function createProjectSession(
       try {
         const content = readFileSync(moduleAbsPath, "utf8");
         // SAFETY: the specifier resolved to a .class.json, and every ClassJsonDef member is optional.
-        const classDef = JSON.parse(content) as ClassJsonDef;
+        const classDef = parseClassDef(content, moduleAbsPath) as ClassJsonDef;
         return extractStudioSchema(classDef, moduleAbsPath);
       } catch {
         return null;
@@ -1453,7 +1454,7 @@ export function createProjectSession(
       try {
         const content = readFileSync(classJsonPath, "utf8");
         // SAFETY: this is the export's sibling .class.json, and every ClassJsonDef member is optional.
-        const classDef = JSON.parse(content) as ClassJsonDef;
+        const classDef = parseClassDef(content, classJsonPath) as ClassJsonDef;
         return extractStudioSchema(classDef, classJsonPath);
       } catch {}
     }

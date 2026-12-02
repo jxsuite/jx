@@ -23,6 +23,7 @@ import { isBoolean, isJsonObject, isNonNullObject, isString } from "@jxsuite/sch
 import type { JsonObject, JsonValue, JxMutableNode, ProjectConfig } from "@jxsuite/schema/types";
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
 import { isJxnPath, isNativeDocumentPath, parseJxn } from "@jxsuite/schema/jxn";
+import { parseJxDocument } from "@jxsuite/schema/parse";
 import { streamImport } from "../services/import-client";
 import type {
   AccountEntry,
@@ -1468,7 +1469,7 @@ export function createCloudPlatform(project: CloudProject | null): StudioPlatfor
         jsonPaths.map(async (path) => {
           try {
             const text = await platform.readFile(path);
-            const document = isJxnPath(path) ? parseJxn(text) : parseJson(text);
+            const document = isJxnPath(path) ? parseJxn(text) : parseJxDocument(text, path);
             return componentMetaFrom(isJsonObject(document) ? document : null, path);
           } catch {
             return null; // Not JSON, not readable, or not a component — all the same answer here.

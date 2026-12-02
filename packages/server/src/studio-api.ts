@@ -10,7 +10,7 @@
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
 import { discoverNpmComponents } from "@jxsuite/schema/npm-components";
-import { errorMessage } from "@jxsuite/schema/parse";
+import { errorMessage, parseClassDef, parseJxDocument } from "@jxsuite/schema/parse";
 import { mkdir, readFile, readdir, rename, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -804,8 +804,8 @@ export async function handleStudioApi(
         try {
           let content: JsonValue;
           if (match.endsWith(".json")) {
-            // SAFETY: JSON.parse without a reviver only ever produces JSON values.
-            content = JSON.parse(await readFile(fp, "utf8")) as JsonValue;
+            // SAFETY: a parsed document is a JSON object, which is a JsonValue.
+            content = parseJxDocument(await readFile(fp, "utf8"), fwd(match)) as JsonObject;
           } else {
             const entry = registry.byExtension(extname(match), "parse");
             if (!entry) {
@@ -1633,8 +1633,9 @@ export async function handleStudioApi(
       try {
         const content = readFileSync(moduleAbsPath, "utf8");
         /* SAFETY: every ClassJsonDef member is optional and extractStudioSchema guards or relays
-           each one it reads; a non-object file throws into the catch below or yields no members. */
-        const classDef = JSON.parse(content) as ClassJsonDef;
+           each one it reads; a non-object file or one that fails the parse boundary throws into the
+           catch below. */
+        const classDef = parseClassDef(content, moduleAbsPath) as ClassJsonDef;
         return Response.json({
           schema: extractStudioSchema(classDef, moduleAbsPath),
         });
@@ -1654,7 +1655,7 @@ export async function handleStudioApi(
         const content = readFileSync(classJsonPath, "utf8");
         /* SAFETY: every ClassJsonDef member is optional and extractStudioSchema guards or relays
            each one it reads; a malformed file throws and falls through to the module import. */
-        const classDef = JSON.parse(content) as ClassJsonDef;
+        const classDef = parseClassDef(content, classJsonPath) as ClassJsonDef;
         return Response.json({
           schema: extractStudioSchema(classDef, classJsonPath),
         });

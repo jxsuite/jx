@@ -26,7 +26,7 @@
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { isJxnPath, isNativeDocumentPath, lintJxn, parseJxn } from "@jxsuite/schema/jxn";
-import { errorMessage } from "@jxsuite/schema/parse";
+import { errorMessage, parseClassDef, parseJson, parseJxDocument } from "@jxsuite/schema/parse";
 import { findCallCycles } from "@jxsuite/runtime/expression";
 import { callCycleMessage } from "../shared.ts";
 import { eraseDocument } from "@jxsuite/erase";
@@ -272,7 +272,14 @@ export async function validateProjectTree(
          * reads `tagName` through isString (a primitive or array has none, so it is skipped), and
          * reads `observedAttributes` through Array.isArray.
          */
-        return [JSON.parse(readFileSync(file, "utf8")) as JxElement];
+        return [
+          // SAFETY: a class definition is an object, and the scope reads it as the element it renders.
+          parseJson(
+            readFileSync(file, "utf8"),
+            relative(root, file),
+            "class definition",
+          ) as JxElement,
+        ];
       } catch {
         // A malformed definition is reported by the class-schema pass below, not here.
         return [];
@@ -345,7 +352,14 @@ export async function validateProjectTree(
   const validateClass = classAjv.compile(generateClassSchema());
   for (const file of walkClassFiles(root)) {
     checked += 1;
-    const doc = readJson(file);
+    let doc: JsonValue;
+    try {
+      // SAFETY: a parsed class definition is a JSON object, which is a JsonValue.
+      doc = parseClassDef(readFileSync(file, "utf8"), relative(root, file)) as JsonObject;
+    } catch (error) {
+      issues.push({ errors: [{ message: errorMessage(error) }], file: relative(root, file) });
+      continue;
+    }
     const bodies = checkBodies(doc, relative(root, file));
     lint.push(...bodies.warnings);
     if (bodies.failure !== null) {
@@ -459,7 +473,20 @@ interface ReadDocumentFile {
  */
 function readDocumentFile(file: string, name: string): ReadDocumentFile {
   if (!isJxnPath(file)) {
-    return { document: readJson(file), failure: null, warnings: [] };
+    try {
+      return {
+        // SAFETY: `parseJxDocument` answers a JSON object, which is a JsonValue.
+        document: parseJxDocument(readFileSync(file, "utf8"), name) as JsonObject,
+        failure: null,
+        warnings: [],
+      };
+    } catch (error) {
+      return {
+        document: null,
+        failure: { errors: [{ message: errorMessage(error) }], file: name },
+        warnings: [],
+      };
+    }
   }
   const text = readFileSync(file, "utf8");
   const warnings = lintJxn(text).map((warning): ProjectTreeLintFinding => ({

@@ -71,6 +71,8 @@ A few optional routes back no member at all. They let an adapter serve the membe
 
 The core set is what a minimal backend must serve: project session and probing (`activate`, `project`, `project-info`, `resolve-site`, `create-project`), the filesystem CRUD family, component discovery, package listing, the git suite, and the AI proxy pair (`ai/chat`, `ai/models`). Everything else is optional: collab, starters, the data surface, secrets, Cloudflare publishing.
 
+`project-info` and `resolve-site` answer `projectConfig` as `parseProjectConfig` from `@jxsuite/schema/parse` reads it: a repeated key or an integer too large to keep exactly refuses the file, and every name arrives in Unicode Normalization Form C, as the build reads it. A backend that parses `project.json` another way hands Studio a configuration the build would refuse or read differently.
+
 ## Versioning
 
 `STUDIO_PROTOCOL_VERSION` (currently `1`) bumps whenever any route's request or response shape changes incompatibly. The types are published as TypeScript source on the monorepo's release train; the package's only runtime dependency is `@jxsuite/schema`.

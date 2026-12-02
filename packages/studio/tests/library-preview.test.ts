@@ -191,6 +191,23 @@ describe("renderDocPreview", () => {
     expect(drawn(rendered).firstElementChild?.localName).toBe("section");
   });
 
+  test("a document with a repeated key is no preview, as unparseable text is", async () => {
+    installMockPlatform({}, { "pages/dup.json": '{"tagName":"div","tagName":"p"}' });
+    expect(await renderDocPreview("pages/dup.json")).toBeNull();
+  });
+
+  test("a decomposed document previews composed", async () => {
+    installMockPlatform(
+      {},
+      {
+        "pages/nfd.json": String.raw`{"tagName":"section","children":[{"tagName":"p","textContent":"Cafe\u0301"}]}`,
+      },
+    );
+    const rendered = await renderDocPreview("pages/nfd.json");
+    expect(rendered).not.toBeNull();
+    expect(drawn(rendered).textContent).toBe("Caf\u00E9");
+  });
+
   /* A card draws in the shell document, which already holds the URL, so bytes written in place need
      the key here as well as on the canvas, or the card keeps the old picture until a reload. */
   test("a preview requests a file Studio just wrote through its repaint key", async () => {

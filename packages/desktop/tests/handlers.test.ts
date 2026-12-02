@@ -521,6 +521,27 @@ describe("discoverComponents", () => {
     }
   });
 
+  test("a component spelt decomposed is listed composed, and one repeating a key is not listed", async () => {
+    setup();
+    try {
+      mkdirSync(join(FIXTURES, "components"), { recursive: true });
+      writeFileSync(
+        join(FIXTURES, "components", "x-nfd.json"),
+        String.raw`{"tagName":"x-nfd","state":{"e\u0301tat":"x"}}`,
+      );
+      writeFileSync(
+        join(FIXTURES, "components", "x-dup.json"),
+        '{"tagName":"x-dup","state":{"a":1},"state":{"b":2}}',
+      );
+      const components = await discoverComponents({ dir: "." });
+      expect(components.some((c: ComponentMeta) => c.tagName === "x-dup")).toBe(false);
+      const nfd = components.find((c: ComponentMeta) => c.tagName === "x-nfd")!;
+      expect(nfd.props!.map((p) => p.name)).toEqual(["\u00E9tat"]);
+    } finally {
+      cleanup();
+    }
+  });
+
   test("returns forward-slash paths for nested components", async () => {
     setup();
     try {
@@ -900,6 +921,16 @@ describe("fetchPluginSchema", () => {
       expect(schema.properties.count.default).toBe(0);
       expect(schema.properties._internal).toBeUndefined();
       expect(schema.required).toContain("initial");
+    } finally {
+      cleanup();
+    }
+  });
+
+  test("a class definition with a repeated key answers as a malformed one does", async () => {
+    setup();
+    try {
+      writeFileSync(join(FIXTURES, "Dup.class.json"), '{"title":"A","title":"B"}');
+      expect(await fetchPluginSchema({ src: "./Dup.class.json" })).toBeNull();
     } finally {
       cleanup();
     }

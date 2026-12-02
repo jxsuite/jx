@@ -9,6 +9,7 @@ import { dirname, resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import { readPath } from "@jxsuite/runtime/pointer";
 import { isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
+import { parseClassDef } from "@jxsuite/schema/parse";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 import type { ClassJsonDef } from "./types.ts";
 
@@ -78,9 +79,9 @@ export function extractStudioSchema(classDef: ClassJsonDef, classJsonPath: strin
       const parentPath = resolve(dirname(classJsonPath), classDef.extends.$ref);
       const parentContent = readFileSync(parentPath, "utf8");
       /* SAFETY: every ClassJsonDef member is optional and each one read here is either guarded
-         (isNonNullObject on `type`, truthiness elsewhere) or relayed verbatim; a non-object file
-         throws into the catch below or yields no members. */
-      const parentDef = JSON.parse(parentContent) as ClassJsonDef;
+         (isNonNullObject on `type`, truthiness elsewhere) or relayed verbatim; a file the parse
+         boundary refuses, or a non-object one, throws into the catch below or yields no members. */
+      const parentDef = parseClassDef(parentContent, parentPath) as ClassJsonDef;
       parentSchema = extractStudioSchema(parentDef, parentPath);
     } catch {
       // Parent not found — proceed without inheritance
