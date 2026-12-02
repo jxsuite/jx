@@ -50,6 +50,21 @@ describe("the live preview's browser modules", () => {
     expect(failed).toBe(true);
   });
 
+  test("with nothing staged, the runtime's own published dist is read rather than rebuilt", async () => {
+    // An npm install of @jxsuite/runtime ships its dist; this checkout's may or may not be built.
+    const install = join(scratch, "install");
+    const pkg = join(install, "node_modules", "@jxsuite", "runtime");
+    mkdirSync(join(pkg, "dist"), { recursive: true });
+    writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "@jxsuite/runtime" }));
+    writeFileSync(join(pkg, "dist", "runtime.js"), "export const published = true;");
+    const code = await loadPreviewBundle(
+      "runtime",
+      join(scratch, "nothing-here"),
+      join(install, "index.js"),
+    );
+    expect(code).toBe("export const published = true;");
+  });
+
   test("a bundled host with nothing staged is the 500 a blank page came from, not a silent fallback", async () => {
     // Nothing staged and no package to resolve: neither the published dist nor a build can answer.
     const nowhere = join(scratch, "bundle", "index.js");
