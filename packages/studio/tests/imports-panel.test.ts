@@ -389,6 +389,21 @@ describe("document-level imports", () => {
     };
   });
 
+  test("the × removes every spelling of the file it names", async () => {
+    doc.$elements = [
+      { $ref: "../components/hero.json" },
+      { $ref: "../pages/../components/hero.json" },
+      "@acme/kit/button.js",
+    ];
+    const host = await draw(docCtx());
+    pointer(
+      host.querySelector('[part="row"][data-ref="../components/hero.json"] [part="remove"]')!,
+      "click",
+    );
+    await flush(2);
+    expect(doc.$elements).toEqual(["@acme/kit/button.js"]);
+  });
+
   test("lists $ref imports and offers only un-imported project components", async () => {
     const host = await draw(docCtx());
     expect(host.querySelector('[part="count"]')?.textContent).toBe("1");
