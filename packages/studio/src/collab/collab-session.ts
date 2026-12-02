@@ -947,25 +947,30 @@ export function rekeyCollab(tab: Tab): void {
 }
 
 /**
- * Join the fresh room a reset left, once the tab holds the file the room reseeds from. A reset room
- * starts from the file with no structure, and the first participant back seeds its structure from
- * the document it holds: one that kept the old room's edits would seed them under the file's text,
- * a room reporting itself clean while every view showed edits it does not hold. A tab that left the
- * session, or closed, while the file was read stays out.
+ * Join the fresh room a reset left, once the tab holds the copy that belongs in it (collab.md §3).
+ * A tab with `unsaved` edits that was away while the room's history moved keeps its own document
+ * and mirrors it into the fresh room's source, so the room reports it unsaved as the tab did. Every
+ * other tab re-reads the file the room reseeds from. A reset room starts from the file with no
+ * structure, and the first participant back seeds its structure from the document it holds: one
+ * that kept the old room's edits would seed them under the file's text, a room reporting itself
+ * clean while every view showed edits it does not hold. A tab that left the session, or closed,
+ * while the file was read stays out.
  */
-async function rejoin(tab: Tab, path: string): Promise<void> {
-  try {
-    await _reload?.(path);
-  } catch {
-    // The reload reports its own failure; the room still reseeds from whatever is on disk.
+async function rejoin(tab: Tab, path: string, unsaved: boolean): Promise<void> {
+  if (!unsaved) {
+    try {
+      await _reload?.(path);
+    } catch {
+      // The reload reports its own failure; the room still reseeds from whatever is on disk.
+    }
   }
   const runtime = runtimeFor(tab);
   if (liveTabs.has(tab) && !runtime.optedOut.value) {
-    await attachSession(tab);
+    await attachSession(tab, unsaved);
   }
 }
 
-async function attachSession(tab: Tab): Promise<void> {
+async function attachSession(tab: Tab, unsaved = false): Promise<void> {
   const runtime = runtimeFor(tab);
   if (runtime.session || runtime.attaching?.generation === runtime.generation) {
     return;
@@ -1043,7 +1048,7 @@ async function attachSession(tab: Tab): Promise<void> {
       if (skew !== null) {
         throw new Error(skew);
       }
-      runtime.session = createSession(tab, path, collab, handle);
+      runtime.session = createSession(tab, path, collab, handle, unsaved);
       state.active = true;
       state.status = "synced";
       state.readOnly = !runtime.session.canWrite;
@@ -1161,6 +1166,7 @@ function createSession(
   path: string,
   collab: CollabModule,
   handle: CollabHandle,
+  unsaved = false,
 ): ActiveSession {
   const identity = handle.identity();
   const session: ActiveSession = {
@@ -1185,6 +1191,7 @@ function createSession(
   // Initial reconcile: first client seeds structure from the parsed doc; later clients adopt the
   // Shared tree when it differs from their local parse.
   const meta = collab.metaMap(handle.doc);
+  let seededFromTab = false;
   if (meta.get("structureSeeded") === true) {
     const yJson = collab.yDocToJson(handle.doc);
     const tabJson = jsonClone(toRaw(tab.doc.document));
@@ -1205,6 +1212,7 @@ function createSession(
     }
     session.applyingRemoteFrontmatter = false;
   } else if (session.canWrite) {
+    seededFromTab = true;
     collab.seedStructure(handle.doc, jsonClone(toRaw(tab.doc.document)), {
       /* SAFETY: frontmatter is parsed YAML/JSON held as plain values, and jsonClone round-trips it
        * through JSON, so every value is JSON data, which JxDocumentValue includes. */
@@ -1477,11 +1485,14 @@ function createSession(
         state.status = "synced";
       }
     }),
-    handle.onReset(() => {
-      // The server replaced this doc's history: drop the session and re-attach fresh.
+    handle.onReset((cause) => {
+      /* The server replaced this doc's history: drop the session and re-attach fresh. Which copy
+         crosses is collab.md §3's: a tab that was away holding unsaved edits brings them; a reset
+         the host announced while connected (a revert, a pull) takes the file's copy. */
+      const keepOwn = cause === "away" && tab.doc.dirty;
       detachSession(tab);
       const runtime = runtimeFor(tab);
-      const rejoining = rejoin(tab, path).finally(() => {
+      const rejoining = rejoin(tab, path, keepOwn).finally(() => {
         if (runtime.rejoining === rejoining) {
           runtime.rejoining = null;
         }
@@ -1491,5 +1502,11 @@ function createSession(
   );
 
   session.synced = true;
+  /* Outside the structure-mirror election on purpose: the elected client re-attaching after this one
+     adopts the seeded tree without an edit and never mirrors it, so the room would stay clean over
+     unsaved edits until someone typed. A mirror the elected client runs serializes the same tree. */
+  if (unsaved && seededFromTab) {
+    void mirrorNow(session);
+  }
   return session;
 }

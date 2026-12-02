@@ -4,6 +4,7 @@ import { STORAGE_KEY } from "../src/github/github-auth-status";
 import { notifyModule } from "./notify-mock";
 import { resetActivities } from "../src/panels/activity-panel";
 import type { RepoOptions } from "../src/surfaces/github-publish";
+import type { NativeGithubAuth } from "../src/github/github-auth-status";
 import type { StudioPlatform } from "../src/types";
 
 let mockFetchResponses: { ok?: boolean; json: unknown; status?: number }[] = [];
@@ -76,10 +77,13 @@ void mock.module("../src/surfaces/github-publish.js", () => ({
   },
 }));
 
+let native: NativeGithubAuth | null = null;
+
 void mock.module("../src/github/github-auth.js", () => ({
-  authenticateGithub: async () => localStorage.getItem(STORAGE_KEY),
+  authenticateGithub: async () => native !== null || localStorage.getItem(STORAGE_KEY) !== null,
   clearGithubToken: () => localStorage.removeItem(STORAGE_KEY),
-  getGithubToken: () => localStorage.getItem(STORAGE_KEY),
+  getGithubToken: () => (native ? null : localStorage.getItem(STORAGE_KEY)),
+  nativeGithubAuth: () => native,
 }));
 
 void mock.module("../src/platform.js", () => ({
@@ -112,6 +116,7 @@ describe("createGithubRepository", () => {
     resetActivities();
     details.length = 0;
     localStorage.removeItem(STORAGE_KEY);
+    native = null;
     statusMessages = [];
     repoAnswer = null;
     mockPlatform = {
@@ -279,5 +284,149 @@ describe("createGithubRepository", () => {
     await createGithubRepository({ projectName: "test" });
     expect(mockFetchCalls.length).toBeGreaterThan(0);
     expect(mockFetchCalls[0]!.opts.headers.Accept).toBe("application/vnd.github+json");
+  });
+});
+
+describe("createGithubRepository on the browser, edge cases", () => {
+  beforeEach(() => {
+    resetActivities();
+    details.length = 0;
+    statusMessages = [];
+    native = null;
+    localStorage.removeItem(STORAGE_KEY);
+    mockPlatform = {
+      gitAddRemote: mock(() => Promise.resolve()),
+      gitPush: mock(() => Promise.resolve()),
+    };
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  test("a token forgotten before the confirm answers signed-out without a request", async () => {
+    // Authenticated at the start, gone by the time the dialog is confirmed.
+    localStorage.setItem(STORAGE_KEY, "ghp_gone");
+    repoAnswer = { description: "", isPrivate: true, name: "forgotten" };
+    setupFetch([]);
+    const original = repoAnswer;
+    repoAnswer = {
+      get description() {
+        localStorage.removeItem(STORAGE_KEY);
+        return original.description;
+      },
+      isPrivate: true,
+      name: "forgotten",
+    };
+    expect(await createGithubRepository({ projectName: "test" })).toBe(false);
+    expect(mockFetchCalls).toHaveLength(0);
+    expect(statusMessages).toContain("Sign in to GitHub to create the repository.");
+    expect(mockPlatform.gitAddRemote).not.toHaveBeenCalled();
+  });
+
+  test("a refusal whose body is not JSON still fails the first step", async () => {
+    localStorage.setItem(STORAGE_KEY, "ghp_test_token");
+    repoAnswer = { description: "", isPrivate: true, name: "proxy" };
+    // @ts-expect-error -- a 502 whose body is an HTML page
+    globalThis.fetch = async () => ({
+      json: async () => {
+        throw new SyntaxError("Unexpected token <");
+      },
+      ok: false,
+      status: 502,
+    });
+    expect(await createGithubRepository({ projectName: "test" })).toBe(false);
+    expect(statusMessages).toContain("Could not create the GitHub repository.");
+    expect(details).toContain("GitHub answered 502.");
+  });
+});
+
+describe("createGithubRepository on the desktop", () => {
+  let fetches = 0;
+  let created: RepoOptions[] = [];
+  let answer: Awaited<ReturnType<NativeGithubAuth["createRepository"]>>;
+  let rejection: Error | null = null;
+
+  beforeEach(() => {
+    resetActivities();
+    details.length = 0;
+    statusMessages = [];
+    fetches = 0;
+    created = [];
+    rejection = null;
+    answer = {
+      cloneUrl: "https://github.com/u/d.git",
+      htmlUrl: "https://github.com/u/d",
+      ok: true,
+    };
+    repoAnswer = { description: "desc", isPrivate: true, name: "desk" };
+    native = {
+      createRepository: async (opts) => {
+        created.push(opts);
+        if (rejection) {
+          throw rejection;
+        }
+        return answer;
+      },
+      signIn: async () => ({ stored: true }),
+      signOut: async () => ({ ok: true }),
+      status: async () => ({ stored: true }),
+    };
+    mockPlatform = {
+      gitAddRemote: mock(() => Promise.resolve()),
+      gitPush: mock(() => Promise.resolve()),
+    };
+    // @ts-expect-error -- the webview must send nothing to GitHub on the desktop
+    globalThis.fetch = async () => {
+      fetches += 1;
+      throw new Error("the webview called GitHub");
+    };
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    native = null;
+  });
+
+  test("creates the repository through the launcher and sends nothing to GitHub from the webview", async () => {
+    expect(await createGithubRepository({ projectName: "test" })).toBe(true);
+    expect(created).toEqual([{ description: "desc", isPrivate: true, name: "desk" }]);
+    expect(mockPlatform.gitAddRemote).toHaveBeenCalledWith("origin", "https://github.com/u/d.git");
+    expect(mockPlatform.gitPush).toHaveBeenCalledWith({ setUpstream: true });
+    expect(fetches).toBe(0);
+    expect(statusMessages.some((m) => m.includes("https://github.com/u/d"))).toBe(true);
+  });
+
+  test("unreachable fails the first step as unreachable", async () => {
+    answer = { detail: "offline", ok: false, reason: "unreachable" };
+    expect(await createGithubRepository({ projectName: "test" })).toBe(false);
+    expect(statusMessages).toContain("Could not reach GitHub to create the repository.");
+    expect(details).toContain("offline");
+  });
+
+  test("refused is the same failure as in a browser", async () => {
+    answer = { detail: "name already exists", ok: false, reason: "refused" };
+    expect(await createGithubRepository({ projectName: "test" })).toBe(false);
+    expect(statusMessages).toContain("Could not create the GitHub repository.");
+    expect(details).toContain("name already exists");
+  });
+
+  test("signed-out asks for a sign-in and adds no remote", async () => {
+    answer = {
+      detail: "No GitHub account is signed in on this machine.",
+      ok: false,
+      reason: "signed-out",
+    };
+    expect(await createGithubRepository({ projectName: "test" })).toBe(false);
+    expect(statusMessages).toContain("Sign in to GitHub to create the repository.");
+    expect(mockPlatform.gitAddRemote).not.toHaveBeenCalled();
+  });
+
+  test("a launcher that rejects is reported, not swallowed", async () => {
+    rejection = new Error("socket closed");
+    expect(await createGithubRepository({ projectName: "test" })).toBe(false);
+    expect(statusMessages).toContain("Could not create the GitHub repository.");
+    expect(details).toContain("socket closed");
+    expect(fetches).toBe(0);
   });
 });

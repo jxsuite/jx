@@ -36,7 +36,7 @@ import { setActiveRegistry } from "../src/commands/active-registry";
 import { invalidateMediaCache } from "../src/ui/media-picker";
 
 import type { FormatFrontmatter } from "../src/format/format-host";
-import type { ProjectConfig } from "@jxsuite/schema/types";
+import type { JxHeadEntry, ProjectConfig } from "@jxsuite/schema/types";
 
 const { closeSeoModal, openSeoModal, renderSeoModal, seoCommands } =
   await import("../src/panels/seo-modal");
@@ -249,8 +249,9 @@ describe("the surface itself", () => {
     expect(all('[part="group-title"]').map((h) => h.textContent)).toEqual([
       "Search result",
       "Social card",
+      "Structured data",
     ]);
-    expect(all('[part="group"]').map((g) => g.dataset.group)).toEqual(["page", "og"]);
+    expect(all('[part="group"]').map((g) => g.dataset.group)).toEqual(["page", "og", "ld"]);
   });
 });
 
@@ -665,6 +666,173 @@ describe("counters and warnings, and the absence of a score", () => {
       "set",
     );
     expect(seoRow("description").textContent).toContain("Written here");
+  });
+});
+
+describe("structured data", () => {
+  const LD = { attributes: { type: "application/ld+json" }, tagName: "script" };
+
+  /** A JSON page, so the block lands on the document root through `transact`. */
+  function jsonTab(head?: JxHeadEntry[]) {
+    setupContentTab({ title: "Hello" });
+    const tab = activeTab.value!;
+    tab.doc.mode = "component";
+    if (head) {
+      tab.doc.document.$head = head;
+    }
+    return tab;
+  }
+
+  /** The type picker's native select. */
+  function typeSelect(): HTMLSelectElement {
+    return d<HTMLSelectElement>('[part="ld-type"] select')!;
+  }
+
+  function pick(type: string): void {
+    const select = typeSelect();
+    select.value = type;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  test("picking a type writes one JSON-LD entry onto the document root", async () => {
+    const tab = jsonTab();
+    await mountAndFlush();
+    expect(d('[data-prop="ld:headline"]')).toBeNull();
+    pick("BlogPosting");
+    await flush(4);
+    expect(tab.doc.document.$head).toEqual([
+      { ...LD, textContent: { "@context": "https://schema.org", "@type": "BlogPosting" } },
+    ]);
+    expect(d('[data-prop="ld:headline"]')).not.toBeNull();
+    fireChange("ld:headline", "Hi");
+    fireChange("ld:author.name", "Ada");
+    expect(tab.doc.document.$head![0]!.textContent).toEqual({
+      "@context": "https://schema.org",
+      "@type": "BlogPosting",
+      author: { "@type": "Person", name: "Ada" },
+      headline: "Hi",
+    });
+  });
+
+  test("a markdown page keeps the block in frontmatter $head", async () => {
+    const tab = setupContentTab({ title: "Hello" });
+    await mountAndFlush();
+    pick("Person");
+    await flush(4);
+    expect(tab.doc.content.frontmatter.$head).toEqual([
+      { ...LD, textContent: { "@context": "https://schema.org", "@type": "Person" } },
+    ]);
+  });
+
+  test("typing debounces and change commits into the nested object", async () => {
+    const tab = jsonTab([{ ...LD, textContent: { "@type": "Article" } }]);
+    await mountAndFlush();
+    const field = control("ld:author.name");
+    field.value = "Grace";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(tab.doc.document.$head![0]!.textContent).toEqual({ "@type": "Article" });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 450);
+    });
+    await flush(4);
+    expect(tab.doc.document.$head![0]!.textContent).toEqual({
+      "@type": "Article",
+      author: { "@type": "Person", name: "Grace" },
+    });
+  });
+
+  test("a choice row commits the Schema.org URL, and an authored value outside the list is shown", async () => {
+    const tab = jsonTab([{ ...LD, textContent: { "@type": "Product" } }]);
+    await mountAndFlush();
+    const select = d<HTMLSelectElement>('[data-prop="ld:offers.availability"] select')!;
+    select.value = "https://schema.org/InStock";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush(4);
+    expect(tab.doc.document.$head![0]!.textContent).toEqual({
+      "@type": "Product",
+      offers: { "@type": "Offer", availability: "https://schema.org/InStock" },
+    });
+    closeSeoModal();
+    tab.doc.document.$head = [
+      {
+        ...LD,
+        textContent: { "@type": "Product", offers: { availability: "https://example.com/Odd" } },
+      },
+    ];
+    await mountAndFlush();
+    expect(d<HTMLSelectElement>('[data-prop="ld:offers.availability"] select')!.value).toBe(
+      "https://example.com/Odd",
+    );
+    expect(tab.doc.document.$head![0]!.textContent).toEqual({
+      "@type": "Product",
+      offers: { availability: "https://example.com/Odd" },
+    });
+  });
+
+  test("None removes the block and leaves another JSON-LD block alone", async () => {
+    const other = { ...LD, textContent: { "@type": "BreadcrumbList" } };
+    const tab = jsonTab([other, { ...LD, textContent: { "@type": "Person" } }]);
+    await mountAndFlush();
+    pick("");
+    await flush(4);
+    expect(tab.doc.document.$head).toEqual([other]);
+    expect(d('[data-prop="ld:name"]')).toBeNull();
+  });
+
+  test("the aside names kept properties, other blocks and inherited ones with their donor", async () => {
+    const tab = jsonTab([
+      { ...LD, textContent: { "@type": "Article", sameAs: "https://x.test" } },
+      { ...LD, textContent: { "@type": "BreadcrumbList" } },
+    ]);
+    resetStudioState({
+      isSiteProject: true,
+      projectConfig: { $head: [{ ...LD, textContent: { "@type": "Organization" } }] },
+    });
+    tab.doc.document.$head = [
+      { ...LD, textContent: { "@type": "Article", sameAs: "https://x.test" } },
+      { ...LD, textContent: { "@type": "BreadcrumbList" } },
+    ];
+    await mountAndFlush();
+    expect(all('[part="aside-item"]').map((li) => li.textContent)).toEqual([
+      "Kept as written: sameAs",
+      "BreadcrumbList, not edited here",
+      "Organization, from Site head",
+    ]);
+  });
+
+  test("an image property carries Upload and Browse", async () => {
+    jsonTab([{ ...LD, textContent: { "@type": "Article" } }]);
+    await mountAndFlush();
+    expect(row("ld:image").querySelector('[part="upload"]')).not.toBeNull();
+    expect(row("ld:image").querySelector('[part="browse"]')).not.toBeNull();
+    expect(control("ld:headline").placeholder).toBe("Headline…");
+    expect(control("ld:datePublished").placeholder).toBe("YYYY-MM-DD");
+    expect(control("ld:author.url").placeholder).toBe("https://…");
+  });
+
+  test("a type picked after the modal closed writes nothing", async () => {
+    const tab = jsonTab();
+    await mountAndFlush();
+    const select = typeSelect();
+    closeSeoModal();
+    select.value = "Person";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(tab.doc.document.$head).toBeUndefined();
+  });
+
+  test("a markdown page is judged on its frontmatter $head", async () => {
+    setupContentTab({
+      $head: [
+        { attributes: { content: "Described.", name: "description" }, tagName: "meta" },
+        { ...LD, textContent: "{" },
+      ],
+      title: "Hello",
+    });
+    resetNotifications();
+    await mountAndFlush();
+    const keys = problems.map((p) => p.key);
+    expect(keys).toContain("seo.structured-data-invalid");
+    expect(keys).not.toContain("seo.description-missing");
   });
 });
 

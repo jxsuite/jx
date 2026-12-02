@@ -51,7 +51,7 @@ So what remains of this plan is GPA1.1's refusals (Create needs a commit; the re
 - `studio-ui-guidelines.md` §12.3: `plan:studio-ui-guidelines/name-and-chord-gaps` requires this plan for the renamed Create button, and adds `placementRows` to the module this plan creates.
 - `studio-ui-guidelines.md` §12.4: the landed sweep already converted `runNextStep` (`runActiveReported(next.command, undefined, "Publish")`), so this plan skips that step.
 - `studio-ui-guidelines.md` §10: `plan:studio-ui-guidelines/conventions-checklist`.
-- `plan:desktop/github-token-stays-in-launcher` rewrites the inside of `createGithubRepository` and depends only on its signature, which this plan keeps.
+- The inside of `createGithubRepository` now calls GitHub through a launcher request on the desktop (desktop.md §3.6); this plan depends only on its signature, which it keeps.
 
 ## Outcome
 

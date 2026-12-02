@@ -1015,7 +1015,7 @@ describe("mountIframeCanvas", () => {
     expect(iframe.style.width).toBe("768px");
     // The rest of cssText is untouched (fixed-height viewport; content scrolls inside).
     expect(iframe.style.minHeight).toBe("480px");
-    expect(iframe.style.height).toBe("100%");
+    expect(iframe.className).toBe("jx-canvas-iframe");
 
     // A full-width / edit-mode / git-diff panel (null width) falls back to 100%, reusing the iframe.
     await mountIframeCanvas(2, {}, canvasEl, null);

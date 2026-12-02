@@ -28,7 +28,7 @@
  */
 
 import { isNativeDocumentPath } from "@jxsuite/schema/jxn";
-import { isString } from "@jxsuite/schema/guards";
+import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { withPageDescription } from "@jxsuite/site/head-merger";
 import { layoutLevels } from "@jxsuite/site/layout";
 import { projectState, renderOnly, updateSession } from "../store";
@@ -42,6 +42,13 @@ import { collectFmFields, projectFmField } from "./frontmatter-fields";
 import { isGoogleFontEntry, isGoogleFontPreconnect } from "../utils/google-fonts";
 import { getEffectiveLayoutPath, invalidateLayoutCache, resolveLayoutDoc } from "../site-context";
 import { getPlatform } from "../platform";
+import {
+  inheritedStructuredData,
+  readStructuredData,
+  structuredDataWarnings,
+  structuredLabel,
+} from "./structured-data";
+import type { StructuredBlockRead } from "./structured-data";
 import { pageRoute } from "./tab-strip";
 import { LIVE_PREVIEW } from "../ui/timing";
 import { previewAssetSrc } from "../canvas/asset-refs";
@@ -374,6 +381,9 @@ export function entryLabel(entry: HeadSlot) {
   if (a.src) {
     return `<script src="${String(a.src)}">`;
   }
+  if (entry.tagName === "script" && a.type) {
+    return `<script type="${String(a.type)}">`;
+  }
   if (a.charset) {
     return `<meta charset="${String(a.charset)}">`;
   }
@@ -388,6 +398,15 @@ export function entryLabel(entry: HeadSlot) {
  */
 export function entryValue(entry: HeadSlot) {
   const a = entry?.attributes ?? {};
+  if (
+    isJsonObject(entry?.textContent) &&
+    a.content === undefined &&
+    a.href === undefined &&
+    a.src === undefined
+  ) {
+    // An object `textContent` is a structured-data block; name its type rather than stringify it.
+    return structuredLabel(entry);
+  }
   return String(a.content ?? a.href ?? a.src ?? entry?.textContent ?? "");
 }
 
@@ -663,6 +682,11 @@ export interface SeoPreview {
   /** In render order: `title`, `description`, then the four OpenGraph keys. */
   fields: SeoField[];
   warnings: SeoWarningView[];
+  /** The page's own JSON-LD block as the form reads it, and the blocks it inherits. */
+  structuredData: {
+    page: StructuredBlockRead;
+    inherited: { label: string; donor: string }[];
+  };
 }
 
 /** Look one field up by key — the previews read four of the six by name. */
@@ -696,7 +720,7 @@ function hasTitleEntry(layers: HeadLayers): boolean {
  * @returns {SeoWarningView[]}
  */
 export function seoWarnings(
-  preview: Omit<SeoPreview, "warnings">,
+  preview: Pick<SeoPreview, "fields" | "url">,
   layers: HeadLayers,
 ): SeoWarningView[] {
   const warnings: SeoWarningView[] = [];
@@ -768,6 +792,7 @@ export function seoWarnings(
         "document's own title property.",
     });
   }
+  warnings.push(...structuredDataWarnings(layers.page));
   return warnings;
 }
 
@@ -811,7 +836,14 @@ export function buildSeoPreview(layers: HeadLayers, ctx: SeoPreviewContext): Seo
   ];
   const url = resolveSeoUrl(ctx.route, ctx.siteUrl);
   const withoutWarnings = { fields, url };
-  return { ...withoutWarnings, warnings: seoWarnings(withoutWarnings, layers) };
+  return {
+    ...withoutWarnings,
+    structuredData: {
+      inherited: inheritedStructuredData(layers),
+      page: readStructuredData(layers.page),
+    },
+    warnings: seoWarnings(withoutWarnings, layers),
+  };
 }
 
 // ─── The layout's `$head` ────────────────────────────────────────────────

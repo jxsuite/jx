@@ -10,6 +10,8 @@ import {
   displayTagName,
   ensureNestedStyle,
   attributeStateKey,
+  isObservedAttributeName,
+  observedAttributeFor,
   isPrivateStateKey,
   getEventBinding,
   getNestedStyle,
@@ -768,5 +770,33 @@ describe("templateExpressions", () => {
   test("maskCode still reads a body as code, not as a template", () => {
     // The template scan shares maskCode's scanner; a body's top-level `${` is not a substitution.
     expect(maskCode("a = '}'; b = `x${c}`")).toBe("a = ' '; b = ` ${c}`");
+  });
+});
+
+describe("observed attribute names", () => {
+  test("isObservedAttributeName accepts lowercase hyphenated names only", () => {
+    for (const ok of ["user-name", "a1", "data-x"]) {
+      expect(isObservedAttributeName(ok)).toBe(true);
+    }
+    for (const bad of ["userName", "-a", "a-", "a--b", "1a", "$open", ""]) {
+      expect(isObservedAttributeName(bad)).toBe(false);
+    }
+  });
+
+  test("observedAttributeFor spells a key as the attribute that writes it", () => {
+    expect(observedAttributeFor("userName")).toBe("user-name");
+    expect(observedAttributeFor("count")).toBe("count");
+    expect(observedAttributeFor("userID")).toBe("user-i-d");
+    expect(observedAttributeFor("item-2")).toBe("item-2");
+    for (const key of ["URL", "$open", "a_b"]) {
+      expect(observedAttributeFor(key)).toBe(null);
+    }
+  });
+
+  test("observedAttributeFor inverts attributeStateKey on every valid name", () => {
+    for (const name of ["user-name", "a", "a-b-c", "x1-y2", "item-2"]) {
+      const key = attributeStateKey(name);
+      expect(observedAttributeFor(key)).toBe(isObservedAttributeName(name) ? name : null);
+    }
   });
 });

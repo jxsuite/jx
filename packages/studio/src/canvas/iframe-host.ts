@@ -2215,8 +2215,7 @@ function ensureHost(canvasEl: HTMLElement): HostState {
   // Without a title the whole canvas is an unlabelled frame to assistive tech — and the canvas is
   // The artefact, not chrome.
   iframe.title = "Canvas — live page render";
-  iframe.style.cssText =
-    "width:100%;min-height:480px;height:100%;border:0;display:block;background:#fff";
+  iframe.style.minHeight = "480px";
   // Preserve any query already on canvasUrl (e.g. a per-window `?win=7`) and append the token (always)
   // Plus parentOrigin (conditionally — see below).
   const srcUrl = new URL(canvasUrl, location.href);

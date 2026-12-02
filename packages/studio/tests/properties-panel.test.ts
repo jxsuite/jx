@@ -31,11 +31,12 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { initLayers } from "../src/ui/layers";
 import { capsForPosition } from "../src/ui/value-source";
 import { projectState, setProjectState } from "../src/store";
-import { undo } from "../src/tabs/transact";
+import { applyExternalDocOps, undo } from "../src/tabs/transact";
 import {
   bindContentHost,
   invalidatePageRouteCache,
   renderPropertiesPanel,
+  setInspectorSection,
 } from "../src/panels/properties-panel";
 import { componentRegistry } from "../src/files/components";
 import { resetSlotModeMemory } from "../src/ui/dynamic-slot";
@@ -396,6 +397,61 @@ describe("drafts belong to a node, not to a field name", () => {
   });
 });
 
+describe("a value that moves under a focused field (§16.5)", () => {
+  const start = (): JxMutableNode => ({
+    children: [{ className: "first", tagName: "p" }],
+    tagName: "div",
+  });
+  const theirs = (tab: ReturnType<typeof openDoc>) =>
+    applyExternalDocOps(tab, [
+      { key: "className", op: "set-key", path: ["children", 0], value: "theirs" },
+    ]);
+
+  test("a commit updates the tab in place, leaving the control being typed in standing", async () => {
+    openDoc(start(), ["children", 0]);
+    const c = await renderPanel();
+    const held = control(c, "className");
+    commit(held, "next");
+    await renderPanel();
+    expect(control(c, "className")).toBe(held);
+    expect(held.value).toBe("next");
+    expect(firstChild().className).toBe("next");
+  });
+
+  test("a collaborator's edit under a live draft leaves the author's text on screen", async () => {
+    const tab = openDoc(start(), ["children", 0]);
+    const c = await renderPanel();
+    type(control(c, "className"), "mine");
+    theirs(tab);
+    await renderPanel();
+    expect(control(c, "className").value).toBe("mine");
+    expect(firstChild().className).toBe("theirs");
+  });
+
+  test("leaving the field writes the draft over the moved value, as one undoable step", async () => {
+    const tab = openDoc(start(), ["children", 0]);
+    const c = await renderPanel();
+    type(control(c, "className"), "mine");
+    theirs(tab);
+    await renderPanel();
+    commit(control(c, "className"), "mine");
+    expect(firstChild().className).toBe("mine");
+    undo(tab);
+    await renderPanel();
+    expect(firstChild().className).toBe("theirs");
+    expect(control(c, "className").value).toBe("theirs");
+  });
+
+  test("a field with no live draft shows the moved value", async () => {
+    const tab = openDoc(start(), ["children", 0]);
+    const c = await renderPanel();
+    control(c, "className").focus();
+    theirs(tab);
+    await renderPanel();
+    expect(control(c, "className").value).toBe("theirs");
+  });
+});
+
 // ─── Empty states ─────────────────────────────────────────────────────────────
 
 describe("empty states", () => {
@@ -440,6 +496,25 @@ describe("layout selection panel", () => {
     expect(c.textContent).toContain("header");
     expect(c.textContent).toContain("site-header");
     expect(c.textContent).toContain("layouts/base.json");
+  });
+
+  test("the Layout Element card's disclosure is an Inspector section like the rest", async () => {
+    const tab = openDoc({ children: [], tagName: "div" });
+    shell.layoutSelection = headerHit;
+    const c = await renderPanel();
+    const details = section(c, "__layout")!.querySelector("details")!;
+    expect(details.open).toBe(true);
+
+    details.open = false;
+    details.dispatchEvent(new Event("toggle"));
+    await flush();
+    expect(tab.session.ui.inspectorSections.__layout).toBe(false);
+    await renderPanel();
+    expect(section(c, "__layout")!.open).toBe(false);
+
+    setInspectorSection("__layout", true);
+    await renderPanel();
+    expect(section(c, "__layout")!.open).toBe(true);
   });
 
   test("a layout selection wins over the document selection (a layout node is not in this doc)", async () => {

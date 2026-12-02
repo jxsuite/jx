@@ -14,6 +14,7 @@ code:
   - packages/schema/defs/class-def.schema.ts
   - packages/compiler/src/targets/compile-class.ts
   - packages/compiler/src/site/external-class.ts
+  - packages/server/src/class-schema.ts
 ---
 
 # Custom classes
@@ -80,7 +81,7 @@ Every class, extension-shipped or project-local, satisfies the same runtime cont
 - **Value resolution** is checked in order: `instance.resolve()` (async, awaited) → `instance.value` (getter or property) → the instance itself.
 - **Reactivity is optional**: implement `subscribe(callback)` / `unsubscribe()` and the runtime re-renders when you notify.
 
-Methods declare their output shape with a JSON Schema in `returnType` (often a `$ref` into `$defs/returnTypes`). Tooling uses this to reason about a class without executing it. A `resolve` whose `returnType` is an array marks instances as valid sources for mapped iteration, so Studio offers the class in repeater pickers.
+Methods declare their output shape with a JSON Schema in `returnType` (often a `$ref` into `$defs/returnTypes`). Tooling uses this to reason about a class without executing it. A `resolve` whose `returnType` is an array marks instances as valid sources for mapped iteration, so Studio offers the class in repeater pickers. Studio follows a `$ref` into `$defs/returnTypes`, accepts a nullable array, and gives a class that extends another its parent's `resolve` type when it declares none.
 
 ## `$implementation`
 
