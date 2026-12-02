@@ -19,6 +19,7 @@ spec:
   - ui.md#10 # the canvas frame's kit
   - studio.md#4.6 # surface specimens
 code:
+  - packages/ui/project.json
   - packages/ui/src/index.ts
   - scripts/build-ui-dist.ts
   - packages/ui/src/theme.ts
@@ -98,7 +99,7 @@ The theme is one stylesheet of custom properties on `:root`, inside the cascade 
 }
 ```
 
-Every colour token is a `light-dark()` pair, so the theme follows the operating system. Set `data-theme="light"` or `data-theme="dark"` on the root element to force one. The two shadow tokens, `--jx-shadow-popover` and `--jx-shadow-dialog`, follow the scheme the same way.
+Each colour token that differs between light and dark is a `light-dark()` pair, so the theme follows the operating system. Set `data-theme="light"` or `data-theme="dark"` on the root element to force one. Every colour token is built from the kit's ramp (`--jx-gray-0` to `--jx-gray-975`, and the blue, red, green, amber, violet and indigo steps), so a ramp step you redeclare on `:root` reaches every token drawn from it. The two shadow tokens, `--jx-shadow-popover` and `--jx-shadow-dialog`, follow the scheme the same way.
 
 Add `<meta name="color-scheme" content="light dark">` to your page's head, or name the one scheme you force. The browser reads it before any stylesheet loads, so a dark page does not flash white and the scrollbars and native controls match from the first frame.
 
@@ -558,7 +559,7 @@ Both wirings work on every engine. Where the browser has no interest invokers th
 
 Give it a `label` when it stands alone, and leave the label off when it sits inside a button that is already named: without one the spinner hides itself from screen readers, so the button is not announced twice. A reader who asks for reduced motion gets a slower spin rather than a stopped one, because a stopped spinner reads as a hang.
 
-It draws in the colour of the text around it, so a spinner inside a button is visible on every variant without being told. Override `--jx-spin-color` and `--jx-spin-track-color` on the element or an ancestor to change that. `size` is `sm`, `md` or `lg`, and `md` matches the kit's icon size so a spinner swapped in for a glyph does not move the row. The parts are `glyph` and `glyph-icon`.
+It draws in the colour of the text around it, so a spinner inside a button is visible on every variant without being told. Set `--jx-spin-color` and `--jx-spin-track-color` in the spinner's own `style` to change that. The spinner declares both itself, so a value set on an ancestor does not reach it. `size` is `sm`, `md` or `lg`, and `md` matches the kit's icon size so a spinner swapped in for a glyph does not move the row. The parts are `glyph` and `glyph-icon`.
 
 ## Toasts
 
