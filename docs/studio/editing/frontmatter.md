@@ -8,6 +8,7 @@ code:
   - packages/studio/src/surfaces/panel-page.ts
   - packages/studio/src/panels/right-panel.ts
   - packages/studio/src/panels/seo-modal.ts
+  - packages/studio/src/panels/structured-data.ts
   - packages/studio/src/surfaces/seo.ts
   - packages/studio/src/panels/frontmatter-fields.ts
   - packages/studio/src/panels/provenance.ts
@@ -75,7 +76,7 @@ A page that gives every entry of a collection its own address (**Post page** und
 
 ### Custom Tags
 
-The escape hatch for everything else that can live in a page's head: analytics, a verification token, a webfont. Pick a tag (`meta`, `link`, or `script`), type its attribute and value, and click the add button or press :kbd[Enter] in either field. Existing custom entries are listed with a remove button each; before you add the first one the section says what it's for, with the add form right beneath. Most sites never need this section.
+The escape hatch for everything else that can live in a page's head: analytics, a verification token, a webfont. Pick a tag (`meta`, `link`, or `script`), type its attribute and value, and click the add button or press :kbd[Enter] in either field. Existing custom entries are listed with a remove button each (a structured-data block is listed by its Schema.org type, for example `BlogPosting`); before you add the first one the section says what it's for, with the add form right beneath. Most sites never need this section.
 
 ## Search appearance
 
@@ -110,6 +111,8 @@ A named list, in plain language, of things that are wrong or absent. It is decid
 - No `og:title`, `og:description`, or `og:image`: a shared link with no headline, no summary, or a text-only card.
 - A field is longer than its budget, with the actual length: _Description is 187 characters; summaries are cut near 160._
 - Project Settings names no site URL, so the build emits no canonical link and no `og:url`.
+- A structured-data block is not valid JSON, which search engines ignore.
+- A structured-data property is empty that the search engine requires for that type, such as an event with no start date, which Google's event results require.
 
 :::doc-note
 **These warnings also appear in Problems**, in the Bottom dock, filed the moment you open this window. Studio flags a page shipped with no description so it is caught even when this window is closed. Problems is where Studio keeps issues waiting to be fixed. Each row opens this window again.
@@ -127,9 +130,17 @@ When there is nothing to say, it says that too: _Nothing to flag — every previ
 
 ### The fields themselves
 
-Under the warnings are the controls, in two groups named after the preview each one feeds. **Search result** holds **Description**, **Viewport** and the **Icon** picker; **Social card** holds the four OpenGraph fields. They're grouped because they collide: Open Graph has its own Title, Description and Image, and in one flat column "Description" named two different fields.
+Under the warnings are the controls, in three groups. The first two are named after the preview each one feeds. **Search result** holds **Description**, **Viewport** and the **Icon** picker; **Social card** holds the four OpenGraph fields. They're grouped because they collide: Open Graph has its own Title, Description and Image, and in one flat column "Description" named two different fields.
 
 These edit exactly what the Page panel's Search & sharing and Advanced sections edit: the same values, from wherever you happen to be working.
+
+### Structured data
+
+The third group, **Structured data**, writes the facts search engines read to describe a page as a thing: an article with an author and a date, an event with a place and a start time, a product with a price. It is one block of Schema.org data in the page's head, which the build writes into the page as JSON-LD.
+
+Pick a **Type**: Article, Blog post, News article, Event, Local business, Organization, Person or Product. The group then draws that type's common fields, and the objects nested inside them (an author, an offer, a venue and its address) are built for you with the type they need. Every field takes plain text or a template string, so a post template can use `${state.post.data.title}` as its headline. Image fields have Upload and Browse like the Icon. Choosing **None** removes the block, and Undo brings it back.
+
+The form edits the first block whose type it offers and never discards anything it cannot draw. Properties with no field, such as `sameAs`, stay as written and are listed under the fields as kept; every other structured-data block on the page, and every block the page inherits from the site or its layout (named with where it comes from), is listed but not edited here. To remove one of those, use **Custom Tags** in the Page panel.
 
 :::doc-note
 On disk, all of this lives at the top of the page's own file, in a small labeled block above the content: the frontmatter. That's why metadata travels with the page: copy the file and everything comes along, and any text editor can read it.

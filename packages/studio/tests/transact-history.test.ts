@@ -9,7 +9,8 @@ import { toRaw } from "../src/reactivity";
 import { jsonClone } from "../src/utils/studio-utils";
 import { closeAllTabs, openTab } from "../src/workspace/workspace";
 import { childList } from "../src/state";
-import { mutateUpdateFrontmatter,
+import {
+  mutateUpdateFrontmatter,
   mutateDuplicateNode,
   mutateInsertNode,
   mutateMoveNode,
@@ -27,7 +28,8 @@ import { mutateUpdateFrontmatter,
   setTransactGate,
   transact,
   transactDoc,
-  undo } from "../src/tabs/transact";
+  undo,
+} from "../src/tabs/transact";
 import { markNonInvertible } from "../src/tabs/patch-ops";
 import { isString } from "@jxsuite/schema/guards";
 
