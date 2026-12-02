@@ -24,6 +24,7 @@ import {
   isDynamic,
   pageImportMap,
   tagNameToClassName,
+  assertExpressionRules,
 } from "./shared.ts";
 
 import { emitElementModule } from "./targets/compile-element.ts";
@@ -145,6 +146,8 @@ export async function compile(sourcePath: string | JxDocument, opts: CompileOpti
       : `${raw.title}.js`;
     return { files: [{ content: jsContent, path: outputPath }], html: "" };
   }
+
+  assertExpressionRules(raw);
 
   // Route 1: Fully static → plain HTML/CSS
   if (!isDynamic(raw)) {
