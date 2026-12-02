@@ -628,6 +628,16 @@ describe("compiled element — the property bridge", () => {
     expect(child.getAttribute("title")).toBe("H2");
   });
 
+  test("a compiled child's write to a bound prop stays in the child", () => {
+    const parent = win.document.createElement("ls-bridge-host");
+    win.document.body.append(parent);
+    const child = rendered(parent.querySelector("#bound"), "#bound");
+
+    Object.assign(child, { count: 9 });
+    expect(text(child, "count")).toBe("9");
+    expect(stateOf(parent).n).toBe(1);
+  });
+
   test("a reused $map row re-renders with its new item's props", () => {
     const parent = win.document.createElement("ls-bridge-host");
     win.document.body.append(parent);
