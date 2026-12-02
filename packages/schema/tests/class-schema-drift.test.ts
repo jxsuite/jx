@@ -90,6 +90,84 @@ describe("class schema ↔ format-registry drift guard", () => {
     }
   });
 
+  /** The spec.md §12.4 example, verbatim: edit the two together. */
+  const SPEC_12_4_EXAMPLE = String.raw`{
+  "$schema": "https://jxsuite.com/schema/class/v1",
+  "$id": "WeatherForecast",
+  "$prototype": "Class",
+  "title": "WeatherForecast",
+  "description": "Fetches weather data for a location",
+  "$defs": {
+    "parameters": {
+      "location": { "identifier": "location", "type": { "type": "string" }, "description": "City and state" },
+      "days": { "identifier": "days", "type": { "type": "integer", "default": 3 } }
+    },
+    "fields": {
+      "forecasts": { "role": "field", "identifier": "forecasts", "type": { "type": "array" } }
+    },
+    "methods": {
+      "resolve": {
+        "identifier": "resolve",
+        "role": "method",
+        "$prototype": "Function",
+        "returnType": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/returnTypes/ForecastDay" }
+        }
+      }
+    },
+    "returnTypes": {
+      "ForecastDay": {
+        "type": "object",
+        "properties": {
+          "date": { "type": "string" },
+          "high": { "type": "number" },
+          "low": { "type": "number" }
+        }
+      }
+    }
+  },
+  "$implementation": "./weather.js"
+}`;
+
+  /** Every class file in the shipped extensions. */
+  function shippedClassFiles(): string[] {
+    const extensionsDir = resolve(import.meta.dir, "../../../extensions");
+    return readdirSync(extensionsDir).flatMap((ext) => {
+      const srcDir = join(extensionsDir, ext, "src");
+      let names: string[];
+      try {
+        names = readdirSync(srcDir);
+      } catch {
+        return [];
+      }
+      return names.filter((n) => n.endsWith(".class.json")).map((n) => join(srcDir, n));
+    });
+  }
+
+  test("no shipped class method declares returns", () => {
+    for (const file of shippedClassFiles()) {
+      const doc: unknown = JSON.parse(readFileSync(file, "utf8"));
+      const defs = isJsonObject(doc) && isJsonObject(doc.$defs) ? doc.$defs : {};
+      const methods = isJsonObject(defs.methods) ? defs.methods : {};
+      for (const [name, method] of Object.entries(methods)) {
+        if (isJsonObject(method) && "returns" in method) {
+          throw new Error(`${file} method ${name} declares returns; the key is returnType`);
+        }
+      }
+    }
+  });
+
+  test("the spec.md 12.4 example validates against the class schema", async () => {
+    const doc: unknown = JSON.parse(SPEC_12_4_EXAMPLE);
+    if (!isJsonObject(doc)) {
+      throw new Error("the example is not a JSON object");
+    }
+    const { errors, valid } = await validateClass(doc);
+    expect(errors).toBeNull();
+    expect(valid).toBe(true);
+  });
+
   /*
    * Two statements of the same fact that live in files which cannot import each other: a format
    * class is JSON, and a static file server has no format registry to consult. So a `.md` served
