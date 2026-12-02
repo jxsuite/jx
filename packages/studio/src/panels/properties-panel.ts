@@ -19,12 +19,12 @@
  * here and handed over as sections whose every row is already decided. The document holds the
  * markup, the ARIA and the style, and holds no idea what an attribute is.
  *
- * **It does not go through the panel scheduler, and that is the point.**
- * `panels/panel-scheduler.ts` withholds a repaint while a text input inside the dock has focus,
- * because a lit repaint rebuilds the field the reader is typing into and takes the caret with it. A
- * document has one effect per bound property and skips a write equal to what is already there, so
- * the Content tab is updated in place: the rows that changed change, the field being typed in is
- * untouched, and there is nothing to guard against. What survives is the DRAFT layer
+ * **It does not go through a panel scheduler, and that is the point.** The deleted
+ * `panels/panel-scheduler.ts` withheld a repaint while a text input inside the dock had focus,
+ * because a lit repaint rebuilt the field the reader was typing into and took the caret with it
+ * (§16.5). A document has one effect per bound property and skips a write equal to what is already
+ * there, so the Content tab is updated in place: the rows that changed change, the field being
+ * typed in is untouched, and there is nothing to guard against. What survives is the DRAFT layer
  * (`ui/field-input.ts`), which is a different promise — it is what keeps a half-typed value from
  * being replaced by the last committed one, and what keys that half-typed value to the NODE rather
  * than to the field's name (§6.1).
@@ -527,8 +527,10 @@ export function invalidatePageRouteCache() {
  * `inspector.toggleSection` step passed ("Element", not `__element`) and silently do nothing.
  *
  * `__media` left with the breakpoint definitions, which are Project Settings › Contexts now
- * (§17.1). `__observed`, `__cssprops` and `__cssparts` are drawn by the Logic tab; the key space is
- * the INSPECTOR's, not one tab's, so `inspector.setSection` keeps addressing all of them.
+ * (§17.1). `__repeater`, `__condition`, `__events`, `__observed`, `__cssprops` and `__cssparts` are
+ * drawn by the Logic tab and `__layout` by the Layout Element card; the key space is the
+ * INSPECTOR's, not one tab's, so `inspector.setSection` keeps addressing all of them before any has
+ * been touched.
  */
 export const INSPECTOR_SECTION_KEYS = [
   "__element",
@@ -537,6 +539,10 @@ export const INSPECTOR_SECTION_KEYS = [
   "__custom",
   "__cssprops",
   "__cssparts",
+  "__layout",
+  "__repeater",
+  "__condition",
+  "__events",
 ] as const;
 
 export type InspectorSectionKey = (typeof INSPECTOR_SECTION_KEYS)[number];
@@ -1300,6 +1306,7 @@ function layoutView(selection: LayoutHit): ContentPanelView {
     layoutNote:
       `This element comes from ${displayPath}, which wraps every page that uses it. ` +
       "Open the layout to edit it.",
+    layoutOpen: isInspectorSectionOpen("__layout", true),
     layoutTag: selection.tagName || "element",
     view: "layout",
   };
@@ -2285,7 +2292,7 @@ export function inspectorCommands(): AnyCommand[] {
         open: booleanProperty("True to expand the section, false to collapse it."),
         section: stringProperty(
           "The section key — one of the fixed rows (__element, __observed, __usages, " +
-            "__custom, __cssprops, __cssparts) or an attribute schema's own $section.",
+            "__custom, __cssprops, __cssparts, __layout, __repeater, __condition, __events) or an attribute schema's own $section.",
         ),
       }),
       category: "View",

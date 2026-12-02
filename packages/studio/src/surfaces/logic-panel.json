@@ -144,10 +144,11 @@
     },
     "& [part=\"kv\"]": {
       "display": "flex",
-      "alignItems": "baseline",
+      "alignItems": "center",
       "gap": "var(--jx-space-2)",
       "minWidth": "0",
-      "fontSize": "var(--jx-text-sm)"
+      "fontSize": "var(--jx-text-sm)",
+      "flexWrap": "wrap"
     },
     "& [part=\"kv-name\"]": {
       "fontFamily": "var(--font-mono, monospace)",
@@ -168,6 +169,16 @@
       "flexWrap": "wrap",
       "justifyContent": "center",
       "gap": "var(--jx-space-2)"
+    },
+    "& [part=\"kv-note\"]": {
+      "flexBasis": "100%",
+      "color": "var(--warning)"
+    },
+    "& [part=\"kv\"][data-tone=\"warning\"] [part=\"kv-name\"]": {
+      "color": "var(--warning)"
+    },
+    "& [part=\"kv-fix\"]": {
+      "marginInlineStart": "auto"
     }
   },
   "children": [
@@ -1653,7 +1664,7 @@
               }
             },
             {
-              "$description": "The custom element's outward contract: what a page may set from markup, what it may override, and what it may reach into. Three read-only lists — this is a report, not a form — drawn only on a component's root.",
+              "$description": "The custom element's outward contract: what a page may set from markup, what it may override, and what it may reach into. The first section edits the component's observed attributes; the other two list what the Style and Content tabs declare and route each row there. Drawn only on a component's root.",
               "tagName": "div",
               "attributes": {
                 "part": "observed-slot",
@@ -1726,7 +1737,7 @@
                                   "attributes": {
                                     "part": "empty-message"
                                   },
-                                  "textContent": "Attributes let a page set this component from markup. Name an \"attribute\" on a data entry to expose it here."
+                                  "textContent": "Attributes let a page set this component from markup. Add one to choose which values a page can write in HTML."
                                 }
                               ]
                             }
@@ -1741,11 +1752,12 @@
                             "$ref": "$map/item/key"
                           },
                           "map": {
-                            "$description": "A read-only name and what it maps to. The Content tab had three near-identical hand-written flex rows for these; they are one shape now, and this is it.",
+                            "$description": "A name and what it maps to, with whatever the row can do: a warning note, a fix, the control it opens, a way to remove it. Each button draws only when its label is not empty.",
                             "tagName": "div",
                             "attributes": {
                               "part": "kv",
-                              "data-prop": "${$map.item.prop}"
+                              "data-prop": "${$map.item.prop}",
+                              "data-tone": "${$map.item.tone}"
                             },
                             "children": [
                               {
@@ -1778,9 +1790,118 @@
                                   "hidden": "${$map.item.value ? null : ''}"
                                 },
                                 "textContent": "${$map.item.value}"
+                              },
+                              {
+                                "tagName": "span",
+                                "attributes": {
+                                  "part": "kv-note",
+                                  "hidden": "${$map.item.note ? null : ''}"
+                                },
+                                "textContent": "${$map.item.note}"
+                              },
+                              {
+                                "tagName": "jx-action-button",
+                                "attributes": {
+                                  "part": "kv-fix",
+                                  "hidden": "${$map.item.fixLabel ? null : ''}"
+                                },
+                                "$props": {
+                                  "size": "sm",
+                                  "quiet": true,
+                                  "label": "${$map.item.fixLabel}"
+                                },
+                                "onclick": {
+                                  "$prototype": "Function",
+                                  "body": [
+                                    {
+                                      "operator": "call",
+                                      "target": {
+                                        "$ref": "#/state/fixObserved"
+                                      },
+                                      "value": [
+                                        {
+                                          "$ref": "$map/item/key"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "children": [
+                                  {
+                                    "tagName": "span",
+                                    "textContent": "${$map.item.fixLabel}"
+                                  }
+                                ]
+                              },
+                              {
+                                "tagName": "jx-action-button",
+                                "attributes": {
+                                  "part": "kv-remove",
+                                  "hidden": "${$map.item.removeTitle ? null : ''}"
+                                },
+                                "$props": {
+                                  "size": "sm",
+                                  "quiet": true,
+                                  "label": "${$map.item.removeTitle}",
+                                  "icon": "trash"
+                                },
+                                "onclick": {
+                                  "$prototype": "Function",
+                                  "body": [
+                                    {
+                                      "operator": "call",
+                                      "target": {
+                                        "$ref": "#/state/removeObserved"
+                                      },
+                                      "value": [
+                                        {
+                                          "$ref": "$map/item/key"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
                               }
                             ]
                           }
+                        },
+                        {
+                          "tagName": "jx-action-button",
+                          "attributes": {
+                            "part": "add-observed"
+                          },
+                          "$props": {
+                            "size": "sm",
+                            "quiet": true,
+                            "icon": "plus",
+                            "label": "Add attribute",
+                            "haspopup": "menu",
+                            "expanded": {
+                              "$ref": "#/state/observedMenuOpen"
+                            }
+                          },
+                          "onclick": {
+                            "$prototype": "Function",
+                            "body": [
+                              {
+                                "operator": "call",
+                                "target": {
+                                  "$ref": "#/state/addObserved"
+                                },
+                                "value": [
+                                  {
+                                    "$ref": "event#/currentTarget"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "children": [
+                            {
+                              "tagName": "span",
+                              "textContent": "Add attribute"
+                            }
+                          ]
                         }
                       ]
                     }
@@ -1838,6 +1959,36 @@
                       },
                       "children": [
                         {
+                          "tagName": "div",
+                          "attributes": {
+                            "part": "cssprops-empty-slot",
+                            "role": "none"
+                          },
+                          "style": {
+                            "display": "contents"
+                          },
+                          "$switch": {
+                            "$ref": "#/state/cssPropsEmpty"
+                          },
+                          "cases": {
+                            "true": {
+                              "tagName": "div",
+                              "attributes": {
+                                "part": "empty"
+                              },
+                              "children": [
+                                {
+                                  "tagName": "p",
+                                  "attributes": {
+                                    "part": "empty-message"
+                                  },
+                                  "textContent": "No custom properties yet. A --name in this component's root style is one a page may override."
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
                           "$prototype": "Array",
                           "items": {
                             "$ref": "#/state/cssProps"
@@ -1846,11 +1997,12 @@
                             "$ref": "$map/item/key"
                           },
                           "map": {
-                            "$description": "A read-only name and what it maps to. The Content tab had three near-identical hand-written flex rows for these; they are one shape now, and this is it.",
+                            "$description": "A name and what it maps to, with whatever the row can do: a warning note, a fix, the control it opens, a way to remove it. Each button draws only when its label is not empty.",
                             "tagName": "div",
                             "attributes": {
                               "part": "kv",
-                              "data-prop": "${$map.item.prop}"
+                              "data-prop": "${$map.item.prop}",
+                              "data-tone": "${$map.item.tone}"
                             },
                             "children": [
                               {
@@ -1883,9 +2035,67 @@
                                   "hidden": "${$map.item.value ? null : ''}"
                                 },
                                 "textContent": "${$map.item.value}"
+                              },
+                              {
+                                "tagName": "span",
+                                "attributes": {
+                                  "part": "kv-note",
+                                  "hidden": "${$map.item.note ? null : ''}"
+                                },
+                                "textContent": "${$map.item.note}"
+                              },
+                              {
+                                "tagName": "jx-action-button",
+                                "attributes": {
+                                  "part": "kv-open",
+                                  "hidden": "${$map.item.openTitle ? null : ''}"
+                                },
+                                "$props": {
+                                  "size": "sm",
+                                  "quiet": true,
+                                  "label": "${$map.item.openTitle}",
+                                  "icon": "arrow-right"
+                                },
+                                "onclick": {
+                                  "$prototype": "Function",
+                                  "body": [
+                                    {
+                                      "operator": "call",
+                                      "target": {
+                                        "$ref": "#/state/openCssProp"
+                                      },
+                                      "value": [
+                                        {
+                                          "$ref": "$map/item/key"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
                               }
                             ]
                           }
+                        },
+                        {
+                          "tagName": "jx-action-button",
+                          "attributes": {
+                            "part": "open-style"
+                          },
+                          "$props": {
+                            "size": "sm",
+                            "quiet": true,
+                            "icon": "arrow-right",
+                            "label": "Open in Style"
+                          },
+                          "onclick": {
+                            "$ref": "#/state/openStyle"
+                          },
+                          "children": [
+                            {
+                              "tagName": "span",
+                              "textContent": "Open in Style"
+                            }
+                          ]
                         }
                       ]
                     }
@@ -1943,6 +2153,36 @@
                       },
                       "children": [
                         {
+                          "tagName": "div",
+                          "attributes": {
+                            "part": "cssparts-empty-slot",
+                            "role": "none"
+                          },
+                          "style": {
+                            "display": "contents"
+                          },
+                          "$switch": {
+                            "$ref": "#/state/cssPartsEmpty"
+                          },
+                          "cases": {
+                            "true": {
+                              "tagName": "div",
+                              "attributes": {
+                                "part": "empty"
+                              },
+                              "children": [
+                                {
+                                  "tagName": "p",
+                                  "attributes": {
+                                    "part": "empty-message"
+                                  },
+                                  "textContent": "No parts yet. Give an element a part attribute on the Content tab to let a page style it with ::part()."
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
                           "$prototype": "Array",
                           "items": {
                             "$ref": "#/state/cssParts"
@@ -1951,11 +2191,12 @@
                             "$ref": "$map/item/key"
                           },
                           "map": {
-                            "$description": "A read-only name and what it maps to. The Content tab had three near-identical hand-written flex rows for these; they are one shape now, and this is it.",
+                            "$description": "A name and what it maps to, with whatever the row can do: a warning note, a fix, the control it opens, a way to remove it. Each button draws only when its label is not empty.",
                             "tagName": "div",
                             "attributes": {
                               "part": "kv",
-                              "data-prop": "${$map.item.prop}"
+                              "data-prop": "${$map.item.prop}",
+                              "data-tone": "${$map.item.tone}"
                             },
                             "children": [
                               {
@@ -1988,6 +2229,43 @@
                                   "hidden": "${$map.item.value ? null : ''}"
                                 },
                                 "textContent": "${$map.item.value}"
+                              },
+                              {
+                                "tagName": "span",
+                                "attributes": {
+                                  "part": "kv-note",
+                                  "hidden": "${$map.item.note ? null : ''}"
+                                },
+                                "textContent": "${$map.item.note}"
+                              },
+                              {
+                                "tagName": "jx-action-button",
+                                "attributes": {
+                                  "part": "kv-open",
+                                  "hidden": "${$map.item.openTitle ? null : ''}"
+                                },
+                                "$props": {
+                                  "size": "sm",
+                                  "quiet": true,
+                                  "label": "${$map.item.openTitle}",
+                                  "icon": "arrow-right"
+                                },
+                                "onclick": {
+                                  "$prototype": "Function",
+                                  "body": [
+                                    {
+                                      "operator": "call",
+                                      "target": {
+                                        "$ref": "#/state/openCssPart"
+                                      },
+                                      "value": [
+                                        {
+                                          "$ref": "$map/item/key"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
                               }
                             ]
                           }

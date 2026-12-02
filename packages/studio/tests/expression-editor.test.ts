@@ -1047,12 +1047,12 @@ describe("aggregate value and initial editing", () => {
       target: { $ref: "#/state/items" },
       value: { operator: "!", target: null },
     });
-    pick(parts(m.host, "operator")[1]!, "pop");
+    pick(parts(m.host, "operator")[1]!, "toSorted");
     expect(m.changes[0]).toEqual({
       initial: 0,
       operator: "reduce",
       target: { $ref: "#/state/items" },
-      value: { operator: "pop", target: { $ref: "" } },
+      value: { operator: "toSorted", target: null },
     });
   });
 
@@ -1336,7 +1336,7 @@ describe("the editor offers only the operators the position admits", () => {
     expect(open.plans.get("::operator")?.browse).toBeDefined();
   });
 
-  test("a nested operand keeps the whole table — the restriction is the POSITION's", () => {
+  test("a nested operand keeps every pure operator and the catalog, and no mutating one", () => {
     /* A tag choice's discriminant is an ordinary `ExpressionOperand`: it may be any expression at
        all. Restricting the nested walk too would have taken that away. */
     const p = project(
@@ -1351,8 +1351,81 @@ describe("the editor offers only the operators the position admits", () => {
     const rows = operatorRows(p);
 
     expect(valuesOf(rows[0]!)).toEqual(["?:", "switch"]);
-    expect(valuesOf(rows[1]!)).toContain("toUpperCase");
+    const nested = valuesOf(rows[1]!);
+    expect(nested).toContain("toUpperCase");
+    expect(nested).not.toContain("push");
+    expect(nested).not.toContain("=");
     expect(rows[1]!.catalog).toBe(true);
     expect(p.plans.get("target::operator")?.browse).toBeDefined();
+  });
+});
+
+// ─── Operand slots hold pure nodes (spec.md §19.3) ───────────────────────────
+
+describe("the editor offers only pure operators in an operand slot", () => {
+  const operatorRows = (p: { rows: ExprRowView[] }) => p.rows.filter((r) => r.kind === "operator");
+  const valuesOf = (r: ExprRowView) => r.groups.flatMap((g) => g.rows.map((o) => o.value));
+  const MUTATING = ["=", "+=", "-=", "*=", "/=", "push", "pop", "shift", "unshift", "splice"];
+
+  test("the root still offers the mutating operators, at any depth", () => {
+    for (const depth of [0, 1]) {
+      const [root] = operatorRows(project({ operator: "=", target: null, value: 1 }, { depth }));
+      for (const op of MUTATING) {
+        expect(valuesOf(root!)).toContain(op);
+      }
+    }
+  });
+
+  test("a nested operand offers pure operators only", () => {
+    const rows = operatorRows(
+      project({ operator: "!", target: { operator: "-", target: 4 } }, { depth: 1 }),
+    );
+    for (const op of MUTATING) {
+      expect(valuesOf(rows[0]!)).toContain(op);
+      expect(valuesOf(rows[1]!)).not.toContain(op);
+    }
+    expect(valuesOf(rows[1]!)).toContain("toSorted");
+  });
+
+  test("a nested palette leaves out the mutating operator entries", async () => {
+    const m = await mount({ operator: "!", target: { operator: "-", target: 4 } });
+    const slot = () => document.querySelector('[data-jx-region="overlay.menu:formula-palette"]');
+    const labels = () =>
+      [...(slot()?.querySelectorAll('[part="option"] [part="label"]') ?? [])].map(
+        (n) => n.textContent,
+      );
+    press(parts(m.host, "catalog")[1]!);
+    await flush(4);
+    const nested = labels();
+    expect(nested).toContain("toSorted");
+    expect(nested).not.toContain("push");
+    expect(nested).not.toContain("+=");
+    document
+      .querySelector('[data-jx-region="overlay.menu:formula-palette"] [part="overlay"]')
+      ?.dispatchEvent(new MouseEvent("click", { bubbles: false }));
+    await flush(4);
+    press(parts(m.host, "catalog")[0]!);
+    await flush(4);
+    expect(labels()).toContain("push");
+  });
+
+  test("a statement's if operand, once a formula, offers pure operators only", () => {
+    const p = flattenOperand({ operator: "-", target: 1 }, () => {}, {
+      ...DEFAULT_OPTS,
+      path: ["if"],
+    });
+    const [operator] = operatorRows(p);
+    const offered = valuesOf(operator!);
+    expect(offered).not.toContain("push");
+    expect(offered).toContain("-");
+  });
+
+  test("a mount marked operand offers pure operators only", () => {
+    const [operator] = operatorRows(
+      project({ operator: "-", target: 1 }, { depth: 1, operand: true }),
+    );
+    const offered = valuesOf(operator!);
+    expect(offered).not.toContain("=");
+    expect(offered).toContain("-");
   });
 });

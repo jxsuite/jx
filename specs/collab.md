@@ -2,9 +2,9 @@
 
 ## Real-Time Co-Editing for Jx Projects
 
-**Version:** 0.2.15-draft\
-**Status:** Partial\
-**Updated:** 2026-11-23\
+**Version:** 0.2.16\
+**Status:** Implemented\
+**Updated:** 2026-11-30\
 **License:** MIT
 
 ---
@@ -148,14 +148,12 @@ Fields are additive and a peer ignores one it does not know. A state with no `ro
 
 ## 3. Invariants (load-bearing)
 
-> **Status: Partial.** Convergent seeding and origin-scoped undo ship (`packages/collab/src/ws-room.ts`, `schema.ts`, `packages/collab/tests/convergence.fuzz.test.ts`, `packages/studio/tests/collab-undo.test.ts`). The epoch invariant does not. `packages/collab/src/ws-client.ts` compares an `opened` epoch only while `entry.opened` is set, which its `onclose` clears for every doc, so a client that reconnects after its room was reset adopts the new epoch and merges its old history into the fresh one; `destroyRoomIfEmpty` (`ws-room.ts`, called by `packages/server/src/collab.ts` after its 30-second empty-room grace) destroys a room's `Y.Doc` without bumping its epoch; and epochs live in memory, so a restarted dev server numbers every room from 0 again.
-
-- **Y history is never deleted or replaced without an epoch bump.** A frame carrying a stale epoch forces the receiving client to rebuild its `Y.Doc` from the current epoch rather than merge across a history discontinuity. This is what keeps a re-seeded or reset room from silently diverging.
+- **Y history is never deleted or replaced without an epoch bump.** An epoch names one incarnation of a room's history, and peers compare epochs only for equality. The host gives a path a new epoch whenever it discards the path's `Y.Doc`, by a reset (content replaced out of band) or by tearing down an empty room; it never issues an epoch twice while it runs; and each host instance starts its epochs at a random 32-bit point, so a restarted host reissues an epoch a client still holds only by chance. A client keeps the epoch it last opened a document at across reconnects: an `opened` at any other epoch, or a `doc-reset`, makes it discard its `Y.Doc` and open the document afresh rather than merge across the discontinuity, and the host answers a frame carrying any epoch but the room's with `doc-reset`. What crosses a discontinuity is an editor's document, never its Y history. A reset the host announced while the editor was connected (a revert, a replaced file) rejoins on the file's current content. So does an editor with nothing unsaved that was away. An editor that was away holding unsaved edits brings its own document and keeps it unsaved: the first editor able to write seeds the new room's structure from what it brought and folds it into the room's source, and every later editor adopts that tree. This is what keeps a reset, torn-down or restarted room from silently diverging.
 - **Seeding is convergence-safe under concurrent seeders:** whole-key last-writer-wins on the seed `Y.Map`; the server seeds only `source`, clients derive `structure`. Two clients seeding the same empty room converge on one state.
 - **CRDT granularity is finer than op granularity, and the bridge is what reconciles them.** Studio's mutators record whole-value ops (an inline commit replaces a whole `textContent`; a style edit replaces the whole `style` object). Storing those as whole values made concurrent edits last-writer-wins. The shared document therefore stores prose as `Y.Text` and `style`/`attributes`/`$props` as nested `Y.Map`s, and the op bridge diffs a whole-value op down onto that structure — never replacing a live container when the type is unchanged, because replacement orphans a peer's concurrent edit (§3.1 states the one case the bridge cannot avoid, an element that moves or cannot be paired). Inbound, granular events collapse back to one whole-value op for the owning key. So the op log, the canvas patcher and the undo ring are unaffected while concurrent edits merge.
 - **Undo is origin-scoped.** The `Y.UndoManager` delegate tracks only local-origin transactions, so undoing your own edit cannot revert a peer's concurrent edit to a sibling property.
 
-These invariants are implemented in `packages/collab/src` (`envelope.ts`, `schema.ts`, `provider.ts`); this section records them so a future change cannot quietly break them.
+These invariants are implemented in `packages/collab/src` (`envelope.ts`, `ws-room.ts`, `ws-client.ts`, `schema.ts`, `provider.ts`) and, for the document a re-attaching editor brings, in Studio's `packages/studio/src/collab/collab-session.ts`; this section records them so a future change cannot quietly break them.
 
 ### 3.1 Merge Granularity
 
@@ -270,6 +268,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.2.16** (2026-11-30) — Every section is Implemented: the epoch invariant holds across reconnects, empty-room teardown and host restarts, and the spec graduates out of draft.
 - **0.2.15-draft** (2026-11-23) — §2 names the cloud session as a host that keys every room by its document (by its path while the host has not indexed it) and answers a refused save with doc-conflict.
 - **0.2.14-draft** (2026-11-23) — A room whose file changes under unsaved edits keeps them and reports doc-conflict; flush takes a baseHash and revert discards the room.
 - **0.2.13-draft** (2026-11-23) — A room is keyed by whatever its host's keyOf names while peers keep addressing it by path, and a refused save reaches every participant as the additive doc-conflict control message (§2).
@@ -291,4 +290,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx `@jxsuite/collab` Specification v0.2.15-draft_
+_Jx `@jxsuite/collab` Specification v0.2.16_

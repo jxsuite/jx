@@ -86,6 +86,10 @@ export interface SeoEditRowView {
   isMedia: boolean;
   /** The resolved preview URL for the thumbnail; empty when there is nothing to show. */
   thumb: string;
+  /** `text` draws a text field; `choice` a select over `options` (an enumerated property). */
+  control: "text" | "choice";
+  /** The select's rows; empty for a text row. */
+  options: { value: string; label: string }[];
 }
 
 /** One half of the form, headed by the preview card it feeds. */
@@ -95,6 +99,10 @@ export interface SeoGroupView {
   /** A sentence under the heading; empty for a group that needs none. */
   note: string;
   rows: SeoEditRowView[];
+  /** The group's type picker (the structured-data group's), or `null` for a group with none. */
+  typeChoice: { value: string; options: { value: string; label: string }[] } | null;
+  /** Lines naming what the group's form keeps, leaves alone or inherits; empty for none. */
+  aside: { key: string; text: string }[];
 }
 
 /** Everything the document draws. Every field is already a string, a flag or a list of those. */
@@ -133,6 +141,8 @@ export interface SeoSurfaceOptions {
   onUpload: (key: string) => void;
   /** The Browse control on a media row, with the button it was pressed on as the menu's anchor. */
   onBrowse: (key: string, anchor: HTMLElement) => void;
+  /** A type was picked in a group's type picker; `""` is the picker's "None". */
+  onSetType: (type: string) => void;
   /** A provenance chip that leads somewhere was pressed. */
   onOpenDonor: (key: string) => void;
   /** The dialog closed, for any reason the platform owns as well as this module's `close`. */
@@ -170,6 +180,11 @@ interface SeoGroupRow {
   note: string;
   hasNote: boolean;
   rows: SeoEditRow[];
+  hasTypeChoice: boolean;
+  typeValue: string;
+  typeOptions: { value: string; label: string }[];
+  hasAside: boolean;
+  aside: { key: string; text: string }[];
 }
 
 /** What the document discriminates on. Derived, never handed in. */
@@ -203,6 +218,7 @@ interface SeoScope extends SeoFlags {
   upload: (key: string) => void;
   browse: (key: string, anchor: EventTarget | null) => void;
   openDonor: (key: string) => void;
+  setType: (type: string) => void;
   closed: () => void;
 }
 
@@ -217,7 +233,12 @@ function derive(view: SeoView): SeoFlags & { documentLabel: string } {
     documentLabel: view.documentLabel,
     fields: view.fields.map((field) => ({ ...field, valueState: lineState(field.value) })),
     groups: view.groups.map((group) => ({
+      aside: group.aside,
+      hasAside: group.aside.length > 0,
       hasNote: group.note !== "",
+      hasTypeChoice: group.typeChoice !== null,
+      typeOptions: group.typeChoice?.options ?? [],
+      typeValue: group.typeChoice?.value ?? "",
       key: group.key,
       note: group.note,
       rows: group.rows.map((row) => ({ ...row, hasThumb: row.thumb !== "" })),
@@ -284,6 +305,9 @@ export function openSeoSurface(options: SeoSurfaceOptions): SeoSurfaceHandle {
     },
     openDonor: (key: string) => {
       options.onOpenDonor(key);
+    },
+    setType: (type: string) => {
+      options.onSetType(type);
     },
     upload: (key: string) => {
       options.onUpload(key);
