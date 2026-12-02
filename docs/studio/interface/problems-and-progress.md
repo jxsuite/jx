@@ -11,6 +11,7 @@ code:
   - packages/studio/src/panels/activity-panel.ts
   - packages/studio/src/ui/progress-modal.ts
   - packages/studio/src/surfaces/style-panel.ts
+  - packages/studio/src/ui/field-input.ts
   - packages/studio/src/surfaces/statusbar.ts
   - packages/studio/src/services/connection.ts
   - packages/studio/src/services/module-report.ts
@@ -140,7 +141,7 @@ When you type a value Studio won't accept, the reason appears **directly under t
 Some forms hold the old value while you fix the new one; others apply what you type and report afterward. Whichever it is, the message is at the field.
 
 :::doc-tip
-If a panel is showing a yellow **New changes** strip, that's Studio waiting: something changed elsewhere while your cursor was in one of that panel's fields, and it would rather let you finish your sentence than rewrite the box under your hands. Click out of the field and the panel catches up.
+A field in the Content tab keeps what you are typing even if the same value changes elsewhere in the meantime, for example when someone editing alongside you or the assistant changes it. Your text still wins: it is written when you pause, and again when you leave the field or press :kbd[Enter], each time as a step you can undo.
 :::
 
 ## What the status bar does instead

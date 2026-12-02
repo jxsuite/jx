@@ -17,6 +17,7 @@ import {
   resetWorkspaceWithTab,
   topDialog,
 } from "./harness";
+import { setExtensions } from "../src/format/format-host";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { isString } from "@jxsuite/schema/guards";
 import type { JxMutableNode, JxStateDefinition } from "@jxsuite/schema/types";
@@ -277,7 +278,7 @@ describe("existing array defs", () => {
   test("plugin defs whose schema returns an array become sources", async () => {
     setup({ feed: { $prototype: "Fetch", $src: "./feed.js" } });
     installMockPlatform({
-      fetchPluginSchema: async () => ({ returns: { type: "array" } }),
+      fetchPluginSchema: async () => ({ returnType: { type: "array" } }),
     });
     pluginSchemaCache.clear();
     const { done } = await open();
@@ -286,6 +287,44 @@ describe("existing array defs", () => {
     expect(child0()?.items).toEqual({
       $ref: "#/state/feed",
     });
+  });
+
+  test("a nullable array returnType is a source", async () => {
+    setup({ feed: { $prototype: "Fetch", $src: "./feed.js" } });
+    installMockPlatform({
+      fetchPluginSchema: async () => ({ returnType: { type: ["array", "null"] } }),
+    });
+    pluginSchemaCache.clear();
+    const { done } = await open();
+    confirmDialog();
+    await done;
+    expect(child0()?.items).toEqual({ $ref: "#/state/feed" });
+  });
+
+  test("a manifest class with no $src is offered through the enabled extensions", async () => {
+    setup({ posts: { $prototype: "MarkdownCollection", src: "./content/*.md" } });
+    const asked: string[] = [];
+    installMockPlatform({
+      fetchPluginSchema: async (src) => {
+        asked.push(src);
+        return { returnType: { type: "array" } };
+      },
+    });
+    setExtensions([
+      {
+        classes: [{ name: "MarkdownCollection", path: "/ext/MarkdownCollection.class.json" }],
+        contributions: [],
+        name: "@jxsuite/parser",
+        specifier: "@jxsuite/parser",
+      },
+    ]);
+    pluginSchemaCache.clear();
+    const { done } = await open();
+    confirmDialog();
+    await done;
+    expect(asked).toEqual(["/ext/MarkdownCollection.class.json"]);
+    expect(child0()?.items).toEqual({ $ref: "#/state/posts" });
+    setExtensions([]);
   });
 
   test("plugin defs without an array schema are skipped", async () => {

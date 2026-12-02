@@ -123,7 +123,7 @@ const childClass = {
 };
 writeFileSync(join(FIXTURES, "PostCollection.class.json"), JSON.stringify(childClass), "utf8");
 
-// Class with `returns` on resolve method
+// Class with `returnType` on resolve method
 const classWithReturns = {
   $defs: {
     constructor: {
@@ -138,7 +138,7 @@ const classWithReturns = {
         description: "Query entries",
         identifier: "resolve",
         parameters: [],
-        returns: { type: "array" },
+        returnType: { type: "array" },
         role: "method",
         scope: "instance",
       },
@@ -161,7 +161,7 @@ writeFileSync(
   "utf8",
 );
 
-// Class with resolve method but NO returns annotation
+// Class with resolve method but NO returnType annotation
 const classWithoutReturns = {
   $defs: {
     methods: {
@@ -193,7 +193,7 @@ writeFileSync(
   "utf8",
 );
 
-// Class with returns on resolve that has a complex schema
+// Class with returnType on resolve that has a complex schema
 const classWithComplexReturns = {
   $defs: {
     methods: {
@@ -202,7 +202,7 @@ const classWithComplexReturns = {
         access: "public",
         identifier: "resolve",
         parameters: [],
-        returns: {
+        returnType: {
           items: { properties: { id: { type: "string" } }, type: "object" },
           type: "array",
         },
@@ -224,7 +224,7 @@ writeFileSync(
   "utf8",
 );
 
-// Parent class with returns, to test inheritance
+// Parent class with returnType, to test inheritance
 const parentWithReturns = {
   $defs: {
     constructor: {
@@ -237,7 +237,7 @@ const parentWithReturns = {
         $prototype: "Function",
         identifier: "resolve",
         parameters: [],
-        returns: { type: "array" },
+        returnType: { type: "array" },
         role: "method",
       },
     },
@@ -251,7 +251,7 @@ const parentWithReturns = {
 };
 writeFileSync(join(FIXTURES, "BaseQuery.class.json"), JSON.stringify(parentWithReturns), "utf8");
 
-// Child that extends parent with returns but has no own resolve method
+// Child that extends parent with returnType but has no own resolve method
 const childNoResolve = {
   $defs: {
     parameters: {
@@ -264,6 +264,27 @@ const childNoResolve = {
   title: "ChildQuery",
 };
 writeFileSync(join(FIXTURES, "ChildQuery.class.json"), JSON.stringify(childNoResolve), "utf8");
+
+// Class whose resolve returnType is a local $ref into $defs/returnTypes
+writeFileSync(
+  join(FIXTURES, "RefQuery.class.json"),
+  JSON.stringify({
+    $defs: {
+      methods: {
+        resolve: {
+          $prototype: "Function",
+          identifier: "resolve",
+          returnType: { $ref: "#/$defs/returnTypes/Rows" },
+          role: "method",
+        },
+      },
+      returnTypes: { Rows: { type: "array" } },
+    },
+    $prototype: "Class",
+    title: "RefQuery",
+  }),
+  "utf8",
+);
 
 // Class with format: "json-schema" type parameter
 const parameterizedClass = {
@@ -1692,59 +1713,50 @@ describe("plugin-schema — base resolution", () => {
 
 // ─── extractStudioSchema — returns from resolve method ──────────────────────
 
-describe("plugin-schema — returns annotation", () => {
-  test("includes returns when resolve method has returns", async () => {
-    const { req, url } = schemaRequest(
-      `./_studio_fixtures/ContentCollection.class.json`,
-      "ContentCollection",
-    );
+describe("plugin-schema — returnType annotation", () => {
+  async function schemaOf(name: string) {
+    const { req, url } = schemaRequest(`./_studio_fixtures/${name}.class.json`, name);
     const res = await callApi(req, url, import.meta.dir);
     const { schema } = await res.json();
-    expect(schema.returns).toEqual({ type: "array" });
+    return schema;
+  }
+
+  async function returnTypeOf(name: string) {
+    const { returnType } = await schemaOf(name);
+    return returnType;
+  }
+
+  test("includes returnType when resolve method declares one", async () => {
+    expect(await returnTypeOf("ContentCollection")).toEqual({ type: "array" });
   });
 
-  test("omits returns when resolve method has no returns annotation", async () => {
-    const { req, url } = schemaRequest(
-      `./_studio_fixtures/EventEmitter.class.json`,
-      "EventEmitter",
-    );
-    const res = await callApi(req, url, import.meta.dir);
-    const { schema } = await res.json();
-    expect(schema.returns).toBeUndefined();
+  test("omits returnType when resolve method has no returnType annotation", async () => {
+    expect(await returnTypeOf("EventEmitter")).toBeUndefined();
   });
 
-  test("preserves complex returns schema", async () => {
-    const { req, url } = schemaRequest(`./_studio_fixtures/TypedQuery.class.json`, "TypedQuery");
-    const res = await callApi(req, url, import.meta.dir);
-    const { schema } = await res.json();
-    expect(schema.returns).toEqual({
+  test("preserves complex returnType schema", async () => {
+    expect(await returnTypeOf("TypedQuery")).toEqual({
       items: { properties: { id: { type: "string" } }, type: "object" },
       type: "array",
     });
   });
 
-  test("omits returns when class has no methods at all", async () => {
-    const { req, url } = schemaRequest(`./_studio_fixtures/DataSource.class.json`, "DataSource");
-    const res = await callApi(req, url, import.meta.dir);
-    const { schema } = await res.json();
-    expect(schema.returns).toBeUndefined();
+  test("omits returnType when class has no methods at all", async () => {
+    expect(await returnTypeOf("DataSource")).toBeUndefined();
   });
 
-  test("child does not inherit parent returns (only own resolve matters)", async () => {
-    const { req, url } = schemaRequest(`./_studio_fixtures/ChildQuery.class.json`, "ChildQuery");
-    const res = await callApi(req, url, import.meta.dir);
-    const { schema } = await res.json();
-    // Child has no own resolve method, so no returns
-    expect(schema.returns).toBeUndefined();
-    // But still inherits parent properties
+  test("child inherits the parent's returnType when it declares no resolve", async () => {
+    expect(await returnTypeOf("ChildQuery")).toEqual({ type: "array" });
+    const schema = await schemaOf("ChildQuery");
     expect(schema.properties.src).toBeDefined();
   });
 
   test("parent itself returns its resolve annotation", async () => {
-    const { req, url } = schemaRequest(`./_studio_fixtures/BaseQuery.class.json`, "BaseQuery");
-    const res = await callApi(req, url, import.meta.dir);
-    const { schema } = await res.json();
-    expect(schema.returns).toEqual({ type: "array" });
+    expect(await returnTypeOf("BaseQuery")).toEqual({ type: "array" });
+  });
+
+  test("a $ref into returnTypes arrives resolved", async () => {
+    expect(await returnTypeOf("RefQuery")).toEqual({ type: "array" });
   });
 });
 

@@ -14,6 +14,14 @@ describe("envelope roundtrip", () => {
     expect(frame).toEqual({ body, epoch: 7, path: "pages/index.md", type: "doc-sync" });
   });
 
+  test("doc-sync and opened carry an epoch past 32 bits", () => {
+    const epoch = 2 ** 32 + 5;
+    const sync = roundtrip({ body: new Uint8Array(0), epoch, path: "a", type: "doc-sync" });
+    expect(sync).toEqual({ body: new Uint8Array(0), epoch, path: "a", type: "doc-sync" });
+    const opened = roundtrip({ message: { epoch, path: "a", type: "opened" }, type: "control" });
+    expect(opened).toEqual({ message: { epoch, path: "a", type: "opened" }, type: "control" });
+  });
+
   test("doc-sync with empty body and epoch zero", () => {
     const frame = roundtrip({ body: new Uint8Array(0), epoch: 0, path: "a", type: "doc-sync" });
     expect(frame).toEqual({ body: new Uint8Array(0), epoch: 0, path: "a", type: "doc-sync" });

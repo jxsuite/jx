@@ -224,7 +224,8 @@ export const serverBlockDefSchema = {
       type: "string",
     },
     module: {
-      description: "Module specifier exporting the mount handler.",
+      description:
+        "Import specifier the generated site worker imports this class from, by its title, resolved from the project root (e.g. @jxsuite/auth/worker). Required for a deployable build; the dev server imports $implementation instead.",
       type: "string",
     },
     order: {

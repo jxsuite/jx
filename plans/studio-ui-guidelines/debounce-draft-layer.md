@@ -50,7 +50,7 @@ Delays that are not a form field's write, and stay out: the canvas caret's `COMM
 **Found and not claimed.**
 
 - A `change` after a pause write repeats the value already written, and `transactDoc` pushes an entry for a transaction that changed nothing, so after type, pause, leave, the first ⌘Z undoes nothing visible. One identity check in the history path answers it for every writer at once; per site it would be a fix in every row of the table above. It belongs to §9.2, which now says a transaction that changed nothing pushes no entry, and `transactDoc` enforces it for every writer. §4.4 as rewritten here promises nothing about undo granularity beyond "no entry per keystroke".
-- A write still pending when the author presses ⌘Z, or changes tab by chord (`document.nextTab`, which need not blur the field), outlives the moment it belonged to. After ⌘Z the timer fires, or leaving the field writes, re-applying the typing and discarding the redo entry (`plan:studio/panel-scheduler-text` asks this plan to record that corner). And every site this plan keeps in shape resolves its target when the write fires, not when it was typed: the draft layer's `writeProperty` and the style panel's `commitStyle` read `activeTab.value`, the signals panel reads `plans` at fire time, the schema form calls its latest `update`'s `onChange`, and `debouncedStyleCommit`'s timers are never dropped. So a pending write crosses a chord tab switch into the other document. Only `head-panel.ts` and `frontmatter-panel.ts` drop on a document change today. See the Open decision.
+- A write still pending when the author presses ⌘Z, or changes tab by chord (`document.nextTab`, which need not blur the field), outlives the moment it belonged to. After ⌘Z the timer fires, or leaving the field writes, re-applying the typing and discarding the redo entry (§16.5's draft rule holds either way; `studio.md` §16.5, the section the panel-scheduler text closed, promises nothing about undo, so this plan records that corner). And every site this plan keeps in shape resolves its target when the write fires, not when it was typed: the draft layer's `writeProperty` and the style panel's `commitStyle` read `activeTab.value`, the signals panel reads `plans` at fire time, the schema form calls its latest `update`'s `onChange`, and `debouncedStyleCommit`'s timers are never dropped. So a pending write crosses a chord tab switch into the other document. Only `head-panel.ts` and `frontmatter-panel.ts` drop on a document change today. See the Open decision.
 - The CSS Variables colour well (`settings-css-vars.json`, `[part="swatch-input"]`, an `input type="color"`) binds `oninput` alone to `setToken` / `setOverride`, which write `project.json` on every frame of a drag (`css-vars-editor.ts`, `commit` → `persist`). It is not a text field, so §4.4 does not reach it, and its answer differs (the canvas should follow each frame; only the file write should wait). §4.5's `oninput` row, as rewritten here, speaks of text.
 
 ## Outcome
@@ -117,7 +117,7 @@ Paths under `packages/studio/`. Comments cite `studio-ui-guidelines.md §4.4` qu
 16. `src/panels/signals-panel.ts`: the function Body's `live: "commit"` becomes `"debounce"`; remove `"commit"` from `FieldPlan.live` and its branch in `inputField`.
 17. Spec, fragment and docs as in Specs & docs. Delete this file and remove its id from `plan:studio-ui-guidelines/conventions-checklist`'s `requires`.
 
-`plan:studio-ui-guidelines/multiline-text-field` rewrites one clause of §4.5 ("For `jx-textfield` and `textarea` …"). Whichever lands second keeps the other's intent: this plan's §4.5 already names the kit field "single-line or `multiline`".
+§4.5's clause "For `jx-textfield` and `textarea` …" is rewritten to the kit field alone by an earlier change; this plan's §4.5 names the kit field "single-line or `multiline`".
 
 **Integration contract.** Once this lands:
 
@@ -125,7 +125,7 @@ Paths under `packages/studio/`. Comments cite `studio-ui-guidelines.md §4.4` qu
 - `src/ui/field-input.ts` exports `fieldCommits()` and `FieldCommits` as above.
 - `tests/timing.test.ts` fails on a new local form-delay constant or a literal delay.
 - §4.4 is Implemented with the text in Specs & docs, and §10's marker no longer names §4.4 (this plan's rider). `plan:studio-ui-guidelines/conventions-checklist`, which owns every §10 item's wording, rewrites "Text inputs are debounced (400ms standard)" to "A text field that writes as it is typed waits out `INPUT_DEBOUNCE` (`CODE_DEBOUNCE` for code) and writes at once on `change`; a field whose half-typed value means nothing (a name, a key) writes on `change` alone" (§4.4, `tests/timing.test.ts`), and "Pickers commit on `@change`" to `change` (§4.5).
-- A plan that adds a form field (`plan:site-architecture/seo-structured-data-editor`, `plan:site-architecture/entry-editor-widgets`) takes its delay from `timing.ts` and binds `onchange`.
+- A plan that adds a form field (the structured-data editor (`site-architecture.md` §8.6, landed), `plan:site-architecture/entry-editor-widgets`) takes its delay from `timing.ts` and binds `onchange`.
 
 ## Tests
 
