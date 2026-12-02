@@ -229,7 +229,7 @@ export function createOverlayLayer(doc: Document = document): OverlayLayer {
         tag.textContent = item.label;
         tag.style.cssText =
           `position:absolute;top:-18px;left:-2px;padding:1px 5px;border-radius:3px;` +
-          `font:10px/1.4 sans-serif;color:#fff;white-space:nowrap;background:${item.color}`;
+          `font:11px/1.4 sans-serif;color:#fff;white-space:nowrap;background:${item.color}`;
         box.append(tag);
         presenceGroup.append(box);
       }

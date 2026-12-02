@@ -7,7 +7,7 @@
  * call in the module that owns it, and it appears here; there is nothing to update in step.
  *
  * **Every rail button opens the Navigator, and the grouping is by LEVEL.** Every button is a
- * `jx-action-button` in its stacked form, so it carries a 10px text label under its icon — an icon
+ * `jx-action-button` in its stacked form, so it carries an 11px text label under its icon — an icon
  * whose only name is a hover tooltip is the accessibility failure studio-ui-guidelines.md §12.3
  * names — and `aria-pressed` states the toggle-focus semantics honestly: re-picking the open panel
  * collapses its dock, which is a two-state control, not a one-way selection. The label is the
