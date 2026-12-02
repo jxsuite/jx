@@ -12,7 +12,9 @@ import {
   servedLocaleOfPath,
   primaryLanguage,
   resolveI18n,
+  translationKey,
   translationKeyOfPath,
+  translationSets,
   translationPathFor,
 } from "../src/locale.ts";
 import type { ProjectConfig } from "../types.ts";
@@ -479,5 +481,84 @@ describe("LANGUAGE_TAG_PATTERN", () => {
         expect({ matches: pattern.test(tag), tag }).toEqual({ matches: true, tag });
       }
     }
+  });
+});
+
+describe("translationKey", () => {
+  const { i18n } = resolveI18n(project({ defaultLocale: "en", locales: ["en", "fr-ca"] }));
+
+  test("drops the locale prefix, and keeps a route with none", () => {
+    expect(translationKey("/fr-ca/about/", i18n)).toBe("about");
+    expect(translationKey("/about/", i18n)).toBe("about");
+    expect(translationKey("/docs/guide/", i18n)).toBe("docs/guide");
+    expect(translationKey("/", i18n)).toBe("");
+  });
+
+  test("without locale config the route is its own key", () => {
+    expect(translationKey("/fr-ca/about/", null)).toBe("fr-ca/about");
+  });
+});
+
+describe("translationSets", () => {
+  const { i18n } = resolveI18n(project({ defaultLocale: "en", locales: ["en", "fr-ca", "ar"] }));
+
+  test("groups routes by key, ordered by tag, and every member points at the set", () => {
+    const { sets, conflicts } = translationSets(
+      [{ urlPattern: "/fr-ca/about/" }, { urlPattern: "/about/" }, { urlPattern: "/docs/" }],
+      i18n,
+    );
+    expect(conflicts).toEqual([]);
+    const about = sets.get("/about/") ?? [];
+    expect(about.map((member) => member.locale)).toEqual(["en", "fr-CA"]);
+    expect(sets.get("/fr-ca/about/")).toBe(about);
+    expect(sets.has("/docs/")).toBe(true);
+  });
+
+  test("a declared key joins routes whose paths differ, with slashes trimmed", () => {
+    const { sets } = translationSets(
+      [
+        { translationKey: "/about/", urlPattern: "/about/" },
+        { translationKey: "about", urlPattern: "/fr-ca/a-propos/" },
+      ],
+      i18n,
+    );
+    expect((sets.get("/about/") ?? []).map((member) => member.urlPattern)).toEqual([
+      "/about/",
+      "/fr-ca/a-propos/",
+    ]);
+  });
+
+  test("a second route in one language is a conflict, and the first keeps the set", () => {
+    const { sets, conflicts } = translationSets(
+      [{ urlPattern: "/about/" }, { urlPattern: "/en/about/" }],
+      i18n,
+    );
+    expect(conflicts).toEqual([
+      {
+        declared: false,
+        key: "about",
+        locale: "en",
+        urlPatterns: ["/about/", "/en/about/"],
+      },
+    ]);
+    expect(sets.has("/en/about/")).toBe(false);
+  });
+
+  test("a conflict is declared when either route said so with a key", () => {
+    const { conflicts } = translationSets(
+      [{ translationKey: "about", urlPattern: "/about/" }, { urlPattern: "/en/about/" }],
+      i18n,
+    );
+    expect(conflicts[0]?.declared).toBe(true);
+  });
+
+  test("without locale config there are no sets", () => {
+    expect(translationSets([{ urlPattern: "/about/" }], null).sets.size).toBe(0);
+  });
+
+  test("a route outside the locale tree under no key is left out", () => {
+    const { sets } = translationSets([{ urlPattern: "/xx/" }], i18n);
+    expect(sets.has("/xx/")).toBe(true);
+    expect(sets.get("/xx/")?.length).toBe(1);
   });
 });
