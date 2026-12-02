@@ -72,20 +72,32 @@ async function readPackageJson(root: string): Promise<PackageJson | null> {
   }
 }
 
-/** List the project's dependencies and devDependencies (devDeps tagged with `dev: true`). */
-export async function listPackages(root: string): Promise<PackageInfo[]> {
-  const pkg = await readPackageJson(root);
-  if (!pkg) {
-    return [];
-  }
+/**
+ * The entries a manifest declares: `dependencies` first, then `devDependencies` tagged with `dev:
+ * true`, each with its range as written. Pure; the one mapping every backend's package list shares
+ * (imports.md §4.2).
+ */
+export function declaredPackages(manifest: {
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+}): PackageInfo[] {
   const out: PackageInfo[] = [];
-  for (const [name, version] of Object.entries(pkg.dependencies ?? {})) {
+  for (const [name, version] of Object.entries(manifest.dependencies ?? {})) {
     out.push({ name, version });
   }
-  for (const [name, version] of Object.entries(pkg.devDependencies ?? {})) {
+  for (const [name, version] of Object.entries(manifest.devDependencies ?? {})) {
     out.push({ dev: true, name, version });
   }
   return out;
+}
+
+/**
+ * List the dependencies and devDependencies the project's `package.json` declares, installed or not
+ * (imports.md §4.2); `[]` for a missing or unparseable manifest.
+ */
+export async function listPackages(root: string): Promise<PackageInfo[]> {
+  const pkg = await readPackageJson(root);
+  return pkg ? declaredPackages(pkg) : [];
 }
 
 /** Whether the project has a package.json but no installed node_modules. */

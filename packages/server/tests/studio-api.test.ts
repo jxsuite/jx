@@ -1503,15 +1503,12 @@ describe("components — CEM npm discovery", () => {
 // ─── packages endpoint ───────────────────────────────────────────────────────
 
 describe("packages endpoint", () => {
-  test("lists packages with CEM info", async () => {
+  test("lists packages as PackageInfo", async () => {
     const CEM_DIR = join(FIXTURES, "cem-project");
     const url = new URL(`http://localhost/__studio/packages?dir=${CEM_DIR}`);
     const req = new Request(url, { method: "GET" });
     const res = await callApi(req, url, CEM_DIR);
-    const packages = await res.json();
-    const testEl = packages.find((p: { name: string }) => p.name === "test-elements");
-    expect(testEl).toBeDefined();
-    expect(testEl.hasCem).toBe(true);
+    expect(await res.json()).toEqual([{ name: "test-elements", version: "^1.0.0" }]);
   });
 
   test("returns empty when no package.json", async () => {

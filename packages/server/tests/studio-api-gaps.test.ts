@@ -172,6 +172,17 @@ beforeAll(() => {
     }),
   );
 
+  // Declares a dependency that resolves through the root, one that resolves nowhere, and a dev one
+  mkdirSync(join(ROOT, "decl-proj"), { recursive: true });
+  writeFileSync(
+    join(ROOT, "decl-proj", "package.json"),
+    JSON.stringify({
+      dependencies: { "cem-dep": "1.0.0", "never-installed": "^2.0.0" },
+      devDependencies: { "dev-only": "~1.0.0" },
+      name: "decl-proj",
+    }),
+  );
+
   // Project with invalid package.json for /packages error path
   mkdirSync(join(ROOT, "bad-pkg-proj"), { recursive: true });
   writeFileSync(join(ROOT, "bad-pkg-proj", "package.json"), "{invalid");
@@ -696,21 +707,42 @@ describe("components — gaps", () => {
 // ─── packages ────────────────────────────────────────────────────────────────
 
 describe("packages — gaps", () => {
-  test("lists packages resolved through the root fallback", async () => {
-    const { req, url } = getReq("/__studio/packages?dir=sub");
+  test("lists every declared dependency, installed or not", async () => {
+    const { req, url } = getReq("/__studio/packages?dir=decl-proj");
     const res = await callApi(req, url);
     expect(res.status).toBe(200);
-    const packages = await res.json();
-    const cem = packages.find((p: { name: string }) => p.name === "cem-dep");
-    expect(cem.hasCem).toBe(true);
-    const plain = packages.find((p: { name: string }) => p.name === "no-cem-dep");
-    expect(plain.hasCem).toBe(false);
+    expect(await res.json()).toEqual([
+      { name: "cem-dep", version: "1.0.0" },
+      { name: "never-installed", version: "^2.0.0" },
+      { dev: true, name: "dev-only", version: "~1.0.0" },
+    ]);
   });
 
   test("returns 500 for an unparseable package.json", async () => {
     const { req, url } = getReq("/__studio/packages?dir=bad-pkg-proj");
     const res = await callApi(req, url);
     expect(res.status).toBe(500);
+  });
+});
+
+describe("packages routes contain dir (server.md §4.2)", () => {
+  const OUTSIDE = resolve(ROOT, "..", "outside-root");
+  const q = encodeURIComponent(OUTSIDE);
+
+  test("every packages route refuses a dir outside the server root and the active project", async () => {
+    const calls = [
+      getReq(`/__studio/packages?dir=${q}`),
+      getReq(`/__studio/packages/needs-install?dir=${q}`),
+      getReq(`/__studio/packages/versions?dir=${q}`),
+      jsonReq("/__studio/packages/add", "POST", { dir: OUTSIDE, name: "x" }),
+      jsonReq("/__studio/packages/remove", "POST", { dir: OUTSIDE, name: "x" }),
+      jsonReq("/__studio/packages/install", "POST", { dir: OUTSIDE }),
+      jsonReq("/__studio/packages/set-versions", "POST", { dir: OUTSIDE, updates: [] }),
+    ];
+    for (const { req, url } of calls) {
+      const res = await callApi(req, url);
+      expect(`${url.pathname} ${res.status}`).toBe(`${url.pathname} 400`);
+    }
   });
 });
 
