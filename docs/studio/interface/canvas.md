@@ -168,7 +168,7 @@ A page on the canvas renders with the site data the built page gets. Its layout 
 
 A dynamic page such as `pages/blog/[slug].json` shows its real address once you pick a value for its route parameter in the tab bar's `$params` picker; until then `$page.url` is the pattern, `/blog/:slug`. The page's language is the one its folder gives it, as on the built site; the pane's [rendering language](/docs/studio/interface/languages#rendering-language) changes only the `lang` and `dir` the artboard draws in.
 
-One value needs the built site: a title or description written as a template reaches `$page` as written, so build the site and run `jx preview` to see it resolved. A layout, a component or a content entry opened on its own has no page, so it gets `$site` and the project's state but no `$page`; open a page that uses the layout to see the page's values.
+One value needs the built site: a title or description written as a template reaches `$page` as written, so build the site and run `jx preview` to see it resolved. A layout or a component opened on its own has no page, so it gets `$site` and the project's state but no `$page`. A content entry gets `$page` only when a collection page draws it, from that page's route; an entry no collection page draws gets `$site` and the project's state but no `$page`. Open a page that uses the layout to see the page's values.
 
 ## Next
 
