@@ -402,6 +402,20 @@ describe("the rendered bar", () => {
     expect(host.querySelectorAll('[part="separator"]')).toHaveLength(2);
   });
 
+  test("the address reads at the breadcrumb step of the type scale", () => {
+    // The root names its step rather than inheriting it from `#statusbar`. `--jx-text-sm` is the
+    // 11px the status bar already sets, so the declaration changes no crumb's size.
+    // Every crumb, separator and chevron takes it through `font: inherit`, so none can drift off it.
+    const source = readFileSync(
+      join(resolve(import.meta.dir, "..", "src"), "surfaces", "jump-bar.json"),
+      "utf8",
+    );
+    const surface = JSON.parse(source);
+    expect(surface.style.fontSize).toBe("var(--jx-text-sm)");
+    expect(surface.style['& [part="crumb"]'].font).toBe("inherit");
+    expect(surface.style['& [part="alternatives"]'].font).toBe("inherit");
+  });
+
   /* THE BAR ASKS ABOUT THE FOCUSED PANE. `jumpSegments` takes the derivation as an argument — the
      tests above prove it turns Open into Keep — and the focused-pane projection is where the
      argument comes from. Passing `null` there compiles, keeps every `jumpSegments` test green, and
