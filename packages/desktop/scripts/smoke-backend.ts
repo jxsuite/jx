@@ -523,7 +523,7 @@ for (const check of packageChecks) {
     if (verbose) {
       console.log(`        ${check.name} ->`, JSON.stringify(result).slice(0, 400));
     }
-    const problem = check.verify(result);
+    const problem = await check.verify(result);
     if (problem !== null) {
       throw new Error(problem);
     }

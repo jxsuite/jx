@@ -67,10 +67,12 @@ export async function buildPreviewBundle(
  * @param name Which module.
  * @param stagedDir Where staged copies live; {@link PREVIEW_BUNDLES_DIR} beside this module by
  *   default.
+ * @param from Where its package resolves from; this module by default.
  */
 export async function loadPreviewBundle(
   name: PreviewBundleName,
   stagedDir: string = STAGED_DIR,
+  from: string = import.meta.url,
 ): Promise<string> {
   const entry = PREVIEW_BUNDLES[name];
   const staged = join(stagedDir, entry.file);
@@ -79,7 +81,7 @@ export async function loadPreviewBundle(
   }
   if ("built" in entry) {
     try {
-      const built = createRequire(import.meta.url).resolve(entry.built);
+      const built = createRequire(from).resolve(entry.built);
       if (existsSync(built)) {
         return await readFile(built, "utf8");
       }
@@ -87,5 +89,5 @@ export async function loadPreviewBundle(
       // No published dist on this install; fall through and build one.
     }
   }
-  return buildPreviewBundle(name);
+  return buildPreviewBundle(name, from);
 }

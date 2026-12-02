@@ -49,4 +49,14 @@ describe("the live preview's browser modules", () => {
     );
     expect(failed).toBe(true);
   });
+
+  test("a bundled host with nothing staged is the 500 a blank page came from, not a silent fallback", async () => {
+    // Nothing staged and no package to resolve: neither the published dist nor a build can answer.
+    const nowhere = join(scratch, "bundle", "index.js");
+    const failed = await loadPreviewBundle("runtime", join(scratch, "nothing-here"), nowhere).then(
+      () => false,
+      () => true,
+    );
+    expect(failed).toBe(true);
+  });
 });
