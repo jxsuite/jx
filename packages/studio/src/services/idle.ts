@@ -2,7 +2,7 @@
 /**
  * Idle.ts — "settled" is a predicate, and it can fail.
  *
- * One question — _has Studio finished reacting?_ — asked of the five subsystems that can still be
+ * One question — _has Studio finished reacting?_ — asked of every subsystem that can still be
  * mid-flight, over two consecutive animation frames (spec studio.md §13.5, and "Determinism" in
  * `scripts/screenshots/README.md`).
  *
@@ -56,7 +56,7 @@ import { previewRealmIdleBlockers } from "../preview-realm/client";
 
 /** One subsystem that can be outstanding, and its account of why. */
 export interface IdleSource {
-  /** Stable name — `render`, `canvas`, `platform`, `overlay`. */
+  /** Stable name, one per entry of {@link defaultIdleSources}. */
   readonly name: string;
   /** Empty when quiet; otherwise one human-readable line per outstanding item. */
   blockers: () => readonly string[];

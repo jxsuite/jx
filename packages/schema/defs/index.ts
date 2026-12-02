@@ -45,6 +45,7 @@ export {
   expressionLiteralSchema,
   expressionOperandSchema,
   expressionNodeSchema,
+  pureExpressionNodeSchema,
   expressionEntrySchema,
   unaryOperatorSchema,
   binaryOperatorSchema,
