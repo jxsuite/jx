@@ -6,6 +6,7 @@ spec:
   - spec.md#19.4c # named formulas, call, calling one from a template, the packaged formulas
 code:
   - packages/runtime/src/expression.ts
+  - packages/schema/src/expressions.ts
   - packages/schema/src/dynamic-tag.ts
 ---
 
@@ -79,7 +80,7 @@ Every operator is one of two modes, and the mode is never declared; it follows f
 }
 ```
 
-`push`/`unshift` take a single `value`; `splice` takes an argument array (`[start, deleteCount, ...items]`); `pop`/`shift` take none. The full operator set is closed and enumerated in the [operator reference](/docs/framework/reference/operators). Anything outside it is a compile-time error, and logic that needs more escalates to a [function body](/docs/framework/concepts/functions).
+`push`/`unshift` take a single `value`; `splice` takes an argument array (`[start, deleteCount, ...items]`); `pop`/`shift` take none. The full operator set is closed and enumerated in the [operator reference](/docs/framework/reference/operators). Anything outside it fails `jx build` and `jx validate`, and logic that needs more escalates to a [function body](/docs/framework/concepts/functions).
 
 ## Aggregates
 
@@ -358,13 +359,13 @@ In production, `?:` and `switch` evaluate only the taken branch. In Studio's edi
 
 ## Rules
 
-- The operator set is **closed**. An unknown operator is a compile-time error; escalate to a Function `body` instead.
-- A mutating node may only appear at the handler boundary, never nested as an operand.
+- The operator set is **closed**. `jx build` and `jx validate` refuse an unknown operator; escalate to a Function `body` instead.
+- A mutating node may only be a handler's top step or a statement in a structured body. Nested as an operand, as a named formula's top step or inside a tag choice, it fails the build.
 - Nested nodes take no `$expression` wrapper; it appears only at the entry or handler boundary.
 - State operands are explicit `$ref` pointers, never raw `state.x` strings.
 - `reduce` requires `initial`; `map` and `filter` must not declare it. `?:` requires `target`, `value`, and `initial`.
 - `switch` matches on the discriminant's string form, because JSON keys are strings.
-- `event#/` resolves only in handler position; referencing it from a non-handler entry is a compile-time error.
+- `event#/` resolves only in handler position. A computed entry, a named formula, a structured body with `parameters`, a lifecycle hook (`onMount`, `onUnmount`, `onAdopted`) and a tag choice run with no event, so reading `event#/` in one fails the build.
 - `call` targets a named formula or a blessed global. A formula that reaches itself is a build error, and any chain deeper than 64 calls stops with an error.
 
 ## Related

@@ -274,7 +274,7 @@ describe("buildSite with the connector extension", () => {
     }
   });
 
-  test("a server-mount class declaring no server.module is a clear build error", async () => {
+  test("a server-mount class declaring no server.module fails the build before dist/ is touched", async () => {
     const dir = `${TMP}-no-server-module`;
     rmSync(dir, { force: true, recursive: true });
     try {
@@ -300,9 +300,14 @@ describe("buildSite with the connector extension", () => {
         }),
       );
       writeFileSync(resolve(dir, "pages/index.json"), JSON.stringify({ tagName: "main" }));
-      expect(buildSite(dir, {})).rejects.toThrow(
-        /Extension class "NoModule": server\.module .* is required/,
+      mkdirSync(resolve(dir, "dist"), { recursive: true });
+      writeFileSync(resolve(dir, "dist/keep.txt"), "previous build");
+      // oxlint-disable-next-line typescript/await-thenable -- Bun types `.rejects.toThrow` as void, but it resolves a Promise at runtime; the await is required.
+      await expect(buildSite(dir, {})).rejects.toThrow(
+        /Extension class "NoModule" mounts \/_jx\/x but declares no server\.module/,
       );
+      expect(existsSync(resolve(dir, "dist/keep.txt"))).toBe(true);
+      expect(existsSync(resolve(dir, "dist/index.html"))).toBe(false);
     } finally {
       rmSync(dir, { force: true, recursive: true });
     }
@@ -349,13 +354,59 @@ describe("buildSite with the connector extension", () => {
         }),
       );
       writeFileSync(resolve(dir, "pages/index.json"), JSON.stringify({ tagName: "main" }));
-      expect(buildSite(dir, {})).rejects.toThrow(
+      mkdirSync(resolve(dir, "dist"), { recursive: true });
+      writeFileSync(resolve(dir, "dist/keep.txt"), "previous build");
+      // oxlint-disable-next-line typescript/await-thenable -- Bun types `.rejects.toThrow` as void, but it resolves a Promise at runtime; the await is required.
+      await expect(buildSite(dir, {})).rejects.toThrow(
         /Connector class "BrokenConn": connector\.module .* is required/,
       );
+      expect(existsSync(resolve(dir, "dist/keep.txt"))).toBe(true);
     } finally {
       rmSync(dir, { force: true, recursive: true });
     }
   });
+
+  test("a local extension's project-relative server.module is bundled into the worker", async () => {
+    const dir = `${TMP}-local-module`;
+    rmSync(dir, { force: true, recursive: true });
+    try {
+      mkdirSync(resolve(dir, "ext"), { recursive: true });
+      mkdirSync(resolve(dir, "pages"), { recursive: true });
+      writeFileSync(
+        resolve(dir, "ext/jx-extension.json"),
+        JSON.stringify({ classes: { Hello: "./Hello.class.json" }, name: "hello-ext" }),
+      );
+      writeFileSync(
+        resolve(dir, "ext/Hello.class.json"),
+        JSON.stringify({
+          $implementation: "./hello.js",
+          methods: { mount: { role: "mount", static: true, timing: ["server"] } },
+          server: { basePath: "/_jx/hello", module: "./ext/hello.js" },
+          title: "Hello",
+        }),
+      );
+      writeFileSync(
+        resolve(dir, "ext/hello.js"),
+        'export const Hello = { mount() { return async () => new Response("jx-hello-marker"); } };\n',
+      );
+      writeFileSync(
+        resolve(dir, "project.json"),
+        JSON.stringify({
+          build: { adapter: "cloudflare-workers", outDir: "./dist" },
+          extensions: ["./ext"],
+          name: "Local Module",
+        }),
+      );
+      writeFileSync(resolve(dir, "pages/index.json"), JSON.stringify({ tagName: "main" }));
+      const result = await buildSite(dir, {});
+      expect(result.errors).toEqual([]);
+      const worker = readFileSync(resolve(dir, "dist/worker.js"), "utf8");
+      expect(worker).toContain("/_jx/hello/*");
+      expect(worker).toContain("jx-hello-marker");
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  }, 30_000);
 });
 
 // ─── Generic lower capability ────────────────────────────────────────────────

@@ -23,11 +23,7 @@ function ensureGhost(doc: Document): HTMLElement {
   el.className = "jx-drag-ghost";
   // Fixed + non-interactive + above the canvas; offset slightly from the cursor so it doesn't sit
   // Under the pointer and block hit-testing visuals. Positioned via left/top on each move.
-  el.style.cssText =
-    "position:fixed;left:0;top:0;z-index:9999;pointer-events:none;display:none;" +
-    "padding:2px 8px;border-radius:4px;font-size:12px;line-height:1.4;white-space:nowrap;" +
-    "background:var(--accent,#3b82f6);color:var(--accent-fg,#fff);box-shadow:0 2px 8px rgba(0,0,0,0.25);" +
-    "transform:translate(8px,8px)";
+  el.style.cssText = "left:0;top:0;display:none";
   doc.body.append(el);
   ghostEl = el;
   return el;

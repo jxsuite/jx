@@ -6,9 +6,10 @@ import {
   evaluateExpression,
 } from "@jxsuite/runtime/expression";
 import { compileClient } from "../src/targets/compile-client";
-import { compileElement } from "../src/compiler";
+import { compile, compileElement } from "../src/compiler";
 import {
   FORMULA_GUARD,
+  assertExpressionRules,
   assertNoCallCycles,
   buildInitialScope,
   callCycleMessage,
@@ -682,5 +683,63 @@ describe("structured bodies — buildInitialScope", () => {
     assertStateHandler(bump);
     bump(scope, null);
     expect(scope.count).toBe(5);
+  });
+});
+
+describe("expression rules at build time (spec §19.3 to §19.5)", () => {
+  const push = { operator: "push", target: { $ref: "#/state/list" }, value: 1 };
+
+  test("compile() refuses an unknown operator, a mutating operand and a computed reading event#/, naming each pointer", async () => {
+    const documents = [
+      {
+        state: { bad: { $expression: { operator: "typeof", target: 1 } } },
+        tagName: "div",
+        pointer: "/state/bad/$expression",
+        text: 'unknown operator "typeof"',
+      },
+      {
+        state: { list: [], bad: { $expression: { operator: "+", target: push, value: 0 } } },
+        tagName: "div",
+        pointer: "/state/bad/$expression/target",
+        text: '"push" writes to its target',
+      },
+      {
+        state: {
+          bad: { $expression: { operator: "!", target: { $ref: "event#/target/checked" } } },
+        },
+        tagName: "div",
+        pointer: "/state/bad/$expression/target",
+        text: "a computed entry runs with no event",
+      },
+    ];
+    for (const { pointer, text, ...doc } of documents) {
+      const failure = await compile(doc).then(
+        () => "",
+        (error: Error) => error.message,
+      );
+      expect(failure).toContain("expression rules (spec.md §19):");
+      expect(failure).toContain(pointer);
+      expect(failure).toContain(text);
+    }
+  });
+
+  test("compileElement refuses a component that breaks a rule", async () => {
+    const failure = await compileElement({
+      state: { list: [], bad: { $expression: { operator: "!", target: push } } },
+      tagName: "x-bad",
+    }).then(
+      () => "",
+      (error: Error) => error.message,
+    );
+    expect(failure).toContain("/state/bad/$expression/target");
+  });
+
+  test("assertExpressionRules is silent on a clean document", () => {
+    expect(() =>
+      assertExpressionRules({
+        state: { list: [], add: { $expression: push } },
+        tagName: "div",
+      }),
+    ).not.toThrow();
   });
 });

@@ -159,6 +159,10 @@ export interface ProjectBlock {
 export interface ServerBlock {
   basePath: string;
   order?: number;
+  /**
+   * Import specifier the generated site worker imports the class from (extensions.md §11). The dev
+   * server never reads it.
+   */
   module?: string;
 }
 
