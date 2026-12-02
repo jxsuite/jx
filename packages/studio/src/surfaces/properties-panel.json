@@ -664,8 +664,7 @@
                                             "part": "chip",
                                             "type": "button",
                                             "data-state": "${$map.item.chipState}",
-                                            "title": "${$map.item.chipTitle}",
-                                            "aria-label": "${$map.item.chipTitle}"
+                                            "title": "${$map.item.chipTitle}"
                                           },
                                           "onclick": {
                                             "$prototype": "Function",
