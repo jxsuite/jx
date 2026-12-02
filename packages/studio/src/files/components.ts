@@ -21,10 +21,7 @@ import type { JsonValue, JxMutableNode } from "@jxsuite/schema/types";
 
 /** A discovered component: project components carry a file path; package components may not. */
 export interface ComponentEntry extends Omit<ComponentMeta, "path"> {
-  path?: string;
-  source?: string;
-  package?: string;
-  modulePath?: string;
+  path?: string | null;
 }
 
 export let componentRegistry: ComponentEntry[] = [];
@@ -152,7 +149,7 @@ export function loadComponentRegistry(): Promise<void> {
 
 /** The project file that defines the custom element `tag`, if the registry has one. */
 export function componentPathOf(tag: string): string | undefined {
-  return componentRegistry.find((entry) => entry.tagName === tag)?.path;
+  return componentRegistry.find((entry) => entry.tagName === tag)?.path ?? undefined;
 }
 
 /**

@@ -56,6 +56,21 @@ export interface ExtensionInfo {
 
 export type SchemaFragmentKind = "project" | "document" | "fields";
 
+/**
+ * Whether a project block opts its section into the relationships vocabulary (specs/extensions.md
+ * §9, default `false`; specs/relationships.md §1). The one definition the registry and Studio's
+ * reference picker share: only a literal `true` counts.
+ *
+ * @param {{ referenceable?: unknown } | null | undefined} project - A class's `project` block
+ * @returns {boolean}
+ * @docs extending/extensions/project-sections
+ */
+export function isReferenceableSection(
+  project?: { key?: string; referenceable?: unknown } | null,
+): boolean {
+  return project?.referenceable === true;
+}
+
 export class ExtensionRegistry {
   #extensions: ExtensionInfo[];
   #classes: FormatEntry[];
@@ -142,6 +157,15 @@ export class ExtensionRegistry {
   /** Classes owning a project.json section, in declaration order. */
   projectContributions(): FormatEntry[] {
     return this.#classes.filter((e) => e.project !== null);
+  }
+
+  /**
+   * The sections a relationship pointer may target (specs/extensions.md §9), in declaration order.
+   *
+   * @returns {FormatEntry[]} Project-section classes whose `project.referenceable` is `true`
+   */
+  referenceableSections(): FormatEntry[] {
+    return this.projectContributions().filter((entry) => isReferenceableSection(entry.project));
   }
 
   byProjectKey(key: string): FormatEntry | undefined {

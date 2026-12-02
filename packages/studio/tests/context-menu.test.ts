@@ -14,14 +14,15 @@
 import { flush, resetWorkspaceWithTab, stubRect } from "./harness";
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { componentRegistry } from "../src/files/components";
-import { resetNotifications, toasts } from "../src/services/notify";
+import { problems, resetNotifications, toasts } from "../src/services/notify";
+import { setActiveRegistry } from "../src/commands/active-registry";
+import { makeContext, emptyContext } from "../src/commands/context";
 import { setTransactGate } from "../src/tabs/transact";
 import { initLayers } from "../src/ui/layers";
 import { activeTab, closeAllTabs, workspace } from "../src/workspace/workspace";
 import { checkPlacements } from "../src/commands/levels";
 import { createCommandRegistry } from "../src/commands/registry";
 import type { AnyCommand } from "../src/commands/registry";
-import { emptyContext } from "../src/commands/context";
 
 import type { ElementMenuTarget } from "../src/editor/context-menu";
 import type { JxPath } from "../src/state";
@@ -814,6 +815,34 @@ describe("showContextMenu", () => {
       textContent: "i",
     });
     expect(rootChildren().length).toBe(1);
+  });
+
+  test("a row whose run refuses is filed under Context Menu, and the menu still closes", async () => {
+    const registry = createCommandRegistry({ getContext: () => makeContext() });
+    registry.register({
+      category: "Selection",
+      group: "1_edit",
+      id: "selection.refuses",
+      keyScope: "canvas",
+      level: "selection",
+      menus: ["context/element"],
+      run: () => {
+        throw new RangeError("this row refuses");
+      },
+      title: "Refuses",
+    });
+    setActiveRegistry(registry);
+    try {
+      await rightClick(["children", 0]);
+      expect(() => itemById("selection.refuses").click()).not.toThrow();
+      expect(problems.map((r) => [r.source, r.message])).toEqual([
+        ["Context Menu", "this row refuses"],
+      ]);
+      await flush();
+      expect(menuItems().length).toBe(0);
+    } finally {
+      setActiveRegistry(null);
+    }
   });
 
   test("does nothing without a tab or for a missing node", async () => {

@@ -110,7 +110,7 @@ export interface ContributedSurfaceHandle {
   dispose: () => void;
 }
 
-interface ContributedScope extends ContributedView, ContributedActions {}
+export interface ContributedScope extends ContributedView, ContributedActions {}
 
 /** The view a freshly mounted surface starts on: a form layout with nothing in it. */
 function emptyView(): ContributedView {
