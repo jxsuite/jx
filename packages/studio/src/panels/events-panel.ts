@@ -1034,6 +1034,7 @@ function openSourceMenu(key: string, anchor: HTMLElement): void {
     region: "value-source",
     rows: plan.offered.map((rung) => ({
       checked: rung === plan.mode ? "true" : "false",
+      radio: true,
       destructive: false,
       disabled: false,
       dividerAbove: false,
@@ -1086,6 +1087,7 @@ function openHandlerMenu(key: string, anchor: HTMLElement): void {
     region: "value-source",
     rows: HANDLER_MODES.map((rung) => ({
       checked: rung === plan.mode ? "true" : "false",
+      radio: true,
       destructive: false,
       disabled: false,
       dividerAbove: false,
@@ -1131,6 +1133,7 @@ function openEventNameMenu(key: string, anchor: HTMLElement): void {
     rows: [
       ...suggestions.map((name): MenuRowProjection => ({
         checked: name === key ? "true" : "false",
+        radio: true,
         destructive: false,
         disabled: false,
         dividerAbove: false,

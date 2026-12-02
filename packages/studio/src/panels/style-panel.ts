@@ -1179,7 +1179,7 @@ function fieldRow(
       row.choicesLabel = currentUnit || units[0] || "";
       row.choicesHint = `Unit for ${row.label.toLowerCase()}`;
       actions.choices = [
-        ...units.map((u) => ({ checked: u === currentUnit, label: u, value: u })),
+        ...units.map((u) => ({ checked: match !== null && u === currentUnit, label: u, value: u })),
         ...keywords.map((kw, index) => {
           const choice: StyleChoice = { checked: kw === value, label: kw, value: kw };
           // The rule between the units and the keywords, drawn only when there are units above.
@@ -2155,6 +2155,7 @@ function openRowMenu(
       };
       if (choice.checked !== undefined) {
         row.checked = choice.checked ? "true" : "false";
+        row.radio = true;
       }
       return row;
     }),
