@@ -19,12 +19,12 @@
  * here and handed over as sections whose every row is already decided. The document holds the
  * markup, the ARIA and the style, and holds no idea what an attribute is.
  *
- * **It does not go through the panel scheduler, and that is the point.**
- * `panels/panel-scheduler.ts` withholds a repaint while a text input inside the dock has focus,
- * because a lit repaint rebuilds the field the reader is typing into and takes the caret with it. A
- * document has one effect per bound property and skips a write equal to what is already there, so
- * the Content tab is updated in place: the rows that changed change, the field being typed in is
- * untouched, and there is nothing to guard against. What survives is the DRAFT layer
+ * **It does not go through a panel scheduler, and that is the point.** The deleted
+ * `panels/panel-scheduler.ts` withheld a repaint while a text input inside the dock had focus,
+ * because a lit repaint rebuilt the field the reader was typing into and took the caret with it
+ * (§16.5). A document has one effect per bound property and skips a write equal to what is already
+ * there, so the Content tab is updated in place: the rows that changed change, the field being
+ * typed in is untouched, and there is nothing to guard against. What survives is the DRAFT layer
  * (`ui/field-input.ts`), which is a different promise — it is what keeps a half-typed value from
  * being replaced by the last committed one, and what keys that half-typed value to the NODE rather
  * than to the field's name (§6.1).

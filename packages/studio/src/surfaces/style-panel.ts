@@ -16,8 +16,8 @@
  * with it.
  *
  * **The mount is only ever ASSIGNED to.** A repaint that rebuilt it would take the field a reader
- * is typing into out from under them, which is the whole reason the lit panel needed
- * `panels/panel-scheduler.ts`'s focus guard and the reason this one is not allowed near it.
+ * is typing into out from under them, which is the whole reason the lit panel needed the deleted
+ * `panels/panel-scheduler.ts`'s focus guard, which this one never needed.
  *
  * @docs studio/design/style-inspector
  */

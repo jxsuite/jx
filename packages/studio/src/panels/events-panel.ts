@@ -19,11 +19,12 @@
  * permits, what a handler holds, which elements of a multi-selection disagree about a key, and what
  * a gesture writes.
  *
- * **This tab does not go through the Inspector's scheduler.** `panels/panel-scheduler.ts` defers a
- * repaint while focus is inside the dock, because a lit re-render would take the node a reader is
- * typing into. A document does not have that problem — one runtime effect per bound property, and
- * an equal write is skipped — so the tab watches the facts it draws and re-projects, and
- * `right-panel.ts` leaves its container alone exactly as it leaves the assistant's.
+ * **This tab never went through the Inspector's scheduler.** The deleted
+ * `panels/panel-scheduler.ts` deferred a repaint while focus was inside the dock, because a lit
+ * re-render would take the node a reader is typing into. A document does not have that problem —
+ * one runtime effect per bound property, and an equal write is skipped — so the tab watches the
+ * facts it draws and re-projects, and `right-panel.ts` leaves its container alone exactly as it
+ * leaves the assistant's.
  *
  * Three things the conversion settled, and each was a defect rather than a translation:
  *
@@ -909,8 +910,8 @@ function repaintIslands(): void {
 /**
  * Re-project on the facts the tab draws.
  *
- * The Inspector's own scheduler is deliberately not in this path: its focus guard exists because a
- * lit repaint takes the node a reader is typing into, and a document's binding skips a write that
+ * The Inspector's old scheduler is deliberately not in this path: its focus guard existed because a
+ * lit repaint took the node a reader was typing into, and a document's binding skips a write that
  * resolved to the value the control already holds.
  */
 function watch(): void {

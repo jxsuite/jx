@@ -21,8 +21,8 @@
  *
  * Three consequences of the conversion are worth knowing before editing it.
  *
- * **The tab keeps ITSELF up to date, and must never go back through the scheduler.**
- * `panels/panel-scheduler.ts`'s focus guard exists because a lit repaint of the whole dock could
+ * **The tab keeps ITSELF up to date, and there is no scheduler to go back through.** The deleted
+ * `panels/panel-scheduler.ts`'s focus guard existed because a lit repaint of the whole dock could
  * take the field a reader is typing into; {@link mountStyleTab} owns an `effect()` instead, so a
  * commit, a breakpoint change and a settled usage query each reach the document as one write per
  * bound property, and an equal write is skipped. `renderOnly("rightPanel")` is gone from this file
@@ -2318,10 +2318,9 @@ function rememberButtons(view: StylePanelView): void {
  *
  * The document is mounted once and then only ASSIGNED to: its own `effect()` re-projects whenever
  * anything the projection read moves, and the surface writes one property per binding with an equal
- * write skipped. It must NOT be routed through `panels/panel-scheduler.ts` — that scheduler defers
- * a repaint while a field in the dock has focus, because a lit render of the whole panel replaces
- * the node the reader is typing into, and here the deferral would buy nothing and make the canvas
- * lag the keystroke.
+ * write skipped. The deleted `panels/panel-scheduler.ts` deferred a repaint while a field in the
+ * dock had focus, because a lit render of the whole panel replaced the node the reader was typing
+ * into; here that deferral would only have made the canvas lag the keystroke (§16.5).
  *
  * `null` takes the tab down: the dock unmounted, or a test is starting clean.
  *
