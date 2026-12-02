@@ -91,13 +91,13 @@ Use CSS custom properties from `:root` — never hardcode color values.
 
 The scale is the kit's `--jx-text-xs`/`sm`/`md`/`lg`, at 11, 11, 12 and 14px, each with its `--jx-leading-*` step (`ui.md` §4.3). Nothing in the chrome draws under 11px, and `check-styles.ts` refuses a literal that would. Studio stamps no `data-density`, so the chrome draws the kit's default density, and `--jx-text-md` is the 12px base (`ui.md` §4.2).
 
-| Size     | Token                             | Usage                                                                                                                             |
-| -------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| **14px** | `--jx-text-lg`                    | Headlines and headline values: a dialog's headline, the welcome screen's subtitle, the palette's input, the current branch        |
-| **12px** | `--jx-text-md`                    | Base body text (`:root`), the kit controls' own text, form labels (`jx-field`), accordion headers                                 |
-| **11px** | `--jx-text-xs` and `--jx-text-sm` | Row labels (`[part="row-label"]`) and badges (`xs`); breadcrumbs (the jump bar), a field's help line and the data explorer (`sm`) |
+| Size     | Token                             | Usage                                                                                                                                                       |
+| -------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **14px** | `--jx-text-lg`                    | Headlines and headline values: a dialog's headline, the welcome screen's subtitle, the palette's input, the current branch                                  |
+| **12px** | `--jx-text-md`                    | Base body text (`:root`), the kit controls' own text, accordion headers                                                                                     |
+| **11px** | `--jx-text-xs` and `--jx-text-sm` | Row labels (`[part="row-label"]`), form labels (`jx-field`) and badges (`xs`); breadcrumbs (the jump bar), a field's help line and the data explorer (`sm`) |
 
-Form labels and accordion headers draw the kit's 12px, because `jx-field` and `jx-accordion-item` own that size. A panel whose own text runs a step smaller sizes its section headers in its own style block (§5.2), as the Signals panel's category headers do at 11px.
+Form labels (`jx-field`) draw 11px, and accordion headers draw the kit's 12px, because `jx-accordion-item` owns that size. A panel whose own text runs a step smaller sizes its section headers in its own style block (§5.2), as the Signals panel's category headers do at 11px.
 
 **Line height:** 1.5 on `:root`, the chrome's only body line height. A kit element draws its own `--jx-leading-*` step.
 
