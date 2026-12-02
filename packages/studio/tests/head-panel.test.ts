@@ -31,6 +31,8 @@ import {
   resetWorkspaceWithTab,
 } from "./harness";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { REFUSAL, publishRefusing } from "./refusing-registry";
+import { problems, resetNotifications } from "../src/services/notify";
 import { setProjectState } from "../src/store";
 import { closeAllTabs } from "../src/workspace/workspace";
 import { createCommandRegistry } from "../src/commands/registry";
@@ -552,6 +554,24 @@ describe("the door to Search appearance", () => {
       expect(drawn.host.querySelectorAll('[part="seo-button"]')).toHaveLength(1);
     } finally {
       setActiveRegistry(null);
+    }
+  });
+});
+
+describe("a refused door", () => {
+  test("a refused door is filed under Page", async () => {
+    resetNotifications();
+    publishRefusing("document.openSeo");
+    try {
+      const drawn = await draw({ tagName: "div" });
+      const button = section(drawn.host, "search")!.querySelector<HTMLElement>(
+        '[part="seo-button"]',
+      )!;
+      expect(() => pointer(button, "click")).not.toThrow();
+      expect(problems.map((r) => [r.source, r.message])).toEqual([["Page", REFUSAL]]);
+    } finally {
+      setActiveRegistry(null);
+      resetNotifications();
     }
   });
 });

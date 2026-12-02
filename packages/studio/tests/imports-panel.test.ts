@@ -31,8 +31,8 @@ const REGISTRY: ComponentEntry[] = [
   { modulePath: "thing.js", package: "legacy-pkg", source: "npm", tagName: "y-thing" },
   // Missing modulePath — skipped by groupByPackage
   { package: "badpkg", source: "npm", tagName: "z-bad" },
-  { path: "components/card.json", source: "project", tagName: "my-card" },
-  { path: "components/hero.json", source: "project", tagName: "my-hero" },
+  { path: "components/card.json", source: "jx", tagName: "my-card" },
+  { path: "components/hero.json", source: "jx", tagName: "my-hero" },
 ];
 
 let platform: StudioPlatform;
@@ -387,6 +387,21 @@ describe("document-level imports", () => {
       $elements: [{ $ref: "../components/hero.json" }, "@acme/kit/button.js", "legacy-pkg"],
       tagName: "div",
     };
+  });
+
+  test("the × removes every spelling of the file it names", async () => {
+    doc.$elements = [
+      { $ref: "../components/hero.json" },
+      { $ref: "../pages/../components/hero.json" },
+      "@acme/kit/button.js",
+    ];
+    const host = await draw(docCtx());
+    pointer(
+      host.querySelector('[part="row"][data-ref="../components/hero.json"] [part="remove"]')!,
+      "click",
+    );
+    await flush(2);
+    expect(doc.$elements).toEqual(["@acme/kit/button.js"]);
   });
 
   test("lists $ref imports and offers only un-imported project components", async () => {

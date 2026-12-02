@@ -28,7 +28,7 @@ A reference names its target with a unified pointer over any section whose ownin
 
 Cardinality is expressed JSON-Schema-natively: a bare `$ref` is to-one; an array of refs is to-many. There is no separate relationship DSL.
 
-The core schema publishes the shape as `$defs.RelationshipRef` (`@jxsuite/schema/schemas/project.core.schema.json`) and includes it in the default field-union resource (`https://jxsuite.com/schema/project/fields/v2`); the generated per-project entry schema re-embeds that resource with the effective union — which is how relationship fields become valid everywhere field schemas recurse (content frontmatter schemas, table column schemas) without any fragment knowing the full union (extensions.md §5.3).
+The core schema publishes the shape as `$defs.RelationshipRef` (`@jxsuite/schema/schemas/project.core.schema.json`) and includes it in the default field-union resource (`https://jxsuite.com/schema/project/fields/v2`); the generated per-project entry schema re-embeds that resource with the effective union — which is how relationship fields become valid everywhere field schemas recurse (content frontmatter schemas, table column schemas) without any fragment knowing the full union (extensions.md §5.3). In that entry schema a field's `$ref` must point into a referenceable section the project enables (extensions.md §9), whichever member of the union the field matches, so `jx validate` and editors report a pointer into any other section.
 
 **Stored values** are entry identifiers: the target section's entry `id` (string) for to-one, an array of ids for to-many. An integer-id table's `id` is written as its decimal string (`"1"`); the column that stores it is typed to match (§2).
 

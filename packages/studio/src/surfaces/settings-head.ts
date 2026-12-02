@@ -39,7 +39,7 @@ import type { SurfaceHandle, TaggedLabel } from "../ui/surface";
 registerSurface("settings-head", headDoc);
 
 /** One `$head` entry as the document draws it: which fields, and what is in them. */
-interface HeadRow {
+export interface HeadRow {
   id: string;
   /** The tag name, drawn as `<link>` and named in the delete button. */
   tag: string;
@@ -62,7 +62,7 @@ interface FontRow {
   family: string;
 }
 
-interface HeadScope {
+export interface HeadScope {
   rows: HeadRow[];
   fonts: FontRow[];
   /**

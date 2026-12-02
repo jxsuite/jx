@@ -19,6 +19,7 @@ spec:
   - ui.md#10 # the canvas frame's kit
   - studio.md#4.6 # surface specimens
 code:
+  - packages/ui/project.json
   - packages/ui/src/index.ts
   - scripts/build-ui-dist.ts
   - packages/ui/src/theme.ts
@@ -98,7 +99,7 @@ The theme is one stylesheet of custom properties on `:root`, inside the cascade 
 }
 ```
 
-Every colour token is a `light-dark()` pair, so the theme follows the operating system. Set `data-theme="light"` or `data-theme="dark"` on the root element to force one. The two shadow tokens, `--jx-shadow-popover` and `--jx-shadow-dialog`, follow the scheme the same way.
+Each colour token that differs between light and dark is a `light-dark()` pair, so the theme follows the operating system. Set `data-theme="light"` or `data-theme="dark"` on the root element to force one. Every colour token is built from the kit's ramp (`--jx-gray-0` to `--jx-gray-975`, and the blue, red, green, amber, violet and indigo steps), so a ramp step you redeclare on `:root` reaches every token drawn from it. The two shadow tokens, `--jx-shadow-popover` and `--jx-shadow-dialog`, follow the scheme the same way.
 
 Add `<meta name="color-scheme" content="light dark">` to your page's head, or name the one scheme you force. The browser reads it before any stylesheet loads, so a dark page does not flash white and the scrollbars and native controls match from the first frame.
 
@@ -497,7 +498,7 @@ import { openAt } from "@jxsuite/ui/behaviors/popover";
 openAt(document.getElementById("actions"), triggerButton);
 ```
 
-Each row is a `jx-menu-item`, and it dispatches a bubbling `select` event whose `detail` is its `value`. Listen for it on the menu. A disabled row stays in the list and shows its `requires` text as its native `title`. That is deliberately not the tooltip a button's `hint` gets: `requires` is the reason a disabled row cannot act, a disabled row can open no tip, and an enabled row never carries one, so the title is the whole of it. Put the same sentence in the row's `description` slot as well, as Studio's menus do, so a keyboard reader hears it. Set `destructive` on a row that deletes, and `checked` to `"true"` or `"false"` on one that toggles. A row with `haspopup` takes a child menu in its `submenu` slot, which opens on hover, on ArrowRight and on the chevron; the row itself still runs its own command. A row's other slots are `icon` before the words, `description` for one secondary line and `value` for a chord at the end; its parts are `icon`, `text`, `label`, `description`, `value`, `chevron` and `chevron-icon`. The click stops at the row, because a row inside a submenu is a descendant of the row that owns it and would otherwise activate both.
+Each row is a `jx-menu-item`, and it dispatches a bubbling `select` event whose `detail` is its `value`. Listen for it on the menu. A disabled row stays in the list and shows its `requires` text as its native `title`. That is deliberately not the tooltip a button's `hint` gets: `requires` is the reason a disabled row cannot act, a disabled row can open no tip, and an enabled row never carries one, so the title is the whole of it. Put the same sentence in the row's `description` slot as well, as Studio's menus do, so a keyboard reader hears it. Set `destructive` on a row that deletes, and `checked` to `"true"` or `"false"` on one that states something on or off. Add `radio` as well when the row is one of several choices of which only one holds, such as a list of modes: the row is announced as a radio item rather than a checkbox, and you keep `checked` on exactly one row, because the row never changes it itself. A menu holds one such set. A row whose `checked` is `"true"` draws a tick after its label. A row with `haspopup` takes a child menu in its `submenu` slot, which opens on hover, on ArrowRight and on the chevron; the row itself still runs its own command. A row's other slots are `icon` before the words, `description` for one secondary line and `value` for a chord at the end; its parts are `icon`, `text`, `label`, `description`, `value`, `check`, `check-icon`, `chevron` and `chevron-icon`. The click stops at the row, because a row inside a submenu is a descendant of the row that owns it and would otherwise activate both.
 
 Arrow keys, Home, End and typing a letter move between rows. Enter and Space activate. Escape closes one level, and a click outside closes the whole stack.
 
@@ -558,7 +559,7 @@ Both wirings work on every engine. Where the browser has no interest invokers th
 
 Give it a `label` when it stands alone, and leave the label off when it sits inside a button that is already named: without one the spinner hides itself from screen readers, so the button is not announced twice. A reader who asks for reduced motion gets a slower spin rather than a stopped one, because a stopped spinner reads as a hang.
 
-It draws in the colour of the text around it, so a spinner inside a button is visible on every variant without being told. Override `--jx-spin-color` and `--jx-spin-track-color` on the element or an ancestor to change that. `size` is `sm`, `md` or `lg`, and `md` matches the kit's icon size so a spinner swapped in for a glyph does not move the row. The parts are `glyph` and `glyph-icon`.
+It draws in the colour of the text around it, so a spinner inside a button is visible on every variant without being told. Set `--jx-spin-color` and `--jx-spin-track-color` in the spinner's own `style` to change that. The spinner declares both itself, so a value set on an ancestor does not reach it. `size` is `sm`, `md` or `lg`, and `md` matches the kit's icon size so a spinner swapped in for a glyph does not move the row. The parts are `glyph` and `glyph-icon`.
 
 ## Toasts
 
@@ -988,7 +989,7 @@ A specimen is drawn in Edit and in Design, in the chrome's own type and colours.
 
 A specimen can declare **variants**, other states of the same surface: the status bar with no document open, the Style tab with nothing selected. Choose one from the **resolving with** control on the context bar, which reads `Specimen` until you do. The same choice is the `canvas.setSpecimenVariant` command.
 
-Seven surfaces have a specimen today: the status bar, the menu, the Style tab, the progress dialog, the model picker, the Deploy settings section and the Data panel's value tree. Every other surface still opens as its bare structure, with no text, until its specimen is written.
+Twenty surfaces have a specimen today: the status bar, the menu, the Style tab, the progress dialog, the model picker, the Data panel's value tree, the Variables view, and the project settings pane with each of its sections. Every other surface still opens as its bare structure, with no text, until its specimen is written.
 
 To write one, export the scope interface from the surface's adapter and type the specimen against it:
 

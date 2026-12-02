@@ -93,7 +93,7 @@ All four were unmarked before the census; the retired §11 roadmap carried them 
 - desktop.md §6.4 is the one statement of that rule; §6.1 and §6.3 cite it.
 - `registerComponentsDnD` covers every `.components-section` (every `[part="components-section"]` once `plan:ui/surface-classes-to-parts` has landed; landing second, that plan converts the mapped template's class to the part and keeps `querySelectorAll`).
 - Section disclosure stays in `view.elementsCollapsed`, one Set per window, keyed by section key (`components`, `components-active`, `components-global`) beside the category names, through the one `setSectionOpen(key, open)`.
-- studio.md §5.3 puts the components on the Insert panel's Components tab without naming a component section, so the sections this plan adds sit inside that tab with no §5.3 edit. When `plan:studio/element-ref-normalization` lands, the Active set matches its spellings through `hasElement` with no change here.
+- studio.md §5.3 puts the components on the Insert panel's Components tab without naming a component section, so the sections this plan adds sit inside that tab with no §5.3 edit. The Active set matches every spelling studio.md §9.1.3 resolves, through `hasElement`, with no change here.
 
 ## Tests
 

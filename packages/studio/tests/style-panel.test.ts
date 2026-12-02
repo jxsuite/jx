@@ -698,6 +698,20 @@ describe("the Target Line", () => {
     expect(runMock).toHaveBeenCalledWith("view.setActivity", { tab: "layers" });
   });
 
+  test("a Target Line refusal is filed under Style", async () => {
+    const { problems, resetNotifications } = await import("../src/services/notify");
+    resetNotifications();
+    const tab = setupTab({}, { media: true });
+    tab.session.ui.activeMedia = "md";
+    const c = await renderPanel();
+    runMock.mockImplementationOnce(() => {
+      throw new RangeError("no such section");
+    });
+    expect(() => click(segment(c, "media"))).not.toThrow();
+    expect(problems.map((r) => [r.source, r.message])).toEqual([["Style", "no such section"]]);
+    resetNotifications();
+  });
+
   test("the selector segment names the rule and marks what the element declares", async () => {
     const tab = setupTab({ "&.active": { color: "red" } });
     tab.session.ui.activeSelector = "&.custom";
@@ -1265,6 +1279,27 @@ describe("the number + unit control", () => {
 
     await pickFrom(chooser(row(c, "width")), "auto");
     expect(selectedNode().style?.width).toBe("auto");
+  });
+
+  test("the unit list checks the value in force and nothing else", async () => {
+    const states = async (value: string | null) => {
+      const tab = setupTab(value === null ? {} : { width: value });
+      tab.session.ui.styleSections = { size: true };
+      const c = await renderPanel();
+      const rows = await openList(chooser(row(c, "width")));
+      const out = Object.fromEntries(
+        rows.map((el) => [el.dataset.commandId, el.getAttribute("aria-checked")]),
+      );
+      expect(rows.every((el) => el.getAttribute("role") === "menuitemradio")).toBeTrue();
+      return out;
+    };
+    const keyword = await states("auto");
+    expect(keyword["px"]).toBe("false");
+    expect(keyword["auto"]).toBe("true");
+    const em = await states("12em");
+    expect(Object.entries(em).filter(([, v]) => v === "true")).toEqual([["em", "true"]]);
+    const none = await states(null);
+    expect(Object.values(none).every((v) => v === "false")).toBeTrue();
   });
 
   test("choosing a unit with no number to attach it to commits nothing", async () => {
