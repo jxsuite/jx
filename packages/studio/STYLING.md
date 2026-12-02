@@ -60,7 +60,7 @@ background: color-mix(in srgb, var(--success) 15%, transparent);
 
 - Sans chrome inherits `--jx-font-sans` from `:root`.
 - Monospace uses `var(--font-mono)`: JetBrains Mono (the Jx brand mono, vendored as woff2 in `fonts/` with `@font-face` in `styles/tokens.json`), then SF Mono / Fira Code. The Monaco editor keeps literal font strings — those are JS API values, not CSS — and `src/services/monaco-setup.ts` remeasures fonts once webfonts finish loading.
-- `font-size`: use `--jx-text-xs` (10px), `-sm` (11px), `-md` (12px), `-lg` (14px). Off-grid sizes (9px, 13px) have no kit step; keep them as literals.
+- `font-size`: use `--jx-text-xs` (11px), `-sm` (11px), `-md` (12px), `-lg` (14px). Off-grid sizes (9px, 13px) have no kit step; keep them as literals.
 
 ### Corner radius
 

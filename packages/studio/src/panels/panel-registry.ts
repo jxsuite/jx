@@ -132,7 +132,7 @@ export interface PanelRecord {
   /**
    * The rail button's visible text, for a title too long to sit under the glyph.
    *
-   * The stacked label box is 48px at `--jx-text-xs` (10px), and "Source Control" is 71px, so the
+   * The stacked label box is 48px at `--jx-text-xs` (11px), and "Source Control" is 71px, so the
    * kit's ellipsis drew it as "Source …". Absent: the rail prints `title`. It must be a LEADING
    * part of `title`, because the button's accessible name stays the title and the words on screen
    * must be inside it (WCAG 2.5.3 Label in Name; best practice is that they lead it).
