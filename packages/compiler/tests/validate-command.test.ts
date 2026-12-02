@@ -716,3 +716,78 @@ describe("validateProjectTree: call cycles (spec.md §19.4c)", () => {
     expect(result.valid).toBe(true);
   });
 });
+
+describe("validateProjectTree: expression rules (spec.md §19.3 to §19.5)", () => {
+  const ROOT = resolve(import.meta.dir, "__test-validate-expression-rules__");
+  const push = { operator: "push", target: { $ref: "#/state/list" }, value: 1 };
+  const nested = { $expression: { operator: "!", target: push } };
+
+  function put(relPath: string, content: JsonValue) {
+    const abs = resolve(ROOT, relPath);
+    mkdirSync(resolve(abs, ".."), { recursive: true });
+    writeFileSync(abs, JSON.stringify(content, null, 2), "utf8");
+  }
+
+  function project(state: JsonObject = {}) {
+    put("project.json", { extensions: ["@jxsuite/parser"], name: "Rules", state });
+  }
+
+  beforeAll(async () => {
+    rmSync(ROOT, { force: true, recursive: true });
+    project();
+    put("pages/index.json", { children: [], tagName: "main" });
+    await writeProjectSchemas(ROOT);
+  });
+
+  afterAll(() => {
+    rmSync(ROOT, { force: true, recursive: true });
+  });
+
+  it("reports findings as issues, without --strict", async () => {
+    put("pages/index.json", { children: [], state: { list: [], bad: nested }, tagName: "main" });
+    const result = await validateProjectTree(ROOT);
+    expect(result.valid).toBe(false);
+    expect(formatProjectTreeIssues(result)[1]).toContain(
+      '/state/bad/$expression/target: "push" writes to its target',
+    );
+  });
+
+  it("reports them first on a document the schema also refuses", async () => {
+    put("pages/index.json", {
+      children: [],
+      state: { list: [], bad: nested },
+      tagName: "main",
+      zzz: 1,
+    });
+    const result = await validateProjectTree(ROOT);
+    const [issue] = result.issues;
+    expect(issue?.file).toBe("pages/index.json");
+    expect(issue?.errors.length).toBeGreaterThan(1);
+    expect(JSON.stringify(issue?.errors[0])).toContain("/state/bad/$expression/target");
+  });
+
+  it("judges project.json's state", async () => {
+    put("pages/index.json", { children: [], tagName: "main" });
+    project({ list: [], bad: nested });
+    const result = await validateProjectTree(ROOT);
+    expect(result.issues.map((issue) => issue.file)).toEqual(["project.json"]);
+    expect(formatProjectTreeIssues(result)[1]).toContain("/state/bad/$expression/target");
+  });
+
+  it("adds the findings to the issue project.json already has", async () => {
+    project({ list: [], bad: nested });
+    const file = resolve(ROOT, "project.json");
+    const written = JSON.parse(readFileSync(file, "utf8"));
+    writeFileSync(file, JSON.stringify({ ...written, zzz: 1 }), "utf8");
+    const result = await validateProjectTree(ROOT);
+    const issues = result.issues.filter((issue) => issue.file === "project.json");
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.errors.length).toBeGreaterThan(1);
+  });
+
+  it("a clean tree stays valid", async () => {
+    project();
+    const result = await validateProjectTree(ROOT);
+    expect(result.issues).toEqual([]);
+  });
+});

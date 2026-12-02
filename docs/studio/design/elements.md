@@ -32,7 +32,7 @@ It opens in the Navigator, under an **INSERT · document** header. Unlike the ot
 Two tabs run across the top of the panel:
 
 - **Elements** holds the HTML building blocks, grouped into sections: **Text**, **Lists**, **Media**, **Layout**, **Interactive**, **Forms**, **Tables**, **Inline text** and **Advanced**. The everyday ones come first. **Inline text** (bold, italic, highlight and the like, which usually go inside a paragraph) and **Advanced** start closed; click a section's header to open or close it, and Studio remembers your choice.
-- **Components** holds your project's own components, plus components from installed packages once they're enabled for the project (see **[Dependencies](/docs/studio/projects/dependencies)**). Each card renders a live preview, drawn in Studio's separate preview frame like every other preview, so you see the real thing before you place it. A card is drawn again after you save its component, and a component the preview frame can't draw shows a box with its tag name instead. A project with no components yet says how to make one.
+- **Components** holds your project's own components, plus components from installed packages once the project or the open page enables them (see **[Dependencies](/docs/studio/projects/dependencies)**). Each card renders a live preview, drawn in Studio's separate preview frame like every other preview, so you see the real thing before you place it. A card is drawn again after you save its component, and a component the preview frame can't draw shows a box with its tag name instead. A project with no components yet says how to make one.
 
 Each element card shows a small preview and the element's name, such as **Heading 1**, **Bulleted list** or **Image**, with its HTML tag beside it. Hover a card to read what the element is for. Names are in English for now; Studio is built to show them in your browser's language once a translation for it ships.
 
@@ -60,7 +60,7 @@ A block (a component, an image, a section) dropped over a paragraph or a heading
 The new element arrives selected, and the Inspector switches to its **Element** tab, ready for the [Content](/docs/studio/design/properties) and [Style](/docs/studio/design/style-inspector) views. Dragging works the same in Edit and Design view. **[The canvas](/docs/studio/interface/canvas)** covers the other ways to insert: the **+** affordance between elements and the slash menu, both of which list your components under a **Components** heading after the HTML elements. The **[Site panel](/docs/studio/interface#the-site-panel)**'s component cards drag onto the canvas the same way.
 
 :::doc-note
-Inserting adds one element node to the open file. A component card adds an instance tag like `<site-card>`. The format is described in **[Components](/docs/framework/concepts/components)**.
+Inserting adds one element node to the open file. A component card adds an instance tag like `<site-card>`. The format is described in **[Components](/docs/framework/concepts/components)**. Placing a component card also imports that component into the page, unless the page already does, and one undo removes both.
 :::
 
 ## Next

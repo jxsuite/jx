@@ -33,7 +33,7 @@ A hand- or tool-written ref therefore escapes the comparison. `./x/../../compone
 **Found while detailing**
 
 - **A fifth writer bypasses the service.** `convertToComponent` in `packages/studio/src/editor/convert-to-component.ts` builds the ref with `computeRelativePath` and adds it unless an entry's `$ref === refPath`. That is its own rule. Convert to Component already refuses a name the registry holds, so a doubled entry needs a dangling ref that is spelled differently. Even so, the marker's "every surface goes through it" is untrue while this rule exists.
-- **The picker's option list has its own rule too.** `documentView` in `imports-panel.ts` drops a component only when a ref equals `./${comp.path}` or `comp.path`, so a page outside the root is offered what it already imports. `plan:imports/packages-panel-section` owns that fix (a `hasElement` filter, and rewriting the `imports-panel.test.ts` fixture that hides the bug). This plan does not repeat it.
+- **The picker's option list has its own rule too.** `documentView` in `imports-panel.ts` drops a component only when a ref equals `./${comp.path}` or `comp.path`, so a page outside the root is offered what it already imports. That fix landed with imports.md §5 (a `hasElement` filter and a rewritten `imports-panel.test.ts` fixture).
 - Two render-time composers answer a similar question by exact string: `getEffectiveElements` in `packages/studio/src/site-context.ts` and the component auto-discovery in `packages/studio/src/canvas/canvas-live-render.ts`. Neither writes a document, and the runtime registers a tag only once (`customElements.get` in `registerElements`, `packages/runtime/src/runtime.ts`). A duplicate there costs a fetch and nothing else.
 
 ## Outcome
@@ -47,7 +47,7 @@ studio.md §9.1.3 → Implemented. Every local `$elements` comparison resolves b
 - **Decided:** an existing spelling is never rewritten. `enableElement` leaves the list unchanged when any spelling already imports the component, and `disableElement` and `removeElementRef` remove every spelling. The list is the author's, so a silent respelling would be a diff nobody asked for. Removing one spelling while another survives would leave the component imported, and the × would seem to do nothing.
 - **Decided:** `removeElementRef` takes the importing document's path, as the other three functions do. Two spellings of one file can be told apart only against the directory both are read from. Its one caller passes `ctx.documentPath`.
 - **Decided:** Convert to Component writes through `enableElement` with the entry `{ path: componentFile, tagName: name }`, because §9.1.3 says every surface that changes the list goes through the service. The entry satisfies `ComponentEntry` without a cast.
-- **Decided:** the picker's option list stays with `plan:imports/packages-panel-section`, and the render-time composers stay unchanged. Neither plan requires the other: each is correct alone, and once both land the picker reads this comparison through `hasElement`.
+- **Decided:** the picker's option list is already filtered through `hasElement` (landed), and the render-time composers stay unchanged. This plan changes `hasElement` itself, which the picker reads.
 
 ## Implementation
 
@@ -62,7 +62,7 @@ studio.md §9.1.3 → Implemented. Every local `$elements` comparison resolves b
    - `disableElement`: return `[...elements]` when `wanted` is `null`. Otherwise filter out every entry that resolves to `wanted`.
    - `removeElementRef(elements, ref, fromPath: string | null)`: `const wanted = projectPathOf(ref, fromPath)`. Keep every non-ref entry. Drop a ref entry when `wanted === null ? found === ref : projectPathOf(found, fromPath) === wanted`. The docblock says it removes every entry naming the same file.
    - `enableElement` and `elementsEntryFor` are unchanged. The `computeRelativePath` import stays, for `elementsEntryFor`.
-2. `packages/studio/src/panels/imports-panel.ts`, `onRemoveRef`: pass `ctx.documentPath` as the third argument. Nothing else in this file changes: `documentView` is `plan:imports/packages-panel-section`'s.
+2. `packages/studio/src/panels/imports-panel.ts`, `onRemoveRef`: pass `ctx.documentPath` as the third argument. Nothing else in this file changes: `documentView` already filters through `hasElement`.
 3. `packages/studio/src/editor/convert-to-component.ts`, `convertToComponent`:
    - Delete `refPath` and the `alreadyReferenced` / `push` block.
    - Inside the same `transact` callback, write `doc.$elements = enableElement((doc.$elements ?? []) as ElementsEntry[], { path: componentFile, tagName: name }, tab.documentPath ?? null) as (string | JxElement)[]`.
@@ -70,7 +70,7 @@ studio.md §9.1.3 → Implemented. Every local `$elements` comparison resolves b
    - Update the "Single atomic mutation" comment to say that the reference goes through the one `$elements` service (studio.md §9.1.3).
 4. Unchanged: `components.ts`, `dnd.ts`, `site-context.ts`, `canvas-live-render.ts`, and the runtime.
 
-**Integration contract.** `hasElement(elements, comp, fromPath)`, `enableElement` and `disableElement` keep their signatures. `removeElementRef` gains a required third parameter, `fromPath: string | null`. A local component matches every entry whose `$ref`, read from `fromPath`'s directory, names its registry `path`. A ref outside the project matches no component. No entry is ever respelled. `plan:desktop/component-scope-sections` (Active sections through `hasElement`) and `plan:imports/packages-panel-section` (picker options through `hasElement`) get these spellings without any change, and neither requires this plan. The landed manifest export (spec.md §16.8) changed one line of `convert-to-component.ts`'s import block (`../services/component-slots`), so this plan rebases onto it. No plan requires this one.
+**Integration contract.** `hasElement(elements, comp, fromPath)`, `enableElement` and `disableElement` keep their signatures. `removeElementRef` gains a required third parameter, `fromPath: string | null`. A local component matches every entry whose `$ref`, read from `fromPath`'s directory, names its registry `path`. A ref outside the project matches no component. No entry is ever respelled. `plan:desktop/component-scope-sections` (Active sections through `hasElement`) and the picker (options through `hasElement`) get these spellings without any change, and neither requires this plan. The landed manifest export (spec.md §16.8) changed one line of `convert-to-component.ts`'s import block (`../services/component-slots`), so this plan rebases onto it. No plan requires this one.
 
 ## Tests
 
@@ -88,7 +88,7 @@ Run `bun test --isolate --coverage` from `packages/studio`.
     - A new "takes every entry naming the same file from the document's directory": `./card.json`, `../pages/card.json` and `../components/card.json` from `pages/index.md`. Removing `../pages/card.json` leaves only `../components/card.json`.
     - A new "a ref outside the project is removed by its own spelling only", from `pages/index.md`: removing `/components/card.json` from `[{ $ref: "/components/card.json" }, { $ref: "../components/card.json" }]` keeps the second. Removing `../../x.json` keeps `../../y/../x.json`.
 - `tests/dnd-gaps.test.ts`: a new "a local component imported under another spelling is not imported again", beside "a local component already imported by the same ref is not duplicated". `pages/index.json` holds `[{ $ref: "./parts/../../components/card.json" }]`, and after dropping `<my-card>` the list is unchanged.
-- `tests/imports-panel.test.ts`, `describe("document-level imports")`: a new "the × removes every spelling of the file it names". The test sets its own `$elements`, `[{ $ref: "../components/hero.json" }, { $ref: "../pages/../components/hero.json" }, "@acme/kit/button.js"]`, so it is independent of the fixture rewrite in `plan:imports/packages-panel-section`. Clicking the first row's remove leaves `["@acme/kit/button.js"]`.
+- `tests/imports-panel.test.ts`, `describe("document-level imports")`: a new "the × removes every spelling of the file it names". The test sets its own `$elements`, `[{ $ref: "../components/hero.json" }, { $ref: "../pages/../components/hero.json" }, "@acme/kit/button.js"]`, so it is independent of the shared fixture. Clicking the first row's remove leaves `["@acme/kit/button.js"]`.
 - `tests/convert-to-component.test.ts`, `describe("conversion")`: a new "a differently spelled reference to the new component is not doubled", next to "converting a second time does not duplicate the $ref". The seed is `[{ $ref: "./../components/hero-block.json" }]`, and after conversion the list equals the seed.
 
 Coverage: the per-file thresholds in `packages/studio/bunfig.toml` (`lines = 0.958`, `functions = 0.941`) hold. `projectPathOf` replaces `normalizeRef`, so the function count is unchanged, and the cases above reach every branch. None of `elements.ts`, `imports-panel.ts` or `convert-to-component.ts` is the workspace's worst file, so there is no ratchet. No source file is added, so the manifest check needs nothing.
@@ -106,9 +106,9 @@ Coverage: the per-file thresholds in `packages/studio/bunfig.toml` (`lines = 0.9
 - **`docs/studio/projects/dependencies.md`** (its `code:` lists `imports-panel.ts`):
   - Line 30: "The × beside an entry removes the import." becomes "The × beside an entry removes the import, along with any other entry that names the same file."
   - Line 32: "Importing the same component twice never adds a second entry, and two components …" becomes "Importing the same component twice never adds a second entry, even when the first one writes the path differently, and two components …".
-  - `plan:imports/packages-panel-section` rewrites the first sentence of line 32, so whichever plan lands second rebases that line. Keep both edits free of em dashes.
+  - The first sentence of line 32 already carries imports.md §5.1's placement wording; keep both edits free of em dashes.
 - **`docs/studio/design/components.md`** (its `code:` lists `convert-to-component.ts`): no change. Its line 59 ("converting also records a reference to it in the page's `$elements` list") stays true.
-- No docs page's `spec:` cites `studio.md#9.1.3`. imports.md §5.1's "deduplicated by resolved `$ref`" becomes true without an edit, and `plan:imports/packages-panel-section` owns that section.
+- No docs page's `spec:` cites `studio.md#9.1.3`. imports.md §5.1's "deduplicated by resolved `$ref`" becomes true without an edit.
 - The spec does not graduate, because studio.md keeps other open items with their own plans. The landing pull request deletes this file.
 
 ## Acceptance
