@@ -117,7 +117,7 @@ Paths under `packages/studio/`. Comments cite `studio-ui-guidelines.md §4.4` qu
 16. `src/panels/signals-panel.ts`: the function Body's `live: "commit"` becomes `"debounce"`; remove `"commit"` from `FieldPlan.live` and its branch in `inputField`.
 17. Spec, fragment and docs as in Specs & docs. Delete this file and remove its id from `plan:studio-ui-guidelines/conventions-checklist`'s `requires`.
 
-`plan:studio-ui-guidelines/multiline-text-field` rewrites one clause of §4.5 ("For `jx-textfield` and `textarea` …"). Whichever lands second keeps the other's intent: this plan's §4.5 already names the kit field "single-line or `multiline`".
+§4.5's clause "For `jx-textfield` and `textarea` …" is rewritten to the kit field alone by an earlier change; this plan's §4.5 names the kit field "single-line or `multiline`".
 
 **Integration contract.** Once this lands:
 
