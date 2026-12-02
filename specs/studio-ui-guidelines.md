@@ -97,7 +97,7 @@ The scale is the kit's `--jx-text-xs`/`sm`/`md`/`lg`, at 11, 11, 12 and 14px, ea
 | **12px** | `--jx-text-md`                    | Base body text (`:root`), the kit controls' own text, accordion headers                                                                                     |
 | **11px** | `--jx-text-xs` and `--jx-text-sm` | Row labels (`[part="row-label"]`), form labels (`jx-field`) and badges (`xs`); breadcrumbs (the jump bar), a field's help line and the data explorer (`sm`) |
 
-The Studio Inspector draws form labels (`jx-field`) at 11px. The kit's own rule, `packages/ui/components/jx-field.json`, still sets them to 12px, which is a known difference between the kit and Studio: the kit rule is not changed here, and the kit does not draw 11px. Accordion headers draw the kit's 12px, because `jx-accordion-item` owns that size. A panel whose own text runs a step smaller sizes its section headers in its own style block (§5.2), as the Signals panel's category headers do at 11px.
+The Studio Inspector's style row labels (`[part="row-label"]`) draw 11px, from `--jx-text-xs`. The kit's `jx-field` rule, `packages/ui/components/jx-field.json`, still sets form labels to 12px, which is a known difference between the kit and Studio: the kit rule is not changed here, and the kit's `jx-field` labels do not draw 11px. Accordion headers draw the kit's 12px, because `jx-accordion-item` owns that size. A panel whose own text runs a step smaller sizes its section headers in its own style block (§5.2), as the Signals panel's category headers do at 11px.
 
 **Line height:** 1.5 on `:root`, the chrome's only body line height. A kit element draws its own `--jx-leading-*` step.
 
