@@ -566,7 +566,12 @@ describe("a segment's alternatives", () => {
     await openFirstMenu();
     expect(menuRows()).toEqual(["one", "two"]);
     const rows = [...document.querySelectorAll("#layer-popover jx-menu-item")];
+    expect(rows.map((row) => row.getAttribute("role"))).toEqual(["menuitemradio", "menuitemradio"]);
     expect(rows.map((row) => row.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    expect(rows.map((row) => row.querySelector("[part='check']")!.hasAttribute("hidden"))).toEqual([
+      false,
+      true,
+    ]);
   });
 
   test("choosing a sibling is `selection.set` with THAT sibling's path", async () => {

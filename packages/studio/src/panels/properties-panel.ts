@@ -73,7 +73,7 @@ import {
 } from "../commands/command-args";
 import type { LayoutHit } from "../canvas/iframe-protocol";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
-import { activeRegistry } from "../commands/active-registry";
+import { runActiveReported } from "../commands/run-reported";
 import { componentRegistry } from "../files/components";
 import { provenanceText, provenanceTitle } from "./provenance";
 import type { FieldProvenance } from "./provenance";
@@ -298,9 +298,8 @@ function boundSignalOf(value: JxDocumentValue | undefined): string | null {
  * Style tab's chip runs.
  */
 function revealSignal(name: string): void {
-  const registry = activeRegistry();
-  void registry?.run("view.setActivity", { tab: "data" });
-  void registry?.run("data.expandRow", { name });
+  void runActiveReported("view.setActivity", { tab: "data" }, "Content");
+  void runActiveReported("data.expandRow", { name }, "Content");
 }
 
 /**
@@ -910,7 +909,7 @@ const ACTIONS: ContentPanelActions = {
        "open the layout" means. It opens the layout BESIDE the page and leaves the keyboard in the
        page, so the next click on layout chrome moves the side pane's selection instead of teaching
        the author what a pane is. */
-    void activeRegistry()?.run("pane.derive", { preset: "layout" });
+    void runActiveReported("pane.derive", { preset: "layout" }, "Content");
   },
   pickSource: (key, anchor) => {
     openSourceMenu(key, anchor);
@@ -986,6 +985,7 @@ function openSourceMenu(key: string, anchor: HTMLElement): void {
     region: "value-source",
     rows: offered.map((rung) => ({
       checked: rung === mode ? ("true" as const) : ("false" as const),
+      radio: true,
       destructive: false,
       disabled: false,
       dividerAbove: false,
@@ -1294,8 +1294,8 @@ function layoutView(selection: LayoutHit): ContentPanelView {
     ...emptyContentView(),
     /* Drawn only where it can run. `canvas/iframe-host.ts` focuses the pane a layout click landed
        in — including a LENS, which draws layout chrome because it draws the same document — and
-       from a derived pane `pane.derive` can only throw into a floating `void registry.run(…)` that
-       swallows it. A chip that does nothing when you press it is worse than no chip. */
+       from a derived pane the chip could only file a refusal, and a control that can only refuse is
+       still worse than no control. */
     layoutCanOpen: deriveRefusal(workspace.activePaneId) === null,
     layoutClass: selection.className,
     layoutHasClass: Boolean(selection.className),

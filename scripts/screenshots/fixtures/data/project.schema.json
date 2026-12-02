@@ -9,7 +9,13 @@
         {
           "$ref": "#/$defs/project-core-v2/$defs/RelationshipRef"
         }
-      ]
+      ],
+      "properties": {
+        "$ref": {
+          "description": "A relationship pointer into one of this project's referenceable sections: content, data (specs/extensions.md §9).",
+          "pattern": "^#/(?:content|data)/[A-Za-z0-9._-]+$"
+        }
+      }
     },
     "project-core-v2": {
       "$defs": {
