@@ -88,7 +88,7 @@ export interface OverviewSurfaceHandle {
  * The scope the document reads: one field per binding, because `$switch` is the only conditional a
  * document has and `error.field === "name"` is not a value it can switch on.
  */
-interface OverviewScope {
+export interface OverviewScope {
   nameValue: string;
   nameError: string;
   nameInvalid: boolean;

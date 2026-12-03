@@ -10,10 +10,11 @@
  * The engine hands back a HOST ELEMENT rather than a template, so each form is placed in an
  * ATTACHED container of its own and the standing mount is what a repaint updates.
  */
-import { flush, installMockPlatform, pointer } from "./harness";
+import { flush, installMockPlatform, pause, pointer } from "./harness";
 import { printedOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { initLayers } from "../src/ui/layers";
+import { INPUT_DEBOUNCE } from "../src/ui/timing";
 import {
   mountSchemaForm,
   parseNumericField,
@@ -431,6 +432,15 @@ describe("form dispatch", () => {
     expect(m.patches).toEqual([{ tags: ["a", "b"] }]);
   });
 
+  test("the JSON text writes at once on change", async () => {
+    const m = await mountForm({ properties: { tags: { default: [], type: "array" } } }, {});
+    type(control(m, "tags", "json-text"), '["a"]');
+    commit(control(m, "tags", "json-text"), '["a","b"]');
+    expect(m.patches).toEqual([{ tags: ["a", "b"] }]);
+    await settle(560);
+    expect(m.patches).toEqual([{ tags: ["a", "b"] }]);
+  });
+
   test("a union with an object in it is edited as JSON, so false and a map both commit as what they are", async () => {
     const m = await mountForm(
       { properties: { alerts: { type: ["object", "boolean"] } } },
@@ -512,6 +522,12 @@ describe("binding a config field", () => {
       "From data…",
       "Mixed text",
     ]);
+    expect(rungs.map((r) => r.getAttribute("role"))).toEqual([
+      "menuitemradio",
+      "menuitemradio",
+      "menuitemradio",
+    ]);
+    expect(rungs.map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
   });
 
   test("choosing From data… binds to the first source the host named", async () => {
@@ -792,10 +808,40 @@ describe("array-of-objects fields", () => {
     expect(first.querySelector('[part="cell-checkbox"]')).not.toBeNull();
     expect(first.querySelector('[part="cell-number"]')).not.toBeNull();
 
-    type(first.querySelector('[part="cell-text"] [part="input"]')!, "renamed");
+    commit(first.querySelector('[part="cell-text"] [part="input"]')!, "renamed");
     expect(m.patches).toEqual([
       { columns: [{ align: "left", label: "renamed", visible: true, width: 2 }] },
     ]);
+  });
+
+  test("a cell keystroke writes once typing pauses, and its change writes at once", async () => {
+    const m = await mountForm(columnsSchema, {
+      columns: [{ align: "left", label: "a", visible: true, width: 2 }],
+    });
+    const cell = () => row(m, "columns").querySelector('[part="cell-text"] [part="input"]')!;
+    type(cell(), "ab");
+    expect(m.patches).toEqual([]);
+    await pause(INPUT_DEBOUNCE + 60);
+    expect(m.patches).toHaveLength(1);
+    // A change inside the pause writes once and the timer adds nothing.
+    type(cell(), "abc");
+    commit(cell(), "abc");
+    expect(m.patches).toHaveLength(2);
+    await pause(INPUT_DEBOUNCE + 60);
+    expect(m.patches).toHaveLength(2);
+  });
+
+  test("removing a row drops a cell keystroke still pending", async () => {
+    const m = await mountForm(
+      columnsSchema,
+      { columns: [{ label: "a" }, { label: "b" }] },
+      { withRerender: true },
+    );
+    type(row(m, "columns").querySelector('[part="cell-text"] [part="input"]')!, "zzz");
+    pointer(row(m, "columns").querySelector('[part="row-remove"] [part="control"]')!, "click");
+    expect(m.patches).toHaveLength(1);
+    await pause(INPUT_DEBOUNCE + 60);
+    expect(m.patches).toHaveLength(1);
   });
 
   /*
@@ -838,26 +884,26 @@ describe("array-of-objects fields", () => {
 
     test("saves what was typed as the object it spells", async () => {
       const m = await mountForm(rulesSchema, { hold: [rule] });
-      type(whenInput(m), '{ "hidden": true }');
+      commit(whenInput(m), '{ "hidden": true }');
       expect(m.patches).toEqual([{ hold: [{ label: "Draft", when: { hidden: true } }] }]);
     });
 
     test("keeps the last value while the text is half typed", async () => {
       const m = await mountForm(rulesSchema, { hold: [rule] });
-      type(whenInput(m), '{ "hidden": ');
+      commit(whenInput(m), '{ "hidden": ');
       expect(m.patches).toEqual([{ hold: [rule] }]);
     });
 
     test("clearing the cell clears the member", async () => {
       const m = await mountForm(rulesSchema, { hold: [rule] });
-      type(whenInput(m), "");
+      commit(whenInput(m), "");
       // Serialized, because a cleared member is what JSON omits, and that is what reaches the file.
       expect(JSON.stringify(m.patches)).toBe('[{"hold":[{"label":"Draft"}]}]');
     });
 
     test("a list cell parses too", async () => {
       const m = await mountForm(rulesSchema, { hold: [{ tags: ["draft"] }] });
-      type(whenInput(m), '["a", "b"]');
+      commit(whenInput(m), '["a", "b"]');
       expect(m.patches).toEqual([{ hold: [{ tags: ["a", "b"] }] }]);
     });
   });
@@ -937,13 +983,13 @@ describe("arrays of single values", () => {
       ...row(m, "tags").querySelectorAll<HTMLInputElement>('[part="cell-text"] [part="input"]'),
     ];
     expect(cells.map((cell) => cell.value)).toEqual(["Patios", "Walls"]);
-    type(cells[1]!, "Steps");
+    commit(cells[1]!, "Steps");
     expect(m.patches).toEqual([{ tags: ["Patios", "Steps"] }]);
   });
 
   test("clearing an item keeps its row; add appends one; remove takes one out", async () => {
     const m = await mountForm(tagsSchema, { tags: ["a", "b"] }, { withRerender: true });
-    type(row(m, "tags").querySelector('[part="cell-text"] [part="input"]')!, "");
+    commit(row(m, "tags").querySelector('[part="cell-text"] [part="input"]')!, "");
     expect(m.patches.at(-1)).toEqual({ tags: ["", "b"] });
     pointer(part(m, "tags", "row-add").querySelector('[part="control"]')!, "click");
     expect(m.patches.at(-1)).toEqual({ tags: ["a", "b", ""] });

@@ -4,10 +4,13 @@ description: "Co-edit Jx files live: presence chips, shared cursors on canvas an
 spec:
   - collab.md#1.2 # persistence: a flush answers once
   - collab.md#2.4 # awareness state
+  - collab.md#3 # the epoch rule and which copy crosses a reset
   - collab.md#3.1
 code:
   - packages/collab/src/provider.ts
   - packages/collab/src/schema.ts
+  - packages/collab/src/ws-room.ts
+  - packages/collab/src/ws-client.ts
   - packages/collab/src/style-order.ts
   - packages/studio/src/collab/collab-session.ts
   - packages/studio/src/collab/collab-state.ts
@@ -102,9 +105,10 @@ Collaboration degrades, never blocks:
 
 - A backend without the endpoint, a backend with collaboration switched off, and files no session covers (such as images) simply give you ordinary solo editing, with no errors and no pill.
 - A backend running a **different version of the co-editing wire format** gives you ordinary editing rather than a session, and the pill reads **Not connected** with the reason. Studio and the backend agree on a format before the connection opens, and when they can't, joining anyway would mean two copies of the document merging edits neither side reads the same way. Updating whichever side is older restores it.
+- **Editors on different versions of Studio** that store the shared document differently never join one session. Whoever arrives second sees **Not connected**, and the reason on hover says which editor to reload. If the older editor was the only one in the file, reloading it is enough: its old session is replaced by one the updated editor joins with **Collaborate: Share this document**.
 - If a session can't start (the server can't be reached, it turns the file away, or the first sync takes more than a few seconds), the tab proceeds on its own and the pill reads **Not connected** with the reason on hover. The reason is also posted once as a notification, and **Collaborate: Share this document** tries again. This is deliberately not the same as **Solo**: **Solo** means you left the session, **Not connected** means something went wrong, and the two never wear the same word.
-- If the connection drops, the pill reads **`Offline — changes sync on reconnect`**: keep editing, and your changes merge when the connection returns.
-- If the file is replaced underneath a session with no unsaved edits (a git pull or discard, an outside edit), the session resets and rejoins on the new content automatically. One with unsaved edits keeps them and asks when you save (see [Syncing is not saving](#syncing-is-not-saving)).
+- If the connection drops, the pill reads **`Offline — changes sync on reconnect`**: keep editing, and your changes merge when the connection returns to the same session.
+- If the session ends underneath you (a git pull or discard, an outside edit, everyone having left the file for about half a minute, or a server restart), your tab joins a fresh session on its own instead of merging into the old one, so nothing is doubled. A tab with nothing unsaved rejoins on the file's current content. A tab that was offline with unsaved edits keeps them and stays unsaved: the first person back brings their copy into the new session, and anyone who rejoins after them takes that copy, including over edits they made while offline. A session with unsaved edits that the file is replaced under keeps them and asks when you save (see [Syncing is not saving](#syncing-is-not-saving)).
 
 ## Next
 

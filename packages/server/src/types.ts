@@ -34,7 +34,8 @@ export interface ClassJsonMethod {
   getter?: { body: string };
   setter?: { parameters?: ClassJsonParam[]; body: string };
   parameters?: ClassJsonParam[];
-  returns?: JsonValue;
+  /** What the method returns, as a JSON Schema (spec.md §12.3); only `resolve()`'s is read. */
+  returnType?: JsonValue;
   /** Where a format-extension capability method may run (`compiler`, `server`, `client`). */
   timing?: string[];
 }

@@ -14,11 +14,11 @@
  * there, and re-mounted only where lit has taken it out (which is what a switch to another panel
  * does, because the document is appended into the `.panel-content` lit renders `nothing` into).
  *
- * **Filtering no longer repaints the Navigator, and that fixes a defect.** `panel-scheduler.ts`
- * withholds a repaint while a text input inside the panel has focus — which is exactly when
- * somebody is typing in the filter — so the palette used to sit stale, marked `data-jx-stale`,
- * until the field was blurred. A document is updated in place instead: the cards that no longer
- * match leave, the field is untouched, and no repaint is asked for at all.
+ * **Filtering no longer repaints the Navigator, and that fixes a defect.** The deleted
+ * `panel-scheduler.ts` withheld a repaint while a text input inside the panel had focus — which is
+ * exactly when somebody is typing in the filter — so the palette used to sit stale, marked
+ * `data-jx-stale`, until the field was blurred. A document is updated in place instead: the cards
+ * that no longer match leave, the field is untouched, and no repaint is asked for at all.
  *
  * @docs studio/design/elements
  */

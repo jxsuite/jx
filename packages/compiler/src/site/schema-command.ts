@@ -59,6 +59,10 @@ export async function composeEntryDocuments(projectRoot: string) {
       project: ext.schemas.project && fragmentRef(projectRoot, ext, ext.schemas.project),
     })),
     loadJson: restrictedSchemaLoader(root),
+    // The field union refuses a pointer into any other section (specs/extensions.md §9).
+    referenceableSections: registry
+      .referenceableSections()
+      .flatMap((entry) => (entry.project ? [entry.project.key] : [])),
   });
 
   return { documentSchema, projectSchema };

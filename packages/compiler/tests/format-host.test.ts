@@ -155,6 +155,31 @@ describe("createNodeFormatIO", () => {
     }
   });
 
+  test("loadJson refuses an extension class with a repeated key, naming the class", async () => {
+    const root = mkdtempSync(join(tmpdir(), "jx-format-host-json-"));
+    try {
+      const path = join(root, "Thing.class.json");
+      writeFileSync(path, '{"tagName":"x-a","tagName":"x-b"}');
+      // oxlint-disable-next-line typescript/await-thenable -- Bun types `.rejects.toThrow` as void, but it resolves a Promise at runtime; the await is required.
+      await expect(createNodeFormatIO(root).loadJson(path)).rejects.toThrow(
+        /Thing\.class\.json.*duplicate key "tagName"/,
+      );
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
+  test("loadJson reads names in their composed form", async () => {
+    const root = mkdtempSync(join(tmpdir(), "jx-format-host-nfc-"));
+    try {
+      const path = join(root, "Thing.class.json");
+      writeFileSync(path, String.raw`{"e\u0301":1}`);
+      expect(await createNodeFormatIO(root).loadJson(path)).toEqual({ "\u00E9": 1 });
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
   test("resolvePath returns an OS-absolute ref unchanged", () => {
     const root = mkdtempSync(join(tmpdir(), "jx-format-host-abs-"));
     try {

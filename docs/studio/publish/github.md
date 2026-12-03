@@ -1,9 +1,10 @@
 ---
 title: "GitHub"
-description: "Connect Jx Studio to GitHub: authorize with a one-time code, then publish your project as a new repository and push it in one flow."
+description: "Connect Jx Studio to GitHub: sign in once, then create a repository for your project and push it in one flow."
 code:
   - packages/studio/src/github/github-auth.ts
   - packages/studio/src/github/github-publish.ts
+  - packages/desktop/src/backend/github-signin.ts
 ---
 
 # GitHub
@@ -32,7 +33,7 @@ Studio remembers the authorization on this device, so you won't be asked again o
 :::doc-note
 The authorization belongs to the machine, not to a project. **Preferences › Accounts** lists it alongside every other credential Studio holds and is where you forget it. No page in Studio ever prints the token back to you.
 
-Where it's kept differs too, and the Accounts row says which: the desktop app stores it in a file in its own configuration folder that only your user account can read, while the browser keeps it in that browser's storage. Signing out from Accounts forgets it either way. Revoking Studio's access entirely is done on [GitHub's own applications page](https://github.com/settings/applications), because no app can revoke its own token for you.
+Where it's kept differs too, and the Accounts row says which: the desktop app stores it in a file in its own configuration folder that only your user account can read, while the browser keeps it in that browser's storage. In the desktop app the token never enters Studio's window: the app itself sends the request that creates your repository. Signing out from Accounts forgets it either way. Revoking Studio's access entirely is done on [GitHub's own applications page](https://github.com/settings/applications), because no app can revoke its own token for you.
 :::
 
 ## Put the project on GitHub

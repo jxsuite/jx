@@ -476,9 +476,10 @@ describe("buildSite — what a live component renders, and what a page gives it"
     expect(existsSync(resolve(TMP, "dist/app.js"))).toBe(false);
   });
 
-  it("bakes the page's handler-written state into the children it gives an instance", () => {
+  it("prerenders the page's handler-written state into the children it gives an instance and binds them", () => {
     expect(bodyOf(TMP, "counter/index.html")).toContain(
-      "<slot-static data-jx-static><div><span>count 3</span>plain 3</div></slot-static>",
+      '<slot-static data-jx-static><div><span data-bind :text-content="_t0">count 3</span>' +
+        "<!--jx-text:_t1-->plain 3<!--/jx-text--></div></slot-static>",
     );
   });
 });
