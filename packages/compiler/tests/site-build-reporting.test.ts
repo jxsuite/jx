@@ -813,3 +813,45 @@ describe("buildSite — a reactive style value the built page cannot carry", () 
     expect(dropWarnings(warnings)).toEqual([]);
   });
 });
+
+describe("buildSite — expression rules (spec.md §19.3 to §19.5)", () => {
+  const DIR = resolve(import.meta.dir, "__test-site-expression-rules__");
+  const push = { operator: "push", target: { $ref: "#/state/list" }, value: 1 };
+  const bad = { $expression: { operator: "!", target: push } };
+
+  function put(relPath: string, content: JsonObject): void {
+    const abs = resolve(DIR, relPath);
+    mkdirSync(resolve(abs, ".."), { recursive: true });
+    writeFileSync(abs, JSON.stringify(content), "utf8");
+  }
+
+  afterAll(() => rmSync(DIR, { force: true, recursive: true }));
+
+  it("a page breaking a rule fails its route with the pointer, and other routes still build", async () => {
+    scaffold(DIR, { name: "Rules" });
+    put("pages/broken.json", { state: { list: [], bad }, tagName: "main" });
+    const { errors } = await captured(() => buildSite(DIR));
+    expect(errors.some((e) => e.includes("/state/bad/$expression/target"))).toBe(true);
+    expect(existsSync(resolve(DIR, "dist/index.html"))).toBe(true);
+    expect(existsSync(resolve(DIR, "dist/broken/index.html"))).toBe(false);
+  });
+
+  it("a project.json formula breaking a rule fails every route that inherits it", async () => {
+    scaffold(DIR, {
+      name: "Rules",
+      state: { list: [], f: { $expression: push, parameters: ["n"] } },
+    });
+    const { errors } = await captured(() => buildSite(DIR));
+    expect(errors.some((e) => e.includes("/state/f/$expression"))).toBe(true);
+    expect(existsSync(resolve(DIR, "dist/index.html"))).toBe(false);
+  });
+
+  it("a component breaking one fails as a component compile", async () => {
+    scaffold(DIR, { name: "Rules" });
+    put("components/x-bad.json", { state: { list: [], bad }, tagName: "x-bad" });
+    const { errors } = await captured(() => buildSite(DIR));
+    expect(errors.some((e) => e.includes("Error compiling component") && e.includes("x-bad"))).toBe(
+      true,
+    );
+  });
+});

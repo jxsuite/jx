@@ -19,6 +19,8 @@
  */
 
 import { isBoolean, isNumber, isString } from "@jxsuite/schema/guards";
+import { parseRelationshipPointer } from "@jxsuite/schema/reference-view";
+import type { RefTarget } from "@jxsuite/schema/reference-view";
 import type { ColumnDataType } from "kysely";
 import type { JsonValue } from "@jxsuite/schema/types";
 import type { DynamicRow, SqlValue } from "./query.ts";
@@ -26,22 +28,11 @@ import type { TableDef } from "./types.ts";
 
 export type SqlDialectKind = "sqlite" | "postgres";
 
-/** Parsed relationship-ref target: `#/<sectionKey>/<entryName>`. */
-export interface RefTarget {
-  section: string;
-  name: string;
-}
+export type { RefTarget } from "@jxsuite/schema/reference-view";
 
 /** Parse a relationship ref pointer, or null when the string is not one. */
 export function parseRefPointer(pointer: JsonValue | undefined): RefTarget | null {
-  if (!isString(pointer)) {
-    return null;
-  }
-  const match = pointer.match(/^#\/([A-Za-z][\w-]*)\/([\w.-]+)$/);
-  if (!match) {
-    return null;
-  }
-  return { name: match[2]!, section: match[1]! };
+  return parseRelationshipPointer(pointer);
 }
 
 /** A table a to-one reference column can carry a foreign key to. */

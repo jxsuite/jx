@@ -10,7 +10,6 @@
   "connector": {
     "provider": "sqlite",
     "kind": "sqlite",
-    "serve": "@jxsuite/connector/worker",
     "module": "@jxsuite/connector/sqlite"
   },
 

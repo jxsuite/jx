@@ -254,7 +254,7 @@ function panel(view: "empty" | "editor"): StylePanelScope {
     styleAllOfTag: (tag) => {
       scope.appliesTo.tag = tag;
     },
-    toggleSection: (key, open) => {
+    setSection: (key, open) => {
       for (const section of scope.sections) {
         if (section.key === key) {
           section.open = open;

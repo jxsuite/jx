@@ -402,3 +402,57 @@ describe("serializeJson lays out like the formatter", () => {
     );
   });
 });
+
+describe("parseJsonDocument crosses the parse boundary", () => {
+  const decomposed = "e\u0301tat";
+  const composed = "\u00E9tat";
+
+  test("refuses a repeated key, naming the path it was given", () => {
+    expect(() => parseJsonDocument(`{"a":1,"a":2}`, "pages/x.json")).toThrow(
+      /pages\/x\.json.*duplicate key "a"/,
+    );
+  });
+
+  test("refuses an overflowing literal", () => {
+    expect(() => parseJsonDocument(`{"n":1e400}`)).toThrow("the given text");
+  });
+
+  test("hands back composed keys and values, and still parses a top-level array", () => {
+    const { document } = parseJsonDocument(`{"${decomposed}":"${decomposed}"}`);
+    expect(document).toEqual({ [composed]: composed });
+    const array: unknown = parseJsonDocument(`["${decomposed}"]`).document;
+    expect(array).toEqual([composed]);
+  });
+
+  test("a decomposed key keeps its layout facts", () => {
+    const text = `{\n  "${decomposed}": { "a": 1, "b": 2 },\n  "z": 1\n}\n`;
+    const { document, layout } = parseJsonDocument(text);
+    expect(serializeJson(document, layout)).toBe(text);
+  });
+
+  test("an unedited decomposed string and key are written back as spelt", () => {
+    const text = `{\n  "${decomposed}": "${decomposed}",\n  "n": 1\n}\n`;
+    const { document, layout } = parseJsonDocument(text);
+    document.n = 2;
+    expect(serializeJson(document, layout)).toBe(text.replace('"n": 1', '"n": 2'));
+  });
+
+  test("an edited one is written composed", () => {
+    const text = `{\n  "${decomposed}": "${decomposed}"\n}\n`;
+    const { document, layout } = parseJsonDocument(text);
+    document[composed] = "other";
+    expect(serializeJson(document, layout)).toBe(`{\n  "${decomposed}": "other"\n}\n`);
+    expect(serializeJson({ [composed]: "x" }, null)).toBe(`{\n  "${composed}": "x"\n}\n`);
+  });
+
+  test("an escaped combining mark comes back escaped", () => {
+    const text = `{ "s": "e\\u0301" }\n`;
+    const { document, layout } = parseJsonDocument(text);
+    expect(serializeJson(document, layout)).toBe(text);
+  });
+
+  test("a pure ASCII string records no spelling", () => {
+    expect(parseJsonDocument(`{"a":"b"}`).layout.spelled).toBeUndefined();
+    expect(parseJsonDocument(`{"a":"b"}`).layout.spelledKeys).toBeUndefined();
+  });
+});

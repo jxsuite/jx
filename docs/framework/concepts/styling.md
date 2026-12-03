@@ -97,7 +97,7 @@ One flattener resolves that tree for the compiler, the live preview and Studio's
 
 ### At-rules that hold declarations
 
-Most `@` keys wrap selectors: a [breakpoint](#named-media-breakpoints), `@supports`, `@starting-style`. Four hold plain declarations instead, and their block is emitted as written, with no selector inside and no scoping to the element that declares it: `@position-try`, `@property`, `@font-face` and `@counter-style`. The name such a rule declares is global to the document, so it is written where it is used, the way you would write it in a stylesheet:
+Most `@` keys wrap selectors: a [breakpoint](#named-media-breakpoints), `@supports`, `@starting-style`, or a container query such as `@container card (min-width: 30rem)`, which is emitted as written and applies once an ancestor declares `containerType` (and `containerName`, for a named one). Name the container you mean: Studio's canvas is itself a container, so an unnamed query with no container of yours above it matches against the canvas in Studio and against nothing on the built page. Four hold plain declarations instead, and their block is emitted as written, with no selector inside and no scoping to the element that declares it: `@position-try`, `@property`, `@font-face` and `@counter-style`. The name such a rule declares is global to the document, so it is written where it is used, the way you would write it in a stylesheet:
 
 ```json
 {

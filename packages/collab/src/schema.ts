@@ -42,7 +42,7 @@
 
 import * as Y from "yjs";
 import { cloneValue } from "@jxsuite/schema/doc-ops";
-import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import { isJsonObject, isNumber, isString } from "@jxsuite/schema/guards";
 import type { JxDocumentValue, JxMutableNode, JxPath } from "@jxsuite/schema/types";
 import { matchChildren } from "./diff-core.ts";
 import { canonicalStyle } from "./style-order.ts";
@@ -53,13 +53,16 @@ export const STRUCTURE_KEY = "structure";
 export const SOURCE_KEY = "source";
 
 /**
- * Bumped to 2 when prose moved to `Y.Text` and style/attributes/$props to nested `Y.Map`s.
+ * The shared-document version (collab.md §5): the one integer two editors must agree on to share a
+ * room. Bump it when a peer at the previous value would misread or lose what a peer at the new
+ * value writes, whether through the §3.1 layout or a breaking change to the document format an
+ * editor reads and writes. Not bumped for a change the previous value reads as it is.
  *
- * Written into `meta` at seed time and not currently validated on load. A room persisted under 1
- * still READS correctly ({@link yValueToJson} passes plain values through) and self-heals on the
- * first edit to a given key, since the bridge replaces a non-granular container. Two clients
- * running DIFFERENT versions in one room would disagree about merge granularity — see §5 of
- * specs/collab.md on version skew, which this does not attempt to solve.
+ * Every `open` declares it, the room host refuses an `open` at another value than its room's before
+ * `opened`, and Studio re-checks the room it joined ({@link roomSchemaSkew}) after the first sync.
+ * It is independent of the §2.1 subprotocol token: neither bump implies the other.
+ *
+ * Bumped to 2 when prose moved to `Y.Text` and style/attributes/$props to nested `Y.Map`s.
  *
  * Not bumped when a document's script texts moved to `Y.Text` ({@link TEXT_OBJECT_KEYS}): a client
  * from before reads the texts as the strings they are and writes `$script` as one value, which a
@@ -67,6 +70,43 @@ export const SOURCE_KEY = "source";
  * other; they merge per script rather than per character, which is what both did before.
  */
 export const COLLAB_SCHEMA_VERSION = 2;
+
+/**
+ * The version a peer that declares none is counted at: every client built between layout 2 and the
+ * declaration writes layout 2 and says nothing. It describes those clients and never changes.
+ */
+export const UNDECLARED_SCHEMA_VERSION = 2;
+
+/** A declared or recorded version, or {@link UNDECLARED_SCHEMA_VERSION} when it is not one. */
+export function declaredVersion(value: number | undefined): number {
+  return value !== undefined && Number.isSafeInteger(value) && value >= 0
+    ? value
+    : UNDECLARED_SCHEMA_VERSION;
+}
+
+/** The reason a room at `roomVersion` and an editor at `clientVersion` cannot share a document. */
+export function describeSchemaSkew(roomVersion: number, clientVersion: number): string {
+  return roomVersion < clientVersion
+    ? `This document's live session was started by an older version of Studio (shared-document version ${roomVersion}, this editor ${clientVersion}), and this editor can join once every older editor has reloaded or left.`
+    : `This document's live session was started by a newer version of Studio (shared-document version ${roomVersion}, this editor ${clientVersion}): reload this editor to join it.`;
+}
+
+/**
+ * The reason this editor cannot share `doc`'s room, or `null` when the room is unseeded or recorded
+ * at the same version (collab.md §5).
+ */
+export function roomSchemaSkew(
+  doc: Y.Doc,
+  clientVersion: number = COLLAB_SCHEMA_VERSION,
+): string | null {
+  const meta = metaMap(doc);
+  if (meta.get("structureSeeded") !== true) {
+    return null;
+  }
+  const stored = meta.get("schemaVersion");
+  const recorded = declaredVersion(isNumber(stored) ? stored : undefined);
+  return recorded === clientVersion ? null : describeSchemaSkew(recorded, clientVersion);
+}
 
 /**
  * What one slot of the structure tree holds: a node or granular-object `Y.Map`, a children

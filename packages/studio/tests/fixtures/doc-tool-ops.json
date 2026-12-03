@@ -116,20 +116,8 @@
       "path": ["children", 2]
     },
     "tool": "set_property",
-    "forward": [
-      {
-        "key": "title",
-        "op": "set-key",
-        "path": ["children", 2]
-      }
-    ],
-    "inverse": [
-      {
-        "key": "title",
-        "op": "set-key",
-        "path": ["children", 2]
-      }
-    ],
+    "forward": null,
+    "inverse": null,
     "ledger": [
       {
         "disk": false,
@@ -143,7 +131,7 @@
       "summary": "Set \"title\" at [\"children\",2]."
     },
     "selection": [],
-    "undone": true
+    "undone": null
   },
   "replace children, pruning the selection under them": {
     "args": {

@@ -11,18 +11,14 @@
 import { describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
-import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
+import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import type { JsonValue } from "@jxsuite/schema/types";
+import { expectStudioSchema } from "./_studio-schema";
 
 const { setProjectRoot, fetchPluginSchema, fetchProjectSchemas, jxResolve, listExtensions } =
   await import("./_session");
 
 const PROJECT = join(import.meta.dir, "_fixtures_content");
-
-/** Whether a plugin schema carries the `properties` map the config form is built from. */
-function hasFormProperties(value: unknown): value is { properties: JsonObject } {
-  return isNonNullObject(value) && "properties" in value && isJsonObject(value.properties);
-}
 
 /** Whether a schema member is a list of `{ $ref }` pointers (an `allOf` of root pointers). */
 function isRefList(value: unknown): value is { $ref: string }[] {
@@ -55,13 +51,13 @@ describe("ContentCollection desktop integration", () => {
     });
 
     expect(schema).not.toBeNull();
-    if (!hasFormProperties(schema)) {
-      throw new Error("fetchPluginSchema returned a schema with no properties");
-    }
+    expectStudioSchema(schema);
     // The form is built from these constructor parameters.
     expect(Object.keys(schema.properties)).toEqual(
       expect.arrayContaining(["contentType", "filter", "sort", "limit"]),
     );
+    // What the Repeat dialog reads to offer the collection as an items source.
+    expect(schema.returnType).toEqual({ type: "array" });
     setProjectRoot(null);
   });
 

@@ -43,13 +43,14 @@ Every segment is a control, and the sentence always reads in the same order: ele
 
 At the end of the line, a chip states the blast radius of the next keystroke:
 
-| Chip                            | What an edit changes                                                                                 |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| **this element**                | the one element you selected, and nothing else                                                       |
-| **all `<h1>` in this document** | every `h1` on this page, so you're editing an element default                                        |
-| **all `<h1>` in this project**  | every `h1` in the project, so you're editing a layout's defaults and the pages using it inherit them |
+| Chip                                      | What an edit changes                                                                                 |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| **this element**                          | the one element you selected, and nothing else                                                       |
+| **all `<h1>` in this document**           | every `h1` on this page, so you're editing an element default                                        |
+| **all `<h1>` in this project**            | every `h1` in the project, so you're editing a layout's defaults and the pages using it inherit them |
+| **all `<li>` in `<ul>` in this document** | every `li` inside a `ul` on this page, when you style a part of an element in the Stylebook          |
 
-The project case adds a warning band under the line: it names how many elements in how many files the edit reaches, and **Show affected** lists the files with a count each. While the count is still being worked out the band says so; where the project can't be searched it says the number is **unknown**, never a confident zero.
+The project case adds a warning band under the line: it names how many elements in how many files the edit reaches, and **Show affected** lists the files with a count each. While the count is still being worked out the band says so; where the project can't be searched it says the number is **unknown**, never a confident zero. For a part, the project band counts the files that use the element, so it can be a little higher than the files the part appears in, never lower.
 
 With one element selected in Design, **Applies to** under the line says the same thing as a choice: **This `<h1>`** is what an edit here changes. **All `<h1>`s** opens [Project Styles](/docs/studio/design/stylebook) on `h1`, where an edit changes every `h1` on the site.
 
@@ -71,7 +72,7 @@ Collapsed section headers carry the same states as a tally: a heading with dots 
 
 ## Sections and the filter
 
-Properties are grouped into accordion sections: **Layout**, **Size**, **Spacing**, **Positioning**, **Typography**, **Background**, **Border**, and **Effects**. A section that already has values in it opens by itself the first time you meet it, and a section you close stays closed while you work. The filter box narrows the list. Type part of a property's name or label, and every matching section stays open while you filter.
+Properties are grouped into accordion sections: **Layout**, **Size**, **Spacing**, **Positioning**, **Typography**, **Background**, **Border**, and **Effects**. A section that already has values in it opens by itself the first time you meet it, and a section you close stays closed while you work. The filter box narrows the list. Type part of a property's name, in either spelling (`flexWrap` or `flex-wrap`), or of its label, and every matching section stays open while you filter.
 
 Clicking the accent dot on a section header clears everything set in that section.
 
@@ -108,8 +109,8 @@ Select more than one element in the **[Outline](/docs/studio/design/layers)** an
 
 Two sections close the list:
 
+- **Relative Styling** lists the nested rules this element already carries: states you have styled, and rules for elements _inside_ it (the rows inside a table, the links inside a nav). Click a rule to drill into it and edit it with the full inspector; the element stays selected; **+ Add** opens a dialog where you type a selector to nest under the current rule (`th`, `:hover`, `.active`); click **Add** to start editing it. Nothing is written until you set a property, so a rule you abandon leaves nothing behind. The section appears once there is at least one nested rule to list. The first one comes from the Target Line's selector menu.
 - **Custom** takes any CSS property by name. Type the property, press :kbd[Enter], and fill in its value; each row shows the property's browser default as a placeholder. Renaming a property carries each selected element's own value across to the new name.
-- **Relative Styling** lists the nested rules this element already carries: states you have styled, and rules for elements _inside_ it (the rows inside a table, the links inside a nav). Click a rule to drill into it and edit it with the full inspector; **+ Add** opens a dialog where you type a selector to nest under the current rule (`th`, `:hover`, `.active`) and click **Add**. The section appears once there is at least one nested rule to list. The first one comes from the Target Line's selector menu.
 
 :::doc-note
 Everything here writes plain CSS into the element's `style` object in the open file, the same nested format documented in **[Styling](/docs/framework/concepts/styling)**.

@@ -494,12 +494,7 @@ export const projectConfigSchema = {
       description:
         "Global import map: $prototype names to .class.json file paths. " +
         "Makes external classes available by name in all pages.",
-      examples: [
-        {
-          Markdown: "@jxsuite/parser/Markdown.class.json",
-          MarkdownCollection: "@jxsuite/parser/MarkdownCollection.class.json",
-        },
-      ],
+      examples: [{ GeoLocation: "./lib/GeoLocation.class.json" }],
       type: "object",
     },
     name: {
