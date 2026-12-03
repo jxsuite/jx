@@ -22,8 +22,8 @@
  * call `studio-ui-guidelines.md` §9.4 leaves on this side of the seam.
  *
  * **Every control the flow has to reach again is announced, never queried.** `format.link`'s button
- * is the link panel's anchor and ⌥↑ needs the toolbar itself; both are recorded here as the runtime
- * creates them, so no pass re-finds a node it drew.
+ * is the link panel's anchor and Focus Block Actions needs the toolbar itself; both are recorded
+ * here as the runtime creates them, so no pass re-finds a node it drew.
  *
  * @docs studio/interface/canvas
  * @docs studio/editing/writing
@@ -143,7 +143,7 @@ export interface BlockBarActions {
   openRowsMenu: (anchor: HTMLElement) => void;
   /** Open the list of a `$switch`'s cases, under the case picker. */
   openCaseMenu: (anchor: HTMLElement) => void;
-  /** Escape: leave the bar for wherever the keyboard came from. */
+  /** Escape: hand the keyboard back to where it came from (studio.md §8.2.8). */
   leaveBar: () => void;
   /** Apply the URL now in the link field. */
   applyLink: (href: string) => void;

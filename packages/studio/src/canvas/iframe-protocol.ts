@@ -323,6 +323,11 @@ export type ParentToIframe =
    */
   | { kind: "openSlash" }
   /**
+   * Focus came back from the parent's block action bar: restore the caret parked at blur in the
+   * block at `path`, or place one (studio.md §8.2.8). A null `path` means nothing is selected.
+   */
+  | { kind: "resumeCaret"; path: (string | number)[] | null }
+  /**
    * The chord table, so the frame forwards exactly what the host's registry binds.
    *
    * The frame used to answer "does the parent want this keystroke?" from three hand-written lists —

@@ -270,6 +270,12 @@ describe("the frame's table is the app's keymap", () => {
     }
   });
 
+  test("alt+f10 is forwarded with a caret and without one", () => {
+    const f10 = () => key({ altKey: true, key: "F10" });
+    expect(shouldForwardKey(f10(), live, true)).toBe(true);
+    expect(shouldForwardKey(f10(), live, false)).toBe(true);
+  });
+
   test("Escape stays with the page mid-sentence, and selects the parent without a caret", () => {
     /* `pane.backToHome` holds bare Escape globally, for the views beside a strip-less home, none of
        which is a canvas frame. Projected into the table it would have the frame cancel Escape

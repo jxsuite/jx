@@ -67,7 +67,11 @@ import { mediaCommands } from "../media/media-commands";
 import { i18nCommands } from "../i18n/i18n-commands";
 import { newProjectCommands } from "../new-project/new-project-modal";
 import { canvasCommands } from "../editor/shortcuts";
-import { formatCommands, registerSelectionCommands } from "../panels/block-action-bar";
+import {
+  blockBarCommands,
+  formatCommands,
+  registerSelectionCommands,
+} from "../panels/block-action-bar";
 import { fileFormatCommands } from "../format/convert-file";
 import { registerTabCommands } from "../workspace/workspace";
 import { derivationCommands, noopDerivationDeps } from "../workspace/pane-derive";
@@ -181,6 +185,7 @@ export function appCommandSet(): AnyCommand[] {
     // That renders them, and projected here so the palette, the level check and the generated
     // Keyboard sheet all see the first `caret`-scoped chords the app has ever had.
     ...formatCommands(),
+    ...blockBarCommands(),
     // The file-format verb: `file.convertFormat`, declared for `context/file` so the Files tree
     // Renders it off the record rather than hand-building a row beside the declared ones.
     ...fileFormatCommands(),
