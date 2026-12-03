@@ -18,6 +18,7 @@
  */
 import { flush, installMockPlatform, resetStudioState, resetWorkspaceWithTab } from "./harness";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { undo } from "../src/tabs/transact";
 
 import type { AnyCommand } from "../src/commands/registry";
 import type { Tab } from "../src/tabs/tab";
@@ -430,6 +431,34 @@ describe("applyContentMutation", () => {
     );
     expect(tab.doc.content.frontmatter.title).toBe("New");
     expect(repaints).toBe(1);
+  });
+
+  test("the commit is one undo step", () => {
+    const tab = contentTab();
+    const before = tab.history.snapshots.length;
+    applyContentMutation(
+      tab,
+      () => {},
+      (doc) => {
+        doc.title = "New";
+      },
+    );
+    expect(tab.history.snapshots).toHaveLength(before + 1);
+    undo(tab);
+    expect(tab.doc.content.frontmatter.title).toBe("Old");
+  });
+
+  test("a commit that changes nothing records nothing and leaves the tab clean", () => {
+    const tab = contentTab();
+    tab.doc.dirty = false;
+    const before = tab.history.snapshots.length;
+    applyContentMutation(
+      tab,
+      () => {},
+      () => {},
+    );
+    expect(tab.history.snapshots).toHaveLength(before);
+    expect(tab.doc.dirty).toBe(false);
   });
 
   test("with NO tab it writes nothing and does not even repaint", () => {

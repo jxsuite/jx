@@ -19,6 +19,7 @@ import type {
   StudioHints,
 } from "@jxsuite/schema/format-registry";
 import { isJsonObject } from "@jxsuite/schema/guards";
+import { parseJson } from "@jxsuite/schema/parse";
 import type { JsonObject, JsonValue, ProjectConfig } from "@jxsuite/schema/types";
 import { projectFilePath } from "@jxsuite/schema/project-file/node";
 
@@ -122,7 +123,7 @@ export function resolveFromProject(projectRoot: string, specifier: string): stri
 export function createNodeFormatIO(projectRoot: string): FormatHostIO {
   return {
     importModule: (path) => importImplementation(path),
-    loadJson: async (path) => JSON.parse(readFileSync(path, "utf8")),
+    loadJson: async (path) => parseJson(readFileSync(path, "utf8"), path),
     resolvePath: (base, ref) => {
       if (ref.startsWith("./") || ref.startsWith("../")) {
         return resolve(dirname(base), ref);

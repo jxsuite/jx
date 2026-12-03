@@ -288,6 +288,34 @@ describe("the main module", () => {
   });
 });
 
+describe("a state entry's $type", () => {
+  const source = file(
+    "div {",
+    '  script #"""',
+    "    export interface Task { id: number }",
+    '    """#',
+    "  state {",
+    '    tasks $type="Task[]" default=#null',
+    '    plain $type="Task" a=1',
+    '    blank $type="  " default=1',
+    "  }",
+    "}",
+  );
+  const written = generate(source);
+
+  test("is the entry's type, written as the author wrote it and joined to its place", () => {
+    expect(membersOf(written.main.text).slice(1, 5)).toEqual([
+      "tasks: (Task[]",
+      ");",
+      "plain: { $type: string; a: number };",
+      "blank: number;",
+    ]);
+    const type = mapped(written.main, source).find((span) => span[1] === "Task[]");
+    expect(type).toEqual(["verbatim", "Task[]", "Task[]"]);
+    expectSound(written, source);
+  });
+});
+
 describe("what a document is given from outside", () => {
   const page = file("div {", "  state { count 0 }", "}");
 

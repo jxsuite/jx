@@ -67,7 +67,7 @@ export interface VariablesSurfaceHandle {
   ready: Promise<void>;
 }
 
-interface VariablesScope extends VariablesView, VariablesActions {
+export interface VariablesScope extends VariablesView, VariablesActions {
   headingId: string;
 }
 
