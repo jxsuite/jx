@@ -571,3 +571,37 @@ describe("resetSettings", () => {
     off();
   });
 });
+
+describe("a surface follows the settings", () => {
+  test("an effect that read one runs again when a value moves, and ignores a write that moves nothing", async () => {
+    const { effect } = await import("../src/reactivity");
+    clearPlatform();
+    resetSettings();
+    const seen: boolean[] = [];
+    const runner = effect(() => {
+      seen.push(hasSetting(SETTINGS.aiOpenAiKey));
+    });
+    setSetting(SETTINGS.aiOpenAiKey, "sk-a");
+    setSetting(SETTINGS.aiOpenAiKey, "sk-a");
+    adoptRemoteSettings({});
+    runner.effect.stop();
+    expect(seen).toEqual([false, true, false]);
+    resetSettings();
+  });
+
+  test("trackSettings subscribes without reading a value", async () => {
+    const { effect } = await import("../src/reactivity");
+    const { trackSettings } = await import("../src/services/settings/kernel");
+    clearPlatform();
+    resetSettings();
+    let runs = 0;
+    const runner = effect(() => {
+      trackSettings();
+      runs += 1;
+    });
+    setSetting(SETTINGS.aiOpenAiKey, "sk-b");
+    runner.effect.stop();
+    expect(runs).toBe(2);
+    resetSettings();
+  });
+});

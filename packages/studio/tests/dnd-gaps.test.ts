@@ -140,7 +140,7 @@ void mock.module("../src/preview-realm/ask", () => ({
   },
 }));
 
-const { initShellRefs, registerRenderer } = await import("../src/store");
+const { initShellRefs } = await import("../src/store");
 const { view } = await import("../src/view");
 const { componentRegistry } = await import("../src/files/components");
 const { previewRealm } = await import("../src/preview-realm/client");
@@ -153,9 +153,6 @@ const leftPanel = document.createElement("div");
 leftPanel.id = "left-panel";
 document.body.replaceChildren(leftPanel);
 initShellRefs();
-
-let renderedPanels: string[] = [];
-registerRenderer("leftPanel", () => renderedPanels.push("leftPanel"));
 
 const raf = () =>
   new Promise((resolve) => {
@@ -233,7 +230,6 @@ beforeEach(() => {
   draggables.length = 0;
   dropTargets.length = 0;
   monitors.length = 0;
-  renderedPanels = [];
   previewRenders = 0;
   componentRegistry.length = 0;
   view.dndCleanups = [];
@@ -382,15 +378,16 @@ describe("registerLayersDnD — registration", () => {
     expect(rows[2]!.style.display).toBe("");
     dragFor(rows[0]!).onDrop!();
     expect(rows[0]!.dataset.dragging).toBeUndefined();
-    expect(renderedPanels).toEqual(["leftPanel"]); // Expanded rows trigger a re-render
+    // The rows hidden for the drag come back with no repaint of the Navigator.
+    expect(rows[1]!.style.display).toBe("");
   });
 
-  test("onDragStart/onDrop on a collapsed row neither hides rows nor re-renders", async () => {
+  test("onDragStart/onDrop on a collapsed row hides no rows", async () => {
     const { rows } = await setupLayers();
     dragFor(rows[3]!).onDragStart!();
     expect(rows[1]!.style.display).toBe("");
     dragFor(rows[3]!).onDrop!();
-    expect(renderedPanels).toEqual([]);
+    expect(rows[1]!.style.display).toBe("");
   });
 
   test("canDrop blocks dropping a node into its own descendant", async () => {

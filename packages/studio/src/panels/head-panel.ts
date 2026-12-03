@@ -31,7 +31,8 @@ import { isNativeDocumentPath } from "@jxsuite/schema/jxn";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { withPageDescription } from "@jxsuite/site/head-merger";
 import { layoutLevels } from "@jxsuite/site/layout";
-import { projectState, renderOnly, updateSession } from "../store";
+import { projectState, updateSession } from "../store";
+import { shallowRef } from "../reactivity";
 import type { DirEntry, JsonValue } from "../types";
 import { activeTab } from "../workspace/workspace";
 import { runActiveReported } from "../commands/run-reported";
@@ -100,7 +101,7 @@ interface MetaField {
 // ─── Layout picker ──────────────────────────────────────────────────────────
 
 /** @type {{ name: string; path: string }[] | null} */
-let layoutEntries: { name: string; path: string }[] | null = null;
+const layoutEntries = shallowRef<{ name: string; path: string }[] | null>(null);
 
 /**
  * List `layouts/` now and keep the answer as the picker's cache.
@@ -110,10 +111,11 @@ let layoutEntries: { name: string; path: string }[] | null = null;
  * only, because a layout is resolved as JSON.
  */
 export async function listLayoutEntries(): Promise<{ name: string; path: string }[]> {
+  let entries: { name: string; path: string }[];
   try {
     const platform = getPlatform();
     const listing = await platform.listDirectory("layouts");
-    layoutEntries = listing
+    entries = listing
       .filter((f: DirEntry) => f.type === "file" && isNativeDocumentPath(f.name))
       .map((f: DirEntry) => ({
         name: f.name
@@ -123,14 +125,14 @@ export async function listLayoutEntries(): Promise<{ name: string; path: string 
         path: `./layouts/${f.name}`,
       }));
   } catch {
-    layoutEntries = [];
+    entries = [];
   }
-  return layoutEntries;
+  layoutEntries.value = entries;
+  return entries;
 }
 
 async function loadLayoutEntries() {
   await listLayoutEntries();
-  renderOnly("rightPanel", "seoModal");
 }
 
 /**
@@ -139,7 +141,7 @@ async function loadLayoutEntries() {
  * how a preview ends up attributing a deleted layout's description to the open page.
  */
 export function invalidateLayoutPickerCache() {
-  layoutEntries = null;
+  layoutEntries.value = null;
   invalidateLayoutHeadCache();
 }
 
@@ -154,10 +156,21 @@ export function invalidateLayoutPickerCache() {
  * @returns {{ name: string; path: string }[] | null}
  */
 export function layoutPickerEntries(): { name: string; path: string }[] | null {
-  if (layoutEntries === null) {
+  const entries = layoutEntries.value;
+  if (entries === null) {
     void loadLayoutEntries();
   }
-  return layoutEntries;
+  return entries;
+}
+
+/**
+ * Subscribe the running effect to the layout listing and to the effective layout's head landing.
+ * Reads nothing else and starts no read, so the Inspector and the Search appearance modal can track
+ * what the Page tab draws without asking for it.
+ */
+export function trackLayoutHead(): void {
+  void layoutEntries.value;
+  void _layoutHead.value;
 }
 
 // ─── Field definitions ───────────────────────────────────────────────────
@@ -854,14 +867,19 @@ export function buildSeoPreview(layers: HeadLayers, ctx: SeoPreviewContext): Seo
  * `probe.idle()`'s platform source already accounts for it — no new in-flight declaration.
  */
 
-let _layoutHeadPath: string | null = null;
-let _layoutLevels: HeadLayoutLevel[] = [];
+/**
+ * The layout chain read for one path. Reactive: the Page tab and the Search appearance modal read
+ * it.
+ */
+const _layoutHead = shallowRef<{ levels: HeadLayoutLevel[]; path: string | null }>({
+  levels: [],
+  path: null,
+});
 let _layoutHeadPending: string | null = null;
 
 /** Drop the cached layout head, so the next preview re-reads the file. */
 export function invalidateLayoutHeadCache(): void {
-  _layoutHeadPath = null;
-  _layoutLevels = [];
+  _layoutHead.value = { levels: [], path: null };
   _layoutHeadPending = null;
 }
 
@@ -902,12 +920,11 @@ async function loadLayoutHead(path: string): Promise<void> {
     return;
   }
   _layoutHeadPending = null;
-  _layoutHeadPath = path;
-  _layoutLevels = levels;
-  // Search appearance shows the merged head, and the layout layer arrives asynchronously. A modal
-  // Left off this list renders the page's own head with the layout layer missing — which reads as
-  // "you have no description" on a page that inherits one.
-  renderOnly("seoModal");
+  /* Search appearance shows the merged head, and the layout layer arrives asynchronously. The modal
+     and the Page tab read this value inside their own effects, so landing it repaints them; left
+     unread, the page's own head would render with the layout layer missing — which reads as "you
+     have no description" on a page that inherits one. */
+  _layoutHead.value = { levels, path };
 }
 
 /**
@@ -950,8 +967,9 @@ export function layoutHeadEntries(tab: Tab | null, docLayout?: string | false): 
     return { levels: [], name: null };
   }
   const name = layoutDisplayName(path);
-  if (path === _layoutHeadPath) {
-    return { levels: _layoutLevels, name };
+  const head = _layoutHead.value;
+  if (path === head.path) {
+    return { levels: head.levels, name };
   }
   void loadLayoutHead(path);
   return { levels: [], name };

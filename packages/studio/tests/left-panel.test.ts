@@ -368,6 +368,35 @@ describe("left panel — lifecycle and recovery", () => {
     expect(navigatorHost().querySelector("#panel-recovered")).not.toBeNull();
   });
 
+  test("the panel showing is repainted when state its record tracks moves, and no other is asked", async () => {
+    const { createRevision } = await import("../src/revision");
+    const watched = createRevision();
+    let tracked = 0;
+    let paints = 0;
+    registerPanel({
+      dock: "navigator",
+      icon: "bug",
+      id: "tracked",
+      level: "project",
+      rail: false,
+      render: () => {
+        paints += 1;
+        return html`<div id="panel-tracked"></div>`;
+      },
+      title: "Tracked",
+      track: () => {
+        tracked += 1;
+        watched.track();
+      },
+    });
+    shell.leftTab = "tracked";
+    await mountWith();
+    const before = paints;
+    watched.bump();
+    expect(tracked).toBeGreaterThan(1);
+    expect(paints).toBeGreaterThan(before);
+  });
+
   test("a persistent render error is swallowed without crashing", async () => {
     registerThrowingPanel((): TemplateResult => {
       throw new Error("always");

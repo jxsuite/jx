@@ -38,7 +38,7 @@ import { applyDropInstruction } from "../panels/dnd";
 import { rectOf } from "../utils/geometry";
 import { notify } from "../services/notify";
 import { effect, effectScope } from "../reactivity";
-import { pathsEqual, projectState, renderOnly } from "../store";
+import { pathsEqual, projectState } from "../store";
 import { inheritableFormulas } from "@jxsuite/runtime/expression";
 import { activeTab, focusPane, workspace } from "../workspace/workspace";
 import { panelHostingCanvas, stageContaining, tabOfContainer } from "./canvas-surface";
@@ -2673,7 +2673,6 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
       const rect = canvasRectToParent(msg.hit.rect);
       state.overlay.setSelection(rect, `LAYOUT · ${msg.hit.layoutFile}`);
       state.lastSelectionRect = rect;
-      renderOnly("rightPanel");
       return;
     }
     case "hover": {
@@ -2835,7 +2834,6 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
       const failed = hostTab(state);
       if (failed) {
         failed.session.canvas.refreshing = false;
-        renderOnly("leftPanel");
       }
       // …and the author is told. `msg.message` was read NOWHERE: the canvas would go blank or stale
       // And the one string that said why was deleted with the pending id. Keyed on the host, so a
@@ -2870,7 +2868,6 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
           scoped.session.canvas.refreshing = false;
         }
       }
-      renderOnly("leftPanel");
       return;
     }
     case "remoteSettled": {
@@ -2892,7 +2889,6 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
           reported.session.canvas.refreshing = false;
         }
       }
-      renderOnly("leftPanel");
       return;
     }
     case "contentHeight": {

@@ -42,13 +42,7 @@ import { workspace } from "../workspace/workspace";
 import { consumePendingAgentPrompt, hasPendingAgentPrompt } from "../services/agent-seed";
 import { REGION_ATTR } from "../ui/regions";
 import { inspectorTab } from "./right-panel";
-import {
-  bindAiPanelHost,
-  mountAiPanel,
-  renderAiPanel,
-  revealAssistant,
-  seedAssistantPrompt,
-} from "./ai-panel";
+import { bindAiPanelHost, mountAiPanel, revealAssistant, seedAssistantPrompt } from "./ai-panel";
 
 import type { EffectScope } from "@vue/reactivity";
 
@@ -140,16 +134,4 @@ export function unmount() {
   }
   _host = null;
   _container = null;
-}
-
-/**
- * Recompute the assistant's projection now (no-op before mount).
- *
- * Kept because `store.ts`'s `registerRenderer("chatPanel", …)` compat registry still names it. The
- * surface follows the projection, so this is one function call rather than a repaint.
- */
-export function render() {
-  if (_container) {
-    renderAiPanel();
-  }
 }

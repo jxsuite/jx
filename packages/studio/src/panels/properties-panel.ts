@@ -734,8 +734,7 @@ let sourceMenu: MenuHandle | null = null;
 
 /**
  * The repaint signal for state no reactive store carries — the component registry, the usage cache
- * and the route walk, each of which lands asynchronously and used to repaint through
- * `renderOnly("rightPanel")`.
+ * and the route walk, each of which lands asynchronously and repaints through this value.
  */
 const pulse = reactive({ tick: 0 });
 

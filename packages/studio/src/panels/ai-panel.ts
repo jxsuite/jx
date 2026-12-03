@@ -34,6 +34,7 @@ import { notify } from "../services/notify";
 import type { NotifyOptions } from "../services/notify";
 import { activeTab } from "../workspace/workspace";
 import { setOpenAiKey } from "../services/ai-settings";
+import { trackSettings } from "../services/settings/kernel";
 import { hasAiCredentials } from "../services/ai-models";
 import { activeImportRun, importRun } from "../services/import-run";
 import type { ImportBrief } from "../services/import-seed";
@@ -213,6 +214,9 @@ function watchAssistant() {
       // Drawn into this panel, so the same effect has to track it or a question would appear a turn
       // Late (and its ANSWER would never repaint the card at all).
       void assistant.interactions.pending;
+      /* The setup notice and the composer's Send follow the stored key: hydration lands after boot,
+         and another window can revoke it. */
+      trackSettings();
       /* The run record, for the same reason: an import reports a line at a time from a store that
          is not chat state, and its chip has to follow every one of them. Reading the ACTIVE run
          tracks the whole record, so any field moving re-projects. */

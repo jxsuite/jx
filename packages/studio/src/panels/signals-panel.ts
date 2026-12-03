@@ -69,7 +69,6 @@ import { NAVIGATOR_STATEMENTS_REGION } from "../ui/regions";
 import { livePreviewExpression } from "../services/live-preview";
 import { mountMediaPicker } from "../ui/media-picker";
 import { CODE_DEBOUNCE } from "../ui/timing";
-import { renderOnly } from "../store";
 import { mountSchemaForm } from "../ui/schema-form";
 import { resolveContextPointer } from "../services/context-resolver";
 import type { ResolveContextOptions } from "../services/context-resolver";
@@ -1529,10 +1528,8 @@ function expressionFields(S: SignalsPanelState, name: string, def: SignalDef): S
       {
         allowEventRef: false,
         // Live-context evaluation in the canvas iframe, snapshot fallback (M6). The panel lives
-        // In the Navigator — re-render it when a fresh live result lands.
-        preview: livePreviewExpression(activeTab.value, `def:${name}`, exprNode, null, () =>
-          renderOnly("leftPanel"),
-        ),
+        // In the Navigator, whose effect tracks the live results, so a fresh one repaints it.
+        preview: livePreviewExpression(activeTab.value, `def:${name}`, exprNode, null),
         onInsertDef: (defName, vendored) =>
           transactDoc(activeTab.value, (t) =>
             /* SAFETY: the one caller is `applyCatalogPick`, vending a packaged formula's entry

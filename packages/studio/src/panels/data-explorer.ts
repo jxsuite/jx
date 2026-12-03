@@ -15,6 +15,7 @@ import { activeTab } from "../workspace/workspace";
 import { booleanArg, stringArg, stringProperty } from "../commands/command-args";
 import { renderDataTreeSurface } from "../surfaces/panel-data";
 import { registerPanel } from "./panel-registry";
+import { trackLivePreviews } from "../services/live-preview-revision";
 import type { PanelBody } from "./panel-registry";
 import type { DataTreeRow } from "../surfaces/panel-data";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
@@ -433,6 +434,14 @@ export function registerDataPanel(): void {
     icon: "database",
     requiresDocument: "Open a page to give it data — values it can read, compute or fetch.",
     render: (): PanelBody => nothing,
+    // The canvas reports the data scope, each entry's status and a Refresh's end onto the tab, and a
+    // Live preview lands later still; none of them is read while the body paints.
+    track: (doc) => {
+      void doc?.canvas?.refreshing;
+      void doc?.canvas?.scope;
+      void doc?.canvas?.bindings;
+      trackLivePreviews();
+    },
     afterRender: (ctx, host) => {
       // `ctx.doc!` — `requiresDocument` means the registry renders the empty state instead of
       // Calling this, the same assertion `head-panel.ts` makes for the same reason.

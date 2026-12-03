@@ -1664,9 +1664,9 @@ function hideBar(): void {
  * Inspector's Logic tab reported it "blocking a part of the interface that the user needs to
  * utilize". Hiding it on a chrome pointerdown is half an answer — {@link dismissBlockActionBar}
  * alone would flash back on the very next repaint, because the bar is re-rendered from the
- * `toolbarRefresh` seam on every selection snapshot and from `renderOnly("overlays")` on zoom/pan.
- * The key is what makes the state end by itself: a render for a DIFFERENT selection is the click
- * that hid the bar having also chosen a new target (an Outline row, a Navigator entry), and the bar
+ * `toolbarRefresh` seam on every selection snapshot and from the overlays effect on zoom/pan. The
+ * key is what makes the state end by itself: a render for a DIFFERENT selection is the click that
+ * hid the bar having also chosen a new target (an Outline row, a Navigator entry), and the bar
  * belongs over the new one. {@link releaseBlockActionBar} is the other door, for the click that
  * chose the same target again.
  *

@@ -46,7 +46,7 @@
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
 import { cssPartCarriers } from "@jxsuite/schema/cem-manifest";
 import { resolveShadowMode } from "@jxsuite/runtime/css";
-import { projectState, renderOnly } from "../store";
+import { projectState } from "../store";
 import { activeTab } from "../workspace/workspace";
 import { primarySelection, unifyValues } from "../tabs/selection";
 import {
@@ -721,7 +721,6 @@ function bindingView(
       `event:${JSON.stringify(selection)}:${evKey}`,
       expression,
       selection,
-      () => renderOnly("rightPanel"),
     );
     const commitExpression: Parameters<typeof mountExpressionEditor>[2] = (newNode) =>
       transactDoc(activeTab.value, (t) =>

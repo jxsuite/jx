@@ -81,7 +81,8 @@ void mock.module("../src/services/ai-models", () => ({
   proxyListingFailure: () => null,
 }));
 
-const { mount, render, unmount } = await import("../src/panels/chat-panel");
+const { mount, unmount } = await import("../src/panels/chat-panel");
+const { renderAiPanel: render } = await import("../src/panels/ai-panel");
 
 // The pending-prompt seed and `assistant.focus` both defer via requestAnimationFrame.
 const origRaf = globalThis.requestAnimationFrame;

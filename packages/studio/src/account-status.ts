@@ -6,32 +6,38 @@
  */
 import { isFunction } from "@jxsuite/schema/guards";
 import { getPlatform, hasPlatform } from "./platform";
+import { shallowRef } from "./reactivity";
 import type { AccountEntry, AccountNotice, AccountStatus } from "./types";
 
-let cache: AccountStatus | null = null;
+/** Reactive, so the welcome screen's effect repaints when hydration lands. */
+const status = shallowRef<AccountStatus | null>(null);
 
 /** Refresh the cache from the platform; null when unsupported, failing, or unknown. */
 export async function hydrateAccountStatus(): Promise<void> {
   if (!hasPlatform() || !isFunction(getPlatform().getAccountStatus)) {
-    cache = null;
+    status.value = null;
     return;
   }
   try {
-    cache = (await getPlatform().getAccountStatus?.()) ?? null;
+    status.value = (await getPlatform().getAccountStatus?.()) ?? null;
   } catch {
     // Onboarding prompts are progressive enhancement; unknown status never nags.
-    cache = null;
+    status.value = null;
   }
 }
 
 /** Synchronous snapshot for render paths (never awaits); null = unknown. */
 export function getAccountStatus(): AccountStatus | null {
-  return cache;
+  return status.value;
 }
 
 /** True when the account verifiably has no repository access yet and we know where to fix it. */
 export function needsAppInstall(): boolean {
-  return cache !== null && cache.installations.length === 0 && Boolean(cache.appInstallUrl);
+  return (
+    status.value !== null &&
+    status.value.installations.length === 0 &&
+    Boolean(status.value.appInstallUrl)
+  );
 }
 
 /** Where the user can widen the App's repository access, for the repo picker's access footer. */
@@ -49,32 +55,32 @@ export interface RepoAccessLinks {
  * callers render no access affordance rather than a dead link.
  */
 export function getRepoAccessLinks(): RepoAccessLinks | null {
-  if (cache === null) {
+  if (status.value === null) {
     return null;
   }
-  const manage = cache.installations.flatMap((entry) =>
+  const manage = status.value.installations.flatMap((entry) =>
     entry.manageUrl
       ? [{ account: entry.account ?? `Installation ${entry.id}`, url: entry.manageUrl }]
       : [],
   );
-  if (manage.length === 0 && !cache.appInstallUrl) {
+  if (manage.length === 0 && !status.value.appInstallUrl) {
     return null;
   }
   const links: RepoAccessLinks = { manage };
-  if (cache.appInstallUrl) {
-    links.installUrl = cache.appInstallUrl;
+  if (status.value.appInstallUrl) {
+    links.installUrl = status.value.appInstallUrl;
   }
   return links;
 }
 
 /** The rows the platform adds to Preferences › Accounts (desktop.md §10.4); none when absent. */
 export function getAccountEntries(): AccountEntry[] {
-  return cache?.entries ?? [];
+  return status.value?.entries ?? [];
 }
 
 /** The platform's notices to draw on the Start pane: every one that is not a one-time toast. */
 export function getBannerNotices(): AccountNotice[] {
-  return (cache?.notices ?? []).filter((notice) => notice.display !== "toast");
+  return (status.value?.notices ?? []).filter((notice) => notice.display !== "toast");
 }
 
 /** Toast notices already shown, by id, so a repeated hydrate does not announce one twice. */
@@ -85,7 +91,7 @@ const shownToasts = new Set<string>();
  * keeps sending one after it was shown — before it hears it was seen — does not repeat itself.
  */
 export function takeToastNotices(): AccountNotice[] {
-  const fresh = (cache?.notices ?? []).filter(
+  const fresh = (status.value?.notices ?? []).filter(
     (notice) => notice.display === "toast" && !shownToasts.has(notice.id),
   );
   for (const notice of fresh) {
@@ -96,6 +102,6 @@ export function takeToastNotices(): AccountNotice[] {
 
 /** Reset seam for tests. */
 export function resetAccountStatus(): void {
-  cache = null;
+  status.value = null;
   shownToasts.clear();
 }
