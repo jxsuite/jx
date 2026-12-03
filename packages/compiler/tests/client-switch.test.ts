@@ -12,9 +12,9 @@
  * emitted neither branch, which is why this went unnoticed.
  */
 
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { compileClient } from "../src/targets/compile-client";
-import type { JxDocument, JxElement } from "@jxsuite/schema/types";
+import type { JsonObject, JxDocument, JxElement } from "@jxsuite/schema/types";
 
 const SWITCH_NODE: JxElement = {
   $switch: { $ref: "#/state/mode" },
@@ -66,21 +66,83 @@ describe("compileClient — $switch", () => {
     expect(js).toContain("[String(`${state.mode}`)]");
   });
 
-  test("skips an external $ref case it cannot fetch at compile time", () => {
+  test("an external case outside a site build is skipped and warned about", () => {
+    const warnings: string[] = [];
+    const warn = spyOn(console, "warn").mockImplementation((message: string) => {
+      warnings.push(message);
+    });
+    try {
+      const js = moduleOf(
+        compile({
+          ...DOC,
+          children: [
+            {
+              ...SWITCH_NODE,
+              cases: {
+                a: { tagName: "p", textContent: "AAA-BRANCH" },
+                b: { $ref: "./other.json" },
+              },
+            },
+          ],
+        }),
+      );
+
+      expect(js).toContain("AAA-BRANCH");
+      expect(js).not.toContain("other.json");
+      expect(warnings).toEqual([
+        'Jx $switch: case "b" (./other.json) is an external document, which only a site build compiles; it renders an empty container.',
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  test("a lowered case loads its module through _jxSwitch", () => {
     const js = moduleOf(
-      compile({
-        ...DOC,
-        children: [
-          {
-            ...SWITCH_NODE,
-            cases: { a: { tagName: "p", textContent: "AAA-BRANCH" }, b: { $ref: "./other.json" } },
-          },
-        ],
-      }),
+      compileClient(
+        {
+          ...DOC,
+          children: [
+            {
+              ...SWITCH_NODE,
+              cases: { a: { tagName: "jx-case-a-1" }, b: { tagName: "jx-case-b-2" } },
+            },
+            { ...SWITCH_NODE, cases: { a: { tagName: "jx-case-a-1" } } },
+          ],
+        },
+        {
+          caseModules: new Map([
+            ["jx-case-a-1", "./components/jx-case-a-1.js"],
+            ["jx-case-b-2", "./components/jx-case-b-2.js"],
+          ]),
+          modulePath: "app.js",
+        },
+      ),
     );
 
-    expect(js).toContain("AAA-BRANCH");
-    expect(js).not.toContain("other.json");
+    expect(js).toContain('"a": html`<jx-case-a-1></jx-case-a-1>`');
+    expect(js).toContain(
+      '{"a": "./components/jx-case-a-1.js", "b": "./components/jx-case-b-2.js"}',
+    );
+    expect(js).toContain("String(state.mode)) ?? html``");
+    // The helper is written once, however many switches call it, and no case is imported statically.
+    expect(js.match(/function _jxSwitch/gu)).toHaveLength(1);
+    expect(js).not.toMatch(/^import .*jx-case/mu);
+  });
+
+  test("a null case slot renders nothing", () => {
+    const nulled: JsonObject = {
+      $switch: { $ref: "#/state/mode" },
+      cases: { a: null, b: { tagName: "p", textContent: "BBB" } },
+    };
+    // SAFETY: the schema types a case as an element or a reference; the compiler skips a null slot.
+    const js = moduleOf(compile({ ...DOC, children: [nulled as JxElement] }));
+    expect(js).toContain("BBB");
+    expect(js).not.toContain('"a":');
+  });
+
+  test("a module with no lowered case carries no loader", () => {
+    expect(moduleOf(compile())).not.toContain("_jxSwitch");
   });
 
   test("imports lit-html, which the binding needs", () => {

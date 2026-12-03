@@ -28,14 +28,14 @@
  */
 
 import { isNativeDocumentPath } from "@jxsuite/schema/jxn";
-import { isString } from "@jxsuite/schema/guards";
+import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { withPageDescription } from "@jxsuite/site/head-merger";
 import { layoutLevels } from "@jxsuite/site/layout";
 import { projectState, updateSession } from "../store";
 import { shallowRef } from "../reactivity";
 import type { DirEntry, JsonValue } from "../types";
 import { activeTab } from "../workspace/workspace";
-import { activeRegistry } from "../commands/active-registry";
+import { runActiveReported } from "../commands/run-reported";
 import { clearProblems, notify } from "../services/notify";
 import type { NotifyOptions } from "../services/notify";
 import { mutateUpdateFrontmatter, transact, transactDoc } from "../tabs/transact";
@@ -43,8 +43,15 @@ import { collectFmFields, projectFmField } from "./frontmatter-fields";
 import { isGoogleFontEntry, isGoogleFontPreconnect } from "../utils/google-fonts";
 import { getEffectiveLayoutPath, invalidateLayoutCache, resolveLayoutDoc } from "../site-context";
 import { getPlatform } from "../platform";
+import {
+  inheritedStructuredData,
+  readStructuredData,
+  structuredDataWarnings,
+  structuredLabel,
+} from "./structured-data";
+import type { StructuredBlockRead } from "./structured-data";
 import { pageRoute } from "./tab-strip";
-import { LIVE_PREVIEW } from "../ui/timing";
+import { INPUT_DEBOUNCE } from "../ui/timing";
 import { previewAssetSrc } from "../canvas/asset-refs";
 import { IMAGE_EXTENSIONS, extensionOf } from "../files/media-upload";
 import { renderPagePanelSurface, unmountPagePanelSurface } from "../surfaces/panel-page";
@@ -387,6 +394,9 @@ export function entryLabel(entry: HeadSlot) {
   if (a.src) {
     return `<script src="${String(a.src)}">`;
   }
+  if (entry.tagName === "script" && a.type) {
+    return `<script type="${String(a.type)}">`;
+  }
   if (a.charset) {
     return `<meta charset="${String(a.charset)}">`;
   }
@@ -401,6 +411,15 @@ export function entryLabel(entry: HeadSlot) {
  */
 export function entryValue(entry: HeadSlot) {
   const a = entry?.attributes ?? {};
+  if (
+    isJsonObject(entry?.textContent) &&
+    a.content === undefined &&
+    a.href === undefined &&
+    a.src === undefined
+  ) {
+    // An object `textContent` is a structured-data block; name its type rather than stringify it.
+    return structuredLabel(entry);
+  }
   return String(a.content ?? a.href ?? a.src ?? entry?.textContent ?? "");
 }
 
@@ -632,7 +651,7 @@ export function visibleLength(value: string): number {
   return count;
 }
 
-/** The Problems `source` the SEO warnings carry, so a re-run replaces rather than stacks. */
+/** The Problems `source` the SEO warnings carry; their `seo.` keys make a re-run replace them. */
 export const SEO_PROBLEM_SOURCE = "Search appearance";
 
 /**
@@ -643,15 +662,18 @@ export const SEO_PROBLEM_SOURCE = "Search appearance";
  * that outlive the frame you were not watching — which is the same argument the accessibility
  * report makes, and the redirects checks before it.
  *
- * Cleared first, so a fixed page stops being listed; keyed by warning id, so the two surfaces name
- * the same thing.
+ * Cleared first by its own `seo.` keys, not by source, so a refusal filed from the modal under the
+ * same name survives a re-check. A fixed page stops being listed; keyed by warning id, so the two
+ * surfaces name the same thing.
  *
  * @param {SeoPreview} preview
  * @param {string} [path] The document's path, so a row can open the file it is about.
  * @returns {number} How many Problems were filed.
  */
 export function reportSeoProblems(preview: SeoPreview, path?: string): number {
-  clearProblems((record) => record.source === SEO_PROBLEM_SOURCE);
+  clearProblems(
+    (record) => record.source === SEO_PROBLEM_SOURCE && record.key?.startsWith("seo.") === true,
+  );
   for (const warning of preview.warnings) {
     const opts: NotifyOptions = {
       action: "document.openSeo",
@@ -673,6 +695,11 @@ export interface SeoPreview {
   /** In render order: `title`, `description`, then the four OpenGraph keys. */
   fields: SeoField[];
   warnings: SeoWarningView[];
+  /** The page's own JSON-LD block as the form reads it, and the blocks it inherits. */
+  structuredData: {
+    page: StructuredBlockRead;
+    inherited: { label: string; donor: string }[];
+  };
 }
 
 /** Look one field up by key — the previews read four of the six by name. */
@@ -706,7 +733,7 @@ function hasTitleEntry(layers: HeadLayers): boolean {
  * @returns {SeoWarningView[]}
  */
 export function seoWarnings(
-  preview: Omit<SeoPreview, "warnings">,
+  preview: Pick<SeoPreview, "fields" | "url">,
   layers: HeadLayers,
 ): SeoWarningView[] {
   const warnings: SeoWarningView[] = [];
@@ -778,6 +805,7 @@ export function seoWarnings(
         "document's own title property.",
     });
   }
+  warnings.push(...structuredDataWarnings(layers.page));
   return warnings;
 }
 
@@ -821,7 +849,14 @@ export function buildSeoPreview(layers: HeadLayers, ctx: SeoPreviewContext): Seo
   ];
   const url = resolveSeoUrl(ctx.route, ctx.siteUrl);
   const withoutWarnings = { fields, url };
-  return { ...withoutWarnings, warnings: seoWarnings(withoutWarnings, layers) };
+  return {
+    ...withoutWarnings,
+    structuredData: {
+      inherited: inheritedStructuredData(layers),
+      page: readStructuredData(layers.page),
+    },
+    warnings: seoWarnings(withoutWarnings, layers),
+  };
 }
 
 // ─── The layout's `$head` ────────────────────────────────────────────────
@@ -1184,7 +1219,7 @@ function urlRow(tab: Tab | null): PageRow | null {
  */
 const _entries = new Map<string, JxHeadEntry>();
 
-/** Text edits waiting out {@link LIVE_PREVIEW}, one per row key. */
+/** Text edits waiting out {@link INPUT_DEBOUNCE}, one per row key. */
 const _pending = new Map<string, { commit: () => void; timer: ReturnType<typeof setTimeout> }>();
 
 /** The elements the add form offers, in the order a reader meets them. */
@@ -1859,7 +1894,7 @@ const ACTIONS: PagePanelActions = {
       _pending.delete(key);
       _commits.get(key)?.commit(value);
     };
-    _pending.set(key, { commit, timer: setTimeout(commit, LIVE_PREVIEW) });
+    _pending.set(key, { commit, timer: setTimeout(commit, INPUT_DEBOUNCE) });
   },
   editTag: (value) => {
     _addTag = value;
@@ -1872,7 +1907,7 @@ const ACTIONS: PagePanelActions = {
   openSeo: () => {
     /* The COMMAND, not a local open(): no surface owns the capability, so the palette has it by
        name. */
-    void activeRegistry()?.run("document.openSeo");
+    void runActiveReported("document.openSeo", undefined, "Page");
   },
   removeEntry,
   runRowAction: (key) => {
@@ -1910,7 +1945,7 @@ export function renderPagePanel(host: HTMLElement, ctx: PagePanelContext): void 
   if (ctx.document !== _ctx?.document) {
     /* A debounced edit belongs to the DOCUMENT it was typed into, and the host does not change when
        the reader switches tabs — so cancelling only on a new host let a queued commit outlive its
-       subject and land, `LIVE_PREVIEW` later, on whatever document was open by then. It surfaced as
+       subject and land, `INPUT_DEBOUNCE` later, on whatever document was open by then. It surfaced as
        a test that received another test's half-typed `content`, which is the same event with the
        tabs replaced by test cases. */
     dropPending();

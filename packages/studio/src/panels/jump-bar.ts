@@ -476,8 +476,9 @@ function openChoices(segment: JumpSegment, anchor: HTMLElement | null): void {
   dismissJumpMenu();
   const rows: MenuRowProjection[] = segment.choices.map((choice, i) => ({
     // The choice you are already on is MARKED rather than removed: a menu that omits your place
-    // Loses it. `checked` is the element's own spelling of that, so the row announces itself.
+    // Loses it. A radio row is the element's own spelling of that, so the row announces itself.
     checked: choice.current === true ? "true" : "false",
+    radio: true,
     destructive: false,
     disabled: false,
     dividerAbove: false,

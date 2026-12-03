@@ -31,6 +31,8 @@ import {
   resetWorkspaceWithTab,
 } from "./harness";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { REFUSAL, publishRefusing } from "./refusing-registry";
+import { problems, resetNotifications } from "../src/services/notify";
 import { setProjectState } from "../src/store";
 import { closeAllTabs } from "../src/workspace/workspace";
 import { createCommandRegistry } from "../src/commands/registry";
@@ -121,7 +123,7 @@ const { invalidateLayoutCache } = await import("../src/site-context");
  * variant beside it: that shape has to stub `clearTimeout` to a no-op, so a test written with it
  * cannot tell a cancelled debounce from one that ran — which is exactly the distinction the
  * pending-edit guard exists for — and the timer it failed to cancel stays on the REAL queue, to
- * fire `LIVE_PREVIEW` later into whichever document the panel holds by then. This one records,
+ * fire `INPUT_DEBOUNCE` later into whichever document the panel holds by then. This one records,
  * cancels for real, and lets the test fire whatever survived.
  */
 function withCapturedTimers<T>(fn: (runPending: () => void) => T): T {
@@ -351,7 +353,7 @@ describe("page section", () => {
   test("typing into a field commits once, after the live-preview pause", async () => {
     /* Captured rather than immediate timers, because `withImmediateTimers` stubs `clearTimeout` to
        a no-op: the first keystroke's timer then survived the second, on the REAL queue, and fired
-       `LIVE_PREVIEW` later into whatever document the panel held by then — which is a stray
+       `INPUT_DEBOUNCE` later into whatever document the panel held by then — which is a stray
        `description: half` in a test several hundred milliseconds down the file, appearing only when
        the suite ran slowly enough. Cancelling for real is also the stronger assertion: a survivor
        here would overwrite "whole" with "half" rather than escaping into another test. */
@@ -370,7 +372,7 @@ describe("page section", () => {
   test("a half-typed edit is dropped when the panel changes document, not landed on the next one", async () => {
     /* The debounce belongs to the DOCUMENT it was typed into. The panel keeps its host across a tab
        switch, so cancelling only on a new host let a queued commit outlive its subject and write,
-       `LIVE_PREVIEW` later, into whatever was open by then. */
+       `INPUT_DEBOUNCE` later, into whatever was open by then. */
     const first = await draw({ tagName: "div" });
     const next: JxMutableNode = { tagName: "section" };
 
@@ -556,6 +558,24 @@ describe("the door to Search appearance", () => {
   });
 });
 
+describe("a refused door", () => {
+  test("a refused door is filed under Page", async () => {
+    resetNotifications();
+    publishRefusing("document.openSeo");
+    try {
+      const drawn = await draw({ tagName: "div" });
+      const button = section(drawn.host, "search")!.querySelector<HTMLElement>(
+        '[part="seo-button"]',
+      )!;
+      expect(() => pointer(button, "click")).not.toThrow();
+      expect(problems.map((r) => [r.source, r.message])).toEqual([["Page", REFUSAL]]);
+    } finally {
+      setActiveRegistry(null);
+      resetNotifications();
+    }
+  });
+});
+
 // ─── Custom entries ───────────────────────────────────────────────────────────
 
 describe("custom $head entries", () => {
@@ -605,6 +625,18 @@ describe("custom $head entries", () => {
       { name: '<meta name="generator">', value: "Jx" },
       { name: '<meta property="og:custom">', value: "x" },
       { name: "<style>", value: ".a{color:red}" },
+    ]);
+  });
+
+  test("a JSON-LD block is listed by its type", async () => {
+    const block: JxHeadEntry = {
+      attributes: { type: "application/ld+json" },
+      tagName: "script",
+      textContent: { "@type": "BlogPosting" },
+    };
+    const drawn = await draw({ $head: [block], tagName: "div" });
+    expect(tags(drawn.host)).toEqual([
+      { name: '<script type="application/ld+json">', value: "BlogPosting" },
     ]);
   });
 
@@ -1554,6 +1586,52 @@ describe("buildSeoPreview — the six fields, in render order, with their budget
   });
 });
 
+describe("structured data in the preview", () => {
+  const block = (textContent: JsonObject | string): JxHeadEntry => ({
+    attributes: { type: "application/ld+json" },
+    tagName: "script",
+    textContent,
+  });
+
+  test("the preview carries the page's structured data and the inherited blocks", () => {
+    const preview = buildSeoPreview(
+      layers({
+        layouts: [{ entries: [block({ "@type": "WebSite" })], name: "Base" }],
+        page: [block({ "@type": "Article", headline: "H" })],
+        site: [block({ "@type": "Organization" })],
+      }),
+      { pageTitle: "T", route: "/" },
+    );
+    expect(preview.structuredData.page.type).toBe("Article");
+    expect(preview.structuredData.page.values.headline).toBe("H");
+    expect(preview.structuredData.inherited).toEqual([
+      { donor: "Site head", label: "Organization" },
+      { donor: "Base", label: "WebSite" },
+    ]);
+  });
+
+  test("structured-data warnings follow the head warnings", () => {
+    const preview = buildSeoPreview(
+      layers({
+        page: [
+          { tagName: "title", textContent: "ignored" },
+          block("{"),
+          block({ "@type": "Event" }),
+        ],
+      }),
+      { pageTitle: "T", route: "/" },
+    );
+    const ids = preview.warnings.map((w) => w.id);
+    expect(ids.indexOf("head-title-ignored")).toBeLessThan(ids.indexOf("structured-data-invalid"));
+    expect(ids.slice(-4)).toEqual([
+      "structured-data-invalid",
+      "structured-data-name-missing",
+      "structured-data-startDate-missing",
+      "structured-data-location-missing",
+    ]);
+  });
+});
+
 describe("seoWarnings — named consequences, never a total", () => {
   const full = () =>
     layers({
@@ -1649,7 +1727,7 @@ describe("seoWarnings — named consequences, never a total", () => {
       "Description is 161 characters; summaries are cut near 160.",
     );
     // Nothing sums them. The report IS the list.
-    expect(Object.keys(preview)).toEqual(["fields", "url", "warnings"]);
+    expect(Object.keys(preview)).toEqual(["fields", "url", "structuredData", "warnings"]);
   });
 
   test("an og:description over budget says `summaries`, matching its shape not its label", () => {

@@ -73,6 +73,12 @@
           "bubbles": true
         }
       ],
+      "emits": [
+        {
+          "name": "jx-ready",
+          "description": "The strip has rendered and taken its slotted tabs, so its caret can be placed."
+        }
+      ],
       "description": "Announces that the strip has rendered and taken its slotted tabs, which is how onReady reaches the element itself."
     }
   },

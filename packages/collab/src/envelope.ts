@@ -9,11 +9,13 @@
  *     2 DOC_CLOSE    := varString path                (client → server unsubscribe)
  *     3 CONTROL      := varString json                (see ControlMessage)
  *
- * `docEpoch` is the server-owned lifetime counter of a document's Y history. Out-of-band content
- * replacement (git discard/pull/rename, non-collab writes) bumps it; frames carrying a stale epoch
- * are dropped and answered with a `doc-reset` control message, upon which the client destroys its
- * Y.Doc and re-opens. The invariant "Y history is never deleted or replaced without an epoch bump"
- * is what prevents divergent-history duplicate-content merges.
+ * `docEpoch` names one incarnation of a document's Y history. It is compared only for equality, is
+ * reissued for no path while a host runs, and starts at a random point per host instance. A host
+ * issues a new one whenever it discards a history (out-of-band replacement, or tearing down an
+ * empty room); frames carrying a stale epoch are dropped and answered with a `doc-reset` control
+ * message, upon which the client destroys its Y.Doc and re-opens. A client re-opened at an epoch
+ * other than the one it last held resets the same way. The invariant "Y history is never deleted or
+ * replaced without an epoch bump" is what prevents divergent-history duplicate-content merges.
  *
  * The layout above is what the `jx.collab.v1` WebSocket subprotocol names. A change that would make
  * a peer mis-parse a frame is a new token, not a silent edit here — see `negotiate.ts` for the bump
@@ -44,8 +46,12 @@ export type ControlMessage =
       color: string;
       permission: CollabPermission;
     }
-  /** Client → server: subscribe to a document (the client's Y.Doc must start EMPTY). */
-  | { type: "open"; path: string }
+  /**
+   * Client → server: subscribe to a document (the client's Y.Doc must start EMPTY). `schemaVersion`
+   * is the shared-document version the client writes (collab.md §5); an `open` that omits it counts
+   * as the version before the declaration shipped.
+   */
+  | { type: "open"; path: string; schemaVersion?: number }
   /** Server → client: the room is ready at this epoch; sync follows. */
   | { type: "opened"; path: string; epoch: number }
   /** Server → client: the doc's history was replaced; destroy the local Y.Doc and re-open. */
@@ -88,7 +94,7 @@ export type ControlMessage =
   | { type: "doc-conflict"; path: string; diskHash: string | null; docId: string | null }
   /**
    * Server → client: a request was refused (codes: read-only, content-not-loaded, too-large,
-   * rate-limited, binary-file, unknown-frame).
+   * rate-limited, binary-file, schema-version-mismatch, unknown-frame).
    */
   | { type: "error"; path?: string; code: string; message: string };
 

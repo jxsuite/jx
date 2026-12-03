@@ -9,6 +9,7 @@ code:
   - extensions/parser/src/Markdown.class.json
   - packages/schema/src/format-registry.ts
   - packages/schema/src/media-type.ts
+  - packages/studio/src/format/format-host.ts
 ---
 
 # Custom formats
@@ -29,19 +30,19 @@ The parser's `Markdown.class.json` declares, verbatim:
 }
 ```
 
-| Key             | Type                                 | Default | Meaning                                                                                                                                      |
-| --------------- | ------------------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `extensions`    | `string[]` (required)                | —       | File extensions claimed, with leading dot.                                                                                                   |
-| `mediaType`     | `string`                             | —       | Media type; **validated**, so a malformed value fails the registry build. Used for icons, labels and HTTP responses.                         |
-| `documentKinds` | `("page"\|"component"\|"content")[]` | `[]`    | `page`/`component` admit the extension into pages/components discovery globs; `content` admits it as a content source.                       |
-| `exportTarget`  | `boolean`                            | `false` | When true, site builds emit a serialized sidecar per page in this format (requires a `serialize` capability).                                |
-| `remote`        | `boolean`                            | `false` | When true, the `load` capability accepts `http(s)` URLs as sources. Remote content sources **must** name a remote-capable format explicitly. |
+| Key             | Type                                 | Default | Meaning                                                                                                                                                                                                        |
+| --------------- | ------------------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `extensions`    | `string[]` (required)                | —       | File extensions claimed, with leading dot.                                                                                                                                                                     |
+| `mediaType`     | `string`                             | —       | Media type; **validated**, so a malformed value fails the registry build. Sent as the `Content-Type` of your extension's files by every Jx server; its essence keys Studio's file pickers and editor language. |
+| `documentKinds` | `("page"\|"component"\|"content")[]` | `[]`    | `page`/`component` admit the extension into pages/components discovery globs; `content` admits it as a content source.                                                                                         |
+| `exportTarget`  | `boolean`                            | `false` | When true, site builds emit a serialized sidecar per page in this format (requires a `serialize` capability).                                                                                                  |
+| `remote`        | `boolean`                            | `false` | When true, the `load` capability accepts `http(s)` URLs as sources. Remote content sources **must** name a remote-capable format explicitly.                                                                   |
 
-Two classes may claim the same extension **only with disjoint capabilities**. The registry build fails on an ambiguous `(extension, capability)` pair. A registry never claims `.json`.
+Two classes may claim the same extension **only with disjoint capabilities**. The registry build fails on an ambiguous `(extension, capability)` pair. They also may not declare different media types for it: the registry build fails on that too. A registry never claims `.json`.
 
 ### mediaType is checked
 
-Your `mediaType` reaches an HTTP header, a file-picker filter and a Studio label, so it's parsed rather than passed through. Get the grammar wrong and the build tells you:
+Your `mediaType` reaches an HTTP header, a file-picker filter and an editor's language mode, so it's parsed rather than passed through. Get the grammar wrong and the build tells you:
 
 ```text
 Format "Toml" declares an invalid mediaType: "applicationtoml" has no "/" — a media type is type/subtype (RFC 6838 §4.2)
@@ -62,11 +63,9 @@ Parameters are welcome and carry meaning. `@jxsuite/parser` declares `text/markd
 A file-picker `accept` map or an editor language id **keys** on a media type. In code like that, use the _essence_ (`text/markdown`), not the declared string. `mediaTypeEssence` on the registry entry gives you that. Two Studio call sites broke the moment the `variant` parameter was declared, which is why the distinction exists.
 :::
 
-### What a static file server sends
+### What a server sends
 
-Your `format` block only reaches code that went through the registry. A `.md` file served straight off disk (by the dev server, or by `jx preview`) never touches it, and the platform's own table answers instead.
-
-For most extensions that's fine. For two it isn't, so Jx overrides them:
+Every Jx server (the dev server, the desktop app's project server, both preview origins and `jx preview`) sends a file whose extension one of your project's formats claims with that format's `mediaType`. A `text/*` type that names no charset gets `charset=utf-8`, so a `.md` file goes out as `text/markdown; variant=GFM; charset=utf-8`. An extension no enabled format claims keeps the platform's answer, with two corrections:
 
 | Extension       | Platform says           | Jx sends                     | Why                                                                  |
 | --------------- | ----------------------- | ---------------------------- | -------------------------------------------------------------------- |
@@ -76,7 +75,9 @@ For most extensions that's fine. For two it isn't, so Jx overrides them:
 [7763]: https://www.rfc-editor.org/rfc/rfc7763
 [9512]: https://www.rfc-editor.org/rfc/rfc9512
 
-Everything else keeps whatever the host already decided. This list corrects a lookup, it isn't a second MIME table. A test asserts that the `.md` entry and the parser's declared `mediaType` agree, because they live in files that can't import each other.
+Everything else keeps whatever the host already decided. This list corrects a lookup, it isn't a second MIME table. A test asserts that the parser's declared type and the `.md` entry produce the same header, so a project sends the same thing with or without `@jxsuite/parser`.
+
+A deployed site's files are typed by the host serving `dist/`.
 
 ## Format capabilities
 
@@ -130,7 +131,7 @@ Format classes describe their Studio control surface declaratively in a top-leve
 
 ```json
 "$studio": {
-  "icon": "markdown",
+  "icon": "file-md",
   "modes": ["edit", "design", "preview", "source"],
   "documentMode": {
     "default": "content",
@@ -151,7 +152,7 @@ Format classes describe their Studio control surface declaratively in a top-leve
 }
 ```
 
-- `icon`: file icon in the Files panel.
+- `icon`: the glyph Studio draws for your files in the Files panel and in Quick Access. It names a glyph the [Jx UI kit](/docs/extending/ui-kit#draw-an-icon) ships, not an element. A name the kit doesn't ship is ignored, and your files keep the default file glyph.
 - `modes`: which canvas modes the format supports.
 - `documentMode`: whether files open as prose content or as components, with an optional frontmatter-based override (here: a hyphenated `tagName` means "this .md file defines a custom element").
 - `newFileTemplate`: the seed content for **New File** in this format.

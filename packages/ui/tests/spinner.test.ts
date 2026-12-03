@@ -6,6 +6,7 @@ import { documentStyleText } from "@jxsuite/runtime";
 
 import { documents } from "../src/documents.ts";
 import { registerUi } from "../src/index.ts";
+import { themeTokenNames } from "../src/theme.ts";
 
 const tick = () =>
   new Promise((r) => {
@@ -208,10 +209,13 @@ describe("jx-spinner", () => {
     expect(r.get('& [part="glyph"]')).not.toContain("--jx-dur");
   });
 
-  test("the document declares its own duration, not the project's", async () => {
-    // `--jx-spin-dur` belongs to the element, because project.json is not this element's file.
+  test("the document declares its own duration and colour hooks, and the theme declares none of them", async () => {
+    // The `--jx-spin-*` properties belong to the element, because project.json is not its file.
     const { style } = documents["jx-spinner"];
     expect(style?.["--jx-spin-dur"]).toBe("900ms");
+    expect(style?.["--jx-spin-color"]).toBeDefined();
+    expect(style?.["--jx-spin-track-color"]).toBeDefined();
+    expect(themeTokenNames().filter((n) => n.startsWith("--jx-spin-"))).toEqual([]);
     expect(style?.["@keyframes jx-spin"]).toBeDefined();
   });
 

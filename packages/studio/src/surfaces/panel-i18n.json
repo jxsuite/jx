@@ -493,7 +493,7 @@
                                           "$ref": "$map/item/disabled"
                                         },
                                         "title": "${$map.item.title}",
-                                        "aria-label": "${$map.item.title}"
+                                        "aria-label": "${$map.item.name}"
                                       },
                                       "onclick": {
                                         "$prototype": "Function",

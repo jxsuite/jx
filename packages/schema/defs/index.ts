@@ -45,6 +45,7 @@ export {
   expressionLiteralSchema,
   expressionOperandSchema,
   expressionNodeSchema,
+  pureExpressionNodeSchema,
   expressionEntrySchema,
   unaryOperatorSchema,
   binaryOperatorSchema,
@@ -88,4 +89,9 @@ export { DEFAULT_CHARSET, projectConfigSchema, REDIRECT_STATUSES } from "./proje
 
 // Extensions (specs/extensions.md)
 export { extensionManifestSchema } from "./extension-manifest.schema";
-export { jxFieldSchemaDef, relationshipRefSchema } from "./field-schema.schema";
+export {
+  RELATIONSHIP_ENTRY_NAME_PATTERN,
+  RELATIONSHIP_SECTION_KEY_PATTERN,
+  jxFieldSchemaDef,
+  relationshipRefSchema,
+} from "./field-schema.schema";

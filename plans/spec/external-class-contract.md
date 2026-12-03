@@ -4,8 +4,7 @@ disposition: implement
 claims:
   - spec.md#12.3
   - spec.md#12.4
-requires:
-  - spec/external-class-contract-return-type
+requires: []
 workspaces:
   - packages/runtime
   - packages/compiler
@@ -29,7 +28,7 @@ size: M
 Re-verified on 2026-09-27, and the markers re-quoted when `compiler.md` §3 and §5.4 landed. The markers named five gaps; three are closed, one is this plan's prerequisite's, and for those this plan only flips the markers:
 
 - **Compiled instantiation, `.value` at build time, self-contained classes at build time**: landed with `compiler.md` §3 and §5.4. `resolvePrototypes` reads `.value` and constructs a self-contained class through `loadClass` (`packages/compiler/src/site/external-class.ts`); a `timing: "client"` class is delivered to a built page, which holds instances in the page module's `_jxInstances` map and the element's `#jxInstances` map, resolved through `emitExternalClassResolution` in `packages/compiler/src/shared.ts` behind `this.#jxReady ??= …`. The element map is where a teardown adds `unsubscribe()`. An element with a client class draws in `#jxRender()`, which keeps its own first-draw flag (`#jxDrawn`).
-- **`returnType` tooling**: `plan:spec/external-class-contract-return-type` (split from this stub while detailing; claims nothing). It turned out wider than the marker says, see correction 6.
+- **`returnType` tooling**: landed separately (split from this stub while detailing; it claimed nothing): Studio reads `returnType` through one shared extractor, and the `returnType` clause is gone from both markers. It turned out wider than the marker says, see correction 6.
 
 What remains is `unsubscribe()`, which nothing calls in either tier:
 
@@ -47,7 +46,7 @@ What remains is `unsubscribe()`, which nothing calls in either tier:
 
 Found, not claimed: effects `buildScope` itself creates (a `Request`'s auto-fetch, a dev-proxy entry's template effect) escape every effect scope for the reason in correction 1. They are not §12.3's contract and are not closed here.
 
-**Related, no edge.** The landed lifecycle work (`spec.md` §16.4) settled that `onMount` runs on an instance's first insertion only, in both tiers, so the `_jxInitialized` early return queues no hook and there is no re-insertion `onMount` to order after `reacquireHoldings`; the landed host handlers and host attributes (`compiler.md` §4.3) and the landed property bridge (`compiler.md` §4.4) edit the same two compiled callbacks; `plan:spec/compiled-external-switch-cases` edits the same `.then` in `renderSwitch` (registering a case's `$elements` and running its hooks) and compiles an external case to an element, which inherits the element rule below. `plan:spec/timing-values-in-built-sites` flips §11.3's `"compiler"` and `"client"` cells, which name the same refusals.
+**Related, no edge.** The landed lifecycle work (`spec.md` §16.4) settled that `onMount` runs on an instance's first insertion only, in both tiers, so the `_jxInitialized` early return queues no hook and there is no re-insertion `onMount` to order after `reacquireHoldings`; the landed host handlers and host attributes (`compiler.md` §4.3) and the landed property bridge (`compiler.md` §4.4) edit the same two compiled callbacks; the landed external-case work (`spec.md` §14.1) edited the same `.then` in `renderSwitch` (registering a case's `$elements` and running its hooks) and compiles an external case to an element, which inherits the element rule below. `plan:spec/timing-values-in-built-sites` flips §11.3's `"compiler"` and `"client"` cells, which name the same refusals.
 
 ## Outcome
 

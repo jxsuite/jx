@@ -300,6 +300,7 @@
                                     "tagName": "span",
                                     "attributes": {
                                       "part": "row-count",
+                                      "role": "img",
                                       "aria-label": "${$map.item.countLabel}"
                                     },
                                     "textContent": "${$map.item.count}"
@@ -476,6 +477,7 @@
                       "tagName": "span",
                       "attributes": {
                         "part": "section-count",
+                        "role": "img",
                         "aria-label": "${state.customizedLabel}"
                       },
                       "textContent": "${state.customizedCount}"

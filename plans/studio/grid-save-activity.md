@@ -37,7 +37,7 @@ The section's rule is "Blocking is retained for dependency installation only", a
 
 **Found, not claimed.** A range paste never reaches the buffer, locked or not. Tabulator 6.5.3's `range` paste action writes through `row.updateData`, which calls `cell.setValueProcessData` and fires no `cellEdited`, so `grid-view.ts` never hears it; `tests/tabulator-mock.ts` fires `cellEdited` from `setValue`, which is why "paste bursts group into one undo entry" passes. A pasted value shows until the next `refreshData` and is never saved. That is a defect in the grid's paste, not an item of §16.4, and this plan neither depends on nor fixes it; range-clear (`Range.clearValues` → `cell.setValue`) does fire `cellEdited`.
 
-**Related.** studio.md §16.1 (tiers), §16.3 (the Activity tab), §13.5 (running activities are not idle), site-architecture.md §7.2 (the collection grid). No `requires` edge: `plan:ui/studio-toast-host` changes how a toast renders, not `notify`'s API this plan calls, and `plan:studio/panel-scheduler-text` rewrites §13.5's source list, which this plan neither adds to nor removes from.
+**Related.** studio.md §16.1 (tiers), §16.3 (the Activity tab), §13.5 (running activities are not idle), site-architecture.md §7.2 (the collection grid). No `requires` edge: `plan:ui/studio-toast-host` changes how a toast renders, not `notify`'s API this plan calls, and §13.5's source list, which this plan neither adds to nor removes from.
 
 ## Outcome
 

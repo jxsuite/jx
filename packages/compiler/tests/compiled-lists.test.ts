@@ -334,9 +334,7 @@ describe("buildSite — lists", () => {
           $expression: {
             operator: "filter",
             target: { $ref: "#/state/rows" },
-            value: {
-              $expression: { operator: "===", target: { $ref: "$map/item/on" }, value: true },
-            },
+            value: { operator: "===", target: { $ref: "$map/item/on" }, value: true },
           },
         },
       },

@@ -99,7 +99,9 @@ describe("overlay presence boxes", () => {
     }
     expect(first.style.left).toBe("10px");
     expect(first.querySelector(".overlay-presence-tag")?.textContent).toBe("Octo Cat");
-    expect(first.style.outline).toContain("#e5484d");
+    expect(first.style.outlineColor).toBe("#e5484d");
+    const tag = first.querySelector<HTMLElement>(".overlay-presence-tag");
+    expect(tag?.style.background).toBe("#e5484d");
 
     overlay.setPresence([]);
     expect(overlay.root.querySelectorAll(".overlay-presence")).toHaveLength(0);

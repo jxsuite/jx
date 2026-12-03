@@ -43,7 +43,7 @@ import { inheritableFormulas } from "@jxsuite/runtime/expression";
 import { activeTab, focusPane, workspace } from "../workspace/workspace";
 import { panelHostingCanvas, stageContaining, tabOfContainer } from "./canvas-surface";
 import { cloneSelection, primarySelection, toggleSelected } from "../tabs/selection";
-import { activeRegistry } from "../commands/active-registry";
+import { runActiveReported } from "../commands/run-reported";
 import { getNodeAtPath } from "../state";
 import type { JxPath } from "../state";
 import { setLayoutSelection, shell } from "../shell";
@@ -2215,8 +2215,7 @@ function ensureHost(canvasEl: HTMLElement): HostState {
   // Without a title the whole canvas is an unlabelled frame to assistive tech — and the canvas is
   // The artefact, not chrome.
   iframe.title = "Canvas — live page render";
-  iframe.style.cssText =
-    "width:100%;min-height:480px;height:100%;border:0;display:block;background:#fff";
+  iframe.style.minHeight = "480px";
   // Preserve any query already on canvasUrl (e.g. a per-window `?win=7`) and append the token (always)
   // Plus parentOrigin (conditionally — see below).
   const srcUrl = new URL(canvasUrl, location.href);
@@ -2474,10 +2473,7 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
          showing does nothing, so an invoker for A must leave B alone. `show` and `toggle` still
          always run — a toggle either opens the one it names or closes the one it names. */
       if (open || targeted) {
-        void activeRegistry()?.run("canvas.setPopoverOpen", {
-          open,
-          path: msg.targetPath,
-        });
+        void runActiveReported("canvas.setPopoverOpen", { open, path: msg.targetPath }, "Canvas");
       }
       return;
     }
@@ -2514,7 +2510,7 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
           msg.command === "show-popover" ||
           (msg.command === "toggle-popover" && !targeted(tab.session.ui.openPopover));
         if (open || targeted(tab.session.ui.openPopover)) {
-          void activeRegistry()?.run("canvas.setPopoverOpen", { open, path: msg.targetPath });
+          void runActiveReported("canvas.setPopoverOpen", { open, path: msg.targetPath }, "Canvas");
         }
       } else if (DIALOG_COMMANDS.has(msg.command)) {
         if (!isDialog(target)) {
@@ -2522,7 +2518,7 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
         }
         const open = msg.command === "show-modal";
         if (open || targeted(tab.session.ui.openDialog)) {
-          void activeRegistry()?.run("canvas.setDialogOpen", { open, path: msg.targetPath });
+          void runActiveReported("canvas.setDialogOpen", { open, path: msg.targetPath }, "Canvas");
         }
       }
       return;
