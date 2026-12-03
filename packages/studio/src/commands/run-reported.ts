@@ -38,9 +38,7 @@
  * The sweep in `tests/run-reported.test.ts` walks `packages/studio/src` for any other `.run(` on a
  * registry. Two callers own their refusal and are named there as such — `services/automation.ts`
  * and `services/ai-command-tools.ts`, where the script or the model is the one who reads it — and
- * the `?.run(` spelling issue 333 did not list survives in a RATCHET of files the sweep names one
- * by one, each still holding a bare call; the list can only shrink, so a new surface cannot spell
- * it bare and an existing one converted must drop its entry.
+ * no other file may spell it bare.
  *
  * `runReported` does not pre-check `isEnabled`. A surface that renders a disabled control for a
  * refused record has already shown the `requires` sentence, and a click that arrives on one anyway
@@ -77,9 +75,12 @@ function isRefusal(cause: unknown): boolean {
  *
  * `source` is the SURFACE the run came from ("Palette", "Keyboard", "Languages"), the column the
  * Problems panel groups by; it defaults to the command id, which is what the Settings menu filed
- * under before this helper existed and is still a true answer to "who reported it". The Problems
- * row is keyed by the command id, so a chord held down on a refusing record is one problem rather
- * than sixty — the file-watcher rule `services/notify.ts` writes down for `key`.
+ * under before this helper existed and is still a true answer to "who reported it". It is the name
+ * the person sees on the surface the control belongs to, and never a source a report clears
+ * wholesale (`clearProblems` by source), which would erase the refusal on a re-check that fixed
+ * nothing. The Problems row is keyed by the command id, so a chord held down on a refusing record
+ * is one problem rather than sixty — the file-watcher rule `services/notify.ts` writes down for
+ * `key`.
  *
  * The returned promise settles when the command does, and never rejects: an `await` on it is a
  * wait, not a second place the refusal could escape from.

@@ -1,3 +1,4 @@
+// oxlint-disable unicorn/no-thenable -- `then` is the JSON Schema conditional keyword, not a promise
 import { intlHelpersClause } from "../src/intl.ts";
 
 export const expressionPointerSchema = {
@@ -34,7 +35,7 @@ export const expressionLiteralSchema = {
 export const expressionOperandSchema = {
   anyOf: [
     { $ref: "#/$defs/ExpressionPointer" },
-    { $ref: "#/$defs/ExpressionNode" },
+    { $ref: "#/$defs/PureExpressionNode" },
     { $ref: "#/$defs/ExpressionLiteral" },
   ],
   description:
@@ -92,127 +93,135 @@ export const spliceMethodSchema = { const: "splice" } as const;
 export const reduceMethodSchema = { const: "reduce" } as const;
 export const mapFilterMethodSchema = { enum: ["map", "filter"] } as const;
 
-export const expressionNodeSchema = {
+const unaryBranch = {
+  not: { anyOf: [{ required: ["value"] }, { required: ["initial"] }] },
+  properties: { operator: { $ref: "#/$defs/UnaryOperator" } },
+  required: ["operator"],
+  title: "Unary — target only, no value",
+} as const;
+
+const binaryBranch = {
+  not: { required: ["initial"] },
+  properties: { operator: { $ref: "#/$defs/BinaryOperator" } },
+  required: ["operator", "value"],
+  title: "Binary — left in target, right in value",
+} as const;
+
+const assignmentBranch = {
+  not: { required: ["initial"] },
+  properties: {
+    operator: { $ref: "#/$defs/AssignmentOperator" },
+    target: { $ref: "#/$defs/ExpressionPointer" },
+  },
+  required: ["operator", "value"],
+  title: "Assignment — writable target, value required",
+} as const;
+
+const noArgMethodBranch = {
+  not: { anyOf: [{ required: ["value"] }, { required: ["initial"] }] },
+  properties: {
+    operator: { $ref: "#/$defs/NoArgMethod" },
+    target: { $ref: "#/$defs/ExpressionPointer" },
+  },
+  required: ["operator"],
+  title: "pop / shift — array receiver, no value",
+} as const;
+
+const oneArgMethodBranch = {
+  not: { required: ["initial"] },
+  properties: {
+    operator: { $ref: "#/$defs/OneArgMethod" },
+    target: { $ref: "#/$defs/ExpressionPointer" },
+  },
+  required: ["operator", "value"],
+  title: "push / unshift — array receiver, single value argument",
+} as const;
+
+const spliceBranch = {
+  not: { required: ["initial"] },
+  properties: {
+    operator: { $ref: "#/$defs/SpliceMethod" },
+    target: { $ref: "#/$defs/ExpressionPointer" },
+    value: { items: { $ref: "#/$defs/ExpressionOperand" }, minItems: 1, type: "array" },
+  },
+  required: ["operator", "value"],
+  title: "splice — array receiver, [start, deleteCount, ...items]",
+} as const;
+
+const reduceBranch = {
+  properties: {
+    operator: { $ref: "#/$defs/ReduceMethod" },
+    target: {
+      anyOf: [{ $ref: "#/$defs/ExpressionPointer" }, { $ref: "#/$defs/PureExpressionNode" }],
+    },
+    value: { $ref: "#/$defs/PureExpressionNode" },
+  },
+  required: ["operator", "value", "initial"],
+  title: "reduce — pure fold over a pointer or derived array; seed in initial",
+} as const;
+
+const mapFilterBranch = {
+  not: { required: ["initial"] },
+  properties: {
+    operator: { $ref: "#/$defs/MapFilterMethod" },
+    target: {
+      anyOf: [{ $ref: "#/$defs/ExpressionPointer" }, { $ref: "#/$defs/PureExpressionNode" }],
+    },
+    value: { $ref: "#/$defs/PureExpressionNode" },
+  },
+  required: ["operator", "value"],
+  title: "map / filter — pure over a pointer or derived array; per-item expression in value",
+} as const;
+
+const conditionalBranch = {
+  description:
+    "The ECMAScript conditional (ternary) operator, pure: target is the test, value the consequent, initial the alternate (the reduce precedent for repurposing initial). Chain else-if by nesting another ?: node in initial.",
+  properties: { operator: { $ref: "#/$defs/ConditionalOperator" } },
+  required: ["operator", "value", "initial"],
+  title: "?: — pure conditional; test in target, consequent in value, alternate in initial",
+} as const;
+
+const switchBranch = {
+  description:
+    "Value-keyed multiway selection, pure: target is the discriminant (matched against case keys by its string form, like element-level $switch), cases maps matched values to result operands, default is the operand when no case matches (result is undefined without it). Condition-chain branching composes from nested ?: nodes instead.",
+  not: { anyOf: [{ required: ["value"] }, { required: ["initial"] }] },
+  properties: {
+    cases: {
+      additionalProperties: { $ref: "#/$defs/ExpressionOperand" },
+      type: "object",
+    },
+    default: { $ref: "#/$defs/ExpressionOperand" },
+    operator: { $ref: "#/$defs/SwitchOperator" },
+  },
+  required: ["operator", "cases"],
+  title: "switch — pure value-keyed selection; discriminant in target, results in cases/default",
+} as const;
+
+const pureMethodBranch = {
+  description:
+    "A pure standard-library method call: target is the receiver (any operand — never mutated; change-by-copy names replace the mutating originals), value the optional argument (bare scalar) or argument list (array). A missing receiver or method yields undefined, matching null-safe path reads.",
+  not: { required: ["initial"] },
+  properties: { operator: { $ref: "#/$defs/PureMethod" } },
+  required: ["operator"],
+  title: "Pure method — genuine prototype methods; receiver in target, args in value",
+} as const;
+
+const callBranch = {
+  description:
+    "Invoke a callable, pure in formula position: target is the callee pointer — a named formula entry (#/state/…) or a blessed pure global via window#/ (Math.*, JSON.*, Object.keys/values/entries, and " +
+    `${intlHelpersClause()}) — and value is the positional argument list (the splice args-in-value precedent). Argument order follows the callee's declared parameters.`,
+  not: { required: ["initial"] },
+  properties: {
+    operator: { $ref: "#/$defs/CallOperator" },
+    target: { $ref: "#/$defs/ExpressionPointer" },
+    value: { items: { $ref: "#/$defs/ExpressionOperand" }, type: "array" },
+  },
+  required: ["operator"],
+  title: "call — invoke a named formula or blessed global; callee in target, args in value",
+} as const;
+
+const nodeFrame = {
   additionalProperties: false,
-  description: "The core expression node. operator + target, with value gated by arity.",
-  oneOf: [
-    {
-      not: { anyOf: [{ required: ["value"] }, { required: ["initial"] }] },
-      properties: { operator: { $ref: "#/$defs/UnaryOperator" } },
-      required: ["operator"],
-      title: "Unary — target only, no value",
-    },
-    {
-      not: { required: ["initial"] },
-      properties: { operator: { $ref: "#/$defs/BinaryOperator" } },
-      required: ["operator", "value"],
-      title: "Binary — left in target, right in value",
-    },
-    {
-      not: { required: ["initial"] },
-      properties: {
-        operator: { $ref: "#/$defs/AssignmentOperator" },
-        target: { $ref: "#/$defs/ExpressionPointer" },
-      },
-      required: ["operator", "value"],
-      title: "Assignment — writable target, value required",
-    },
-    {
-      not: { anyOf: [{ required: ["value"] }, { required: ["initial"] }] },
-      properties: {
-        operator: { $ref: "#/$defs/NoArgMethod" },
-        target: { $ref: "#/$defs/ExpressionPointer" },
-      },
-      required: ["operator"],
-      title: "pop / shift — array receiver, no value",
-    },
-    {
-      not: { required: ["initial"] },
-      properties: {
-        operator: { $ref: "#/$defs/OneArgMethod" },
-        target: { $ref: "#/$defs/ExpressionPointer" },
-      },
-      required: ["operator", "value"],
-      title: "push / unshift — array receiver, single value argument",
-    },
-    {
-      not: { required: ["initial"] },
-      properties: {
-        operator: { $ref: "#/$defs/SpliceMethod" },
-        target: { $ref: "#/$defs/ExpressionPointer" },
-        value: { items: { $ref: "#/$defs/ExpressionOperand" }, minItems: 1, type: "array" },
-      },
-      required: ["operator", "value"],
-      title: "splice — array receiver, [start, deleteCount, ...items]",
-    },
-    {
-      properties: {
-        operator: { $ref: "#/$defs/ReduceMethod" },
-        target: {
-          anyOf: [{ $ref: "#/$defs/ExpressionPointer" }, { $ref: "#/$defs/ExpressionNode" }],
-        },
-        value: { $ref: "#/$defs/ExpressionNode" },
-      },
-      required: ["operator", "value", "initial"],
-      title: "reduce — pure fold over a pointer or derived array; seed in initial",
-    },
-    {
-      not: { required: ["initial"] },
-      properties: {
-        operator: { $ref: "#/$defs/MapFilterMethod" },
-        target: {
-          anyOf: [{ $ref: "#/$defs/ExpressionPointer" }, { $ref: "#/$defs/ExpressionNode" }],
-        },
-        value: { $ref: "#/$defs/ExpressionNode" },
-      },
-      required: ["operator", "value"],
-      title: "map / filter — pure over a pointer or derived array; per-item expression in value",
-    },
-    {
-      description:
-        "The ECMAScript conditional (ternary) operator, pure: target is the test, value the consequent, initial the alternate (the reduce precedent for repurposing initial). Chain else-if by nesting another ?: node in initial.",
-      properties: { operator: { $ref: "#/$defs/ConditionalOperator" } },
-      required: ["operator", "value", "initial"],
-      title: "?: — pure conditional; test in target, consequent in value, alternate in initial",
-    },
-    {
-      description:
-        "Value-keyed multiway selection, pure: target is the discriminant (matched against case keys by its string form, like element-level $switch), cases maps matched values to result operands, default is the operand when no case matches (result is undefined without it). Condition-chain branching composes from nested ?: nodes instead.",
-      not: { anyOf: [{ required: ["value"] }, { required: ["initial"] }] },
-      properties: {
-        cases: {
-          additionalProperties: { $ref: "#/$defs/ExpressionOperand" },
-          type: "object",
-        },
-        default: { $ref: "#/$defs/ExpressionOperand" },
-        operator: { $ref: "#/$defs/SwitchOperator" },
-      },
-      required: ["operator", "cases"],
-      title:
-        "switch — pure value-keyed selection; discriminant in target, results in cases/default",
-    },
-    {
-      description:
-        "A pure standard-library method call: target is the receiver (any operand — never mutated; change-by-copy names replace the mutating originals), value the optional argument (bare scalar) or argument list (array). A missing receiver or method yields undefined, matching null-safe path reads.",
-      not: { required: ["initial"] },
-      properties: { operator: { $ref: "#/$defs/PureMethod" } },
-      required: ["operator"],
-      title: "Pure method — genuine prototype methods; receiver in target, args in value",
-    },
-    {
-      description:
-        "Invoke a callable, pure in formula position: target is the callee pointer — a named formula entry (#/state/…) or a blessed pure global via window#/ (Math.*, JSON.*, Object.keys/values/entries, and " +
-        `${intlHelpersClause()}) — and value is the positional argument list (the splice args-in-value precedent). Argument order follows the callee's declared parameters.`,
-      not: { required: ["initial"] },
-      properties: {
-        operator: { $ref: "#/$defs/CallOperator" },
-        target: { $ref: "#/$defs/ExpressionPointer" },
-        value: { items: { $ref: "#/$defs/ExpressionOperand" }, type: "array" },
-      },
-      required: ["operator"],
-      title: "call — invoke a named formula or blessed global; callee in target, args in value",
-    },
-  ],
   properties: {
     cases: {
       additionalProperties: { $ref: "#/$defs/ExpressionOperand" },
@@ -232,10 +241,45 @@ export const expressionNodeSchema = {
   type: "object",
 } as const;
 
+export const expressionNodeSchema = {
+  ...nodeFrame,
+  description: "The core expression node. operator + target, with value gated by arity.",
+  oneOf: [
+    unaryBranch,
+    binaryBranch,
+    assignmentBranch,
+    noArgMethodBranch,
+    oneArgMethodBranch,
+    spliceBranch,
+    reduceBranch,
+    mapFilterBranch,
+    conditionalBranch,
+    switchBranch,
+    pureMethodBranch,
+    callBranch,
+  ],
+} as const;
+
+export const pureExpressionNodeSchema = {
+  ...nodeFrame,
+  description:
+    "An expression node that computes a value and mutates nothing: the only node an operand may hold (spec §19.3).",
+  oneOf: [
+    unaryBranch,
+    binaryBranch,
+    conditionalBranch,
+    switchBranch,
+    pureMethodBranch,
+    callBranch,
+    reduceBranch,
+    mapFilterBranch,
+  ],
+} as const;
+
 export const expressionEntrySchema = {
   additionalProperties: false,
   description:
-    "A declarative expression entry (Shape 5). Used as a state entry or inline event handler. With parameters it is a named formula: a pure, reusable computation invoked via the call operator, its parameters resolved through $args/<name> refs in the body.",
+    "A declarative expression entry (Shape 5). Used as a state entry or inline event handler. With parameters it is a named formula: a pure, reusable computation invoked via the call operator, its parameters resolved through $args/<name> refs in the body. A named formula is pure, so its root is a PureExpressionNode.",
   properties: {
     $description: { type: "string" },
     $expression: { $ref: "#/$defs/ExpressionNode" },
@@ -247,6 +291,8 @@ export const expressionEntrySchema = {
       type: "array",
     },
   },
+  if: { properties: { parameters: { minItems: 1, type: "array" } }, required: ["parameters"] },
   required: ["$expression"],
+  then: { properties: { $expression: { $ref: "#/$defs/PureExpressionNode" } } },
   type: "object",
 } as const;

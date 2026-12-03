@@ -10,7 +10,12 @@ import { join, resolve } from "node:path";
 import { CLASS_METHOD_ROLES } from "../defs/class-def.schema";
 import { EXTENSION_CAPABILITIES } from "../src/format-registry";
 import { isJsonObject, isString } from "../src/guards";
-import { MEDIA_TYPE_BY_EXTENSION, mediaTypeEssence, parseMediaType } from "../src/media-type";
+import {
+  MEDIA_TYPE_BY_EXTENSION,
+  mediaTypeEssence,
+  parseMediaType,
+  servedMediaType,
+} from "../src/media-type";
 import { generateClassSchema, validateClass, validateWithSchema } from "../src/schema";
 
 describe("class schema ↔ format-registry drift guard", () => {
@@ -44,6 +49,22 @@ describe("class schema ↔ format-registry drift guard", () => {
     ]);
   });
 
+  test("the connector block declares exactly the keys a host reads", async () => {
+    const defs = generateClassSchema().$defs;
+    expect(Object.keys(defs.ConnectorBlockDef.properties).toSorted()).toEqual([
+      "kind",
+      "local",
+      "module",
+      "provider",
+    ]);
+    const { valid } = await validateClass({
+      $prototype: "Class",
+      title: "Acme",
+      connector: { provider: "acme", kind: "sqlite", serve: "@acme/worker" },
+    });
+    expect(valid).toBe(true);
+  });
+
   test("every shipped extension class validates against the class schema", async () => {
     const extensionsDir = resolve(import.meta.dir, "../../../extensions");
     const classFiles: string[] = [];
@@ -74,6 +95,84 @@ describe("class schema ↔ format-registry drift guard", () => {
     }
   });
 
+  /** The spec.md §12.4 example, verbatim: edit the two together. */
+  const SPEC_12_4_EXAMPLE = String.raw`{
+  "$schema": "https://jxsuite.com/schema/class/v1",
+  "$id": "WeatherForecast",
+  "$prototype": "Class",
+  "title": "WeatherForecast",
+  "description": "Fetches weather data for a location",
+  "$defs": {
+    "parameters": {
+      "location": { "identifier": "location", "type": { "type": "string" }, "description": "City and state" },
+      "days": { "identifier": "days", "type": { "type": "integer", "default": 3 } }
+    },
+    "fields": {
+      "forecasts": { "role": "field", "identifier": "forecasts", "type": { "type": "array" } }
+    },
+    "methods": {
+      "resolve": {
+        "identifier": "resolve",
+        "role": "method",
+        "$prototype": "Function",
+        "returnType": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/returnTypes/ForecastDay" }
+        }
+      }
+    },
+    "returnTypes": {
+      "ForecastDay": {
+        "type": "object",
+        "properties": {
+          "date": { "type": "string" },
+          "high": { "type": "number" },
+          "low": { "type": "number" }
+        }
+      }
+    }
+  },
+  "$implementation": "./weather.js"
+}`;
+
+  /** Every class file in the shipped extensions. */
+  function shippedClassFiles(): string[] {
+    const extensionsDir = resolve(import.meta.dir, "../../../extensions");
+    return readdirSync(extensionsDir).flatMap((ext) => {
+      const srcDir = join(extensionsDir, ext, "src");
+      let names: string[];
+      try {
+        names = readdirSync(srcDir);
+      } catch {
+        return [];
+      }
+      return names.filter((n) => n.endsWith(".class.json")).map((n) => join(srcDir, n));
+    });
+  }
+
+  test("no shipped class method declares returns", () => {
+    for (const file of shippedClassFiles()) {
+      const doc: unknown = JSON.parse(readFileSync(file, "utf8"));
+      const defs = isJsonObject(doc) && isJsonObject(doc.$defs) ? doc.$defs : {};
+      const methods = isJsonObject(defs.methods) ? defs.methods : {};
+      for (const [name, method] of Object.entries(methods)) {
+        if (isJsonObject(method) && "returns" in method) {
+          throw new Error(`${file} method ${name} declares returns; the key is returnType`);
+        }
+      }
+    }
+  });
+
+  test("the spec.md 12.4 example validates against the class schema", async () => {
+    const doc: unknown = JSON.parse(SPEC_12_4_EXAMPLE);
+    if (!isJsonObject(doc)) {
+      throw new Error("the example is not a JSON object");
+    }
+    const { errors, valid } = await validateClass(doc);
+    expect(errors).toBeNull();
+    expect(valid).toBe(true);
+  });
+
   /*
    * Two statements of the same fact that live in files which cannot import each other: a format
    * class is JSON, and a static file server has no format registry to consult. So a `.md` served
@@ -96,6 +195,18 @@ describe("class schema ↔ format-registry drift guard", () => {
     expect(parseMediaType(declared)?.parameters.variant).toBe(
       parseMediaType(served)?.parameters.variant,
     );
+  });
+
+  test("the parser's declared markdown type is served byte-for-byte as the core table's .md entry", () => {
+    const classFile = resolve(
+      import.meta.dir,
+      "../../../extensions/parser/src/Markdown.class.json",
+    );
+    const classDoc: unknown = JSON.parse(readFileSync(classFile, "utf8"));
+    const format = isJsonObject(classDoc) ? classDoc.format : undefined;
+    const declared =
+      isJsonObject(format) && isString(format.mediaType) ? format.mediaType : undefined;
+    expect(servedMediaType(declared)).toBe(MEDIA_TYPE_BY_EXTENSION[".md"]);
   });
 
   test("validateWithSchema validates against an arbitrary self-contained schema", async () => {

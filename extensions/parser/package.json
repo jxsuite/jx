@@ -52,7 +52,7 @@
     "@jxsuite/schema": "workspace:^",
     "@shikijs/langs": "^4.6.0",
     "@shikijs/themes": "^4.6.0",
-    "glob": "^14.0.6",
+    "glob": "^14.0.7",
     "mdast-util-to-string": "^4.0.0",
     "remark-directive": "^4.0.0",
     "remark-frontmatter": "^5.0.0",

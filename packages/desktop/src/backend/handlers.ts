@@ -15,7 +15,12 @@ import type { AppInfo, KeyValuePatch } from "@jxsuite/protocol";
 import type { RpcConnection, RpcHandler, RpcResult } from "@jxsuite/server/project-server";
 import { listStarters } from "@jxsuite/starters";
 import { createGitOps } from "./git";
-import { githubSignIn, githubSignOut, githubTokenStatus } from "./github-signin";
+import {
+  githubCreateRepository,
+  githubSignIn,
+  githubSignOut,
+  githubTokenStatus,
+} from "./github-signin";
 import { createPackageOps } from "./packages";
 import { pickProjectFile } from "./project-session";
 import type { ProjectSession } from "./project-session";
@@ -170,6 +175,7 @@ export function buildWindowHandlers(window: HubWindow, hub: HubControl) {
     gitStage: wire(git.gitStage),
     gitStatus: () => git.gitStatus(),
     gitUnstage: wire(git.gitUnstage),
+    githubCreateRepository: wire(githubCreateRepository),
     githubSignIn: wire(githubSignIn),
     githubSignOut: wire(() => githubSignOut()),
     githubToken: () => githubTokenStatus(),

@@ -93,24 +93,12 @@ const SPECIMEN_BACKLOG = [
   "schema-form",
   "secret-field",
   "seo",
-  "settings-contexts",
-  "settings-contributed",
-  "settings-css-vars",
-  "settings-defs",
-  "settings-extensions",
-  "settings-head",
-  "settings-locales",
-  "settings-overview",
-  "settings-packages",
-  "settings-pane",
-  "settings-rawjson",
   "shell",
   "site-panel",
   "slash-menu",
   "statements",
   "stylebook-chrome",
   "styles-panel",
-  "styles-variables",
   "tab-strip",
   "tag-strip",
   "target-line",
@@ -120,7 +108,7 @@ const SPECIMEN_BACKLOG = [
 ];
 
 /** The most {@link SPECIMEN_BACKLOG} may hold. Lower it with the list; never raise it. */
-const BACKLOG_CEILING = 95;
+const BACKLOG_CEILING = 83;
 
 /**
  * Scope members a surface document does not read, by surface, each with the reason the adapter
@@ -129,6 +117,8 @@ const BACKLOG_CEILING = 95;
 const UNREAD = new Map<string, readonly string[]>([
   // The flow's own word for the refusal; the document switches on `hasFailure`.
   ["ai-model-picker", ["failure"]],
+  // The adapter folds it into `listState`, which is what the document switches on.
+  ["settings-packages", ["loading"]],
 ]);
 
 /**
@@ -142,6 +132,32 @@ const UNREAD_ROW_FIELDS = new Map<string, readonly string[]>([
   ["menu $map/item/children", ["children", "haspopup", "noDivider", "submenuLabel"]],
   // What `run(key)` runs: the adapter looks the item up by its key and reads these two.
   ["statusbar $map/item/items", ["args", "command"]],
+  // A palette group is drawn twice: as rows (first), which have no tile, and as tiles (second).
+  ["settings-css-vars $map/item/tokens", ["currentFlag", "tileBg", "tileValue"]],
+  [
+    "settings-css-vars $map/item/tokens (2)",
+    [
+      "addLabel",
+      "addOptions",
+      "addPick",
+      "addState",
+      "chipLabel",
+      "chipState",
+      "chipSwatch",
+      "chipTitle",
+      "current",
+      "overrideState",
+      "overrides",
+      "previewFont",
+      "previewState",
+      "removeLabel",
+      "swatchBg",
+      "swatchInput",
+      "swatchLabel",
+      "swatchState",
+      "value",
+    ],
+  ],
 ]);
 
 const tick = (): Promise<void> =>
@@ -336,7 +352,13 @@ describe("a specimen's scope is what its surface reads", () => {
     for (const [name, specimen] of await loadAll()) {
       /* SAFETY: as above. */
       const doc = (await surfaceDoc(name)) as JsonValue;
+      const seen = new Map<string, number>();
       for (const list of listsOf(doc, specimen.make().scope, [])) {
+        /* A document may draw one list twice (a palette's tiles and its rows): the second reading
+           of a pointer is keyed with its number, and falls back to the pointer's own entry. */
+        const nth = (seen.get(list.items) ?? 0) + 1;
+        seen.set(list.items, nth);
+        const listKey = nth === 1 ? list.items : `${list.items} (${nth})`;
         if (!isJsonObject(list.row)) {
           continue;
         }
@@ -348,7 +370,13 @@ describe("a specimen's scope is what its surface reads", () => {
         expect(
           [...has].filter((field) => !list.fields.has(field)).toSorted(),
           `${name}: ${list.items} rows carry fields the template never reads`,
-        ).toEqual([...(UNREAD_ROW_FIELDS.get(`${name} ${list.items}`) ?? [])].toSorted());
+        ).toEqual(
+          [
+            ...(UNREAD_ROW_FIELDS.get(`${name} ${listKey}`) ??
+              UNREAD_ROW_FIELDS.get(`${name} ${list.items}`) ??
+              []),
+          ].toSorted(),
+        );
       }
     }
   });

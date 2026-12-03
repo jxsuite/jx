@@ -478,3 +478,149 @@ export function localeOfRoute(urlPattern: string, i18n: ResolvedI18n | null): st
   const canonical = canonicalizeLocale(first);
   return canonical !== null && i18n.locales.includes(canonical) ? canonical : i18n.defaultLocale;
 }
+
+/**
+ * One route in a translation set: the locale it serves, and where it lives. The shape `<head>` and
+ * `$page.alternates` share.
+ */
+export interface TranslationMember {
+  /** Canonical BCP 47 tag. */
+  locale: string;
+  /** Site-absolute route pattern, e.g. `/fr-ca/about/`. */
+  urlPattern: string;
+}
+
+/**
+ * A route's identity across locales: its path with the locale prefix removed.
+ *
+ * `/fr-ca/about/` and `/about/` share the key `about/`, which is what makes them translations of
+ * one another. The directory layout is the default mapping, and it is enough whenever the paths are
+ * parallel.
+ *
+ * A **localized slug** is not parallel, and that is the case this cannot derive: `/fr-ca/a-propos/`
+ * shares nothing with `/about/`. A document says so itself with `$translationKey`, which overrides
+ * this exactly as `$lang` overrides the locale its route implies (§13.4) — one key, and the whole
+ * annotation follows.
+ *
+ * @param {string} urlPattern
+ * @param {ResolvedI18n | null} i18n
+ * @returns {string}
+ */
+export function translationKey(urlPattern: string, i18n: ResolvedI18n | null): string {
+  const segments = urlPattern.split("/").filter(Boolean);
+  const canonical = canonicalizeLocale(segments[0]);
+  if (i18n !== null && canonical !== null && i18n.locales.includes(canonical)) {
+    return segments.slice(1).join("/");
+  }
+  return segments.join("/");
+}
+
+/** A route as translation grouping sees it: its URL, and the key its document declared. */
+export interface TranslationRoute {
+  /** From the document's `$translationKey`; absent when the key is derived from the path. */
+  translationKey?: string | undefined;
+  urlPattern: string;
+}
+
+/** Two routes claiming to be the same page in the same language. */
+export interface TranslationConflict {
+  /** True when at least one of them said so with `$translationKey`. */
+  declared: boolean;
+  key: string;
+  locale: string;
+  /** In route order; the first is the one that keeps the set. */
+  urlPatterns: string[];
+}
+
+/** Routes grouped into translation sets, and the collisions found while grouping them. */
+export interface TranslationSets {
+  conflicts: TranslationConflict[];
+  /** Keyed by `urlPattern`; members of one set share one array. */
+  sets: Map<string, TranslationMember[]>;
+}
+
+/**
+ * Group routes into translation sets: for each route, every route that is the same page in another
+ * language, itself included, ordered by tag.
+ *
+ * One derivation, two readers. {@link localeAlternates} turns a set into absolute `<link
+ * rel="alternate">` hrefs for crawlers; `injectContext` turns it into `$page.alternates` for a
+ * language switcher a reader can click. Deriving it twice is how the two would come to disagree
+ * about which pages are translations of one another — and the disagreement would be invisible,
+ * because one of them is only ever read by a machine.
+ *
+ * **A set of one is kept here and dropped there.** A lone `hreflang` pointing at itself is noise in
+ * `<head>` (§13.5), but a template asking "which languages is this page in" wants the honest
+ * answer, and dropping the page itself would leave a switcher unable to mark where the reader is.
+ *
+ * URLs stay **site-absolute** rather than becoming absolute hrefs, because a switcher is a link
+ * within the site and works before `url` is configured — which is every project during
+ * development.
+ *
+ * @param {readonly TranslationRoute[]} routes - Concrete routes only
+ * @param {ResolvedI18n | null} i18n
+ * @returns {TranslationSets} Sets are keyed by `urlPattern`; members of one set share one array
+ */
+export function translationSets(
+  routes: readonly TranslationRoute[],
+  i18n: ResolvedI18n | null,
+): TranslationSets {
+  const out = new Map<string, TranslationMember[]>();
+  const conflicts: TranslationConflict[] = [];
+  if (i18n === null) {
+    return { conflicts, sets: out };
+  }
+
+  const sets = new Map<string, TranslationMember[]>();
+  const declared = new Set<string>();
+  for (const route of routes) {
+    /*
+     * Slashes at the ends are trimmed so a declared key can be written the way the URL reads.
+     * The derived form has none — `/about/` reduces to `about` — and a `"/about"` that silently
+     * matched nothing would look exactly like a key that was ignored.
+     */
+    const key =
+      route.translationKey === undefined
+        ? translationKey(route.urlPattern, i18n)
+        : route.translationKey.replaceAll(/^\/+|\/+$/g, "");
+    if (route.translationKey !== undefined) {
+      declared.add(route.urlPattern);
+    }
+    const locale = localeOfRoute(route.urlPattern, i18n);
+    if (locale === null) {
+      continue;
+    }
+    const members = sets.get(key) ?? [];
+    /*
+     * A duplicate locale in one set means two routes claim to be the same page in one language.
+     * The first wins, which keeps the set single-valued rather than advertising a contradiction;
+     * the loser is keyed nowhere, so it carries no alternates and no switcher.
+     *
+     * How loudly to say so is the caller's decision, and it turns on which kind of collision it
+     * is: a declared one is a promise the author wrote down and broke, while a derived one may be
+     * a deliberate alias the compiler cannot see the reason for.
+     */
+    const taken = members.find((m) => m.locale === locale);
+    if (taken === undefined) {
+      members.push({ locale, urlPattern: route.urlPattern });
+    } else {
+      conflicts.push({
+        declared: declared.has(taken.urlPattern) || route.translationKey !== undefined,
+        key,
+        locale,
+        urlPatterns: [taken.urlPattern, route.urlPattern],
+      });
+    }
+    sets.set(key, members);
+  }
+
+  for (const members of sets.values()) {
+    const ordered = members.toSorted((a, b) =>
+      a.locale === b.locale ? 0 : a.locale < b.locale ? -1 : 1,
+    );
+    for (const member of members) {
+      out.set(member.urlPattern, ordered);
+    }
+  }
+  return { conflicts, sets: out };
+}
