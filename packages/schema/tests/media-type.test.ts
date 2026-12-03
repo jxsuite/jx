@@ -7,6 +7,7 @@ import {
   mediaTypeForPath,
   mediaTypeProblem,
   parseMediaType,
+  servedMediaType,
 } from "../src/media-type.ts";
 
 describe("parseMediaType", () => {
@@ -208,5 +209,54 @@ describe("mediaTypeForPath", () => {
     expect(mediaTypeForPath("/some.dir/README")).toBeNull();
     expect(mediaTypeForPath(String.raw`C:\some.dir\README`)).toBeNull();
     expect(mediaTypeForPath("")).toBeNull();
+  });
+});
+
+describe("servedMediaType", () => {
+  test("appends charset=utf-8 to a text type that names none", () => {
+    expect(servedMediaType("text/csv")).toBe("text/csv; charset=utf-8");
+  });
+
+  test("keeps a declared charset", () => {
+    expect(servedMediaType("text/plain; charset=iso-8859-1")).toBe(
+      "text/plain; charset=iso-8859-1",
+    );
+  });
+
+  test("sends a non-text type as declared, canonicalised", () => {
+    expect(servedMediaType("Application/TOML")).toBe("application/toml");
+  });
+
+  test("quotes a parameter value that is not a token", () => {
+    expect(servedMediaType('text/plain; title="a b"')).toBe(
+      'text/plain; title="a b"; charset=utf-8',
+    );
+    expect(servedMediaType('text/plain; title="a"b"')).toContain(String.raw`title="a\"b"`);
+  });
+
+  test("null for a value that is not a media type", () => {
+    expect(servedMediaType("nonsense")).toBeNull();
+    expect(servedMediaType(7)).toBeNull();
+  });
+});
+
+describe("mediaTypeForPath with a declared source", () => {
+  const source = (answers: Record<string, string>) => ({
+    mediaTypeFor: (ext: string) => answers[ext] ?? null,
+  });
+
+  test("a declared type answers ahead of the core table", () => {
+    expect(mediaTypeForPath("a.yaml", source({ ".yaml": "application/x-custom" }))).toBe(
+      "application/x-custom",
+    );
+  });
+
+  test("the core table answers when the source has none", () => {
+    expect(mediaTypeForPath("a.md", source({}))).toBe(MEDIA_TYPE_BY_EXTENSION[".md"]);
+    expect(mediaTypeForPath("a.md", null)).toBe(MEDIA_TYPE_BY_EXTENSION[".md"]);
+  });
+
+  test("a source is not consulted for a path with no extension", () => {
+    expect(mediaTypeForPath("README", source({ "": "x/y" }))).toBeNull();
   });
 });

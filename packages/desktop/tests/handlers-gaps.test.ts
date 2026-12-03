@@ -118,6 +118,8 @@ void mock.module("@jxsuite/server/resolve", () => ({
   // The refactor engine reads the project's asset mounts to resolve rooted refs through the mount
   // Lane; a whole-module mock has to keep the export alive or its importers fail to link.
   projectAssetMounts: mock(() => Promise.resolve([])),
+  projectMediaType: mock(() => Promise.resolve(null)),
+  withProjectMediaType: mock((res: Response) => Promise.resolve(res)),
   // The data mount builds its content references from the project context, so jx-mounts links it.
   projectContext: mock(() => Promise.resolve(null)),
 }));

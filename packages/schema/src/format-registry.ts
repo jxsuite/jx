@@ -13,7 +13,7 @@
  */
 
 import { isFunction, isJsonObject, isString } from "./guards";
-import { mediaTypeEssence, mediaTypeProblem } from "./media-type";
+import { mediaTypeEssence, mediaTypeProblem, parseMediaType, servedMediaType } from "./media-type";
 import type { AssetMount } from "./asset-paths";
 import type { ExtensionRegistry } from "./extension-registry";
 import type { ReferenceView } from "./reference-view";
@@ -744,6 +744,8 @@ export class FormatEntry {
 
 export class FormatRegistry {
   #entries: FormatEntry[];
+  /** Extension to the served form of the first declared media type. */
+  #mediaTypes = new Map<string, string>();
 
   /** The project's entries, then the built-in one, which is what a lookup searches. */
   get #all(): FormatEntry[] {
@@ -760,8 +762,8 @@ export class FormatRegistry {
     }
 
     /*
-     * A declared media type reaches an HTTP header, an editor's file association and a Studio
-     * label. Nothing checked it before, so `text/markdown;variant GFM` — one missing `=` — would
+     * A declared media type reaches an HTTP header, a file picker's `accept` filter and an
+     * editor's language id. Nothing checked it before, so `text/markdown;variant GFM` — one missing `=` — would
      * have been served to a browser verbatim as a malformed header value (RFC 6838 §4.2).
      */
     for (const entry of entries) {
@@ -771,6 +773,29 @@ export class FormatRegistry {
       const problem = mediaTypeProblem(entry.mediaType);
       if (problem !== null) {
         throw new Error(`Format "${entry.name}" declares an invalid mediaType: ${problem}`);
+      }
+    }
+
+    // One served type per extension: two classes may not declare different ones.
+    const declaring = new Map<string, { entry: FormatEntry; served: string }>();
+    for (const entry of entries) {
+      const served = servedMediaType(entry.mediaType ?? undefined);
+      if (served === null) {
+        continue;
+      }
+      for (const ext of entry.extensions) {
+        if (ext === ".json") {
+          continue;
+        }
+        const prior = declaring.get(ext);
+        if (prior === undefined) {
+          declaring.set(ext, { entry, served });
+          this.#mediaTypes.set(ext, served);
+        } else if (!sameServedType(prior.served, served)) {
+          throw new Error(
+            `Format conflict: "${prior.entry.name}" and "${entry.name}" both claim "${ext}" with different media types ("${prior.served}" and "${served}")`,
+          );
+        }
       }
     }
 
@@ -805,6 +830,14 @@ export class FormatRegistry {
     return this.#all.find(
       (e) => e.extensions.includes(norm) && (!capability || e.capabilities[capability]),
     );
+  }
+
+  /**
+   * The media type the enabled formats declare for an extension, in the form a server sends it, or
+   * null. Never answers `.json`. Satisfies `DeclaredMediaTypes`.
+   */
+  mediaTypeFor(ext: string): string | null {
+    return this.#mediaTypes.get(normalizeExt(ext)) ?? null;
   }
 
   byName(name: string): FormatEntry | undefined {
@@ -903,6 +936,26 @@ const CAPABILITY_ROLES: ReadonlySet<string> = new Set(EXTENSION_CAPABILITIES);
 /** Whether a declared method `role` is one of the capability roles dispatch knows. */
 function isExtensionCapability(role: string | undefined): role is ExtensionCapability {
   return role !== undefined && CAPABILITY_ROLES.has(role);
+}
+
+/** Whether two served media types are one type as parsed: essence plus parameter set. */
+function sameServedType(a: string, b: string): boolean {
+  const left = parseMediaType(a);
+  const right = parseMediaType(b);
+  if (left === null || right === null || mediaTypeEssence(a) !== mediaTypeEssence(b)) {
+    return false;
+  }
+  const names = Object.keys(left.parameters);
+  return (
+    names.length === Object.keys(right.parameters).length &&
+    names.every((name) => {
+      const other = right.parameters[name];
+      const mine = left.parameters[name];
+      return name === "charset"
+        ? other?.toLowerCase() === mine?.toLowerCase()
+        : other !== undefined && other === mine;
+    })
+  );
 }
 
 function normalizeExt(ext: string): string {

@@ -49,12 +49,12 @@ import { ComposeError, readProjectConfig } from "@jxsuite/site/compose";
 import type { DocumentParser, SiteIO } from "@jxsuite/site/compose";
 import { buildProjectExtensionRegistry } from "@jxsuite/compiler/format-host";
 import { isNonNullObject } from "@jxsuite/schema/guards";
+import { projectMediaType, handleResolve, handleServerFunction } from "./resolve.ts";
 import { createSseHub } from "./sse.ts";
 import type { SseHub } from "./sse.ts";
 import { LIVE_NAMESPACE, PREVIEW_CLIENT_JS } from "./preview-client.ts";
 import { HARNESS_KEY_PARAM, composeHarness, harnessTarget } from "./preview-harness.ts";
 import { HARNESS_ROUTE } from "@jxsuite/protocol/preview-harness";
-import { handleResolve, handleServerFunction } from "./resolve.ts";
 import { handleJxMounts } from "./jx-mounts.ts";
 import { hostIsLoopbackOrAbsent, loopbackGate, originHostGate, secretsMatch } from "./net-guard.ts";
 import { problem } from "./problem.ts";
@@ -556,7 +556,10 @@ async function handle(entry: Running, projectRoot: string, req: Request): Promis
 
   const { context, paths } = await ensureCache(entry, projectRoot);
   const { assets, io } = makeIO(projectRoot, paths);
-  return serveSite(pathname, io, assets, context, { shell: shellOptions(entry) });
+  return serveSite(pathname, io, assets, context, {
+    mediaType: (path) => projectMediaType(projectRoot, path),
+    shell: shellOptions(entry),
+  });
 }
 
 /**

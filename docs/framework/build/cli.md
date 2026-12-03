@@ -99,7 +99,7 @@ jx preview [root] [--port <n>]
 | ------------ | ----------------------------------- |
 | `--port <n>` | Port to listen on (default `4173`). |
 
-Directory URLs map to their `index.html` (with or without a trailing slash) and `404.html` is served for missing routes when present.
+Directory URLs map to their `index.html` (with or without a trailing slash) and `404.html` is served for missing routes when present. Files are typed as the dev server types them: a format your project enables sends its declared media type, and `.md` and `.yaml` get their registered types.
 
 ## `jx schema`
 
