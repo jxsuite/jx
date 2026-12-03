@@ -29,7 +29,7 @@
 
 import { isFunction } from "@jxsuite/schema/guards";
 import type { DeployConfig, ProjectConfig } from "@jxsuite/schema/types";
-import { activeRegistry } from "../commands/active-registry";
+import { runActiveReported } from "../commands/run-reported";
 import { currentDeploy, noteDeployment } from "./deploy-checklist";
 import { getPlatform } from "../platform";
 import { getCfToken, setCfToken } from "../services/cf-settings";
@@ -219,7 +219,7 @@ async function saveToken(token: string): Promise<void> {
 
 /** Open Preferences on Accounts — the one place a credential is listed and forgotten. */
 function openAccounts(): void {
-  void activeRegistry()?.run("app.preferences", { section: "accounts" });
+  void runActiveReported("app.preferences", { section: "accounts" }, "Publish");
 }
 
 /**

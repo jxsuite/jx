@@ -6,6 +6,8 @@ code:
   - extensions/connector/src/columns.ts
   - extensions/connector/src/ddl.ts
   - extensions/connector/src/worker.ts
+  - extensions/connector/src/include.ts
+  - extensions/connector/src/table-node.ts
   - extensions/connector/src/TableQuery.class.json
   - extensions/connector/src/TableEntry.class.json
   - packages/studio/src/panels/data-grid.ts
@@ -31,7 +33,7 @@ The new table starts empty, readable by everyone and writable by no one. First p
 
 The **schema** editor is the same visual field builder as **[content types](/docs/studio/projects/content-types)**: each field has a name, a type (string, number, boolean, array, object, reference), an optional format for string and array fields, and a **Req** toggle. Required fields must be provided whenever a row is inserted.
 
-A **reference** field links a row to something else. Its **Target** picker lists your content types, and the row stores the target entry's id. How references resolve is the same story as content **[relationships](/docs/framework/site/relationships)**.
+A **reference** field links a row to something else. Its **Target** picker lists your content types, and the row stores the target entry's id; `include` brings the entry back. How references resolve is the same story as content **[relationships](/docs/framework/site/relationships)**.
 
 Studio draws one picker for every field that points at a collection, wherever that field appears: a schema-driven settings form, a content entry's **[frontmatter](/docs/studio/editing/frontmatter)**, a row inside a repeatable group. It lists that collection's entries, and it never quietly hides a problem: an id that no longer matches an entry stays in the field, flagged as not found, and if the entries can't be listed at all the field keeps editing as plain text with the reason beside it and a **Retry**.
 
@@ -64,7 +66,7 @@ A terminal or CI can push too: `jx db push` applies the same additive rules and 
 
 Rows never pass through your project files. Pages talk to the tables live. In the **[Data panel](/docs/studio/logic/data)**, the connector's sources appear in the **+ Add…** picker alongside the built-in **[data sources](/docs/studio/logic/data-sources)**:
 
-- **Table query**: a list of rows. **Filter** and **Sort** take the same rules as a content collection query; **Limit** and **Offset** page through a longer list; **Include** names reference fields to expand, so a query on `comments` can come back with each row's linked `post` filled in (the whole row, not just its id), and to-many references expand into arrays the same way.
+- **Table query**: a list of rows. **Filter** and **Sort** take the same rules as a content collection query; **Limit** and **Offset** page through a longer list; **Include** names reference fields to expand, so a query on `comments` can come back with each row's linked `post` filled in (the whole row, not just its id). A reference to a content type comes back as the entry's `id` and frontmatter, and a to-many content reference stays a list of ids. A baked page and a live fetch return the same thing. To-many table references expand into arrays.
 - **Table entry**: one row by **ID**. The ID can be a fixed value, a `${…}` expression, or the current route's parameter, which is how a detail page like `pages/posts/[id].json` fetches exactly the row its URL names.
 - **Table insert**, **update**, and **delete**: write actions, made to be wired to a form's submit event. After a successful write, every query on the page refreshes itself.
 

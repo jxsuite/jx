@@ -36,9 +36,10 @@ void mock.module("../src/ui/layers.js", () => ({
 }));
 
 void mock.module("../src/github/github-auth.js", () => ({
-  authenticateGithub: async () => authToken,
+  authenticateGithub: async () => authToken !== null,
   clearGithubToken: () => {},
   getGithubToken: () => authToken,
+  nativeGithubAuth: () => null,
 }));
 
 void mock.module("../src/platform.js", () => ({

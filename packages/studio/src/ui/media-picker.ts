@@ -35,7 +35,8 @@
 
 import { keyToLabel } from "../utils/labels";
 import { getPlatform, hasPlatform } from "../platform";
-import { debouncedStyleCommit, renderOnly } from "../store";
+import { cancelStyleDebounce, debouncedStyleCommit, renderOnly } from "../store";
+import { INPUT_DEBOUNCE } from "./timing";
 import { mountMediaFieldSurface } from "../surfaces/media-field";
 import { openMediaBrowserSurface } from "../surfaces/media-browser";
 import { rectOf } from "../utils/geometry";
@@ -535,9 +536,6 @@ export function pickAndUpload(onCommit: (val: string) => void) {
 
 // ─── The field ───────────────────────────────────────────────────────────────
 
-/** The standard live-preview debounce for a typed media path. */
-const FIELD_DEBOUNCE_MS = 400;
-
 /** One mounted field, and the decisions that move under it between repaints. */
 /** What a field's callbacks read at call time; a re-mount rewrites both in place. */
 interface FieldBinding {
@@ -606,12 +604,17 @@ export function mountMediaPicker(
     browse: (anchor: HTMLElement) => {
       showMediaPickerPopover(anchor, (val: string) => entry.commit(val), entry.options);
     },
+    /* A change settles the value at once and cancels the keystroke still waiting. */
+    commit: (next: string) => {
+      cancelStyleDebounce(`media:${entry.prop}`);
+      entry.commit(next);
+    },
     /* Debounced under the prop's own key, so the canvas follows the typing without a document write
        per keystroke and two fields never share a timer. */
     edit: (next: string) =>
-      debouncedStyleCommit(`media:${entry.prop}`, FIELD_DEBOUNCE_MS, (v: string) =>
-        entry.commit(v),
-      )(next),
+      debouncedStyleCommit(`media:${entry.prop}`, INPUT_DEBOUNCE, (v: string) => entry.commit(v))(
+        next,
+      ),
     upload: () => pickAndUpload((val: string) => entry.commit(val)),
     warm: () => {
       void loadMediaCache();

@@ -114,7 +114,7 @@ export const parseCollabSource: CollabParser = async (tab, text) => {
     tab.doc.source = text;
     return { document: parsed.document, frontmatter: parsed.frontmatter };
   }
-  const parsed = parseJsonDocument(text);
+  const parsed = parseJsonDocument(text, tab.documentPath ?? tab.id);
   tab.doc.layout = parsed.layout;
   /* SAFETY: a co-edited path no format class claims is a `.json` Jx document (every other path
      `ensureCollab` attaches to is a format file, handled above), and that file's schema makes its
@@ -199,7 +199,7 @@ export async function openFile() {
       } else if (name.endsWith(".json")) {
         // The layout travels with the document so a save writes the file back the way it was laid
         // Out (`json-layout.ts`), not the way `JSON.stringify` would lay it.
-        const { document, layout } = parseJsonDocument(text);
+        const { document, layout } = parseJsonDocument(text, name);
         const tab = openTab({ document, documentPath, fileHandle: handle, id: name, layout });
         if (documentPath) {
           void noteBufferRead(tab, text, documentPath);

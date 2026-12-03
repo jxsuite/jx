@@ -8,9 +8,10 @@
  * would: type into the control, dispatch what the browser dispatches, and read the `$head` array
  * the project actually holds.
  */
-import { flush, installMockPlatform, key, pointer, resetStudioState } from "./harness";
+import { flush, installMockPlatform, key, pause, pointer, resetStudioState } from "./harness";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
+import { CODE_DEBOUNCE, INPUT_DEBOUNCE } from "../src/ui/timing";
 import type { MockPlatformState } from "./harness";
 import type { JxHeadEntry } from "@jxsuite/schema/types";
 
@@ -113,10 +114,14 @@ function type(field_: Element, value: string, eventName: "change" | "input" = "c
 }
 
 /** Type into a field WITHOUT letting the debounce fire — an edit still in flight. */
-function typePending(field_: Element, value: string): void {
+function typePending(
+  field_: Element,
+  value: string,
+  eventName: "change" | "input" = "input",
+): void {
   const el = control(field_);
   el.value = value;
-  el.dispatchEvent(new Event("change", { bubbles: true }));
+  el.dispatchEvent(new Event(eventName, { bubbles: true }));
 }
 
 /** What the field writing `key` on the entry at `index` is showing. */
@@ -293,30 +298,58 @@ describe("add and remove entries", () => {
   });
 
   test("an edit still in flight is written before a structural change redraws it", async () => {
-    const { host, head } = await setup([
-      { attributes: { content: "", name: "" }, tagName: "meta" },
-    ]);
-    typePending(field(entries(host)[0]!, "name"), "viewport");
+    const { host, head } = await setup([{ attributes: {}, tagName: "style", textContent: "" }]);
+    typePending(field(entries(host)[0]!, "content"), "body{margin:0}");
     // Not written yet — the debounce is still counting.
-    expect(head[0]!.attributes?.name).toBe("");
+    expect(head[0]!.textContent).toBe("");
 
     pointer(addButton(host, "meta"), "click");
     await settle();
 
-    expect(head[0]!.attributes?.name).toBe("viewport");
-    expect(shown(host, 0, "name")).toBe("viewport");
+    expect(head[0]!.textContent).toBe("body{margin:0}");
+    expect(shown(host, 0, "content")).toBe("body{margin:0}");
   });
 });
 
 // ─── Field updates ────────────────────────────────────────────────────────────
 
 describe("field updates", () => {
-  test("link field change debounces into attributes (creating them when absent)", async () => {
+  test("an attribute field's change writes at once (creating attributes when absent)", async () => {
     const { host, head } = await setup([{ tagName: "link" }]);
     const block = entries(host)[0]!;
-    type(field(block, "rel"), "preload");
-    type(field(block, "href"), "/new.css");
+    typePending(field(block, "rel"), "preload", "change");
+    typePending(field(block, "href"), "/new.css", "change");
     expect(head[0]!.attributes).toEqual({ href: "/new.css", rel: "preload" });
+  });
+
+  test("a body keystroke waits out CODE_DEBOUNCE", async () => {
+    const { host, head } = await setup([{ attributes: {}, tagName: "style", textContent: "" }]);
+    typePending(field(entries(host)[0]!, "content"), "a{}");
+    await pause(INPUT_DEBOUNCE + 20);
+    expect(head[0]!.textContent).toBe("");
+    await pause(CODE_DEBOUNCE - INPUT_DEBOUNCE + 60);
+    expect(head[0]!.textContent).toBe("a{}");
+  });
+
+  test("a body's change writes at once and cancels the keystroke", async () => {
+    const { host, head } = await setup([{ attributes: {}, tagName: "style", textContent: "" }]);
+    const body = field(entries(host)[0]!, "content");
+    typePending(body, "a{}");
+    typePending(body, "a{}", "change");
+    expect(head[0]!.textContent).toBe("a{}");
+    head[0]!.textContent = "elsewhere";
+    await pause(CODE_DEBOUNCE + 60);
+    expect(head[0]!.textContent).toBe("elsewhere");
+  });
+
+  test("re-rendering into a new container writes a body edit still in flight", async () => {
+    const { host, head } = await setup([{ attributes: {}, tagName: "style", textContent: "" }]);
+    typePending(field(entries(host)[0]!, "content"), "a{}");
+    const next = document.createElement("div");
+    document.body.append(next);
+    renderHeadEditor(next);
+    await flush();
+    expect(head[0]!.textContent).toBe("a{}");
   });
 
   test("meta content change updates attributes.content (not textContent)", async () => {

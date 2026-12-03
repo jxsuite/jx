@@ -595,6 +595,45 @@ describe("resolveContentTypeRefs", () => {
     expect(contentTypes.get("posts")?.[0]?.data.author).toBe("jane");
   });
 
+  it("warns once per field on a pointer outside the content section, with or without entries", () => {
+    const messages = captureWarnings();
+    {
+      const contentTypes = new Map<string, ContentLoaderEntry[]>([
+        ["posts", [{ body: null, data: { owner: "u1", readers: ["u1"] }, id: "p1" }]],
+      ]);
+      resolveContentTypeRefs(contentTypes, {
+        legacy: {
+          schema: { properties: { author: { $ref: "#/contentTypes/authors" } } },
+          source: "./legacy/",
+        },
+        notes: {
+          schema: { properties: { owner: { $ref: "#/data/users" } } },
+          source: "./notes/",
+        },
+        posts: {
+          schema: {
+            properties: {
+              owner: { $ref: "#/data/users" },
+              readers: { items: { $ref: "#/data/tags" }, type: "array" },
+            },
+          },
+          source: "./posts/",
+        },
+      });
+      expect(messages).toHaveLength(4);
+      expect(messages.every((m) => m.includes("not a content type"))).toBe(true);
+      expect(
+        messages.some((m) => m.includes('"posts" field "owner" references "#/data/users"')),
+      ).toBe(true);
+      expect(messages.some((m) => m.includes('field "readers" references "#/data/tags"'))).toBe(
+        true,
+      );
+      expect(messages.some((m) => m.includes('"notes" field "owner"'))).toBe(true);
+      expect(messages.some((m) => m.includes("#/contentTypes/authors"))).toBe(true);
+      expect(contentTypes.get("posts")?.[0]?.data).toEqual({ owner: "u1", readers: ["u1"] });
+    }
+  });
+
   it("leaves unresolved ids and non-string values untouched", () => {
     const contentTypes = new Map<string, ContentLoaderEntry[]>([
       [

@@ -20,14 +20,16 @@
  *
  * @docs studio/design/components
  */
-import { displayTagName, isNonNullObject } from "@jxsuite/schema/guards";
+import { displayTagName } from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
 import { childIndex, parentElementPath } from "../store";
 import { primarySelection } from "../tabs/selection";
 import { activeTab } from "../workspace/workspace";
 import { transact } from "../tabs/transact";
-import { componentRegistry, computeRelativePath, loadComponentRegistry } from "../files/components";
+import { componentRegistry, loadComponentRegistry } from "../files/components";
+import { enableElement } from "../files/elements";
+import type { ElementsEntry } from "../files/elements";
 import { getPlatform } from "../platform";
 import { jsonClone } from "../utils/studio-utils";
 import { JXN_FORMAT_NAME, formatSerialize } from "../format/format-host";
@@ -38,7 +40,7 @@ import { showPromptDialog } from "../ui/layers";
 import { validateComponentSlots } from "../services/component-slots";
 import { customElementNameProblem, deriveTagName } from "../create/element-name";
 
-import type { JxMutableNode, JxPath } from "@jxsuite/schema/types";
+import type { JxElement, JxMutableNode, JxPath } from "@jxsuite/schema/types";
 
 /**
  * The selected element a conversion would lift out, or `null` when there is none to convert.
@@ -99,9 +101,9 @@ export async function convertSelectionToComponent(name: string): Promise<string 
 
   // Compute paths
   const componentFile = `components/${name}${defaultNativeExt()}`;
-  const refPath = computeRelativePath(tab.documentPath, componentFile);
 
-  // Single atomic mutation: replace node + add $elements ref
+  // Single atomic mutation: replace node + add the $elements reference through the one service
+  // (studio.md §9.1.3)
   const selectionPath = selected;
   const converted = transact(tab, (doc) => {
     // Navigate to parent's children array and replace the node
@@ -123,16 +125,14 @@ export async function convertSelectionToComponent(name: string): Promise<string 
     }
     parent.children[idx] = { tagName: name };
 
-    // Ensure $elements exists and add the $ref
-    if (!doc.$elements) {
-      doc.$elements = [];
-    }
-    const alreadyReferenced = doc.$elements.some(
-      (el) => isNonNullObject(el) && "$ref" in el && el.$ref === refPath,
-    );
-    if (!alreadyReferenced) {
-      doc.$elements.push({ $ref: refPath });
-    }
+    /* SAFETY: a document's `$elements` holds npm specifiers and `$ref` / element objects, and the
+       service returns the same members it was given, so the casts only widen between the two
+       equivalent entry types. */
+    doc.$elements = enableElement(
+      (doc.$elements ?? []) as ElementsEntry[],
+      { path: componentFile, tagName: name },
+      tab.documentPath ?? null,
+    ) as (string | JxElement)[];
   });
   /* THE FILE IS WRITTEN ONLY IF THE DOCUMENT TOOK THE REFERENCE.
      `transact` consults the collab gate, which pauses structural editing while source is canonical.

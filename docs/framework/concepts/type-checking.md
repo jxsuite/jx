@@ -272,6 +272,20 @@ A parameter written as a bare name, or with no `type`, is any type. A `type` tha
 
 The types hold inside the body only. What a caller passes is not checked against them ([Limits](#limits)).
 
+## Typing what the document cannot prove
+
+A list loaded from a server, a `$prototype` instance or an expression is any type, because the document does not say what it holds. Write the type yourself with `$type`, which holds TypeScript and is read beside a `default`, a `$prototype` or an `$expression`:
+
+```kdl
+state {
+  tasks $type="Task[]" default=#null
+}
+```
+
+`Task` is looked up in the document's script, so it is declared or imported there, and `$defs.Name` works as well. A misspelled type is an error at the text, and a rename of `Task` in the script reaches it. Nothing but the checker reads `$type`: the runtime and the compiler ignore it. An object with none of `default`, `$prototype` or `$expression` is a value, and a `$type` in it is data. A `(export)` or `(server)` entry takes its type from the function, and its `$type` is not read.
+
+Studio's function editor checks a body without the script, so there a name that only the script declares is unresolved, and the entry is any type instead of an error you cannot fix.
+
 ## Events and rows
 
 A handler knows which event it is given and which element it is on. Here is `pages/todos.jxn`:

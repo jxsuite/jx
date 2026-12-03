@@ -2,11 +2,13 @@ export type { JxDocOp, JxDocOpPair } from "./ops.ts";
 export { applyDocOpToDoc, childArray, cloneValue, getNodeAtPath } from "./ops.ts";
 export {
   COLLAB_SCHEMA_VERSION,
+  describeSchemaSkew,
   FRONTMATTER_KEY,
   frontmatterMap,
   META_KEY,
   metaMap,
   resolveYPath,
+  roomSchemaSkew,
   seedStructure,
   SOURCE_KEY,
   sourceText,
@@ -14,6 +16,7 @@ export {
   structureMap,
   toYChildren,
   toYNode,
+  UNDECLARED_SCHEMA_VERSION,
   updateSourceText,
   yDocToJson,
   yNodeKeyToJson,

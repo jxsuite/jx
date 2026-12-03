@@ -27,6 +27,7 @@ import {
   setValue,
   stubRect,
   testFile,
+  pause,
 } from "./harness";
 import {
   afterAll,
@@ -35,21 +36,11 @@ import {
   beforeEach,
   describe,
   expect,
-  mock,
   spyOn,
   test,
 } from "bun:test";
-import * as storeActual from "../src/store";
+import { INPUT_DEBOUNCE } from "../src/ui/timing";
 import type { DirEntry } from "../src/types";
-
-// Make debounced style commits synchronous so input handlers fire without real 400ms timers.
-void mock.module("../src/store", () => ({
-  ...storeActual,
-  debouncedStyleCommit:
-    <A extends unknown[]>(_prop: string, _ms: number, fn: (...args: A) => void) =>
-    (...args: A) =>
-      fn(...args),
-}));
 
 const {
   invalidateMediaCache,
@@ -356,6 +347,12 @@ describe("media cache collection", () => {
 
 // ─── The field ───────────────────────────────────────────────────────────────
 
+/** A keystroke: the `input` event alone, leaving the pause to run. */
+function typeInto(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+  el.value = value;
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 describe("the media field", () => {
   test("shows a thumbnail for image values only", async () => {
     const withImage = await mountField("/logo.png");
@@ -381,10 +378,21 @@ describe("the media field", () => {
     expect(fieldInput(host).getAttribute("aria-label")).toBe("Src");
   });
 
-  test("typing into the field commits the value", async () => {
+  test("typing into the field commits the value once typing pauses", async () => {
+    const seen: string[] = [];
+    const host = await mountField("/logo.png", (v) => seen.push(v));
+    typeInto(fieldInput(host), "/other.png");
+    expect(seen).toEqual([]);
+    await pause(INPUT_DEBOUNCE + 60);
+    expect(seen).toEqual(["/other.png"]);
+  });
+
+  test("a change writes the typed path at once and cancels the keystroke", async () => {
     const seen: string[] = [];
     const host = await mountField("/logo.png", (v) => seen.push(v));
     setValue(fieldInput(host), "/other.png");
+    expect(seen).toEqual(["/other.png"]);
+    await pause(INPUT_DEBOUNCE + 60);
     expect(seen).toEqual(["/other.png"]);
   });
 
@@ -428,7 +436,8 @@ describe("the media field", () => {
     const host = await mountField("/logo.png", (v) => first.push(v));
     mountMediaPicker(host, "src", "/logo.png", (v) => second.push(v));
     await flush();
-    setValue(fieldInput(host), "/other.png");
+    typeInto(fieldInput(host), "/other.png");
+    await pause(INPUT_DEBOUNCE + 60);
     expect(first).toEqual([]);
     expect(second).toEqual(["/other.png"]);
   });

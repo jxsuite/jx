@@ -19,12 +19,12 @@
  * here and handed over as sections whose every row is already decided. The document holds the
  * markup, the ARIA and the style, and holds no idea what an attribute is.
  *
- * **It does not go through the panel scheduler, and that is the point.**
- * `panels/panel-scheduler.ts` withholds a repaint while a text input inside the dock has focus,
- * because a lit repaint rebuilds the field the reader is typing into and takes the caret with it. A
- * document has one effect per bound property and skips a write equal to what is already there, so
- * the Content tab is updated in place: the rows that changed change, the field being typed in is
- * untouched, and there is nothing to guard against. What survives is the DRAFT layer
+ * **It does not go through a panel scheduler, and that is the point.** The deleted
+ * `panels/panel-scheduler.ts` withheld a repaint while a text input inside the dock had focus,
+ * because a lit repaint rebuilt the field the reader was typing into and took the caret with it
+ * (§16.5). A document has one effect per bound property and skips a write equal to what is already
+ * there, so the Content tab is updated in place: the rows that changed change, the field being
+ * typed in is untouched, and there is nothing to guard against. What survives is the DRAFT layer
  * (`ui/field-input.ts`), which is a different promise — it is what keeps a half-typed value from
  * being replaced by the last committed one, and what keys that half-typed value to the NODE rather
  * than to the field's name (§6.1).
@@ -73,7 +73,7 @@ import {
 } from "../commands/command-args";
 import type { LayoutHit } from "../canvas/iframe-protocol";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
-import { activeRegistry } from "../commands/active-registry";
+import { runActiveReported } from "../commands/run-reported";
 import { componentRegistry } from "../files/components";
 import { provenanceText, provenanceTitle } from "./provenance";
 import type { FieldProvenance } from "./provenance";
@@ -99,7 +99,7 @@ import {
   scheduleDraftCommit,
   setDraft,
 } from "../ui/field-input";
-import { INPUT_DEBOUNCE, LIVE_PREVIEW } from "../ui/timing";
+import { INPUT_DEBOUNCE } from "../ui/timing";
 import { cloneValue } from "../tabs/doc-op-apply";
 import { openMenu } from "../surfaces/menu";
 import type { MenuHandle } from "../surfaces/menu";
@@ -299,9 +299,8 @@ function boundSignalOf(value: JxDocumentValue | undefined): string | null {
  * Style tab's chip runs.
  */
 function revealSignal(name: string): void {
-  const registry = activeRegistry();
-  void registry?.run("view.setActivity", { tab: "data" });
-  void registry?.run("data.expandRow", { name });
+  void runActiveReported("view.setActivity", { tab: "data" }, "Content");
+  void runActiveReported("data.expandRow", { name }, "Content");
 }
 
 /**
@@ -528,8 +527,10 @@ export function invalidatePageRouteCache() {
  * `inspector.toggleSection` step passed ("Element", not `__element`) and silently do nothing.
  *
  * `__media` left with the breakpoint definitions, which are Project Settings › Contexts now
- * (§17.1). `__observed`, `__cssprops` and `__cssparts` are drawn by the Logic tab; the key space is
- * the INSPECTOR's, not one tab's, so `inspector.setSection` keeps addressing all of them.
+ * (§17.1). `__repeater`, `__condition`, `__events`, `__observed`, `__cssprops` and `__cssparts` are
+ * drawn by the Logic tab and `__layout` by the Layout Element card; the key space is the
+ * INSPECTOR's, not one tab's, so `inspector.setSection` keeps addressing all of them before any has
+ * been touched.
  */
 export const INSPECTOR_SECTION_KEYS = [
   "__element",
@@ -538,6 +539,10 @@ export const INSPECTOR_SECTION_KEYS = [
   "__custom",
   "__cssprops",
   "__cssparts",
+  "__layout",
+  "__repeater",
+  "__condition",
+  "__events",
 ] as const;
 
 export type InspectorSectionKey = (typeof INSPECTOR_SECTION_KEYS)[number];
@@ -905,7 +910,7 @@ const ACTIONS: ContentPanelActions = {
        "open the layout" means. It opens the layout BESIDE the page and leaves the keyboard in the
        page, so the next click on layout chrome moves the side pane's selection instead of teaching
        the author what a pane is. */
-    void activeRegistry()?.run("pane.derive", { preset: "layout" });
+    void runActiveReported("pane.derive", { preset: "layout" }, "Content");
   },
   pickSource: (key, anchor) => {
     openSourceMenu(key, anchor);
@@ -981,6 +986,7 @@ function openSourceMenu(key: string, anchor: HTMLElement): void {
     region: "value-source",
     rows: offered.map((rung) => ({
       checked: rung === mode ? ("true" as const) : ("false" as const),
+      radio: true,
       destructive: false,
       disabled: false,
       dividerAbove: false,
@@ -1162,7 +1168,7 @@ function applyLadder(row: ContentRowView, plan: RowPlan, opts: LadderOpts): void
     row.placeholder = "${state.…}";
     row.value = getFieldValue(templateDraft, isString(opts.value) ? opts.value : "");
     plan.commit = (raw) => opts.onChange(raw);
-    plan.debounceMs = LIVE_PREVIEW;
+    plan.debounceMs = INPUT_DEBOUNCE;
     plan.draft = templateDraft;
     plan.control = undefined;
     return;
@@ -1210,7 +1216,11 @@ function textRow(opts: {
   row.kind = "text";
   row.value = getFieldValue(opts.draft, opts.value);
   row.placeholder = opts.placeholder ?? "";
-  const plan: RowPlan = { commit: opts.commit, debounceMs: LIVE_PREVIEW, draft: draft(opts.draft) };
+  const plan: RowPlan = {
+    commit: opts.commit,
+    debounceMs: INPUT_DEBOUNCE,
+    draft: draft(opts.draft),
+  };
   return { plan, row };
 }
 
@@ -1289,14 +1299,15 @@ function layoutView(selection: LayoutHit): ContentPanelView {
     ...emptyContentView(),
     /* Drawn only where it can run. `canvas/iframe-host.ts` focuses the pane a layout click landed
        in — including a LENS, which draws layout chrome because it draws the same document — and
-       from a derived pane `pane.derive` can only throw into a floating `void registry.run(…)` that
-       swallows it. A chip that does nothing when you press it is worse than no chip. */
+       from a derived pane the chip could only file a refusal, and a control that can only refuse is
+       still worse than no control. */
     layoutCanOpen: deriveRefusal(workspace.activePaneId) === null,
     layoutClass: selection.className,
     layoutHasClass: Boolean(selection.className),
     layoutNote:
       `This element comes from ${displayPath}, which wraps every page that uses it. ` +
       "Open the layout to edit it.",
+    layoutOpen: isInspectorSectionOpen("__layout", true),
     layoutTag: selection.tagName || "element",
     view: "layout",
   };
@@ -1524,7 +1535,7 @@ function contentRow(
   );
   text.kind = "textarea";
   text.value = getFieldValue(textDraft, isString(value) ? value : "");
-  const plan: RowPlan = { commit: write, debounceMs: LIVE_PREVIEW, draft: textDraft };
+  const plan: RowPlan = { commit: write, debounceMs: INPUT_DEBOUNCE, draft: textDraft };
   applyLadder(text, plan, {
     caps: "textProperty",
     extraSignals: mapSignalsFor(doc, path, { withNodes: true }),
@@ -1770,7 +1781,7 @@ function componentPropRows(
     const key = `cprop|${prop.name}`;
     const propDraft = draft(`cprop:${path.join("/")}:${prop.name}`);
     const row = blankRow(key, prop.name, keyToLabel(prop.name));
-    const plan: RowPlan = { debounceMs: LIVE_PREVIEW };
+    const plan: RowPlan = { debounceMs: INPUT_DEBOUNCE };
 
     if (isMediaFormat(prop.format)) {
       row.kind = "control";
@@ -2282,7 +2293,7 @@ export function inspectorCommands(): AnyCommand[] {
         open: booleanProperty("True to expand the section, false to collapse it."),
         section: stringProperty(
           "The section key — one of the fixed rows (__element, __observed, __usages, " +
-            "__custom, __cssprops, __cssparts) or an attribute schema's own $section.",
+            "__custom, __cssprops, __cssparts, __layout, __repeater, __condition, __events) or an attribute schema's own $section.",
         ),
       }),
       category: "View",
