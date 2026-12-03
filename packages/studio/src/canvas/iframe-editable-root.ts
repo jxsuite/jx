@@ -7,7 +7,7 @@
  * boundaries with line-wrap-aware Up/Down, Home/End, word motion, IME, and drag-selecting across
  * paragraphs. There is no "edit session" to enter and no modal state — the caret simply exists.
  *
- * This module owns three things and nothing else:
+ * This module owns four things and nothing else:
  *
  * 1. **Which block the caret is in**, derived from `selectionchange` rather than stored. Entering and
  *    leaving a block are reported to the bridge, which is where commits and the parent's
@@ -17,6 +17,9 @@
  *    {@link file://./editable-actions.ts}.
  * 3. **Caret capture/restore in model coordinates**, so a surgical patch can rewrite the DOM under a
  *    live caret without the caret jumping (see {@link file://./iframe-position.ts}).
+ * 4. **Dismissing the caret.** Escape releases the active block (committing it), clears the selection
+ *    and blurs the host, and the parent keeps the block selected (`studio-ui-guidelines.md` §8.3).
+ *    The slash menu, an IME composition and a prop-bound host each claim Escape first.
  *
  * A structural handler that is absent SUPPRESSES its action rather than falling back to the
  * browser's own restructuring — an unimplemented merge must leave the document untouched, never let
@@ -45,7 +48,7 @@ import {
   toDomPosition,
 } from "./iframe-position";
 import { keepSelectionOutOfEchoRows } from "./iframe-rows";
-import { serializeJxPath } from "./path-mapping";
+import { parseJxPath, serializeJxPath } from "./path-mapping";
 import { isFunction } from "@jxsuite/schema/guards";
 import type { DocPos, DocRange, EditablePredicate } from "./iframe-position";
 import type { JxPath } from "../state";
@@ -64,6 +67,11 @@ export interface EditableRootDeps {
   onActivate: (el: HTMLElement, path: JxPath) => void;
   /** The caret left the active block (or the canvas). */
   onDeactivate: () => void;
+  /**
+   * The author dismissed the caret with Escape. Called after `onDeactivate` has released and
+   * committed the block, with that block's path.
+   */
+  onDismiss?: (path: JxPath) => void;
   /** The selection moved WITHIN the active block. */
   onSelectionChange?: () => void;
   /**
@@ -542,7 +550,30 @@ export function startEditableRoot(
     return true;
   };
 
+  /** Escape with a document caret live: commit, clear the caret, keep focus in the frame. */
+  const dismissCaret = (e: KeyboardEvent) => {
+    if (
+      e.defaultPrevented ||
+      e.isComposing ||
+      composing ||
+      !editingAllowed() ||
+      activeKey === null
+    ) {
+      return;
+    }
+    e.preventDefault();
+    const path = parseJxPath(activeKey);
+    deactivate();
+    doc.getSelection()?.removeAllRanges();
+    container.blur();
+    deps.onDismiss?.(path);
+  };
+
   const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      dismissCaret(e);
+      return;
+    }
     if (editingAllowed() && lineBoundaryInBlock(e)) {
       return;
     }

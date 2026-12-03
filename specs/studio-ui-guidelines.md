@@ -511,7 +511,7 @@ Files dragged in from the desktop are NOT pragmatic sources — they arrive as n
 
 ### 8.3 The Canvas Caret
 
-> **Status: Partial.** The single `contenteditable` root, the caret landing at the click, `contenteditable="false"` component islands, `data-jx-active-block` and `beforeinput`-only structural interception ship (`packages/studio/src/canvas/iframe-editable-root.ts`, `src/editor/inline-edit.ts`). Escape does not dismiss the document caret: the editing root has no handler and `CARET_STACK` in `src/canvas/iframe-keys.ts` does not forward it. A prop-bound session cancels on Escape instead, as `studio.md` §8.2.6 specifies and the last bullet does not carve out.
+> **Status: Implemented.** The single `contenteditable` root, the caret landing at the click, `contenteditable="false"` component islands, `data-jx-active-block` and `beforeinput`-only structural interception ship (`packages/studio/src/canvas/iframe-editable-root.ts`, `src/editor/inline-edit.ts`), and Escape at the editing host commits the caret's block, dismisses the caret and leaves that block selected (`src/canvas/iframe-inline-edit.ts` reports it, and `src/canvas/iframe-host.ts` selects it).
 
 The canvas render container is a single `contenteditable`; individual blocks are not toggled in and out of it. A caret inside a block IS the edit — there is no session to enter, and no modal state.
 
@@ -521,7 +521,7 @@ The canvas render container is a single `contenteditable`; individual blocks are
 - Component instances are `contenteditable="false"` islands the caret treats as atomic
 - The active block carries `data-jx-active-block` for affordances (the empty-block slash hint)
 - Blur does NOT end anything: the parent's toolbar takes focus on every click, and the caret must survive that
-- Escape dismisses the caret; text is committed, not discarded
+- Escape dismisses the caret and leaves its block selected, the state §8.1 calls selected without a caret; text is committed, not discarded. Three owners come first: an open slash menu, which Escape closes while the caret stays; an IME composition, whose Escape is the input method's; and a prop-bound session, where Escape is a real cancel that restores the prop's text (`studio.md` §8.2.6).
 
 ### 8.4 Menus
 

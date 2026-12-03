@@ -16,6 +16,7 @@ let container: HTMLElement;
 let handle: EditableRootHandle | null = null;
 /** The block text each idle commit read, in order: a half-composed run would show up here. */
 let commits: string[] = [];
+let dismissals = 0;
 const onCommitTick = () => {
   commits.push(container.textContent);
 };
@@ -39,6 +40,7 @@ const wait = (ms: number) =>
 
 beforeEach(() => {
   commits = [];
+  dismissals = 0;
   container = document.createElement("div");
   container.id = "root";
   container.innerHTML = `<p data-jx-path='["children",0]'>hello</p>`;
@@ -50,6 +52,9 @@ beforeEach(() => {
     onActivate: () => {},
     onCommitTick,
     onDeactivate: () => {},
+    onDismiss: () => {
+      dismissals += 1;
+    },
   });
 });
 
@@ -128,5 +133,30 @@ describe("teardown", () => {
     container.dispatchEvent(new Event("compositionstart", { bubbles: true }));
     // The handle is torn down; a stray composition event must not resurrect its state.
     expect(handle!.isComposing()).toBe(false);
+  });
+});
+
+describe("Escape during a composition", () => {
+  test("belongs to the input method", () => {
+    placeCaretInBlock();
+    container.dispatchEvent(new Event("compositionstart", { bubbles: true }));
+    container.dispatchEvent(
+      new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" }),
+    );
+    expect(dismissals).toBe(0);
+    container.dispatchEvent(new Event("compositionend", { bubbles: true }));
+  });
+
+  test("a keydown flagged isComposing is left alone", () => {
+    placeCaretInBlock();
+    container.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        bubbles: true,
+        cancelable: true,
+        isComposing: true,
+        key: "Escape",
+      }),
+    );
+    expect(dismissals).toBe(0);
   });
 });

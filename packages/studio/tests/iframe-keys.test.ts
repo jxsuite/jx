@@ -284,6 +284,13 @@ describe("the frame's table is the app's keymap", () => {
     expect(chords).not.toContainEqual({ chord: "escape", scope: "global" });
   });
 
+  test("Escape is the editing host's under a caret and structure's without one", () => {
+    const escape = () => key({ key: "Escape" });
+    expect(shouldForwardKey(escape(), live, true)).toBe(false);
+    expect(shouldForwardKey(escape(), live, false)).toBe(true);
+    expect(chords.filter((c) => c.scope === "caret").map((c) => c.chord)).not.toContain("escape");
+  });
+
   test("the four format verbs with chords are caret-scoped, so a sentence keeps its clipboard", () => {
     const caretChords = chords.filter((c) => c.scope === "caret").map((c) => c.chord);
     expect(caretChords).toContain("mod+b");

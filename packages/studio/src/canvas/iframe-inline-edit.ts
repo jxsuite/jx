@@ -671,6 +671,8 @@ export function startIframeInlineEdit(
         stopEditing();
       }
     },
+    // `editCommit` and `editEnd` are already queued ahead of this on the channel.
+    onDismiss: (path) => channel.post({ kind: "caretDismissed", path }),
     onCommitTick: () => commitActiveBlock(),
     // Backspace at a block's start and Delete at its end are the same join, approached from either
     // Side. The neighbour is resolved HERE because document order lives in the rendered DOM.
