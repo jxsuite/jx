@@ -26,20 +26,15 @@ import { close, showModal } from "@jxsuite/ui/behaviors/dialog";
 import { whenReady } from "./dialog";
 import githubPublishDoc from "./github-publish.json";
 import type { DialogLayerHandle, SurfaceHandle } from "../ui/surface";
+import type { RepoOptions } from "../github/github-auth-status";
 
 registerSurface("github-publish", githubPublishDoc);
 
 /**
- * What the dialog collects.
- *
- * It lives beside the dialog rather than beside the flow, because the dialog is what decides the
- * shape: `github/github-publish.ts` re-exports the name it has always exported.
+ * What the dialog collects is declared in `github/github-auth-status.ts`, beside the wire type the
+ * launcher shares. It is re-exported here so this module's callers keep their import.
  */
-export interface RepoOptions {
-  name: string;
-  description: string;
-  isPrivate: boolean;
-}
+export type { RepoOptions } from "../github/github-auth-status";
 
 export interface GithubPublishSurfaceOptions {
   /** Where the dialog is mounted — the dialog layer. */

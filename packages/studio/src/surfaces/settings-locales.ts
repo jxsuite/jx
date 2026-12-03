@@ -68,7 +68,7 @@ interface LocalesFlags {
   hasError: boolean;
 }
 
-interface LocalesScope extends LocalesView, LocalesActions, LocalesFlags {}
+export interface LocalesScope extends LocalesView, LocalesActions, LocalesFlags {}
 
 interface Mounted {
   scope: LocalesScope;

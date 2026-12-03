@@ -5,30 +5,38 @@
  * instead — see table-state.ts). The connection resolves through the first-party provider map
  * (`resolveDialect`); sqlite connections are additively auto-synced before the first read so a
  * fresh project queries cleanly. Errors propagate — the state classes turn them into warnings +
- * empty results.
+ * empty results. `include` expands as the `/_jx/data` routes do (include.ts).
  */
 
 import { isBoolean, isNumber, isString } from "@jxsuite/schema/guards";
 import { Kysely } from "kysely";
-import { fromStorage, planTable } from "./columns.ts";
+import { buildReferenceView } from "@jxsuite/schema/reference-view";
+import { fromStorage, planTable, typedId } from "./columns.ts";
 import { resolveDialect } from "./connectors.ts";
 import { syncTables } from "./ddl.ts";
+import { expandIncludes, includeFields } from "./include.ts";
 import { applyFilter, applySort, columnForField, normalizeFilter, normalizeSort } from "./query.ts";
 import { tablesForConnection } from "./provider-utils.ts";
-import type { SqlDialectKind } from "./columns.ts";
-import type { JsonValue } from "@jxsuite/schema/types";
-import type { PathParams } from "@jxsuite/schema/format-registry";
+import type { SqlDialectKind, TablePlan } from "./columns.ts";
+import type { PathParams, ProjectSectionData } from "@jxsuite/schema/format-registry";
+import type { JsonValue, ProjectConfig } from "@jxsuite/schema/types";
 import type { HostEnv } from "./provider-utils.ts";
 import type { ConnectionsConfig } from "./connectors.ts";
-import type { DynamicDatabase, DynamicRow } from "./query.ts";
+import type { PayloadRow } from "./include.ts";
+import type { DynamicDatabase } from "./query.ts";
 import type { TableQueryDef } from "./table-shared.ts";
 import type { TableDef } from "./types.ts";
 
 /** The project context hosts inject under `_project`: its config, root, and data section. */
 export interface TableProjectContext {
-  config?: ConnectionsConfig & { data?: Record<string, TableDef> };
+  config?: ConnectionsConfig & { data?: Record<string, TableDef>; i18n?: ProjectConfig["i18n"] };
   root?: string;
   data?: Record<string, TableDef>;
+  /**
+   * Loaded file-based sections (`content` is a `Map<type, entries>`), for `include` of content
+   * refs.
+   */
+  content?: ProjectSectionData;
 }
 
 /** The `_project`-bearing config shape hosts inject into state classes. */
@@ -73,13 +81,23 @@ async function openTable(config: TableNodeConfig, hostEnv?: HostEnv): Promise<Op
   return { db, kind: type, tableName, tables };
 }
 
+/** The reference view for `include`, built lazily from the loaded project content. */
+function referencesOf(config: TableNodeConfig, plan: TablePlan) {
+  return () =>
+    buildReferenceView(
+      plan.columns.flatMap((column) => (column.ref ? [column.ref] : [])),
+      { content: config._project?.content },
+      config._project?.config,
+    );
+}
+
 /**
  * Query a table with the def's filter/sort/limit/offset (the content grammar).
  *
  * @param {TableNodeConfig} config
- * @returns {Promise<DynamicRow[]>}
+ * @returns {Promise<PayloadRow[]>}
  */
-export async function queryTable(config: TableNodeConfig): Promise<DynamicRow[]> {
+export async function queryTable(config: TableNodeConfig): Promise<PayloadRow[]> {
   const { db, kind, tables, tableName } = await openTable(config);
   try {
     const plan = planTable(tableName, tables[tableName]!, tables, kind);
@@ -93,7 +111,15 @@ export async function queryTable(config: TableNodeConfig): Promise<DynamicRow[]>
       qb = qb.limit(config.limit ?? 100_000_000).offset(config.offset);
     }
     const rows = await qb.execute();
-    return rows.map((row) => fromStorage(plan.columns, row));
+    return await expandIncludes(
+      db,
+      plan,
+      tables,
+      kind,
+      includeFields(config.include),
+      rows.map((row) => fromStorage(plan.columns, row)),
+      referencesOf(config, plan),
+    );
   } finally {
     await db.destroy();
   }
@@ -104,15 +130,30 @@ export async function queryTable(config: TableNodeConfig): Promise<DynamicRow[]>
  *
  * @param {TableNodeConfig} config
  * @param {string} id
- * @returns {Promise<DynamicRow | null>}
+ * @returns {Promise<PayloadRow | null>}
  */
-export async function getEntry(config: TableNodeConfig, id: string): Promise<DynamicRow | null> {
+export async function getEntry(config: TableNodeConfig, id: string): Promise<PayloadRow | null> {
   const { db, kind, tables, tableName } = await openTable(config);
   try {
     const plan = planTable(tableName, tables[tableName]!, tables, kind);
-    const key = plan.idType === "integer" ? Number(id) : id;
+    const key = typedId(plan.idType, id);
+    if (key === undefined) {
+      return null;
+    }
     const row = await db.selectFrom(tableName).selectAll().where("id", "=", key).executeTakeFirst();
-    return row ? fromStorage(plan.columns, row) : null;
+    if (!row) {
+      return null;
+    }
+    const [expanded] = await expandIncludes(
+      db,
+      plan,
+      tables,
+      kind,
+      includeFields(config.include),
+      [fromStorage(plan.columns, row)],
+      referencesOf(config, plan),
+    );
+    return expanded ?? null;
   } finally {
     await db.destroy();
   }

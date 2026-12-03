@@ -293,12 +293,27 @@ export interface ComponentSlotMeta {
 export interface ComponentMeta {
   tagName: string;
   $id?: string | null;
-  path: string;
+  /** The component document's path; `null` for a dependency's element (imports.md §2). */
+  path: string | null;
   props?: { name: string; type?: string; default?: JsonValue; [k: string]: JsonValue }[];
   slots?: ComponentSlotMeta[];
   hasElements?: boolean;
   /** The custom-element tags the component's own tree renders (`componentMetaFrom`'s `uses`). */
   uses?: string[];
+  /** `"npm"` for a dependency's element (imports.md §2); `"jx"` or absent for a project component. */
+  source?: "jx" | "npm";
+  /** The dependency that declares the element (imports.md §2). */
+  package?: string;
+  /** The declaring module's path inside the package, from its manifest (imports.md §2). */
+  modulePath?: string;
+  /** The element's description from its manifest (imports.md §2). */
+  description?: string | null;
+  /** The element's events from its manifest (imports.md §2). */
+  events?: unknown[];
+  /** The element's public fields from its manifest (imports.md §2). */
+  members?: unknown[];
+  /** The element's CSS custom properties from its manifest (imports.md §2). */
+  cssProperties?: unknown[];
 }
 
 // ─── Extensions (specs/extensions.md §9/§9.1) ────────────────────────────────
@@ -369,9 +384,10 @@ export interface ExtensionCatalogEntry {
   /** Package name: the identity, and the argument an add passes the installer. */
   name: string;
   /**
-   * The string that goes in `project.json` `extensions[]`. Usually `name`, but a linked or
-   * path-installed package enables under a different specifier — the same distinction
-   * {@link ExtensionsInfo} draws between `specifier` and `name`. Absent means they agree.
+   * @deprecated No host sets it and Studio ignores it. Every catalogue entry enables under
+   *   {@link name}: a bare `extensions` entry must equal its manifest name, and a relative-path
+   *   extension is the project's own code, never an offer (specs/extensions.md §9.2). Removed at
+   *   the next major.
    */
   specifier?: string;
   title?: string;
@@ -391,10 +407,10 @@ export interface ExtensionCatalogEntry {
   /**
    * The PROJECT resolves it.
    *
-   * Answered here rather than derived from `listPackages`, because that member does not mean one
-   * thing across backends: the dev server drops a declared dependency it cannot resolve, while the
-   * desktop reads the manifest and keeps it. A host with no module resolution at all degrades this
-   * to "declared in package.json" and says so in its own documentation.
+   * Answered here rather than derived from `listPackages`, because that member lists what
+   * `package.json` declares, installed or not (imports.md §4.2). A host whose project is built
+   * elsewhere reports the package.json declaration, which is what that build installs from
+   * (specs/extensions.md §9.2).
    */
   installed?: boolean;
   /** The shipped catalogue, or a package discovered in this project's own dependencies. */

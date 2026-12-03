@@ -44,6 +44,7 @@ import type {
   WriteRequest,
   WriteResult,
 } from "@jxsuite/protocol/project-state";
+import type { GithubRepositoryRequest, NativeGithubAuth } from "@jxsuite/studio/github-auth-status";
 import type { StudioRPC } from "../shared/rpc-schema";
 import type { ShellBridge } from "../shared/bridge";
 import { PROJECT_FILE_NAMES, parseProjectSource } from "@jxsuite/schema/project-file";
@@ -554,10 +555,11 @@ export function createDesktopPlatform() {
      * loopback server to redirect to and keeps the device flow, so this is not a PAL member.
      */
     githubAuth: {
+      createRepository: (opts: GithubRepositoryRequest) => request("githubCreateRepository", opts),
       signIn: (force = false) => request("githubSignIn", { force }),
       signOut: () => request("githubSignOut"),
       status: () => request("githubToken"),
-    },
+    } satisfies NativeGithubAuth,
 
     // ─── User settings (user-level store, shared across per-project profiles) ──
 

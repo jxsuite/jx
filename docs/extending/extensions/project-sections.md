@@ -11,6 +11,7 @@ code:
   - extensions/parser/src/content-data.ts
   - extensions/auth/src/Auth.class.json
   - packages/compiler/src/site/project-sections.ts
+  - packages/schema/src/extension-registry.ts
 ---
 
 # Project sections and settings
@@ -30,12 +31,14 @@ The parser's `Content.class.json` declares, verbatim:
 }
 ```
 
-| Key             | Type      | Default | Meaning                                                                                                                   |
-| --------------- | --------- | ------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `key`           | `string`  | —       | The project.json top-level property this class owns (single word by convention; exclusive across extensions).             |
-| `title`         | `string`  | —       | Studio label.                                                                                                             |
-| `description`   | `string`  | —       | Studio help text.                                                                                                         |
-| `referenceable` | `boolean` | `false` | Opts the section's named entries into the relationships vocabulary ([Relationships](/docs/framework/site/relationships)). |
+| Key             | Type      | Default | Meaning                                                                                                                                                                                           |
+| --------------- | --------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`           | `string`  | —       | The project.json top-level property this class owns (single word by convention; exclusive across extensions).                                                                                     |
+| `title`         | `string`  | —       | Studio label.                                                                                                                                                                                     |
+| `description`   | `string`  | —       | Human-readable summary of the section. Carried to Studio on each contribution's `project` block; no host draws it.                                                                                |
+| `referenceable` | `boolean` | `false` | Opts the section's named entries into the relationships vocabulary ([Relationships](/docs/framework/site/relationships)): a relationship pointer may target the section only when this is `true`. |
+
+The generated `project.schema.json` enforces it. Every field's `$ref` must point into a referenceable section of an extension the project enables, so `jx validate` and your editor report `{ "$ref": "#/auth/users" }` as an error. Run `jx schema` after changing `extensions` so the list is current.
 
 The section's **value schema is not duplicated here**. It lives in the package's project fragment (the manifest's `schemas.project`, see [Schema composition](/docs/extending/extensions/schema-composition)). Hosts that need the entry shape (Studio settings forms, reference pickers) read `properties[<key>]` from the fragment via the registry.
 

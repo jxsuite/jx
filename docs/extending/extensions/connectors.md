@@ -27,19 +27,16 @@ The D1 provider class, `extensions/connector/src/D1.class.json`, declares:
   "provider": "d1",
   "kind": "sqlite",
   "local": "sqlite",
-  "serve": "@jxsuite/connector/worker",
   "module": "@jxsuite/connector/d1"
 }
 ```
 
-| Key        | Meaning                                                                                                       |
-| ---------- | ------------------------------------------------------------------------------------------------------------- |
-| `provider` | Identifier for the backing service (`d1`, `supabase`, `sqlite`).                                              |
-| `kind`     | SQL dialect family: `"sqlite"` \| `"postgres"`. Consumed by dependents needing a dialect type (e.g. auth).    |
-| `local`    | When `"sqlite"`, the dev server stands this connector in with a local SQLite file (auto-synced on first use). |
-| `serve`    | The data-mount module serving this connector's tables.                                                        |
-
-(The class also carries a `module` bare specifier naming the provider implementation for bundler-robust imports, mirroring the `server` block's `module` key.)
+| Key        | Meaning                                                                                                                                                                                                                                                                                 |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `provider` | Identifier for the backing service (`d1`, `supabase`, `sqlite`).                                                                                                                                                                                                                        |
+| `kind`     | SQL dialect family: `"sqlite"` \| `"postgres"`. Consumed by dependents needing a dialect type (e.g. auth).                                                                                                                                                                              |
+| `local`    | The provider whose class stands in for this one in the dev server's data mount, Studio's data routes and Studio's schema push. `"sqlite"` serves those from a local SQLite file, auto-synced on first use. Other reads, the deployed worker's included, use the connection as declared. |
+| `module`   | Bare import specifier for the provider implementation. The generated site worker imports the class from it and hands it to the data mount, so a deployable build requires it once any section entry names this provider.                                                                |
 
 ## Connector capabilities
 
@@ -75,7 +72,7 @@ The extension also owns two [project sections](/docs/extending/extensions/projec
 
 ### The data mount
 
-`Data.class.json` also declares a [server mount](/docs/extending/extensions/server) at `/_jx/data`, order 20. Its handler (`extensions/connector/src/worker.ts`) serves the canonical wire contract (`GET/POST/PATCH/DELETE /_jx/data/:table[/:id]`). Permission rules are evaluated fail-closed against `ctx.auth` from the auth mount.
+`Data.class.json` also declares a [server mount](/docs/extending/extensions/server) at `/_jx/data`, order 20. Its handler (`extensions/connector/src/worker.ts`) serves the canonical wire contract (`GET/POST/PATCH/DELETE /_jx/data/:table[/:id]`). Permission rules are evaluated fail-closed against `ctx.auth` from the auth mount. A provider declares no mount of its own. The host hands this mount every provider class in `options.connectors`, and it opens each connection through that class's `dialect`.
 
 ### State classes and lowering
 

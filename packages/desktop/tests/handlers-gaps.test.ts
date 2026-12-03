@@ -125,6 +125,8 @@ void mock.module("@jxsuite/server/resolve", () => ({
   // The refactor engine reads the project's asset mounts to resolve rooted refs through the mount
   // Lane; a whole-module mock has to keep the export alive or its importers fail to link.
   projectAssetMounts: mock(() => Promise.resolve([])),
+  // The data mount builds its content references from the project context, so jx-mounts links it.
+  projectContext: mock(() => Promise.resolve(null)),
 }));
 
 const {
@@ -481,7 +483,7 @@ describe("formatAction", () => {
     setup();
     try {
       await expect(formatAction({ action: "parse", format: "Nope" })).rejects.toThrow(
-        'Format "Nope" is not an imported format class',
+        'Format "Nope" is not a registered format class',
       );
     } finally {
       cleanup();

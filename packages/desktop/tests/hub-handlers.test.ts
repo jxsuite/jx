@@ -45,6 +45,7 @@ function recording(prefix: string) {
 void mock.module("../src/backend/git", () => ({ createGitOps: () => recording("git") }));
 void mock.module("../src/backend/packages", () => ({ createPackageOps: () => recording("pkg") }));
 void mock.module("../src/backend/github-signin", () => ({
+  githubCreateRepository: recorder("githubCreateRepository"),
   githubSignIn: recorder("githubSignIn"),
   githubSignOut: recorder("githubSignOut"),
   githubTokenStatus: recorder("githubTokenStatus"),
@@ -228,6 +229,7 @@ const PASSTHROUGH: [string, string][] = [
   ["gitShow", "git.gitShow"],
   ["gitStage", "git.gitStage"],
   ["gitUnstage", "git.gitUnstage"],
+  ["githubCreateRepository", "githubCreateRepository"],
   ["githubSignIn", "githubSignIn"],
   ["jxResolve", "session.jxResolve"],
   ["jxServerFunction", "session.jxServerFunction"],

@@ -10,18 +10,21 @@
  *     PATCH  /_jx/data/:table/:id
  *     DELETE /_jx/data/:table/:id
  *
- * Authorization is fail-closed: `public` rules pass without auth, `none` always denies, and every
- * other rule requires `ctx.auth` (the auth mount, order 10) — absent auth means 401. Grants may
- * carry `setColumns` (forced payload columns, e.g. the owner id) and `whereOwner` (row scoping) per
- * the connector types contract. Kysely instances are memoized per connection inside the mount
- * closure — one per isolate, since the generated worker mounts at module init. Runs on Workers,
- * Bun, and node: no framework, no node imports, no `new Function`. `Data.resolvePaths` is the one
- * node-only capability: it is never reached in a Worker and loads its reader on demand.
+ * `include=` expands to-one table refs, junction to-manys and to-one content refs (the latter from
+ * the `references` option). Authorization is fail-closed: `public` rules pass without auth, `none`
+ * always denies, and every other rule requires `ctx.auth` (the auth mount, order 10) — absent auth
+ * means 401. Grants may carry `setColumns` (forced payload columns, e.g. the owner id) and
+ * `whereOwner` (row scoping) per the connector types contract. Kysely instances are memoized per
+ * connection inside the mount closure — one per isolate, since the generated worker mounts at
+ * module init. Runs on Workers, Bun, and node: no framework, no node imports, no `new Function`.
+ * `Data.resolvePaths` is the one node-only capability: it is never reached in a Worker and loads its
+ * reader on demand.
  */
 
 import { isJsonObject } from "@jxsuite/schema/guards";
 import { Kysely } from "kysely";
-import { fromStorage, idKey, newRowId, planTable, toStorage, typedId } from "./columns.ts";
+import { fromStorage, newRowId, planTable, toStorage, typedId } from "./columns.ts";
+import { expandIncludes, includeFields } from "./include.ts";
 import { syncTables } from "./ddl.ts";
 import { applyFilter, applySort, columnForField, normalizeFilter, normalizeSort } from "./query.ts";
 import { tablesForConnection } from "./provider-utils.ts";
@@ -29,8 +32,9 @@ import { validateRow } from "./validate.ts";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 import type { Dialect } from "kysely";
 import type { ColumnSpec, SqlDialectKind, TablePlan } from "./columns.ts";
+import type { ReferenceSource } from "./include.ts";
 import type { HostEnv } from "./provider-utils.ts";
-import type { DynamicDatabase, DynamicRow, SqlValue } from "./query.ts";
+import type { DynamicDatabase, DynamicRow } from "./query.ts";
 import type {
   AuthorizeDecision,
   AuthorizeInput,
@@ -64,6 +68,11 @@ export interface DataMountOptions {
   };
   /** Provider implementations keyed by `connector.provider` id. */
   connectors: Record<string, DataMountProvider>;
+  /**
+   * The entries of file-based sections this section references, handed over by the host so
+   * `?include=` can expand a table's content references (specs/relationships.md §2).
+   */
+  references?: ReferenceSource;
   /** Additively sync each connection's tables on first touch (dev server / local sqlite). */
   autoSync?: boolean;
 }
@@ -82,14 +91,6 @@ export function createDataMountState(): DataMountState {
 interface DataErrorBody {
   error: string;
   issues?: ValidationIssue[];
-}
-
-/**
- * A row as the read path returns it: the stored columns `fromStorage` decodes, plus one member per
- * `?include=` field holding the referenced row (to-one) or rows (to-many).
- */
-interface PayloadRow {
-  [field: string]: SqlValue | PayloadRow | PayloadRow[];
 }
 
 /** A validated payload split into storage columns and to-many junction values. */
@@ -185,8 +186,8 @@ export async function handleDataRequest(
     switch (action) {
       case "read": {
         return id === undefined
-          ? await listRows(db, plan, tables, kind, url, decision)
-          : await getRow(db, plan, tables, kind, url, decision, id);
+          ? await listRows(db, plan, tables, kind, url, decision, options.references)
+          : await getRow(db, plan, tables, kind, url, decision, id, options.references);
       }
       case "insert": {
         return await insertRow(db, plan, tableDef, tables, kind, request, decision);
@@ -354,6 +355,7 @@ async function listRows(
   kind: SqlDialectKind,
   url: URL,
   decision: AuthorizeDecision,
+  references?: ReferenceSource,
 ): Promise<Response> {
   const params = url.searchParams;
   let filter: JsonValue;
@@ -388,8 +390,9 @@ async function listRows(
     plan,
     tables,
     kind,
-    includeFields(params),
+    includeFields(params.get("include")),
     raw.map((row) => fromStorage(plan.columns, row)),
+    references,
   );
   return Response.json(rows);
 }
@@ -402,6 +405,7 @@ async function getRow(
   url: URL,
   decision: AuthorizeDecision,
   id: string | number,
+  references?: ReferenceSource,
 ): Promise<Response> {
   let qb = db.selectFrom(plan.table).selectAll().where("id", "=", id);
   qb = applyOwner(qb, decision, plan.columns);
@@ -409,9 +413,15 @@ async function getRow(
   if (!raw) {
     return fail(404, "Not found");
   }
-  const rows = await expandIncludes(db, plan, tables, kind, includeFields(url.searchParams), [
-    fromStorage(plan.columns, raw),
-  ]);
+  const rows = await expandIncludes(
+    db,
+    plan,
+    tables,
+    kind,
+    includeFields(url.searchParams.get("include")),
+    [fromStorage(plan.columns, raw)],
+    references,
+  );
   return Response.json(rows[0]);
 }
 
@@ -573,100 +583,6 @@ async function writeJunctions(
   }
 }
 
-/** Expand `?include=` fields: to-one table refs and to-many junctions (content refs are skipped). */
-async function expandIncludes(
-  db: Kysely<DynamicDatabase>,
-  plan: TablePlan,
-  tables: Record<string, TableDef>,
-  kind: SqlDialectKind,
-  fields: string[],
-  rows: DynamicRow[],
-): Promise<PayloadRow[]> {
-  if (fields.length === 0 || rows.length === 0) {
-    return rows;
-  }
-  // Expansions land on copies, so every lookup below reads the stored columns of `rows`.
-  const expanded = rows.map((stored) => {
-    const payload: PayloadRow = { ...stored };
-    return { payload, stored };
-  });
-  for (const field of fields) {
-    const spec = plan.columns.find((c) => c.field === field && c.ref !== null && !c.manyRef);
-    if (spec) {
-      const target = spec.references;
-      if (!target || !tables[target.table]) {
-        // Content, unknown and cross-connection references are left unexpanded.
-        continue;
-      }
-      const targetPlan = planTable(target.table, tables[target.table]!, tables, kind);
-      const lookup = (value: SqlValue | undefined) =>
-        value === null || value === undefined ? undefined : typedId(target.idType, value);
-      const ids = [
-        ...new Set(
-          rows.flatMap((r) => {
-            const key = lookup(r[spec.column]);
-            return key === undefined ? [] : [key];
-          }),
-        ),
-      ];
-      if (ids.length === 0) {
-        continue;
-      }
-      const targets = await db
-        .selectFrom(targetPlan.table)
-        .selectAll()
-        .where("id", "in", ids)
-        .execute();
-      const byId = new Map(targets.map((t) => [idKey(t.id), fromStorage(targetPlan.columns, t)]));
-      for (const { payload, stored } of expanded) {
-        const key = idKey(lookup(stored[spec.column]));
-        payload[field] = key === null ? null : (byId.get(key) ?? null);
-      }
-      continue;
-    }
-
-    const junction = plan.junctions.find((j) => j.field === field);
-    if (junction && tables[junction.targetTable]) {
-      const targetPlan = planTable(
-        junction.targetTable,
-        tables[junction.targetTable]!,
-        tables,
-        kind,
-      );
-      /* Every row here came off this table's own SELECT, so its `id` (the primary key) is always
-         present and never null, unlike the optional FK column read above. */
-      const rowIds = rows.flatMap((r) => (r.id === undefined ? [] : [r.id]));
-      const links = await db
-        .selectFrom(junction.table)
-        .selectAll()
-        .where(junction.sourceColumn, "in", rowIds)
-        .execute();
-      // SELECT * returns every junction column, so a link's target column is always present.
-      const targetIds = [
-        ...new Set(
-          links.flatMap((l) => {
-            const targetId = l[junction.targetColumn];
-            return targetId === undefined ? [] : [targetId];
-          }),
-        ),
-      ];
-      const targets =
-        targetIds.length > 0
-          ? await db.selectFrom(targetPlan.table).selectAll().where("id", "in", targetIds).execute()
-          : [];
-      const byId = new Map(targets.map((t) => [idKey(t.id), fromStorage(targetPlan.columns, t)]));
-      for (const { payload, stored } of expanded) {
-        const mine = links.filter((l) => idKey(l[junction.sourceColumn]) === idKey(stored.id));
-        payload[field] = mine.flatMap((l) => {
-          const target = byId.get(idKey(l[junction.targetColumn]));
-          return target === undefined ? [] : [target];
-        });
-      }
-    }
-  }
-  return expanded.map(({ payload }) => payload);
-}
-
 /** `application/json` or a `+json` structured-syntax type (RFC 6839), parameters allowed. */
 const JSON_MEDIA_TYPE = /^application\/(?:[\w.-]+\+)?json\b/iu;
 
@@ -705,15 +621,4 @@ function positiveInt(raw: string | null): number | undefined {
   }
   const num = Number(raw);
   return Number.isInteger(num) && num >= 0 ? num : undefined;
-}
-
-/** Parse the `include` param into field names. */
-function includeFields(params: URLSearchParams): string[] {
-  const raw = params.get("include");
-  return raw
-    ? raw
-        .split(",")
-        .map((f) => f.trim())
-        .filter(Boolean)
-    : [];
 }

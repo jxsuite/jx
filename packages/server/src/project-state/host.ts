@@ -63,7 +63,7 @@ import type {
 import type { GitRunner } from "@jxsuite/protocol/git-scope";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { parseJxn } from "@jxsuite/schema/jxn";
-import { toError } from "@jxsuite/schema/parse";
+import { parseJson, toError } from "@jxsuite/schema/parse";
 import { PROJECT_FILE_NAMES, parseProjectFile } from "@jxsuite/schema/project-file";
 import type { JsonObject, JsonValue, ProjectConfig } from "@jxsuite/schema/types";
 import { createWatchIgnore } from "../watch-policy.ts";
@@ -753,8 +753,7 @@ export async function createProjectStateHost(
     let doc: JsonValue;
     try {
       if (extension === ".json") {
-        // SAFETY: JSON.parse without a reviver yields a JSON value; its `any` says no more.
-        doc = JSON.parse(text) as JsonValue;
+        doc = parseJson(text, path);
       } else if (extension === ".jxn") {
         const document = parseJxn(text);
         doc = isJsonObject(document) ? document : null;

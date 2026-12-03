@@ -230,6 +230,8 @@ A `<script type="application/ld+json">` entry takes an **object** as its `textCo
 
 Template strings resolve inside the object, at any depth, so the block can reference the page it describes. Jx emits the JSON-LD as written and does not process it: no context expansion, no validation against schema.org.
 
+In Studio, the **Structured data** group of Search appearance writes this entry for you; see [Frontmatter and page metadata](/docs/studio/editing/frontmatter#structured-data).
+
 ## Sitemap
 
 When `url` is set in the project file, the build emits `dist/sitemap.xml` from the route table, one `<url>` per compiled page, with:

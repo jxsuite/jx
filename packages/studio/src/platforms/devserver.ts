@@ -1018,7 +1018,10 @@ export function createDevServerPlatform() {
 
     // ─── Format registry ──────────────────────────────────────────────────
 
-    /** List the project's registered format classes (auto-discovered from imports). */
+    /**
+     * List the project's registered format classes (built by the host from the extensions
+     * project.json enables).
+     */
     async listFormats() {
       const res = await fetch(`/__studio/formats?dir=${encodeURIComponent(serverPath("."))}`);
       if (!res.ok) {
