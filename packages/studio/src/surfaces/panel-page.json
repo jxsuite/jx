@@ -327,8 +327,7 @@
                               "attributes": {
                                 "part": "chip",
                                 "type": "button",
-                                "title": "${$map.item.clearLabel}",
-                                "aria-label": "${$map.item.clearLabel}"
+                                "title": "${$map.item.clearLabel}"
                               },
                               "onclick": {
                                 "$prototype": "Function",

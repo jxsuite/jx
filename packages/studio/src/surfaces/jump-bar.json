@@ -208,10 +208,17 @@
                   "part": "alternatives",
                   "type": "button",
                   "aria-haspopup": "menu",
-                  "aria-label": "${$map.item.altsLabel}",
                   "title": "${$map.item.altsLabel}"
                 },
-                "textContent": "⌃",
+                "children": [
+                  {
+                    "tagName": "span",
+                    "attributes": {
+                      "aria-hidden": "true"
+                    },
+                    "textContent": "⌃"
+                  }
+                ],
                 "onclick": {
                   "$prototype": "Function",
                   "body": [

@@ -1015,7 +1015,7 @@ describe("mountIframeCanvas", () => {
     expect(iframe.style.width).toBe("768px");
     // The rest of cssText is untouched (fixed-height viewport; content scrolls inside).
     expect(iframe.style.minHeight).toBe("480px");
-    expect(iframe.style.height).toBe("100%");
+    expect(iframe.className).toBe("jx-canvas-iframe");
 
     // A full-width / edit-mode / git-diff panel (null width) falls back to 100%, reusing the iframe.
     await mountIframeCanvas(2, {}, canvasEl, null);
@@ -5714,6 +5714,41 @@ describe("commandTargetClick", () => {
       expect(opened.at(-1)).toEqual({ kind: "dialog", path: null, tab: tab.id });
     } finally {
       setActiveRegistry(null);
+    }
+  });
+
+  test("an invoker click the popover record refuses is filed under Canvas, and the next message still runs", async () => {
+    const { problems, resetNotifications } = await import("../src/services/notify");
+    resetNotifications();
+    const doc = {
+      children: [
+        { attributes: { popovertarget: "d" }, tagName: "button" },
+        { attributes: { id: "d" }, children: [{ tagName: "p" }], tagName: "dialog" },
+        { attributes: { id: "m", popover: "auto" }, tagName: "nav" },
+      ],
+      tagName: "div",
+    };
+    const { setActiveRegistry, tab } = await withRegistry(doc);
+    try {
+      // A path that names no popover: the record refuses with a RangeError.
+      expect(() =>
+        channels[0]!.deliver({
+          action: "show",
+          kind: "popoverTargetClick",
+          targetPath: ["children", 1],
+        }),
+      ).not.toThrow();
+      expect(problems.map((r) => r.source)).toEqual(["Canvas"]);
+      expect(opened).toEqual([]);
+      channels[0]!.deliver({
+        command: "show-popover",
+        kind: "commandTargetClick",
+        targetPath: ["children", 2],
+      });
+      expect(opened).toEqual([{ kind: "popover", path: ["children", 2], tab: tab.id }]);
+    } finally {
+      setActiveRegistry(null);
+      resetNotifications();
     }
   });
 

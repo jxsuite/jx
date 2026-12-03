@@ -568,11 +568,24 @@ describe("a segment's alternatives", () => {
     expect(host.querySelectorAll('[part="alternatives"]')).toHaveLength(1);
   });
 
+  test("the alternatives button is named by its title and hides its glyph", async () => {
+    await openFirstMenu();
+    const button = htmlElement(host, '[part="alternatives"]');
+    expect(button.getAttribute("title")).not.toBe("");
+    expect(button.hasAttribute("aria-label")).toBe(false);
+    expect(button.querySelector('[aria-hidden="true"]')?.textContent).toBe("⌃");
+  });
+
   test("the menu lists the siblings and marks the one you are on", async () => {
     await openFirstMenu();
     expect(menuRows()).toEqual(["one", "two"]);
     const rows = [...document.querySelectorAll("#layer-popover jx-menu-item")];
+    expect(rows.map((row) => row.getAttribute("role"))).toEqual(["menuitemradio", "menuitemradio"]);
     expect(rows.map((row) => row.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    expect(rows.map((row) => row.querySelector("[part='check']")!.hasAttribute("hidden"))).toEqual([
+      false,
+      true,
+    ]);
   });
 
   test("choosing a sibling is `selection.set` with THAT sibling's path", async () => {

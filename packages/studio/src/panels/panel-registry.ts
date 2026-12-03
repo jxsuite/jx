@@ -112,7 +112,7 @@ export interface NavigatorPanelContext {
   deps: NavigatorPanelDeps;
   /** The focused document, or `null`. Document-level panels render their empty state on `null`. */
   doc: NavigatorDocument | null;
-  /** Repaint the Navigator — `left-panel.ts`'s scheduler, not a synchronous re-render. */
+  /** Repaint the Navigator synchronously (`left-panel.ts`'s `render`). */
   rerender: () => void;
 }
 

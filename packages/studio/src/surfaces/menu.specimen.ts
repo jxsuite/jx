@@ -34,6 +34,7 @@ function row(id: string, title: string, facts: RowFacts = {}): ProjectedRow {
     id,
     noChord: chord === "",
     noDivider: !dividerAbove,
+    radio: false,
     requires,
     submenuLabel: title,
     title,

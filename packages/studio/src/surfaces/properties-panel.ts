@@ -155,6 +155,8 @@ export interface ContentPanelView {
   layoutNote: string;
   /** Whether `pane.derive` can run from the focused pane; a chip that cannot act is not drawn. */
   layoutCanOpen: boolean;
+  /** Whether the layout card is expanded: the `__layout` Inspector section, open until closed. */
+  layoutOpen: boolean;
   sections: ContentSectionView[];
 }
 
@@ -210,6 +212,7 @@ export function emptyContentView(): ContentPanelView {
     layoutClass: "",
     layoutHasClass: false,
     layoutNote: "",
+    layoutOpen: true,
     layoutTag: "element",
     sections: [],
     view: "empty",
@@ -229,6 +232,7 @@ function project(scope: ContentPanelScope, values: ContentPanelView): void {
   scope.layoutHasClass = values.layoutHasClass;
   scope.layoutNote = values.layoutNote;
   scope.layoutCanOpen = values.layoutCanOpen;
+  scope.layoutOpen = values.layoutOpen;
   scope.sections = values.sections;
 }
 

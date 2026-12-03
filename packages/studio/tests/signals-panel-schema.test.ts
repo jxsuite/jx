@@ -568,7 +568,7 @@ describe("array-of-objects fields", () => {
       container = await mountSchema(columnsSchema, { columns: plainColumns });
     };
 
-    inputValue(nth(row(), '[part="cell-text"]'), "renamed");
+    commitValue(nth(row(), '[part="cell-text"]'), "renamed");
     expect(column(0).label).toBe("renamed");
 
     await remount();

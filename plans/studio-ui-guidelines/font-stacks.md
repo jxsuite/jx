@@ -26,7 +26,7 @@ The table under it predates the census, which added only the marker: `-apple-sys
 - **Other literal stacks in the Studio document.** The collab cursor flag (`cursorRulesFor`, `src/collab/monaco-cursors.ts`) and the canvas presence tag (`src/canvas/iframe-overlay.ts`, parent side) draw `10px/1.4 sans-serif`. `styles/panels.css` keeps parent copies of the three edit placeholders (`.empty-media-placeholder`, `.empty-text-placeholder…::after`, `.empty-container-placeholder` and its `::after`, the last with the system stack). No parent node matches them: the classes are written only by `src/utils/edit-display.ts`, whose output `iframe-host.ts` ships to the frame, where `iframe-render.ts`'s `EDIT_PLACEHOLDER_CSS` draws them, and `check-styles.ts` counts that template as their definition.
 - **Gate interplay.** `guidelineTokenFindings()` in `packages/studio/scripts/check-styles.ts` reads every table row in the whole spec whose first cell is a backticked `--token` and whose third is a backticked value, and checks it against `tokens.css`; a token `tokens.css` does not declare (`--jx-font-sans`) is skipped silently.
 
-**Related.** `ui.md` §4.3 (its Fonts row; not open). §2.2 no longer carries the content-mode line height (`studio-ui-guidelines.md` §2.2). `plan:studio-ui-guidelines/token-pipeline-prose` owns §1.1, whose "the sans stack is the kit's" this plan makes literally true. Neither is a prerequisite, in either direction.
+**Related.** `ui.md` §4.3 (its Fonts row; not open). §2.2 no longer carries the content-mode line height (`studio-ui-guidelines.md` §2.2). §1.1 is already reconciled; "the sans stack is the kit's" there becomes literally true with this plan. Neither is a prerequisite, in either direction.
 
 ## Outcome
 

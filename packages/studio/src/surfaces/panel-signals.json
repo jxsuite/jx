@@ -420,7 +420,7 @@
                 {
                   "operator": "call",
                   "target": {
-                    "$ref": "#/state/toggleCategory"
+                    "$ref": "#/state/setCategory"
                   },
                   "value": [
                     {

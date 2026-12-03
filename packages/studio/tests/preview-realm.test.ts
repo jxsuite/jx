@@ -941,7 +941,7 @@ describe("documents from the content store", () => {
       // A definition that cannot be read is the box naming its tag, and why is said once.
       const gone = await cardSnapshot({
         path: "components/gone.json",
-        source: "project",
+        source: "jx",
         tagName: "x-gone",
       });
       expect(gone?.html).toContain("&lt;x-gone&gt;");
@@ -980,7 +980,7 @@ describe("a question the realm could not answer", () => {
       });
       return { channel: silent.shell, dispose: () => {} };
     });
-    const registry = [{ path: "components/ok.json", source: "project" as const, tagName: tag }];
+    const registry = [{ path: "components/ok.json", source: "jx" as const, tagName: tag }];
     const loading = loadStylebookSpecimens(registry);
     while (silent.sent.length === 0) {
       await new Promise((resolve) => {

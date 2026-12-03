@@ -69,7 +69,8 @@ Note the one non-local reference: field-schema positions point at the canonical 
       "anyOf": [
         { "$ref": "#/$defs/project-core-v2/$defs/JxFieldSchema" },
         { "$ref": "#/$defs/project-core-v2/$defs/RelationshipRef" }
-      ]
+      ],
+      "properties": { "$ref": { "pattern": "^#/(?:content)/[A-Za-z0-9._-]+$" } }
     },
     "project-core-v2": { "…": "embedded core fragment" },
     "ext-parser-project-v1": { "…": "embedded parser fragment" }
@@ -93,14 +94,16 @@ The project file binds via `"$schema": "./project.schema.json"`.
 
 Two positions are **open recursion points** where a fragment must reference the _effective_ union without knowing what other extensions contribute:
 
-| Resource `$id`                                 | Position                                                                                      | Shipped default → entry-document union                                                                                      |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `https://jxsuite.com/schema/project/fields/v2` | Field-schema values inside section entry schemas (content frontmatter fields, table columns). | Core `JxFieldSchema` + `RelationshipRef`; the entry adds the `$defs` of each enabled extension's `schemas.fields` fragment. |
-| `https://jxsuite.com/schema/document/paths/v2` | The `$paths` value of a document.                                                             | Core source shapes plus an unknown-source branch; the entry drops that branch and unions each extension's paths shape.      |
+| Resource `$id`                                 | Position                                                                                      | Shipped default → entry-document union                                                                                                                                                                              |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `https://jxsuite.com/schema/project/fields/v2` | Field-schema values inside section entry schemas (content frontmatter fields, table columns). | Core `JxFieldSchema` + `RelationshipRef`; the entry adds the `$defs` of each enabled extension's `schemas.fields` fragment. The entry also constrains every field's `$ref` to the project's referenceable sections. |
+| `https://jxsuite.com/schema/document/paths/v2` | The `$paths` value of a document.                                                             | Core source shapes plus an unknown-source branch; the entry drops that branch and unions each extension's paths shape.                                                                                              |
 
 The mechanism is **`$id` shadowing**: core ships a default resource under each well-known `$id`, and the generated entry document re-embeds the same `$id` with the effective union. Outermost wins, with plain `$ref`s and no jx-specific runtime. Fragments just write `{ "$ref": "https://jxsuite.com/schema/project/fields/v2" }` at field positions; no local fallbacks needed.
 
 An entry embed **shadows** the shipped default rather than extending it, so it restates the core members; otherwise they would stop validating the moment an extension contributed one. The paths union is the one place the two differ: the shipped default also accepts "a source shape from an extension I cannot see", because a default has no way to know which extensions a project enables and would otherwise report `{ "contentType": "blog" }` as an error. Your generated `document.schema.json` knows, so it drops that branch and checks `$paths` exactly. A misspelled `contentType`, or a source belonging to an extension you have not enabled, is an error instead of a route that silently builds zero pages. The override is settled while the entry document is generated, not while it is validated: each canonical-`$id` reference is rewritten to the root pointer of the entry's own embed, so the committed file states the winner outright.
+
+The field union is constrained as well: a field's `$ref` must point into a section whose owning class declares `referenceable` (see [Project sections](/docs/extending/extensions/project-sections)). A default cannot know those, so it accepts a pointer into any section.
 
 :::doc-note
 `$dynamicRef` looks like the textbook fit, but ajv 8.x supports `$dynamicAnchor` only at schema-resource roots, and the recursion unit here (a field schema) is not the document root. `$id` shadowing achieves the identical outermost-wins override; the behavior is verified against ajv in `packages/schema/tests/project-schemas.test.ts`.
