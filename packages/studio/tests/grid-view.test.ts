@@ -584,7 +584,26 @@ describe("column layout persistence", () => {
       { getField: () => "done" },
       { getField: () => "id" },
     ]);
-    expect(loadGridLayout("grid://collection/x")!.order).toEqual(["done", "id"]);
+    // The drag reports only the columns drawn; the two it did not name keep their slots.
+    expect(loadGridLayout("grid://collection/x")!.order).toEqual(["count", "title", "done", "id"]);
+    clearGridLayout("grid://collection/x");
+  });
+
+  test("a drag keeps a hidden column's saved slot", async () => {
+    const { clearGridLayout, loadGridLayout, saveGridLayout } =
+      await import("../src/grid/grid-layout");
+    clearGridLayout("grid://collection/x");
+    saveGridLayout("grid://collection/x", { hidden: ["title"] });
+
+    const { table } = await setupView();
+    // The View panel places the hidden column AFTER the view was created; the drop reads storage.
+    saveGridLayout("grid://collection/x", { order: ["id", "title", "done", "count"] });
+    table.emit("columnMoved", { getField: () => "count" }, [
+      { getField: () => "count" },
+      { getField: () => "id" },
+      { getField: () => "done" },
+    ]);
+    expect(loadGridLayout("grid://collection/x")!.order).toEqual(["count", "title", "id", "done"]);
     clearGridLayout("grid://collection/x");
   });
 });

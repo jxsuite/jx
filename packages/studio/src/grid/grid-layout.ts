@@ -292,13 +292,65 @@ export function applyGridLayout<
   if (!layout.order?.length) {
     return widened;
   }
-  const rank = new Map(layout.order.map((field, i) => [field, i]));
+  const rankOf = rankerFor(layout.order);
   return widened
     .map((def, index) => ({ def, index }))
-    .toSorted((a, b) => {
-      const ra = rank.get(a.def.field ?? "") ?? layout.order!.length + a.index;
-      const rb = rank.get(b.def.field ?? "") ?? layout.order!.length + b.index;
-      return ra - rb;
-    })
+    .toSorted((a, b) => rankOf(a.def.field ?? "", a.index) - rankOf(b.def.field ?? "", b.index))
     .map(({ def }) => def);
+}
+
+/**
+ * The rank a field sorts by under a saved order: its place in the order, or past the end of it in
+ * source position for a field the order does not know (a column added since it was saved).
+ */
+function rankerFor(order: readonly string[]): (field: string, sourceIndex: number) => number {
+  const rank = new Map(order.map((field, i) => [field, i]));
+  return (field, sourceIndex) => rank.get(field) ?? order.length + sourceIndex;
+}
+
+/**
+ * Every field in the order a saved layout draws them: saved order first, unknown fields after in
+ * source order. Fields the order names that `fields` no longer holds are ignored. One rank for the
+ * table and for the View panel's Columns list, so the list never disagrees with the grid.
+ */
+export function orderedFields(fields: readonly string[], order?: readonly string[]): string[] {
+  const rankOf = rankerFor(order ?? []);
+  return fields
+    .map((field, index) => ({ field, index }))
+    .toSorted((a, b) => rankOf(a.field, a.index) - rankOf(b.field, b.index))
+    .map(({ field }) => field);
+}
+
+/**
+ * `order` with `field` stepped one place (`-1` is left, `1` is right), or null when it is already
+ * at that end or is not in the order. A new array; the input is untouched.
+ */
+export function moveInOrder(
+  order: readonly string[],
+  field: string,
+  step: -1 | 1,
+): string[] | null {
+  const at = order.indexOf(field);
+  const to = at + step;
+  if (at === -1 || to < 0 || to >= order.length) {
+    return null;
+  }
+  const next = [...order];
+  next[at] = order[to]!;
+  next[to] = field;
+  return next;
+}
+
+/**
+ * The full column order after a drag, given the order of the columns that are DRAWN.
+ *
+ * A drag reports only the visible columns, so saving that list as the order would drop every hidden
+ * column's slot. The drawn fields take the drag's new relative order in the slots the drawn fields
+ * held; a hidden field keeps its own slot.
+ */
+export function withVisibleOrder(full: readonly string[], visible: readonly string[]): string[] {
+  const shown = new Set(visible);
+  const queue = [...visible];
+  const out = full.map((field) => (shown.has(field) ? (queue.shift() ?? field) : field));
+  return [...out, ...queue];
 }

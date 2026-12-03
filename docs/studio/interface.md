@@ -34,6 +34,7 @@ code:
   - packages/studio/src/settings/developer-panels.ts
   - packages/studio/src/surfaces/inspector-dock.ts
   - packages/studio/src/files/files.ts
+  - packages/studio/src/files/file-move.ts
   - packages/studio/src/files/new-file-name.ts
   - packages/studio/src/surfaces/files-panel.json
   - packages/studio/src/surfaces/files-panel.ts
@@ -162,7 +163,7 @@ Both trees in the dock, **Files** and **[Outline](/docs/studio/design/layers)**,
 
 ## Moving a file
 
-Drag a row onto a folder and the file moves into it, taking its open tab with it and repairing every reference to it across the project (see [Renaming and moving](/docs/studio/projects/pages-layouts-components)). If the folder already has something of that name, in any case, nothing moves and Studio tells you why, so a drag can't replace a file. Renaming a folder takes the open tabs inside it along, unsaved changes included. The folder highlights as you hover it, and that highlight is the whole promise: if nothing lights up, nothing will happen when you let go.
+Drag a row onto a folder and the file moves into it, taking its open tab with it and repairing every reference to it across the project (see [Renaming and moving](/docs/studio/projects/pages-layouts-components)). If the folder already has something of that name, in any case, nothing moves and Studio tells you why, so a drag can't replace a file. To move without dragging, right-click the file or folder and choose **Cut** (or press :kbd[⌘X] on its row), then right-click the folder it should go into, or any file already in that folder, and choose **Paste** (:kbd[⌘V]). The cut row fades until you paste, and :kbd[Esc] cancels. Paste is offered only where a drop would be accepted. Renaming a folder takes the open tabs inside it along, unsaved changes included. The folder highlights as you hover it, and that highlight is the whole promise: if nothing lights up, nothing will happen when you let go.
 
 Some drops are refused, and refusing them looks like refusing them. A file dropped on the folder it is already in stays where it is. A folder cannot be dropped inside itself or into anything it contains. Dropping on a file does nothing, because a file has no inside. To move something to the top level of your project, drop it on the empty space below the tree, which highlights as a whole while nothing else does.
 

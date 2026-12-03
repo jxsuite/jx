@@ -128,6 +128,11 @@ describe("formatChord", () => {
     expect(formatChord("mod+p", false)).toBe("Ctrl+P");
   });
 
+  test("pageup and pagedown print as PgUp and PgDn on both platforms", () => {
+    expect(formatChord("mod+shift+pageup", true)).toBe("⌘⇧PgUp");
+    expect(formatChord("mod+shift+pagedown", false)).toBe("Ctrl+Shift+PgDn");
+  });
+
   test("named keys print their label, not their token", () => {
     expect(formatChord("alt+arrowup", true)).toBe("⌥↑");
     expect(formatChord("escape", false)).toBe("Esc");

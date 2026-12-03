@@ -359,7 +359,7 @@
               ]
             },
             {
-              "$description": "The `role=\"tree\"`, and everything that used to be spelled out under it. The element writes the role, the name, the roving tab stop and every row's `aria-level` / `aria-posinset` / `aria-setsize`, and it owns the whole ARIA keyboard: the arrows walk the drawn rows without wrapping, `Home` and `End` reach the ends of the MODEL by way of the pads, `ArrowRight` opens a directory and steps into an open one, `ArrowLeft` closes one and otherwise steps out to its parent, `Enter` activates and a printable character is typeahead. Every chord it does not own — cut, copy, paste, delete, rename — passes straight through to the flow, which is the WCAG 2.5.7 obligation this tree carries because dragging a file is the other way to move it. What reaches this document is five events, and each of them is a decision `files.ts` already owned.",
+              "$description": "The `role=\"tree\"`, and everything that used to be spelled out under it. The element writes the role, the name, the roving tab stop and every row's `aria-level` / `aria-posinset` / `aria-setsize`, and it owns the whole ARIA keyboard: the arrows walk the drawn rows without wrapping, `Home` and `End` reach the ends of the MODEL by way of the pads, `ArrowRight` opens a directory and steps into an open one, `ArrowLeft` closes one and otherwise steps out to its parent, `Enter` activates and a printable character is typeahead. Every chord it does not own — cut, copy, paste, delete, rename — passes straight through to the flow, which is the WCAG 2.5.7 obligation this tree carries because dragging a file is the other way to move it. The flow answers three of them on the row: the cut chord, the paste chord while a cut is pending, and Escape to cancel it (`files.ts`, `answerFileChord`). What reaches this document is five events, and each of them is a decision `files.ts` already owned.",
               "tagName": "jx-tree",
               "attributes": {
                 "part": "tree",
@@ -497,6 +497,7 @@
                           "expanded": "${$map.item.ariaExpanded}",
                           "selected": "${state.selectedPath === $map.item.path ? 'true' : 'false'}",
                           "data-type": "${$map.item.type}",
+                          "cut": "${state.cutPath === $map.item.path ? '' : null}",
                           "data-dragging": "${state.dragPath === $map.item.path ? '' : null}",
                           "data-drop": "${state.dropPath === $map.item.path ? '' : null}"
                         },

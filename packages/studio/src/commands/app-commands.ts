@@ -69,6 +69,7 @@ import { newProjectCommands } from "../new-project/new-project-modal";
 import { canvasCommands } from "../editor/shortcuts";
 import { formatCommands, registerSelectionCommands } from "../panels/block-action-bar";
 import { fileFormatCommands } from "../format/convert-file";
+import { fileMoveCommands, noopFileMoveDeps } from "../files/file-move";
 import { registerTabCommands } from "../workspace/workspace";
 import { derivationCommands, noopDerivationDeps } from "../workspace/pane-derive";
 import { workspaceBackCommands } from "../workspace/workspace-back";
@@ -184,6 +185,8 @@ export function appCommandSet(): AnyCommand[] {
     // The file-format verb: `file.convertFormat`, declared for `context/file` so the Files tree
     // Renders it off the record rather than hand-building a row beside the declared ones.
     ...fileFormatCommands(),
+    // Cut and Paste for the Files tree: the route to a folder that is not a drag.
+    ...fileMoveCommands(noopFileMoveDeps()),
     /* The canvas keyboard's own nine, plus the clipboard pair they spread.
        These were the last records the app registered and this projection did not contain, so ⌘C,
        ⌘X, ⌘V, Enter, the three structural arrows and all three zoom chords were absent from

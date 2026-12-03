@@ -31,7 +31,13 @@ import { rectOf } from "../utils/geometry";
 import { editorForColumn, formatterForColumn } from "./cell-editors";
 import { hasPopoverEditor, openCellValuePopover } from "./cell-popovers";
 import { ROW_KEY_FIELD } from "./grid-controller";
-import { applyGridLayout, loadGridLayout, saveGridLayout } from "./grid-layout";
+import {
+  applyGridLayout,
+  loadGridLayout,
+  orderedFields,
+  saveGridLayout,
+  withVisibleOrder,
+} from "./grid-layout";
 import type {
   CellComponent,
   ColumnComponent,
@@ -355,7 +361,19 @@ export function createGridView(host: HTMLElement, controller: GridController): G
   });
 
   table.on("columnMoved", (_column: ColumnComponent, ordered: ColumnComponent[]) => {
-    saveGridLayout(gridId, { order: ordered.map((c) => c.getField()) });
+    /* The order stored at the moment of the drop, not the `layout` read at creation: a column placed
+       from the View panel since then has to keep its slot. A drag reports only the drawn columns,
+       so the hidden ones' slots are carried through (`withVisibleOrder`). */
+    const full = orderedFields(
+      columns.map((column) => column.field),
+      loadGridLayout(gridId)?.order,
+    );
+    saveGridLayout(gridId, {
+      order: withVisibleOrder(
+        full,
+        ordered.map((c) => c.getField()),
+      ),
+    });
   });
 
   table.on("cellDblClick", (_event: MouseEvent, cell: CellComponent<GridCellValue>) => {

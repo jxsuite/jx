@@ -49,7 +49,7 @@ Media files open too. An image, a video, a font or a PDF gets a document of its 
 - Switch back and forth with :kbd[⌃Tab] / :kbd[⌃⇧Tab], which walk your documents in most-recently-used order.
 - Close one with its **×**, by middle-clicking it, or with :kbd[⌘W].
 - Reopen the last one you closed with :kbd[⌘⇧T].
-- Drag along the strip to reorder, or onto the other pane's strip to move a document there. When more are open than fit, scroll the mouse wheel over the strip, or use the **⌄** button at its right edge to pick from the ones currently out of view.
+- Drag along the strip to reorder, or right-click a document and choose **Move Tab Left** or **Move Tab Right** (:kbd[⌘⇧PgUp] and :kbd[⌘⇧PgDn]), or onto the other pane's strip to move a document there. When more are open than fit, scroll the mouse wheel over the strip, or use the **⌄** button at its right edge to pick from the ones currently out of view.
 - Reach the strip from the keyboard with :kbd[Tab]. The whole strip is one stop, so the arrow keys then walk along it and switch as they land, :kbd[Home] and :kbd[End] jump to its ends, and :kbd[Delete] closes the document you are on, asking about unsaved changes exactly as the **×** does.
 
 ## Labels
@@ -64,7 +64,7 @@ A single click from the file tree or the palette opens a document in **preview**
 
 On the desktop app, a file you open from your file manager also opens in a tab, as a kept tab rather than a preview. See **[The desktop app](/docs/studio/desktop)**.
 
-**Pin** a document with the ◎ button on it (◉ once pinned) to hold it at the head of the strip, where no preview open can take its slot. Dragging can never interleave pinned documents with unpinned ones.
+**Pin** a document with the ◎ button on it (◉ once pinned) to hold it at the head of the strip, where no preview open can take its slot. Moving a document, by dragging or by command, never interleaves pinned documents with unpinned ones.
 
 ## Studio saves only when you do
 
