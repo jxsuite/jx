@@ -97,9 +97,9 @@
   },
   "devDependencies": {
     "@codspeed/vitest-plugin": "^6.1.1",
-    "@commitlint/cli": "^21.2.4",
-    "@commitlint/config-conventional": "^21.2.4",
-    "@commitlint/types": "^21.2.3",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@commitlint/types": "^21.3.0",
     "@conventional-commits/parser": "0.4.1",
     "@types/bun": "1.4.5",
     "ai-deslop": "0.7.1",
@@ -112,11 +112,11 @@
     "oxfmt": "^0.80.0",
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "^7.0.2009",
-    "puppeteer-core": "^25.18.1",
+    "puppeteer-core": "^25.19.0",
     "release-please": "^17.11.2",
     "ts-migrate": "^0.1.35",
     "ts-migrate-plugins": "^0.1.35",
-    "typescript": "7.1.0-dev.20261124.1",
+    "typescript": "7.1.0-dev.20261128.1",
     "vitest": "^5.1.2"
   },
   "nano-staged": {

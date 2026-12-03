@@ -1,5 +1,6 @@
 import { installMockPlatform } from "./harness";
 import { beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { setExtensions } from "../src/format/format-host";
 import { isNonNullObject } from "@jxsuite/schema/guards";
 import type { editor } from "monaco-editor";
 import type { StudioPlatform } from "../src/types";
@@ -140,6 +141,33 @@ describe("fetchPluginSchema", () => {
     expect(first).toBe(schema);
     expect(second).toBe(schema);
     expect(mockFn).toHaveBeenCalledTimes(1);
+  });
+
+  test("fetchPluginSchema falls back to an enabled extension's class path", async () => {
+    const mockFn = mock<StudioPlatform["fetchPluginSchema"]>(async () => ({
+      returnType: { type: "array" },
+    }));
+    installMockPlatform({ fetchPluginSchema: mockFn });
+    setExtensions([
+      {
+        classes: [{ name: "Csv", path: "/ext/Csv.class.json" }],
+        contributions: [],
+        name: "@jxsuite/parser",
+        specifier: "@jxsuite/parser",
+      },
+    ]);
+    const result = await fetchPluginSchema({ $prototype: "Csv" }, { documentPath: "p.json" });
+    expect(result).toEqual({ returnType: { type: "array" } });
+    expect(mockFn).toHaveBeenCalledWith("/ext/Csv.class.json", "Csv", undefined);
+    setExtensions([]);
+  });
+
+  test("a prototype with no source anywhere is null", async () => {
+    const mockFn = mock<StudioPlatform["fetchPluginSchema"]>(async () => ({}));
+    installMockPlatform({ fetchPluginSchema: mockFn });
+    setExtensions([{ classes: [], contributions: [], name: "x", specifier: "x" }]);
+    expect(await fetchPluginSchema({ $prototype: "Nope" }, {})).toBeNull();
+    expect(mockFn).not.toHaveBeenCalled();
   });
 
   test("caches null on error", async () => {

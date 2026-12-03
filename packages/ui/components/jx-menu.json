@@ -81,6 +81,12 @@
           "bubbles": true
         }
       ],
+      "emits": [
+        {
+          "name": "jx-ready",
+          "description": "The element has rendered and carries its popover attribute, so a host may show it."
+        }
+      ],
       "description": "Announces that the element has rendered and carries its popover attribute, so a host may show it. A menu is always an auto popover: light dismiss and Escape are the platform's."
     }
   },

@@ -538,6 +538,20 @@ describe("global styles shortcut", () => {
     expect(ran).toEqual([{ args: { workspace: "styles" }, id: "view.setWorkspace" }]);
   });
 
+  test("Open Project Styles' refusal is filed under Settings", async () => {
+    const { problems, resetNotifications } = await import("../src/services/notify");
+    resetNotifications();
+    const registry = installStylesRegistry();
+    registry.run = () => {
+      throw new RangeError("no styles here");
+    };
+    resetWorkspaceWithTab();
+    const { container } = await setup({});
+    expect(() => pointer(part(container, "styles-open"), "click")).not.toThrow();
+    expect(problems.map((r) => [r.source, r.message])).toEqual([["Settings", "no styles here"]]);
+    resetNotifications();
+  });
+
   test("its tooltip is the record's own title, so the two cannot drift", async () => {
     // The button's LABEL is in-context copy, but what it invokes is named by the record, the half
     // Studio-ui-guidelines.md §12.3 governs.

@@ -23,7 +23,11 @@ import {
   composeProjectSchemas,
   emitProjectSchema,
 } from "../src/project-schemas";
-import type { ReadonlyJsonValue, SchemaJsonLoader } from "../src/project-schemas";
+import type {
+  ReadonlyJsonObject,
+  ReadonlyJsonValue,
+  SchemaJsonLoader,
+} from "../src/project-schemas";
 import { isJsonObject, isString } from "../src/guards";
 import {
   generateDocumentPathsSchema,
@@ -279,6 +283,77 @@ describe("emitDocumentSchema", () => {
   });
 });
 
+describe("emitProjectSchema constrains field $refs to referenceable sections", () => {
+  const compileWith = (referenceableSections?: readonly string[]) => {
+    const ajv = makeAjv();
+    return ajv.compile({
+      ...emitProjectSchema({
+        corePath: PROJECT_CORE_SCHEMA_ID,
+        fragments: [FRAG_ID],
+        referenceableSections,
+      }),
+      $id: "https://test.invalid/proj-refs/project.schema.json",
+    });
+  };
+  const withField = (field: JsonObject) => {
+    const doc = validProject();
+    doc.content.posts.schema.properties.author = field;
+    return doc;
+  };
+
+  test("without keys the union is unchanged", () => {
+    const emitted = emitProjectSchema({ corePath: "./core.json", fragments: [] });
+    const fields = pick(emitted, "$defs", "Fields");
+    expect(isJsonObject(fields) && Object.keys(fields).toSorted()).toEqual(["$id", "anyOf"]);
+  });
+
+  test("a pointer into a listed section validates and into any other fails", () => {
+    const validate = compileWith(["content"]);
+    expect(validate(withField({ $ref: "#/content/authors" }))).toBe(true);
+    expect(validate(withField({ $ref: "#/auth/users" }))).toBe(false);
+    expect(
+      validate.errors?.some(
+        (e) => e.keyword === "pattern" && e.instancePath.endsWith("/author/$ref"),
+      ),
+    ).toBe(true);
+    const many = withField({ items: { $ref: "#/connections/main" }, type: "array" });
+    expect(validate(many)).toBe(false);
+  });
+
+  test("a sibling type does not smuggle a pointer past the constraint", () => {
+    const validate = compileWith(["content"]);
+    expect(validate(withField({ $ref: "#/auth/users", type: "string" }))).toBe(false);
+    expect(validate(withField({ $ref: "#/content/", type: "string" }))).toBe(false);
+    expect(validate(withField({ $ref: "#/content/authors", type: "string" }))).toBe(true);
+  });
+
+  test("an empty list refuses every pointer and keeps plain fields", () => {
+    const validate = compileWith([]);
+    expect(validate(withField({ $ref: "#/content/authors" }))).toBe(false);
+    expect(validate(withField({ type: "string" }))).toBe(true);
+  });
+
+  test("keys outside the pointer grammar are left out", () => {
+    const emitted = emitProjectSchema({
+      corePath: "./core.json",
+      fragments: [],
+      referenceableSections: ["content", "not a key"],
+    });
+    expect(pick(emitted, "$defs", "Fields", "properties", "$ref", "pattern")).toBe(
+      "^#/(?:content)/[A-Za-z0-9._-]+$",
+    );
+  });
+
+  test("the shipped default still accepts any section", () => {
+    const ajv = makeAjv();
+    ajv.addSchema(generateProjectFieldsSchema());
+    const validate = ajv.compile({ $ref: FRAG_ID });
+    const doc = validProject();
+    doc.content.posts.schema.properties.author = { $ref: "#/auth/users" };
+    expect(validate({ content: doc.content })).toBe(true);
+  });
+});
+
 describe("generated core fragment, union defaults, and manifest schema", () => {
   test("core fragment is open, drops contentTypes, and adds extensions/$schema", () => {
     const core = generateProjectCoreSchema();
@@ -374,6 +449,43 @@ describe("composeProjectSchemas (host-agnostic composition)", () => {
       extensions,
       loadJson,
     });
+
+  /* SAFETY: every schema handed here is a pure-JSON `as const` literal; only its readonly-ness
+     keeps it from being a JsonObject. */
+  const asJson = (schema: ReadonlyJsonObject): JsonObject => structuredClone(schema) as JsonObject;
+
+  test("referenceable keys reach the flattened union", async () => {
+    const files = new Map<string, JsonObject>([
+      ["@x/project.json", asJson(contentFragment)],
+      ["@x/core.json", asJson(generateProjectCoreSchema())],
+      ["@x/doc.json", CORE_DOCUMENT],
+    ]);
+    const { project } = await composeProjectSchemas({
+      baseDir: "",
+      coreDocumentRef: "@x/doc.json",
+      coreProjectRef: "@x/core.json",
+      extensions: [{ project: "@x/project.json" }],
+      loadJson: (path) => {
+        const file = files.get(path.replace(/^\//, ""));
+        return file ? Promise.resolve(structuredClone(file)) : Promise.reject(new Error(path));
+      },
+      referenceableSections: ["content", "data"],
+    });
+    const fields = pick(project, "$defs", "Fields");
+    expect(pick(fields, "anyOf")).toEqual([
+      { $ref: "#/$defs/project-core-v2/$defs/JxFieldSchema" },
+      { $ref: "#/$defs/project-core-v2/$defs/RelationshipRef" },
+    ]);
+    expect(pick(fields, "properties", "$ref", "pattern")).toBe(
+      "^#/(?:content|data)/[A-Za-z0-9._-]+$",
+    );
+    const validate = new Ajv2020({ allErrors: true, strict: false }).compile(project);
+    const doc = (ref: string) => ({
+      content: { posts: { schema: { properties: { a: { $ref: ref } } }, source: "./c/" } },
+    });
+    expect(validate(doc("#/data/users"))).toBe(true);
+    expect(validate(doc("#/auth/users"))).toBe(false);
+  });
 
   test("composes self-contained entry documents with no external refs left", async () => {
     const { document, project } = await compose([

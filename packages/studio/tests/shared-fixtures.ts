@@ -21,7 +21,7 @@ import type { ComponentEntry } from "../src/files/components";
 export const SITE_CARD: ComponentEntry = {
   path: "components/site-card.json",
   props: [{ default: "Hi", name: "heading" }],
-  source: "project",
+  source: "jx",
   tagName: "site-card",
 };
 

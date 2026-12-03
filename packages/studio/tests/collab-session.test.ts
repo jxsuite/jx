@@ -25,10 +25,12 @@ import type { GridEditBatch, GridSource } from "../src/grid/grid-source";
 import { reloadCleanTab } from "../src/files/files";
 import { saveFile } from "../src/files/file-ops";
 import { getHistoryDelegate, mutateUpdateProperty, transactDoc } from "../src/tabs/transact";
-import { seedStructure, sourceText, yDocToJson } from "@jxsuite/collab";
+import * as Y from "yjs";
+import { metaMap, seedStructure, sourceText, yDocToJson } from "@jxsuite/collab";
 import type { JxMutableNode } from "@jxsuite/schema/types";
 import { problems, toasts } from "../src/services/notify";
 import { afterEach, describe, expect, test } from "bun:test";
+import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate } from "y-protocols/awareness";
 
 const PATH = "pages/index.json";
 
@@ -192,6 +194,24 @@ describe("session attach", () => {
   });
 });
 
+describe("shared-document version", () => {
+  test("a room seeded at another shared-document version fails with the reason and writes nothing", async () => {
+    const hub = createMockCollabHub();
+    seedStructure(hub.serverDoc(PATH), structuredClone(HELLO_DOC));
+    metaMap(hub.serverDoc(PATH)).set("schemaVersion", 3);
+    const before = Y.encodeStateVector(hub.serverDoc(PATH));
+    const tab = openCollabTab(hub);
+    await settleCollab();
+
+    const state = collabState(tab);
+    expect(state.status).toBe("failed");
+    expect(state.attachError).toContain("3");
+    expect(state.attachError).toContain("this editor 2");
+    expect(hub.connectionCount(PATH)).toBe(0);
+    expect(Y.encodeStateVector(hub.serverDoc(PATH))).toEqual(before);
+  });
+});
+
 describe("session lifecycle", () => {
   test("closing the tab detaches and destroys the handle", async () => {
     const hub = createMockCollabHub();
@@ -258,6 +278,91 @@ describe("session lifecycle", () => {
     // The fresh room's structure is the file's, not the edits the old room held.
     expect(yDocToJson(hub.serverDoc(PATH))).toEqual({ tagName: "section" });
     expect(tab.doc.dirty).toBe(false);
+  });
+
+  test("a tab with unsaved edits that was away brings its own document and mirrors it", async () => {
+    const hub = createMockCollabHub();
+    const tab = openCollabTab(hub);
+    configureCollabSerializer((t) => Promise.resolve(JSON.stringify(t.doc.document)));
+    await settleCollab();
+    transactDoc(tab, (t) =>
+      mutateUpdateProperty(t, ["children", 0], "textContent", "Offline work"),
+    );
+    await settleCollab();
+    const reads: string[] = [];
+    configureCollabReloader((path) => {
+      reads.push(path);
+      return Promise.resolve();
+    });
+    hub.reset(PATH, "away");
+    await settleCollab();
+    // The file is not re-read: the tab's own copy is what crosses.
+    expect(reads).toEqual([]);
+    const mine = jsonClone(toRaw(tab.doc.document));
+    expect(yDocToJson(hub.serverDoc(PATH))).toEqual(mine);
+    expect(sourceText(hub.serverDoc(PATH)).toString()).toBe(JSON.stringify(mine));
+  });
+
+  test("a tab with nothing unsaved that was away re-reads the file", async () => {
+    const hub = createMockCollabHub();
+    const tab = openCollabTab(hub);
+    await settleCollab();
+    const reads: string[] = [];
+    configureCollabReloader((path) => {
+      reads.push(path);
+      tab.doc.document = { tagName: "section" };
+      return Promise.resolve();
+    });
+    hub.reset(PATH, "away");
+    await settleCollab();
+    expect(reads).toEqual([PATH]);
+    expect(yDocToJson(hub.serverDoc(PATH))).toEqual({ tagName: "section" });
+  });
+
+  test("a reset the host announced while connected takes the file's copy even over unsaved edits", async () => {
+    const hub = createMockCollabHub();
+    const tab = openCollabTab(hub);
+    await settleCollab();
+    const reads: string[] = [];
+    configureCollabReloader((path) => {
+      reads.push(path);
+      return Promise.resolve();
+    });
+    transactDoc(tab, (t) => mutateUpdateProperty(t, ["children", 0], "textContent", "Reverted"));
+    hub.reset(PATH);
+    await settleCollab();
+    expect(reads).toEqual([PATH]);
+  });
+
+  test("an unsaved tab mirrors its seed even when another client is the elected mirror", async () => {
+    const hub = createMockCollabHub();
+    let opens = 0;
+    installMockPlatform({
+      collab: async (p) => {
+        const handle = await hub.capability(p);
+        opens += 1;
+        if (handle && opens > 1) {
+          // A lower write-capable peer is in the fresh room before this tab attaches to it.
+          const lowDoc = new Y.Doc();
+          lowDoc.clientID = 1;
+          const low = new Awareness(lowDoc);
+          low.setLocalState({ canWrite: true, user: { color: "#000", login: "low-peer" } });
+          applyAwarenessUpdate(handle.awareness, encodeAwarenessUpdate(low, [1]), "test");
+        }
+        return handle;
+      },
+    });
+    const tab = openTab({ document: structuredClone(HELLO_DOC), documentPath: PATH, id: PATH });
+    configureCollabSerializer((t) => Promise.resolve(JSON.stringify(t.doc.document)));
+    await settleCollab();
+    transactDoc(tab, (t) =>
+      mutateUpdateProperty(t, ["children", 0], "textContent", "Offline work"),
+    );
+    await settleCollab();
+    hub.reset(PATH, "away");
+    await settleCollab();
+    const mine = JSON.stringify(jsonClone(toRaw(tab.doc.document)));
+    expect(sourceText(hub.serverDoc(PATH)).toString()).toBe(mine);
   });
 
   test("a reset is announced as the session ending and the fresh one starting", async () => {

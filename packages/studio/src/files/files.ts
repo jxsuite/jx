@@ -94,6 +94,7 @@ import {
   documentExtensions,
   formatByExtension,
   formatForPath,
+  formatIcon,
   loadFormats,
   noFormatError,
 } from "../format/format-host";
@@ -122,6 +123,7 @@ import type { FormatFrontmatter } from "../format/format-host";
 import type { ResolvedI18n } from "@jxsuite/schema/locale";
 import type { ChoiceOption, PromptDialogOptions } from "../ui/layers";
 import { emptyFilesPanelValues, mountFilesPanelSurface } from "../surfaces/files-panel";
+import { reloadDocument } from "../tabs/transact";
 import { openMenu } from "../surfaces/menu";
 import type {
   FileRowView,
@@ -144,10 +146,13 @@ export async function loadDirectory(dirPath: string) {
     /* The `.gitignore` chain is fetched WITH the listing, not after it: `collectFileRows` reads the
        ignore rules synchronously while it builds rows, and a repaint that beat the rules would draw
        a `node_modules` and then take it away again. Concurrent, because neither needs the other. */
+    /* The format registry rides along for the same reason: a first paint that beat it would draw
+       `file-text` for a claimed file and nothing repaints the row when the registry lands. */
     const [entries] = await Promise.all([
       // Noted: a listing is where Studio learns which files' bytes the backend vouches for.
       notedListing(() => platform.listDirectory(dirPath)),
       ensureIgnoreLayers(dirPath),
+      loadFormats(),
     ]);
     projectState.dirs.set(dirPath, entries);
   } catch {
@@ -554,6 +559,10 @@ async function restoreSessionOrHome(
 function fileIconName(name: string, type: string, expanded: boolean): string {
   if (type === "directory") {
     return expanded ? "folder-open" : "folder";
+  }
+  const declared = formatIcon(name);
+  if (declared) {
+    return declared;
   }
   const ext = name.split(".").pop()?.toLowerCase();
   switch (ext) {
@@ -2562,7 +2571,7 @@ export async function openFileInTab(path: string, opts: OpenFileOpts = {}) {
       ({ document } = result);
       ({ frontmatter } = result);
     } else if (path.endsWith(".json")) {
-      ({ document, layout } = parseJsonDocument(content));
+      ({ document, layout } = parseJsonDocument(content, path));
     } else {
       throw noFormatError(path);
     }
@@ -2690,12 +2699,11 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
           ) {
             return;
           }
-          tab.doc.document = document;
-          tab.doc.content.frontmatter = frontmatter;
+          reloadDocument(tab, document, frontmatter);
           tab.doc.source = content;
         } else if (path.endsWith(".json")) {
           // The file changed under the tab, so its layout is whatever the new text says.
-          const parsed = parseJsonDocument(content);
+          const parsed = parseJsonDocument(content, path);
           void noteBufferRead(tab, content, path);
           tab.doc.layout = parsed.layout;
           /* SAFETY: this tab was opened on this `.json` path as a Jx document, and the file's schema
@@ -2707,7 +2715,7 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
           if (opts.onlyIfChanged && deepEqual(document, tab.doc.document)) {
             return;
           }
-          tab.doc.document = document;
+          reloadDocument(tab, document);
         }
         tab.doc.dirty = false;
       } catch (error) {

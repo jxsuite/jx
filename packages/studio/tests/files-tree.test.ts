@@ -30,7 +30,7 @@ import {
   topDialog,
 } from "./harness";
 import type { MockPlatformState } from "./harness";
-import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { identities } from "@jxsuite/test-support/inspect-dom";
 import { getPlatform } from "../src/platform";
 import { requireProjectState, setProjectState } from "../src/store";
@@ -44,14 +44,19 @@ import {
   workspace,
 } from "../src/workspace/workspace";
 import { initLayers } from "../src/ui/layers";
-import { formatByExtension, setFormats } from "../src/format/format-host";
+import { formatByExtension, refreshFormats, setFormats } from "../src/format/format-host";
 import { defaultExtensionIn } from "../src/files/files";
 import { parseJxn } from "@jxsuite/schema/jxn";
 import { registerFileFormatCommands } from "../src/format/convert-file";
 import { cutEntry, registerFileMoveCommands, setCutEntry } from "../src/files/file-move";
 import { problems, resetNotifications, toasts } from "../src/services/notify";
 import { loadUsages, peekUsages } from "../src/services/references";
-import { MARKDOWN_FORMAT, mockFormatAction, seedMarkdownFormat } from "./format-fixture";
+import {
+  CSV_FORMAT,
+  MARKDOWN_FORMAT,
+  mockFormatAction,
+  seedMarkdownFormat,
+} from "./format-fixture";
 import type {
   DirEntry,
   ProjectState,
@@ -497,7 +502,7 @@ describe("file tree listing", () => {
     expect(rowFor("pages/index.json").getAttribute("aria-level")).toBe("2");
   });
 
-  test("file-type icons match extensions; folder icons track expansion", async () => {
+  test("a claimed file draws its format's glyph; others match extensions; folders track expansion", async () => {
     installFsPlatform();
     siteState();
     seedTreeState();
@@ -507,7 +512,7 @@ describe("file tree listing", () => {
     expect(glyph(rowFor("epsilon.ts"))).toBe("file-code");
     expect(glyph(rowFor("omega.js"))).toBe("file-code");
     expect(glyph(rowFor("delta.css"))).toBe("file-code");
-    expect(glyph(rowFor("beta.md"))).toBe("file-text");
+    expect(glyph(rowFor("beta.md"))).toBe("file-md");
     expect(glyph(rowFor("gamma.png"))).toBe("image");
     expect(glyph(rowFor("license"))).toBe("file");
     expect(glyph(rowFor("assets"))).toBe("folder");
@@ -516,6 +521,29 @@ describe("file tree listing", () => {
     // Name in the tree up whether or not its row can be opened.
     expect(rowFor("pages").querySelector('[part="twisty"] jx-icon')).not.toBeNull();
     expect(rowFor("beta.md").querySelector('[part="twisty"] jx-icon')).toBeNull();
+  });
+
+  test("a declared name the kit does not ship draws the extension glyph", async () => {
+    installFsPlatform();
+    siteState();
+    seedTreeState();
+    setFormats([{ ...MARKDOWN_FORMAT, studio: { icon: "markdown" } }]);
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      await mountTree();
+      expect(glyph(rowFor("beta.md"))).toBe("file-text");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  test("the registry is fetched with the listing", async () => {
+    refreshFormats();
+    installFsPlatform({ "data.csv": "a,b" }, { listFormats: async () => [CSV_FORMAT] });
+    siteState();
+    await loadDirectory(".");
+    await mountTree();
+    expect(glyph(rowFor("data.csv"))).toBe("file-csv");
   });
 
   test("the selected row says so, and only that row", async () => {

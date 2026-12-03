@@ -42,6 +42,6 @@
     "@jxsuite/erase": "workspace:^",
     "@jxsuite/test-support": "workspace:^",
     "@webref/elements": "^2.9.2",
-    "@webref/idl": "^3.87.1"
+    "@webref/idl": "^3.88.0"
   }
 }

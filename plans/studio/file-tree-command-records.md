@@ -51,7 +51,7 @@ A verb that is not a record is not in the palette, has no chord, cannot be scrip
 - `plan:studio-ui-guidelines/git-panel-action-list#GPA1.1` creates `commands/projection.ts` with `commandControl` (the Files toolbar's projection here), `#GPA1.2` removes the Source Control clause from this marker, and `#GPA1.3` rewrites `studio-ui-guidelines.md` §12.4 rule 2 and adds `addRepository` to §13.4's `capability` row.
 - `plan:studio-ui-guidelines/name-and-chord-gaps#NAC1.1` replaces `placedFileRows` with `placementRows` (`commands/projection.ts`), which prints chord, `destructive` and group dividers from the record.
 - `studio-ui-guidelines.md` §8.2's Cut and Paste have landed: `file.cut` and `file.paste` (group `2_move`, in `files/file-move.ts`) are records, `fileRowFacts` states `entry` and `into`, and `forgetCut` is hooked into `settleRename` and `deleteFile`. This plan keys its path-taking records on `entry`, and to leave Cut and Paste out of the Library's menu, because the pending cut is the tree's.
-- `plan:studio-ui-guidelines/run-reported-sweep` may flip `studio-ui-guidelines.md` §12.4 to Implemented before this lands; its contract requires every new control here to run through `runReported` or `runActiveReported` with a surface name.
+- `studio-ui-guidelines.md` §12.4 is Implemented: the sweep in `tests/run-reported.test.ts` requires every new control here to run through `runReported` or `runActiveReported` with a surface name.
 - Editorial ride-along: §13.4's `capability` row omits `readFileBytes`, which `CAPABILITIES` (`commands/context.ts`) declares.
 
 ## Outcome
@@ -59,7 +59,7 @@ A verb that is not a record is not in the palette, has no chord, cannot be scrip
 - `studio.md` §13 → Implemented, with a `> **Status: Future.**` paragraph naming the verbs in "§13's marker lists less than §13 covers" (Open decision below).
 - §13.4's `capability` row names `readFileBytes`.
 - §9.1.1, §9.1.2 and §9.1.4 describe the shared records, the Library's menu and the renamed toggle; they stay Implemented.
-- `studio-ui-guidelines.md` §12.4 rule 2's closed set gains the four file records that wait on a person; §12.4's marker is not touched (it is `plan:studio-ui-guidelines/run-reported-sweep`'s).
+- `studio-ui-guidelines.md` §12.4 rule 2's closed set gains the four file records that wait on a person; §12.4's marker is not touched (it is already Implemented).
 - studio.md keeps other open items and does not graduate.
 
 ## Decisions

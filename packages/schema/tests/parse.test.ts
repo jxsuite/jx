@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
   errorMessage,
   parseClassDef,
+  parseJson,
   parseJxDocument,
   parseProjectConfig,
   toError,
@@ -231,5 +232,48 @@ describe("Unicode normalization at the parse boundary (UAX #31 §R4)", () => {
   test("non-string leaves are untouched", () => {
     const doc = parseJxDocument(`{"state":{"n":1,"ok":true,"nothing":null}}`, "/x.json");
     expect(doc.state).toEqual({ n: 1, nothing: null, ok: true });
+  });
+});
+
+describe("the boundary's refusals", () => {
+  test("an exponent-form integer is a parse failure through every typed parser", () => {
+    for (const parse of [parseJxDocument, parseProjectConfig, parseClassDef]) {
+      expect(() => parse(`{"n":12345678901234567890e0}`, "/x.json")).toThrow("RFC 7493 §2.2");
+      expect(() => parse(`{"n":1e400}`, "/x.json")).toThrow("outside the range of a double");
+    }
+  });
+
+  test("a __proto__ key is a parse failure at any depth, and nothing inherits from it", () => {
+    expect(() => parseJxDocument(`{"__proto__":{"polluted":1}}`, "/x.json")).toThrow(
+      'key "__proto__" in the document root is not allowed',
+    );
+    expect(() => parseJxDocument(`{"state":{"__proto__":1}}`, "/x.json")).toThrow(
+      'key "__proto__" in "state"',
+    );
+    expect(Reflect.has({}, "polluted")).toBe(false);
+  });
+
+  test("two keys that differ only by normalization form are a parse failure naming the key", () => {
+    const state = `{"state":{"\u00E9tat":1,"e\u0301tat":2}}`;
+    expect(() => parseJxDocument(state, "/x.json")).toThrow(
+      'key "\u00E9tat" in "state" is spelt twice',
+    );
+    expect(() => parseJxDocument(`{"\u00E9":1,"e\u0301":2}`, "/x.json")).toThrow(
+      "in the document root is spelt twice",
+    );
+    const both = `{"a":{"\u00E9":1,"e\u0301":2},"b":[{"\u00E9":1,"e\u0301":2}]}`;
+    expect(() => parseJxDocument(both, "/x.json")).toThrow(
+      /"a" is spelt twice.*"b\.0" is spelt twice/,
+    );
+  });
+
+  test("parseJson judges and normalizes a top-level array", () => {
+    expect(parseJson(`["e\u0301"]`, "/x.json")).toEqual(["\u00E9"]);
+    expect(() => parseJson(`[{"a":1,"a":2}]`, "/x.json")).toThrow("duplicate key");
+  });
+
+  test("parseJson labels failures with its what and path", () => {
+    expect(() => parseJson("{", "/y.json", "layout")).toThrow("Failed to parse layout at /y.json");
+    expect(() => parseJson(`{"a":1,"a":2}`, "/y.json")).toThrow("Invalid JSON document at /y.json");
   });
 });

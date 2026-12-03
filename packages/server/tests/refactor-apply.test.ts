@@ -267,6 +267,23 @@ describe("applyRename's write half", () => {
   });
 });
 
+describe("applyRename: the parse boundary", () => {
+  test("a rename leaves a referring document with a repeated key unwritten and reports it", async () => {
+    write("old.json", "{}");
+    const text = '{"$ref":"../old.json","state":{"a":1},"state":{"b":2}}';
+    write("pages/dup.json", text);
+    renameSync(join(root, "old.json"), join(root, "new.json"));
+    const report = await applyRename({
+      absFrom: join(root, "old.json"),
+      absTo: join(root, "new.json"),
+      registry: new FormatRegistry([]),
+      root,
+    });
+    expect(report.errors.map((entry) => entry.path)).toEqual(["pages/dup.json"]);
+    expect(read("pages/dup.json")).toBe(text);
+  });
+});
+
 /** Perform the filesystem move `applyRename` requires of its caller, then rewrite the project. */
 async function move(from: string, to: string, mounts?: readonly AssetMount[]) {
   mkdirSync(join(root, to, ".."), { recursive: true });
