@@ -425,12 +425,12 @@ describe("the wizard on a repo platform", () => {
     npType(npSlug(), "site");
     await flush(2);
     // "acme" already owns "site", so the wizard says so rather than letting the create fail.
-    expect(npPart("destination-failure")?.textContent).toContain("already exists");
+    expect(npPart("taken-slot")?.textContent).toContain("already exists");
     expect(npPart("destination-preview")?.textContent).toContain("acme/site");
 
     npType(npSlug(), "brand-new");
     await flush(2);
-    expect(npPart("destination-failure")).toBeNull();
+    expect(npPart("taken-slot")?.textContent.trim()).toBe("");
   });
 
   test("the owner and visibility pickers write through to the destination", async () => {
@@ -469,7 +469,7 @@ describe("the wizard on a repo platform", () => {
 
     npType(npLocation(), "/tmp/sites");
     await flush(2);
-    expect(npPart("destination-failure")).toBeNull();
+    expect(npPart("destination-failure")?.textContent.trim()).toBe("");
   });
 
   test("with no owner list the owner field is free text", async () => {

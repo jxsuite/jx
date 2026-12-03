@@ -103,11 +103,12 @@
       "width": "auto",
       "textAlign": "left"
     },
-    "&[data-invalid] > [part=\"label\"]": {
-      "color": "var(--jx-danger)"
-    },
     "&[data-warning] > [part=\"label\"]": {
       "color": "var(--jx-warning)"
+    },
+    "&[data-invalid] > [part=\"label\"]": {
+      "$description": "Declared after the warning rule on purpose: both have equal specificity, so a row carrying both states draws its label in the invalid colour. An error takes precedence over a warning (studio-ui-guidelines.md §13.2).",
+      "color": "var(--jx-danger)"
     },
     "&[data-required] > [part=\"label\"]": {
       "::after": {

@@ -450,6 +450,16 @@ describe("jx-field's boxes, as rule text measured in Chrome", () => {
     expect(ruleFor('S > [part="help"]:empty')).toBe('S > [part="help"]:empty { display: none }');
   });
 
+  test("invalid takes the label from warning when a row carries both", () => {
+    const at = (selector: string) => rules.findIndex((text) => text.startsWith(`${selector} {`));
+    const invalid = at('S[data-invalid] > [part="label"]');
+    const warning = at('S[data-warning] > [part="label"]');
+    expect(warning).toBeGreaterThan(-1);
+    expect(warning).toBeLessThan(invalid);
+    expect(rules[invalid]).toContain("var(--jx-danger)");
+    expect(rules[warning]).toContain("var(--jx-warning)");
+  });
+
   test("emits these rules and no others, in this order", () => {
     // A rule that vanishes whole would slip past every test above, each of which asks for its own
     // Selector. This is the one that sees it.
@@ -461,8 +471,8 @@ describe("jx-field's boxes, as rule text measured in Chrome", () => {
       "@container (max-width: 288px)",
       "@container (max-width: 288px)",
       'S[data-span] > [part="label"]',
-      'S[data-invalid] > [part="label"]',
       'S[data-warning] > [part="label"]',
+      'S[data-invalid] > [part="label"]',
       'S[data-required] > [part="label"]::after',
       'S > [part="control"]',
       'S > [part="help"]',

@@ -87,7 +87,7 @@ interface Mount {
   patches: SchemaFormPatch[];
   renders: { count: number };
   /** Re-run the engine over a new value, the way a host's repaint does. */
-  repaint: (value: JsonObject) => Promise<void>;
+  repaint: (value: JsonObject, override?: Opts) => Promise<void>;
 }
 
 type Opts = Omit<RenderFormOptions, "onChange"> & { withRerender?: boolean };
@@ -105,10 +105,11 @@ async function mountForm(schema: JsonSchema, value: JsonObject, opts: Opts = {})
   const patches: SchemaFormPatch[] = [];
   const renders = { count: 0 };
   const key = `test:${containers.length}`;
-  const build = (next: JsonObject) =>
+  const build = (next: JsonObject, override: Opts = {}) =>
     mountSchemaForm(key, schema, next, {
       onChange: (patch) => patches.push(patch),
       ...rest,
+      ...override,
       ...(withRerender && {
         rerender: () => {
           renders.count += 1;
@@ -121,8 +122,8 @@ async function mountForm(schema: JsonSchema, value: JsonObject, opts: Opts = {})
     container,
     patches,
     renders,
-    async repaint(next) {
-      build(next);
+    async repaint(next, override) {
+      build(next, override);
       await flush(4);
     },
   };
@@ -1049,18 +1050,22 @@ describe("arrays of single values", () => {
 // ─── Inline errors (§16.5) ───────────────────────────────────────────────────
 
 describe("inline errors", () => {
-  test("a host message is announced at the control, with a repeat counter from two up", async () => {
-    const m = await mountForm(
-      { properties: { port: { type: "string" }, url: { type: "string" } } },
-      { port: "80", url: "x" },
-      { errorCounts: { url: 3 }, errors: { url: "Not a URL." } },
-    );
+  test("a refusal is a polite line that was there before it", async () => {
+    const schema: JsonSchema = {
+      properties: { port: { type: "string" }, url: { type: "string" } },
+    };
+    const m = await mountForm(schema, { port: "80", url: "x" });
     const line = part(m, "url", "field-error");
-    expect(line.getAttribute("role")).toBe("alert");
-    expect(line.textContent).toContain("Not a URL.");
-    expect(part(m, "url", "field-error-count").textContent).toBe("×3");
+    expect(line.getAttribute("role")).toBe("status");
+    expect(line.getAttribute("aria-live")).toBe("polite");
+    expect(line.textContent).toBe("");
+    expect(row(m, "url").dataset["invalid"]).toBeUndefined();
+
+    await m.repaint({ port: "80", url: "x" }, { errors: { url: "Not a URL." } });
+    expect(part(m, "url", "field-error")).toBe(line);
+    expect(line.textContent).toBe("Not a URL.");
     expect(row(m, "url").dataset["invalid"]).toBeDefined();
-    expect(row(m, "port").querySelector('[part="field-error"]')).toBeNull();
+    expect(part(m, "port", "field-error").textContent).toBe("");
   });
 
   test("required-but-empty is silent until the host asks for it", async () => {
@@ -1068,7 +1073,7 @@ describe("inline errors", () => {
       { properties: { name: { type: "string" } }, required: ["name"] },
       {},
     );
-    expect(quiet.container.querySelector('[part="field-error"]')).toBeNull();
+    expect(quiet.container.querySelector('[part="field-error"]')?.textContent).toBe("");
 
     const loud = await mountForm(
       { properties: { name: { type: "string" } }, required: ["name"] },

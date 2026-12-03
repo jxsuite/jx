@@ -221,7 +221,6 @@ interface NewProjectFlags {
   /** The owner list has landed, so the field is a picker rather than free text. */
   hasOwners: boolean;
   hasNameError: boolean;
-  hasDestinationError: boolean;
   hasRepoTaken: boolean;
   hasImportError: boolean;
   hasError: boolean;
@@ -240,7 +239,6 @@ function derive(view: NewProjectView): NewProjectView & NewProjectFlags {
         : view.breakpointMode === "explicit"
           ? "widths"
           : "none",
-    hasDestinationError: view.destinationError !== "",
     hasError: view.error !== "",
     hasImportError: view.importError !== "",
     hasInstallUrl: view.errorInstallUrl !== "",
