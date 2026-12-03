@@ -65,7 +65,7 @@ export const CSV_FORMAT: StudioFormat = {
   mediaType: "text/csv",
   name: "Csv",
   remote: true,
-  studio: { icon: "table", modes: ["grid", "source"] },
+  studio: { icon: "file-csv", modes: ["grid", "source"] },
 };
 
 /**

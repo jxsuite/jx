@@ -1,21 +1,21 @@
 /**
- * Field-input.ts — the draft layer every Studio text field is edited through.
+ * Field-input.ts — the Content tab's draft layer, and the keyed pause-then-change writer other
+ * fields share.
  *
- * Each field is identified by a stable `key`. While a field is focused/edited, its in-progress text
- * lives in a per-key DRAFT, decoupled from the document, and the visible value is always
- * `getFieldValue(key, committed)` — so a render that slips through mid-edit never resets the field
- * to a stale value.
- *
- * Commit semantics (consistent across all panels): commit a short debounce after typing pauses (so
- * the canvas/preview updates live) AND immediately on blur or Enter (so the latest value is never
- * lost). The draft is cleared on blur/Enter, after which the field reflects the committed (possibly
- * normalized) document value again.
+ * The draft layer is Studio's store for half-typed text keyed to a node (`studio.md` §6.1). While a
+ * field is focused/edited, its in-progress text lives in a per-key DRAFT, decoupled from the
+ * document, and the visible value is always `getFieldValue(key, committed)` — so a render that
+ * slips through mid-edit never resets the field to a stale value. The draft is cleared on
+ * blur/Enter, after which the field reflects the committed (possibly normalized) document value.
+ * When the writes happen, and after what delay, is `studio-ui-guidelines.md` §4.4.
  *
  * The controls themselves are Jx documents, which read and write this layer through the panel that
  * draws them; the dock around them no longer repaints on every keystroke (its chrome is a Jx
  * document, and a binding whose value did not move writes nothing), which is what keeps the panel
  * from re-rendering at all while a field is focused.
  */
+
+import { INPUT_DEBOUNCE } from "./timing";
 
 interface DraftEntry {
   value: string;
@@ -93,4 +93,63 @@ export function commitField(key: string, commit: (v: string) => void): void {
   const { value } = d;
   _drafts.delete(key);
   commit(value);
+}
+
+/** A keyed set of pending text writes: a keystroke arms one, `change` writes it at once. */
+export interface FieldCommits {
+  /** A keystroke: re-arm `key`'s timer and write `value` once typing pauses. */
+  edit: (key: string, value: string, write: (value: string) => void, ms?: number) => void;
+  /** A change: cancel `key`'s timer and write `value` now. */
+  commit: (key: string, value: string, write: (value: string) => void) => void;
+  /** Write every pending edit now, in the order the keys were first typed. */
+  flush: () => void;
+  /** Cancel every pending edit without writing. */
+  drop: () => void;
+}
+
+/**
+ * A fresh set of per-key pause-then-change writers (`studio-ui-guidelines.md` §4.4). The timer
+ * deletes its entry before it writes, so a write that types again re-arms cleanly.
+ */
+export function fieldCommits(): FieldCommits {
+  const pending = new Map<
+    string,
+    { timer: ReturnType<typeof setTimeout>; value: string; write: (value: string) => void }
+  >();
+  return {
+    commit(key, value, write) {
+      const entry = pending.get(key);
+      if (entry) {
+        clearTimeout(entry.timer);
+        pending.delete(key);
+      }
+      write(value);
+    },
+    drop() {
+      for (const entry of pending.values()) {
+        clearTimeout(entry.timer);
+      }
+      pending.clear();
+    },
+    edit(key, value, write, ms = INPUT_DEBOUNCE) {
+      const entry = pending.get(key);
+      if (entry) {
+        clearTimeout(entry.timer);
+      }
+      const timer = setTimeout(() => {
+        pending.delete(key);
+        write(value);
+      }, ms);
+      // Re-setting an existing key keeps its first-typed position, which is the order `flush` uses.
+      pending.set(key, { timer, value, write });
+    },
+    flush() {
+      const entries = [...pending.values()];
+      pending.clear();
+      for (const entry of entries) {
+        clearTimeout(entry.timer);
+        entry.write(entry.value);
+      }
+    },
+  };
 }

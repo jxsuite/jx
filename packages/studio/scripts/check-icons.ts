@@ -54,6 +54,8 @@ import { ICON_NAMES } from "@jxsuite/ui/icons";
 import { KIT_TAGS } from "@jxsuite/ui";
 import { join } from "node:path";
 import { Glob } from "bun";
+import { classDefFrom } from "@jxsuite/schema/format-registry";
+import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { toPosixPath } from "./lib/posix-path";
 
 const STUDIO = fileURLToPath(new URL("..", import.meta.url));
@@ -99,8 +101,10 @@ export function manifestNames(): Set<string> {
  * Scoped to `registerPanel(` calls that are ON the rail, because those are the only records whose
  * icon is drawn by the rail surface. A command record's `icon` goes to `commandIcon()`, which falls
  * back to the title; a settings section's is documented as reserved and read by nobody. Neither is
- * silent, so neither is enforced here, and sweeping them in is what inflated the first version's
- * count to 83 icons "all registered" while three rail buttons drew nothing.
+ * silent, so neither is enforced here (an extension-declared key is enforced by its own walk,
+ * {@link extensionIconKeys}, because its miss is silent behind a fallback; built-in settings
+ * sections stay with `settings-document.test.ts`), and sweeping them in is what inflated the first
+ * version's count to 83 icons "all registered" while three rail buttons drew nothing.
  */
 export function iconKeysDeclared(root: string): Map<string, string> {
   const declared = new Map<string, string>();
@@ -141,6 +145,29 @@ export function iconKeysDeclared(root: string): Map<string, string> {
 }
 
 /**
+ * Every glyph name an extension's class descriptor declares, `$studio.icon` and
+ * `$studio.settings.icon`, mapped from where it is declared to the name. Keyed by where because two
+ * classes may declare one name.
+ */
+export function extensionIconKeys(root: string): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const rawRel of new Glob("*/src/**/*.class.json").scanSync(root)) {
+    const rel = toPosixPath(rawRel);
+    // The class descriptor is a JSON file this walk only reads two optional strings from.
+    const text = readFileSync(join(root, rel), "utf8");
+    const studio = classDefFrom(JSON.parse(text)).$studio;
+    if (isString(studio?.icon)) {
+      found.set(`${rel} $studio.icon`, studio.icon);
+    }
+    const settings = studio?.settings;
+    if (isJsonObject(settings) && isString(settings.icon)) {
+      found.set(`${rel} $studio.settings.icon`, settings.icon);
+    }
+  }
+  return found;
+}
+
+/**
  * The two rules, over stated inputs.
  *
  * Pure so a test can hand it a registry that is wrong — the shipped tree is correct by
@@ -156,8 +183,10 @@ export function iconProblems(input: {
   rows: Set<string>;
   /** Panel-record key → where it is declared. */
   keys: Map<string, string>;
+  /** Extension-declared glyph: where it is declared → name. */
+  declared: Map<string, string>;
 }): string[] {
-  const { keys, registered, rows, tags } = input;
+  const { declared, keys, registered, rows, tags } = input;
   const problems: string[] = [];
 
   for (const [tag, files] of [...tags].toSorted(([a], [b]) => a.localeCompare(b))) {
@@ -180,6 +209,16 @@ export function iconProblems(input: {
     }
   }
 
+  for (const [where, name] of [...declared].toSorted(([a], [b]) => a.localeCompare(b))) {
+    if (!rows.has(name)) {
+      problems.push(
+        `${where} declares icon "${name}" and the kit's icon manifest has no glyph of that name, ` +
+          `so the studio treats it as undeclared (add it to packages/ui/icons/list.json and run ` +
+          `build:icons, or name a glyph the manifest has)`,
+      );
+    }
+  }
+
   return problems;
 }
 
@@ -188,6 +227,7 @@ export interface IconCheck {
   problems: string[];
   tagCount: number;
   keyCount: number;
+  extensionKeyCount: number;
 }
 
 /**
@@ -199,13 +239,15 @@ export function checkIcons(): IconCheck {
   const src = join(STUDIO, "src");
   const tags = kitTagsUsed(src);
   const keys = iconKeysDeclared(src);
+  const declared = extensionIconKeys(join(STUDIO, "..", "..", "extensions"));
   const problems = iconProblems({
+    declared,
     keys,
     registered: new Set(KIT_TAGS),
     rows: manifestNames(),
     tags,
   });
-  return { keyCount: keys.size, problems, tagCount: tags.size };
+  return { extensionKeyCount: declared.size, keyCount: keys.size, problems, tagCount: tags.size };
 }
 
 /**
@@ -215,7 +257,12 @@ export function checkIcons(): IconCheck {
  *
  * @returns 0 when every icon reaches the DOM, 1 when one does not.
  */
-export function report(problems: string[], tagCount: number, keyCount: number): number {
+export function report(
+  problems: string[],
+  tagCount: number,
+  keyCount: number,
+  extensionKeyCount: number,
+): number {
   if (problems.length > 0) {
     console.error(`\n❌ icons: ${problems.length} problem(s)\n`);
     for (const line of problems) {
@@ -231,12 +278,15 @@ export function report(problems: string[], tagCount: number, keyCount: number): 
     );
     return 1;
   }
-  console.log(`✓ check-icons: ${tagCount} kit tag(s) defined, ${keyCount} panel key(s) resolved.`);
+  console.log(
+    `✓ check-icons: ${tagCount} kit tag(s) defined, ${keyCount} panel key(s) resolved, ` +
+      `${extensionKeyCount} extension key(s) resolved.`,
+  );
   return 0;
 }
 
 if (import.meta.main) {
-  const { keyCount, problems, tagCount } = checkIcons();
-  const code = report(problems, tagCount, keyCount);
+  const { extensionKeyCount, keyCount, problems, tagCount } = checkIcons();
+  const code = report(problems, tagCount, keyCount, extensionKeyCount);
   process.exit(code);
 }

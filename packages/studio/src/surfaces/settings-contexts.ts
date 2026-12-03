@@ -111,7 +111,7 @@ export interface ContextsSurfaceHandle {
  * would be a second place to get it wrong. The refusal lines need none — `invalid` already says
  * which control the message belongs to.
  */
-interface ContextsScope extends ContextsView, ContextsActions {
+export interface ContextsScope extends ContextsView, ContextsActions {
   hasSectionError: boolean;
   hasNotice: boolean;
 }

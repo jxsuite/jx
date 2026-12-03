@@ -135,23 +135,78 @@
   position: absolute;
   pointer-events: none;
 }
+/* The page's frame. Its `min-height` and `height` are per-instance, written by the host once the
+   frame has measured its content. */
+.jx-canvas-iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: #fff;
+}
+/* Floats over the iframe without intercepting pointer events: the iframe handles its own hit test. */
+.jx-canvas-iframe-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2;
+}
+/* A container only, like `.overlay-coselection-group`: the presence boxes are absolutely
+   positioned against the overlay root. */
+.overlay-presence-group {
+  display: contents;
+}
+/* A collaborator's selection (collab.md §4). Its geometry and colour are per-instance. */
+.overlay-presence {
+  display: block;
+  outline-offset: 1px;
+  outline-width: 1.5px;
+  outline-style: solid;
+}
+.overlay-presence-tag {
+  position: absolute;
+  top: -18px;
+  left: -2px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font: 10px/1.4 sans-serif;
+  color: #fff;
+  white-space: nowrap;
+}
+/* The pointer-following label of a drag. Its `left`, `top` and `display` are written per move. */
+.jx-drag-ghost {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  background: var(--accent, #3b82f6);
+  color: var(--accent-fg, #fff);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  transform: translate(8px, 8px);
+}
 .overlay-selection {
   border: 2px solid var(--accent);
 }
 .overlay-hover {
-  border: 1px solid var(--accent-50);
+  border: 1px dashed var(--accent-50);
 }
 /* A container only — its children are absolutely positioned against the overlay root, so it must
    not introduce a box of its own between them and it. */
 .overlay-coselection-group {
   display: contents;
 }
-/* The other members of a multi-selection (§6.7). Same accent, thinner: one box is the primary —
-   what the Inspector, the block action bar and the status bar address — and the rest are along for
-   the batch. A selection of one draws no co-selection boxes at all. */
+/* The other members of a multi-selection (§6.7). Same accent, thinner and still solid: one box is
+   the primary — what the Inspector, the block action bar and the status bar address — and the rest
+   are along for the batch. Dashed is hover's encoding (§8.1), so a co-selected member differs from
+   the primary by width and from hover by line style, never by colour alone. A selection of one
+   draws no co-selection boxes at all. */
 .overlay-coselection {
   border-width: 1px;
-  border-style: dashed;
 }
 .overlay-label {
   position: absolute;

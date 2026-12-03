@@ -3,6 +3,7 @@
 import { getPlatform } from "../platform";
 import { isJsonObject, paramNames } from "@jxsuite/schema/guards";
 import { projectState } from "../state";
+import { loadExtensions } from "../format/format-host";
 import { getNodeAtPath } from "../store";
 import { loadedMonaco } from "./monaco-lazy";
 import type { JxPath } from "../state";
@@ -49,7 +50,8 @@ export interface PluginSchema {
   description?: string;
   properties?: JsonObject;
   required?: string[];
-  returns?: { type?: string };
+  /** What `resolve()` returns (spec.md §12.3), resolved and inherited by the backend. */
+  returnType?: JsonObject & { type?: string | string[] };
   [key: string]: JsonValue | undefined;
 }
 
@@ -70,8 +72,15 @@ export async function fetchPluginSchema(
   const importedPath = def.$prototype
     ? projectState?.projectConfig?.imports?.[def.$prototype]
     : null;
-  const src = def.$src || importedPath;
-  if (!src || !def.$prototype) {
+  const proto = def.$prototype;
+  // The runtime's order: `$src`, the project's imports, then the enabled extension whose manifest
+  // Declares a class of that name (the way every shipped array class is reached).
+  let src = def.$src || importedPath;
+  if (!src && proto) {
+    const extensions = await loadExtensions();
+    src = extensions.flatMap((e) => e.classes ?? []).find((c) => c.name === proto)?.path;
+  }
+  if (!src || !proto) {
     return null;
   }
   const cacheKey = `${src}::${def.$prototype}`;
@@ -82,7 +91,9 @@ export async function fetchPluginSchema(
   try {
     const platform = getPlatform();
     const base =
-      !importedPath && state.documentPath ? `${location.origin}/${state.documentPath}` : undefined;
+      def.$src && !importedPath && state.documentPath
+        ? `${location.origin}/${state.documentPath}`
+        : undefined;
     /* SAFETY: every platform answers with the plugin module's JSON Schema export, parsed from JSON,
        Or null when it has none; PluginSchema is the all-optional, JSON-open view of that object. A
        Platform without the method throws here, and the catch below caches null exactly as for a

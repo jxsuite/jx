@@ -32,7 +32,8 @@ void mock.module("../src/services/notify.js", () =>
   notifyModule((call) => notifications.push(call)),
 );
 
-const { authenticateGithub, MAX_POLL_FAILURES } = await import("../src/github/github-auth.js");
+const { authenticateGithub, getGithubToken, MAX_POLL_FAILURES } =
+  await import("../src/github/github-auth.js");
 
 // ─── Fetch stub with deferred responses ──────────────────────────────────────
 
@@ -152,7 +153,7 @@ describe("the device-flow dialog", () => {
     );
 
     dialog.dispatchEvent(new Event("cancel"));
-    expect(await promise).toBeNull();
+    expect(await promise).toBe(false);
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
     // Cancel took the document down with it, and the pending poll timer went too.
     expect(dialogElement()).toBeNull();
@@ -167,7 +168,7 @@ describe("the device-flow dialog", () => {
     const dialog = await openedDialog();
 
     dialog.dispatchEvent(new Event("close"));
-    expect(await promise).toBeNull();
+    expect(await promise).toBe(false);
     expect(dialogElement()).toBeNull();
     await sleep(20);
     expect(fetchCalls.length).toBe(1);
@@ -189,7 +190,7 @@ describe("the device-flow dialog", () => {
     const dialog = await openedDialog();
 
     dialog.dispatchEvent(new Event("cancel"));
-    expect(await promise).toBeNull();
+    expect(await promise).toBe(false);
 
     // The pending poll completes with authorization_pending and schedules another poll,
     // Which must early-return because the flow was cancelled.
@@ -210,7 +211,8 @@ describe("the device-flow dialog", () => {
       jsonResp({ access_token: "ghp_retry_token" }),
     ];
     const result = await authenticateGithub();
-    expect(result).toBe("ghp_retry_token");
+    expect(result).toBe(true);
+    expect(getGithubToken()).toBe("ghp_retry_token");
     expect(localStorage.getItem(STORAGE_KEY)).toBe("ghp_retry_token");
     expect(fetchCalls).toEqual([
       "https://github.com/login/device/code",
@@ -226,7 +228,7 @@ describe("the device-flow dialog", () => {
   test("access_denied resolves null and closes the dialog", async () => {
     fetchQueue = [deviceResp(0), jsonResp({ error: "access_denied" })];
     const result = await authenticateGithub();
-    expect(result).toBeNull();
+    expect(result).toBe(false);
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
     await flush();
     expect(dialogLayer.childElementCount).toBe(0);
@@ -239,20 +241,20 @@ describe("the device-flow dialog", () => {
 
   test("expired_token says the code expired, and offers the same Retry", async () => {
     fetchQueue = [deviceResp(0), jsonResp({ error: "expired_token" })];
-    expect(await authenticateGithub()).toBeNull();
+    expect(await authenticateGithub()).toBe(false);
     expect(notifications[0]!.options.detail).toBe("The device code expired before it was entered.");
     expect(notifications[0]!.options.action).toBe("git.signInToGithub");
   });
 
   test("an unrecognised error quotes back what GitHub actually said", async () => {
     fetchQueue = [deviceResp(0), jsonResp({ error: "unsupported_grant_type" })];
-    expect(await authenticateGithub()).toBeNull();
+    expect(await authenticateGithub()).toBe(false);
     expect(notifications[0]!.options.detail).toContain("unsupported_grant_type");
   });
 
   test("an answer with no error field at all still reports rather than hanging", async () => {
     fetchQueue = [deviceResp(0), jsonResp({})];
-    expect(await authenticateGithub()).toBeNull();
+    expect(await authenticateGithub()).toBe(false);
     expect(notifications[0]!.options.detail).toContain("an unrecognised response");
   });
 
@@ -266,7 +268,7 @@ describe("the device-flow dialog", () => {
         (): FetchImpl => () => Promise.reject(new TypeError("Failed to fetch")),
       ),
     ];
-    expect(await authenticateGithub()).toBeNull();
+    expect(await authenticateGithub()).toBe(false);
     expect(fetchCalls).toHaveLength(1 + MAX_POLL_FAILURES);
     expect(notifications).toHaveLength(1);
     expect(notifications[0]!.severity).toBe("error");
@@ -285,7 +287,8 @@ describe("the device-flow dialog", () => {
       () => Promise.reject(new TypeError("Failed to fetch")),
       jsonResp({ access_token: "ghp_recovered" }),
     ];
-    expect(await authenticateGithub()).toBe("ghp_recovered");
+    expect(await authenticateGithub()).toBe(true);
+    expect(getGithubToken()).toBe("ghp_recovered");
     expect(notifications).toHaveLength(0);
   });
 
@@ -297,7 +300,8 @@ describe("the device-flow dialog", () => {
      * path, and whichever ran second decided what the caller got.
      */
     fetchQueue = [deviceResp(0), jsonResp({ access_token: "ghp_not_clobbered" })];
-    expect(await authenticateGithub()).toBe("ghp_not_clobbered");
+    expect(await authenticateGithub()).toBe(true);
+    expect(getGithubToken()).toBe("ghp_not_clobbered");
     await flush();
     expect(dialogLayer.childElementCount).toBe(0);
   });

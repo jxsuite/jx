@@ -26,7 +26,7 @@ import {
   pointer,
   seedSettings,
 } from "./harness";
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { CfConnection } from "../src/types";
@@ -66,6 +66,7 @@ const {
   PREFERENCES_SECTIONS,
   registerPreferencesCommands,
 } = await import("../src/settings/preferences-dialog");
+const { adoptRemoteSettings } = await import("../src/services/settings/kernel");
 const { initLayers } = await import("../src/ui/layers");
 const { createCommandRegistry } = await import("../src/commands/registry");
 const { emptyContext } = await import("../src/commands/context");
@@ -239,6 +240,8 @@ async function search(value: string): Promise<void> {
 beforeEach(() => {
   closePreferences();
   localStorage.clear();
+  // The kernel owns the keyboard layer, so a rebinding must not outlive its case in memory.
+  clearSeededSettings();
   /* The three overlay layers and nothing else. There was an `sp-theme` element above them, because
      the chrome's tokens were declared ON it and reached only its descendants; the kit declares them
      at `:root` and the theme is a `data-theme` stamp on `<html>`, so the wrapper is not part of the
@@ -704,7 +707,36 @@ describe("Keyboard — finding a shortcut", () => {
   });
 });
 
+/* The kernel's listener set is module-level, so a follower left subscribed would keep rewriting an
+   old registry in every later case. */
+const followers: (() => void)[] = [];
+function register(registry: ReturnType<typeof createCommandRegistry>): () => void {
+  const off = registerPreferencesCommands(registry);
+  followers.push(off);
+  return off;
+}
+afterEach(() => {
+  for (const off of followers.splice(0)) {
+    off();
+  }
+});
+
 describe("Keyboard — rebinding", () => {
+  test("the open sheet follows a rebinding made in another window", async () => {
+    clearSeededSettings();
+    const registry = editorRegistry();
+    setActiveRegistry(registry);
+    register(registry);
+    void openPreferences("keyboard");
+    await flush(3);
+    expect(keyRow("file.save").textContent).toContain("⌘S");
+    expect(keyRow("file.save").textContent).not.toContain("changed");
+    adoptRemoteSettings({ "jx.keybindings": '{"file.save":["mod+alt+s"]}' });
+    await flush(3);
+    expect(keyRow("file.save").textContent).toContain("⌘⌥S");
+    expect(keyRow("file.save").textContent).toContain("changed");
+  });
+
   test("a rebinding is a LAYER: the live chord moves and the declared one does not", async () => {
     const registry = editorRegistry();
     setActiveRegistry(registry);
@@ -900,7 +932,7 @@ describe("the app.preferences record", () => {
 
   test("runs with no project open — the welcome screen is where a first run needs it", async () => {
     const registry = createCommandRegistry({ getContext: emptyContext });
-    registerPreferencesCommands(registry);
+    register(registry);
     expect(registry.isVisible("app.preferences")).toBe(true);
     void registry.run("app.preferences", { section: "accounts" });
     await flush(3);
@@ -909,7 +941,7 @@ describe("the app.preferences record", () => {
 
   test("opens on Appearance when no section is named", async () => {
     const registry = createCommandRegistry({ getContext: emptyContext });
-    registerPreferencesCommands(registry);
+    register(registry);
     void registry.run("app.preferences", {});
     await flush(3);
     expect(preferencesSection()).toBe("appearance");
@@ -921,7 +953,7 @@ describe("the app.preferences record", () => {
     // Against it too (`tests/preferences-keymap.test.ts` pins that half).
     seedSettings({ "jx.keybindings": JSON.stringify({ "app.preferences": ["mod+alt+,"] }) });
     const registry = createCommandRegistry({ getContext: emptyContext, mac: true });
-    registerPreferencesCommands(registry);
+    register(registry);
     expect(registry.keymap.bindingsFor("app.preferences")).toEqual(["mod+alt+,"]);
     expect(registry.keymap.declaredFor("app.preferences")).toEqual(["mod+,"]);
     expect(registry.keymap.resolveChord("mod+,", ["global"])).toBeUndefined();
@@ -931,7 +963,7 @@ describe("the app.preferences record", () => {
     // The schema's sentence: `section` is an enum, and `registry.run` coerces against it before
     // `run` is entered, so every caller reads enumArg's refusal with the declared set in full.
     const registry = createCommandRegistry({ getContext: emptyContext });
-    registerPreferencesCommands(registry);
+    register(registry);
     expect(() => registry.run("app.preferences", { section: "updates" })).toThrow(
       'command "app.preferences" argument "section": "updates" is not declared — ' +
         "declared: appearance, assistant, accounts, keyboard",

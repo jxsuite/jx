@@ -13,9 +13,9 @@
  * into the adopted sheet would delete the thing they exist to be. So the SOURCE moves into the
  * schema and the artifact stays a `<link>`, which is the only arrangement that is both.
  *
- * `bun run tokens:check` is the gate and `bun run tokens:sync` is the fixer, exactly as
- * `schema:verify` / `schema:sync` are for the committed schemas. Never hand-edit `tokens.css`: the
- * fix belongs in `tokens.json`.
+ * `bun run styles:check` is the gate and `bun run styles:sync` is the fixer, exactly as
+ * `schema:verify` / `schema:sync` are for the committed schemas. Never hand-edit a generated sheet:
+ * the fix belongs in the `.json` beside it.
  *
  * Run: bun run scripts/build-styles.ts [--fix]
  */
@@ -132,7 +132,7 @@ export const SHEETS: readonly Sheet[] = [
  * rather than a preference: `bun run format` rewrites every tracked `.css`, so a generator that
  * emitted anything else would be undone by the next format and leave the gate red with nothing
  * wrong. One selector per line is what the formatter does, so the two agree by construction and
- * `tokens:sync` is idempotent under `format`.
+ * `styles:sync` is idempotent under `format`.
  *
  * @param rule One rule's text, as the builder emits it
  * @returns The same rule, one declaration per line
