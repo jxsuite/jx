@@ -31,6 +31,8 @@ import {
   resetWorkspaceWithTab,
 } from "./harness";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { REFUSAL, publishRefusing } from "./refusing-registry";
+import { problems, resetNotifications } from "../src/services/notify";
 import { setProjectState } from "../src/store";
 import { closeAllTabs } from "../src/workspace/workspace";
 import { createCommandRegistry } from "../src/commands/registry";
@@ -556,6 +558,24 @@ describe("the door to Search appearance", () => {
   });
 });
 
+describe("a refused door", () => {
+  test("a refused door is filed under Page", async () => {
+    resetNotifications();
+    publishRefusing("document.openSeo");
+    try {
+      const drawn = await draw({ tagName: "div" });
+      const button = section(drawn.host, "search")!.querySelector<HTMLElement>(
+        '[part="seo-button"]',
+      )!;
+      expect(() => pointer(button, "click")).not.toThrow();
+      expect(problems.map((r) => [r.source, r.message])).toEqual([["Page", REFUSAL]]);
+    } finally {
+      setActiveRegistry(null);
+      resetNotifications();
+    }
+  });
+});
+
 // ─── Custom entries ───────────────────────────────────────────────────────────
 
 describe("custom $head entries", () => {
@@ -605,6 +625,18 @@ describe("custom $head entries", () => {
       { name: '<meta name="generator">', value: "Jx" },
       { name: '<meta property="og:custom">', value: "x" },
       { name: "<style>", value: ".a{color:red}" },
+    ]);
+  });
+
+  test("a JSON-LD block is listed by its type", async () => {
+    const block: JxHeadEntry = {
+      attributes: { type: "application/ld+json" },
+      tagName: "script",
+      textContent: { "@type": "BlogPosting" },
+    };
+    const drawn = await draw({ $head: [block], tagName: "div" });
+    expect(tags(drawn.host)).toEqual([
+      { name: '<script type="application/ld+json">', value: "BlogPosting" },
     ]);
   });
 
@@ -1554,6 +1586,52 @@ describe("buildSeoPreview — the six fields, in render order, with their budget
   });
 });
 
+describe("structured data in the preview", () => {
+  const block = (textContent: JsonObject | string): JxHeadEntry => ({
+    attributes: { type: "application/ld+json" },
+    tagName: "script",
+    textContent,
+  });
+
+  test("the preview carries the page's structured data and the inherited blocks", () => {
+    const preview = buildSeoPreview(
+      layers({
+        layouts: [{ entries: [block({ "@type": "WebSite" })], name: "Base" }],
+        page: [block({ "@type": "Article", headline: "H" })],
+        site: [block({ "@type": "Organization" })],
+      }),
+      { pageTitle: "T", route: "/" },
+    );
+    expect(preview.structuredData.page.type).toBe("Article");
+    expect(preview.structuredData.page.values.headline).toBe("H");
+    expect(preview.structuredData.inherited).toEqual([
+      { donor: "Site head", label: "Organization" },
+      { donor: "Base", label: "WebSite" },
+    ]);
+  });
+
+  test("structured-data warnings follow the head warnings", () => {
+    const preview = buildSeoPreview(
+      layers({
+        page: [
+          { tagName: "title", textContent: "ignored" },
+          block("{"),
+          block({ "@type": "Event" }),
+        ],
+      }),
+      { pageTitle: "T", route: "/" },
+    );
+    const ids = preview.warnings.map((w) => w.id);
+    expect(ids.indexOf("head-title-ignored")).toBeLessThan(ids.indexOf("structured-data-invalid"));
+    expect(ids.slice(-4)).toEqual([
+      "structured-data-invalid",
+      "structured-data-name-missing",
+      "structured-data-startDate-missing",
+      "structured-data-location-missing",
+    ]);
+  });
+});
+
 describe("seoWarnings — named consequences, never a total", () => {
   const full = () =>
     layers({
@@ -1649,7 +1727,7 @@ describe("seoWarnings — named consequences, never a total", () => {
       "Description is 161 characters; summaries are cut near 160.",
     );
     // Nothing sums them. The report IS the list.
-    expect(Object.keys(preview)).toEqual(["fields", "url", "warnings"]);
+    expect(Object.keys(preview)).toEqual(["fields", "url", "structuredData", "warnings"]);
   });
 
   test("an og:description over budget says `summaries`, matching its shape not its label", () => {

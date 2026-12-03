@@ -17,6 +17,9 @@
  */
 import { flush, installMockPlatform, resetStudioState, surfaceOf } from "./harness";
 import { hintOf } from "./kit-readers";
+import { REFUSAL, publishRefusing } from "./refusing-registry";
+import { setActiveRegistry } from "../src/commands/active-registry";
+import { problems } from "../src/services/notify";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { MARKDOWN_FORMAT, mockFormatAction, seedMarkdownFormat } from "./format-fixture";
 import { activeTab, closeAllTabs, workspace } from "../src/workspace/workspace";
@@ -302,6 +305,17 @@ describe("rendering", () => {
     expect(part(host, "content-types")?.textContent).toContain("Content types");
     // The two stages are exclusive: no field list is drawn where there is no schema to draw one.
     expect(part(host, "fields")).toBeNull();
+  });
+
+  test("Open Content Types files a refusal under Entry Editor", async () => {
+    publishRefusing("settings.open");
+    try {
+      const host = await mount(await openEntry("pages/index.json", "{}"));
+      expect(() => part(host, "content-types")?.click()).not.toThrow();
+      expect(problems.map((r) => [r.source, r.message])).toEqual([["Entry Editor", REFUSAL]]);
+    } finally {
+      setActiveRegistry(null);
+    }
   });
 
   test("mounting is idempotent per tab and released by detach", async () => {

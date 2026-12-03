@@ -18,9 +18,16 @@ import {
 import * as syncProtocol from "y-protocols/sync";
 import { decodeFrame, encodeFrame } from "./envelope.ts";
 import { createReconnectScheduler } from "./reconnect.ts";
+import { COLLAB_SCHEMA_VERSION } from "./schema.ts";
 import type { ReconnectPolicy } from "./reconnect.ts";
 import type { CollabFrame, ControlMessage } from "./envelope.ts";
-import type { CollabConflict, CollabHandle, CollabIdentity, CollabStatus } from "./provider.ts";
+import type {
+  CollabConflict,
+  CollabHandle,
+  CollabResetCause,
+  CollabIdentity,
+  CollabStatus,
+} from "./provider.ts";
 
 /**
  * Why an `openDoc` could not complete when the cause is a fault rather than a path no room serves
@@ -114,12 +121,17 @@ interface DocEntry {
   doc: Y.Doc;
   epoch: number;
   opened: boolean;
+  /**
+   * True from the first `opened` until the entry is dropped; `onclose` never clears it, so the
+   * `opened` answering a reconnect is compared against the epoch the document last held.
+   */
+  joined: boolean;
   synced: boolean;
   hydrated: boolean;
   resolveOpen: ((outcome: CollabOpenError | boolean) => void) | null;
   resolveSynced: () => void;
   whenSynced: Promise<void>;
-  resetCbs: Set<() => void>;
+  resetCbs: Set<(cause?: CollabResetCause) => void>;
   /** Flushes awaiting the server, oldest first: each `flush-ack` settles the first. */
   pendingFlush: PendingFlush[];
   /** Reverts awaiting the server: settled by its `revert-ack`, or by the reset it caused. */
@@ -175,7 +187,10 @@ export function createWsCollabConnection(options: WsCollabConnectionOptions): Ws
   };
 
   const sendOpen = (path: string) => {
-    sendFrame({ message: { path, type: "open" }, type: "control" });
+    sendFrame({
+      message: { path, schemaVersion: COLLAB_SCHEMA_VERSION, type: "open" },
+      type: "control",
+    });
   };
 
   // Local awareness changes always go to the wire (queued sends drop; awareness self-heals on
@@ -215,13 +230,16 @@ export function createWsCollabConnection(options: WsCollabConnectionOptions): Ws
         if (!entry) {
           return;
         }
-        if (entry.opened && entry.epoch !== message.epoch) {
-          // The doc's history moved while we were away: this handle is dead.
-          fireReset(message.path, entry);
+        if (entry.joined && entry.epoch !== message.epoch) {
+          /* The doc's history moved while we were away: this handle is dead. The host subscribed this
+             connection before answering, and nothing else unsubscribes it. */
+          sendFrame({ path: message.path, type: "doc-close" });
+          fireReset(message.path, entry, "away");
           return;
         }
         entry.epoch = message.epoch;
         entry.opened = true;
+        entry.joined = true;
         entry.resolveOpen?.(true);
         entry.resolveOpen = null;
         // Client-initiated step1 (mirrors y-websocket): fetch the server's state.
@@ -304,6 +322,13 @@ export function createWsCollabConnection(options: WsCollabConnectionOptions): Ws
           );
           return;
         }
+        if (!entry.opened && entry.resolveOpen === null) {
+          /* The re-open of a live handle was refused: its room is gone for good, and the host never
+             subscribed it, so no `doc-close` follows. The reset re-attaches and shows why (collab.md
+             §4, §5). */
+          fireReset(message.path, entry);
+          return;
+        }
         if (!entry.opened) {
           /* A path no room serves is `null`; any other refusal is a fault the author is told about. */
           entry.resolveOpen?.(
@@ -356,7 +381,7 @@ export function createWsCollabConnection(options: WsCollabConnectionOptions): Ws
     }
   };
 
-  const fireReset = (path: string, entry: DocEntry) => {
+  const fireReset = (path: string, entry: DocEntry, cause?: CollabResetCause) => {
     docs.delete(path);
     settleFlushes(entry, "The document was reset before the save was confirmed.");
     entry.resolveOpen?.(false);
@@ -364,7 +389,7 @@ export function createWsCollabConnection(options: WsCollabConnectionOptions): Ws
     // The reset is what a revert asked for, whether or not its acknowledgement follows.
     settleReverts(entry);
     for (const cb of entry.resetCbs) {
-      cb();
+      cb(cause);
     }
     entry.doc.destroy();
   };
@@ -501,6 +526,7 @@ export function createWsCollabConnection(options: WsCollabConnectionOptions): Ws
         epoch: 0,
         handleDestroyed: false,
         hydrated: false,
+        joined: false,
         opened: false,
         pendingFlush: [],
         pendingRevert: new Set(),
