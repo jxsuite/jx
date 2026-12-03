@@ -91,24 +91,52 @@
       "$prototype": "Function",
       "$src": "jx-ui:/behaviors/color-area.ts",
       "$export": "onAreaKeydown",
+      "emits": [
+        {
+          "name": "input",
+          "description": "An axis is moving under the reader's hand. It comes from the ELEMENT, so e.target.saturation and e.target.brightness are the whole answer."
+        },
+        {
+          "name": "change",
+          "description": "The reader committed a value; e.target is the element."
+        }
+      ],
       "description": "The two keyboard jobs a range cannot do for itself: the arrow across the OTHER axis, and Shift+Arrow for ten steps. An along-axis arrow with no Shift is left entirely to the platform, which already clamps, snaps and announces it."
     },
     "onPointerDown": {
       "$prototype": "Function",
       "$src": "jx-ui:/behaviors/color-area.ts",
       "$export": "onAreaPointerDown",
+      "emits": [
+        {
+          "name": "input",
+          "description": "An axis is moving under the reader's hand. It comes from the ELEMENT, so e.target.saturation and e.target.brightness are the whole answer."
+        }
+      ],
       "description": "Takes the colour under the pointer, captures the gesture on the track, and puts the caret on the horizontal range so the keyboard carries on from where the pointer stopped. A single press with no movement is a complete gesture, which is what keeps this clear of WCAG 2.5.7."
     },
     "onPointerMove": {
       "$prototype": "Function",
       "$src": "jx-ui:/behaviors/color-area.ts",
       "$export": "onAreaPointerMove",
+      "emits": [
+        {
+          "name": "input",
+          "description": "An axis is moving under the reader's hand. It comes from the ELEMENT, so e.target.saturation and e.target.brightness are the whole answer."
+        }
+      ],
       "description": "The drag. Nothing moves without a press first, so a hover across the square changes no colour."
     },
     "onPointerUp": {
       "$prototype": "Function",
       "$src": "jx-ui:/behaviors/color-area.ts",
       "$export": "onAreaPointerUp",
+      "emits": [
+        {
+          "name": "change",
+          "description": "The reader committed a value; e.target is the element."
+        }
+      ],
       "description": "Ends the gesture and commits once. Bound to pointercancel as well as pointerup: a gesture the system takes away is over, and a square left in the dragging state would follow the next pointer that crossed it with no button down."
     }
   },

@@ -67,7 +67,7 @@ This plan closes the rest: the element target's storage and cookie lowering, and
 - `isExternalClassDef` (`packages/compiler/src/shared.ts`, compiler.md §3) is "not in `BUILT_IN_PROTOTYPES`", and `plan:spec/reconcile-built-in-prototypes` recommends that a built-in name always means the built-in, in every tier. This plan's dispatcher lowers by name, which is the compiled half of both, so the three agree without an edge. If review signs the reconcile Open the other way, the plan that work needs adds a decline at the top of `lowerBuiltInPrototype`.
 - The landed `urlParams` work edited `emitRequestFetch`, which this plan does not touch.
 - `plan:spec/timing-values-in-built-sites` owns what `timing` means on a built-in (§11.3).
-- `plan:schema/prototype-property-declarations` narrows what `FormData` and `Blob` accept. Nothing here depends on that, because the lowering mirrors the runtime for any value.
+- schema.md §3.1 narrows what `FormData` and `Blob` accept. Nothing here depends on that, because the lowering mirrors the runtime for any value.
 
 ## Outcome
 

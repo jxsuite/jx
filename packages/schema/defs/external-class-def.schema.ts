@@ -1,3 +1,4 @@
+// oxlint-disable unicorn/no-thenable -- `then` is the JSON Schema conditional keyword, not a promise
 export const BUILT_IN_PROTOTYPES = [
   "Function",
   "Request",
@@ -15,9 +16,17 @@ export const BUILT_IN_PROTOTYPES = [
 ] as const;
 
 export const externalClassDefSchema = {
-  /* A name only one built-in reads is bound to that prototype here, not declared flat above: a flat
-     declaration would constrain an extension class's parameter of the same name, as `filter` and
-     `sort` do. `required` keeps the `if` from passing vacuously. */
+  description:
+    'An external class / data source. $prototype is a constructor name (not "Function"). ' +
+    "When $prototype is not in the built-in registry, $src is required. " +
+    "All state entries are reactive by default. " +
+    "Properties that one built-in alone reads are declared for that prototype only (allOf).",
+  /* A name only one built-in reads is bound to that prototype here, not declared flat in
+     `properties` below, which binds every `$prototype`: a flat declaration would constrain an
+     extension class's parameter of the same name, as `filter` and `sort` do, and a `URLSearchParams`
+     param or extension class parameter of the same name keeps its own shape (schema.md §3.1).
+     `required` keeps each `if` from passing vacuously. One array holds every such entry, so no
+     built-in's declarations shadow another's. */
   allOf: [
     {
       if: { properties: { $prototype: { const: "Request" } }, required: ["$prototype"] },
@@ -45,11 +54,33 @@ export const externalClassDefSchema = {
         },
       },
     },
+    {
+      if: { properties: { $prototype: { const: "FormData" } }, required: ["$prototype"] },
+      then: {
+        properties: {
+          fields: {
+            additionalProperties: { type: ["boolean", "number", "string"] },
+            description:
+              "Initial fields, appended in key order. A number or boolean is sent as its text.",
+            type: "object",
+          },
+        },
+      },
+    },
+    {
+      if: { properties: { $prototype: { const: "Blob" } }, required: ["$prototype"] },
+      then: {
+        properties: {
+          parts: {
+            description: "The Blob's text parts, concatenated in order.",
+            items: { type: "string" },
+            type: "array",
+          },
+          type: { description: 'The MIME type. Defaults to "text/plain".', type: "string" },
+        },
+      },
+    },
   ],
-  description:
-    'An external class / data source. $prototype is a constructor name (not "Function"). ' +
-    "When $prototype is not in the built-in registry, $src is required. " +
-    "All state entries are reactive by default.",
   properties: {
     $export: {
       description: "Named export in $src module. Defaults to the $prototype value.",

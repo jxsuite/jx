@@ -4,27 +4,34 @@
  * reproduces the final document — is exercised over randomized op sequences.
  */
 import "./with-dom.js";
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { toRaw } from "../src/reactivity";
 import { jsonClone } from "../src/utils/studio-utils";
 import { closeAllTabs, openTab } from "../src/workspace/workspace";
 import { childList } from "../src/state";
-import { isString } from "@jxsuite/schema/guards";
 import {
+  mutateUpdateFrontmatter,
   mutateDuplicateNode,
   mutateInsertNode,
   mutateMoveNode,
   mutateRemoveNode,
+  mutateReplaceDocument,
+  mutateReplaceStyle,
   mutateUpdateAttribute,
   mutateUpdateProperty,
   mutateUpdateStyle,
   mutateWrapNode,
+  openBatchLane,
+  rebaseHistory,
   redo,
+  reloadDocument,
   setTransactGate,
   transact,
   transactDoc,
   undo,
 } from "../src/tabs/transact";
+import { markNonInvertible } from "../src/tabs/patch-ops";
+import { isString } from "@jxsuite/schema/guards";
 
 import type { JxMutableNode } from "@jxsuite/schema/types";
 import type { Tab } from "../src/tabs/tab";
@@ -354,7 +361,7 @@ describe("randomized undo/redo equivalence", () => {
 
   function randomEdit(tab: Tab, rand: () => number) {
     const n = childList(toRaw(tab.doc.document)).length;
-    const pick = Math.floor(rand() * 7);
+    const pick = Math.floor(rand() * 8);
     switch (pick) {
       case 0: {
         const i = Math.floor(rand() * (n + 1));
@@ -406,6 +413,20 @@ describe("randomized undo/redo equivalence", () => {
         }
         const i = Math.floor(rand() * n);
         transactDoc(tab, (t) => mutateDuplicateNode(t, ["children", i]));
+        return;
+      }
+      case 7: {
+        // A shuffled-key copy with one child changed, so every seed crosses checkpoints with it.
+        const copy = jsonClone(toRaw(tab.doc.document));
+        const shuffled: JxMutableNode = {};
+        for (const [key, value] of Object.entries(copy).toReversed()) {
+          Object.assign(shuffled, { [key]: value });
+        }
+        const kids = childList(shuffled);
+        if (kids.length > 0 && !isString(kids[0])) {
+          kids[0]!.textContent = `r${Math.floor(rand() * 100)}`;
+        }
+        transactDoc(tab, (t) => mutateReplaceDocument(t, shuffled));
         return;
       }
       default: {
@@ -473,3 +494,163 @@ describe("randomized undo/redo equivalence", () => {
     expect(docJson(tab)).toBe(finalState);
   });
 });
+
+describe("an entry that changes nothing", () => {
+  test("writing back the value a key holds pushes no entry", () => {
+    const tab = makeTab();
+    transactDoc(tab, (t) => mutateUpdateProperty(t, ["children", 0], "textContent", "again"));
+    expect(tab.history.snapshots).toHaveLength(2);
+    tab.doc.dirty = false;
+    transactDoc(tab, (t) => mutateUpdateProperty(t, ["children", 0], "textContent", "again"));
+    expect(tab.history.snapshots).toHaveLength(2);
+    expect(tab.doc.dirty).toBe(true);
+  });
+
+  test("a frontmatter write that changes nothing pushes no entry", () => {
+    const tab = makeTab();
+    transactDoc(tab, (t) => mutateUpdateFrontmatter(t, "title", "Same"));
+    expect(tab.history.snapshots).toHaveLength(2);
+    transactDoc(tab, (t) => mutateUpdateFrontmatter(t, "title", "Same"));
+    expect(tab.history.snapshots).toHaveLength(2);
+  });
+
+  test("reordering an object's keys is a change", () => {
+    const tab = makeTab();
+    transactDoc(tab, (t) => mutateReplaceStyle(t, ["children", 0], { a: "1", b: "2" }));
+    transactDoc(tab, (t) => mutateReplaceStyle(t, ["children", 0], { b: "2", a: "1" }));
+    expect(tab.history.snapshots).toHaveLength(3);
+  });
+
+  test("a transaction that is not a set-key counts as a change", () => {
+    const tab = makeTab();
+    transactDoc(tab, (t) => mutateInsertNode(t, [], 0, { tagName: "b" }));
+    expect(tab.history.snapshots).toHaveLength(2);
+  });
+
+  test("a write that cannot be inverted still pushes an entry", () => {
+    const tab = makeTab();
+    transactDoc(tab, (t) => {
+      mutateUpdateProperty(t, ["children", 0], "textContent", "same");
+      markNonInvertible();
+      mutateUpdateProperty(t, ["children", 0], "textContent", "same");
+    });
+    expect(tab.history.snapshots).toHaveLength(2);
+  });
+
+  test("an unrecorded write still pushes a checkpoint", () => {
+    const tab = makeTab();
+    transactDoc(tab, (t) => {
+      t.doc.document.className = "x";
+    });
+    expect(tab.history.snapshots).toHaveLength(2);
+    expect(tab.history.snapshots[1]!.document).not.toBeNull();
+  });
+});
+
+describe("a reload re-bases the history", () => {
+  test("reloadDocument leaves one clean checkpoint", () => {
+    const tab = makeTab();
+    transactDoc(tab, (t) => mutateUpdateProperty(t, ["children", 0], "textContent", "edit"));
+    reloadDocument(tab, { tagName: "main" }, { title: "T" });
+    expect(tab.history.snapshots).toHaveLength(1);
+    expect(tab.history.index).toBe(0);
+    expect(tab.history.snapshots[0]!.document).not.toBeNull();
+    expect(tab.doc.dirty).toBe(false);
+    expect(tab.doc.content.frontmatter).toEqual({ title: "T" });
+  });
+
+  test("a reload without frontmatter keeps the tab's own", () => {
+    const tab = makeTab();
+    tab.doc.content.frontmatter = { title: "keep" };
+    reloadDocument(tab, { tagName: "main" });
+    expect(tab.doc.content.frontmatter).toEqual({ title: "keep" });
+  });
+
+  test("undo after a reload never writes into the reloaded tree", () => {
+    const tab = makeTab();
+    transactDoc(tab, (t) => mutateUpdateProperty(t, ["children", 0], "textContent", "edit"));
+    reloadDocument(tab, { tagName: "main" });
+    expect(canUndoTab(tab)).toBe(false);
+    undo(tab);
+    expect(docJson(tab)).toBe('{"tagName":"main"}');
+  });
+
+  test("an edit after a reload undoes to the reloaded document", () => {
+    const tab = makeTab();
+    reloadDocument(tab, { children: [{ tagName: "p" }], tagName: "main" });
+    transactDoc(tab, (t) => mutateUpdateProperty(t, ["children", 0], "textContent", "x"));
+    undo(tab);
+    expect(docJson(tab)).toBe('{"children":[{"tagName":"p"}],"tagName":"main"}');
+  });
+
+  test("rebaseHistory drops the open segment of an assistant lane", () => {
+    const tab = makeTab();
+    const actor = { id: "assistant", kind: "assistant", turnId: "t1" } as const;
+    const lane = openBatchLane(actor);
+    transactDoc(tab, (t) => mutateUpdateProperty(t, ["children", 0], "textContent", "a"), {
+      actor,
+    });
+    rebaseHistory(tab);
+    lane.close();
+    expect(tab.history.snapshots).toHaveLength(1);
+  });
+});
+
+describe("mutateReplaceDocument", () => {
+  const next = (): JxMutableNode => ({
+    children: [{ textContent: "two", tagName: "span" }],
+    className: "z",
+    tagName: "main",
+  });
+
+  test("one entry; undo and redo restore each side byte for byte", () => {
+    const tab = makeTab();
+    const before = docJson(tab);
+    transactDoc(tab, (t) => mutateReplaceDocument(t, next()));
+    const after = docJson(tab);
+    expect(after).toBe(JSON.stringify(next()));
+    expect(tab.history.snapshots).toHaveLength(2);
+    undo(tab);
+    expect(docJson(tab)).toBe(before);
+    redo(tab);
+    expect(docJson(tab)).toBe(after);
+  });
+
+  test("frontmatter rides the same entry, verbatim", () => {
+    const tab = makeTab();
+    tab.doc.content.frontmatter = { author: "me", title: "Old" };
+    transactDoc(tab, (t) =>
+      mutateReplaceDocument(t, next(), { draft: false, summary: "", title: "New" }),
+    );
+    expect(JSON.stringify(tab.doc.content.frontmatter)).toBe(
+      '{"draft":false,"summary":"","title":"New"}',
+    );
+    undo(tab);
+    expect(JSON.stringify(tab.doc.content.frontmatter)).toBe('{"author":"me","title":"Old"}');
+    redo(tab);
+    expect(JSON.stringify(tab.doc.content.frontmatter)).toBe(
+      '{"draft":false,"summary":"","title":"New"}',
+    );
+  });
+
+  test("the debug consistency check stays silent across a replacement", () => {
+    localStorage.setItem("jx-canvas-debug", "1");
+    const spy = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const tab = makeTab();
+      transactDoc(tab, (t) => mutateReplaceDocument(t, next(), { title: "x" }));
+      const replaced = docJson(tab);
+      undo(tab);
+      redo(tab);
+      expect(docJson(tab)).toBe(replaced);
+      expect(spy.mock.calls).toEqual([]);
+    } finally {
+      spy.mockRestore();
+      localStorage.removeItem("jx-canvas-debug");
+    }
+  });
+});
+
+function canUndoTab(tab: Tab): boolean {
+  return tab.history.index > 0;
+}

@@ -562,3 +562,32 @@ describe("the restricted loader's two refusals", () => {
     );
   });
 });
+
+describe("the field $ref constraint follows the registry", () => {
+  const dir = resolve(import.meta.dir, "__test-referenceable__");
+  afterAll(() => {
+    rmSync(dir, { force: true, recursive: true });
+  });
+
+  it("lists the keys of the enabled referenceable sections, and only those", async () => {
+    const put = (path: string, value: JsonValue) => {
+      mkdirSync(resolve(dir, path, ".."), { recursive: true });
+      writeFileSync(resolve(dir, path), JSON.stringify(value));
+    };
+    put("project.json", { extensions: ["@jxsuite/parser", "./owners"], name: "Refs" });
+    put("owners/jx-extension.json", {
+      classes: { Owned: "./Owned.class.json", Picks: "./Picks.class.json" },
+      name: "owners",
+    });
+    put("owners/Owned.class.json", { $implementation: "./o.js", project: { key: "owned" } });
+    put("owners/Picks.class.json", {
+      $implementation: "./p.js",
+      project: { key: "picks", referenceable: true },
+    });
+
+    await writeProjectSchemas(dir);
+    const project = parseSchema(readFileSync(resolve(dir, "project.schema.json"), "utf8"), "p");
+    const constraint = objectAt(project, "$defs", "Fields", "properties", "$ref");
+    expect(constraint.pattern).toBe("^#/(?:content|picks)/[A-Za-z0-9._-]+$");
+  });
+});

@@ -51,6 +51,8 @@ import {
   isPureNamedFormula,
 } from "@jxsuite/runtime/expression";
 import { runStatements } from "@jxsuite/runtime/statements";
+import { findExpressionDefects } from "@jxsuite/schema/expressions";
+import type { ExpressionSource } from "@jxsuite/schema/expressions";
 import { BUILT_IN_PROTOTYPES } from "@jxsuite/schema/defs";
 import { buildSiteStyleCSS } from "@jxsuite/site/site-style";
 import {
@@ -201,6 +203,23 @@ export function assertNoCallCycles(defs: Record<string, JxStateDefinition>): voi
 }
 
 /**
+ * Refuse a document that breaks a compile-time expression rule: an unknown operator, a mutating
+ * node outside a handler boundary, or an `event#/` pointer outside handler position (spec.md §19.3
+ * to §19.5). `jx validate` reports the same findings as issues.
+ *
+ * @param doc The document, or `project.json`
+ * @throws {Error} One line per defect, each naming its JSON Pointer
+ */
+export function assertExpressionRules(doc: ExpressionSource): void {
+  const defects = findExpressionDefects(doc);
+  if (defects.length > 0) {
+    throw new Error(
+      `expression rules (spec.md §19):\n${defects.map((d) => `  ${d.pointer}: ${d.message}`).join("\n")}`,
+    );
+  }
+}
+
+/**
  * Whether a scope declares a callable entry, so its module needs {@link formulaGuardSource}.
  *
  * @param defs The scope's state entries
@@ -212,14 +231,15 @@ export function hasCallableEntries(defs: Record<string, JxStateDefinition>): boo
 
 /**
  * The positional callable a structured body with `parameters` lowers to (spec.md §20.3): arguments
- * bind to `$args/` names, and the body runs without an event.
+ * bind to `$args/` names, and the body runs without an event. The callable is `async`: a `call` of
+ * it always suspends its caller (spec.md §20.2).
  */
 export function emitStatementsFn(
   def: { parameters?: readonly FormulaParameter[] | undefined },
   compiledStatements: string,
   eventParam = "e",
 ): string {
-  return `(..._a) => ${FORMULA_GUARD}(() => {\nconst _args = ${formulaArgsSource(def.parameters)};\nconst ${eventParam} = null;\n${compiledStatements}\n})`;
+  return `async (..._a) => ${FORMULA_GUARD}(async () => {\nconst _args = ${formulaArgsSource(def.parameters)};\nconst ${eventParam} = null;\n${compiledStatements}\n})`;
 }
 
 /**
@@ -914,6 +934,12 @@ export function isDynamic(def: JxElement | JxMutableNode | string) {
   if (Array.isArray(def.children) && def.children.some((c) => isDynamic(c))) {
     return true;
   }
+  // The children an instance was given wait on it until the page's target compiles them.
+  /* SAFETY: a slotted child is a child of the instance as written: an element, a string or a
+     repeater, and `isDynamic` answers true for the repeater before reading it as an element. */
+  if (slottedChildren(def)?.some((c) => isDynamic(c as JxElement | string))) {
+    return true;
+  }
 
   const finished = isExpandedInstance(def);
   for (const [key, val] of Object.entries(def)) {
@@ -954,6 +980,78 @@ export function isDynamic(def: JxElement | JxMutableNode | string) {
   }
 
   return false;
+}
+
+/** The key an expanded page-level instance holds its slotted children under (compiler.md §8.1). */
+export const SLOTTED_KEY = "$slotted";
+
+const SLOTTED_PLACEHOLDER = /<!--jx-slotted (\d+)-->/g;
+
+/** A child written inside a component instance: what `createSlotFill` is given. */
+export type SlottedChild = StaticChild | JxMappedArray;
+
+/**
+ * The children an expanded page-level instance waits to have compiled by the page's target.
+ *
+ * @param {JxElement | JxMutableNode} def
+ * @returns {readonly SlottedChild[] | undefined}
+ */
+export function slottedChildren(
+  def: JxElement | JxMutableNode,
+): readonly SlottedChild[] | undefined {
+  const slotted = def[SLOTTED_KEY];
+  /* SAFETY: `keepSlotted` is the only writer of `$slotted`, and it writes a `SlottedChild[]`. */
+  return Array.isArray(slotted) ? (slotted as SlottedChild[]) : undefined;
+}
+
+/**
+ * Hand an instance the children it was written with, for the page's target to compile.
+ *
+ * @param {JxElement | JxMutableNode} node
+ * @param {SlottedChild[]} slotted
+ */
+export function keepSlotted(node: JxElement | JxMutableNode, slotted: SlottedChild[]): void {
+  /* SAFETY: `$slotted` is internal: only the page's target reads it, between the expansion and the
+     compile, so its nodes are never serialised as document values. */
+  node[SLOTTED_KEY] = slotted as JxDocumentValue;
+}
+
+/**
+ * Keep a child written inside an instance for the page's target and return the placeholder that
+ * stands where its markup goes (`fillSlotted` swaps it back).
+ *
+ * @param {SlottedChild[]} slotted - The instance's list, appended to
+ * @param {SlottedChild} child
+ * @returns {string}
+ */
+export function slotPlaceholder(slotted: SlottedChild[], child: SlottedChild): string {
+  slotted.push(child);
+  return `<!--jx-slotted ${slotted.length - 1}-->`;
+}
+
+/**
+ * Replace each slotted placeholder in an instance's markup with its child as the page's target
+ * renders it, so the child is compiled in the page's scope (spec.md §15.2).
+ *
+ * @param {string} html - The instance's `innerHTML`
+ * @param {readonly SlottedChild[]} slotted - The instance's `$slotted`
+ * @param {(child: SlottedChild) => string} render
+ * @returns {string}
+ */
+export function fillSlotted(
+  html: string,
+  slotted: readonly SlottedChild[],
+  render: (child: SlottedChild) => string,
+): string {
+  return html.replaceAll(SLOTTED_PLACEHOLDER, (_match, index: string) => {
+    const n = Number(index);
+    if (n >= slotted.length) {
+      throw new Error(
+        `A slotted placeholder (${n}) names no child of its component instance: a pass rewrote the markup.`,
+      );
+    }
+    return render(slotted[n]!);
+  });
 }
 
 /**
@@ -1504,13 +1602,13 @@ export function buildInitialScope(
           // A non-empty `parameters` list makes a positional callable (spec.md §20.3). No dispatch
           // Target: the build has no DOM.
           const params: readonly FormulaParameter[] = def.parameters;
-          setOwnScopeValue(scope, key, (...argValues: JxScope[string][]) => {
-            void runStatements(body, scope, null, { args: bindFormulaArgs(params, argValues) });
-          });
+          setOwnScopeValue(scope, key, (...argValues: JxScope[string][]) =>
+            runStatements(body, scope, null, { args: bindFormulaArgs(params, argValues) }),
+          );
         } else {
-          setOwnScopeValue(scope, key, (s?: JxScope, event?: Event) => {
-            void runStatements(body, s ?? scope, event ?? null);
-          });
+          setOwnScopeValue(scope, key, (s?: JxScope, event?: Event) =>
+            runStatements(body, s ?? scope, event ?? null),
+          );
         }
       } else if (isString(def.body)) {
         const { body } = def;
@@ -2412,6 +2510,32 @@ export function attrHelperSource(): string {
     `  if (l.startsWith('aria-') || __jxEnumAttrs.has(l)) return String(v);\n` +
     `  return v ? '' : null;\n` +
     `}`
+  );
+}
+
+/**
+ * The source of `_jxSwitch`, the loader a compiled `$switch` calls for an external case (spec.md
+ * §14.1, compiler.md §11). It returns the case's template for the key and, the first time a key
+ * with a module is active, starts `import()`ing that module, which defines the case's element.
+ * Inlined for the reason {@link attrHelperSource} gives, and only into a module that holds a
+ * lowered case, so a module without one is byte-identical to what it was.
+ *
+ * @returns {string} A `const` and one `function` declaration, ready to push into a module's lines.
+ */
+export function caseLoaderSource(): string {
+  return (
+    "const _jxCaseLoads = new Set();\n" +
+    "function _jxSwitch(templates, modules, key) {\n" +
+    "  const spec = Object.hasOwn(modules, key) ? modules[key] : undefined;\n" +
+    "  if (spec !== undefined && !_jxCaseLoads.has(spec)) {\n" +
+    "    _jxCaseLoads.add(spec);\n" +
+    "    import(spec).catch((e) => {\n" +
+    "      _jxCaseLoads.delete(spec);\n" +
+    '      console.error("Jx $switch: failed to load external case", spec, e);\n' +
+    "    });\n" +
+    "  }\n" +
+    "  return templates[key];\n" +
+    "}"
   );
 }
 
@@ -4118,7 +4242,11 @@ function renderInner(
   }
   if (node.innerHTML) {
     const val = literal ? node.innerHTML : resolveStaticValue(node.innerHTML, scope);
-    return val != null ? String(val) : node.innerHTML;
+    const html = val != null ? String(val) : node.innerHTML;
+    const slotted = slottedChildren(node);
+    return slotted
+      ? fillSlotted(html, slotted, (c) => renderStaticNode(c, scope, null, context, preformatted))
+      : html;
   }
   // A content property is the element's text (spec.md §8.1).
   const content = literal
@@ -4297,8 +4425,9 @@ export function renderStaticNode(
   }
 
   // $switch/cases — resolve the key statically and render the matched case inside a container
-  // Element (mirrors the runtime's renderSwitch DOM shape). External $ref cases can't be fetched
-  // At compile time, so they render the empty container.
+  // Element (mirrors the runtime's renderSwitch DOM shape). A site build lowers an external $ref
+  // Case to a registered tag, which is expanded like any component; an unlowered one only exists
+  // Outside a site build, and renders the empty container.
   if (node.$switch) {
     const switchTag = node.tagName ?? "div";
     const attrs = buildAttrs(node, scope);

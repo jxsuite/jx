@@ -191,6 +191,10 @@
               "description": "Reference to a shared type definition.",
               "type": "string"
             },
+            "$type": {
+              "description": "TypeScript type the checker reads for this entry, such as `Task[]`. No other tier reads it.",
+              "type": "string"
+            },
             "attribute": {
               "description": "Linked HTML attribute name for CEM extraction.",
               "type": "string"
@@ -787,7 +791,7 @@
           "type": "object"
         },
         "FormatDef": {
-          "description": "Format participation marker. A class carrying this block is auto-discovered from the project imports map and used for file-extension dispatch by the compiler, server, and studio.",
+          "description": "Format participation marker. A class carrying this block is a format class: once an extension the project enables in project.json \"extensions\" lists it in its manifest, the compiler, server and studio dispatch file-extension work to it. Declaring the class in \"imports\" registers no format.",
           "properties": {
             "documentKinds": {
               "description": "\"page\"/\"component\" allow the extension in pages/components discovery; \"content\" allows it as a content-type source.",
@@ -815,7 +819,7 @@
               "type": "array"
             },
             "mediaType": {
-              "description": "MIME type for the format (icons, labels, HTTP).",
+              "description": "Media type (RFC 6838) of the claimed files: every Jx server sends it as their Content-Type, and its essence keys Studio's file pickers and editor language id.",
               "type": "string"
             },
             "remote": {
@@ -840,7 +844,7 @@
               "type": "string"
             },
             "referenceable": {
-              "description": "Whether section entries can be referenced from documents (e.g. content types).",
+              "description": "Whether relationship pointers (#/<key>/<name>, specs/relationships.md §1) may target this section's entries. Default false.",
               "type": "boolean"
             },
             "title": {
@@ -865,7 +869,7 @@
               "type": "string"
             },
             "module": {
-              "description": "Module specifier exporting the mount handler.",
+              "description": "Import specifier the generated site worker imports this class from, by its title, resolved from the project root (e.g. @jxsuite/auth/worker). Required for a deployable build; the dev server imports $implementation instead.",
               "type": "string"
             },
             "order": {
@@ -899,10 +903,6 @@
             },
             "provider": {
               "description": "Provider identifier (e.g. d1, supabase, sqlite).",
-              "type": "string"
-            },
-            "serve": {
-              "description": "Module specifier exporting the serve-time worker binding.",
               "type": "string"
             }
           },
@@ -1011,6 +1011,7 @@
           "type": "object"
         },
         "ExternalClassDef": {
+          "description": "An external class / data source. $prototype is a constructor name (not \"Function\"). When $prototype is not in the built-in registry, $src is required. All state entries are reactive by default. Properties that one built-in alone reads are declared for that prototype only (allOf).",
           "allOf": [
             {
               "if": {
@@ -1063,9 +1064,62 @@
                   }
                 }
               }
+            },
+            {
+              "if": {
+                "properties": {
+                  "$prototype": {
+                    "const": "FormData"
+                  }
+                },
+                "required": [
+                  "$prototype"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "fields": {
+                    "additionalProperties": {
+                      "type": [
+                        "boolean",
+                        "number",
+                        "string"
+                      ]
+                    },
+                    "description": "Initial fields, appended in key order. A number or boolean is sent as its text.",
+                    "type": "object"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "$prototype": {
+                    "const": "Blob"
+                  }
+                },
+                "required": [
+                  "$prototype"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "parts": {
+                    "description": "The Blob's text parts, concatenated in order.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "type": {
+                    "description": "The MIME type. Defaults to \"text/plain\".",
+                    "type": "string"
+                  }
+                }
+              }
             }
           ],
-          "description": "An external class / data source. $prototype is a constructor name (not \"Function\"). When $prototype is not in the built-in registry, $src is required. All state entries are reactive by default.",
           "properties": {
             "$export": {
               "description": "Named export in $src module. Defaults to the $prototype value.",
@@ -1344,7 +1398,7 @@
               "$ref": "#/$defs/v1/$defs/ExpressionPointer"
             },
             {
-              "$ref": "#/$defs/v1/$defs/ExpressionNode"
+              "$ref": "#/$defs/v1/$defs/PureExpressionNode"
             },
             {
               "$ref": "#/$defs/v1/$defs/ExpressionLiteral"
@@ -1456,6 +1510,36 @@
         },
         "ExpressionNode": {
           "additionalProperties": false,
+          "properties": {
+            "cases": {
+              "additionalProperties": {
+                "$ref": "#/$defs/v1/$defs/ExpressionOperand"
+              },
+              "description": "switch only: matched discriminant value (string form) → result operand.",
+              "type": "object"
+            },
+            "default": {
+              "$ref": "#/$defs/v1/$defs/ExpressionOperand",
+              "description": "switch only: result operand when no case key matches."
+            },
+            "initial": {
+              "$ref": "#/$defs/v1/$defs/ExpressionOperand"
+            },
+            "operator": {
+              "type": "string"
+            },
+            "target": {
+              "$ref": "#/$defs/v1/$defs/ExpressionOperand"
+            },
+            "value": {
+              "$ref": "#/$defs/v1/$defs/ExpressionOperand"
+            }
+          },
+          "required": [
+            "operator",
+            "target"
+          ],
+          "type": "object",
           "description": "The core expression node. operator + target, with value gated by arity.",
           "oneOf": [
             {
@@ -1606,12 +1690,12 @@
                       "$ref": "#/$defs/v1/$defs/ExpressionPointer"
                     },
                     {
-                      "$ref": "#/$defs/v1/$defs/ExpressionNode"
+                      "$ref": "#/$defs/v1/$defs/PureExpressionNode"
                     }
                   ]
                 },
                 "value": {
-                  "$ref": "#/$defs/v1/$defs/ExpressionNode"
+                  "$ref": "#/$defs/v1/$defs/PureExpressionNode"
                 }
               },
               "required": [
@@ -1637,12 +1721,12 @@
                       "$ref": "#/$defs/v1/$defs/ExpressionPointer"
                     },
                     {
-                      "$ref": "#/$defs/v1/$defs/ExpressionNode"
+                      "$ref": "#/$defs/v1/$defs/PureExpressionNode"
                     }
                   ]
                 },
                 "value": {
-                  "$ref": "#/$defs/v1/$defs/ExpressionNode"
+                  "$ref": "#/$defs/v1/$defs/PureExpressionNode"
                 }
               },
               "required": [
@@ -1744,7 +1828,10 @@
               ],
               "title": "call — invoke a named formula or blessed global; callee in target, args in value"
             }
-          ],
+          ]
+        },
+        "PureExpressionNode": {
+          "additionalProperties": false,
           "properties": {
             "cases": {
               "additionalProperties": {
@@ -1774,11 +1861,205 @@
             "operator",
             "target"
           ],
-          "type": "object"
+          "type": "object",
+          "description": "An expression node that computes a value and mutates nothing: the only node an operand may hold (spec §19.3).",
+          "oneOf": [
+            {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "value"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "initial"
+                    ]
+                  }
+                ]
+              },
+              "properties": {
+                "operator": {
+                  "$ref": "#/$defs/v1/$defs/UnaryOperator"
+                }
+              },
+              "required": [
+                "operator"
+              ],
+              "title": "Unary — target only, no value"
+            },
+            {
+              "not": {
+                "required": [
+                  "initial"
+                ]
+              },
+              "properties": {
+                "operator": {
+                  "$ref": "#/$defs/v1/$defs/BinaryOperator"
+                }
+              },
+              "required": [
+                "operator",
+                "value"
+              ],
+              "title": "Binary — left in target, right in value"
+            },
+            {
+              "description": "The ECMAScript conditional (ternary) operator, pure: target is the test, value the consequent, initial the alternate (the reduce precedent for repurposing initial). Chain else-if by nesting another ?: node in initial.",
+              "properties": {
+                "operator": {
+                  "$ref": "#/$defs/v1/$defs/ConditionalOperator"
+                }
+              },
+              "required": [
+                "operator",
+                "value",
+                "initial"
+              ],
+              "title": "?: — pure conditional; test in target, consequent in value, alternate in initial"
+            },
+            {
+              "description": "Value-keyed multiway selection, pure: target is the discriminant (matched against case keys by its string form, like element-level $switch), cases maps matched values to result operands, default is the operand when no case matches (result is undefined without it). Condition-chain branching composes from nested ?: nodes instead.",
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "value"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "initial"
+                    ]
+                  }
+                ]
+              },
+              "properties": {
+                "cases": {
+                  "additionalProperties": {
+                    "$ref": "#/$defs/v1/$defs/ExpressionOperand"
+                  },
+                  "type": "object"
+                },
+                "default": {
+                  "$ref": "#/$defs/v1/$defs/ExpressionOperand"
+                },
+                "operator": {
+                  "$ref": "#/$defs/v1/$defs/SwitchOperator"
+                }
+              },
+              "required": [
+                "operator",
+                "cases"
+              ],
+              "title": "switch — pure value-keyed selection; discriminant in target, results in cases/default"
+            },
+            {
+              "description": "A pure standard-library method call: target is the receiver (any operand — never mutated; change-by-copy names replace the mutating originals), value the optional argument (bare scalar) or argument list (array). A missing receiver or method yields undefined, matching null-safe path reads.",
+              "not": {
+                "required": [
+                  "initial"
+                ]
+              },
+              "properties": {
+                "operator": {
+                  "$ref": "#/$defs/v1/$defs/PureMethod"
+                }
+              },
+              "required": [
+                "operator"
+              ],
+              "title": "Pure method — genuine prototype methods; receiver in target, args in value"
+            },
+            {
+              "description": "Invoke a callable, pure in formula position: target is the callee pointer — a named formula entry (#/state/…) or a blessed pure global via window#/ (Math.*, JSON.*, Object.keys/values/entries, and the Intl helpers Intl/formatNumber, Intl/formatDate, Intl/formatRelativeTime, Intl/formatList, Intl/plural, Intl/compare, Intl/displayName, Intl/segment) — and value is the positional argument list (the splice args-in-value precedent). Argument order follows the callee's declared parameters.",
+              "not": {
+                "required": [
+                  "initial"
+                ]
+              },
+              "properties": {
+                "operator": {
+                  "$ref": "#/$defs/v1/$defs/CallOperator"
+                },
+                "target": {
+                  "$ref": "#/$defs/v1/$defs/ExpressionPointer"
+                },
+                "value": {
+                  "items": {
+                    "$ref": "#/$defs/v1/$defs/ExpressionOperand"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "operator"
+              ],
+              "title": "call — invoke a named formula or blessed global; callee in target, args in value"
+            },
+            {
+              "properties": {
+                "operator": {
+                  "$ref": "#/$defs/v1/$defs/ReduceMethod"
+                },
+                "target": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/v1/$defs/ExpressionPointer"
+                    },
+                    {
+                      "$ref": "#/$defs/v1/$defs/PureExpressionNode"
+                    }
+                  ]
+                },
+                "value": {
+                  "$ref": "#/$defs/v1/$defs/PureExpressionNode"
+                }
+              },
+              "required": [
+                "operator",
+                "value",
+                "initial"
+              ],
+              "title": "reduce — pure fold over a pointer or derived array; seed in initial"
+            },
+            {
+              "not": {
+                "required": [
+                  "initial"
+                ]
+              },
+              "properties": {
+                "operator": {
+                  "$ref": "#/$defs/v1/$defs/MapFilterMethod"
+                },
+                "target": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/v1/$defs/ExpressionPointer"
+                    },
+                    {
+                      "$ref": "#/$defs/v1/$defs/PureExpressionNode"
+                    }
+                  ]
+                },
+                "value": {
+                  "$ref": "#/$defs/v1/$defs/PureExpressionNode"
+                }
+              },
+              "required": [
+                "operator",
+                "value"
+              ],
+              "title": "map / filter — pure over a pointer or derived array; per-item expression in value"
+            }
+          ]
         },
         "ExpressionEntry": {
           "additionalProperties": false,
-          "description": "A declarative expression entry (Shape 5). Used as a state entry or inline event handler. With parameters it is a named formula: a pure, reusable computation invoked via the call operator, its parameters resolved through $args/<name> refs in the body.",
+          "description": "A declarative expression entry (Shape 5). Used as a state entry or inline event handler. With parameters it is a named formula: a pure, reusable computation invoked via the call operator, its parameters resolved through $args/<name> refs in the body. A named formula is pure, so its root is a PureExpressionNode.",
           "properties": {
             "$description": {
               "type": "string"
@@ -1804,9 +2085,27 @@
               "type": "array"
             }
           },
+          "if": {
+            "properties": {
+              "parameters": {
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "required": [
+              "parameters"
+            ]
+          },
           "required": [
             "$expression"
           ],
+          "then": {
+            "properties": {
+              "$expression": {
+                "$ref": "#/$defs/v1/$defs/PureExpressionNode"
+              }
+            }
+          },
           "type": "object"
         },
         "Statement": {
@@ -4424,6 +4723,62 @@
             },
             "onorientationchange": {
               "description": "Event handler for the \"orientationchange\" event.",
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/ExpressionEntry"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/FunctionDef"
+                }
+              ]
+            },
+            "onoverscrollcancel": {
+              "description": "Event handler for the \"overscrollcancel\" event.",
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/ExpressionEntry"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/FunctionDef"
+                }
+              ]
+            },
+            "onoverscrollchanging": {
+              "description": "Event handler for the \"overscrollchanging\" event.",
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/ExpressionEntry"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/FunctionDef"
+                }
+              ]
+            },
+            "onoverscrollend": {
+              "description": "Event handler for the \"overscrollend\" event.",
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/ExpressionEntry"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/FunctionDef"
+                }
+              ]
+            },
+            "onoverscrollstart": {
+              "description": "Event handler for the \"overscrollstart\" event.",
               "oneOf": [
                 {
                   "$ref": "#/$defs/v1/$defs/RefObject"
@@ -14709,6 +15064,97 @@
                 }
               ]
             },
+            "environment": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "environment-intensity": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "environment-map": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "environment-rotate": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "environmentIntensity": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "environmentMap": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "environmentRotate": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
             "event-trigger": {
               "oneOf": [
                 {
@@ -16282,6 +16728,32 @@
                 }
               ]
             },
+            "front-limit": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "frontLimit": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
             "gap": {
               "oneOf": [
                 {
@@ -17231,6 +17703,19 @@
                 }
               ]
             },
+            "inset-back": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
             "inset-block": {
               "oneOf": [
                 {
@@ -17258,6 +17743,32 @@
               ]
             },
             "inset-block-start": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "inset-bottom": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "inset-front": {
               "oneOf": [
                 {
                   "type": "string"
@@ -17309,6 +17820,58 @@
                 }
               ]
             },
+            "inset-left": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "inset-right": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "inset-top": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "insetBack": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
             "insetBlock": {
               "oneOf": [
                 {
@@ -17348,6 +17911,32 @@
                 }
               ]
             },
+            "insetBottom": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "insetFront": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
             "insetInline": {
               "oneOf": [
                 {
@@ -17375,6 +17964,45 @@
               ]
             },
             "insetInlineStart": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "insetLeft": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "insetRight": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "insetTop": {
               "oneOf": [
                 {
                   "type": "string"
@@ -20299,6 +20927,19 @@
                 }
               ]
             },
+            "overscroll-container-type": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
             "overscrollBehavior": {
               "oneOf": [
                 {
@@ -20352,6 +20993,19 @@
               ]
             },
             "overscrollBehaviorY": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "overscrollContainerType": {
               "oneOf": [
                 {
                   "type": "string"
@@ -21066,6 +21720,84 @@
                 }
               ]
             },
+            "portal-action": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "portal-stage": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "portal-transform": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "portalAction": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "portalStage": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "portalTransform": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
             "position": {
               "oneOf": [
                 {
@@ -21093,6 +21825,19 @@
               ]
             },
             "position-area": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "position-context": {
               "oneOf": [
                 {
                   "type": "string"
@@ -21171,6 +21916,19 @@
               ]
             },
             "positionArea": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "positionContext": {
               "oneOf": [
                 {
                   "type": "string"
@@ -23446,6 +24204,19 @@
               ]
             },
             "sliderOrientation": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "spatial": {
               "oneOf": [
                 {
                   "type": "string"
@@ -27839,7 +28610,59 @@
                 }
               ]
             },
+            "z-align-items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "z-align-self": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
             "z-index": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "zAlignItems": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/v1/$defs/RefObject"
+                }
+              ]
+            },
+            "zAlignSelf": {
               "oneOf": [
                 {
                   "type": "string"

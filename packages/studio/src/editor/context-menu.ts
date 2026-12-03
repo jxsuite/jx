@@ -43,6 +43,7 @@ import { createCommandRegistry } from "../commands/registry";
 import { registerSelectionCommands } from "../panels/block-action-bar";
 import { convertToComponent } from "./convert-to-component";
 import { activeRegistry } from "../commands/active-registry";
+import { runReported } from "../commands/run-reported";
 import { openMenu } from "../surfaces/menu";
 import type { MenuHandle, MenuRowProjection } from "../surfaces/menu";
 import { defaultCommands, noopCommandDeps } from "../commands/defaults";
@@ -841,8 +842,8 @@ let _menu: MenuHandle | null = null;
 let _rows: MenuRowProjection[] = [];
 
 /**
- * Run the row's command, then close. A disabled row never reaches here — the row refuses its own
- * activation — but the registry's own gate is what would throw if one did.
+ * Run the row's command, then close. A disabled row never reaches here; a refusal that does (state
+ * moved between render and click) is filed in Problems under Context Menu.
  */
 function activateRow(id: string): void {
   const row = _rows.find((r) => r.id === id);
@@ -851,9 +852,9 @@ function activateRow(id: string): void {
   }
   // Run BEFORE dismissing: every `run` reads `deps.target()` synchronously on entry, and dismissal
   // Clears the target.
-  const result = contextMenuRegistry().run(id);
+  const settled = runReported(contextMenuRegistry(), id, undefined, "Context Menu");
   dismissContextMenu();
-  void result;
+  void settled;
 }
 
 /** Dismiss the context menu if open. */

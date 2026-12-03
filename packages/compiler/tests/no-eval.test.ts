@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { classEntrySource } from "../src/site/external-class";
 import { compileClient } from "../src/targets/compile-client";
+import { compileElement } from "../src/targets/compile-element";
 import type { JxDocument } from "@jxsuite/schema/types";
 
 /**
@@ -94,5 +95,43 @@ describe("compiled output contains no eval (spec §21.1)", () => {
       expect(js).not.toContain("new Function");
       expect(js).not.toMatch(/\beval\s*\(/);
     }
+  });
+
+  test("an external case module and the loader that imports it emit no new Function or eval", async () => {
+    const caseModules = new Map([["jx-case-a-1", "./components/jx-case-a-1.js"]]);
+    const page = compileClient(
+      {
+        children: [
+          {
+            $switch: { $ref: "#/state/view" },
+            cases: { a: { tagName: "jx-case-a-1" } },
+            tagName: "div",
+          },
+        ],
+        state: { view: "a" },
+        tagName: "main",
+      },
+      { caseModules },
+    );
+    const host = await compileElement(
+      {
+        children: [{ tagName: "p", textContent: "${state.n}" }],
+        state: { n: 1 },
+        tagName: "section",
+      },
+      { caseTag: "jx-case-a-1" },
+    );
+    const nested = await compileElement(
+      {
+        children: [{ $switch: "a", cases: { a: { tagName: "jx-case-a-1" } }, tagName: "div" }],
+        tagName: "x-owner",
+      },
+      { caseModules },
+    );
+    const js = [...page.files, ...host.files, ...nested.files].map((f) => f.content).join("\n");
+    expect(js).toContain("_jxSwitch(");
+    expect(js).toContain("import(spec)");
+    expect(js).not.toContain("new Function");
+    expect(js).not.toMatch(/\beval\s*\(/);
   });
 });
