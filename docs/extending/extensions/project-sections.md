@@ -136,7 +136,7 @@ The section class's `$studio` block may declare a settings section, rendered gen
 | `entry.newEntry` | Template for freshly created entries, with `${key}` substitution.                                                                                                                    |
 | `renderer`       | Escape hatch: names a Studio-registered custom section renderer. First-party extensions use the generic path.                                                                        |
 
-Everything else (field labels, types, required marks) comes from the project fragment's schema for the section, so the form stays in sync with validation for free.
+Everything else (field labels, types, required marks) comes from the project fragment's schema for the section, so the form stays in sync with validation for free. A field's label is its schema `title`, else its key in Title Case (`databaseId` reads "Database ID").
 
 The parser's `Content` class shows the `map` layout: its section is a map of content types, so Studio renders a key list (add/rename/delete, slugified) beside an entry form, seeds new entries from `entry.newEntry` (`"source": "./content/${key}/"`, where `${key}` becomes the new entry's name), and swaps the `schema` field for the visual `schema-builder` control. That is the entire implementation of the [Content types](/docs/studio/projects/content-types) surface. No parser-specific Studio code exists.
 

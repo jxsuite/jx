@@ -1132,7 +1132,13 @@ describe("frontmatter section", () => {
 
   test("without a schema, fields are inferred from the frontmatter values", async () => {
     setupContentTab(
-      { $hidden: "skip", published: false, publishDate: "2026-01-01", title: "skip" },
+      {
+        $hidden: "skip",
+        coverUrl: "/a.png",
+        published: false,
+        publishDate: "2026-01-01",
+        title: "skip",
+      },
       false,
     );
     const drawn = await draw({ tagName: "div" });
@@ -1142,6 +1148,7 @@ describe("frontmatter section", () => {
     expect(row(fm, "publishDate").querySelector('[part="row-name"]')?.textContent).toBe(
       "Publish Date",
     );
+    expect(row(fm, "coverUrl").querySelector('[part="row-name"]')?.textContent).toBe("Cover URL");
     expect(fm.querySelector('[data-prop="$hidden"]')).toBeNull();
     expect(fm.querySelector('[data-prop="title"]')).toBeNull();
   });

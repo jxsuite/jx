@@ -53,16 +53,16 @@ Reopen Settings and an **Authentication** section is waiting. Filling it in writ
 
 The section is a single form, and every field is optional. Auth is on once at least one field is set, and storing the signing secret is enough. With every field blank the section turns nothing on, in `jx dev` and in the build alike. The defaults below are what applies when you leave one blank:
 
-- **connection**: which of your **[connections](/docs/studio/data/connections)** stores the account tables. Defaults to the first one you declared.
-- **secretEnv**: the _name_ of the environment variable holding the signing secret that protects sessions. Defaults to `BETTER_AUTH_SECRET`. It renders as a secret field: paste any long random string and it's stored as described above. Auth refuses to start without a value for it.
-- **methods**: first-party sign-in methods; **emailPassword** (on by default) enables classic email + password accounts. Jx sends no verification email, so the address on an account is whatever the person typed. See the warning below.
-- **providers**: social sign-in, keyed by provider (`github`, `google`, …), each with a **clientIdEnv** and **clientSecretEnv**. As everywhere, these are env-var _names_; leave them blank and the provider's own defaults apply (`GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`). Setting one up takes a couple more steps; see **Social sign-in** below.
-- **redirects**: **afterSignIn** and **afterSignOut**, the paths a visitor lands on after each. Leave them empty and the page stays where it is.
-- **roles**: role names you want to grant (say `admin`, `editor`), usable in table rules as `role:admin`. Declaring any role is also what adds the `role` column to the `user` table.
-- **trustedOrigins**: extra origins allowed to call the sign-in routes; most sites leave this empty, since a site's own pages are always allowed.
+- **Connection** (`connection`): which of your **[connections](/docs/studio/data/connections)** stores the account tables. Defaults to the first one you declared.
+- **Secret Env** (`secretEnv`): the _name_ of the environment variable holding the signing secret that protects sessions. Defaults to `BETTER_AUTH_SECRET`. It renders as a secret field: paste any long random string and it's stored as described above. Auth refuses to start without a value for it.
+- **Methods** (`methods`): first-party sign-in methods; **Email Password** (`emailPassword`, on by default) enables classic email + password accounts. Jx sends no verification email, so the address on an account is whatever the person typed. See the warning below.
+- **Providers** (`providers`): social sign-in, keyed by provider (`github`, `google`, …), each with a **Client ID Env** (`clientIdEnv`) and **Client Secret Env** (`clientSecretEnv`). As everywhere, these are env-var _names_; leave them blank and the provider's own defaults apply (`GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`). Setting one up takes a couple more steps; see **Social sign-in** below.
+- **Redirects** (`redirects`): **After Sign In** and **After Sign Out**, the paths a visitor lands on after each. Leave them empty and the page stays where it is.
+- **Roles** (`roles`): role names you want to grant (say `admin`, `editor`), usable in table rules as `role:admin`. Declaring any role is also what adds the `role` column to the `user` table.
+- **Trusted Origins** (`trustedOrigins`): extra origins allowed to call the sign-in routes; most sites leave this empty, since a site's own pages are always allowed.
 
 :::doc-warning
-An email + password account is created without checking that the person owns the address. Do not grant a role or open a table because of what an email address says (a company domain, for example). Assign roles yourself in the data grid, or turn **emailPassword** off and use a social provider, which hands you an address the provider has already verified.
+An email + password account is created without checking that the person owns the address. Do not grant a role or open a table because of what an email address says (a company domain, for example). Assign roles yourself in the data grid, or turn **Email Password** off and use a social provider, which hands you an address the provider has already verified.
 :::
 
 ### Account tables and roles
@@ -78,7 +78,7 @@ The tables are created for you three ways: `jx dev` creates them the first time 
 Declaring auth is what makes table **permissions** beyond `public`/`none` work (**[Data tables](/docs/studio/data/tables)** is where you set them):
 
 - `authenticated`: any signed-in user.
-- `owner`: the user a row belongs to. The table's **ownerField** column is stamped with the signed-in user's id on every insert, so visitors can't forge ownership, and reads and writes are scoped to their own rows.
+- `owner`: the user a row belongs to. The table's **Owner Field** (`ownerField`) column is stamped with the signed-in user's id on every insert, so visitors can't forge ownership, and reads and writes are scoped to their own rows.
 - `role:<name>`: users whose `role` matches.
 
 Without the auth extension these rules simply deny: the door fails closed, never open.

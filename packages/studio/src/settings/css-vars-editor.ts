@@ -55,7 +55,8 @@ import {
   revealCssVarsGroup,
   revealCssVarsToken,
 } from "../surfaces/settings-css-vars";
-import { camelToLabel, friendlyNameToVar } from "../utils/studio-utils";
+import { keyToLabel } from "../utils/labels";
+import { friendlyNameToVar } from "../utils/studio-utils";
 import { contrastRatio, parseColor } from "@jxsuite/ui/color";
 
 import type { JxStyle, ProjectConfig } from "@jxsuite/schema/types";
@@ -392,7 +393,7 @@ export function usedBy(rootStyle: JxStyle, name: string): string {
       return [];
     }
     // A declaration of the root block is the page's own: "the page's background color".
-    return [isJsonObject(value) ? key : `the page's ${camelToLabel(key).toLowerCase()}`];
+    return [isJsonObject(value) ? key : `the page's ${keyToLabel(key).toLowerCase()}`];
   });
   return uses.length === 0 ? "No rule in the project's styles uses it yet." : uses.join(", ");
 }

@@ -8,6 +8,7 @@
  * path.
  */
 
+import { keyToLabel } from "../utils/labels";
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { getFormats, loadExtensions, loadFormats } from "../format/format-host";
 import {
@@ -82,7 +83,7 @@ export function deriveSettingsSection(
         ? sectionSchema.additionalProperties
         : {}
       : sectionSchema;
-  const label = settings.label ?? info.project.title ?? key;
+  const label = settings.label ?? info.project.title ?? keyToLabel(key);
   const sectionSettings: SettingsContribution["settings"] = {};
   if (settings.entry !== undefined) {
     sectionSettings.entry = settings.entry;

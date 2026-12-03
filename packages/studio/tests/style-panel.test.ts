@@ -1369,6 +1369,27 @@ describe("keyword and font lists", () => {
     expect(input(scope)!.value).toBe("lowercase");
   });
 
+  test("a keyword option is labelled in words, and any other value by itself", async () => {
+    const tab = setupTab({ transform: "none", textDecoration: "none" });
+    tab.session.ui.styleSections = { effects: true, typography: true };
+    const c = await renderPanel();
+    const labels = async (prop: string) => {
+      const scope = row(c, prop);
+      await keywordRows(scope);
+      return Object.fromEntries(
+        [...scope!.querySelectorAll<HTMLElement>("jx-option")].map((el) => [
+          el.getAttribute("value"),
+          el.getAttribute("label"),
+        ]),
+      );
+    };
+    const transform = await labels("transform");
+    expect(transform["translateX(0)"]).toBe("translateX(0)");
+    expect(transform["none"]).toBe("None");
+    const decoration = await labels("textDecoration");
+    expect(decoration["line-through"]).toBe("Line Through");
+  });
+
   test("the field stays free text — an enum is a list of suggestions, not a whitelist", async () => {
     const tab = setupTab({ textTransform: "uppercase" });
     tab.session.ui.styleSections = { typography: true };

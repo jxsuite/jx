@@ -199,7 +199,7 @@ describe("deriveSettingsSection", () => {
       project: { key: "things" },
       studio: { settings: {} },
     };
-    expect(deriveSettingsSection(base)!.label).toBe("things");
+    expect(deriveSettingsSection(base)!.label).toBe("Things");
     expect(
       deriveSettingsSection({ ...base, project: { key: "things", title: "Things!" } })!.label,
     ).toBe("Things!");

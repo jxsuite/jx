@@ -329,7 +329,7 @@
                   "tagName": "jx-field",
                   "$props": {
                     "span": true,
-                    "label": "API token"
+                    "label": "API Token"
                   },
                   "attributes": {
                     "part": "token-row",
@@ -509,7 +509,7 @@
                       "tagName": "jx-field",
                       "$props": {
                         "span": true,
-                        "label": "Pages project name"
+                        "label": "Pages Project Name"
                       },
                       "attributes": {
                         "part": "row",
@@ -549,7 +549,7 @@
                       "tagName": "jx-field",
                       "$props": {
                         "span": true,
-                        "label": "GitHub owner"
+                        "label": "GitHub Owner"
                       },
                       "attributes": {
                         "part": "row",
@@ -589,7 +589,7 @@
                       "tagName": "jx-field",
                       "$props": {
                         "span": true,
-                        "label": "GitHub repository"
+                        "label": "GitHub Repository"
                       },
                       "attributes": {
                         "part": "row",
@@ -629,7 +629,7 @@
                       "tagName": "jx-field",
                       "$props": {
                         "span": true,
-                        "label": "Production branch"
+                        "label": "Production Branch"
                       },
                       "attributes": {
                         "part": "row",

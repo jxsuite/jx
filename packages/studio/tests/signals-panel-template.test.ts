@@ -877,7 +877,7 @@ describe("the data-source editors", () => {
     const editor = await openEntry(panel, "$ext");
     const props = fieldProps(editor);
     expect(props).toContain("Source");
-    expect(props).toContain("Kind");
+    expect(props).toContain("Prototype");
   });
 });
 

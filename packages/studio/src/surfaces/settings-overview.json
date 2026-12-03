@@ -247,7 +247,7 @@
       "tagName": "jx-field",
       "$props": {
         "span": true,
-        "label": "Default template for new pages",
+        "label": "Default Template for New Pages",
         "description": "The template a page is drawn in unless it names its own. New pages from Add new start in it too.",
         "invalid": {
           "$ref": "#/state/templateInvalid"
@@ -265,7 +265,7 @@
           },
           "$props": {
             "size": "sm",
-            "label": "Default template for new pages",
+            "label": "Default Template for New Pages",
             "options": {
               "$ref": "#/state/templateOptions"
             },

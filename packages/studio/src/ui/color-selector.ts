@@ -30,7 +30,7 @@ import { isNumber, isString } from "@jxsuite/schema/guards";
 import { activeTab } from "../workspace/workspace";
 import { getEffectiveStyle } from "../site-context";
 import { resolveTokenValue, tokenRefName } from "../style/token-ref";
-import { kebabToLabel } from "../utils/studio-utils";
+import { keyToLabel } from "../utils/labels";
 
 /**
  * One colour the project has named, as a swatch reads it — the palette a Style or Content `color`
@@ -60,7 +60,7 @@ export interface ColorTokenView {
  * @returns {string}
  */
 function varToLabel(name: string): string {
-  return kebabToLabel(name.replace(/^--color-?/, "")) || name;
+  return keyToLabel(name.replace(/^--color-?/, "")) || name;
 }
 
 /**

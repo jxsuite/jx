@@ -62,7 +62,7 @@
       },
       "$props": {
         "span": true,
-        "label": "Default format",
+        "label": "Default Format",
         "description": "What new pages, templates and components are written in. Documents already in the project keep theirs until converted."
       },
       "children": [

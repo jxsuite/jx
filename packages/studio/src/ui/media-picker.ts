@@ -33,6 +33,7 @@
  * @docs studio/projects/media
  */
 
+import { keyToLabel } from "../utils/labels";
 import { getPlatform, hasPlatform } from "../platform";
 import { cancelStyleDebounce, debouncedStyleCommit, renderOnly } from "../store";
 import { INPUT_DEBOUNCE } from "./timing";
@@ -561,7 +562,7 @@ const _fields = new WeakMap<HTMLElement, FieldEntry>();
 function fieldView(prop: string, value: string): MediaFieldView {
   const isImage = IMAGE_EXTENSIONS.has(extensionOf(value));
   return {
-    label: prop,
+    label: keyToLabel(prop),
     thumbSrc: isImage && value ? previewAssetSrc(value) : "",
     thumbState: isImage && value ? "shown" : "hidden",
     value,
