@@ -66,7 +66,7 @@ studio-ui-guidelines.md §2.2 → Implemented. The jump bar draws its address at
 - the jump bar's breadcrumbs are `--jx-text-sm`, and the stacked row's label is `[part="row-label"]` at `--jx-text-xs`;
 - no content-mode line height exists.
 
-studio-ui-guidelines.md §5.2 now states the header token as `--jx-text-md` in §5.2, with the two surface overrides as its pattern; this plan's §2.2 text and its Signals check are true. `plan:studio-ui-guidelines/font-stacks` may rely on §2.2 no longer mentioning a content mode, so §2 is clean once it drops the Georgia row. `plan:studio-ui-guidelines/form-row-part-vocabulary` may rely on §2.2 already naming `[part="row-label"]`. None of them needs to land after this one, under either route (see Decisions).
+studio-ui-guidelines.md §5.2 now states the header token as `--jx-text-md` in §5.2, with the two surface overrides as its pattern; this plan's §2.2 text and its Signals check are true. Font Stacks (§2.1, landed) relies on §2.2 no longer mentioning a content mode, so §2 is clean once it drops the Georgia row. `plan:studio-ui-guidelines/form-row-part-vocabulary` may rely on §2.2 already naming `[part="row-label"]`. None of them needs to land after this one, under either route (see Decisions).
 
 ## Tests
 

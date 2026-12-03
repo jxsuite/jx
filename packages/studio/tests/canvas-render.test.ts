@@ -39,7 +39,7 @@ import { view } from "../src/view";
 import { commitTabBuffers, tabBufferUnsaved } from "../src/services/monaco-buffer";
 import { toRaw } from "../src/reactivity";
 import { redo, setTransactGate, undo } from "../src/tabs/transact";
-import { shell } from "../src/shell";
+import { MONACO_FONT_FAMILY, shell } from "../src/shell";
 import { setFormats } from "../src/format/format-host";
 import { serializeJson } from "@jxsuite/schema/json-layout";
 import { canvasPanelEntry, setEditZoom } from "../src/canvas/canvas-utils";
@@ -148,6 +148,7 @@ interface FakeEditor {
   _ignoreNextChange: boolean;
   _model: FakeModel | null;
   /** What the editor was created with, where the test reads it. */
+  _fontFamily: string | undefined;
   _wordBasedSuggestions: string | undefined;
   dispose: ReturnType<typeof mock>;
   getModel: () => FakeModel | null;
@@ -220,12 +221,16 @@ void mock.module("monaco-editor/editor", () => ({
   MarkerSeverity: { Error: 8, Warning: 4 },
   Uri: { parse: (s: string) => ({ toString: () => s }) },
   editor: {
-    create: (_el: HTMLElement, opts?: { model?: FakeModel; wordBasedSuggestions?: string }) => {
+    create: (
+      _el: HTMLElement,
+      opts?: { fontFamily?: string; model?: FakeModel; wordBasedSuggestions?: string },
+    ) => {
       const ed: FakeEditor = {
         _changeHandlers: [],
         _focused: false,
         _ignoreNextChange: false,
         _model: opts?.model ?? null,
+        _fontFamily: opts?.fontFamily,
         _wordBasedSuggestions: opts?.wordBasedSuggestions,
         /**
          * Mirrors Monaco, and this is the line that makes the source view's orphan debounce
@@ -1046,6 +1051,8 @@ describe("the Code view of a .jxn file (§16.7)", () => {
       expect(createdModels[0]!.lang).toBe("jxn");
       // The schema is the one source of what the list offers (§4.2.1).
       expect(createdEditors[0]!._wordBasedSuggestions).toBe("off");
+      // Monaco cannot resolve a var(), so the editor is given the kit's stack as a string.
+      expect(createdEditors[0]!._fontFamily).toBe(MONACO_FONT_FAMILY);
       expect(sourceChecks).toHaveLength(1);
       const [init] = sourceChecks;
       expect(init!.id).toMatch(/^src\d+$/u);
@@ -2043,6 +2050,7 @@ describe("git-diff mode", () => {
     expect(createdDiffEditors).toHaveLength(1);
     const ed = createdDiffEditors[0]!;
     // Read-only on BOTH sides: one of them is a committed version with nowhere on disk to go.
+    expect(ed._options.fontFamily).toBe(MONACO_FONT_FAMILY);
     expect(ed._options.readOnly).toBe(true);
     expect(ed._options.originalEditable).toBe(false);
     expect(ed.getModel()?.original.getValue()).toBe('{"tagName":"section"}');

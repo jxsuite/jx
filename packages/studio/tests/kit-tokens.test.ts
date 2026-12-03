@@ -16,6 +16,7 @@ import "./with-dom.js";
 import { describe, expect, test } from "bun:test";
 import { themeTokens } from "@jxsuite/ui";
 import { join } from "node:path";
+import { stripComments, stripCssComments, stripDocProse } from "../scripts/check-styles";
 
 const tokensCss = await Bun.file(join(import.meta.dir, "..", "styles", "tokens.css")).text();
 
@@ -89,5 +90,146 @@ describe("the colours among them follow the theme", () => {
        `--font-mono` is a font stack. If every token were a pair this test would be the one saying
        so; it fails if somebody makes the list above universal by making everything a pair. */
     expect(isThemed(ALIASES.get("--font-mono"))).toBe(false);
+  });
+});
+
+const ROOT = join(import.meta.dir, "..");
+
+/** The sans and mono stacks the kit declares, with the whitespace squashed. */
+function kitStack(token: "--jx-font-mono" | "--jx-font-sans"): string {
+  return String(themeTokens[token]).replaceAll(/\s+/g, " ").trim();
+}
+
+/** The generic families whose appearance outside a `var()` means a stack is spelled out. */
+const GENERIC_FAMILY =
+  /\b(?:serif|sans-serif|monospace|system-ui|ui-monospace|ui-sans-serif|ui-serif|cursive|fantasy)\b/;
+
+/** The files that may spell a stack out, each with the reason it may. */
+const FONT_STACK_ALLOWANCES = new Map<string, string>([
+  ["src/canvas/iframe-render.ts", "draws inside the canvas frame, which has no kit tokens"],
+  [
+    "src/surfaces/media-library.json",
+    "its specimen falls back from the inspected font to the platform's",
+  ],
+  [
+    "src/surfaces/media-pane.json",
+    "its specimen falls back from the inspected font to the platform's",
+  ],
+]);
+
+/** Remove every `var(…)` group, nested ones included. */
+function withoutVars(value: string): string {
+  let out = value;
+  for (;;) {
+    const next = out.replaceAll(/var\((?:[^()]|\([^()]*\))*\)/g, "");
+    if (next === out) {
+      return out;
+    }
+    out = next;
+  }
+}
+
+/**
+ * Each `font-family`, `fontFamily` or `font` declaration in `text` whose string value still names a
+ * generic family once its `var()` groups are gone. Comments and prose are blanked first. A custom
+ * property (`--font-mono:`) is no `font` declaration, and an object or array value is not a
+ * string.
+ */
+function fontStackFindings(rel: string, text: string): string[] {
+  const blanked = rel.endsWith(".css")
+    ? stripCssComments(text)
+    : rel.endsWith(".json")
+      ? stripDocProse(text)
+      : stripComments(text);
+  const found: string[] = [];
+  const declaration =
+    /(?<![-\w])["']?(?:font-family|fontFamily|font)["']?\s*:\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`((?:[^`\\]|\\.)*)`|([^;}\n"'`{[\s][^;}\n]*))/g;
+  for (const match of blanked.matchAll(declaration)) {
+    const value = match[1] ?? match[2] ?? match[3] ?? match[4] ?? "";
+    if (GENERIC_FAMILY.test(withoutVars(value))) {
+      found.push(`${rel}: ${value.trim()}`);
+    }
+  }
+  return found;
+}
+
+/** Every file of Studio's own styles, relative to the package. */
+async function styleSources(): Promise<string[]> {
+  const files: string[] = [];
+  for (const pattern of [
+    "styles/*.css",
+    "styles/*.json",
+    "src/**/*.ts",
+    "src/surfaces/**/*.json",
+  ]) {
+    for await (const file of new Bun.Glob(pattern).scan({ cwd: ROOT })) {
+      files.push(file);
+    }
+  }
+  return files.toSorted();
+}
+
+describe("Studio's faces are the kit's", () => {
+  test("each font fallback in tokens.css is the kit's stack verbatim", () => {
+    const sans = /(?:^|[\s;{])font-family:\s*var\(--jx-font-sans,([^;]*)\);/.exec(tokensCss);
+    const mono = /--font-mono:\s*var\(--jx-font-mono,([^;]*)\);/.exec(tokensCss);
+    expect(sans, "the root rule's font-family is not var(--jx-font-sans, …)").not.toBeNull();
+    expect(mono, "--font-mono is not var(--jx-font-mono, …)").not.toBeNull();
+    const sansFallback = sans![1]!.replaceAll(/\s+/g, " ").trim();
+    const monoFallback = mono![1]!.replaceAll(/\s+/g, " ").trim();
+    expect(sansFallback).toBe(kitStack("--jx-font-sans"));
+    expect(monoFallback).toBe(kitStack("--jx-font-mono"));
+  });
+
+  test("the face Studio ships is the one the kit's mono stack names first", () => {
+    const shipped = new Set(
+      [...tokensCss.matchAll(/@font-face\s*{[^}]*?font-family:\s*([^;}]+)/g)].map((m) =>
+        m[1]!.replaceAll(/["']/g, "").trim(),
+      ),
+    );
+    const first = kitStack("--jx-font-mono").split(",")[0]!.replaceAll(/["']/g, "").trim();
+    expect([...shipped]).toEqual([first]);
+  });
+
+  test("no font declaration in Studio's own styles names a family outside a var()", async () => {
+    const findings: string[] = [];
+    for (const rel of await styleSources()) {
+      if (!FONT_STACK_ALLOWANCES.has(rel)) {
+        const text = await Bun.file(join(ROOT, rel)).text();
+        findings.push(...fontStackFindings(rel, text));
+      }
+    }
+    expect(findings, findings.join("\n")).toEqual([]);
+  });
+
+  test("every font-stack allowance still spells a stack out", async () => {
+    for (const [rel, reason] of FONT_STACK_ALLOWANCES) {
+      const findings = fontStackFindings(rel, await Bun.file(join(ROOT, rel)).text());
+      expect(
+        findings.length,
+        `${rel} (${reason}) spells no stack out; drop the allowance`,
+      ).toBeGreaterThan(0);
+    }
+  });
+
+  test("the scanner reads each declaration shape", () => {
+    const flagged = [
+      "a{font:10px/1.4 sans-serif;color:#fff}",
+      "const o = { fontFamily: \"'A', monospace\" };",
+      '{ "font-family": "system-ui, sans-serif" }',
+    ];
+    for (const text of flagged) {
+      expect(fontStackFindings("x.ts", text), text).toHaveLength(1);
+    }
+    const clean = [
+      "a{font-family:var(--font-mono, monospace)}",
+      "a{font: 11px/1.6 var(--font-mono, monospace)}",
+      '{ "--font-mono": "\'A\', monospace" }',
+      "const o = { font: { value: \"'Georgia', serif\" } };",
+      '@font-face { font-family: "JetBrains Mono"; }',
+    ];
+    for (const text of clean) {
+      expect(fontStackFindings("x.ts", text), text).toEqual([]);
+    }
   });
 });

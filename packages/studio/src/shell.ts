@@ -21,6 +21,7 @@
  * the branch. See specs/studio.md and the level × placement matrix.
  */
 
+import { themeTokens } from "@jxsuite/ui/theme";
 import { isBoolean, isJsonObject, isNumber, isString } from "@jxsuite/schema/guards";
 import { effect, effectScope, pauseTracking, reactive, resetTracking } from "./reactivity";
 import { SETTINGS } from "./services/settings/definitions";
@@ -1070,6 +1071,12 @@ export function enterWorkspace(id: WorkspaceId, deps?: WorkspaceDeps): boolean {
 export function monacoTheme(theme: ChromeTheme = shell.theme): string {
   return theme === "light" ? "vs" : "vs-dark";
 }
+
+/**
+ * The kit's mono stack as the string Monaco's `fontFamily` option takes. Monaco measures glyphs
+ * from the family it is given and cannot resolve a `var()`, so every editor is created with this.
+ */
+export const MONACO_FONT_FAMILY = String(themeTokens["--jx-font-mono"]);
 
 /**
  * Project the theme record onto the document and onto Monaco.
