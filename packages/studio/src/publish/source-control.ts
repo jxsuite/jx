@@ -549,8 +549,8 @@ export async function createRepository(): Promise<void> {
  * module cannot, because it is also called mid-flow by "Create GitHub Repository".
  */
 export async function signInToGithub(): Promise<void> {
-  const token = await authenticateGithub();
-  if (token) {
+  const signedIn = await authenticateGithub();
+  if (signedIn) {
     notify.success("Signed in to GitHub.", { key: "github.auth" });
   }
 }

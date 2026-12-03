@@ -512,6 +512,12 @@ describe("binding a config field", () => {
       "From data…",
       "Mixed text",
     ]);
+    expect(rungs.map((r) => r.getAttribute("role"))).toEqual([
+      "menuitemradio",
+      "menuitemradio",
+      "menuitemradio",
+    ]);
+    expect(rungs.map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
   });
 
   test("choosing From data… binds to the first source the host named", async () => {

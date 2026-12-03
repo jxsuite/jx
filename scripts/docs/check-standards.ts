@@ -441,8 +441,8 @@ function checkStructure(spec: SpecStandards, exempt: boolean, uncited: boolean, 
         spec.file,
         "a 'Standards Alignment' heading exists but is UNNUMBERED. check-doc-refs.ts and " +
           "spec-status.ts are both blind to unnumbered headings: it is not an anchor, it never " +
-          "reaches implementation-status.md, and a '> **Status:**' under it is credited to the " +
-          "last numbered section above it. Number it.",
+          "reaches implementation-status.md, and a '> **Status:**' under it belongs to no " +
+          "numbered section. Number it.",
         spec.unnumberedHeadingLine,
       ),
     );

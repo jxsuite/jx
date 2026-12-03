@@ -10,7 +10,9 @@
  * - **Duplicate names** (§2.3). `JSON.parse` keeps the last and says nothing. In a hand-edited
  *   document — two `state` keys after a bad merge, say — the first one's contents simply vanish.
  * - **Numbers outside the IEEE 754 double range** (§2.2). `9007199254740993` parses to
- *   `9007199254740992`, and the next serialization writes the wrong number back to disk.
+ *   `9007199254740992`, and the next serialization writes the wrong number back to disk. Judged by
+ *   value in any spelling: `12345678901234567890e0` is rounded as its plain form is, and `1e400`
+ *   becomes `Infinity`, which is written as `null`.
  *
  * Implemented as a scan of the source text rather than a `JSON.parse` reviver, because by the time
  * a reviver runs the duplicate is already gone. The scanner is deliberately small: it only needs to
@@ -172,26 +174,65 @@ function joinPath(parent: string, key: string): string {
   return parent === "" ? key : `${parent}.${key}`;
 }
 
+interface Decimal {
+  negative: boolean;
+  digits: string;
+  exponent: number;
+}
+
 /**
- * True when a number literal survives a round trip through a double.
+ * A number literal as a decimal value: its significant digits without leading or trailing zeros,
+ * and the power of ten that scales them. Zero is no digits at exponent 0. `null` when the text is
+ * not a JSON number.
+ */
+function decimalOf(literal: string): Decimal | null {
+  const match = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(literal);
+  if (match === null) {
+    return null;
+  }
+  const fraction = match[3] ?? "";
+  const stripped = `${match[2]}${fraction}`.replace(/^0+/, "");
+  const digits = stripped.replace(/0+$/, "");
+  if (digits === "") {
+    return { digits: "", exponent: 0, negative: match[1] === "-" };
+  }
+  const exponent = Number(match[4] ?? "0") - fraction.length + (stripped.length - digits.length);
+  return { digits, exponent, negative: match[1] === "-" };
+}
+
+/**
+ * True when a number literal survives a round trip through a double, judged by the value it denotes
+ * rather than its spelling.
  *
- * Only integers are judged. A fractional literal is _always_ approximate in binary floating point —
- * `0.1` is not representable either — so flagging those would flag most real documents and say
- * nothing about whether the author's value survived.
+ * A literal outside a double's range fails in any spelling, since nothing of it survives. A
+ * fraction is never judged: it is _always_ approximate in binary floating point (`0.1` is not
+ * representable either), so flagging those would flag most real documents and say nothing about
+ * whether the author's value survived. An integer passes when the double's own decimal text denotes
+ * the same value, which is exactly "the next serialization writes the same number": `1e21` passes
+ * (written back `1e+21`) and `12345678901234567890e0` does not.
  *
  * @param {string} literal
  * @returns {boolean}
  */
 export function isSafeJsonNumber(literal: string): boolean {
-  if (/[.eE]/.test(literal)) {
-    return true;
-  }
   const value = Number(literal);
   if (!Number.isFinite(value)) {
     return false;
   }
-  // The literal is an integer, so `String(Number(x))` reproduces it exactly when nothing was lost.
-  return String(value) === literal.replace(/^\+/, "");
+  const written = decimalOf(literal);
+  if (written === null) {
+    return false;
+  }
+  if (written.digits !== "" && written.exponent < 0) {
+    return true;
+  }
+  const back = decimalOf(String(value));
+  return (
+    back !== null &&
+    back.negative === written.negative &&
+    back.digits === written.digits &&
+    back.exponent === written.exponent
+  );
 }
 
 /** A one-line description of a problem, for a build error or a warning. */
@@ -200,6 +241,9 @@ export function describeIJsonProblem(problem: IJsonProblem): string {
   return problem.kind === "duplicate-key"
     ? `duplicate key "${problem.detail}" in ${where} — JSON.parse keeps the last one and ` +
         "silently discards the first (RFC 7493 §2.3)"
-    : `number ${problem.detail} in ${where} cannot be represented exactly and will change when ` +
-        "the document is written back (RFC 7493 §2.2)";
+    : Number.isFinite(Number(problem.detail))
+      ? `number ${problem.detail} in ${where} cannot be represented exactly and will change when ` +
+        "the document is written back (RFC 7493 §2.2)"
+      : `number ${problem.detail} in ${where} is outside the range of a double and would be ` +
+        "written back as null (RFC 7493 §2.2)";
 }

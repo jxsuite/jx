@@ -28,6 +28,7 @@ import { activeTab, closeAllTabs } from "../src/workspace/workspace";
 import { getNestedStyle } from "@jxsuite/schema/guards";
 import type { JsonObject, JxMutableNode, JxStyle } from "@jxsuite/schema/types";
 import { shell } from "../src/shell";
+import cssMeta from "../data/css-meta.json";
 
 // Make debounced style commits synchronous so an `input` handler commits without a real timer.
 void mock.module("../src/store", () => ({
@@ -527,6 +528,23 @@ describe("stylebook mode", () => {
     expect(scopeChip(c)?.textContent).toContain("all <h1> in this document");
   });
 
+  test("a Stylebook part's scope chip names the part inside its element", async () => {
+    setupTab({});
+    shell.stylebook.selection = "ul li";
+    activeTab.value!.session.ui.activeSelector = "ul li";
+    let c = await renderPanel("stylebook");
+    expect(scopeChip(c)?.textContent).toContain("all <li> in <ul> in this document");
+    shell.stylebook.selection = "h1 :hover";
+    activeTab.value!.session.ui.activeSelector = "h1 :hover";
+    c = await renderPanel("stylebook");
+    expect(scopeChip(c)?.textContent).toContain("all <h1> in this document");
+    resetStudioState();
+    activeTab.value!.documentPath = "project.json";
+    shell.stylebook.selection = "table td";
+    c = await renderPanel("stylebook");
+    expect(scopeChip(c)?.textContent).toContain("all <td> in <table> in this project");
+  });
+
   test("a layout's stylebook rule is project-wide, and the band says how wide", async () => {
     setupTab({});
     resetStudioState();
@@ -568,7 +586,8 @@ describe("base style rows", () => {
     const dot = chip(c, "display")!;
     expect(dot.tagName.toLowerCase()).toBe("button");
     expect(dot.dataset.state).toBe("set");
-    expect(dot.getAttribute("aria-label")).toContain("clear display");
+    expect(dot.getAttribute("title")).toContain("clear display");
+    expect(dot.hasAttribute("aria-label")).toBe(false);
     click(dot);
     await settle();
     expect(selectedNode().style?.display).toBeUndefined();
@@ -679,6 +698,20 @@ describe("the Target Line", () => {
     expect(runMock).toHaveBeenCalledWith("view.setActivity", { tab: "layers" });
   });
 
+  test("a Target Line refusal is filed under Style", async () => {
+    const { problems, resetNotifications } = await import("../src/services/notify");
+    resetNotifications();
+    const tab = setupTab({}, { media: true });
+    tab.session.ui.activeMedia = "md";
+    const c = await renderPanel();
+    runMock.mockImplementationOnce(() => {
+      throw new RangeError("no such section");
+    });
+    expect(() => click(segment(c, "media"))).not.toThrow();
+    expect(problems.map((r) => [r.source, r.message])).toEqual([["Style", "no such section"]]);
+    resetNotifications();
+  });
+
   test("the selector segment names the rule and marks what the element declares", async () => {
     const tab = setupTab({ "&.active": { color: "red" } });
     tab.session.ui.activeSelector = "&.custom";
@@ -701,6 +734,34 @@ describe("the Target Line", () => {
     click(listRow(await selectorRows(), "__base__"));
     await settle();
     expect(tab.session.ui.activeSelector).toBeNull();
+  });
+
+  test("choosing a state the canvas simulates puts the canvas in it", async () => {
+    setupTab({});
+    selectedNode().tagName = "dialog";
+    selectedNode().attributes = { popover: "auto" };
+    await renderPanel();
+    click(listRow(await selectorRows(), ":popover-open"));
+    await settle();
+    expect(runMock.mock.calls.at(-1)?.slice(0, 2)).toEqual([
+      "canvas.setPopoverOpen",
+      { open: true },
+    ]);
+    click(listRow(await selectorRows(), "[open]"));
+    await settle();
+    expect(runMock.mock.calls.at(-1)?.slice(0, 2)).toEqual([
+      "canvas.setDialogOpen",
+      { open: true },
+    ]);
+  });
+
+  test("a menu choice that lands after the tab closed does nothing", async () => {
+    setupTab({});
+    await renderPanel();
+    const rows = await selectorRows();
+    closeAllTabs();
+    click(listRow(rows, ":focus"));
+    expect(activeTab.value).toBeNull();
   });
 
   test("+ Add custom… opens a validated dialog, not an imperative input", async () => {
@@ -952,6 +1013,18 @@ describe("filter bar", () => {
     expect(row(c, "display")).toBeNull();
   });
 
+  test("a property matches by its name in either spelling, whatever the case", async () => {
+    const tab = setupTab({ display: "flex" });
+    tab.session.ui.styleFilter = "flexW";
+    let c = await renderPanel();
+    expect(row(c, "flexWrap")).not.toBeNull();
+    expect(row(c, "flexDirection")).toBeNull();
+    tab.session.ui.styleFilter = "flex-wrap";
+    c = await renderPanel();
+    expect(row(c, "flexWrap")).not.toBeNull();
+    expect(row(c, "flexDirection")).toBeNull();
+  });
+
   test("a section heading tallies what is set, inherited and bound inside it", async () => {
     const tab = setupTab({ display: "flex", paddingTop: "4px" }, { media: true });
     tab.session.ui.activeMedia = "md";
@@ -966,6 +1039,15 @@ describe("filter bar", () => {
     // Carrying the words "nothing set" for a screen reader to read out on every closed heading.
     const quiet = section(c, "effects")!.querySelector('[part="dots"]')!;
     expect(quiet.hasAttribute("hidden")).toBe(true);
+  });
+
+  test("the section tally is an image named by its sentence", async () => {
+    setupTab({ display: "flex" });
+    const c = await renderPanel();
+    const dots = section(c, "layout")!.querySelector('[part="dots"]')!;
+    expect(dots.getAttribute("role")).toBe("img");
+    expect(dots.getAttribute("title")).not.toBe("");
+    expect(dots.hasAttribute("aria-label")).toBe(false);
   });
 });
 
@@ -1076,6 +1158,18 @@ describe("shorthand rows", () => {
 // ─── Section accordion ───────────────────────────────────────────────────────
 
 describe("section accordion", () => {
+  test("the sections are css-meta's in declared order, then Relative Styling, then Custom", async () => {
+    const tab = setupTab({ table: { th: { color: "blue" } } });
+    tab.session.ui.activeSelector = "table";
+    const c = await renderPanel();
+    const items = [...c.querySelectorAll<HTMLElement>('[part="section"]')];
+    const declared = cssMeta.$sections.filter((sec) => sec.key !== "other").map((sec) => sec.key);
+    expect(items.map((el) => el.dataset.section)).toEqual([...declared, "nested", "other"]);
+    const custom = cssMeta.$sections.find((sec) => sec.key === "other");
+    expect(custom?.label).toBe("Custom");
+    expect(section(c, "other")?.textContent).toContain("Custom");
+  });
+
   test("an open section's clear dot clears every set prop including shorthand longhands", async () => {
     setupTab({ padding: "4px", paddingTop: "1px" });
     const c = await renderPanel();
@@ -1185,6 +1279,27 @@ describe("the number + unit control", () => {
 
     await pickFrom(chooser(row(c, "width")), "auto");
     expect(selectedNode().style?.width).toBe("auto");
+  });
+
+  test("the unit list checks the value in force and nothing else", async () => {
+    const states = async (value: string | null) => {
+      const tab = setupTab(value === null ? {} : { width: value });
+      tab.session.ui.styleSections = { size: true };
+      const c = await renderPanel();
+      const rows = await openList(chooser(row(c, "width")));
+      const out = Object.fromEntries(
+        rows.map((el) => [el.dataset.commandId, el.getAttribute("aria-checked")]),
+      );
+      expect(rows.every((el) => el.getAttribute("role") === "menuitemradio")).toBeTrue();
+      return out;
+    };
+    const keyword = await states("auto");
+    expect(keyword["px"]).toBe("false");
+    expect(keyword["auto"]).toBe("true");
+    const em = await states("12em");
+    expect(Object.entries(em).filter(([, v]) => v === "true")).toEqual([["em", "true"]]);
+    const none = await states(null);
+    expect(Object.values(none).every((v) => v === "false")).toBeTrue();
   });
 
   test("choosing a unit with no number to attach it to commits nothing", async () => {
@@ -1789,9 +1904,59 @@ describe("relative styling section", () => {
     return tab;
   }
 
-  test("a nested rule opens as a compound selector", async () => {
-    nestedTab();
+  test("opening a nested rule points this tab at it, and the element stays selected", async () => {
+    const tab = nestedTab();
     const c = await renderPanel();
+    click(row(c, "th")!.querySelector('[part="nested-open"]'));
+    expect(tab.session.ui.activeSelector).toBe("table th");
+    expect(tab.session.selection).toEqual([["children", 0]]);
+    expect(selectStylebookTagMock).not.toHaveBeenCalled();
+  });
+
+  test("opening a rule nested under a state opens its own block", async () => {
+    const tab = setupTab({ ":hover": { color: "red", ".icon": { padding: "1px" } } });
+    tab.session.ui.activeSelector = ":hover";
+    let c = await renderPanel();
+    click(row(c, ".icon")!.querySelector('[part="nested-open"]'));
+    await settle();
+    expect(tab.session.ui.activeSelector).toBe(":hover .icon");
+    c = await renderPanel();
+    expect(input(row(c, "padding"))?.value).toBe("1px");
+    fire(input(row(c, "padding")), "input", "8px");
+    await settle();
+    expect(nestedRule(":hover")[".icon"]).toEqual({ padding: "8px" });
+    expect(selectedNode().style?.[":hover .icon"]).toBeUndefined();
+  });
+
+  test("a rule whose name has a space opens its own block", async () => {
+    const tab = setupTab({ table: { "& > tr": { padding: "1px" }, textTransform: "uppercase" } });
+    tab.session.ui.activeSelector = "table";
+    let c = await renderPanel();
+    click(row(c, "& > tr")!.querySelector('[part="nested-open"]'));
+    await settle();
+    c = await renderPanel();
+    expect(input(row(c, "padding"))?.value).toBe("1px");
+    fire(input(row(c, "padding")), "input", "8px");
+    await settle();
+    expect(nestedRule("table")["& > tr"]).toEqual({ padding: "8px" });
+  });
+
+  test("a deeper tag path with a declared prefix resolves through it", async () => {
+    const tab = setupTab({ table: { th: { span: { color: "blue" } } } });
+    tab.session.ui.activeSelector = "table th span";
+    const c = await renderPanel();
+    expect(input(row(c, "color"))?.value).toBe("blue");
+  });
+
+  test("in Project Styles, opening a nested rule selects its tag path", async () => {
+    const tab = resetWorkspaceWithTab({
+      style: { table: { th: { color: "blue" } } },
+      tagName: "div",
+    });
+    tab.session.selection = [[]];
+    shell.stylebook.selection = "table";
+    tab.session.ui.activeSelector = "table";
+    const c = await renderPanel("stylebook");
     click(row(c, "th")!.querySelector('[part="nested-open"]'));
     expect(selectStylebookTagMock).toHaveBeenCalledWith("table th", undefined, {
       panCanvas: true,
@@ -1808,7 +1973,7 @@ describe("relative styling section", () => {
     expect(table.textTransform).toBe("uppercase");
   });
 
-  test("+ Add opens a selector dialog and creates an empty rule; blank or cancel is ignored", async () => {
+  test("+ Add opens the rule it names without writing it; blank or cancel is ignored", async () => {
     nestedTab();
 
     /** Press the section's "+ Add" and let the prompt dialog render. */
@@ -1826,8 +1991,9 @@ describe("relative styling section", () => {
 
     await answerPromptDialog(" td ");
     await settle();
-    const table = nestedRule("table");
-    expect(table.td).toEqual({});
+    expect(activeTab.value!.session.ui.activeSelector).toBe("table td");
+    expect(nestedRule("table").td).toBeUndefined();
+    activeTab.value!.session.ui.activeSelector = "table";
 
     // Cancelling adds nothing.
     c = await renderPanel();
@@ -1844,9 +2010,24 @@ describe("relative styling section", () => {
     );
     await answerPromptDialog(null);
 
-    expect(Object.keys(nestedRule("table")).toSorted()).toEqual(
-      ["td", "textTransform", "th"].toSorted(),
-    );
+    expect(Object.keys(nestedRule("table")).toSorted()).toEqual(["textTransform", "th"].toSorted());
+  });
+
+  test("+ Add under a state writes its first property inside that state", async () => {
+    const tab = setupTab({ ":hover": { ".x": { color: "blue" }, color: "red" } });
+    tab.session.ui.activeSelector = ":hover";
+    let c = await renderPanel();
+    click(c.querySelector('[part="nested-add"]'));
+    await flush();
+    await answerPromptDialog(".icon");
+    await settle();
+    expect(tab.session.ui.activeSelector).toBe(":hover .icon");
+    c = await renderPanel();
+    await toggleSection(section(c, "spacing"), true);
+    fire(input(row(c, "padding")), "input", "8px");
+    await settle();
+    expect(nestedRule(":hover")[".icon"]).toEqual({ padding: "8px" });
+    expect(selectedNode().style?.[":hover .icon"]).toBeUndefined();
   });
 
   test("absent in base mode, and its open state persists", async () => {
@@ -1889,7 +2070,7 @@ describe("the surface's own seam", () => {
     openComponent: () => {},
     runEmptyAction: () => {},
     setFilter: () => {},
-    toggleSection: () => {},
+    setSection: () => {},
     toggleShorthand: () => {},
   };
   const VIEW = {
