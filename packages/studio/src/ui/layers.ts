@@ -8,9 +8,12 @@
  * (studio-ui-guidelines.md §8.7) — use `showPromptDialog`, `showConfirmDialog`, or
  * `showSaveDiscardDialog`.
  *
- * The toast host is the fourth layer (§16.1). It is a rendering of `services/notify.ts`'s `toasts`
- * array and owns exactly two things that array does not: the timer that retires a resting toast,
- * and the transition account {@link overlayIdleBlockers} publishes.
+ * The toast host is the fourth layer (§16.1). The stack is the kit's `jx-toast-host` of `jx-toast`
+ * elements (ui.md §5.2); this module projects `services/notify.ts`'s `toasts` array into it, passes
+ * each record's rest time to its toast as `timeout`, retires a record when its toast closes, and
+ * publishes the transition account {@link overlayIdleBlockers} reads.
+ *
+ * @docs studio/interface/problems-and-progress
  */
 import { isFunction, isString } from "@jxsuite/schema/guards";
 import { render, nothing } from "lit-html";
@@ -18,6 +21,7 @@ import { overlayRegion, REGION_ATTR } from "./regions";
 import { openDialogSurface } from "../surfaces/dialog";
 import { mountSurface, registerSurface } from "./surface";
 import toastsDoc from "../surfaces/toasts.json";
+import { focusStack } from "@jxsuite/ui/behaviors/toast-host";
 import { dismiss, toasts } from "../services/notify";
 import { activeRegistry } from "../commands/active-registry";
 import { runReported } from "../commands/run-reported";
@@ -535,7 +539,8 @@ export function clearLayerSlot(layer: LayerKind, id: string) {
 // ─── The toast host — the fourth layer ───────────────────────────────────────
 
 /**
- * How long a toast is settling into place, in ms.
+ * How long a toast is settling into place, in ms. It covers `jx-toast`'s `--jx-dur-1` entry
+ * transition (`@starting-style`), and a test pins it to at least that duration.
  *
  * Published to {@link overlayIdleBlockers} rather than kept private, because "the shell has stopped
  * moving" is a question `services/idle.ts` answers on behalf of the screenshot runner and the
@@ -543,19 +548,19 @@ export function clearLayerSlot(layer: LayerKind, id: string) {
  */
 export const TOAST_ENTER_MS = 180;
 
-/** The severity glyphs. One character each: the toast's job is a line of text, not an illustration. */
-const TOAST_ICON: Readonly<Record<Severity, string>> = {
-  error: "✕",
-  info: "ℹ",
-  success: "✓",
-  warn: "!",
+/** Severity → the kit's `jx-toast` variant, which picks its accent and glyph. */
+const TOAST_VARIANT: Readonly<Record<Severity, "positive" | "info" | "warning" | "negative">> = {
+  error: "negative",
+  info: "info",
+  success: "positive",
+  warn: "warning",
 };
 
 let _toastScope: EffectScope | null = null;
-/** Toast id → its retirement timer, so a re-render never schedules a second one. */
-const _toastTimers = new Map<string, ReturnType<typeof setTimeout>>();
 /** Toast id → when it started settling in. Cleared by its own timer. */
 const _toastEntering = new Set<string>();
+/** Toast ids whose settle window has already been armed, so a resting toast never re-arms one. */
+const _toastSettled = new Set<string>();
 
 /**
  * Whether the reader has asked for less movement.
@@ -610,45 +615,38 @@ export function overlayIdleBlockers(): readonly string[] {
   return [..._toastEntering].map((id) => `overlay: toast ${id} settling in`);
 }
 
-/** Take a toast away, cancelling any timer it still owns. */
+/** Take a toast away: its settle window ends with it, and the store drops the record. */
 function retireToast(id: string): void {
-  const timer = _toastTimers.get(id);
-  if (timer !== undefined) {
-    clearTimeout(timer);
-    _toastTimers.delete(id);
-  }
   _toastEntering.delete(id);
   dismiss(id);
 }
 
 /**
- * Give a newly-arrived toast its timers: the settle window the idle account reads, and (unless
- * held) the rest period after which it retires itself.
+ * Give a newly-arrived toast its settle window, the account `overlayIdleBlockers` reads. The rest
+ * period is the element's own clock (`timeout`), not a timer here.
  */
-function scheduleToast(record: Notification): void {
-  if (_toastTimers.has(record.id) || _toastEntering.has(record.id)) {
+function trackSettle(record: Notification): void {
+  if (_toastSettled.has(record.id)) {
     return;
   }
+  _toastSettled.add(record.id);
   const settle = reducedMotion() ? 0 : TOAST_ENTER_MS;
   if (settle > 0) {
     _toastEntering.add(record.id);
     setTimeout(() => _toastEntering.delete(record.id), settle);
   }
-  const rest = record.timeoutMs ?? 0;
-  if (rest <= 0 || toastsAreHeld()) {
-    return;
-  }
-  _toastTimers.set(
-    record.id,
-    setTimeout(() => retireToast(record.id), rest),
-  );
 }
 
 /** One toast, as `surfaces/toasts.json` draws it. */
 export interface ToastProjection {
   id: string;
-  severity: Severity;
-  icon: string;
+  /** The kit's `jx-toast` variant for the record's severity. */
+  variant: "positive" | "info" | "warning" | "negative";
+  /**
+   * The rest time in ms handed to the element's clock; 0 is sticky (and every toast under
+   * automation).
+   */
+  timeout: number;
   message: string;
   hasAction: boolean;
   /** The recovery command's title, so the button says what it does rather than "Retry". */
@@ -661,7 +659,7 @@ export interface ToastProjection {
 interface ToastScope {
   toasts: ToastProjection[];
   runAction: (id: string) => void;
-  dismissToast: (id: string) => void;
+  closed: (id: string) => void;
 }
 
 registerSurface("toasts", toastsDoc);
@@ -673,7 +671,7 @@ let _toastHandle: SurfaceHandle | null = null;
 /** The toast surface's scope: the projected rows, and the two things a row can ask the host to do. */
 function toastScope(): ToastScope {
   _toastState ??= reactive<ToastScope>({
-    dismissToast: (id) => {
+    closed: (id) => {
       retireToast(id);
     },
     runAction: (id) => {
@@ -682,9 +680,9 @@ function toastScope(): ToastScope {
       if (!record?.action || !registry) {
         return;
       }
-      retireToast(id);
-      // The toast is gone by the time the action refuses, so the refusal has to land somewhere the
-      // Person can still read it: Problems, through `commands/run-reported.ts`.
+      // The click then bubbles to the toast's action slot, which closes it, so the toast is gone
+      // By the time the action refuses: the refusal has to land somewhere the Person can still
+      // Read it, which is Problems, through `commands/run-reported.ts`.
       void runReported(registry, record.action, record.actionArgs, "Notifications");
     },
     toasts: [],
@@ -715,10 +713,10 @@ function projectToast(record: Notification): ToastProjection {
           ? command.title
           : `${command.title} — requires ${reason}`,
     hasAction: command !== null,
-    icon: TOAST_ICON[record.severity],
     id: record.id,
     message: record.message,
-    severity: record.severity,
+    timeout: toastsAreHeld() ? 0 : (record.timeoutMs ?? 0),
+    variant: TOAST_VARIANT[record.severity],
   };
 }
 
@@ -736,8 +734,15 @@ export function mountToastHost(): void {
     effect(() => {
       void toasts.length;
       void activeRegistry();
+      const live = new Set<string>();
       for (const record of toasts) {
-        scheduleToast(record);
+        live.add(record.id);
+        trackSettle(record);
+      }
+      for (const id of _toastSettled) {
+        if (!live.has(id)) {
+          _toastSettled.delete(id);
+        }
       }
       toastScope().toasts = toasts.map((record) => projectToast(record));
     });
@@ -751,11 +756,8 @@ export function mountToastHost(): void {
 export function unmountToastHost(): void {
   _toastScope?.stop();
   _toastScope = null;
-  for (const timer of _toastTimers.values()) {
-    clearTimeout(timer);
-  }
-  _toastTimers.clear();
   _toastEntering.clear();
+  _toastSettled.clear();
   const pending = _toastMount;
   _toastMount = null;
   if (_toastHandle) {
@@ -765,4 +767,18 @@ export function unmountToastHost(): void {
     void pending.then((handle) => handle.dispose());
   }
   _toastState = null;
+}
+
+/**
+ * Move focus to the first control in the toast stack (`view.focusNotifications`). False when there
+ * is no stack mounted or nothing in it to focus.
+ */
+export function focusToastStack(): boolean {
+  const host = _toastLayer?.querySelector<HTMLElement>("jx-toast-host");
+  return host ? focusStack(host) : false;
+}
+
+/** Whether a key event's target sits inside the toast layer. */
+export function inToastLayer(target: EventTarget | null): boolean {
+  return target instanceof Node && _toastLayer !== null && _toastLayer.contains(target);
 }

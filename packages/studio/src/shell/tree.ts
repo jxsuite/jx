@@ -39,17 +39,11 @@ export function overlayLayers(): TemplateResult {
     <div id="layer-popover" class="jx-layer jx-layer--popover"></div>
     <div id="layer-modal" class="jx-layer jx-layer--modal"></div>
     <div id="layer-dialog" class="jx-layer jx-layer--dialog"></div>
-    <!-- role="status" sits on the HOST, so a stack of toasts is announced as one live region
-       rather than one region per notification. It carries its region id whether or not a toast
-       has ever been raised: a region that only exists once something has gone wrong is one a
+    <!-- Not a live region: notify() announces every record once (studio-ui-guidelines.md §13.1a),
+       and the jx-toast-host inside is live="off". The layer carries its region id whether or not a
+       toast has ever been raised: a region that only exists once something has gone wrong is one a
        screenshot cannot address and focus cannot be moved into. -->
-    <div
-      id="layer-toast"
-      class="jx-layer jx-layer--toast"
-      role="status"
-      aria-live="polite"
-      data-jx-region="overlay.toasts"
-    ></div>
+    <div id="layer-toast" class="jx-layer jx-layer--toast" data-jx-region="overlay.toasts"></div>
   `;
 }
 

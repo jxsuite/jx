@@ -1,78 +1,18 @@
 {
   "$schema": "https://jxsuite.com/schema/v1",
   "$id": "StudioToasts",
-  "$description": "The toast stack: a rendering of the notification service's toasts, newest last. Each row is projected by ui/layers.ts with its severity glyph and, where a recovery command exists, that command's title and gate; the two buttons call back into the host, which owns the records and their timers.",
-  "tagName": "div",
+  "$description": "The notification stack: a jx-toast-host of one jx-toast per toast record. The stack and every toast are the kit's (ui.md §5.2); this surface only projects records. ui/layers.ts supplies each record's variant, its rest time as the toast's timeout, and the recovery command's title and gate; a toast's close retires its record in the notification service, which owns the cap and the severity rest times. The host is silent (live off) because notify() announces every record once (studio-ui-guidelines.md §13.1a).",
+  "tagName": "jx-toast-host",
   "attributes": {
-    "part": "stack"
+    "part": "stack",
+    "live": "off",
+    "label": "Notifications",
+    "hotkey": ""
   },
   "style": {
-    "position": "absolute",
-    "right": "var(--jx-space-4)",
-    "bottom": "36px",
-    "display": "flex",
-    "flexDirection": "column",
-    "gap": "var(--jx-space-3)",
-    "alignItems": "flex-end",
-    "maxWidth": "min(420px, calc(100vw - 24px))",
-    "& [part=\"toast\"]": {
-      "display": "flex",
-      "alignItems": "center",
-      "gap": "var(--jx-space-3)",
-      "pointerEvents": "auto",
-      "padding": "var(--jx-space-3)",
-      "border": "1px solid var(--jx-border)",
-      "borderLeft": "3px solid var(--jx-fg-dim)",
-      "borderRadius": "var(--jx-radius-md)",
-      "background": "var(--jx-bg-panel)",
-      "color": "var(--jx-fg)",
-      "fontSize": "var(--jx-text-sm)",
-      "lineHeight": "var(--jx-leading-sm)",
-      "boxShadow": "var(--jx-shadow-popover)"
-    },
-    "& [part=\"toast\"][data-severity=\"success\"]": {
-      "borderLeftColor": "var(--jx-success)"
-    },
-    "& [part=\"toast\"][data-severity=\"info\"]": {
-      "borderLeftColor": "var(--jx-accent)"
-    },
-    "& [part=\"toast\"][data-severity=\"warn\"]": {
-      "borderLeftColor": "var(--jx-warning)"
-    },
-    "& [part=\"toast\"][data-severity=\"error\"]": {
-      "borderLeftColor": "var(--jx-danger)"
-    },
-    "& [part=\"icon\"]": {
-      "flex": "none",
-      "width": "14px",
-      "textAlign": "center",
-      "fontWeight": "700"
-    },
-    "& [data-severity=\"success\"] [part=\"icon\"]": {
-      "color": "var(--jx-success)"
-    },
-    "& [data-severity=\"info\"] [part=\"icon\"]": {
-      "color": "var(--jx-accent)"
-    },
-    "& [data-severity=\"warn\"] [part=\"icon\"]": {
-      "color": "var(--jx-warning)"
-    },
-    "& [data-severity=\"error\"] [part=\"icon\"]": {
-      "color": "var(--jx-danger)"
-    },
-    "& [part=\"message\"]": {
-      "flex": "1",
-      "minWidth": "0",
-      "overflow": "hidden",
-      "display": "-webkit-box",
-      "WebkitBoxOrient": "vertical",
-      "WebkitLineClamp": "3"
-    },
-    "& [part=\"action-slot\"]": {
+    "insetBlockEnd": "36px",
+    "& [part=\"action-wrap\"]": {
       "display": "contents"
-    },
-    "& [part=\"action\"] > [part=\"control\"]": {
-      "color": "var(--jx-accent)"
     }
   },
   "children": [
@@ -85,32 +25,46 @@
         "$ref": "$map/item/id"
       },
       "map": {
-        "tagName": "div",
+        "tagName": "jx-toast",
+        "$props": {
+          "open": true,
+          "variant": {
+            "$ref": "$map/item/variant"
+          },
+          "timeout": {
+            "$ref": "$map/item/timeout"
+          }
+        },
         "attributes": {
-          "part": "toast",
-          "data-severity": "${$map.item.severity}"
+          "dismiss-label": "Dismiss notification"
+        },
+        "onclose": {
+          "$prototype": "Function",
+          "body": [
+            {
+              "operator": "call",
+              "target": {
+                "$ref": "#/state/closed"
+              },
+              "value": [
+                {
+                  "$ref": "$map/item/id"
+                }
+              ]
+            }
+          ]
         },
         "children": [
           {
             "tagName": "span",
-            "attributes": {
-              "part": "icon",
-              "aria-hidden": "true"
-            },
-            "textContent": "${$map.item.icon}"
-          },
-          {
-            "tagName": "span",
-            "attributes": {
-              "part": "message"
-            },
             "textContent": "${$map.item.message}"
           },
           {
             "tagName": "span",
             "attributes": {
-              "part": "action-slot",
-              "role": "none"
+              "slot": "action",
+              "role": "none",
+              "part": "action-wrap"
             },
             "$switch": {
               "$ref": "$map/item/hasAction"
@@ -152,34 +106,6 @@
                   }
                 ]
               }
-            }
-          },
-          {
-            "tagName": "jx-action-button",
-            "$props": {
-              "label": "Dismiss notification",
-              "hint": "Dismiss notification",
-              "icon": "x",
-              "size": "sm"
-            },
-            "attributes": {
-              "part": "dismiss"
-            },
-            "onclick": {
-              "$prototype": "Function",
-              "body": [
-                {
-                  "operator": "call",
-                  "target": {
-                    "$ref": "#/state/dismissToast"
-                  },
-                  "value": [
-                    {
-                      "$ref": "$map/item/id"
-                    }
-                  ]
-                }
-              ]
             }
           }
         ]
