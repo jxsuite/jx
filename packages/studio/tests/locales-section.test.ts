@@ -164,7 +164,9 @@ describe("the Locales section", () => {
 
   test("a project with no i18n block is the empty case, not a crash", async () => {
     const { container } = await setup({});
-    expect(container.querySelector('[part="empty"]')?.textContent).toContain("No languages");
+    expect(container.querySelector('[part="empty"]')?.textContent).toContain(
+      "Until a language is added",
+    );
     // Nothing to choose between, said to the control rather than only drawn.
     expect(picker(container, "default").disabled).toBe(true);
     expect(picker(container, "routing").disabled).toBe(true);

@@ -884,6 +884,9 @@
                                 "variant": "accent",
                                 "disabled": {
                                   "$ref": "#/state/busy"
+                                },
+                                "hint": {
+                                  "$ref": "#/state/busyReason"
                                 }
                               },
                               "onclick": {
@@ -1118,6 +1121,9 @@
                                     "size": "sm",
                                     "disabled": {
                                       "$ref": "#/state/busy"
+                                    },
+                                    "hint": {
+                                      "$ref": "#/state/busyReason"
                                     }
                                   },
                                   "onclick": {
@@ -3204,6 +3210,9 @@
                         "size": "sm",
                         "disabled": {
                           "$ref": "#/state/busy"
+                        },
+                        "hint": {
+                          "$ref": "#/state/busyReason"
                         }
                       },
                       "onclick": {

@@ -311,6 +311,18 @@ describe("mounting", () => {
     expect(resolveRegion("dock.bottom")).toBe(host());
   });
 
+  test("a dock whose every tab is gated off says what the dock is for", async () => {
+    // Restored by the suite's `resetPanels()`, which drops every record and re-registers.
+    for (const panel of bottomPanelSet()) {
+      panel.when = () => false;
+    }
+    mountBottomDock();
+    await flush(4);
+    expect(host().textContent).toContain(
+      "Problems, long operations and the formula you are editing",
+    );
+  });
+
   test("a collapsed dock renders nothing and resolves to nothing", async () => {
     mountBottomDock();
     await flush(4);

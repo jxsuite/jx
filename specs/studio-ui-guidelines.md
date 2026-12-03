@@ -774,7 +774,7 @@ The template is the only writer of what it renders. Both halves of that have bee
 
 ## 10. Conventions Checklist
 
-> **Status: Partial.** Most items hold, many behind a gate (`check-surface-purity.ts`, `check-styles.ts`, `check-lit-conventions.ts`). Three inherit a section's open item. The two command-rendering items, a surface's actions arriving as a projection that prints title, chord and `requires`, and a control rendered from its command record rather than a hand-maintained list, inherit §12.3's and §12.5's: the rail prints no chord, the tab-strip and Files-tree menus carry none, and the Source Control panel draws from its own `ACTIONS`. The empty-region item inherits §11's: some empty regions still print a noun phrase.
+> **Status: Partial.** Most items hold, many behind a gate (`check-surface-purity.ts`, `check-styles.ts`, `check-lit-conventions.ts`). Two inherit a section's open item. The two command-rendering items, a surface's actions arriving as a projection that prints title, chord and `requires`, and a control rendered from its command record rather than a hand-maintained list, inherit §12.3's and §12.5's: the rail prints no chord, the tab-strip and Files-tree menus carry none, and the Source Control panel draws from its own `ACTIONS`.
 
 When building new UI in Studio, verify:
 
@@ -811,34 +811,36 @@ When building new UI in Studio, verify:
 
 ## 11. Empty States and Copy
 
-> **Status: Partial.** `EmptyStateSpec`, its two renderers and the shared verbs ship (`packages/studio/src/panels/empty-state.ts`, `src/surfaces/empty-state.ts`, `empty-state.json`). Two rules do not. Some empty regions say what is absent, against §11.1's first rule: the Bottom dock's fallback is "Nothing to show here yet." (`src/panels/bottom-dock.ts`), and the Files panel's `[part="empty"]` block is the noun phrase "No project loaded" (`src/surfaces/files-panel.json`). And §11.2's disabled action cannot carry its reason: `EmptyStateAction` has only `label`, `run` and `disabled`, and `empty-state.json` binds no hint on `[part="empty-action"]`.
+> **Status: Implemented.** `EmptyStateSpec`, its two renderers and the shared verbs ship (`packages/studio/src/panels/empty-state.ts`, `src/surfaces/empty-state.ts`, `empty-state.json`). `packages/studio/tests/empty-state-copy.test.ts` holds every document's empty blocks to the first rule and every control they disable to a reason; copy a module writes is held by that module's own tests.
 
 Every region of the shell that can be empty says its piece through **one** vocabulary — `EmptyStateSpec` in `src/panels/empty-state.ts`, which owns the copy rules below and nothing about how they look. A region with no object to show never paints a bare container, and it never re-decides the rules per panel.
 
-There are two renderers of that one spec, and they are the same markup: `src/surfaces/empty-state.json`, mounted by `surfaces/empty-state.ts` for a region that is still a lit render root, and the `[part="empty"]` block a converted surface draws inside its own document. `renderEmptyState()` — the lit template that was the single renderer — is gone with its last caller; a lit region gets the document as a NODE it interpolates (`emptyState(host, spec)`), because a document clears the host it is given and lit renders beside foreign nodes, so the two cannot share a container.
+There are two renderers of that one spec, and they draw the same shape: `src/surfaces/empty-state.json`, mounted by `surfaces/empty-state.ts` for a region that is still a lit render root, and the `[part="empty"]` block a converted surface draws inside its own document. `renderEmptyState()` — the lit template that was the single renderer — is gone with its last caller; a lit region gets the document as a NODE it interpolates (`emptyState(host, spec)`), because a document clears the host it is given and lit renders beside foreign nodes, so the two cannot share a container.
 
 ### 11.1 The three copy rules
 
 1. **One sentence saying what the region is _for_** — never what is absent. "No state defined" is a dead end; "Data this page can read, compute or fetch lives here" tells the reader what the region would contain and why they might want one. The sentence is `spec.message`; an optional second sentence (`spec.detail`) says where the content comes from.
 
-2. **The action that fills it, as a real button that does the thing.** `spec.actions` are `{ label, run }` records rendered as `jx-button size="sm"`s. There is no `icon` field: it was typed `TemplateResult` and every value passed to it was an `sp-icon-*`, which is a Spectrum element smuggled through a shared vocabulary into surfaces that have no other Spectrum in them, and it went with its last caller. The label is imperative and names the outcome — "Add a value", not "Go to the Data panel". The single exception is a `compact:true` state sitting directly above its own add form: there, the form _is_ the action, and a button duplicating it would be a second definition site for one capability.
+2. **The action that fills it, as a real button that does the thing.** `spec.actions` are `{ label, run }` records rendered as `jx-button size="sm"`s. An action that runs a command is built from its record by `commandEmptyAction()`: its title is the label, its chord and its `requires` are the button's tooltip (§12.3), it runs through `runReported` (§12.4), and while the record's `when` fails there is no button. There is no `icon` field: it was typed `TemplateResult` and every value passed to it was an `sp-icon-*`, which is a Spectrum element smuggled through a shared vocabulary into surfaces that have no other Spectrum in them, and it went with its last caller. The label is imperative and names the outcome — "Add a value", not "Go to the Data panel". The single exception is a `compact:true` state sitting directly above its own add form: there, the form _is_ the action, and a button duplicating it would be a second definition site for one capability.
 
 3. **One shared verb across equivalent surfaces.** Everything that needs a canvas selection says `clickAnythingTo(outcome)` — "Click anything on the canvas to ⟨style it / edit its content / wire it up⟩". Everything that needs an open document offers `openPageAction()`. Three panels that all want the same thing must not read as three different requirements.
 
-`staleSelectionMessage()` is the fourth case, and it is the shape every "it's gone" message takes: name what disappeared, then hand back the shared verb — "That element is no longer on the page. Click anything on the canvas to pick another one."
+`staleSelectionMessage()` is the fourth case, and it is the shape every "it's gone" message takes: name what disappeared, then hand back the shared verb — "That element is no longer on the page. Click anything on the canvas to pick another one." A Navigator panel, a settings section or a formula a region was addressed at, gone since, says the same two things.
+
+**A result is not an empty region.** A list a filter or search emptied (which offers the way to clear it), a load in progress, a failure, a remote listing that came back empty, a verdict ("Nothing needs fixing.") and a derived pane's reason for drawing nothing report what happened in their own words, and the rules above do not bind them. An inline list inside a populated panel (a settings page's languages, a document's raw head tags) is an empty region in §11.2's inline form, and they do.
 
 ### 11.2 Structure and styling
 
-| Element                | `part`          | Notes                                                      |
-| ---------------------- | --------------- | ---------------------------------------------------------- |
-| Container              | `empty`         | `data-compact` marks the inline variant                    |
-| Inline (in-panel) form | `empty`         | tighter, left-aligned; sits inside an otherwise full panel |
-| Sentence               | `empty-message` | required                                                   |
-| Second sentence        | `empty-detail`  | optional; an empty string is no detail, not a blank line   |
-| Action row             | `empty-actions` | omitted entirely when there are no actions                 |
-| Action                 | `empty-action`  | `jx-button size="sm"`; `disabled` carries its reason       |
+| Element                | `part`          | Notes                                                                                                                    |
+| ---------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Container              | `empty`         | `data-compact` marks the inline variant                                                                                  |
+| Inline (in-panel) form | `empty`         | tighter, left-aligned; sits inside an otherwise full panel                                                               |
+| Sentence               | `empty-message` | required                                                                                                                 |
+| Second sentence        | `empty-detail`  | optional; an empty string is no detail, not a blank line                                                                 |
+| Action row             | `empty-actions` | omitted entirely when there are no actions                                                                               |
+| Action                 | `empty-action`  | `jx-button size="sm"`; `hint` carries its chord, or while disabled its `requires`, in the shapes `commandTooltip` builds |
 
-The vocabulary is `part`, not class: an empty state emits no class at all, and its rules live in the style block of whichever document draws it. `.empty-state*` survives in `styles/panels.css` and `styles/overlays.css` with no emitter left.
+The vocabulary is `part`, not class: an empty state emits no class at all, and its rules live in the style block of whichever document draws it. The table is `empty-state.json`'s markup. A document that draws its own block keeps `part="empty"` on the container (a `*-empty` part for a list inside a larger block), puts the sentence first, and binds `hint` on any control it disables; its children may carry names of its own.
 
 ### 11.3 Jargon
 

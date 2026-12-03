@@ -1463,8 +1463,8 @@ describe("the four states the old view called “No files found”", () => {
     setup({ pages: [] }, ["pages"]);
     await mount();
     const shown = text();
-    expect(shown).toContain("No pages yet.");
-    expect(shown).toContain("New page adds the first one.");
+    expect(shown).toContain("Every page in this collection is listed here.");
+    expect(shown).toContain("Use New to create the first page.");
   });
 
   test("a filter that matched nothing names the filter, and offers to clear it", async () => {

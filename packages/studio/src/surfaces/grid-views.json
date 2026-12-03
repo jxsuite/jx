@@ -110,7 +110,7 @@
               "attributes": {
                 "part": "empty"
               },
-              "textContent": "No saved views yet. Arrange the grid, then save it under a name."
+              "textContent": "A saved view keeps this grid's arrangement under a name. Arrange the grid, then save it."
             },
             "listed": {
               "tagName": "div",

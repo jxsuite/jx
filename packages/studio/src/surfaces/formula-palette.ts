@@ -277,7 +277,10 @@ function project(): void {
   state.query = _query;
   state.groups = groupRows(entries);
   state.isEmpty = entries.length === 0;
-  state.emptyHint = _query.trim() === "" ? "No entries available" : "No results";
+  state.emptyHint =
+    _query.trim() === ""
+      ? "Every formula and function this expression can call is listed here."
+      : "No results";
   state.expanded = entries.length > 0;
   /* No rows, no active descendant: an id pointing at a row that is not there is a field claiming a
      highlight a reader would never find. */

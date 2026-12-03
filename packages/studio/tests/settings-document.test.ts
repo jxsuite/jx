@@ -1056,6 +1056,8 @@ describe("the ends of the registry", () => {
     await flush();
     expect(navLabels()).toEqual([]);
     expect(body().textContent).toBe("");
-    expect(host.querySelector('[part="empty"]')?.textContent).toContain("No settings sections");
+    expect(host.querySelector('[part="empty"]')?.textContent).toContain(
+      "This settings section is not available",
+    );
   });
 });

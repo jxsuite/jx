@@ -2232,7 +2232,7 @@
                   "attributes": {
                     "part": "sessions-empty"
                   },
-                  "textContent": "No previous chats"
+                  "textContent": "Every chat you have with the assistant is kept here, to reopen or delete."
                 }
               }
             }

@@ -1368,13 +1368,13 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
         : kind === "nomatch"
           ? `${total} ${total === 1 ? collection.item : plural} in all.`
           : kind === "empty"
-            ? `New ${collection.item} adds the first one.`
+            ? `Use New to create the first ${collection.item}.`
             : "",
     emptyMessage:
       kind === "nomatch"
         ? noMatchMessage(collection, view)
         : kind === "empty"
-          ? `No ${plural} yet.`
+          ? `Every ${collection.item} in this collection is listed here.`
           : "",
     fieldsState: collection.kind === "collection" ? "shown" : "hidden",
     groups: kind === "board" ? boardView(files, factsOf, boardField) : calendar.groups,

@@ -704,6 +704,7 @@ export function publishWorkspaceView(
         : "No branches yet. The first commit makes one.",
     branchesState: branches.length > 0 ? "listed" : "empty",
     busy: git.loading,
+    busyReason: git.loading ? "Wait for the current git operation to finish." : "",
     canClone: platformSupportsClone(),
     change: reviewChangeView(review.selected),
     checklistSteps: checklist.steps,
