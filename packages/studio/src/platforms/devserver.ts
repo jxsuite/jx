@@ -74,6 +74,11 @@ import type {
 import type { CfProxyEnvelope } from "./cloud";
 import type { UploadResult } from "@jxsuite/protocol";
 
+/** What `POST /__studio/activate` answers that Studio reads: the project origin's canvas document. */
+interface ActivateReply {
+  canvasUrl?: string | null;
+}
+
 /** Parse a fetch Response body as JSON, asserting the expected shape at the boundary. */
 async function readJson<T>(res: Response): Promise<T> {
   /* SAFETY: every route read here is a `/__studio/*` route of @jxsuite/server (specs/server.md §4),
@@ -238,6 +243,36 @@ interface DataRowWrite {
 export function createDevServerPlatform() {
   let _projectRoot = "";
   /**
+   * The live preview overlay route, naming the project the overlay belongs to (`?root=`): the
+   * server refuses an overlay that names none, or a project other than the active one
+   * (`project-state.md` §11.3).
+   */
+  const previewOverlayUrl = (): string => {
+    const query = new URLSearchParams();
+    query.set(PROJECT_ROOT_PARAM, _projectRoot);
+    return `/__studio/preview/overlay?${query}`;
+  };
+  /**
+   * Report an overlay the server refused. Logged rather than thrown: an overlay is a preview aid,
+   * and a throw would fail the save that publishes it. The refusal still has to be visible, because
+   * the preview then shows the saved bytes with nothing else to explain the difference.
+   */
+  const reportOverlayRefusal = async (res: Response, target: string): Promise<void> => {
+    if (res.ok) {
+      return;
+    }
+    const body = await readJson<ErrorBody>(res).catch((): ErrorBody => ({}));
+    console.error(
+      `The preview overlay for ${target} was refused: ${problemMessage(body, res.status)}`,
+    );
+  };
+  /**
+   * The canvas document on this tab's own project origin, as the server answered the last
+   * activation (specs/server.md §3.5); undefined until then, and when the server has no Studio
+   * directory to serve it from, in which case the canvas loads from the shell's own origin.
+   */
+  let _canvasUrl: string | undefined;
+  /**
    * The in-flight `activate()` for the current root, so a query whose answer depends on the
    * server's project binding can await it.
    *
@@ -306,6 +341,8 @@ export function createDevServerPlatform() {
         `Could not open ${root}: ${problemDetail(body) ?? `activation failed (${res.status})`}`,
       );
     }
+    const answer = await readJson<ActivateReply>(res).catch(() => null);
+    _canvasUrl = answer?.canvasUrl || undefined;
   }
 
   /**
@@ -487,6 +524,14 @@ export function createDevServerPlatform() {
 
   return {
     id: "devserver",
+
+    /**
+     * The canvas document on this tab's project origin: every authored URL the canvas loads
+     * resolves against an origin that means this project alone, whatever another tab activated.
+     */
+    get canvasUrl() {
+      return _canvasUrl;
+    },
 
     /* New projects go where the user says — the server refuses a create without a destination
        rather than defaulting to its own root, which is the jx checkout when serving this
@@ -1473,20 +1518,29 @@ export function createDevServerPlatform() {
       return await readJson<SitePreviewResult>(res);
     },
 
+    /**
+     * Publish one document's unsaved bytes. Awaits the activation like every project-bound call, so
+     * an overlay published before the server is bound still names the activated project.
+     */
     async setPreviewOverlay(path: string, contents: string) {
-      await fetch("/__studio/preview/overlay", {
+      await _activation;
+      const res = await fetch(previewOverlayUrl(), {
         body: JSON.stringify({ contents, path }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
+      await reportOverlayRefusal(res, path);
     },
 
+    /** Retract one document's overlay, or every overlay of the project when no path is named. */
     async clearPreviewOverlay(path?: string) {
-      await fetch("/__studio/preview/overlay", {
+      await _activation;
+      const res = await fetch(previewOverlayUrl(), {
         body: JSON.stringify(path === undefined ? {} : { path }),
         headers: { "Content-Type": "application/json" },
         method: "DELETE",
       });
+      await reportOverlayRefusal(res, path ?? "every document");
     },
 
     /**

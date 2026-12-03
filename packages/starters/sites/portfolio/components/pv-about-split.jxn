@@ -2,7 +2,11 @@
 
 pv-about-split {
     state {
-        image type=string format=image default=""
+        image type=string format=image default="" {
+            examples {
+                - "/images/about.jpg"
+            }
+        }
         imageAlt ""
         reverse #false
     }

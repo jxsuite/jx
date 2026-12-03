@@ -174,6 +174,23 @@ describe("devserver platform basics", () => {
     expect(callsTo("/__studio/activate")[0]!.body).toEqual({ root: "some/dir" });
   });
 
+  test("registers the origin the server answers as canvasUrl, so the canvas loads from its own project", async () => {
+    const origin = "http://127.0.0.1:41000/__studio__/canvas.html?rpcToken=t";
+    route("/__studio/activate", () => json({ canvasUrl: origin, ok: true }));
+    const p = createDevServerPlatform();
+    expect(p.canvasUrl).toBeUndefined();
+    await p.activate("a/site");
+    expect(p.canvasUrl).toBe(origin);
+    // A server with no Studio directory answers none, and the canvas falls back to the shell's own.
+    route("/__studio/activate", () => json({ canvasUrl: null, ok: true }));
+    await p.activate("a/site");
+    expect(p.canvasUrl).toBeUndefined();
+    // A reply that is not JSON leaves it unset rather than failing the activation.
+    route("/__studio/activate", () => new Response("ok"));
+    await p.activate("a/site");
+    expect(p.canvasUrl).toBeUndefined();
+  });
+
   test("activate with no root posts nothing — it must not unbind another tab's project", async () => {
     const p = createDevServerPlatform();
     await p.activate();
@@ -1301,6 +1318,82 @@ describe("live site preview", () => {
     expect(seen).toEqual([
       ["DELETE", { path: "pages/index.json" }],
       ["DELETE", {}],
+    ]);
+  });
+
+  // The server refuses an overlay that names no project, or one other than the active project
+  // (`project-state.md` §11.3), so the adapter names its own on both the publish and the retract.
+  test("the overlay publish and retract name the project this tab has open", async () => {
+    route("/__studio/activate", () => json({ ok: true }));
+    const seen: { method: string; root: string | null }[] = [];
+    route("/__studio/preview/overlay", (c) => {
+      seen.push({ method: c.method, root: c.search.get("root") });
+      return new Response(null, { status: 204 });
+    });
+    const p = createDevServerPlatform();
+    p.projectRoot = "/abs/site";
+    await p.setPreviewOverlay!("pages/index.json", "{}");
+    await p.clearPreviewOverlay!("pages/index.json");
+    expect(seen).toEqual([
+      { method: "POST", root: "/abs/site" },
+      { method: "DELETE", root: "/abs/site" },
+    ]);
+  });
+
+  /* An overlay published while the activation is still in flight waits for it. The server must
+     have bound the project before the overlay reaches it, so the overlay names the activated root
+     and is never refused for naming none (specs/server.md §3.4). */
+  test("an overlay published before activation reaches the server after it, naming the project", async () => {
+    let finishActivation: () => void = () => {};
+    const activation = new Promise<void>((resolve) => {
+      finishActivation = resolve;
+    });
+    let activated = false;
+    route("/__studio/activate", async () => {
+      await activation;
+      activated = true;
+      return json({ ok: true });
+    });
+    const reached: { activated: boolean; root: string | null }[] = [];
+    route("/__studio/preview/overlay", (c) => {
+      reached.push({ activated, root: c.search.get("root") });
+      return new Response(null, { status: 204 });
+    });
+    const p = createDevServerPlatform();
+    p.projectRoot = "/abs/site";
+    const published = p.setPreviewOverlay!("pages/index.json", "{}");
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    expect(reached).toEqual([]);
+    finishActivation();
+    await published;
+    expect(reached).toEqual([{ activated: true, root: "/abs/site" }]);
+  });
+
+  /* A refused overlay is reported through the console, not thrown. The save that publishes it must
+     not fail because the preview aid was turned away. */
+  test("an overlay the server refuses is logged, not thrown", async () => {
+    route("/__studio/activate", () => json({ ok: true }));
+    route("/__studio/preview/overlay", () =>
+      json({ detail: "/abs/other is not the active project, which alone has overlays." }, 409),
+    );
+    const logged: string[] = [];
+    const realError = console.error;
+    console.error = (...args: unknown[]) => {
+      logged.push(args.map(String).join(" "));
+    };
+    try {
+      const p = createDevServerPlatform();
+      p.projectRoot = "/abs/site";
+      await p.setPreviewOverlay!("pages/index.json", "{}");
+      await p.clearPreviewOverlay!("pages/index.json");
+    } finally {
+      console.error = realError;
+    }
+    expect(logged).toEqual([
+      "The preview overlay for pages/index.json was refused: /abs/other is not the active project, which alone has overlays.",
+      "The preview overlay for pages/index.json was refused: /abs/other is not the active project, which alone has overlays.",
     ]);
   });
 });

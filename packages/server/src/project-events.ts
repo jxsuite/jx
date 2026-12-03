@@ -5,12 +5,14 @@
  * of §5 on `PUT` and `DELETE /__studio/file`, and the rename cascade of §9 on `POST
  * /__studio/project/rename`.
  *
- * The host starts on the first request that needs it (a subscription, a conditional write, a
- * collaboration room), so a Studio that never subscribes pays for none of it. Activating another
- * project closes the host, which ends every subscription; the next request starts a host over the
- * new root, in a new epoch. A stream that names its project (`?root=`) is refused while another is
- * served, because no frame says which project it describes. The live preview overlay is keyed by
- * document and client beside the host (§11.3): a rename moves it, a removal drops it, and a
+ * Each activated project has a host of its own, started on the first request that needs it (a
+ * subscription, a conditional write, a collaboration room), so a Studio that never subscribes pays
+ * for none of it, and kept for the life of the service. Activating another project does not end a
+ * stream naming the one before: each stream is answered by the host of the project it names, and
+ * refused only for a project never activated. A stream that names none is the active project's. A
+ * write or delete goes to the activated project that contains its path. The collaboration rooms and
+ * the live preview overlay follow the active project (§11.3): activating another saves and closes
+ * its rooms and unpublishes its overlays, and a rename moves an overlay, a removal drops it, and a
  * client's overlays outlive its last stream by the grace period. The reload stream of `server.md`
  * §3.1 is untouched: it keeps its `fs` frames and its single-reload answer to a reconnect.
  *
@@ -56,20 +58,24 @@ import { HEARTBEAT_MS } from "./sse.ts";
  */
 export const PROJECT_STREAM_HIGH_WATER = 4 * 1024 * 1024;
 
-/** Who follows the active project's host beside the streams: the collaboration rooms (§11.3). */
+/**
+ * Who follows the active project beside the streams: the collaboration rooms (§11.3). Only the
+ * active project's host is followed; another project's streams are served by its own host alone.
+ */
 export interface ProjectEventsFollower {
-  /** Events the host of `root` emitted, in revision order. */
+  /** Events the active project's host emitted, in revision order. */
   events: (root: string, events: ProjectEvent[]) => void;
   /**
-   * The host of `root` is about to stop serving it (another project activated, or the service
-   * closing): the last moment anything can still go through it. The host closes once this settles.
+   * `running`, the host of the active project, is about to stop being the active project (another
+   * was activated, or the service is closing): the last moment its rooms can still save through it.
+   * Its host keeps serving its streams, and closes only with the service.
    */
   retiring?: (running: ProjectStateHost) => Promise<void>;
-  /** The host of `root` stopped serving it: another project was activated, or the service closed. */
+  /** `root` stopped being the active project: another was activated, or the service closed. */
   retired?: (root: string) => void;
   /**
-   * The host of `root` answered a resubscribe with a snapshot (§3.1): a watcher recovery or a
-   * restart began a new epoch, so the events between are not coming and `snapshot` is the index
+   * The active project's host answered a resubscribe with a snapshot (§3.1): a watcher recovery or
+   * a restart began a new epoch, so the events between are not coming and `snapshot` is the index
    * now.
    */
   resynced?: (root: string, snapshot: ProjectSnapshot) => void;
@@ -114,10 +120,12 @@ const UNNAMED: OverlayOwner = { anonymous: "unnamed" };
 /** The owner of an overlay request or a stream: the client it names, else {@link UNNAMED}. */
 const ownerOf = (clientId: string | undefined): OverlayOwner => (clientId ? { clientId } : UNNAMED);
 
-/** Where a request's path lands: in the active project, or a response refusing it. */
+/** Where a request's path lands: in an activated project, or a response refusing it. */
 export interface ProjectFileTarget {
   /** The path relative to the project the host serves. */
   path: string;
+  /** The activated project that contains the path: the host that takes the write. */
+  root: string;
 }
 
 export type ProjectEventsService = ReturnType<typeof createProjectEventsService>;
@@ -158,13 +166,22 @@ export function createProjectEventsService(options: ProjectEventsOptions = {}) {
   const highWater = options.streamHighWater ?? PROJECT_STREAM_HIGH_WATER;
   const heartbeatMs = options.heartbeatMs ?? HEARTBEAT_MS;
   const { registryFor, settleLimitMs } = options;
+  /** The project the unnamed requests and the collaboration rooms serve; `null` before activation. */
   let root: string | null = null;
-  let starting: Promise<ProjectStateHost> | null = null;
-  let host: ProjectStateHost | null = null;
   let closed = false;
+  /** Every root `activate` has named: the only projects a stream or a write may name (§10.2). */
+  const activated = new Set<string>();
+  /** The host of each activated root, from the start that makes it, in flight or done. */
+  const starting = new Map<string, Promise<ProjectStateHost>>();
+  /** The running host of each root, once its start has completed. */
+  const hosts = new Map<string, ProjectStateHost>();
   const followers = new Set<ProjectEventsFollower>();
   /** The overlays of the project served, `null` before the first activation (§11.3). */
   let overlays: OverlayRegistry | null = null;
+
+  /** The running host of the active project, if one has started. */
+  const activeHost = (): ProjectStateHost | null =>
+    root === null ? null : (hosts.get(root) ?? null);
 
   /** An overlay registry for `serving`, which publishes through the embedder. */
   const overlaysFor = (serving: string): OverlayRegistry =>
@@ -194,116 +211,129 @@ export function createProjectEventsService(options: ProjectEventsOptions = {}) {
   };
 
   /**
-   * Fan the running host's events out to every follower, across its restarts. A resubscribe is
-   * answered from the log when it can be; a snapshot means the events between are lost, which the
-   * followers are told (§3.1).
+   * Fan the events of a host out to the followers, across its restarts, when it is the active
+   * project's: the followers and the overlays follow the project served (§11.3), and another
+   * project's stream reads its own host alone. A resubscribe is answered from the log when it can
+   * be; a snapshot means the events between are lost, which the followers are told (§3.1).
    */
-  const follow = (running: ProjectStateHost, again = false): void => {
-    const { response } = running.subscribe(
-      { epoch: running.epoch, sinceRev: running.rev },
+  const follow = (served: ProjectStateHost, again = false): void => {
+    const active = served.root === root;
+    const { response } = served.subscribe(
+      { epoch: served.epoch, sinceRev: served.rev },
       {
         end: () => {
-          if (host === running) {
-            follow(running, true);
+          if (hosts.get(served.root) === served) {
+            follow(served, true);
           }
         },
         events: (events) => {
+          if (served.root !== root) {
+            return;
+          }
           overlays?.apply(events);
           for (const follower of followers) {
-            follower.events(running.root, events);
+            follower.events(served.root, events);
           }
         },
       },
     );
-    if (again && response.kind === "snapshot") {
+    if (again && active && response.kind === "snapshot") {
       resyncOverlays(response.snapshot, response.rev);
       for (const follower of followers) {
-        follower.resynced?.(running.root, response.snapshot);
+        follower.resynced?.(served.root, response.snapshot);
       }
     }
   };
 
-  /** The host of the active project, started on first use; a start that fails is tried again. */
-  const start = (): Promise<ProjectStateHost> => {
+  /**
+   * The host of `named` (the active project by default), started on first use; a start that fails
+   * is tried again. Only an activated project has one.
+   */
+  const start = (named: string | null = root): Promise<ProjectStateHost> => {
     if (closed) {
       return Promise.reject(new Error("The dev server is stopping."));
     }
-    if (root === null) {
+    if (named === null || !activated.has(named)) {
       return Promise.reject(new Error("No project is active."));
     }
-    if (starting === null) {
-      const serving = root;
-      const attempt = createHost({
-        ...(registryFor !== undefined && {
-          collections: collectionLoaderResolver(() => registryFor(serving)),
-        }),
-        onError: (error) => {
-          console.error(`[server] project state of ${serving}: ${error.message}`);
-        },
-        root: serving,
-      }).then(async (created) => {
-        if (root !== serving || closed) {
-          await created.close();
-          throw new Error("The project is no longer active.");
-        }
-        host = created;
-        follow(created);
-        return created;
-      });
-      starting = attempt;
-      attempt.catch(() => {
-        if (starting === attempt) {
-          starting = null;
-        }
-      });
+    const pending = starting.get(named);
+    if (pending !== undefined) {
+      return pending;
     }
-    return starting;
+    const serving = named;
+    const attempt = createHost({
+      ...(registryFor !== undefined && {
+        collections: collectionLoaderResolver(() => registryFor(serving)),
+      }),
+      onError: (error) => {
+        console.error(`[server] project state of ${serving}: ${error.message}`);
+      },
+      root: serving,
+    }).then(async (created) => {
+      if (closed) {
+        await created.close();
+        throw new Error("The dev server is stopping.");
+      }
+      hosts.set(serving, created);
+      follow(created);
+      return created;
+    });
+    starting.set(serving, attempt);
+    attempt.catch(() => {
+      if (starting.get(serving) === attempt) {
+        starting.delete(serving);
+      }
+    });
+    return attempt;
   };
 
   /**
-   * Stop the host of `retiring`, which ends every subscription, and tell the followers. The caller
-   * has already moved `root` on (or set `closed`), so a start still in flight closes what it made.
+   * Tell the followers that the active project's rooms are closing, while its host still runs for
+   * the saves they make through it (§11.3).
    */
-  const retire = async (retiring: string | null): Promise<void> => {
-    const pending = starting;
-    starting = null;
-    host = null;
-    const running = await pending?.catch(() => null);
-    if (running) {
-      for (const follower of followers) {
-        await follower.retiring?.(running).catch((error: Error) => {
-          console.error(`[server] retiring ${running.root}: ${error.message}`);
-        });
-      }
+  const notifyRetiring = async (outgoing: ProjectStateHost | null): Promise<void> => {
+    if (outgoing === null) {
+      return;
     }
-    await running?.close();
-    if (retiring !== null) {
-      for (const follower of followers) {
-        follower.retired?.(retiring);
-      }
+    for (const follower of followers) {
+      await follower.retiring?.(outgoing).catch((error: Error) => {
+        console.error(`[server] retiring ${outgoing.root}: ${error.message}`);
+      });
     }
   };
 
   /**
-   * Where `abs` lands in the project the service serves, or the response refusing it: a path that
-   * is not inside that project is not the host's to write.
+   * Where `abs` lands: in the activated project that contains it, the innermost when projects nest,
+   * or the response refusing it. A path inside no activated project is not a host's to write.
    */
   const target = (abs: string): ProjectFileTarget | Response => {
-    if (root === null) {
-      return problem("invalidRequest", "No project is active.");
+    let owner: string | null = null;
+    let path = "";
+    for (const candidate of activated) {
+      const inside = relative(candidate, abs).replaceAll("\\", "/");
+      const contained =
+        inside !== "" && inside !== ".." && !inside.startsWith("../") && !isAbsolute(inside);
+      if (contained && (owner === null || candidate.length > owner.length)) {
+        owner = candidate;
+        path = inside;
+      }
     }
-    const path = relative(root, abs).replaceAll("\\", "/");
-    if (path === "" || path === ".." || path.startsWith("../") || isAbsolute(path)) {
-      return problem("invalidRequest", "path is outside the active project");
-    }
-    return { path };
+    return owner === null
+      ? problem("invalidRequest", "path is outside every project served")
+      : { path, root: owner };
   };
 
-  /** Run `body` against the running host, answering a host that cannot start with a `500`. */
-  const withHost = async (body: (running: ProjectStateHost) => Promise<Response>) => {
+  /**
+   * Run `body` against the host of `served` (the active project by default), answering a host that
+   * cannot start with a `500`.
+   */
+  const withHost = async (
+    served: string | null,
+    body: (running: ProjectStateHost) => Promise<Response>,
+  ) => {
     let running: ProjectStateHost;
     try {
-      running = await start();
+      running = await start(served);
     } catch (error) {
       return problem("internalError", error instanceof Error ? error.message : String(error));
     }
@@ -311,23 +341,54 @@ export function createProjectEventsService(options: ProjectEventsOptions = {}) {
   };
 
   /**
+   * The project a request names (`?root=`, resolved by `rootOf`), or the active one when it names
+   * none; `null` when there is none to name. A project never activated is refused with a `409`.
+   */
+  const servedBy = (url: URL, rootOf: (named: string) => string): string | null | Response => {
+    const named = url.searchParams.get(PROJECT_ROOT_PARAM);
+    const served = named ? rootOf(named) : root;
+    if (served !== null && !activated.has(served)) {
+      return problem("conflict", `${named} is not a project this server serves.`);
+    }
+    return served;
+  };
+
+  /**
+   * Why an overlay request may not write, as a `409 conflict`, or `null` when it names the active
+   * project (§11.3). Overlays belong to the active project alone: a request that names none, a
+   * project never activated, or one activated but not active is refused, as a stream naming a
+   * project never activated is (`servedBy`). `named` is the project's absolute root.
+   */
+  const overlayRefusal = (named: string | null): Response | null => {
+    if (named === null) {
+      return problem("conflict", "The overlay names no project; name the active one with ?root=.");
+    }
+    if (!activated.has(named)) {
+      return problem("conflict", `${named} is not a project this server serves.`);
+    }
+    if (named !== root) {
+      return problem("conflict", `${named} is not the active project, which alone has overlays.`);
+    }
+    return null;
+  };
+
+  /**
    * `GET /__studio/project/events`: answer the subscribe `Last-Event-ID` names (§3.1, §3.2) as the
-   * first frame, then stream every later event, batched per turn. The stream closes when the host
-   * ends the subscription (a restart, a watcher recovery, another project activated) or when the
-   * reader falls more than the high-water mark behind; the client then subscribes again.
+   * first frame, then stream every later event, batched per turn. The stream is the host of the
+   * project it names, or of the active one when it names none. It closes when the host ends the
+   * subscription (a restart, a watcher recovery) or when the reader falls more than the high-water
+   * mark behind; the client then subscribes again.
    */
   function handleEvents(
     req: Request,
     url: URL,
     rootOf: (named: string) => string = resolve,
   ): Promise<Response> {
-    const named = url.searchParams.get(PROJECT_ROOT_PARAM);
-    if (named && rootOf(named) !== root) {
-      return Promise.resolve(
-        problem("conflict", `${named} is not the project this server serves now.`),
-      );
+    const served = servedBy(url, rootOf);
+    if (served instanceof Response) {
+      return Promise.resolve(served);
     }
-    return withHost((running) => {
+    return withHost(served, (running) => {
       const request = parseLastEventId(req.headers.get("Last-Event-ID"));
       const clientId = url.searchParams.get(PROJECT_CLIENT_PARAM);
       if (clientId) {
@@ -400,8 +461,9 @@ export function createProjectEventsService(options: ProjectEventsOptions = {}) {
         },
       });
       const { epoch } = subscription.response;
-      // The overlays of a client that names itself are kept while one of its streams is open.
-      const owning = overlays;
+      // A client's overlays are kept while one of its streams is open.
+      // Only the active project has overlays (§11.3), so another's stream has none.
+      const owning = running.root === root ? overlays : null;
       if (clientId) {
         owning?.opened(owner);
       }
@@ -442,7 +504,7 @@ export function createProjectEventsService(options: ProjectEventsOptions = {}) {
     if (identity === null) {
       return Promise.resolve(problem("invalidRequest", MISSING_IDENTITY));
     }
-    return withHost(async (running) => {
+    return withHost(at.root, async (running) => {
       const contents = new Uint8Array(await req.arrayBuffer());
       const result = await running.write({
         baseHash: precondition.baseHash,
@@ -477,7 +539,7 @@ export function createProjectEventsService(options: ProjectEventsOptions = {}) {
     if (identity === null) {
       return problem("invalidRequest", MISSING_IDENTITY);
     }
-    return withHost(async (running) => {
+    return withHost(at.root, async (running) => {
       const result = await running.delete({
         base: precondition.base,
         path: at.path,
@@ -495,19 +557,20 @@ export function createProjectEventsService(options: ProjectEventsOptions = {}) {
    * each rewrite's contents as `WireContents`, and the answer is the host's
    * `RenameOperationResult`, a refusal included, as `200`. A malformed operation, or a path that is
    * not project-relative or leaves the project, is a `400`. The paths carry no project, so the
-   * request names one (`?root=`, as the client activated it), and one naming a project other than
-   * the one served is a `409 conflict`, as a stream is. `moved` is told the old path of an applied
-   * rename, as the unconditional route tells the collaboration rooms.
+   * request names one (`?root=`, as the client activated it), and the active project when it names
+   * none; a project never activated is a `409 conflict`, as a stream is. `moved` is told the old
+   * path of an applied rename, and the project it moved in, as the unconditional route tells the
+   * collaboration rooms.
    */
   async function handleRename(
     req: Request,
     url: URL,
     rootOf: (named: string) => string = resolve,
-    moved?: (path: string) => void,
+    moved?: (path: string, project: string) => void,
   ): Promise<Response> {
-    const named = url.searchParams.get(PROJECT_ROOT_PARAM);
-    if (named && rootOf(named) !== root) {
-      return problem("conflict", `${named} is not the project this server serves now.`);
+    const served = servedBy(url, rootOf);
+    if (served instanceof Response) {
+      return served;
     }
     let operation: RenameOperation;
     try {
@@ -516,11 +579,11 @@ export function createProjectEventsService(options: ProjectEventsOptions = {}) {
     } catch (error) {
       return problem("invalidRequest", toError(error).message);
     }
-    return withHost(async (running) => {
+    return withHost(served, async (running) => {
       try {
         const result = await running.rename(operation);
         if (result.ok) {
-          moved?.(operation.from);
+          moved?.(operation.from, running.root);
         }
         return Response.json(result);
       } catch (error) {
@@ -538,9 +601,9 @@ export function createProjectEventsService(options: ProjectEventsOptions = {}) {
     get root(): string | null {
       return root;
     },
-    /** The running host, if one has started. */
+    /** The running host of the active project, if one has started. */
     get host(): ProjectStateHost | null {
-      return host;
+      return activeHost();
     },
     start,
     handleEvents,
@@ -548,12 +611,14 @@ export function createProjectEventsService(options: ProjectEventsOptions = {}) {
     handleDelete,
     handleRename,
     /**
-     * Serve `next` from now on. Activating the project already served changes nothing; activating
-     * another closes the host, ending every subscription, and the next request starts a host over
-     * `next` in a new epoch (§10.2).
+     * Serve `next` from now on, as the active project: the unnamed requests and the collaboration
+     * rooms are its. Activating the project already served changes nothing. Activating another
+     * leaves the host of the one before running, so its streams carry on (§10.2); its rooms close
+     * and its overlays are unpublished, as the active project's do (§11.3).
      */
     async activate(next: string): Promise<void> {
       const resolved = resolve(next);
+      activated.add(resolved);
       const previous = root;
       if (resolved === previous) {
         return;
@@ -563,29 +628,61 @@ export function createProjectEventsService(options: ProjectEventsOptions = {}) {
       overlays?.clearAll();
       overlays?.close();
       overlays = overlaysFor(resolved);
-      await retire(previous);
+      if (previous !== null) {
+        // A start still in flight for the one before finishes first, so its rooms are saved.
+        await starting.get(previous)?.catch(() => null);
+        // Activated again while its start was in flight: it is the active root, nothing retires it.
+        if (root === previous) {
+          return;
+        }
+        await notifyRetiring(hosts.get(previous) ?? null);
+        for (const follower of followers) {
+          follower.retired?.(previous);
+        }
+      }
     },
-    /** Publish a client's unsaved bytes for the document at `params.path` (§11.3). */
-    setOverlay(params: OverlayParams & { path: string; contents: string }): void {
+    /**
+     * Publish a client's unsaved bytes for the document at `params.path` of the project `named`,
+     * which must be the active one (§11.3). A refused request publishes nothing and answers with
+     * the refusal; an accepted one answers `204`.
+     */
+    setOverlay(
+      named: string | null,
+      params: OverlayParams & { path: string; contents: string },
+    ): Response {
+      const refused = overlayRefusal(named);
+      if (refused !== null) {
+        return refused;
+      }
       const docId =
         overlays?.published().find((doc) => doc.path === params.path)?.docId ??
-        host?.docIdAt(params.path) ??
+        activeHost()?.docIdAt(params.path) ??
         `path:${params.path}`;
       overlays?.set(ownerOf(params.clientId), docId, params.path, params.contents);
+      return new Response(null, { status: 204 });
     },
-    /** Drop a client's overlay of the document at `params.path`, or every overlay it set. */
-    clearOverlay(params: OverlayParams): void {
+    /**
+     * Drop a client's overlay of the document at `params.path` of the project `named`, or every
+     * overlay it set. A project other than the active one is refused, and its overlays are left
+     * alone.
+     */
+    clearOverlay(named: string | null, params: OverlayParams): Response {
+      const refused = overlayRefusal(named);
+      if (refused !== null) {
+        return refused;
+      }
       const owner = ownerOf(params.clientId);
       if (params.path === undefined) {
         overlays?.clear(owner);
-        return;
+      } else {
+        const at = overlays?.published().find((doc) => doc.path === params.path);
+        if (at !== undefined) {
+          overlays?.clear(owner, at.docId);
+        }
       }
-      const at = overlays?.published().find((doc) => doc.path === params.path);
-      if (at !== undefined) {
-        overlays?.clear(owner, at.docId);
-      }
+      return new Response(null, { status: 204 });
     },
-    /** Follow the host's events beside the streams; the returned call stops following. */
+    /** Follow the active project's events beside the streams; the returned call stops following. */
     follow(follower: ProjectEventsFollower): () => void {
       followers.add(follower);
       return () => {
@@ -593,28 +690,36 @@ export function createProjectEventsService(options: ProjectEventsOptions = {}) {
       };
     },
     /**
-     * What the graph knows for the usage query over `scanRoot` (§12): `null` when the host serves
-     * another project or none is running, below `indexed`, while its watcher is degraded, or when
-     * it has not settled within a bound, so a change the watcher has not delivered yet is never
-     * missed and the caller walks the tree.
+     * What the graph knows for the usage query over `scanRoot` (§12): `null` when no host of that
+     * project is running, below `indexed`, while its watcher is degraded, or when it has not
+     * settled within a bound, so a change the watcher has not delivered yet is never missed and the
+     * caller walks the tree.
      */
     async references(scanRoot: string): Promise<GraphReferences | null> {
-      const running = host;
-      return running === null || running.root !== resolve(scanRoot)
-        ? null
-        : settledReferences(running, settleLimitMs);
+      const running = hosts.get(resolve(scanRoot));
+      return running === undefined ? null : settledReferences(running, settleLimitMs);
     },
-    /** Stop: the host closed, every subscription ended, every follower told. */
+    /** Stop: every host closed, every subscription ended, every follower told. */
     async close(): Promise<void> {
       if (closed) {
         return;
       }
       closed = true;
       overlays?.clearAll();
+      const active = activeHost();
+      const stopping = [...hosts.values()];
+      hosts.clear();
+      starting.clear();
       try {
-        await retire(root);
+        await notifyRetiring(active);
+        await Promise.all(stopping.map((running) => running.close()));
+        if (root !== null) {
+          for (const follower of followers) {
+            follower.retired?.(root);
+          }
+        }
       } finally {
-        // After the host, whose ending streams would otherwise arm graces on a closed registry.
+        // After the hosts, whose ending streams would otherwise arm graces on a closed registry.
         overlays?.close();
       }
     },

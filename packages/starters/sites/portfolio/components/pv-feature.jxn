@@ -1,7 +1,23 @@
 /- kdl-version 2
 
 pv-feature {
-    state number="" title="" text=""
+    state {
+        number type=string default="" {
+            examples {
+                - "01"
+            }
+        }
+        title type=string default="" {
+            examples {
+                - "Available light"
+            }
+        }
+        text type=string default="" {
+            examples {
+                - "Natural light asks for patience: the right hour, and a room that decides the frame."
+            }
+        }
+    }
     style display=block paddingTop="1.75rem" borderTop="2px solid var(--color-ink)"
     div "${state.number}" {
         style {
