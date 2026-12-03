@@ -34,6 +34,7 @@
  * @docs studio/interface/canvas
  */
 
+import { parseStateRef } from "../ui/state-pointer";
 import {
   displayTagName,
   isMappedArray,
@@ -1530,10 +1531,11 @@ function enclosingSwitch(doc: JxMutableNode, selection: JxPath): JxPath | null {
 /** The case a switch selects now, when its discriminant is a state value the scope holds. */
 function liveCaseOf(node: JxMutableNode, scope: ScopeRecord | null): string | null {
   const ref = node.$switch;
-  if (!isRef(ref) || !ref.$ref.startsWith("#/state/") || scope === null) {
+  const target = isRef(ref) ? parseStateRef(ref.$ref) : null;
+  if (!target || target.path.length > 0 || scope === null) {
     return null;
   }
-  const held = scope[ref.$ref.slice("#/state/".length)];
+  const held = scope[target.name];
   const name = isString(held) ? held : null;
   return name !== null && switchCaseNames(node).includes(name) ? name : null;
 }

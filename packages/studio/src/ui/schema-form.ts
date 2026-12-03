@@ -39,6 +39,7 @@
  * mount, updated rather than rebuilt on every repaint (specs/extensions.md §9.1).
  */
 
+import { stateRef } from "./state-pointer";
 import {
   isBoolean,
   isJsonObject,
@@ -58,6 +59,7 @@ import {
   effectiveSlotMode,
   hasStashedSlotValue,
   slotModeSeed,
+  stateRefOptions,
   stashSlotValue,
   switchSlotMode,
 } from "./dynamic-slot";
@@ -319,11 +321,19 @@ function isBindableField(ps: JsonSchema): boolean {
   return ps.format !== "json-schema" && ps.type !== "object" && ps.type !== "array";
 }
 
-/** Every pointer this form's host says a value may come from. */
+/** The route-param pointers this form's host says a value may come from. */
+function paramRowsFor(ctx: SchemaFormContext): SurfaceOption[] {
+  return (ctx.params ?? []).map((name) => ({
+    label: `$params/${name}`,
+    value: `#/$params/${name}`,
+  }));
+}
+
+/** Every pointer this form's host says a value may come from: its state entries, then params. */
 function refSourcesFor(ctx: SchemaFormContext): SurfaceOption[] {
   return [
-    ...(ctx.signals ?? []).map((name) => ({ label: name, value: `#/state/${name}` })),
-    ...(ctx.params ?? []).map((name) => ({ label: `$params/${name}`, value: `#/$params/${name}` })),
+    ...(ctx.signals ?? []).map((name) => ({ label: name, value: stateRef(name) })),
+    ...paramRowsFor(ctx),
   ];
 }
 
@@ -1129,7 +1139,10 @@ function deriveField(prop: string, ps: JsonSchema, args: DeriveArgs): SchemaForm
       plan.debounceMs = 0;
       row.kind = "pointer";
       row.value = isRef(current) ? current.$ref : "";
-      row.options = sources.map((s) => ({ label: s.label, value: s.value }));
+      row.options = [
+        ...stateRefOptions(ctx.signals ?? [], { held: row.value }),
+        ...paramRowsFor(ctx),
+      ];
       row.hasOptions = row.options.length > 0;
       return row;
     }

@@ -21,6 +21,7 @@
  * @docs studio/logic/data
  */
 
+import { parseStateRef, stateRef, stateRefLabel } from "../ui/state-pointer";
 import {
   displayTagName,
   isJsonObject,
@@ -414,8 +415,11 @@ export function resolveDefaultForCanvas(
   const ref = value.$ref;
   /** @type {string | undefined} */
   let defName;
-  if (ref.startsWith("#/state/")) {
-    defName = ref.slice(8);
+  const target = parseStateRef(ref);
+  if (target && target.path.length === 0) {
+    defName = target.name;
+  } else if (target) {
+    return `{${stateRefLabel(ref)}}`;
   } else if (ref.startsWith("$")) {
     defName = ref;
   } else {
@@ -904,7 +908,7 @@ function computedFields(name: string, def: SignalDef): SignalFieldView[] {
         value: expression,
         write: (expr: string) => {
           const depMatches = expr.match(/\$[a-zA-Z_]\w*/g) || [];
-          const deps = [...new Set(depMatches)].map((d) => `#/state/${d}`);
+          const deps = [...new Set(depMatches)].map((d) => stateRef(d));
           transactDoc(activeTab.value, (t) =>
             mutateUpdateDef(t, name, { $compute: expr, $deps: deps }),
           );
@@ -920,7 +924,7 @@ function computedFields(name: string, def: SignalDef): SignalFieldView[] {
         label: "Dependencies",
         prop: "dependencies",
         signal: name,
-        value: def.$deps.map((d: string) => d.replace("#/state/", "")).join(", "),
+        value: def.$deps.map((d: string) => stateRefLabel(d)).join(", "),
       }),
     );
   }

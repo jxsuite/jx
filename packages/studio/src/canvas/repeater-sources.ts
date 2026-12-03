@@ -20,6 +20,7 @@
  * @docs studio/interface/canvas
  */
 
+import { parseStateRef } from "../ui/state-pointer";
 import {
   isJsonObject,
   isNodeObject,
@@ -75,11 +76,7 @@ export function invalidateRepeaterSources(): void {
 
 /** The top-level state key a `#/state/<key>/…` pointer reads, or null for any other pointer. */
 function stateKeyOf(ref: string): string | null {
-  if (!ref.startsWith("#/state/")) {
-    return null;
-  }
-  const [key] = ref.slice("#/state/".length).split("/");
-  return key ? key.replaceAll("~1", "/").replaceAll("~0", "~") : null;
+  return parseStateRef(ref)?.name ?? null;
 }
 
 /** Whether a configuration value holds a `${…}` template anywhere inside it. */

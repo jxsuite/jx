@@ -22,6 +22,7 @@
  * @docs studio/design/repeaters
  */
 
+import { parseStateRef } from "../ui/state-pointer";
 import { escapeToken, refSegments } from "@jxsuite/runtime/pointer";
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
 import {
@@ -268,10 +269,9 @@ function bindingSchema(
     return null;
   }
   const ref = binding.$ref.replace(/^#\/\$map\//, "$map/");
-  if (ref.startsWith("#/state/")) {
-    const [name, ...rest] = refSegments(ref.slice("#/state/".length));
-    const def = name === undefined ? undefined : ctx.doc.state?.[name];
-    return walkSchema(stateSchema(def, ctx), rest, ctx);
+  const target = parseStateRef(ref);
+  if (target) {
+    return walkSchema(stateSchema(ctx.doc.state?.[target.name], ctx), target.path, ctx);
   }
   // A nested repeater reads a member of the repeater around it, so the walk starts from that item.
   if (ref === "$map/item" || ref.startsWith("$map/item/")) {
