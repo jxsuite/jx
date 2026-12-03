@@ -20,7 +20,7 @@ import { errorMessage } from "@jxsuite/schema/parse";
 import type { JsonObject } from "@jxsuite/schema/types";
 import { projectDevEnv } from "./dev-vars.ts";
 import { problem } from "./problem.ts";
-import { callServerExport, importServerScript } from "./resolve.ts";
+import { callServerExport, importServerScript, withProjectMediaType } from "./resolve.ts";
 import type { ModuleNamespace } from "./resolve.ts";
 import { serverScriptAddress } from "./server-script.ts";
 import { createDevServer } from "./server.ts";
@@ -96,7 +96,11 @@ export function createDistMiddleware(
         headers: { "Cache-Control": "no-cache", "Content-Type": "text/html; charset=utf-8" },
       });
     }
-    return new Response(Bun.file(filePath), { headers: { "Cache-Control": "no-cache" } });
+    return withProjectMediaType(
+      new Response(Bun.file(filePath), { headers: { "Cache-Control": "no-cache" } }),
+      root,
+      filePath,
+    );
   };
 }
 

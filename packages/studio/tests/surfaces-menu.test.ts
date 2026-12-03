@@ -147,6 +147,59 @@ describe("openMenu", () => {
     clearLayerSlot("popover", "routed");
   });
 
+  test("a radio row is a menuitemradio at either level, and a checked row without radio stays a checkbox", async () => {
+    open = openMenu({
+      label: "Things",
+      origin: { x: 0, y: 0 },
+      region: "test",
+      rows: [
+        {
+          destructive: false,
+          disabled: false,
+          dividerAbove: false,
+          id: "r",
+          title: "R",
+          checked: "true",
+          radio: true,
+        },
+        {
+          destructive: false,
+          disabled: false,
+          dividerAbove: false,
+          id: "c",
+          title: "C",
+          checked: "true",
+        },
+        {
+          destructive: false,
+          disabled: false,
+          dividerAbove: false,
+          id: "p",
+          title: "P",
+          children: [
+            {
+              destructive: false,
+              disabled: false,
+              dividerAbove: false,
+              id: "s",
+              title: "S",
+              checked: "false",
+              radio: true,
+            },
+          ],
+        },
+      ],
+    });
+    await open.ready;
+    await flush();
+    const role = (id: string) =>
+      menuIn(open!.host)!.querySelector(`[data-command-id="${id}"]`)!.getAttribute("role");
+    expect(role("r")).toBe("menuitemradio");
+    expect(role("c")).toBe("menuitemcheckbox");
+    expect(role("p")).toBe("menuitem");
+    expect(role("s")).toBe("menuitemradio");
+  });
+
   test("a row's select runs the command before the menu closes, and onClosed fires once", async () => {
     const events: string[] = [];
     const handlesSeen: MenuHandle[] = [];

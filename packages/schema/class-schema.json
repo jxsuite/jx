@@ -273,10 +273,6 @@
         "provider": {
           "description": "Provider identifier (e.g. d1, supabase, sqlite).",
           "type": "string"
-        },
-        "serve": {
-          "description": "Module specifier exporting the serve-time worker binding.",
-          "type": "string"
         }
       },
       "required": [
@@ -286,7 +282,7 @@
       "type": "object"
     },
     "FormatDef": {
-      "description": "Format participation marker. A class carrying this block is auto-discovered from the project imports map and used for file-extension dispatch by the compiler, server, and studio.",
+      "description": "Format participation marker. A class carrying this block is a format class: once an extension the project enables in project.json \"extensions\" lists it in its manifest, the compiler, server and studio dispatch file-extension work to it. Declaring the class in \"imports\" registers no format.",
       "properties": {
         "documentKinds": {
           "description": "\"page\"/\"component\" allow the extension in pages/components discovery; \"content\" allows it as a content-type source.",
@@ -314,7 +310,7 @@
           "type": "array"
         },
         "mediaType": {
-          "description": "MIME type for the format (icons, labels, HTTP).",
+          "description": "Media type (RFC 6838) of the claimed files: every Jx server sends it as their Content-Type, and its essence keys Studio's file pickers and editor language id.",
           "type": "string"
         },
         "remote": {
@@ -339,7 +335,7 @@
           "type": "string"
         },
         "referenceable": {
-          "description": "Whether section entries can be referenced from documents (e.g. content types).",
+          "description": "Whether relationship pointers (#/<key>/<name>, specs/relationships.md §1) may target this section's entries. Default false.",
           "type": "boolean"
         },
         "title": {
@@ -364,7 +360,7 @@
           "type": "string"
         },
         "module": {
-          "description": "Module specifier exporting the mount handler.",
+          "description": "Import specifier the generated site worker imports this class from, by its title, resolved from the project root (e.g. @jxsuite/auth/worker). Required for a deployable build; the dev server imports $implementation instead.",
           "type": "string"
         },
         "order": {

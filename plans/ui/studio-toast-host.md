@@ -90,7 +90,7 @@ Paths under `packages/studio/src/` unless stated. Code comments cite qualified s
 - `layers.ts` exports `focusToastStack()` and `inToastLayer()`. `overlayIdleBlockers()`, `toastsAreHeld()` and `TOAST_ENTER_MS` keep their meaning.
 - A key pressed inside the toast layer reaches only `global`-scoped records.
 - `#layer-toast` is not a live region. A new toast surface must not add one, because `notify()` is the one voice.
-- Under the recommendation, F8 is the registry's `view.focusNotifications`, so `plan:studio/preferences-keyboard-rebinding` and `plan:studio/keyboard-shortcut-tables` see it as an ordinary record, and `plan:studio/canvas-block-keyboard-access` must not bind F8.
+- Under the recommendation, F8 is the registry's `view.focusNotifications`, so the Keyboard sheet (studio.md §15) and `plan:studio/keyboard-shortcut-tables` see it as an ordinary record, and `plan:studio/canvas-block-keyboard-access` must not bind F8.
 - `plan:studio/grid-save-activity` is independent. It changes the Activity quiescence source, and this plan changes only the overlay one.
 
 ## Tests
@@ -137,8 +137,8 @@ All in `packages/studio`: `bun test --isolate --coverage` from `packages/studio`
 2. **§5.2 "A toast carries no live region" paragraph.** Replace "and Studio's `surfaces/toasts.json` sits inside a host that already speaks" with "and Studio's stack is a host with `live="off"` inside an application that already speaks".
 3. **`jx-popover` row, Owns cell (line 209).** Replace "placed by measured viewport coordinates" with "placed against its source by `position-area` (`placement`) when shown from one, and by measured viewport coordinates otherwise".
 4. **§5 marker (line 144).** Drop "Studio's adoption of the toast stack (§5.2), " from the list of what remains. ui.md §5.5's clause has already gone from the same list, so rebase onto the text found and keeps the grammar.
-5. **§10 marker.** "(§5.1, §5.2)" loses `§5.2`, keeping whatever other entries are still open at that point; if §5.2 was the last, the sentence goes. `plan:ui/menu-radio-rows` drops its own entry.
-6. **§2 marker (line 23), only if `plan:ui/principles-text` has not landed.** "(a surface that redraws a control the kit has an element for is a different defect, and §5.2 names the one that remains, the toast stack)" becomes "(a surface that redraws a control the kit has an element for is a different defect)". That plan rewrites the whole marker, and its new principle 1 names no toast stack.
+5. **§10 marker.** "(§5.2)" loses `§5.2`, keeping whatever other entries are still open at that point; if §5.2 was the last, the sentence goes. ui.md §5.1 and §6 have already dropped their entries.
+6. **§2 marker.** Nothing to do: §2 is Implemented and its marker names no toast stack; §5.2 carries it.
 
 **Fragment:** `bun run spec:change ui.md minor -m "Studio's notification stack is a jx-toast-host of jx-toast elements, silent because notify() announces every record, with each toast's clock and close replacing the shell's own timers; the jx-popover row says a panel shown from a source is anchored to it, with measured coordinates as the fallback"`.
 

@@ -40,6 +40,11 @@ export interface MountedSignals {
   /** How many times the panel asked for a repaint since the last {@link resetCounts}. */
   counts: { repaints: number; refreshes: number };
   resetCounts: () => void;
+  /**
+   * A Navigator panel switch and back: the host is taken out of the page, a fresh one is painted
+   * into from a fresh projection, and the new `.panel-content` is returned.
+   */
+  remount: () => Promise<HTMLElement>;
   /** Stop the render effect. Called for every standing panel by {@link clearSignalPanels}. */
   dispose: () => void;
 }
@@ -120,18 +125,8 @@ export async function drawSignals(
   if (options.scope !== undefined) {
     tab.session.canvas.scope = options.scope;
   }
-  const { body: host, content: panel } = panelHost();
+  let { body: host, content: panel } = panelHost();
   const counts = { refreshes: 0, repaints: 0 };
-  const S: SignalsPanelState = {
-    canvas: tab.session.canvas,
-    document: tab.doc.document,
-    mode: tab.doc.mode,
-    selection: tab.session.selection,
-    ui: tab.session.ui,
-  };
-  if (options.documentPath !== undefined) {
-    S.documentPath = options.documentPath;
-  }
   const ctx: SignalsPanelCtx = {
     renderLeftPanel: () => {
       counts.repaints += 1;
@@ -140,7 +135,18 @@ export async function drawSignals(
         // The panel projects `S.document`; with every tab closed there is nothing to project.
         throw new Error("no active tab to repaint the Data panel over");
       }
-      S.document = live.doc.document;
+      /* A fresh record every paint, as `navigatorDocument()` builds it: state kept on this object
+         is lost at the next paint, which is the defect the panel's tests must be able to see. */
+      const S: SignalsPanelState = {
+        canvas: live.session.canvas,
+        document: live.doc.document,
+        mode: live.doc.mode,
+        selection: live.session.selection,
+        ui: live.session.ui,
+      };
+      if (options.documentPath !== undefined) {
+        S.documentPath = options.documentPath;
+      }
       mountSignalsPanel(host, S, ctx);
     },
   };
@@ -171,19 +177,29 @@ export async function drawSignals(
   });
   await settle();
   counts.repaints = 0;
-  return {
+  const mounted: MountedSignals = {
     counts,
     dispose: () => {
       scope.stop();
     },
     host,
     panel,
+    remount: async () => {
+      host.remove();
+      ({ body: host, content: panel } = panelHost());
+      ctx.renderLeftPanel();
+      await settle();
+      mounted.host = host;
+      mounted.panel = panel;
+      return panel;
+    },
     repaint: ctx.renderLeftPanel,
     resetCounts: () => {
       counts.refreshes = 0;
       counts.repaints = 0;
     },
   };
+  return mounted;
 }
 
 /** One entry's row, by the entry it draws. */

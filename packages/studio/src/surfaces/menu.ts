@@ -48,8 +48,16 @@ export interface MenuRowProjection {
   destructive: boolean;
   /** A group boundary: a divider is drawn above this row. */
   dividerAbove: boolean;
-  /** `"true"` or `"false"` for a checkbox row; absent for a plain one. */
+  /**
+   * `"true"` or `"false"` for a checkable row, a checkbox or, with `radio`, one of the menu's
+   * exclusive choices; absent for a plain one.
+   */
   checked?: "true" | "false";
+  /**
+   * With `checked`, the row is one of the menu's exclusive choices, a `menuitemradio` ticked while
+   * checked. A menu holds one such set (ui.md §5.1).
+   */
+  radio?: boolean;
   /**
    * The rows of this row's submenu, one level deep. The row still runs its own command — a submenu
    * is a second way in, never a replacement (studio-ui-guidelines.md §8.4).
@@ -133,11 +141,12 @@ type MenuElement = HTMLElement & {
  */
 export type ProjectedRow = Omit<
   MenuRowProjection,
-  "checked" | "children" | "chord" | "requires" | "submenuLabel"
+  "checked" | "children" | "chord" | "radio" | "requires" | "submenuLabel"
 > & {
   chord: string;
   requires: string;
   checked: "true" | "false" | "";
+  radio: boolean;
   enabled: boolean;
   noChord: boolean;
   noDivider: boolean;
@@ -192,6 +201,7 @@ function project(row: MenuRowProjection, depth = 0): ProjectedRow {
     enabled: !row.disabled,
     haspopup: children.length > 0,
     noChord: !row.chord,
+    radio: row.radio === true,
     noDivider: !row.dividerAbove,
     requires: row.requires ?? "",
     submenuLabel: row.submenuLabel ?? row.title,

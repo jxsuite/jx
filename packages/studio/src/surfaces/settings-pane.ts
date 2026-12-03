@@ -125,7 +125,7 @@ export interface SettingsPaneHandle {
   dispose: () => void;
 }
 
-interface SettingsPaneScope extends SettingsPaneValues, SettingsPaneActions {
+export interface SettingsPaneScope extends SettingsPaneValues, SettingsPaneActions {
   /** `failed` while {@link SettingsPaneValues.failure} holds a sentence, `ok` otherwise. */
   failureState: string;
 }

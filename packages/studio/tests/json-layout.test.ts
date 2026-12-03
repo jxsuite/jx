@@ -21,6 +21,7 @@ import { parseCollabSource, saveFile } from "../src/files/file-ops";
 import { openFileInTab, reloadFileInTab } from "../src/files/files";
 import { activeTab, closeAllTabs, openTab } from "../src/workspace/workspace";
 import { setProjectState } from "../src/store";
+import { problems, resetNotifications, toasts } from "../src/services/notify";
 import { setFormats } from "../src/format/format-host";
 import { MARKDOWN_FORMAT, mockFormatAction, seedMarkdownFormat } from "./format-fixture";
 import type { JsonObject } from "@jxsuite/schema/types";
@@ -243,5 +244,41 @@ describe("a JSON tab carries its file's layout", () => {
     tab.doc.mode = "content";
     expect(await serializeDocument(tab)).toBe('{ "children": [], "tagName": "div" }\n');
     await flush();
+  });
+});
+
+describe("the parse boundary at a tab", () => {
+  const DECOMPOSED = '{\n  "tagName": "main",\n  "state": { "e\\u0301tat": "e\\u0301" }\n}\n';
+
+  test("a file with a repeated key does not open, and says which key", async () => {
+    resetNotifications();
+    installPlatform({ "pages/dup.json": '{ "tagName": "main", "state": {}, "state": {} }\n' });
+    siteState();
+    await openFileInTab("pages/dup.json");
+    expect(activeTab.value).toBeNull();
+    const reported = [...toasts, ...problems].find((n) => n.message.includes("pages/dup.json"));
+    expect(reported?.detail).toContain('duplicate key "state"');
+  });
+
+  test("a decomposed file opens composed and saves byte for byte", async () => {
+    const { state } = installPlatform({ "pages/nfd.json": DECOMPOSED });
+    siteState();
+    await openFileInTab("pages/nfd.json");
+    const tab = activeTab.value!;
+    expect(Object.keys(tab.doc.document.state ?? {})).toEqual(["\u00E9tat"]);
+    tab.doc.dirty = true;
+    expect(await saveFile(tab)).toBe(true);
+    expect(state.files.get("pages/nfd.json")).toBe(DECOMPOSED);
+  });
+
+  test("the collab source parser refuses a repeated key", async () => {
+    installPlatform({});
+    const tab = openTab({
+      document: { children: [], tagName: "div" },
+      documentPath: "pages/shared.json",
+      id: "pages/shared.json",
+    });
+    // oxlint-disable-next-line typescript/await-thenable -- Bun types `.rejects.toThrow` as void, but it resolves a Promise at runtime; the await is required.
+    await expect(parseCollabSource(tab, '{"a":1,"a":2}')).rejects.toThrow("pages/shared.json");
   });
 });

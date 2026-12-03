@@ -521,6 +521,27 @@ describe("discoverComponents", () => {
     }
   });
 
+  test("a component spelt decomposed is listed composed, and one repeating a key is not listed", async () => {
+    setup();
+    try {
+      mkdirSync(join(FIXTURES, "components"), { recursive: true });
+      writeFileSync(
+        join(FIXTURES, "components", "x-nfd.json"),
+        String.raw`{"tagName":"x-nfd","state":{"e\u0301tat":"x"}}`,
+      );
+      writeFileSync(
+        join(FIXTURES, "components", "x-dup.json"),
+        '{"tagName":"x-dup","state":{"a":1},"state":{"b":2}}',
+      );
+      const components = await discoverComponents({ dir: "." });
+      expect(components.some((c: ComponentMeta) => c.tagName === "x-dup")).toBe(false);
+      const nfd = components.find((c: ComponentMeta) => c.tagName === "x-nfd")!;
+      expect(nfd.props!.map((p) => p.name)).toEqual(["\u00E9tat"]);
+    } finally {
+      cleanup();
+    }
+  });
+
   test("returns forward-slash paths for nested components", async () => {
     setup();
     try {
@@ -656,6 +677,76 @@ describe("discoverComponents", () => {
       const labelProp = counter.props!.find((p) => p.name === "label")!;
       expect(labelProp.type).toBe("string");
       expect(labelProp.default).toBe("hello");
+    } finally {
+      cleanup();
+    }
+  });
+
+  /** Install `fake-els` (one `fake-alert` element with a `variant` attribute) under `modulesRoot`. */
+  function installFakeEls(modulesRoot: string) {
+    const pkgDir = join(modulesRoot, "node_modules", "fake-els");
+    mkdirSync(pkgDir, { recursive: true });
+    writeFileSync(
+      join(pkgDir, "package.json"),
+      JSON.stringify({ customElements: "custom-elements.json", name: "fake-els" }),
+    );
+    writeFileSync(
+      join(pkgDir, "custom-elements.json"),
+      JSON.stringify({
+        modules: [
+          {
+            declarations: [
+              {
+                attributes: [{ name: "variant", type: { text: "string" } }],
+                customElement: true,
+                tagName: "fake-alert",
+              },
+            ],
+            path: "dist/alert.js",
+          },
+        ],
+      }),
+    );
+  }
+
+  test("lists a dependency's Custom Elements Manifest elements as npm entries", async () => {
+    setup();
+    try {
+      mkdirSync(join(FIXTURES, "components"), { recursive: true });
+      writeFileSync(
+        join(FIXTURES, "components", "my-card.json"),
+        JSON.stringify({ children: [], tagName: "my-card" }),
+      );
+      writeFileSync(
+        join(FIXTURES, "package.json"),
+        JSON.stringify({ dependencies: { "fake-els": "1.0.0" } }),
+      );
+      installFakeEls(FIXTURES);
+
+      const components = await discoverComponents({ dir: "." });
+      expect(components[0]!.tagName).toBe("my-card");
+      const alert = components.find((c: ComponentMeta) => c.tagName === "fake-alert")!;
+      expect(alert.source).toBe("npm");
+      expect(alert.package).toBe("fake-els");
+      expect(alert.modulePath).toBe("dist/alert.js");
+      expect(alert.props![0]!.name).toBe("variant");
+    } finally {
+      cleanup();
+    }
+  });
+
+  test("finds a dependency hoisted to the session root when scanning a subdirectory", async () => {
+    setup();
+    try {
+      mkdirSync(join(FIXTURES, "site"), { recursive: true });
+      writeFileSync(
+        join(FIXTURES, "site", "package.json"),
+        JSON.stringify({ dependencies: { "fake-els": "1.0.0" } }),
+      );
+      installFakeEls(FIXTURES);
+
+      const components = await discoverComponents({ dir: "site" });
+      expect(components.map((c: ComponentMeta) => c.tagName)).toContain("fake-alert");
     } finally {
       cleanup();
     }
@@ -835,6 +926,16 @@ describe("fetchPluginSchema", () => {
     }
   });
 
+  test("a class definition with a repeated key answers as a malformed one does", async () => {
+    setup();
+    try {
+      writeFileSync(join(FIXTURES, "Dup.class.json"), '{"title":"A","title":"B"}');
+      expect(await fetchPluginSchema({ src: "./Dup.class.json" })).toBeNull();
+    } finally {
+      cleanup();
+    }
+  });
+
   test("returns null for non-existent file", async () => {
     setup();
     try {
@@ -956,6 +1057,30 @@ describe("fetchPluginSchema", () => {
       expectStudioSchema(schema);
       expect(schema).not.toBeNull();
       expect(schema.properties.interval.default).toBe(1000);
+    } finally {
+      cleanup();
+    }
+  });
+
+  test("fetchPluginSchema surfaces a resolved returnType", async () => {
+    setup();
+    try {
+      writeFileSync(
+        join(FIXTURES, "Rows.class.json"),
+        JSON.stringify({
+          $defs: {
+            methods: {
+              resolve: { returnType: { $ref: "#/$defs/returnTypes/Rows" }, role: "method" },
+            },
+            returnTypes: { Rows: { type: "array" } },
+          },
+          $prototype: "Class",
+          title: "Rows",
+        }),
+      );
+      const schema = await fetchPluginSchema({ prototype: "Rows", src: "./something.ts" });
+      expectStudioSchema(schema);
+      expect(schema.returnType).toEqual({ type: "array" });
     } finally {
       cleanup();
     }

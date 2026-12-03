@@ -57,8 +57,10 @@ Because this is a standard table definition, entries flow through the connector'
 Moderation needs server-side logic, so the class also declares a [server block](/docs/extending/extensions/server):
 
 ```json
-"server": { "basePath": "/_jx/guestbook", "order": 30 }
+"server": { "basePath": "/_jx/guestbook", "order": 30, "module": "@acme/jx-guestbook/worker" }
 ```
+
+`module` is the package export the deployed worker imports `Guestbook` from, so list `./worker` in your `package.json` `exports`, pointing at the same file as the class's `$implementation`. The dev server runs the class through `$implementation`, but `jx dev` builds the site before it serves, and that build stops without `module`, as `jx build` does.
 
 Order 30 places it after auth (10) and the data mount (20), so by the time your `mount(options, ctx)` runs, `ctx.auth` is published and `/_jx/data` is live. The mount returns a fetch-style handler that reads `ctx.auth` for session lookups and proxies moderated writes into `/_jx/data/guestbook`, accepting a public submission, stamping it unapproved when `moderation` is on, and letting the table's own permission rules govern everything else. `Auth.mount` in `extensions/auth/src/worker.ts` is the pattern to copy: per-isolate state in the closure, the handler as the return value, secrets only ever read from `env`.
 

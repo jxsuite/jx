@@ -102,6 +102,12 @@
           "bubbles": true
         }
       ],
+      "emits": [
+        {
+          "name": "jx-ready",
+          "description": "The element has rendered and carries its popover attribute, so a host may show it."
+        }
+      ],
       "description": "Announces that the element has rendered and carries its popover attribute, so a host may show it. A panel is always an auto popover: light dismiss, Escape and focus restoration are the platform's."
     }
   },

@@ -173,6 +173,12 @@
       "$prototype": "Function",
       "$src": "jx-ui:/behaviors/dialog.ts",
       "$export": "onCancelClick",
+      "emits": [
+        {
+          "name": "cancel",
+          "description": "The reader declined: Escape, a dismissal, or the cancel button."
+        }
+      ],
       "description": "The cancel button: dispatches cancel and closes the dialog."
     },
     "onMount": {
@@ -181,6 +187,12 @@
         {
           "dispatchEvent": "jx-ready",
           "bubbles": true
+        }
+      ],
+      "emits": [
+        {
+          "name": "jx-ready",
+          "description": "The element has rendered and carries its native dialog, so a host may open it."
         }
       ],
       "description": "Announces that the element has rendered and carries its native dialog, so a host may open it."
