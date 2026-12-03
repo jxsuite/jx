@@ -19,11 +19,12 @@
  * permits, what a handler holds, which elements of a multi-selection disagree about a key, and what
  * a gesture writes.
  *
- * **This tab does not go through the Inspector's scheduler.** `panels/panel-scheduler.ts` defers a
- * repaint while focus is inside the dock, because a lit re-render would take the node a reader is
- * typing into. A document does not have that problem — one runtime effect per bound property, and
- * an equal write is skipped — so the tab watches the facts it draws and re-projects, and
- * `right-panel.ts` leaves its container alone exactly as it leaves the assistant's.
+ * **This tab never went through the Inspector's scheduler.** The deleted
+ * `panels/panel-scheduler.ts` deferred a repaint while focus was inside the dock, because a lit
+ * re-render would take the node a reader is typing into. A document does not have that problem —
+ * one runtime effect per bound property, and an equal write is skipped — so the tab watches the
+ * facts it draws and re-projects, and `right-panel.ts` leaves its container alone exactly as it
+ * leaves the assistant's.
  *
  * Three things the conversion settled, and each was a defect rather than a translation:
  *
@@ -44,19 +45,27 @@
 
 import { stateRef } from "../ui/state-pointer";
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
-import { renderOnly } from "../store";
+import { cssPartCarriers } from "@jxsuite/schema/cem-manifest";
+import { resolveShadowMode } from "@jxsuite/runtime/css";
+import { projectState, renderOnly } from "../store";
 import { activeTab } from "../workspace/workspace";
 import { primarySelection, unifyValues } from "../tabs/selection";
 import {
   mutateAddDef,
   mutateAddSwitchCase,
+  mutateObserveAttribute,
   mutateRemoveSwitchCase,
+  mutateRepairAttribute,
   mutateRenameSwitchCase,
+  mutateUnobserveAttribute,
   mutateUpdateProperty,
   transactDoc,
 } from "../tabs/transact";
+import { attributeCandidates, observedRows, unlinkedEntries } from "../services/component-contract";
 import { clickAnythingTo, openPageAction, staleSelectionMessage } from "./empty-state";
 import { mountExpressionEditor } from "../ui/expression-editor";
+import { fieldCommits } from "../ui/field-input";
+import { CODE_DEBOUNCE } from "../ui/timing";
 import { mountStatementEditor } from "./statement-editor";
 import { inspectorStatementsRegion } from "../ui/regions";
 import { livePreviewExpression } from "../services/live-preview";
@@ -82,7 +91,7 @@ import {
   mapSignalsFor,
   setInspectorSection,
 } from "./properties-panel";
-import { collectCssParts, isCustomElementDoc } from "./signals-panel";
+import { isCustomElementDoc } from "./signals-panel";
 import { openLogicTarget } from "./formula-workspace";
 import { emptyLogicView, mountLogicSurface } from "../surfaces/logic-panel";
 import {
@@ -91,6 +100,7 @@ import {
   isFunctionDef,
   isJsonObject,
   isRef,
+  isObservedAttributeName,
   isString,
 } from "@jxsuite/schema/guards";
 
@@ -98,12 +108,14 @@ import type {
   LogicBindingView,
   LogicBodyKind,
   LogicFieldView,
+  LogicKvView,
   LogicSurface,
   LogicView,
 } from "../surfaces/logic-panel";
 import type { JsonValue } from "../types";
 import type { EffectScope } from "@vue/reactivity";
 import type { SlotCapsSource, SlotMode } from "../ui/value-source";
+import { pathsEqual } from "../state";
 import type { JxPath } from "../state";
 import type {
   JxDocumentValue,
@@ -377,6 +389,13 @@ export function projectLogicPanel(): LogicView {
   const tab = activeTab.value;
   const selection = primarySelection(tab?.session.selection);
   const doc = tab?.doc.document;
+  if (
+    typedAgainst &&
+    (typedAgainst.tab !== (tab?.id ?? "") || !pathsEqual(typedAgainst.selection, selection))
+  ) {
+    typing.drop();
+    typedAgainst = null;
+  }
   const nothingToWire = (message: string, actions: SurfaceAction[] = []): LogicView => {
     plans = { bindings, cases, fields, functionDefs: [], selection: null, targets: [] };
     view.emptyActions = actions;
@@ -535,52 +554,111 @@ export function projectLogicPanel(): LogicView {
 
   // ── The custom element's outward contract ────────────────────────────────
   if (isCustomElement && isRoot) {
-    // A state entry that declares an `attribute` is an object; a primitive entry declares none.
+    const kv = (row: Partial<LogicKvView> & Pick<LogicKvView, "key" | "name" | "prop">) =>
+      ({
+        detail: "",
+        fixLabel: "",
+        note: "",
+        openTitle: "",
+        removeTitle: "",
+        tags: "",
+        tone: "",
+        value: "",
+        ...row,
+      }) satisfies LogicKvView;
     const observed: LogicView["observed"] = [];
-    for (const [name, def] of Object.entries(defs)) {
-      if (!isJsonObject(def) || !def.attribute) {
-        continue;
-      }
-      observed.push({
-        detail: `→ ${name}`,
-        key: name,
-        name: String(def.attribute),
-        prop: `attribute:${name}`,
-        tags: def.reflects ? "reflects" : "",
-        value: def.type ? String(def.type) : "",
-      });
+    for (const row of observedRows(doc)) {
+      observed.push(
+        kv({
+          detail: `→ ${row.key}`,
+          key: `attribute:${row.name}`,
+          name: row.name,
+          note: observedNote(row.problem, row.key),
+          prop: `attribute:${row.name}`,
+          removeTitle: `Stop observing ${row.name}`,
+          tags: row.reflects ? "reflects" : "",
+          tone: row.problem ? "warning" : "",
+          value: row.coercion ?? "",
+        }),
+      );
+    }
+    for (const entry of unlinkedEntries(doc)) {
+      observed.push(
+        kv({
+          detail: `→ ${entry.key}`,
+          fixLabel: entry.fix === null ? "Clear" : `Observe as ${entry.fix}`,
+          key: `unlinked:${entry.key}`,
+          name: entry.attribute,
+          note: `Declared on ${entry.key}, but not observed, so a page cannot set it`,
+          prop: `unlinked:${entry.key}`,
+          tone: "warning",
+        }),
+      );
     }
     view.hasObserved = true;
     view.observedOpen = isInspectorSectionOpen("__observed", false);
     view.observedEmpty = observed.length === 0;
+    view.observedMenuOpen = observedMenuOpen;
     view.observed = observed;
 
     const cssProps = Object.entries(node.style || {}).filter(([k]) => k.startsWith("--"));
-    view.hasCssProps = cssProps.length > 0;
+    view.hasCssProps = true;
     view.cssPropsOpen = isInspectorSectionOpen("__cssprops", false);
-    view.cssProps = cssProps.map(([name, value]) => ({
-      detail: "",
-      key: name,
-      name,
-      prop: `cssprop:${name}`,
-      tags: "",
-      value: String(value),
-    }));
+    view.cssPropsEmpty = cssProps.length === 0;
+    view.cssProps = cssProps.map(([name, value]) =>
+      kv({
+        key: name,
+        name,
+        openTitle: `Open ${name} in the Style tab`,
+        prop: `cssprop:${name}`,
+        value: String(value),
+      }),
+    );
 
-    const parts = collectCssParts(doc);
-    view.hasCssParts = parts.length > 0;
+    // Parts exist only inside a shadow root: light DOM has no `::part()` (spec.md §16.6).
+    const parts = cssPartCarriers(doc);
+    view.hasCssParts = resolveShadowMode(doc, projectState?.projectConfig?.defaults) !== null;
     view.cssPartsOpen = isInspectorSectionOpen("__cssparts", false);
-    view.cssParts = parts.map((p) => ({
-      detail: `<${p.tag}>`,
-      key: `${p.tag}:${p.name}`,
-      name: p.name,
-      prop: `csspart:${p.name}`,
-      tags: "",
-      value: "",
-    }));
+    view.cssPartsEmpty = parts.length === 0;
+    view.cssParts = parts.map((p) => {
+      const { tagName: tag } = p;
+      const rowKey = `${p.name}@${p.path.join("/")}`;
+      partPaths.set(rowKey, p.path);
+      return kv({
+        detail: `<${tag}>`,
+        key: rowKey,
+        name: p.name,
+        openTitle: `Select the <${tag}> that carries ${p.name}`,
+        prop: `csspart:${p.name}`,
+      });
+    });
   }
 
   return view;
+}
+
+/** Where each CSS Parts row's element is, by row key; rebuilt by every projection. */
+const partPaths = new Map<string, JxPath>();
+
+/** Whether the Add attribute menu is open, for its opener's `aria-expanded`. */
+let observedMenuOpen = false;
+
+/** The sentence a problem with an observed name gets; empty for none. */
+function observedNote(problem: string, key: string): string {
+  switch (problem) {
+    case "not-lowercase": {
+      return "Attribute names are lowercase in HTML, so this never matches";
+    }
+    case "undeclared": {
+      return `Sets ${key}, which this component does not declare`;
+    }
+    case "unsettable": {
+      return `Sets ${key}, which an attribute cannot set`;
+    }
+    default: {
+      return "";
+    }
+  }
 }
 
 /** One `on*` key, and the plan behind it. */
@@ -700,6 +778,20 @@ function bindingView(
 
 // ─── The surface ─────────────────────────────────────────────────────────────
 
+/**
+ * The text fields' keystrokes waiting out their pause (`studio-ui-guidelines.md` §4.4), and the tab
+ * and element they were typed against. The `onChange` closures resolve `activeTab.value` when they
+ * run, so a pending write must not outlive the element it belongs to: the projection drops it when
+ * either differs, and an unbind drops it too.
+ */
+const typing = fieldCommits();
+let typedAgainst: { tab: string; selection: JxPath | null } | null = null;
+
+/** Arm `key` against the tab and element showing now. */
+function typedInto(): void {
+  typedAgainst = { selection: plans.selection, tab: activeTab.value?.id ?? "" };
+}
+
 let surface: LogicSurface | null = null;
 let watcher: EffectScope | null = null;
 /** Every island host the tab has been handed, so a re-projection can repaint it. */
@@ -731,6 +823,8 @@ export function bindLogicPanelHost(el: HTMLElement | null): void {
   watcher = null;
   surface?.dispose();
   surface = null;
+  typing.drop();
+  typedAgainst = null;
   controlHosts.clear();
   expressionHosts.clear();
   statementHosts.clear();
@@ -795,29 +889,38 @@ export function bindLogicPanelHost(el: HTMLElement | null): void {
         }
       },
       setBodyMode: setHandlerBodyMode,
+      editCode: (key, value) => {
+        const { selection } = plans;
+        const plan = plans.bindings.get(key);
+        if (selection && plan?.fn) {
+          typedInto();
+          typing.edit(
+            `code:${key}`,
+            value,
+            (v) => writeCode(selection, plan, key, v),
+            CODE_DEBOUNCE,
+          );
+        }
+      },
+      editField: (key, value) => {
+        const plan = plans.fields.get(key);
+        if (plan) {
+          typedInto();
+          typing.edit(`field:${key}`, value, (v) => writeField(plan, v));
+        }
+      },
       setCode: (key, value) => {
         const { selection } = plans;
         const plan = plans.bindings.get(key);
         if (selection && plan?.fn) {
-          transactDoc(activeTab.value, (t) =>
-            mutateUpdateProperty(t, selection, key, {
-              $prototype: "Function",
-              body: value,
-              parameters: plan.fn?.parameters || [],
-            }),
-          );
+          typing.commit(`code:${key}`, value, (v) => writeCode(selection, plan, key, v));
         }
       },
       setField: (key, value) => {
         const plan = plans.fields.get(key);
-        if (!plan) {
-          return;
+        if (plan) {
+          typing.commit(`field:${key}`, value, (v) => writeField(plan, v));
         }
-        if (plan.mode === "ref") {
-          plan.onChange(value ? { $ref: value } : undefined);
-          return;
-        }
-        plan.onChange(value);
       },
       setHandlerRef: (key, value) => {
         const { selection } = plans;
@@ -827,6 +930,26 @@ export function bindLogicPanelHost(el: HTMLElement | null): void {
         transactDoc(activeTab.value, (t) =>
           mutateUpdateProperty(t, selection, key, value ? { $ref: value } : undefined),
         );
+      },
+      addObserved: openObservedMenu,
+      fixObserved: (key) => {
+        if (key.startsWith("unlinked:")) {
+          transactDoc(activeTab.value, (t) => mutateRepairAttribute(t, key.slice(9)));
+        }
+      },
+      openCssPart: (key) => {
+        const path = partPaths.get(key);
+        if (path && activeTab.value) {
+          activeTab.value.session.selection = [[...path]];
+          showInspectorTab("properties");
+        }
+      },
+      openCssProp: () => openCustomStyle(),
+      openStyle: () => openCustomStyle(),
+      removeObserved: (key) => {
+        if (key.startsWith("attribute:")) {
+          transactDoc(activeTab.value, (t) => mutateUnobserveAttribute(t, key.slice(10)));
+        }
       },
       setSection: (id, open) => {
         const stored = SECTION_KEYS.get(id);
@@ -851,6 +974,26 @@ export function bindLogicPanelHost(el: HTMLElement | null): void {
     },
   );
   watch();
+}
+
+/** Write a handler body into the element's `key` handler. */
+function writeCode(selection: JxPath, plan: BindingPlan, key: string, value: string): void {
+  transactDoc(activeTab.value, (t) =>
+    mutateUpdateProperty(t, selection, key, {
+      $prototype: "Function",
+      body: value,
+      parameters: plan.fn?.parameters || [],
+    }),
+  );
+}
+
+/** Write a text field's value through its plan, as a reference when the field holds one. */
+function writeField(plan: FieldPlan, value: string): void {
+  if (plan.mode === "ref") {
+    plan.onChange(value ? { $ref: value } : undefined);
+    return;
+  }
+  plan.onChange(value);
 }
 
 /** Whether a projection is already queued for the end of this tick. */
@@ -912,8 +1055,8 @@ function repaintIslands(): void {
 /**
  * Re-project on the facts the tab draws.
  *
- * The Inspector's own scheduler is deliberately not in this path: its focus guard exists because a
- * lit repaint takes the node a reader is typing into, and a document's binding skips a write that
+ * The Inspector's old scheduler is deliberately not in this path: its focus guard existed because a
+ * lit repaint took the node a reader was typing into, and a document's binding skips a write that
  * resolved to the value the control already holds.
  */
 function watch(): void {
@@ -950,6 +1093,7 @@ function openSourceMenu(key: string, anchor: HTMLElement): void {
     region: "value-source",
     rows: plan.offered.map((rung) => ({
       checked: rung === plan.mode ? "true" : "false",
+      radio: true,
       destructive: false,
       disabled: false,
       dividerAbove: false,
@@ -1002,6 +1146,7 @@ function openHandlerMenu(key: string, anchor: HTMLElement): void {
     region: "value-source",
     rows: HANDLER_MODES.map((rung) => ({
       checked: rung === plan.mode ? "true" : "false",
+      radio: true,
       destructive: false,
       disabled: false,
       dividerAbove: false,
@@ -1047,6 +1192,7 @@ function openEventNameMenu(key: string, anchor: HTMLElement): void {
     rows: [
       ...suggestions.map((name): MenuRowProjection => ({
         checked: name === key ? "true" : "false",
+        radio: true,
         destructive: false,
         disabled: false,
         dividerAbove: false,
@@ -1077,6 +1223,90 @@ function openEventNameMenu(key: string, anchor: HTMLElement): void {
       },
     ],
     run: (id) => renameEvent(key, id),
+  });
+}
+
+/** Switch the Inspector to a tab, without this module importing the dock. */
+function showInspectorTab(tab: "properties" | "style"): void {
+  void import("./right-panel").then((m) => m.setInspectorTab(tab));
+}
+
+/**
+ * Open the Style tab's Custom section at the root's own coordinate: the nested selector is cleared
+ * and the breakpoint and scheme axes are left alone, since they belong to the pane (§6.2).
+ */
+function openCustomStyle(): void {
+  const tab = activeTab.value;
+  if (!tab) {
+    return;
+  }
+  tab.session.ui.activeSelector = null;
+  tab.session.ui.styleSections = { ...tab.session.ui.styleSections, other: true };
+  showInspectorTab("style");
+}
+
+/** The observe step every pick of the Add attribute menu, and the prompt, ends in. */
+function observeName(name: string): void {
+  transactDoc(activeTab.value, (t) => mutateObserveAttribute(t, name));
+}
+
+/**
+ * The Add attribute menu: each public entry an attribute can set, under the name it answers to, and
+ * Other name… for any lowercase name the prompt accepts.
+ */
+function openObservedMenu(anchor: HTMLElement): void {
+  const doc = activeTab.value?.doc.document;
+  if (!doc) {
+    return;
+  }
+  const listed = new Set(Array.isArray(doc.observedAttributes) ? doc.observedAttributes : []);
+  observedMenuOpen = true;
+  renderLogicPanel();
+  openMenu({
+    label: "Add attribute",
+    onClosed: () => {
+      observedMenuOpen = false;
+      renderLogicPanel();
+    },
+    opener: anchor,
+    region: "observed-attribute",
+    rows: [
+      ...attributeCandidates(doc).map((c): MenuRowProjection => ({
+        checked: "false",
+        destructive: false,
+        disabled: false,
+        dividerAbove: false,
+        id: c.name,
+        title: `${c.name} → ${c.key}`,
+      })),
+      {
+        destructive: false,
+        disabled: false,
+        dividerAbove: true,
+        id: "__custom__",
+        run: () => {
+          void showPromptDialog("Attribute name", {
+            message:
+              "The attribute sets the value its camel-cased name spells: max-items sets maxItems.",
+            placeholder: "max-items",
+            validate: (value) => {
+              const name = value.trim();
+              if (!isObservedAttributeName(name)) {
+                return "An attribute name is lowercase letters and digits in hyphen-separated runs.";
+              }
+              return listed.has(name) ? `${name} is already observed.` : "";
+            },
+            value: "",
+          }).then((name) => {
+            if (name) {
+              observeName(name.trim());
+            }
+          });
+        },
+        title: "Other name…",
+      },
+    ],
+    run: observeName,
   });
 }
 

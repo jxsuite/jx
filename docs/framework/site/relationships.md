@@ -7,6 +7,8 @@ spec:
   - relationships.md#4
 code:
   - extensions/parser/src/content-loader.ts
+  - extensions/connector/src/include.ts
+  - packages/schema/src/reference-view.ts
 ---
 
 # Relationships
@@ -73,7 +75,9 @@ An id that matches no entry in the target type is left untouched, and the raw st
 
 ## Beyond content
 
-The same reference form generalizes: a pointer targets any project section whose extension declares it referenceable, as `#/<sectionKey>/<name>`. File-based content resolves at load time as described above; connection-backed table sections (from the connector extension) store the id in a column and resolve at request time instead. The id is written as a string even for a table that numbers its rows (`"1"`). Between two tables on the same connection that column is a real foreign key, so deleting the referenced row clears the reference in every row that pointed at it. One direction is disallowed outright: a **content** schema cannot reference a **table** section, because content is loaded once at build time while table rows are live, so model that association from the table side.
+The same reference form generalizes: a pointer targets any project section whose extension declares it referenceable, as `#/<sectionKey>/<name>`. A pointer into any other section, or into a section whose extension the project does not enable, fails validation, and `jx validate` and your editor report it. File-based content resolves at load time as described above; connection-backed table sections (from the connector extension) store the id in a column and resolve at request time instead. The id is written as a string even for a table that numbers its rows (`"1"`). Between two tables on the same connection that column is a real foreign key, so deleting the referenced row clears the reference in every row that pointed at it. One direction is disallowed outright: a **content** schema cannot reference a **table** section, because content is loaded once at build time while table rows are live, so model that association from the table side. Loading warns about a content schema field that points at a table (or any other section outside `content`), naming the type and field, and leaves the stored value as it is.
+
+A table field that points at a content type comes back, when a query or entry names it in `include`, as the entry's `id` and `data`: its frontmatter, with the entry's own references left as ids. A baked page and a live fetch return the same object. For a localized collection the default locale's translation is the one returned. `include` hands every frontmatter field of the referenced entry to anyone the table's `read` rule admits, including fields no page renders (an author's `email`, say), so keep private data out of content that tables reference. A to-many content reference stays a list of ids.
 
 ## Related
 

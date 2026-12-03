@@ -3,18 +3,23 @@
  * server and the Cloudflare platform DO. The embedder supplies sockets ({@link RoomSocket}),
  * identity per connection, and source loading; the host owns rooms (one Y.Doc per room key,
  * server-seeded `source` per the schema contract), the y-protocols sync handshake, project-level
- * awareness relay, read-only enforcement, and the docEpoch/doc-reset lifecycle.
+ * awareness relay, read-only enforcement, and the docEpoch/doc-reset lifecycle: a discarded room's
+ * epoch is retired, never reissued while the host runs, and each host instance starts at a random
+ * point (collab.md §3).
  *
  * A room is addressed by path on the wire and keyed by {@link CollabHostOptions.keyOf} here: the
  * path itself by default, or the document an embedder that follows documents across renames names
  * (`project-state.md` §11.3). Each subscriber is answered under the path it opened the room by, so
  * a peer that opened a document before it moved keeps talking to the same room at its old path
  * while a peer opening the new path joins it.
+ *
+ * @docs studio/publish/collaboration
  */
 
 import * as Y from "yjs";
 import * as decoding from "lib0/decoding";
 import * as encoding from "lib0/encoding";
+import { uint32 } from "lib0/random";
 import {
   applyAwarenessUpdate,
   Awareness,
@@ -26,7 +31,7 @@ import { isString } from "@jxsuite/schema/guards";
 import { decodeFrame, encodeFrame } from "./envelope.ts";
 import type { CollabFrame, ControlMessage } from "./envelope.ts";
 import type { CollabConflict, CollabIdentity } from "./provider.ts";
-import { sourceText } from "./schema.ts";
+import { declaredVersion, describeSchemaSkew, sourceText } from "./schema.ts";
 
 export interface RoomSocket {
   send: (data: Uint8Array) => void;
@@ -77,6 +82,10 @@ interface Room {
   baseline: string;
   /** True while the live source differs from `baseline`; mirrored to peers via `doc-dirty`. */
   dirty: boolean;
+  /** The shared-document version of the `open` that created the room (collab.md §5). */
+  schemaVersion: number;
+  /** Opens still awaiting the room's seed: such a room is held, though it has no subscriber yet. */
+  opening: number;
 }
 
 export interface HostConnection {
@@ -99,15 +108,20 @@ interface InternalConnection extends HostConnection {
 export interface CollabHost {
   connect: (socket: RoomSocket, identity: CollabIdentity) => HostConnection;
   /**
-   * Out-of-band content replacement: bump the room's epoch, drop its Y history, and tell every
-   * subscriber to re-open. The invariant "Y history never dies without an epoch bump" lives here.
+   * Out-of-band content replacement: drop the room's Y history, issue the path a new epoch, and
+   * tell every subscriber to re-open at it. The invariant "Y history never dies without an epoch
+   * bump" lives here and in {@link CollabHost.destroyRoomIfEmpty}.
    */
   resetDoc: (key: string) => void;
   /** The room's current source text, or null when no room is live. */
   sourceOf: (key: string) => string | null;
   /** Live subscriber count (0 when the room is absent). */
   subscriberCount: (key: string) => number;
-  /** Destroy an empty room (embedder teardown after its grace period). */
+  /**
+   * Destroy an empty room (embedder teardown after its grace period). Its history is discarded, so
+   * the path's next room opens at a new epoch and a client that was away resets rather than
+   * merges.
+   */
   destroyRoomIfEmpty: (key: string) => void;
   /**
    * The embedder folded the room's source to durable storage. `text` is what it wrote (default: the
@@ -127,8 +141,23 @@ export interface CollabHost {
 export function createCollabHost(options: CollabHostOptions): CollabHost {
   const keyOf = options.keyOf ?? ((path: string) => path);
   const rooms = new Map<string, Room>();
-  /** Epochs survive room teardown so re-opened docs never reuse a dead history's epoch. */
+  /**
+   * The epoch each room key's next (or current) history opens at. A host-wide counter issues them,
+   * starting at a random 32-bit point per instance, so a discarded history's epoch is never
+   * reissued while the host runs and a restarted host reissues one a client still holds only by
+   * chance.
+   */
   const epochs = new Map<string, number>();
+  let nextEpoch = uint32();
+  /** Issue `key`'s next epoch: a number no room of this host has opened at. */
+  const issueEpoch = (key: string): number => {
+    const epoch = nextEpoch;
+    nextEpoch += 1;
+    epochs.set(key, epoch);
+    return epoch;
+  };
+  /** The epoch `key`'s room opens at, issuing one the first time. */
+  const epochOf = (key: string): number => epochs.get(key) ?? issueEpoch(key);
   /**
    * The highest epoch each path has been answered under. A path's room can change key (a document
    * the embedder had not indexed yet, a file replaced by another), and the new room starts at no
@@ -143,7 +172,28 @@ export function createCollabHost(options: CollabHostOptions): CollabHost {
   };
   /** The epoch a path's room key stands at, never below what the path has seen. */
   const epochFor = (key: string, path: string): number =>
-    Math.max(epochs.get(key) ?? 0, pathEpochs.get(path) ?? 0);
+    Math.max(epochOf(key), pathEpochs.get(path) ?? 0);
+  /**
+   * The one way the host drops a room's history: unsubscribe its peers, destroy the doc, delete the
+   * room and issue the path's next epoch, which it returns. `room.subscribers` stays intact for a
+   * caller that still has to tell them.
+   */
+  const discardRoom = (key: string, room: Room): number => {
+    for (const [subscriber, paths] of room.subscribers) {
+      for (const path of paths) {
+        subscriber.subscribed.delete(path);
+      }
+    }
+    room.doc.destroy();
+    rooms.delete(key);
+    const epoch = issueEpoch(key);
+    for (const paths of room.subscribers.values()) {
+      for (const path of paths) {
+        notePathEpoch(path, epoch);
+      }
+    }
+    return epoch;
+  };
   const connections = new Set<InternalConnection>();
   /** The tail of each room's flush chain: a room's flushes run one at a time (collab.md §1.2). */
   const flushQueue = new Map<string, Promise<void>>();
@@ -193,7 +243,7 @@ export function createCollabHost(options: CollabHostOptions): CollabHost {
     }
   };
 
-  const ensureRoom = (key: string, path: string): Room => {
+  const ensureRoom = (key: string, path: string, schemaVersion: number): Room => {
     const existing = rooms.get(key);
     if (existing) {
       return existing;
@@ -206,7 +256,9 @@ export function createCollabHost(options: CollabHostOptions): CollabHost {
       dirty: false,
       doc,
       epoch,
+      opening: 0,
       ready: Promise.resolve(),
+      schemaVersion,
       subscribers: new Map(),
     };
     room.ready = (async () => {
@@ -251,14 +303,34 @@ export function createCollabHost(options: CollabHostOptions): CollabHost {
     return room;
   };
 
-  const handleOpen = async (conn: InternalConnection, path: string) => {
+  const handleOpen = async (
+    conn: InternalConnection,
+    path: string,
+    declared: number | undefined,
+  ) => {
     const rejection = options.rejectPath?.(path) ?? null;
     if (rejection) {
       sendControl(conn, { code: rejection, message: `Refused: ${rejection}`, path, type: "error" });
       return;
     }
     const key = keyOf(path);
-    const room = ensureRoom(key, path);
+    const version = declaredVersion(declared);
+    const live = rooms.get(key);
+    if (live && live.schemaVersion !== version) {
+      if (live.subscribers.size > 0 || live.opening > 0) {
+        sendControl(conn, {
+          code: "schema-version-mismatch",
+          message: describeSchemaSkew(live.schemaVersion, version),
+          path,
+          type: "error",
+        });
+        return;
+      }
+      // Nobody holds the room: it is re-created at the opener's version (collab.md §5).
+      discardRoom(key, live);
+    }
+    const room = ensureRoom(key, path, version);
+    room.opening += 1;
     try {
       await room.ready;
     } catch {
@@ -272,6 +344,8 @@ export function createCollabHost(options: CollabHostOptions): CollabHost {
         type: "error",
       });
       return;
+    } finally {
+      room.opening -= 1;
     }
     if (conn.closed || rooms.get(key) !== room) {
       return;
@@ -477,7 +551,7 @@ export function createCollabHost(options: CollabHostOptions): CollabHost {
             case "control": {
               const { message } = frame;
               if (message.type === "open") {
-                void handleOpen(conn, message.path);
+                void handleOpen(conn, message.path, message.schemaVersion);
               } else if (message.type === "flush") {
                 handleFlush(conn, message.path, message.baseHash);
               } else if (message.type === "revert") {
@@ -563,9 +637,8 @@ export function createCollabHost(options: CollabHostOptions): CollabHost {
 
     destroyRoomIfEmpty(key) {
       const room = rooms.get(key);
-      if (room && room.subscribers.size === 0) {
-        room.doc.destroy();
-        rooms.delete(key);
+      if (room && room.subscribers.size === 0 && room.opening === 0) {
+        discardRoom(key, room);
       }
     },
 
@@ -586,24 +659,16 @@ export function createCollabHost(options: CollabHostOptions): CollabHost {
     },
 
     resetDoc(key) {
-      const nextEpoch = (epochs.get(key) ?? 0) + 1;
-      epochs.set(key, nextEpoch);
       const room = rooms.get(key);
       if (!room) {
+        issueEpoch(key);
         return;
       }
+      const epoch = discardRoom(key, room);
       broadcastToRoom(room, (at) => ({
-        message: { epoch: nextEpoch, path: at, type: "doc-reset" },
+        message: { epoch, path: at, type: "doc-reset" },
         type: "control",
       }));
-      for (const [subscriber, paths] of room.subscribers) {
-        for (const path of paths) {
-          subscriber.subscribed.delete(path);
-          notePathEpoch(path, nextEpoch);
-        }
-      }
-      room.doc.destroy();
-      rooms.delete(key);
     },
 
     sourceOf(key) {

@@ -31,8 +31,8 @@ const REGISTRY: ComponentEntry[] = [
   { modulePath: "thing.js", package: "legacy-pkg", source: "npm", tagName: "y-thing" },
   // Missing modulePath — skipped by groupByPackage
   { package: "badpkg", source: "npm", tagName: "z-bad" },
-  { path: "components/card.json", source: "project", tagName: "my-card" },
-  { path: "components/hero.json", source: "project", tagName: "my-hero" },
+  { path: "components/card.json", source: "jx", tagName: "my-card" },
+  { path: "components/hero.json", source: "jx", tagName: "my-hero" },
 ];
 
 let platform: StudioPlatform;
@@ -384,18 +384,33 @@ describe("document-level imports", () => {
 
   beforeEach(() => {
     doc = {
-      $elements: [{ $ref: "./components/hero.json" }, "@acme/kit/button.js", "legacy-pkg"],
+      $elements: [{ $ref: "../components/hero.json" }, "@acme/kit/button.js", "legacy-pkg"],
       tagName: "div",
     };
+  });
+
+  test("the × removes every spelling of the file it names", async () => {
+    doc.$elements = [
+      { $ref: "../components/hero.json" },
+      { $ref: "../pages/../components/hero.json" },
+      "@acme/kit/button.js",
+    ];
+    const host = await draw(docCtx());
+    pointer(
+      host.querySelector('[part="row"][data-ref="../components/hero.json"] [part="remove"]')!,
+      "click",
+    );
+    await flush(2);
+    expect(doc.$elements).toEqual(["@acme/kit/button.js"]);
   });
 
   test("lists $ref imports and offers only un-imported project components", async () => {
     const host = await draw(docCtx());
     expect(host.querySelector('[part="count"]')?.textContent).toBe("1");
     expect(
-      host.querySelector('[part="row"][data-ref="./components/hero.json"] [part="path"]')
+      host.querySelector('[part="row"][data-ref="../components/hero.json"] [part="path"]')
         ?.textContent,
-    ).toBe("./components/hero.json");
+    ).toBe("../components/hero.json");
     const options = [...picker(host)!.querySelectorAll("option")].map((o) => o.textContent.trim());
     // The picker's own empty row is a row: a select always holds one of its options.
     expect(options).toEqual(["Add component…", "<my-card>"]);
@@ -421,7 +436,7 @@ describe("document-level imports", () => {
   test("removing a $ref import filters it out of $elements", async () => {
     const host = await draw(docCtx());
     pointer(
-      host.querySelector('[part="row"][data-ref="./components/hero.json"] [part="remove"]')!,
+      host.querySelector('[part="row"][data-ref="../components/hero.json"] [part="remove"]')!,
       "click",
     );
     await flush(2);
@@ -459,7 +474,7 @@ describe("document-level imports", () => {
     control.dispatchEvent(new Event("change", { bubbles: true }));
     await flush(2);
     expect(doc.$elements).toEqual([
-      { $ref: "./components/hero.json" },
+      { $ref: "../components/hero.json" },
       "@acme/kit/button.js",
       "legacy-pkg",
     ]);
@@ -472,6 +487,20 @@ describe("document-level imports", () => {
     choose(host, "my-card");
     await flush(2);
     expect(doc.$elements).toEqual([{ $ref: "./components/card.json" }]);
+  });
+
+  test("a page in a subdirectory is not offered a component it already imports", async () => {
+    doc.$elements = [{ $ref: "../components/card.json" }];
+    const host = await draw(docCtx());
+    const options = [...picker(host)!.querySelectorAll("option")].map((o) => o.textContent.trim());
+    expect(options).toEqual(["Add component…", "<my-hero>"]);
+  });
+
+  test("a same-named ref that resolves elsewhere does not hide the component", async () => {
+    doc.$elements = [{ $ref: "./components/card.json" }];
+    const host = await draw(docCtx());
+    const options = [...picker(host)!.querySelectorAll("option")].map((o) => o.textContent.trim());
+    expect(options).toContain("<my-card>");
   });
 
   test("npm checkboxes mirror enabled state from string entries", async () => {
@@ -492,7 +521,7 @@ describe("document-level imports", () => {
     toggle(boxes(host).get("<y-thing>")!, true);
     await flush(2);
     expect(doc.$elements).toEqual([
-      { $ref: "./components/hero.json" },
+      { $ref: "../components/hero.json" },
       "@acme/kit/button.js",
       "legacy-pkg/thing.js",
     ]);
@@ -503,7 +532,7 @@ describe("document-level imports", () => {
     const host = await draw(docCtx());
     toggle(boxes(host).get("<x-button>")!, false);
     await flush(2);
-    expect(doc.$elements).toEqual([{ $ref: "./components/hero.json" }, "legacy-pkg"]);
+    expect(doc.$elements).toEqual([{ $ref: "../components/hero.json" }, "legacy-pkg"]);
   });
 
   test("ticking a component initializes $elements when missing", async () => {
@@ -523,7 +552,7 @@ describe("document-level imports", () => {
 
   test("no $ref imports and no available components renders neither list nor picker", async () => {
     doc = {
-      $elements: [{ $ref: "./components/hero.json" }, { $ref: "./components/card.json" }],
+      $elements: [{ $ref: "../components/hero.json" }, { $ref: "../components/card.json" }],
       tagName: "div",
     };
     const host = await draw(docCtx());

@@ -107,7 +107,7 @@
         "scope": "instance",
         "identifier": "resolve",
         "parameters": [],
-        "returns": { "type": "array" },
+        "returnType": { "type": "array" },
         "description": "Query the content type entries with filter, sort, and limit"
       }
     }

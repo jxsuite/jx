@@ -1109,7 +1109,7 @@
                                       "$ref": "#/state/detail/overrides"
                                     },
                                     "key": {
-                                      "$ref": "#/state/detail/id"
+                                      "$ref": "$map/item/id"
                                     },
                                     "map": {
                                       "tagName": "div",

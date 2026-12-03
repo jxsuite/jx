@@ -17,7 +17,7 @@
 import { isFunction } from "@jxsuite/schema/guards";
 import { buildDataUrl, resolveIdValue } from "./table-shared.ts";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
-import type { DynamicRow } from "./query.ts";
+import type { PayloadRow } from "./include.ts";
 import type { TableQueryDef } from "./table-shared.ts";
 import type { TableNodeConfig, getEntry, queryTable } from "./table-node.ts";
 
@@ -74,12 +74,12 @@ export class TableQuery {
   }
 
   /** Rows matching the def's filter/sort/limit — over HTTP in browsers, directly under node. */
-  async resolve(): Promise<DynamicRow[]> {
+  async resolve(): Promise<PayloadRow[]> {
     if (inBrowser()) {
       const response = await fetch(buildDataUrl(this.config));
       /* SAFETY: a 2xx from GET /_jx/data/:table is the data mount's list answer, Response.json()
          of the row array (worker.ts listRows), so the parsed body is an array of row objects. */
-      return response.ok ? ((await response.json()) as DynamicRow[]) : [];
+      return response.ok ? ((await response.json()) as PayloadRow[]) : [];
     }
     try {
       const { queryTable } = await nodeModule();
@@ -110,7 +110,7 @@ export class TableEntry {
   }
 
   /** One row by id (`#/$params/` refs resolve against the route), or null. */
-  async resolve(): Promise<DynamicRow | null> {
+  async resolve(): Promise<PayloadRow | null> {
     const { _document } = this.config;
     const id = resolveIdValue(this.config.id, _document?.route?._pathParams);
     if (id === undefined || id === "") {
@@ -120,7 +120,7 @@ export class TableEntry {
       const response = await fetch(buildDataUrl(this.config, { id }));
       /* SAFETY: a 2xx from GET /_jx/data/:table/:id is the data mount's single-row answer,
          Response.json() of one row object (worker.ts getRow). */
-      return response.ok ? ((await response.json()) as DynamicRow) : null;
+      return response.ok ? ((await response.json()) as PayloadRow) : null;
     }
     try {
       const { getEntry } = await nodeModule();

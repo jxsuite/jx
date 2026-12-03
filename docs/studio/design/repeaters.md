@@ -34,7 +34,7 @@ The items source is what makes a repeater useful. It can be:
 
 - **A plain list in state**: start with `Create new…` and fill in items later in the **Data** panel.
 - **A content collection**: every blog post, product, or team member in your project's content. See **[Content types](/docs/studio/projects/content-types)**.
-- **A data source**: anything that produces a list, like a `Request` fetching from an API.
+- **A data source**: anything that produces a list. The dialog offers a source class whose descriptor says it returns a list, such as a content collection or a table query from an extension, without you declaring a type.
 
 Declaring and feeding these lives in **[Logic](/docs/studio/logic)**. With the repeater selected, the Inspector's **[Logic tab](/docs/studio/logic/events)** (:kbd[⌘⇧4]) shows a **Repeating list** section where you can rebind **Items** and add or change **Filter** and **Sort** after the fact. Binding a list and binding a click handler are the same job, so they share a tab.
 
