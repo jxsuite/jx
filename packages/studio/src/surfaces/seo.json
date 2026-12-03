@@ -1,7 +1,7 @@
 {
   "$schema": "https://jxsuite.com/schema/v1",
   "$id": "StudioSeo",
-  "$description": "Search appearance: two rendered previews of the merged site → layout → page `$head`, the resolved fields with their counters and provenance chips, the named warnings, and the page and Open Graph meta rows that change them. A `jx-dialog`, so the platform owns modality, Escape, focus restoration and the backdrop — which is what retired the fixed card, its `z-index: 1000` and the hand-drawn close button the old `.seo-modal` needed to be a modal at all. There is deliberately no score anywhere in this document: a number out of a hundred aggregates unrelated facts into a verdict, and a verdict is what gets optimised (studio-ui-guidelines.md §9.2, §14). Nothing here knows what a donor is, which head layer supplied a value or when a field is over budget — `panels/seo-modal.ts` resolves all of that and hands over strings, flags and one discriminant per branch.",
+  "$description": "Search appearance: two rendered previews of the merged site → layout → page `$head`, the resolved fields with their counters and provenance chips, the named warnings, and the page and Open Graph meta rows that change them. A `jx-dialog`, so the platform owns modality, Escape, focus restoration and the backdrop — which is what retired the fixed card, its `z-index: 1000` and the hand-drawn close button the old `.seo-modal` needed to be a modal at all. There is deliberately no score anywhere in this document: a number out of a hundred aggregates unrelated facts into a verdict, and a verdict is what gets optimised (studio-ui-guidelines.md §9.2, §14). Nothing here knows what a donor is, which head layer supplied a value or when a field is over budget — `panels/seo-modal.ts` resolves all of that and hands over strings, flags and one discriminant per branch. The form is three groups; the third, Structured data, edits one Schema.org JSON-LD block of the page's `$head` and lists what it keeps and what is inherited.",
   "tagName": "jx-dialog",
   "$props": {
     "headline": "Search appearance",
@@ -282,6 +282,20 @@
     "& [part=\"entry\"]": {
       "flex": "1",
       "minWidth": "0"
+    },
+    "& [part=\"choice\"]": {
+      "flex": "1",
+      "minWidth": "0"
+    },
+    "& [part=\"ld-type\"]": {
+      "display": "block",
+      "marginBottom": "var(--jx-space-2)"
+    },
+    "& [part=\"aside\"]": {
+      "margin": "var(--jx-space-2) 0 0",
+      "paddingLeft": "var(--jx-space-4)",
+      "fontSize": "var(--jx-text-sm)",
+      "color": "var(--fg-dim)"
     },
     "& [part=\"thumb\"]": {
       "flex": "none",
@@ -724,6 +738,54 @@
             }
           },
           {
+            "tagName": "div",
+            "attributes": {
+              "part": "type-slot",
+              "role": "none"
+            },
+            "style": {
+              "display": "contents"
+            },
+            "$description": "The type picker of the Structured data group: a `jx-select` inside the surface document, which is a native `<select>` underneath, so the platform draws its picker above this modal and nothing new mounts into a layer. Only a group that has a type choice draws it.",
+            "$switch": {
+              "$ref": "$map/item/hasTypeChoice"
+            },
+            "cases": {
+              "true": {
+                "tagName": "jx-select",
+                "attributes": {
+                  "part": "ld-type"
+                },
+                "$props": {
+                  "label": "Type",
+                  "size": "sm",
+                  "options": {
+                    "$ref": "$map/item/typeOptions"
+                  },
+                  "value": {
+                    "$ref": "$map/item/typeValue"
+                  }
+                },
+                "onchange": {
+                  "$prototype": "Function",
+                  "body": [
+                    {
+                      "operator": "call",
+                      "target": {
+                        "$ref": "#/state/setType"
+                      },
+                      "value": [
+                        {
+                          "$ref": "event#/target/value"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
             "$prototype": "Array",
             "items": {
               "$ref": "$map/item/rows"
@@ -775,63 +837,116 @@
                       }
                     },
                     {
-                      "tagName": "jx-textfield",
+                      "tagName": "span",
                       "attributes": {
-                        "part": "entry"
+                        "part": "control-slot",
+                        "role": "none"
                       },
-                      "$props": {
-                        "label": {
-                          "$ref": "$map/item/label"
-                        },
-                        "value": {
-                          "$ref": "$map/item/value"
-                        },
-                        "placeholder": {
-                          "$ref": "$map/item/placeholder"
-                        },
-                        "multiline": {
-                          "$ref": "$map/item/multiline"
-                        },
-                        "clearable": true,
-                        "size": "sm"
+                      "style": {
+                        "display": "contents"
                       },
-                      "oninput": {
-                        "$prototype": "Function",
-                        "body": [
-                          {
-                            "operator": "call",
-                            "target": {
-                              "$ref": "#/state/edit"
+                      "$description": "A row is a text field unless the flow says it is a choice: the one row template serves every group, and an enumerated Schema.org property (an event's status, a product's availability) draws a select whose value is the full Schema.org URL.",
+                      "$switch": {
+                        "$ref": "$map/item/control"
+                      },
+                      "cases": {
+                        "text": {
+                          "tagName": "jx-textfield",
+                          "attributes": {
+                            "part": "entry"
+                          },
+                          "$props": {
+                            "label": {
+                              "$ref": "$map/item/label"
                             },
-                            "value": [
+                            "value": {
+                              "$ref": "$map/item/value"
+                            },
+                            "placeholder": {
+                              "$ref": "$map/item/placeholder"
+                            },
+                            "multiline": {
+                              "$ref": "$map/item/multiline"
+                            },
+                            "clearable": true,
+                            "size": "sm"
+                          },
+                          "oninput": {
+                            "$prototype": "Function",
+                            "body": [
                               {
-                                "$ref": "$map/item/key"
-                              },
+                                "operator": "call",
+                                "target": {
+                                  "$ref": "#/state/edit"
+                                },
+                                "value": [
+                                  {
+                                    "$ref": "$map/item/key"
+                                  },
+                                  {
+                                    "$ref": "event#/target/value"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "onchange": {
+                            "$prototype": "Function",
+                            "body": [
                               {
-                                "$ref": "event#/target/value"
+                                "operator": "call",
+                                "target": {
+                                  "$ref": "#/state/commit"
+                                },
+                                "value": [
+                                  {
+                                    "$ref": "$map/item/key"
+                                  },
+                                  {
+                                    "$ref": "event#/target/value"
+                                  }
+                                ]
                               }
                             ]
                           }
-                        ]
-                      },
-                      "onchange": {
-                        "$prototype": "Function",
-                        "body": [
-                          {
-                            "operator": "call",
-                            "target": {
-                              "$ref": "#/state/commit"
+                        },
+                        "choice": {
+                          "tagName": "jx-select",
+                          "attributes": {
+                            "part": "choice"
+                          },
+                          "$props": {
+                            "label": {
+                              "$ref": "$map/item/label"
                             },
-                            "value": [
+                            "value": {
+                              "$ref": "$map/item/value"
+                            },
+                            "options": {
+                              "$ref": "$map/item/options"
+                            },
+                            "size": "sm"
+                          },
+                          "onchange": {
+                            "$prototype": "Function",
+                            "body": [
                               {
-                                "$ref": "$map/item/key"
-                              },
-                              {
-                                "$ref": "event#/target/value"
+                                "operator": "call",
+                                "target": {
+                                  "$ref": "#/state/commit"
+                                },
+                                "value": [
+                                  {
+                                    "$ref": "$map/item/key"
+                                  },
+                                  {
+                                    "$ref": "event#/target/value"
+                                  }
+                                ]
                               }
                             ]
                           }
-                        ]
+                        }
                       }
                     },
                     {
@@ -923,6 +1038,47 @@
                   ]
                 }
               ]
+            }
+          },
+          {
+            "tagName": "div",
+            "attributes": {
+              "part": "aside-slot",
+              "role": "none"
+            },
+            "style": {
+              "display": "contents"
+            },
+            "$description": "What the form cannot edit, named: properties it keeps as written, other JSON-LD blocks on the page, and blocks inherited from the site or a layout with their donor. Only a group with such lines draws the list.",
+            "$switch": {
+              "$ref": "$map/item/hasAside"
+            },
+            "cases": {
+              "true": {
+                "tagName": "ul",
+                "attributes": {
+                  "part": "aside",
+                  "aria-label": "Structured data not edited here"
+                },
+                "children": [
+                  {
+                    "$prototype": "Array",
+                    "items": {
+                      "$ref": "$map/item/aside"
+                    },
+                    "key": {
+                      "$ref": "$map/item/key"
+                    },
+                    "map": {
+                      "tagName": "li",
+                      "attributes": {
+                        "part": "aside-item"
+                      },
+                      "textContent": "${$map.item.text}"
+                    }
+                  }
+                ]
+              }
             }
           }
         ]

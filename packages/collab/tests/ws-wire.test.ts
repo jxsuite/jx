@@ -107,9 +107,18 @@ function socketImplFor(
   identity: CollabIdentity,
   sockets: LoopbackSocket[],
 ): new (url: string) => WsLike {
+  return socketImplVia(() => host, identity, sockets);
+}
+
+/** The same, reading the host at each connection so a restart can swap it. */
+function socketImplVia(
+  host: () => CollabHost,
+  identity: CollabIdentity,
+  sockets: LoopbackSocket[],
+): new (url: string) => WsLike {
   return class extends LoopbackSocket {
     constructor() {
-      super(host, identity, sockets);
+      super(host(), identity, sockets);
     }
   };
 }
@@ -121,7 +130,9 @@ interface Fixture {
   /** What each flush named besides its path, `undefined` for a plain one. */
   flushOptions: ({ baseHash?: string | null } | undefined)[];
   emptied: string[];
-  connect: (identity?: Partial<CollabIdentity>) => WsCollabConnection;
+  connect: (identity?: Partial<CollabIdentity>, reconnectDelayMs?: number) => WsCollabConnection;
+  /** Destroy the host and build another over the same files, as a server restart does. */
+  restart: () => void;
   sockets: LoopbackSocket[];
 }
 
@@ -140,33 +151,54 @@ function fixtureWith(
   const flushOptions: Fixture["flushOptions"] = [];
   const emptied: string[] = [];
   const sockets: LoopbackSocket[] = [];
-  const host = createCollabHost({
-    loadSource: (path) => Promise.resolve(files.get(path) ?? null),
-    onEmpty: (path) => {
+  const hostOptions = {
+    loadSource: (path: string) => Promise.resolve(files.get(path) ?? null),
+    onEmpty: (path: string) => {
       emptied.push(path);
     },
-    onFlush: (path, options) => {
+    onFlush: (path: string, options?: { baseHash?: string | null }) => {
       flushes.push(path);
       flushOptions.push(options);
       return onFlush?.(path);
     },
-    rejectPath: (path) => refusals[path] ?? (path.endsWith(".png") ? "binary-file" : null),
-  });
-  const connect = (identity: Partial<CollabIdentity> = {}) => {
-    const connection = createWsCollabConnection({
+    rejectPath: (path: string) => refusals[path] ?? (path.endsWith(".png") ? "binary-file" : null),
+  };
+  const current = { host: createCollabHost(hostOptions) };
+  const connect = (identity: Partial<CollabIdentity> = {}, reconnectDelayMs?: number) => {
+    const options: Parameters<typeof createWsCollabConnection>[0] = {
       openTimeoutMs: 1000,
       url: "ws://loopback",
-      webSocketImpl: socketImplFor(
-        host,
+      webSocketImpl: socketImplVia(
+        () => current.host,
         { color: "#4f9cf9", login: "octocat", permission: "write", ...identity },
         sockets,
       ),
-    });
+    };
+    if (reconnectDelayMs !== undefined) {
+      options.reconnectDelayMs = reconnectDelayMs;
+      options.reconnectRandom = () => 1;
+    }
+    const connection = createWsCollabConnection(options);
     cleanups.push(() => connection.destroy());
     return connection;
   };
-  cleanups.push(() => host.destroy());
-  return { connect, emptied, files, flushOptions, flushes, host, sockets };
+  cleanups.push(() => current.host.destroy());
+  const fx: Fixture = {
+    connect,
+    emptied,
+    files,
+    flushOptions,
+    flushes,
+    get host() {
+      return current.host;
+    },
+    restart: () => {
+      current.host.destroy();
+      current.host = createCollabHost(hostOptions);
+    },
+    sockets,
+  };
+  return fx;
 }
 
 afterEach(() => {
@@ -607,7 +639,9 @@ describe("lifecycle", () => {
         type: "control",
       }).buffer,
     });
+    await settle();
     expect(resets).toBe(1);
+    expect(fx.host.subscriberCount("pages/index.json")).toBe(0);
   });
 
   test("junk, unknown-path, and unhandled frames from the server are ignored", async () => {
@@ -865,5 +899,127 @@ describe("lifecycle", () => {
     // An orphaned first timer would have fired connect() again, minting a new socket: the
     // Scheduler arms one retry at a time, and destroy() disposes it.
     expect(fx.sockets.length).toBe(socketCount);
+  });
+});
+
+describe("epoch continuity", () => {
+  /** A client that has synced `pages/index.json` and counts its resets, reconnecting after 1 ms. */
+  async function joined(fx: Fixture) {
+    const connection = fx.connect({}, 1);
+    const handle = await connection.openDoc("pages/index.json");
+    await handle!.whenSynced;
+    const seen = { resets: 0 };
+    handle!.onReset(() => {
+      seen.resets += 1;
+    });
+    return { connection, handle: handle!, seen };
+  }
+
+  test("a client away across a resetDoc resets once and never merges its old history", async () => {
+    const fx = fixture();
+    const { connection, seen } = await joined(fx);
+    // Both ends close; every event below lands before the 1 ms rejoin.
+    fx.sockets[0]!.close();
+    fx.files.set("pages/index.json", `{"tagName":"changed"}`);
+    fx.host.resetDoc("pages/index.json");
+    await settle(30);
+    expect(seen.resets).toBe(1);
+    expect(fx.host.sourceOf("pages/index.json")).toBe(`{"tagName":"changed"}`);
+    expect(fx.host.subscriberCount("pages/index.json")).toBe(0);
+    const fresh = await connection.openDoc("pages/index.json");
+    await fresh!.whenSynced;
+    expect(sourceText(fresh!.doc).toString()).toBe(`{"tagName":"changed"}`);
+  });
+
+  test("a client away across a teardown resets once, and the room holds the file once", async () => {
+    const fx = fixture();
+    const { seen } = await joined(fx);
+    fx.sockets[0]!.close();
+    fx.host.destroyRoomIfEmpty("pages/index.json");
+    await settle(30);
+    expect(seen.resets).toBe(1);
+    expect(fx.host.sourceOf("pages/index.json")).toBe(`{"tagName":"div"}`);
+  });
+
+  test("a client away across a host restart resets once", async () => {
+    // Two random epoch starts collide with probability about 2^-32: a false failure that rare is
+    // Accepted rather than stubbing the seed (collab.md §3).
+    const fx = fixture();
+    const { seen } = await joined(fx);
+    fx.sockets[0]!.close();
+    fx.restart();
+    await settle(30);
+    expect(seen.resets).toBe(1);
+    expect(fx.host.sourceOf("pages/index.json")).toBe(`{"tagName":"div"}`);
+  });
+
+  test("a client back in the room it left keeps its offline edits and does not reset", async () => {
+    const fx = fixture();
+    const { handle, seen } = await joined(fx);
+    fx.sockets[0]!.close();
+    handle.doc.transact(() => {
+      structureMap(handle.doc).set("tagName", "edited-offline");
+    }, LOCAL_ORIGIN);
+    await settle(30);
+    expect(seen.resets).toBe(0);
+    const peer = await fx.connect().openDoc("pages/index.json");
+    await peer!.whenSynced;
+    await settle();
+    expect(yDocToJson(peer!.doc).tagName).toBe("edited-offline");
+  });
+});
+
+describe("shared-document version (collab.md §5)", () => {
+  /** A raw host connection that opens `path` declaring `schemaVersion`, and what it was sent. */
+  async function rawOpen(fx: Fixture, schemaVersion: number, path = "pages/index.json") {
+    const received: unknown[] = [];
+    const conn = fx.host.connect(
+      { close: () => {}, send: (data) => received.push(data) },
+      { color: "#fff", login: "raw", permission: "write" },
+    );
+    conn.handleMessage(
+      encodeFrame({ message: { path, schemaVersion, type: "open" }, type: "control" }),
+    );
+    await settle();
+    return conn;
+  }
+
+  test("a client is refused from a room another version created", async () => {
+    const fx = fixture();
+    await rawOpen(fx, 3);
+    const error = await openError(fx.connect(), "pages/index.json");
+    expect(error?.code).toBe("schema-version-mismatch");
+    expect(error?.message).toContain("newer version of Studio");
+    expect(error?.message).toContain("version 3, this editor 2");
+  });
+
+  test("a refusal answering a re-open resets the live handle", async () => {
+    const fx = fixture();
+    const connection = createWsCollabConnection({
+      openTimeoutMs: 1000,
+      reconnectDelayMs: 1,
+      reconnectRandom: () => 1,
+      url: "ws://loopback",
+      webSocketImpl: socketImplFor(
+        fx.host,
+        { color: "#fff", login: "octocat", permission: "write" },
+        fx.sockets,
+      ),
+    });
+    cleanups.push(() => connection.destroy());
+    const handle = await connection.openDoc("pages/index.json");
+    await handle!.whenSynced;
+    let resets = 0;
+    handle!.onReset(() => {
+      resets += 1;
+    });
+    fx.sockets[0]!.dropFromServer();
+    // While the client is away its room is replaced by one a newer editor created.
+    fx.host.resetDoc("pages/index.json");
+    await rawOpen(fx, 3);
+    await settle(30);
+    expect(resets).toBe(1);
+    const error = await openError(connection, "pages/index.json");
+    expect(error?.code).toBe("schema-version-mismatch");
   });
 });

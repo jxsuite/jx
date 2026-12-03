@@ -15,7 +15,7 @@
  * addressed at (`data-stmt-lane`) is what still says where it belongs, and that is exactly what the
  * drag adapter reads.
  */
-import { flush, pointer, stubRect } from "./harness";
+import { flush, pause, pointer, stubRect } from "./harness";
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { extractInstruction } from "@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item";
 import {
@@ -577,7 +577,7 @@ describe("statement editing", () => {
 
   test("editing a nested statement inside a Then lane writes through", async () => {
     const m = await mount([{ if: { $ref: "#/state/count" }, then: [{ dispatchEvent: "old" }] }]);
-    type(cards(m.host)[1]!.querySelector('[part="text"]'), "new");
+    commit(cards(m.host)[1]!.querySelector('[part="text"]'), "new");
     expect(m.changes[0]).toEqual([
       { if: { $ref: "#/state/count" }, then: [{ dispatchEvent: "new" }] },
     ]);
@@ -663,8 +663,15 @@ describe("dispatch statement", () => {
 
   test("the plain field commits typed names when no emits are declared", async () => {
     const m = await mount([{ dispatchEvent: "" }]);
-    type(m.host.querySelector('[data-prop="dispatchEvent"] [part="text"]'), "custom-event");
+    commit(m.host.querySelector('[data-prop="dispatchEvent"] [part="text"]'), "custom-event");
     expect(m.changes[0]).toEqual([{ dispatchEvent: "custom-event" }]);
+  });
+
+  test("the event name writes on change only", async () => {
+    const m = await mount([{ dispatchEvent: "" }]);
+    type(m.host.querySelector('[data-prop="dispatchEvent"] [part="text"]'), "custom-event");
+    await pause(600);
+    expect(m.changes).toEqual([]);
   });
 
   test("bubbles/composed check on sets true; uncheck removes the key (WHATWG defaults)", async () => {

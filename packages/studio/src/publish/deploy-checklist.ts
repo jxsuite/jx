@@ -36,6 +36,7 @@
  */
 
 import { activeRegistry } from "../commands/active-registry";
+import { runActiveReported } from "../commands/run-reported";
 import { platformSupportsPublish } from "./pages-service";
 import { projectState } from "../store";
 import { shallowReactive } from "../reactivity";
@@ -410,7 +411,7 @@ function runNextStep(): void {
   if (!next) {
     return;
   }
-  void activeRegistry()?.run(next.command);
+  void runActiveReported(next.command, undefined, "Publish");
 }
 
 /** What the surface asks this module for: the projection, and the one decision a click makes. */

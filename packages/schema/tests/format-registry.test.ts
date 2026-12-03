@@ -81,7 +81,7 @@ function makeIO(
 }
 
 describe("buildFormatRegistry", () => {
-  test("discovers format classes from imports map", async () => {
+  test("builds a registry from an explicit name-to-class map", async () => {
     const io = makeIO({ "/proj/Markdown.class.json": MARKDOWN_CLASS });
     const registry = await buildFormatRegistry(
       { Layout: "./layouts/main.json", Markdown: "./Markdown.class.json" },
@@ -347,5 +347,102 @@ describe("FormatEntry.parseDocument", () => {
     const doc = await reg.byName("Markdown")!.parseDocument("# hi", { path: "pages/index.md" });
     expect(doc).toEqual({ tagName: "my-page" });
     expect(calls).toEqual([["# hi", { path: "pages/index.md" }]]);
+  });
+});
+
+describe("FormatRegistry.mediaTypeFor", () => {
+  const noteClass = (name: string, extensions: string[], mediaType?: string, role = "load") => ({
+    $defs: { methods: { [role]: { identifier: role, role, scope: "static" } } },
+    $implementation: "./x.js",
+    $prototype: "Class",
+    format: mediaType === undefined ? { extensions } : { extensions, mediaType },
+    title: name,
+  });
+
+  async function build(classes: Record<string, JsonObject>) {
+    const files: Record<string, JsonObject> = {};
+    const imports: Record<string, string> = {};
+    for (const [name, def] of Object.entries(classes)) {
+      files[`/p/${name}.class.json`] = def;
+      imports[name] = `./${name}.class.json`;
+    }
+    return buildFormatRegistry(imports, makeIO(files), "/p/project.json");
+  }
+
+  test("answers a claimed extension with the served form of its declared type", async () => {
+    const reg = await build({ Markdown: MARKDOWN_CLASS });
+    expect(reg.mediaTypeFor(".md")).toBe("text/markdown; charset=utf-8");
+  });
+
+  test("normalises the extension", async () => {
+    const reg = await build({ Markdown: MARKDOWN_CLASS });
+    expect(reg.mediaTypeFor("MD")).toBe("text/markdown; charset=utf-8");
+    expect(reg.mediaTypeFor("md")).toBe("text/markdown; charset=utf-8");
+  });
+
+  test("null for an extension no class declares a type for", async () => {
+    const reg = await build({ Csv: CSV_CLASS, Markdown: MARKDOWN_CLASS });
+    expect(reg.mediaTypeFor(".csv")).toBeNull();
+    expect(reg.mediaTypeFor(".zzz")).toBeNull();
+  });
+
+  test("a class that declares no type defers to one that does", async () => {
+    const reg = await build({
+      A: noteClass("A", [".md"], undefined, "load"),
+      B: noteClass("B", [".md"], "text/markdown", "parse"),
+    });
+    expect(reg.mediaTypeFor(".md")).toBe("text/markdown; charset=utf-8");
+  });
+
+  test("never answers .json", async () => {
+    const reg = await build({ J: noteClass("J", [".json"], "application/json") });
+    expect(reg.mediaTypeFor(".json")).toBeNull();
+  });
+
+  test("throws when two classes on one extension declare different media types", async () => {
+    // oxlint-disable-next-line typescript/await-thenable -- Bun types `.rejects.toThrow` as void, but it resolves a Promise at runtime; the await is required.
+    await expect(
+      build({
+        A: noteClass("A", [".md"], "text/markdown", "load"),
+        B: noteClass("B", [".md"], "text/x-other", "parse"),
+      }),
+    ).rejects.toThrow(
+      'Format conflict: "A" and "B" both claim ".md" with different media types ("text/markdown; charset=utf-8" and "text/x-other; charset=utf-8")',
+    );
+  });
+
+  test("the same type spelled differently is not a conflict", async () => {
+    await build({
+      A: noteClass("A", [".md"], "text/markdown", "load"),
+      B: noteClass("B", [".md"], "Text/Markdown", "parse"),
+    });
+    await build({
+      A: noteClass("A", [".md"], "text/markdown; variant=GFM", "load"),
+      B: noteClass("B", [".md"], "text/markdown; charset=UTF-8; variant=GFM", "parse"),
+    });
+  });
+
+  test("a different parameter value or name is a conflict", async () => {
+    // oxlint-disable-next-line typescript/await-thenable -- Bun types `.rejects.toThrow` as void, but it resolves a Promise at runtime; the await is required.
+    await expect(
+      build({
+        A: noteClass("A", [".md"], "text/markdown; variant=GFM", "load"),
+        B: noteClass("B", [".md"], "text/markdown; variant=Original", "parse"),
+      }),
+    ).rejects.toThrow("different media types");
+    // oxlint-disable-next-line typescript/await-thenable -- Bun types `.rejects.toThrow` as void, but it resolves a Promise at runtime; the await is required.
+    await expect(
+      build({
+        A: noteClass("A", [".md"], "text/markdown; variant=GFM", "load"),
+        B: noteClass("B", [".md"], "text/markdown; other=GFM", "parse"),
+      }),
+    ).rejects.toThrow("different media types");
+    // oxlint-disable-next-line typescript/await-thenable -- Bun types `.rejects.toThrow` as void, but it resolves a Promise at runtime; the await is required.
+    await expect(
+      build({
+        A: noteClass("A", [".md"], "text/markdown; variant=GFM", "load"),
+        B: noteClass("B", [".md"], "text/markdown", "parse"),
+      }),
+    ).rejects.toThrow("different media types");
   });
 });

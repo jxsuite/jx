@@ -15,9 +15,11 @@ import {
   stageAddon,
   stageCodeTools,
   stageModuleClosure,
+  stagePreviewBundles,
   WORKSPACE_MODULES,
 } from "../scripts/lib/backend-bundle";
 import type { BackendBundle } from "../scripts/lib/backend-bundle";
+import { PREVIEW_BUNDLES, PREVIEW_BUNDLES_DIR } from "@jxsuite/server/preview-bundles";
 
 const DESKTOP = resolve(import.meta.dir, "..");
 
@@ -69,6 +71,25 @@ describe("the backend bundle", () => {
  * now runs on Electron's Node, so the bundle must hold no Bun code at all, wherever it came from:
  * this bundles exactly as staging does and fails naming each source file that put a Bun call in.
  */
+describe("the live preview's browser modules", () => {
+  /* A previewed page imports the runtime from its preview origin, and the bundle resolves no
+     package to build one from: without these beside it, every page Open in Browser opened was blank. */
+  test("are built from this checkout's source into the directory the live preview reads", async () => {
+    const outdir = mkdtempSync(join(tmpdir(), "jx-preview-bundles-"));
+    try {
+      await stagePreviewBundles(outdir);
+      const dir = join(outdir, PREVIEW_BUNDLES_DIR);
+      const runtime = readFileSync(join(dir, PREVIEW_BUNDLES.runtime.file), "utf8");
+      // What the page shell imports, so a runtime built from an older dist would fail here.
+      expect(runtime).toContain("setBodyEraserLoader");
+      expect(runtime).not.toMatch(/from\s*["']@jxsuite\//u);
+      expect(readFileSync(join(dir, PREVIEW_BUNDLES.eraser.file), "utf8")).toContain("eraseBody");
+    } finally {
+      rmSync(outdir, { force: true, recursive: true });
+    }
+  }, 120_000);
+});
+
 describe("the backend bundle is a Node program", () => {
   let outdir: string;
   let bundle: BackendBundle;
@@ -103,6 +124,9 @@ describe("the backend bundle is a Node program", () => {
     expect(JSON.parse(manifest)).toEqual({ type: "module" });
     for (const { to } of BACKEND_DATA) {
       expect(existsSync(join(outdir, to))).toBe(true);
+    }
+    for (const { file } of Object.values(PREVIEW_BUNDLES)) {
+      expect(existsSync(join(outdir, PREVIEW_BUNDLES_DIR, file))).toBe(true);
     }
   });
 

@@ -23,7 +23,7 @@
  */
 
 import { isFunction } from "@jxsuite/schema/guards";
-import { errorMessage } from "@jxsuite/schema/parse";
+import { errorMessage, parseJxDocument } from "@jxsuite/schema/parse";
 import { assetContextFor, hostAssetDeclarations } from "../canvas/asset-refs";
 import { projectState } from "../store";
 import { assetVersionsSnapshot, localRevisionsSnapshot } from "../files/asset-versions";
@@ -238,10 +238,10 @@ export async function renderDocPreview(filePath: string): Promise<PreviewSnapsho
          answered `failed`, which is "no preview". */
       document_ = parsed.document as JxDocument;
     } else {
-      /* SAFETY: a `.json` file in the Library is a project document by the project layout; malformed
-         JSON throws into the catch below, and a shape the realm cannot draw is answered `failed`,
-         which is "no preview". */
-      document_ = JSON.parse(content) as JxDocument;
+      /* A `.json` file in the Library is a project document by the project layout, read through the
+         parse boundary (schema.md §3.4, §3.5); a file that fails it throws into the catch below, and
+         a shape the realm cannot draw is answered `failed`, which is "no preview". */
+      document_ = parseJxDocument(content, filePath);
     }
     /* The document's media resolve as the canvas resolves them, with the version map as it stands
        when the request is made: the Library is the many-images screen, and a versioned src is what

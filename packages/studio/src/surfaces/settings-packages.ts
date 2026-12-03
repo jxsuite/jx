@@ -100,7 +100,7 @@ interface PackagesDerived extends Omit<PackagesView, "rows">, PackagesFlags {
   rows: RowScope[];
 }
 
-interface PackagesScope extends PackagesDerived, PackagesActions {}
+export interface PackagesScope extends PackagesDerived, PackagesActions {}
 
 interface Mounted {
   scope: PackagesScope;

@@ -13,6 +13,9 @@
  *   provider (e.g. D1 → sqlite at `<project>/.jx/data/<connection>.sqlite`);
  * - Mount options set `autoSync: true`, so table schemas sync additively on first touch.
  *
+ * The data mount's `references` option reads the entries its section points at from the resolve
+ * proxy's project context (specs/relationships.md §2).
+ *
  * Mounts are activated by the site build's section gate (specs/extensions.md §8.4), so `jx dev`
  * serves the set the worker would.
  *
@@ -24,11 +27,21 @@ import { buildProjectExtensionRegistry } from "@jxsuite/compiler/format-host";
 import { sectionOwnerActive } from "@jxsuite/compiler/project-sections";
 import { resolveConnectorClasses } from "@jxsuite/compiler/section-push";
 import { projectDevEnv } from "./dev-vars.ts";
+import { projectContext } from "./resolve.ts";
 import type { ProjectDevEnv } from "./dev-vars.ts";
+import type { ProjectSections } from "@jxsuite/compiler/project-sections";
 import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
-import type { ImplementationExport, MountHandler } from "@jxsuite/schema/format-registry";
-import type { JxDocumentValue } from "@jxsuite/schema/types";
+import type {
+  ImplementationExport,
+  MountHandler,
+  MountOptions,
+  ProjectSectionData,
+} from "@jxsuite/schema/format-registry";
+import type { ContentLoaderEntry, JxDocumentValue, ProjectConfig } from "@jxsuite/schema/types";
 import { parseProjectSource } from "@jxsuite/schema/project-file";
+import { isFunction, isNonNullObject } from "@jxsuite/schema/guards";
+import { buildReferenceView, relationshipTargets } from "@jxsuite/schema/reference-view";
+import type { RefTarget, ReferenceView } from "@jxsuite/schema/reference-view";
 import { isSameStamp, projectFileStamp } from "@jxsuite/schema/project-file/node";
 
 interface MountRuntime {
@@ -140,14 +153,61 @@ async function buildRuntime(
   const handlers: MountRuntime["handlers"] = [];
   for (const entry of mounts) {
     const { basePath } = entry.server!;
-    const handler = await entry.call(
-      "mount",
-      { autoSync: true, basePath, connectors, sections },
-      ctx,
-    );
+    const targets = entry.project ? relationshipTargets(config[entry.project.key]) : [];
+    const options: MountOptions = { autoSync: true, basePath, connectors, sections };
+    if (targets.length > 0) {
+      options.references = referencesFor(projectRoot, targets, config);
+    }
+    const handler = await entry.call("mount", options, ctx);
     handlers.push({ basePath, handler });
   }
   return { env, handlers };
+}
+
+/**
+ * The mount's `references` option: a function building the view of every entry its section points
+ * at from the project context the resolve proxy loads. Memoized per context object, which the proxy
+ * replaces exactly when it reloads, so a view is never older than the context it came from.
+ */
+function referencesFor(
+  projectRoot: string,
+  targets: RefTarget[],
+  config: ProjectConfig,
+): () => Promise<ReferenceView> {
+  const views = new WeakMap<object, Promise<ReferenceView>>();
+  return async () => {
+    // No context (the project file vanished mid-request) reads as an empty view.
+    const context = (await projectContext(projectRoot)) ?? {};
+    let view = views.get(context);
+    if (!view) {
+      view = loadTargets(context, targets).then(() =>
+        buildReferenceView(targets, { ...context }, config),
+      );
+      views.set(context, view);
+    }
+    return view;
+  };
+}
+
+/** A section loaded on demand: `load(name)` loads one type, with the types it relates to. */
+interface LazySection {
+  load: (name: string) => Promise<ContentLoaderEntry[] | undefined>;
+}
+
+function isLazySection(
+  value: ProjectSectionData | undefined,
+): value is ProjectSectionData & LazySection {
+  return isNonNullObject(value) && "load" in value && isFunction(value.load);
+}
+
+/** Load each target type of a lazily loaded section, so the view finds its entries. */
+async function loadTargets(context: ProjectSections, targets: RefTarget[]): Promise<void> {
+  for (const { name, section } of targets) {
+    const value = context[section];
+    if (isLazySection(value)) {
+      await value.load(name);
+    }
+  }
 }
 
 /**

@@ -227,6 +227,15 @@ describe("what the section shows", () => {
     expect(switchIn(row).disabled).toBe(false);
   });
 
+  test("a configured extension package.json declares but the backend did not resolve still renders as broken", async () => {
+    await mount({ extensions: ["@acme/mystery"] }, [], {}, [
+      { name: "@acme/mystery", version: "^1.0.0" },
+    ]);
+    const row = rowFor("@acme/mystery");
+    expect(row?.dataset.broken).toBe("");
+    expect(part(row, "note-warn")?.textContent).toContain("the next build will fail");
+  });
+
   test("enabled but not installed renders as broken and says why", async () => {
     await mount({ extensions: ["@jxsuite/parser"] });
     const row = rowFor("@jxsuite/parser");
@@ -280,6 +289,15 @@ describe("turning one on", () => {
     const state = await mount({ extensions: [] }, [{ ...PARSER, installed: true }]);
     await flip(rowFor("@jxsuite/parser"));
     expect(writeOrder(state)).toEqual(["writeFile"]);
+    expect(written(state)?.extensions).toEqual(["@jxsuite/parser"]);
+  });
+
+  test("a catalogue entry enables under its name, whatever else the backend sends", async () => {
+    const state = await mount({ extensions: [] }, [
+      // oxlint-disable-next-line typescript/no-deprecated -- the test sends the deprecated key to prove it is ignored
+      { ...PARSER, installed: true, specifier: "./vendor/parser" },
+    ]);
+    await flip(rowFor("@jxsuite/parser"));
     expect(written(state)?.extensions).toEqual(["@jxsuite/parser"]);
   });
 
@@ -417,9 +435,30 @@ describe("an enabled extension is described by what the backend resolved", () =>
     ]);
     await redraw();
     const row = rowFor("@acme/mystery");
+    expect(row?.dataset.broken).toBeUndefined();
     expect(part(row, "row-title")?.textContent).toContain("Guestbook");
     expect(part(row, "section")?.textContent).toBe("guestbook");
     expect(part(row, "desc")?.textContent).toContain("guestbook");
+    expect(part(row, "note")).toBeNull();
+  });
+
+  test("a relative-path extension is described by its manifest and is not broken", async () => {
+    await mount({ extensions: ["./extensions/guestbook"] }, []);
+    setExtensions([
+      {
+        contributions: [{ className: "Guest", project: { key: "guestbook" } }],
+        name: "@acme/guestbook",
+        specifier: "./extensions/guestbook",
+        title: "Guestbook",
+      },
+    ]);
+    await redraw();
+    const row = rowFor("./extensions/guestbook");
+    expect(Object.hasOwn(row?.dataset ?? {}, "broken")).toBe(false);
+    expect(part(row, "row-title")?.textContent).toContain("Guestbook");
+    expect(part(row, "section")?.textContent).toBe("guestbook");
+    expect(part(row, "note")).toBeNull();
+    expect(part(row, "note-warn")).toBeNull();
   });
 });
 

@@ -7,6 +7,15 @@
 import "./with-dom.js";
 import { beforeEach, describe, expect, test } from "bun:test";
 import { clearDragGhost, moveDragGhost, setDragGhost } from "../src/panels/drag-ghost";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+/** The declarations of the `selector` rule in the studio's canvas stylesheet. */
+function canvasRule(selector: string): string {
+  const css = readFileSync(join(import.meta.dir, "..", "styles", "canvas.css"), "utf8");
+  const start = css.indexOf(`${selector} {`);
+  return css.slice(start, css.indexOf("}", start));
+}
 
 function ghost(): HTMLElement | null {
   return document.querySelector(".jx-drag-ghost");
@@ -22,8 +31,10 @@ describe("setDragGhost", () => {
     setDragGhost("section", 120, 80);
     const el = ghost()!;
     expect(el).toBeTruthy();
-    expect(el.style.position).toBe("fixed");
-    expect(el.style.pointerEvents).toBe("none");
+    expect(el.className).toBe("jx-drag-ghost");
+    const rule = canvasRule(".jx-drag-ghost");
+    expect(rule).toContain("position: fixed");
+    expect(rule).toContain("pointer-events: none");
     expect(el.textContent).toBe("section");
     expect(el.style.left).toBe("120px");
     expect(el.style.top).toBe("80px");
