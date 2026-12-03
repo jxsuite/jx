@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
+  declaredPackages,
   dependenciesNeedInstall,
   fetchLatestVersion,
   isRegistryRange,
@@ -50,6 +51,18 @@ describe("stripRange / isRegistryRange", () => {
 // ─── listPackages / dependenciesNeedInstall ─────────────────────────────────────
 
 describe("listPackages", () => {
+  test("declaredPackages maps a manifest without touching the disk", () => {
+    expect(declaredPackages({})).toEqual([]);
+    const both = declaredPackages({
+      dependencies: { a: "1.0.0" },
+      devDependencies: { a: "^2.0.0" },
+    });
+    expect(both).toEqual([
+      { name: "a", version: "1.0.0" },
+      { dev: true, name: "a", version: "^2.0.0" },
+    ]);
+  });
+
   test("merges dependencies and devDependencies, tagging dev", async () => {
     writePkg({
       dependencies: { hono: "^4" },

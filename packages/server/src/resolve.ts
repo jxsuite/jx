@@ -82,7 +82,7 @@ interface ProjectEntry {
   config: ProjectConfig;
   registry: ExtensionRegistry;
   mounts: AssetMount[];
-  /** The full `_project` context, started by the first {@link loadProjectContext} and shared. */
+  /** The full `_project` context, started by the first {@link projectContext} and shared. */
   context?: Promise<ProjectContext> | undefined;
 }
 
@@ -240,7 +240,7 @@ const projectEntryCache = new Map<
  * @param {string} projectRoot
  * @returns {Promise<ProjectContext | null>} `{ config, root, ...sections }` or null
  */
-async function loadProjectContext(projectRoot: string): Promise<ProjectContext | null> {
+export async function projectContext(projectRoot: string): Promise<ProjectContext | null> {
   const entry = await loadProjectEntry(projectRoot);
   if (!entry) {
     return null;
@@ -459,7 +459,7 @@ export async function handleResolve(
 
       // Inject project context for classes that need it
       const projectRoot = activeProjectRoot || root;
-      const projectCtx = await loadProjectContext(projectRoot);
+      const projectCtx = await projectContext(projectRoot);
       if (projectCtx) {
         config._project = projectCtx;
       }

@@ -135,9 +135,16 @@ For npm packages with CEM:
 
 ### 4.2 `GET /__studio/packages`
 
-> **Status: Partial.** The route in `packages/server/src/studio-api.ts` lists every installed dependency and devDependency, CEM-bearing or not, as `{ name, version, dev, hasCem, customElementsPath }`, and the studio reads it as its general dependency list (`listPackages` in `packages/studio/src/platforms/devserver.ts`, typed `PackageInfo[]` in `packages/protocol/src/types.ts`). No client reads `hasCem`.
+Lists the dependencies the project's `package.json` declares, as `PackageInfo[]` (`packages/protocol/src/types.ts`): `{ name, version }` for each `dependencies` member, then `{ name, version, dev: true }` for each `devDependencies` member, where `version` is the range as written. A name declared in both sections is listed twice.
 
-Lists CEM-bearing npm dependencies from `package.json`.
+```json
+[
+  { "name": "@shoelace-style/shoelace", "version": "^2.15.0" },
+  { "name": "@jxsuite/compiler", "version": "^0.19.0", "dev": true }
+]
+```
+
+The list is the manifest's, not the install's. A declared dependency that is not installed is listed, and nothing is read from `node_modules`. Whether the tree needs installing is `GET /__studio/packages/needs-install`, and Custom Elements Manifest metadata reaches the studio as §4.1's `source: "npm"` entries, not through this route. The optional `dir` names the project, resolved against the server root (server.md §4.1), and defaults to the active project, then the server root; a `dir` outside both answers an `invalidRequest` problem (server.md §4.2). A project with no `package.json` answers `[]`; one whose `package.json` does not parse answers an `internalError` problem (server.md §4.3). The desktop and cloud backends answer the studio's `listPackages` with the same list (desktop.md §5.1).
 
 ### 4.3 `GET /__studio/cem?pkg=<name>`
 

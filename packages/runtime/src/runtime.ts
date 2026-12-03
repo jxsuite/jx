@@ -94,6 +94,7 @@ import {
 } from "@jxsuite/schema/function-role";
 import type { FunctionRole } from "@jxsuite/schema/function-role";
 import { formatSrcset, parseSrcset } from "@jxsuite/schema/asset-paths";
+import { parseClassDef, parseJxDocument } from "@jxsuite/schema/parse";
 import { runStatements } from "./statements.ts";
 import { canLoadModules, compileBody, moduleLoaderFor, prepareBodies } from "./body-eraser.ts";
 import {
@@ -458,10 +459,11 @@ export async function resolve(source: string | JxDocument, ctx?: JxContext): Pro
       }
       return _documentParser(await res.text(), source);
     }
-    /* SAFETY: trust boundary. `resolve` fetches only URLs that name a Jx document (a `Jx()` source,
-       an `$elements` entry, a `$switch` case), and the host answered 2xx with a non-HTML body, so
-       the JSON is that document; the runtime does not schema-validate documents by design. */
-    return (await res.json()) as JxDocument;
+    /* `resolve` fetches only URLs that name a Jx document (a `Jx()` source, an `$elements` entry, a
+       `$switch` case), and the host answered 2xx with a non-HTML body, so the text is that document.
+       It crosses the parse boundary (schema.md §3.4, §3.5) like every reader of one; the runtime
+       does not schema-validate documents by design. */
+    return parseJxDocument(await res.text(), source);
   });
   // A body that needs the eraser has it before anything compiles, which happens synchronously.
   const p = fetched.then(async (read) => {
@@ -4681,10 +4683,11 @@ async function resolveClassJson(def: JxPrototypeDef, state: JxScope, key: string
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
-    /* SAFETY: trust boundary. Only a `$src` ending in `.class.json` reaches this fetch
-       (`resolveExternalPrototype` refuses anything else), and a 2xx answer for one is a class
-       definition document; the runtime does not schema-validate documents by design. */
-    classDef = (await res.json()) as JxClassDef;
+    /* Only a `$src` ending in `.class.json` reaches this fetch (`resolveExternalPrototype` refuses
+       anything else), and a 2xx answer for one is a class definition document. It crosses the parse
+       boundary (schema.md §3.4, §3.5), and a refusal falls back to the dev proxy as a failed fetch
+       does; the runtime does not schema-validate documents by design. */
+    classDef = parseClassDef(await res.text(), url);
   } catch {
     // Fall back to dev proxy (server will handle .class.json resolution)
     return resolveViaDevProxy(def, state, key, base);

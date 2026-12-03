@@ -120,6 +120,8 @@ void mock.module("@jxsuite/server/resolve", () => ({
   projectAssetMounts: mock(() => Promise.resolve([])),
   projectMediaType: mock(() => Promise.resolve(null)),
   withProjectMediaType: mock((res: Response) => Promise.resolve(res)),
+  // The data mount builds its content references from the project context, so jx-mounts links it.
+  projectContext: mock(() => Promise.resolve(null)),
 }));
 
 const {

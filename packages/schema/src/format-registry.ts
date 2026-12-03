@@ -16,6 +16,7 @@ import { isFunction, isJsonObject, isString } from "./guards";
 import { mediaTypeEssence, mediaTypeProblem, parseMediaType, servedMediaType } from "./media-type";
 import type { AssetMount } from "./asset-paths";
 import type { ExtensionRegistry } from "./extension-registry";
+import type { ReferenceView } from "./reference-view";
 import type {
   ContentFieldValue,
   ContentLoaderEntry,
@@ -377,6 +378,12 @@ export interface MountOptions {
   connectors: Readonly<Record<string, ImplementationExport | null | undefined>>;
   /** Every extension-contributed project section the project declares, by section key. */
   sections: Readonly<Record<string, JxDocumentValue | undefined>>;
+  /**
+   * The entries of every file-based section the mount's own section points into, for the mount to
+   * resolve references from (specs/relationships.md §2): a snapshot in the generated worker, a
+   * function over the loaded project context in the dev server.
+   */
+  references?: ReferenceView | (() => ReferenceView | Promise<ReferenceView>);
 }
 
 /** The fetch-style handler a mount answers with; the host dispatches its route subtree to it. */

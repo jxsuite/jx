@@ -159,7 +159,7 @@ export async function readProjectConfig(io: SiteIO): Promise<ProjectConfig> {
        runs and a live preview of a half-edited config must not refuse over. */
     return parseProjectSource(only.text, only.name);
   } catch {
-    /* A project whose config does not parse still has pages, and refusing to render any of them
+    /* A project whose config does not parse, or is not I-JSON (schema.md §3.4), still has pages, and refusing to render any of them
        would hide the one error the author can act on behind a blank origin. */
     return {};
   }

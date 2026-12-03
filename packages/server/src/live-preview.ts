@@ -38,7 +38,6 @@
 
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { extname, join, resolve } from "node:path";
 import { serveSite, siteContext, siteHeaders } from "@jxsuite/site/serve";
 import { pageShell, problemShell } from "@jxsuite/site/shell";
@@ -61,7 +60,7 @@ import { hostIsLoopbackOrAbsent, loopbackGate, originHostGate, secretsMatch } fr
 import { problem } from "./problem.ts";
 import { scanFiles } from "./fs-glob.ts";
 import { serve } from "#serve";
-import { bundleToString } from "@jxsuite/compiler/bundler";
+import { loadPreviewBundle } from "./preview-bundles.ts";
 
 /** A running live preview for one project. */
 export interface LivePreview {
@@ -170,35 +169,11 @@ const starting = new Map<string, Promise<Running>>();
 let runtimeBundle: string | null = null;
 
 /**
- * The `@jxsuite/runtime` browser bundle.
- *
- * Preferred from the package's own `dist`, which is what it publishes and what a packaged app
- * ships. A checkout that has not run `bun run build:runtime` has none, and building it here on
- * first request is better than an origin that renders nothing until someone runs a script.
- *
- * That fallback is the one branch in this file no test reaches, and deliberately so: reaching it
- * means `@jxsuite/runtime/dist/runtime.js` neither resolving nor existing, which in this repository
- * it always does, and `mock.module` cannot override a `node:fs` builtin to pretend otherwise. It is
- * exercised for real by any fresh clone that previews before it builds.
+ * The `@jxsuite/runtime` browser bundle (`preview-bundles.ts` says where it comes from). Every page
+ * imports it, so a failure here is a blank page.
  */
 async function loadRuntimeBundle(): Promise<string> {
-  if (runtimeBundle !== null) {
-    return runtimeBundle;
-  }
-  const require_ = createRequire(import.meta.url);
-  try {
-    const built = require_.resolve("@jxsuite/runtime/dist/runtime.js");
-    if (existsSync(built)) {
-      runtimeBundle = await readFile(built, "utf8");
-      return runtimeBundle;
-    }
-  } catch {
-    // No published dist on this install; fall through and build one.
-  }
-  runtimeBundle = await bundleToString(require_.resolve("@jxsuite/runtime"), {
-    minify: false,
-    target: "browser",
-  });
+  runtimeBundle ??= await loadPreviewBundle("runtime");
   return runtimeBundle;
 }
 
@@ -211,10 +186,7 @@ let eraserBundle: string | null = null;
  * that fails is not kept, so the next page that needs it tries again.
  */
 async function loadEraserBundle(): Promise<string> {
-  eraserBundle ??= await bundleToString(
-    createRequire(import.meta.url).resolve("@jxsuite/erase/browser"),
-    { minify: true, target: "browser" },
-  );
+  eraserBundle ??= await loadPreviewBundle("eraser");
   return eraserBundle;
 }
 

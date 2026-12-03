@@ -186,6 +186,57 @@ describe("buildSite with the connector extension", () => {
     // Heavily parallel `bun test --isolate` run can't time it out under filesystem load.
   }, 30_000);
 
+  test("the worker inlines the referenced content entries' id and data, and nothing else", async () => {
+    const dir = `${TMP}-references`;
+    rmSync(dir, { force: true, recursive: true });
+    try {
+      writeFile(`${dir}/project.json`, {
+        ...PROJECT,
+        content: {
+          authors: {
+            format: "Markdown",
+            schema: { properties: { name: { type: "string" } }, type: "object" },
+            source: "./content/authors/",
+          },
+          posts: {
+            format: "Markdown",
+            schema: { properties: { title: { type: "string" } }, type: "object" },
+            source: "./content/posts/",
+          },
+        },
+        data: {
+          comments: {
+            connection: "main",
+            permissions: { insert: "public", read: "public" },
+            schema: {
+              properties: { message: { type: "string" }, writer: { $ref: "#/content/authors" } },
+              type: "object",
+            },
+          },
+        },
+      });
+      writeFile(
+        `${dir}/content/authors/jane.md`,
+        "---\nname: Quillfeather Jane\n---\n\nBodyline about marmalade harvests.\n",
+      );
+      writeFile(
+        `${dir}/content/posts/one.md`,
+        "---\ntitle: Unreferenced Walrus Title\n---\n\nSome text.\n",
+      );
+      writeFile(`${dir}/pages/index.json`, { tagName: "main" });
+      const result = await buildSite(dir, { clean: true });
+      expect(result.errors).toEqual([]);
+      const worker = readFileSync(resolve(dir, "dist/worker.js"), "utf8");
+      expect(worker).toContain("Quillfeather Jane");
+      expect(worker).not.toContain("marmalade");
+      expect(worker).not.toContain("Walrus");
+      // The raw content section rides in `sections`, so the key is there; its entries are not.
+      expect(worker).toContain("posts");
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  }, 30_000);
+
   test("static adapter + data tables is a clear build error", async () => {
     const staticDir = `${TMP}-static`;
     rmSync(staticDir, { force: true, recursive: true });

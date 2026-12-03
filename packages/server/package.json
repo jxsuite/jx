@@ -33,6 +33,7 @@
     "./oauth-loopback": "./src/oauth-loopback.ts",
     "./net-guard": "./src/net-guard.ts",
     "./live-preview": "./src/live-preview.ts",
+    "./preview-bundles": "./src/preview-bundles.ts",
     "./site-preview": "./src/site-preview.ts",
     "./refactor": "./src/refactor/index.ts",
     "./refactor/refs": "./src/refactor/refs.ts",

@@ -10,7 +10,7 @@
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
 import { discoverNpmComponents } from "@jxsuite/schema/npm-components";
-import { errorMessage } from "@jxsuite/schema/parse";
+import { errorMessage, parseClassDef, parseJxDocument } from "@jxsuite/schema/parse";
 import { mkdir, readFile, readdir, rename, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -38,6 +38,7 @@ import { isConditionalFileRequest } from "./project-events.ts";
 import type { ProjectEventsService } from "./project-events.ts";
 import {
   addPackage,
+  declaredPackages,
   dependenciesNeedInstall,
   installDependencies,
   packageVersions,
@@ -151,6 +152,22 @@ export function assertAccessible(filePath: string, root: string, activeProjectRo
     return;
   }
   throw new Error("Path outside project root");
+}
+
+/**
+ * Resolve the project directory a `/__studio/packages*` route works in: `dir` (resolved against the
+ * server root), else the active project, else the server root, refused when it lies outside both
+ * (server.md §4.2). Throws before any `bun` is spawned.
+ */
+function packageDir(
+  dir: string | null | undefined,
+  root: string,
+  activeProjectRoot: string | null,
+): string {
+  const chosen = dir || activeProjectRoot || root;
+  const abs = isAbsolute(chosen) ? chosen : resolve(root, chosen);
+  assertAccessible(abs, root, activeProjectRoot);
+  return abs;
 }
 
 /**
@@ -804,8 +821,8 @@ export async function handleStudioApi(
         try {
           let content: JsonValue;
           if (match.endsWith(".json")) {
-            // SAFETY: JSON.parse without a reviver only ever produces JSON values.
-            content = JSON.parse(await readFile(fp, "utf8")) as JsonValue;
+            // SAFETY: a parsed document is a JSON object, which is a JsonValue.
+            content = parseJxDocument(await readFile(fp, "utf8"), fwd(match)) as JsonObject;
           } else {
             const entry = registry.byExtension(extname(match), "parse");
             if (!entry) {
@@ -966,10 +983,14 @@ export async function handleStudioApi(
 
   // ─── Package management ──────────────────────────────────────────────────────
 
-  // List CEM-bearing npm packages
+  // The dependencies package.json declares, installed or not (imports.md §4.2)
   if (path === "/__studio/packages" && req.method === "GET") {
-    const dir = url.searchParams.get("dir") || activeProjectRoot || root;
-    const scanRoot = isAbsolute(dir) ? dir : resolve(root, dir);
+    let scanRoot: string;
+    try {
+      scanRoot = packageDir(url.searchParams.get("dir"), root, activeProjectRoot);
+    } catch (error) {
+      return problem("invalidRequest", errorMessage(error));
+    }
     try {
       const pkgPath = resolve(scanRoot, "package.json");
       if (!existsSync(pkgPath)) {
@@ -978,39 +999,7 @@ export async function handleStudioApi(
       /* SAFETY: npm and bun write `dependencies` / `devDependencies` as name-to-range string maps,
          which is all this route reads; a package.json that is not JSON throws into the catch. */
       const pkg = JSON.parse(await readFile(pkgPath, "utf8")) as PackageJson;
-      const deps = { ...pkg.dependencies, ...pkg.devDependencies };
-      const packages: {
-        name: string;
-        version: string;
-        dev: boolean;
-        hasCem: boolean;
-        customElementsPath: string | null;
-      }[] = [];
-      for (const [name, version] of Object.entries(deps)) {
-        const depPkgPath = resolve(scanRoot, "node_modules", ...name.split("/"), "package.json");
-        const fallbackPath = resolve(root, "node_modules", ...name.split("/"), "package.json");
-        const actualPath = existsSync(depPkgPath)
-          ? depPkgPath
-          : existsSync(fallbackPath)
-            ? fallbackPath
-            : null;
-        if (!actualPath) {
-          continue;
-        }
-        try {
-          /* SAFETY: `customElements` is the one member read, and it is relayed verbatim or tested
-             for truthiness; malformed JSON skips the package in the catch. */
-          const depPkg = JSON.parse(await readFile(actualPath, "utf8")) as PackageJson;
-          packages.push({
-            customElementsPath: depPkg.customElements || null,
-            dev: pkg.dependencies?.[name] === undefined,
-            hasCem: Boolean(depPkg.customElements),
-            name,
-            version,
-          });
-        } catch {}
-      }
-      return Response.json(packages);
+      return Response.json(declaredPackages(pkg));
     } catch (error) {
       return problem("internalError", errorMessage(error));
     }
@@ -1058,15 +1047,19 @@ export async function handleStudioApi(
   if (path === "/__studio/packages/add" && req.method === "POST") {
     try {
       /* SAFETY: `name` is re-checked with isString below; `dir` is only path-resolved and `dev`
-         only tested for truthiness, and a wrongly typed `dir` throws in isAbsolute inside this try
-         and answers 500. */
+         only tested for truthiness, and a wrongly typed `dir` throws in packageDir and answers an
+         invalidRequest problem. */
       const body = (await req.json()) as { name?: string; dir?: string; dev?: boolean };
       const { name } = body;
       if (!name || !isString(name)) {
         return problem("invalidRequest", "Missing name");
       }
-      const dir = body.dir || activeProjectRoot;
-      const cwd = dir ? (isAbsolute(dir) ? dir : resolve(root, dir)) : root;
+      let cwd: string;
+      try {
+        cwd = packageDir(body.dir, root, activeProjectRoot);
+      } catch (error) {
+        return problem("invalidRequest", errorMessage(error));
+      }
       const result = await addPackage(cwd, name, body.dev === true);
       if (!result.ok) {
         return problem("internalError", result.log ?? "Adding the package failed");
@@ -1081,14 +1074,18 @@ export async function handleStudioApi(
   if (path === "/__studio/packages/remove" && req.method === "POST") {
     try {
       /* SAFETY: `name` is re-checked with isString below; a wrongly typed `dir` throws in
-         isAbsolute inside this try and answers 500. */
+         packageDir and answers an invalidRequest problem. */
       const body = (await req.json()) as { name?: string; dir?: string };
       const { name } = body;
       if (!name || !isString(name)) {
         return problem("invalidRequest", "Missing name");
       }
-      const dir = body.dir || activeProjectRoot;
-      const cwd = dir ? (isAbsolute(dir) ? dir : resolve(root, dir)) : root;
+      let cwd: string;
+      try {
+        cwd = packageDir(body.dir, root, activeProjectRoot);
+      } catch (error) {
+        return problem("invalidRequest", errorMessage(error));
+      }
       const result = await removePackage(cwd, name);
       if (!result.ok) {
         return problem("internalError", result.log ?? "Removing the package failed");
@@ -1103,10 +1100,14 @@ export async function handleStudioApi(
   if (path === "/__studio/packages/install" && req.method === "POST") {
     try {
       /* SAFETY: `dir` is the only member read and is only path-resolved; a wrongly typed `dir`
-         throws in isAbsolute inside this try and answers 500. */
+         throws in packageDir and answers an invalidRequest problem. */
       const body = (await req.json().catch(() => ({}))) as { dir?: string };
-      const dir = body.dir || activeProjectRoot || root;
-      const scanRoot = isAbsolute(dir) ? dir : resolve(root, dir);
+      let scanRoot: string;
+      try {
+        scanRoot = packageDir(body.dir, root, activeProjectRoot);
+      } catch (error) {
+        return problem("invalidRequest", errorMessage(error));
+      }
       return Response.json(await installDependencies(scanRoot));
     } catch (error) {
       return problem("internalError", errorMessage(error));
@@ -1115,16 +1116,23 @@ export async function handleStudioApi(
 
   // Whether dependencies need installing (node_modules missing)
   if (path === "/__studio/packages/needs-install" && req.method === "GET") {
-    const dir = url.searchParams.get("dir") || activeProjectRoot || root;
-    const scanRoot = isAbsolute(dir) ? dir : resolve(root, dir);
-    return Response.json({ needsInstall: dependenciesNeedInstall(scanRoot) });
+    try {
+      const scanRoot = packageDir(url.searchParams.get("dir"), root, activeProjectRoot);
+      return Response.json({ needsInstall: dependenciesNeedInstall(scanRoot) });
+    } catch (error) {
+      return problem("invalidRequest", errorMessage(error));
+    }
   }
 
   // The newest published version of each dependency (whether or not it is behind)
   if (path === "/__studio/packages/versions" && req.method === "GET") {
     try {
-      const dir = url.searchParams.get("dir") || activeProjectRoot || root;
-      const scanRoot = isAbsolute(dir) ? dir : resolve(root, dir);
+      let scanRoot: string;
+      try {
+        scanRoot = packageDir(url.searchParams.get("dir"), root, activeProjectRoot);
+      } catch (error) {
+        return problem("invalidRequest", errorMessage(error));
+      }
       return Response.json(await packageVersions(scanRoot));
     } catch (error) {
       return problem("internalError", errorMessage(error));
@@ -1136,7 +1144,7 @@ export async function handleStudioApi(
     try {
       /* SAFETY: `updates` is checked to be an array below and each entry is Studio's own
          `{ name, version, dev }` triple from the versions panel; a wrongly typed `dir` throws in
-         isAbsolute inside this try and answers 500. */
+         packageDir and answers an invalidRequest problem. */
       const body = (await req.json()) as {
         dir?: string;
         updates?: { name: string; version: string; dev?: boolean }[];
@@ -1144,8 +1152,12 @@ export async function handleStudioApi(
       if (!Array.isArray(body.updates)) {
         return problem("invalidRequest", "Missing updates");
       }
-      const dir = body.dir || activeProjectRoot || root;
-      const scanRoot = isAbsolute(dir) ? dir : resolve(root, dir);
+      let scanRoot: string;
+      try {
+        scanRoot = packageDir(body.dir, root, activeProjectRoot);
+      } catch (error) {
+        return problem("invalidRequest", errorMessage(error));
+      }
       return Response.json(await setPackageVersions(scanRoot, body.updates));
     } catch (error) {
       return problem("internalError", errorMessage(error));
@@ -1633,8 +1645,9 @@ export async function handleStudioApi(
       try {
         const content = readFileSync(moduleAbsPath, "utf8");
         /* SAFETY: every ClassJsonDef member is optional and extractStudioSchema guards or relays
-           each one it reads; a non-object file throws into the catch below or yields no members. */
-        const classDef = JSON.parse(content) as ClassJsonDef;
+           each one it reads; a non-object file or one that fails the parse boundary throws into the
+           catch below. */
+        const classDef = parseClassDef(content, moduleAbsPath) as ClassJsonDef;
         return Response.json({
           schema: extractStudioSchema(classDef, moduleAbsPath),
         });
@@ -1654,7 +1667,7 @@ export async function handleStudioApi(
         const content = readFileSync(classJsonPath, "utf8");
         /* SAFETY: every ClassJsonDef member is optional and extractStudioSchema guards or relays
            each one it reads; a malformed file throws and falls through to the module import. */
-        const classDef = JSON.parse(content) as ClassJsonDef;
+        const classDef = parseClassDef(content, classJsonPath) as ClassJsonDef;
         return Response.json({
           schema: extractStudioSchema(classDef, classJsonPath),
         });

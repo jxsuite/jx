@@ -42,6 +42,7 @@ import type { CemDefinition } from "@jxsuite/schema/cem-manifest";
 import { DEFAULT_CHARSET, REDIRECT_STATUSES } from "@jxsuite/schema/defs";
 import { classifyFunctionEntries } from "@jxsuite/schema/function-role";
 import { errorMessage } from "@jxsuite/schema/parse";
+import { buildReferenceView, relationshipTargets } from "@jxsuite/schema/reference-view";
 import {
   isNpmSpecifier,
   npmAssetPath,
@@ -1394,7 +1395,17 @@ export async function buildSite(
       console.error(error);
     }
 
-    const { mounts, connectors } = workerImports;
+    // The mount and connector specs were resolved at step 1c (`workerImports`). `references`
+    // Inlines the referenced entries' `projectData` output (id and frontmatter), attached here
+    // From the step-3b sections.
+    const { connectors } = workerImports;
+    const mounts = attachReferenceViews(
+      workerImports.mounts,
+      activeMounts,
+      projectConfig,
+      sections,
+      log,
+    );
     if (mounts.length > 0) {
       log(
         `  Mounting ${mounts.length} extension route(s): ${mounts.map((m) => m.basePath).join(", ")}`,
@@ -2423,6 +2434,45 @@ function buildMountSpecs(
   }
 
   return { connectors, mounts };
+}
+
+/**
+ * Attach each mount's `references`: the entries of the file-based sections its own section points
+ * at (specs/relationships.md §2), built from the step-3b loaded sections. A deployed worker has no
+ * content directory, so this snapshot is how `?include=` reaches content. A mount whose section
+ * holds no pointer keeps its options as they were.
+ *
+ * @param {SiteMountSpec[]} mounts - Specs from {@link buildMountSpecs}, one per active mount
+ * @param {FormatEntry[]} activeMounts - The classes those specs were built from, in the same order
+ * @param {ProjectConfig} projectConfig
+ * @param {ProjectSections} sections - Extension-loaded project sections
+ * @param {(message: string) => void} log
+ * @returns {SiteMountSpec[]}
+ */
+function attachReferenceViews(
+  mounts: SiteMountSpec[],
+  activeMounts: FormatEntry[],
+  projectConfig: ProjectConfig,
+  sections: ProjectSections,
+  log: (message: string) => void,
+): SiteMountSpec[] {
+  return mounts.map((spec) => {
+    const key = activeMounts.find(
+      (entry) => (entry.classDef.title ?? entry.name) === spec.className,
+    )?.project?.key;
+    const targets = key === undefined ? [] : relationshipTargets(projectConfig[key]);
+    const view = buildReferenceView(targets, sections, projectConfig);
+    const named = targets.filter(({ name, section }) => view[section]?.[name] !== undefined);
+    if (named.length === 0) {
+      return spec;
+    }
+    log(
+      `  Inlined referenced entries: ${named
+        .map(({ name, section }) => `${section}/${name} (${view[section]![name]!.length})`)
+        .join(", ")}`,
+    );
+    return { ...spec, options: { ...spec.options, references: view } };
+  });
 }
 
 /** What the generated worker imports and mounts, as `buildMountSpecs` derives it. */
