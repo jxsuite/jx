@@ -97,7 +97,7 @@ Both extensions are covered from the other side in **[Databases](/docs/studio/da
 
 ## External sources
 
-**From a module…** points an entry at a JavaScript module of your own (**Source** and **Kind** fields); if the module describes its options, Studio renders them as a form, the same way it does for ContentCollection. Sources added by any other installed extension list themselves in the **+ Add…** picker the same way.
+**From a module…** points an entry at a JavaScript module of your own (**Source** and **Kind** fields); if the module describes its options, Studio renders them as a form, the same way it does for ContentCollection. Sources added by any other installed extension list themselves in the **+ Add…** picker the same way. If your project or page imports a class under the same name as an extension's, the picker lists only your import, because that name resolves to it.
 
 :::doc-note
 Every source is stored as a small JSON object in the file's `state`, a `$prototype` naming the kind plus the fields above. Nothing here is code; the runtime interprets these declarations, as described in **[Reactivity](/docs/framework/concepts/reactivity)**. The table sources are rewritten at build time into ordinary fetches against `/_jx/data`, so no extension code ships to the browser.
