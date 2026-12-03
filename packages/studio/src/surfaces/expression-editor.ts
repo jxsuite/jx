@@ -149,7 +149,9 @@ export interface ExpressionActions {
   setSource: (key: string, value: string) => void;
   /** The literal type picker. */
   setLiteralType: (key: string, value: string) => void;
-  /** A keystroke in a string literal. */
+  /** A keystroke in a string literal: written once typing pauses (`studio-ui-guidelines.md` §4.4). */
+  editText: (key: string, value: string) => void;
+  /** A string literal's settled text: written at once. */
   setText: (key: string, value: string) => void;
   /** A committed number literal. */
   setNumber: (key: string, value: string) => void;

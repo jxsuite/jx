@@ -73,6 +73,13 @@ const bumpBy = {
   parameters: ["n"],
 } satisfies JxStateDefinition;
 
+/** The same write as a Function entry: a callable the build accepts (a formula may not write). */
+const bumpByFn = {
+  $prototype: "Function",
+  body: [{ operator: "+=", target: { $ref: "#/state/count" }, value: { $ref: "$args/n" } }],
+  parameters: ["n"],
+} satisfies JxStateDefinition;
+
 const POSTS = [
   { date: "2026-08-16T02:00:00Z", title: "First" },
   { date: "", title: "Undated" },
@@ -169,7 +176,7 @@ beforeAll(async () => {
   // A callable that writes state is not a pure formula, and is kept as it always was.
   page("impure", "impure-shell", {
     children: [{ tagName: "p", textContent: "Fixed text" }],
-    state: { bumpBy },
+    state: { bumpBy: bumpByFn },
   });
 
   await buildSite(TMP, { verbose: false });

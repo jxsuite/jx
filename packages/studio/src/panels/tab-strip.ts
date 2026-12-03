@@ -953,10 +953,10 @@ export function dismissOverflowMenu() {
  * `right:`/`top:` arithmetic that used to sit in a style attribute here is one `place` callback,
  * measured against the panel's real box instead of guessed from the chevron's.
  *
- * A row states whether it is the tab the pane is already showing. The strip's own chips carry that
- * as `aria-selected`, and a menu row cannot: `checked` on every row is the shape this shell already
- * settled on for one-of-N (`panels/pane-context.ts`'s scheme, media and locale menus), and it is
- * what makes the current tab announce itself rather than merely look different.
+ * A row states whether it is the tab the pane is already showing, as a radio row (ui.md §5.1): the
+ * tabs are one set, and the one showing is checked and ticked. The strip's own chips carry that as
+ * `aria-selected`, and a menu row cannot, so this is what makes the current tab announce itself
+ * rather than merely look different.
  *
  * @param {Pane} pane
  * @param {Map<string, string>} labels
@@ -991,6 +991,7 @@ function openOverflowMenu(pane: Pane, labels: Map<string, string>, anchorEl: HTM
       disabled: false,
       dividerAbove: false,
       id,
+      radio: true,
       run: () => {
         activateTab(id);
       },

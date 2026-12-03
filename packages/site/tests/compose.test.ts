@@ -89,6 +89,19 @@ describe("readProjectConfig", () => {
     expect(await readProjectConfig(io)).toEqual({});
   });
 
+  test("a project.json with a repeated key reads as an empty configuration, as unparseable text does", async () => {
+    expect(await readProjectConfig(treeIO({ "project.json": '{"name":"A","name":"B"}' }))).toEqual(
+      {},
+    );
+  });
+
+  test("a decomposed project.json reads composed", async () => {
+    const config = await readProjectConfig(
+      treeIO({ "project.json": String.raw`{"name":"Cafe\u0301"}` }),
+    );
+    expect(config.name).toBe("Caf\u00E9");
+  });
+
   test("a project.json that does not parse still leaves the pages renderable", async () => {
     // Refusing every page would hide the one error the author can act on behind a blank origin.
     expect(await readProjectConfig(treeIO({ "project.json": "{ oops" }))).toEqual({});
