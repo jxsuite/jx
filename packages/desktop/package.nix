@@ -372,6 +372,9 @@ stdenv.mkDerivation {
     test -s $backend/index.js
     grep -q '"type":"module"' $backend/package.json
     test -d $backend/templates
+    # The live preview's browser modules: without them every page Open in Browser shows is blank.
+    test -s $backend/preview-bundles/runtime.js
+    test -s $backend/preview-bundles/eraser.js
     if grep -Eq '\bBun\.[A-Za-z]+' $backend/index.js; then
       echo "the backend bundle calls a Bun API; it runs on Electron's Node" >&2
       exit 1

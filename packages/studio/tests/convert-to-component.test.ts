@@ -236,6 +236,17 @@ describe("conversion", () => {
     expect(doc.$elements).toEqual([{ $ref: "../components/hero-block.jxn" }]);
   });
 
+  test("a differently spelled reference to the new component is not doubled", async () => {
+    const doc = tab.doc.document;
+    doc.$elements = [{ $ref: "./../components/hero-block.jxn" }];
+    tab.session.selection = [["children", 0]];
+    const { done } = await startDialog();
+    setName("hero-block");
+    confirmDialog();
+    await done;
+    expect(doc.$elements).toEqual([{ $ref: "./../components/hero-block.jxn" }]);
+  });
+
   test("cancel leaves the document untouched", async () => {
     tab.session.selection = [["children", 0]];
     const { done } = await startDialog();

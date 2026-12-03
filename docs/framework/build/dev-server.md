@@ -13,6 +13,7 @@ code:
   - packages/server/src/watch.ts
   - packages/server/src/sse.ts
   - packages/server/src/live-preview.ts
+  - packages/server/src/preview-bundles.ts
   - packages/server/src/preview-harness.ts
   - packages/server/src/watch-policy.ts
   - packages/server/src/resolve.ts

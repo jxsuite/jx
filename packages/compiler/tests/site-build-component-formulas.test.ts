@@ -83,9 +83,10 @@ const shout = {
   parameters: ["text"],
 } satisfies JxStateDefinition;
 
-/** Has `parameters`, and writes state: a callable, but not a pure one. */
+/** Has `parameters`, and writes state: a callable, but not a pure one (a formula may not write). */
 const bumpBy = {
-  $expression: { operator: "+=", target: { $ref: "#/state/total" }, value: { $ref: "$args/n" } },
+  $prototype: "Function",
+  body: [{ operator: "+=", target: { $ref: "#/state/total" }, value: { $ref: "$args/n" } }],
   parameters: ["n"],
 } satisfies JxStateDefinition;
 
