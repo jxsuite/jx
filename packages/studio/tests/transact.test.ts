@@ -5,12 +5,17 @@ import { createTab, disposeTab } from "../src/tabs/tab";
 import type { Tab } from "../src/tabs/tab";
 import { childList, getNodeAtPath } from "../src/state";
 import type { FormatFrontmatter } from "../src/format/format-host";
-import type { JxMutableNode } from "@jxsuite/schema/types";
+import type { JxMutableNode, JxStateDefinition } from "@jxsuite/schema/types";
+import { isJsonObject } from "@jxsuite/schema/guards";
 import {
   mutateAddDef,
   mutateDuplicateNode,
   mutateInsertNode,
   mutateMoveNode,
+  mutateObserveAttribute,
+  mutateRepairAttribute,
+  mutateSetObservedAttributes,
+  mutateUnobserveAttribute,
   mutateRemoveDef,
   mutateRemoveNode,
   mutateRenameDef,
@@ -27,6 +32,11 @@ import {
   undo,
 } from "../src/tabs/transact";
 import { describe, expect, test } from "bun:test";
+
+/** A state entry as the object it is, or undefined. */
+function objectOf(value: JxStateDefinition | undefined) {
+  return isJsonObject(value) ? value : undefined;
+}
 
 function makeTab(doc?: JxMutableNode) {
   const document = doc ?? {
@@ -355,6 +365,122 @@ describe("state definitions", () => {
     transactDoc(tab, (t) => mutateRenameDef(t, "old", "new"));
     expect(tab.doc.document.state).toMatchObject({ new: { $value: 1 } });
     expect(tab.doc.document.state?.old).toBeUndefined();
+    disposeTab(tab);
+  });
+});
+
+describe("observed attributes", () => {
+  const observedTab = () =>
+    makeTab({
+      observedAttributes: ["user-name"],
+      state: {
+        count: 1,
+        fn: { $prototype: "Function", body: "" },
+        userName: { attribute: "user-name", default: "a", reflects: true, type: "string" },
+      },
+      tagName: "my-card",
+    });
+
+  test("observing appends the name and writes a typed entry's attribute, and leaves a value entry a value", () => {
+    const tab = makeTab({
+      state: { count: 1, fn: { $prototype: "Function", body: "" }, open: { default: false } },
+      tagName: "my-card",
+    });
+    transactDoc(tab, (t) => mutateObserveAttribute(t, "open"));
+    transactDoc(tab, (t) => mutateObserveAttribute(t, "count"));
+    // "Other name…" spelling a Function entry's key writes the list only.
+    transactDoc(tab, (t) => mutateObserveAttribute(t, "fn"));
+    transactDoc(tab, (t) => mutateObserveAttribute(t, "fn"));
+    expect(tab.doc.document.observedAttributes).toEqual(["open", "count", "fn"]);
+    expect(tab.doc.document.state).toEqual({
+      count: 1,
+      fn: { $prototype: "Function", body: "" },
+      open: { attribute: "open", default: false },
+    });
+    disposeTab(tab);
+  });
+
+  test("unobserving drops the name, the key when empty, and the entry's attribute and reflects", () => {
+    const tab = observedTab();
+    transactDoc(tab, (t) => mutateUnobserveAttribute(t, "user-name"));
+    expect(tab.doc.document.observedAttributes).toBeUndefined();
+    expect(tab.doc.document.state?.userName).toEqual({ default: "a", type: "string" });
+    disposeTab(tab);
+  });
+
+  test("repairing observes under the entry's own spelling, or clears", () => {
+    const tab = makeTab({
+      observedAttributes: ["other"],
+      state: {
+        $hidden: { attribute: "x", default: 1, reflects: true },
+        userName: { attribute: "wrong", default: "a" },
+      },
+      tagName: "my-card",
+    });
+    transactDoc(tab, (t) => mutateRepairAttribute(t, "userName"));
+    expect(tab.doc.document.observedAttributes).toEqual(["other", "user-name"]);
+    expect(objectOf(tab.doc.document.state?.userName)).toEqual({
+      attribute: "user-name",
+      default: "a",
+    });
+    transactDoc(tab, (t) => mutateRepairAttribute(t, "$hidden"));
+    expect(objectOf(tab.doc.document.state?.$hidden)).toEqual({ default: 1 });
+    disposeTab(tab);
+  });
+
+  test("renaming an observed entry carries its attribute to the new spelling, and drops it when there is none", () => {
+    const tab = observedTab();
+    transactDoc(tab, (t) => mutateRenameDef(t, "userName", "givenName"));
+    expect(tab.doc.document.observedAttributes).toEqual(["given-name"]);
+    expect(objectOf(tab.doc.document.state?.givenName)?.attribute).toBe("given-name");
+
+    transactDoc(tab, (t) => mutateRenameDef(t, "givenName", "$given"));
+    expect(tab.doc.document.observedAttributes).toBeUndefined();
+    expect(objectOf(tab.doc.document.state?.$given)).toEqual({ default: "a", type: "string" });
+
+    // Renaming an entry the list does not name leaves the list alone.
+    transactDoc(tab, (t) => mutateRenameDef(t, "count", "total"));
+    expect(tab.doc.document.observedAttributes).toBeUndefined();
+    disposeTab(tab);
+  });
+
+  test("renaming onto a name already listed does not repeat it", () => {
+    const tab = makeTab({
+      observedAttributes: ["a-b", "a-c"],
+      state: { aB: { default: 1 }, aC: { default: 2 } },
+      tagName: "my-card",
+    });
+    transactDoc(tab, (t) => mutateRenameDef(t, "aB", "aC2"));
+    transactDoc(tab, (t) => mutateRenameDef(t, "aC", "aC2x"));
+    expect(tab.doc.document.observedAttributes).toEqual(["a-c2", "a-c2x"]);
+    disposeTab(tab);
+  });
+
+  test("removing an observed entry drops its attribute", () => {
+    const tab = observedTab();
+    transactDoc(tab, (t) => mutateRemoveDef(t, "userName"));
+    expect(tab.doc.document.observedAttributes).toBeUndefined();
+    transactDoc(tab, (t) => mutateRemoveDef(t, "count"));
+    disposeTab(tab);
+  });
+
+  test("one undo restores the list and the entry together", () => {
+    const tab = makeTab({ state: { userName: { default: "a" } }, tagName: "my-card" });
+    transactDoc(tab, (t) => mutateObserveAttribute(t, "user-name"));
+    expect(objectOf(tab.doc.document.state?.userName)?.attribute).toBe("user-name");
+    undo(tab);
+    expect(tab.doc.document.observedAttributes).toBeUndefined();
+    expect(objectOf(tab.doc.document.state?.userName)).toEqual({ default: "a" });
+    redo(tab);
+    expect(tab.doc.document.observedAttributes).toEqual(["user-name"]);
+    expect(objectOf(tab.doc.document.state?.userName)?.attribute).toBe("user-name");
+    disposeTab(tab);
+  });
+
+  test("setting the list to nothing deletes the key", () => {
+    const tab = observedTab();
+    transactDoc(tab, (t) => mutateSetObservedAttributes(t, []));
+    expect(tab.doc.document.observedAttributes).toBeUndefined();
     disposeTab(tab);
   });
 });

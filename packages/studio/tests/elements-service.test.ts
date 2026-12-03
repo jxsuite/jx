@@ -81,6 +81,64 @@ describe("already imported?", () => {
   });
 });
 
+describe("a ref spelled another way", () => {
+  test.each([
+    "../components/./card.json",
+    "./../components/card.json",
+    "../x/../components/card.json",
+    "..//components/card.json",
+    String.raw`..\components\card.json`,
+    "./x/../../components/card.json",
+  ])("a ref spelled %s from pages/index.md names components/card.json", (ref) => {
+    expect(hasElement([{ $ref: ref }], local("components/card.json"), "pages/index.md")).toBe(true);
+  });
+
+  test("a ref that leaves the document's directory and returns names the same file", () => {
+    expect(
+      hasElement([{ $ref: "../pages/card.json" }], local("pages/card.json"), "pages/index.md"),
+    ).toBe(true);
+  });
+
+  test.each([
+    ["../../components/card.json", "pages/index.md"],
+    ["../components/card.json", null],
+    ["/components/card.json", "pages/index.md"],
+    ["https://cdn.example/components/card.json", "pages/index.md"],
+    ["..", "pages/index.md"],
+  ])("a ref outside the project, %s, names no component", (ref, from) => {
+    expect(hasElement([{ $ref: ref }], local("components/card.json"), from)).toBe(false);
+  });
+
+  test("a component whose own path is outside the project is never imported", () => {
+    expect(hasElement([{ $ref: "../x.json" }], local("../x.json"), "pages/index.md")).toBe(false);
+    expect(disableElement([{ $ref: "../x.json" }], local("../x.json"), "pages/index.md")).toEqual([
+      { $ref: "../x.json" },
+    ]);
+  });
+
+  test("a component imported under another spelling is not added again, and that spelling is kept", () => {
+    const elements: ElementsEntry[] = [{ $ref: "./x/../../components/card.json" }];
+    expect(enableElement(elements, local("components/card.json"), "pages/index.md")).toEqual(
+      elements,
+    );
+  });
+
+  test("disabling removes every spelling of the file, and nothing else", () => {
+    const elements: ElementsEntry[] = [
+      { $ref: "../components/card.json" },
+      { $ref: "./../components/card.json" },
+      { $ref: "../x/../components/card.json" },
+      { $ref: String.raw`..\components\card.json` },
+      { $ref: "../vendor/card.json" },
+      "@acme/ui",
+    ];
+    expect(disableElement(elements, local("components/card.json"), "pages/index.md")).toEqual([
+      { $ref: "../vendor/card.json" },
+      "@acme/ui",
+    ]);
+  });
+});
+
 describe("enableElement", () => {
   test("adds the entry, and adding it twice adds it once", () => {
     // The picker pushed a second `$ref` every time you chose the same component.
@@ -156,6 +214,34 @@ describe("removing a package", () => {
 describe("removeElementRef", () => {
   test("removes the named ref, whatever its spelling, and keeps npm entries", () => {
     const elements: ElementsEntry[] = ["@acme/ui", { $ref: "components/card.json" }];
-    expect(removeElementRef(elements, "./components/card.json")).toEqual(["@acme/ui"]);
+    expect(removeElementRef(elements, "./components/card.json", null)).toEqual(["@acme/ui"]);
+  });
+
+  test("takes every entry naming the same file from the document's directory", () => {
+    const elements: ElementsEntry[] = [
+      { $ref: "./card.json" },
+      { $ref: "../pages/card.json" },
+      { $ref: "../components/card.json" },
+    ];
+    expect(removeElementRef(elements, "../pages/card.json", "pages/index.md")).toEqual([
+      { $ref: "../components/card.json" },
+    ]);
+  });
+
+  test("a ref outside the project is removed by its own spelling only", () => {
+    expect(
+      removeElementRef(
+        [{ $ref: "/components/card.json" }, { $ref: "../components/card.json" }],
+        "/components/card.json",
+        "pages/index.md",
+      ),
+    ).toEqual([{ $ref: "../components/card.json" }]);
+    expect(
+      removeElementRef(
+        [{ $ref: "../../x.json" }, { $ref: "../../y/../x.json" }],
+        "../../x.json",
+        "pages/index.md",
+      ),
+    ).toEqual([{ $ref: "../../y/../x.json" }]);
   });
 });

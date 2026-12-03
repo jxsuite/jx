@@ -122,7 +122,7 @@ Dropping onto a component that takes a single image (a card with a cover picture
 
 ## Choose media for a field
 
-Studio asks for an image or file in several places: an image's **Content** view, a frontmatter field, and the Icon and social-image fields in **[Search appearance](/docs/studio/editing/frontmatter)**. Every one of them has a browse button and an **Upload** button.
+Studio asks for an image or file in several places: an image's **Content** view, a frontmatter field, and the Icon, social-image and structured-data image fields in **[Search appearance](/docs/studio/editing/frontmatter)**. Every one of them has a browse button and an **Upload** button.
 
 The browse button opens a compact list: a search box over the project's media, matched on name or path, with a thumbnail for every image. It lists the first 50 files, and **Show N more** at the foot of the list lists the next 50, so every file the Media workspace has can be reached from here. A field that holds a picture lists only images. It opens above whatever surface it was called from, so it works the same in a panel and in a window like Search appearance.
 

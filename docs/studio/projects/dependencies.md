@@ -4,6 +4,7 @@ description: "The Packages panel in Jx Studio: add npm packages, cherry-pick the
 spec:
   - server.md#4.1 # the package routes and how they install
 code:
+  - packages/schema/src/npm-components.ts
   - packages/server/src/packages.ts
   - packages/server/src/packages-service.ts
   - packages/studio/src/panels/imports-panel.ts
@@ -11,6 +12,10 @@ code:
   - packages/studio/src/packages/jxsuite-update.ts
   - packages/studio/src/packages/ensure-deps.ts
   - packages/studio/src/files/open-sequence.ts
+  - packages/studio/src/files/elements.ts
+  - packages/studio/src/surfaces/panel-imports.json
+  - packages/studio/src/surfaces/panel-imports.ts
+  - packages/studio/src/surfaces/jxsuite-update.ts
 ---
 
 # Dependencies and imports
@@ -45,9 +50,9 @@ The panel follows whatever document is focused, and its header says so, reading 
 
 ## Import your own components
 
-With a document open, the **Components** section lists what it already imports. Use the **Add component…** picker to import another component from your project, and it becomes available to place in that document. The × beside an entry removes the import. A document that imports nothing yet says what the section is for, and tells you if the project has no components to offer at all.
+With a document open, the **Components** section lists what it already imports. Use the **Add component…** picker to import another component from your project, and it becomes available to place in that document. The × beside an entry removes the import, along with any other entry that names the same file. A document that imports nothing yet says what the section is for, and tells you if the project has no components to offer at all.
 
-Dragging a component onto the canvas imports it for you, so the picker, the checkboxes and the drag all end at the same list. Importing the same component twice never adds a second entry, and two components that happen to share a file name are never mistaken for each other.
+Placing a component from the Insert palette, by clicking its card or dragging it onto the page, imports it for you, so the picker, the checkboxes and the palette all end at the same list. Importing the same component twice never adds a second entry, even when the first one writes the path differently, and two components that happen to share a file name are never mistaken for each other.
 
 If you mostly build by placing cards from the [Insert palette](/docs/studio/design/elements), you rarely open this list. It's the same wiring, made visible.
 
@@ -87,6 +92,3 @@ Packages are recorded in your project's `package.json`; the components you tick 
 
 - **[Project settings](/docs/studio/projects/settings)**: the Packages section of the configuration document
 - **[Pages, layouts, and components](/docs/studio/projects/pages-layouts-components)**: what components are and when to make your own
-  - packages/studio/src/surfaces/panel-imports.json
-  - packages/studio/src/surfaces/panel-imports.ts
-  - packages/studio/src/surfaces/jxsuite-update.ts

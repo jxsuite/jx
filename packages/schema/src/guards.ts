@@ -763,3 +763,30 @@ export function isPrivateStateKey(key: string): boolean {
 export function attributeStateKey(name: string): string {
   return name.replaceAll(/-([a-z])/g, (_: string, c: string) => c.toUpperCase());
 }
+
+/**
+ * Whether a string can be an observed attribute name (spec.md §16.5): lowercase letters and digits
+ * in hyphen-separated runs, starting with a letter. The HTML parser lowercases the attribute names
+ * it reads, so a list entry with an uppercase letter never matches, and a double or trailing hyphen
+ * does not camel-case back to the key it came from.
+ *
+ * @param {string} name - A candidate attribute name
+ * @returns {boolean}
+ */
+export function isObservedAttributeName(name: string): boolean {
+  return /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(name);
+}
+
+/**
+ * The attribute that writes a state key (spec.md §16.5): the key in kebab case, so `userName` is
+ * set by `user-name`. The inverse of {@link attributeStateKey} on the names
+ * {@link isObservedAttributeName} accepts; a key with no such spelling (`URL`, `$open`) cannot be
+ * set from markup and gives `null`.
+ *
+ * @param {string} key - A `state` key
+ * @returns {string | null}
+ */
+export function observedAttributeFor(key: string): string | null {
+  const name = key.replaceAll(/[A-Z]/gu, (c: string) => `-${c.toLowerCase()}`);
+  return isObservedAttributeName(name) && attributeStateKey(name) === key ? name : null;
+}

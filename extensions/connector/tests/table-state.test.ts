@@ -263,6 +263,113 @@ describe("node-side resolution", () => {
     }
   });
 
+  test("queryTable and getEntry return the rows the data route returns for the same include", async () => {
+    const { buildReferenceView, relationshipTargets } =
+      await import("@jxsuite/schema/reference-view");
+    const { createDataMountState, handleDataRequest } = await import("../src/worker");
+    const { resolveDialect } = await import("../src/connectors");
+    const { queryTable, getEntry } = await import("../src/table-node");
+    const data = {
+      comments: {
+        connection: "main",
+        permissions: { insert: "public", read: "public" },
+        schema: {
+          properties: {
+            author: { $ref: "#/data/users" },
+            message: { type: "string" },
+            tags: { items: { $ref: "#/data/tags" }, type: "array" },
+            writer: { $ref: "#/content/authors" },
+          },
+          type: "object",
+        },
+      },
+      tags: {
+        connection: "main",
+        permissions: { insert: "public", read: "public" },
+        schema: { properties: { name: { type: "string" } }, type: "object" },
+      },
+      users: {
+        connection: "main",
+        id: "integer",
+        permissions: { insert: "public", read: "public" },
+        schema: { properties: { name: { type: "string" } }, type: "object" },
+      },
+    } satisfies Record<string, TableDef>;
+    const root = mkdtempSync(join(tmpdir(), "jx-table-include-"));
+    try {
+      const config = { connections: { main: { provider: "sqlite" } }, data };
+      const _project = {
+        config,
+        content: new Map([
+          [
+            "authors",
+            [{ _meta: { route: "/a" }, body: "long body", data: { name: "Jane" }, id: "jane" }],
+          ],
+        ]),
+        root,
+      };
+      const state = createDataMountState();
+      const options = {
+        autoSync: true,
+        connectors: {
+          sqlite: {
+            dialect: async () => {
+              const resolved = await resolveDialect("main", config, { JX_PROJECT_ROOT: root });
+              return resolved.dialect;
+            },
+            kind: "sqlite" as const,
+          },
+        },
+        references: () => buildReferenceView(relationshipTargets(data), { ..._project }, null),
+        sections: { connections: config.connections, data },
+      };
+      const call = async (method: string, path: string, body?: JsonValue) => {
+        const init: RequestInit = { method };
+        if (body !== undefined) {
+          init.body = JSON.stringify(body);
+          init.headers = { "Content-Type": "application/json" };
+        }
+        const response = await handleDataRequest(
+          new Request(`http://site.test${path}`, init),
+          {},
+          options,
+          {},
+          state,
+        );
+        return response.json();
+      };
+      const user = await call("POST", "/_jx/data/users", { name: "kev" });
+      const tag = await call("POST", "/_jx/data/tags", { name: "t" });
+      const made = await call("POST", "/_jx/data/comments", {
+        author: String(user.id),
+        message: "hi",
+        tags: [tag.id],
+        writer: "jane",
+      });
+
+      const viaRoute = await call("GET", "/_jx/data/comments?include=author,tags,writer");
+      const viaNode = await queryTable({
+        _project,
+        include: ["author", "tags", "writer"],
+        table: "comments",
+      });
+      expect(viaNode).toEqual(viaRoute);
+      expect(viaNode[0]!.writer).toEqual({ data: { name: "Jane" }, id: "jane" });
+
+      const entryRoute = await call("GET", `/_jx/data/comments/${made.id}?include=writer`);
+      const entryNode = await getEntry(
+        { _project, include: "writer", table: "comments" },
+        String(made.id),
+      );
+      expect(entryNode).toEqual(entryRoute);
+
+      expect(await getEntry({ _project, table: "users" }, "1")).toMatchObject({ name: "kev" });
+      expect(await getEntry({ _project, table: "users" }, "1e3")).toBeNull();
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
   test("unreachable databases degrade to warnings + empty results (SSG contract)", async () => {
     const _project = {
       config: {

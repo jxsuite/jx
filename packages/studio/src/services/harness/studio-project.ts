@@ -19,6 +19,7 @@
 import type { ProjectHost, WriteVerdict } from "@jxsuite/ai/jx-tools";
 import { isJsonObject } from "@jxsuite/schema/guards";
 import { classifyJxn, isJxnPath, isNativeDocumentPath, parseJxn } from "@jxsuite/schema/jxn";
+import { parseJson } from "@jxsuite/schema/parse";
 import { isProjectConfigPath, parseProjectSource } from "@jxsuite/schema/project-file";
 import type { JsonValue, JxMutableNode, ProjectConfig } from "@jxsuite/schema/types";
 import { getPlatform } from "../../platform";
@@ -124,8 +125,7 @@ export function studioProjectHost({
       }
     } else if (isJson) {
       try {
-        // SAFETY: `JSON.parse` without a reviver yields nothing but JSON values.
-        parsed = JSON.parse(content) as JsonValue;
+        parsed = parseJson(content, relPath);
       } catch (error) {
         return {
           ok: false,

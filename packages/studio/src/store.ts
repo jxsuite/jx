@@ -1,13 +1,13 @@
 /// <reference lib="dom" />
 /**
- * Store.js — Shared state hub for Jx Studio
+ * Store.ts — Shared state hub for Jx Studio
  *
  * Every other studio module imports from this file for shared state, DOM refs, render
- * orchestration, and state.js re-exports. This prevents circular dependencies by keeping store.js
+ * orchestration, and state.ts re-exports. This prevents circular dependencies by keeping store.ts
  * free of domain-specific imports.
  */
 
-// ─── Re-exports from state.js ────────────────────────────────────────────────
+// ─── Re-exports from state.ts ────────────────────────────────────────────────
 
 import { isFunction, isNonNullObject } from "@jxsuite/schema/guards";
 import { INPUT_DEBOUNCE } from "./ui/timing";

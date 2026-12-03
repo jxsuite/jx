@@ -51,6 +51,11 @@ export interface SiteContext {
 export interface ServeOptions {
   shell: ShellOptions;
   /** Tried after routes and before the 404 — a host's own lane for site-legitimate paths. */
+  /**
+   * The host's `Content-Type` for a project-relative file, tried before this package's table: a
+   * registered format's declared media type (specs/extensions.md §7). Null keeps the table's.
+   */
+  mediaType?: (path: string) => Promise<string | null>;
   fallback?: (requestPath: string) => Promise<Response | null>;
 }
 
@@ -113,7 +118,7 @@ export async function serveSite(
     }
     if (bytes) {
       return new Response(isJsonPath(candidate) ? jsonForReader(bytes) : bytes, {
-        headers: siteHeaders(contentTypeFor(candidate)),
+        headers: siteHeaders((await options.mediaType?.(candidate)) ?? contentTypeFor(candidate)),
       });
     }
   }
