@@ -33,6 +33,7 @@
  * @docs studio/interface
  */
 
+import { commandTooltip } from "../commands/projection";
 import { presenceProjection } from "../collab/presence-chips";
 import { effect, effectScope, reactive } from "../reactivity";
 import { activeTab, workspace } from "../workspace/workspace";
@@ -236,25 +237,7 @@ let _mount: Promise<SurfaceHandle> | null = null;
 let _handle: SurfaceHandle | null = null;
 let _menu: MenuHandle | null = null;
 
-/**
- * The tooltip a control shows: the action's name, plus its chord, or plus WHY it is off.
- *
- * One string, three sources, all from the record: `title`, `keymap.formatBinding` and `requires`.
- * `tbBtnTpl(label, onClick, icon)` — the predecessor — could express none of them, which is why
- * "Open in Browser" had to hand-build its own disabled variant with a bespoke reason string.
- */
-export function commandTooltip(registry: CommandRegistry, id: string): string {
-  const command = registry.get(id);
-  if (!command) {
-    return "";
-  }
-  const reason = registry.disabledReason(id);
-  if (reason) {
-    return `${command.title} — requires ${reason}`;
-  }
-  const chord = registry.keymap.formatBinding(id);
-  return chord ? `${command.title} (${chord})` : command.title;
-}
+export { commandTooltip } from "../commands/projection";
 
 // ─── View: Open in Browser ───────────────────────────────────────────────────
 

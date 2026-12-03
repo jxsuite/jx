@@ -144,13 +144,27 @@ describe("project and git", () => {
     } satisfies GitStatusResult;
     const ctx = context();
     expect(ctx.project.isRepo).toBe(true);
-    expect(ctx.git).toEqual({ ahead: 2, behind: 3, dirtyCount: 1 });
+    expect(ctx.git).toEqual({ ahead: 2, behind: 3, dirtyCount: 1, hasRemote: false });
+  });
+
+  test("hasRemote is the status reporting a remote, and false before any status is read", () => {
+    shell.git.status = {
+      ahead: 0,
+      behind: 0,
+      branch: "main",
+      files: [],
+      isRepo: true,
+      remotes: ["origin"],
+    } satisfies GitStatusResult;
+    expect(context().git.hasRemote).toBe(true);
+    shell.git.status = null;
+    expect(context().git.hasRemote).toBe(false);
   });
 
   test("a project git has not answered for yet is not a repo", () => {
     const ctx = context();
     expect(ctx.project.isRepo).toBe(false);
-    expect(ctx.git).toEqual({ ahead: 0, behind: 0, dirtyCount: 0 });
+    expect(ctx.git).toEqual({ ahead: 0, behind: 0, dirtyCount: 0, hasRemote: false });
   });
   test("the workspace on screen comes from the shell record", () => {
     const before = shell.workspace;
@@ -443,6 +457,7 @@ describe("collab, ai and capabilities", () => {
 
   test("with no platform every capability is off", () => {
     expect(context().capability).toEqual({
+      addRepository: false,
       dataRows: false,
       findReferences: false,
       gitClone: false,
@@ -464,6 +479,8 @@ describe("collab, ai and capabilities", () => {
     });
     const ctx = createLiveContext(sources({ platform: () => platform }))();
     expect(ctx.capability).toEqual({
+      // Off: the harness's mock lists no repositories.
+      addRepository: false,
       dataRows: true,
       // Off: the harness's mock ships `codeService` but not `findReferences`, and the capability now
       // Reads the member it is named after rather than a stand-in that every backend happens to have.

@@ -84,6 +84,8 @@ Once the App is installed, the repository picker (**Open Project…** and **Add 
 
 ## Recent and Projects
 
+The four Start actions are also commands in Quick Access (**New Project…**, **Open Project…**, **Clone Git Repository…** and **Add Existing Repository…**), and the pane lists whichever of them your platform offers.
+
 Below the Start actions:
 
 - **Recent** lists projects you've opened, newest first. Each row is the project's name, the folder that distinguishes it from your other projects, and when you last opened it, never a raw absolute path. If two projects share a name, Studio shows as much of the path as it takes to tell them apart, and the full path is in the row's tooltip. Click a row to reopen it, use the **✕** beside it to drop that one entry, or **Clear all** to empty the list. Clearing the list empties the history and leaves the projects themselves alone.

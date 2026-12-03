@@ -20,6 +20,7 @@
 
 import { errorMessage } from "@jxsuite/schema/parse";
 import { activeRegistry } from "../commands/active-registry";
+import { commandControl } from "../commands/projection";
 import { runActiveReported } from "../commands/run-reported";
 import { activities, activityRowView, isFinished } from "../panels/activity-panel";
 import { openUrlExternally } from "../canvas/preview-navigate";
@@ -65,29 +66,21 @@ import {
 } from "./publish-ids";
 import {
   armGitPoll,
-  checkoutBranch,
   commitRow,
-  createBranch,
-  discardFile,
   fetchGitLog,
-  fetchRemote,
   includeNewChanges,
   lastUpdatedLabel,
   platformHostsGit,
   readGitDiff,
-  pullRemote,
   refreshGitStatus,
   relativeDate,
-  runCloneRepository,
-  setAllIncluded,
-  setIncluded,
-  platformSupportsClone,
 } from "./source-control";
 import type { EffectScope } from "@vue/reactivity";
 import type { CanvasSurface } from "../canvas/canvas-surface";
 import type { ShellPublish } from "../shell";
 import type { Tab } from "../tabs/tab";
-import type { GitFileStatus } from "../types";
+import type { GitFileStatus, GitStatusResult } from "../types";
+import type { CommandControlView } from "../commands/projection";
 import type { PagesDeploymentInfo } from "./pages-service";
 import type { PublishCheck } from "./publish-changes";
 import type { PublishTab } from "./publish-ids";
@@ -104,6 +97,7 @@ import type {
   ReviewItemRow,
   ReviewNoticeView,
   SetupStepState,
+  SourceControls,
 } from "../surfaces/publish-workspace";
 
 // ─── Deployments ─────────────────────────────────────────────────────────────
@@ -644,6 +638,31 @@ function hostView(): Pick<PublishWorkspaceView, "hostSummary" | "hostTitle"> {
 }
 
 /**
+ * Every source-control control, projected from its record.
+ *
+ * Read inside the mount's effect, so the registry holder (a `shallowRef`) and the gates (which read
+ * `shell.git.status`) are both tracked. `busy` folds into `disabled` here, because the adapter
+ * decides and the document binds values. A count is state, so it joins the label, not the title.
+ */
+function sourceControls(busy: boolean, status: GitStatusResult | null): SourceControls {
+  const registry = activeRegistry();
+  const control = (id: string, suffix = ""): CommandControlView => {
+    const view = commandControl(registry, id, suffix);
+    return busy ? { ...view, disabled: true } : view;
+  };
+  return {
+    clone: control("git.clone"),
+    createRepository: control("git.createGithubRepository"),
+    fetch: control("git.fetch"),
+    init: control("git.init"),
+    newBranch: control("git.createBranch"),
+    pull: control("git.pull", status?.behind ? ` (${status.behind} behind)` : ""),
+    push: control("git.push", status?.ahead ? ` (${status.ahead} ahead)` : ""),
+    refresh: control("git.refresh"),
+  };
+}
+
+/**
  * Everything the document draws, as one value, for the pane `region` names.
  *
  * @param region The pane's region (`pane.primary/publish`), which also seeds the document's ids.
@@ -704,12 +723,12 @@ export function publishWorkspaceView(
         : "No branches yet. The first commit makes one.",
     branchesState: branches.length > 0 ? "listed" : "empty",
     busy: git.loading,
-    canClone: platformSupportsClone(),
     change: reviewChangeView(review.selected),
     checklistSteps: checklist.steps,
     checklistSummary: checklist.summary,
     checks: mood === "repo" ? publishChecks().map((check) => checkRow(check)) : [],
     commitRegion: `${region}/commit`,
+    controls: sourceControls(git.loading, git.status),
     commits: commits.map((entry) => commitRow(entry)),
     commitsState: commits.length > 0 ? "listed" : "empty",
     deployCommands: commandRows(
@@ -747,14 +766,11 @@ export function publishWorkspaceView(
     liveUrl: address,
     mood,
     notice: reviewNoticeView(review.selected),
-    newBranchDisabled: git.loading || mood !== "repo",
     panelId: `${idBase}-body`,
     previews: previews.map((row) => deploymentRow(row, liveId)),
     previewsState: previews.length > 0 ? "listed" : "empty",
     primaryDisabled: mood !== "repo" || blocker !== "",
     primaryLabel: publishLabel(destination),
-    pullLabel: git.status?.behind ? `Pull (${git.status.behind} behind)` : "Pull",
-    pushLabel: git.status?.ahead ? `Push (${git.status.ahead} ahead)` : "Push",
     refusal,
     region,
     remoteState: remote ? "remote" : "local",
@@ -836,37 +852,37 @@ function actionsFor(paneId: string): PublishWorkspaceActions {
       renderDeploySection(element);
     },
     checkout: (name) => {
-      void checkoutBranch(name);
+      void runActiveReported("git.checkout", { branch: name }, "Publish");
     },
     clone: () => {
-      runCloneRepository();
+      void runActiveReported("git.clone", undefined, "Publish");
     },
-    /* The three verbs that are records run AS records, so a refusal (Create GitHub Repository on a
+    /* Every source-control verb is a record and runs AS one, so a refusal (Create GitHub Repository on a
        project git does not track) is the record's, and no button here reaches past it
        (`studio-ui-guidelines.md` §12.5). */
     createRepository: () => {
       void runActiveReported("git.createGithubRepository", undefined, "Publish");
     },
     discard: (path) => {
-      void discardFile(path);
+      void runActiveReported("git.discard", { path }, "Publish");
     },
     editSummary: (value) => {
       shell.git.commitMessage = value;
     },
     fetch: () => {
-      void fetchRemote();
+      void runActiveReported("git.fetch", undefined, "Publish");
     },
     include: (path, included) => {
-      void setIncluded(path, included);
+      void runActiveReported(included ? "git.stage" : "git.unstage", { path }, "Publish");
     },
     includeAll: (included) => {
-      void setAllIncluded(included);
+      void runActiveReported(included ? "git.stageAll" : "git.unstageAll", undefined, "Publish");
     },
     initRepository: () => {
       void runActiveReported("git.init", undefined, "Publish");
     },
     newBranch: () => {
-      void createBranch();
+      void runActiveReported("git.createBranch", undefined, "Publish");
     },
     openUrl: (url) => {
       if (url) {
@@ -885,13 +901,13 @@ function actionsFor(paneId: string): PublishWorkspaceActions {
       void publishChanges(effectiveDestination(shell.publish.destination));
     },
     pull: () => {
-      void pullRemote();
+      void runActiveReported("git.pull", undefined, "Publish");
     },
     push: () => {
       void runActiveReported("git.push", undefined, "Publish");
     },
     refresh: () => {
-      void refreshGitStatus();
+      void runActiveReported("git.refresh", undefined, "Publish");
     },
     reloadDeployments: () => {
       void loadDeployments();

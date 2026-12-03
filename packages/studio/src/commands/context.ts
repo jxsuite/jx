@@ -29,6 +29,8 @@ import type { WorkspaceId } from "../workspace/workspace-ids";
 /** PAL-derived capability keys. One `when` clause replaces a scattered `if (platform.x)`. */
 export const CAPABILITIES = [
   "gitClone",
+  /* Add Existing Repository: the host can list the account's repositories and adopt one. */
+  "addRepository",
   "importSite",
   "openProjectInNewWindow",
   /* Open Project's gate: a native dialog or the cloud's repository picker. A dev-server window opens
@@ -188,6 +190,8 @@ export interface CommandContext {
     isMultilingual: boolean;
   };
   git: {
+    /** Whether the repository has a remote (`status.remotes` is not empty). */
+    hasRemote: boolean;
     ahead: number;
     behind: number;
     dirtyCount: number;
@@ -329,7 +333,7 @@ export const hasElementSelection = (ctx: CommandContext) =>
 export function emptyContext(): CommandContext {
   return {
     project: { open: false, isSite: false, isRepo: false, isMultilingual: false },
-    git: { ahead: 0, behind: 0, dirtyCount: 0 },
+    git: { ahead: 0, behind: 0, dirtyCount: 0, hasRemote: false },
     workspace: { id: DEFAULT_WORKSPACE },
     document: { open: false, dirty: false, mode: "", canUndo: false, canRedo: false },
     editor: { kind: "none" },
@@ -350,6 +354,7 @@ export function emptyContext(): CommandContext {
     collab: { attached: false, readOnly: false, sourceCanonical: false },
     ai: { configured: false, streaming: false, waiting: false },
     capability: {
+      addRepository: false,
       gitClone: false,
       importSite: false,
       openProjectInNewWindow: false,

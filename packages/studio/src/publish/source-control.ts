@@ -46,6 +46,14 @@ import { createGithubRepository } from "../github/github-publish";
 import { pullWithPackageSync } from "../packages/pull-package-sync";
 import { offerBranchForRefusedPush } from "./protected-branch";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
+import {
+  argsSchema,
+  derivedEnumProperty,
+  optionalStringArg,
+  stringArg,
+  stringProperty,
+} from "../commands/command-args";
+import type { CommandArgValues } from "../commands/command-args";
 
 // ─── Reading the repository ───────────────────────────────────────────────────
 
@@ -346,17 +354,6 @@ export async function cloneRepository(ctx: {
 }
 
 /**
- * Whether this platform can clone at all.
- *
- * `hasPlatform()` first, because the question is asked by the Start pane before a platform may be
- * registered and `getPlatform()` THROWS when nothing has registered one. "There is no platform" is
- * an answer to this question (no, it cannot clone) rather than a failure.
- */
-export function platformSupportsClone(): boolean {
-  return hasPlatform() && Boolean(getPlatform().gitClone);
-}
-
-/**
  * Whether commits on this host land on the remote and a branch is a session of its own (the cloud).
  * Asked by every verb whose consequence differs: a checkout there reloads the window.
  */
@@ -651,15 +648,20 @@ export async function discardFile(path: string): Promise<void> {
   await gitAction((plat) => plat.gitDiscard([path]));
 }
 
-/** Ask for a name and create (and check out) a branch from the current one. */
-export async function createBranch(): Promise<void> {
+/**
+ * Create (and check out) a branch from the current one, named by `given` or, without one, by
+ * asking.
+ */
+export async function createBranch(given?: string): Promise<void> {
   const { branches, status } = shell.git;
-  const name = await showPromptDialog("New Branch", {
-    confirmLabel: "Create",
-    message: `Branching from ${branches?.current || status?.branch || "the current branch"}.`,
-    placeholder: "feature/my-change",
-    validate: (v) => (v.trim() ? "" : "Enter a branch name."),
-  });
+  const name =
+    given ??
+    (await showPromptDialog("New Branch", {
+      confirmLabel: "Create",
+      message: `Branching from ${branches?.current || status?.branch || "the current branch"}.`,
+      placeholder: "feature/my-change",
+      validate: (v) => (v.trim() ? "" : "Enter a branch name."),
+    }));
   if (name) {
     await gitAction((plat) => plat.gitCreateBranch(name.trim()));
   }
@@ -824,17 +826,74 @@ export function cleanupSourceControl(): void {
 
 // ─── Commands ────────────────────────────────────────────────────────────────
 
+/** The sentence Create and Push refuse with, and the check behind it. */
+const NO_COMMIT_TO_PUSH =
+  "Create GitHub Repository needs a commit to push: commit your changes first.";
+
+/**
+ * Refuse a repository with no commit, before anything is created or signed in.
+ *
+ * `enablement` cannot see it (the status has no field for an unborn branch) and the push that
+ * follows the creation fails on one, which would leave an empty repository on the person's account.
+ * The refusal is the `run` body's, the shape studio-ui-guidelines.md §12.4's corollary allows.
+ */
+async function refuseWithoutCommit(): Promise<void> {
+  const log = await getPlatform()
+    .gitLog(1)
+    .catch(() => []);
+  if (log.length === 0) {
+    throw new RangeError(NO_COMMIT_TO_PUSH);
+  }
+}
+
+/** The one precondition every record that writes the repository declares. */
+const REPO_REQUIRES = "a project tracked by git";
+
+/** The changed paths the last status read holds, filtered by `keep`. */
+function changedPaths(keep: (file: GitFileStatus) => boolean): string[] {
+  return (shell.git.status?.files ?? []).filter((file) => keep(file)).map((file) => file.path);
+}
+
+/** The record shape every repository writer shares: the family precondition, no assistant tool. */
+function repoWriter(
+  id: string,
+  title: string,
+  run: (args: CommandArgValues) => Promise<void>,
+  extra: Partial<AnyCommand> = {},
+): AnyCommand {
+  return {
+    category: "Source Control",
+    group: "7_scm",
+    id,
+    level: "project",
+    menus: ["palette"],
+    requires: REPO_REQUIRES,
+    when: (ctx) => ctx.project.open,
+    enablement: (ctx) => ctx.project.isRepo,
+    /* SAFETY: a stored record is `AnyCommand`, whose args are erased to `never`. The registry has
+       already coerced the received record against this record's own `args` schema (`coerceArgs`),
+       so what arrives is the `CommandArgValues` the schema describes. */
+    run: (_ctx, args) => run(args as CommandArgValues),
+    title,
+    ...extra,
+  };
+}
+
 /**
  * The `Source Control:` family.
  *
  * Every one of them was once reachable from exactly one place, and the fourth (signing in to
  * GitHub) from nowhere at all. Naming them gives the palette, `__jxAutomation`, the deploy
- * checklist, the Publish workspace's Hosting and every `notify` Retry the same four ids, which is
- * why they are kept as they are (§5.5).
+ * checklist, the Publish workspace and every `notify` Retry the same ids, which is why they are
+ * kept as they are (§5.5). Committing is not a record here: Publish's primary button owns it
+ * (`publishChanges`), because a commit is the first half of Send for review and Publish live.
  *
- * `git.signInToGithub` is `application`-level and the other three are `project`-level, and the
- * split is the credential's: a GitHub token is one per machine, while a branch, a remote and a push
- * belong to one repository.
+ * `git.signInToGithub` and `git.clone` are `application`-level and the rest are `project`-level,
+ * and the split is the credential's and the folder's: a GitHub token is one per machine, and a
+ * clone needs no project, while a branch, a remote and a push belong to one repository.
+ *
+ * No record carries an `aiTool`, by studio-ui-guidelines.md §12.4's third deletion rule: outside
+ * the tree, irreversible, and the model has no read of the working tree or the remote to judge by.
  */
 export function sourceControlCommands(): AnyCommand[] {
   return [
@@ -849,8 +908,6 @@ export function sourceControlCommands(): AnyCommand[] {
       // `when` already asked about the project; an `enablement` that re-asks is the same rule
       // Written twice, and the two places drift.
       enablement: (ctx) => !ctx.project.isRepo,
-      /* No `aiTool`, by studio-ui-guidelines.md §12.4's third deletion rule: outside the tree,
-         irreversible, and the model has no read to judge by. */
       run: async () => {
         await initRepository();
       },
@@ -862,34 +919,33 @@ export function sourceControlCommands(): AnyCommand[] {
       level: "project",
       menus: ["commandbar/overflow", "palette"],
       group: "7_scm",
-      /* THE STRICTEST OF THE THREE, because it is the one that leaves something behind on a
-         server: its flow creates the repository on GitHub BEFORE it touches the local one, so on an
-         untracked project it would leave an empty repository on the author's account. */
-      requires: "a project tracked by git",
+      /* THE STRICTEST OF THE FAMILY, because it is the one that leaves something behind on a
+         server: its flow creates the repository on GitHub BEFORE it touches the local one. Three
+         refusals keep that from leaving an empty repository on the author's account: a project git
+         does not track (the remote cannot be added), a repository that already has a remote (the
+         add fails after the create), and, in `run`, a repository with no commit (the push fails on
+         an unborn branch). */
+      requires: "a project tracked by git, with no remote yet",
       when: (ctx) => ctx.project.open,
-      enablement: (ctx) => ctx.project.isRepo,
-      /* No `aiTool`, by studio-ui-guidelines.md §12.4's third deletion rule: it creates a
-         repository on the person's account. */
+      enablement: (ctx) => ctx.project.isRepo && !ctx.git.hasRemote,
       run: async () => {
+        await refuseWithoutCommit();
         await createRepository();
       },
       title: "Create GitHub Repository",
     },
-    {
-      category: "Source Control",
-      id: "git.push",
-      level: "project",
-      menus: ["commandbar/overflow", "palette"],
-      group: "7_scm",
-      requires: "a project tracked by git",
-      when: (ctx) => ctx.project.open,
-      enablement: (ctx) => ctx.project.isRepo,
-      /* No `aiTool`, by studio-ui-guidelines.md §12.4's third deletion rule. */
-      run: async () => {
+    repoWriter(
+      "git.push",
+      "Push",
+      async () => {
         await pushCurrentBranch();
       },
-      title: "Push",
-    },
+      {
+        enablement: (ctx) => ctx.project.isRepo && ctx.git.hasRemote,
+        menus: ["commandbar/overflow", "palette"],
+        requires: "a repository with a remote",
+      },
+    ),
     {
       category: "Source Control",
       id: "git.signInToGithub",
@@ -900,6 +956,137 @@ export function sourceControlCommands(): AnyCommand[] {
         await signInToGithub();
       },
       title: "Sign In to GitHub",
+    },
+    {
+      category: "Source Control",
+      id: "git.refresh",
+      level: "project",
+      menus: ["palette"],
+      group: "7_scm",
+      // Reading the status is how a project learns it is a repository, so no `enablement`.
+      requires: "an open project",
+      when: (ctx) => ctx.project.open,
+      run: async () => {
+        await refreshGitStatus();
+      },
+      title: "Refresh",
+    },
+    repoWriter(
+      "git.fetch",
+      "Fetch",
+      async () => {
+        await fetchRemote();
+      },
+      {
+        enablement: (ctx) => ctx.project.isRepo && ctx.git.hasRemote,
+        requires: "a repository with a remote",
+      },
+    ),
+    repoWriter(
+      "git.pull",
+      "Pull",
+      async () => {
+        await pullRemote();
+      },
+      {
+        enablement: (ctx) => ctx.project.isRepo && ctx.git.hasRemote,
+        requires: "a repository with a remote",
+      },
+    ),
+    repoWriter(
+      "git.stage",
+      "Stage",
+      async (args) => {
+        await setIncluded(stringArg("git.stage", args, "path"), true);
+      },
+      {
+        args: argsSchema({
+          path: derivedEnumProperty(
+            () => changedPaths((file) => !file.staged),
+            "A changed file that is not staged yet.",
+          ),
+        }),
+      },
+    ),
+    repoWriter("git.stageAll", "Stage All", async () => {
+      await setAllIncluded(true);
+    }),
+    repoWriter(
+      "git.unstage",
+      "Unstage",
+      async (args) => {
+        await setIncluded(stringArg("git.unstage", args, "path"), false);
+      },
+      {
+        args: argsSchema({
+          path: derivedEnumProperty(
+            () => changedPaths((file) => Boolean(file.staged)),
+            "A changed file that is staged.",
+          ),
+        }),
+      },
+    ),
+    repoWriter("git.unstageAll", "Unstage All", async () => {
+      await setAllIncluded(false);
+    }),
+    repoWriter(
+      "git.discard",
+      "Discard Changes",
+      async (args) => {
+        const path = stringArg("git.discard", args, "path");
+        if (changedFileAt(path)?.status === "U") {
+          throw new RangeError(
+            `git.discard: ${path} is not tracked by git, so it has nothing to go back to.`,
+          );
+        }
+        await discardFile(path);
+      },
+      {
+        args: argsSchema({
+          path: derivedEnumProperty(
+            () => changedPaths((file) => file.status !== "U"),
+            "A changed file git already tracks.",
+          ),
+        }),
+        destructive: true,
+      },
+    ),
+    repoWriter(
+      "git.checkout",
+      "Switch Branch",
+      async (args) => {
+        await checkoutBranch(stringArg("git.checkout", args, "branch"));
+      },
+      {
+        args: argsSchema({
+          branch: derivedEnumProperty(
+            () => shell.git.branches?.branches ?? [],
+            "A local branch of the repository.",
+          ),
+        }),
+      },
+    ),
+    repoWriter(
+      "git.createBranch",
+      "Create Branch…",
+      async (args) => {
+        await createBranch(optionalStringArg("git.createBranch", args, "name"));
+      },
+      { args: argsSchema({ name: stringProperty("The new branch's name.") }, []) },
+    ),
+    {
+      category: "Source Control",
+      id: "git.clone",
+      level: "application",
+      menus: ["palette"],
+      group: "7_scm",
+      requires: "a host that can clone a repository",
+      when: (ctx) => ctx.capability.gitClone,
+      run: () => {
+        runCloneRepository();
+      },
+      icon: "download-simple",
+      title: "Clone Git Repository…",
     },
   ];
 }

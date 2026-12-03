@@ -31,6 +31,7 @@
 
 import { getPlatform } from "../platform";
 import { notify } from "../services/notify";
+import { removeExtensionPackage } from "./extension-commands";
 import { showProgressModal } from "../ui/progress-modal";
 import { isUpgrade, stripRange } from "../packages/semver";
 import { renderPackagesSurface } from "../surfaces/settings-packages";
@@ -123,8 +124,7 @@ async function onAdd() {
 
 async function onRemove(name: string) {
   await withBusy(async () => {
-    await getPlatform().removePackage(name);
-    notify.success(`Removed ${name}.`);
+    await removeExtensionPackage(name);
   });
 }
 

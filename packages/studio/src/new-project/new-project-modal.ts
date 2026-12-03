@@ -702,6 +702,7 @@ export function newProjectCommands(): AnyCommand[] {
         type: "object",
       },
       category: "Project",
+      icon: "plus",
       id: "project.new",
       level: "application",
       menus: ["commandbar/overflow", "palette"],
