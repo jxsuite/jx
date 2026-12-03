@@ -99,7 +99,7 @@ import {
   scheduleDraftCommit,
   setDraft,
 } from "../ui/field-input";
-import { INPUT_DEBOUNCE, LIVE_PREVIEW } from "../ui/timing";
+import { INPUT_DEBOUNCE } from "../ui/timing";
 import { cloneValue } from "../tabs/doc-op-apply";
 import { openMenu } from "../surfaces/menu";
 import type { MenuHandle } from "../surfaces/menu";
@@ -1167,7 +1167,7 @@ function applyLadder(row: ContentRowView, plan: RowPlan, opts: LadderOpts): void
     row.placeholder = "${state.…}";
     row.value = getFieldValue(templateDraft, isString(opts.value) ? opts.value : "");
     plan.commit = (raw) => opts.onChange(raw);
-    plan.debounceMs = LIVE_PREVIEW;
+    plan.debounceMs = INPUT_DEBOUNCE;
     plan.draft = templateDraft;
     plan.control = undefined;
     return;
@@ -1215,7 +1215,11 @@ function textRow(opts: {
   row.kind = "text";
   row.value = getFieldValue(opts.draft, opts.value);
   row.placeholder = opts.placeholder ?? "";
-  const plan: RowPlan = { commit: opts.commit, debounceMs: LIVE_PREVIEW, draft: draft(opts.draft) };
+  const plan: RowPlan = {
+    commit: opts.commit,
+    debounceMs: INPUT_DEBOUNCE,
+    draft: draft(opts.draft),
+  };
   return { plan, row };
 }
 
@@ -1530,7 +1534,7 @@ function contentRow(
   );
   text.kind = "textarea";
   text.value = getFieldValue(textDraft, isString(value) ? value : "");
-  const plan: RowPlan = { commit: write, debounceMs: LIVE_PREVIEW, draft: textDraft };
+  const plan: RowPlan = { commit: write, debounceMs: INPUT_DEBOUNCE, draft: textDraft };
   applyLadder(text, plan, {
     caps: "textProperty",
     extraSignals: mapSignalsFor(doc, path, { withNodes: true }),
@@ -1776,7 +1780,7 @@ function componentPropRows(
     const key = `cprop|${prop.name}`;
     const propDraft = draft(`cprop:${path.join("/")}:${prop.name}`);
     const row = blankRow(key, prop.name, camelToLabel(prop.name));
-    const plan: RowPlan = { debounceMs: LIVE_PREVIEW };
+    const plan: RowPlan = { debounceMs: INPUT_DEBOUNCE };
 
     if (isMediaFormat(prop.format)) {
       row.kind = "control";

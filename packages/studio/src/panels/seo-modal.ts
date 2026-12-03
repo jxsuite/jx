@@ -32,7 +32,7 @@
  */
 
 import { runActiveReported } from "../commands/run-reported";
-import { HEAD_EDIT_DEBOUNCE } from "../ui/timing";
+import { INPUT_DEBOUNCE } from "../ui/timing";
 import { previewAssetSrc } from "../canvas/asset-refs";
 import { layerHost } from "../ui/layers";
 import { openSeoSurface } from "../surfaces/seo";
@@ -512,7 +512,7 @@ export function openSeoModal(tab: Tab): void {
           setTimeout(() => {
             _pending.delete(key);
             commitField(key, value);
-          }, HEAD_EDIT_DEBOUNCE),
+          }, INPUT_DEBOUNCE),
         );
       },
       onSetType: setType,

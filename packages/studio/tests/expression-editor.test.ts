@@ -19,7 +19,7 @@
  * cannot be made to hold — an operator the editor does not know, and a value-source rung that is
  * not one of the three — where the old `sp-picker` would take any string assigned to it.
  */
-import { flush, pointer } from "./harness";
+import { flush, pause, pointer } from "./harness";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   expressionHint,
@@ -31,6 +31,7 @@ import {
 } from "../src/ui/expression-editor";
 
 import { isJsonObject } from "@jxsuite/schema/guards";
+import { INPUT_DEBOUNCE } from "../src/ui/timing";
 import type { ExprRowView } from "../src/surfaces/expression-editor";
 import type { ExpressionEditorOpts } from "../src/ui/expression-editor";
 import type { ExpressionFields, ExpressionValue } from "../src/ui/formula-chips";
@@ -902,12 +903,41 @@ describe("operand rung switching", () => {
 // ─── Literal editor ──────────────────────────────────────────────────────────
 
 describe("literal editor", () => {
-  test("string literal renders a text field and commits typed input", async () => {
+  test("a literal keystroke writes once typing pauses", async () => {
     const m = await mount({ operator: "+", target: "hello", value: null });
     const field = part(row(m.host, "target"), "literal-text")!;
     expect(inputIn(field).value).toBe("hello");
     type(field, "world");
-    expect(m.changes[0]).toEqual({ operator: "+", target: "world", value: null });
+    expect(m.changes).toEqual([]);
+    await pause(INPUT_DEBOUNCE + 60);
+    expect(m.changes).toEqual([{ operator: "+", target: "world", value: null }]);
+  });
+
+  test("a literal's change writes at once", async () => {
+    const m = await mount({ operator: "+", target: "hello", value: null });
+    const field = part(row(m.host, "target"), "literal-text")!;
+    type(field, "wor");
+    commit(field, "world");
+    expect(m.changes).toEqual([{ operator: "+", target: "world", value: null }]);
+    await pause(INPUT_DEBOUNCE + 60);
+    expect(m.changes).toHaveLength(1);
+  });
+
+  test("a pending literal edit is dropped when the host is re-targeted", async () => {
+    const m = await mount({ operator: "+", target: "hello", value: null });
+    type(part(row(m.host, "target"), "literal-text")!, "world");
+    await m.update({ operator: "+", target: "other", value: null });
+    await pause(INPUT_DEBOUNCE + 60);
+    expect(m.changes).toEqual([]);
+  });
+
+  test("a pending literal edit is dropped when its host leaves the page", async () => {
+    const gone = await mount({ operator: "+", target: "hello", value: null });
+    type(part(row(gone.host, "target"), "literal-text")!, "world");
+    gone.host.remove();
+    await mount({ operator: "+", target: "x", value: null });
+    await pause(INPUT_DEBOUNCE + 60);
+    expect(gone.changes).toEqual([]);
   });
 
   test("number literal renders a number field and commits a number", async () => {

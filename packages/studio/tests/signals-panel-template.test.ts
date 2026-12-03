@@ -17,6 +17,7 @@
  * that the host exists for the right entry and that the flow filled it. What each of them then
  * draws belongs to its own suite.
  */
+import { CODE_DEBOUNCE } from "../src/ui/timing";
 import {
   clearSignalPanels,
   commitText,
@@ -43,7 +44,7 @@ import {
   toggleEntry,
   typeText,
 } from "./signals-panel-fixture";
-import { flush, installMockPlatform, key, resetStudioState } from "./harness";
+import { flush, installMockPlatform, key, pause, resetStudioState } from "./harness";
 import { beforeEach, describe, expect, test } from "bun:test";
 import { activateTab, activeTab, openTab } from "../src/workspace/workspace";
 import { setExtensions } from "../src/format/format-host";
@@ -893,6 +894,9 @@ describe("the function editor", () => {
 
     editor = editorFor(panel, "save");
     typeText(requireEl(editor, '[part="code"]'), "console.log(1)");
+    // A keystroke writes nothing yet: code waits out CODE_DEBOUNCE.
+    expect(docState().save!.body).toBe("");
+    await pause(CODE_DEBOUNCE + 60);
     expect(docState().save!.body).toBe("console.log(1)");
 
     shell.docks.bottom.collapsed = true;

@@ -30,7 +30,8 @@ import {
   isGoogleFontEntry,
 } from "../utils/google-fonts";
 import { mountSurface, registerSurface } from "../ui/surface";
-import { HEAD_EDIT_DEBOUNCE } from "../ui/timing";
+import { fieldCommits } from "../ui/field-input";
+import { CODE_DEBOUNCE } from "../ui/timing";
 import headDoc from "./settings-head.json";
 import type { JsonValue, JxHeadEntry, ProjectConfig } from "@jxsuite/schema/types";
 import type { SurfaceHandle, TaggedLabel } from "../ui/surface";
@@ -75,6 +76,7 @@ export interface HeadScope {
   tags: TaggedLabel[];
   add: (tag: string) => void;
   remove: (id: string) => void;
+  commit: (id: string, key: string, value: string) => void;
   edit: (id: string, key: string, value: string) => void;
   draftFont: (value: string) => void;
   addFont: () => void;
@@ -202,27 +204,16 @@ function save(): void {
 }
 
 /**
- * Field edits waiting out {@link HEAD_EDIT_DEBOUNCE}, one per field. The two body fields commit on
- * `input`, so without the wait every keystroke would be a `project.json` write; the lit editor
+ * The two body fields' keystrokes, one timer per field (`studio-ui-guidelines.md` §4.4). They write
+ * on `input`, so without the wait every keystroke would be a `project.json` write; the lit editor
  * shared one timer per ENTRY, so editing `rel` and then `href` inside the window cancelled the
- * first write outright.
- */
-const _pending = new Map<string, { commit: () => void; timer: ReturnType<typeof setTimeout> }>();
-
-/**
- * Write every waiting edit now.
+ * first write outright. The attribute fields write on `change` alone.
  *
- * Called before each structural change, and it is not housekeeping: a structural change recomputes
- * the rows, so an edit still in flight would be drawn back at its OLD value and then written at its
- * new one — the field and the file disagreeing, with the reader watching their typing revert.
+ * A structural change flushes them, and it is not housekeeping: it recomputes the rows, so an edit
+ * still in flight would be drawn back at its OLD value and then written at its new one — the field
+ * and the file disagreeing, with the reader watching their typing revert.
  */
-function flushEdits(): void {
-  for (const pending of _pending.values()) {
-    clearTimeout(pending.timer);
-    pending.commit();
-  }
-  _pending.clear();
-}
+const typing = fieldCommits();
 
 /** Put a value on the entry, choosing the attribute or the text body the way `$head` means it. */
 function write(id: string, key: string, value: string): void {
@@ -252,7 +243,7 @@ function refresh(): void {
 function state(): HeadScope {
   _scope ??= reactive<HeadScope>({
     add(tag: string) {
-      flushEdits();
+      typing.flush();
       const attributes: Record<string, string | boolean> = {};
       const entry: JxHeadEntry = { attributes, tagName: tag };
       if (tag === "link") {
@@ -271,7 +262,7 @@ function state(): HeadScope {
       refresh();
     },
     addFont() {
-      flushEdits();
+      typing.flush();
       const family = state().fontDraft.trim();
       if (family === "") {
         return;
@@ -289,20 +280,17 @@ function state(): HeadScope {
     draftFont(value: string) {
       state().fontDraft = value;
     },
+    commit(id: string, key: string, value: string) {
+      typing.commit(`${id}:${key}`, value, (v) => write(id, key, v));
+    },
     edit(id: string, key: string, value: string) {
-      const token = `${id}:${key}`;
-      clearTimeout(_pending.get(token)?.timer);
-      const commit = (): void => {
-        _pending.delete(token);
-        write(id, key, value);
-      };
-      _pending.set(token, { commit, timer: setTimeout(commit, HEAD_EDIT_DEBOUNCE) });
+      typing.edit(`${id}:${key}`, value, (v) => write(id, key, v), CODE_DEBOUNCE);
     },
     fonts: [],
     fontDraft: "",
     fontsState: "empty",
     remove(id: string) {
-      flushEdits();
+      typing.flush();
       const list = entries();
       const index = list.findIndex((entry) => ids.get(entry) === id);
       if (index === -1) {
@@ -313,7 +301,7 @@ function state(): HeadScope {
       refresh();
     },
     removeFont(id: string) {
-      flushEdits();
+      typing.flush();
       const list = entries();
       const index = list.findIndex((entry) => ids.get(entry) === id);
       if (index === -1) {
@@ -345,6 +333,7 @@ let _handle: SurfaceHandle | null = null;
 
 /** Take the surface down and forget its host. */
 function dispose(): void {
+  typing.flush();
   const pending = _mount;
   _mount = null;
   if (_handle) {

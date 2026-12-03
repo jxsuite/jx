@@ -289,36 +289,70 @@ The hybrid row is the one worth reading twice. It was `jx-value-selector`, a `Li
 
 ### 4.4 Debounce Pattern
 
-> **Status: Partial.** `INPUT_DEBOUNCE` (400) and `CODE_DEBOUNCE` (500) are in `packages/studio/src/ui/timing.ts`, and `debouncedStyleCommit()` is in `store.ts`. Much text entry commits through a provisional preview instead, `LIVE_PREVIEW` at 350ms and then again on blur or Enter: the draft layer (`src/ui/field-input.ts`) in the properties panel, and the same semantics on its own `LIVE_PREVIEW` timer in `panels/head-panel.ts`. `panels/seo-modal.ts` and `surfaces/settings-head.ts` share `HEAD_EDIT_DEBOUNCE` (300ms) from `ui/timing.ts`, and the lit `@input` examples predate the document surfaces.
+> **Status: Implemented.** `packages/studio/src/ui/timing.ts` (`INPUT_DEBOUNCE`, `CODE_DEBOUNCE`), `src/ui/field-input.ts` (the draft layer, `fieldCommits`), `src/store.ts` (`debouncedStyleCommit`); `packages/studio/tests/timing.test.ts`, `tests/field-input.test.ts`.
 
-All text input handlers must debounce before committing to state. Standard delay: **400ms** (500ms for code/expression textareas).
+**A text field that writes as it is typed writes twice.** Each keystroke re-arms that field's timer, and the value is written when typing pauses, so the canvas follows the typing. `change` (leaving the field, Enter, its clear button) cancels the pending write and writes at once, so nothing waits on a timer the reader has left. A write per keystroke is the defect this prevents: each one is a transaction, a canvas patch and an undo entry (§9.1, §9.2).
 
-**Shared utility** (preferred for style properties):
+**The delay is an intent, named once in `packages/studio/src/ui/timing.ts`.** No surface declares its own number, and `packages/studio/tests/timing.test.ts` refuses one.
 
-```javascript
-import { debouncedStyleCommit } from "../store";
+| Intent | Constant         | Delay | For                                                                                                                 |
+| ------ | ---------------- | ----- | ------------------------------------------------------------------------------------------------------------------- |
+| Text   | `INPUT_DEBOUNCE` | 400ms | prose, attribute and style values (a class name included), a `${…}` template, a media path, a table cell            |
+| Code   | `CODE_DEBOUNCE`  | 500ms | text that is parsed or is source: JSON, a `$compute` expression, a function or handler body, a script or style body |
 
-@input=${debouncedStyleCommit("prop:name", 400, (e) => onChange(e.target.value))}
+Code waits longer because half-typed code is usually invalid, and writing it spends a parse on a state the reader is about to leave.
+
+**A field that does not write as it is typed writes on `change` alone**, with no timer. A field whose half-typed value means nothing must be one (a rename, a key, an event name, a URL); elsewhere it is the surface's call, and the Data panel's text rows and Project Settings rows make it.
+
+**Where the text lives meanwhile.** A kit field holds its own text, and a binding skips a write equal to what the element holds, so a pause write never resets the field. The Content tab also keeps half-typed text in the draft layer (`src/ui/field-input.ts`), keyed to the node (`studio.md` §6.1), and clears it on the `change` write; it changes where the text is held, not when it is written. A custom attribute's name and value cells are one write, so `change` in either re-arms the pause and the pair lands together.
+
+A document binds both events, and the module side keeps one timer per field key:
+
+```json
+{
+  "tagName": "jx-textfield",
+  "$props": { "value": { "$ref": "$map/item/value" } },
+  "oninput": {
+    "$prototype": "Function",
+    "body": [
+      {
+        "operator": "call",
+        "target": { "$ref": "#/state/edit" },
+        "value": [{ "$ref": "$map/item/key" }, { "$ref": "event#/target/value" }]
+      }
+    ]
+  },
+  "onchange": {
+    "$prototype": "Function",
+    "body": [
+      {
+        "operator": "call",
+        "target": { "$ref": "#/state/commit" },
+        "value": [{ "$ref": "$map/item/key" }, { "$ref": "event#/target/value" }]
+      }
+    ]
+  }
+}
 ```
 
-**Local debounce** (for non-style contexts):
-
-```javascript
-let debounce;
-@input=${(e) => {
-  clearTimeout(debounce);
-  debounce = setTimeout(() => onChange(e.target.value), 400);
-}}
+```typescript
+const typing = fieldCommits();
+const actions = {
+  edit: (key: string, value: string) => typing.edit(key, value, (v) => write(key, v)),
+  commit: (key: string, value: string) => typing.commit(key, value, (v) => write(key, v)),
+};
 ```
+
+**Not form writes.** Other delays pace other things and keep their own names beside the code they pace: the canvas caret's typing-pause commit (§8.3), a Monaco buffer's commit (`studio.md` §4.2, §16.3), an expression's live value on the canvas, a preview publish, and the collaboration mirror.
 
 ### 4.5 Event Conventions
 
-| Event     | Meaning                                | Timing    |
-| --------- | -------------------------------------- | --------- |
-| `@input`  | Value is changing (keystroke)          | Debounced |
-| `@change` | Value committed (menu selection, blur) | Immediate |
+| Event      | Meaning                                                     | Timing                                                                                                           |
+| ---------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `oninput`  | The text is changing (a keystroke)                          | The pause of §4.4, or no write when the field only feeds a local draft: a filter, an add form, a dialog's answer |
+| `onchange` | The value is settled: blur, Enter, a pick, the clear button | Immediate; cancels a pending `oninput` write                                                                     |
 
-For `jx-select` and menu-based inputs, use `@change` directly — no debounce needed. For `jx-textfield`, single-line or `multiline`, always debounce `@input`.
+A picker (`jx-select`, a menu) binds `onchange` only. A text field (`jx-textfield`, single-line or `multiline`) binds both, or `onchange` alone when it does not write as it is typed (§4.4).
 
 ### 4.6 A Row Wraps; It Never Overflows
 
@@ -740,7 +774,7 @@ The template is the only writer of what it renders. Both halves of that have bee
 
 ## 10. Conventions Checklist
 
-> **Status: Partial.** Most items hold, many behind a gate (`check-surface-purity.ts`, `check-styles.ts`, `check-lit-conventions.ts`). Four inherit a section's open item. "Text inputs are debounced (400ms standard)" inherits §4.4's. The two command-rendering items, a surface's actions arriving as a projection that prints title, chord and `requires`, and a control rendered from its command record rather than a hand-maintained list, inherit §12.3's and §12.5's: the rail prints no chord, the tab-strip and Files-tree menus carry none, and the Source Control panel draws from its own `ACTIONS`. The empty-region item inherits §11's: some empty regions still print a noun phrase.
+> **Status: Partial.** Most items hold, many behind a gate (`check-surface-purity.ts`, `check-styles.ts`, `check-lit-conventions.ts`). Three inherit a section's open item. The two command-rendering items, a surface's actions arriving as a projection that prints title, chord and `requires`, and a control rendered from its command record rather than a hand-maintained list, inherit §12.3's and §12.5's: the rail prints no chord, the tab-strip and Files-tree menus carry none, and the Source Control panel draws from its own `ACTIONS`. The empty-region item inherits §11's: some empty regions still print a noun phrase.
 
 When building new UI in Studio, verify:
 

@@ -50,7 +50,7 @@ import {
 } from "./structured-data";
 import type { StructuredBlockRead } from "./structured-data";
 import { pageRoute } from "./tab-strip";
-import { LIVE_PREVIEW } from "../ui/timing";
+import { INPUT_DEBOUNCE } from "../ui/timing";
 import { previewAssetSrc } from "../canvas/asset-refs";
 import { IMAGE_EXTENSIONS, extensionOf } from "../files/media-upload";
 import { renderPagePanelSurface, unmountPagePanelSurface } from "../surfaces/panel-page";
@@ -1201,7 +1201,7 @@ function urlRow(tab: Tab | null): PageRow | null {
  */
 const _entries = new Map<string, JxHeadEntry>();
 
-/** Text edits waiting out {@link LIVE_PREVIEW}, one per row key. */
+/** Text edits waiting out {@link INPUT_DEBOUNCE}, one per row key. */
 const _pending = new Map<string, { commit: () => void; timer: ReturnType<typeof setTimeout> }>();
 
 /** The elements the add form offers, in the order a reader meets them. */
@@ -1876,7 +1876,7 @@ const ACTIONS: PagePanelActions = {
       _pending.delete(key);
       _commits.get(key)?.commit(value);
     };
-    _pending.set(key, { commit, timer: setTimeout(commit, LIVE_PREVIEW) });
+    _pending.set(key, { commit, timer: setTimeout(commit, INPUT_DEBOUNCE) });
   },
   editTag: (value) => {
     _addTag = value;
@@ -1927,7 +1927,7 @@ export function renderPagePanel(host: HTMLElement, ctx: PagePanelContext): void 
   if (ctx.document !== _ctx?.document) {
     /* A debounced edit belongs to the DOCUMENT it was typed into, and the host does not change when
        the reader switches tabs — so cancelling only on a new host let a queued commit outlive its
-       subject and land, `LIVE_PREVIEW` later, on whatever document was open by then. It surfaced as
+       subject and land, `INPUT_DEBOUNCE` later, on whatever document was open by then. It surfaced as
        a test that received another test's half-typed `content`, which is the same event with the
        tabs replaced by test cases. */
     dropPending();
