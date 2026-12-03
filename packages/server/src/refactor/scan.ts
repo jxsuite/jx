@@ -12,6 +12,7 @@ import { readFile } from "node:fs/promises";
 import type { FormatRegistry, ValueEdit } from "@jxsuite/schema/format-registry";
 import { isJsonObject } from "@jxsuite/schema/guards";
 import { rewriteJson } from "@jxsuite/schema/json-layout";
+import { parseJson } from "@jxsuite/schema/parse";
 import {
   classifyJxn,
   isJxnPath,
@@ -101,8 +102,10 @@ export async function parseDoc(
 ): Promise<LoadedDoc> {
   if (isJsonPath(fp)) {
     return {
-      // SAFETY: JSON.parse without a reviver only ever yields a JSON value; its `any` says no more.
-      doc: JSON.parse(raw) as JsonValue,
+      /* Any top-level value, since the walk covers data files too, read through the parse boundary
+         (schema.md §3.4, §3.5): a refusal lands in the caller's per-file catch, which leaves the file
+         unwritten, rather than a repeated key silently dropped on read and gone from disk. */
+      doc: parseJson(raw, fp),
       rewrite: null,
       // Over the text it replaces, so a rename changes the references and not the formatting.
       serialize: (doc) => Promise.resolve(rewriteJson(doc, raw)),

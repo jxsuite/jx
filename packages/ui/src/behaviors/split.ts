@@ -176,11 +176,11 @@ function hostOf(event: Event): HTMLElement | null {
  * Say the value moved, from the HOST, in the platform's own names, carrying the step's modifiers.
  *
  * A `CustomEvent` rather than an `Event`, and only for the `detail`: it is still an `Event` to
- * every listener that only wanted `e.target.value`.
+ * every listener that only wanted `e.target.value`. It bubbles and is not composed (ui.md §3.2).
  */
 function announce(host: HTMLElement, modifiers: SplitModifiers, ...names: string[]): void {
   for (const name of names) {
-    host.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail: modifiers }));
+    host.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: modifiers }));
   }
 }
 

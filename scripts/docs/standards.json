@@ -123,6 +123,12 @@
       "url": "https://spec.commonmark.org/current/"
     },
     {
+      "id": "Custom Elements Manifest",
+      "org": "Other",
+      "title": "Custom Elements Manifest schema",
+      "url": "https://github.com/webcomponents/custom-elements-manifest"
+    },
+    {
       "id": "Desktop Entry Specification",
       "org": "Other",
       "title": "Desktop Entry Specification",
@@ -235,6 +241,12 @@
       "org": "W3C",
       "title": "Media Queries Level 5",
       "url": "https://www.w3.org/TR/mediaqueries-5/"
+    },
+    {
+      "id": "Open Graph",
+      "org": "Other",
+      "title": "The Open Graph protocol",
+      "url": "https://ogp.me/"
     },
     {
       "id": "Permissions Policy",

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { keepSlotted } from "../src/shared";
 import { compileStaticPage } from "../src/targets/compile-static";
 import type { JsonObject, JxDocument, JxElement } from "@jxsuite/schema/types";
 
@@ -18,6 +19,18 @@ describe("compileStaticPage", () => {
   const baseOpts = {
     title: "Test Page",
   };
+
+  test("a slotted child is rendered in the page's scope", () => {
+    const instance: JxElement = {
+      $static: true,
+      innerHTML: "<section><!--jx-slotted 0--></section>",
+      tagName: "my-box",
+    };
+    keepSlotted(instance, [{ tagName: "span", textContent: "${state.a}" }]);
+    const doc: JxDocument = { children: [instance], state: { a: { default: "hi" } } };
+    const { html } = compileStaticPage(doc, baseOpts);
+    expect(html).toContain("<section><span>hi</span></section>");
+  });
 
   test("a literal node emits its templates as text", () => {
     const doc: JxDocument = {

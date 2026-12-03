@@ -73,6 +73,17 @@ function declaredParts(entry: JsonObject, site: SchemaSite): TypePart[] {
 }
 
 /**
+ * The TypeScript an entry's `$type` holds (`spec.md` §23.3), where it has one the checker reads. It
+ * is read beside a `default`, a `$prototype` or an `$expression`, because an object with none of
+ * them is a value, and a `$type` in one is data.
+ */
+function typeAnnotation(entry: JsonObject): string | null {
+  const { $type: type } = entry;
+  const given = "default" in entry || isString(entry.$prototype) || "$expression" in entry;
+  return given && isString(type) && type.trim() !== "" ? type : null;
+}
+
+/**
  * The type of one `state` entry, by the shapes of `spec.md` §5, in parts.
  *
  * @param entry The entry.
@@ -90,6 +101,12 @@ export function entryParts(
   }
   if (!isJsonObject(entry)) {
     return [typeOfValue(entry, 0)];
+  }
+  const annotation = typeAnnotation(entry);
+  if (annotation !== null) {
+    // In brackets and closed on a line of its own, as a parameter's `text` is.
+    const pointer = pointerInto(site.pointer, "$type");
+    return ["(", { kind: "text", name: annotation, pointer, written: annotation }, "\n)"];
   }
   if (isFunctionDef(entry)) {
     return [role === "computed" ? "any" : "(...args: any[]) => any"];

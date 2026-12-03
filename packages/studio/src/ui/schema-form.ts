@@ -771,6 +771,7 @@ function createController(): FormController {
       region: "value-source",
       rows: offered.map((rung) => ({
         checked: rung === mode ? ("true" as const) : ("false" as const),
+        radio: true,
         destructive: false,
         disabled: false,
         dividerAbove: false,

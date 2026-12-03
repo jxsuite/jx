@@ -73,6 +73,7 @@ import { isPlainStateEntry } from "../canvas/state-values";
 import { editorKindOf, editorKindsOf, isFileTab, modeForEditorKind } from "../tabs/tab";
 import { collabState } from "../collab/collab-state";
 import { activeRegistry } from "../commands/active-registry";
+import { runActiveReported } from "../commands/run-reported";
 import {
   getEffectiveLayoutPath,
   getEffectiveLocales,
@@ -506,7 +507,7 @@ function menuRow(row: PresetRow): MenuRowProjection {
          the secondary pane's menu derived from the primary and its Unsplit closed the wrong pane,
          by keyboard only. */
       focusPane(row.pane);
-      void activeRegistry()?.run(row.command, row.args);
+      void runActiveReported(row.command, row.args, "Pane");
     },
     title: row.label,
   };
@@ -1067,7 +1068,7 @@ function runContextCommand(paneId: string, id: string, args: CommandArgValues): 
   // THIS pane, named. The bar is drawn once per pane and the side bar's controls write the side
   // Pane's tab; a verb defaulting to the focused pane would have made the side bar edit the
   // Foreground document the moment its control became a command.
-  void activeRegistry()?.run(id, { ...args, pane: paneId });
+  void runActiveReported(id, { ...args, pane: paneId }, "Context Bar");
 }
 
 /**
@@ -1131,7 +1132,7 @@ function actionsFor(paneId: string, ctx: PaneContextCtx): PaneContextActions {
       });
     },
     manageContexts: () => {
-      void activeRegistry()?.run("settings.open", { section: "contexts" });
+      void runActiveReported("settings.open", { section: "contexts" }, "Context Bar");
     },
     openPresetMenu: (anchor) => {
       openPresetMenu(paneId, anchor);
