@@ -30,6 +30,7 @@
  * to the code that runs, so a chord and its behaviour cannot drift apart again.
  */
 
+import { openInBrowserBlocked } from "../preview/browser-target";
 import { isFunction, isNonNullObject } from "@jxsuite/schema/guards";
 import { childIndex, childList, getNodeAtPath, parentElementPath, projectState } from "../store";
 import { activeTab, workspace } from "../workspace/workspace";
@@ -912,6 +913,7 @@ export function registerStudioCommands(
       focusPanel,
       buildSite: () => hooks.buildSite(),
       openInBrowser: () => hooks.openInBrowser(),
+      openInBrowserBlocked,
       openPalette: (mode) => {
         openQuickSearch(mode);
       },

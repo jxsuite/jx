@@ -41,10 +41,10 @@ import { stylebookTarget } from "../style/stylebook-target";
 import { shell } from "../shell";
 import { openQuickSearch } from "../panels/quick-search";
 import { getPlatform, hasPlatform } from "../platform";
-import { harnessAddress } from "@jxsuite/protocol/preview-harness";
 import { openUrlExternally } from "../canvas/preview-navigate";
 import { armPreviewOverlay, flushPreviewOverlay } from "../preview/preview-overlay";
-import { documentUrlPattern, dynamicRouteParams } from "../page-params";
+import { openInBrowserTarget } from "../preview/browser-target";
+import type { BrowserTarget } from "../preview/browser-target";
 import { getNodeAtPath, nodeLabel, projectState } from "../store";
 import { activeRegistry } from "../commands/active-registry";
 import { runActiveReported, runReported } from "../commands/run-reported";
@@ -65,9 +65,7 @@ import type { PresenceProjection } from "../collab/presence-chips";
 import type { MenuHandle, MenuRowProjection } from "./menu";
 import type { SurfaceHandle } from "../ui/surface";
 import type { Tab } from "../tabs/tab";
-import { componentPropEntries } from "../component-props";
-import { isPlainStateEntry } from "../canvas/state-values";
-import type { JsonValue, SiteBuildResult, SitePreviewResult, StudioPlatform } from "../types";
+import type { SiteBuildResult, SitePreviewResult, StudioPlatform } from "../types";
 import type { CommandRegistry } from "../commands/registry";
 import type { EffectScope } from "@vue/reactivity";
 
@@ -259,127 +257,10 @@ export function commandTooltip(registry: CommandRegistry, id: string): string {
 // ─── View: Open in Browser ───────────────────────────────────────────────────
 
 /**
- * Where `View: Open in Browser` would go — the site-relative PATH, not a URL — or the sentence
- * explaining why it cannot go anywhere.
- *
- * A path rather than a URL because the origin is not this command's to know: the built site is
- * served by the backend, on a port of its own, and the build call is what names it.
- */
-export type BrowserTarget =
-  | {
-      path: string;
-      /**
-       * Present when the address is a harness rather than a route: a component or a layout run on
-       * its own (§4.5). Only a backend that previews the working tree can answer one, and what the
-       * author is told names the document, because the address carries test values nobody wants
-       * read back to them.
-       */
-      harness?: { documentPath: string; kind: "component" | "layout"; dropped: boolean };
-    }
-  | { reason: string };
-
-/**
- * The harness target for a component or a layout, with a component's test values in its address.
- *
- * A component's test values are the state values set for the canvas on its props
- * (`canvas.setStateValue`): the values the canvas draws it with are the values it runs with. A
- * value set on an entry that is not a prop stays on the canvas, since the harness hands an instance
- * its props and nothing else.
- *
- * The address is `@jxsuite/protocol`'s to spell, because a backend reads what this writes. Values
- * too large for an address are left out and reported, and the component opens with its defaults,
- * which is still the component running.
- */
-function harnessTarget(tab: Tab, documentPath: string, kind: "component" | "layout") {
-  const { dropped, path } = harnessAddress(
-    documentPath,
-    kind === "component" ? componentTestValues(tab) : null,
-  );
-  return { harness: { documentPath, dropped, kind }, path };
-}
-
-/**
- * The state values set for the canvas on a component's props, or null when none is set. Only a prop
- * that is still a plain entry carries one, the rule the canvas draws by (`withStateValues`) and the
- * popover lists by: a value left on a prop since turned into a request or a server entry is drawn
- * by neither, so the harness does not run with it either.
- */
-function componentTestValues(tab: Tab): Record<string, JsonValue> | null {
-  const set = tab.session.ui.stateValues;
-  const entries = tab.doc.document.state ?? {};
-  const props = Object.fromEntries(
-    componentPropEntries(tab.doc.document).flatMap(({ name }) => {
-      const value = set[name];
-      return value === undefined || !isPlainStateEntry(entries[name])
-        ? []
-        : [[name, value] as const];
-    }),
-  );
-  return Object.keys(props).length > 0 ? props : null;
-}
-
-/**
- * Resolve the active document to the ROUTE its built page will be published at.
- *
- * The path mirrors the compiler's own `documentUrlPattern` plus the project's `trailingSlash`
- * setting, so it is the URL every link inside the built site already points at — which is exactly
- * why the reader can then browse from it.
- *
- * A component or a layout resolves to its HARNESS address instead, which a backend that previews
- * the working tree answers by running the document alone. Everything else resolves to a REASON
- * rather than to nothing: a disabled control the user can hover is discoverable, an absent one is
- * not.
- *
- * @docs studio/design/components
- */
-export function openInBrowserTarget(tab: Tab | null): BrowserTarget {
-  const documentPath = tab?.documentPath?.replace(/^\.\//, "");
-  if (!tab || !documentPath) {
-    return { reason: "Open a page to view it in a browser." };
-  }
-  if (!projectState?.isSiteProject) {
-    return { reason: "This project does not build a site." };
-  }
-  /* A component and a layout have no route, and each has an address all the same: the backend
-     runs it alone, a component with this tab's test values and a layout around placeholder
-     content. It is how a component's real handlers are run (§4.5). */
-  if (documentPath.startsWith("components/")) {
-    return harnessTarget(tab, documentPath, "component");
-  }
-  if (documentPath.startsWith("layouts/")) {
-    return harnessTarget(tab, documentPath, "layout");
-  }
-  if (!documentPath.startsWith("pages/")) {
-    return {
-      reason: `Only pages, components and layouts open in a browser — ${documentPath} is none of them.`,
-    };
-  }
-  let route = documentUrlPattern(documentPath);
-  if (route.includes("*")) {
-    return { reason: "Catch-all routes match many pages — open a generated one instead." };
-  }
-  const params = dynamicRouteParams(documentPath);
-  if (params.length > 0) {
-    const chosen: Record<string, string> = tab.session.ui.previewParams;
-    const missing = params.filter((name) => !chosen[name]);
-    if (missing.length > 0) {
-      const names = missing.map((name) => `:${name}`).join(", ");
-      return { reason: `Pick a value for ${names} to open one of this route's pages.` };
-    }
-    route = route.replaceAll(/:(\w+)/g, (_m, name: string) => encodeURIComponent(chosen[name]!));
-  }
-  /* The page's URL, not its file's path.
-     This used to answer `${origin}/dist${route}/index.html` — the compiler's OUTPUT PATH — and the
-     browser then did exactly what a built page's own markup tells it to: a stylesheet at
-     `/components/demo.css` and a link to `/basics/counter` are ROOT-absolute, so from a `/dist/…`
-     URL the first 404s against the server root and the second leaves the site. Measured before the
-     fix: the page 200, its CSS 404, its first link 404. */
-  const trailingSlash = projectState.projectConfig?.build?.trailingSlash ?? "always";
-  return { path: route === "/" ? "/" : trailingSlash === "always" ? `${route}/` : route };
-}
-
-/**
  * Run `View: Open in Browser`, reporting the blocking reason when there is one.
+ *
+ * The reason branch serves a direct caller: `registry.run` refuses first, through the same
+ * resolution, so a chord or a click never reaches it while the action is blocked.
  *
  * Exported as the implementation the bootstrap hands to the record — the ⌘⇧O chord is the record's
  * `keybinding` now, so the bespoke `document.addEventListener("keydown", …)` this file used to
@@ -387,14 +268,10 @@ export function openInBrowserTarget(tab: Tab | null): BrowserTarget {
  * deleted.
  */
 export async function runOpenInBrowser() {
-  const target = openInBrowserTarget(activeTab.value ?? null);
-  if (!("path" in target)) {
-    notify.warn(target.reason, { key: OPEN_IN_BROWSER, source: "Preview" });
-    return;
-  }
   const platform = hasPlatform() ? getPlatform() : null;
-  if (!platform?.previewSite && !platform?.buildSite) {
-    notify.warn("This backend cannot preview the site.", {
+  const target = openInBrowserTarget(activeTab.value ?? null, platform);
+  if ("reason" in target) {
+    notify.warn(`Open in Browser requires ${target.reason}.`, {
       key: OPEN_IN_BROWSER,
       source: "Preview",
     });
@@ -403,21 +280,14 @@ export async function runOpenInBrowser() {
 
   /* A LIVE preview is what this action is for, and a build is the fallback for a backend that
      cannot do one. The two answer different questions: "what does this page look like at its real
-     URL?" wants the tree as it stands, and "does my site build?" is `Build Site`. */
-  if (platform.previewSite) {
-    await runLivePreview(platform.previewSite, target);
+     URL?" wants the tree as it stands, and "does my site build?" is `Build Site`. A target that
+     resolved on a backend with neither member is impossible, and one with a harness only resolves
+     where `previewSite` exists. */
+  if (platform!.previewSite) {
+    await runLivePreview(platform!.previewSite, target);
     return;
   }
-  if (target.harness) {
-    /* A build has pages and nothing else: a component is compiled into the pages that use it and
-       a layout into the pages it wraps, so there is no built address to open for either. */
-    notify.warn(
-      `This backend cannot run a ${target.harness.kind} on its own — open a page that uses it.`,
-      { key: OPEN_IN_BROWSER, source: "Preview" },
-    );
-    return;
-  }
-  await runBuiltPreview(platform.buildSite!, target.path);
+  await runBuiltPreview(platform!.buildSite!, target.path);
 }
 
 /**
