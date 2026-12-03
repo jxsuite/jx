@@ -23,6 +23,8 @@ import {
   assertExpressionRules,
   assertNoCallCycles,
   attrHelperSource,
+  requestNeedsUrlHelper,
+  requestUrlHelperSource,
   caseLoaderSource,
   formulaGuardSource,
   hasCallableEntries,
@@ -606,6 +608,10 @@ function emitElementModuleText(
     attrHelperSource(),
     CASE_LOADER_MARKER.slice(1),
   );
+  // Like the import above, the URL helper is emitted only when a Request needs it.
+  if (requestEntries.some(([, d]) => requestNeedsUrlHelper(d))) {
+    lines.push(requestUrlHelperSource());
+  }
   if (hasCallableEntries(defs)) {
     lines.push(formulaGuardSource());
   }

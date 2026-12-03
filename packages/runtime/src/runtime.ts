@@ -38,6 +38,8 @@ import {
   transposeCanvasOverlaySelector,
 } from "./css.ts";
 import type { CssBuildOptions, ShadowSetting } from "./css.ts";
+import { requestUrl } from "./request-url.ts";
+import type { RequestUrlValue } from "./request-url.ts";
 import { associateForm } from "./form-association.ts";
 import type { FormAssociation, FormStateKeys } from "./form-association.ts";
 import {
@@ -4249,6 +4251,48 @@ function renderSwitch(def: JxElement, state: JxScope, options?: JxRenderOptions)
 const scopeRef: (value: JxScopeValue) => Ref<JxScopeValue> = ref;
 
 /**
+ * One `urlParams` value (spec.md §11.1): a `$ref` is resolved, a template keeps its type when it is
+ * one expression end to end, and a literal is itself.
+ */
+function requestValue(v: JsonValue | JxRef, state: JxScope): RequestUrlValue {
+  /* SAFETY: a reference or template resolves to whatever the scope holds, which for a parameter is
+     a JSON value or `undefined`; `requestUrl` reads any other shape as text and never throws. */
+  return (
+    isRefValue(v)
+      ? resolveRef(v.$ref, state)
+      : isTemplateString(v)
+        ? evaluateValueTemplate(v, state)
+        : v
+  ) as RequestUrlValue;
+}
+
+/** A `Request`'s `url` with a template evaluated and a `$ref` resolved. */
+function requestBase(def: JxPrototypeDef, state: JxScope): RequestUrlValue {
+  if (isTemplateString(def.url)) {
+    return evaluateTemplate(def.url, state);
+  }
+  /* SAFETY: a `$ref` url resolves to whatever the scope holds; `requestUrl` holds the fetch for
+     anything but a non-empty string. */
+  return isRefValue(def.url) ? (resolveRef(def.url.$ref, state) as RequestUrlValue) : def.url;
+}
+
+/** A `Request`'s `urlParams` with every reference resolved: a whole `$ref`, or a map of values. */
+function requestParams(
+  p: NonNullable<JxPrototypeDef["urlParams"]>,
+  state: JxScope,
+): RequestUrlValue {
+  if (isRefValue(p)) {
+    /* SAFETY: as in `requestValue`, the scope holds a JSON value or `undefined` here. */
+    return resolveRef(p.$ref, state) as RequestUrlValue;
+  }
+  if (isNonNullObject(p) && !Array.isArray(p)) {
+    return Object.fromEntries(Object.entries(p).map(([k, v]) => [k, requestValue(v, state)]));
+  }
+  // The schema refuses any other shape; `requestUrl` reads a string as a query string.
+  return p;
+}
+
+/**
  * Resolve a $prototype definition into a value for the reactive scope.
  *
  * Returns a ref() for async/persistent entries (Request, Storage, Cookie, IndexedDB), or a plain
@@ -4280,13 +4324,11 @@ export async function resolvePrototype(
 
       if (!def.manual && !(ctx?.skipAutoRequests ?? _autoRequestConfig.skip)) {
         effect(() => {
-          let url: string | undefined;
-          if (isTemplateString(def.url)) {
-            url = evaluateTemplate(def.url, state);
-          } else {
-            ({ url } = def);
-          }
-          if (!url || url === "undefined" || url.includes("undefined")) {
+          const url = requestUrl(
+            requestBase(def, state),
+            def.urlParams === undefined ? null : requestParams(def.urlParams, state),
+          );
+          if (url === undefined) {
             return;
           }
 
@@ -5557,6 +5599,7 @@ export {
 } from "./cookie.ts";
 export type { CookieOptions } from "./cookie.ts";
 export { associateForm } from "./form-association.ts";
+export { requestUrl } from "./request-url.ts";
 export type {
   FormAssociation,
   FormAssociationOptions,

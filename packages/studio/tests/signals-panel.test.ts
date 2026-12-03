@@ -129,6 +129,9 @@ describe("defHint", () => {
       "POST /api/items",
     );
     expect(defHint("x", { $prototype: "Request" })).toBe("GET ");
+    expect(defHint("x", { $prototype: "Request", url: { $ref: "#/state/endpoint" } })).toBe(
+      "GET #/state/endpoint",
+    );
   });
 
   test("storage prototypes show key", () => {
@@ -219,6 +222,12 @@ describe("resolveDefaultForCanvas", () => {
     expect(resolveDefaultForCanvas({ $ref: "#/state/r" }, { r: { $prototype: "Request" } })).toBe(
       "⟳ fetch",
     );
+    expect(
+      resolveDefaultForCanvas(
+        { $ref: "#/state/r" },
+        { r: { $prototype: "Request", url: { $ref: "#/state/endpoint" } } },
+      ),
+    ).toBe("⟳ #/state/endpoint");
   });
 
   test("storage def uses default, key, or storage placeholder", () => {

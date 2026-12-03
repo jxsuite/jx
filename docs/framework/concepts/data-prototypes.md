@@ -4,6 +4,8 @@ description: "The $prototype model in Jx: built-in Web-API data sources, content
 spec:
   - spec.md#11
   - spec.md#12
+code:
+  - packages/runtime/src/request-url.ts
 ---
 
 # Data prototypes
@@ -19,13 +21,15 @@ The smallest complete data prototype is an HTTP request whose URL tracks another
   "state": {
     "userData": {
       "$prototype": "Request",
-      "url": "/api/users/",
-      "urlParams": { "$ref": "#/state/userId" },
+      "url": "/api/users",
+      "urlParams": { "id": { "$ref": "#/state/userId" } },
       "method": "GET"
     }
   }
 }
 ```
+
+`urlParams` becomes the request's query string. Each key is a parameter, and its value may be a literal, a `$ref` or a `${…}` template; an array sends the parameter once per item. A `null` value leaves the parameter out, and an `undefined` one (a reference to something not set yet) holds the request until it has a value. `urlParams` may instead be one `$ref` to an object of parameters or to a query string, such as a `URLSearchParams` entry. The request fetches again whenever a value it reads changes, after any `debounce`.
 
 ## Built-in Web-API prototypes
 
@@ -109,7 +113,7 @@ To avoid repeating `$src` on every entry, declare a top-level `imports` map from
 
 ## How it works
 
-The scope builder injects any import-mapped `$src`, constructs the class with the entry's configuration, and wraps the resolved value in a reactive reference automatically. Resolution order for `$src` is: explicit `$src` → page `imports` → site `imports` → built-in mappings → unknown-prototype warning. Configuration values that are `$ref`s are reactive, so a `Request` whose `urlParams` reference state re-fetches when that state changes. The `timing` field decides where resolution happens: in the browser, on the server, or at build time. See [Timing](/docs/framework/concepts/timing).
+The scope builder injects any import-mapped `$src`, constructs the class with the entry's configuration, and wraps the resolved value in a reactive reference automatically. Resolution order for `$src` is: explicit `$src` → page `imports` → site `imports` → built-in mappings → unknown-prototype warning. A `Request` reads its `url` and `urlParams` inside the fetch, so it fetches again when any state they reference changes. The `timing` field decides where resolution happens: in the browser, on the server, or at build time. See [Timing](/docs/framework/concepts/timing).
 
 ## Rules
 

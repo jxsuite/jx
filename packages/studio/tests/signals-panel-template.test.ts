@@ -796,6 +796,18 @@ describe("the data-source editors", () => {
     expect(docState().$req!.timing).toBe("server");
   });
 
+  test("Request: a $ref url is not offered as a text field", async () => {
+    const { panel } = await drawSignals({
+      $req: { $prototype: "Request", method: "GET", timing: "client", url: { $ref: "#/state/e" } },
+    });
+    const editor = await openEntry(panel, "$req");
+    expect(() => control(editor, "URL", "text")).toThrow();
+    await pick(control(editor, "Method", "select"), "POST");
+    await pick(control(editorFor(panel, "$req"), "Timing", "select"), "server");
+    expect(docState().$req!.method).toBe("POST");
+    expect(docState().$req!.url).toEqual({ $ref: "#/state/e" });
+  });
+
   test("LocalStorage: key commits; the default parses JSON or keeps the raw string", async () => {
     const { panel } = await drawSignals({
       $ls: { $prototype: "LocalStorage", default: null, key: "" },
