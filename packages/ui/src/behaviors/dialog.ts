@@ -27,6 +27,31 @@ function innerOf(host: HTMLElement): HTMLDialogElement | null {
   return host.querySelector<HTMLDialogElement>('dialog[part="dialog"]');
 }
 
+/**
+ * The overlay slot of the open `jx-dialog` around a node, or null.
+ *
+ * A modal `<dialog>` makes everything outside its own subtree inert (HTML 6.3.1), and neither the
+ * top layer nor a popover's `source` changes that: `source` sets the invoker (light dismissal,
+ * focus return, the implicit anchor), never inertness. So a popover opened from a control inside an
+ * open dialog must be that dialog's descendant, and this returns the box to mount it in (ui.md
+ * section 6). A kit popover that is its control's descendant already is one and needs no routing.
+ * The walk passes closed hosts to the nearest open one and takes the inner dialog's direct child,
+ * so it never reaches a nested dialog's slot. `open` counts as modal because the kit opens a dialog
+ * only through `showModal()`.
+ *
+ * @param node The control the popover is opened from.
+ */
+export function overlaySlotFor(node: Element | null | undefined): HTMLElement | null {
+  let host = node?.closest<HTMLElement>("jx-dialog") ?? null;
+  while (host) {
+    if (innerOf(host)?.open) {
+      return innerOf(host)?.querySelector<HTMLElement>(':scope > [part="overlay-slot"]') ?? null;
+    }
+    host = host.parentElement?.closest<HTMLElement>("jx-dialog") ?? null;
+  }
+  return null;
+}
+
 function emit(host: HTMLElement | null, name: string): void {
   host?.dispatchEvent(new CustomEvent(name, { bubbles: true }));
 }
