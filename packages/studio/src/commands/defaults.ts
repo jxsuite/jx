@@ -650,8 +650,8 @@ export function panelFocusCommands(deps: CommandDeps): AnyCommand[] {
     menus: ["palette"],
     group: "4_docks",
     requires: "an open project",
-    // The panel's OWN `when` composes in, so a declared-but-unbuilt surface (Search, Problems)
-    // Has no palette row — the record exists, the affordance does not.
+    // The panel's OWN `when` composes in, so a panel gated by context (Languages, in a project
+    // Written in one language) has no palette row — the record exists, the affordance does not.
     when: (ctx: CommandContext) => ctx.project.open && (panel.when?.(ctx) ?? true),
     run: () => deps.focusPanel(panel.id),
   }));

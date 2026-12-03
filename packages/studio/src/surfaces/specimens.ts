@@ -33,6 +33,10 @@ const TABLE = {
   },
   menu: { load: () => import("./menu.specimen"), variants: ["empty"] },
   "panel-data": { load: () => import("./panel-data.specimen"), variants: ["empty"] },
+  "panel-search": {
+    load: () => import("./panel-search.specimen"),
+    variants: ["idle", "noProject", "reading"],
+  },
   "progress-modal": {
     load: () => import("./progress-modal.specimen"),
     variants: ["cannot-stop"],

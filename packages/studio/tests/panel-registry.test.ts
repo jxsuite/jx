@@ -252,15 +252,14 @@ describe("the Navigator's panel set", () => {
     expect(ids).not.toContain("imports");
   });
 
-  test("a declared-but-unbuilt panel refuses to render, rather than drawing a stub", () => {
-    // `when` is the guard, so deleting the predicate without building the surface fails loudly
-    // Instead of shipping an empty panel with a real header. Search is the one left: Problems was
-    // The other, and its predicate went in the same commit that gave it a body.
+  test("Search is built: no `when`, no rail button, and a body that mounts", () => {
     const panel = navigatorPanelSet().find((p) => p.id === "search");
-    expect(panel?.when?.(emptyContext())).toBe(false);
-    expect(() =>
-      panel!.render({ deps: projectPanelDeps(), doc: null, rerender: () => {} }),
-    ).toThrow(/declared but not built/);
+    expect(panel?.when).toBeUndefined();
+    expect(panel?.rail).toBe(false);
+    expect(panel?.afterRender).toBeDefined();
+    expect(panel!.render({ deps: projectPanelDeps(), doc: null, rerender: () => {} })).toBe(
+      nothing,
+    );
   });
 
   test("Problems is built, and it is the Bottom dock's — one record, one host (§16.3)", () => {
@@ -400,8 +399,7 @@ describe("every project-level panel renders with no document open", () => {
 
     const ctx = panelContext();
     const panels = listPanels().filter((p) => p.level === "project" && isPanelVisible(p, ctx));
-    // Search is registered, `when`-hidden and deliberately unbuilt (its render throws), so the
-    // Set under test is the six that DRAW — four Navigator panels and two Bottom-dock tabs, since
+    // The set under test is the seven that DRAW — five Navigator panels and two Bottom-dock tabs, since
     // The corollary is about a panel's LEVEL and not about which dock hosts it. Named rather than
     // Counted: a panel that quietly stopped being project-level would otherwise shrink this loop
     // To nothing and still pass.
@@ -410,6 +408,7 @@ describe("every project-level panel renders with no document open", () => {
       "collections",
       "styles",
       "files",
+      "search",
       "problems",
       "activity",
     ]);
