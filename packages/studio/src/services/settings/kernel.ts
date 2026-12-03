@@ -250,7 +250,8 @@ export function clearSettings(definitions: readonly SettingDefinition[]): void {
 
 /**
  * Reconcile with the backend store. Call once, after the platform is registered; a no-op on
- * platforms without one (dev server, cloud), where the cache is all there is.
+ * platforms without one (dev server, cloud), where the cache is all there is, and another tab's
+ * write to it is adopted by {@link watchRemoteSettings}.
  *
  * Deliberately not awaited by the boot path — hydration must not block the first paint — which is
  * safe because the Map is already serving cached values by then. Anything the backend holds wins;
@@ -322,17 +323,58 @@ export function adoptRemoteSettings(stored: Record<string, string>): void {
 }
 
 /**
- * Subscribe to the backend store, if this platform can push. A no-op where it cannot.
+ * Adopt another tab's write to the cache, for a platform with no settings store to push it.
  *
- * Called once at boot. The returned unsubscribe is not used — Studio boots this module once per
- * window and never unwinds it — so it is deliberately dropped rather than stored somewhere nothing
- * would read it.
+ * A `storage` event is a doorbell, not the value: events arrive after storage has moved on, so each
+ * named key is re-read as storage holds it NOW and `event.newValue` is never adopted. In a burst
+ * (v1 then v2) the v1 event would otherwise write v1 back through {@link apply}'s cache write,
+ * reverting the store and firing a fresh event at every other tab. Re-reading makes that write-back
+ * a no-op. It never enqueues a write: this is news, exactly as in {@link adoptRemoteSettings}.
  */
-export function watchRemoteSettings(): void {
-  if (!hasPlatform()) {
-    return;
+function adoptStorageEvent(event: StorageEvent): void {
+  try {
+    if (event.storageArea !== globalThis.localStorage) {
+      return;
+    }
+    const known = USER_SETTINGS.map((definition) => definition.key);
+    let keys: string[] = [];
+    if (event.key === null) {
+      keys = known;
+    } else if (known.includes(event.key)) {
+      keys = [event.key];
+    }
+    const patch: SettingsPatch = {};
+    for (const key of keys) {
+      patch[key] = globalThis.localStorage.getItem(key);
+    }
+    const moved = apply(patch);
+    if (moved.length > 0) {
+      announce(moved);
+    }
+  } catch {
+    /* Storage that cannot be read: the event is ignored and this tab stays as it was. */
   }
-  getPlatform().subscribeSettings?.(adoptRemoteSettings);
+}
+
+/**
+ * Follow other windows' settings. Called once at boot.
+ *
+ * A platform with `subscribeSettings` pushes the backend store; one without (the dev server and the
+ * cloud host) falls back to the browser's `storage` event, which reaches the other tabs of one
+ * origin. The unsubscribe is returned so a test can detach it; the boot drops it, because Studio
+ * boots this module once per window and never unwinds it.
+ */
+export function watchRemoteSettings(): () => void {
+  if (hasPlatform()) {
+    const { subscribeSettings } = getPlatform();
+    if (subscribeSettings) {
+      return subscribeSettings(adoptRemoteSettings);
+    }
+  }
+  globalThis.addEventListener("storage", adoptStorageEvent);
+  return () => {
+    globalThis.removeEventListener("storage", adoptStorageEvent);
+  };
 }
 
 /**

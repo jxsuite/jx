@@ -184,6 +184,8 @@ Whitespace between children is not content, so a component given only named chil
 
 The `<slot>` itself leaves nothing behind. What the instance provided stands exactly where the slot was written, as a direct child of whatever contained it. That is what lets a component style what it was given: a rule like `"& > [part=\"body\"] > b"` reaches a slotted `<b>`, because the `<b>` really is a child of that part.
 
+Content you place inside a component stays yours: a binding in it reads your page's state, and on a built site it updates as it does in Studio.
+
 ## Annotations
 
 Any element may carry `$title` and `$description`, developer-facing labels that never reach the DOM:

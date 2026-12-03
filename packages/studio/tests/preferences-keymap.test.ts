@@ -20,11 +20,13 @@
  * (`keymap.overlappingScopes`) and no more — `caret` and `grid` never are, and forbidding them one
  * chord between them would forbid the shadowing ladder its whole purpose.
  */
-import { clearSeededSettings, seedSettings } from "./harness";
+import { clearSeededSettings, installMockPlatform, seedSettings } from "./harness";
 import "./with-dom.js";
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { adoptRemoteSettings, hydrateSettings } from "../src/services/settings/kernel";
 import {
   applyKeybindingOverrides,
+  followKeybindingOverrides,
   isBindableChord,
   KEYBINDINGS_STORAGE_KEY,
   loadKeybindingOverrides,
@@ -367,5 +369,116 @@ describe("the store", () => {
       [KEYBINDINGS_STORAGE_KEY]: JSON.stringify({ "file.save": ["Cmd + Shift + S"] }),
     });
     expect(loadKeybindingOverrides().get("file.save")).toEqual(["mod+shift+s"]);
+  });
+});
+
+describe("the layer follows the store", () => {
+  const offs: (() => void)[] = [];
+  const follow = (app: CommandRegistry, onApplied?: () => void) => {
+    const off = followKeybindingOverrides(app, onApplied);
+    offs.push(off);
+    return off;
+  };
+  afterEach(() => {
+    for (const off of offs.splice(0)) {
+      off();
+    }
+    Reflect.deleteProperty(globalThis, "__jxPlatform");
+  });
+
+  const SAVE_MOVED = '{"file.save":["mod+alt+s"]}';
+
+  test("a rebinding made in another window is live here at once", () => {
+    const app = registry();
+    follow(app);
+    adoptRemoteSettings({ [KEYBINDINGS_STORAGE_KEY]: SAVE_MOVED });
+    expect(app.keymap.bindingsFor("file.save")).toEqual(["mod+alt+s"]);
+    expect(app.keymap.resolveChord("mod+s", ["global"])).toBeUndefined();
+  });
+
+  test("a layer that arrives with hydration after boot is applied", async () => {
+    installMockPlatform({ getSettings: async () => ({ [KEYBINDINGS_STORAGE_KEY]: SAVE_MOVED }) });
+    const app = registry();
+    follow(app);
+    expect(app.keymap.bindingsFor("file.save")).toEqual(["mod+s"]);
+    await hydrateSettings();
+    expect(app.keymap.bindingsFor("file.save")).toEqual(["mod+alt+s"]);
+  });
+
+  test("a reset elsewhere gives this window its declared chord back", () => {
+    seedSettings({ [KEYBINDINGS_STORAGE_KEY]: SAVE_MOVED });
+    const app = registry();
+    follow(app);
+    expect(app.keymap.bindingsFor("file.save")).toEqual(["mod+alt+s"]);
+    adoptRemoteSettings({});
+    expect(app.keymap.bindingsFor("file.save")).toEqual(["mod+s"]);
+  });
+
+  test("this window's own rebinding is applied once", () => {
+    const app = registry();
+    let applied = 0;
+    follow(app, () => {
+      applied += 1;
+    });
+    let changes = 0;
+    app.keymap.onChange(() => {
+      changes += 1;
+    });
+    rebindCommand(app, record("file.save"), "mod+alt+s");
+    expect(changes).toBe(1);
+    expect(applied).toBe(0);
+  });
+
+  test("onApplied runs only when the layer changed, and an unrelated key is ignored", () => {
+    const app = registry();
+    let applied = 0;
+    follow(app, () => {
+      applied += 1;
+    });
+    adoptRemoteSettings({ [KEYBINDINGS_STORAGE_KEY]: SAVE_MOVED });
+    expect(applied).toBe(1);
+    // Same layer again, and a different setting moving: nothing to re-apply.
+    adoptRemoteSettings({ [KEYBINDINGS_STORAGE_KEY]: SAVE_MOVED, "jx.ai.model": "m" });
+    expect(applied).toBe(1);
+    // A layer that differs in chords, and one that differs in size.
+    adoptRemoteSettings({ [KEYBINDINGS_STORAGE_KEY]: '{"file.save":["mod+alt+d"]}' });
+    expect(applied).toBe(2);
+    adoptRemoteSettings({
+      [KEYBINDINGS_STORAGE_KEY]: '{"file.save":["mod+alt+d"],"edit.redo":["mod+alt+y"]}',
+    });
+    expect(applied).toBe(3);
+    adoptRemoteSettings({
+      [KEYBINDINGS_STORAGE_KEY]:
+        '{"edit.redo":["mod+alt+y"],"file.save":["mod+alt+d", "mod+alt+e"]}',
+    });
+    expect(applied).toBe(4);
+    adoptRemoteSettings({
+      [KEYBINDINGS_STORAGE_KEY]: '{"edit.redo":["mod+alt+y"],"selection.delete":["mod+alt+d"]}',
+    });
+    expect(applied).toBe(5);
+  });
+
+  test("the unsubscribe stops following", () => {
+    const app = registry();
+    const off = follow(app);
+    off();
+    adoptRemoteSettings({ [KEYBINDINGS_STORAGE_KEY]: SAVE_MOVED });
+    expect(app.keymap.bindingsFor("file.save")).toEqual(["mod+s"]);
+  });
+
+  test("a rebinding merges into the layer another window wrote, rather than erasing it", () => {
+    const app = registry();
+    adoptRemoteSettings({ [KEYBINDINGS_STORAGE_KEY]: '{"edit.redo":["mod+alt+y"]}' });
+    expect(rebindCommand(app, record("file.save"), "mod+alt+s")).toEqual({ ok: true });
+    expect(stored()).toEqual({ "edit.redo": ["mod+alt+y"], "file.save": ["mod+alt+s"] });
+  });
+
+  test("a reset keeps the entries it does not name", () => {
+    const app = registry();
+    adoptRemoteSettings({
+      [KEYBINDINGS_STORAGE_KEY]: '{"edit.redo":["mod+alt+y"],"file.save":["mod+alt+s"]}',
+    });
+    expect(resetKeybinding(app, "file.save")).toBe(true);
+    expect(stored()).toEqual({ "edit.redo": ["mod+alt+y"] });
   });
 });

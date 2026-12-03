@@ -1276,7 +1276,7 @@ if (_projectParam) {
             parsedMode = result.mode;
           } else {
             // With the file's layout, so a save writes it back as it was laid out (issue 308).
-            ({ document: parsedDoc, layout } = parseJsonDocument(content));
+            ({ document: parsedDoc, layout } = parseJsonDocument(content, fileRelPath));
           }
 
           // Open in a tab

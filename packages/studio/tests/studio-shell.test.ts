@@ -1273,7 +1273,7 @@ describe("openRecentProject", () => {
       await toolbarCtx.openRecentProject("/recent/site");
       await loadFormats();
       // Without the refreshFormats() in openRecentProject the stale empty cache answers and
-      // Opening any .md fails with "No format class imported".
+      // Opening any .md fails with "No format class registered".
       expect(formatForPath("pages/contact.md")?.name).toBe("Markdown");
     } finally {
       delete platform.listFormats;

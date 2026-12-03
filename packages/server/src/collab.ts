@@ -597,9 +597,9 @@ export function createCollabRegistry(opts: {
       if (req.headers.get("upgrade")?.toLowerCase() === "websocket") {
         /*
          * RFC 6455 §4.2.2: echo one of the tokens the client offered, or none if it offered none.
-         * An offer we cannot satisfy is refused outright rather than upgraded — two peers whose
-         * envelopes disagree about merge granularity must not share a room, and a 400 here is a
-         * better outcome than the divergent-history merge that would follow.
+         * An offer we cannot satisfy is refused outright rather than upgraded — two peers that
+         * would mis-parse each other's frames must not share a room, and a 400 here is a better
+         * outcome than the divergent-history merge that would follow.
          */
         const answer = selectSubprotocol(
           offeredSubprotocols(req.headers.get("sec-websocket-protocol")),

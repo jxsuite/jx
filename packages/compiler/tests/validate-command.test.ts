@@ -205,21 +205,48 @@ describe("validateProjectTree", () => {
     }
   });
 
-  it("skips a malformed class definition when building the overlay scope", async () => {
-    /* The scope is read before the document walk so custom elements are judged as what they
-       render. A definition that is not JSON must not abort that read: the walk it feeds is the one
-       that lints every page, and the class-schema pass is the walk that owns the file. Two
-       malformed files prove the order from outside — the document walk only runs once the scope
-       is built, so the error that surfaces must be the document's, named by its own identifier,
-       and never the class file's `Unexpected EOF`. */
+  it("a file that does not parse is an issue naming it, and the walk goes on", async () => {
+    /* The scope is read before the document walk, and a definition that is not JSON must not abort
+       it. Each file that fails to read is reported against its own name, and the files after it are
+       still checked, so a run that finds one bad file does not hide the others. */
     writeFile("classes/Broken.class.json", "[");
     writeFile("pages/broken.json", "document_walk_reached");
+    writeFile("pages/after.json", "also { broken");
     try {
-      // oxlint-disable-next-line typescript/await-thenable -- Bun types `.rejects.toThrow` as void, but it resolves a Promise at runtime; the await is required.
-      await expect(validateProjectTree(TMP)).rejects.toThrow("document_walk_reached");
+      const result = await validateProjectTree(TMP);
+      expect(result.valid).toBe(false);
+      const files = result.issues.map((issue) => issue.file);
+      expect(files).toContain("classes/Broken.class.json");
+      expect(files).toContain("pages/broken.json");
+      expect(files).toContain("pages/after.json");
+      const page = result.issues.find((issue) => issue.file === "pages/broken.json");
+      expect(JSON.stringify(page?.errors)).toContain("document_walk_reached");
     } finally {
       rmSync(resolve(TMP, "classes/Broken.class.json"), { force: true });
       rmSync(resolve(TMP, "pages/broken.json"), { force: true });
+      rmSync(resolve(TMP, "pages/after.json"), { force: true });
+    }
+  });
+
+  it("a repeated key is an issue naming the file and the key", async () => {
+    writeFile("pages/repeat.json", '{"tagName":"div","state":{"a":1},"state":{"b":2}}');
+    try {
+      const result = await validateProjectTree(TMP);
+      const issue = result.issues.find((entry) => entry.file === "pages/repeat.json");
+      expect(JSON.stringify(issue?.errors)).toContain(String.raw`duplicate key \"state\"`);
+    } finally {
+      rmSync(resolve(TMP, "pages/repeat.json"), { force: true });
+    }
+  });
+
+  it("an overflowing literal in a class definition is an issue", async () => {
+    writeFile("classes/Big.class.json", '{"tagName":"x-big","n":1e400}');
+    try {
+      const result = await validateProjectTree(TMP);
+      const issue = result.issues.find((entry) => entry.file === "classes/Big.class.json");
+      expect(JSON.stringify(issue?.errors)).toContain("outside the range of a double");
+    } finally {
+      rmSync(resolve(TMP, "classes/Big.class.json"), { force: true });
     }
   });
 
@@ -234,6 +261,38 @@ describe("validateProjectTree", () => {
       const issue = result.issues.find((entry) => entry.file === "project.json");
       expect(issue).toBeDefined();
       expect(JSON.stringify(issue!.errors)).toContain("string");
+    } finally {
+      writeFile("project.json", {
+        extensions: ["@jxsuite/parser"],
+        name: "Validate Command Fixture",
+      });
+    }
+  });
+
+  it("reports a relationship pointer into a section that is not referenceable", async () => {
+    const withOwner = (ref: string) =>
+      writeFile("project.json", {
+        content: {
+          posts: {
+            schema: { properties: { owner: { $ref: ref } } },
+            source: "./content/posts/",
+          },
+        },
+        extensions: ["@jxsuite/parser"],
+        name: "Validate Command Fixture",
+      });
+    try {
+      withOwner("#/connections/main");
+      const result = await validateProjectTree(TMP);
+      expect(result.valid).toBe(false);
+      const issue = result.issues.find((entry) => entry.file === "project.json");
+      const text = JSON.stringify(issue?.errors);
+      expect(text).toContain("/content/posts/schema/properties/owner/$ref");
+      expect(text).toContain('"keyword":"pattern"');
+
+      withOwner("#/content/posts");
+      const valid = await validateProjectTree(TMP);
+      expect(valid.valid).toBe(true);
     } finally {
       writeFile("project.json", {
         extensions: ["@jxsuite/parser"],
@@ -422,6 +481,20 @@ describe("validateProjectTree", () => {
       rmSync(resolve(TMP, "pages/overlay-page.json"), { force: true });
       rmSync(resolve(TMP, "components/x-panel.class.json"), { force: true });
       rmSync(resolve(TMP, "components/x-trigger.class.json"), { force: true });
+    }
+  });
+
+  it("an invoker and its popover typed in different normalization forms are one id", async () => {
+    writeFile(
+      "pages/forms-page.json",
+      `{"tagName":"div","children":[{"tagName":"button","attributes":{"popovertarget":"e\\u0301tat"}},{"tagName":"div","attributes":{"popover":"auto","id":"\\u00e9tat"}}]}`,
+    );
+    try {
+      const result = await validateProjectTree(TMP);
+      const onPage = result.lint.filter((f) => f.file === "pages/forms-page.json");
+      expect(onPage.map((f) => f.rule).filter((rule) => rule.includes("target"))).toEqual([]);
+    } finally {
+      rmSync(resolve(TMP, "pages/forms-page.json"), { force: true });
     }
   });
 
@@ -673,5 +746,80 @@ describe("validateProjectTree: call cycles (spec.md §19.4c)", () => {
     const result = await validateProjectTree(ROOT);
     expect(result.issues).toEqual([]);
     expect(result.valid).toBe(true);
+  });
+});
+
+describe("validateProjectTree: expression rules (spec.md §19.3 to §19.5)", () => {
+  const ROOT = resolve(import.meta.dir, "__test-validate-expression-rules__");
+  const push = { operator: "push", target: { $ref: "#/state/list" }, value: 1 };
+  const nested = { $expression: { operator: "!", target: push } };
+
+  function put(relPath: string, content: JsonValue) {
+    const abs = resolve(ROOT, relPath);
+    mkdirSync(resolve(abs, ".."), { recursive: true });
+    writeFileSync(abs, JSON.stringify(content, null, 2), "utf8");
+  }
+
+  function project(state: JsonObject = {}) {
+    put("project.json", { extensions: ["@jxsuite/parser"], name: "Rules", state });
+  }
+
+  beforeAll(async () => {
+    rmSync(ROOT, { force: true, recursive: true });
+    project();
+    put("pages/index.json", { children: [], tagName: "main" });
+    await writeProjectSchemas(ROOT);
+  });
+
+  afterAll(() => {
+    rmSync(ROOT, { force: true, recursive: true });
+  });
+
+  it("reports findings as issues, without --strict", async () => {
+    put("pages/index.json", { children: [], state: { list: [], bad: nested }, tagName: "main" });
+    const result = await validateProjectTree(ROOT);
+    expect(result.valid).toBe(false);
+    expect(formatProjectTreeIssues(result)[1]).toContain(
+      '/state/bad/$expression/target: "push" writes to its target',
+    );
+  });
+
+  it("reports them first on a document the schema also refuses", async () => {
+    put("pages/index.json", {
+      children: [],
+      state: { list: [], bad: nested },
+      tagName: "main",
+      zzz: 1,
+    });
+    const result = await validateProjectTree(ROOT);
+    const [issue] = result.issues;
+    expect(issue?.file).toBe("pages/index.json");
+    expect(issue?.errors.length).toBeGreaterThan(1);
+    expect(JSON.stringify(issue?.errors[0])).toContain("/state/bad/$expression/target");
+  });
+
+  it("judges project.json's state", async () => {
+    put("pages/index.json", { children: [], tagName: "main" });
+    project({ list: [], bad: nested });
+    const result = await validateProjectTree(ROOT);
+    expect(result.issues.map((issue) => issue.file)).toEqual(["project.json"]);
+    expect(formatProjectTreeIssues(result)[1]).toContain("/state/bad/$expression/target");
+  });
+
+  it("adds the findings to the issue project.json already has", async () => {
+    project({ list: [], bad: nested });
+    const file = resolve(ROOT, "project.json");
+    const written = JSON.parse(readFileSync(file, "utf8"));
+    writeFileSync(file, JSON.stringify({ ...written, zzz: 1 }), "utf8");
+    const result = await validateProjectTree(ROOT);
+    const issues = result.issues.filter((issue) => issue.file === "project.json");
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.errors.length).toBeGreaterThan(1);
+  });
+
+  it("a clean tree stays valid", async () => {
+    project();
+    const result = await validateProjectTree(ROOT);
+    expect(result.issues).toEqual([]);
   });
 });

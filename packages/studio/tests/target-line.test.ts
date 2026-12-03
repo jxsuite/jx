@@ -127,6 +127,7 @@ describe("the selector segment", () => {
     await flush(3);
     // The ● the old menu drew, in the element's own vocabulary: the row states that this element
     // Already DECLARES the rule. Where you are is stated once, by the trigger's label.
+    expect(menuRow(":hover")!.getAttribute("role")).toBe("menuitemcheckbox");
     expect(menuRow(":hover")!.getAttribute("aria-checked")).toBe("true");
     expect(menuRow(":focus")!.getAttribute("aria-checked")).toBe("false");
   });

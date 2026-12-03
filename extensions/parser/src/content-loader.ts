@@ -27,6 +27,7 @@ import {
   SAFE_CONTENT_TYPE_NAME,
 } from "@jxsuite/schema/asset-paths";
 import { localeUrlPrefix, resolveI18n } from "@jxsuite/schema/locale";
+import { parseRelationshipPointer } from "@jxsuite/schema/reference-view";
 import type { AssetMount } from "@jxsuite/schema/asset-paths";
 import type {
   FormatDiscoverOptions,
@@ -38,6 +39,7 @@ import { isBoolean, isNonNullObject, isNumber, isString } from "@jxsuite/schema/
 import type {
   ContentFieldValue,
   ContentTypeSchema,
+  ContentTypeSchemaField,
   JsonObject,
   JsonValue,
   JxElement,
@@ -1723,15 +1725,25 @@ function validateEntries(
 
 // ─── Content Type Reference Resolution ──────────────────────────────────────
 
-/** Relationship pointers into the `content` section read `#/content/<name>`. */
-const CONTENT_REF_PREFIX = "#/content/";
-
-/** Extract the target content type name from a `#/content/<name>` relationship pointer. */
-function refTargetName(ref: string | undefined): string | undefined {
-  if (!ref?.startsWith(CONTENT_REF_PREFIX)) {
-    return undefined;
+/**
+ * The content type a field's `$ref` (to-one) or `items.$ref` (to-many) names, with the pointer it
+ * read. `target` is undefined for a pointer into any other section, which content cannot resolve.
+ */
+function fieldRelationship(def: ContentTypeSchemaField): {
+  pointer: string;
+  target: string | undefined;
+  toMany: boolean;
+} | null {
+  const toOne = parseRelationshipPointer(def.$ref);
+  const parsed = toOne ?? parseRelationshipPointer(def.items?.$ref);
+  if (!parsed) {
+    return null;
   }
-  return ref.slice(CONTENT_REF_PREFIX.length);
+  return {
+    pointer: `#/${parsed.section}/${parsed.name}`,
+    target: parsed.section === CONTENT_SECTION_KEY ? parsed.name : undefined,
+    toMany: toOne === null,
+  };
 }
 
 /**
@@ -1745,7 +1757,7 @@ function refTargetName(ref: string | undefined): string | undefined {
 export function referencedContentTypes(def: ContentTypeDef | undefined): string[] {
   const targets = new Set<string>();
   for (const field of Object.values(def?.schema?.properties ?? {})) {
-    const target = refTargetName(field.$ref) ?? refTargetName(field.items?.$ref);
+    const target = fieldRelationship(field)?.target;
     if (target !== undefined) {
       targets.add(target);
     }
@@ -1774,15 +1786,19 @@ export function resolveContentTypeRefs(
     }
 
     const entries = contentTypes.get(name);
-    if (!entries) {
-      continue;
-    }
-
     for (const [field, def] of Object.entries(schema.properties)) {
-      const toOne = refTargetName(def.$ref);
-      const toMany = toOne ? undefined : refTargetName(def.items?.$ref);
-      const target = toOne ?? toMany;
-      if (!target) {
+      const relationship = fieldRelationship(def);
+      if (!relationship) {
+        continue;
+      }
+      const { pointer, target, toMany } = relationship;
+      if (target === undefined) {
+        console.warn(
+          `Content relationships: "${name}" field "${field}" references "${pointer}", which is not a content type. Content loads at build time and can reference only content entries, so the stored value is left as is; put the reference on the table, or query the table with TableQuery.`,
+        );
+        continue;
+      }
+      if (!entries) {
         continue;
       }
       const refEntries = contentTypes.get(target);
@@ -1795,7 +1811,7 @@ export function resolveContentTypeRefs(
 
       for (const entry of entries) {
         const value = entry.data[field];
-        if (toOne && isString(value)) {
+        if (!toMany && isString(value)) {
           const resolved = refEntries.find((e) => e.id === value);
           if (resolved) {
             entry.data[field] = resolved;

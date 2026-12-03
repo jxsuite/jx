@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { compileElement } from "../src/compiler";
 import type { JsonObject, JxElement } from "@jxsuite/schema/types";
 
@@ -14,9 +14,10 @@ function malformedNode(json: JsonObject): JxElement {
 
 describe("compileElement — coverage edge cases", () => {
   test("$switch element, $ref text/attrs, null/object children, rich mapped arrays", async () => {
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
     const result = await compileElement({
       children: [
-        // $switch with a static case and an external $ref case (the latter is skipped).
+        // $switch with a static case and an external $ref case (the latter is skipped and warned about).
         {
           $switch: { $ref: "#/state/view" },
           cases: {
@@ -62,8 +63,13 @@ describe("compileElement — coverage edge cases", () => {
       tagName: "test-elcov",
     });
 
+    expect(warn.mock.calls.map((call) => call[0])).toEqual([
+      'Jx $switch: case "ext" (./external.json) is an external document, which only a site build compiles; it renders an empty container.',
+    ]);
+    warn.mockRestore();
     const { content } = result.files[0]!;
     expect(content).toContain("A view");
+    expect(content).not.toContain("external.json");
     expect(content).toContain("class TestElcov extends HTMLElement");
     // Switch renders a keyed template map.
     expect(content).toContain('"a":');
