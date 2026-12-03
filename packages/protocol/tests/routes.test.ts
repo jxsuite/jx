@@ -119,6 +119,13 @@ describe("STUDIO_ROUTES", () => {
     expect(STUDIO_ROUTES.extensionCatalog.degradation).not.toContain(".json");
   });
 
+  test("the paths route is an optional POST that names resolvePaths", () => {
+    expect(STUDIO_ROUTES.paths.path).toBe("/__studio/paths");
+    expect(STUDIO_ROUTES.paths.method).toBe("POST");
+    expect(STUDIO_ROUTES.paths.summary).toContain("resolvePaths");
+    expect(STUDIO_ROUTES.paths.degradation).toContain("value list");
+  });
+
   test("the project-schemas route serves pre-bundled entry documents", () => {
     expect(STUDIO_ROUTES.projectSchemas.path).toBe("/__studio/project-schemas");
     expect(STUDIO_ROUTES.projectSchemas.method).toBe("GET");

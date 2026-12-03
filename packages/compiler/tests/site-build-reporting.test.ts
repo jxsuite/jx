@@ -265,6 +265,7 @@ describe("buildSite — an extension's head capability throws", () => {
       name: "Head Throw Test",
     });
     mkdirSync(resolve(DIR, "ext"), { recursive: true });
+    mkdirSync(resolve(DIR, "pages/items"), { recursive: true });
     writeFileSync(
       resolve(DIR, "ext/jx-extension.json"),
       JSON.stringify({ classes: { HeadProvider: "./HeadProvider.class.json" }, name: "head-ext" }),
@@ -308,6 +309,7 @@ describe("buildSite — a head contributor with an empty section", () => {
   beforeAll(() => {
     scaffold(DIR, project({}));
     mkdirSync(resolve(DIR, "ext"), { recursive: true });
+    mkdirSync(resolve(DIR, "pages/items"), { recursive: true });
     writeFileSync(
       resolve(DIR, "ext/jx-extension.json"),
       JSON.stringify({ classes: { HeadProvider: "./HeadProvider.class.json" }, name: "head-ext" }),
@@ -733,6 +735,61 @@ describe("buildSite — a page named in URL pattern syntax", () => {
     expect(named).toHaveLength(1);
     expect(named[0]).toContain("(marketing)");
     expect(errors.some((e) => e.startsWith("pages/(marketing)/about.json:"))).toBe(true);
+    expect(existsSync(resolve(DIR, "dist/index.html"))).toBe(true);
+  });
+});
+
+describe("buildSite — a $paths source that throws", () => {
+  const DIR = resolve(import.meta.dir, "__test-site-paths-throws__");
+
+  beforeAll(() => {
+    scaffold(DIR, { extensions: ["./ext"], name: "Paths", probe: { enabled: true } });
+    mkdirSync(resolve(DIR, "ext"), { recursive: true });
+    mkdirSync(resolve(DIR, "pages/items"), { recursive: true });
+    writeFileSync(
+      resolve(DIR, "ext/jx-extension.json"),
+      JSON.stringify({ classes: { Probe: "./Probe.class.json" }, name: "probe-ext" }),
+      "utf8",
+    );
+    writeFileSync(
+      resolve(DIR, "ext/Probe.class.json"),
+      JSON.stringify({
+        $defs: {
+          methods: {
+            resolvePaths: {
+              discriminator: "probe",
+              identifier: "resolvePaths",
+              role: "resolvePaths",
+              scope: "static",
+            },
+          },
+        },
+        $implementation: "./probe.js",
+        project: { key: "probe" },
+        title: "Probe",
+      }),
+      "utf8",
+    );
+    writeFileSync(
+      resolve(DIR, "ext/probe.js"),
+      `export class Probe {\n  static resolvePaths() {\n    throw new Error("no database");\n  }\n}\n`,
+      "utf8",
+    );
+    writeFileSync(
+      resolve(DIR, "pages/items/[id].json"),
+      JSON.stringify({ $paths: { probe: true }, tagName: "main" }),
+      "utf8",
+    );
+  });
+  afterAll(() => rmSync(DIR, { force: true, recursive: true }));
+
+  it("is a build error naming the route, and every other page still builds", async () => {
+    const { result } = await captured(() => buildSite(DIR));
+
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0]).toMatch(
+      /Dynamic route \/items\/:id: \$paths could not be expanded: no database/,
+    );
     expect(existsSync(resolve(DIR, "dist/index.html"))).toBe(true);
   });
 });

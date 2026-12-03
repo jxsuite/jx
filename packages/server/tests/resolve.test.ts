@@ -1,8 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import type { JsonValue } from "@jxsuite/schema/types";
-import { callServerExport, handleResolve, handleServerFunction } from "../src/resolve";
+import {
+  callServerExport,
+  handleResolve,
+  handleServerFunction,
+  resolveProjectPaths,
+} from "../src/resolve";
+import type { PathParams } from "@jxsuite/schema/format-registry";
+import { errorMessage } from "@jxsuite/schema/parse";
+import { installWorkspaceExtension } from "@jxsuite/test-support/install-extension";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 
 const FIXTURES = resolve(import.meta.dir, "_fixtures");
 
@@ -765,6 +774,155 @@ describe("callServerExport", () => {
       });
     } finally {
       rmSync(path, { force: true });
+    }
+  });
+});
+
+/** The message a rejected promise carries, or the empty string when it resolved. */
+async function failure(pending: Promise<unknown>): Promise<string> {
+  try {
+    await pending;
+    return "";
+  } catch (error) {
+    return errorMessage(error);
+  }
+}
+
+describe("resolveProjectPaths", () => {
+  /** A project enabling the parser, with a two-locale blog and a data file beside the project. */
+  function project(): string {
+    const dir = mkdtempSync(join(tmpdir(), "jx-resolve-paths-"));
+    installWorkspaceExtension(dir, "@jxsuite/parser");
+    const put = (path: string, text: string) => {
+      mkdirSync(join(dir, path, ".."), { recursive: true });
+      writeFileSync(join(dir, path), text, "utf8");
+    };
+    put(
+      "project.json",
+      JSON.stringify({
+        content: { blog: { format: "Markdown", source: "./content/blog/{locale}/" } },
+        extensions: ["@jxsuite/parser"],
+        i18n: { defaultLocale: "en", locales: ["en", "fr"], routing: "prefix-always" },
+        imports: { Markdown: "@jxsuite/parser/Markdown.class.json" },
+        name: "Paths",
+      }),
+    );
+    put("content/blog/en/hello.md", "---\ntitle: Hello\n---\nEnglish.\n");
+    put("content/blog/en/solo.md", "---\ntitle: Solo\n---\nEnglish only.\n");
+    put("content/blog/fr/hello.md", "---\ntitle: Bonjour\n---\nFrancais.\n");
+    put("outside.json", JSON.stringify([{ id: "secret" }]));
+    return dir;
+  }
+
+  const paths = { contentType: "blog", field: "id", param: "slug" };
+  const ids = (entries: PathParams[]) => entries.map((e) => e["slug"]).toSorted();
+
+  test("expands a contentType source with the build's resolver", async () => {
+    const dir = project();
+    try {
+      const { entries } = await resolveProjectPaths(dir, { paths });
+      expect(ids(entries)).toEqual(["hello", "hello", "solo"]);
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
+  test("scopes a localized collection by the page's locale", async () => {
+    const dir = project();
+    try {
+      const french = await resolveProjectPaths(dir, {
+        page: "pages/fr/blog/[slug].json",
+        paths,
+      });
+      expect(ids(french.entries)).toEqual(["hello"]);
+      const english = await resolveProjectPaths(dir, {
+        page: "pages/en/blog/[slug].json",
+        paths,
+      });
+      expect(ids(english.entries)).toEqual(["hello", "solo"]);
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
+  test("rejects a directory with no project", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "jx-resolve-paths-empty-"));
+    try {
+      expect(await failure(resolveProjectPaths(dir, { paths }))).toContain(
+        "No loadable project at",
+      );
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
+  test("refuses a $ref outside the project", async () => {
+    const dir = project();
+    const inner = join(dir, "inner");
+    mkdirSync(inner, { recursive: true });
+    writeFileSync(join(inner, "project.json"), JSON.stringify({ name: "Inner" }), "utf8");
+    try {
+      const refused = await failure(
+        resolveProjectPaths(inner, { paths: { $ref: "../outside.json" } }),
+      );
+      expect(refused).toBe("$paths.$ref escapes the project");
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
+  test("an unrecognized source expands to nothing", async () => {
+    const dir = project();
+    try {
+      const result = await resolveProjectPaths(dir, { paths: { probe: true } });
+      expect(result).toEqual({ entries: [] });
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
+  test("a throwing source rejects, and the next request asks it again", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "jx-resolve-paths-throw-"));
+    try {
+      const put = (path: string, text: string) => {
+        mkdirSync(join(dir, path, ".."), { recursive: true });
+        writeFileSync(join(dir, path), text, "utf8");
+      };
+      put(
+        "project.json",
+        JSON.stringify({ extensions: ["./ext"], name: "Throws", probe: { enabled: true } }),
+      );
+      put(
+        "ext/jx-extension.json",
+        JSON.stringify({ classes: { Probe: "./Probe.class.json" }, name: "probe-ext" }),
+      );
+      put(
+        "ext/Probe.class.json",
+        JSON.stringify({
+          $defs: {
+            methods: {
+              resolvePaths: {
+                discriminator: "probe",
+                identifier: "resolvePaths",
+                role: "resolvePaths",
+                scope: "static",
+              },
+            },
+          },
+          $implementation: "./probe.js",
+          project: { key: "probe" },
+          title: "Probe",
+        }),
+      );
+      put(
+        "ext/probe.js",
+        'export class Probe {\n  static resolvePaths() {\n    throw new Error("boom");\n  }\n}\n',
+      );
+      const first = await failure(resolveProjectPaths(dir, { paths: { probe: true } }));
+      const second = await failure(resolveProjectPaths(dir, { paths: { probe: true } }));
+      expect([first, second]).toEqual(["boom", "boom"]);
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
     }
   });
 });

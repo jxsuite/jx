@@ -14,6 +14,11 @@ import { serverScriptAddress, serverScriptImporter } from "./server-script.ts";
 import { buildProjectExtensionRegistry } from "@jxsuite/compiler/format-host";
 import { loadProjectSections } from "@jxsuite/compiler/project-sections";
 import { loadAssetMounts } from "@jxsuite/compiler/asset-mounts";
+import { resolvePathEntries } from "@jxsuite/compiler/pages-discovery";
+import { projectEnv } from "@jxsuite/compiler/db-push";
+import { localeOfRoute, resolveI18n } from "@jxsuite/schema/locale";
+import { documentUrlPattern, dynamicRouteParams } from "@jxsuite/site/routes";
+import type { ResolvePathsRequest, ResolvePathsResult } from "@jxsuite/protocol/types";
 import type { AssetMount } from "@jxsuite/schema/asset-paths";
 import type { DynamicMethod } from "@jxsuite/runtime/types";
 import type { ProjectSections } from "@jxsuite/compiler/project-sections";
@@ -82,6 +87,8 @@ interface ProjectEntry {
   mounts: AssetMount[];
   /** The full `_project` context, started by the first {@link projectContext} and shared. */
   context?: Promise<ProjectContext> | undefined;
+  /** The sections a build loads (whole, not on demand), started by the first `$paths` expansion. */
+  sections?: Promise<ProjectSections> | undefined;
 }
 
 /** A value the resolve proxy hands a class constructor under one config key. */
@@ -347,6 +354,61 @@ export async function projectSiteBase(projectRoot: string): Promise<string> {
 export async function projectAssetMounts(projectRoot: string): Promise<AssetMount[]> {
   const entry = await loadProjectEntry(projectRoot);
   return entry?.mounts ?? [];
+}
+
+/**
+ * Expand a page's `$paths` with the build's own resolver (extensions.md §8), over the project
+ * context the resolve proxy loads: the studio's route-parameter picker asks for it, so every
+ * discriminator an enabled extension registers offers its values there.
+ *
+ * @param {string} projectRoot
+ * @param {ResolvePathsRequest} request - The `$paths` value, and the page it belongs to (whose
+ *   locale scopes a localized collection)
+ * @returns {Promise<ResolvePathsResult>}
+ */
+export async function resolveProjectPaths(
+  projectRoot: string,
+  request: ResolvePathsRequest,
+): Promise<ResolvePathsResult> {
+  const entry = await loadProjectEntry(projectRoot);
+  if (!entry) {
+    throw new Error(`No loadable project at ${projectRoot}`);
+  }
+  const { paths } = request;
+  const ref = !Array.isArray(paths) && "$ref" in paths ? paths.$ref : undefined;
+  if (isString(ref) && containedPath(resolve(projectRoot, ref), projectRoot) === null) {
+    throw new Error("$paths.$ref escapes the project");
+  }
+  try {
+    entry.sections ??= loadProjectSections(projectRoot, entry.config, entry.registry, {
+      includeHeld: true,
+    });
+    const sections = await entry.sections;
+    // The page's own pattern and parameters reach the source, as the build hands them, so a
+    // Content type with a route derives each entry's parameters from the page it serves.
+    const urlPattern = request.page === undefined ? undefined : documentUrlPattern(request.page);
+    const locale =
+      urlPattern === undefined ? null : localeOfRoute(urlPattern, resolveI18n(entry.config).i18n);
+    const route =
+      urlPattern === undefined
+        ? undefined
+        : { params: dynamicRouteParams(request.page), urlPattern };
+    return {
+      entries: await resolvePathEntries(paths, {
+        env: projectEnv(projectRoot),
+        locale,
+        projectConfig: entry.config,
+        projectRoot,
+        registry: entry.registry,
+        route,
+        sections,
+      }),
+    };
+  } catch (error) {
+    // A failed load is not remembered: the next request tries again.
+    entry.sections = undefined;
+    throw error;
+  }
 }
 
 /**

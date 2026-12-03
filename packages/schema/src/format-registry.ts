@@ -312,6 +312,8 @@ export interface ResolvePathsContext {
   projectConfig: ProjectConfig | undefined;
   /** Absolute project root directory. */
   root: string;
+  /** The host's environment, where a source that reads a database finds its credentials. */
+  env?: Readonly<Record<string, string | undefined>>;
   /** The dynamic page's parameter names, in order. */
   params?: readonly string[];
   /** The dynamic page's URL pattern (`/kb/:category/:slug`). */

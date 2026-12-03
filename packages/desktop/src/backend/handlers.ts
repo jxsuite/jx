@@ -156,6 +156,7 @@ export function buildWindowHandlers(window: HubWindow, hub: HubControl) {
     fetchProjectSchemas: () => session.fetchProjectSchemas(),
     findReferences: wire(session.findReferences),
     formatAction: wire(session.formatAction),
+    resolvePaths: wire(session.resolvePaths),
     getProjectRoot: () => Promise.resolve({ root: session.projectRoot }),
     getRecentProjects: () => readRecents(),
     getSettings: () => readSettings(),

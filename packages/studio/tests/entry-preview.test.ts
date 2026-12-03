@@ -7,6 +7,7 @@ import { flush, installMockPlatform, resetStudioState } from "./harness";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { CommandArgValues } from "../src/commands/command-args";
 import type { JsonValue, JxPathsDef } from "@jxsuite/schema/types";
+import { isJsonObject, isString } from "@jxsuite/schema/guards";
 
 /** Every command the bar ran, as `[id, args]`. */
 const ran: [string, CommandArgValues | undefined][] = [];
@@ -39,7 +40,15 @@ const POSTS: JsonValue[] = [
 
 /** A blog project whose `posts` collection resolves to `entries`. */
 function project(entries: JsonValue[] = POSTS, site = true) {
-  installMockPlatform({ resolveClass: () => Promise.resolve(entries) });
+  installMockPlatform({
+    resolveClass: () => Promise.resolve(entries),
+    resolvePaths: () =>
+      Promise.resolve({
+        entries: entries.flatMap((entry) =>
+          isJsonObject(entry) && isString(entry.id) ? [{ slug: entry.id }] : [],
+        ),
+      }),
+  });
   resetStudioState({
     isSiteProject: site,
     projectConfig: { content: { posts: { source: "./content/posts/" } } },

@@ -47,6 +47,7 @@ export const {
   fetchProjectSchemas,
   findReferences,
   formatAction,
+  resolvePaths,
   handleCreateDirectory,
   handleDeleteFile,
   handleReadFile,

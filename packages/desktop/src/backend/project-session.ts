@@ -8,7 +8,7 @@
 import { mkdir, readFile, readdir, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { handleResolve, handleServerFunction } from "@jxsuite/server/resolve";
+import { handleResolve, handleServerFunction, resolveProjectPaths } from "@jxsuite/server/resolve";
 import { runCodeService } from "@jxsuite/server/code-api";
 import {
   deleteDataRow,
@@ -71,6 +71,8 @@ import type {
   DataRowUpdate,
   ProjectSchemasResponse,
   KeyValuePatch,
+  ResolvePathsRequest,
+  ResolvePathsResult,
 } from "@jxsuite/protocol";
 import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
 import type {
@@ -993,6 +995,16 @@ export function createProjectSession(
     }
   }
 
+  /** Expand a page's `$paths` with the build's own resolver, against the session's project. */
+  async function resolvePaths(params: ResolvePathsRequest): Promise<ResolvePathsResult> {
+    try {
+      return await resolveProjectPaths(requireRoot(), params);
+    } catch (error) {
+      // Re-throw as a plain Error so the RPC reply always carries a message.
+      throw error instanceof Error ? error : new Error(String(error));
+    }
+  }
+
   async function openProject(): Promise<OpenProjectResult | null> {
     const picked = await pickProjectFile();
     if (!picked) {
@@ -1570,6 +1582,7 @@ export function createProjectSession(
     listExtensions,
     fetchProjectSchemas,
     formatAction,
+    resolvePaths,
     openProject,
     openExternal: openExternalUrl,
     buildSite,

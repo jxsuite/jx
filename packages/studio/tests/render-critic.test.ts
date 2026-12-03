@@ -182,10 +182,9 @@ describe("a document whose data is a lookup", () => {
 
     test("takes its first entry from a collection", async () => {
       installMockPlatform({
-        resolveClass: async () => [
-          { data: {}, id: "from-collection" },
-          { data: {}, id: "later" },
-        ],
+        resolvePaths: async () => ({
+          entries: [{ slug: "from-collection" }, { slug: "later" }],
+        }),
       });
       const check = renderCheck(
         routePage("${state.entry.data.title}", { contentType: "work", param: "slug" }),

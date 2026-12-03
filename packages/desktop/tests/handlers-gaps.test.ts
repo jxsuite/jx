@@ -112,7 +112,14 @@ void mock.module("@jxsuite/server/catalog", () => ({
   buildExtensionCatalog: mockBuildCatalog,
 }));
 
+const mockResolveProjectPaths = mock(
+  async (_root: string, _request: { paths: unknown }): Promise<{ entries: [] }> => ({
+    entries: [],
+  }),
+);
+
 void mock.module("@jxsuite/server/resolve", () => ({
+  resolveProjectPaths: mockResolveProjectPaths,
   handleResolve: mockHandleResolve,
   handleServerFunction: mockHandleServerFunction,
   // The refactor engine reads the project's asset mounts to resolve rooted refs through the mount
@@ -129,6 +136,7 @@ const {
   listExtensionCatalog,
   fetchProjectSchemas,
   formatAction,
+  resolvePaths,
   jxResolve,
   jxServerFunction,
   discoverComponents,
@@ -516,6 +524,38 @@ describe("formatAction", () => {
     await expect(formatAction({ action: "parse", format: "Markdown" })).rejects.toThrow(
       "No project open",
     );
+  });
+});
+
+// ─── resolvePaths ────────────────────────────────────────────────────────────
+
+describe("resolvePaths", () => {
+  test("expands against the session root", async () => {
+    setup();
+    try {
+      mockResolveProjectPaths.mockImplementationOnce(async () => ({ entries: [] }));
+      const result = await resolvePaths({ paths: { table: "t" } });
+      expect(result).toEqual({ entries: [] });
+      expect(mockResolveProjectPaths).toHaveBeenCalledWith(FIXTURES, { paths: { table: "t" } });
+    } finally {
+      cleanup();
+    }
+  });
+
+  test("re-throws a non-Error rejection as an Error", async () => {
+    setup();
+    try {
+      mockResolveProjectPaths.mockImplementationOnce(async () => {
+        // Exercising the non-Error rejection branch is the point of this test
+        // oxlint-disable-next-line eslint/no-throw-literal
+        throw "bare";
+      });
+      const promise = resolvePaths({ paths: { table: "t" } });
+      await expect(promise).rejects.toBeInstanceOf(Error);
+      await promise.catch((error: Error) => expect(error.message).toBe("bare"));
+    } finally {
+      cleanup();
+    }
   });
 });
 

@@ -217,6 +217,7 @@ const PASSTHROUGH: [string, string][] = [
   ["fetchPluginSchema", "session.fetchPluginSchema"],
   ["findReferences", "session.findReferences"],
   ["formatAction", "session.formatAction"],
+  ["resolvePaths", "session.resolvePaths"],
   ["gitAddRemote", "git.gitAddRemote"],
   ["gitCheckout", "git.gitCheckout"],
   ["gitCommit", "git.gitCommit"],

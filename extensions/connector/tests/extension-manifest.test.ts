@@ -75,6 +75,7 @@ describe("jx-extension.json manifest", () => {
     expect(at(pkg, "exports", "./worker")).toBe("./src/worker.ts");
     expect(at(pkg, "exports", "./types")).toBe("./src/types.ts");
     expect(at(pkg, "exports", "./schemas/project.fragment.schema.json")).toBeDefined();
+    expect(at(pkg, "exports", "./schemas/document.fragment.schema.json")).toBeDefined();
     expect(pkg.files).toContain("jx-extension.json");
     expect(pkg.files).toContain("schemas/");
     // Every class descriptor is addressable through the exports map.
@@ -129,6 +130,24 @@ describe("jx-extension.json manifest", () => {
     });
 
     expect(at(classDef("Connections"), "project", "key")).toBe("connections");
+  });
+
+  test("Data declares resolvePaths with the table discriminator", () => {
+    const data = loadJson(resolve(dirname(MANIFEST_PATH), "src/Data.class.json"));
+    const method = at(data, "$defs", "methods", "resolvePaths");
+    expect(at(method, "role")).toBe("resolvePaths");
+    expect(at(method, "discriminator")).toBe("table");
+    expect(at(method, "timing")).toEqual(["compiler", "server"]);
+  });
+
+  test("state classes carry a lower capability at compiler timing", () => {
+    const classDef = (name: string) =>
+      loadJson(
+        resolve(
+          dirname(MANIFEST_PATH),
+          stringOf(manifestClasses[name], `manifest.classes.${name}`),
+        ),
+      );
 
     for (const stateClass of [
       "TableQuery",
@@ -238,5 +257,29 @@ describe("project fragment", () => {
         },
       }),
     ).toBe(false);
+  });
+});
+
+describe("document fragment", () => {
+  const fragment = loadJson(resolve(import.meta.dir, "../schemas/document.fragment.schema.json"));
+
+  test("is a standalone-valid 2020-12 document with $defs.TablePathsSource", () => {
+    expect(fragment.$id).toBe("https://jxsuite.com/schema/ext/connector/document/v1");
+    expect(at(fragment, "$defs", "TablePathsSource")).toBeDefined();
+    expect(() => makeAjv().compile(fragment)).not.toThrow();
+  });
+
+  test("TablePathsSource requires table and refuses an unknown key", () => {
+    const ajv = makeAjv();
+    ajv.addSchema(fragment);
+    const validate = ajv.compile({
+      $ref: "https://jxsuite.com/schema/ext/connector/document/v1#/$defs/TablePathsSource",
+    });
+    expect(validate({ table: "products" })).toBe(true);
+    expect(
+      validate({ field: "sku", filter: [{ field: "live", value: true }], param: "id", table: "p" }),
+    ).toBe(true);
+    expect(validate({ param: "id" })).toBe(false);
+    expect(validate({ table: "products", tabel: "x" })).toBe(false);
   });
 });

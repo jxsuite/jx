@@ -72,7 +72,7 @@ import type {
   WriteResult,
 } from "@jxsuite/protocol/project-state";
 import type { CfProxyEnvelope } from "./cloud";
-import type { UploadResult } from "@jxsuite/protocol";
+import type { ResolvePathsRequest, ResolvePathsResult, UploadResult } from "@jxsuite/protocol";
 
 /** Parse a fetch Response body as JSON, asserting the expected shape at the boundary. */
 async function readJson<T>(res: Response): Promise<T> {
@@ -1221,6 +1221,24 @@ export function createDevServerPlatform() {
         throw new Error(problemDetail(data) ?? "Format action failed");
       }
       return data.result;
+    },
+
+    /**
+     * Expand a page's `$paths` with the build's own resolver (POST /__studio/paths).
+     *
+     * @param request — { paths, page? }
+     */
+    async resolvePaths(request: ResolvePathsRequest) {
+      const res = await fetch("/__studio/paths", {
+        body: JSON.stringify({ ...request, dir: serverPath(".") }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+      const data = await readJson<JsonObject & ResolvePathsResult>(res);
+      if (!res.ok) {
+        throw new Error(problemDetail(data) ?? "Route parameters could not be resolved");
+      }
+      return data;
     },
 
     // ─── Plugin schema ────────────────────────────────────────────────────

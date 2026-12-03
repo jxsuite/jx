@@ -4,17 +4,19 @@
  *
  * A page like `pages/products/[sku].json` declares its candidate values in a `$paths` block
  * (site-architecture.md §4.3). At build time the compiler expands those into concrete routes
- * (`resolvePathEntries` in `@jxsuite/compiler`); in the studio the same shapes are resolved live so
- * the author can pick one value to render. The chosen values are substituted into the canvas render
- * document (`substitutePreviewParams`), which mirrors what the compiler's context injection
- * produces for the matching built page.
+ * (`resolvePathEntries` in `@jxsuite/compiler`); in the studio the three core shapes are resolved
+ * live, and every extension source is expanded by the backend with that same resolver
+ * (`StudioPlatform.resolvePaths`), so the author can pick one value to render. A content
+ * collection's values are named by their entries' titles, read through `resolveClass`. The chosen
+ * values are substituted into the canvas render document (`substitutePreviewParams`), which mirrors
+ * what the compiler's context injection produces for the matching built page.
  */
 
 import { documentUrlPattern } from "@jxsuite/site/routes";
 import { getPlatform } from "./platform";
 import { loadExtensions } from "./format/format-host";
-import { isJsonObject, isRef, isString } from "@jxsuite/schema/guards";
 import { titleFieldOf } from "./content/entry-title";
+import { isJsonObject, isRef, isString } from "@jxsuite/schema/guards";
 import type {
   JsonObject,
   JsonValue,
@@ -24,6 +26,8 @@ import type {
   JxStateDefinition,
 } from "@jxsuite/schema/types";
 
+import type { PathParams } from "@jxsuite/schema/format-registry";
+import type { ResolvePathsRequest } from "@jxsuite/protocol/types";
 /** Param name → candidate values, in `$paths` declaration order. */
 export type ParamValues = Record<string, string[]>;
 
@@ -123,7 +127,7 @@ function loadParams(
   const key = `${documentPath ?? ""}::${JSON.stringify(pathsDef)}`;
   let pending = valueCache.get(key);
   if (!pending) {
-    pending = resolveParamValues(pathsDef).catch((error): ParamResolution => {
+    pending = resolveParamValues(pathsDef, documentPath).catch((error): ParamResolution => {
       valueCache.delete(key);
       console.warn("page-params: failed to enumerate $paths values:", error);
       return { labels: {}, values: {} };
@@ -137,9 +141,13 @@ function loadParams(
  * Resolve one `$paths` shape to values, mirroring the compiler's `resolvePathEntries`.
  *
  * @param {JxPathsDef} pathsDef
+ * @param {string | null | undefined} documentPath - The page, whose locale scopes a collection
  * @returns {Promise<ParamValues>}
  */
-async function resolveParamValues(pathsDef: JxPathsDef): Promise<ParamResolution> {
+async function resolveParamValues(
+  pathsDef: JxPathsDef,
+  documentPath: string | null | undefined,
+): Promise<ParamResolution> {
   // Legacy: array of param objects — group values per param key
   if (Array.isArray(pathsDef)) {
     const out: ParamValues = {};
@@ -149,35 +157,6 @@ async function resolveParamValues(pathsDef: JxPathsDef): Promise<ParamResolution
       }
     }
     return { labels: {}, values: out };
-  }
-
-  // Content type-based: { contentType: "blog", param: "slug", field: "id" } — an open extension
-  // Discriminator member on JxPathsDef, so narrow to string. Resolved through the backend's
-  // ContentCollection pipeline (the same one the canvas's ContentEntry uses), so every offered
-  // Value is guaranteed to resolve in preview.
-  if ("contentType" in pathsDef && isString(pathsDef.contentType) && pathsDef.contentType) {
-    const param = pathsDef.param ?? "slug";
-    const field = pathsDef.field ?? "id";
-    const resolved = await resolveContentCollection(pathsDef.contentType);
-    const out = { [param]: [] } satisfies ParamValues;
-    const labels: Record<string, string> = {};
-    if (!Array.isArray(resolved)) {
-      return { labels: { [param]: labels }, values: out };
-    }
-    /* SAFETY: a resolved ContentCollection is its entries array, each `{ id, data }` (the parser's
-       ContentLoaderEntry after the JSON hop). Off-shape entries stay harmless: a primitive reads as
-       having no id and is skipped, and a null throws on `.id`, which loadParamValues catches and
-       degrades to an empty result. */
-    const entries = resolved as ResolvedContentEntry[];
-    for (const entry of entries) {
-      const value = field === "id" ? entry.id : (entry.data?.[field] ?? entry.id);
-      pushValue(out, param, value);
-      const title = entryTitle(entry.data);
-      if (title && value !== null && value !== undefined && value !== "") {
-        labels[String(value)] ??= title;
-      }
-    }
-    return { labels: { [param]: labels }, values: out };
   }
 
   // Explicit values: { values: ["en", "fr"], param: "lang" }
@@ -208,7 +187,68 @@ async function resolveParamValues(pathsDef: JxPathsDef): Promise<ParamResolution
     return { labels: {}, values: out };
   }
 
-  return { labels: {}, values: {} };
+  // Any other object is an extension source (the parser's `contentType`, the connector's `table`):
+  // The backend runs the build's own expansion, so no discriminator is mirrored here. A backend
+  // Without the route offers nothing for it.
+  const { resolvePaths } = getPlatform();
+  if (!resolvePaths) {
+    return { labels: {}, values: {} };
+  }
+  const request: ResolvePathsRequest = { paths: pathsDef };
+  if (documentPath) {
+    request.page = documentPath;
+  }
+  const { entries } = await resolvePaths(request);
+  const out: ParamValues = {};
+  for (const entry of entries) {
+    for (const [param, value] of Object.entries(entry)) {
+      if (param !== "_meta") {
+        pushValue(out, param, value);
+      }
+    }
+  }
+  return { labels: await contentLabels(pathsDef), values: out };
+}
+
+/**
+ * What a content collection's values are called, for a `$paths` block that enumerates one: the
+ * entry's title (`titleFieldOf`), read through the canvas's own ContentCollection pipeline. The
+ * values come from the backend's expansion; only their names come from here, so a platform without
+ * `resolveClass`, or a read that fails, leaves the values called by themselves.
+ */
+async function contentLabels(pathsDef: JxPathsDef): Promise<ParamLabels> {
+  const platform = getPlatform();
+  if (Array.isArray(pathsDef) || !("contentType" in pathsDef) || !platform.resolveClass) {
+    return {};
+  }
+  const { contentType } = pathsDef;
+  if (!isString(contentType) || !contentType) {
+    return {};
+  }
+  const param = pathsDef.param ?? "slug";
+  const field = pathsDef.field ?? "id";
+  const labels: Record<string, string> = {};
+  try {
+    const resolved = await platform.resolveClass({
+      $prototype: "ContentCollection",
+      $src: await contentCollectionSrc(),
+      contentType,
+    });
+    if (Array.isArray(resolved)) {
+      /* SAFETY: a resolved ContentCollection is its entries array, each `{ id, data }`; an
+         off-shape entry reads as having no id or title and is skipped, and a null throws below. */
+      for (const entry of resolved as ResolvedContentEntry[]) {
+        const value = field === "id" ? entry.id : (entry.data?.[field] ?? entry.id);
+        const title = entryTitle(entry.data);
+        if (title && value !== null && value !== undefined && value !== "") {
+          labels[String(value)] ??= title;
+        }
+      }
+    }
+  } catch {
+    return {};
+  }
+  return { [param]: labels };
 }
 
 /** An entry's title, by the field Content lists it by, or null when it has none. */
@@ -222,16 +262,11 @@ function entryTitle(data: JsonObject | undefined): string | null {
 }
 
 /**
- * The `$src` of the ContentCollection class from the enabled extensions payload — whichever
- * extension's manifest declares a class named `ContentCollection` (its backend-resolved descriptor
- * path feeds `/__jx_resolve__` directly). Platforms without an extensions payload fall back to the
- * historical parser-package specifier.
- *
- * @returns {Promise<string>}
+ * The `$src` of the ContentCollection class from the enabled extensions payload, falling back to
+ * the historical parser-package specifier on platforms without one.
  */
 async function contentCollectionSrc(): Promise<string> {
-  const extensions = await loadExtensions();
-  for (const ext of extensions) {
+  for (const ext of await loadExtensions()) {
     const cls = ext.classes?.find((c) => c.name === "ContentCollection");
     if (cls) {
       return cls.path;
@@ -241,42 +276,11 @@ async function contentCollectionSrc(): Promise<string> {
 }
 
 /**
- * Resolve a ContentCollection for a content type via the PAL, falling back to a plain dev-proxy
- * fetch on platforms that predate `resolveClass`.
- *
- * @param {string} contentType
- * @returns {Promise<JsonValue>}
- */
-async function resolveContentCollection(contentType: string): Promise<JsonValue> {
-  const body = {
-    $prototype: "ContentCollection",
-    $src: await contentCollectionSrc(),
-    contentType,
-  };
-  const platform = getPlatform();
-  if (platform.resolveClass) {
-    /* SAFETY: resolveClass hands back the backend's parsed `/__jx_resolve__` response, and that
-       endpoint answers with a JSON body, so the value is a JSON value. */
-    return platform.resolveClass(body) as Promise<JsonValue>;
-  }
-  return fetch("/__jx_resolve__", {
-    body: JSON.stringify(body),
-    headers: { "content-type": "application/json" },
-    method: "POST",
-  }).then((res): Promise<JsonValue> => {
-    if (!res.ok) {
-      throw new Error(`Class resolution failed: ${res.status}`);
-    }
-    return res.json();
-  });
-}
-
-/**
  * @param {ParamValues} out
  * @param {string} param
- * @param {JsonValue | undefined} value
+ * @param {JsonValue | PathParams[string]} value
  */
-function pushValue(out: ParamValues, param: string, value: JsonValue | undefined) {
+function pushValue(out: ParamValues, param: string, value: JsonValue | PathParams[string]) {
   if (value === null || value === undefined || value === "") {
     return;
   }
