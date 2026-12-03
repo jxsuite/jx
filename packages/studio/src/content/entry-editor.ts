@@ -40,7 +40,7 @@
  * @docs studio/projects/content-types
  */
 
-import { activeRegistry } from "../commands/active-registry";
+import { runActiveReported } from "../commands/run-reported";
 import { effect, effectScope } from "../reactivity";
 import { projectState } from "../store";
 import { resolveContextPointer } from "../services/context-resolver";
@@ -393,7 +393,7 @@ export function renderEntryMode(surface: CanvasSurface, tab: Tab): void {
     entryView(paneId, tab, entryCollectionOf(tab)),
     {
       openContentTypes: () => {
-        void activeRegistry()?.run("settings.open", { section: "content" });
+        void runActiveReported("settings.open", { section: "content" }, "Entry Editor");
       },
       openGrid: () => {
         // The grid lands on the row this form was showing (`grid/grid-reveal.ts`).

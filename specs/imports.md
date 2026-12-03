@@ -71,18 +71,18 @@ Declaration remains what a page needs for anything the project does not define �
 
 ## 2. npm Web Component Discovery
 
-> **Status: Partial.** Only the dev server discovers CEM components: its `GET /__studio/components` handler (`packages/server/src/studio-api.ts`) reads each installed dependency's `customElements` manifest and lists its elements as `source: "npm"` entries. The desktop session's `discoverComponents` (`packages/desktop/src/backend/project-session.ts`) and the cloud adapter's (`packages/studio/src/platforms/cloud.ts`) list only JSON project components, so in the desktop app no npm element reaches the property inspector, the Packages panel's cherry-pick or the Insert panel.
-
-Packages that ship a [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest) (CEM) are auto-discovered. The server scans `package.json` dependencies for packages whose own `package.json` declares a `customElements` field pointing to their CEM JSON.
+Packages that ship a [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest) (CEM) are auto-discovered. A Studio backend reads the project's `package.json` `dependencies` and `devDependencies`, looks each one up in the project's `node_modules` and then in the host's own root when the project is a subdirectory of it (where a workspace install hoists packages), and reads the manifest named by the installed package's `customElements` field, relative to that package. Each declaration with `customElement: true` and a `tagName` becomes one `source: "npm"` entry of the component registry (§4.1), naming its `package` and the declaring module's path as `modulePath`. A dependency that is not installed, declares no `customElements`, or names a missing or malformed manifest contributes nothing. The dev server and the desktop app run the same scan, so they list the same entries for the same project.
 
 The CEM provides:
 
-- Tag names (`declarations[].tagName`)
-- Attributes and their types
-- Slots, events, CSS custom properties
-- Member properties with defaults
+- Tag names (`declarations[].tagName`), as `tagName`
+- Attributes and their types, as `props` (`name`, `type` from `type.text`, `default`, `description`)
+- Slots, events, CSS custom properties, as `slots`, `events` and `cssProperties`
+- Member properties, as `members` (public fields only)
 
 This metadata powers the Studio property inspector and enables drag-and-drop of npm web components onto the canvas.
+
+A cloud session discovers no npm components. Its project is a repository whose dependencies are not installed (a package change there edits `package.json`, and the site's build resolves it), so there is no manifest to read and no module its canvas could load. Its registry lists the project's own components (desktop.md §10.1).
 
 ## 3. Runtime Behavior
 
@@ -135,9 +135,16 @@ For npm packages with CEM:
 
 ### 4.2 `GET /__studio/packages`
 
-> **Status: Partial.** The route in `packages/server/src/studio-api.ts` lists every installed dependency and devDependency, CEM-bearing or not, as `{ name, version, dev, hasCem, customElementsPath }`, and the studio reads it as its general dependency list (`listPackages` in `packages/studio/src/platforms/devserver.ts`, typed `PackageInfo[]` in `packages/protocol/src/types.ts`). No client reads `hasCem`.
+Lists the dependencies the project's `package.json` declares, as `PackageInfo[]` (`packages/protocol/src/types.ts`): `{ name, version }` for each `dependencies` member, then `{ name, version, dev: true }` for each `devDependencies` member, where `version` is the range as written. A name declared in both sections is listed twice.
 
-Lists CEM-bearing npm dependencies from `package.json`.
+```json
+[
+  { "name": "@shoelace-style/shoelace", "version": "^2.15.0" },
+  { "name": "@jxsuite/compiler", "version": "^0.19.0", "dev": true }
+]
+```
+
+The list is the manifest's, not the install's. A declared dependency that is not installed is listed, and nothing is read from `node_modules`. Whether the tree needs installing is `GET /__studio/packages/needs-install`, and Custom Elements Manifest metadata reaches the studio as §4.1's `source: "npm"` entries, not through this route. The optional `dir` names the project, resolved against the server root (server.md §4.1), and defaults to the active project, then the server root; a `dir` outside both answers an `invalidRequest` problem (server.md §4.2). A project with no `package.json` answers `[]`; one whose `package.json` does not parse answers an `internalError` problem (server.md §4.3). The desktop and cloud backends answer the studio's `listPackages` with the same list (desktop.md §5.1).
 
 ### 4.3 `GET /__studio/cem?pkg=<name>`
 
@@ -205,11 +212,11 @@ The compiler's `injectContext()` also merges site-level `$elements` into page-le
 
 External standards this specification binds itself to. Vocabulary and cell grammar: [`standards.md`](./standards.md). Subresource Integrity for a bare-specifier `$elements` script is tracked against `compiler.md` §3, where the emitted-script contract lives.
 
-| Standard                                                                                  | Class        | Binds | Evidence                                                                    | Note                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ----------------------------------------------------------------------------------------- | ------------ | ----- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [ECMA-262](https://ecma-international.org/publications-and-standards/standards/ecma-262/) | **Adopted**  | §3    | packages/runtime/src/runtime.ts                                             | A bare-string `$elements` entry is loaded with a dynamic `import()` for its registration side effect — the standard's own module semantics, with no loader of Jx's own.                                                                                                                                                                                                                               |
-| [WHATWG HTML](https://html.spec.whatwg.org/)                                              | **Borrowed** | §1    | packages/compiler/src/site/site-build.ts                                    | The project-level `imports` map has an import map's shape — bare specifier to URL — but it is resolved by Jx at build and load time and is never emitted as a `<script type="importmap">`, so a browser never sees it. The import map the compiler _does_ emit is a separate, fixed two-entry object naming the client runtime, which the build serves from `/assets/` (`compiler.md` §12).           |
-| [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest)     | **Subset**   | §2    | packages/server/src/studio-api.ts, packages/server/tests/studio-api.test.ts | Read, never written: a dependency's `customElements` field locates its manifest, and a declaration carrying `customElement` and a `tagName` contributes its `attributes`, non-private `field` members, `events`, `slots`, `cssProperties`, `description` and module `path`. `schemaVersion` is not checked, and `cssParts`, methods, `exports` and inheritance (`superclass`, `mixins`) are not read. |
+| Standard                                                                                  | Class        | Binds | Evidence                                                                                                                   | Note                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------------------------------------------------------------- | ------------ | ----- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [ECMA-262](https://ecma-international.org/publications-and-standards/standards/ecma-262/) | **Adopted**  | §3    | packages/runtime/src/runtime.ts                                                                                            | A bare-string `$elements` entry is loaded with a dynamic `import()` for its registration side effect — the standard's own module semantics, with no loader of Jx's own.                                                                                                                                                                                                                                                                        |
+| [WHATWG HTML](https://html.spec.whatwg.org/)                                              | **Borrowed** | §1    | packages/compiler/src/site/site-build.ts                                                                                   | The project-level `imports` map has an import map's shape — bare specifier to URL — but it is resolved by Jx at build and load time and is never emitted as a `<script type="importmap">`, so a browser never sees it. The import map the compiler _does_ emit is a separate, fixed two-entry object naming the client runtime, which the build serves from `/assets/` (`compiler.md` §12).                                                    |
+| [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest)     | **Subset**   | §2    | packages/schema/src/component-meta.ts, packages/schema/src/npm-components.ts, packages/schema/tests/npm-components.test.ts | Read, never written: a dependency's `customElements` field locates its manifest, and a declaration carrying `customElement` and a `tagName` contributes its `attributes` (one without a string `name` is skipped), non-private `field` members, `events`, `slots`, `cssProperties`, `description` and module `path`. `schemaVersion` is not checked, and `cssParts`, methods, `exports` and inheritance (`superclass`, `mixins`) are not read. |
 
 ## Changelog
 

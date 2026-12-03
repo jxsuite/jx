@@ -86,7 +86,7 @@ Any other prototype name is an **external class**. Its `$src` must point to a `.
 }
 ```
 
-The class contract is small: the constructor receives one configuration object (the entry minus reserved keys), and the value resolves through `instance.resolve()` (async), then `instance.value`, then the instance itself. A class may also expose `subscribe`/`unsubscribe` for push updates, and its methods may declare `returns` schemas so tooling knows, for example, that instances can feed mapped iteration. Authoring your own `.class.json` classes is covered in depth in the Extending section.
+The class contract is small: the constructor receives one configuration object (the entry minus reserved keys), and the value resolves through `instance.resolve()` (async), then `instance.value`, then the instance itself. A class may also expose `subscribe`/`unsubscribe` for push updates, and its methods may declare a `returnType` schema so tooling knows, for example, that instances can feed mapped iteration. Authoring your own `.class.json` classes is covered in depth in the Extending section.
 
 ## Import maps
 

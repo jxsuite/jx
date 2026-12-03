@@ -31,8 +31,8 @@
  * @docs studio/editing/frontmatter
  */
 
-import { activeRegistry } from "../commands/active-registry";
-import { HEAD_EDIT_DEBOUNCE } from "../ui/timing";
+import { runActiveReported } from "../commands/run-reported";
+import { INPUT_DEBOUNCE } from "../ui/timing";
 import { previewAssetSrc } from "../canvas/asset-refs";
 import { layerHost } from "../ui/layers";
 import { openSeoSurface } from "../surfaces/seo";
@@ -52,14 +52,28 @@ import {
   findMetaEntry,
   seoField,
   reportSeoProblems,
+  SEO_PROBLEM_SOURCE,
   seoPreviewFor,
   upsertLink,
   upsertMeta,
   visibleLength,
 } from "./head-panel";
 import type { SeoField, SeoPreview } from "./head-panel";
+import {
+  STRUCTURED_DATA_TYPES,
+  setStructuredType,
+  setStructuredValue,
+  structuredDataType,
+} from "./structured-data";
+import type { StructuredKind } from "./structured-data";
 import type { FieldProvenance } from "./provenance";
-import type { SeoEditRowView, SeoFieldView, SeoSurfaceHandle, SeoView } from "../surfaces/seo";
+import type {
+  SeoEditRowView,
+  SeoFieldView,
+  SeoGroupView,
+  SeoSurfaceHandle,
+  SeoView,
+} from "../surfaces/seo";
 import type { JxHeadEntry, JxMutableNode } from "@jxsuite/schema/types";
 import type { Tab } from "../tabs/tab";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
@@ -93,7 +107,7 @@ import type { AnyCommand, CommandRegistry } from "../commands/registry";
  */
 function seoProvenance(field: SeoField): FieldProvenance {
   const open = (section: string) => () => {
-    void activeRegistry()?.run("settings.open", { section });
+    void runActiveReported("settings.open", { section }, SEO_PROBLEM_SOURCE);
   };
   switch (field.source) {
     case "page": {
@@ -165,13 +179,22 @@ function fieldView(field: SeoField): SeoFieldView {
 /** The one meta field a key names, so a commit knows which attribute it writes. */
 const META_BY_KEY = new Map([...PAGE_FIELDS, ...OG_FIELDS].map((field) => [field.key, field]));
 
+/** Row keys of the structured-data group, so a commit knows it writes the JSON-LD block. */
+const LD_PREFIX = "ld:";
+
 /** The favicon is a `<link rel="icon">` rather than a meta tag: the one row with its own realm. */
 const ICON_KEY = "icon";
 
 /** A field's placeholder. `viewport` gets the value almost every page wants, spelled out. */
-function placeholderFor(key: string, label: string, media: boolean): string {
+function placeholderFor(key: string, label: string, media: boolean, kind?: StructuredKind): string {
   if (key === "viewport") {
     return "width=device-width, initial-scale=1";
+  }
+  if (kind === "date") {
+    return "YYYY-MM-DD";
+  }
+  if (kind === "url") {
+    return "https://…";
   }
   return media ? "/image.jpg" : `${label}…`;
 }
@@ -181,15 +204,22 @@ function editRow(
   key: string,
   label: string,
   value: string,
-  opts: { media?: boolean | undefined; multiline?: boolean | undefined } = {},
+  opts: {
+    media?: boolean | undefined;
+    multiline?: boolean | undefined;
+    kind?: StructuredKind | undefined;
+    options?: { value: string; label: string }[] | undefined;
+  },
 ): SeoEditRowView {
   const media = Boolean(opts.media);
   return {
+    control: opts.options ? "choice" : "text",
     isMedia: media,
     key,
     label,
     multiline: Boolean(opts.multiline),
-    placeholder: placeholderFor(key, label, media),
+    options: opts.options ?? [],
+    placeholder: placeholderFor(key, label, media, opts.kind),
     /* The thumbnail resolves the same way every other image in the studio chrome does, so a
        content-relative `./images/hero.jpg` previews at its asset-mount URL while the authored ref
        stays exactly as written. */
@@ -219,6 +249,12 @@ function writeField(
   applyMutation: (fn: (doc: JxMutableNode) => void) => void,
 ): void {
   const trimmed = value.trim();
+  if (key.startsWith(LD_PREFIX)) {
+    applyMutation((doc: JxMutableNode) =>
+      setStructuredValue(doc, key.slice(LD_PREFIX.length), trimmed),
+    );
+    return;
+  }
   if (key === ICON_KEY) {
     applyMutation((doc: JxMutableNode) => upsertLink(doc, "icon", trimmed));
     return;
@@ -295,6 +331,44 @@ function seoContextFor(tab: Tab): SeoContext {
 }
 
 /**
+ * The Structured data group: a type picker, one row per drawable property of the edited block, and
+ * the lines naming what the form keeps, leaves alone or inherits (site-architecture.md §8.6).
+ */
+function structuredGroup(preview: SeoPreview): SeoGroupView {
+  const { inherited, page } = preview.structuredData;
+  const type = structuredDataType(page.type);
+  const rows = (type?.properties ?? [])
+    .filter((property) => !page.blocked.includes(property.path))
+    .map((property) =>
+      editRow(`${LD_PREFIX}${property.path}`, property.label, page.values[property.path] ?? "", {
+        kind: property.kind,
+        media: property.kind === "media",
+        multiline: property.kind === "multiline",
+        options: property.kind === "choice" ? (property.options ?? []) : undefined,
+      }),
+    );
+  const aside = [
+    ...(page.kept.length > 0 ? [`Kept as written: ${page.kept.join(", ")}`] : []),
+    ...page.others.map((label) => `${label}, not edited here`),
+    ...inherited.map(({ donor, label }) => `${label}, from ${donor}`),
+  ].map((text, index) => ({ key: String(index), text }));
+  return {
+    aside,
+    key: "ld",
+    note: "Schema.org facts, written as a JSON-LD block in this page's head.",
+    rows,
+    title: "Structured data",
+    typeChoice: {
+      options: [
+        { label: "None", value: "" },
+        ...STRUCTURED_DATA_TYPES.map((t) => ({ label: t.label, value: t.type })),
+      ],
+      value: page.type,
+    },
+  };
+}
+
+/**
  * Everything the document draws, from the merged head of the tab it was opened over.
  *
  * The previews, then the resolved fields, then the controls that change them — that order on
@@ -328,6 +402,7 @@ function buildView(tab: Tab, headDoc: JxMutableNode, head: JxHeadEntry[]): SeoVi
     fields: preview.fields.map(fieldView),
     groups: [
       {
+        aside: [],
         key: "page",
         note: "",
         rows: [
@@ -342,8 +417,10 @@ function buildView(tab: Tab, headDoc: JxMutableNode, head: JxHeadEntry[]): SeoVi
           editRow(ICON_KEY, "Icon", iconHref, { media: true }),
         ],
         title: "Search result",
+        typeChoice: null,
       },
       {
+        aside: [],
         key: "og",
         note: "Open Graph — what a shared link shows.",
         rows: OG_FIELDS.map((field) =>
@@ -353,7 +430,9 @@ function buildView(tab: Tab, headDoc: JxMutableNode, head: JxHeadEntry[]): SeoVi
           }),
         ),
         title: "Social card",
+        typeChoice: null,
       },
+      structuredGroup(preview),
     ],
     image: image ? previewAssetSrc(image) : "",
     socialDescription: ogDescription.value,
@@ -382,6 +461,15 @@ function commitField(key: string, value: string): void {
   }
   writeField(key, value, seoContextFor(_tab).applyMutation);
   // The JSON realm commits through `transact`, which does not repaint this surface for us.
+  renderSeoModal();
+}
+
+/** Pick the page's structured-data type (`""` removes the block) and repaint. */
+function setType(type: string): void {
+  if (!_tab) {
+    return;
+  }
+  seoContextFor(_tab).applyMutation((doc: JxMutableNode) => setStructuredType(doc, type));
   renderSeoModal();
 }
 
@@ -424,9 +512,10 @@ export function openSeoModal(tab: Tab): void {
           setTimeout(() => {
             _pending.delete(key);
             commitField(key, value);
-          }, HEAD_EDIT_DEBOUNCE),
+          }, INPUT_DEBOUNCE),
         );
       },
+      onSetType: setType,
       onOpenDonor: (key: string) => {
         _donors.get(key)?.();
       },
@@ -443,7 +532,7 @@ export function openSeoModal(tab: Tab): void {
    * keeps the records that outlive the frame you were not watching. Same list, keyed by warning id,
    * so the two surfaces are naming one thing rather than two.
    */
-  reportSeoProblems(seoPreviewFor(tab, tab.doc.document), tab.documentPath ?? undefined);
+  reportSeoProblems(seoPreviewFor(tab, seoContextFor(tab).headDoc), tab.documentPath ?? undefined);
 }
 
 /** Close it, and forget the document it was about. */
@@ -480,7 +569,7 @@ export function seoCommands(): AnyCommand[] {
       requires: "an open document",
       when: (ctx) => ctx.document.open,
       /* No `aiTool`, by `studio-ui-guidelines.md` §12.4's first rule: this opens a modal for a
-         person. */
+         person (site-architecture.md §8.6 says the same). */
       run: () => {
         const tab = activeTab.value;
         if (!tab) {

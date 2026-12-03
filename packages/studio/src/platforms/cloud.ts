@@ -9,9 +9,9 @@
  * Cloud omissions (Studio degrades per @jxsuite/protocol's route table): pickDirectory, package
  * install and the install-on-open check (a cloud session has no `node_modules`; add, remove and
  * set-versions update `package.json` and `package-lock.json` through the session's package
- * service), newWindow and pickProject, gitClone, resolveClass, code services. Component discovery
- * is not omitted: `discoverComponents` walks the session's tree for the project's JSON components
- * (desktop.md §10.2).
+ * service), newWindow and pickProject, gitClone, resolveClass, npm component discovery (imports.md
+ * §2), code services. Component discovery is not omitted: `discoverComponents` walks the session's
+ * tree for the project's JSON components (desktop.md §10.2).
  */
 
 import { negotiateCollab } from "@jxsuite/collab/negotiate";
@@ -23,6 +23,7 @@ import { isBoolean, isJsonObject, isNonNullObject, isString } from "@jxsuite/sch
 import type { JsonObject, JsonValue, JxMutableNode, ProjectConfig } from "@jxsuite/schema/types";
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
 import { isJxnPath, isNativeDocumentPath, parseJxn } from "@jxsuite/schema/jxn";
+import { parseJxDocument } from "@jxsuite/schema/parse";
 import { streamImport } from "../services/import-client";
 import type {
   AccountEntry,
@@ -1430,6 +1431,9 @@ export function createCloudPlatform(project: CloudProject | null): StudioPlatfor
      * Bounded rather than unbounded: the walk skips the directories a scan has no business in and
      * stops at a depth and a file count, because this runs against a remote session over HTTP and a
      * pathological tree must not turn opening a project into thousands of requests.
+     *
+     * Dependency components are not discovered (imports.md §2): the session's repository has no
+     * installed dependencies to read a manifest from, and its canvas cannot load their modules.
      */
     async discoverComponents() {
       const SKIP = new Set(["node_modules", "dist", ".git", ".claude", ".obsidian", "build"]);
@@ -1465,7 +1469,7 @@ export function createCloudPlatform(project: CloudProject | null): StudioPlatfor
         jsonPaths.map(async (path) => {
           try {
             const text = await platform.readFile(path);
-            const document = isJxnPath(path) ? parseJxn(text) : parseJson(text);
+            const document = isJxnPath(path) ? parseJxn(text) : parseJxDocument(text, path);
             return componentMetaFrom(isJsonObject(document) ? document : null, path);
           } catch {
             return null; // Not JSON, not readable, or not a component — all the same answer here.

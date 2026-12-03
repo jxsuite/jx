@@ -179,6 +179,15 @@ export interface TabUi {
    */
   dataRows: Record<string, boolean>;
   /**
+   * Which Data panel categories are open or closed, by `CATEGORY_LABELS` key. A missing key is
+   * open.
+   *
+   * PER TAB, for the reason `dataRows` is: the categories group the open document's own entries,
+   * and the record has to outlive the object a Navigator paint builds (`studio-ui-guidelines.md`
+   * §5.3).
+   */
+  dataCategories: Record<string, boolean>;
+  /**
    * Which Outline rows are OPEN, by `pathKey`. A row is open only when its key is here, so an empty
    * record is a tree closed to its top level; the document root's key (`""`) is seeded open.
    *
@@ -428,6 +437,7 @@ function createDefaultUi(canvasMode: string): TabUi {
     styleFilter: "",
     styleSections: {},
     dataRows: {},
+    dataCategories: {},
     outlineOpen: { "": true },
     outlineSeen: "",
     dataLimits: {},

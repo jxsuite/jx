@@ -20,6 +20,7 @@ import {
   ATTR_HELPER,
   DEFAULT_LIT_HTML_SRC,
   DEFAULT_REACTIVITY_SRC,
+  assertExpressionRules,
   assertNoCallCycles,
   attrHelperSource,
   caseLoaderSource,
@@ -324,6 +325,7 @@ export async function compileElement(
     if (!tagName || !tagName.includes("-")) {
       throw new Error(`compileElement: tagName "${tagName}" must contain a hyphen`);
     }
+    assertExpressionRules(doc);
 
     const { dirname: dn } = await import("node:path");
     const currentDir = filePath ? dn(filePath) : null;

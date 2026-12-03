@@ -16,9 +16,7 @@
  *
  * A third half, the sweep: `packages/studio/src` is walked for any `.run(` on a registry that is
  * not one of the two helper spellings, so the drift the issue names cannot grow back in a new
- * surface. The two callers that own their refusal are named, and the `?.run(` spelling the issue
- * did not list is a ratchet — each file named still holds a bare call, and drops out when it
- * stops.
+ * surface. The callers that own their refusal are named, and no other file may spell it bare.
  */
 import { flush, installMockPlatform, resetStudioState } from "./harness";
 import { afterEach, beforeAll, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
@@ -218,26 +216,6 @@ const OWNS_ITS_REFUSAL = new Set([
   "settings/settings-document.ts",
 ]);
 
-/**
- * Files still spelling a run bare — the `activeRegistry()?.run(id, args)` and `registry?.run` forms
- * issue 333 did not list, and the context menu's own registry. A RATCHET: an entry is asserted to
- * still hold a bare call, so converting a file means removing its line here, and a file not named
- * cannot take the spelling up.
- */
-const NOT_YET_CONVERTED = new Set([
-  "canvas/canvas-render.ts",
-  "canvas/iframe-host.ts",
-  "content/entry-editor.ts",
-  "editor/context-menu.ts",
-  "panels/head-panel.ts",
-  "panels/pane-context.ts",
-  "panels/properties-panel.ts",
-  "panels/seo-modal.ts",
-  "panels/style-panel.ts",
-  "publish/deploy-checklist.ts",
-  "publish/publish-panel.ts",
-]);
-
 /** `registry.run(`, `registry?.run(`, `activeRegistry()?.run(`, `contextMenuRegistry().run(`. */
 const BARE_RUN = /\b\w*[rR]egistry(?:\(\))?\??\.run\(/;
 
@@ -257,15 +235,13 @@ describe("no surface runs a command bare", () => {
     }
   }
 
-  test("every bare `.run(` on a registry is an owner of its refusal, or on the ratchet", () => {
-    const unexplained = [...bare].filter(
-      (rel) => !OWNS_ITS_REFUSAL.has(rel) && !NOT_YET_CONVERTED.has(rel),
-    );
+  test("every bare `.run(` on a registry is an owner of its refusal", () => {
+    const unexplained = [...bare].filter((rel) => !OWNS_ITS_REFUSAL.has(rel));
     expect(unexplained).toEqual([]);
   });
 
-  test("the ratchet names only files that still spell it bare, and the owners do too", () => {
-    const stale = [...NOT_YET_CONVERTED, ...OWNS_ITS_REFUSAL].filter((rel) => !bare.has(rel));
+  test("each owner named still spells it bare", () => {
+    const stale = [...OWNS_ITS_REFUSAL].filter((rel) => !bare.has(rel));
     expect(stale).toEqual([]);
   });
 });

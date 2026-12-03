@@ -255,7 +255,13 @@ export const STUDIO_ROUTES = {
   ),
 
   // ─── Documents / components / formats ─────────────────────────────────────
-  components: route("GET", "/__studio/components", "Discover components (ComponentMeta[])"),
+  components: route(
+    "GET",
+    "/__studio/components",
+    "Discover components (ComponentMeta[]): the project's component documents, plus one " +
+      '`source: "npm"` entry per custom element an installed dependency\'s Custom Elements ' +
+      "Manifest declares",
+  ),
   cem: route(
     "GET",
     "/__studio/cem",
@@ -374,7 +380,11 @@ export const STUDIO_ROUTES = {
   ),
 
   // ─── Packages ─────────────────────────────────────────────────────────────
-  packages: route("GET", "/__studio/packages", "List dependencies (PackageInfo[])"),
+  packages: route(
+    "GET",
+    "/__studio/packages",
+    "List declared dependencies, installed or not (PackageInfo[])",
+  ),
   packagesAdd: route(
     "POST",
     "/__studio/packages/add",

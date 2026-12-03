@@ -1,0 +1,448 @@
+{
+  "$comment": "Schema.org types the Search appearance structured-data form offers (site-architecture.md section 8.6). Edit this file, not the code: `properties` is the ordered list of fields a type draws, `objects` names the @type written when the form creates a nested object, and `requirements` records which consumer's documentation decides what counts as required, the page it was read at and the date, because Schema.org itself requires nothing. `extends` copies another type's properties and objects.",
+  "context": "https://schema.org",
+  "types": [
+    {
+      "type": "Article",
+      "label": "Article",
+      "objects": {
+        "author": "Person",
+        "publisher": "Organization"
+      },
+      "properties": [
+        {
+          "path": "headline",
+          "label": "Headline",
+          "kind": "text"
+        },
+        {
+          "path": "description",
+          "label": "Description",
+          "kind": "multiline"
+        },
+        {
+          "path": "image",
+          "label": "Image",
+          "kind": "media"
+        },
+        {
+          "path": "datePublished",
+          "label": "Date published",
+          "kind": "date"
+        },
+        {
+          "path": "dateModified",
+          "label": "Date modified",
+          "kind": "date"
+        },
+        {
+          "path": "author.name",
+          "label": "Author name",
+          "kind": "text"
+        },
+        {
+          "path": "author.url",
+          "label": "Author URL",
+          "kind": "url"
+        },
+        {
+          "path": "publisher.name",
+          "label": "Publisher name",
+          "kind": "text"
+        },
+        {
+          "path": "publisher.logo",
+          "label": "Publisher logo",
+          "kind": "media"
+        }
+      ],
+      "requirements": {
+        "source": "",
+        "read": "",
+        "required": []
+      }
+    },
+    {
+      "type": "BlogPosting",
+      "label": "Blog post",
+      "extends": "Article"
+    },
+    {
+      "type": "NewsArticle",
+      "label": "News article",
+      "extends": "Article"
+    },
+    {
+      "type": "Event",
+      "label": "Event",
+      "objects": {
+        "location": "Place",
+        "location.address": "PostalAddress",
+        "offers": "Offer",
+        "organizer": "Organization"
+      },
+      "properties": [
+        {
+          "path": "name",
+          "label": "Name",
+          "kind": "text"
+        },
+        {
+          "path": "description",
+          "label": "Description",
+          "kind": "multiline"
+        },
+        {
+          "path": "image",
+          "label": "Image",
+          "kind": "media"
+        },
+        {
+          "path": "startDate",
+          "label": "Start date",
+          "kind": "date"
+        },
+        {
+          "path": "endDate",
+          "label": "End date",
+          "kind": "date"
+        },
+        {
+          "path": "eventStatus",
+          "label": "Status",
+          "kind": "choice",
+          "options": [
+            {
+              "value": "",
+              "label": "Not set"
+            },
+            {
+              "value": "https://schema.org/EventScheduled",
+              "label": "Scheduled"
+            },
+            {
+              "value": "https://schema.org/EventCancelled",
+              "label": "Cancelled"
+            },
+            {
+              "value": "https://schema.org/EventPostponed",
+              "label": "Postponed"
+            },
+            {
+              "value": "https://schema.org/EventRescheduled",
+              "label": "Rescheduled"
+            },
+            {
+              "value": "https://schema.org/EventMovedOnline",
+              "label": "Moved online"
+            }
+          ]
+        },
+        {
+          "path": "eventAttendanceMode",
+          "label": "Attendance",
+          "kind": "choice",
+          "options": [
+            {
+              "value": "",
+              "label": "Not set"
+            },
+            {
+              "value": "https://schema.org/OfflineEventAttendanceMode",
+              "label": "In person"
+            },
+            {
+              "value": "https://schema.org/OnlineEventAttendanceMode",
+              "label": "Online"
+            },
+            {
+              "value": "https://schema.org/MixedEventAttendanceMode",
+              "label": "Mixed"
+            }
+          ]
+        },
+        {
+          "path": "location.name",
+          "label": "Venue name",
+          "kind": "text"
+        },
+        {
+          "path": "location.address.streetAddress",
+          "label": "Street address",
+          "kind": "text"
+        },
+        {
+          "path": "location.address.addressLocality",
+          "label": "City",
+          "kind": "text"
+        },
+        {
+          "path": "location.address.postalCode",
+          "label": "Postal code",
+          "kind": "text"
+        },
+        {
+          "path": "location.address.addressCountry",
+          "label": "Country",
+          "kind": "text"
+        },
+        {
+          "path": "offers.price",
+          "label": "Price",
+          "kind": "text"
+        },
+        {
+          "path": "offers.priceCurrency",
+          "label": "Currency",
+          "kind": "text"
+        },
+        {
+          "path": "offers.url",
+          "label": "Ticket URL",
+          "kind": "url"
+        },
+        {
+          "path": "organizer.name",
+          "label": "Organizer name",
+          "kind": "text"
+        }
+      ],
+      "requirements": {
+        "source": "https://developers.google.com/search/docs/appearance/structured-data/event",
+        "read": "2026-11-28",
+        "required": ["name", "startDate", "location"],
+        "consumer": "Google"
+      }
+    },
+    {
+      "type": "LocalBusiness",
+      "label": "Local business",
+      "objects": {
+        "address": "PostalAddress"
+      },
+      "properties": [
+        {
+          "path": "name",
+          "label": "Name",
+          "kind": "text"
+        },
+        {
+          "path": "description",
+          "label": "Description",
+          "kind": "multiline"
+        },
+        {
+          "path": "image",
+          "label": "Image",
+          "kind": "media"
+        },
+        {
+          "path": "url",
+          "label": "URL",
+          "kind": "url"
+        },
+        {
+          "path": "telephone",
+          "label": "Telephone",
+          "kind": "text"
+        },
+        {
+          "path": "priceRange",
+          "label": "Price range",
+          "kind": "text"
+        },
+        {
+          "path": "openingHours",
+          "label": "Opening hours",
+          "kind": "text"
+        },
+        {
+          "path": "address.streetAddress",
+          "label": "Street address",
+          "kind": "text"
+        },
+        {
+          "path": "address.addressLocality",
+          "label": "City",
+          "kind": "text"
+        },
+        {
+          "path": "address.postalCode",
+          "label": "Postal code",
+          "kind": "text"
+        },
+        {
+          "path": "address.addressCountry",
+          "label": "Country",
+          "kind": "text"
+        }
+      ],
+      "requirements": {
+        "source": "",
+        "read": "",
+        "required": []
+      }
+    },
+    {
+      "type": "Organization",
+      "label": "Organization",
+      "objects": {},
+      "properties": [
+        {
+          "path": "name",
+          "label": "Name",
+          "kind": "text"
+        },
+        {
+          "path": "url",
+          "label": "URL",
+          "kind": "url"
+        },
+        {
+          "path": "logo",
+          "label": "Logo",
+          "kind": "media"
+        },
+        {
+          "path": "description",
+          "label": "Description",
+          "kind": "multiline"
+        },
+        {
+          "path": "telephone",
+          "label": "Telephone",
+          "kind": "text"
+        }
+      ],
+      "requirements": {
+        "source": "",
+        "read": "",
+        "required": []
+      }
+    },
+    {
+      "type": "Person",
+      "label": "Person",
+      "objects": {},
+      "properties": [
+        {
+          "path": "name",
+          "label": "Name",
+          "kind": "text"
+        },
+        {
+          "path": "url",
+          "label": "URL",
+          "kind": "url"
+        },
+        {
+          "path": "image",
+          "label": "Image",
+          "kind": "media"
+        },
+        {
+          "path": "jobTitle",
+          "label": "Job title",
+          "kind": "text"
+        },
+        {
+          "path": "description",
+          "label": "Description",
+          "kind": "multiline"
+        }
+      ],
+      "requirements": {
+        "source": "https://developers.google.com/search/docs/appearance/structured-data/article",
+        "read": "2026-11-28",
+        "required": []
+      }
+    },
+    {
+      "type": "Product",
+      "label": "Product",
+      "objects": {
+        "brand": "Brand",
+        "offers": "Offer"
+      },
+      "properties": [
+        {
+          "path": "name",
+          "label": "Name",
+          "kind": "text"
+        },
+        {
+          "path": "description",
+          "label": "Description",
+          "kind": "multiline"
+        },
+        {
+          "path": "image",
+          "label": "Image",
+          "kind": "media"
+        },
+        {
+          "path": "sku",
+          "label": "SKU",
+          "kind": "text"
+        },
+        {
+          "path": "brand.name",
+          "label": "Brand name",
+          "kind": "text"
+        },
+        {
+          "path": "offers.price",
+          "label": "Price",
+          "kind": "text"
+        },
+        {
+          "path": "offers.priceCurrency",
+          "label": "Currency",
+          "kind": "text"
+        },
+        {
+          "path": "offers.availability",
+          "label": "Availability",
+          "kind": "choice",
+          "options": [
+            {
+              "value": "",
+              "label": "Not set"
+            },
+            {
+              "value": "https://schema.org/InStock",
+              "label": "In stock"
+            },
+            {
+              "value": "https://schema.org/OutOfStock",
+              "label": "Out of stock"
+            },
+            {
+              "value": "https://schema.org/PreOrder",
+              "label": "Pre-order"
+            },
+            {
+              "value": "https://schema.org/BackOrder",
+              "label": "Back order"
+            },
+            {
+              "value": "https://schema.org/Discontinued",
+              "label": "Discontinued"
+            }
+          ]
+        },
+        {
+          "path": "offers.url",
+          "label": "Offer URL",
+          "kind": "url"
+        }
+      ],
+      "requirements": {
+        "source": "https://developers.google.com/search/docs/appearance/structured-data/product-snippet",
+        "read": "2026-11-28",
+        "required": ["name"],
+        "consumer": "Google"
+      }
+    }
+  ]
+}

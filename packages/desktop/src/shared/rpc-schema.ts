@@ -15,6 +15,10 @@ import type {
   WireRenameOperation,
 } from "@jxsuite/protocol/project-state-frames";
 import type { StarterMeta } from "@jxsuite/starters";
+import type {
+  GithubRepositoryRequest,
+  GithubRepositoryResult,
+} from "@jxsuite/studio/github-auth-status";
 import type { FormatActionRequest } from "@jxsuite/studio/types";
 import type { FormatEntry } from "@jxsuite/schema/format-registry";
 import type {
@@ -54,6 +58,12 @@ export interface DirEntry {
   size?: number;
   modified?: string;
 }
+
+// The wire types of the GitHub requests are defined once, in Studio, and re-exported here.
+export type {
+  GithubRepositoryRequest,
+  GithubRepositoryResult,
+} from "@jxsuite/studio/github-auth-status";
 
 /* Re-exported, not re-declared. A hand copy of this lived here and drifted: `default?: unknown` and
    `fallback?: unknown[]` where the protocol says `JsonValue` and `(JxMutableNode | string)[]`, which
@@ -566,13 +576,14 @@ export interface StudioRPC {
         response: Record<string, string>;
       };
       /*
-       * GitHub sign-in (RFC 8252 loopback + PKCE). Deliberately three narrow requests rather than
+       * GitHub sign-in (RFC 8252 loopback + PKCE). Deliberately four narrow requests rather than
        * one credential map: the token is stored at 0600 outside the settings store precisely so the
-       * webview cannot enumerate it, and `githubToken` answers only whether one exists.
+       * webview cannot enumerate it, and none of them answers it. `githubToken` and `githubSignIn`
+       * say only whether one is stored; `githubCreateRepository` spends it in the launcher.
        */
       githubSignIn: {
         params: { force?: boolean };
-        response: { token: string };
+        response: { stored: boolean };
       };
       githubToken: {
         params: void;
@@ -581,6 +592,10 @@ export interface StudioRPC {
       githubSignOut: {
         params: void;
         response: { ok: boolean };
+      };
+      githubCreateRepository: {
+        params: GithubRepositoryRequest;
+        response: GithubRepositoryResult;
       };
     };
     messages: Record<string, never>;

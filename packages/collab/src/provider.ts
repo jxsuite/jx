@@ -28,6 +28,12 @@ export interface CollabIdentity {
 }
 
 /**
+ * Why a handle was reset: `"away"` when a reconnect found the room's history replaced while the
+ * client was gone, otherwise (absent) the host said so while connected (collab.md §3).
+ */
+export type CollabResetCause = "away";
+
+/**
  * A live co-editing session for one document. The Y.Doc starts EMPTY and fills from the provider
  * (server-seeded source; client-derived structure) — never seed it locally before whenSynced.
  */
@@ -57,10 +63,11 @@ export interface CollabHandle {
   /** Connection status changes (shared per connection). Returns an unsubscribe. */
   onStatus: (cb: (status: CollabStatus) => void) => () => void;
   /**
-   * The server reset this doc's history (epoch bump after discard/pull/external write). The handle
-   * is dead: destroy it and re-acquire a fresh one via platform.collab.
+   * The server reset this doc's history (epoch bump after discard/pull/external write), or a
+   * reconnect found the room's history replaced. The handle is dead: destroy it and re-acquire a
+   * fresh one via platform.collab.
    */
-  onReset: (cb: () => void) => () => void;
+  onReset: (cb: (cause?: CollabResetCause) => void) => () => void;
   /**
    * Room-level unsaved state changed: any peer edited since the last persist, or a persist cleared
    * it. Fires immediately with the current value on subscribe (the server sends it during the open

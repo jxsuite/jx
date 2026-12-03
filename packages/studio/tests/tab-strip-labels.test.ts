@@ -291,8 +291,7 @@ describe("overflow chevron", () => {
   /**
    * The strip's own chips say which tab is showing with `aria-selected`; a row in a list of tabs
    * could not, under the popover this menu replaced — `?selected` on an `sp-menu-item` drew a
-   * highlight and announced nothing. `checked` on every row is the shape this shell already settled
-   * on for one-of-N (`panels/pane-context.ts`), so the current tab now states itself.
+   * highlight and announced nothing. A radio row, checked on the one showing, states itself.
    */
   test("the row for the tab already showing states that it is the current one", async () => {
     open("a");
@@ -306,8 +305,8 @@ describe("overflow chevron", () => {
 
     const rows = [...document.querySelectorAll<HTMLElement>("#layer-popover jx-menu-item")];
     expect(rows.map((el) => el.getAttribute("aria-checked"))).toEqual(["false", "false", "true"]);
-    // A checkbox row is a checkbox row: the role follows the state it carries.
-    expect(rows.every((el) => el.getAttribute("role") === "menuitemcheckbox")).toBeTrue();
+    // The hidden tabs are one set of exclusive choices, so each row is a radio row.
+    expect(rows.every((el) => el.getAttribute("role") === "menuitemradio")).toBeTrue();
   });
 
   test("choosing a hidden tab activates it and closes the menu", async () => {
