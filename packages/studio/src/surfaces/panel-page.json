@@ -334,7 +334,6 @@
                                 "part": "chip",
                                 "type": "button",
                                 "title": "${$map.item.clearLabel}",
-                                "aria-label": "${$map.item.clearLabel}",
                                 "data-state": "set"
                               },
                               "onclick": {

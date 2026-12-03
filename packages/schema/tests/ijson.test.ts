@@ -102,7 +102,7 @@ describe("findIJsonProblems — number precision", () => {
    * Fractions are never judged. `0.1` is not exactly representable either, so flagging them would
    * flag most real documents while saying nothing about whether the author's value survived.
    */
-  test("says nothing about fractions or exponents", () => {
+  test("says nothing about fractions or exponents a double holds", () => {
     expect(problems(`{"x":0.1,"y":1e10,"z":-3.5,"w":1.7976931348623157e308}`)).toEqual([]);
   });
 
@@ -125,9 +125,38 @@ describe("isSafeJsonNumber", () => {
     expect(isSafeJsonNumber("0")).toBe(true);
   });
 
-  test("anything with a fraction or exponent passes", () => {
-    expect(isSafeJsonNumber("0.1")).toBe(true);
-    expect(isSafeJsonNumber("1e400")).toBe(true);
+  test("a fraction passes, whatever its spelling", () => {
+    for (const literal of ["0.1", "1.5e-7", "1e-400"]) {
+      expect(isSafeJsonNumber(literal)).toBe(true);
+    }
+  });
+
+  test("an exponent-form integer the double writes back unchanged passes", () => {
+    for (const literal of ["1e5", "1e21", "1e308", "1.5e3", "9007199254740991e0"]) {
+      expect(isSafeJsonNumber(literal)).toBe(true);
+    }
+  });
+
+  test("an exponent-form integer the double rounds fails", () => {
+    for (const literal of ["12345678901234567890e0", "9007199254740993e0", "90071992547409.93e2"]) {
+      expect(isSafeJsonNumber(literal)).toBe(false);
+    }
+  });
+
+  test("negative zero fails in every spelling, zero passes", () => {
+    for (const literal of ["-0", "-0.0", "-0e0"]) {
+      expect(isSafeJsonNumber(literal)).toBe(false);
+    }
+    for (const literal of ["0e5", "0.0"]) {
+      expect(isSafeJsonNumber(literal)).toBe(true);
+    }
+  });
+
+  test("text that is not a number is not safe", () => {
+    expect(isSafeJsonNumber("abc")).toBe(false);
+    // `Number` reads these, but they are not JSON numbers, so nothing says they survive.
+    expect(isSafeJsonNumber("0x10")).toBe(false);
+    expect(isSafeJsonNumber(" 5")).toBe(false);
   });
 });
 
@@ -153,7 +182,21 @@ describe("isSafeJsonNumber — integers JavaScript cannot hold", () => {
     expect(isSafeJsonNumber(`-${"9".repeat(400)}`)).toBe(false);
   });
 
-  test("a float literal is left alone — only integers are round-tripped", () => {
-    expect(isSafeJsonNumber("1e999")).toBe(true);
+  test("a literal outside a double's range fails in any spelling", () => {
+    for (const literal of ["1e999", "-1e400", "1.5e400"]) {
+      expect(isSafeJsonNumber(literal)).toBe(false);
+    }
+  });
+
+  test("an overflowing literal is found in a document, pathed to its key", () => {
+    const [problem] = problems(`{"big":1e400}`);
+    expect(problem?.detail).toBe("1e400");
+    expect(problem?.path).toBe("big");
+  });
+
+  test("an overflowing literal says it would be written back as null", () => {
+    const text = describeIJsonProblem({ detail: "1e400", kind: "unsafe-number", path: "big" });
+    expect(text).toContain("outside the range of a double");
+    expect(text).toContain("RFC 7493 §2.2");
   });
 });

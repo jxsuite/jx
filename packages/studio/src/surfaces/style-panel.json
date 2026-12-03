@@ -799,7 +799,7 @@
                         {
                           "operator": "call",
                           "target": {
-                            "$ref": "#/state/toggleSection"
+                            "$ref": "#/state/setSection"
                           },
                           "value": [
                             {
@@ -821,7 +821,7 @@
                           "slot": "heading",
                           "hidden": "${$map.item.hasMarks ? null : ''}",
                           "title": "${$map.item.tally}",
-                          "aria-label": "${$map.item.tally}"
+                          "role": "img"
                         },
                         "children": [
                           {
@@ -863,8 +863,7 @@
                               "type": "button",
                               "data-state": "set",
                               "data-clear": "${$map.item.key}",
-                              "title": "${$map.item.clearTitle}",
-                              "aria-label": "${$map.item.clearTitle}"
+                              "title": "${$map.item.clearTitle}"
                             },
                             "onclick": {
                               "$prototype": "Function",
@@ -937,8 +936,7 @@
                                             "part": "chip",
                                             "type": "button",
                                             "data-state": "${$map.item.chipState}",
-                                            "title": "${$map.item.chipTitle}",
-                                            "aria-label": "${$map.item.chipTitle}"
+                                            "title": "${$map.item.chipTitle}"
                                           },
                                           "textContent": "${$map.item.chipText}",
                                           "onclick": {
@@ -1785,6 +1783,25 @@
                                                 "operator": "call",
                                                 "target": {
                                                   "$ref": "#/state/editText"
+                                                },
+                                                "value": [
+                                                  {
+                                                    "$ref": "$map/item/key"
+                                                  },
+                                                  {
+                                                    "$ref": "event#/target/value"
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          },
+                                          "onchange": {
+                                            "$prototype": "Function",
+                                            "body": [
+                                              {
+                                                "operator": "call",
+                                                "target": {
+                                                  "$ref": "#/state/commitText"
                                                 },
                                                 "value": [
                                                   {

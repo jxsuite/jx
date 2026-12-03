@@ -1,7 +1,7 @@
 {
   "$schema": "https://jxsuite.com/schema/v1",
   "$id": "StudioForcedColors",
-  "$description": "Studio's forced-colours block. `styles/forced-colors.css` is GENERATED from this by `scripts/build-tokens.ts`; edit this file and run `bun run styles:sync`. It is emitted UNSCOPED, so each selector reaches the same elements it always did, and it is linked LAST so it still wins a specificity tie without reaching for `!important`.",
+  "$description": "Studio's forced-colours block. `styles/forced-colors.css` is GENERATED from this by `scripts/build-styles.ts`; edit this file and run `bun run styles:sync`. It is emitted UNSCOPED, so each selector reaches the same elements it always did, and it is linked LAST so it still wins a specificity tie without reaching for `!important`.",
   "tagName": "html",
   "style": {
     "@(forced-colors: active)": {

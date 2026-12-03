@@ -44,13 +44,24 @@ export const jxFieldSchemaDef = {
   type: "object",
 } as const;
 
+/**
+ * The section-key half of a relationship pointer `#/<sectionKey>/<name>` (specs/relationships.md
+ * §1).
+ */
+export const RELATIONSHIP_SECTION_KEY_PATTERN = "[A-Za-z][A-Za-z0-9_-]*";
+
+/** The entry-name half of a relationship pointer `#/<sectionKey>/<name>`. */
+export const RELATIONSHIP_ENTRY_NAME_PATTERN = "[A-Za-z0-9._-]+";
+
+const RELATIONSHIP_REF_PATTERN = `^#/${RELATIONSHIP_SECTION_KEY_PATTERN}/${RELATIONSHIP_ENTRY_NAME_PATTERN}$`;
+
 export const relationshipRefSchema = {
   description:
     "Relationship reference field: points at a named entry of a referenceable section via " +
     '"#/<sectionKey>/<name>" (specs/relationships.md). A bare reference is to-one; wrap in an ' +
     "array field's items for to-many.",
   properties: {
-    $ref: { pattern: "^#/[A-Za-z][A-Za-z0-9_-]*/[A-Za-z0-9._-]+$", type: "string" },
+    $ref: { pattern: RELATIONSHIP_REF_PATTERN, type: "string" },
     description: { type: "string" },
   },
   required: ["$ref"],

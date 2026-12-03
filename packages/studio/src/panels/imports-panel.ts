@@ -174,14 +174,12 @@ function documentView(ctx: ImportsContext): ImportsView {
   /* The checkbox reads the STRING entries only. A `$ref` is a project component and is listed
      above; letting it answer here would tick an npm box for a file that happens to share a name. */
   const npmEntries = documentElements.filter((entry) => isString(entry));
-  const imported = new Set(refs.map((entry) => entry.ref));
   const available: SurfaceOption[] = componentRegistry
     .filter(
       (comp: ComponentEntry) =>
         comp.source !== "npm" &&
         comp.path != null &&
-        !imported.has(`./${comp.path}`) &&
-        !imported.has(comp.path),
+        !hasElement(documentElements, comp, documentPath),
     )
     .map((comp) => ({ label: `<${comp.tagName}>`, value: comp.tagName }));
 
@@ -349,7 +347,7 @@ function onRemoveRef(elementRef: string): void {
     return;
   }
   ctx.applyMutation((doc: JxMutableNode) => {
-    doc.$elements = removeElementRef(doc.$elements ?? [], elementRef);
+    doc.$elements = removeElementRef(doc.$elements ?? [], elementRef, ctx.documentPath);
   });
   ctx.renderLeftPanel();
 }

@@ -3,8 +3,7 @@ status: drafted
 disposition: implement
 claims:
   - studio-ui-guidelines.md#2.2
-requires:
-  - studio-ui-guidelines/accordion-styling-facts
+requires: []
 workspaces:
   - packages/studio
 size: S
@@ -25,7 +24,7 @@ The table under it (lines 94–101) gives 12px to base text, 11px to "Form label
 - `packages/ui/project.json`: `--jx-text-xs/sm/md/lg` = 10/11/12/14px, `--jx-leading-*` = 14/16/18/20px, and `&[data-density="compact"]` re-declaring `--jx-text-md` 11px and `--jx-leading-md` 16px. The block compounds onto `:root` (`:root[data-density="compact"]`, pinned in `packages/ui/tests/theme.test.ts`), so density applies to the whole document or not at all.
 - `packages/studio/styles/tokens.json`: `:root`'s `font-size` is `var(--jx-text-md, 12px)` and its `line-height` is `1.5`. Nothing in Studio writes `data-density`, which `createVirtualWindow`'s docblock in `packages/studio/src/ui/virtual-window.ts` states.
 - `packages/ui/components/jx-field.json`: `[part="label"]` draws `--jx-text-md`/`--jx-leading-md`, and `[part="help"]` draws `--jx-text-sm`. The label rule is a measured port of the kit's `.jx-field-label` recipe, pinned as rule text in `packages/ui/tests/field.test.ts` ("the label owns its own 80px box").
-- `packages/ui/components/jx-accordion-item.json`: the host draws `--jx-text-md`/`--jx-leading-md`, so the header and the body share it. Two Studio surfaces size their headers to 11px in their own style block: `panel-signals.json` re-declares `--jx-text-md: var(--jx-text-sm)` on `[part="category"]` (its root is already `--jx-text-sm`), and `doc-header.json` sets `[part="raw"] [part="summary"]` to `--jx-text-sm`. The Signals headers do not reach 11px today: the entry summary's `& [part="summary"]` rule (`--jx-text-xs`, `maxWidth: 64px`) also matches the kit's `<summary part="summary">`, so each category header draws at 10px, clipped. `plan:studio-ui-guidelines/accordion-styling-facts` renames that part, which is why this plan requires it. The Inspector's Style and Properties sections, the Insert panel and the Logic panel draw the kit's 12px.
+- `packages/ui/components/jx-accordion-item.json`: the host draws `--jx-text-md`/`--jx-leading-md`, so the header and the body share it. Two Studio surfaces size their headers to 11px in their own style block: `panel-signals.json` re-declares `--jx-text-md: var(--jx-text-sm)` on `[part="category"]` (its root is already `--jx-text-sm`), and `doc-header.json` sets `[part="raw"] [part="summary"]` to `--jx-text-sm`. The entry preview's rules are qualified as `span[part="summary"]`, so they no longer reach the kit's `<summary part="summary">` and the Signals headers draw at 11px (studio-ui-guidelines.md §5.2). The Inspector's Style and Properties sections, the Insert panel and the Logic panel draw the kit's 12px.
 - `packages/studio/src/surfaces/jump-bar.json`: the root `nav` sets `fontSize: var(--jx-text-xs)`, and `[part="crumb"]` and `[part="alternatives"]` take it through `font: inherit` with `lineHeight: 1` in a fixed 24px bar. It is the only breadcrumb in the shell (the comment above `mountJumpBar` in `packages/studio/src/studio.ts`).
 
 **Found while detailing**
@@ -46,7 +45,7 @@ studio-ui-guidelines.md §2.2 → Implemented. The jump bar draws its address at
   - `packages/ui/components/jx-field.json`'s label goes to `--jx-text-sm`/`--jx-leading-sm`, and `field.test.ts`'s rule text changes with it.
   - `jx-accordion-item.json` gains `fontSize: var(--jx-text-sm)` on the summary's `[part="label"]`, with the host left at `md` so the body does not shrink. `panel-signals.json`'s re-declaration stays, because it also sizes the section body.
   - `packages/ui` joins `workspaces`, and `ui.md` §5.3 and §5.4 gain the sizes as a minor fragment.
-  - This plan still lands after `plan:studio-ui-guidelines/accordion-styling-facts`, and edits §5.2's "draws its header and its body at `--jx-text-md`" sentence in place (§5.2 is Implemented by then).
+  - This plan edits §5.2's "draws its header and its body at `--jx-text-md`" sentence in place (§5.2 is Implemented by then).
 - **Decided:** the jump bar's root `fontSize` becomes `var(--jx-text-sm)`, because the spec and the pre-conversion bar agree on 11px and the 10px came from a mis-mapped token (Context). The single root declaration moves the crumbs, separators and chevrons together. The bar's `height: 24px` and the adapter's `JUMP_BAR_HEIGHT` do not change, since each crumb's line box is `lineHeight: 1`.
 - **Decided:** the two surfaces that draw 11px section headers keep them, and the table says how rather than listing exceptions. §5.2 makes a section's look the surface's own style block, and both panels set the header to their own body step.
 - **Decided:** Studio stays at the default density and writes no `data-density`, because the table's 12px base is the default density's `--jx-text-md`. The spec now says so, which keeps `virtual-window.ts`'s docblock true.
@@ -67,7 +66,7 @@ studio-ui-guidelines.md §2.2 → Implemented. The jump bar draws its address at
 - the jump bar's breadcrumbs are `--jx-text-sm`, and the stacked row's label is `[part="row-label"]` at `--jx-text-xs`;
 - no content-mode line height exists.
 
-`plan:studio-ui-guidelines/accordion-styling-facts` lands first and states the header token as `--jx-text-md` in §5.2, with the two surface overrides as its pattern; this plan's §2.2 text and its Signals check are true only once it has. `plan:studio-ui-guidelines/font-stacks` may rely on §2.2 no longer mentioning a content mode, so §2 is clean once it drops the Georgia row. §4.1 already names `[part="row-label"]`, so §2.2's type-scale row should too. None of them needs to land after this one, under either route (see Decisions).
+studio-ui-guidelines.md §5.2 now states the header token as `--jx-text-md` in §5.2, with the two surface overrides as its pattern; this plan's §2.2 text and its Signals check are true. `plan:studio-ui-guidelines/font-stacks` may rely on §2.2 no longer mentioning a content mode, so §2 is clean once it drops the Georgia row. §4.1 already names `[part="row-label"]`, so §2.2's type-scale row should too. None of them needs to land after this one, under either route (see Decisions).
 
 ## Tests
 

@@ -26,15 +26,18 @@ import {
 } from "./harness";
 import { hintOf } from "./kit-readers";
 import { readFileSync } from "node:fs";
+import { REFUSAL, publishRefusing } from "./refusing-registry";
+import { problems, resetNotifications } from "../src/services/notify";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { initLayers } from "../src/ui/layers";
 import { capsForPosition } from "../src/ui/value-source";
 import { projectState, setProjectState } from "../src/store";
-import { undo } from "../src/tabs/transact";
+import { applyExternalDocOps, undo } from "../src/tabs/transact";
 import {
   bindContentHost,
   invalidatePageRouteCache,
   renderPropertiesPanel,
+  setInspectorSection,
 } from "../src/panels/properties-panel";
 import { componentRegistry } from "../src/files/components";
 import { resetSlotModeMemory } from "../src/ui/dynamic-slot";
@@ -395,6 +398,61 @@ describe("drafts belong to a node, not to a field name", () => {
   });
 });
 
+describe("a value that moves under a focused field (§16.5)", () => {
+  const start = (): JxMutableNode => ({
+    children: [{ className: "first", tagName: "p" }],
+    tagName: "div",
+  });
+  const theirs = (tab: ReturnType<typeof openDoc>) =>
+    applyExternalDocOps(tab, [
+      { key: "className", op: "set-key", path: ["children", 0], value: "theirs" },
+    ]);
+
+  test("a commit updates the tab in place, leaving the control being typed in standing", async () => {
+    openDoc(start(), ["children", 0]);
+    const c = await renderPanel();
+    const held = control(c, "className");
+    commit(held, "next");
+    await renderPanel();
+    expect(control(c, "className")).toBe(held);
+    expect(held.value).toBe("next");
+    expect(firstChild().className).toBe("next");
+  });
+
+  test("a collaborator's edit under a live draft leaves the author's text on screen", async () => {
+    const tab = openDoc(start(), ["children", 0]);
+    const c = await renderPanel();
+    type(control(c, "className"), "mine");
+    theirs(tab);
+    await renderPanel();
+    expect(control(c, "className").value).toBe("mine");
+    expect(firstChild().className).toBe("theirs");
+  });
+
+  test("leaving the field writes the draft over the moved value, as one undoable step", async () => {
+    const tab = openDoc(start(), ["children", 0]);
+    const c = await renderPanel();
+    type(control(c, "className"), "mine");
+    theirs(tab);
+    await renderPanel();
+    commit(control(c, "className"), "mine");
+    expect(firstChild().className).toBe("mine");
+    undo(tab);
+    await renderPanel();
+    expect(firstChild().className).toBe("theirs");
+    expect(control(c, "className").value).toBe("theirs");
+  });
+
+  test("a field with no live draft shows the moved value", async () => {
+    const tab = openDoc(start(), ["children", 0]);
+    const c = await renderPanel();
+    control(c, "className").focus();
+    theirs(tab);
+    await renderPanel();
+    expect(control(c, "className").value).toBe("theirs");
+  });
+});
+
 // ─── Empty states ─────────────────────────────────────────────────────────────
 
 describe("empty states", () => {
@@ -441,6 +499,25 @@ describe("layout selection panel", () => {
     expect(c.textContent).toContain("layouts/base.json");
   });
 
+  test("the Layout Element card's disclosure is an Inspector section like the rest", async () => {
+    const tab = openDoc({ children: [], tagName: "div" });
+    shell.layoutSelection = headerHit;
+    const c = await renderPanel();
+    const details = section(c, "__layout")!.querySelector("details")!;
+    expect(details.open).toBe(true);
+
+    details.open = false;
+    details.dispatchEvent(new Event("toggle"));
+    await flush();
+    expect(tab.session.ui.inspectorSections.__layout).toBe(false);
+    await renderPanel();
+    expect(section(c, "__layout")!.open).toBe(false);
+
+    setInspectorSection("__layout", true);
+    await renderPanel();
+    expect(section(c, "__layout")!.open).toBe(true);
+  });
+
   test("a layout selection wins over the document selection (a layout node is not in this doc)", async () => {
     openDoc({ children: [{ tagName: "p" }], tagName: "div" }, ["children", 0]);
     shell.layoutSelection = headerHit;
@@ -471,6 +548,19 @@ describe("layout selection panel", () => {
     // And the layout selection SURVIVES: it is the node the following pane keeps highlighting.
     expect(shell.layoutSelection).toEqual(headerHit);
     setActiveRegistry(null);
+  });
+
+  test("Open Layout's refusal is filed under Content", async () => {
+    resetNotifications();
+    openDoc({ children: [], tagName: "div" });
+    shell.layoutSelection = headerHit;
+    publishRefusing("pane.derive");
+    const c = await renderPanel();
+    expect(() => action(c, "Open Layout")!.click()).not.toThrow();
+    await flush();
+    expect(problems.map((r) => [r.source, r.message])).toEqual([["Content", REFUSAL]]);
+    setActiveRegistry(null);
+    resetNotifications();
   });
 
   /* FINDING 8. `canvas/iframe-host.ts`'s `layoutHit` handler calls `focusHostPane(state)`, which
@@ -654,7 +744,7 @@ function registerCard(overrides: Partial<ComponentEntry> = {}) {
       { format: "color", name: "tint", type: "string" },
       { format: "date", name: "published", type: "string" },
     ],
-    source: "local",
+    source: "jx",
     tagName: "my-card",
     ...overrides,
   });
@@ -679,7 +769,7 @@ describe("component props section", () => {
     componentRegistry.push({
       path: "components/empty.json",
       props: [],
-      source: "local",
+      source: "jx",
       tagName: "my-card",
     });
     openDoc(cardDoc(), ["children", 0]);
@@ -865,6 +955,19 @@ describe("component props section", () => {
     await renderPanel();
     await chooseValueSource(c, "title", "literal");
     expect(firstChild().$props!.title).toBe("Hi");
+  });
+
+  test("the Value source rows are radio rows, the rung in force checked", async () => {
+    registerCard();
+    openDoc(cardDoc({ title: "Hi" }), ["children", 0]);
+    const c = await renderPanel();
+    const menu = await openSourceMenu(c, "title");
+    const rows = [...menu.querySelectorAll<HTMLElement>("jx-menu-item")];
+    expect(rows.every((r) => r.getAttribute("role") === "menuitemradio")).toBe(true);
+    expect(rows.filter((r) => r.getAttribute("aria-checked") === "true")).toHaveLength(1);
+    expect(rows.find((r) => r.getAttribute("aria-checked") === "true")!.dataset["commandId"]).toBe(
+      "literal",
+    );
   });
 
   test("a prop opened already-bound drops to the signal's declared default", async () => {
@@ -1354,7 +1457,7 @@ describe("component settings read and write a prop where the instance delivers i
         { name: "cardLabel", type: "string" },
         { name: "title", type: "string" },
       ],
-      source: "local",
+      source: "jx",
       tagName: "deck-slide",
     });
   }
@@ -1646,7 +1749,7 @@ describe("component prop provenance", () => {
         { default: "Untitled", name: "title", type: "string" },
         { name: "subtitle", type: "string" },
       ],
-      source: "local",
+      source: "jx",
       tagName: "my-card",
     });
   }
@@ -1709,6 +1812,31 @@ describe("component prop provenance", () => {
       { args: { name: "username" }, id: "data.expandRow" },
     ]);
     setActiveRegistry(null);
+  });
+
+  test("a bound chip runs both reveal verbs, and a refused first verb does not stop the second", async () => {
+    resetNotifications();
+    const tab = openDoc(cardDoc({ title: { $ref: "#/state/username" } }), ["children", 0]);
+    registerDefaulted();
+    tab.doc.document.state = { username: { default: "" } };
+    const ran: RanCommand[] = [];
+    setActiveRegistry({
+      ...createCommandRegistry({ getContext: emptyContext }),
+      run: (id, args) => {
+        ran.push({ args, id });
+        if (id === "view.setActivity") {
+          throw new RangeError(REFUSAL);
+        }
+        return Promise.resolve();
+      },
+    });
+    const c = await renderPanel();
+    expect(() => chip(c, "title")!.click()).not.toThrow();
+    await flush();
+    expect(ran.map((r) => r.id)).toEqual(["view.setActivity", "data.expandRow"]);
+    expect(problems.map((r) => [r.source, r.message])).toEqual([["Content", REFUSAL]]);
+    setActiveRegistry(null);
+    resetNotifications();
   });
 
   test("a value delivered outside $props says where it is set", async () => {
@@ -2418,7 +2546,7 @@ describe("editing a component definition is not editing an instance of it", () =
     componentRegistry.push({
       path: "components/my-card.json",
       props: [{ default: "Untitled", name: "title", type: "string" }],
-      source: "project",
+      source: "jx",
       tagName: "my-card",
     });
     const tab = resetWorkspaceWithTab({
@@ -2446,7 +2574,7 @@ describe("editing a component definition is not editing an instance of it", () =
     componentRegistry.push({
       path: "components/my-card.json",
       props: [{ default: "Untitled", name: "title", type: "string" }],
-      source: "project",
+      source: "jx",
       tagName: "my-card",
     });
     const tab = resetWorkspaceWithTab({

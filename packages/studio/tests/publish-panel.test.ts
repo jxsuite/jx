@@ -567,6 +567,34 @@ describe("openPublishPanel — the token is not in the DOM", () => {
     expect(runs).toEqual([{ args: { section: "accounts" }, id: "app.preferences" }]);
     setActiveRegistry(null);
   });
+
+  test("the Accounts link's refusal is filed under Publish", async () => {
+    resetStudioState({ projectConfig: { name: "My Site" } });
+    setCfToken("cf_stored");
+    installRejecting();
+    const { problems, resetNotifications } = await import("../src/services/notify");
+    const { createCommandRegistry } = await import("../src/commands/registry");
+    const { emptyContext } = await import("../src/commands/context");
+    const { setActiveRegistry } = await import("../src/commands/active-registry");
+    resetNotifications();
+    const registry = createCommandRegistry({ getContext: emptyContext });
+    registry.register({
+      category: "View",
+      id: "app.preferences",
+      level: "application",
+      run: () => {
+        throw new RangeError("no such section");
+      },
+      title: "Preferences…",
+    });
+    setActiveRegistry(registry);
+    openPublishPanel();
+    await flush();
+    expect(() => click("accounts")).not.toThrow();
+    expect(problems.map((r) => [r.source, r.message])).toEqual([["Publish", "no such section"]]);
+    setActiveRegistry(null);
+    resetNotifications();
+  });
 });
 
 describe("openPublishPanel — connected status view", () => {

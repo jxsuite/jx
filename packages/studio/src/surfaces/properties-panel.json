@@ -430,7 +430,26 @@
               },
               "$props": {
                 "label": "Layout Element",
-                "open": true
+                "open": {
+                  "$ref": "#/state/layoutOpen"
+                }
+              },
+              "ontoggle": {
+                "$prototype": "Function",
+                "body": [
+                  {
+                    "operator": "call",
+                    "target": {
+                      "$ref": "#/state/setSection"
+                    },
+                    "value": [
+                      "__layout",
+                      {
+                        "$ref": "event#/detail"
+                      }
+                    ]
+                  }
+                ]
               },
               "children": [
                 {
@@ -695,8 +714,7 @@
                                             "part": "chip",
                                             "type": "button",
                                             "data-state": "${$map.item.chipState}",
-                                            "title": "${$map.item.chipTitle}",
-                                            "aria-label": "${$map.item.chipTitle}"
+                                            "title": "${$map.item.chipTitle}"
                                           },
                                           "onclick": {
                                             "$prototype": "Function",

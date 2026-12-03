@@ -268,7 +268,8 @@
                                   "$ref": "$map/item/placeholder"
                                 }
                               },
-                              "oninput": {
+                              "$description": "The Dispatch event name commits on change rather than on input: a half-typed event name names nothing, and nothing on the canvas follows it, so a write per keystroke would only be a history entry per character (`studio-ui-guidelines.md` §4.4).",
+                              "onchange": {
                                 "$prototype": "Function",
                                 "body": [
                                   {
