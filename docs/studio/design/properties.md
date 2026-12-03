@@ -35,7 +35,7 @@ Every row's label carries a **provenance chip** that answers one question before
 - **Default**: nothing at all. An unset row with nothing behind it draws no chip, because a badge on every empty row is noise.
 - **Bound**: violet, naming the signal or formula the value comes from. Click it to open that entry in the [Data panel](/docs/studio/logic/data), with its row already expanded. A binding whose entry this page no longer defines still names it, but does not offer the jump.
 
-Section headings carry a dot of their own when anything inside them is set, so a collapsed section still tells you whether it has something to say.
+A collapsed section's heading carries the same states as a tally: one dot for each state present inside it, and hovering reads them out, as in **2 set here · 1 bound**. The dots only report; click the heading to open the section.
 
 :::doc-tip
 The same four states appear on the [Style tab](/docs/studio/design/style-inspector) and on the [Logic tab](/docs/studio/logic/events), read against those tabs' own cascades. One vocabulary, three surfaces.

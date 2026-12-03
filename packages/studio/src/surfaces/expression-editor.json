@@ -58,7 +58,7 @@
       "textOverflow": "ellipsis"
     },
     "& [part=\"row\"]": {
-      "$description": "studio-ui-guidelines.md §4.1's standard form row, stacked, with its own indent. `display: flex` rather than `block` because an operand row carries a leading cell (an argument's name, a case's key) beside the field.",
+      "$description": "studio-ui-guidelines.md §4.6's wrapping row, with its own indent. `display: flex` rather than `block` because an operand row carries a leading cell (an argument's name, a case's key) beside the field.",
       "boxSizing": "border-box",
       "display": "flex",
       "alignItems": "flex-start",

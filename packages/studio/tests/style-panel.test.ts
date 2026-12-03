@@ -21,11 +21,12 @@ import {
   resetWorkspaceWithTab,
   topDialog,
 } from "./harness";
+import { readFileSync } from "node:fs";
 import { printedOf } from "./kit-readers";
 import { afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import * as storeActual from "../src/store";
 import { activeTab, closeAllTabs } from "../src/workspace/workspace";
-import { getNestedStyle } from "@jxsuite/schema/guards";
+import { getNestedStyle, isJsonObject } from "@jxsuite/schema/guards";
 import type { JsonObject, JxMutableNode, JxStyle } from "@jxsuite/schema/types";
 import { shell } from "../src/shell";
 import cssMeta from "../data/css-meta.json";
@@ -571,6 +572,28 @@ describe("base style rows", () => {
     // FlexWrap has no value but its $show condition (display: flex) passes.
     expect(row(c, "flexWrap")).not.toBeNull();
     expect(tab.session.ui.styleSections.layout).toBe(true);
+  });
+
+  test("a row's name is its row-label's row-name, and the rows rule reaches every row", async () => {
+    setupTab({ display: "flex", flexDirection: "row" });
+    const c = await renderPanel();
+    const display = row(c, "display")!;
+    expect(display.querySelector(':scope > [part="row-label"] > [part="row-name"]')).not.toBeNull();
+    expect(display.querySelector('[part="label"][title="display"]')).toBeNull();
+    const surface: unknown = JSON.parse(
+      readFileSync(new URL("../src/surfaces/style-panel.json", import.meta.url), "utf8"),
+    );
+    if (!isJsonObject(surface) || !isJsonObject(surface.style)) {
+      throw new TypeError("style-panel.json has no style object");
+    }
+    expect(Object.keys(surface.style)).toContain('& [part="rows"] > [part="row"]');
+    const rows = [...c.querySelectorAll('[part="row"]')].filter(
+      (r) => r.closest('[part="color-field"]') === null,
+    );
+    expect(rows.length).toBeGreaterThan(1);
+    for (const r of rows) {
+      expect(r.matches('[part="rows"] > [part="row"]')).toBe(true);
+    }
   });
 
   test("a set value whose $show condition fails is marked, and an unset one is dropped", async () => {

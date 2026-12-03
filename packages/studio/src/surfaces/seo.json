@@ -304,6 +304,12 @@
       "objectFit": "cover",
       "borderRadius": "var(--jx-radius-xs)",
       "border": "1px solid var(--border)"
+    },
+    "@(forced-colors: active)": {
+      "$description": "In forced colours the fill is replaced by a system colour, so the mark keeps a 1px `CanvasText` border: its whole meaning is its fill (studio-ui-guidelines.md §4.2).",
+      "& jx-dot[part=\"chip\"][data-state=\"set\"]": {
+        "border": "1px solid CanvasText"
+      }
     }
   },
   "children": [

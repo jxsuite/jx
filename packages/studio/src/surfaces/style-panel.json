@@ -7,7 +7,7 @@
     "part": "panel"
   },
   "style": {
-    "$description": "What `.style-sidebar`, `.style-filter-bar`, `.style-row`, `.style-row-label`, `.style-row--child`, `.style-row--warning`, `.style-shorthand-header`, `.style-section-body--grid`, `.kv-row`, `.kv-key`, `.kv-val`, `.input-group`, `.style-input-number-unit`, `.button-group-combo`, `.provenance-chip*`, `.set-dot` and `.provenance-dots` said across `styles/inspector.css` and `styles/overlays.css`, keyed on `part` and re-pointed at the kit's token layer. The rules those parts replace are DEAD in the stylesheets now rather than shared: `ui/field-row.ts` drew the same row for the Signals panel and the expression editor, and it is gone with them, so `.style-row*`, `.provenance-chip*` and `.set-dot` no longer have an emitter. Every `--spectrum-*` reference is gone rather than renamed — those names resolve only inside `<sp-theme>`, and this document is mounted in the Inspector's tab body, outside it, so each would silently have taken its hard-coded px fallback. The one deliberate change is the provenance chip: it is a `button` wherever it acts, drawn at the same 6px, because a 6px circle that clears a property was reachable by mouse alone.",
+    "$description": "What `.style-sidebar`, `.style-filter-bar`, `.style-row`, `.style-row-label`, `.style-row--child`, `.style-row--warning`, `.style-shorthand-header`, `.style-section-body--grid`, `.kv-row`, `.kv-key`, `.kv-val`, `.input-group`, `.style-input-number-unit`, `.button-group-combo`, `.provenance-chip*`, `.set-dot` and `.provenance-dots` said across `styles/inspector.css` and `styles/overlays.css`, keyed on `part` and re-pointed at the kit's token layer. The rules those parts replace were deleted from the stylesheets rather than shared: `ui/field-row.ts` drew the same row for the Signals panel and the expression editor, and it is gone with them, so `.style-row*`, `.provenance-chip*` and `.set-dot` no longer have an emitter. Every `--spectrum-*` reference is gone rather than renamed — those names resolve only inside `<sp-theme>`, and this document is mounted in the Inspector's tab body, outside it, so each would silently have taken its hard-coded px fallback. The one deliberate change is the provenance chip: it is a `button` wherever it acts, drawn at the same 6px, because a 6px circle that clears a property was reachable by mouse alone.",
     "display": "flex",
     "flexDirection": "column",
     "minHeight": "0",
@@ -130,11 +130,6 @@
       "::before": {
         "content": "\"⚠ \""
       }
-    },
-    "& [part=\"label\"]": {
-      "overflow": "hidden",
-      "textOverflow": "ellipsis",
-      "whiteSpace": "nowrap"
     },
     "& [part=\"rows\"] > [part=\"row\"] > [part=\"control\"]": {
       "display": "flex",
@@ -353,6 +348,17 @@
       ":focus-visible": {
         "outline": "var(--jx-focus-ring)",
         "outlineOffset": "1px"
+      }
+    },
+    "& [part=\"row-name\"]": {
+      "overflow": "hidden",
+      "textOverflow": "ellipsis",
+      "whiteSpace": "nowrap"
+    },
+    "@(forced-colors: active)": {
+      "$description": "In forced colours the fill is replaced by a system colour, so the mark keeps a 1px `CanvasText` border: its whole meaning is its fill (studio-ui-guidelines.md §4.2).",
+      "& [part=\"chip-slot\"] > [part=\"chip\"][data-state=\"set\"], & [part=\"dot\"]": {
+        "border": "1px solid CanvasText"
       }
     }
   },
@@ -964,7 +970,7 @@
                                     {
                                       "tagName": "span",
                                       "attributes": {
-                                        "part": "label",
+                                        "part": "row-name",
                                         "title": "${$map.item.prop}"
                                       },
                                       "textContent": "${$map.item.label}"

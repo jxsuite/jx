@@ -248,6 +248,9 @@ function clearRow(scope: ParentNode, prop: string): void {
   if (!chip) {
     throw new Error(`row ${prop} has no clear chip`);
   }
+  if (chip.dataset.state !== "set") {
+    throw new Error(`row ${prop}'s clear chip is not in the set state`);
+  }
   pointer(chip, "click");
 }
 

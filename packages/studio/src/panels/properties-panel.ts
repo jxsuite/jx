@@ -75,8 +75,14 @@ import type { LayoutHit } from "../canvas/iframe-protocol";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import { runActiveReported } from "../commands/run-reported";
 import { componentRegistry } from "../files/components";
-import { provenanceText, provenanceTitle } from "./provenance";
-import type { FieldProvenance } from "./provenance";
+import {
+  countProvenance,
+  provenanceMarks,
+  provenanceSummaryText,
+  provenanceText,
+  provenanceTitle,
+} from "./provenance";
+import type { FieldProvenance, ProvenanceState } from "./provenance";
 import {
   effectiveSlotMode,
   hasStashedSlotValue,
@@ -1379,9 +1385,13 @@ function sectionsFor(node: JxMutableNode, path: JxPath): ContentSectionView[] {
   }
 
   const sections: ContentSectionView[] = [
-    sectionView("__element", "Element", isInspectorSectionOpen("__element", false), [], 0),
+    sectionView(
+      "__element",
+      "Element",
+      isInspectorSectionOpen("__element", false),
+      elementRows(node, path, tagName, bindableSignals),
+    ),
   ];
-  sections[0]!.rows = elementRows(node, path, tagName, bindableSignals);
 
   if (isCustomInstance) {
     const definitionOfThis = isComponentDefinitionOpen(node);
@@ -1391,7 +1401,6 @@ function sectionsFor(node: JxMutableNode, path: JxPath): ContentSectionView[] {
         definitionOfThis ? "Component Defaults" : "Component Settings",
         isInspectorSectionOpen(PROPS_SECTION, true),
         componentPropRows(node, path, mapSignals, definitionOfThis),
-        0,
       ),
     );
     // "Used on N pages →". Only for a component instance: an ordinary <div> is not a thing that can
@@ -1410,7 +1419,6 @@ function sectionsFor(node: JxMutableNode, path: JxPath): ContentSectionView[] {
     if (sectionAttrs.length === 0) {
       continue;
     }
-    const setCount = sectionAttrs.filter((a) => attrs[a.name] !== undefined).length;
     const attrCtx: AttrCtx = {
       bindableSignals,
       doc,
@@ -1422,38 +1430,53 @@ function sectionsFor(node: JxMutableNode, path: JxPath): ContentSectionView[] {
     };
     const rows = sectionAttrs.map((a) => attributeRow(a.name, a.entry, attrs[a.name], attrCtx));
     const open = isInspectorSectionOpen(sec.key, autoOpen.has(sec.key));
-    sections.push(sectionView(sec.key, sec.label, open, rows, setCount));
+    sections.push(sectionView(sec.key, sec.label, open, rows));
   }
 
   if (customAttrs.length > 0 || Object.keys(attrs).length > 0) {
     const custom = customRows(path, customAttrs);
     const open = isInspectorSectionOpen("__custom", autoOpen.has("__custom"));
-    sections.push(sectionView("__custom", "Custom", open, custom, customAttrs.length));
+    sections.push(sectionView("__custom", "Custom", open, custom));
   }
   return sections;
+}
+
+/** The state a row's chip is in; a row that draws no chip (`chipState` is empty) is `default`. */
+function rowState(row: ContentRowView): ProvenanceState {
+  for (const state of ["set", "inherited", "bound", "mixed"] as const) {
+    if (row.chipState === state) {
+      return state;
+    }
+  }
+  return "default";
 }
 
 /**
  * One accordion section, with §6.7's collapsed-header tally.
  *
- * The dot is an INDICATOR and not a control: it used to inherit `.set-dot`'s pointer cursor and its
- * danger hover, which together say "click me to clear this", and nothing happened because it never
- * had a handler. Clicking anywhere in the heading already toggles the section.
+ * The tally counts the rows' own chips, so a bound attribute reads as bound and not as set, and
+ * every section tallies the same way the Style tab's do. Every mark is an INDICATOR and not a
+ * control, `set` included: a dot that looks clickable and does nothing was removed once already,
+ * and clicking anywhere in the heading already toggles the section. A `kv` row is a custom
+ * attribute present on the element, so it is set here and draws no chip; rows without a chip
+ * (notes, actions, files, the tag row) count as `default`.
  */
 function sectionView(
   key: string,
   label: string,
   open: boolean,
   rows: ContentRowView[],
-  setCount: number,
 ): ContentSectionView {
+  const counts = countProvenance(rows.map((row) => (row.variant === "kv" ? "set" : rowState(row))));
+  const marks = provenanceMarks(counts, { set: true });
   return {
-    dotTitle: `${setCount} value${setCount === 1 ? "" : "s"} set in this section`,
-    hasDot: setCount > 0,
+    hasMarks: marks.length > 0,
     key,
     label,
+    marks,
     open,
     rows,
+    tally: provenanceSummaryText(counts),
   };
 }
 
@@ -2256,13 +2279,7 @@ function usagesSection(tagName: string, componentPath: string | null): ContentSe
       }
     }
   }
-  return sectionView(
-    USAGES_SECTION,
-    heading,
-    isInspectorSectionOpen(USAGES_SECTION, false),
-    rows,
-    0,
-  );
+  return sectionView(USAGES_SECTION, heading, isInspectorSectionOpen(USAGES_SECTION, false), rows);
 }
 
 // ─── The two rows that are not fields ────────────────────────────────────────

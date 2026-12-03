@@ -170,92 +170,195 @@ The two headers draw alike: the name in small uppercase, then a dimmed second fi
 
 ### 4.1 Standard Form Row (Vertical Stacked)
 
-> **Status: Partial.** The row geometry ships, but surfaces key it on `part="row"` and `part="row-label"`, with `data-child="true"` for a nested row (`packages/studio/src/surfaces/style-panel.json`, `properties-panel.json`, `panel-page.json`). Nothing emits `style-row` or `style-row-label`, and the `.style-row` rules left in `styles/inspector.css` have no emitter.
-
 The canonical form layout. Labels sit above full-width inputs.
 
-A row is a document's markup, not a template's — this is the shape the `style` block keys on `part`.
+A row is a document's markup, not a template's. The Style tab, the Content tab and the Page panel each draw it and key their own `style` block on its parts, because a document emits no class (`ui.md` §3.1).
 
 ```json
 {
   "tagName": "div",
-  "part": "style-row",
+  "attributes": {
+    "part": "row",
+    "data-prop": "${$map.item.prop}",
+    "data-child": "${$map.item.child ? 'true' : null}"
+  },
   "children": [
-    { "tagName": "div", "part": "style-row-label", "children": ["Label Text"] },
-    { "tagName": "jx-textfield", "size": "sm", "value": "${$scope/value}" }
+    {
+      "tagName": "div",
+      "attributes": { "part": "row-label" },
+      "children": [
+        {
+          "tagName": "span",
+          "attributes": { "part": "row-name" },
+          "textContent": "${$map.item.label}"
+        }
+      ]
+    },
+    {
+      "tagName": "jx-textfield",
+      "$props": {
+        "size": "sm",
+        "label": { "$ref": "$map/item/label" },
+        "value": { "$ref": "$map/item/value" }
+      }
+    }
   ]
 }
 ```
 
-**CSS:**
+**CSS** (each rule is a `& [part="…"]` key in the surface's own `style` object):
 
 ```css
-.style-row {
+[part="row"] {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 2px;
   padding: 2px 0;
+  min-width: 0;
 }
-.style-row-label {
+[part="row"][data-child="true"] {
+  padding-left: var(--jx-space-5);
+}
+[part="row-label"] {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--jx-space-2);
   font-size: var(--jx-text-xs);
-  color: var(--fg-dim);
+  color: var(--jx-fg-dim);
 }
-.style-row > jx-textfield,
-.style-row > jx-number-field,
-.style-row > jx-select,
-.style-row > textarea {
-  width: 100%;
+[part="row-name"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 ```
 
 **Rules:**
 
-- Always use `size="sm"` on kit inputs
-- A label is the row's own `[part="style-row-label"]`, or the kit field's `label` — never a bare `<label>` element
-- Inputs take full width of the container
-- Child/nested rows indent with `.style-row--child` (`padding-left: 16px`)
+- Always use `size="sm"` on a kit input that takes a size.
+- The row's visible name is its `[part="row-name"]`, inside `[part="row-label"]` after the provenance chip (§4.2). The control's accessible name is the kit field's own `label`. Never a bare `<label>` element.
+- Inputs take the full width of the row through its `align-items: stretch`; a child needs no width of its own. A field wrapped in a `display: contents` slot is still the row's flex item.
+- A nested row carries `data-child="true"` and indents 16px (`--jx-space-5`).
+- A surface that hosts `jx-color-field` scopes the row rule to its own rows, because the kit is light DOM and that element draws a `[part="row"]` of its own that a bare descendant selector would restyle. The Style tab keys it on `[part="rows"] > [part="row"]`. A row drawn inside a `display: contents` slot is a grandchild in the DOM, so the selector names the slot, as the Content tab's `[part="row-slot"] > [part="row"]` does.
+- The Style tab adds two row states of its own: `data-warning="true"` colours the label `--jx-warning` when a set value's `$show` condition fails, and `data-span="2"` spans both columns of the Size section's grid.
 
-### 4.2 Set Dot (Clear Indicator)
+### 4.2 Provenance Chip
 
-> **Status: Partial.** The chip's behaviour ships (`packages/studio/src/panels/provenance.ts`: set, inherited naming its donor, bound, mixed, and the section tally from `countProvenance`). Its markup does not match: the chip is `[part="chip"][data-state]` in a `[part="chip-slot"]` and the heading indicator is `[part="dots"] > [part="dot"]`; no surface emits `part="set-dot"`, and the `.set-dot` rules in `styles/inspector.css` are dead.
-
-When a property has an explicit value, show a small accent dot to the left of the label. Clicking it clears the value.
+Every field label carries one provenance chip (`studio.md` §6.7), drawn in the row's `[part="row-label"]` before its name. `packages/studio/src/panels/provenance.ts` owns the words: which state a value is in, what the chip reads (`provenanceText`), what its tooltip says (`provenanceTitle`), and how a section tallies its rows (`countProvenance`, `provenanceSummaryText`, `provenanceMarks`). The Style tab, the Content tab and the SEO dialog draw the chip from those words, each in its own document. The Page panel draws only its `set` state, titled "Clear" and the field's name.
 
 ```json
 {
-  "tagName": "div",
-  "part": "style-row-label",
-  "children": [
-    { "tagName": "span", "part": "set-dot", "title": "Clear ${$scope/prop}" },
-    { "tagName": "span", "children": ["${$scope/label}"] }
-  ]
+  "tagName": "span",
+  "attributes": { "part": "chip-slot", "role": "none" },
+  "style": { "display": "contents" },
+  "$switch": { "$ref": "$map/item/chip" },
+  "cases": {
+    "button": {
+      "tagName": "button",
+      "attributes": {
+        "part": "chip",
+        "type": "button",
+        "data-state": "${$map.item.chipState}",
+        "title": "${$map.item.chipTitle}"
+      },
+      "textContent": "${$map.item.chipText}"
+    },
+    "text": {
+      "tagName": "span",
+      "attributes": {
+        "part": "chip",
+        "data-state": "${$map.item.chipState}",
+        "title": "${$map.item.chipTitle}"
+      },
+      "textContent": "${$map.item.chipText}"
+    }
+  }
 }
 ```
 
 **CSS:**
 
 ```css
-.set-dot {
+[part="chip-slot"] > [part="chip"] {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  font-size: var(--jx-text-xs);
+  /* and a button reset: margin, padding, border and background none; colour and font inherit */
+}
+[part="chip-slot"] > button[part="chip"] {
+  cursor: pointer;
+}
+[part="chip-slot"] > button[part="chip"]:focus-visible {
+  outline: var(--jx-focus-ring);
+  outline-offset: 1px;
+}
+[part="chip-slot"] > [part="chip"][data-state="set"] {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--accent);
-  cursor: pointer;
-  flex-shrink: 0;
+  background: var(--jx-accent);
 }
-.set-dot:hover {
-  background: var(--danger);
+[part="chip-slot"] > button[part="chip"][data-state="set"]:hover {
+  background: var(--jx-danger);
+}
+[part="chip-slot"] > [part="chip"][data-state="inherited"],
+[part="chip-slot"] > [part="chip"][data-state="bound"],
+[part="chip-slot"] > [part="chip"][data-state="mixed"] {
+  max-width: 16ch;
+  overflow: hidden;
+  padding: 0 var(--jx-space-2);
+  border: 1px solid currentcolor;
+  border-radius: var(--jx-radius-sm);
+  line-height: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+[part="chip-slot"] > [part="chip"][data-state="inherited"] {
+  color: var(--jx-warning);
+}
+[part="chip-slot"] > [part="chip"][data-state="bound"] {
+  color: var(--jx-handler);
+}
+[part="chip-slot"] > [part="chip"][data-state="mixed"] {
+  color: var(--jx-fg-muted);
+}
+[part="dots"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+[part="dot"] {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--jx-fg-muted);
+  /* and the same button reset as the chip, border none included */
+}
+[part="dot"][data-state="set"] {
+  background: var(--jx-accent);
+}
+[part="dot"][data-state="inherited"] {
+  background: var(--jx-warning);
+}
+[part="dot"][data-state="bound"] {
+  background: var(--jx-handler);
+}
+@media (forced-colors: active) {
+  [part="chip-slot"] > [part="chip"][data-state="set"],
+  [part="dot"] {
+    border: 1px solid CanvasText;
+  }
 }
 ```
 
-- Use `.set-dot--section` (7x7px) for accordion heading indicators
-- Only show when the property is explicitly set — absent means inherited/default
+- The chip is `[part="chip"]` in a `[part="chip-slot"]`, and carries its state in `data-state`: `set`, `inherited`, `bound` or `mixed`. `default` draws no chip: the document never makes the node, so absence is the ghost state.
+- It is a `button` when it acts (clear, jump to the donor, open the source), and the surface's `onclick` calls its host function with the row's key. Otherwise it is inert: a `span`, or the kit's `jx-dot` for a bare disc, as the SEO dialog draws its set chip.
+- A collapsible section's heading (the Style and Content tabs') draws the tally as `[part="dots"]` in the accordion item's `heading` slot: one inert 7px `[part="dot"]` per state present in the section, titled with `provenanceSummaryText`'s sentence ("3 set here · 2 inherited"), and hidden when nothing is. The Style tab draws its `set` mark instead as a `button[part="dot"]` in the `actions` slot, which clears the section. The Content tab's stays inert with the rest, because a click on the heading already toggles it.
+- In forced colours the set disc and every heading dot keep a 1px `CanvasText` border, because their whole meaning is their fill.
 
-**The dot is the "set here" state of the provenance chip, not a separate affordance.** A field label carries exactly one chip, in four states (`studio.md` §6.7): accent for set-here and clickable to clear; amber for inherited, **naming the donor** and clickable to jump there; violet for bound, naming the signal; and nothing at all for default, because absence is the ghost state and an explicit "not set" badge on every unset row is noise on the majority of rows.
+**The accent disc is the chip's "set here" state, not a separate affordance.** A field label carries exactly one chip, in five states (`studio.md` §6.7): accent for set-here and clickable to clear; amber for inherited, **naming the donor** and clickable to jump there; violet for bound, naming the signal; neutral for mixed, counting the selected elements that disagree; and nothing at all for default, because absence is the ghost state and an explicit "not set" badge on every unset row is noise on the majority of rows.
 
 Three rules follow, and they are what stop the chip becoming decoration:
 
@@ -361,7 +464,7 @@ Every form in the Inspector, and every row in any dock, renders at a width the a
 - **A row is a wrapping flex row**, and the wrap threshold is a `flex-basis`, never a fixed width. The same markup is then one line where there is room and a stack where there is not, without a second template or a media query.
 - **`min-width: 0` on every flex child in the chain.** A flex item refuses to shrink below its min-content by default, and a field with a `size` and a placeholder has a min-content width of its own before it starts negotiating — one operand row of a mode picker, a type picker and a field therefore demands ~360px in a 280px dock and simply overflows. This one declaration is the difference. It mattered most when a Spectrum field was 192px wide by token (`--spectrum-field-width`) whatever the dock; the kit's fields size to their container, so the rule is now a guard rather than a daily fight.
 - **A row's leading icon belongs to its text.** When a row opens with an icon or icon button that labels the text beside it (Source Control's Refresh beside the sync status, the branch icon beside the branch name), put the two in one group with `min-width: 0` and let the row wrap between that group and the control that answers it. Wrapping then moves a whole control to a line of its own; it never leaves the icon alone on a line above its text. When the trailing control should fill a line once it wraps, give the group a large grow ratio against it (`flex: 999 1 auto` on the group, `flex: 1 1 auto` on the control) instead of a fixed or percentage width.
-- **A `flex` shorthand belongs in a row.** `.style-row` (§4.1) is `flex-direction: column`, so `flex: 1` on one of its children is permission to grow TALL, not wide — which is how a text field came to render 128px high beside a picker in the Logic tab. Widen a child of a `.style-row` with `width: 100%`; spend a basis only inside a container that is genuinely a row.
+- **A `flex` shorthand belongs in a row.** `[part="row"]` (§4.1) is `flex-direction: column`, so `flex: 1` on one of its children is permission to grow TALL, not wide — which is how a text field came to render 128px high beside a picker in the Logic tab. A child of a `[part="row"]` is already full width through the row's `align-items: stretch`; spend a basis only inside a container that is genuinely a row.
 - **Long values ellipsize or wrap.** A `$ref` path, a formula and a component name are all author-supplied and unbounded; none of them may set the width of the form that contains them. A labelled button's nowrap label is a floor too: a surface whose buttons can meet a narrow dock lets their labels wrap, and a tab strip that must not scroll gives its tabs `min-width: 0` so their labels ellipsize.
 
 The rule is checkable without a browser — assert the structure that produces the layout, not computed pixels, which happy-dom does not lay out — but the judgement is not. A change here is looked at in a real browser at the narrowest dock the app allows and at a wide one.

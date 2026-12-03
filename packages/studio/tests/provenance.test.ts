@@ -14,8 +14,10 @@
  * checked against both.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import {
   countProvenance,
+  provenanceMarks,
   provenanceSummaryText,
   provenanceText,
   provenanceTitle,
@@ -165,3 +167,70 @@ function findPart(node: JsonValue, name: string): JsonObject | null {
   }
   return null;
 }
+
+describe("provenanceMarks", () => {
+  test("lists the present states in the chip table's order", () => {
+    const counts = { bound: 1, inherited: 0, mixed: 3, set: 2 };
+    expect(provenanceMarks(counts, { set: true }).map((m) => m.state)).toEqual([
+      "set",
+      "bound",
+      "mixed",
+    ]);
+    expect(provenanceMarks(counts, { set: false }).map((m) => m.state)).toEqual(["bound", "mixed"]);
+    expect(provenanceMarks({ bound: 0, inherited: 0, mixed: 0, set: 0 }, { set: true })).toEqual(
+      [],
+    );
+  });
+});
+
+/** One surface document's `style` object. */
+function surfaceStyle(name: string): Record<string, JsonValue> {
+  const doc: unknown = JSON.parse(
+    readFileSync(new URL(`../src/surfaces/${name}.json`, import.meta.url), "utf8"),
+  );
+  if (!isJsonObject(doc) || !isJsonObject(doc.style)) {
+    throw new TypeError(`${name}.json has no style object`);
+  }
+  return doc.style;
+}
+
+describe("the chip and the heading dots across surfaces", () => {
+  test("every surface that draws the chip redraws it in forced colours", () => {
+    for (const name of ["style-panel", "properties-panel", "panel-page", "seo"]) {
+      const style = surfaceStyle(name);
+      const keys = Object.keys(style);
+      const block = style["@(forced-colors: active)"];
+      expect(keys.at(-1), name).toBe("@(forced-colors: active)");
+      if (!isJsonObject(block)) {
+        throw new TypeError(`${name} has no forced-colours block`);
+      }
+      const forKey = (part: string): JsonValue | undefined =>
+        block[Object.keys(block).find((k) => k.includes(part)) ?? ""];
+      expect(forKey('[part="chip"]'), name).toEqual({ border: "1px solid CanvasText" });
+      if (name === "style-panel" || name === "properties-panel") {
+        expect(forKey('[part="dot"]'), name).toEqual({ border: "1px solid CanvasText" });
+      }
+    }
+  });
+
+  test("the Content tab draws the chip and the dots with the Style tab's rules", () => {
+    const strip = (v: JsonValue | undefined): JsonValue | undefined => {
+      if (!isJsonObject(v)) {
+        return v;
+      }
+      const { $description: _description, ...rest } = v;
+      return rest;
+    };
+    const style = surfaceStyle("style-panel");
+    const content = surfaceStyle("properties-panel");
+    const shared = Object.keys(content).filter(
+      (k) =>
+        k !== "@(forced-colors: active)" &&
+        (k.includes('[part="chip"]') || k.includes('[part="dots"]') || k.includes('[part="dot"]')),
+    );
+    expect(shared.length).toBeGreaterThan(5);
+    for (const key of shared) {
+      expect(strip(content[key]), key).toEqual(strip(style[key]));
+    }
+  });
+});
