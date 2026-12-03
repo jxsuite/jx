@@ -646,6 +646,27 @@ describe("the modifiers a step carried", () => {
     expect(events.input).toEqual([0.6]);
   });
 
+  test("input and change bubble to a parent and are not composed", async () => {
+    const { el, track } = await split({ value: "0.5" });
+    measure(track, 1000, 200);
+    captures(el);
+    const wrapper = el.parentElement!;
+    const seen: Event[] = [];
+    for (const name of ["input", "change"]) {
+      wrapper.addEventListener(name, (e) => {
+        seen.push(e);
+      });
+    }
+    el.dispatchEvent(pointer("pointerdown", 500));
+    el.dispatchEvent(pointer("pointermove", 540));
+    el.dispatchEvent(pointer("pointerup", 540));
+    expect(seen.map((e) => e.type)).toEqual(["input", "change"]);
+    for (const e of seen) {
+      expect(e.bubbles).toBe(true);
+      expect(e.composed).toBe(false);
+    }
+  });
+
   test("splitModifiersOf reads no modifiers off anything that is not this element's detail", () => {
     expect(splitModifiersOf(new Event("input"))).toEqual(none);
     // A UIEvent's `detail` is a click count, and a number is not a modifier record.

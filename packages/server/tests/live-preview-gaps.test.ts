@@ -61,6 +61,7 @@ void mock.module("../src/resolve.ts", () => ({
     return new Response("ran", { status: 200 });
   },
   projectAssetMounts: () => Promise.resolve([]),
+  projectMediaType: () => Promise.resolve(null),
 }));
 
 const {

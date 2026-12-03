@@ -28,6 +28,7 @@ void mock.module("../src/packages.ts", () => ({
     opCalls.push(["add", dir, name, dev]);
     return Promise.resolve(opResult);
   },
+  declaredPackages: () => [],
   dependenciesNeedInstall: () => false,
   removePackage: (dir: string, name: string) => {
     opCalls.push(["remove", dir, name]);

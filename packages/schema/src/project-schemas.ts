@@ -5,6 +5,8 @@
  * document.schema.json) from already-resolved, project-relative fragment paths. All composition is
  * standard JSON Schema 2020-12:
  *
+ * - A `$ref` constraint on the field union (`properties.$ref`) limiting every field's relationship
+ *   pointer to the referenceable sections of the enabled extensions (§9);
  * - A plain `allOf` over fragment `$ref`s, closed with `unevaluatedProperties: false`;
  * - The two well-known union resources (`PROJECT_FIELDS_SCHEMA_ID`, `DOCUMENT_PATHS_SCHEMA_ID`)
  *   re-embedded under `$defs` with their canonical `$id`s, carrying the _effective_ unions.
@@ -21,6 +23,8 @@
 import {
   DOCUMENT_PATHS_SCHEMA_ID,
   PROJECT_FIELDS_SCHEMA_ID,
+  RELATIONSHIP_ENTRY_NAME_PATTERN,
+  RELATIONSHIP_SECTION_KEY_PATTERN,
   documentPathsCoreMembers,
 } from "../defs/field-schema.schema";
 import type { JsonObject, JsonPrimitive, JsonValue } from "../types";
@@ -65,11 +69,35 @@ export interface ProjectSchemaInputs {
    * against the embed's $id.
    */
   fieldSchemaRefs?: string[];
+  /**
+   * Keys of `ExtensionRegistry.referenceableSections()`. When given, the field union constrains
+   * every field's `$ref` to a pointer into one of them; omitted, the union carries no constraint.
+   */
+  referenceableSections?: readonly string[] | undefined;
+}
+
+/**
+ * The `properties.$ref` constraint of the field union: a well-formed pointer into one of the given
+ * section keys (keys outside the pointer grammar cannot be addressed and are left out), or `false`
+ * when none remain.
+ */
+function fieldRefConstraint(keys: readonly string[]): JsonObject | false {
+  const grammar = new RegExp(`^${RELATIONSHIP_SECTION_KEY_PATTERN}$`);
+  const kept = keys.filter((key) => grammar.test(key));
+  if (kept.length === 0) {
+    return false;
+  }
+  return {
+    description:
+      "A relationship pointer into one of this project's referenceable sections: " +
+      `${kept.join(", ")} (specs/extensions.md §9).`,
+    pattern: `^#/(?:${kept.join("|")})/${RELATIONSHIP_ENTRY_NAME_PATTERN}$`,
+  };
 }
 
 /** Emit the `project.schema.json` entry document for a project. */
 export function emitProjectSchema(inputs: ProjectSchemaInputs): JsonObject {
-  const { corePath, fragments, fieldSchemaRefs = [] } = inputs;
+  const { corePath, fragments, fieldSchemaRefs = [], referenceableSections } = inputs;
   return {
     $comment: GENERATED_SCHEMA_COMMENT,
     $defs: {
@@ -80,6 +108,9 @@ export function emitProjectSchema(inputs: ProjectSchemaInputs): JsonObject {
           { $ref: `${PROJECT_CORE_SCHEMA_ID}#/$defs/RelationshipRef` },
           ...fieldSchemaRefs.map((ref) => ({ $ref: ref })),
         ],
+        ...(referenceableSections && {
+          properties: { $ref: fieldRefConstraint(referenceableSections) },
+        }),
       },
     },
     $schema: "https://json-schema.org/draft/2020-12/schema",
@@ -537,6 +568,8 @@ export interface ComposeProjectSchemasInputs {
   loadJson: SchemaJsonLoader;
   /** Directory the refs resolve against ("" for hosts addressing by bare specifier). */
   baseDir: string;
+  /** Keys of the registry's referenceable sections; omitted, field `$ref`s are unconstrained. */
+  referenceableSections?: readonly string[];
 }
 
 /** A project's two composed entry documents, as {@link composeProjectSchemas} returns them. */
@@ -561,7 +594,8 @@ export interface ComposedProjectSchemas {
 export async function composeProjectSchemas(
   inputs: ComposeProjectSchemasInputs,
 ): Promise<ComposedProjectSchemas> {
-  const { baseDir, coreDocumentRef, coreProjectRef, extensions, loadJson } = inputs;
+  const { baseDir, coreDocumentRef, coreProjectRef, extensions, loadJson, referenceableSections } =
+    inputs;
 
   const fragments: string[] = [];
   const pathsValueRefs: string[] = [];
@@ -590,7 +624,12 @@ export async function composeProjectSchemas(
   }
 
   // Bundle then flatten: the emitted relative refs are an intermediate form only.
-  const projectEntry = emitProjectSchema({ corePath: coreProjectRef, fieldSchemaRefs, fragments });
+  const projectEntry = emitProjectSchema({
+    corePath: coreProjectRef,
+    fieldSchemaRefs,
+    fragments,
+    referenceableSections,
+  });
   const documentEntry = emitDocumentSchema({ corePath: coreDocumentRef, pathsValueRefs });
   return {
     document: flattenSchema(

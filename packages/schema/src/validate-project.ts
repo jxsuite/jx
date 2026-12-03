@@ -20,6 +20,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { JsonObject, JsonValue } from "../types";
 import { isJsonObject, isNonNullObject, isString } from "./guards.ts";
+import { errorMessage } from "./parse.ts";
 import { isJxnPath } from "./jxn/document.ts";
 import { scalar } from "./jxn/serialize.ts";
 import { parseProjectSource } from "./project-file.ts";
@@ -61,8 +62,9 @@ function readJson(path: string): JsonValue {
 /**
  * Validate `<projectRoot>/project.json` against `<projectRoot>/project.schema.json`.
  *
- * Validation failures are data (`{ valid: false, errors }`); infrastructure failures — missing
- * files, unresolvable refs, refs escaping the project root — throw.
+ * Validation failures are data (`{ valid: false, errors }`), and a project file that does not parse
+ * or fails the parse boundary is one; infrastructure failures — missing files, unresolvable refs,
+ * refs escaping the project root — throw.
  *
  * @param {string} projectRoot - Absolute path to the project directory
  * @returns {Promise<ProjectValidationResult>}
@@ -84,7 +86,22 @@ export async function validateProjectFile(projectRoot: string): Promise<ProjectV
 
   /* SAFETY: both readers answer an object: `parseProjectConfig` refuses anything else, and the
      project grammar has no top level but the configuration's members. */
-  const project = parseProjectSource(readFileSync(projectPath, "utf8"), projectPath) as JsonObject;
+  let project: JsonObject;
+  try {
+    // SAFETY: as above, a project file reads to an object.
+    project = parseProjectSource(readFileSync(projectPath, "utf8"), projectPath) as JsonObject;
+  } catch (error) {
+    // A `project.jxn` that does not read keeps throwing with its line and column.
+    if (isJxnPath(projectPath)) {
+      throw error;
+    }
+    // A `project.json` that does not parse is a validation failure, and the data a caller reports.
+    return {
+      errors: [{ message: errorMessage(error) }],
+      file: basename(projectPath),
+      valid: false,
+    };
+  }
   /*
    * SAFETY: project.schema.json is written by `jx schema` (emitProjectSchema), which always emits a
    * JSON object. A hand-damaged file that is not one fails loudly either way: the `$id` write below

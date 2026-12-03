@@ -134,8 +134,6 @@ function place(box: HTMLElement, placement: OverlayPlacement | null): void {
 export function createOverlayLayer(doc: Document = document): OverlayLayer {
   const root = doc.createElement("div");
   root.className = "jx-canvas-iframe-overlay";
-  // Float over the iframe without intercepting pointer events (the iframe handles its own hit-test).
-  root.style.cssText = "position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2";
 
   const selectionBox = doc.createElement("div");
   selectionBox.className = "overlay-box overlay-selection";
@@ -220,16 +218,13 @@ export function createOverlayLayer(doc: Document = document): OverlayLayer {
         const box = doc.createElement("div");
         box.className = "overlay-box overlay-presence";
         box.style.cssText =
-          `position:absolute;display:block;pointer-events:none;` +
-          `outline:1.5px solid ${item.color};outline-offset:1px;` +
+          `outline-color:${item.color};` +
           `left:${item.placement.left}px;top:${item.placement.top}px;` +
           `width:${item.placement.width}px;height:${item.placement.height}px`;
         const tag = doc.createElement("div");
         tag.className = "overlay-presence-tag";
         tag.textContent = item.label;
-        tag.style.cssText =
-          `position:absolute;top:-18px;left:-2px;padding:1px 5px;border-radius:3px;` +
-          `font-size:var(--jx-text-xs);line-height:1.4;font-family:var(--jx-font-sans);color:#fff;white-space:nowrap;background:${item.color}`;
+        tag.style.background = item.color;
         box.append(tag);
         presenceGroup.append(box);
       }

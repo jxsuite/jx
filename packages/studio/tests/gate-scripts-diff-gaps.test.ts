@@ -203,6 +203,7 @@ describe("report", () => {
 
 describe("iconProblems", () => {
   const base = {
+    declared: new Map<string, string>(),
     keys: new Map<string, string>(),
     registered: new Set<string>(),
     rows: new Set<string>(),

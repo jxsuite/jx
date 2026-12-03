@@ -84,10 +84,11 @@ async function readDocument(
     const parsed = await parseSourceForPath(path, source);
     return { document: parsed.document, frontmatter: parsed.frontmatter };
   }
+  const { parseJxDocument } = await import("@jxsuite/schema/parse");
   /* SAFETY: a path no format claims is a `.json` document in pages/ or components/ (the only files
-     `convertTargets` offers a conversion for), and that file's schema requires a top-level object;
-     `JSON.parse` without a reviver yields a JSON value, so the object is a Jx document. */
-  return { document: JSON.parse(source) as JxMutableNode, frontmatter: {} };
+     `convertTargets` offers a conversion for), read through the parse boundary (schema.md §3.4,
+     §3.5), so the object is a Jx document. */
+  return { document: parseJxDocument(source, path) as JxMutableNode, frontmatter: {} };
 }
 
 /**
@@ -451,7 +452,7 @@ async function rebuildTab(from: string, to: string, text: string): Promise<void>
       const { parseSourceForPath } = await import("../files/file-ops");
       ({ document, frontmatter } = await parseSourceForPath(to, text));
     } else {
-      ({ document, layout } = parseJsonDocument(text));
+      ({ document, layout } = parseJsonDocument(text, to));
     }
   } catch {
     // The bytes on disk are the ones just written and the conversion has already succeeded, so a
