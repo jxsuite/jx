@@ -6,7 +6,13 @@
  * on a light-DOM definition.
  */
 import { describe, expect, test } from "bun:test";
-import { cemManifest, cemManifestText, cemModule, cssPartNames } from "../src/cem-manifest";
+import {
+  cemManifest,
+  cemManifestText,
+  cemModule,
+  cssPartCarriers,
+  cssPartNames,
+} from "../src/cem-manifest";
 import type { CemDefinition } from "../src/cem-manifest";
 import type { JsonObject, JxElement } from "../types";
 
@@ -360,5 +366,38 @@ describe("cemManifest", () => {
   test("the file text is two-space JSON with a trailing newline", () => {
     const { manifest } = cemManifest([]);
     expect(cemManifestText(manifest)).toBe('{\n  "modules": [],\n  "schemaVersion": "2.1.0"\n}\n');
+  });
+});
+
+describe("cssPartCarriers", () => {
+  const doc: JsonObject = {
+    attributes: { part: "host" },
+    children: [
+      { attributes: { part: "a  b" }, tagName: "span" },
+      "text",
+      { attributes: { part: "" } },
+      {
+        children: [{ attributes: { part: "a c" }, tagName: "i" }],
+        tagName: "div",
+      },
+    ],
+    tagName: "x-card",
+  };
+
+  test("cssPartCarriers splits part lists, records each element's tag and path, and skips the root", () => {
+    expect(cssPartCarriers(doc)).toEqual([
+      { name: "a", path: ["children", 0], tagName: "span" },
+      { name: "b", path: ["children", 0], tagName: "span" },
+      { name: "a", path: ["children", 3, "children", 0], tagName: "i" },
+      { name: "c", path: ["children", 3, "children", 0], tagName: "i" },
+    ]);
+    expect(cssPartCarriers(null)).toEqual([]);
+    expect(cssPartCarriers({ children: [{ attributes: { part: "p" } }] })).toEqual([
+      { name: "p", path: ["children", 0], tagName: "div" },
+    ]);
+  });
+
+  test("cssPartNames is the carriers' names, deduplicated", () => {
+    expect(cssPartNames(doc)).toEqual(["a", "b", "c"]);
   });
 });

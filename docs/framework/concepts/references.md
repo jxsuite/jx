@@ -91,7 +91,7 @@ Inside a declarative [expression](/docs/framework/concepts/expressions) used as 
 }
 ```
 
-`event#` is resolvable only in handler position. Referencing it from an expression that is not invoked as a handler is a compile-time error.
+`event#` is resolvable only in handler position: an inline handler, or a mutating entry or structured body without `parameters` that is not a lifecycle hook. Everywhere else nothing passes an event, so `jx build` fails and `jx validate` reports the pointer.
 
 ## Resolution
 
@@ -116,7 +116,7 @@ The runtime resolves each `$ref` at render time against the current scope: `$map
 - A reference object has exactly one meaningful key: `$ref` with a string value (component instances may add `$props`).
 - `id` and `tagName` are protected element properties and can never be set via `$ref`.
 - `$map/` references are valid only inside a repeater's `map` template.
-- `event#/` is valid only in an expression used as an event handler.
+- `event#/` is valid only in handler position (see above).
 - `parent#/` resolves only names explicitly passed via `$props`; there is no implicit parent access.
 - External file references resolve the whole document (via `$switch`/`$elements`); you cannot point into another file's internals, and a bare external `$ref` child is not a component instance (spec §13).
 

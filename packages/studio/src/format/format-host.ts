@@ -1,14 +1,15 @@
 /**
  * Format-host — the studio's view of the project's format registry.
  *
- * Format classes are auto-discovered server-side from the project imports map
- * (specs/extensions.md); the studio introspects them via the PAL (`listFormats`) and invokes
- * parse/serialize capabilities via `formatAction` (POST /__studio/format in the dev server, RPC on
- * desktop). The studio holds no other format knowledge: `.json` is native, and `.jxn` is read and
- * written here in the same process with the same code as everywhere else (`spec.md` §22), so a host
- * with no extension runtime has it too.
+ * The host builds the registry from the extensions the project enables in project.json
+ * (extensions.md §3, studio.md §8.1); the studio introspects it via the PAL (`listFormats`) and
+ * invokes parse/serialize capabilities via `formatAction` (POST /__studio/format in the dev server,
+ * RPC on desktop). The studio holds no other format knowledge: `.json` is native, and `.jxn` is
+ * read and written here in the same process with the same code as everywhere else (`spec.md` §22),
+ * so a host with no extension runtime has it too.
  */
 
+import { hasIcon } from "@jxsuite/ui/icons";
 import { setProjectSchemasForMonaco } from "../services/monaco-lazy";
 import { getPlatform } from "../platform";
 import { contentStore } from "../project-state/store";
@@ -37,6 +38,7 @@ import type {
 } from "@jxsuite/schema/types";
 
 export interface StudioFormatHints {
+  /** A Jx UI kit glyph name, drawn for the format's files by {@link formatIcon}. */
   icon?: string;
   modes?: string[];
   documentMode?: {
@@ -380,7 +382,7 @@ export function formatByExtension(ext: string, capability?: string): StudioForma
   );
 }
 
-/** Look up a format by its import name. */
+/** Look up a format by its class name (the key its extension's manifest lists it under). */
 export function formatByName(name: string | null | undefined): StudioFormat | undefined {
   if (!name) {
     return undefined;
@@ -393,13 +395,68 @@ export function formatByName(name: string | null | undefined): StudioFormat | un
     : _formats.find((f) => f.name === name);
 }
 
-/** Error for opening a non-JSON file when no imported format class claims its extension. */
+/** Error for opening a non-JSON file when no registered format class claims its extension. */
 export function noFormatError(path: string): Error {
   return new Error(
-    `No format class imported for "${path}" — add one to the project file's imports ` +
-      `(e.g. "Markdown": "@jxsuite/parser/Markdown.class.json") and make sure the ` +
-      `project's dependencies are installed`,
+    `No format class registered for "${path}". Enable an extension that provides one in ` +
+      `project.json "extensions" (e.g. "@jxsuite/parser") and make sure the project's ` +
+      `dependencies are installed.`,
   );
+}
+
+const warnedGlyphs = new Set<string>();
+
+/**
+ * Resolve an extension-declared icon name against the Jx UI kit's glyph manifest (extensions.md §10
+ * for a format's `icon`, §9.1 for a settings section's). A name the kit ships is returned; a
+ * missing, empty or non-string value is undeclared, silently; any other name is undeclared too,
+ * with one console warning per name, because a third-party author has no other signal.
+ *
+ * @param name The declared value, as it arrived over the wire.
+ * @param owner Who declared it, for the warning.
+ * @returns The glyph name, or undefined when it is undeclared.
+ */
+export function declaredGlyph(name: string | undefined, owner: string): string | undefined {
+  if (!isString(name) || name === "") {
+    return undefined;
+  }
+  if (hasIcon(name)) {
+    return name;
+  }
+  if (!warnedGlyphs.has(name)) {
+    warnedGlyphs.add(name);
+    console.warn(
+      `${owner} declares icon "${name}", which the Jx UI kit does not ship; treating it as undeclared (extensions.md §10)`,
+    );
+  }
+  return undefined;
+}
+
+/**
+ * The glyph a file row draws for the format claiming its extension: the first class, in registry
+ * order, whose declared `icon` the kit ships. Never answers `.json`, which no registry claims.
+ *
+ * @param path A file name or path; only the last segment's extension is read.
+ * @returns A kit glyph name, or undefined when no claiming class declares a usable one.
+ * @docs extending/extensions/formats
+ */
+export function formatIcon(path: string): string | undefined {
+  const base = path.slice(path.lastIndexOf("/") + 1);
+  const dot = base.lastIndexOf(".");
+  if (dot === -1) {
+    return undefined;
+  }
+  const ext = base.slice(dot).toLowerCase();
+  for (const f of _formats) {
+    if (!f.extensions.includes(ext)) {
+      continue;
+    }
+    const glyph = declaredGlyph(f.studio?.icon, `Format "${f.name}"`);
+    if (glyph) {
+      return glyph;
+    }
+  }
+  return undefined;
 }
 
 /** The format claiming a file path's extension, if any. */

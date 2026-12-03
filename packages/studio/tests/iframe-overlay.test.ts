@@ -5,6 +5,15 @@ import {
   createOverlayLayer,
   parentCursorToIframe,
 } from "../src/canvas/iframe-overlay";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+/** The declarations of the `selector` rule in the studio's canvas stylesheet. */
+function canvasRule(selector: string): string {
+  const css = readFileSync(join(import.meta.dir, "..", "styles", "canvas.css"), "utf8");
+  const start = css.indexOf(`${selector} {`);
+  return css.slice(start, css.indexOf("}", start));
+}
 
 /** The one element `root` holds for `selector`; a missing part fails the test right here. */
 function part(root: ParentNode, selector: string): HTMLElement {
@@ -85,7 +94,8 @@ describe("zoom-invariance pairing (indicator/ghost draw side uses scale=1)", () 
 describe("createOverlayLayer", () => {
   test("builds a non-interactive layer with hidden selection + hover boxes", () => {
     const layer = createOverlayLayer(document);
-    expect(layer.root.style.pointerEvents).toBe("none");
+    expect(layer.root.className).toBe("jx-canvas-iframe-overlay");
+    expect(canvasRule(".jx-canvas-iframe-overlay")).toContain("pointer-events: none");
     const sel = part(layer.root, ".overlay-selection");
     const hover = part(layer.root, ".overlay-hover");
     expect(sel.style.display).toBe("none");
@@ -95,7 +105,7 @@ describe("createOverlayLayer", () => {
   test("the insertion '+' is the one pointer-events:auto element, hidden until placed", () => {
     const layer = createOverlayLayer(document);
     // The overlay root suppresses pointer events; the "+" re-enables them so it can be clicked.
-    expect(layer.root.style.pointerEvents).toBe("none");
+    expect(canvasRule(".jx-canvas-iframe-overlay")).toContain("pointer-events: none");
     expect(layer.insertButton.tagName).toBe("BUTTON");
     expect(layer.insertButton.className).toContain("insertion-helper");
     expect(layer.insertButton.textContent).toBe("+");

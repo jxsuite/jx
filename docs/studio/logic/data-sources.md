@@ -3,6 +3,7 @@ title: "Data sources"
 description: "The reactive data sources in Jx Studio (Request, browser storage, FormData, ContentCollection), plus the database and account sources extensions add."
 code:
   - packages/studio/src/panels/signals-panel.ts
+  - packages/schema/defs/external-class-def.schema.ts
   - extensions/connector/src/TableQuery.class.json
   - extensions/connector/src/TableEntry.class.json
   - extensions/connector/src/TableInsert.class.json
@@ -58,7 +59,7 @@ For larger structured data the browser stores locally:
 
 **FormData** holds a browser form-data object, the shape requests use to submit forms:
 
-- **Fields**: a JSON object naming the fields and their starting values.
+- **Fields**: a JSON object naming the fields and their starting values. Each value is text, a number or true/false, sent exactly as written. The code view and `jx validate` flag a nested object or a list, which a form could only send as meaningless text.
 
 The entry starts out seeded with those fields, ready to fill in and send as a request body.
 

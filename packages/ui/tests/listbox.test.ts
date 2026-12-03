@@ -285,12 +285,16 @@ describe("jx-option", () => {
   test("a click picks the row and a disabled row picks nothing", async () => {
     const list = await listbox([{ value: "a" }, { disabled: true, value: "b" }]);
     const heard: unknown[] = [];
+    const events: Event[] = [];
     list.addEventListener("select", (event) => {
+      events.push(event);
       heard.push("detail" in event ? event.detail : undefined);
     });
     const [a, b] = rowsOf(list);
     a!.click();
     expect(heard).toEqual(["a"]);
+    expect(events[0]!.bubbles).toBe(true);
+    expect(events[0]!.composed).toBe(false);
     expect(b!.getAttribute("aria-disabled")).toBe("true");
     b!.click();
     expect(heard).toEqual(["a"]);

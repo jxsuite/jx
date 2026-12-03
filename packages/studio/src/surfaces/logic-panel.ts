@@ -131,7 +131,10 @@ export interface LogicBindingView {
   openTitle: string;
 }
 
-/** A read-only name and what it maps to: an observed attribute, a custom property, a part. */
+/**
+ * A name and what it maps to, with what the row can do: an observed attribute, a custom property, a
+ * part.
+ */
 export interface LogicKvView {
   key: string;
   prop: string;
@@ -142,6 +145,16 @@ export interface LogicKvView {
   value: string;
   /** `reflects`, and whatever joins it. Empty draws nothing. */
   tags: string;
+  /** `warning` where the row names something that does not work. Empty is neutral. */
+  tone: string;
+  /** Why the row is flagged. Empty draws nothing. */
+  note: string;
+  /** The fix button's label. Empty draws no button. */
+  fixLabel: string;
+  /** The open button's accessible name. Empty draws no button. */
+  openTitle: string;
+  /** The remove button's accessible name. Empty draws no button. */
+  removeTitle: string;
 }
 
 /** Everything the Logic tab shows, already decided. */
@@ -176,14 +189,18 @@ export interface LogicView {
   hasObserved: boolean;
   observedOpen: boolean;
   observedEmpty: boolean;
+  /** The Add attribute menu is open, for the opener's `aria-expanded`. */
+  observedMenuOpen: boolean;
   observed: LogicKvView[];
 
   hasCssProps: boolean;
   cssPropsOpen: boolean;
+  cssPropsEmpty: boolean;
   cssProps: LogicKvView[];
 
   hasCssParts: boolean;
   cssPartsOpen: boolean;
+  cssPartsEmpty: boolean;
   cssParts: LogicKvView[];
 }
 
@@ -209,6 +226,18 @@ export interface LogicActions {
   openEditor: (key: string) => void;
   addEvent: () => void;
   setSection: (id: string, open: boolean) => void;
+  /** Open the Add attribute menu, anchored on the button that asked. */
+  addObserved: (anchor: HTMLElement) => void;
+  /** Stop observing the attribute a row names. */
+  removeObserved: (key: string) => void;
+  /** Apply the fix an unlinked row offers. */
+  fixObserved: (key: string) => void;
+  /** Open the Style tab's Custom section for a custom property row. */
+  openCssProp: (key: string) => void;
+  /** Select the element that carries a part row's name, on the Content tab. */
+  openCssPart: (key: string) => void;
+  /** Open the Style tab's Custom section. */
+  openStyle: () => void;
   runEmptyAction: (id: string) => void;
 }
 
@@ -240,8 +269,10 @@ export function emptyLogicView(): LogicView {
     conditionFields: [],
     conditionOpen: true,
     cssParts: [],
+    cssPartsEmpty: false,
     cssPartsOpen: false,
     cssProps: [],
+    cssPropsEmpty: false,
     cssPropsOpen: false,
     declared: [],
     emptyActions: [],
@@ -259,6 +290,7 @@ export function emptyLogicView(): LogicView {
     hasTemplate: false,
     observed: [],
     observedEmpty: false,
+    observedMenuOpen: false,
     observedOpen: false,
     repeaterFields: [],
     repeaterOpen: true,

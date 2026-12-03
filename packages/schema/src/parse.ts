@@ -13,6 +13,11 @@
  *
  * It is also where identifiers are normalized (UAX #31 §R4), for the same reason: a name that means
  * one thing on one keyboard and another thing on another is a defect nothing downstream can see.
+ *
+ * `parseJson` is the crossing for a reader that takes any JSON value, and `parseJsonDocument` (the
+ * Studio tab-open path) crosses it before it records a layout.
+ *
+ * @docs framework/agents/authoring-rules
  */
 
 import type { JsonObject, JsonValue, JxClassDef, JxDocument, ProjectConfig } from "../types";
@@ -65,37 +70,84 @@ const NON_ASCII = /[^\p{ASCII}]/u;
  * @param {JsonValue} value - Any parsed JSON value
  * @returns {JsonValue} The same shape, with all text in NFC
  */
-function normalizeIdentifiers(value: JsonValue): JsonValue {
+function normalizeIdentifiers(value: JsonValue, path: string, problems?: Problem[]): JsonValue {
   if (isString(value)) {
     return NON_ASCII.test(value) ? value.normalize("NFC") : value;
   }
   if (Array.isArray(value)) {
-    return value.map((item) => normalizeIdentifiers(item));
+    return value.map((item, index) =>
+      normalizeIdentifiers(item, path === "" ? String(index) : `${path}.${index}`, problems),
+    );
   }
   if (isJsonObject(value)) {
-    return normalizeObject(value);
+    return normalizeEntries(value, path, problems);
   }
   return value;
 }
 
-/** {@link normalizeIdentifiers} for an object, keeping the object type for the parse helpers. */
-export function normalizeObject(value: JsonObject): JsonObject {
+/** A key the NFC walk refused, located by the dotted path of the object that holds it. */
+interface Problem {
+  kind: "collision" | "proto";
+  path: string;
+  key: string;
+}
+
+function normalizeEntries(value: JsonObject, path: string, problems?: Problem[]): JsonObject {
   const out: JsonObject = {};
   for (const [key, entry] of Object.entries(value)) {
-    /*
-     * A later key wins on collision, matching what `JSON.parse` does with a literal duplicate.
-     * It cannot happen through this boundary — I-JSON already rejected duplicate keys, and two
-     * keys differing only by normalization form are not duplicates to `JSON.parse` — so this is
-     * a statement about which is authoritative rather than a branch anything reaches.
-     */
-    out[NON_ASCII.test(key) ? key.normalize("NFC") : key] = normalizeIdentifiers(entry);
+    const composed = NON_ASCII.test(key) ? key.normalize("NFC") : key;
+    if (problems !== undefined) {
+      /*
+       * A key spelt `__proto__` is an own property after `JSON.parse`, but assigning it below would
+       * set the new object's prototype instead, so the value would silently stop being data.
+       */
+      if (composed === "__proto__") {
+        problems.push({ key: composed, kind: "proto", path });
+        continue;
+      }
+      /*
+       * Two keys equal only after normalization are not duplicates to `JSON.parse` or to the text
+       * scan, and assigning would keep the later and discard the first without a word.
+       */
+      if (Object.hasOwn(out, composed)) {
+        problems.push({ key: composed, kind: "collision", path });
+        continue;
+      }
+    }
+    out[composed] = normalizeIdentifiers(
+      entry,
+      path === "" ? composed : `${path}.${composed}`,
+      problems,
+    );
   }
   return out;
 }
 
+/**
+ * {@link normalizeIdentifiers} for an object, keeping the object type for the typed parsers. A
+ * caller that has already judged the object (the `.jxn` readers) takes the walk without the
+ * refusals.
+ */
+export function normalizeObject(value: JsonObject): JsonObject {
+  return normalizeEntries(value, "");
+}
+
+function describeProblem(problem: Problem): string {
+  const where = problem.path === "" ? "the document root" : `"${problem.path}"`;
+  return problem.kind === "proto"
+    ? `key "__proto__" in ${where} is not allowed`
+    : `key "${problem.key}" in ${where} is spelt twice, in two Unicode normalization forms, and ` +
+        "normalizing (UAX #31 §R4) would discard the first";
+}
+
 // ─── Parse helpers ──────────────────────────────────────────────────────────────
 
-function parseObject(text: string, sourcePath: string, what: string): JsonObject {
+/**
+ * Parse any JSON value across the boundary: syntax, I-JSON (RFC 7493), then Unicode normalization.
+ * The crossing for a reader that accepts any top-level value; the typed parsers add the object
+ * check. Failures name `sourcePath`.
+ */
+export function parseJson(text: string, sourcePath: string, what = "JSON document"): JsonValue {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -104,20 +156,33 @@ function parseObject(text: string, sourcePath: string, what: string): JsonObject
       cause: error,
     });
   }
-  if (!isJsonObject(parsed)) {
-    throw new Error(`Invalid ${what} at ${sourcePath}: expected a JSON object`);
-  }
   /*
    * An error rather than a warning, because both problems are silent data loss and neither has a
-   * reading under which the author got what they wrote. The whole repository — 375 documents —
-   * was already clean when this landed, so this rejects mistakes rather than existing work.
+   * reading under which the author got what they wrote. The whole repository was already clean
+   * when this landed, so this rejects mistakes rather than existing work.
    */
   const problems = findIJsonProblems(text);
   if (problems.length > 0) {
     const described = problems.map((problem) => describeIJsonProblem(problem)).join("; ");
     throw new Error(`Invalid ${what} at ${sourcePath}: ${described}`);
   }
-  return normalizeObject(parsed);
+  // SAFETY: `JSON.parse` without a reviver yields a JSON value.
+  const value = parsed as JsonValue;
+  const refused: Problem[] = [];
+  const normalized = normalizeIdentifiers(value, "", refused);
+  if (refused.length > 0) {
+    const described = refused.map((problem) => describeProblem(problem)).join("; ");
+    throw new Error(`Invalid ${what} at ${sourcePath}: ${described}`);
+  }
+  return normalized;
+}
+
+function parseObject(text: string, sourcePath: string, what: string): JsonObject {
+  const parsed = parseJson(text, sourcePath, what);
+  if (!isJsonObject(parsed)) {
+    throw new Error(`Invalid ${what} at ${sourcePath}: expected a JSON object`);
+  }
+  return parsed;
 }
 
 /** Parse a Jx document (.json page/layout/component source). */

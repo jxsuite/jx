@@ -105,6 +105,11 @@ describe("css-meta.json", () => {
     }
   });
 
+  test("the last section is the catch-all `other`, and no property is filed under it", () => {
+    expect(cssMeta.$sections.at(-1)?.key).toBe("other");
+    expect(defs.filter(([, def]) => def.$section === "other")).toEqual([]);
+  });
+
   test("section keys are unique", () => {
     const keys = cssMeta.$sections.map((s) => s.key);
     expect(new Set(keys).size).toBe(keys.length);

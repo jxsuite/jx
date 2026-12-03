@@ -26,7 +26,7 @@
       "include": {
         "identifier": "include",
         "type": { "type": ["array", "string"] },
-        "description": "Reference fields to expand"
+        "description": "Reference fields to expand: to-one table refs (the row), to-one content refs (the entry's id and data), and junction to-many fields"
       }
     },
     "constructor": {

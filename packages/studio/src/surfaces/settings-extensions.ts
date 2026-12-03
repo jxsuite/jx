@@ -116,7 +116,7 @@ export interface ExtensionsSurfaceHandle {
  * value already in the view, and a view that had to keep them in step would be a second place to
  * get it wrong.
  */
-interface ExtensionsScope extends ExtensionsView, ExtensionsActions {
+export interface ExtensionsScope extends ExtensionsView, ExtensionsActions {
   /** Whether to draw the groups or the sentence that says what this region is for. */
   listState: "empty" | "groups";
   hasError: boolean;

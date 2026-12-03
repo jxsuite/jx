@@ -82,40 +82,114 @@ describe("malformed input", () => {
 });
 
 describe("doc-sync guards", () => {
-  test("doc-sync for a never-opened path answers doc-reset at the known epoch", () => {
-    const host = makeHost(() => Promise.resolve("x"));
-    const { frames, socket } = recordingSocket();
-    const conn = host.connect(socket, IDENTITY);
-    conn.handleMessage(
-      encodeFrame({ body: new Uint8Array([0]), epoch: 0, path: "a.json", type: "doc-sync" }),
-    );
-    expect(controls(frames).at(-1)).toEqual({ epoch: 0, path: "a.json", type: "doc-reset" });
-  });
-
-  test("doc-sync at a stale epoch answers doc-reset", async () => {
-    const host = makeHost(() => Promise.resolve("x"));
-    const { frames, socket } = recordingSocket();
-    const conn = host.connect(socket, IDENTITY);
-    conn.handleMessage(encodeFrame({ message: { path: "a.json", type: "open" }, type: "control" }));
+  /** The epoch of the last `opened` (or `doc-reset`) the log holds. */
+  const lastEpoch = (frames: CollabFrame[], type: "doc-reset" | "opened"): number => {
+    const found = controls(frames).findLast((message) => message.type === type);
+    if (found?.type !== type) {
+      throw new Error(`no ${type} in the log`);
+    }
+    return found.epoch;
+  };
+  const open = async (conn: ReturnType<CollabHost["connect"]>, path = "a.json") => {
+    conn.handleMessage(encodeFrame({ message: { path, type: "open" }, type: "control" }));
     await settle();
-    expect(controls(frames).some((message) => message.type === "opened")).toBe(true);
-    conn.handleMessage(
-      encodeFrame({ body: new Uint8Array([0]), epoch: 7, path: "a.json", type: "doc-sync" }),
-    );
-    expect(controls(frames).at(-1)).toEqual({ epoch: 0, path: "a.json", type: "doc-reset" });
-  });
+  };
+  const docSyncAt = (conn: ReturnType<CollabHost["connect"]>, epoch: number, path = "a.json") =>
+    conn.handleMessage(encodeFrame({ body: new Uint8Array([0]), epoch, path, type: "doc-sync" }));
 
-  test("resetDoc on a never-opened path still bumps the epoch", () => {
+  test("doc-sync for a never-opened path answers doc-reset at the epoch the path will open at", async () => {
     const host = makeHost(() => Promise.resolve("x"));
     const { frames, socket } = recordingSocket();
     const conn = host.connect(socket, IDENTITY);
-    // No room exists yet for this path — resetDoc must still advance the epoch (a reset can
+    docSyncAt(conn, 0);
+    const answered = lastEpoch(frames, "doc-reset");
+    await open(conn);
+    expect(lastEpoch(frames, "opened")).toBe(answered);
+  });
+
+  test("doc-sync at a stale epoch answers doc-reset at the room's epoch", async () => {
+    const host = makeHost(() => Promise.resolve("x"));
+    const { frames, socket } = recordingSocket();
+    const conn = host.connect(socket, IDENTITY);
+    await open(conn);
+    const epoch = lastEpoch(frames, "opened");
+    docSyncAt(conn, epoch + 7);
+    expect(controls(frames).at(-1)).toEqual({ epoch, path: "a.json", type: "doc-reset" });
+  });
+
+  test("resetDoc on a never-opened path still bumps the epoch", async () => {
+    const host = makeHost(() => Promise.resolve("x"));
+    const { frames, socket } = recordingSocket();
+    const conn = host.connect(socket, IDENTITY);
+    docSyncAt(conn, 0, "never.json");
+    const before = lastEpoch(frames, "doc-reset");
+    // No room exists yet for this path: resetDoc must still advance the epoch (a reset can
     // Arrive ahead of the first open) rather than touching a room that isn't there.
     host.resetDoc("never.json");
-    conn.handleMessage(
-      encodeFrame({ body: new Uint8Array([0]), epoch: 0, path: "never.json", type: "doc-sync" }),
-    );
-    expect(controls(frames).at(-1)).toEqual({ epoch: 1, path: "never.json", type: "doc-reset" });
+    docSyncAt(conn, 0, "never.json");
+    const after = lastEpoch(frames, "doc-reset");
+    expect(after).not.toBe(before);
+    await open(conn, "never.json");
+    expect(lastEpoch(frames, "opened")).toBe(after);
+  });
+
+  test("destroyRoomIfEmpty retires the torn-down room's epoch", async () => {
+    const host = makeHost(() => Promise.resolve("x"));
+    const { frames, socket } = recordingSocket();
+    const conn = host.connect(socket, IDENTITY);
+    await open(conn);
+    const first = lastEpoch(frames, "opened");
+    conn.handleMessage(encodeFrame({ path: "a.json", type: "doc-close" }));
+    host.destroyRoomIfEmpty("a.json");
+    expect(host.sourceOf("a.json")).toBeNull();
+    await open(conn);
+    expect(lastEpoch(frames, "opened")).not.toBe(first);
+  });
+
+  test("a room with a subscriber is not torn down", async () => {
+    const host = makeHost(() => Promise.resolve("x"));
+    const { socket } = recordingSocket();
+    await open(host.connect(socket, IDENTITY));
+    host.destroyRoomIfEmpty("a.json");
+    expect(host.sourceOf("a.json")).toBe("x");
+  });
+
+  test("a host never reissues an epoch for a path", async () => {
+    const host = makeHost(() => Promise.resolve("x"));
+    const { frames, socket } = recordingSocket();
+    const conn = host.connect(socket, IDENTITY);
+    const seen: number[] = [];
+    for (let round = 0; round < 3; round++) {
+      await open(conn);
+      seen.push(lastEpoch(frames, "opened"));
+      conn.handleMessage(encodeFrame({ path: "a.json", type: "doc-close" }));
+      host.destroyRoomIfEmpty("a.json");
+    }
+    for (let round = 0; round < 2; round++) {
+      await open(conn);
+      seen.push(lastEpoch(frames, "opened"));
+      host.resetDoc("a.json");
+      // The reset names the epoch the next room opens at.
+      const announced = lastEpoch(frames, "doc-reset");
+      await open(conn);
+      expect(lastEpoch(frames, "opened")).toBe(announced);
+      seen.push(announced);
+      conn.handleMessage(encodeFrame({ path: "a.json", type: "doc-close" }));
+      host.destroyRoomIfEmpty("a.json");
+    }
+    expect(new Set(seen).size).toBe(seen.length);
+  });
+
+  test("two host instances open the same path at different epochs", async () => {
+    // Each instance starts at a random 32-bit point: a collision (about 2^-32) is a false failure.
+    const epochs: number[] = [];
+    for (let instance = 0; instance < 2; instance++) {
+      const host = makeHost(() => Promise.resolve("x"));
+      const { frames, socket } = recordingSocket();
+      await open(host.connect(socket, IDENTITY));
+      epochs.push(lastEpoch(frames, "opened"));
+    }
+    expect(epochs[0]).not.toBe(epochs[1]);
   });
 
   test("an unknown y-protocols message type inside doc-sync is dropped", async () => {
@@ -124,13 +198,16 @@ describe("doc-sync guards", () => {
     const conn = host.connect(socket, IDENTITY);
     conn.handleMessage(encodeFrame({ message: { path: "a.json", type: "open" }, type: "control" }));
     await settle();
+    const epoch = controls(frames).flatMap((message) =>
+      message.type === "opened" ? [message.epoch] : [],
+    )[0]!;
     const body = encoding.createEncoder();
     encoding.writeVarUint(body, 42);
     const before = frames.length;
     conn.handleMessage(
       encodeFrame({
         body: encoding.toUint8Array(body),
-        epoch: 0,
+        epoch,
         path: "a.json",
         type: "doc-sync",
       }),
@@ -241,7 +318,8 @@ describe("rooms keyed by document (keyOf)", () => {
     c.handleMessage(encodeFrame({ path: "old.md", type: "doc-close" }));
     expect(host.subscriberCount("doc:1")).toBe(3);
     host.resetDoc("doc:1");
-    expect(controls(both.frames).at(-1)).toEqual({ epoch: 1, path: "new.md", type: "doc-reset" });
+    const reset = controls(both.frames).at(-1);
+    expect(reset).toEqual({ epoch: expect.any(Number), path: "new.md", type: "doc-reset" });
     expect(host.sourceOf("doc:1")).toBeNull();
     host.conflict("doc:1", { diskHash: null, docId: null });
   });
@@ -259,14 +337,17 @@ describe("rooms keyed by document (keyOf)", () => {
     host.resetDoc("doc:1");
     host.resetDoc("doc:1");
     key = "path:/a.md";
-    // A frame for the path after the reset is refused at the path's epoch, not the new key's.
+    // A frame for the path after the reset is refused at an epoch past the first room's.
     conn.handleMessage(
       encodeFrame({ body: new Uint8Array([0]), epoch: 0, path: "a.md", type: "doc-sync" }),
     );
-    expect(controls(peer.frames).at(-1)).toEqual({ epoch: 1, path: "a.md", type: "doc-reset" });
+    const refusal = controls(peer.frames).at(-1);
     await open(conn, "a.md");
-    const opened = controls(peer.frames).filter((message) => message.type === "opened");
-    expect(opened.map((message) => message.epoch)).toEqual([0, 1]);
+    const opened = controls(peer.frames).flatMap((message) =>
+      message.type === "opened" ? [message.epoch] : [],
+    );
+    expect(refusal).toEqual({ epoch: opened[1]!, path: "a.md", type: "doc-reset" });
+    expect(opened[1]).toBeGreaterThan(opened[0]!);
   });
 });
 
@@ -431,5 +512,109 @@ describe("flush answers", () => {
       path: "a.md",
       type: "doc-dirty",
     });
+  });
+});
+
+describe("shared-document version (collab.md §5)", () => {
+  /** Open `path` declaring `schemaVersion` (absent when `undefined`) and wait for the answer. */
+  async function openAt(
+    host: CollabHost,
+    schemaVersion: number | string | null,
+    path = "a.json",
+  ): Promise<{
+    conn: ReturnType<CollabHost["connect"]>;
+    messages: ControlMessage[];
+    frames: CollabFrame[];
+  }> {
+    const { frames, socket } = recordingSocket();
+    const conn = host.connect(socket, IDENTITY);
+    const version =
+      schemaVersion === null ? "" : `,"schemaVersion":${JSON.stringify(schemaVersion)}`;
+    // The wire carries whatever JSON a peer sends, so the message is parsed the way a decoder would.
+    const message: ControlMessage = JSON.parse(
+      `{"type":"open","path":${JSON.stringify(path)}${version}}`,
+    );
+    conn.handleMessage(encodeFrame({ message, type: "control" }));
+    await settle();
+    return { conn, frames, messages: controls(frames) };
+  }
+
+  const opened = (messages: ControlMessage[]) => messages.some((m) => m.type === "opened");
+  const mismatch = (messages: ControlMessage[]) =>
+    messages.find((m) => m.type === "error" && m.code === "schema-version-mismatch");
+
+  test("an open declaring another version than its room's is refused before opened", async () => {
+    const host = makeHost(() => Promise.resolve("x"));
+    await openAt(host, 2);
+    const b = await openAt(host, 3);
+    expect(opened(b.messages)).toBe(false);
+    expect(mismatch(b.messages)).toMatchObject({ path: "a.json", type: "error" });
+    expect(host.subscriberCount("a.json")).toBe(1);
+  });
+
+  test("an open that declares nothing counts as version 2", async () => {
+    const host = makeHost(() => Promise.resolve("x"));
+    await openAt(host, null);
+    const same = await openAt(host, 2);
+    const other = await openAt(host, 3);
+    expect(opened(same.messages)).toBe(true);
+    expect(mismatch(other.messages)).toBeDefined();
+  });
+
+  test("a value that is not a non-negative integer counts as undeclared", async () => {
+    const host = makeHost(() => Promise.resolve("x"));
+    await openAt(host, null);
+    const text = await openAt(host, "3");
+    const negative = await openAt(host, -1);
+    expect(opened(text.messages)).toBe(true);
+    expect(opened(negative.messages)).toBe(true);
+    expect(host.subscriberCount("a.json")).toBe(3);
+  });
+
+  test("a room nobody holds is re-created at the opener's version", async () => {
+    const host = makeHost(() => Promise.resolve("x"));
+    const a = await openAt(host, 2);
+    const first = a.messages.find((m) => m.type === "opened");
+    a.conn.handleMessage(encodeFrame({ path: "a.json", type: "doc-close" }));
+    const b = await openAt(host, 3);
+    const second = b.messages.find((m) => m.type === "opened");
+    expect(second?.type === "opened" && first?.type === "opened" && second.epoch).not.toBe(
+      first?.type === "opened" ? first.epoch : -1,
+    );
+    expect(second?.type).toBe("opened");
+    const again = await openAt(host, 2);
+    expect(mismatch(again.messages)).toBeDefined();
+  });
+
+  test("a room still seeding is held by its open", async () => {
+    let release: (value: string | null) => void = () => {};
+    const gate = new Promise<string | null>((resolve) => {
+      release = resolve;
+    });
+    const host = makeHost(() => gate);
+    const a = openAt(host, 2);
+    await settle();
+    const b = await openAt(host, 3);
+    expect(mismatch(b.messages)).toBeDefined();
+    release("x");
+    const first = await a;
+    await settle();
+    expect(opened(controls(first.frames))).toBe(true);
+  });
+
+  test("destroyRoomIfEmpty spares a room whose open is still seeding", async () => {
+    let release: (value: string | null) => void = () => {};
+    const gate = new Promise<string | null>((resolve) => {
+      release = resolve;
+    });
+    const host = makeHost(() => gate);
+    const a = openAt(host, 2);
+    await settle();
+    host.destroyRoomIfEmpty("a.json");
+    release("x");
+    const first = await a;
+    await settle();
+    expect(opened(controls(first.frames))).toBe(true);
+    expect(host.sourceOf("a.json")).toBe("x");
   });
 });
