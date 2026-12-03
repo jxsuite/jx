@@ -462,8 +462,8 @@ describe("dnd drag previews", () => {
 
   test("component-card drags suppress the native drag image", async () => {
     const leftPanel = find(document, "#left-panel", HTMLElement);
-    leftPanel.innerHTML = `<div class="components-section">
-      <div data-component-tag="my-card"><div class="element-card-preview"></div></div>
+    leftPanel.innerHTML = `<div part="components-section">
+      <div data-component-tag="my-card"><div part="element-card-preview"></div></div>
     </div>`;
     componentRegistry.push({ tagName: "my-card" });
     dnd.registerComponentsDnD();

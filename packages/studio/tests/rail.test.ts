@@ -154,7 +154,8 @@ beforeEach(() => {
   refreshGitStatus.mockClear();
   openSettingsModal.mockClear();
   openAboutModal.mockClear();
-  document.querySelector("#app")?.classList.remove("left-collapsed", "right-collapsed");
+  delete document.querySelector<HTMLElement>("#app")?.dataset.leftCollapsed;
+  delete document.querySelector<HTMLElement>("#app")?.dataset.rightCollapsed;
 });
 
 afterEach(async () => {
@@ -336,7 +337,9 @@ describe("renderActivityBar", () => {
     await flush();
     expect(shell.leftTab).toBe("site");
     expect(shell.docks.left.collapsed).toBe(false);
-    expect(document.querySelector("#app")?.classList.contains("left-collapsed")).toBe(false);
+    expect(document.querySelector<HTMLElement>("#app")?.dataset.leftCollapsed !== undefined).toBe(
+      false,
+    );
     unmountShell();
   });
 
@@ -348,7 +351,9 @@ describe("renderActivityBar", () => {
     controlOf(railButton("site"))!.click();
     await flush();
     expect(shell.docks.left.collapsed).toBe(true);
-    expect(document.querySelector("#app")?.classList.contains("left-collapsed")).toBe(true);
+    expect(document.querySelector<HTMLElement>("#app")?.dataset.leftCollapsed !== undefined).toBe(
+      true,
+    );
     unmountShell();
   });
 

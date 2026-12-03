@@ -4,6 +4,8 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 import {
+  CLASS_CONTRACTS,
+  ISLAND_CLASS_PREFIXES,
   collectSources,
   report,
   runCli,
@@ -98,6 +100,109 @@ describe("surface purity", () => {
         KIT,
       ),
     ).toEqual([]);
+  });
+
+  test("a class in a surface document is a finding, and a platform contract is not", () => {
+    const bad = surfacePurityFindings([
+      {
+        path: "src/surfaces/x.json",
+        text: '{\n  "attributes": {\n    "class": "resize-handle"\n  }\n}',
+      },
+    ]);
+    expect(bad).toHaveLength(1);
+    expect(bad[0]).toMatchObject({ file: "src/surfaces/x.json", line: 3 });
+    expect(bad[0]!.text).toContain("writes the class `resize-handle`");
+    expect(
+      surfacePurityFindings([
+        {
+          path: "src/surfaces/x.json",
+          text: '{ "attributes": { "class": "app-region-no-drag" } }',
+        },
+      ]),
+    ).toEqual([]);
+  });
+
+  test("a computed class in a surface document is a finding", () => {
+    const templated = surfacePurityFindings([
+      { path: "src/surfaces/x.json", text: '{ "attributes": { "class": "tab-${state.kind}" } }' },
+    ]);
+    const bound = surfacePurityFindings([
+      {
+        path: "src/surfaces/x.json",
+        text: '{ "attributes": { "class": { "$ref": "#/state/c" } } }',
+      },
+    ]);
+    expect(templated).toHaveLength(1);
+    expect(templated[0]!.text).toContain("computes a class");
+    expect(bound).toHaveLength(1);
+    expect(bound[0]!.text).toContain("computes a class");
+  });
+
+  test("an adapter that writes a class onto its document is a finding, and a contract or a comment is not", () => {
+    const run = (path: string, text: string) => surfacePurityFindings([{ path, text }]);
+    const written = run("src/surfaces/x.ts", 'el.classList.add("is-open");');
+    expect(written).toHaveLength(1);
+    expect(written[0]!.text).toContain("writes the class `is-open`");
+    const computed = run("src/surfaces/x.ts", "el.classList.toggle(DOCK_CLASS[id], on);");
+    expect(computed).toHaveLength(1);
+    expect(computed[0]!.text).toContain("computes a class");
+    expect(
+      run("src/surfaces/x.ts", 'el.className = name;\nel.setAttribute("class", name);'),
+    ).toHaveLength(2);
+    expect(run("src/surfaces/x.ts", "if (el.className == name) {}")).toEqual([]);
+    expect(run("src/surfaces/x.ts", 'rootEl.classList.add("app-region-drag");')).toEqual([]);
+    expect(run("src/surfaces/x.ts", '// classList.add("is-open")')).toEqual([]);
+    expect(run("src/panels/x.ts", 'el.classList.add("is-open");')).toEqual([]);
+  });
+
+  test("a surface style that selects a class is a finding unless the markup is third-party or an island's", () => {
+    const style = (key: string, extra = "") =>
+      surfacePurityFindings([
+        {
+          path: "src/surfaces/x.json",
+          text: `{ "style": { ${extra}"${key.replaceAll('"', String.raw`\"`)}": { "color": "red" } } }`,
+        },
+      ]);
+    for (const key of [
+      '& [part="edit-column"].is-resizing::after',
+      '& [part="doc-header"] .doc-header',
+    ]) {
+      const found = style(key);
+      expect(found, key).toHaveLength(1);
+      expect(found[0]!.text).toContain("selects");
+    }
+    expect(style("& .tabulator .tabulator-row")).toEqual([]);
+    expect(style("& .tabulator-cell.jx-grid-cell--dirty")).toEqual([]);
+    expect(style("& .app-region-drag")).toEqual([]);
+    expect(
+      surfacePurityFindings([
+        {
+          path: "src/surfaces/x.json",
+          text: '{ "style": { "$description": "the `.is-resizing` class", "color": "red" } }',
+        },
+      ]),
+    ).toEqual([]);
+  });
+
+  test("the contracts and island prefixes are what the gate documents", () => {
+    expect([...CLASS_CONTRACTS].toSorted()).toEqual(["app-region-drag", "app-region-no-drag"]);
+    expect(ISLAND_CLASS_PREFIXES).toEqual(["jx-grid-"]);
+  });
+
+  test("the CLI returns 1 over a surface document that writes a class", () => {
+    const dir = join(tmpdir(), `jx-purity-class-${process.pid}`);
+    mkdirSync(join(dir, "src", "surfaces"), { recursive: true });
+    writeFileSync(join(dir, "src", "surfaces", "bad.json"), '{ "attributes": { "class": "x" } }');
+    const logs: string[] = [];
+    const real = console.log;
+    console.log = (...a: unknown[]) => logs.push(a.join(" "));
+    try {
+      expect(runCli(dir)).toBe(1);
+    } finally {
+      console.log = real;
+      rmSync(dir, { force: true, recursive: true });
+    }
+    expect(logs.join("\n")).toContain("writes the class");
   });
 
   test("the package is clean today", () => {

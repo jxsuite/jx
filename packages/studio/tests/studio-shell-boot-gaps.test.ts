@@ -63,9 +63,9 @@ document.body.innerHTML = `
     <div id="tab-strip"></div>
     <div id="activity-bar"></div>
     <div id="left-panel"></div>
-    <div id="resize-left" class="resize-handle"></div>
+    <div id="resize-left" part="dock-handle"></div>
     <div class="pane-stage" data-jx-region="pane.primary"></div>
-    <div id="resize-right" class="resize-handle"></div>
+    <div id="resize-right" part="dock-handle"></div>
     <div id="right-panel"></div>
     <div id="statusbar"></div>
   </div>
