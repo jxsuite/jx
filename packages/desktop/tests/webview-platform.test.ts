@@ -35,6 +35,10 @@ const responses = new Map<string, JsonValue>(
     setWindowProject: { config: { name: "Test" }, deduped: false },
     getRecentProjects: [{ name: "Recent", root: "/abs/recent", timestamp: 7 }],
     getSettings: { aiApiKey: "sk-abc" },
+    githubCreateRepository: { cloneUrl: "c", htmlUrl: "h", ok: true },
+    githubSignIn: { stored: true },
+    githubSignOut: { ok: true },
+    githubToken: { stored: true },
     pickDirectory: { path: "/picked/parent" },
     saveRecentProjects: null,
     patchSettings: { aiApiKey: "sk-abc", theme: "dark" },
@@ -466,6 +470,25 @@ describe("chromium desktop platform", () => {
     const list = await platform.getRecentProjects!();
     expect(list.map((p) => p.root)).toEqual(["/abs/recent"]);
     await expect(platform.saveRecentProjects!(list)).resolves.toBeUndefined();
+  });
+
+  test("githubAuth delegates each member to its request", async () => {
+    const auth = platform.githubAuth;
+    methodLog.length = 0;
+    expect(await auth.signIn()).toEqual({ stored: true });
+    await auth.signIn(true);
+    expect(await auth.signOut()).toEqual({ ok: true });
+    expect(await auth.status()).toEqual({ stored: true });
+    const opts = { description: "d", isPrivate: true, name: "n" };
+    expect(await auth.createRepository(opts)).toEqual({ cloneUrl: "c", htmlUrl: "h", ok: true });
+    const sent = methodLog.map((m) => [m.method, m.params]);
+    expect(sent).toEqual([
+      ["githubSignIn", { force: false }],
+      ["githubSignIn", { force: true }],
+      ["githubSignOut", undefined],
+      ["githubToken", undefined],
+      ["githubCreateRepository", opts],
+    ]);
   });
 
   test("settings round-trip through the backend store", async () => {

@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { EXTENSION_MANIFEST, buildExtensionRegistry } from "../src/extension-registry";
+import {
+  EXTENSION_MANIFEST,
+  buildExtensionRegistry,
+  isReferenceableSection,
+} from "../src/extension-registry";
 import type { FormatHostIO } from "../src/extension-registry";
 import { isString } from "../src/guards";
 import type { JsonObject } from "../types";
@@ -300,6 +304,40 @@ describe("ExtensionRegistry accessors", () => {
     expect(reg.byPathsDiscriminator("contentType")).toBeUndefined();
     expect(reg.byName("D1")?.connector?.kind).toBe("sqlite");
     expect(reg.byName("missing")).toBeUndefined();
+  });
+
+  test("referenceableSections lists only sections declaring referenceable: true", async () => {
+    const files = standardFiles();
+    files.set("/nm/@acme/data/jx-extension.json", {
+      ...DATA_MANIFEST,
+      classes: {
+        Conns: "./src/Conns.class.json",
+        Odd: "./src/Odd.class.json",
+        Tables: "./src/Tables.class.json",
+      },
+    });
+    files.set("/nm/@acme/data/src/Conns.class.json", {
+      $implementation: "./conns.js",
+      project: { key: "connections" },
+      title: "Conns",
+    });
+    files.set("/nm/@acme/data/src/Odd.class.json", {
+      $implementation: "./odd.js",
+      project: { key: "odd", referenceable: "yes" },
+      title: "Odd",
+    });
+    const reg = await buildExtensionRegistry(["@acme/data"], makeIO(files), BASE);
+    expect(reg.projectContributions().map((e) => e.name)).toEqual(["Conns", "Odd", "Tables"]);
+    expect(reg.referenceableSections().map((e) => e.project?.key)).toEqual(["data"]);
+  });
+
+  test("isReferenceableSection is true only for a literal true", () => {
+    expect(isReferenceableSection({ key: "k", referenceable: true })).toBe(true);
+    expect(isReferenceableSection({ key: "k" })).toBe(false);
+    expect(isReferenceableSection({ key: "k", referenceable: false })).toBe(false);
+    expect(isReferenceableSection({ key: "k", referenceable: "true" })).toBe(false);
+    expect(isReferenceableSection(null)).toBe(false);
+    expect(isReferenceableSection()).toBe(false);
   });
 
   test("server mounts sort by order then name; connectors filter", async () => {

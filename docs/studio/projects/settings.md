@@ -78,7 +78,7 @@ There is no Save or Apply button, because there is nothing to confirm: every sec
 
 - **A failed write is visible.** If the file cannot be written (a read-only project, a full disk, a backend that has gone away), the change is not quietly dropped. Studio raises a problem naming the file in the [Problems list](/docs/studio/interface/problems-and-progress).
 - **An edit that changes nothing writes nothing.** Re-committing a field's existing value leaves the file untouched, so your project's diff only ever shows what you actually changed.
-- **An edit that changes one field changes one line.** The file is written back in the layout it was read in, the same way [every document is saved](/docs/studio/interface/tabs#studio-saves-only-when-you-do), so a `project.json` your formatter keeps tidy stays tidy through a settings change, and a `project.jxn` keeps every comment. When the [assistant](/docs/studio/ai/chat) rewrites the project file, the layout it wrote is the one the next settings change keeps.
+- **An edit that changes one field changes one line.** The file is written back in the layout it was read in, the same way [every document is saved](/docs/studio/interface/tabs#studio-saves-only-when-you-do), so a `project.json` your formatter keeps tidy stays tidy through a settings change, and a `project.jxn` keeps every comment. When the [assistant](/docs/studio/ai/chat) rewrites the project file, the layout it wrote is the one the next settings change keeps. Its rewrite is not an undo step: the tab's history starts again from what it wrote.
 - **A section that cannot be shown says so.** If a section fails to load, Project settings says which one and why in the space the section would have used, rather than showing an empty column.
 
 :::doc-tip
@@ -124,7 +124,7 @@ Extensions add what Jx does not do on its own: content collections, site search,
 
 - **Available** lists what your setup can run. Turning one on installs its package first if you do not have it, then enables it. The row says so before you click.
 - **Installed** lists extensions already among your project's dependencies, including any third-party ones.
-- **Named in the project file** lists anything your configuration asks for that Studio could not describe. You can still turn those off, which is what you usually want.
+- **Named in project.json** lists anything your configuration enables that is not offered above, such as an extension in a folder of your own project. You can still turn those off, which is what you usually want.
 
 Each row names the settings sections the extension owns. Those sections appear under **Integrations** as soon as the change is saved, so a section an extension contributes shows up without reloading Studio, and disappears again when you turn it off.
 

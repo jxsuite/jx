@@ -15,15 +15,19 @@
  * with those facts honoured and everything else laid out the way the formatter lays it out. The
  * test that proves the pair is byte-identity over every formatted document in this repository.
  *
- * **What is recorded, and why nothing else.** The formatter preserves three authored choices and
- * relays everything else. (1) Whether an object's `{` is followed by a line break: an object
+ * **What is recorded, and why nothing else.** The formatter preserves three authored choices, and
+ * the parse boundary composes text the file may have spelt otherwise, so four facts are kept and
+ * everything else is relaid. (1) Whether an object's `{` is followed by a line break: an object
  * written on one line stays on one line while it fits the print width, and one whose first key sits
  * on its own line stays expanded however short it is. (2) A blank line between two members of an
  * object or an array — one, however many were written, and never one against a bracket. (3) A
  * non-ASCII character an author spelt as a `\uXXXX` escape, which `JSON.stringify` would otherwise
- * turn into the literal character and so touch a line the edit never reached. Arrays are relaid
- * from scratch every time — `[\n 1, 2 ]` comes back as `[1, 2]` — so an array's own line break is a
- * fact the serializer would then have to ignore, and it is not recorded.
+ * turn into the literal character and so touch a line the edit never reached. (4) The spelling of
+ * each key and string whose text was not in Unicode Normalization Form C: the document Studio edits
+ * holds the composed form (schema.md §3.5), and a save writes one the edit did not change as it was
+ * spelt, so a decomposed line the edit never reached is not rewritten. Arrays are relaid from
+ * scratch every time — `[\n 1, 2 ]` comes back as `[1, 2]` — so an array's own line break is a fact
+ * the serializer would then have to ignore, and it is not recorded.
  *
  * **Keyed by JSON Pointer**, so the record survives every edit that leaves a node where it was: a
  * changed value, a new sibling, a removed one. An object with no entry — one the edit created —
@@ -49,12 +53,21 @@
  * @docs studio/interface/tabs
  */
 
-import { isFunction, isNumber, isSymbol } from "./guards";
+import { isFunction, isNumber, isString, isSymbol } from "./guards";
+import { parseJson } from "./parse";
 import type { JsonObject, JxDocumentValue } from "../types";
 
 /** A JSON Pointer (RFC 6901) segment: `~` and `/` are the two characters that need escaping. */
 function segment(key: string): string {
   return key.replaceAll("~", "~0").replaceAll("/", "~1");
+}
+
+/**
+ * The pointer segment of a key, in the form the tab holds it: the document is composed (schema.md
+ * §3.5), so a pointer built from a decomposed source key would miss every fact beneath it.
+ */
+function pointerKey(key: string): string {
+  return segment(NOT_ASCII.test(key) ? key.normalize("NFC") : key);
 }
 
 /**
@@ -70,6 +83,13 @@ export interface JsonLayout {
   inline: Map<string, boolean>;
   blankAfter: Set<string>;
   escaped: Map<string, Set<number>>;
+  /** A string's decoded source text by pointer, set only where that text is not in NFC. */
+  spelled?: Map<string, string>;
+  /**
+   * A key's source token (quotes and escapes as written) by its member pointer, set only where the
+   * key's text is not in NFC.
+   */
+  spelledKeys?: Map<string, string>;
 }
 
 /** A JSON string token the scanner consumed: its raw source text and the code units it escaped. */
@@ -91,6 +111,8 @@ export const JSON_PRINT_WIDTH = 100;
  */
 export function deriveJsonLayout(text: string): JsonLayout {
   const layout: JsonLayout = { blankAfter: new Set(), escaped: new Map(), inline: new Map() };
+  const spelled = new Map<string, string>();
+  const spelledKeys = new Map<string, string>();
   let i = 0;
 
   /** Skip whitespace; report how many line breaks were among it. */
@@ -162,11 +184,15 @@ export function deriveJsonLayout(text: string): JsonLayout {
       }
       layout.inline.set(path, !broken);
       while (i < text.length) {
+        const token = string().raw;
         // SAFETY: `string()` consumed one whole JSON string token, so its raw text parses to a string.
-        const key = JSON.parse(string().raw) as string;
+        const key = JSON.parse(token) as string;
         space();
         i += 1; // ":"
-        const member = `${path}/${segment(key)}`;
+        const member = `${path}/${pointerKey(key)}`;
+        if (NOT_ASCII.test(key) && key !== key.normalize("NFC")) {
+          spelledKeys.set(member, token);
+        }
         value(member);
         if (separator(member, "}")) {
           return;
@@ -187,9 +213,16 @@ export function deriveJsonLayout(text: string): JsonLayout {
         }
       }
     } else if (c === '"') {
-      const { escaped } = string();
+      const { escaped, raw } = string();
       if (escaped.size > 0) {
         layout.escaped.set(path, escaped);
+      }
+      if (escaped.size > 0 || NOT_ASCII.test(raw)) {
+        // SAFETY: `string()` consumed one whole JSON string token, so its raw text parses to a string.
+        const decoded = JSON.parse(raw) as string;
+        if (decoded !== decoded.normalize("NFC")) {
+          spelled.set(path, decoded);
+        }
       }
     } else {
       // A number or a literal: runs to the next delimiter.
@@ -200,6 +233,12 @@ export function deriveJsonLayout(text: string): JsonLayout {
   };
 
   value("");
+  if (spelled.size > 0) {
+    layout.spelled = spelled;
+  }
+  if (spelledKeys.size > 0) {
+    layout.spelledKeys = spelledKeys;
+  }
   return layout;
 }
 
@@ -209,12 +248,20 @@ export interface ParsedJsonDocument {
   layout: JsonLayout;
 }
 
-/** Parse a JSON file into the document it holds and the layout it was written in. */
-export function parseJsonDocument(text: string): ParsedJsonDocument {
-  /* SAFETY: `JSON.parse` without a reviver yields a JSON value, and every file read through here (a
-     Jx document, `project.json`, a surface) is one whose schema requires a top-level object. That
-     contract is what the cast states, as the `Record` it replaced did; the parse does not check it. */
-  const document = JSON.parse(text) as JsonObject;
+/**
+ * Parse a JSON file into the document it holds and the layout it was written in. The text crosses
+ * the parse boundary first (schema.md §3.4, §3.5): a repeated key or an integer a double cannot
+ * hold refuses the file, and every key and string comes back in NFC. A top-level value that is not
+ * an object is accepted, as the object check belongs to the typed parsers.
+ *
+ * @param {string} text - The file's text
+ * @param {string} sourcePath - Named in the failure
+ */
+export function parseJsonDocument(text: string, sourcePath = "the given text"): ParsedJsonDocument {
+  /* SAFETY: every file read through here (a Jx document, `project.json`, a surface) is one whose
+     schema requires a top-level object. That contract is what the cast states; the parse does not
+     check it. */
+  const document = parseJson(text, sourcePath) as JsonObject;
   return { document, layout: deriveJsonLayout(text) };
 }
 
@@ -341,8 +388,12 @@ function isNumberRun(items: SerializableValue[]): boolean {
  * A scalar, as `JSON.stringify` spells it — with the code units the source escaped, escaped. What
  * `JSON.stringify` cannot spell (it answers `undefined`) is written `null`, as it is in an array.
  */
-function scalar(value: SerializableValue, escaped?: Set<number>): string {
-  const text = omitted(value) ? "null" : JSON.stringify(value);
+function scalar(value: SerializableValue, escaped?: Set<number>, spelled?: string): string {
+  const kept =
+    spelled !== undefined && isString(value) && spelled.normalize("NFC") === value.normalize("NFC")
+      ? spelled
+      : value;
+  const text = omitted(kept) ? "null" : JSON.stringify(kept);
   return escaped === undefined
     ? text
     : text.replaceAll(/[\u0080-\uFFFF]/g, (c) => {
@@ -367,6 +418,18 @@ export function serializeJson(
   const inline = layout?.inline ?? new Map<string, boolean>();
   const blankAfter = layout?.blankAfter ?? new Set<string>();
   const escaped = layout?.escaped ?? new Map<string, Set<number>>();
+  const spelled = layout?.spelled ?? new Map<string, string>();
+  const spelledKeys = layout?.spelledKeys ?? new Map<string, string>();
+
+  /** A key as written: in the spelling the file had when the edit did not change it. */
+  const keyText = (key: string, member: string): string => {
+    const token = spelledKeys.get(member);
+    // SAFETY: a recorded token is one whole JSON string token, so it parses to a string.
+    return token !== undefined &&
+      (JSON.parse(token) as string).normalize("NFC") === key.normalize("NFC")
+      ? token
+      : JSON.stringify(key);
+  };
 
   /**
    * Whether an object is a candidate for one line: its own record, or its parent's when it has
@@ -408,16 +471,16 @@ export function serializeJson(
       }
       const parts: string[] = [];
       for (const [key, item] of entries) {
-        const member = `${path}/${segment(key)}`;
+        const member = `${path}/${pointerKey(key)}`;
         const part = blankAfter.has(member) ? null : flat(item, member, true);
         if (part === null) {
           return null;
         }
-        parts.push(`${JSON.stringify(key)}: ${part}`);
+        parts.push(`${keyText(key, member)}: ${part}`);
       }
       return `{ ${parts.join(", ")} }`;
     }
-    return scalar(v, escaped.get(path));
+    return scalar(v, escaped.get(path), spelled.get(path));
   };
 
   /** Members one per line, with the blank lines the source had between them. */
@@ -442,7 +505,7 @@ export function serializeJson(
   ): string => {
     if (!Array.isArray(v) && !isObject(v)) {
       // A scalar is never broken, however long: only a container has a second layout to fall to.
-      return scalar(v, escaped.get(path));
+      return scalar(v, escaped.get(path), spelled.get(path));
     }
     const line = flat(v, path, inherited);
     if (line !== null && column + displayWidth(line) + trailing <= printWidth) {
@@ -466,8 +529,8 @@ export function serializeJson(
     const entries = entriesOf(v);
     const own = soft(path, inherited);
     const members = entries.map(([key, item], index) => {
-      const member = `${path}/${segment(key)}`;
-      const prefix = `${JSON.stringify(key)}: `;
+      const member = `${path}/${pointerKey(key)}`;
+      const prefix = `${keyText(key, member)}: `;
       const last = index === entries.length - 1;
       const at = pad.length + displayWidth(prefix);
       const text = render(item, member, indent + 2, at, own, last ? 0 : 1);

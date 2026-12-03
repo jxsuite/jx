@@ -19,6 +19,8 @@ code:
   - packages/studio/src/editor/shortcuts.ts
   - packages/studio/src/panels/block-action-bar.ts
   - packages/studio/src/surfaces/block-action-bar.ts
+  - packages/studio/src/canvas/iframe-overlay.ts
+  - packages/studio/styles/canvas.css
   - packages/studio/src/editor/context-menu.ts
   - packages/studio/src/surfaces/menu.ts
   - packages/studio/src/editor/insert-zone-action.ts
@@ -57,13 +59,13 @@ In **Edit** mode the page scrolls like a normal browser page instead of panning,
 
 ## Selecting elements
 
-Click any element to select it. Studio outlines it, the Inspector inspects it, and the status bar shows its position in the page structure, a clickable trail of its ancestors. Bold, italic and code text are the one exception: a click there selects the block the text belongs to, because formatting is part of the text. See **[Writing and formatting](/docs/studio/editing/writing)**.
+Click any element to select it. Studio draws a solid box around it, the Inspector inspects it, and the status bar shows its position in the page structure, a clickable trail of its ancestors. Pointing at an element draws a thinner, dashed, fainter box, so you can see what a click would select. Bold, italic and code text are the one exception: a click there selects the block the text belongs to, because formatting is part of the text. See **[Writing and formatting](/docs/studio/editing/writing)**.
 
 That includes the parts of the page that come from its **[layout](/docs/studio/projects/pages-layouts-components)**. The header and footer render dimmed, under a `LAYOUT · layouts/base.json` chip, and clicking one selects it and offers **Open Layout →** in the Inspector. They can't be typed into from here, because they belong to every page that uses that layout; see **[Layout elements](/docs/studio/design/properties#layout-elements)**.
 
 A content entry is drawn the same way: open a post and it is written inside its collection's page and that page's template, with the template's header and footer locked around it. The page's own design is locked too but drawn at full strength, and its title and other one-field text can be typed where it stands. A slim banner above the canvas says so, with a button that opens the page in Design; see **[Write an entry](/docs/studio/projects/browse#write-an-entry)**.
 
-:kbd[⌘]-click (macOS) / :kbd[Ctrl]-click (Windows/Linux) adds an element to the selection or takes it out again. Every selected element keeps a box on the canvas, while the block action bar, the Inspector's single-element controls and the status trail address the one you clicked most recently; the status bar says **N selected** in front of the trail so the trail is never mistaken for the whole set. Ranges are drawn in the **[Outline](/docs/studio/design/layers#select-several-at-once)**, where a :kbd[Shift]-click covers everything between two rows. The canvas has no rubber-band selection.
+:kbd[⌘]-click (macOS) / :kbd[Ctrl]-click (Windows/Linux) adds an element to the selection or takes it out again. Every selected element keeps a box on the canvas: the one you clicked most recently keeps the thick solid box, and each of the others gets a thin solid one. The block action bar, the Inspector's single-element controls and the status trail address the thick one; the status bar says **N selected** in front of the trail so the trail is never mistaken for the whole set. Ranges are drawn in the **[Outline](/docs/studio/design/layers#select-several-at-once)**, where a :kbd[Shift]-click covers everything between two rows. The canvas has no rubber-band selection.
 
 You can also move the selection from the keyboard: :kbd[↑] and :kbd[↓] step between siblings, :kbd[→] steps into the first child, and :kbd[←] or :kbd[Esc] steps out to the parent. Pressed on the outermost element, :kbd[Esc] clears the selection instead. With nothing selected at all, :kbd[↑] or :kbd[↓] selects the outermost element, so the first key press always lands somewhere. The full list is in the **[shortcut reference](/docs/studio/interface/shortcuts)**.
 

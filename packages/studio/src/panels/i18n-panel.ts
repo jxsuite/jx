@@ -374,18 +374,21 @@ function cellRefusal(cell: ParityCell, id: string): string | undefined {
   return registry.disabledReason(id);
 }
 
-/** The cell's whole sentence: what the click does, or what it needs first. */
-function cellTitle(cell: ParityCell, locale: string, refusal: string | undefined): string {
+/** The cell's accessible name: what the click does. */
+function cellName(cell: ParityCell, locale: string): string {
   const label = localeLabel(locale);
-  const said =
-    cell.state === "missing"
-      ? cell.path === null
-        ? `No place for a ${label} copy of this file`
-        : `Create ${cell.path}`
-      : cell.state === "stale"
-        ? `Open ${cell.path} — older than ${cell.behind}`
-        : `Open ${cell.path}`;
-  return refusal === undefined ? said : `${said} — requires ${refusal}`;
+  return cell.state === "missing"
+    ? cell.path === null
+      ? `No place for a ${label} copy of this file`
+      : `Create ${cell.path}`
+    : cell.state === "stale"
+      ? `Open ${cell.path} — older than ${cell.behind}`
+      : `Open ${cell.path}`;
+}
+
+/** The cell's whole sentence: its name, and what it needs first when it is refused. */
+function cellTitle(name: string, refusal: string | undefined): string {
+  return refusal === undefined ? name : `${name} — requires ${refusal}`;
 }
 
 /**
@@ -424,14 +427,16 @@ function projectRow(row: ParityRow, i18n: ResolvedI18n): I18nParityRow {
     const cell: ParityCell = row.cells.get(locale) ?? { path: null, state: "missing" };
     const command = CELL_COMMAND[cell.state];
     const refusal = cellRefusal(cell, command);
+    const name = cellName(cell, locale);
     return {
       command,
       disabled: refusal !== undefined,
       glyph: CELL_GLYPH[cell.state],
       locale,
+      name,
       rowPath,
       state: cell.state,
-      title: cellTitle(cell, locale, refusal),
+      title: cellTitle(name, refusal),
     };
   });
   return { cells, key: row.key };

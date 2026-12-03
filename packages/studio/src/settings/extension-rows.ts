@@ -23,7 +23,10 @@ export type ExtensionOrigin = "catalog" | "installed" | "configured";
 export interface ExtensionRow {
   /** Package name — the row key, and what addPackage/removePackage take. */
   name: string;
-  /** The string that is (or would be) in `project.json` `extensions[]`. */
+  /**
+   * The string that is (or would be) in `project.json` `extensions[]`. It differs from `name` only
+   * for a relative path, which only a configured row carries.
+   */
   specifier: string;
   title: string;
   description?: string | undefined;
@@ -55,18 +58,21 @@ export function enabledSpecifiers(): string[] {
  * that one for real; for an offer it comes from the catalogue, which is the only source that can
  * describe a package the project has not installed yet.
  *
- * @param {PackageInfo[] | null} packages - The project's dependencies, when they have been read
+ * @param {PackageInfo[] | null} packages - The project's declared dependencies, when they have been
+ *   read
  * @returns {ExtensionRow[]}
  */
 export function buildRows(packages: PackageInfo[] | null = null): ExtensionRow[] {
   const enabled = new Set(enabledSpecifiers());
-  const installed = new Set((packages ?? []).map((p) => p.name));
+  const declared = new Set((packages ?? []).map((p) => p.name));
   const resolved = new Map(getExtensions().map((e) => [e.name, e]));
+  const bySpecifier = new Map(getExtensions().map((e) => [e.specifier, e]));
   const rows: ExtensionRow[] = [];
 
   for (const entry of getExtensionCatalog()) {
-    const specifier = entry.specifier ?? entry.name;
-    const here = entry.installed ?? installed.has(entry.name);
+    // A catalogue entry enables under its name (specs/extensions.md §9.2).
+    const specifier = entry.name;
+    const here = entry.installed ?? declared.has(entry.name);
     const info = resolved.get(entry.name);
     const row: ExtensionRow = {
       broken: enabled.has(specifier) && !here,
@@ -89,17 +95,19 @@ export function buildRows(packages: PackageInfo[] | null = null): ExtensionRow[]
     rows.push(row);
   }
 
-  // Anything project.json names that the backend did not describe. It can still be turned OFF,
-  // Which is what matters most for exactly the rows nothing can explain.
+  // Anything project.json names that the catalogue did not offer. It can still be turned OFF,
+  // Which is what matters most for exactly the rows nothing can explain. The payload entry is
+  // Found by the string project.json holds, so a relative-path extension is described by the
+  // Entry its path produced.
   for (const specifier of enabled) {
     if (rows.some((row) => row.specifier === specifier)) {
       continue;
     }
-    const info = resolved.get(specifier);
+    const info = bySpecifier.get(specifier);
     const row: ExtensionRow = {
-      broken: !installed.has(specifier) && info === undefined,
+      broken: info === undefined,
       enabled: true,
-      installed: installed.has(specifier),
+      installed: declared.has(specifier),
       name: specifier,
       origin: "configured",
       sections: info ? info.contributions.map((c) => c.project.key) : [],

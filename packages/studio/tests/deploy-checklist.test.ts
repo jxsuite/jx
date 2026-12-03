@@ -300,6 +300,29 @@ describe("the deploy-checklist surface", () => {
     expect(runs).toEqual(["git.init"]);
   });
 
+  test("a refused step is filed in Problems under Publish", async () => {
+    const { problems, resetNotifications } = await import("../src/services/notify");
+    resetNotifications();
+    shell.git.status = gitStatus({ branch: "", isRepo: false });
+    const registry = createCommandRegistry({ getContext: emptyContext });
+    registry.register({
+      category: "Source Control",
+      id: "git.init",
+      level: "project",
+      run: () => {
+        throw new RangeError("not here");
+      },
+      title: "Initialize Repository",
+    });
+    setActiveRegistry(registry);
+    const host = await paint();
+    const action = host.querySelector<HTMLElement>('[part="action"]')!;
+    expect(() => action.dispatchEvent(new MouseEvent("click", { bubbles: true }))).not.toThrow();
+    await flush();
+    expect(problems.map((r) => [r.source, r.message])).toEqual([["Publish", "not here"]]);
+    resetNotifications();
+  });
+
   test("a disabled command keeps its row and states the requirement", async () => {
     shell.git.status = gitStatus({ branch: "", isRepo: false });
     const registry = createCommandRegistry({ getContext: emptyContext });

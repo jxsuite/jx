@@ -5,7 +5,7 @@
  * module load) is imported, matching settings-store.test.ts. `./utils` is mocked because handing a
  * URL to the OS is the one thing this flow does that a test must not actually do.
  */
-import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -30,8 +30,14 @@ void mock.module("../src/backend/open-external", () => ({
 
 const { readCredential, writeCredential } = await import("../src/backend/credential-store");
 const { configFile } = await import("../src/backend/user-config");
-const { GITHUB_CREDENTIAL, githubSignIn, githubSignOut, githubTokenStatus, setAuthorizationHost } =
-  await import("../src/backend/github-signin");
+const {
+  GITHUB_CREDENTIAL,
+  githubCreateRepository,
+  githubSignIn,
+  githubSignOut,
+  githubTokenStatus,
+  setAuthorizationHost,
+} = await import("../src/backend/github-signin");
 const { createLoopbackAuthorizer } = await import("@jxsuite/server/oauth-loopback");
 
 function storePath(): string {
@@ -108,9 +114,9 @@ describe("githubTokenStatus and githubSignOut", () => {
 });
 
 describe("githubSignIn", () => {
-  test("returns the stored token without sending anyone to a browser", async () => {
+  test("a stored token answers signed in, without a browser and without the token", async () => {
     await writeCredential(GITHUB_CREDENTIAL, "gho_stored");
-    expect(await githubSignIn()).toEqual({ token: "gho_stored" });
+    expect(await githubSignIn()).toEqual({ stored: true });
     expect(opened).toEqual([]);
   });
 
@@ -140,7 +146,7 @@ describe("githubSignIn", () => {
     expect(signIn).rejects.toThrow("stopped before the sign-in completed");
   });
 
-  test("a completed sign-in exchanges the code, stores the token, and answers with it", async () => {
+  test("a completed sign-in exchanges the code, stores the token, and answers only that it is stored", async () => {
     const authorizer = createLoopbackAuthorizer();
     setAuthorizationHost({ authorizer, port: 4321 });
     const requests: { body: string; url: string }[] = [];
@@ -161,7 +167,7 @@ describe("githubSignIn", () => {
       );
       expect(authorizer.handleCallback(callback)?.status).toBe(200);
 
-      expect(await signIn).toEqual({ token: "gho_real" });
+      expect(await signIn).toEqual({ stored: true });
       expect(await readCredential(GITHUB_CREDENTIAL)).toBe("gho_real");
       expect(requests).toHaveLength(1);
       expect(requests[0]!.url).toContain("github.com");
@@ -180,5 +186,131 @@ describe("githubSignIn", () => {
     await Bun.sleep(5);
     // The state is not left behind for a callback that can never arrive.
     expect(authorizer.pending()).toBe(0);
+  });
+});
+
+describe("githubCreateRepository", () => {
+  const realFetch = globalThis.fetch;
+  const requests: { init: RequestInit | undefined; url: string }[] = [];
+
+  /** Replace `fetch` with one answering `respond`, recording each request. */
+  function stubFetch(respond: () => Promise<Response>): void {
+    requests.length = 0;
+    globalThis.fetch = Object.assign(
+      (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+        requests.push({ init, url: String(input) });
+        return respond();
+      },
+      { preconnect: realFetch.preconnect },
+    );
+  }
+
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  const params = { description: "d", isPrivate: false, name: "repo" };
+
+  test("creates the repository with the stored token and answers only its URLs", async () => {
+    await writeCredential(GITHUB_CREDENTIAL, "gho_secret");
+    stubFetch(() =>
+      Promise.resolve(
+        Response.json(
+          {
+            clone_url: "https://github.com/u/repo.git",
+            html_url: "https://github.com/u/repo",
+            id: 7,
+          },
+          { status: 201 },
+        ),
+      ),
+    );
+    const result = await githubCreateRepository(params);
+    expect(result).toEqual({
+      cloneUrl: "https://github.com/u/repo.git",
+      htmlUrl: "https://github.com/u/repo",
+      ok: true,
+    });
+    expect(JSON.stringify(result)).not.toContain("gho_secret");
+    expect(requests[0]!.url).toBe("https://api.github.com/user/repos");
+    expect(requests[0]!.init?.method).toBe("POST");
+    expect(requests[0]!.init?.headers).toEqual({
+      Accept: "application/vnd.github+json",
+      Authorization: "Bearer gho_secret",
+      "Content-Type": "application/json",
+    });
+    expect(JSON.parse(String(requests[0]!.init?.body))).toEqual({
+      auto_init: false,
+      description: "d",
+      name: "repo",
+      private: false,
+    });
+  });
+
+  test("a request that names no visibility creates a private repository", async () => {
+    await writeCredential(GITHUB_CREDENTIAL, "gho_secret");
+    stubFetch(() => Promise.resolve(Response.json({ clone_url: "c", html_url: "h" })));
+    // The wire is untrusted: the field may simply be absent.
+    await githubCreateRepository(JSON.parse('{"description":"d","name":"repo"}'));
+    expect(JSON.parse(String(requests[0]!.init?.body)).private).toBe(true);
+  });
+
+  test("no stored token answers signed-out without calling GitHub or a browser", async () => {
+    stubFetch(() => {
+      throw new Error("must not be called");
+    });
+    expect(await githubCreateRepository(params)).toEqual({
+      detail: "No GitHub account is signed in on this machine.",
+      ok: false,
+      reason: "signed-out",
+    });
+    expect(requests).toHaveLength(0);
+    expect(opened).toEqual([]);
+  });
+
+  test("a request that never lands is unreachable", async () => {
+    await writeCredential(GITHUB_CREDENTIAL, "gho_secret");
+    stubFetch(() => Promise.reject(new TypeError("offline")));
+    expect(await githubCreateRepository(params)).toEqual({
+      detail: "offline",
+      ok: false,
+      reason: "unreachable",
+    });
+  });
+
+  test("GitHub's refusal carries GitHub's message", async () => {
+    await writeCredential(GITHUB_CREDENTIAL, "gho_secret");
+    stubFetch(() =>
+      Promise.resolve(
+        Response.json(
+          { errors: [{ message: "name already exists" }], message: "Validation" },
+          { status: 422 },
+        ),
+      ),
+    );
+    expect(await githubCreateRepository(params)).toEqual({
+      detail: "name already exists",
+      ok: false,
+      reason: "refused",
+    });
+    stubFetch(() =>
+      Promise.resolve(Response.json({ message: "Validation Failed" }, { status: 422 })),
+    );
+    expect(await githubCreateRepository(params)).toMatchObject({
+      detail: "Validation Failed",
+    });
+    stubFetch(() => Promise.resolve(new Response("<html>", { status: 422 })));
+    expect(await githubCreateRepository(params)).toMatchObject({
+      detail: "GitHub answered 422.",
+    });
+  });
+
+  test("a 401 is refused and the stored token is kept", async () => {
+    await writeCredential(GITHUB_CREDENTIAL, "gho_secret");
+    stubFetch(() =>
+      Promise.resolve(Response.json({ message: "Bad credentials" }, { status: 401 })),
+    );
+    expect(await githubCreateRepository(params)).toMatchObject({ ok: false, reason: "refused" });
+    expect(await readCredential(GITHUB_CREDENTIAL)).toBe("gho_secret");
   });
 });

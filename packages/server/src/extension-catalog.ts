@@ -14,11 +14,10 @@
  * included (specs/extensions.md §3), so enabling one the project lacks is always
  * install-then-enable.
  *
- * **`installed` is answered here rather than by the client**, because `listPackages` does not mean
- * one thing across backends: the dev server's own packages route drops a declared dependency it
- * cannot resolve under `node_modules`, while desktop's reads the manifest and keeps it. A surface
- * deciding "do I need to install this first?" from that would be right on one backend and wrong on
- * the other.
+ * **`installed` is answered here rather than by the client**, because `listPackages` reports what
+ * `package.json` declares, not what resolves under `node_modules` (imports.md §4.2). A surface
+ * deciding "do I need to install this first?" from a declaration would call a declared but
+ * uninstalled package installed.
  *
  * @docs extending/extensions/first-party
  */

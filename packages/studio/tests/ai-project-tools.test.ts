@@ -319,6 +319,17 @@ describe("ai-project-tools — write_file", () => {
     expect(writes(state)).toHaveLength(2);
   });
 
+  test("the write gate refuses a repeated key, names it, and writes nothing", async () => {
+    const { registry, state } = makeHarness();
+    const bad = await registry.execute("write_file", {
+      content: '{"tagName":"div","tagName":"p"}',
+      path: "pages/dup.json",
+    });
+    expect(bad.success).toBe(false);
+    expect(bad.error).toContain('duplicate key "tagName"');
+    expect(writes(state)).toHaveLength(0);
+  });
+
   test("rejects invalid JSON for .json paths and oversized content", async () => {
     const { registry, state } = makeHarness();
     const bad = await registry.execute("write_file", {

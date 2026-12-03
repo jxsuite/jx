@@ -580,7 +580,15 @@ describe("startCanvasIframe: a surface specimen (studio.md §4.6)", () => {
     tagName: "div",
   });
 
-  /** Post a render and wait for the frame to acknowledge it: a specimen is imported on demand. */
+  /**
+   * Post a render and wait for the frame to acknowledge it: a specimen is imported on demand.
+   *
+   * The wait is on the ack under a wall-clock deadline, not a count of turns. A turn is two
+   * zero-delay timers, a couple of milliseconds, so a count of 20 was a budget of about 40ms, and
+   * the first specimen render in a process imports its module graph inside that budget. Fast on a
+   * warm machine; on a slower one the ack arrived after the loop had given up and the assertions
+   * read a canvas that had not been drawn.
+   */
   async function draw(extra: Partial<RenderMsg>) {
     const pair = fakeChannelPair<ParentToIframe, IframeToParent>();
     const acks: IframeToParent[] = [];
@@ -588,7 +596,8 @@ describe("startCanvasIframe: a surface specimen (studio.md §4.6)", () => {
     const container = document.createElement("div");
     teardown = startCanvasIframe({ channel: pair.iframe, container });
     pair.parent.post(renderMsg(4, tree(), tree(), extra));
-    for (let turn = 0; turn < 20 && !findAck(acks, "renderComplete"); turn += 1) {
+    const deadline = Date.now() + 2000;
+    while (!findAck(acks, "renderComplete") && Date.now() < deadline) {
       pair.flush();
       await flush();
     }

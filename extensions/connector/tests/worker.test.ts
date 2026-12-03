@@ -654,3 +654,78 @@ describe("fail-closed permission matrix", () => {
     expect(await json(allowed)).toEqual({ ok: true });
   });
 });
+
+describe("content include", () => {
+  const tables = {
+    ...TABLES,
+    comments: {
+      ...TABLES.comments,
+      schema: {
+        ...TABLES.comments.schema,
+        properties: {
+          ...TABLES.comments.schema.properties,
+          topics: { items: { $ref: "#/content/topics" }, type: "array" },
+          writer: { $ref: "#/content/authors" },
+        },
+      },
+    },
+  } satisfies Record<string, TableDef>;
+  const view = { content: { authors: [{ data: { name: "Jane" }, id: "jane" }] } };
+
+  test("a to-one content include resolves from options.references", async () => {
+    const harness = makeHarness({}, tables);
+    harness.options.references = view;
+    const made = await json(
+      harness.call("POST", "/_jx/data/comments", { message: "a", writer: "jane" }),
+    );
+    const got = await json(harness.call("GET", `/_jx/data/comments/${made.id}?include=writer`));
+    expect(got.writer).toEqual({ data: { name: "Jane" }, id: "jane" });
+    const list = await rows(harness.call("GET", "/_jx/data/comments?include=writer"));
+    expect(list[0]!.writer).toEqual({ data: { name: "Jane" }, id: "jane" });
+  });
+
+  test("the references function is called only when an include names a content field", async () => {
+    const harness = makeHarness({}, tables);
+    let calls = 0;
+    harness.options.references = async () => {
+      calls += 1;
+      return view;
+    };
+    await harness.call("POST", "/_jx/data/comments", { message: "a", writer: "jane" });
+    await harness.call("GET", "/_jx/data/comments?include=author");
+    expect(calls).toBe(0);
+    const list = await rows(harness.call("GET", "/_jx/data/comments?include=writer"));
+    expect(calls).toBe(1);
+    expect(list[0]!.writer).toMatchObject({ id: "jane" });
+  });
+
+  test("a missing content id resolves to null and a to-many content field keeps its ids", async () => {
+    const harness = makeHarness({}, tables);
+    harness.options.references = view;
+    await harness.call("POST", "/_jx/data/comments", {
+      message: "a",
+      topics: ["t1"],
+      writer: "ghost",
+    });
+    await harness.call("POST", "/_jx/data/comments", { message: "b" });
+    const list = await rows(harness.call("GET", "/_jx/data/comments?include=writer,topics"));
+    const [ghost, none] = list;
+    expect(ghost!.writer).toBeNull();
+    expect(ghost!.topics).toEqual(["t1"]);
+    expect(none!.writer).toBeNull();
+  });
+
+  test("without a references option a content include resolves to null", async () => {
+    const harness = makeHarness({}, tables);
+    await harness.call("POST", "/_jx/data/comments", { message: "a", writer: "jane" });
+    const list = await rows(harness.call("GET", "/_jx/data/comments?include=writer"));
+    expect(list[0]!.writer).toBeNull();
+  });
+
+  test("a to-many include on a row with no links expands to an empty list", async () => {
+    const { call } = makeHarness();
+    const post = await json(call("POST", "/_jx/data/posts", { title: "alone" }));
+    const got = await json(call("GET", `/_jx/data/posts/${post.id}?include=tags`));
+    expect(got.tags).toEqual([]);
+  });
+});

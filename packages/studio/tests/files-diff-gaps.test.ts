@@ -305,7 +305,7 @@ describe("an empty file", () => {
 
     await openFileInTab("styles/main.css");
 
-    expect(problems.at(-1)!.detail).toContain("No format class imported");
+    expect(problems.at(-1)!.detail).toContain("No format class registered");
     expect(workspace.tabs.size).toBe(0);
   });
 
