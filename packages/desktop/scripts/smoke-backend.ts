@@ -204,7 +204,7 @@ interface Check {
   prepare?: () => Promise<void>;
   /** How long the RPC may take, when longer than `call`'s default. */
   timeoutMs?: number;
-  verify: (result: unknown) => string | null;
+  verify: (result: unknown) => string | null | Promise<string | null>;
 }
 
 const isNonEmptyArray = (what: string) => (result: unknown) =>
@@ -351,13 +351,25 @@ const checks: Check[] = [
     name: "previewSite",
     params: { route: "/" },
     rpc: "previewSite",
-    verify: (result) =>
-      typeof result === "object" &&
-      result !== null &&
-      "url" in result &&
-      typeof result.url === "string"
-        ? null
-        : "no preview origin",
+    /* An origin is not a preview. Every page it serves imports the runtime from it, and a bundle
+       that resolves no package to build one from answered 500 there, so every page opened blank. */
+    verify: async (result) => {
+      if (
+        typeof result !== "object" ||
+        result === null ||
+        !("url" in result) ||
+        typeof result.url !== "string"
+      ) {
+        return "no preview origin";
+      }
+      for (const module of ["runtime.js", "eraser.js"]) {
+        const response = await fetch(`${result.url}/__jx_live__/${module}`);
+        if (!response.ok) {
+          return `the preview origin answers ${response.status} for its ${module}`;
+        }
+      }
+      return null;
+    },
   },
 ];
 
@@ -443,7 +455,7 @@ for (const check of checks) {
     if (verbose) {
       console.log(`        ${check.name} ->`, JSON.stringify(result).slice(0, 400));
     }
-    const problem = check.verify(result);
+    const problem = await check.verify(result);
     if (problem === null) {
       console.log(`  ok    ${check.name}`);
     } else {
@@ -511,7 +523,7 @@ for (const check of packageChecks) {
     if (verbose) {
       console.log(`        ${check.name} ->`, JSON.stringify(result).slice(0, 400));
     }
-    const problem = check.verify(result);
+    const problem = await check.verify(result);
     if (problem !== null) {
       throw new Error(problem);
     }

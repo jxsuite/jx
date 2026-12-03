@@ -1,3 +1,4 @@
+import { EXPRESSION_OPERATORS, MUTATING_OPERATORS } from "@jxsuite/schema/expressions";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { describe, expect, test } from "bun:test";
 import {
@@ -784,13 +785,29 @@ describe("compileExpression — aggregates", () => {
   });
 });
 
-describe("compileExpression — fallthrough", () => {
-  test("unhandled operator compiles to undefined", () => {
-    expect(compileExpression({ operator: "typeof", target: 1 })).toBe("undefined");
+describe("compileExpression refuses what it cannot lower", () => {
+  test("an unknown operator throws the interpreter's message", () => {
+    expect(() => compileExpression({ operator: "typeof", target: 1 })).toThrow(
+      '$expression: unknown operator "typeof"',
+    );
   });
 
-  test("unary operator with value present compiles to undefined", () => {
-    expect(compileExpression({ operator: "!", target: 1, value: 2 })).toBe("undefined");
+  test("a unary operator carrying a value throws", () => {
+    expect(() => compileExpression({ operator: "!", target: 1, value: 2 })).toThrow(
+      "cannot take the operands given",
+    );
+  });
+});
+
+describe("the operator sets agree with the schema", () => {
+  test("BLESSED_OPERATORS is the schema's closed set", () => {
+    expect([...BLESSED_OPERATORS].toSorted()).toEqual([...EXPRESSION_OPERATORS].toSorted());
+  });
+
+  test("isMutating matches the schema's mutating set for every operator", () => {
+    for (const op of EXPRESSION_OPERATORS) {
+      expect(isMutating(op)).toBe(MUTATING_OPERATORS.has(op));
+    }
   });
 });
 

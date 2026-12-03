@@ -1,3 +1,4 @@
+// oxlint-disable unicorn/no-thenable -- `then` is the JSON Schema conditional keyword, not a promise
 export const BUILT_IN_PROTOTYPES = [
   "Function",
   "Request",
@@ -18,7 +19,39 @@ export const externalClassDefSchema = {
   description:
     'An external class / data source. $prototype is a constructor name (not "Function"). ' +
     "When $prototype is not in the built-in registry, $src is required. " +
-    "All state entries are reactive by default.",
+    "All state entries are reactive by default. " +
+    "Properties that one built-in alone reads are declared for that prototype only (allOf).",
+  /* The flat `properties` below bind every `$prototype`, so a name only one built-in reads is
+     declared here, bound to that prototype, and leaves a `URLSearchParams` param or an extension
+     class parameter of the same name its own shape (schema.md §3.1). */
+  allOf: [
+    {
+      if: { properties: { $prototype: { const: "FormData" } }, required: ["$prototype"] },
+      then: {
+        properties: {
+          fields: {
+            additionalProperties: { type: ["boolean", "number", "string"] },
+            description:
+              "Initial fields, appended in key order. A number or boolean is sent as its text.",
+            type: "object",
+          },
+        },
+      },
+    },
+    {
+      if: { properties: { $prototype: { const: "Blob" } }, required: ["$prototype"] },
+      then: {
+        properties: {
+          parts: {
+            description: "The Blob's text parts, concatenated in order.",
+            items: { type: "string" },
+            type: "array",
+          },
+          type: { description: 'The MIME type. Defaults to "text/plain".', type: "string" },
+        },
+      },
+    },
+  ],
   properties: {
     $export: {
       description: "Named export in $src module. Defaults to the $prototype value.",

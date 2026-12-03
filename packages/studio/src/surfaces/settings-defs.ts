@@ -142,7 +142,7 @@ export interface DefsSurfaceHandle {
   dispose: () => void;
 }
 
-interface DefsScope extends DefsView, DefsActions {}
+export interface DefsScope extends DefsView, DefsActions {}
 
 /** The view a freshly mounted surface starts on: no shapes, and nothing chosen. */
 function emptyView(): DefsView {

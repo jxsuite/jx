@@ -26,11 +26,11 @@ The auth extension's section class, `extensions/auth/src/Auth.class.json`, decla
 "server": { "basePath": "/_jx/auth", "order": 10, "module": "@jxsuite/auth/worker" }
 ```
 
-| Key        | Meaning                                                                                                |
-| ---------- | ------------------------------------------------------------------------------------------------------ |
-| `basePath` | The route subtree this mount owns. Must be under `/_jx/`. Conflicts are a registry error.              |
-| `order`    | Mount order (ascending). Earlier mounts run first and may populate the shared context.                 |
-| `module`   | Bare specifier the generated worker imports, which survives bundling; falls back to `$implementation`. |
+| Key        | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `basePath` | The route subtree this mount owns. Must be under `/_jx/`. Conflicts are a registry error.                                                                                                                                                                                                                                                                                                                                                                      |
+| `order`    | Mount order (ascending). Earlier mounts run first and may populate the shared context.                                                                                                                                                                                                                                                                                                                                                                         |
+| `module`   | The import specifier the generated worker imports your class from, by its `title`, resolved from the project root: a package export such as `@jxsuite/auth/worker`, or a project-relative path for a local extension. The site build requires it and stops before writing `dist/` without it, and `jx dev` runs that build before it serves, so a missing one stops `jx dev` too, even though the dev server itself runs your class through `$implementation`. |
 
 Every mount lives under `/_jx/` (the reserved subtree for extension routes on a running site), and each `basePath` has exactly one owner. Two extensions claiming the same subtree fail the registry build instead of shadowing each other.
 
@@ -46,7 +46,7 @@ You need no HTTP framework: the generated worker wraps each handler itself (`app
 
 `mount(options, ctx)` receives:
 
-- `options`: JSON inlined at generation time, plus host-provided values (the section manifest, resolved class constructors). Because it is baked into the worker, it may carry identifiers only, never secret values. See [Security and secrets](/docs/extending/extensions/security).
+- `options`: JSON inlined at generation time, plus host-provided values: the section manifest, resolved class constructors, and `references`, the entries of every file-based section the mount's own section points into. Because it is baked into the worker, it may carry identifiers and `projectData` output only, never secret values. See [Security and secrets](/docs/extending/extensions/security).
 - `ctx`: the shared server context, described below.
 
 Here is the auth extension's real mount, abbreviated from `extensions/auth/src/worker.ts`:
@@ -125,6 +125,6 @@ Hosts stay extension-agnostic throughout: registry dispatch only, no extension i
 ## Related
 
 - [Capability methods](/docs/extending/extensions/capabilities): roles, `timing`, and how hosts invoke statics.
-- [Security and secrets](/docs/extending/extensions/security): why mount options carry identifiers only.
+- [Security and secrets](/docs/extending/extensions/security): why mount options carry identifiers and `projectData` output only.
 - [Tutorial: a guestbook extension](/docs/extending/extensions/tutorial-guestbook): a mount built end to end.
 - [Protocol route reference](/docs/extending/reference/studio-routes): the `/__studio/*` routes, a separate surface from `/_jx/*` mounts.

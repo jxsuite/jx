@@ -492,6 +492,31 @@ describe("resolveClassJson — fallback", () => {
   });
 });
 
+describe("resolveClassJson — parse boundary", () => {
+  test("a fetched class definition with a repeated key falls back to the dev proxy", async () => {
+    let proxyCalled = false;
+    const fetchSpy = stubFetch(async (urlStr) => {
+      if (urlStr.endsWith(".class.json")) {
+        return new Response('{"title":"A","title":"B"}', {
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (urlStr.includes("__jx_resolve__")) {
+        proxyCalled = true;
+        return Response.json(7);
+      }
+      return new Response(null, { status: 404 });
+    });
+    try {
+      const sig = await resolvePrototype({ $prototype: "Dup", $src: "./Dup.class.json" }, {}, "$d");
+      expect(proxyCalled).toBe(true);
+      expect(isSignal(sig)).toBe(true);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+});
+
 // ─── buildScope with .class.json $src ───────────────────────────────────────
 
 describe("buildScope — .class.json $src", () => {

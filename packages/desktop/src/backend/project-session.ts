@@ -24,7 +24,9 @@ import {
 import { applyRename, createFsWatcher, findReferences } from "@jxsuite/server/refactor";
 import { startSitePreview } from "@jxsuite/server/site-preview";
 import { scanFiles } from "@jxsuite/server/fs-glob";
-import type { ClassJsonParam } from "@jxsuite/server/types";
+import { extractStudioSchema } from "@jxsuite/server/class-schema";
+import type { StudioSchema } from "@jxsuite/server/class-schema";
+import type { ClassJsonDef } from "@jxsuite/server/types";
 import {
   clearLivePreviewOverlay,
   livePreviewOrigin,
@@ -41,6 +43,8 @@ import {
 } from "@jxsuite/compiler/format-host";
 import { readBundledProjectSchemas } from "@jxsuite/compiler/schema-command";
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
+import { discoverNpmComponents } from "@jxsuite/schema/npm-components";
+import { parseClassDef, parseJxDocument } from "@jxsuite/schema/parse";
 import {
   classifyProjectFile,
   isProjectFileName,
@@ -90,13 +94,7 @@ import type { DeleteRequest, SubscribeResponse } from "@jxsuite/protocol/project
 import type { FormatRegistry } from "@jxsuite/schema/format-registry";
 import { isFunction, isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { classifyJxn, isJxnPath, kdlProblem, parseJxn } from "@jxsuite/schema/jxn";
-import type {
-  JsonObject,
-  JsonPrimitive,
-  JsonValue,
-  JxMutableNode,
-  ProjectConfig,
-} from "@jxsuite/schema/types";
+import type { JsonPrimitive, JsonValue, JxMutableNode, ProjectConfig } from "@jxsuite/schema/types";
 import type { ProjectOptions } from "@jxsuite/create/generate";
 import type { TemplateId } from "@jxsuite/create/templates";
 import type { FormatActionRequest } from "@jxsuite/studio/types";
@@ -106,56 +104,6 @@ import type {
   FormatSummary,
   OpenProjectResult,
 } from "../shared/rpc-schema";
-
-// ─── Internal schema types for class.json parsing ─────────────────────────────
-
-interface ClassFieldDef {
-  identifier?: string;
-  name?: string;
-  /* A JSON value, not the schema object it usually is: the file is read as written, and only an
-     object (or array) `type` is merged into the property below. */
-  type?: JsonValue;
-  description?: string;
-  examples?: JsonValue[];
-  format?: string;
-  default?: JsonValue;
-  initializer?: JsonValue;
-  role?: string;
-  access?: string;
-}
-
-interface ClassJsonDef {
-  title?: string;
-  description?: string;
-  extends?: { $ref?: string };
-  $defs?: {
-    parameters?: Record<string, ClassFieldDef>;
-    fields?: Record<string, ClassFieldDef>;
-    constructor?: { parameters?: ClassJsonParam[] };
-    /* Read below for the format-capability summary. Declared here because it IS read — the omission
-       was silent while this package went untypechecked, and only the `as` cast on the read kept it
-       from being a hard error. */
-    methods?: Record<string, { role?: string; identifier?: string; timing?: string[] }>;
-  };
-  /** A format extension's `format` block, surfaced as found. */
-  format?: JsonValue;
-  /** A format extension's studio hints, surfaced as found. */
-  $studio?: JsonValue;
-}
-
-/**
- * The studio-facing schema of a plugin class. A JSON object first, because it crosses the RPC
- * bridge as one, and then the members {@link extractStudioSchema} writes.
- */
-export type StudioSchema = JsonObject & {
-  type?: string;
-  description?: string;
-  properties: Record<string, JsonObject>;
-  required: string[];
-  format?: JsonValue;
-  $studio?: JsonValue;
-  capabilities?: Record<string, { identifier: string; timing: string[] }>;
-};
 
 /**
  * A plugin module's export, as reading it can yield: a callable (a class, whose static `schema` is
@@ -201,6 +149,8 @@ export interface ProxyResult {
   status: number;
   body: string;
 }
+
+export type { StudioSchema } from "@jxsuite/server/class-schema";
 
 // ─── Shared file-dialog capability ────────────────────────────────────────────
 // There is only ever one native file dialog, so the picker fn is process-global and shared by
@@ -393,8 +343,8 @@ function readComponentSource(text: string, path: string): JsonValue {
     const document = parseJxn(text);
     return isJsonObject(document) ? document : null;
   }
-  // SAFETY: JSON.parse with no reviver yields only JSON values.
-  return JSON.parse(text) as JsonValue;
+  // SAFETY: a parsed document is a JSON object, which is a JsonValue.
+  return parseJxDocument(text, path) as JsonValue;
 }
 
 function toPosix(p: string): string {
@@ -510,118 +460,6 @@ function containedIn(absPath: string, base: string): boolean {
   const nRoot = normalizeForCompare(realRoot);
   const nTarget = normalizeForCompare(realTarget);
   return nTarget === nRoot || nTarget.startsWith(nRoot.endsWith("/") ? nRoot : `${nRoot}/`);
-}
-
-function extractStudioSchema(classDef: ClassJsonDef, classJsonPath: string): StudioSchema {
-  let parentSchema: StudioSchema | null = null;
-  if (classDef.extends?.["$ref"]) {
-    try {
-      const parentPath = resolve(dirname(classJsonPath), classDef.extends["$ref"]);
-      const parentContent = readFileSync(parentPath, "utf8");
-      // SAFETY: `extends.$ref` names a parent .class.json, and every ClassJsonDef member is optional.
-      const parentDef = JSON.parse(parentContent) as ClassJsonDef;
-      parentSchema = extractStudioSchema(parentDef, parentPath);
-    } catch {}
-  }
-
-  const params = classDef.$defs?.parameters ?? {};
-  const fields = classDef.$defs?.fields ?? {};
-  const properties: Record<string, JsonObject> = {};
-  const required: string[] = [];
-
-  if (parentSchema?.properties) {
-    Object.assign(properties, parentSchema.properties);
-  }
-  if (parentSchema?.required) {
-    required.push(...parentSchema.required);
-  }
-
-  for (const [key, param] of Object.entries(params)) {
-    const id = param.identifier ?? key;
-    const prop: JsonObject = {};
-    if (isNonNullObject(param.type)) {
-      Object.assign(prop, param.type);
-    }
-    if (param.description) {
-      prop.description = param.description;
-    }
-    if (param.examples) {
-      prop.examples = param.examples;
-    }
-    if (param.format) {
-      prop.format = param.format;
-    }
-    properties[id] = prop;
-  }
-
-  for (const [key, field] of Object.entries(fields)) {
-    if (field.role !== "field") {
-      continue;
-    }
-    if (field.access === "private") {
-      continue;
-    }
-    const id = field.identifier ?? key;
-    const prop: JsonObject = {};
-    if (isNonNullObject(field.type)) {
-      Object.assign(prop, field.type);
-    }
-    if (field.description) {
-      prop.description = field.description;
-    }
-    if (field.default !== undefined) {
-      prop.default = field.default;
-    }
-    if (field.initializer !== undefined && !("default" in prop)) {
-      prop.default = field.initializer;
-    }
-    if (field.examples) {
-      prop.examples = field.examples;
-    }
-    properties[id] = prop;
-  }
-
-  const ctorParams: ClassJsonParam[] = classDef.$defs?.constructor?.parameters ?? [];
-  const requiredSet = new Set(required);
-  for (const p of ctorParams) {
-    const name = p.$ref ? p.$ref.split("/").pop() : (p.identifier ?? p.name);
-    // A constructor parameter need not name a declared property, so the lookup can miss.
-    if (name && name in properties && !("default" in properties[name])) {
-      requiredSet.add(name);
-    }
-  }
-
-  const result: StudioSchema = {
-    properties,
-    required: [...requiredSet],
-  };
-  const desc = classDef.description ?? classDef.title;
-  if (desc != null) {
-    result.description = desc;
-  }
-
-  // Surface format-extension metadata (format block, studio hints, capability summary)
-  if (classDef.format) {
-    result.format = classDef.format;
-  }
-  if (classDef.$studio) {
-    result.$studio = classDef.$studio;
-  }
-  const capabilityRoles = new Set(["parse", "serialize", "discover", "load"]);
-  const methods = classDef.$defs?.methods ?? {};
-  const capabilities: Record<string, { identifier: string; timing: string[] }> = {};
-  for (const [key, method] of Object.entries(methods)) {
-    if (method.role && capabilityRoles.has(method.role)) {
-      capabilities[method.role] = {
-        identifier: method.identifier ?? key,
-        timing: method.timing ?? ["compiler", "server"],
-      };
-    }
-  }
-  if (Object.keys(capabilities).length > 0) {
-    result.capabilities = capabilities;
-  }
-  return result;
 }
 
 // ─── Session factory ──────────────────────────────────────────────────────────
@@ -1488,6 +1326,14 @@ export function createProjectSession(
       } catch {}
     }
 
+    /* The dev server's scan of installed dependencies' Custom Elements Manifests (imports.md §2).
+       `roots` mirrors that host's hoisted-install fallback: the scanned directory, then the session
+       root. */
+    const npmComponents = await discoverNpmComponents(scanRoot, { roots: [scanRoot, root] });
+    /* SAFETY: the same cast as above: the shared entry type sits under the protocol's, and every
+       member of it is one ComponentMeta declares. */
+    components.push(...(npmComponents as ComponentMeta[]));
+
     return components;
   }
 
@@ -1595,7 +1441,7 @@ export function createProjectSession(
       try {
         const content = readFileSync(moduleAbsPath, "utf8");
         // SAFETY: the specifier resolved to a .class.json, and every ClassJsonDef member is optional.
-        const classDef = JSON.parse(content) as ClassJsonDef;
+        const classDef = parseClassDef(content, moduleAbsPath) as ClassJsonDef;
         return extractStudioSchema(classDef, moduleAbsPath);
       } catch {
         return null;
@@ -1608,7 +1454,7 @@ export function createProjectSession(
       try {
         const content = readFileSync(classJsonPath, "utf8");
         // SAFETY: this is the export's sibling .class.json, and every ClassJsonDef member is optional.
-        const classDef = JSON.parse(content) as ClassJsonDef;
+        const classDef = parseClassDef(content, classJsonPath) as ClassJsonDef;
         return extractStudioSchema(classDef, classJsonPath);
       } catch {}
     }

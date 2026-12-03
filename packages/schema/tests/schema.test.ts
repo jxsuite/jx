@@ -279,6 +279,13 @@ describe("generateSchema", () => {
     expect(node.oneOf.length).toBeGreaterThanOrEqual(7);
   });
 
+  test("PureExpressionNode is registered with the eight pure branches, and operands refer to it", async () => {
+    const schema = await generateSchema();
+    expect(schema.$defs.PureExpressionNode.oneOf).toHaveLength(8);
+    expect(schema.$defs.ExpressionNode.oneOf).toHaveLength(12);
+    expect(JSON.stringify(schema.$defs.ExpressionOperand)).toContain("#/$defs/PureExpressionNode");
+  });
+
   test("StateEntry includes ExpressionEntry (Shape 5)", async () => {
     const schema = await generateSchema();
     const stateEntry = schema.$defs.StateEntry;

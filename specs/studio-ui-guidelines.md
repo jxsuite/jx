@@ -21,15 +21,15 @@ The chrome ships two themes, dark (the default the app boots in) and light, chos
 
 ### 1.1 Theme Tokens
 
-> **Status: Partial.** The token table and its fallbacks ship and are gated (`guidelineTokenFindings()` in `packages/studio/scripts/check-styles.ts`). The pipeline prose below is stale: the generator is `scripts/build-styles.ts` behind `bun run styles:check` / `styles:sync` (there is no `build-tokens.ts` and no `tokens:*` script), the accent variants mix `in oklab` rather than `in srgb`, and the keyframes paragraph predates the move, since `shell.css` defines none, `inspector.css` keeps only an unreferenced `pulse`, and the live animations are in `src/surfaces/panel-signals.json` and `ai-chat.json`.
+> **Status: Implemented.** The token table, accent tints included, is gated against `styles/tokens.css` by `guidelineTokenFindings()` in `packages/studio/scripts/check-styles.ts`, and the three generated stylesheets are held to their sources by `bun run styles:check` in `packages/studio`.
 
 Use CSS custom properties from `:root` — never hardcode color values.
 
 > The **Fallback** column is checked against `styles/tokens.css` by `packages/studio/scripts/check-styles.ts`, and the check is why the values below are right. Seven of them had been wrong for months — this table named `#1e1e1e` for `--bg` where the app had shipped `#111111` since the brand ramp landed — so anyone designing against the documented palette was designing against one that no longer existed. A correction without a gate only resets the clock.
 >
-> Every token below is an **alias of a kit token** (`ui.md` §4): `--bg: var(--jx-bg, #111114)`, declared on `:root` where the kit's own declarations are in scope. The declaration is the contract and the fallback is merely checkable. The fallbacks are the dark values because dark is what the app boots in; the kit token is a `light-dark()` pair, so under `data-theme="light"` the same alias resolves to the light value (`--bg` `#f7f7f9`, `--bg-panel` `#ffffff`, `--fg` `#1d1d22`, `--accent` `#2563eb`) with nothing in `tokens.css` branching on the theme. A token that has to be spelled twice, once per theme, belongs in the kit's `project.json` instead.
+> Every token below is an **alias of a kit token** (`ui.md` §4): `--bg: var(--jx-bg, #111114)`, declared on `:root` where the kit's own declarations are in scope. The declaration is the contract and the fallback is merely checkable. The fallbacks are the dark values because dark is what the app boots in; the kit token is a `light-dark()` pair, so under `data-theme="light"` the same alias resolves to the kit's light value (`packages/ui/project.json`, `ui.md` §4.2) with nothing in `tokens.css` branching on the theme. A token that has to be spelled twice, once per theme, belongs in the kit's `project.json` instead.
 >
-> **`styles/tokens.css` is a BUILD OUTPUT.** Its source is `styles/tokens.json`, a Jx style block like any surface's, and `scripts/build-tokens.ts` writes the stylesheet from it: `bun run tokens:check` is the gate and `bun run tokens:sync` is the fixer, the same pair `schema:verify` and `schema:sync` are for the committed schemas. Never hand-edit the CSS; the fix belongs in the JSON.
+> **`styles/tokens.css` is a BUILD OUTPUT.** Its source is `styles/tokens.json`, a Jx style block like any surface's, and `scripts/build-styles.ts` writes the stylesheet from it: `bun run styles:check` is the gate and `bun run styles:sync` is the fixer, the same pair `schema:verify` and `schema:sync` are for the committed schemas. Never hand-edit the CSS; the fix belongs in the JSON. `SHEETS` in that script is the one list of generated stylesheets (`tokens.css`, `shell-frame.css`, `forced-colors.css`), and each is in `.oxfmtrc.json`'s ignore list so the generator is its only author. The other five sheets `index.html` links (`STUDIO_STYLESHEETS`, `src/hosting/layout.ts`: `shell.css`, `canvas.css`, `panels.css`, `inspector.css`, `overlays.css`) are hand-written shared chrome that `check-styles.ts` reads and that shrinks as the surfaces owning its rules take them.
 >
 > **It stays a linked stylesheet, and that is the design rather than an exception to it.** Every declaration in it is PRE-PAINT — the kit's own theme is adopted from JavaScript at boot, so these hex fallbacks are what paints the shell before that lands, and the `@font-face` rules are what keep the first frame out of a fallback face. Moving them into the adopted sheet would delete the thing they exist to be. So the SOURCE moves into the schema and the artifact stays a `<link>`, which is the only arrangement that is both. `styles/shell-frame.css` is generated too, from `styles/shell-frame.json`: the `#app` grid, the cells every surface mounts into, the resize handles and edges, the collapsed-dock variants and the four overlay layers. It stays a linked stylesheet for the reason the token layer does — the frame is what the first paint lays out — and it is emitted UNSCOPED because its cells are addressed by id rather than styled by a document: `store.ts`'s `initShellRefs` adopts five of them and the overlay API renders into four more, so those ids are a contract. The frame's MARKUP is `src/surfaces/shell.json`, mounted by `src/surfaces/shell.ts` — the frame is a Jx document, which is what makes the shell openable in its own editor. **`mountShellTree()` is therefore asynchronous and every caller must await it**: `store.ts`'s `initShellRefs` reads five of these cells with `querySelector` on the line after the mount and `ui/panel-resize.ts` reads three more, so a mount that has not settled hands each of them a null — silently, because a null host is only noticed by whatever renders into it later. The runtime renders one microtask after insertion and waits for the kit to be defined first, so there is no synchronous spelling to fall back on. The four overlay LAYERS stay a lit template: they belong to `ui/layers.ts` rather than to the frame, and they move when that module does.
 >
@@ -39,39 +39,42 @@ Use CSS custom properties from `:root` — never hardcode color values.
 >
 > **Await the element, not just the mount.** `mountSurface` resolving means the DOCUMENT rendered; the element's own template is one `connectedCallback` later. `showModal` in between finds no `<dialog>` to open, and every assertion about content passes against a dialog nobody can see — happy-dom renders it just as willingly. `whenReady` from `surfaces/dialog.ts` is the one answer for a `jx-dialog`.
 >
-> **The three `@keyframes` blocks stay where they are**, in `shell.css` and `inspector.css`, until the surfaces that use them become documents. Moving them now would delete no stylesheet — both files remain — and would separate each animation from its only consumer. What did land is the gate the move will need: a `@keyframes` name is document-global, and CSS keeps the LAST definition while ignoring every earlier one with no parse error either way, so `check-styles.ts` now fails when a name is defined twice and names both sites. That is a latent trap while the three sit one per stylesheet and a certain one once each surface hoists its own by rule text (`spec.md` §9.6).
+> **Each of Studio's animations lives in the surface document that plays it.** There are three: `jx-signals-pulse` in `src/surfaces/panel-signals.json`, for a pending value while a refresh is in flight, and `jx-ai-cursor` and `jx-ai-typing` in `src/surfaces/ai-chat.json`, for the streaming cursor and the typing dots. Each sits beside the one rule that plays it and is switched off under `prefers-reduced-motion: reduce` in the same style block, and a new one belongs in its surface's style block rather than in `styles/`. The spinner's `jx-spin` is the kit's, declared by `jx-spinner`, and reduced motion slows it rather than stopping it (`ui.md` §5.2). The runtime writes a document's `@keyframes` once for the whole page (`spec.md` §9.6), so a name is document-global, and CSS keeps the LAST definition of a name while ignoring every earlier one with no parse error either way. `check-styles.ts` therefore fails when a name is defined twice across `styles/*.css` and `src/surfaces/**/*.json`, and names both sites; the kit's documents are outside that scan.
 >
-> **`styles/spectrum.css` is gone, and where its declarations went is the substance of the deletion rather than a footnote.** It was the one hand-written sheet left: everything declared ON the `sp-theme` element, where Spectrum's own ramp was in scope and `:root` was not. The box is `#shell-root` in `shell-frame.json` — a plain div the mount owns, kept because `mountResizeEdges()` puts its own container on the body one line earlier and a clear-and-eject aimed at the body would take the four resize edges with it. The typography is four declarations on `:root` in `tokens.json`: the sans stack is the kit's, and 12px is `--jx-text-md`, which is what `--spectrum-font-size-75` resolved to. `--case-c` and `--slot-c` are aliases in the same idiom as `--switch-c`, at exactly the values `panel-outline.json` had already written down as their fallbacks. Four `--canvas-*` steps are mixed from the `black` and `white` KEYWORDS and deliberately do not follow the theme, because they colour surfaces that render as a light DOCUMENT in both chromes; seven more steps were declared beside them and no rule in the package ever read one, so those did not move. Nor did the four `--data-*` syntax colours, for the reason `panel-data.json` states outright: nothing read them either. Every stylesheet is generated now, and `check-styles.ts` fails on a `--spectrum-*` name in any of them.
+> **`styles/spectrum.css` is gone, and where its declarations went is the substance of the deletion rather than a footnote.** It held everything declared ON the `sp-theme` element, where Spectrum's own ramp was in scope and `:root` was not. The box is `#shell-root` in `shell-frame.json` — a plain div the mount owns, kept because `mountResizeEdges()` puts its own container on the body one line earlier and a clear-and-eject aimed at the body would take the four resize edges with it. The typography is four declarations on `:root` in `tokens.json`: the sans stack is the kit's, and 12px is `--jx-text-md`, which is what `--spectrum-font-size-75` resolved to. `--case-c` and `--slot-c` are aliases in the same idiom as `--switch-c`, at exactly the values `panel-outline.json` had already written down as their fallbacks. Four `--canvas-*` steps are mixed from the `black` and `white` KEYWORDS and deliberately do not follow the theme, because they colour surfaces that render as a light DOCUMENT in both chromes; seven more steps were declared beside them and no rule in the package ever read one, so those did not move. Nor did the four `--data-*` syntax colours, for the reason `panel-data.json` states outright: nothing read them either. `check-styles.ts` fails on a `--spectrum-*` name in any stylesheet, generated or hand-written.
 
-| Token         | Purpose                           | Fallback                                                             |
-| ------------- | --------------------------------- | -------------------------------------------------------------------- |
-| `--bg`        | App background                    | `#111114`                                                            |
-| `--bg-panel`  | Panel background                  | `#17171b`                                                            |
-| `--bg-input`  | Input field background            | `#1d1d22`                                                            |
-| `--border`    | Borders and separators            | `#2f2f36`                                                            |
-| `--fg`        | Primary text                      | `#eeeef2`                                                            |
-| `--fg-dim`    | Secondary text (labels, hints)    | `#a2a2af`                                                            |
-| `--accent`    | Interactive elements, focus rings | `#3b82f6`                                                            |
-| `--accent-fg` | Text on accent backgrounds        | `#ffffff`                                                            |
-| `--danger`    | Destructive actions, errors       | `#e86460`                                                            |
-| `--success`   | Positive states                   | `#4fb27a`                                                            |
-| `--warning`   | Caution states                    | `#e5ae4a`                                                            |
-| `--radius`    | Standard border radius            | `var(--jx-radius-sm, 4px)`                                           |
-| `--hover-bg`  | Hover overlay                     | `var(--jx-hover-bg, color-mix(in oklab, var(--fg) 6%, transparent))` |
-
-**Accent opacity variants** for backgrounds:
-
-- `--accent-8` through `--accent-50` — use `color-mix(in srgb, var(--accent) N%, transparent)`
+| Token         | Purpose                           | Fallback                                                                   |
+| ------------- | --------------------------------- | -------------------------------------------------------------------------- |
+| `--bg`        | App background                    | `#111114`                                                                  |
+| `--bg-panel`  | Panel background                  | `#17171b`                                                                  |
+| `--bg-input`  | Input field background            | `#1d1d22`                                                                  |
+| `--border`    | Borders and separators            | `#2f2f36`                                                                  |
+| `--fg`        | Primary text                      | `#eeeef2`                                                                  |
+| `--fg-dim`    | Secondary text (labels, hints)    | `#a2a2af`                                                                  |
+| `--accent`    | Interactive elements, focus rings | `#3b82f6`                                                                  |
+| `--accent-fg` | Text on accent backgrounds        | `#ffffff`                                                                  |
+| `--danger`    | Destructive actions, errors       | `#e86460`                                                                  |
+| `--success`   | Positive states                   | `#4fb27a`                                                                  |
+| `--warning`   | Caution states                    | `#e5ae4a`                                                                  |
+| `--radius`    | Standard border radius            | `var(--jx-radius-sm, 4px)`                                                 |
+| `--hover-bg`  | Hover overlay                     | `var(--jx-hover-bg, color-mix(in oklab, var(--fg) 6%, transparent))`       |
+| `--accent-8`  | Accent tint, 8%                   | `var(--jx-accent-8, color-mix(in oklab, var(--accent) 8%, transparent))`   |
+| `--accent-10` | Accent tint, 10%                  | `var(--jx-accent-10, color-mix(in oklab, var(--accent) 10%, transparent))` |
+| `--accent-15` | Accent tint, 15%                  | `var(--jx-accent-15, color-mix(in oklab, var(--accent) 15%, transparent))` |
+| `--accent-20` | Accent tint, 20%                  | `var(--jx-accent-20, color-mix(in oklab, var(--accent) 20%, transparent))` |
+| `--accent-50` | Accent tint, 50%                  | `var(--jx-accent-50, color-mix(in oklab, var(--accent) 50%, transparent))` |
 
 **Semantic tokens** for domain-specific highlighting:
 
-| Token        | Purpose                               |
-| ------------ | ------------------------------------- |
-| `--tag`      | Element tag names (`#8fb5fb`)         |
-| `--signal`   | State signals (`#f2cc7c`)             |
-| `--handler`  | Functions/handlers (`#c8a2e0`)        |
-| `--map`      | Repeaters (`#8b83e6`)                 |
-| `--switch-c` | Switch conditionals (uses `--danger`) |
+| Token        | Purpose                                       |
+| ------------ | --------------------------------------------- |
+| `--tag`      | Element tag names (`#8fb5fb`)                 |
+| `--signal`   | State signals (`#f2cc7c`)                     |
+| `--handler`  | Functions/handlers (`#c8a2e0`)                |
+| `--map`      | Repeaters (`#8b83e6`)                         |
+| `--switch-c` | Switch conditionals (uses `--danger`)         |
+| `--case-c`   | Case badges in the outline (uses `--accent`)  |
+| `--slot-c`   | Slot badges in the outline (uses `--success`) |
 
 ---
 
@@ -262,56 +265,94 @@ Three rules follow, and they are what stop the chip becoming decoration:
 
 ### 4.3 Input Components
 
-> **Status: Partial.** Every kit row ships and is drawn by the surfaces, the colour field and the field-plus-menu hybrid included (`packages/studio/src/surfaces/style-panel.json`, `properties-panel.json`). The multi-line row does not: multi-line text is `jx-textfield multiline`, and no surface emits a `textarea` with `[part="field-input"]`.
+> **Status: Implemented.** Every row is drawn by the surfaces: the colour field and the field-plus-menu hybrid in `packages/studio/src/surfaces/style-panel.json` and `properties-panel.json`, and the multiline text field in `properties-panel.json`, `logic-panel.json`, `panel-signals.json`, `schema-form.json`, `settings-head.json`, `git-panel.json` and `dialog.json`, among others.
 
-The catalogue is `ui.md` §5; this is which of it answers which question. Every row was a Spectrum element and is a kit one — the mapping is not a rename, because two of the old rows had no kit counterpart and were answered by composition instead.
+The catalogue is `ui.md` §5; this is which of it answers which question in a form row. Every row is a kit element or a composition of kit elements. The mapping from the Spectrum-era table was not a rename: its hybrid row had no kit counterpart and is composed instead, and its multi-line row, a styled native `textarea`, is the kit text field's `multiline` branch.
 
-| Component                              | When to Use                                                                                      |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `jx-textfield`                         | Free-text string values                                                                          |
-| `jx-number-field`                      | Numeric values with optional min/max/step                                                        |
-| `jx-select`                            | Fixed option sets (enums)                                                                        |
-| `jx-checkbox`                          | Boolean toggles                                                                                  |
-| `jx-switch`                            | On/off feature toggles                                                                           |
-| `jx-action-group` (toggle buttons)     | Small mutually-exclusive mode sets in bar chrome (e.g. the Auto/Light/Dark color-scheme preview) |
-| `jx-color-field`                       | A colour, with its area, its sliders and the project's named swatches (`ui.md` §5.6)             |
-| a field beside a `jx-menu` trigger     | Hybrid: fixed options with a styled preview and a free-text fallback                             |
-| `textarea` with `[part="field-input"]` | Multi-line text (code, JSON, expressions)                                                        |
+| Component                          | When to Use                                                                                                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `jx-textfield`                     | Free-text string values                                                                                                               |
+| `jx-number-field`                  | Numeric values with optional min/max/step                                                                                             |
+| `jx-select`                        | Fixed option sets (enums)                                                                                                             |
+| `jx-checkbox`                      | Boolean toggles                                                                                                                       |
+| `jx-switch`                        | On/off feature toggles                                                                                                                |
+| `jx-action-group` (toggle buttons) | Small mutually-exclusive mode sets in bar chrome (e.g. the Auto/Light/Dark color-scheme preview)                                      |
+| `jx-color-field`                   | A colour, with its area, its sliders and the project's named swatches (`ui.md` §5.6)                                                  |
+| a field beside a `jx-menu` trigger | Hybrid: fixed options with a styled preview and a free-text fallback                                                                  |
+| `jx-textfield` with `multiline`    | Multi-line text. Code, JSON and expressions add `mono`; `rows` sets the height, and with `grows` the text sets it, never below `rows` |
 
 The hybrid row is the one worth reading twice. It was `jx-value-selector`, a `LitElement` over `sp-picker`/`sp-textfield` that snapped to an option or accepted free text, and it is not a kit element — it is a field and a menu, composed by the two surfaces that wanted it. §6.2 records why that was a deletion rather than a port.
 
+**One form row reaches past the kit.** A design token's value in Project Settings › CSS Variables is a `jx-textfield` with a native colour well beside it (`surfaces/settings-css-vars.json`), not a `jx-color-field`. A token's value is typed CSS and may be any colour the cascade accepts: an alias `var()`, an `hsl()`, a `color-mix()` or a keyword. `jx-color-field` commits only a typed hex, `rgb()` or `oklch()` it can decompose (`ui.md` §5.6). The text field holds the value, and the well is a quick pick that writes an opaque hex.
+
+**The table is for form rows.** A field that is part of another control belongs to its surface: a listbox overlay's filter (the command palette, the slash menu, the formula palette), a tree row's inline rename, a data grid's cell editor and a file picker are native controls. So is the Assistant's composer (`surfaces/ai-chat.json`), a `textarea` because it needs a height ceiling the kit field has no token for.
+
 ### 4.4 Debounce Pattern
 
-> **Status: Partial.** `INPUT_DEBOUNCE` (400) and `CODE_DEBOUNCE` (500) are in `packages/studio/src/ui/timing.ts`, and `debouncedStyleCommit()` is in `store.ts`. Much text entry commits through a provisional preview instead, `LIVE_PREVIEW` at 350ms and then again on blur or Enter: the draft layer (`src/ui/field-input.ts`) in the properties panel, and the same semantics on its own `LIVE_PREVIEW` timer in `panels/head-panel.ts`. `panels/seo-modal.ts` and `surfaces/settings-head.ts` share `HEAD_EDIT_DEBOUNCE` (300ms) from `ui/timing.ts`, and the lit `@input` examples predate the document surfaces.
+> **Status: Implemented.** `packages/studio/src/ui/timing.ts` (`INPUT_DEBOUNCE`, `CODE_DEBOUNCE`), `src/ui/field-input.ts` (the draft layer, `fieldCommits`), `src/store.ts` (`debouncedStyleCommit`); `packages/studio/tests/timing.test.ts`, `tests/field-input.test.ts`.
 
-All text input handlers must debounce before committing to state. Standard delay: **400ms** (500ms for code/expression textareas).
+**A text field that writes as it is typed writes twice.** Each keystroke re-arms that field's timer, and the value is written when typing pauses, so the canvas follows the typing. `change` (leaving the field, Enter, its clear button) cancels the pending write and writes at once, so nothing waits on a timer the reader has left. A write per keystroke is the defect this prevents: each one is a transaction, a canvas patch and an undo entry (§9.1, §9.2).
 
-**Shared utility** (preferred for style properties):
+**The delay is an intent, named once in `packages/studio/src/ui/timing.ts`.** No surface declares its own number, and `packages/studio/tests/timing.test.ts` refuses one.
 
-```javascript
-import { debouncedStyleCommit } from "../store";
+| Intent | Constant         | Delay | For                                                                                                                 |
+| ------ | ---------------- | ----- | ------------------------------------------------------------------------------------------------------------------- |
+| Text   | `INPUT_DEBOUNCE` | 400ms | prose, attribute and style values (a class name included), a `${…}` template, a media path, a table cell            |
+| Code   | `CODE_DEBOUNCE`  | 500ms | text that is parsed or is source: JSON, a `$compute` expression, a function or handler body, a script or style body |
 
-@input=${debouncedStyleCommit("prop:name", 400, (e) => onChange(e.target.value))}
+Code waits longer because half-typed code is usually invalid, and writing it spends a parse on a state the reader is about to leave.
+
+**A field that does not write as it is typed writes on `change` alone**, with no timer. A field whose half-typed value means nothing must be one (a rename, a key, an event name, a URL); elsewhere it is the surface's call, and the Data panel's text rows and Project Settings rows make it.
+
+**Where the text lives meanwhile.** A kit field holds its own text, and a binding skips a write equal to what the element holds, so a pause write never resets the field. The Content tab also keeps half-typed text in the draft layer (`src/ui/field-input.ts`), keyed to the node (`studio.md` §6.1), and clears it on the `change` write; it changes where the text is held, not when it is written. A custom attribute's name and value cells are one write, so `change` in either re-arms the pause and the pair lands together.
+
+A document binds both events, and the module side keeps one timer per field key:
+
+```json
+{
+  "tagName": "jx-textfield",
+  "$props": { "value": { "$ref": "$map/item/value" } },
+  "oninput": {
+    "$prototype": "Function",
+    "body": [
+      {
+        "operator": "call",
+        "target": { "$ref": "#/state/edit" },
+        "value": [{ "$ref": "$map/item/key" }, { "$ref": "event#/target/value" }]
+      }
+    ]
+  },
+  "onchange": {
+    "$prototype": "Function",
+    "body": [
+      {
+        "operator": "call",
+        "target": { "$ref": "#/state/commit" },
+        "value": [{ "$ref": "$map/item/key" }, { "$ref": "event#/target/value" }]
+      }
+    ]
+  }
+}
 ```
 
-**Local debounce** (for non-style contexts):
-
-```javascript
-let debounce;
-@input=${(e) => {
-  clearTimeout(debounce);
-  debounce = setTimeout(() => onChange(e.target.value), 400);
-}}
+```typescript
+const typing = fieldCommits();
+const actions = {
+  edit: (key: string, value: string) => typing.edit(key, value, (v) => write(key, v)),
+  commit: (key: string, value: string) => typing.commit(key, value, (v) => write(key, v)),
+};
 ```
+
+**Not form writes.** Other delays pace other things and keep their own names beside the code they pace: the canvas caret's typing-pause commit (§8.3), a Monaco buffer's commit (`studio.md` §4.2, §16.3), an expression's live value on the canvas, a preview publish, and the collaboration mirror.
 
 ### 4.5 Event Conventions
 
-| Event     | Meaning                                | Timing    |
-| --------- | -------------------------------------- | --------- |
-| `@input`  | Value is changing (keystroke)          | Debounced |
-| `@change` | Value committed (menu selection, blur) | Immediate |
+| Event      | Meaning                                                     | Timing                                                                                                           |
+| ---------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `oninput`  | The text is changing (a keystroke)                          | The pause of §4.4, or no write when the field only feeds a local draft: a filter, an add form, a dialog's answer |
+| `onchange` | The value is settled: blur, Enter, a pick, the clear button | Immediate; cancels a pending `oninput` write                                                                     |
 
-For `jx-select` and menu-based inputs, use `@change` directly — no debounce needed. For `jx-textfield` and `textarea`, always debounce `@input`.
+A picker (`jx-select`, a menu) binds `onchange` only. A text field (`jx-textfield`, single-line or `multiline`) binds both, or `onchange` alone when it does not write as it is typed (§4.4).
 
 ### 4.6 A Row Wraps; It Never Overflows
 
@@ -341,7 +382,6 @@ Use the kit's `jx-accordion` for collapsible sections in all panels (`ui.md` §5
     {
       "tagName": "jx-accordion-item",
       "label": "Section Title",
-      "open": "${$scope/isOpen}",
       "children": ["…"]
     }
   ]
@@ -356,28 +396,40 @@ A surface's rule is a descendant selector under the surface's own scope, so a ru
 
 ### 5.3 State Tracking
 
-> **Status: Partial.** Neither pattern ships as written. Every section is driven by an explicit setter fed from the kit's toggle detail, `(key, open)`: `toggleSection` in `packages/studio/src/panels/style-panel.ts`, `setSectionOpen` in `panels/elements-panel.ts` (over `view.elementsCollapsed`), `toggleCategory` in `panels/signals-panel.ts`, and `setInspectorSection` behind `inspector.setSection`, which retired the flip-style toggle. The Inspector's state lives per tab in two maps, `session.ui.styleSections` for the Style tab and `session.ui.inspectorSections` for the Properties tab (`src/panels/properties-panel.ts`), not in the document.
+A section's open state belongs to Studio's session: never to the document, never to the element. Every `jx-accordion-item` a surface draws binds `open` to a value its projection supplies. It hands the element's re-announced `toggle` (`ui.md` §5.4), whose `detail` is the new open state, to a host setter. The setter takes that state, with the section's key where one setter serves several sections:
 
-Accordion open/closed state uses one of two patterns:
-
-**Module-local Set** (for left panel sections that don't need persistence):
-
-```javascript
-const collapsed = new Set();
-// The adapter's `onToggle` host callable, named by $ref in the document's handler position.
-export function onToggle(key) {
-  if (collapsed.has(key)) collapsed.delete(key);
-  else collapsed.add(key);
-  rerender();
+```json
+{
+  "tagName": "jx-accordion-item",
+  "attributes": { "part": "section", "data-section": "${$map.item.key}" },
+  "$props": { "label": { "$ref": "$map/item/label" }, "open": { "$ref": "$map/item/open" } },
+  "ontoggle": {
+    "$prototype": "Function",
+    "body": [
+      {
+        "operator": "call",
+        "target": { "$ref": "#/state/setSection" },
+        "value": [{ "$ref": "$map/item/key" }, { "$ref": "event#/detail" }]
+      }
+    ]
+  }
 }
 ```
 
-**State object** (for inspector sections that persist with the document):
+**The setter writes a state; it never flips one.** A flip means something only against whatever state the section happened to be in. A section that opens itself when it has something in it (a Style tab section with a value set, an attribute section with an attribute set) makes the same flip an open on one document and a close on the next. That is why `inspector.setSection` takes `{ section, open }` and replaced `inspector.toggleSection`, and why no surface names a section setter `toggle…`. A command that opens or closes a section calls the setter the accordion calls, so the two cannot disagree about what open means.
 
-```javascript
-// Read: isSectionOpen(key) — returns boolean, defaults to true
-// Write: toggleSection(key) — flips state and re-renders
-```
+The setter writes to the store for what the section describes:
+
+| Sections                                                       | Store                                                                              | Scope                                                                                                                                  |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Inspector, Style tab                                           | `tab.session.ui.styleSections`                                                     | per tab                                                                                                                                |
+| Inspector, Content and Logic tabs, and the Layout Element card | `tab.session.ui.inspectorSections`, the key space `inspector.setSection` addresses | per tab                                                                                                                                |
+| Navigator, Data panel categories                               | `tab.session.ui.dataCategories`                                                    | per tab                                                                                                                                |
+| Navigator, Insert palette                                      | `view.elementsCollapsed` (`src/view.ts`)                                           | per window, because it lists what can be inserted rather than a document's own entries, under the same section keys for every document |
+
+A section over a document keeps its state on that document's tab: a document gets its own sections back when it is focused again, and closing the tab discards them. Opening a section is not an edit. So the state is never written to the document, never dirties the tab, never enters its history and never reaches a collaborator. Nor is it held in a module-level variable, which outlives the tab it describes and is shared by every document, or on the object a projection is built from, which the next paint replaces. A missing key is the surface's own default, and only the surface knows it. The Style tab opens a section that has a value until the reader closes it (`autoOpenSections` tells "never decided" from "closed" by `undefined` against `false`). The Content tab opens an attribute section whose attribute is set, and Usage never opens itself. A transient dialog's disclosure (the dynamic tag dialog's Advanced section) is the dialog's own and has no session to belong to.
+
+`inspector.setSection` addresses the fixed sections the Content and Logic tabs draw (`INSPECTOR_SECTION_KEYS`) and any section already recorded for the tab. `packages/studio/tests/section-open-state.test.ts` holds every `jx-accordion-item` in `src/surfaces/*.json` to the binding above.
 
 ---
 
@@ -515,6 +567,8 @@ Rendered as a `jx-menu` in a popover layer slot, opened through `openMenu()` (§
 - **A menu button** — a control that opens a menu instead of running a command. It carries `aria-haspopup="menu"` and a live `aria-expanded`, and it prints no chord of its own, because the chords belong to the rows. The Command Bar's ⚙ **Settings** is the worked example. A caller that names the `opener` and no coordinates gets the menu hung below it by the platform's anchor positioning (ui.md §5.1), with the opener's box as the fallback coordinates; a caller that names an `origin` or a `place` meant that position, and a `floor` keeps the stack on its coordinates.
 
 **A menu's rows come from a placement** (§12.1), never from an array beside the trigger (§12.5). Dividers fall where the record's `group` changes — or, where a placement admits two levels, where the **level** changes, which is the same boundary the Navigator rail draws between its own groups.
+
+**A menu that picks one of several draws radio rows.** Where the rows are exclusive answers to one question (the tab strip's hidden tabs, a Value source or Event name picker, a jump bar segment's siblings, a Style row's keyword or unit list), each row is `radio` as well as `checked`, so it is a `menuitemradio` and the answer in force is ticked (`ui.md` §5.1). A row that states a fact of its own stays a checkbox: the tab menu's Set Draft, the selector list's declared rules.
 
 #### Submenus
 
@@ -672,7 +726,7 @@ Three schedulers sit between an effect and its `litRender`, and each exists for 
 
 Re-render granularity is therefore per-surface, not per-app. Below that, per-pane canvas state lives on the pane's `CanvasSurface`, and below THAT an edit usually causes no render at all — the canvas patcher classifies the operation and posts it to the iframe instead (`studio.md` §4).
 
-Module-local state (Sets, variables) persists across renders and does not need to go through the state system.
+Module-local state that no surface reads (a timer, a pending write) may stay a plain variable. State a surface reads is reactive, by the rule above, and a section's open state lives where §5.3 says.
 
 ### 9.4 Template Conventions
 
@@ -720,7 +774,7 @@ The template is the only writer of what it renders. Both halves of that have bee
 
 ## 10. Conventions Checklist
 
-> **Status: Partial.** Most items hold, many behind a gate (`check-surface-purity.ts`, `check-styles.ts`, `check-lit-conventions.ts`). Four inherit a section's open item. "Text inputs are debounced (400ms standard)" inherits §4.4's. The two command-rendering items, a surface's actions arriving as a projection that prints title, chord and `requires`, and a control rendered from its command record rather than a hand-maintained list, inherit §12.3's and §12.5's: the rail prints no chord, the tab-strip and Files-tree menus carry none, and the Source Control panel draws from its own `ACTIONS`. The empty-region item inherits §11's: some empty regions still print a noun phrase.
+> **Status: Partial.** Most items hold, many behind a gate (`check-surface-purity.ts`, `check-styles.ts`, `check-lit-conventions.ts`). Three inherit a section's open item. The two command-rendering items, a surface's actions arriving as a projection that prints title, chord and `requires`, and a control rendered from its command record rather than a hand-maintained list, inherit §12.3's and §12.5's: the rail prints no chord, the tab-strip and Files-tree menus carry none, and the Source Control panel draws from its own `ACTIONS`. The empty-region item inherits §11's: some empty regions still print a noun phrase.
 
 When building new UI in Studio, verify:
 
@@ -881,7 +935,7 @@ Consequences:
 
 ### 12.4 One surface, one availability rule
 
-> **Status: Partial.** The assistant projection and its undo witness, `coerceArgs` and `runReported` ship (`packages/studio/src/services/ai-command-tools.ts`, `src/commands/registry.ts`, `src/commands/run-reported.ts`), and the six family fixes recorded below hold. Thirteen modules still call `registry.run` bare, named in `NOT_YET_CONVERTED` in `tests/run-reported.test.ts`, and the `git.*` row's failure returns through the Source Control panel, which is §12.5's.
+> **Status: Implemented.** The assistant projection and its undo witness, `coerceArgs` and `runReported` ship (`packages/studio/src/services/ai-command-tools.ts`, `src/commands/registry.ts`, `src/commands/run-reported.ts`), the six family fixes recorded below hold, and every surface runs a command through `runReported` or `runActiveReported`: the sweep in `tests/run-reported.test.ts` allows a bare `registry.run` only in the helper and in the callers that hand the refusal to its reader.
 
 **Every command in a family that acts on the same state declares the SAME precondition.** A family is defined by what its `run` WRITES, not by its id namespace: five zoom verbs over one pan-zoom surface, three publish verbs over one deploy provider, twenty-one element verbs over one document tree.
 
@@ -921,7 +975,7 @@ Corollaries:
 
 - **An `enablement` never restates its own `when`.** The same rule written twice is two places to drift, and the drift is invisible because both spellings look deliberate.
 - **A `requires` sentence names the gate it actually has.** `canvas.setFit` said "an open document" while refusing for the MODE, which sends the reader to open a document they already have open; `selection.delete` said "not the document root" for a gate that also refuses a repeater's template and a switch case, and now names all three.
-- **When a precondition depends on an ARGUMENT, refuse the argument.** `enablement` cannot see one. The SHAPE is the schema's: `registry.run` coerces every received record against `args` through `coerceArgs`, for every caller, before `run` is entered, so a value outside a `derivedEnumProperty` or a key the schema does not declare is refused with the sentence the palette's choice list implied. What the schema cannot say — a breakpoint the document defines, a path that addresses a node, a preset the document cannot support — the `run` body refuses itself with a `RangeError` naming the value, the shape `pane.derive` uses. Both refusals are SYNCHRONOUS out of `registry.run`, so a surface does not call it bare: a click, chord or notice action runs through `commands/run-reported.ts`'s `runReported`, which catches the throw and the later rejection alike and files the sentence in Problems under the surface's name — the one place a refusal is read, whichever surface it came from. A crash out of a `run` body (anything but the two refusal shapes) is filed the same way and ALSO reaches the console with its stack, because a refusal is a whole sentence and a bug is not. The sweep in `tests/run-reported.test.ts` holds the tree to that spelling; the `?.run(` sites it has not reached yet are a ratchet there, named one by one, that only shrinks.
+- **When a precondition depends on an ARGUMENT, refuse the argument.** `enablement` cannot see one. The SHAPE is the schema's: `registry.run` coerces every received record against `args` through `coerceArgs`, for every caller, before `run` is entered, so a value outside a `derivedEnumProperty` or a key the schema does not declare is refused with the sentence the palette's choice list implied. What the schema cannot say — a breakpoint the document defines, a path that addresses a node, a preset the document cannot support — the `run` body refuses itself with a `RangeError` naming the value, the shape `pane.derive` uses. Both refusals are SYNCHRONOUS out of `registry.run`, so a surface does not call it bare: a click, chord or notice action runs through `commands/run-reported.ts`'s `runReported`, which catches the throw and the later rejection alike and files the sentence in Problems under the surface's name — the one place a refusal is read, whichever surface it came from. A crash out of a `run` body (anything but the two refusal shapes) is filed the same way and ALSO reaches the console with its stack, because a refusal is a whole sentence and a bug is not. The sweep in `tests/run-reported.test.ts` holds the tree to that spelling, and names the only callers that may run a record bare: the helper itself, `services/automation.ts` and `services/ai-command-tools.ts`, which hand the refusal to the script or the model that reads it, and the two workspace aliases (`publish.open`, `styles.open`), which reject with it to whoever ran the alias.
 
 ### 12.5 A second list of actions is a defect
 

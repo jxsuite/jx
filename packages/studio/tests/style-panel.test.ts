@@ -586,7 +586,8 @@ describe("base style rows", () => {
     const dot = chip(c, "display")!;
     expect(dot.tagName.toLowerCase()).toBe("button");
     expect(dot.dataset.state).toBe("set");
-    expect(dot.getAttribute("aria-label")).toContain("clear display");
+    expect(dot.getAttribute("title")).toContain("clear display");
+    expect(dot.hasAttribute("aria-label")).toBe(false);
     click(dot);
     await settle();
     expect(selectedNode().style?.display).toBeUndefined();
@@ -695,6 +696,20 @@ describe("the Target Line", () => {
     expect(runMock).toHaveBeenCalledWith("settings.open", { section: "contexts" });
     click(segment(c, "element"));
     expect(runMock).toHaveBeenCalledWith("view.setActivity", { tab: "layers" });
+  });
+
+  test("a Target Line refusal is filed under Style", async () => {
+    const { problems, resetNotifications } = await import("../src/services/notify");
+    resetNotifications();
+    const tab = setupTab({}, { media: true });
+    tab.session.ui.activeMedia = "md";
+    const c = await renderPanel();
+    runMock.mockImplementationOnce(() => {
+      throw new RangeError("no such section");
+    });
+    expect(() => click(segment(c, "media"))).not.toThrow();
+    expect(problems.map((r) => [r.source, r.message])).toEqual([["Style", "no such section"]]);
+    resetNotifications();
   });
 
   test("the selector segment names the rule and marks what the element declares", async () => {
@@ -1025,6 +1040,15 @@ describe("filter bar", () => {
     const quiet = section(c, "effects")!.querySelector('[part="dots"]')!;
     expect(quiet.hasAttribute("hidden")).toBe(true);
   });
+
+  test("the section tally is an image named by its sentence", async () => {
+    setupTab({ display: "flex" });
+    const c = await renderPanel();
+    const dots = section(c, "layout")!.querySelector('[part="dots"]')!;
+    expect(dots.getAttribute("role")).toBe("img");
+    expect(dots.getAttribute("title")).not.toBe("");
+    expect(dots.hasAttribute("aria-label")).toBe(false);
+  });
 });
 
 // ─── Shorthand rows ──────────────────────────────────────────────────────────
@@ -1255,6 +1279,27 @@ describe("the number + unit control", () => {
 
     await pickFrom(chooser(row(c, "width")), "auto");
     expect(selectedNode().style?.width).toBe("auto");
+  });
+
+  test("the unit list checks the value in force and nothing else", async () => {
+    const states = async (value: string | null) => {
+      const tab = setupTab(value === null ? {} : { width: value });
+      tab.session.ui.styleSections = { size: true };
+      const c = await renderPanel();
+      const rows = await openList(chooser(row(c, "width")));
+      const out = Object.fromEntries(
+        rows.map((el) => [el.dataset.commandId, el.getAttribute("aria-checked")]),
+      );
+      expect(rows.every((el) => el.getAttribute("role") === "menuitemradio")).toBeTrue();
+      return out;
+    };
+    const keyword = await states("auto");
+    expect(keyword["px"]).toBe("false");
+    expect(keyword["auto"]).toBe("true");
+    const em = await states("12em");
+    expect(Object.entries(em).filter(([, v]) => v === "true")).toEqual([["em", "true"]]);
+    const none = await states(null);
+    expect(Object.values(none).every((v) => v === "false")).toBeTrue();
   });
 
   test("choosing a unit with no number to attach it to commits nothing", async () => {
@@ -1793,6 +1838,14 @@ describe("custom section", () => {
     expect(selectedNode().style?.foo).toBe("baz");
   });
 
+  test("a custom property's value writes at once on change", async () => {
+    setupTab({ foo: "bar" });
+    const c = await renderPanel();
+    fire(input(row(c, "foo"), "kv-value"), "change", "baz");
+    await settle();
+    expect(selectedNode().style?.foo).toBe("baz");
+  });
+
   test("renaming the key moves the value; same or empty name is a no-op", async () => {
     const tab = setupTab({ foo: "bar" });
     let c = await renderPanel();
@@ -2025,7 +2078,7 @@ describe("the surface's own seam", () => {
     openComponent: () => {},
     runEmptyAction: () => {},
     setFilter: () => {},
-    toggleSection: () => {},
+    setSection: () => {},
     toggleShorthand: () => {},
   };
   const VIEW = {

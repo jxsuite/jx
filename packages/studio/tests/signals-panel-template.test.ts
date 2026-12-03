@@ -17,6 +17,7 @@
  * that the host exists for the right entry and that the flow filled it. What each of them then
  * draws belongs to its own suite.
  */
+import { CODE_DEBOUNCE } from "../src/ui/timing";
 import {
   clearSignalPanels,
   commitText,
@@ -43,9 +44,9 @@ import {
   toggleEntry,
   typeText,
 } from "./signals-panel-fixture";
-import { flush, installMockPlatform, key, resetStudioState } from "./harness";
+import { flush, installMockPlatform, key, pause, resetStudioState } from "./harness";
 import { beforeEach, describe, expect, test } from "bun:test";
-import { activeTab } from "../src/workspace/workspace";
+import { activateTab, activeTab, openTab } from "../src/workspace/workspace";
 import { setExtensions } from "../src/format/format-host";
 import { shell } from "../src/shell";
 import { pluginSchemaCache } from "../src/services/code-services";
@@ -219,14 +220,40 @@ describe("the entry list", () => {
   });
 
   test("a section collapses and re-expands, and the panel remembers which", async () => {
-    const { panel } = await drawSignals({ $a: { default: "" } });
+    const { panel, remount } = await drawSignals({ $a: { default: "" } });
     expect(isOpen(category(panel, "state"))).toBe(true);
 
     await openSection(category(panel, "state"), false);
     expect(isOpen(category(panel, "state"))).toBe(false);
+    expect(activeTab.value!.session.ui.dataCategories["state"]).toBe(false);
 
-    await openSection(category(panel, "state"), true);
-    expect(isOpen(category(panel, "state"))).toBe(true);
+    // A Navigator panel switch and back: a fresh host, painted from a fresh projection.
+    const again = await remount();
+    expect(isOpen(category(again, "state"))).toBe(false);
+
+    await openSection(category(again, "state"), true);
+    expect(activeTab.value!.session.ui.dataCategories["state"]).toBe(true);
+    const reopened = await remount();
+    expect(isOpen(category(reopened, "state"))).toBe(true);
+  });
+
+  test("a category's disclosure belongs to the tab", async () => {
+    const { panel } = await drawSignals({ $a: { default: "" } });
+    await openSection(category(panel, "state"), false);
+
+    openTab({
+      document: { children: [], state: { $a: { default: "" } }, tagName: "div" },
+      documentPath: "/project/b.json",
+      id: "second",
+    });
+    await settle();
+    const second = document.querySelector<HTMLElement>(".panel-content")!;
+    expect(isOpen(category(second, "state"))).toBe(true);
+
+    activateTab("test-tab");
+    await settle();
+    const first = document.querySelector<HTMLElement>(".panel-content")!;
+    expect(isOpen(category(first, "state"))).toBe(false);
   });
 
   test("the disclosure is a button that says whether the entry is open", async () => {
@@ -655,22 +682,60 @@ describe("the value editor", () => {
     expect(docState().$s!.description).toBeUndefined();
   });
 
-  test("a custom element gets the CEM fields: attribute, reflects, deprecated", async () => {
+  test("a typed entry is observed through a checkbox, and Reflects follows it", async () => {
+    const { panel } = await drawSignals(
+      { open: { default: false, type: "boolean" } },
+      { tagName: "my-card" },
+    );
+    const editor = await openEntry(panel, "open");
+    const props = fieldProps(editor);
+    expect(props).not.toContain("Attribute");
+    expect(props).not.toContain("reflects");
+
+    await tick(control(editor, "observed", "checkbox"), true);
+    expect(docState().open!.attribute).toBe("open");
+    expect(activeTab.value!.doc.document.observedAttributes).toEqual(["open"]);
+
+    await tick(control(editorFor(panel, "open"), "reflects", "checkbox"), true);
+    expect(docState().open!.reflects).toBe(true);
+    await tick(control(editorFor(panel, "open"), "reflects", "checkbox"), false);
+    expect(docState().open!.reflects).toBeUndefined();
+
+    await tick(control(editorFor(panel, "open"), "observed", "checkbox"), false);
+    expect(docState().open!.attribute).toBeUndefined();
+    expect(activeTab.value!.doc.document.observedAttributes).toBeUndefined();
+
+    await commitText(control(editorFor(panel, "open"), "Deprecated", "text"), "use visible");
+    expect(docState().open!.deprecated).toBe("use visible");
+  });
+
+  test("an entry whose name has no attribute spelling gets no Observed control", async () => {
     const { panel } = await drawSignals(
       { $open: { default: false, type: "boolean" } },
       { tagName: "my-card" },
     );
-    const editor = await openEntry(panel, "$open");
-    await commitText(control(editor, "Attribute", "text"), "open");
-    expect(docState().$open!.attribute).toBe("open");
+    const props = fieldProps(await openEntry(panel, "$open"));
+    expect(props).not.toContain("observed");
+    expect(props).not.toContain("reflects");
+  });
 
-    await tick(control(editorFor(panel, "$open"), "reflects", "checkbox"), true);
-    expect(docState().$open!.reflects).toBe(true);
-    await tick(control(editorFor(panel, "$open"), "reflects", "checkbox"), false);
-    expect(docState().$open!.reflects).toBeUndefined();
+  test("an array entry gets no Observed control", async () => {
+    const { panel } = await drawSignals(
+      { items: { default: [], type: "array" } },
+      {
+        tagName: "my-card",
+      },
+    );
+    expect(fieldProps(await openEntry(panel, "items"))).not.toContain("observed");
+  });
 
-    await commitText(control(editorFor(panel, "$open"), "Deprecated", "text"), "use $visible");
-    expect(docState().$open!.deprecated).toBe("use $visible");
+  test("Reflects on an observed Shape 1 value writes attribute with it", async () => {
+    const { panel } = await drawSignals({ count: 2 }, { tagName: "my-card" });
+    await tick(control(await openEntry(panel, "count"), "observed", "checkbox"), true);
+    // A Shape 1 value stays a value when it is observed.
+    expect(activeTab.value!.doc.document.state?.count).toBe(2);
+    await tick(control(editorFor(panel, "count"), "reflects", "checkbox"), true);
+    expect(docState().count).toEqual({ attribute: "count", default: 2, reflects: true });
   });
 
   test("a plain document has no CEM fields", async () => {
@@ -829,6 +894,9 @@ describe("the function editor", () => {
 
     editor = editorFor(panel, "save");
     typeText(requireEl(editor, '[part="code"]'), "console.log(1)");
+    // A keystroke writes nothing yet: code waits out CODE_DEBOUNCE.
+    expect(docState().save!.body).toBe("");
+    await pause(CODE_DEBOUNCE + 60);
     expect(docState().save!.body).toBe("console.log(1)");
 
     shell.docks.bottom.collapsed = true;
