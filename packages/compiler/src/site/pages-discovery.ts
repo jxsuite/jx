@@ -37,6 +37,7 @@ import type {
   ResolvePathsContext,
 } from "@jxsuite/schema/format-registry";
 import type { JsonValue, JxDocument, JxPathsDef, ProjectConfig } from "@jxsuite/schema/types";
+import type { BuildRequestCache } from "./build-time-request.ts";
 import { localeOfRoute } from "./i18n.ts";
 import type { ResolvedI18n } from "./i18n.ts";
 import type { ProjectSections } from "./project-sections.ts";
@@ -72,6 +73,11 @@ interface Route {
 export interface ExpandOptions {
   /** Collects one message per misconfigured route; without it the first one throws. */
   errors?: string[];
+  /**
+   * The build's `timing: "compiler"` `Request` fetches, shared with every other document the build
+   * resolves, so a paged list's request is sent once per build. Absent, each list fetches alone.
+   */
+  requestCache?: BuildRequestCache;
 }
 
 /**
@@ -513,6 +519,7 @@ export async function expandDynamicRoutes(
           projectRoot,
           registry,
           report,
+          requestCache: options.requestCache,
           sections,
         });
         expanded.push(...pages);
@@ -586,6 +593,7 @@ interface PagedContext {
   projectRoot: string;
   registry: ExtensionRegistry | undefined;
   report: (route: Route, message: string) => void;
+  requestCache: BuildRequestCache | undefined;
   sections: ProjectSections;
 }
 
@@ -739,6 +747,7 @@ async function resolvePagedEntry(
   await resolvePrototypes(mini, pageRoute, ctx.projectRoot, {
     ...(ctx.projectConfig && { config: ctx.projectConfig }),
     ...(ctx.registry && { registry: ctx.registry }),
+    ...(ctx.requestCache && { requestCache: ctx.requestCache }),
     sections: ctx.sections,
   });
   /* SAFETY: a resolved class entry is the JSON its `resolve()` answered with, and an unresolved

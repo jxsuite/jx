@@ -761,6 +761,48 @@ describe("paginate $paths", () => {
     expect(result.map((r) => r.urlPattern)).toEqual(["/tags/ok"]);
     cleanup();
   });
+
+  test("a paged entry's compiler-timed Request is fetched once per build, not once per list", async () => {
+    setup();
+    const route = pagedRoute(
+      {
+        $paths: {
+          each: { param: "tag", values: ["x", "y"] },
+          pageSize: 5,
+          paginate: { $ref: "#/state/posts" },
+        },
+        state: {
+          posts: {
+            $prototype: "Request",
+            timing: "compiler",
+            url: "https://api.example.com/posts",
+          },
+        },
+      },
+      "/tags/:tag/*",
+      ["tag", "page"],
+    );
+    const real = globalThis.fetch;
+    const sent: string[] = [];
+    globalThis.fetch = Object.assign(
+      async (input: string | URL | Request): Promise<Response> => {
+        sent.push(String(input));
+        return Response.json(five);
+      },
+      { preconnect: real.preconnect },
+    );
+    try {
+      const result = await expandDynamicRoutes([route], FIXTURES, {}, undefined, undefined, null, {
+        requestCache: new Map(),
+      });
+      expect(result.map((r) => r.urlPattern)).toEqual(["/tags/x", "/tags/y"]);
+      expect(result.map((r) => r.pagedState?.items)).toEqual([five, five]);
+      expect(sent).toEqual(["https://api.example.com/posts"]);
+    } finally {
+      globalThis.fetch = real;
+      cleanup();
+    }
+  });
 });
 
 // ─── resolveRouteCollisions ─────────────────────────────────────────────────
