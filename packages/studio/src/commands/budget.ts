@@ -6,10 +6,10 @@
  * CI otherwise, which is what turns "we should keep the toolbar small" from a code-review opinion
  * into a build error.
  *
- * The cap is not arbitrary. The toolbar's own CSS already admits it is over budget — a container
- * query at 1140px strips every `.tb-label` rather than conceding there are too many controls — and
- * an unlabelled icon is a control the user has to hover to identify. A hard number is what makes
- * "retire this control, keep its name and its chord" the cheap option.
+ * The cap is not arbitrary. The toolbar once hid every label below a breakpoint rather than concede
+ * it was crowded, and an unlabelled icon is a control the user has to hover to identify; a crowded
+ * bar now gives up whole commands to the Studio menu (studio-ui-guidelines.md §12.2). A hard number
+ * is what makes "retire this control, keep its name and its chord" the cheap option.
  *
  * The dock/tab sets used to be a flat declaration — written out by hand from the shell redesign's
  * region table, because `registerPanel()` did not exist. It does now, so the two `rail/*` rows are

@@ -1,7 +1,7 @@
 {
   "$schema": "https://jxsuite.com/schema/v1",
   "$id": "StudioCommandBar",
-  "$description": "The Command Bar: a rendering of the command registry. The adapter hands in `primary` (what declared commandbar/primary), `docks` (the three dock toggles), `workspaces` (the five workspaces, with `workspace` selected), `settingsVisible`/`settingsOpen` for the gear that renders the settings/menu placement, the Command Center's `segments`, the collaboration `presence` and `csd` (which window-control layout, if any). Nothing here decides what an action is called.",
+  "$description": "The Command Bar: a rendering of the command registry. The adapter hands in `primary` (what declared commandbar/primary and fits; the adapter hands the rest to the Studio menu), `docks` (the three dock toggles), `workspaces` (the five workspaces, with `workspace` selected), `settingsVisible`/`settingsOpen` for the gear that renders the settings/menu placement, the Command Center's `segments`, the collaboration `presence` and `csd` (which window-control layout, if any). Nothing here decides what an action is called.",
   "tagName": "div",
   "attributes": {
     "part": "bar"
@@ -174,7 +174,8 @@
       "display": "flex",
       "alignItems": "center",
       "gap": "var(--jx-space-2)",
-      "minWidth": "0"
+      "minWidth": "0",
+      "flexShrink": "0"
     },
     "& [part=\"status\"]": {
       "fontSize": "var(--jx-text-xs)",
@@ -226,17 +227,6 @@
       "display": "flex",
       "alignItems": "center",
       "flexShrink": "0"
-    },
-    "@container toolbar (max-width: 1140px)": {
-      "& [part=\"primary\"] [part=\"text\"], & [part=\"primary\"] jx-button > [part=\"control\"] > [part=\"label\"]": {
-        "display": "none"
-      },
-      "& [part=\"primary\"] jx-button > [part=\"control\"]": {
-        "gap": "0"
-      },
-      "& [part=\"workspace\"] > [part=\"label\"]": {
-        "display": "none"
-      }
     },
     "& [part=\"workspaces-group\"]": {
       "$description": "The tablist and the quick-publish chevron, as one item of the band, so the chevron never wraps away from the Publish tab it belongs to.",

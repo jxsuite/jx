@@ -893,7 +893,7 @@ The check validates placement only. Whether a panel _reads_ state above its leve
 
 ### 12.2 The chrome budget
 
-> **Status: Partial.** The caps ship in `packages/studio/src/commands/budget.ts`, checked by `scripts/check-chrome-budget.ts` and, for the assistant, by `tests/ai-command-tools.test.ts`. The label stripping this section forbids still ships: `src/surfaces/commandbar.json` hides every primary button's label under `@container toolbar (max-width: 1140px)`.
+> **Status: Implemented.** The caps ship in `packages/studio/src/commands/budget.ts`, checked by `scripts/check-chrome-budget.ts` and, for the assistant, by `tests/ai-command-tools.test.ts`. The Command Bar keeps every primary label at every width and yields whole commands to the Studio menu (`src/surfaces/commandbar.ts`, `tests/commandbar.test.ts`).
 
 Chrome is earned by frequency and capped by a build check (`scripts/check-chrome-budget.ts`, thresholds in `src/commands/budget.ts`):
 
@@ -910,6 +910,8 @@ Raising a cap is a design decision and happens in `budget.ts`, in one place, del
 **Retiring a control costs three things**: (a) a discoverable command name, (b) a bindable chord, and usually (c) a status-bar or context-menu residue. Retiring without all three is deletion, not consolidation. Moving a command to `commandbar/overflow` satisfies (a) and (c) for free — it keeps its name, its chord and its palette row.
 
 Stripping labels is **not** a way to stay under the cap. A container query that hides every button's text below a breakpoint converts a crowding problem into an anonymity problem: an unlabelled icon is a control the reader must hover to identify.
+
+**A crowded bar gives up whole commands, never their words.** When the Command Bar is narrower than what it holds, the Command Center pill shrinks first, to a floor (`PILL_FLOOR`); past that, the primary cluster gives up whole commands a `group` at a time, the last group first, and the Studio menu draws each one above its own rows, divided from them, with the name, chord and `requires` the button printed; only once the cluster is empty does the pill go below its floor. The record's `menus` do not change: the menu is where the placement is drawn while the bar has no room, and it admits every level `commandbar/primary` does (§12.1). A command comes back once the bar has room for it and a margin, so the cluster does not flicker at the boundary. The fit is measured (`fitPrimary` in `src/surfaces/commandbar.ts`) rather than a breakpoint, because what else the bar holds (saved layouts, the presence cluster, the window controls) differs by project and platform. The pill is the only cluster that shrinks, and the layout tabs, the presence cluster, the dock toggles and the window controls never yield.
 
 ### 12.3 Every invoking surface prints the name and the chord
 
