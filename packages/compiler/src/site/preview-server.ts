@@ -12,14 +12,18 @@ import { createServer } from "node:http";
 import type { Server } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
-import { MEDIA_TYPE_BY_EXTENSION } from "@jxsuite/schema/media-type";
+import { mediaTypeForPath } from "@jxsuite/schema/media-type";
+import type { DeclaredMediaTypes } from "@jxsuite/schema/media-type";
+import { parseProjectSource } from "@jxsuite/schema/project-file";
+import { projectFileStamp } from "@jxsuite/schema/project-file/node";
+import { buildProjectExtensionRegistry } from "./format-host.ts";
 
 /*
- * The extensions this server can be asked for. `MEDIA_TYPE_BY_EXTENSION` is spread in **last** so
- * the registered spellings win: `.md` carries the `variant` that says which markdown it is, and
- * `.yaml`/`.yml` are `application/yaml` rather than an `application/octet-stream` download prompt.
- * Everything else is this table's own, because a shared table for `image/png` would be a second
- * source of truth for something no standard is ambiguous about.
+ * The extensions this server can be asked for. `mediaTypeForPath` answers first (an enabled
+ * format's declaration, then the core table's registered spellings: `.md` with the `variant` that
+ * says which markdown it is, `.yaml`/`.yml` as `application/yaml`), so this table never repeats
+ * them. Everything here is this table's own, because a shared table for `image/png` would be a
+ * second source of truth for something no standard is ambiguous about.
  */
 const MIME_TYPES = new Map(
   Object.entries({
@@ -38,7 +42,6 @@ const MIME_TYPES = new Map(
     ".webp": "image/webp",
     ".woff2": "font/woff2",
     ".xml": "application/xml; charset=utf-8",
-    ...MEDIA_TYPE_BY_EXTENSION,
   }),
 );
 
@@ -69,22 +72,48 @@ export function resolvePreviewFile(distDir: string, pathname: string): string | 
 }
 
 /**
+ * The project's enabled formats, built once for the server's lifetime (`dist/` is fixed output, so
+ * a changed `extensions` list needs a rebuild anyway). Null with no project file, and null with one
+ * warning when the registry cannot build: a preview that refuses to start over a broken extension
+ * helps nobody.
+ */
+async function previewFormats(projectRoot: string): Promise<DeclaredMediaTypes | null> {
+  const stamp = projectFileStamp(projectRoot);
+  if (!stamp) {
+    return null;
+  }
+  try {
+    const config = parseProjectSource(readFileSync(stamp.path, "utf8"), stamp.path);
+    const registry = await buildProjectExtensionRegistry(projectRoot, config);
+    return registry.formats;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    console.warn(`jx preview: ${reason}; files are typed by the core table`);
+    return null;
+  }
+}
+
+/**
  * Start the preview server on the given port (0 picks a free port).
  *
  * @param {string} distDir - Absolute path to the built dist directory
  * @param {number} port - Port to listen on
+ * @param {string} [projectRoot] - The project, whose enabled formats type the files they claim
  * @returns {Server} The listening node:http server
  */
-export function startPreviewServer(distDir: string, port: number): Server {
+export function startPreviewServer(distDir: string, port: number, projectRoot?: string): Server {
   const dist = resolve(distDir);
-  const server = createServer((req, res) => {
+  const formats = projectRoot === undefined ? Promise.resolve(null) : previewFormats(projectRoot);
+  const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const filePath = resolvePreviewFile(dist, decodeURIComponent(url.pathname));
 
     if (filePath) {
       res.writeHead(200, {
         "Content-Type":
-          MIME_TYPES.get(extname(filePath).toLowerCase()) ?? "application/octet-stream",
+          mediaTypeForPath(filePath, await formats) ??
+          MIME_TYPES.get(extname(filePath).toLowerCase()) ??
+          "application/octet-stream",
       });
       res.end(readFileSync(filePath));
       return;

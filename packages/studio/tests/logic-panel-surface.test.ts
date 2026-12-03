@@ -29,6 +29,12 @@ let statements: Announced[];
 const noop = () => {};
 const actions: LogicActions = {
   addCase: noop,
+  addObserved: noop,
+  fixObserved: noop,
+  openCssPart: noop,
+  openCssProp: noop,
+  openStyle: noop,
+  removeObserved: noop,
   addEvent: noop,
   clearEvent: noop,
   clearField: noop,
@@ -42,6 +48,8 @@ const actions: LogicActions = {
   renameCase: noop,
   runEmptyAction: noop,
   setBodyMode: noop,
+  editCode: noop,
+  editField: noop,
   setCode: noop,
   setField: noop,
   setHandlerRef: noop,

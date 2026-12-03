@@ -1,6 +1,12 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { afterEach, describe, test, expect, spyOn } from "bun:test";
-import { buildScope, preloadModule, resolvePrototype, setResolveToken } from "../src/runtime";
+import {
+  buildScope,
+  preloadModule,
+  resolve,
+  resolvePrototype,
+  setResolveToken,
+} from "../src/runtime";
 import { reactive } from "@vue/reactivity";
 import { isFunction, isJsonObject, isNumber, isString } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue, JxDocument } from "@jxsuite/schema/types";
@@ -463,11 +469,11 @@ function installDeferredFetch() {
     fail: (status: number) => void;
   }[] = [];
   stubFetch((_url, init) => {
-    const { promise, resolve } = Promise.withResolvers<Response>();
+    const { promise, resolve: settle } = Promise.withResolvers<Response>();
     calls.push({
-      answer: (value) => resolve(Response.json(value)),
+      answer: (value) => settle(Response.json(value)),
       body: postedBody(init),
-      fail: (status) => resolve(new Response(null, { status })),
+      fail: (status) => settle(new Response(null, { status })),
     });
     return promise;
   });
@@ -1065,5 +1071,24 @@ describe("runScoped", () => {
         throw new Error("boom");
       }),
     ).toThrow("boom");
+  });
+});
+
+describe("resolve: the parse boundary", () => {
+  const json = (text: string) =>
+    Promise.resolve(new Response(text, { headers: { "Content-Type": "application/json" } }));
+
+  test("a fetched document with a repeated key rejects, naming the source", async () => {
+    stubFetch(() => json('{"tagName":"div","tagName":"p"}'));
+    // oxlint-disable-next-line typescript/await-thenable -- Bun types `.rejects.toThrow` as void, but it resolves a Promise at runtime; the await is required.
+    await expect(resolve("http://localhost/gaps-dup-doc.json")).rejects.toThrow(
+      /gaps-dup-doc\.json.*duplicate key "tagName"/,
+    );
+  });
+
+  test("a fetched document's decomposed names arrive composed", async () => {
+    stubFetch(() => json(String.raw`{"tagName":"div","state":{"e\u0301tat":1}}`));
+    const doc = await resolve("http://localhost/gaps-nfd-doc.json");
+    expect(Object.keys(doc.state ?? {})).toEqual(["\u00E9tat"]);
   });
 });

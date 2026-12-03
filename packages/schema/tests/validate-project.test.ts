@@ -88,6 +88,23 @@ describe("validateProjectFile", () => {
     expect(result.errors).toBeNull();
   });
 
+  test("a project.json with a repeated key is a validation failure naming the key, not a throw", async () => {
+    const root = makeProject({});
+    writeFileSync(join(root, "project.json"), '{"name":"A","name":"B"}');
+    const result = await validateProjectFile(root);
+    expect(result.valid).toBe(false);
+    expect(result.file).toBe("project.json");
+    expect(JSON.stringify(result.errors)).toContain("duplicate key");
+  });
+
+  test("a project.json that is not JSON is a validation failure", async () => {
+    const root = makeProject({});
+    writeFileSync(join(root, "project.json"), "{ oops");
+    const result = await validateProjectFile(root);
+    expect(result.valid).toBe(false);
+    expect(JSON.stringify(result.errors)).toContain("Failed to parse project config");
+  });
+
   test("unknown top-level keys are rejected with unevaluatedProperties errors", async () => {
     const root = makeProject({
       project: { ...validProject(), contentTypez: {} },

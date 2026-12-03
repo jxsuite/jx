@@ -851,3 +851,10 @@ export function mountOverlayLayers(host: HTMLElement = document.body): void {
   delete host["_$litPart$"];
   litRender(overlayLayers(), host);
 }
+
+/** Let real time pass, for a debounce that has to run out. */
+export function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}

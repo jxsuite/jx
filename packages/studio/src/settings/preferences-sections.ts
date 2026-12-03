@@ -25,9 +25,9 @@ export interface PreferencesSection {
 /**
  * The sections, in sheet order.
  *
- * §15 lists six for the finished surface (Editor behaviour and Updates/About are the other two).
- * Four are built; a section is added here when it has something to configure, never before — an
- * empty pane is the "declared but unbuilt" state the rail already refuses to render.
+ * §15 names these four; an Editor-behaviour and an Updates/About pane are recorded there as Future.
+ * A section is added here when it has something to configure, never before: an empty pane is the
+ * "declared but unbuilt" state the rail already refuses to render.
  */
 const SECTIONS = [
   { id: "appearance", title: "Appearance", blurb: "How the Studio chrome looks." },

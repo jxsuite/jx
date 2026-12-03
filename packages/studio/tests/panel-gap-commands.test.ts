@@ -144,6 +144,19 @@ describe("inspector.setSection — the setter that replaces inspector.toggleSect
     );
   });
 
+  test("every fixed section the Logic tab and the Layout card draw is addressable untouched", () => {
+    const sections = ["__events", "__repeater", "__condition", "__layout"];
+    for (const section of sections) {
+      void registry.run("inspector.setSection", { open: false, section });
+    }
+    expect(sections.map((id) => activeTab.value?.session.ui.inspectorSections[id])).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+
   test("the refusal lists the fixed keys", () => {
     expect(() => registry.run("inspector.setSection", { open: true, section: "nope" })).toThrow(
       INSPECTOR_SECTION_KEYS.join(", "),
