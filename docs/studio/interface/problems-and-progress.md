@@ -107,7 +107,7 @@ There is no **Diff** tab here. Reviewing a change is a **Diff** editor on a docu
 
 ## Activity
 
-**Activity** is where a long operation lives while it runs: an install, a clone, a publish, an import. Each one is a row showing:
+**Activity** is where a long operation lives while it runs: an install, a clone, a publish, an import, a grid save that takes more than a moment. Operations that are usually instant, like saving a grid or scanning the Library, only get a row once they've run long enough to notice, so quick ones don't push older records off the list. Each one is a row showing:
 
 - what it is, who's running it, and how long it's taken;
 - **a status line** of what it's doing right now;
