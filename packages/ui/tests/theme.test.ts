@@ -7,6 +7,7 @@ import accordionItem from "../components/jx-accordion-item.json";
 
 import { describe, expect, test } from "bun:test";
 
+import { parseHex, srgbToOklch } from "../src/color.ts";
 import {
   installTheme,
   THEME_LAYER,
@@ -28,10 +29,16 @@ const SEMANTIC = [
   "--jx-fg-dim",
   "--jx-fg-muted",
   "--jx-accent",
+  "--jx-accent-8",
+  "--jx-accent-10",
+  "--jx-accent-15",
+  "--jx-accent-20",
+  "--jx-accent-50",
   "--jx-accent-solid",
   "--jx-accent-hover",
   "--jx-accent-fg",
   "--jx-hover-bg",
+  "--jx-heading-color",
   "--jx-danger",
   "--jx-success",
   "--jx-warning",
@@ -47,6 +54,19 @@ const SEMANTIC = [
   "--jx-font-sans",
   "--jx-font-mono",
 ];
+
+const RAMP_HUES = ["gray", "blue", "red", "green", "amber", "violet", "indigo"];
+const RAMP = new RegExp(`^--jx-(${RAMP_HUES.join("|")})-(\\d+)$`);
+/** Scale tokens that are not §4.1 colours. Shadows are §4.3 scale tokens. */
+const NON_COLOUR =
+  /^--jx-(font|text|leading|space|control-h|field-label-w|icon-size|popover-offset|heading-size|heading-weight|heading-tracking|radius|focus-ring|shadow|dur|ease)(-|$)/;
+
+/** Every ramp step's hex, by token name. */
+function rampSteps(): [string, string][] {
+  return Object.entries(themeTokens)
+    .filter(([k]) => RAMP.test(k))
+    .map(([k, v]) => [k, String(v).toLowerCase()]);
+}
 
 /** One scheme's value of a token: `light-dark(a, b)` picks a side, `var(--x)` follows the name. */
 function resolve(token: string, scheme: 0 | 1): string {
@@ -112,7 +132,7 @@ describe("theme", () => {
   test("is one layered sheet of tokens on :root", () => {
     const css = themeCSS();
     expect(css.startsWith(`@layer ${THEME_LAYER} {`)).toBe(true);
-    expect(css).toContain(":root { --jx-gray-50: #f7f7f9;");
+    expect(css).toContain(":root { --jx-gray-0: #ffffff;");
     expect(css).toContain("color-scheme: light dark");
     expect(css).toContain(':root[data-theme="light"] { color-scheme: light }');
     expect(css).toContain(':root[data-theme="dark"] { color-scheme: dark }');
@@ -122,36 +142,73 @@ describe("theme", () => {
     expect(css).toContain('@property --jx-accent { syntax: "<color>"; inherits: true;');
   });
 
-  test("declares every semantic token, each colour as a light-dark pair or a token reference", () => {
+  test("declares every semantic token", () => {
     const names = themeTokenNames();
     for (const name of SEMANTIC) {
       expect(names, name).toContain(name);
     }
-    const colours = SEMANTIC.filter(
-      (n) => !/(radius|focus-ring|font|accent-fg|accent-solid)/.test(n),
-    );
-    for (const name of colours) {
-      const value = String(themeTokens[name]);
-      expect(
-        value.startsWith("light-dark(") ||
-          value.startsWith("var(") ||
-          value.startsWith("color-mix("),
-        `${name}: ${value}`,
-      ).toBe(true);
+  });
+
+  test("every colour token resolves to ramp steps in both schemes", () => {
+    const colours = Object.keys(themeTokens)
+      .filter((k) => k.startsWith("--jx-") && !RAMP.test(k) && !NON_COLOUR.test(k))
+      .toSorted();
+    expect(colours).toEqual(SEMANTIC.filter((n) => !NON_COLOUR.test(n)).toSorted());
+    const ramp = new Set(rampSteps().map(([, v]) => v));
+    for (const token of colours) {
+      for (const scheme of [0, 1] as const) {
+        const value = resolve(token, scheme).toLowerCase();
+        if (ramp.has(value)) {
+          continue;
+        }
+        const mix = /^color-mix\(in oklab, var\((--jx-[\w-]+)\) \d+%, transparent\)$/.exec(value);
+        expect(mix, `${token} (${scheme}): ${value}`).not.toBeNull();
+        expect(
+          ramp.has(resolve(mix![1]!, scheme).toLowerCase()),
+          `${token} (${scheme}) mixes ${mix![1]}`,
+        ).toBe(true);
+      }
     }
   });
 
-  test("no ramp step is reused as a raw hex outside the ramp", () => {
-    // Semantic tokens reference the ramp by name so a re-tuned ramp reaches every surface.
-    const ramp = new Set(
-      Object.entries(themeTokens)
-        .filter(([k]) => /^--jx-(gray|blue|red|green|amber)-\d+$/.test(k))
-        .map(([, v]) => String(v).toLowerCase()),
+  test("the only hexes in the sheet are ramp steps, and the accent's registered fallback is one of them", () => {
+    const steps = rampSteps();
+    const ramp = new Set(steps.map(([, v]) => v));
+    expect(steps.length).toBeGreaterThanOrEqual(60);
+    for (const [property, value] of declarationsIn(themeCSS())) {
+      if (!/#[0-9a-f]{3,8}\b/i.test(value) || RAMP.test(property)) {
+        continue;
+      }
+      expect(
+        property === "initial-value" && ramp.has(value.toLowerCase()),
+        `${property}: ${value}`,
+      ).toBe(true);
+    }
+    expect(getNestedStyle(themeTokens, "@property --jx-accent")?.["initialValue"]).toBe(
+      themeTokens["--jx-blue-500"],
     );
-    for (const name of SEMANTIC) {
-      const value = String(themeTokens[name]).toLowerCase();
-      for (const hex of value.match(/#[0-9a-f]{6}/g) ?? []) {
-        expect(ramp.has(hex), `${name} hard-codes ramp colour ${hex}`).toBe(false);
+  });
+
+  test("each ramp hue steps down in luminance, and the neutral ramp is one faint cool hue", () => {
+    for (const hue of RAMP_HUES) {
+      const steps = rampSteps()
+        .map(([k, v]) => [k, v, Number(RAMP.exec(k)?.[2])] as const)
+        .filter(([k]) => k.startsWith(`--jx-${hue}-`))
+        .toSorted((a, b) => a[2] - b[2]);
+      expect(steps.length, hue).toBeGreaterThanOrEqual(2);
+      for (let i = 1; i < steps.length; i += 1) {
+        expect(luminance(steps[i]![1]), `${steps[i]![0]}`).toBeLessThan(
+          luminance(steps[i - 1]![1]),
+        );
+      }
+    }
+    expect(themeTokens["--jx-gray-0"]).toBe("#ffffff");
+    for (const [name, hex] of rampSteps().filter(([k]) => k.startsWith("--jx-gray-"))) {
+      const { c, h } = srgbToOklch(parseHex(hex)!);
+      expect(c, name).toBeLessThanOrEqual(0.025);
+      if (c >= 0.002) {
+        expect(h, name).toBeGreaterThanOrEqual(283);
+        expect(h, name).toBeLessThanOrEqual(289);
       }
     }
   });
@@ -199,7 +256,7 @@ describe("theme", () => {
     expect(classes).toEqual([]);
     // What it does carry: the tokens, on :root, in the layer.
     expect(css.startsWith(`@layer ${THEME_LAYER} {`)).toBe(true);
-    expect(css).toContain(":root { --jx-gray-50:");
+    expect(css).toContain(":root { --jx-gray-0:");
     expect(css).toContain("--jx-field-label-w: 80px");
   });
 

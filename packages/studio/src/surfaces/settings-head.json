@@ -408,7 +408,7 @@
                                 {
                                   "operator": "call",
                                   "target": {
-                                    "$ref": "#/state/edit"
+                                    "$ref": "#/state/commit"
                                   },
                                   "value": [
                                     {
@@ -440,7 +440,7 @@
                                 {
                                   "operator": "call",
                                   "target": {
-                                    "$ref": "#/state/edit"
+                                    "$ref": "#/state/commit"
                                   },
                                   "value": [
                                     {
@@ -480,7 +480,7 @@
                                 {
                                   "operator": "call",
                                   "target": {
-                                    "$ref": "#/state/edit"
+                                    "$ref": "#/state/commit"
                                   },
                                   "value": [
                                     {
@@ -512,7 +512,7 @@
                                 {
                                   "operator": "call",
                                   "target": {
-                                    "$ref": "#/state/edit"
+                                    "$ref": "#/state/commit"
                                   },
                                   "value": [
                                     {
@@ -553,7 +553,7 @@
                                 {
                                   "operator": "call",
                                   "target": {
-                                    "$ref": "#/state/edit"
+                                    "$ref": "#/state/commit"
                                   },
                                   "value": [
                                     {
@@ -604,7 +604,7 @@
                                     {
                                       "operator": "call",
                                       "target": {
-                                        "$ref": "#/state/edit"
+                                        "$ref": "#/state/commit"
                                       },
                                       "value": [
                                         {
@@ -664,6 +664,26 @@
                                       ]
                                     }
                                   ]
+                                },
+                                "onchange": {
+                                  "$prototype": "Function",
+                                  "body": [
+                                    {
+                                      "operator": "call",
+                                      "target": {
+                                        "$ref": "#/state/commit"
+                                      },
+                                      "value": [
+                                        {
+                                          "$ref": "$map/item/id"
+                                        },
+                                        "content",
+                                        {
+                                          "$ref": "event#/target/value"
+                                        }
+                                      ]
+                                    }
+                                  ]
                                 }
                               }
                             ]
@@ -701,6 +721,26 @@
                                   "operator": "call",
                                   "target": {
                                     "$ref": "#/state/edit"
+                                  },
+                                  "value": [
+                                    {
+                                      "$ref": "$map/item/id"
+                                    },
+                                    "content",
+                                    {
+                                      "$ref": "event#/target/value"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            "onchange": {
+                              "$prototype": "Function",
+                              "body": [
+                                {
+                                  "operator": "call",
+                                  "target": {
+                                    "$ref": "#/state/commit"
                                   },
                                   "value": [
                                     {

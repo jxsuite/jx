@@ -876,6 +876,18 @@ describe("openLogicTarget", () => {
 
 // ─── Event-type target ────────────────────────────────────────────────────────
 
+describe("operand steps", () => {
+  test("a selected operand step offers pure operators only", async () => {
+    await openWorkspace();
+    pointer(chipByLabel("+"), "click");
+    await flush();
+    const values = [...operatorPicker().options].map((o) => o.value);
+    expect(values).toContain("toSorted");
+    expect(values).not.toContain("=");
+    expect(values).not.toContain("push");
+  });
+});
+
 describe("event-type target", () => {
   test("resolves the element event binding's $expression and edits write through", async () => {
     const tab = await openWorkspace({ eventKey: "onclick", path: ["children", 0], type: "event" });

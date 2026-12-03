@@ -44,7 +44,7 @@ Ordering is load-bearing: the privileged endpoints must be claimed before the st
 
 `handleStudioApi` (in `studio-api.ts`) implements the protocol's route table against the filesystem. Its central piece of state is the **active project root**: `POST /__studio/activate` stores an absolute path, and from then on file operations, static serving, and format dispatch resolve against it. This is what lets one server open projects that live outside its own `root`.
 
-Format and extension behavior is served from a per-project **extension registry**, built by scanning the project's dependencies and cached against the project file's mtime. Edit the manifest and the next request rebuilds the registry. The `formats`, `format`, and `project-schemas` routes all answer from it.
+Format and extension behavior is served from a per-project **extension registry**, built from the extensions `project.json` enables and cached against that file's mtime. Edit `project.json` and the next request rebuilds the registry. The `formats`, `format`, and `project-schemas` routes all answer from it.
 
 A host embedding `handleStudioApi` directly passes `onFileMoved` alongside `allowedRoots` and `onProjectCreated`, and `projectEvents` to serve the project state routes below. `createDevServer` wires `onFileMoved` to the collaboration registry, and a host running its own collab layer must do the same for every room it keys by path: a rename moves the file out from under such a room, and the next save from anyone still in the room would write its pre-rename content back, recreating the file the rename deleted. It is called with the OLD absolute path, and it is the same hook the file watcher already uses. A room `createDevServer` keys by document (below) ignores it.
 
@@ -78,7 +78,7 @@ So `?path=`, `?dir=` and a rename's `from`/`to` all resolve against the server r
 
 ## Extension server mounts
 
-`jx-mounts.ts` dispatches `/_jx/*` to extension classes that declare a `server` block, the same fetch-style handlers the generated site worker mounts in production, so data-backed documents work identically in both environments. In development it adds conveniences: `env` is `process.env` merged under the project's `.dev.vars` plus `JX_PROJECT_ROOT`, connectors with a `local` provider get stood in locally (D1 becomes SQLite under `.jx/data/`), and table schemas sync additively on first touch. It mounts the same set, too: a class that owns a project section is mounted only when that section is non-empty, exactly as in the built worker. See [server mounts](/docs/extending/extensions/server) for the extension-author side.
+`jx-mounts.ts` dispatches `/_jx/*` to extension classes that declare a `server` block, the same fetch-style handlers the generated site worker mounts in production, so data-backed documents work identically in both environments. In development it adds conveniences: `env` is `process.env` merged under the project's `.dev.vars` plus `JX_PROJECT_ROOT`, connectors with a `local` provider get stood in locally (D1 becomes SQLite under `.jx/data/`), and table schemas sync additively on first touch. The data mount reads the content its tables reference from the resolve proxy's project context. It mounts the same set, too: a class that owns a project section is mounted only when that section is non-empty, exactly as in the built worker. See [server mounts](/docs/extending/extensions/server) for the extension-author side.
 
 ## The security model
 

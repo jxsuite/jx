@@ -34,7 +34,12 @@
 import { isJsonPrimitive, isString } from "@jxsuite/schema/guards";
 import { getPlatform } from "../platform";
 import { flattenTree, nodeLabel, projectState } from "../store";
-import { documentExtensions, formatByExtension, loadFormats } from "../format/format-host";
+import {
+  documentExtensions,
+  formatByExtension,
+  formatIcon,
+  loadFormats,
+} from "../format/format-host";
 import { openFileInTab } from "../files/files";
 import { getRecentFiles, getRecentProjects, trackRecentFile } from "../recent-projects";
 import { getLayerSlot } from "../ui/layers";
@@ -760,11 +765,15 @@ function selectCommandRow(row: CommandRow) {
 
 // ─── Rendering ────────────────────────────────────────────────────────────────
 
-/** The kit glyph a file row draws, by extension. */
+/** The kit glyph a file row draws: its format's declared glyph, then by extension. */
 function fileIcon(name: string): string {
   const ext = name.split(".").pop()?.toLowerCase();
   if (ext === "json") {
     return "file-code";
+  }
+  const declared = formatIcon(name);
+  if (declared) {
+    return declared;
   }
   if (ext && formatByExtension(ext)) {
     return "file-text";

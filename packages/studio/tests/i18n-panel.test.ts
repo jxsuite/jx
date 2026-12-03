@@ -580,6 +580,22 @@ describe("a cell is a command, run by id", () => {
     expect(button.getAttribute("title")).toContain("requires an open document");
   });
 
+  test("a refused cell is named by its action and titled with the refusal", async () => {
+    publish([
+      stub("i18n.openTranslation", {
+        requires: "an open document",
+        when: () => false,
+      }),
+      stub("i18n.createTranslation"),
+    ]);
+    const host = await paintSettled();
+    const button = cell(host, "pages/about.json", 1);
+    const name = button.getAttribute("aria-label");
+    expect(name).toStartWith("Open ");
+    expect(name).not.toContain("requires");
+    expect(button.getAttribute("title")).toEndWith("requires an open document");
+  });
+
   test("a command that refuses the arguments is reported, not thrown out of the click", async () => {
     /* The registry refuses BEFORE `run`, synchronously: a schema that does not declare `path`
        makes `{ locale, path }` an undeclared key. That is the shape every real record had until

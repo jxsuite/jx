@@ -29,6 +29,8 @@ import {
   stubRect,
 } from "./harness";
 import { hintOf } from "./kit-readers";
+import { REFUSAL, publishRefusing } from "./refusing-registry";
+import { problems, resetNotifications } from "../src/services/notify";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { identities } from "@jxsuite/test-support/inspect-dom";
 import type { Tab } from "../src/tabs/tab";
@@ -900,6 +902,18 @@ describe("rendering context", () => {
     expect(tab.session.ui.activeMedia).toBeNull();
   });
 
+  test("a breakpoint the document does not declare is refused into Problems under Context Bar", async () => {
+    resetNotifications();
+    // No `$media`, while the bar offers Md: `canvas.setBreakpoint` refuses the key itself.
+    const tab = openTestTab();
+    await mountBar(withScheme());
+    expect(() => pointer(segments("sizes")[1]!, "click")).not.toThrow();
+    await flush(4);
+    expect(problems.map((r) => r.source)).toEqual(["Context Bar"]);
+    expect(tab.session.ui.activeMedia).toBeNull();
+    resetNotifications();
+  });
+
   test("the scheme segment replaces the old bar-level Auto/Light/Dark control", async () => {
     const tab = openTestTab();
     await mountBar(withScheme());
@@ -1079,6 +1093,16 @@ describe("rendering context", () => {
     pointer(part("manage")!, "click");
     await flush(4);
     expect(ran).toEqual(["settings.open:contexts"]);
+  });
+
+  test("Manage contexts… files a refusal under Context Bar", async () => {
+    resetNotifications();
+    publishRefusing("settings.open");
+    openTestTab();
+    await mountBar();
+    expect(() => pointer(part("manage")!, "click")).not.toThrow();
+    expect(problems.map((r) => [r.source, r.message])).toEqual([["Context Bar", REFUSAL]]);
+    resetNotifications();
   });
 
   test("Manage contexts… is inert, not fatal, before a registry is published", async () => {

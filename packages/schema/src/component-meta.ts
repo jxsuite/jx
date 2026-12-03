@@ -1,5 +1,10 @@
 /**
- * Component metadata, derived from a parsed component document.
+ * Component metadata, derived from a parsed component document or a Custom Elements Manifest.
+ *
+ * The file holds both discovery extractors, one per source of components: `componentMetaFrom` for a
+ * project's JSON component documents, and `npmComponentsFromManifest` for the elements an installed
+ * dependency's manifest declares (imports.md §2). Both are pure and browser-safe; the filesystem
+ * walk that finds the manifests lives in `./npm-components`.
  *
  * Discovery — "what components does this project have, and what props do they take" — is a pure
  * function of the document. It reads `tagName`, `state` and any `<slot>` in the tree; it executes
@@ -217,4 +222,133 @@ export function componentMetaFrom(
     meta.uses = uses;
   }
   return { ...meta, tagName };
+}
+
+// ─── npm components (Custom Elements Manifest) ───────────────────────────────
+
+/** A custom-element-manifest attribute (subset consumed here). */
+export interface CemAttribute {
+  name?: unknown;
+  default?: JsonValue;
+  description?: string;
+  type?: { text?: unknown };
+}
+
+/** A custom-element-manifest class member (subset consumed here). */
+export interface CemMember {
+  kind?: string;
+  privacy?: string;
+  [key: string]: JsonValue | undefined;
+}
+
+/** A custom-element-manifest declaration (subset consumed here). */
+export interface CemDeclaration {
+  customElement?: boolean;
+  tagName?: string;
+  description?: string;
+  cssProperties?: unknown[];
+  events?: unknown[];
+  slots?: unknown[];
+  members?: CemMember[];
+  attributes?: CemAttribute[];
+}
+
+/** A custom-element-manifest module (subset consumed here). */
+export interface CemModule {
+  path?: unknown;
+  declarations?: CemDeclaration[];
+}
+
+/** A custom-elements manifest (subset consumed here). */
+export interface CemManifest {
+  modules?: CemModule[];
+}
+
+/** What discovery reports for one custom element an installed dependency declares. */
+export interface NpmComponentMetaOut {
+  source: "npm";
+  tagName: string;
+  package: string;
+  modulePath?: string;
+  $id: null;
+  path: null;
+  hasElements: false;
+  description: string | null;
+  props: { name: string; type?: string; default?: unknown; description: string | null }[];
+  slots: unknown[];
+  events: unknown[];
+  members: CemMember[];
+  cssProperties: unknown[];
+}
+
+/** A manifest array member, or `[]` when the manifest holds something else there. */
+function listOf<T>(value: T[] | undefined): T[] {
+  return Array.isArray(value) ? value : [];
+}
+
+/**
+ * The custom elements a Custom Elements Manifest declares, as npm registry entries (imports.md §2).
+ * Tolerant by construction: a non-object manifest, a missing array or a declaration of another
+ * shape contributes nothing, because the manifest is a dependency's file, not the project's.
+ */
+export function npmComponentsFromManifest(
+  manifest: JsonValue | undefined,
+  packageName: string,
+): NpmComponentMetaOut[] {
+  if (!isNonNullObject(manifest)) {
+    return [];
+  }
+  const out: NpmComponentMetaOut[] = [];
+  // SAFETY: only `modules` is read, and listOf() discards anything that is not an array.
+  for (const mod of listOf((manifest as CemManifest).modules)) {
+    if (!isNonNullObject(mod)) {
+      continue;
+    }
+    for (const decl of listOf(mod.declarations)) {
+      if (
+        !isNonNullObject(decl) ||
+        !decl.customElement ||
+        !isString(decl.tagName) ||
+        !decl.tagName
+      ) {
+        continue;
+      }
+      const props: NpmComponentMetaOut["props"] = [];
+      for (const attr of listOf(decl.attributes)) {
+        if (!isNonNullObject(attr) || !isString(attr.name)) {
+          continue;
+        }
+        const prop: NpmComponentMetaOut["props"][number] = {
+          default: attr.default,
+          description: attr.description || null,
+          name: attr.name,
+        };
+        if (isNonNullObject(attr.type) && isString(attr.type.text)) {
+          prop.type = attr.type.text;
+        }
+        props.push(prop);
+      }
+      const entry: NpmComponentMetaOut = {
+        $id: null,
+        cssProperties: listOf(decl.cssProperties),
+        description: decl.description || null,
+        events: listOf(decl.events),
+        hasElements: false,
+        members: listOf(decl.members).filter(
+          (m) => isNonNullObject(m) && m.kind === "field" && m.privacy !== "private",
+        ),
+        package: packageName,
+        path: null,
+        props,
+        slots: listOf(decl.slots),
+        source: "npm",
+        tagName: decl.tagName,
+      };
+      if (isString(mod.path)) {
+        entry.modulePath = mod.path;
+      }
+      out.push(entry);
+    }
+  }
+  return out;
 }
