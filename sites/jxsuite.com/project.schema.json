@@ -149,6 +149,10 @@
           "additionalProperties": {
             "anyOf": [
               {
+                "description": "A static CSS value. The project's style block becomes the site stylesheet before any state exists, so a ${…} template is refused here (spec.md §9.3).",
+                "not": {
+                  "pattern": "\\$\\{"
+                },
                 "type": "string"
               },
               {
@@ -182,7 +186,12 @@
               "type": "string"
             }
           },
-          "type": "object"
+          "type": "object",
+          "not": {
+            "required": [
+              "$ref"
+            ]
+          }
         }
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -938,6 +947,10 @@
           "additionalProperties": {
             "oneOf": [
               {
+                "description": "A static CSS value. The project's style block becomes the site stylesheet before any state exists, so a ${…} template is refused here (spec.md §9.3).",
+                "not": {
+                  "pattern": "\\$\\{"
+                },
                 "type": "string"
               },
               {
