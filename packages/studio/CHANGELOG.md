@@ -1,5 +1,71 @@
 # Changelog
 
+## [14.1.0](https://github.com/jxsuite/jx/compare/studio-v14.0.0...studio-v14.1.0) (2026-12-04)
+
+
+### Features
+
+* **collab:** a room's history never changes under a client without an epoch it acts on ([#803](https://github.com/jxsuite/jx/issues/803)) ([cbd930d](https://github.com/jxsuite/jx/commit/cbd930d31b58ee3bceb181ab2596e01511465be1))
+* **collab:** a save answers once, and presence names the rooms a client holds ([#751](https://github.com/jxsuite/jx/issues/751)) ([b1e1073](https://github.com/jxsuite/jx/commit/b1e10730a105f835e2ec35cb7635ee5fa30d2827))
+* **collab:** declare the shared-document version in every open ([#801](https://github.com/jxsuite/jx/issues/801)) ([51d07e7](https://github.com/jxsuite/jx/commit/51d07e728e95601da0beed7e15ace9f6f4cf86bc))
+* **collab:** keep the section 3.1 merge granularity on every write to the shared document ([#749](https://github.com/jxsuite/jx/issues/749)) ([2d11e7b](https://github.com/jxsuite/jx/commit/2d11e7b4a825303c63c2536127f5c05e94286019))
+* **compiler:** bake timing compiler requests into built pages ([#880](https://github.com/jxsuite/jx/issues/880)) ([0b7450d](https://github.com/jxsuite/jx/commit/0b7450d74b1307752331dab4ac8ef71024d2af71))
+* **desktop:** keep the GitHub token in the launcher ([#802](https://github.com/jxsuite/jx/issues/802)) ([d702784](https://github.com/jxsuite/jx/commit/d70278410ec01662e419ea23c4499174c45011a7))
+* **schema:** a state entry's $type is the type the checker reads ([#828](https://github.com/jxsuite/jx/issues/828)) ([056ec1d](https://github.com/jxsuite/jx/commit/056ec1d696942ec0a845c3acc61c2c8efff5a573))
+* **schema:** declare FormData fields and Blob parts and type per prototype ([#815](https://github.com/jxsuite/jx/issues/815)) ([72942bd](https://github.com/jxsuite/jx/commit/72942bd2283cfcfc879d73eb5fd4756608d146e1))
+* **schema:** discover npm Custom Elements Manifest components through one shared scan ([#810](https://github.com/jxsuite/jx/issues/810)) ([e720cc4](https://github.com/jxsuite/jx/commit/e720cc48e4bfafcc529790c3bd407653d7b8ccea))
+* **schema:** judge every number literal and key collision at every reader of a Jx document ([#819](https://github.com/jxsuite/jx/issues/819)) ([32fbe8e](https://github.com/jxsuite/jx/commit/32fbe8e179f47bbfbab13881c6d5079b58955d1e))
+* **schema:** one predicate decides a pure type definition in both tiers ([#792](https://github.com/jxsuite/jx/issues/792)) ([e18d32d](https://github.com/jxsuite/jx/commit/e18d32d2f40fa978fed1809b2c2c4454c4d38ea0))
+* **schema:** refuse relationship pointers into non-referenceable sections ([#808](https://github.com/jxsuite/jx/issues/808)) ([c7df40e](https://github.com/jxsuite/jx/commit/c7df40e243ae01060d20c39de6e83aacb2962881))
+* **schema:** refuse unknown operators, nested mutation and misplaced event refs at build ([#831](https://github.com/jxsuite/jx/issues/831)) ([1c11b09](https://github.com/jxsuite/jx/commit/1c11b09d9af338fb0899b7a6ac19a1f69966d8d0))
+* **schema:** warn when a chosen tag reads a value its document writes ([#833](https://github.com/jxsuite/jx/issues/833)) ([8d50e69](https://github.com/jxsuite/jx/commit/8d50e692d9e04b593ea881eaf6daf112c896f080))
+* **server:** list declared dependencies on every backend and contain package dirs ([#811](https://github.com/jxsuite/jx/issues/811)) ([bb63ad6](https://github.com/jxsuite/jx/commit/bb63ad6a711b2cb0a6256919c61d5c6f35a23f79))
+* **server:** read a class's returnType through one extractor for both Studio hosts ([#827](https://github.com/jxsuite/jx/issues/827)) ([d3fa0f9](https://github.com/jxsuite/jx/commit/d3fa0f98cf9b37c962447e9f8e79a285ab5904b2))
+* **server:** send a registered format's declared media type from every server ([#812](https://github.com/jxsuite/jx/issues/812)) ([91b934c](https://github.com/jxsuite/jx/commit/91b934c7c99333fcb4438b8a017ddb0f10311a86))
+* **site:** rank routes segment by segment and build a URL two pages generate once ([#788](https://github.com/jxsuite/jx/issues/788)) ([7875d07](https://github.com/jxsuite/jx/commit/7875d0773f8b5ab5bf5631f2b2cc8d6f3fd5d242))
+* **studio:** compare imported components by resolved project path ([#853](https://github.com/jxsuite/jx/issues/853)) ([660e4d9](https://github.com/jxsuite/jx/commit/660e4d905c9b9cc2681bff9083d8f63eedcf7758))
+* **studio:** dash the hover box and draw co-selected members as thin solid borders ([#832](https://github.com/jxsuite/jx/issues/832)) ([b4f122f](https://github.com/jxsuite/jx/commit/b4f122fc9d0f96bcea9c6a11867d34811ecdf6e0))
+* **studio:** describe a relative-path extension by the string project.json holds ([#798](https://github.com/jxsuite/jx/issues/798)) ([37f808e](https://github.com/jxsuite/jx/commit/37f808efd471343781667e578e4166d8eb36f28f))
+* **studio:** draw the glyph a format class declares in the file tree and palette ([#813](https://github.com/jxsuite/jx/issues/813)) ([47e877f](https://github.com/jxsuite/jx/commit/47e877f8b2412d6b6886a5a2e872cc3dc30259dd))
+* **studio:** drive every section from a setter the toggle feeds ([#847](https://github.com/jxsuite/jx/issues/847)) ([b518caa](https://github.com/jxsuite/jx/commit/b518caa9fffd2fff731f6d20674f12dcaf95b062))
+* **studio:** edit a component's observed attributes from the Logic tab ([#863](https://github.com/jxsuite/jx/issues/863)) ([654a2bb](https://github.com/jxsuite/jx/commit/654a2bb0b43009caf738d3ca0493c308115f638b))
+* **studio:** edit a page's Schema.org structured data in Search appearance ([#824](https://github.com/jxsuite/jx/issues/824)) ([45eeb66](https://github.com/jxsuite/jx/commit/45eeb66f1ce996330295a572b3d4cedbad795446))
+* **studio:** filter the Packages picker through hasElement and specify §5 as shipped ([#806](https://github.com/jxsuite/jx/issues/806)) ([cef04c5](https://github.com/jxsuite/jx/commit/cef04c5cce2f405b3b57a374b4c9f64696a427ee))
+* **studio:** hide a workspace's docks by an #app class, leaving the dock record alone ([#848](https://github.com/jxsuite/jx/issues/848)) ([fa4b86c](https://github.com/jxsuite/jx/commit/fa4b86cfbc5458a6721db404494f189c85afb03b))
+* **studio:** keep the keyboard layer whole across windows and tabs ([#862](https://github.com/jxsuite/jx/issues/862)) ([bff84bb](https://github.com/jxsuite/jx/commit/bff84bb795cf519ff8087bf31e3614b71795e942))
+* **studio:** list every dependency in studio.md section 11 and gate it ([#858](https://github.com/jxsuite/jx/issues/858)) ([932462e](https://github.com/jxsuite/jx/commit/932462e17c10afcc60f9640f32cf7515e12e9d0a))
+* **studio:** one accessible name per control, document focus rings, no orphan classes ([#838](https://github.com/jxsuite/jx/issues/838)) ([59735bf](https://github.com/jxsuite/jx/commit/59735bfcb8c2f7ea620d49651af54e398e433495))
+* **studio:** open the project settings surfaces on the canvas drawn with their specimens ([#870](https://github.com/jxsuite/jx/issues/870)) ([7efe6cb](https://github.com/jxsuite/jx/commit/7efe6cb71738d1c079ba38722746f5c11089f33b))
+* **studio:** run every surface's command through runReported ([#849](https://github.com/jxsuite/jx/issues/849)) ([36b13e8](https://github.com/jxsuite/jx/commit/36b13e8d1edaddc9ebfb2be58fb4a98c9f49e758))
+* **studio:** show an attach that could not open as Not connected with its reason ([#750](https://github.com/jxsuite/jx/issues/750)) ([d46ef7f](https://github.com/jxsuite/jx/commit/d46ef7fc3a56e68e324f0e7af318e7bbcdf7a7a6))
+* **studio:** state one transaction contract and keep it on every write and history entry ([#804](https://github.com/jxsuite/jx/issues/804)) ([71726f5](https://github.com/jxsuite/jx/commit/71726f52f909b697bc3931d9fede9b3045b17f35))
+* **studio:** style sections follow css-meta; filter, drill and scope chip match the spec ([#865](https://github.com/jxsuite/jx/issues/865)) ([373538c](https://github.com/jxsuite/jx/commit/373538ce046791c412fba71390428e6be80e0f90))
+* **studio:** write live text fields when typing pauses and on change at the timing module's delays ([#840](https://github.com/jxsuite/jx/issues/840)) ([31da9bb](https://github.com/jxsuite/jx/commit/31da9bb172d0fb318da43e90946ac07cbf5273cd))
+* **ui:** menuitemradio rows on jx-menu-item and a tick on every checked row ([#867](https://github.com/jxsuite/jx/issues/867)) ([b4db6c5](https://github.com/jxsuite/jx/commit/b4db6c5ba9a81b85f43baf4fae82bd1142d86eb6))
+
+
+### Bug Fixes
+
+* **compiler:** require server.module at build preflight, before dist/ is cleaned ([#807](https://github.com/jxsuite/jx/issues/807)) ([ed3625e](https://github.com/jxsuite/jx/commit/ed3625ef99260f70c3244ae98a02be94b72b04f4))
+* **studio:** reconcile Theme Tokens prose with the style pipeline that ships ([#852](https://github.com/jxsuite/jx/issues/852)) ([3bb239a](https://github.com/jxsuite/jx/commit/3bb239a262e49291c2f18d67cab3e1bf791810cd))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 0.45.4
+    * @jxsuite/collab bumped to 0.14.0
+    * @jxsuite/create bumped to 1.8.9
+    * @jxsuite/erase bumped to 0.3.8
+    * @jxsuite/formulas bumped to 0.0.41
+    * @jxsuite/markup bumped to 1.0.17
+    * @jxsuite/protocol bumped to 7.1.0
+    * @jxsuite/runtime bumped to 9.1.0
+    * @jxsuite/schema bumped to 8.3.0
+    * @jxsuite/site bumped to 4.2.0
+    * @jxsuite/ui bumped to 0.17.0
+
 ## [14.0.0](https://github.com/jxsuite/jx/compare/studio-v13.2.0...studio-v14.0.0) (2026-11-23)
 
 

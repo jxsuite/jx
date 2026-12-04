@@ -1,5 +1,22 @@
 # Changelog
 
+## [7.1.0](https://github.com/jxsuite/jx/compare/protocol-v7.0.0...protocol-v7.1.0) (2026-12-04)
+
+
+### Features
+
+* **desktop:** the backend formats and lints function bodies in its own process ([#774](https://github.com/jxsuite/jx/issues/774)) ([21da4b4](https://github.com/jxsuite/jx/commit/21da4b4a9957e5340c597bc60d108da437c91d11))
+* **schema:** discover npm Custom Elements Manifest components through one shared scan ([#810](https://github.com/jxsuite/jx/issues/810)) ([e720cc4](https://github.com/jxsuite/jx/commit/e720cc48e4bfafcc529790c3bd407653d7b8ccea))
+* **server:** list declared dependencies on every backend and contain package dirs ([#811](https://github.com/jxsuite/jx/issues/811)) ([bb63ad6](https://github.com/jxsuite/jx/commit/bb63ad6a711b2cb0a6256919c61d5c6f35a23f79))
+* **studio:** describe a relative-path extension by the string project.json holds ([#798](https://github.com/jxsuite/jx/issues/798)) ([37f808e](https://github.com/jxsuite/jx/commit/37f808efd471343781667e578e4166d8eb36f28f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.3.0
+
 ## [7.0.0](https://github.com/jxsuite/jx/compare/protocol-v6.7.0...protocol-v7.0.0) (2026-11-23)
 
 

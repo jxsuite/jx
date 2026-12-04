@@ -1,5 +1,36 @@
 # Changelog
 
+## [5.3.0](https://github.com/jxsuite/jx/compare/parser-v5.2.3...parser-v5.3.0) (2026-12-04)
+
+
+### Features
+
+* **connector:** expand include for table-to-content references on every read path ([#820](https://github.com/jxsuite/jx/issues/820)) ([43f1647](https://github.com/jxsuite/jx/commit/43f16470a35beae2986474c185fbe1795f455852))
+* **parser:** align isJxMarkdown with the documentMode hint and settle spec 3.1 ([#758](https://github.com/jxsuite/jx/issues/758)) ([ebf8719](https://github.com/jxsuite/jx/commit/ebf8719d125494adf7ed0f5aeec7dd3a62279f6b))
+* **parser:** coerce entry dates and stamp mtime on every loading branch ([#759](https://github.com/jxsuite/jx/issues/759)) ([5f2b43f](https://github.com/jxsuite/jx/commit/5f2b43fac06236ec5db42e802510590e833011ab))
+* **parser:** map every Markdown construct to a Jx node and unwrap tight list items ([#769](https://github.com/jxsuite/jx/issues/769)) ([c7cebff](https://github.com/jxsuite/jx/commit/c7cebffce1ad5b22ee2cad89cf4be9fd9c20fa2d))
+* **parser:** restore placeholder, selection, before and after as pseudo-elements ([#770](https://github.com/jxsuite/jx/issues/770)) ([44e0050](https://github.com/jxsuite/jx/commit/44e0050544b27b2e92829e2a89eae3d5ad8d3493))
+* **parser:** round-trip a repeater whatever its map template is ([#777](https://github.com/jxsuite/jx/issues/777)) ([81348ed](https://github.com/jxsuite/jx/commit/81348edb32277aafedfb75f6b45556d04bfc5e77))
+* **parser:** route directive attributes by one rule on every element ([#768](https://github.com/jxsuite/jx/issues/768)) ([989bef5](https://github.com/jxsuite/jx/commit/989bef581004d1a9529d30b1f04a95592dec94a1))
+* **server:** read a class's returnType through one extractor for both Studio hosts ([#827](https://github.com/jxsuite/jx/issues/827)) ([d3fa0f9](https://github.com/jxsuite/jx/commit/d3fa0f98cf9b37c962447e9f8e79a285ab5904b2))
+* **studio:** draw the glyph a format class declares in the file tree and palette ([#813](https://github.com/jxsuite/jx/issues/813)) ([47e877f](https://github.com/jxsuite/jx/commit/47e877f8b2412d6b6886a5a2e872cc3dc30259dd))
+
+
+### Bug Fixes
+
+* **parser:** keep combining marks in heading anchors ([#756](https://github.com/jxsuite/jx/issues/756)) ([4d85dcf](https://github.com/jxsuite/jx/commit/4d85dcf92dbf5a518345a3919dfe3d394cfa30b7))
+* **parser:** report a localized content type whose name is not URL-safe ([#762](https://github.com/jxsuite/jx/issues/762)) ([27945f0](https://github.com/jxsuite/jx/commit/27945f0e4f50ef108b3617eaa17e7d6f5fb07152))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/markup bumped to 1.0.17
+    * @jxsuite/schema bumped to 8.3.0
+  * devDependencies
+    * @jxsuite/runtime bumped to 9.1.0
+
 ## [5.2.3](https://github.com/jxsuite/jx/compare/parser-v5.2.2...parser-v5.2.3) (2026-11-23)
 
 
