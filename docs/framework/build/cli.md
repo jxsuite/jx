@@ -125,7 +125,7 @@ Every file is read the way the build reads it. A file that isn't JSON, repeats a
 
 Prints `Project is valid (N files checked)` on success; otherwise lists each file's violations with their instance paths and exits `1`.
 
-After the schema checks, every well-formed document is also judged by the popover, dialog and [accessibility](/docs/framework/concepts/accessibility) rules. Their findings print beside the verdict, one per line as `file: severity: message [source/rule, WCAG n]`, and they are advisory: a well-formed project stays valid. Pass `--strict` to fail the run, and exit `1`, on a lint error. A warning or an `info` line never fails it.
+After the schema checks, every well-formed document is also judged by the popover, dialog, [accessibility](/docs/framework/concepts/accessibility) and [chosen-tag](/docs/framework/concepts/expressions) rules. Their findings print beside the verdict, one per line as `file: severity: message [source/rule, WCAG n]`, and they are advisory: a well-formed project stays valid. Pass `--strict` to fail the run, and exit `1`, on a lint error. A warning or an `info` line never fails it.
 
 :::doc-note
 `jx validate` never writes. If an entry document is older than the project file it composes a current one in memory for the duration of the run and leaves the committed file exactly as it is. Run `jx schema` when you want the file itself updated. A checker that edits what it is checking can report green on bytes it just wrote.

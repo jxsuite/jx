@@ -167,6 +167,19 @@
     "#app.right-collapsed #right-panel, #app.right-collapsed #resize-right": {
       "display": "none"
     },
+    "#app.nav-hidden": {
+      "$description": "A side dock the active workspace's frame hides, by the same mechanism as an author's collapse but without touching the dock record: `src/shell.ts`'s applyDockLayout() stamps the class from `shell.frameHidden`, so the dock returns at the size and in the state the author left it.",
+      "--panel-w-left": "0px"
+    },
+    "#app.nav-hidden #left-panel, #app.nav-hidden #resize-left": {
+      "display": "none"
+    },
+    "#app.insp-hidden": {
+      "--panel-w-right": "0px"
+    },
+    "#app.insp-hidden #right-panel, #app.insp-hidden #resize-right": {
+      "display": "none"
+    },
     "#app.bottom-collapsed": {
       "--dock-h-bottom": "0px"
     },

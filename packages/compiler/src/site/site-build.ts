@@ -157,6 +157,7 @@ import {
 import type { ComponentPrerenderContext, SlottedChild, StaticChild } from "../shared.ts";
 import { SLOT_ATTR } from "@jxsuite/runtime";
 import { resolvePrototypes } from "./prototype-resolver.ts";
+import type { BuildRequestCache } from "./build-time-request.ts";
 import { classEntrySource, locateClass, readsBuildContext } from "./external-class.ts";
 import { literalReplacement, transformImageNodes } from "./image-transform.ts";
 import { withSocialImageSize } from "./social-image.ts";
@@ -627,10 +628,14 @@ export async function buildSite(
 
   // ── 4. Expand dynamic routes ────────────────────────────────────────────
   const extensionHead = await collectExtensionHead(registry, projectConfig, projectRoot);
+  // One build's `timing: "compiler"` `Request` fetches, shared by every page and component it serves.
+  // Declared before the expansion, which resolves a paged list's request from the same cache.
+  const requestCache: BuildRequestCache = new Map();
 
   const { collisions, routes: expandedRoutes } = resolveRouteCollisions(
     await expandDynamicRoutes(staticRoutes, projectRoot, sections, registry, projectConfig, i18n, {
       errors,
+      requestCache,
     }),
   );
   for (const collision of collisions) {
@@ -782,6 +787,7 @@ export async function buildSite(
               rewriteSidecarSrc(specifier, null);
             },
             registry,
+            requestCache,
             sections,
           },
         );
@@ -1178,6 +1184,7 @@ export async function buildSite(
         deliverClass,
         lowerCases,
         pageCaseModules(route),
+        requestCache,
       );
       siteServerEntries.push(...result.serverEntries);
 
@@ -1896,6 +1903,8 @@ async function compilePage(
   lower: (doc: JxDocument, filePath: string) => JxDocument,
   /** Generated case tag to its module's specifier from this page's module (spec.md §14.1). */
   caseModules: ReadonlyMap<string, string>,
+  /** The build's shared `timing: "compiler"` `Request` fetches (spec.md §11.3). */
+  requestCache: BuildRequestCache,
 ) {
   /* Derived rather than passed as one more parameter: it is a pure function of
      `projectConfig.url`, which is already here, so the two cannot disagree. */
@@ -1982,6 +1991,14 @@ async function compilePage(
     layoutDoc.state[route.pagedState.key] = route.pagedState.items;
   }
 
+  /* The keys the author declared `timing: "compiler"`, read before resolution: a resolved value is
+     no longer a prototype def that says so, and an array value carries no marker to say so either. */
+  const compilerTimedKeys = new Set(
+    Object.entries(layoutDoc.state ?? {})
+      .filter(([, def]) => isJsonObject(def) && def.timing === "compiler")
+      .map(([key]) => key),
+  );
+
   // Resolve generic $prototype entries via .class.json imports (and lower registry classes)
   await resolvePrototypes(layoutDoc, route, projectRoot, {
     config: projectConfig,
@@ -1989,6 +2006,7 @@ async function compilePage(
       rewriteSidecarSrc(specifier, null);
     },
     registry,
+    requestCache,
     sections,
   });
 
@@ -2111,7 +2129,7 @@ async function compilePage(
       if (key === "$site" || key === "$page") {
         continue;
       }
-      if (isJsonObject(def) && def.timing === "compiler") {
+      if (compilerTimedKeys.has(key) || (isJsonObject(def) && def.timing === "compiler")) {
         delete layoutDoc.state[key];
       } else if (Array.isArray(def)) {
         droppable.add(key);

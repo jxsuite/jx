@@ -34,6 +34,7 @@ import {
   emitExternalClassResolution,
   externalClassHelperSource,
   isClientExternalClass,
+  refuseBuiltInCompilerTiming,
   booleanAttrValue,
   DEFAULT_LIT_HTML_SRC,
   DEFAULT_REACTIVITY_SRC,
@@ -357,6 +358,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
     }
 
     if (isPrototypeDef(def)) {
+      refuseBuiltInCompilerTiming(key, def);
       // $prototype: "LocalStorage" / "SessionStorage"
       if (def.$prototype === "LocalStorage" || def.$prototype === "SessionStorage") {
         const storeName = def.$prototype === "LocalStorage" ? "localStorage" : "sessionStorage";

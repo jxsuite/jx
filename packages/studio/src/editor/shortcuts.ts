@@ -66,6 +66,8 @@ import { isPopoverOpen, layerHost } from "../ui/layers";
 import { openDialogSurface } from "../surfaces/dialog";
 import {
   DOCK_IDS,
+  isDockOpen,
+  persistDocks,
   requireNavigatorPanelId,
   setActivityTab,
   setDockCollapsed,
@@ -413,12 +415,12 @@ const DOCK_FOR_COMMAND: Readonly<Record<Exclude<CommandDockId, "bottom">, DockId
  */
 function toggleShellDock(registry: CommandRegistry, dock: CommandDockId): void {
   if (dock === "bottom") {
-    const showing = !shell.docks.right.collapsed && inspectorTab() === "assistant";
+    const showing = isDockOpen("right") && inspectorTab() === "assistant";
     runIfPresent(registry, "view.setAssistant", { open: !showing });
     return;
   }
   const target = DOCK_FOR_COMMAND[dock];
-  setDockCollapsed(target, !shell.docks[target].collapsed);
+  setDockCollapsed(target, isDockOpen(target));
 }
 
 /**
@@ -450,8 +452,11 @@ function toggleZen(): void {
     const restore = zenRestore;
     zenRestore = null;
     for (const id of DOCK_IDS) {
-      setDockCollapsed(id, restore[id] ?? false);
+      // The record, not the dock's visibility: leaving Zen must not reveal a dock the workspace
+      // Hides, so it puts back what the author had and leaves the frame's choice alone.
+      shell.docks[id].collapsed = restore[id] ?? false;
     }
+    persistDocks();
     return;
   }
   const snapshot: Partial<Record<DockId, boolean>> = {};
@@ -582,7 +587,7 @@ function focusPanel(panelId: string): void {
      is precisely the defect this change is closing. */
   const id = requireNavigatorPanelId(panelId, "panel.focus");
   const alreadyThere =
-    shell.leftTab === id && !shell.docks.left.collapsed && shell.focusRegion === "navigator";
+    shell.leftTab === id && isDockOpen("left") && shell.focusRegion === "navigator";
   if (alreadyThere) {
     setDockCollapsed("left", true);
     focusShellRegion("pane");

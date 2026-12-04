@@ -50,6 +50,7 @@ import {
   emitExternalClassResolution,
   externalClassHelperSource,
   isClientExternalClass,
+  refuseBuiltInCompilerTiming,
   observedAttributeNames,
   observedDefaultsSource,
   SLOT_CAPTURE_HELPER,
@@ -556,6 +557,9 @@ function emitElementModuleText(
 
   // Collect $src imports from state entries before emitting other imports
   const defs = doc.state ?? {};
+  for (const [key, def] of Object.entries(defs)) {
+    refuseBuiltInCompilerTiming(key, def);
+  }
   assertNoCallCycles(defs);
   const roles = classifyFunctionEntries(doc);
   const srcImports = emitSrcImports(collectFunctionImports(defs, roles), rewriteSrc);

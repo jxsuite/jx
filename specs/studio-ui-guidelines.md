@@ -92,15 +92,17 @@ Use CSS custom properties from `:root` — never hardcode color values.
 
 ### 2.2 Type Scale
 
-> **Status: Partial.** The scale is the kit's `--jx-text-xs`/`sm`/`md`/`lg` (11/11/12/14px, `ui.md` §4.3), and the 12px base, the 11px row labels and the 1.5 line height hold. Nothing in the chrome draws under 11px, and `check-styles.ts` refuses a literal that would. `jx-field` labels and `jx-accordion-item` headers draw at `--jx-text-md` (12px), not the 11px this table assigns, because Studio stamps no `data-density="compact"`; and no 1.7 content-mode line height exists.
+The scale is the kit's `--jx-text-xs`/`sm`/`md`/`lg`, at 11, 11, 12 and 14px, each with its `--jx-leading-*` step (`ui.md` §4.3). Nothing in the chrome draws under 11px, and `check-styles.ts` refuses a literal that would. Studio stamps no `data-density`, so the chrome draws the kit's default density, and `--jx-text-md` is the 12px base (`ui.md` §4.2).
 
-| Size     | Usage                                                                                                                                |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| **12px** | Base body text, main UI                                                                                                              |
-| **11px** | Form labels (`jx-field`), breadcrumbs, accordion headers                                                                             |
-| **11px** | Hints (`.style-row-label`), badges, data explorer, secondary labels, layer toggle icons, micro indicators: `--jx-text-xs`, the floor |
+| Size     | Token                             | Usage                                                                                                                                                       |
+| -------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **14px** | `--jx-text-lg`                    | Headlines and headline values: a dialog's headline, the welcome screen's subtitle, the palette's input, the current branch                                  |
+| **12px** | `--jx-text-md`                    | Base body text (`:root`), the kit controls' own text, accordion headers                                                                                     |
+| **11px** | `--jx-text-xs` and `--jx-text-sm` | Row labels (`[part="row-label"]`), form labels (`jx-field`) and badges (`xs`); breadcrumbs (the jump bar), a field's help line and the data explorer (`sm`) |
 
-**Line height:** 1.5 (base), 1.7 (content mode)
+In Studio, form labels draw 11px: the Inspector's style row labels (`[part="row-label"]`) use `--jx-text-xs`, and the Signals panel's `jx-field` rows override the kit's rule to `--jx-text-xs` (`[part="field"]` in `packages/studio/src/surfaces/panel-signals.json`). The kit's own `jx-field` rule, `packages/ui/components/jx-field.json`, still sets form labels to 12px; that is a known difference, and the kit rule is not changed here. Accordion headers draw the kit's 12px, because `jx-accordion-item` owns that size. A panel whose own text runs a step smaller sizes its section headers in its own style block (§5.2), as the Signals panel's category headers do at 11px.
+
+**Line height:** 1.5 on `:root`, the chrome's only body line height. A kit element draws its own `--jx-leading-*` step.
 
 ### 2.3 Label Conventions
 
@@ -117,7 +119,7 @@ Use CSS custom properties from `:root` — never hardcode color values.
 
 ### 3.1 Application Grid
 
-> **Status: Partial.** The grid is `#app` in `packages/studio/styles/shell-frame.json` (generated into `shell-frame.css`), its cells are `src/surfaces/shell.json`, and the dock record, its first-run sizes and its projection onto the grid are `src/shell.ts` (`DOCK_DEFAULTS`, `applyDockLayout()`, `persistDocks()`); all of that ships as drawn. The per-workspace frame ships as `WORKSPACE_PRESETS` in `src/shell.ts`, applied on every workspace entry (`studio.md` §22.3): the rail is taken out of the grid by the `rail-hidden` class on `#app` (`RAIL_HIDDEN_CLASS`, `applyDockLayout()`), every pane's tab strip by the `tabs-hidden` class in the three workspaces that draw none (`TAB_STRIP_HIDDEN_CLASS`), and the Inspector's strip is the three tabs drawn here (`studio.md` §6). Two parts do not ship as drawn: the Navigator and the Inspector are hidden by collapsing their docks on entry, which writes the dock record's `collapsed` rather than setting a class that leaves the record alone (their widths are kept); and Content draws no Navigator, because its Collections panel does not exist yet (`studio.md` §22.5).
+> **Status: Implemented.** The grid is `#app` in `packages/studio/styles/shell-frame.json` (generated into `shell-frame.css`), its cells are `src/surfaces/shell.json`, and the dock record, its first-run sizes and its projection onto the grid are `src/shell.ts` (`DOCK_DEFAULTS`, `applyDockLayout()`, `persistDocks()`). The per-workspace frame ships as `WORKSPACE_PRESETS` in `src/shell.ts`, applied on every workspace entry (`studio.md` §22.3): the rail is taken out of the grid by the `rail-hidden` class on `#app` (`RAIL_HIDDEN_CLASS`), every pane's tab strip by `tabs-hidden` in the three workspaces that draw none (`TAB_STRIP_HIDDEN_CLASS`), and the Navigator and Inspector by `nav-hidden` and `insp-hidden`, stamped from `shell.frameHidden` by `applyDockLayout()` and leaving the dock record alone (`isDockOpen()` is the one reader of whether a dock is drawn). The Inspector's strip is the three tabs drawn here (`studio.md` §6), and Content's Navigator is the Collections panel (`panels/collections-panel.ts`, `studio.md` §22.5).
 
 ```
 ┌────────────────────────────────────────────────────────────────┐
@@ -154,7 +156,7 @@ Use CSS custom properties from `:root` — never hardcode color values.
 
 ### 3.2 Panel Structure
 
-> **Status: Partial.** The three anatomies ship as `packages/studio/src/surfaces/inspector-dock.json`, `bottom-dock.json` and `navigator-dock.json`, with their adapters `src/panels/right-panel.ts`, `bottom-dock.ts` and `left-panel.ts`. The Inspector's strip is Page · Element · Assistant, with Element's sub-switch a single-select `jx-action-group` inside its panel (`studio.md` §6). One part does not ship: the Navigator's panel is chosen from the rail in every workspace rather than by the workspace's frame outside Design (`studio.md` §22.3).
+> **Status: Implemented.** The three anatomies ship as `packages/studio/src/surfaces/inspector-dock.json`, `bottom-dock.json` and `navigator-dock.json`, with their adapters `src/panels/right-panel.ts`, `bottom-dock.ts` and `left-panel.ts`. The Inspector's strip is Page · Element · Assistant, with Element's sub-switch a single-select `jx-action-group` inside its panel (`studio.md` §6), and the Navigator's panel is chosen by the workspace's frame outside Design (`applyFrame()` in `src/shell.ts`, `studio.md` §22.3).
 
 The three docks have three anatomies, because each switches its contents a different way. Each document draws the dock's chrome and leaves the body an empty island its adapter fills (§9.4).
 
