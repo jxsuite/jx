@@ -1397,7 +1397,7 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
   const calendar =
     kind === "calendar"
       ? calendarView(files, factsOf, dateTitleOf(schema))
-      : { groups: [], truncated: "" };
+      : { dateNote: "", groups: [], truncated: "" };
   const pages = collection.kind === "pages";
   const plural = pages ? "pages" : collection.title.toLowerCase();
   /* The Table's selection and Cover column (§22.5): a collection whose rows are files of their own
@@ -1422,6 +1422,8 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
         : `This list is incomplete — ${failures.length} ${
             failures.length === 1 ? "directory" : "directories"
           } could not be read (${failures[0]!.dir}${failures.length > 1 ? ", …" : ""}).`,
+    calendarNote: calendar.dateNote,
+    calendarNoteState: calendar.dateNote === "" ? "hidden" : "shown",
     columns: kind === "table" ? columns.map((c) => ({ field: c.field, title: c.title })) : [],
     emptyDetail:
       kind === "incomplete"

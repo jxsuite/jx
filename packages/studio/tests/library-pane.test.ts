@@ -2271,4 +2271,11 @@ describe("a collection's view is its grid's saved record", () => {
     expect(shown).toContain("1 entry with no Date and no dated name.");
     expect(shown).not.toContain("2026-10-06");
   });
+
+  test("a Calendar says its entries are dated by the collection's Date field", async () => {
+    projectsSetup();
+    setLibraryLayout("calendar", "projects");
+    await mount();
+    expect(part("calendar")!.textContent).toContain("Entries are dated by Date.");
+  });
 });

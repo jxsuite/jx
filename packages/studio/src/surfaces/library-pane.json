@@ -1808,6 +1808,25 @@
               },
               "children": [
                 {
+                  "tagName": "div",
+                  "attributes": {
+                    "part": "note-slot",
+                    "role": "none"
+                  },
+                  "$switch": {
+                    "$ref": "#/state/calendarNoteState"
+                  },
+                  "cases": {
+                    "shown": {
+                      "tagName": "p",
+                      "attributes": {
+                        "part": "note"
+                      },
+                      "textContent": "${state.calendarNote}"
+                    }
+                  }
+                },
+                {
                   "$prototype": "Array",
                   "items": {
                     "$ref": "#/state/groups"

@@ -336,6 +336,11 @@ function nameRow(file: LibraryFile, entry?: EntryFacts): LibraryRow {
 export interface CalendarView {
   groups: LibraryGroup[];
   truncated: string;
+  /**
+   * The sentence naming the declared date field the entries are dated by, or "" when it declares
+   * none.
+   */
+  dateNote: string;
 }
 
 /**
@@ -391,6 +396,7 @@ export function calendarView(
     });
   }
   return {
+    dateNote: dateTitle === null ? "" : `Entries are dated by ${dateTitle}.`,
     groups,
     truncated:
       hiddenDays > 0
