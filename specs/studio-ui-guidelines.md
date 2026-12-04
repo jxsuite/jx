@@ -1,8 +1,8 @@
 # Jx Studio UI/UX Interface Guidelines
 
-**Version:** 0.9.1-draft\
+**Version:** 0.9.13-draft\
 **Status:** Partial\
-**Updated:** 2026-11-15\
+**Updated:** 2026-12-04\
 **Applies to:** `packages/studio/`
 
 ---
@@ -1061,6 +1061,18 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.9.13-draft** (2026-12-04) — §2.2 re-bases the type table on the 11px floor: 14px headlines, 12px for the base and accordion headers, 11px for small text, for the Inspector's style row labels (`[part="row-label"]`, `--jx-text-xs`) and for form labels in Signals (`[part="field"]` overrides the kit's `jx-field` rule, which still says 12px, a known difference); the 10px and 9px rows and the content-mode line height are gone.
+- **0.9.12-draft** (2026-12-04) — §3.1 and §3.2: each workspace's frame hides docks by an #app class without touching the dock record, and the Inspector dock is three tabs with the Element tab's sub-switch inside its body.
+- **0.9.11-draft** (2026-12-04) — §4.4 states the form text-field pattern as it ships: a write when typing pauses and an immediate write on change, the text and code delays named once in the timing module, change-only fields and the draft layer; §4.5 states the two events as a document binds them.
+- **0.9.10-draft** (2026-12-04) — §8.4 a menu that picks one of several draws radio rows, and a row stating a fact of its own stays a checkbox.
+- **0.9.9-draft** (2026-12-04) — §12.4 is Implemented: every surface that still ran a command bare now runs it through runReported, so a refusal from the canvas, the context menu, the context bar, the Inspector, Search appearance and Publish lands in Problems under that surface's name, and the bare-run ratchet is gone.
+- **0.9.8-draft** (2026-12-04) — Theme Tokens describes the pipeline that ships: build-styles.ts behind styles:check and styles:sync generates three of the eight stylesheets, the accent tints alias the kit's oklab mixes as gated rows of the token table, Studio's own animations live in the surface documents that play them, and the table gate refuses a documented token tokens.css does not declare.
+- **0.9.7-draft** (2026-12-04) — §5.3 specifies section open state as one binding, the accordion's toggle detail handed to a setter that writes the new state, and names where each surface keeps it: per tab in the tab's session, per window for the Insert palette, never in the document; §5.1's example drops the open binding §5.3 now gives.
+- **0.9.6-draft** (2026-12-04) — §4.3 answers multi-line text with the kit's multiline text field, scopes the input table to form rows, and records the CSS Variables colour well as the one form row that reaches past the kit and why; §4.5 names the kit field only.
+- **0.9.5-draft** (2026-12-04) — §8.1: the canvas highlights are stated as drawn, borders on boxes over the frame and never styles on the author's element: a 2px solid accent border on the primary, a 1px solid accent border on each other member of a multi-selection, a 1px dashed half-strength accent hover border never drawn over the primary, and a collaborator's selection as an outline in their colour outside the node.
+- **0.9.4-draft** (2026-12-04) — §5.2 states the accordion look the kit draws, a hairline between visible sections and header text at the medium type step, and that a surface's part-keyed rule reaches the item's own parts; §5.1's example drops a size the container does not observe.
+- **0.9.3-draft** (2026-12-04) — §9.1 and §9.2 state the transaction and history contract: a tab's document is written only inside transactDoc, mutators record forward and inverse ops with periodic checkpoints, the Code view commits as an entry, a reload re-bases the history, a write that changes nothing adds no entry, and a batch holds only its own tab and only when it wrote.
+- **0.9.2-draft** (2026-12-04) — §7 states Studio's spacing as the kit's space scale: a step is written as its token, a value between steps stays a literal and is not policed, 6px is named as the one off-scale step drawn as rhythm, and the table gives the step each recurring context draws.
 - **0.9.1-draft** (2026-11-15) — §9.3 and §9.4: a surface ships a specimen beside it, typed against its adapter's scope, importing nothing of the shell; the canvas recognises a surface by the project's url and its path, not by the save lane's suffix.
 - **0.9.0-draft** (2026-11-13) — §1 and §2.1: CANVAS_MODES loses preview, so the canvas modes are design, edit, stylebook and git-diff.
 - **0.8.36-draft** (2026-11-13) — The floating action bar draws a fact about the selection (a Bound pill, the row stepper, the case picker) only where it is true, after every verb (§8.6).

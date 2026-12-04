@@ -2,9 +2,9 @@
 
 ## Extension Packages, Schema Composition, and the Capability Contract
 
-**Version:** 0.5.8-draft\
+**Version:** 0.5.20-draft\
 **Status:** Partial\
-**Updated:** 2026-11-17\
+**Updated:** 2026-12-04\
 **License:** MIT
 
 Supersedes v1 ("Format-Extension Classes and the Capability Contract"). The format-class contract from v1 survives unchanged (§6–§8); v2 adds the package layer around it: extension packages, manifest-driven registration, JSON-Schema composition, project sections, server mounts, and the studio settings vocabulary. The relationships vocabulary has a companion spec: [relationships.md](./relationships.md).
@@ -796,6 +796,18 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.5.20-draft** (2026-12-04) — §7: every server Jx runs sends a registered format's declared mediaType, with a UTF-8 charset on text types, as the Content-Type of the extensions it claims; two classes may not declare different types for one extension; the row names the consumers that read the value, and a deployed site's files are typed by its host.
+- **0.5.19-draft** (2026-12-04) — §11: a mount whose section references file-based entries receives them as the references option, inlined by the site build and read from the loaded project context by the dev server.
+- **0.5.18-draft** (2026-12-04) — §9: the registry reports which project sections are referenceable, and the generated entry document constrains every field's relationship pointer to their keys, so jx validate and editors refuse a pointer into any other section. The project block's description is documented as carried, not drawn.
+- **0.5.17-draft** (2026-12-04) — §5.4 jx validate also judges every document's expressions against the rules of spec.md §19.3 to §19.5.
+- **0.5.16-draft** (2026-12-04) — §11: a deployable build requires server.module, the import specifier the site worker imports the mount class from, resolved from the project root; nothing falls back to $implementation, which only the dev server mount runtime reads, and the site build fails before writing any output when an active mount omits it.
+- **0.5.15-draft** (2026-12-04) — §10: the studio's file tree and palette draw the icon a format class declares; icon is a glyph name from the Jx UI kit, and a name the kit does not ship is treated as undeclared.
+- **0.5.14-draft** (2026-12-04) — §12 strikes the connector block's serve key, which no host read: a connector names no serving module, since the data section's owner mounts /_jx/data once and serves every provider through options.connectors; the local row states the dev-server stand-in rule for any provider.
+- **0.5.13-draft** (2026-12-04) — The extension catalogue drops the specifier key and lists docs, and a host whose project builds elsewhere reports installed as the package.json declaration.
+- **0.5.12-draft** (2026-12-04) — §5.4 jx validate also reports a named formula that reaches itself through call (spec.md §19.4c).
+- **0.5.11-draft** (2026-12-04) — §8.4 and §8.6: one test decides whether a section owner contributes: emit, assets, head, server-mount activation in every host and section-owner push steps all skip an absent, null or empty section, while projectData still loads any section whose key is present.
+- **0.5.10-draft** (2026-12-04) — §11.1: jx db push runs every section owner's deploySchema after the connector plan and hands it each provider's own class, so the auth extension's tables reach the declared database from the CLI; a section owner answers a push filtered to another connection without opening its database.
+- **0.5.9-draft** (2026-12-04) — §5.4 serves every core schema artifact from jxsuite.com at its $id, the project core and the default field union included, and a test holds each canonical reference a shipped schema makes to a served path; §4 lists the manifest schemas.fields key and §5.3 names it as the source of field extras.
 - **0.5.8-draft** (2026-11-17) — §8.4: emit receives buildTime, the build's RFC 3339 timestamp (SOURCE_DATE_EPOCH when set, the clock otherwise), for derived files with no date of their own.
 - **0.5.7-draft** (2026-11-13) — Mount 500s carry a fixed sentence and log their cause; sign-out answers Clear-Site-Data "cache"; email sign-up is recorded as unverified (§13).
 - **0.5.6-draft** (2026-11-13) — §13 mounts sit behind the worker's request gate, and the data mount refuses an insert or update whose body is not declared JSON.
@@ -843,4 +855,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx Extensions Specification v0.5.8-draft_
+_Jx Extensions Specification v0.5.20-draft_

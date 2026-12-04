@@ -2,9 +2,9 @@
 
 ## File-Based Routing, Content Collections, Layouts, and Static Site Generation
 
-**Version:** 0.9.20-draft\
+**Version:** 0.9.27-draft\
 **Status:** Partial\
-**Updated:** 2026-11-23\
+**Updated:** 2026-12-04\
 **License:** MIT
 
 ---
@@ -2487,6 +2487,13 @@ This spec builds on existing Jx primitives wherever possible:
 
 ## Changelog
 
+- **0.9.27-draft** (2026-12-04) — §8.6: Search appearance edits one Schema.org JSON-LD block of the page as a form, with a closed list of types, template strings accepted, and unmodelled properties and blocks kept and listed; structured data that is invalid or lacks a required property is warned about; the description is counted to 160; and document.openSeo is stated to have no assistant tool.
+- **0.9.26-draft** (2026-12-04) — §16 cites the Open Graph protocol as a Subset bound to §8.4: the build emits og:url and og:site_name as the protocol defines them.
+- **0.9.25-draft** (2026-12-04) — An external $switch case ships as its own module under dist/components, imported by its switch on first activation, with its sheet inlined on every page that can reach it.
+- **0.9.24-draft** (2026-12-04) — §6.5: a collection format names a format class provided by an enabled extension, never one declared only in imports.
+- **0.9.23-draft** (2026-12-04) — §4.4 routes rank segment by segment, so a more specific dynamic route outranks a less specific one; when two pages generate one URL the route with priority builds it with a warning, and a tie between two pages of one shape fails the build.
+- **0.9.22-draft** (2026-12-04) — §4 page routes are checked at build time: a page file whose name would derive a pattern outside the URLPattern forms routes use (a parameter that is not a whole segment, a catch-all before the end, a malformed or repeated parameter name, or a character URLPattern reads as syntax) is a build error naming the file, and a literal route segment matches its percent-encoded spelling.
+- **0.9.21-draft** (2026-12-04) — §15.2: jx db push runs section owners' push steps after the connector sync, so the auth extension's Better Auth tables arrive through the CLI.
 - **0.9.20-draft** (2026-11-23) — §2: defaults.format chooses the native notation new documents are written in.
 - **0.9.19-draft** (2026-11-17) — §5.5: $page describes the page and never its layout, so $page.title is the page's own title as its title element shows it, resolved in the build before a layout reads it, $page.description carries the page's description meta and $page.locale follows the page's own $lang; the live preview gives a dynamic page its concrete URL and named parameters; the $page.$head, $page.frontmatter and $site.$head rows are dropped because nothing reads them.
 - **0.9.18-draft** (2026-11-17) — A page's title property is never rendered as its root element's title attribute, with or without a layout, and the build warns once about a head entry key it does not render: a top-level attribute-like key, or a title entry.
