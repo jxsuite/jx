@@ -20,6 +20,7 @@ import {
   ATTR_HELPER,
   DEFAULT_LIT_HTML_SRC,
   DEFAULT_REACTIVITY_SRC,
+  assertExpressionRules,
   assertNoCallCycles,
   attrHelperSource,
   caseLoaderSource,
@@ -49,6 +50,7 @@ import {
   emitExternalClassResolution,
   externalClassHelperSource,
   isClientExternalClass,
+  refuseBuiltInCompilerTiming,
   observedAttributeNames,
   observedDefaultsSource,
   SLOT_CAPTURE_HELPER,
@@ -323,6 +325,7 @@ export async function compileElement(
     if (!tagName || !tagName.includes("-")) {
       throw new Error(`compileElement: tagName "${tagName}" must contain a hyphen`);
     }
+    assertExpressionRules(doc);
 
     const { dirname: dn } = await import("node:path");
     const currentDir = filePath ? dn(filePath) : null;
@@ -554,6 +557,9 @@ function emitElementModuleText(
 
   // Collect $src imports from state entries before emitting other imports
   const defs = doc.state ?? {};
+  for (const [key, def] of Object.entries(defs)) {
+    refuseBuiltInCompilerTiming(key, def);
+  }
   assertNoCallCycles(defs);
   const roles = classifyFunctionEntries(doc);
   const srcImports = emitSrcImports(collectFunctionImports(defs, roles), rewriteSrc);

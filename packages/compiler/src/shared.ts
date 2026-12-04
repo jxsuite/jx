@@ -51,6 +51,8 @@ import {
   isPureNamedFormula,
 } from "@jxsuite/runtime/expression";
 import { runStatements } from "@jxsuite/runtime/statements";
+import { findExpressionDefects } from "@jxsuite/schema/expressions";
+import type { ExpressionSource } from "@jxsuite/schema/expressions";
 import { BUILT_IN_PROTOTYPES } from "@jxsuite/schema/defs";
 import { buildSiteStyleCSS } from "@jxsuite/site/site-style";
 import {
@@ -197,6 +199,23 @@ export function assertNoCallCycles(defs: Record<string, JxStateDefinition>): voi
   const cycles = findCallCycles(defs);
   if (cycles.length > 0) {
     throw new Error(cycles.map((c) => callCycleMessage(c)).join("\n"));
+  }
+}
+
+/**
+ * Refuse a document that breaks a compile-time expression rule: an unknown operator, a mutating
+ * node outside a handler boundary, or an `event#/` pointer outside handler position (spec.md §19.3
+ * to §19.5). `jx validate` reports the same findings as issues.
+ *
+ * @param doc The document, or `project.json`
+ * @throws {Error} One line per defect, each naming its JSON Pointer
+ */
+export function assertExpressionRules(doc: ExpressionSource): void {
+  const defects = findExpressionDefects(doc);
+  if (defects.length > 0) {
+    throw new Error(
+      `expression rules (spec.md §19):\n${defects.map((d) => `  ${d.pointer}: ${d.message}`).join("\n")}`,
+    );
   }
 }
 
@@ -2950,6 +2969,32 @@ export function isExternalClassDef(def: unknown): def is JxPrototypeDef {
  */
 export function isClientExternalClass(def: unknown): def is JxPrototypeDef {
   return isExternalClassDef(def) && def.timing === "client";
+}
+
+/**
+ * Refuses a built-in prototype at `timing: "compiler"` reaching a compile target. A site build
+ * resolves each one it has a value for (`prototype-resolver.ts`), and fails on the rest, so a
+ * target that sees one was compiled outside a site build, where nothing would bake it (spec.md
+ * §11.3).
+ *
+ * @param key - The state key of the entry
+ * @param def - The state entry
+ * @throws {Error} For a `Request`, or any other built-in, at compiler timing
+ */
+export function refuseBuiltInCompilerTiming(key: string, def: JxStateDefinition): void {
+  if (
+    !isPrototypeDef(def) ||
+    def.timing !== "compiler" ||
+    !BUILT_IN_PROTOTYPE_NAMES.has(def.$prototype)
+  ) {
+    return;
+  }
+  throw new Error(
+    def.$prototype === "Request"
+      ? `state entry "${key}": a timing "compiler" Request resolves only in a site build`
+      : `state entry "${key}" ($prototype "${def.$prototype}"): has no build-time value; ` +
+          `remove "timing" or use "client"`,
+  );
 }
 
 /** The name of the helper a module holding a `timing: "client"` external class declares once. */

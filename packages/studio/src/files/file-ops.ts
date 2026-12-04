@@ -35,6 +35,7 @@ import { isString } from "@jxsuite/schema/guards";
 import { validateComponentSlots } from "../services/component-slots";
 import { reportModuleAdvice } from "../services/module-report";
 import { reportPopoverProblems } from "../services/popover-report";
+import { reportExpressionProblems } from "../services/expression-report";
 import { getPlatform } from "../platform";
 import { getGridController } from "../grid/grid-controller";
 import { activeTab, openTab } from "../workspace/workspace";
@@ -114,7 +115,7 @@ export const parseCollabSource: CollabParser = async (tab, text) => {
     tab.doc.source = text;
     return { document: parsed.document, frontmatter: parsed.frontmatter };
   }
-  const parsed = parseJsonDocument(text);
+  const parsed = parseJsonDocument(text, tab.documentPath ?? tab.id);
   tab.doc.layout = parsed.layout;
   /* SAFETY: a co-edited path no format class claims is a `.json` Jx document (every other path
      `ensureCollab` attaches to is a format file, handled above), and that file's schema makes its
@@ -199,7 +200,7 @@ export async function openFile() {
       } else if (name.endsWith(".json")) {
         // The layout travels with the document so a save writes the file back the way it was laid
         // Out (`json-layout.ts`), not the way `JSON.stringify` would lay it.
-        const { document, layout } = parseJsonDocument(text);
+        const { document, layout } = parseJsonDocument(text, name);
         const tab = openTab({ document, documentPath, fileHandle: handle, id: name, layout });
         if (documentPath) {
           void noteBufferRead(tab, text, documentPath);
@@ -294,6 +295,8 @@ function reportSaved(tab: Tab) {
      lint would be the alternative and is the wrong shape — there is no render-lint pipeline, and a
      record re-filed every frame is exactly the noise `NotifyOptions.key` exists to prevent. */
   reportPopoverProblems(doc, tab.documentPath ?? undefined);
+  // A chosen tag is read once, so a write to what it reads is worth a Problem (`spec.md` §19.6).
+  reportExpressionProblems(doc, tab.documentPath ?? undefined);
   // And what there is to say about its modules, which is advice rather than a defect (spec.md §23.2).
   reportModuleAdvice(doc, tab.documentPath ?? undefined);
 }

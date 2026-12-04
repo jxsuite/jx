@@ -6,7 +6,9 @@ spec:
   - spec.md#19.4c # named formulas, call, calling one from a template, the packaged formulas
 code:
   - packages/runtime/src/expression.ts
+  - packages/schema/src/expressions.ts
   - packages/schema/src/dynamic-tag.ts
+  - packages/schema/src/tag-expressions.ts
 ---
 
 # Expressions
@@ -79,7 +81,7 @@ Every operator is one of two modes, and the mode is never declared; it follows f
 }
 ```
 
-`push`/`unshift` take a single `value`; `splice` takes an argument array (`[start, deleteCount, ...items]`); `pop`/`shift` take none. The full operator set is closed and enumerated in the [operator reference](/docs/framework/reference/operators). Anything outside it is a compile-time error, and logic that needs more escalates to a [function body](/docs/framework/concepts/functions).
+`push`/`unshift` take a single `value`; `splice` takes an argument array (`[start, deleteCount, ...items]`); `pop`/`shift` take none. The full operator set is closed and enumerated in the [operator reference](/docs/framework/reference/operators). Anything outside it fails `jx build` and `jx validate`, and logic that needs more escalates to a [function body](/docs/framework/concepts/functions).
 
 ## Aggregates
 
@@ -328,10 +330,11 @@ Use `switch` when there are more than two, and give it a `default`, because an e
 }
 ```
 
-Two rules make this different from every other formula:
+Three rules make this different from every other formula:
 
 - **Every branch is a tag name, not a formula.** You choose _between_ tags; you don't compute one. That's what lets Studio tell you at authoring time that `"A LINK"` isn't a tag, instead of the page breaking in a browser.
 - **The tag is decided once, when the element is created**, and isn't re-read afterwards. Changing it later would mean throwing the element away and building a new one, taking your content's focus, typed-in values and scroll position with it. If a tag needs to change in response to something, that's a `$switch`, which swaps content rather than the element itself.
+- **`jx validate` warns when the same file writes the value the choice reads**, for example a button that sets `href`, because the element would keep the tag it was created with. Studio shows the same warning in Problems when you save. The check follows derived values back to what they read, and it cannot see changes made by a sidecar script.
 
 :::doc-note
 A component's own `tagName`, the name at the top of the file, is always a plain name, as is a `$head` entry's. Those become a custom element's registered name and a tag in the page head, which can't vary per instance.
@@ -358,13 +361,13 @@ In production, `?:` and `switch` evaluate only the taken branch. In Studio's edi
 
 ## Rules
 
-- The operator set is **closed**. An unknown operator is a compile-time error; escalate to a Function `body` instead.
-- A mutating node may only appear at the handler boundary, never nested as an operand.
+- The operator set is **closed**. `jx build` and `jx validate` refuse an unknown operator; escalate to a Function `body` instead.
+- A mutating node may only be a handler's top step or a statement in a structured body. Nested as an operand, as a named formula's top step or inside a tag choice, it fails the build.
 - Nested nodes take no `$expression` wrapper; it appears only at the entry or handler boundary.
 - State operands are explicit `$ref` pointers, never raw `state.x` strings.
 - `reduce` requires `initial`; `map` and `filter` must not declare it. `?:` requires `target`, `value`, and `initial`.
 - `switch` matches on the discriminant's string form, because JSON keys are strings.
-- `event#/` resolves only in handler position; referencing it from a non-handler entry is a compile-time error.
+- `event#/` resolves only in handler position. A computed entry, a named formula, a structured body with `parameters`, a lifecycle hook (`onMount`, `onUnmount`, `onAdopted`) and a tag choice run with no event, so reading `event#/` in one fails the build.
 - `call` targets a named formula or a blessed global. A formula that reaches itself is a build error, and any chain deeper than 64 calls stops with an error.
 
 ## Related

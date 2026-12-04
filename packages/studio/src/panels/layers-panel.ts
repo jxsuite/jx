@@ -1304,7 +1304,7 @@ export function mountOutlinePanel(
     standing = null;
   }
   // The scroll watch outlives this call and must never repaint through a closure from an earlier
-  // One — the Navigator's scheduler is the only thing that knows how to draw the Outline.
+  // One — the Navigator's `render` is the only thing that knows how to draw the Outline.
   _outlineRerender = ctx.rerender;
   _registerDnD = ctx.registerDnD;
 

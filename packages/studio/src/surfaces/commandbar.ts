@@ -38,7 +38,7 @@ import { effect, effectScope, reactive } from "../reactivity";
 import { activeTab, workspace } from "../workspace/workspace";
 import { primarySelection } from "../tabs/selection";
 import { stylebookTarget } from "../style/stylebook-target";
-import { shell } from "../shell";
+import { isDockOpen, shell } from "../shell";
 import { openQuickSearch } from "../panels/quick-search";
 import { getPlatform, hasPlatform } from "../platform";
 import { harnessAddress } from "@jxsuite/protocol/preview-harness";
@@ -764,7 +764,7 @@ function projectDocks(registry: CommandRegistry | null): DockProjection[] {
         icon: dock.icon,
         id: dock.id,
         mirror: dock.mirror,
-        selected: !shell.docks[dock.dock].collapsed,
+        selected: isDockOpen(dock.dock),
         title: command.title,
         tooltip: commandTooltip(registry, dock.id),
       },
@@ -966,6 +966,8 @@ export function mount(rootEl: HTMLElement, _ctx: ToolbarCtx = {}): void {
       // The boot-time restore — not just this document's handlers.
       void shell.docks.left.collapsed;
       void shell.docks.right.collapsed;
+      void shell.frameHidden.left;
+      void shell.frameHidden.right;
       void shell.docks.bottom.collapsed;
       void shell.git.status;
       void shell.layoutSelection;

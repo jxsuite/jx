@@ -8,6 +8,7 @@ code:
   - packages/schema/class-schema.json
   - packages/compiler/src/site/validate-command.ts
   - packages/schema/src/ijson.ts
+  - packages/schema/src/parse.ts
 ---
 
 # Authoring rules for agents
@@ -22,7 +23,7 @@ Whatever form you use, include the **check your work** section at the end. A bri
 
 ## Two ways valid JSON still loses your work
 
-Both of these parse without complaint in any JSON tool, and both are **build errors** in Jx:
+Both of these parse without complaint in any JSON tool, and both are **errors** wherever Jx reads the file: the build, `jx validate`, Studio and the dev server:
 
 ```json
 { "state": { "count": 0 }, "tagName": "div", "state": { "other": 1 } }
@@ -36,6 +37,8 @@ A repeated key. `JSON.parse` keeps the last one and discards the first without a
 
 An integer larger than a double can hold. It parses as `9007199254740992`, and the next save writes that wrong number back to your file.
 
+The spelling doesn't matter. `12345678901234567890e0` is rounded exactly as the plain integer is, and `1e400` is too large for a double at all: it parses as `Infinity`, which a save writes as `null`.
+
 These are errors rather than warnings because a Jx document doesn't stay JSON. It round-trips through markdown frontmatter and through the collaborative editing layer, and each crossing rebuilds the object from the parsed value. Whatever was dropped at the boundary is dropped for good.
 
 Fractions are never flagged. `0.1` isn't exactly representable in binary floating point either, so complaining about it would mean complaining about most real documents while telling you nothing about whether your value survived.
@@ -46,7 +49,7 @@ A state name is an identifier: declared as a key in `state`, referenced as `${st
 
 Those are two different property names. A document whose declaration and reference came from different machines used to build cleanly, emit a valid bundle, and render nothing at all: no error, and no way to see the difference in any editor.
 
-Every key and every string value is now put into Unicode Normalization Form C when the file is read, so both spellings become the same name. Values are normalized too: canonically equivalent text is the _same text_ by definition, so nothing about your content changes. NFC composes and never folds or strips, so CJK, emoji, and scripts with no composed forms survive exactly as written.
+Every key and every string value is now put into Unicode Normalization Form C whenever a Jx tool reads the file, so both spellings become the same name. Values are normalized too: canonically equivalent text is the _same text_ by definition, so nothing about your content changes. NFC composes and never folds or strips, so CJK, emoji, and scripts with no composed forms survive exactly as written. Two keys that differ only in this way are the same name, so an object holding both is an error, as a repeated key is.
 
 ## The three schemas
 

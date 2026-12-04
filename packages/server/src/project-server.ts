@@ -28,7 +28,12 @@ import { resolve, sep } from "node:path";
 import { serve } from "#serve";
 import type { ServeServer, ServeSocket } from "./serve.ts";
 import { handleJxMounts } from "./jx-mounts.ts";
-import { handleResolve, handleServerFunction, projectAssetMounts } from "./resolve.ts";
+import {
+  handleResolve,
+  handleServerFunction,
+  projectAssetMounts,
+  withProjectMediaType,
+} from "./resolve.ts";
 import { handleAiApi } from "./ai-api.ts";
 import { handleImportApi } from "./import-api.ts";
 import { resolveNpmPath } from "./npm-path.ts";
@@ -401,7 +406,7 @@ export async function createProjectServer(
       }
       const fileRes = await serveProjectFile(normPath, root, await projectAssetMounts(root));
       if (fileRes) {
-        return fileRes;
+        return withProjectMediaType(fileRes, root, normPath);
       }
 
       // 7. npm bare specifiers via node_modules (on-demand bundle, mirrors server.ts).

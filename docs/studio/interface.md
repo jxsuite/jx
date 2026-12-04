@@ -101,7 +101,7 @@ Switching to a workspace takes you back to the tab you were last in there. When 
 
 Opening a document switches to its workspace for you, so opening a page from the Content workspace lands you in Design, and opening an entry lands you in Content. The same goes for a second pane: it only ever shows a tab of the workspace you are in, and **Compare With…** on a document from another workspace switches you to that workspace to show it.
 
-Each workspace sets up the window for its kind of work every time you enter it: Design opens the Navigator and the Inspector, Styles opens the Styles panel, and the Inspector on its Style tab while you are in the Elements view (the Variables view is edited in place, so it gets the full width), and Media, Publish and Project settings give the whole width to their own page. Content opens the Navigator on its Collections panel and gives the rest of the width to the Content home, and opens the Inspector only while you write an entry on the canvas. The dock toggles work in every workspace until you leave it, and Design comes back on the Navigator panel you left it on. The workspace you were in is remembered per project, so a project reopens where you left it.
+Each workspace sets up the window for its kind of work every time you enter it: Design opens the Navigator and the Inspector, Styles opens the Styles panel, and the Inspector on its Style tab while you are in the Elements view (the Variables view is edited in place, so it gets the full width), and Media, Publish and Project settings give the whole width to their own page. Content opens the Navigator on its Collections panel and gives the rest of the width to the Content home, and opens the Inspector only while you write an entry on the canvas. The dock toggles work in every workspace, and a dock a workspace hides comes back at the width you left it and in the state you left it, because a workspace never changes your own collapse choices. Design comes back on the Navigator panel you left it on. The workspace you were in is remembered per project, so a project reopens where you left it.
 
 **Project settings** is a workspace too, but it has no tab in the Command Bar and no :kbd[⌘] digit: open it from the **Settings** menu, with :kbd[⌘⇧,], or from any link that names one of its sections. It takes the whole window, and **Back to** the workspace you came from, at its top left, returns you there. See [Project settings](/docs/studio/projects/settings).
 
@@ -259,7 +259,7 @@ The dock on the right inspects what you are working on, in three tabs:
 Every tab renders under a header naming the tab and what it is pointed at: the selected element, or the open document when nothing is selected. The Page tab always names the document, because that is what it edits. Closing the Assistant brings back Element if something is selected, and Page if not. Resize the dock by dragging its inner edge, or collapse it with :kbd[⌘⌥B].
 
 :::doc-note
-Studio remembers your layout: dock widths and which docks are collapsed carry over to your next session, per project.
+Studio remembers your docks: their widths and which ones are collapsed carry over to your next session, whichever project you open. Each workspace still chooses which docks it shows.
 :::
 
 ## Bottom dock

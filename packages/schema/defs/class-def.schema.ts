@@ -178,7 +178,8 @@ export const formatDefSchema = {
       type: "array",
     },
     mediaType: {
-      description: "MIME type for the format (icons, labels, HTTP).",
+      description:
+        "Media type (RFC 6838) of the claimed files: every Jx server sends it as their Content-Type, and its essence keys Studio's file pickers and editor language id.",
       type: "string",
     },
     remote: {
@@ -203,7 +204,8 @@ export const projectBlockDefSchema = {
       type: "string",
     },
     referenceable: {
-      description: "Whether section entries can be referenced from documents (e.g. content types).",
+      description:
+        "Whether relationship pointers (#/<key>/<name>, specs/relationships.md §1) may target this section's entries. Default false.",
       type: "boolean",
     },
     title: { type: "string" },
@@ -224,7 +226,8 @@ export const serverBlockDefSchema = {
       type: "string",
     },
     module: {
-      description: "Module specifier exporting the mount handler.",
+      description:
+        "Import specifier the generated site worker imports this class from, by its title, resolved from the project root (e.g. @jxsuite/auth/worker). Required for a deployable build; the dev server imports $implementation instead.",
       type: "string",
     },
     order: {

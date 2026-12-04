@@ -5,6 +5,8 @@ import { siteBasePath } from "@jxsuite/schema/asset-paths";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { errorMessage, parseClassDef } from "@jxsuite/schema/parse";
 import { isScriptSpecifier } from "@jxsuite/schema/document-scripts";
+import { mediaTypeForPath } from "@jxsuite/schema/media-type";
+import { isJxnPath } from "@jxsuite/schema/jxn";
 import { isFunction, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -80,7 +82,7 @@ interface ProjectEntry {
   config: ProjectConfig;
   registry: ExtensionRegistry;
   mounts: AssetMount[];
-  /** The full `_project` context, started by the first {@link loadProjectContext} and shared. */
+  /** The full `_project` context, started by the first {@link projectContext} and shared. */
   context?: Promise<ProjectContext> | undefined;
 }
 
@@ -238,7 +240,7 @@ const projectEntryCache = new Map<
  * @param {string} projectRoot
  * @returns {Promise<ProjectContext | null>} `{ config, root, ...sections }` or null
  */
-async function loadProjectContext(projectRoot: string): Promise<ProjectContext | null> {
+export async function projectContext(projectRoot: string): Promise<ProjectContext | null> {
   const entry = await loadProjectEntry(projectRoot);
   if (!entry) {
     return null;
@@ -338,6 +340,44 @@ export async function projectSiteBase(projectRoot: string): Promise<string> {
 }
 
 /**
+ * The `Content-Type` a server sends for a project file: the media type an enabled format declares
+ * for its extension, else the core correction table (specs/extensions.md §7).
+ *
+ * @param {string} projectRoot
+ * @param {string} path - A file path or name; only its extension is read
+ * @returns {Promise<string | null>} Null leaves the host's own answer alone
+ */
+export async function projectMediaType(projectRoot: string, path: string): Promise<string | null> {
+  const entry = await loadProjectEntry(projectRoot);
+  return mediaTypeForPath(path, entry?.registry.formats);
+}
+
+/**
+ * Set `Content-Type` on a static response when {@link projectMediaType} answers.
+ *
+ * A `.jxn` file is left alone: its responder already serves it as the JSON a reader parses.
+ *
+ * @param {Response} res
+ * @param {string} projectRoot
+ * @param {string} path
+ * @returns {Promise<Response>} `res`
+ */
+export async function withProjectMediaType(
+  res: Response,
+  projectRoot: string,
+  path: string,
+): Promise<Response> {
+  if (isJxnPath(path)) {
+    return res;
+  }
+  const type = await projectMediaType(projectRoot, path);
+  if (type !== null) {
+    res.headers.set("Content-Type", type);
+  }
+  return res;
+}
+
+/**
  * Extension asset mounts for a project (specs/extensions.md §8.5) — the directories the dev server
  * serves at their site URLs, so content-relative images resolve exactly as they will once built.
  *
@@ -419,7 +459,7 @@ export async function handleResolve(
 
       // Inject project context for classes that need it
       const projectRoot = activeProjectRoot || root;
-      const projectCtx = await loadProjectContext(projectRoot);
+      const projectCtx = await projectContext(projectRoot);
       if (projectCtx) {
         config._project = projectCtx;
       }

@@ -42,6 +42,7 @@ import type { CemDefinition } from "@jxsuite/schema/cem-manifest";
 import { DEFAULT_CHARSET, REDIRECT_STATUSES } from "@jxsuite/schema/defs";
 import { classifyFunctionEntries } from "@jxsuite/schema/function-role";
 import { errorMessage } from "@jxsuite/schema/parse";
+import { buildReferenceView, relationshipTargets } from "@jxsuite/schema/reference-view";
 import {
   isNpmSpecifier,
   npmAssetPath,
@@ -151,10 +152,12 @@ import {
   refuseTemplateItems,
   buildListRows,
   tagNameToClassName,
+  assertExpressionRules,
 } from "../shared.ts";
 import type { ComponentPrerenderContext, SlottedChild, StaticChild } from "../shared.ts";
 import { SLOT_ATTR } from "@jxsuite/runtime";
 import { resolvePrototypes } from "./prototype-resolver.ts";
+import type { BuildRequestCache } from "./build-time-request.ts";
 import { classEntrySource, locateClass, readsBuildContext } from "./external-class.ts";
 import { literalReplacement, transformImageNodes } from "./image-transform.ts";
 import { withSocialImageSize } from "./social-image.ts";
@@ -562,6 +565,11 @@ export async function buildSite(
     );
   }
 
+  // The worker's imports, resolved here rather than at step 6c so a mount or connector with no
+  // Import specifier (specs/extensions.md §11, §12) fails before dist/ is cleaned. Mount options
+  // Inline the project's section manifest, never a secret value (§13).
+  const workerImports = buildMountSpecs(activeMounts, registry, projectConfig);
+
   closePhase("setup");
 
   // ── 2. Clean output directory ───────────────────────────────────────────
@@ -620,10 +628,14 @@ export async function buildSite(
 
   // ── 4. Expand dynamic routes ────────────────────────────────────────────
   const extensionHead = await collectExtensionHead(registry, projectConfig, projectRoot);
+  // One build's `timing: "compiler"` `Request` fetches, shared by every page and component it serves.
+  // Declared before the expansion, which resolves a paged list's request from the same cache.
+  const requestCache: BuildRequestCache = new Map();
 
   const { collisions, routes: expandedRoutes } = resolveRouteCollisions(
     await expandDynamicRoutes(staticRoutes, projectRoot, sections, registry, projectConfig, i18n, {
       errors,
+      requestCache,
     }),
   );
   for (const collision of collisions) {
@@ -775,6 +787,7 @@ export async function buildSite(
               rewriteSidecarSrc(specifier, null);
             },
             registry,
+            requestCache,
             sections,
           },
         );
@@ -1171,6 +1184,7 @@ export async function buildSite(
         deliverClass,
         lowerCases,
         pageCaseModules(route),
+        requestCache,
       );
       siteServerEntries.push(...result.serverEntries);
 
@@ -1388,9 +1402,17 @@ export async function buildSite(
       console.error(error);
     }
 
-    // Extension server mounts: static imports of the mount modules and used connector classes,
-    // Inlined JSON options (the project's section manifest — identifiers only, never secrets).
-    const { mounts, connectors } = buildMountSpecs(activeMounts, registry, projectConfig);
+    // The mount and connector specs were resolved at step 1c (`workerImports`). `references`
+    // Inlines the referenced entries' `projectData` output (id and frontmatter), attached here
+    // From the step-3b sections.
+    const { connectors } = workerImports;
+    const mounts = attachReferenceViews(
+      workerImports.mounts,
+      activeMounts,
+      projectConfig,
+      sections,
+      log,
+    );
     if (mounts.length > 0) {
       log(
         `  Mounting ${mounts.length} extension route(s): ${mounts.map((m) => m.basePath).join(", ")}`,
@@ -1881,6 +1903,8 @@ async function compilePage(
   lower: (doc: JxDocument, filePath: string) => JxDocument,
   /** Generated case tag to its module's specifier from this page's module (spec.md §14.1). */
   caseModules: ReadonlyMap<string, string>,
+  /** The build's shared `timing: "compiler"` `Request` fetches (spec.md §11.3). */
+  requestCache: BuildRequestCache,
 ) {
   /* Derived rather than passed as one more parameter: it is a pure function of
      `projectConfig.url`, which is already here, so the two cannot disagree. */
@@ -1930,6 +1954,9 @@ async function compilePage(
     locale.translations,
     facts,
   );
+  /* Before `resolvePrototypes` and `buildInitialScope` evaluate anything, so a refused page is never
+     run at build time, and `project.json`'s state, merged in just above, is judged with it. */
+  assertExpressionRules(layoutDoc);
   /* The title is page metadata and never the root's `title` attribute, which would be a tooltip over
      the whole page. `pageTitle` was read above and `injectContext` has just read `$page.title`; with
      no layout this is `pageDoc` itself, and with one it is a clone of the outermost layout, whose own
@@ -1964,6 +1991,14 @@ async function compilePage(
     layoutDoc.state[route.pagedState.key] = route.pagedState.items;
   }
 
+  /* The keys the author declared `timing: "compiler"`, read before resolution: a resolved value is
+     no longer a prototype def that says so, and an array value carries no marker to say so either. */
+  const compilerTimedKeys = new Set(
+    Object.entries(layoutDoc.state ?? {})
+      .filter(([, def]) => isJsonObject(def) && def.timing === "compiler")
+      .map(([key]) => key),
+  );
+
   // Resolve generic $prototype entries via .class.json imports (and lower registry classes)
   await resolvePrototypes(layoutDoc, route, projectRoot, {
     config: projectConfig,
@@ -1971,6 +2006,7 @@ async function compilePage(
       rewriteSidecarSrc(specifier, null);
     },
     registry,
+    requestCache,
     sections,
   });
 
@@ -2093,7 +2129,7 @@ async function compilePage(
       if (key === "$site" || key === "$page") {
         continue;
       }
-      if (isJsonObject(def) && def.timing === "compiler") {
+      if (compilerTimedKeys.has(key) || (isJsonObject(def) && def.timing === "compiler")) {
         delete layoutDoc.state[key];
       } else if (Array.isArray(def)) {
         droppable.add(key);
@@ -2327,8 +2363,11 @@ async function compilePage(
  *
  * Mount options inline the extension-contributed sections from project.json — identifiers only,
  * never secrets (§13). Connector classes are included when any section entry names their
- * `connector.provider`; the import specifier comes from the descriptor's `connector.module` (bare
- * specifier — Workers cannot import filesystem paths).
+ * `connector.provider`; the import specifier comes from the descriptor's `connector.module`.
+ *
+ * Runs at step 1c of `buildSite`, before `dist/` is cleaned, so a missing import specifier leaves
+ * the previous build in place. Specifiers resolve from the project root when the worker is bundled
+ * (`bundleWorkerSource`).
  *
  * @param {FormatEntry[]} activeMounts - Server-mount classes with active sections
  * @param {ExtensionRegistry} registry
@@ -2356,10 +2395,12 @@ function buildMountSpecs(
   const mounts: SiteMountSpec[] = activeMounts.map((entry) => {
     const server = entry.server!;
     const { module } = server;
+    const className = entry.classDef.title ?? entry.name;
     if (!isString(module) || module === "") {
       throw new Error(
-        `Extension class "${entry.name}": server.module (a bare import specifier) is required ` +
-          `to generate a deployable worker`,
+        `Extension class "${entry.name}" mounts ${server.basePath} but declares no server.module, ` +
+          `the import specifier (resolved from the project root) a deployable worker imports ` +
+          `"${className}" from. The dev server's $implementation is not used for a build.`,
       );
     }
     /* Both are request paths in the deployed worker: the route it registers, and the prefix the
@@ -2368,7 +2409,7 @@ function buildMountSpecs(
     const mountBase = withBase(base, server.basePath);
     return {
       basePath: mountBase,
-      className: entry.classDef.title ?? entry.name,
+      className,
       module,
       options: { basePath: mountBase, sections },
       order: server.order ?? 100,
@@ -2411,6 +2452,45 @@ function buildMountSpecs(
   }
 
   return { connectors, mounts };
+}
+
+/**
+ * Attach each mount's `references`: the entries of the file-based sections its own section points
+ * at (specs/relationships.md §2), built from the step-3b loaded sections. A deployed worker has no
+ * content directory, so this snapshot is how `?include=` reaches content. A mount whose section
+ * holds no pointer keeps its options as they were.
+ *
+ * @param {SiteMountSpec[]} mounts - Specs from {@link buildMountSpecs}, one per active mount
+ * @param {FormatEntry[]} activeMounts - The classes those specs were built from, in the same order
+ * @param {ProjectConfig} projectConfig
+ * @param {ProjectSections} sections - Extension-loaded project sections
+ * @param {(message: string) => void} log
+ * @returns {SiteMountSpec[]}
+ */
+function attachReferenceViews(
+  mounts: SiteMountSpec[],
+  activeMounts: FormatEntry[],
+  projectConfig: ProjectConfig,
+  sections: ProjectSections,
+  log: (message: string) => void,
+): SiteMountSpec[] {
+  return mounts.map((spec) => {
+    const key = activeMounts.find(
+      (entry) => (entry.classDef.title ?? entry.name) === spec.className,
+    )?.project?.key;
+    const targets = key === undefined ? [] : relationshipTargets(projectConfig[key]);
+    const view = buildReferenceView(targets, sections, projectConfig);
+    const named = targets.filter(({ name, section }) => view[section]?.[name] !== undefined);
+    if (named.length === 0) {
+      return spec;
+    }
+    log(
+      `  Inlined referenced entries: ${named
+        .map(({ name, section }) => `${section}/${name} (${view[section]![name]!.length})`)
+        .join(", ")}`,
+    );
+    return { ...spec, options: { ...spec.options, references: view } };
+  });
 }
 
 /** What the generated worker imports and mounts, as `buildMountSpecs` derives it. */

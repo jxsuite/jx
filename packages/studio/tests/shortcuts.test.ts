@@ -1445,6 +1445,23 @@ describe("deliberate divergences", () => {
     expect([shell.docks.left, shell.docks.right].map((d) => d.collapsed)).toEqual([false, true]);
   });
 
+  test("a dock the workspace's frame hides: its toggle reveals it, and Zen leaves it hidden", () => {
+    setDockCollapsed("left", false);
+    shell.frameHidden.left = true;
+    pressDoc("b", { ctrlKey: true });
+    expect(shell.frameHidden.left).toBe(false);
+    expect(shell.docks.left.collapsed).toBe(false);
+
+    shell.frameHidden.right = true;
+    setDockCollapsed("right", false);
+    shell.frameHidden.right = true;
+    pressDoc(".", { ctrlKey: true });
+    pressDoc(".", { ctrlKey: true });
+    // Leaving Zen puts the author's record back and does not reveal what the frame hides.
+    expect(shell.docks.right.collapsed).toBe(false);
+    expect(shell.frameHidden.right).toBe(true);
+  });
+
   /* 8. Focus outside the pane grid takes the canvas scope off the stack entirely (§13.3's
         `caret > engine > focused dock > global`). Nothing sets `focusRegion` away from "pane" yet,
         so this is inert in the running app — it is the rung being put in place. */
