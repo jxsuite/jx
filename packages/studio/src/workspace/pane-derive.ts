@@ -34,12 +34,13 @@ import { componentRegistry } from "../files/components";
 import { parentElementPath } from "../store";
 
 import { canvasPerf } from "../canvas/canvas-perf";
-import { canvasModeOfTab, tabOfPane } from "../canvas/canvas-surface";
+import { canvasModeOfTab, derivationOfPane, tabOfPane } from "../canvas/canvas-surface";
 import { parseMediaEntries } from "../utils/canvas-media";
 import { getEffectiveLayoutPath, getEffectiveLocales, getEffectiveMedia } from "../site-context";
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
 import { localeLabel, translationPathFor } from "@jxsuite/schema/locale";
 import { shell } from "../shell";
+import { mediaDisplayName } from "../panels/shared";
 import {
   activePane,
   detachTab,
@@ -58,7 +59,7 @@ import {
 } from "../commands/command-args";
 
 import type { DerivationStatus, Pane, PaneDerivation } from "./workspace";
-import type { AnyCommand } from "../commands/registry";
+import type { AnyCommand, PaneRow } from "../commands/registry";
 import type { Tab } from "../tabs/tab";
 import type { GitDiffState, GitFileStatus } from "../types";
 import type { JxPath } from "../state";
@@ -1162,6 +1163,66 @@ const PIN_REQUIRES =
   "the document already open beside them";
 
 /**
+ * The rows `pane.derive` contributes to one pane's menu, built from {@link presetRefusal} and
+ * {@link deriveRefusal}: one per projection, one per declared breakpoint, one per declared locale.
+ *
+ * Pure in the pane it is handed. {@link deriveRefusal}, not `registry.disabledReason`, because the
+ * registry resolves its context from the FOCUS, so a menu built for a pane it was handed by name
+ * got the answer for whichever pane the keyboard happened to be in.
+ * `scripts/check-pane-singletons.ts` rule 4 counts `disabledReason` and `isEnabled` as focus reads
+ * for that reason.
+ *
+ * @param {string} paneId
+ * @returns {PaneRow[]}
+ */
+export function deriveRows(paneId: string): PaneRow[] {
+  const tab = tabOfPane(paneId);
+  const derived = derivationOfPane(paneId);
+  const deriveReason = deriveRefusal(paneId);
+  const rows: PaneRow[] = [];
+  for (const preset of DERIVE_PRESETS) {
+    if (preset === "breakpoint" || preset === "locale") {
+      continue;
+    }
+    rows.push({
+      args: { preset },
+      disabled: deriveReason ?? presetRefusal(preset, paneId, null),
+      label: PRESET_LABELS[preset],
+    });
+  }
+  // "Same page at ⟨breakpoint⟩" — one row per breakpoint the document declares, because the item IS
+  // The command and a submenu would be a second control between the author and it.
+  for (const media of tab && !derived ? declaredMedia(tab) : []) {
+    rows.push({
+      /* BASE omits `media` rather than passing `""`. `optionalStringArg` refuses an empty string
+         by design — "present but blank" is the shape that hides a missing value — so the base row
+         has to say nothing rather than say nothing loudly. Caught by opening the menu in a real
+         browser: every row ran, and the base one threw `expected a non-empty string, got ""`. */
+      args: media === null ? { preset: "breakpoint" } : { media, preset: "breakpoint" },
+      disabled: deriveReason ?? presetRefusal("breakpoint", paneId, media),
+      label: `${PRESET_LABELS.breakpoint} ${media ? mediaDisplayName(media) : "Base"}`,
+    });
+  }
+  /* "Same page in ⟨language⟩" — one row per locale the PROJECT declares, in the same shape as the
+     breakpoint rows above and with one difference: there is no omit-the-argument row. A breakpoint
+     has a base size that is spelled by saying nothing; every locale is a real tag, including the
+     default one, whose file `translationPathFor` puts at the unprefixed path under
+     `prefix-except-default`. The label is the locale's own AUTONYM — "français", not "French" —
+     because that is what the person looking for their language scans a list for.
+     A project that declares no `i18n` block at all contributes no rows: `getEffectiveLocales()`
+     answers null. One that declares exactly one locale gets its one row carrying
+     {@link presetRefusal}'s sentence, which names Project Settings › Locales. */
+  for (const locale of tab && !derived ? (getEffectiveLocales()?.locales ?? []) : []) {
+    rows.push({
+      args: { locale, preset: "locale" },
+      disabled: deriveReason ?? presetRefusal("locale", paneId, null, locale),
+      label: `${PRESET_LABELS.locale} ${localeLabel(locale)}`,
+    });
+  }
+  return rows;
+}
+
+/**
  * The derivation commands: `pane.derive` and `pane.pin`.
  *
  * They live here rather than in `paneCommands()` because a capability's record belongs beside its
@@ -1201,7 +1262,8 @@ export function derivationCommands(deps: DerivationDeps): AnyCommand[] {
          command with its arguments (§13.5), which is also how the screenshot manifest addresses
          it. */
       menus: ["context/pane"],
-      group: "5_pane",
+      group: "4_pane",
+      paneRows: deriveRows,
       when: (ctx) => ctx.document.open,
       /* One sentence, because `enablement` only has one. What each preset needs is decided at run
          time by {@link presetRefusal}, which the menu also reads to disable a row with its own
@@ -1262,6 +1324,7 @@ export function derivationCommands(deps: DerivationDeps): AnyCommand[] {
       level: "document",
       menus: ["context/pane", "palette"],
       group: "5_pane",
+      paneRows: (paneId) => [{ disabled: pinRefusal(paneId) }],
       /* Enabled for a COMPANION only, and the sentence says which — §18.4's "until it is pinned, at
          which point it becomes an ordinary tab" is true for `layout` and `component` and impossible
          for `code`, `diff` and `breakpoint`. */

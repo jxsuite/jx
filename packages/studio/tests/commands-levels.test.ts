@@ -48,12 +48,16 @@ describe("the vocabularies", () => {
     }
   });
 
-  test("the status bar is four single-level placements, not one mixed region", () => {
-    expect(PLACEMENT_MATRIX["statusbar/project"].admits).toEqual(["project"]);
-    expect(PLACEMENT_MATRIX["statusbar/document"].admits).toEqual(["document"]);
-    expect(PLACEMENT_MATRIX["statusbar/selection"].admits).toEqual(["selection"]);
-    // The ZOOM field at its far right: the focused pane's viewport, which is a document fact.
-    expect(PLACEMENT_MATRIX["statusbar/zoom"].admits).toEqual(["document"]);
+  test("the status bar and the outline are not placements", () => {
+    for (const id of [
+      "statusbar/project",
+      "statusbar/document",
+      "statusbar/selection",
+      "statusbar/zoom",
+      "context/layer",
+    ]) {
+      expect(isPlacement(id), id).toBe(false);
+    }
   });
 
   test("the categories are the twelve the palette groups by", () => {
@@ -134,10 +138,10 @@ describe("checkRecordPlacements", () => {
 });
 
 describe("checkPlacements", () => {
-  test("statusbar/zoom admits a document command and refuses a selection one", () => {
+  test("outline/toolbar admits a document command and refuses a selection one", () => {
     const violations = checkPlacements([
-      { id: "z.ok", level: "document", menus: ["statusbar/zoom"] },
-      { id: "z.bad", level: "selection", menus: ["statusbar/zoom"] },
+      { id: "z.ok", level: "document", menus: ["outline/toolbar"] },
+      { id: "z.bad", level: "selection", menus: ["outline/toolbar"] },
     ]);
     expect(violations.map((v) => v.commandId)).toEqual(["z.bad"]);
   });
@@ -146,7 +150,7 @@ describe("checkPlacements", () => {
     const violations = checkPlacements([
       { id: "a.one", level: "selection", menus: ["blockbar"] },
       { id: "b.two", level: "project", menus: ["blockbar"] },
-      { id: "c.three", level: "document", menus: ["statusbar/selection"] },
+      { id: "c.three", level: "document", menus: ["outline/row"] },
     ]);
     expect(violations.map((v) => v.commandId)).toEqual(["b.two", "c.three"]);
   });

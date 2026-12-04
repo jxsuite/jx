@@ -140,7 +140,7 @@ The new one carries a small **↳** marker, and hovering it names the document y
 - **Click into a pane to work in it.** The Inspector, the Outline, the block action bar and every keyboard shortcut follow the pane you last clicked in: its canvas, its bars, its editor, anywhere. :kbd[⌘⌥0] focuses the side pane without the mouse, and **Focus Primary Pane** in the palette goes back.
 - **Drag a document across**, onto the other pane's strip, or onto the right edge of the canvas to create the second pane. :kbd[⌘\] is the keyboard form of the same move.
 - **Open to the Side**, from a file's right-click menu, is the Files tree's own route to a second pane: it opens the file beside whatever you are already looking at, and puts you in it.
-- **Unsplit** collapses the split. Closing a pane never closes documents. They move back into the pane that remains, and a pane you empty collapses on its own instead of standing there empty.
+- **Close Side Pane** collapses the split. Closing a pane never closes documents. They move back into the pane that remains, and a pane you empty collapses on its own instead of standing there empty.
 
 The two panes are independent in everything a document owns: each keeps its own view, breakpoint, color scheme, zoom and selection, and editing in one leaves the other exactly as it was.
 
@@ -155,9 +155,11 @@ A second pane does not have to hold a document you picked. The **⟲** button on
 - **Same page at ⟨breakpoint⟩**: one more size of the page you are already looking at.
 - **Same page in ⟨language⟩**: the same page's file in another language, on a [multilingual project](/docs/studio/interface/languages). A translation is a different file, so this one _opens_ that file rather than redrawing this one; if it doesn't exist yet the pane says so and names the fix.
 
+The same menu offers **Split Right** in the left-hand pane, and **Close Side Pane**, which works once there are two.
+
 The pane then **follows**: switch documents in the first pane and the Code, the diff and the layout follow along; select a different component and the definition changes with it. Its strip shows what it is about (`Code · /blog`) in place of a filename, with a **✕** that ends the following.
 
-**Pin** it (in the ⟲ menu) to stop following and keep what is on screen as an ordinary document, in an ordinary tab, with the strip and history that come with one.
+Choose **Keep This Document** (in the ⟲ menu) to stop following and keep what is on screen as an ordinary document, in an ordinary tab, with the strip and history that come with one.
 
 A preset that this document cannot supply is not offered, and it says why: **Layout** on a page that declares none, **Diff** on a file with no changes. If a rule stops resolving while you work (you remove the page's layout, or deselect the component), the pane says so and offers to keep what it has. It does not go blank.
 
