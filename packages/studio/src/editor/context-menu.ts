@@ -560,8 +560,9 @@ export function elementCommands(deps: ElementCommandDeps): AnyCommand[] {
       menus: ["context/element", "palette"],
       group: "4_identity",
       undo: "document",
-      // The inline title editor lives in the surface that opened the menu; with no `rerender` hook
-      // There is nothing to edit into, and the row used to render as a silent no-op.
+      // The inline title editor is the Outline's row, and it repaints through the opener's hook.
+      // Both the canvas and the Outline's rows hand it the repaint that editor needs.
+      // Without one there is nothing to edit into: the row used to render as a silent no-op.
       when: () => Boolean(deps.target()?.rerender),
       enablement: spliceable,
       requires: NOT_STRUCTURAL,
