@@ -31,6 +31,7 @@ import {
   invalidateLayoutCacheFor,
 } from "./site-context";
 import { documentBase } from "./canvas/canvas-origin";
+import { invalidatePageIndexFor } from "./canvas/page-index";
 
 import {
   PRIMARY_PANE,
@@ -1124,6 +1125,9 @@ function ensureFsSync() {
          editor, an agent) must drop it, or the next canvas render frames the page with the copy
          read before the change. Dropped only; the pane redraws on its own next render. */
       invalidateLayoutCacheFor(paths);
+      /* The page index reads each page's `$translationKey` once, so a page changed on disk is read
+         again (`$page.alternates`, studio.md §4.1). */
+      invalidatePageIndexFor(paths);
     },
     onContentChange: reloadCleanTab,
     // A component rewritten on disk reaches every canvas frame that defined it.

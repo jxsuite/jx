@@ -16,7 +16,7 @@ import {
   pageLayout,
   rebaseLayoutElementRefs,
   resolveCanvasDocument,
-  resolveCanvasLayout,
+  wrapInLayout,
 } from "../src/canvas/canvas-live-render";
 import { classifyRenderNode } from "../src/canvas/path-mapping";
 import { liveEntryState } from "../src/canvas/live-entry";
@@ -199,17 +199,38 @@ describe("a layout inside a layout", () => {
     expect(result.renderDoc.$layout).toBeUndefined();
   });
 
-  test("a cycle stops at the first repeat, and an unreadable parent leaves the chain", async () => {
+  test("an error that is neither a missing layout nor a cycle is raised, not swallowed", async () => {
+    setup({ "layouts/base.json": JSON.stringify(BASE) });
+    /* SAFETY: the page is never read: the collector below throws while the layout loads. */
+    const page = { children: ["Body"], tagName: "main" } as never;
+    /* SAFETY: a collector whose `own` throws, so the wrap meets an error it does not expect. */
+    const failing = {
+      own: () => {
+        throw new Error("boom");
+      },
+    } as never;
+    const thrown = await wrapInLayout(page, "./layouts/base.json", failing).then(
+      () => null,
+      (error_: Error) => error_,
+    );
+    expect(thrown).toEqual(new Error("boom"));
+  });
+
+  test("a cycle, a parent that cannot load, or a missing layout leaves the page unwrapped", async () => {
     setup({
       "layouts/a.json": JSON.stringify({ ...POST, $layout: "./layouts/b.json" }),
       "layouts/b.json": JSON.stringify({ ...BASE, $layout: "./layouts/a.json" }),
       "layouts/orphan.json": JSON.stringify({ ...POST, $layout: "./layouts/missing.json" }),
     });
-    const cyclic = await resolveCanvasLayout("./layouts/a.json");
-    expect(renderNodeAt(cyclic!, ["children", 0]).textContent).toBe("Site header");
-    const orphan = await resolveCanvasLayout("./layouts/orphan.json");
-    expect(renderNodeAt(orphan!, ["children", 0]).textContent).toBe("Post nav");
-    expect(await resolveCanvasLayout("./layouts/missing.json")).toBeNull();
+    // The page's own render document, and a script collector that addresses nothing.
+    /* SAFETY: `wrapInLayout` reads the page only after every level has loaded, and a cycle or a
+       missing level returns before that, so the placeholder page is never read. */
+    const page = { children: ["Body"], tagName: "main" } as never;
+    /* SAFETY: the wrap calls only `own` on the collector, which this stub answers with the layout. */
+    const scripts = { own: (node: JxMutableNode) => node } as never;
+    expect(await wrapInLayout(page, "./layouts/a.json", scripts)).toBeNull();
+    expect(await wrapInLayout(page, "./layouts/orphan.json", scripts)).toBeNull();
+    expect(await wrapInLayout(page, "./layouts/missing.json", scripts)).toBeNull();
   });
 });
 

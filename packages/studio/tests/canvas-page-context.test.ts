@@ -7,11 +7,22 @@
 import "./with-dom.js";
 import { describe, expect, mock, test } from "bun:test";
 import type { CollectionPage } from "../src/content/collection-pages";
+import type { IndexedPage } from "@jxsuite/site/page-index";
 import type { ProjectConfig } from "@jxsuite/schema/types";
 
 /** The template page the entry tests' collection publishes at, swapped per test. */
 let page: CollectionPage | null = null;
 
+/**
+ * The project's page index, swapped per test: the translation set a page's `$page.alternates`
+ * lists.
+ */
+let pageIndexEntries: IndexedPage[] = [];
+
+void mock.module("../src/canvas/page-index", () => ({
+  invalidatePageIndex: () => {},
+  projectPageIndex: () => Promise.resolve(pageIndexEntries),
+}));
 void mock.module("../src/content/collection-match", () => ({
   collectionForFile: (path: string) =>
     path.startsWith("content/") ? { name: "exhibitions" } : null,
@@ -19,8 +30,10 @@ void mock.module("../src/content/collection-match", () => ({
 void mock.module("../src/content/collection-pages", () => ({
   collectionPage: () => Promise.resolve(page),
   entryLocale: (path: string) => (path.includes("/ar/") ? "ar" : "en"),
-  entryUrl: (target: CollectionPage | null, path: string) =>
-    target ? target.pattern.replace(":slug", path.split("/").pop()!.replace(".md", "")) : null,
+  entryUrl: (target: CollectionPage | null, path: string, fields?: { skip?: unknown }) =>
+    target && !fields?.skip
+      ? target.pattern.replace(":slug", path.split("/").pop()!.replace(".md", ""))
+      : null,
 }));
 
 const { pageContextFor, routeParams } = await import("../src/canvas/canvas-page-context");
@@ -64,7 +77,7 @@ describe("pageContextFor", () => {
         { documentPath: "pages/[slug].json", isEntry: false, lang: "fr-CA", params: { slug: "x" } },
         CONFIG,
       ),
-    ).toMatchObject({ locale: "fr-CA", params: { slug: "x" }, url: "/:slug" });
+    ).toMatchObject({ locale: "fr-CA", params: { slug: "x" }, url: "/x" });
   });
 
   test("an entry is drawn at its collection page's URL in its own language", async () => {
@@ -93,11 +106,64 @@ describe("pageContextFor", () => {
     });
   });
 
-  test("an entry whose collection has no page is drawn at the site root", async () => {
+  test("an entry whose URL the collection cannot name is drawn at its page's pattern", async () => {
+    page = {
+      field: null,
+      layout: undefined,
+      locale: "en",
+      param: "slug",
+      path: "pages/exhibitions/[slug].json",
+      pattern: "/exhibitions/:slug",
+    };
+    expect(
+      await pageOf(
+        { documentPath: "content/exhibitions/en/clay.md", fields: { skip: true }, isEntry: true },
+        CONFIG,
+      ),
+    ).toMatchObject({ url: "/exhibitions/:slug" });
+  });
+
+  test("an entry no collection page draws has no $page, so it gets the site context alone", async () => {
     page = null;
     expect(
       await pageOf({ documentPath: "content/exhibitions/en/clay.md", isEntry: true }, CONFIG),
-    ).toMatchObject({ url: "/" });
+    ).toBeUndefined();
+    expect(
+      await pageContextFor(
+        { documentPath: "content/exhibitions/en/clay.md", isEntry: true },
+        CONFIG,
+      ),
+    ).toBeNull();
+  });
+
+  test("a page's $page.alternates lists its translation set from the project's pages", async () => {
+    pageIndexEntries = [
+      { params: [], sourcePath: "pages/about.json", urlPattern: "/about" },
+      { params: [], sourcePath: "pages/ar/about.json", urlPattern: "/ar/about" },
+    ];
+    try {
+      const context = await pageContextFor(
+        { documentPath: "pages/ar/about.json", isEntry: false, title: "About" },
+        CONFIG,
+      );
+      expect(context?.$page).toMatchObject({
+        // Ordered by tag, as every translation set is: `ar` before `en`.
+        alternates: [
+          { code: "ar", current: true, url: "/ar/about" },
+          { code: "en", current: false, url: "/about" },
+        ],
+      });
+    } finally {
+      pageIndexEntries = [];
+    }
+  });
+
+  test("a page with no translation has no $page.alternates", async () => {
+    const context = await pageContextFor(
+      { documentPath: "pages/ar/about.json", isEntry: false, title: "About" },
+      CONFIG,
+    );
+    expect(context?.$page).not.toHaveProperty("alternates");
   });
 
   test("no configuration, no context", async () => {
