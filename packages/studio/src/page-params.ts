@@ -10,7 +10,8 @@
  * produces for the matching built page.
  */
 
-import { documentUrlPattern } from "@jxsuite/site/routes";
+import { documentUrlPattern, dynamicRouteParams } from "@jxsuite/site/routes";
+import { pageCount, pagedSource, pageSlice, pagination } from "@jxsuite/site/pagination";
 import { getPlatform } from "./platform";
 import { loadExtensions } from "./format/format-host";
 import { isJsonObject, isRef, isString } from "@jxsuite/schema/guards";
@@ -34,6 +35,13 @@ export type ParamLabels = Record<string, Record<string, string>>;
 interface ParamResolution {
   values: ParamValues;
   labels: ParamLabels;
+}
+
+/** The page's own `state` and `imports` and its base URL: what a paged `$paths` reads its list from. */
+export interface PageSource {
+  state?: Record<string, JxStateDefinition> | null | undefined;
+  imports?: Record<string, string> | null | undefined;
+  docBase?: string | undefined;
 }
 
 /** One entry of a resolved ContentCollection, as `/__jx_resolve__` serializes it to JSON. */
@@ -96,8 +104,9 @@ export function invalidateParamValues() {
 export function loadParamValues(
   documentPath: string | null | undefined,
   pathsDef: JxPathsDef | null,
+  page?: PageSource,
 ): Promise<ParamValues> {
-  return loadParams(documentPath, pathsDef).then(({ values }) => values);
+  return loadParams(documentPath, pathsDef, page).then(({ values }) => values);
 }
 
 /**
@@ -116,14 +125,22 @@ export function loadParamLabels(
 function loadParams(
   documentPath: string | null | undefined,
   pathsDef: JxPathsDef | null,
+  page?: PageSource,
 ): Promise<ParamResolution> {
   if (!pathsDef) {
     return Promise.resolve({ labels: {}, values: {} });
   }
-  const key = `${documentPath ?? ""}::${JSON.stringify(pathsDef)}`;
+  let entry = "";
+  try {
+    const paged = pagedSource(pathsDef);
+    entry = paged ? JSON.stringify(page?.state?.[paged.key] ?? null) : "";
+  } catch {
+    // A malformed paged source resolves to no values below; nothing to key on.
+  }
+  const key = `${documentPath ?? ""}::${JSON.stringify(pathsDef)}::${entry}`;
   let pending = valueCache.get(key);
   if (!pending) {
-    pending = resolveParamValues(pathsDef).catch((error): ParamResolution => {
+    pending = resolveParamValues(pathsDef, documentPath, page).catch((error): ParamResolution => {
       valueCache.delete(key);
       console.warn("page-params: failed to enumerate $paths values:", error);
       return { labels: {}, values: {} };
@@ -139,7 +156,24 @@ function loadParams(
  * @param {JxPathsDef} pathsDef
  * @returns {Promise<ParamValues>}
  */
-async function resolveParamValues(pathsDef: JxPathsDef): Promise<ParamResolution> {
+async function resolveParamValues(
+  pathsDef: JxPathsDef,
+  documentPath: string | null | undefined,
+  page?: PageSource,
+): Promise<ParamResolution> {
+  // Paged list: the page number fills the route's one remaining parameter. `each` fills the other
+  // From its own source; the list is resolved per value at build time, so the picker offers page 1
+  // And the canvas pages whatever the chosen value resolves to.
+  let paged: ReturnType<typeof pagedSource> = null;
+  try {
+    paged = pagedSource(pathsDef);
+  } catch {
+    return { labels: {}, values: {} };
+  }
+  if (paged) {
+    return resolvePagedValues(paged, documentPath, page);
+  }
+
   // Legacy: array of param objects — group values per param key
   if (Array.isArray(pathsDef)) {
     const out: ParamValues = {};
@@ -158,7 +192,10 @@ async function resolveParamValues(pathsDef: JxPathsDef): Promise<ParamResolution
   if ("contentType" in pathsDef && isString(pathsDef.contentType) && pathsDef.contentType) {
     const param = pathsDef.param ?? "slug";
     const field = pathsDef.field ?? "id";
-    const resolved = await resolveContentCollection(pathsDef.contentType);
+    const resolved = await resolveStateEntry({
+      $prototype: "ContentCollection",
+      contentType: pathsDef.contentType,
+    });
     const out = { [param]: [] } satisfies ParamValues;
     const labels: Record<string, string> = {};
     if (!Array.isArray(resolved)) {
@@ -222,37 +259,92 @@ function entryTitle(data: JsonObject | undefined): string | null {
 }
 
 /**
- * The `$src` of the ContentCollection class from the enabled extensions payload — whichever
- * extension's manifest declares a class named `ContentCollection` (its backend-resolved descriptor
- * path feeds `/__jx_resolve__` directly). Platforms without an extensions payload fall back to the
- * historical parser-package specifier.
+ * The page numbers of a paged `$paths`, with the values of its `each` source beside them.
  *
- * @returns {Promise<string>}
+ * @param {NonNullable<ReturnType<typeof pagedSource>>} paged
+ * @param {string | null | undefined} documentPath
+ * @param {PageSource} [page]
  */
-async function contentCollectionSrc(): Promise<string> {
+async function resolvePagedValues(
+  paged: NonNullable<ReturnType<typeof pagedSource>>,
+  documentPath: string | null | undefined,
+  page?: PageSource,
+): Promise<ParamResolution> {
+  const params = dynamicRouteParams(documentPath);
+  const outer = paged.each
+    ? /* SAFETY: `each` is a `$paths` source (an object or a legacy array), which pagedSource checked. */
+      await resolveParamValues(paged.each as JxPathsDef, documentPath, page)
+    : { labels: {}, values: {} };
+  const filled = paged.each ? eachParamNames(paged.each) : [];
+  const pageParam = params.find((name) => !filled.includes(name));
+  if (pageParam === undefined || params.length - filled.length !== 1) {
+    return { labels: {}, values: {} };
+  }
+  let count = 1;
+  if (!paged.each) {
+    const items = await resolveStateEntry(page?.state?.[paged.key], page?.imports, page?.docBase);
+    if (!Array.isArray(items)) {
+      return { labels: {}, values: {} };
+    }
+    count = pageCount(items.length, paged.pageSize);
+  }
+  const numbers = Array.from({ length: count }, (_, index) => String(index + 1));
+  return { labels: outer.labels, values: { ...outer.values, [pageParam]: numbers } };
+}
+
+/**
+ * The `$src` of a class by the name a `$prototype` gives it, as the build looks it up: the
+ * document's own `imports`, then the enabled extensions' manifest classes, then (for
+ * ContentCollection only) the historical parser-package specifier. Null when no class is found.
+ *
+ * @param {string} name
+ * @param {Record<string, string> | null} [imports]
+ * @returns {Promise<string | null>}
+ */
+async function classSrc(
+  name: string,
+  imports?: Record<string, string> | null,
+): Promise<string | null> {
+  const declared = imports?.[name];
+  if (declared) {
+    return declared;
+  }
   const extensions = await loadExtensions();
   for (const ext of extensions) {
-    const cls = ext.classes?.find((c) => c.name === "ContentCollection");
+    const cls = ext.classes?.find((c) => c.name === name);
     if (cls) {
       return cls.path;
     }
   }
-  return "@jxsuite/parser/ContentCollection.class.json";
+  return name === "ContentCollection" ? "@jxsuite/parser/ContentCollection.class.json" : null;
 }
 
 /**
- * Resolve a ContentCollection for a content type via the PAL, falling back to a plain dev-proxy
- * fetch on platforms that predate `resolveClass`.
+ * Resolve a state entry the canvas can bake: a literal array as is, a class entry through the PAL
+ * (falling back to a plain dev-proxy fetch on platforms that predate `resolveClass`). Null for
+ * anything else, including a class with no findable `$src`, which the backend would answer 400.
  *
- * @param {string} contentType
- * @returns {Promise<JsonValue>}
+ * @param {JxStateDefinition | undefined} def
+ * @param {Record<string, string> | null} [imports]
+ * @param {string} [docBase]
+ * @returns {Promise<JsonValue | null>}
  */
-async function resolveContentCollection(contentType: string): Promise<JsonValue> {
-  const body = {
-    $prototype: "ContentCollection",
-    $src: await contentCollectionSrc(),
-    contentType,
-  };
+export async function resolveStateEntry(
+  def: JxStateDefinition | undefined,
+  imports?: Record<string, string> | null,
+  docBase?: string,
+): Promise<JsonValue | null> {
+  if (Array.isArray(def)) {
+    return def;
+  }
+  if (!isJsonObject(def) || !isString(def.$prototype)) {
+    return null;
+  }
+  const $src = isString(def.$src) ? def.$src : await classSrc(def.$prototype, imports);
+  if (!$src) {
+    return null;
+  }
+  const body = { ...def, $src, ...(docBase && { $base: docBase }) };
   const platform = getPlatform();
   if (platform.resolveClass) {
     /* SAFETY: resolveClass hands back the backend's parsed `/__jx_resolve__` response, and that
@@ -269,6 +361,93 @@ async function resolveContentCollection(contentType: string): Promise<JsonValue>
     }
     return res.json();
   });
+}
+
+/**
+ * Page a paged route's list for the canvas: replace the list's state entry with the chosen page's
+ * slice and put `pagination` on `$page`, the way the build does for the matching built page. A
+ * no-op for any other `$paths`.
+ *
+ * @param {JxMutableNode} renderDoc - Mutated in place (the fresh rebuild, never the source doc)
+ * @param {JxPathsDef | null} pathsDef
+ * @param {Record<string, string>} params - The chosen route params
+ * @param {string | null | undefined} documentPath
+ * @param {string} [docBase]
+ */
+export async function applyPreviewPage(
+  renderDoc: JxMutableNode,
+  pathsDef: JxPathsDef | null,
+  params: Record<string, string>,
+  documentPath: string | null | undefined,
+  docBase?: string,
+) {
+  let paged: ReturnType<typeof pagedSource> = null;
+  try {
+    paged = pagedSource(pathsDef ?? undefined);
+  } catch {
+    return;
+  }
+  const names = dynamicRouteParams(documentPath);
+  const outer = paged?.each ? eachParamNames(paged.each) : [];
+  const pageParam = names.find((name) => !outer.includes(name));
+  if (!paged || pageParam === undefined || names.length - outer.length !== 1) {
+    return;
+  }
+  const { state } = renderDoc;
+  const entry = state?.[paged.key];
+  if (!state || entry === undefined) {
+    return;
+  }
+  let items: JsonValue | null = null;
+  try {
+    items = Array.isArray(entry)
+      ? entry
+      : await resolveStateEntry(entry, renderDoc.imports, docBase);
+  } catch (error) {
+    console.warn(`page-params: failed to resolve state.${paged.key} for paging:`, error);
+  }
+  if (!Array.isArray(items)) {
+    return;
+  }
+  const parsed = Math.trunc(Number(params[pageParam] ?? ""));
+  const count = pageCount(items.length, paged.pageSize);
+  const number = Number.isNaN(parsed) ? 1 : Math.min(Math.max(parsed, 1), count);
+  state[paged.key] = pageSlice(items, number, paged.pageSize);
+  const urlPattern = documentUrlPattern(documentPath);
+  const $page = isJsonObject(state.$page) ? state.$page : {};
+  const pager = pagination(urlPattern, number, paged.pageSize, items.length);
+  state.$page = {
+    ...$page,
+    pagination: {
+      first: pager.first,
+      itemCount: pager.itemCount,
+      last: pager.last,
+      next: pager.next,
+      number: pager.number,
+      pageCount: pager.pageCount,
+      pageSize: pager.pageSize,
+      pages: pager.pages.map(({ current, number: n, url }) => ({ current, number: n, url })),
+      prev: pager.prev,
+    },
+  };
+}
+
+/**
+ * The route parameters an `each` source fills, read off its shape without resolving it: the keys of
+ * a legacy array's entries, else the source's `param` (named by default as `resolveParamValues`
+ * names it).
+ */
+function eachParamNames(each: JsonObject | JsonValue[]): string[] {
+  if (Array.isArray(each)) {
+    return [...new Set(each.flatMap((entry) => (isJsonObject(entry) ? Object.keys(entry) : [])))];
+  }
+  if (isString(each.param)) {
+    return [each.param];
+  }
+  if ("contentType" in each) {
+    return ["slug"];
+  }
+  return ["values" in each ? "value" : "id"];
 }
 
 /**
