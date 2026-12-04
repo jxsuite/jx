@@ -28,7 +28,7 @@
         "release-please": "^17.11.2",
         "ts-migrate": "^0.1.35",
         "ts-migrate-plugins": "^0.1.35",
-        "typescript": "7.1.0-dev.20261128.1",
+        "typescript": "7.1.0-dev.20261201.1",
         "vitest": "^5.1.2",
       },
     },
@@ -46,7 +46,7 @@
     },
     "extensions/auth": {
       "name": "@jxsuite/auth",
-      "version": "0.8.16",
+      "version": "0.9.0",
       "dependencies": {
         "@jxsuite/connector": "workspace:^",
         "@jxsuite/schema": "workspace:^",
@@ -61,7 +61,7 @@
     },
     "extensions/connector": {
       "name": "@jxsuite/connector",
-      "version": "0.8.16",
+      "version": "0.9.0",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
         "kysely": "^0.29.9",
@@ -77,7 +77,7 @@
     },
     "extensions/feed": {
       "name": "@jxsuite/feed",
-      "version": "0.5.14",
+      "version": "0.5.15",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
       },
@@ -87,7 +87,7 @@
     },
     "extensions/parser": {
       "name": "@jxsuite/parser",
-      "version": "5.2.3",
+      "version": "5.3.0",
       "dependencies": {
         "@jxsuite/markup": "workspace:^",
         "@jxsuite/schema": "workspace:^",
@@ -116,7 +116,7 @@
     },
     "extensions/search": {
       "name": "@jxsuite/search",
-      "version": "0.6.8",
+      "version": "0.6.9",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
         "minisearch": "^7.2.0",
@@ -127,7 +127,7 @@
     },
     "packages/ai": {
       "name": "@jxsuite/ai",
-      "version": "0.45.3",
+      "version": "0.45.4",
       "dependencies": {
         "@jxsuite/protocol": "workspace:^",
         "@jxsuite/schema": "workspace:^",
@@ -141,14 +141,14 @@
     },
     "packages/catalog": {
       "name": "@jxsuite/catalog",
-      "version": "0.1.20",
+      "version": "0.1.21",
       "dependencies": {
         "@jxsuite/protocol": "workspace:^",
       },
     },
     "packages/collab": {
       "name": "@jxsuite/collab",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
         "lib0": "^0.2.119",
@@ -161,7 +161,7 @@
     },
     "packages/compiler": {
       "name": "@jxsuite/compiler",
-      "version": "11.1.2",
+      "version": "11.2.0",
       "bin": {
         "jx": "./bin/jx.js",
       },
@@ -191,7 +191,7 @@
     },
     "packages/content-mapper": {
       "name": "@jxsuite/content-mapper",
-      "version": "0.1.7",
+      "version": "0.1.8",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
         "ts-content-mapper": "0.1.1",
@@ -202,7 +202,7 @@
     },
     "packages/create": {
       "name": "@jxsuite/create",
-      "version": "1.8.8",
+      "version": "1.8.9",
       "bin": {
         "create-jxsuite": "./index.ts",
       },
@@ -213,7 +213,7 @@
     },
     "packages/desktop": {
       "name": "@jxsuite/desktop",
-      "version": "10.0.0",
+      "version": "10.1.0",
       "dependencies": {
         "@jxsuite/compiler": "workspace:^",
         "@jxsuite/create": "workspace:^",
@@ -236,7 +236,7 @@
     },
     "packages/erase": {
       "name": "@jxsuite/erase",
-      "version": "0.3.7",
+      "version": "0.3.8",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
         "ts-blank-space": "^0.9.0",
@@ -244,7 +244,7 @@
     },
     "packages/formulas": {
       "name": "@jxsuite/formulas",
-      "version": "0.0.40",
+      "version": "0.0.41",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
       },
@@ -255,7 +255,7 @@
     },
     "packages/import": {
       "name": "@jxsuite/import",
-      "version": "0.44.10",
+      "version": "0.44.11",
       "bin": {
         "jx-import": "./src/cli.ts",
       },
@@ -279,7 +279,7 @@
     },
     "packages/markup": {
       "name": "@jxsuite/markup",
-      "version": "1.0.16",
+      "version": "1.0.17",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
         "hast-util-from-html": "^2.1.0",
@@ -298,14 +298,14 @@
     },
     "packages/protocol": {
       "name": "@jxsuite/protocol",
-      "version": "7.0.0",
+      "version": "7.1.0",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
       },
     },
     "packages/runtime": {
       "name": "@jxsuite/runtime",
-      "version": "9.0.3",
+      "version": "9.1.0",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
         "@vue/reactivity": "3.5.46",
@@ -320,7 +320,7 @@
     },
     "packages/schema": {
       "name": "@jxsuite/schema",
-      "version": "8.2.1",
+      "version": "8.3.0",
       "dependencies": {
         "@bgotink/kdl": "0.4.2",
         "@webref/css": "^8.8.1",
@@ -335,7 +335,7 @@
     },
     "packages/server": {
       "name": "@jxsuite/server",
-      "version": "9.3.1",
+      "version": "9.4.0",
       "dependencies": {
         "@jxsuite/ai": "workspace:^",
         "@jxsuite/catalog": "workspace:^",
@@ -370,7 +370,7 @@
     },
     "packages/site": {
       "name": "@jxsuite/site",
-      "version": "4.1.2",
+      "version": "4.2.0",
       "dependencies": {
         "@jxsuite/runtime": "workspace:^",
         "@jxsuite/schema": "workspace:^",
@@ -378,7 +378,7 @@
     },
     "packages/starters": {
       "name": "@jxsuite/starters",
-      "version": "5.2.1",
+      "version": "5.3.0",
       "dependencies": {
         "@jxsuite/protocol": "workspace:^",
       },
@@ -392,7 +392,7 @@
     },
     "packages/studio": {
       "name": "@jxsuite/studio",
-      "version": "14.0.0",
+      "version": "14.1.0",
       "dependencies": {
         "@atlaskit/pragmatic-drag-and-drop": "^4.0.0",
         "@atlaskit/pragmatic-drag-and-drop-hitbox": "^3.0.0",
@@ -432,7 +432,7 @@
     },
     "packages/ui": {
       "name": "@jxsuite/ui",
-      "version": "0.16.1",
+      "version": "0.17.0",
       "dependencies": {
         "@jxsuite/runtime": "workspace:^",
         "@jxsuite/schema": "workspace:^",
@@ -1264,19 +1264,19 @@
 
     "@types/ws": ["@types/ws@8.18.2", "", { "dependencies": { "@types/node": "*" } }, "sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w=="],
 
-    "@typescript/typescript-darwin-arm64": ["@typescript/typescript-darwin-arm64@7.1.0-dev.20261128.1", "", { "os": "darwin", "cpu": "arm64" }, "sha512-JQ5D3kZ0RTkReSslP8Y6s8wUuWd74+x3C4YGwo/7m6sP+kamagRBAOE/16mifp70JeLLLmjZR0nG0GYIniNwdA=="],
+    "@typescript/typescript-darwin-arm64": ["@typescript/typescript-darwin-arm64@7.1.0-dev.20261201.1", "", { "os": "darwin", "cpu": "arm64" }, "sha512-R09FkLrDK04D2Vza8GHIJHePIDx8vBk89FFQpNxKuHWRyprBxlFf3gfyflh1RlaaoqKqWNgR6rbj+4z700uOrQ=="],
 
-    "@typescript/typescript-darwin-x64": ["@typescript/typescript-darwin-x64@7.1.0-dev.20261128.1", "", { "os": "darwin", "cpu": "x64" }, "sha512-vHoqWIn+xzzm3RtPhZ9yTB4CbfwgcLFZZwl5hzFYZTF7A2hlJE2Ftpuz+psv10DsbiUrn29Vn/zSlSyR9SoRhg=="],
+    "@typescript/typescript-darwin-x64": ["@typescript/typescript-darwin-x64@7.1.0-dev.20261201.1", "", { "os": "darwin", "cpu": "x64" }, "sha512-ppbmSsF4YJA1Xsf4HOeS7y6TAUtxST3UoLClMZ+O5k1mdzuQKowH0dtNXugRp4mWqvElW/QGBESvAcmzInISXA=="],
 
-    "@typescript/typescript-linux-arm": ["@typescript/typescript-linux-arm@7.1.0-dev.20261128.1", "", { "os": "linux", "cpu": "arm" }, "sha512-qTwAATq4QrUWrGdH7TVhSsA+PbRUF0eEiuXBTwuNP0vPTbEpkzNcxANwmSyTB1nB3p/x7CX1bGFJsyn1NEHEhg=="],
+    "@typescript/typescript-linux-arm": ["@typescript/typescript-linux-arm@7.1.0-dev.20261201.1", "", { "os": "linux", "cpu": "arm" }, "sha512-pzU1LRvs2QiDEL6Mz9EcqJ5EShUf3hPXIZLbjPUPj/7e4yK9SmaJwuZflE4iSP/UuJlIVHl8fjjk1Ci5iyg37w=="],
 
-    "@typescript/typescript-linux-arm64": ["@typescript/typescript-linux-arm64@7.1.0-dev.20261128.1", "", { "os": "linux", "cpu": "arm64" }, "sha512-1M48oa9El+nVKORwJRFLRoJI59NGrVrqQjK4FLYwuTWXacT6l6OistgQA5kYvdGPz0neB/FZUG0jQOrjGyJO9w=="],
+    "@typescript/typescript-linux-arm64": ["@typescript/typescript-linux-arm64@7.1.0-dev.20261201.1", "", { "os": "linux", "cpu": "arm64" }, "sha512-FLs/h+s1PJXqJjUOpQyjEFF0gMNgHcx1ax5h988TjErxQdUaJgSAWQa9zhEPnFDTZ8e76r5rjf7zh19k9R9Xog=="],
 
-    "@typescript/typescript-linux-x64": ["@typescript/typescript-linux-x64@7.1.0-dev.20261128.1", "", { "os": "linux", "cpu": "x64" }, "sha512-kkUy7iOAkvQqzrOncaU9QnTK8/74bp0zoIJdVRQWISi+aGDeHx5fOKr5USelxfIndXwI5+rLft0kYkQH7KzjUA=="],
+    "@typescript/typescript-linux-x64": ["@typescript/typescript-linux-x64@7.1.0-dev.20261201.1", "", { "os": "linux", "cpu": "x64" }, "sha512-LPgsBLwrqhZ6SOqq55iskOuFu8w2XGLydtsl26HAsKDIqPxcMNRSc7zDbyTzh9bQMjsAVWjzakn3QFSrhrnhaA=="],
 
-    "@typescript/typescript-win32-arm64": ["@typescript/typescript-win32-arm64@7.1.0-dev.20261128.1", "", { "os": "win32", "cpu": "arm64" }, "sha512-Fl1xZBkPCqcpUaq/yYwjaslEnjSPPocVuCWhLLMKws1VqaXSY31qwXr2Z+R5V3JK/ZnnUTGcwa3aFVMUJvn1bQ=="],
+    "@typescript/typescript-win32-arm64": ["@typescript/typescript-win32-arm64@7.1.0-dev.20261201.1", "", { "os": "win32", "cpu": "arm64" }, "sha512-2ZrshxoCoLtRotvm5K+Xvxt0MGAgv7EOnMkCWhZv3svTfUo13FMckFI+URAyoBk/NBjntBR+mVDO2CNrUDqytg=="],
 
-    "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.1.0-dev.20261128.1", "", { "os": "win32", "cpu": "x64" }, "sha512-4jzeYAqFBQFbPBgDzyjQf6IwD5W1bP3l6zSGlEOC13nL2GyQcyXqoGrDWho/2Mnt++wyZRhNWA2JC0dw1OZCrw=="],
+    "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.1.0-dev.20261201.1", "", { "os": "win32", "cpu": "x64" }, "sha512-x3JuRA43XYVm3whIaqexFhvVYZQ8haV1LXAN2gAisw6TQoevH6nXTQGXzjKqZDZ5mzYRy3WU9hdwoi0N8zQ1WA=="],
 
     "@ungap/structured-clone": ["@ungap/structured-clone@1.4.0", "", {}, "sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ=="],
 
@@ -2672,7 +2672,7 @@
 
     "typed-query-selector": ["typed-query-selector@2.12.3", "", {}, "sha512-/dtuMZyutHLlrxWhhC1uib00ELUr2dZ8C9B8YzZYsJmeE3V56OxRblrSM2UaF142pcMtak7ehZ6+poWGeehNIg=="],
 
-    "typescript": ["typescript@7.1.0-dev.20261128.1", "", { "optionalDependencies": { "@typescript/typescript-darwin-arm64": "7.1.0-dev.20261128.1", "@typescript/typescript-darwin-x64": "7.1.0-dev.20261128.1", "@typescript/typescript-linux-arm": "7.1.0-dev.20261128.1", "@typescript/typescript-linux-arm64": "7.1.0-dev.20261128.1", "@typescript/typescript-linux-x64": "7.1.0-dev.20261128.1", "@typescript/typescript-win32-arm64": "7.1.0-dev.20261128.1", "@typescript/typescript-win32-x64": "7.1.0-dev.20261128.1" }, "bin": { "tsc": "bin/tsc" } }, "sha512-hamXcdlnmmYUanEjaIHeSLhg/O77ZRvGs8PrtkIltxqiN3Wq5S+i2TIPM/IPRxbC5g5D+/7GaiQ4G5trd65MsQ=="],
+    "typescript": ["typescript@7.1.0-dev.20261201.1", "", { "optionalDependencies": { "@typescript/typescript-darwin-arm64": "7.1.0-dev.20261201.1", "@typescript/typescript-darwin-x64": "7.1.0-dev.20261201.1", "@typescript/typescript-linux-arm": "7.1.0-dev.20261201.1", "@typescript/typescript-linux-arm64": "7.1.0-dev.20261201.1", "@typescript/typescript-linux-x64": "7.1.0-dev.20261201.1", "@typescript/typescript-win32-arm64": "7.1.0-dev.20261201.1", "@typescript/typescript-win32-x64": "7.1.0-dev.20261201.1" }, "bin": { "tsc": "bin/tsc" } }, "sha512-I4CB3+BhEhI6KVYoUbmwAgoQ9NJlqQ3K7FwSrETckue2Ow13ee+SwmXe8OZ2TCwr4L67P3QV0xey/n1iunVG8g=="],
 
     "uglify-js": ["uglify-js@3.19.3", "", { "bin": { "uglifyjs": "bin/uglifyjs" } }, "sha512-v3Xu+yuwBXisp6QYTcH4UbH+xYJXqnq2m/LtQVWKWzYc1iehYnLixoQDN9FH6/j9/oybfd6W9Ghwkl8+UMKTKQ=="],
 
