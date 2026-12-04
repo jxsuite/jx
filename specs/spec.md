@@ -2,9 +2,9 @@
 
 ## Declarative Document Object Model — JSON Edition
 
-**Version:** 0.9.55-draft\
+**Version:** 0.10.13-draft\
 **Status:** Partial\
-**Updated:** 2026-11-23\
+**Updated:** 2026-12-04\
 **License:** MIT
 
 ---
@@ -3213,6 +3213,29 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ## Changelog
 
+- **0.10.13-draft** (2026-12-04) — §11.3: a timing compiler Request is fetched once per build and its JSON response baked into the page, any other built-in prototype at compiler timing and an external class the build cannot locate fail the build, and every row of the timing table is Implemented; §21.2 names the build-time fetch.
+- **0.10.12-draft** (2026-12-04) — §19.6: jx validate warns, and Studio files a Problem on save, when a chosen tag reads a pointer the same document writes or a pending Request, and the marker names the compiled gaps that remain.
+- **0.10.11-draft** (2026-12-04) — §16.5 states that a state entry whose key has no kebab-case spelling cannot be set from an observed attribute.
+- **0.10.10-draft** (2026-12-04) — §19.3 to §19.5: jx build and jx validate refuse an unknown operator, a mutating node outside a handler boundary and an event#/ pointer outside handler position, the schema operand admits only pure nodes, and the operator table lists call and the pure method operators.
+- **0.10.9-draft** (2026-12-04) — Studio reads the returnType a class declares on resolve, following a local ref and inheriting it through extends, and offers a class whose result is an array as a repeater source; the class example in 12.4 now validates.
+- **0.10.8-draft** (2026-12-04) — Signal forwarding is one way in every tier: a bound prop is re-delivered from parent to child, a child's write stays in the child except through a shared object, and a child reaches its parent by dispatching an event.
+- **0.10.7-draft** (2026-12-04) — §15.2 children written inside a component instance keep the scope of the document that wrote them in built output, so a binding or bound prop among them is prerendered and hydrated by the page.
+- **0.10.6-draft** (2026-12-04) — §23.3: a state entry's $type holds the TypeScript the checker reads as its type.
+- **0.10.5-draft** (2026-12-04) — §18 cites CSS Containment 3 as a Subset bound to §9.2, since an @container key passes through a style object verbatim, and cites the Custom Elements Manifest against §16.8 as a community specification.
+- **0.10.4-draft** (2026-12-04) — A site build compiles each external $switch case to an element module that its switch loads the first time the key is active, and fails on a case it cannot compile.
+- **0.10.3-draft** (2026-12-04) — §20.2: a structured body runs as an async function in the interpreter and every compiled target, suspending only on a call that returns a thenable; a captured call stores the settled value, a call of a structured function suspends its caller, the dispatch target is read when the body starts, and stopPropagation and preventDefault are guaranteed to act only before the first suspension.
+- **0.10.2-draft** (2026-12-04) — §5.3 4b: an inline Function body is a computed value only when it declares no parameters, nothing uses it as a callable, and it returns a value, in every tier; a bound handler whose body returns a value now handles its event.
+- **0.10.1-draft** (2026-12-04) — §19.4c: a call cycle among named formulas fails the build and jx validate with its path, MAX_CALL_DEPTH bounds nested formula invocations in the interpreter and in compiled output, $args/ resolves inside an aggregate body, and the Intl helper table lists the eight shipped helpers with their signatures.
+- **0.10.0-draft** (2026-12-04) — §8.4 content spliced in by a computed-children template is literal: its text, attributes and styles are no longer evaluated as templates at build time or bound in the page's module.
+- **0.9.64-draft** (2026-12-04) — §3.1: a document's root tagName is optional, as the schema and every renderer already treat it; a missing one renders as a div, a hyphenated one makes the document a custom element definition, and a page wrapped by a layout renders inside the layout's root, so its own root tagName is not used. The section is Implemented.
+- **0.9.63-draft** (2026-12-04) — The compiled Request applies debounce and aborts the fetch a change replaces, as the interpreter does, and the section now states both rules.
+- **0.9.62-draft** (2026-12-04) — §5.7 names the pure type definition step both tiers apply: an object whose every key is a JSON Schema keyword and not only annotations holds no value, so an empty object or a data object with a type field is a value in the interpreter and in built output alike.
+- **0.9.61-draft** (2026-12-04) — §11.3 states what an unset timing means: client for a built-in prototype, and build-time resolution for an external class, whose value a built page keeps as initial state; an interpreting host resolves every prototype entry as it interprets the document.
+- **0.9.60-draft** (2026-12-04) — An external $switch case registers its own $elements before it renders and runs onMount and onUnmount as a mounted document does.
+- **0.9.59-draft** (2026-12-04) — The element target and the build-time scope lower a parameterised structured body to a positional callable, and a callable run without an event dispatches from its mount root in every tier.
+- **0.9.58-draft** (2026-12-04) — §13.1: the component-instance example registers its dependency as an $elements array entry, the form the schema, the runtime and the compiler accept, and the section says the instance tag is the tagName the referenced definition declares; the section is Implemented.
+- **0.9.57-draft** (2026-12-04) — §16.7 names the hosts behind each renderer, interpreting hosts (Studio's canvas and live preview, and pages that load the runtime) and compiled output (jx build, and jx dev on a site project), and cites compiler.md Appendix A for the bundle sizes in place of an unmeasured figure; §21.3's host list follows, and §16.7 is Implemented.
+- **0.9.56-draft** (2026-12-04) — A compiled page reads a Cookie entry by splitting the cookie header and persists every change with the runtime's derived Secure, Path and Domain attributes, through an inlined copy of the runtime's rule.
 - **0.9.55-draft** (2026-11-23) — Describe Jx as a serializable framework: the JSON data model, JSON Schema as the authoritative definition, and .json or .jxn as first-class spellings, rather than as a plain-JSON format.
 - **0.9.54-draft** (2026-11-15) — §16.10 Adopting a Prerendered Instance, Pending: an upgrade replaces the prerendered nodes in one synchronous pass, and what adoption needs is stated. The §15.2 and §10.3 markers say what a component's prerender now writes.
 - **0.9.53-draft** (2026-11-15) — 8.1 the interpreter writes a property's first empty string, so an empty title, lang or dir is an empty attribute in every tier.
@@ -3379,4 +3402,4 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ---
 
-_Jx Specification v0.9.55-draft — subject to revision_
+_Jx Specification v0.10.13-draft — subject to revision_

@@ -2,9 +2,9 @@
 
 ## Platform Abstraction, Project Loading, and Component Scoping
 
-**Version:** 0.8.0-draft\
+**Version:** 0.8.10-draft\
 **Status:** Partial\
-**Updated:** 2026-11-23\
+**Updated:** 2026-12-04\
 **License:** MIT
 
 ---
@@ -1176,6 +1176,16 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.8.10-draft** (2026-12-04) — The backend stages the live preview's runtime and eraser bundles beside itself, and the smoke test fetches them (§7.4).
+- **0.8.9-draft** (2026-12-04) — The cloud adapter's component discovery lists project components only, since a cloud session has no installed dependencies to read a manifest from, and the site project list no longer says only the dev server discovers npm components.
+- **0.8.8-draft** (2026-12-04) — §3.3: a launcher started with JX_STUDIO_BOOT_PROBE reports the requests its window's adapter sends and quits once Studio's entry asks for getSettings; CI does not run it yet.
+- **0.8.7-draft** (2026-12-04) — §3.6: the GitHub token stays in the launcher. Sign-in answers only that a token is stored, Create GitHub Repository is a launcher request that calls GitHub from the Bun process and answers the new repository's URLs or a refusal, and §3.6 is Implemented.
+- **0.8.6-draft** (2026-12-04) — §10.2 states the storage mapping that ships: a cloud project is its git repository, so project.json, directory listings, file reads and writes, commits and component discovery map onto the session's branch and working tree, and §10 no longer names an open part.
+- **0.8.5-draft** (2026-12-04) — The desktop backend runs format and lint in its own process from the dev server's implementation, and the packaged app stages the code tools beside its bundle.
+- **0.8.4-draft** (2026-12-04) — §3.1: the settings lock spans processes. A patch holds an exclusive lockfile beside the store from the read to the write, a lockfile whose holder is gone or which has outlived any write is broken, a patch that cannot take the lock fails rather than writing without it, and §3.1 is Implemented.
+- **0.8.3-draft** (2026-12-04) — §7.7: the Mac App Store build keeps Git for HTTPS remotes only, and refuses another remote with a message naming it.
+- **0.8.2-draft** (2026-12-04) — §10.3: the collab member answers a handle, null where no room serves the document, or a rejection carrying the reason an attach could not open, as collab.md §4 maps them.
+- **0.8.1-draft** (2026-12-04) — §7.7: `mas-submit` records a build's export compliance answer through the API when the repository variable `MAS_ENCRYPTION` names it, so a release needs no manual step in App Store Connect.
 - **0.8.0-draft** (2026-11-23) — §7.3 and §10.1 the backend no longer pushes onFileResync and the adapters report no resync reason; a dropped stream is repaired by the project state subscription.
 - **0.7.31-draft** (2026-11-23) — The Cloud adapter subscribes to the session's replaying /events where it serves the project state binding, and saves, deletes and renames with a base.
 - **0.7.30-draft** (2026-11-23) — The window's session runs the project state host and answers projectSubscribe, projectWrite and projectDelete over its socket, refusing the unconditional writes to a socket that subscribed (§7.3); the adapter exposes the subscription as projectState and reports a reconnect as its end (§10.1).
@@ -1293,4 +1303,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx Studio Desktop Architecture Specification v0.8.0-draft_
+_Jx Studio Desktop Architecture Specification v0.8.10-draft_

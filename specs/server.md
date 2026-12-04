@@ -2,9 +2,9 @@
 
 ## Development Server with Live Reload, Proxy Resolution, and Studio API
 
-**Version:** 0.4.10-draft\
+**Version:** 0.4.14-draft\
 **Status:** Partial\
-**Updated:** 2026-11-23\
+**Updated:** 2026-12-04\
 **License:** MIT
 
 ---
@@ -387,6 +387,10 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.4.14-draft** (2026-12-04) — §3 and §3.4: every static lane, asset mounts included, and the live preview send a registered format's declared media type, falling back to the core correction table.
+- **0.4.13-draft** (2026-12-04) — The live preview reads its runtime and eraser bundles from a staged preview-bundles/ directory beside a bundled host first (§3.4).
+- **0.4.12-draft** (2026-12-04) — Code services declare oxfmt and oxlint, run oxlint under the host's own runtime with oxlint's default rules, use no Bun API, and answer format with 501 capability-unavailable when the formatter cannot load.
+- **0.4.11-draft** (2026-12-04) — §4.1: the co-editing registry writes a room only when a client flushes it, stopping the dev server writes nothing, and a rename resets the old path's room so no later save writes it back.
 - **0.4.10-draft** (2026-11-23) — §3.1 the reload stream's fs frames carry no resync reason; the project state stream repairs their gaps.
 - **0.4.9-draft** (2026-11-23) — The dev server serves the project state stream at GET /__studio/project/events and conditional file writes and deletes, refuses a stream naming another project than the active one, keys a collaboration room and the preview overlay inside the active project by its document (§3.1, §4.1).
 - **0.4.8-draft** (2026-11-23) — §3.1 names the project state stream of project-state.md as the replaying one, leaving the reload stream's non-replay unchanged.
@@ -461,4 +465,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/server` Specification v0.4.10-draft_
+_`@jxsuite/server` Specification v0.4.14-draft_

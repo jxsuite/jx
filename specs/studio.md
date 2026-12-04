@@ -2,9 +2,9 @@
 
 ## Visual Builder for Jx Documents
 
-**Version:** 0.18.0-draft\
+**Version:** 0.18.15-draft\
 **Status:** Partial\
-**Updated:** 2026-11-23\
+**Updated:** 2026-12-04\
 **License:** MIT
 
 ---
@@ -2704,6 +2704,21 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.18.15-draft** (2026-12-04) — §11 lists every package Studio declares with what it is used for, and check-studio-package fails when the table and package.json disagree; §1 no longer says Spectrum draws any surface, and §11.2 no longer counts the scaffolder among what a server dependency would add.
+- **0.18.14-draft** (2026-12-04) — §5.6: a Request's Timing select offers client, compiler and server, and keeps a stored value none of those names.
+- **0.18.13-draft** (2026-12-04) — §22.3: a workspace's frame hides a side dock by an #app class and leaves the dock record alone, so the author's collapse and widths survive the workspace.
+- **0.18.12-draft** (2026-12-04) — §9.4: a save writes a key or string the edit did not change in its file's own Unicode spelling, so the composed document Studio edits adds no diff.
+- **0.18.11-draft** (2026-12-04) — §4.6: specimens for the project settings surfaces.
+- **0.18.10-draft** (2026-12-04) — §9.1.3 an authored component reference is compared by the project path it resolves to from the importing document, removing an import takes every spelling of it, and Convert to Component writes through the one service.
+- **0.18.9-draft** (2026-12-04) — §6.5 the Logic tab edits a component's observed attributes and keeps each typed entry's attribute annotation in step, the Data panel observes an entry through a checkbox, and the custom property and shadow-root part lists open the control that declares each.
+- **0.18.8-draft** (2026-12-04) — §13.5 probe.idle() waits on the sources defaultIdleSources() lists, with no panel repaint among them, and check-icons.ts is cited under packages/studio/scripts; §16.5 nothing withholds a panel render, since a binding skips a value the control already holds, and a Content field's live draft keeps the author's text over a value that moves under it, writing it on its next pause or when the field is left; §16.6 names jx validate as the command that runs the popover rules.
+- **0.18.7-draft** (2026-12-04) — §5.4 says a placed project component is recorded in the open document's element list, since a card click now imports as a drop does.
+- **0.18.6-draft** (2026-12-04) — §6.2 states the Style tab's sections as the ones css-meta.json declares, followed by Relative Styling and Custom, restates its input types, conditional rows and filter as they ship, and has Relative Styling open and add a nested rule on the selected element at any depth, writing nothing until a property is set, and has the scope chip name a Stylebook part inside its element; §6.1's format table names the media field and the colour field.
+- **0.18.5-draft** (2026-12-04) — §15: the Keyboard row and rule 2 specify the rebinding layer that ships (capture, the three refusals, reset, precedence over declared chords), and rule 5 now holds for it: a layer changed in another window or tab is applied live, and a rebinding merges into the stored layer instead of overwriting it.
+- **0.18.4-draft** (2026-12-04) — §5.2 describes the Outline's row actions as the outline/row command records drawn on each selected row and the hovered row, the four moves inline and disabled with their reason when they cannot act, Duplicate and Delete in a More actions menu, each acting on the row's own node, and states that the rows are a model drawn through a window.
+- **0.18.3-draft** (2026-12-04) — §8.1 and §8.3: the format registry comes from the extensions a project enables, not from the project imports map.
+- **0.18.2-draft** (2026-12-04) — §3.3 states the state model that ships: a tab owns its document, edits run in place inside a recording transaction, and each tab keeps its own history; §3.2's data flow loses the immutable store.
+- **0.18.1-draft** (2026-12-04) — The code editor takes format and lint from its host, and states how it degrades on a host without code services.
 - **0.18.0-draft** (2026-11-23) — The resync reasons and the echo window are removed in favour of the project state subscription; the tree folds its file events and snapshots, the caches that read documents are keyed by the store, and a platform without a served subscription has no live account of other writers.
 - **0.17.27-draft** (2026-11-23) — §6.6: every bindable row carries the value-source ladder, including the Link, Open in and popover-target rows and an element's Class and Hidden.
 - **0.17.26-draft** (2026-11-23) — 9.1.2: a preview is bounded by its box; the mount contains layout, paint and style so a fixed element in a preview cannot draw over Studio's chrome.
@@ -3001,4 +3016,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/studio` Specification v0.18.0-draft_
+_`@jxsuite/studio` Specification v0.18.15-draft_
