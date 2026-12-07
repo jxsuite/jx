@@ -1,5 +1,12 @@
 # Changelog
 
+## [11.2.1](https://github.com/jxsuite/jx/compare/compiler-v11.2.0...compiler-v11.2.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **compiler:** keep style handles on children compiled in the page scope ([#890](https://github.com/jxsuite/jx/issues/890)) ([1d19517](https://github.com/jxsuite/jx/commit/1d19517762702aec0a990cace6f5003a6cdc90bd))
+
 ## [11.2.0](https://github.com/jxsuite/jx/compare/compiler-v11.1.2...compiler-v11.2.0) (2026-12-04)
 
 
