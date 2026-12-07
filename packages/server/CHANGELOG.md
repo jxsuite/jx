@@ -1,5 +1,15 @@
 # Changelog
 
+## [9.4.1](https://github.com/jxsuite/jx/compare/server-v9.4.0...server-v9.4.1) (2026-12-07)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 11.2.1
+    * @jxsuite/import bumped to 0.44.12
+
 ## [9.4.0](https://github.com/jxsuite/jx/compare/server-v9.3.1...server-v9.4.0) (2026-12-04)
 
 
