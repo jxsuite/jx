@@ -82,7 +82,8 @@ describe("buildSite — style handles of children written inside a component ins
   it("the slotted wrapper and its image carry their classes, as the page's own nodes do", () => {
     expect(bodyOf(builtPage(TMP))).toContain(
       '<div><card-box data-jx-static><section><div class="jxs-0">' +
-        '<img class="jxs-1" alt="design view" src="mode-design.png"></div></section></card-box></div>',
+        '<img class="jxs-1" alt="design view" src="mode-design.png" decoding="async" loading="lazy">' +
+        "</div></section></card-box></div>",
     );
   });
 
