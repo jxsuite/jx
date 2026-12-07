@@ -3542,6 +3542,48 @@ export function assignStyleHandles(
 }
 
 /**
+ * Give each object under `copy` the style handle its counterpart under `source` holds. A pass that
+ * copies a document shape for shape (`erasedDocument`) builds new objects, and a symbol-keyed
+ * handle does not survive the copy. A child a style pass gave one while its instance was expanded,
+ * and which the page's target then compiles from `$slotted`, would be emitted without its class
+ * while its rule stays in the page's stylesheet.
+ *
+ * @param {JxDocumentValue | undefined} source - The document as the style pass left it
+ * @param {JxDocumentValue | undefined} copy - Its copy, of the same shape
+ */
+export function carryStyleHandles(
+  source: JxDocumentValue | undefined,
+  copy: JxDocumentValue | undefined,
+): void {
+  if (Array.isArray(source)) {
+    if (Array.isArray(copy)) {
+      for (const [index, item] of source.entries()) {
+        carryStyleHandles(item, copy[index]);
+      }
+    }
+    return;
+  }
+  if (!isNonNullObject(source) || !isNonNullObject(copy)) {
+    return;
+  }
+  /* SAFETY: `styleHandleOf` reads a private slot that is undefined on any object no pass has
+     walked, so it answers for a document's objects of any kind. */
+  const handle = styleHandleOf(source as StyleScopeNode);
+  if (handle !== undefined) {
+    /* SAFETY: the same private slot `styleHandleOf` reads, which `handleFor` writes. */
+    (copy as Handled)[STYLE_HANDLE] = handle;
+  }
+  /* SAFETY: a document object's own keys name its members, each a document value. */
+  const members = source as Record<string, JxDocumentValue | undefined>;
+  /* SAFETY: the copy keeps every key of the source under the same name, so each lookup finds the
+     counterpart of the member it reads. */
+  const copied = copy as Record<string, JxDocumentValue | undefined>;
+  for (const key of Object.keys(members)) {
+    carryStyleHandles(members[key], copied[key]);
+  }
+}
+
+/**
  * Whether an emitter writes this element's `class` attribute once, merged: it has a style handle or
  * a `className`. An element with neither keeps whatever `attributes.class` it writes, where and how
  * it always was.
