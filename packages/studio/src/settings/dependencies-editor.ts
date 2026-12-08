@@ -98,7 +98,7 @@ async function withBusy(fn: () => Promise<void>) {
   _busy = true;
   render();
   const progress = showProgressModal({
-    status: "Running bun…",
+    status: "Resolving dependencies…",
     title: "Updating dependencies",
   });
   try {
