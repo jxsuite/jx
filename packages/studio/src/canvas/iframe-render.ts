@@ -1052,8 +1052,8 @@ const NOT_HELD = ":not([data-jx-overlay-held])";
  * A path naming a node that is not a de-popovered panel opens nothing rather than throwing — the
  * frame's copy of a value the host may have computed against a document it has since changed.
  *
- * @param root The render container (`#jx-canvas-root`).
- * @param path Serialized document path of the popover to open, or null to close them all.
+ * @param root - The render container (`#jx-canvas-root`).
+ * @param path - Serialized document path of the popover to open, or null to close them all.
  * @docs studio/interface/canvas
  */
 export function applyCanvasPopoverOpen(root: ParentNode, path: string | null): void {
@@ -1073,8 +1073,8 @@ export function applyCanvasPopoverOpen(root: ParentNode, path: string | null): v
  * Mark the one `<dialog>` the canvas draws open — the dialog twin of
  * {@link applyCanvasPopoverOpen}.
  *
- * @param root The render container (`#jx-canvas-root`).
- * @param path Serialized document path of the dialog to open, or null to close them all.
+ * @param root - The render container (`#jx-canvas-root`).
+ * @param path - Serialized document path of the dialog to open, or null to close them all.
  * @docs studio/interface/canvas
  */
 /*

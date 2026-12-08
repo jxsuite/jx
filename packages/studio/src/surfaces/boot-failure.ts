@@ -90,8 +90,8 @@ function detailFor(): string {
  *
  * Pure apart from reading that signal, which is the point: see the header on why it is read here.
  *
- * @param refusal Why the dev-server fallback was refused.
- * @param page The page to name in the facts line. Only its path survives; see the header.
+ * @param refusal - Why the dev-server fallback was refused.
+ * @param page - The page to name in the facts line. Only its path survives; see the header.
  */
 export function bootFailureView(
   refusal: BootRefusal,
@@ -124,9 +124,10 @@ export function bootFailureReport(view: BootFailureView): string {
 /**
  * Mount the boot-failure screen into `host`.
  *
- * @param host The container it owns — `#shell-root`, via `shell/tree.ts`'s `mountBootFailureTree`.
- * @param refusal Why the dev-server fallback was refused.
- * @param page The page to name in the facts line; `location` by default.
+ * @param host - The container it owns — `#shell-root`, via `shell/tree.ts`'s
+ *   `mountBootFailureTree`.
+ * @param refusal - Why the dev-server fallback was refused.
+ * @param page - The page to name in the facts line; `location` by default.
  */
 export function mountBootFailureSurface(
   host: HTMLElement,

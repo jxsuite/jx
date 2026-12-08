@@ -326,7 +326,7 @@ function liveConfig(): ProjectConfig | null {
 /**
  * The configuration a configuration document holds, unwrapped.
  *
- * @param {JxMutableNode} document The bound tab's `doc.document`.
+ * @param {JxMutableNode} document - The bound tab's `doc.document`.
  * @returns {ProjectConfig}
  */
 function configOf(document: JxMutableNode): ProjectConfig {
@@ -591,8 +591,8 @@ export async function commitProjectConfig(
  * cannot replay an entry recorded against the previous configuration (studio-ui-guidelines.md
  * §9.1).
  *
- * @param {ProjectConfig} config The configuration as written — already past the schema gate.
- * @param {string} text The bytes that reached the file, which `config` is the parse of.
+ * @param {ProjectConfig} config - The configuration as written — already past the schema gate.
+ * @param {string} text - The bytes that reached the file, which `config` is the parse of.
  * @returns {Promise<void>}
  */
 export async function adoptProjectConfig(config: ProjectConfig, text: string): Promise<void> {

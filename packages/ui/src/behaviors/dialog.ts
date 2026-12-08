@@ -51,7 +51,7 @@ function syntheticToggle(dialog: HTMLDialogElement, newState: "open" | "closed")
  * Open the dialog modally. The host's door in: Studio's dialog surface calls it once the element is
  * ready, and a `--show` invoker command reaches it through {@link onCommand}.
  *
- * @param host The `jx-dialog` element.
+ * @param host - The `jx-dialog` element.
  */
 export function showModal(host: HTMLElement): void {
   const dialog = innerOf(host);
@@ -65,8 +65,8 @@ export function showModal(host: HTMLElement): void {
 /**
  * Close the dialog, with an optional return value the platform records on the native element.
  *
- * @param host The `jx-dialog` element.
- * @param returnValue What closed it, for `dialog.returnValue`.
+ * @param host - The `jx-dialog` element.
+ * @param returnValue - What closed it, for `dialog.returnValue`.
  */
 export function close(host: HTMLElement, returnValue?: string): void {
   const dialog = innerOf(host);

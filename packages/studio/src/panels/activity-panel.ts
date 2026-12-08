@@ -498,7 +498,7 @@ export function renderActivityBody(): PanelBody {
  * is not on screen, and the document standing in DOM that lit has already thrown away is disposed
  * rather than left holding an effect.
  *
- * @param {HTMLElement} host The dock body element the tab was rendered into.
+ * @param {HTMLElement} host - The dock body element the tab was rendered into.
  */
 export function syncActivitySurface(host: HTMLElement): void {
   const container = host.querySelector<HTMLElement>("[data-activity-surface]");

@@ -208,7 +208,7 @@ export function invalidatePreviews(): void {
 /**
  * Be told when {@link invalidatePreviews} runs. Answers the function that stops listening.
  *
- * @param listener Called synchronously, after the epoch has moved.
+ * @param listener - Called synchronously, after the epoch has moved.
  */
 export function onPreviewsInvalidated(listener: () => void): () => void {
   _invalidationListeners.add(listener);

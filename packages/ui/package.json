@@ -73,7 +73,7 @@
     "@phosphor-icons/core": "^2.1.1"
   },
   "peerDependencies": {
-    "@vue/reactivity": "3.5.45",
+    "@vue/reactivity": "3.5.47",
     "lit-html": "^3.3.3"
   },
   "peerDependenciesMeta": {

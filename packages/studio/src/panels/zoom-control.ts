@@ -167,8 +167,8 @@ function hintFor(registry: CommandRegistry | null, id: string, words: string): s
  * `diff-view.ts` is not reactive, so the Visual/Code switch repaints this field itself
  * (`canvas/diff-toolbar.ts` through `setDiffChromeRepaint`).
  *
- * @param paneId The pane to describe: the focused one, for the status bar.
- * @param registry Where the hints' chords come from; `null` before the registry is composed.
+ * @param paneId - The pane to describe: the focused one, for the status bar.
+ * @param registry - Where the hints' chords come from; `null` before the registry is composed.
  */
 export function zoomProjectionFor(
   paneId: string,

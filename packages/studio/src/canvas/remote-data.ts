@@ -68,9 +68,9 @@ export function remoteSessionTabId(session: string): string {
  * there; a host that has gone (a closed pane, a breakpoint removed) hands the role to the next one
  * asked.
  *
- * @param tab The tab being drawn.
- * @param host The host the render is posted to, by identity.
- * @param isLive Whether a host is still on screen.
+ * @param tab - The tab being drawn.
+ * @param host - The host the render is posted to, by identity.
+ * @param isLive - Whether a host is still on screen.
  */
 export function remoteWireFor(
   tab: Tab,

@@ -1260,7 +1260,7 @@ function mapRefsToLit(str: string) {
  * `$map.item` becomes the callback's `item`, and a `state.$map.item` the author wrote is left to
  * read the published context, rather than losing its `$map.` to `state.item`.
  *
- * @param body The handler body source.
+ * @param body - The handler body source.
  */
 function bareMapRefsToLit(body: string): string {
   return body.replaceAll(/(?<![\w$.])\$map\./gu, "");
@@ -1273,7 +1273,7 @@ function bareMapRefsToLit(body: string): string {
  * @param {[string, string][]} computedEntries
  * @param {[string, string][]} bindEntries
  * @param {[string, any][]} onEntries
- * @param {Set<string>} stateCallables Keys of callable string-body entries, assigned to `state`
+ * @param {Set<string>} stateCallables - Keys of callable string-body entries, assigned to `state`
  *   before the init blocks; their `on` entry delegates to that function.
  * @param {string[]} initBlocks
  * @param {string[]} serverCalls

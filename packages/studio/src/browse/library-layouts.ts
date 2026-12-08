@@ -87,9 +87,9 @@ const BOARD_FIELD_MAX_GROUPS = 12;
  * groups the entries (every value unique, or every value the same), so the Board falls back to
  * folders.
  *
- * @param fields The listed fields, in order ({@link entryFieldColumns}).
- * @param enums Each field's declared `enum`, where it has one.
- * @param facts What each entry says, as read so far.
+ * @param fields - The listed fields, in order ({@link entryFieldColumns}).
+ * @param enums - Each field's declared `enum`, where it has one.
+ * @param facts - What each entry says, as read so far.
  */
 export function boardFieldOf(
   fields: readonly EntryFieldColumn[],
@@ -254,10 +254,10 @@ export function cellTextOf(value: GridCellValue | undefined): string {
  * does. Getting that from the caller rather than from the file is what keeps a row cheap. An image
  * is drawn as itself; every other file in a collection is a document the runtime can render.
  *
- * @param file The scanned file.
- * @param columns The Table's columns, from the grid source. Empty for a layout with no cells.
- * @param live Whether a previewable document may claim the `doc` island.
- * @param entry What the file says about itself, when it is a collection entry that has been read.
+ * @param file - The scanned file.
+ * @param columns - The Table's columns, from the grid source. Empty for a layout with no cells.
+ * @param live - Whether a previewable document may claim the `doc` island.
+ * @param entry - What the file says about itself, when it is a collection entry that has been read.
  */
 export function libraryRow(
   file: LibraryFile,
@@ -324,7 +324,7 @@ export interface CalendarView {
  * parked on today, because a calendar that invents dates is worse than one that admits it cannot
  * place a file.
  *
- * @param factsOf What each entry says about itself; its `date` wins over the file's.
+ * @param factsOf - What each entry says about itself; its `date` wins over the file's.
  * @returns The day sections, and the sentence naming the older days it did not draw.
  */
 export function calendarView(
@@ -432,8 +432,8 @@ function groupByField(
  * `course`), else one per folder present; each capped and each stating its own total. A flat
  * collection grouped by folder is one column, which says nothing, so a field is preferred to it.
  *
- * @param factsOf What each entry says about itself.
- * @param field The field to group by when the entries have no status.
+ * @param factsOf - What each entry says about itself.
+ * @param field - The field to group by when the entries have no status.
  */
 export function boardView(
   files: readonly LibraryFile[],

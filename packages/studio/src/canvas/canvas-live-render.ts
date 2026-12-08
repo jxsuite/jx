@@ -409,8 +409,8 @@ export async function entryInPage(
  * tab and no pane.
  *
  * @param {JxMutableNode} doc
- * @param {Tab | null} tab — the tab whose document and view settings this render is of.
- * @param {string | null} modeOverride — the PANE's mode, when the caller has resolved one.
+ * @param {Tab | null} tab - The tab whose document and view settings this render is of.
+ * @param {string | null} modeOverride - The PANE's mode, when the caller has resolved one.
  */
 export async function resolveCanvasDocument(
   doc: JxMutableNode,

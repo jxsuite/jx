@@ -934,9 +934,9 @@ function syncEditZoomViewportHeight(state: HostState): void {
  * measured (else a short component leaves dead space below — pages keep the floor and stay tall via
  * `#jx-canvas-root`).
  *
- * @param state The host whose iframe is sized.
- * @param height The measured content height, in CSS pixels.
- * @param fragment Whether the measured content is a component-definition fragment.
+ * @param state - The host whose iframe is sized.
+ * @param height - The measured content height, in CSS pixels.
+ * @param fragment - Whether the measured content is a component-definition fragment.
  */
 function applyFrameSizing(state: HostState, height: number, fragment: boolean): void {
   state.iframe.style.height = `${height}px`;
@@ -1355,8 +1355,8 @@ export function setIframePatchEscalation(fn: (paneId: string) => void): void {
  * Also recorded on the host, so a re-mount can seed it onto the `render` message. A render replaces
  * the DOM and would otherwise close the panel the author was editing.
  *
- * @param tab The tab whose canvas is affected.
- * @param path The popover's document path, or null to close whatever is open.
+ * @param tab - The tab whose canvas is affected.
+ * @param path - The popover's document path, or null to close whatever is open.
  */
 export function postPopoverOpen(tab: { id: string }, path: JxPath | null): void {
   for (const host of liveHosts) {
@@ -1518,13 +1518,6 @@ function withRedraw<T>(paths: (string | number)[][], fn: () => T): T {
     redrawOrigin = null;
   }
 }
-
-/**
- * Identifies the current visit to a block. Text commits sharing a run fold into ONE history entry —
- * typing commits on every pause, and without this a minute of writing would evict every structural
- * edit from the 100-entry ring and make ⌘Z walk back through the prose one pause at a time.
- */
-let editRunSeq = 0;
 
 /**
  * Apply `fn` with `host`'s echo suppression armed for `paths`.
@@ -3037,9 +3030,6 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
         deferEnterEdit(state, msg.path, undefined, msg.prop);
       }
       propRebuildAt = null;
-      // Each visit to a block is one undoable edit. Bumping the run id here breaks the history
-      // Coalescing run, so returning to the same paragraph later is a separate ⌘Z step.
-      editRunSeq += 1;
       state.editing = true;
       state.editingProp = msg.prop ?? null;
       state.snapshot = null;

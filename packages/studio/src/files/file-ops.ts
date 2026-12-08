@@ -601,8 +601,8 @@ export async function uploadFile(tab: Tab): Promise<void> {
  * the answers — and reports **unknown** when a lane cannot be counted, rather than totalling the
  * lanes that could.
  *
- * @param path — the file about to be deleted or renamed.
- * @param verb — which way the references go. A rename repairs them; a delete breaks them.
+ * @param path - The file about to be deleted or renamed.
+ * @param verb - Which way the references go. A rename repairs them; a delete breaks them.
  */
 async function usageLine(path: string, verb: "delete" | "rename" | "convert"): Promise<string> {
   const state = isMediaFile(path) ? await loadMediaUsages(path) : await loadUsages({ path });
@@ -612,7 +612,7 @@ async function usageLine(path: string, verb: "delete" | "rename" | "convert"): P
 /**
  * Confirm deleting a file, stating what it breaks and what survives.
  *
- * @param file — its display name and project-relative path.
+ * @param file - Its display name and project-relative path.
  * @returns Whether the user confirmed.
  */
 export async function confirmFileDelete(file: { name: string; path: string }): Promise<boolean> {
@@ -636,8 +636,8 @@ export async function confirmFileDelete(file: { name: string; path: string }): P
  * it finds, so the honest sentence is "N references will be updated automatically", and the count
  * is there to say how much work is silently being done on the user's behalf.
  *
- * @param path — the file about to be renamed.
- * @param verb — `"rename"`, or `"convert"` when the bytes change with the name.
+ * @param path - The file about to be renamed.
+ * @param verb - `"rename"`, or `"convert"` when the bytes change with the name.
  */
 export async function renamePromptMessage(
   path: string,

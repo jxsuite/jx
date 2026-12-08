@@ -77,7 +77,7 @@ function stateOf(doc: ContractDoc): Record<string, JxStateDefinition> {
  * `$expression`, `$ref`, a Function), a template string, an array and `null` hold nothing an
  * attribute can write, and give `null`.
  *
- * @param entry A `state` entry
+ * @param entry - A `state` entry
  */
 export function attributeCoercion(entry: JxStateDefinition | undefined): AttributeCoercion | null {
   const held = isExpandedSignal(entry) ? entry.default : entry;
@@ -96,7 +96,7 @@ export function attributeCoercion(entry: JxStateDefinition | undefined): Attribu
 /**
  * One row per root `observedAttributes` string, in order, each with the first problem it has.
  *
- * @param doc The component document
+ * @param doc - The component document
  */
 export function observedRows(doc: ContractDoc): ObservedRow[] {
   const state = stateOf(doc);
@@ -126,7 +126,7 @@ export function observedRows(doc: ContractDoc): ObservedRow[] {
 /**
  * Every object entry whose string `attribute` is not in the list or does not camel-case to its key.
  *
- * @param doc The component document
+ * @param doc - The component document
  */
 export function unlinkedEntries(doc: ContractDoc): UnlinkedEntry[] {
   const observed = new Set(observedNames(doc));
@@ -147,7 +147,7 @@ export function unlinkedEntries(doc: ContractDoc): UnlinkedEntry[] {
  * The public, settable entries an attribute could be added for, under the spelling that writes
  * each, in `state` order, leaving out the names the list already holds.
  *
- * @param doc The component document
+ * @param doc - The component document
  */
 export function attributeCandidates(doc: ContractDoc): AttributeCandidate[] {
   const observed = new Set(observedNames(doc));

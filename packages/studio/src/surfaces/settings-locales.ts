@@ -96,9 +96,10 @@ function derive(view: LocalesView): LocalesView & LocalesFlags {
  * is what makes an edit reconcile the row that changed instead of rebuilding the form under the
  * reader's caret.
  *
- * @param {HTMLElement} host The section container the registry handed the renderer.
- * @param {LocalesView} view What to show.
- * @param {LocalesActions} actions What the reader may do — read once, when the surface is mounted.
+ * @param {HTMLElement} host - The section container the registry handed the renderer.
+ * @param {LocalesView} view - What to show.
+ * @param {LocalesActions} actions - What the reader may do — read once, when the surface is
+ *   mounted.
  */
 export function renderLocalesSurface(
   host: HTMLElement,

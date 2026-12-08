@@ -59,8 +59,9 @@ function convertHastNode(node: RootContent) {
 
     const kids = convertHastChildren(node.children);
 
-    if (kids.length === 1 && isString(kids[0])) {
-      [el.textContent] = kids;
+    const [onlyKid] = kids;
+    if (kids.length === 1 && isString(onlyKid)) {
+      el.textContent = onlyKid;
     } else if (kids.length > 0) {
       el.children = kids;
     }

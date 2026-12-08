@@ -238,7 +238,7 @@ function* entry(
  * Every expression node and `$ref` operand of a document, with the position it sits in, in document
  * order. Anything malformed is skipped, never thrown on: the schema reports shape.
  *
- * @param doc A document or `project.json`
+ * @param doc - A document or `project.json`
  * @yields {ExpressionVisit} Each node and pointer
  */
 export function* walkExpressions(doc: ExpressionSource): Generator<ExpressionVisit> {
@@ -302,7 +302,7 @@ const NO_EVENT: Record<Exclude<ExpressionPosition, "handler">, string> = {
 /**
  * Every breach of spec §19.3 to §19.5 in a document, in document order.
  *
- * @param doc A document or `project.json`
+ * @param doc - A document or `project.json`
  * @returns {ExpressionDefect[]} The breaches, none for a clean document
  */
 export function findExpressionDefects(doc: ExpressionSource): ExpressionDefect[] {

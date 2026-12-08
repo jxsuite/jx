@@ -185,10 +185,10 @@ export function dataTypeLabel(value: ScopeValue): string {
  * each carry their own indent. Nothing else changed: the caps are the same caps, the text is
  * truncated at the same lengths, and a capped list still ends in a marker.
  *
- * @param {ScopeValue} value The resolved value to read.
- * @param {number} depth How deep this call already is; the indent is derived from it.
- * @param {number} [maxDepth] The default depth cap, before whatever the reader has raised.
- * @param {string} path This subtree's path, which is what a raised limit is remembered against.
+ * @param {ScopeValue} value - The resolved value to read.
+ * @param {number} depth - How deep this call already is; the indent is derived from it.
+ * @param {number} [maxDepth] - The default depth cap, before whatever the reader has raised.
+ * @param {string} path - This subtree's path, which is what a raised limit is remembered against.
  * @returns {DataTreeRow[]}
  */
 export function dataTreeRows(
@@ -258,11 +258,11 @@ export function dataTreeRows(
  * reaches here again — so `panels/signals-panel.ts` calls `disposeDetachedDataTrees()` once per
  * repaint instead of this sweeping per host.
  *
- * @param {HTMLElement} host The node the tree is drawn into.
- * @param {ScopeValue} value What the canvas resolved this entry to.
- * @param {string} path The subtree's path, which is what a raised limit is remembered against.
- * @param {() => void} rerender Repaint the panel, so that a raised limit is drawn.
- * @param {number} [maxDepth] The default depth cap, before whatever the reader has raised.
+ * @param {HTMLElement} host - The node the tree is drawn into.
+ * @param {ScopeValue} value - What the canvas resolved this entry to.
+ * @param {string} path - The subtree's path, which is what a raised limit is remembered against.
+ * @param {() => void} rerender - Repaint the panel, so that a raised limit is drawn.
+ * @param {number} [maxDepth] - The default depth cap, before whatever the reader has raised.
  */
 export function paintDataTree(
   host: HTMLElement,

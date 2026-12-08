@@ -17,8 +17,8 @@ export interface ShellCommand {
 /**
  * The Electron binary to use, or null when `ELECTRON_BIN` is unset or does not resolve.
  *
- * @param env The script's environment.
- * @param which `which` from `@jxsuite/schema/which`, injectable for tests.
+ * @param env - The script's environment.
+ * @param which - `which` from `@jxsuite/schema/which`, injectable for tests.
  */
 export function findElectron(
   env: NodeJS.ProcessEnv,
@@ -35,7 +35,7 @@ export function findElectron(
  * process it starts) passes the variable on, and Electron then runs the main entry as plain Node,
  * where `require("electron")` fails and no window opens.
  *
- * @param env The caller's environment.
+ * @param env - The caller's environment.
  */
 export function shellEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const { ELECTRON_RUN_AS_NODE: _runAsNode, ...rest } = env;
@@ -60,10 +60,10 @@ export interface ElectronAppFiles {
  * It is given no URL and no profile: the backend it spawns stands up a server and a storage
  * partition per window, and tells the app where each one is.
  *
- * @param bin The Electron executable.
- * @param files What the app is made of.
- * @param path What to open first, or null for a welcome window.
- * @param platform The OS the app will run on; `process.platform` by default.
+ * @param bin - The Electron executable.
+ * @param files - What the app is made of.
+ * @param path - What to open first, or null for a welcome window.
+ * @param platform - The OS the app will run on; `process.platform` by default.
  */
 export function electronAppCommand(
   bin: string,
@@ -93,7 +93,7 @@ export function electronAppCommand(
  * from `icon-macos.svg`, which carries the margin and shadow the Dock expects), everything else the
  * flat `icon.png`.
  *
- * @param platform The OS the app runs on.
+ * @param platform - The OS the app runs on.
  */
 export function iconFileFor(platform: NodeJS.Platform): string {
   return platform === "darwin" ? "icon-macos.png" : "icon.png";
@@ -102,7 +102,7 @@ export function iconFileFor(platform: NodeJS.Platform): string {
 /**
  * The app icon beside this package, when the installed tree carries it.
  *
- * @param path Where to look; this platform's icon in the package by default.
+ * @param path - Where to look; this platform's icon in the package by default.
  */
 export function shellIcon(
   path = resolve(import.meta.dir, "../..", iconFileFor(process.platform)),

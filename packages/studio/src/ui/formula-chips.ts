@@ -200,8 +200,8 @@ function groupChips(link: ChainLink, preview: ChipPreview | null | undefined): F
  * strip of no chips and no strip at all are the same thing on screen, and saying it here keeps both
  * drawings from having to decide.
  *
- * @param {ExpressionValue | undefined} node The expression node to read.
- * @param {{ preview?: ChipPreview | null; path?: NodePath }} [opts] The live evaluation, and the
+ * @param {ExpressionValue | undefined} node - The expression node to read.
+ * @param {{ preview?: ChipPreview | null; path?: NodePath }} [opts] - The live evaluation, and the
  *   document position `node` sits at — every chip path is prefixed with it.
  * @returns {FormulaChip[]}
  */

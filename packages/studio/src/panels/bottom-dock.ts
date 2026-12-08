@@ -317,7 +317,7 @@ function paintBody(): void {
  * "am I still on screen?" into a question each surface can answer for itself, which is what
  * `syncFunctionEditor` does with it, and keeps the dock from having to know that Logic is special.
  *
- * @param {HTMLElement} painted The dock body, or the host itself when the dock is collapsed.
+ * @param {HTMLElement} painted - The dock body, or the host itself when the dock is collapsed.
  */
 function runAfterRender(painted: HTMLElement): void {
   const ctx = bottomContext();

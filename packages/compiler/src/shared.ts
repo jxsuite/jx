@@ -182,7 +182,7 @@ export function formulaGuardSource(): string {
 /**
  * The message for one call cycle, from its path (`["a", "b", "a"]`).
  *
- * @param cycle The path {@link findCallCycles} returned
+ * @param cycle - The path {@link findCallCycles} returned
  * @returns {string}
  */
 export function callCycleMessage(cycle: string[]): string {
@@ -192,7 +192,7 @@ export function callCycleMessage(cycle: string[]): string {
 /**
  * Refuse a scope whose callable entries reach themselves (spec.md §19.4c).
  *
- * @param defs The scope's state entries
+ * @param defs - The scope's state entries
  * @throws {Error} One message per cycle, joined by newlines
  */
 export function assertNoCallCycles(defs: Record<string, JxStateDefinition>): void {
@@ -207,7 +207,7 @@ export function assertNoCallCycles(defs: Record<string, JxStateDefinition>): voi
  * node outside a handler boundary, or an `event#/` pointer outside handler position (spec.md §19.3
  * to §19.5). `jx validate` reports the same findings as issues.
  *
- * @param doc The document, or `project.json`
+ * @param doc - The document, or `project.json`
  * @throws {Error} One line per defect, each naming its JSON Pointer
  */
 export function assertExpressionRules(doc: ExpressionSource): void {
@@ -222,7 +222,7 @@ export function assertExpressionRules(doc: ExpressionSource): void {
 /**
  * Whether a scope declares a callable entry, so its module needs {@link formulaGuardSource}.
  *
- * @param defs The scope's state entries
+ * @param defs - The scope's state entries
  * @returns {boolean}
  */
 export function hasCallableEntries(defs: Record<string, JxStateDefinition>): boolean {
@@ -432,7 +432,7 @@ const SERVER_CALL_REFUSED_REFS = ["$map/", "event#/", "$args/", "$reduce/"];
  *
  * @param {string} key - State key receiving the answer
  * @param {JxServerFnDef} def - The server entry
- * @param {{ statePrefix?: string; indent?: string; collect?: string; serverBaseUrl?: string }} [opts] -
+ * @param {{ statePrefix?: string; indent?: string; collect?: string; serverBaseUrl?: string }} [opts]
  *   `statePrefix` is the expression the emitted code assigns through (`state` for the client module
  *   scope, `this.state` inside a custom element); `indent` prefixes every emitted line; `collect`,
  *   when given, is an array expression the effect runner is pushed onto so the caller can `stop()`
@@ -958,7 +958,7 @@ export interface CompileContext {
  * @param {JxScope | null} [parentScope]
  * @param {Record<string, JxStateDefinition>} [scopeDefs]
  * @param {Record<string, string>} [media]
- * @param roles The node's verdicts when the caller already classified this same node, so the
+ * @param roles - The node's verdicts when the caller already classified this same node, so the
  *   document is not walked for usage twice.
  * @returns {CompileContext}
  */
@@ -1070,10 +1070,10 @@ function movesState(read: string, at: number, bare: boolean): boolean {
  * and in a body only code moves, so a string or a comment that mentions `state.` is left as
  * written.
  *
- * @param text The body, or an expression.
- * @param to What `state` becomes.
- * @param options `bare` moves `state` alone too, not only `state.member`; `code: false` reads text
- *   that is not a body (an attribute's template), where nothing is a string or a comment.
+ * @param text - The body, or an expression.
+ * @param to - What `state` becomes.
+ * @param options - `bare` moves `state` alone too, not only `state.member`; `code: false` reads
+ *   text that is not a body (an attribute's template), where nothing is a string or a comment.
  */
 /**
  * Whether emitted source still names `state` on its own, after {@link rewriteState} moved every
@@ -1212,8 +1212,8 @@ function collectInlineHandlerWrites(children: SlotChildren, into: Set<string>): 
  * first, so no target lets the pair through, and `where` names the declaration for the build
  * error.
  *
- * @param where What the declaration is, for the message: `state entry "save"`.
- * @param def The value found there; anything but a Function declaration is left alone.
+ * @param where - What the declaration is, for the message: `state entry "save"`.
+ * @param def - The value found there; anything but a Function declaration is left alone.
  */
 export function refuseBodyWithSrc(
   where: string,
@@ -1250,8 +1250,8 @@ export interface SrcImportText {
  * synchronously and a lazy binding can only hand back a promise, so binding it would render
  * `[object Promise]`.
  *
- * @param defs The document's `state`.
- * @param roles The document's verdicts from `classifyFunctionEntries`.
+ * @param defs - The document's `state`.
+ * @param roles - The document's verdicts from `classifyFunctionEntries`.
  */
 export function collectFunctionImports(
   defs: Record<string, JxStateDefinition>,
@@ -1297,8 +1297,8 @@ export function collectFunctionImports(
  * The local binding keeps its name so every call site is unchanged; what changes is that it now
  * returns a promise.
  *
- * @param imports What the document imports.
- * @param rewriteSrc Maps a bundleable specifier (`npm:…`, `./relative`) to its `/assets/` bundle
+ * @param imports - What the document imports.
+ * @param rewriteSrc - Maps a bundleable specifier (`npm:…`, `./relative`) to its `/assets/` bundle
  *   URL; the site build bundles them after all documents compile (spec.md §12).
  */
 export function emitSrcImports(
@@ -1809,7 +1809,7 @@ export function getPathValue(base: JxScope[string], path: string) {
  * A deep copy of an object, so a scope never aliases the document it was built from; anything else
  * is returned as is.
  *
- * @template T
+ * @template T The value being copied; returned unchanged unless it is an object.
  * @param {T} value
  * @returns {T}
  */
@@ -2059,7 +2059,7 @@ export function buildAttrs(def: JxElement | JxMutableNode, scope: JxScope | null
         continue;
       }
       const value = resolve(v);
-      /*
+      /**
        * A boolean is the attribute's PRESENCE or its text, depending on which family HTML puts the
        * attribute in — `booleanAttrValue` owns that judgement, and the runtime asks it the same
        * question so a prerendered page cannot change meaning as it hydrates.
@@ -2072,7 +2072,7 @@ export function buildAttrs(def: JxElement | JxMutableNode, scope: JxScope | null
        * Which restores the raw `${…}` source on a null. Absence therefore has to be expressible
        * HERE, and `false` is the only value that can mean it.
        *
-       * A *string* is never reinterpreted, in either family. `"aria-current": "false"` is the docs
+       * A _string_ is never reinterpreted, in either family. `"aria-current": "false"` is the docs
        * Sidebar's own not-the-current-page marker, and second-guessing it would be this same defect
        * Pointed the other way.
        */
@@ -2157,9 +2157,12 @@ export function contentPropertyText(
     return undefined;
   }
   // The four keys `isContentProperty` can say yes to: most elements name none of them.
-  if (
-    !("innerText" in source || "value" in source || "defaultValue" in source || "text" in source)
-  ) {
+  if (!(
+    "innerText" in source ||
+    "value" in source ||
+    "defaultValue" in source ||
+    "text" in source
+  )) {
     return undefined;
   }
   for (const [key, raw] of Object.entries(source)) {

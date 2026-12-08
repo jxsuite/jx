@@ -235,8 +235,8 @@ function jsonRingFindings(
  * sibling selector, that declares one that is not a removal. A document needs no allowance, because
  * its restore sits beside the suppression.
  *
- * @param rel Repo-relative path, for the finding
- * @param source The document's raw text, so a finding carries the line of the suppressing key
+ * @param rel - Repo-relative path, for the finding
+ * @param source - The document's raw text, so a finding carries the line of the suppressing key
  */
 export function checkJsonFocusRings(rel: string, source: string): Finding[] {
   const findings: Finding[] = [];
@@ -610,10 +610,10 @@ export function scanHex(rel: string, source: string): ScanFindings {
 /**
  * A `font-size` in px under {@link MIN_FONT_PX} on one line, as findings.
  *
- * @param rel Repo-relative path, for the finding
- * @param line The line number the text is on
- * @param text The line, with `var(--x, #hex)` fallbacks already dropped
- * @param re `FONT_PX_RE` for CSS, `JSON_FONT_PX_RE` for a document's style block
+ * @param rel - Repo-relative path, for the finding
+ * @param line - The line number the text is on
+ * @param text - The line, with `var(--x, #hex)` fallbacks already dropped
+ * @param re - `FONT_PX_RE` for CSS, `JSON_FONT_PX_RE` for a document's style block
  */
 export function undersizedText(rel: string, line: number, text: string, re: RegExp): Finding[] {
   const out: Finding[] = [];
@@ -645,7 +645,7 @@ export function undersizedText(rel: string, line: number, text: string, re: RegE
  * produce two definitions of one name rather than a collision anybody notices. The kit's component
  * documents are outside this scan.
  *
- * @param source A stylesheet, or a surface document's raw text
+ * @param source - A stylesheet, or a surface document's raw text
  * @returns Each name and the line it is defined on
  */
 export function keyframeNames(source: string): [string, number][] {
@@ -682,8 +682,8 @@ export function keyframeNames(source: string): [string, number][] {
  * own prose is data or commentary, not chrome styling, and flagging it would make the gate
  * something to switch off.
  *
- * @param rel Repo-relative path, for the finding
- * @param source The document's raw text, so a finding carries the line it is on
+ * @param rel - Repo-relative path, for the finding
+ * @param source - The document's raw text, so a finding carries the line it is on
  */
 export function scanJsonStyle(rel: string, source: string): ScanFindings {
   const errors: Finding[] = [];

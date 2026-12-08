@@ -119,8 +119,8 @@ function isListed(sel: HTMLSelectElement, want: string): boolean {
  * `sel.value` alone cannot tell those apart: it reads `""` both for a picked `""` row and for no
  * row at all, so the index is what discriminates.
  *
- * @param state The element's reactive scope.
- * @param sel The element's own `<select>`.
+ * @param state - The element's reactive scope.
+ * @param sel - The element's own `<select>`.
  */
 export function syncSelect(state: SelectState, sel: HTMLSelectElement): void {
   const want = String(state.value ?? "");
@@ -150,8 +150,8 @@ export function syncSelect(state: SelectState, sel: HTMLSelectElement): void {
  * A document cannot mint the stem: the closed operator set has no counter and no identity, and two
  * selects on one surface must not collide. This is the sidecar case specs/ui.md §3.2 sanctions.
  *
- * @param state The element's reactive scope, whose `uid` and `unlisted` this writes.
- * @param host The `jx-select` element.
+ * @param state - The element's reactive scope, whose `uid` and `unlisted` this writes.
+ * @param host - The `jx-select` element.
  */
 export function mountSelect(state: SelectState, host: HTMLElement): void {
   minted += 1;
