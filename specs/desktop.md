@@ -2,9 +2,9 @@
 
 ## Platform Abstraction, Project Loading, and Component Scoping
 
-**Version:** 0.8.10-draft\
+**Version:** 0.8.12-draft\
 **Status:** Partial\
-**Updated:** 2026-12-04\
+**Updated:** 2026-12-08\
 **License:** MIT
 
 ---
@@ -1178,6 +1178,8 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.8.12-draft** (2026-12-08) — Packages capability row and cloud adapter: warmPackages? posts the session's /packages/warm when the Dependencies section opens, fire-and-forget.
+- **0.8.11-draft** (2026-12-08) — §10.1: the cloud adapter resolves classes and describes their settings on the session (resolveClass over /resolve, fetchPluginSchema over /plugin-schema, which answers null only for a definitive answer and throws a transient failure) and declares that it runs no server function (serverFunctions: false).
 - **0.8.10-draft** (2026-12-04) — The backend stages the live preview's runtime and eraser bundles beside itself, and the smoke test fetches them (§7.4).
 - **0.8.9-draft** (2026-12-04) — The cloud adapter's component discovery lists project components only, since a cloud session has no installed dependencies to read a manifest from, and the site project list no longer says only the dev server discovers npm components.
 - **0.8.8-draft** (2026-12-04) — §3.3: a launcher started with JX_STUDIO_BOOT_PROBE reports the requests its window's adapter sends and quits once Studio's entry asks for getSettings; CI does not run it yet.
@@ -1305,4 +1307,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx Studio Desktop Architecture Specification v0.8.10-draft_
+_Jx Studio Desktop Architecture Specification v0.8.12-draft_
