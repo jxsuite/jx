@@ -438,6 +438,12 @@ export const STUDIO_ROUTES = {
     "Rewrite dependency ranges and install (lockfile-only where nothing installs)",
     "Bulk version updates are hidden.",
   ),
+  packagesWarm: route(
+    "POST",
+    "/__studio/packages/warm",
+    "Start the package service ahead of an operation without waiting for it → 202; safe to repeat",
+    "The first package operation pays the package service's start-up.",
+  ),
 
   // ─── Git ──────────────────────────────────────────────────────────────────
   gitStatus: route(

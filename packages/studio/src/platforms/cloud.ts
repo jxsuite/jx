@@ -1597,6 +1597,13 @@ export function createCloudPlatform(project: CloudProject | null): StudioPlatfor
       return res.ok ? readJson<PackageVersionInfo[]>(res) : [];
     },
 
+    /* The package service is a container the platform starts on demand; a cold one adds its
+       start-up to the first operation. The platform answers 202 without waiting for it, and a
+       failure costs only the head start, so nothing here is awaited or reported. */
+    warmPackages() {
+      api("/packages/warm", { method: "POST" }).catch(() => {});
+    },
+
     async listPackages(): Promise<PackageInfo[]> {
       const pkg = await readPackageJson();
       const out: PackageInfo[] = [];

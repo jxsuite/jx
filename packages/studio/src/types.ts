@@ -518,6 +518,13 @@ export interface StudioPlatform {
    */
   packageVersions?: () => Promise<PackageVersionInfo[]>;
   /**
+   * Ask the backend to start its package service ahead of an operation, so the first add, remove or
+   * version update does not also pay its start-up. Fire-and-forget: it resolves at once, never
+   * rejects, and nothing waits on it. Optional: a backend whose package operations run in-process
+   * (the dev server, the desktop) has nothing to start and omits it.
+   */
+  warmPackages?: () => void;
+  /**
    * Rewrite the version range of each named package (preserving its dependencies/devDependencies
    * placement) and install. Used by the @jxsuite bump and per-dependency updates.
    */
