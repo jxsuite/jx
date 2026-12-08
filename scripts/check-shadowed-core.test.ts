@@ -17,7 +17,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { findShadows, removeScopeBinLinks, removeShadow, shadowsIn } from "./check-shadowed-core";
+import {
+  findShadows,
+  isTracked,
+  removeScopeBinLinks,
+  removeShadow,
+  shadowsIn,
+} from "./check-shadowed-core";
 
 /** A project root with the given packages installed under `node_modules`. */
 function projectWith(
@@ -111,6 +117,30 @@ describe("what counts as a shadow", () => {
 });
 
 describe("removal", () => {
+  test("keeps a lockfile git tracks: the starter's committed package-lock.json", () => {
+    const root = projectWith([{ name: "@jxsuite/schema", version: "0.35.0" }]);
+    writeFileSync(join(root, "package-lock.json"), "{}");
+    writeFileSync(join(root, "bun.lock"), "{}");
+    const git = (...args: string[]) =>
+      Bun.spawnSync(["git", ...args], { cwd: root, stdout: "ignore", stderr: "ignore" });
+    try {
+      git("init", "-q");
+      git("add", "package-lock.json");
+      expect(isTracked(root, "package-lock.json")).toBe(true);
+      expect(isTracked(root, "bun.lock")).toBe(false);
+
+      const [shadow] = shadowsIn(root);
+      removeShadow(shadow!);
+
+      expect(existsSync(join(root, "node_modules", "@jxsuite", "schema"))).toBe(false);
+      expect(existsSync(join(root, "package-lock.json"))).toBe(true);
+      // The untracked one is still the stray.
+      expect(existsSync(join(root, "bun.lock"))).toBe(false);
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
   test("takes the first-party package and the lockfile, and leaves the rest of the install", () => {
     const root = projectWith([
       { name: "@jxsuite/schema", version: "0.35.0" },

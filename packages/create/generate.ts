@@ -68,6 +68,10 @@ const STARTER_EXCLUDE = new Set([
   ".jx-cache",
   ".git",
   "images.json",
+  /* A starter's lockfile is for the cloud, which keeps the starter's package.json; this scaffold
+     rebuilds package.json with dependencies of its own (`@jxsuite/server`, an adapter's), which the
+     lockfile does not hold, and `npm ci` refuses a lockfile that disagrees with its manifest. */
+  "package-lock.json",
 ]);
 
 /**

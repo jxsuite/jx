@@ -658,6 +658,27 @@ describe("package operations", () => {
     expect(await platform.packageVersions?.()).toEqual([]);
   });
 
+  test("warmPackages posts to the warm route and returns without waiting", async () => {
+    const calls = mockFetch({ "/packages/warm": { body: { ok: true }, status: 202 } });
+    const platform = createCloudPlatform(PROJECT);
+    expect(platform.warmPackages?.()).toBeUndefined();
+    await Bun.sleep(0);
+    expect(calls[0]?.url).toBe(`${CLOUD_SESSION_BASE}/packages/warm`);
+    expect(calls[0]?.init?.method).toBe("POST");
+  });
+
+  test("a failed warm-up is swallowed", async () => {
+    let attempted = false;
+    stubFetch(() => {
+      attempted = true;
+      return Promise.reject(new TypeError("offline"));
+    });
+    const platform = createCloudPlatform(PROJECT);
+    platform.warmPackages?.();
+    await Bun.sleep(0);
+    expect(attempted).toBe(true);
+  });
+
   test("a cloud session installs nothing, so it offers no install", () => {
     const platform = createCloudPlatform(PROJECT);
     expect(platform.installDependencies).toBeUndefined();

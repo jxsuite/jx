@@ -50,7 +50,7 @@ A blank scaffold produces:
 - `layouts/base.jxn` (in [Jx Notation](/docs/framework/concepts/jxn-files)), `pages/index.md`, empty `components/`, `content/`, and `public/` directories, and a `.gitignore`
 - `wrangler.jsonc` for the Cloudflare adapters; the `mobile-app` template overlays an app-shell layout and home page
 
-Choosing a starter instead copies the starter site verbatim (minus build artifacts), then re-stamps its project file with your name, URL, description, and adapter, and rebuilds `package.json` with current dependency ranges.
+Choosing a starter instead copies the starter site verbatim (minus build artifacts and the starter's `package-lock.json`), then re-stamps its project file with your name, URL, description, and adapter, and rebuilds `package.json` with current dependency ranges. The lockfile is left behind because the rebuilt `package.json` adds dependencies it does not hold; your first install writes a matching one.
 
 The new project is always writable, whatever permissions the templates themselves carry. Templates are copied from wherever `@jxsuite/create` and `@jxsuite/starters` are installed, and a read-only install (every path under `/nix/store` is read-only by construction) would otherwise hand you a project you could not edit, install into, or build.
 
