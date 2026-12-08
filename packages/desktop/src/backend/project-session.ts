@@ -250,7 +250,7 @@ export type OpenTarget =
  * double-clicked page came to be posted as a project root. This reads at most project files, as
  * data, and imports and runs nothing, so it is safe before the user has answered for the folder.
  *
- * @param path The path, absolute or relative to this process's working directory.
+ * @param path - The path, absolute or relative to this process's working directory.
  */
 export function resolveOpenTarget(path: string): OpenTarget {
   const absolute = resolve(path);
@@ -296,7 +296,7 @@ export function resolveOpenTarget(path: string): OpenTarget {
  * naming it rather than a window. A project file is the walk's to judge, since a typo in one is
  * still its folder's project (`site-architecture.md` §2.3).
  *
- * @param path The absolute path of a file.
+ * @param path - The absolute path of a file.
  */
 export function foreignJxn(path: string): string | null {
   const name = basename(path);

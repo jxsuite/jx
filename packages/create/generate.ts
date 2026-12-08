@@ -86,7 +86,7 @@ const STARTER_EXCLUDE = new Set([
  * have its target rewritten. A link's target inside the tree is normalized when the walk reaches it
  * directly.
  *
- * @param {string} dir — absolute path to a directory that is already writable
+ * @param {string} dir - Absolute path to a directory that is already writable
  */
 async function makeWritable(dir: string): Promise<void> {
   const entries = await readdir(dir, { withFileTypes: true });
@@ -122,8 +122,8 @@ async function makeWritable(dir: string): Promise<void> {
  * ours and the directory the user made is left standing. Nothing that predates the call is
  * reachable either way.
  *
- * @param {string} destPath — absolute path to the project directory
- * @param {boolean} destExisted — whether destPath existed before the generator ran
+ * @param {string} destPath - Absolute path to the project directory
+ * @param {boolean} destExisted - Whether destPath existed before the generator ran
  */
 async function discardPartialScaffold(destPath: string, destExisted: boolean): Promise<void> {
   try {
@@ -147,7 +147,7 @@ async function discardPartialScaffold(destPath: string, destExisted: boolean): P
 /**
  * Generate a new Jx project at the given path.
  *
- * @param {string} destPath — absolute path to the project directory
+ * @param {string} destPath - Absolute path to the project directory
  * @param {ProjectOptions} opts
  */
 export async function generateProject(destPath: string, opts: ProjectOptions) {
@@ -175,7 +175,7 @@ export async function generateProject(destPath: string, opts: ProjectOptions) {
  * Write the project itself. Split out of {@link generateProject} so the destination guard, the
  * directory creation and the rollback surround every write below without indenting them.
  *
- * @param {string} destPath — absolute path to the (existing, empty) project directory
+ * @param {string} destPath - Absolute path to the (existing, empty) project directory
  * @param {ProjectOptions} opts
  */
 async function populateProject(destPath: string, opts: ProjectOptions) {
@@ -326,7 +326,7 @@ async function scaffoldFromStarter(
  * most needs explained, and the format's main advantage shown rather than described
  * (`site-architecture.md` §2.4). The canonical form has no comments, so it goes in after.
  *
- * @param text The project file in its canonical form.
+ * @param text - The project file in its canonical form.
  */
 function withExtensionsNote(text: string): string {
   return text.replace(
@@ -341,7 +341,7 @@ function withExtensionsNote(text: string): string {
  * What lets an editor and GitHub read `.jxn` from the first commit: Linguist knows KDL only as
  * `.kdl`, and VS Code needs telling too. Both cost nothing, and an existing file is kept.
  *
- * @param destPath The project's root.
+ * @param destPath - The project's root.
  */
 async function writeEditorSupport(destPath: string): Promise<void> {
   await mkdir(join(destPath, ".vscode"), { recursive: true });
@@ -361,9 +361,9 @@ async function writeEditorSupport(destPath: string): Promise<void> {
  * (falling back to the plain CSS property where noted), and is otherwise skipped silently rather
  * than fighting the starter's layered styles. `--color-primary-hover` is intentionally left alone.
  *
- * @param {JsonObject} project — parsed project.json, mutated in place
+ * @param {JsonObject} project - Parsed project.json, mutated in place
  * @param {DesignOptions} design
- * @param {{ starter: boolean }} mode — starter clone vs. blank/template scaffold
+ * @param {{ starter: boolean }} mode - Starter clone vs. blank/template scaffold
  */
 function applyDesign(
   project: JsonObject,
@@ -416,7 +416,7 @@ const LOGO_EXTENSION = /\.(svg|png|jpe?g|webp|gif|ico)$/i;
  * flattened to its basename (no path segments can escape public/) and must carry an image extension
  * — this is the only guard between UI input and the filesystem.
  *
- * @param {string} destPath — absolute path to the project directory
+ * @param {string} destPath - Absolute path to the project directory
  * @param {{ name: string; base64: string }} logo
  */
 async function writeLogo(destPath: string, logo: { name: string; base64: string }) {

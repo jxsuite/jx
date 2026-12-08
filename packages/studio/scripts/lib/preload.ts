@@ -35,9 +35,9 @@ function bare(path: string): string {
 /**
  * Every output the entry reaches through static imports, transitively, excluding the entry itself.
  *
- * @param metafile The build's metafile.
- * @param entry The entry's output path, relative to the build's `outdir` (`"studio.js"`).
- * @param prefix Prepended to every result to make it package-relative (`"dist/"`).
+ * @param metafile - The build's metafile.
+ * @param entry - The entry's output path, relative to the build's `outdir` (`"studio.js"`).
+ * @param prefix - Prepended to every result to make it package-relative (`"dist/"`).
  * @returns The closure, deduplicated and sorted, so a rebuild of the same graph writes the same
  *   bytes.
  * @throws {Error} When the metafile has no such entry. An empty list would be a valid answer for an

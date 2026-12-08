@@ -63,7 +63,7 @@ export interface Problem {
   detail: string;
 }
 
-/** @param onDisk POSIX `styles/*.css` paths found in the package. */
+/** @param onDisk - POSIX `styles/*.css` paths found in the package. */
 export function stylesheetDrift(onDisk: readonly string[]): Problem[] {
   const declared = new Set(STUDIO_STYLESHEETS);
   const found = new Set(onDisk);

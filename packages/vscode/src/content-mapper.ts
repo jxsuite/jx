@@ -55,8 +55,8 @@ export type MapperRuntime = Pick<NodeJS.Process, "env" | "execPath">;
 /**
  * The command that starts the mapper this extension ships.
  *
- * @param extensionPath The folder this extension is installed in.
- * @param runtime The extension host. The language server and the mapper it starts inherit its
+ * @param extensionPath - The folder this extension is installed in.
+ * @param runtime - The extension host. The language server and the mapper it starts inherit its
  *   environment, so where that says the editor's own binary runs as Node, the mapper needs no Node
  *   of the machine's; anywhere else it is started as a project's own copy is, by `node`.
  */
@@ -68,8 +68,8 @@ export function mapperCommand(extensionPath: string, runtime: MapperRuntime = pr
 /**
  * What the TypeScript extension is told.
  *
- * @param extensionPath The folder this extension is installed in.
- * @param runtime The extension host.
+ * @param extensionPath - The folder this extension is installed in.
+ * @param runtime - The extension host.
  */
 export function mapperContribution(
   extensionPath: string,
@@ -92,9 +92,9 @@ export function mapperContribution(
  * Tell the TypeScript extension about `.jxn` files, now if it is installed and enabled and
  * otherwise when it first is.
  *
- * @param extensionPath The folder this extension is installed in.
- * @param report Where a failure is written. None is shown to the person, because a `.jxn` file that
- *   is not type checked is still one that can be edited.
+ * @param extensionPath - The folder this extension is installed in.
+ * @param report - Where a failure is written. None is shown to the person, because a `.jxn` file
+ *   that is not type checked is still one that can be edited.
  * @returns What takes the registration away again.
  */
 export function registerContentMapper(

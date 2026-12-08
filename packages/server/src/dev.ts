@@ -221,10 +221,8 @@ export async function startDev({ port, root }: DevArgs): Promise<DevServerHandle
       // A dev server shows authors their work, so entries a project holds back stay in it.
       const result = await buildSite(root, { includeHeld: true, verbose: false });
       ({ serverEntries } = result);
-      if (result.errors.length > 0) {
-        for (const err of result.errors) {
-          console.error(`  build error: ${err}`);
-        }
+      for (const err of result.errors) {
+        console.error(`  build error: ${err}`);
       }
     });
     return building;

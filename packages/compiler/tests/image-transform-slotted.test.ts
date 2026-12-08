@@ -16,7 +16,7 @@ import type { JsonValue } from "@jxsuite/schema/types";
 
 installFakeBinding();
 
-/** @param {string} root @param {string} path @param {JsonValue} obj */
+/** @param {string} root - @param {string} path @param {JsonValue} obj */
 function writeJSON(root: string, path: string, obj: JsonValue) {
   const full = resolve(root, path);
   mkdirSync(resolve(full, ".."), { recursive: true });

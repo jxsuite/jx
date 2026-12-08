@@ -1055,8 +1055,8 @@ export function byDepth(dirs: readonly string[]): string[][] {
  * Whether a directory is known not to exist because its parent has been listed and does not name
  * it. A name in the listing (file or folder) is not proof of a folder, so it is listed as usual.
  *
- * @param dir Project-relative directory.
- * @param taken Lower-cased names per listed directory.
+ * @param dir - Project-relative directory.
+ * @param taken - Lower-cased names per listed directory.
  */
 export function absentByParent(
   dir: string,

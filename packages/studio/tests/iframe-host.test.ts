@@ -109,7 +109,7 @@ function postsOfKind<K extends ParentToIframe["kind"]>(
 /**
  * A stage panel carrying only the members these tests give it.
  *
- * @param fields The panel's artboard canvas, plus its media name and ready flag when a test needs
+ * @param fields - The panel's artboard canvas, plus its media name and ready flag when a test needs
  *   them.
  */
 function stagePanel(fields: {

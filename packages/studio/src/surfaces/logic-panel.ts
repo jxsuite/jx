@@ -327,10 +327,10 @@ function itemKey(state: JxScope | undefined): string {
  * The host is CLEARED first: this document is the whole of what the tab shows, and whatever was in
  * the container belongs to a render that is over.
  *
- * @param {HTMLElement} host The Inspector's `events` tab container.
- * @param {LogicView} view The first projection.
- * @param {LogicActions} actions What a control does; read once, when the surface is mounted.
- * @param {LogicIslands} islands Where the expression editors and statement editors land.
+ * @param {HTMLElement} host - The Inspector's `events` tab container.
+ * @param {LogicView} view - The first projection.
+ * @param {LogicActions} actions - What a control does; read once, when the surface is mounted.
+ * @param {LogicIslands} islands - Where the expression editors and statement editors land.
  * @returns {LogicSurface}
  */
 export function mountLogicSurface(

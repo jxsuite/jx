@@ -949,8 +949,8 @@ function project(): void {
 /**
  * Mount the Command Bar.
  *
- * @param rootEl The `#toolbar` host, stamped `commandbar` by the frame (`shell/tree.ts`).
- * @param _ctx Ignored — see {@link ToolbarCtx}.
+ * @param rootEl - The `#toolbar` host, stamped `commandbar` by the frame (`shell/tree.ts`).
+ * @param _ctx - Ignored — see {@link ToolbarCtx}.
  */
 export function mount(rootEl: HTMLElement, _ctx: ToolbarCtx = {}): void {
   unmount();

@@ -92,9 +92,9 @@ const mounts = new Map<HTMLElement, Mounted>();
 /**
  * Draw one value tree into `host`, or bring the one already there up to date.
  *
- * @param {HTMLElement} host The element the panel's template left for this tree.
- * @param {DataTreeRow[]} rows The flattened tree, in the order it is read.
- * @param {DataTreeActions} actions What a marker may do — read once, when the surface is mounted.
+ * @param {HTMLElement} host - The element the panel's template left for this tree.
+ * @param {DataTreeRow[]} rows - The flattened tree, in the order it is read.
+ * @param {DataTreeActions} actions - What a marker may do — read once, when the surface is mounted.
  */
 export function renderDataTreeSurface(
   host: HTMLElement,

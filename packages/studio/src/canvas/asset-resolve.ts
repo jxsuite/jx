@@ -204,7 +204,7 @@ function ownVersion(
  * file tree cannot reach in the first place.
  *
  * @param {string | null | undefined} documentPath - Project-relative path of the open document
- * @param {Record<string, ContentSectionEntry | null | undefined> | null | undefined} content -
+ * @param {Record<string, ContentSectionEntry | null | undefined> | null | undefined} content
  *   Project.json `content`
  * @param {readonly string[]} [locales] - Canonical locale tags, for `{locale}` sources
  * @returns {AssetMount | null} The mount, project-relative

@@ -345,7 +345,7 @@ function firstWrite(read: Pointer, site: TagSite, found: Collected): Write | und
  *
  * Writes through an alias, and writes a `$src` module makes, are not seen.
  *
- * @param doc The document to check.
+ * @param doc - The document to check.
  * @returns One finding per element and read pointer, in document order.
  */
 export function findTagExpressionDefects(doc: JxElement): TagExpressionDefect[] {

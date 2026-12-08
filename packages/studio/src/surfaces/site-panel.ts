@@ -158,10 +158,10 @@ function itemField(state: JxScope | undefined, field: string): string {
 /**
  * Mount the Site panel into `container`, the content box the Navigator painted.
  *
- * @param container Where the document goes.
- * @param values What it shows to begin with.
- * @param actions What its controls do.
- * @param islands Where the flow attaches previews and drag sources.
+ * @param container - Where the document goes.
+ * @param values - What it shows to begin with.
+ * @param actions - What its controls do.
+ * @param islands - Where the flow attaches previews and drag sources.
  */
 export function mountSitePanelSurface(
   container: HTMLElement,

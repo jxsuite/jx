@@ -21,7 +21,7 @@ class Scanner {
   index: number;
   readonly text: string;
 
-  /** @param text The file. */
+  /** @param text - The file. */
   constructor(text: string) {
     this.text = text;
     this.index = text.codePointAt(0) === 0xfe_ff ? 1 : 0;
@@ -151,7 +151,7 @@ class Scanner {
 /**
  * Tell a project file from a document, from the first node that is not `$` metadata.
  *
- * @param text The file.
+ * @param text - The file.
  */
 export function classifyJxn(text: string): JxnKind {
   if (BINARY.test(text)) {

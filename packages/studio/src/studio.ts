@@ -420,7 +420,7 @@ function getCanvasMode() {
  * walks straight back out of. Both panes host every kind, so the only thing that can refuse a mode
  * is the document not declaring it — which `canvas.setMode` checks by name.
  *
- * @param {Tab | null} tab — the tab to move. `null` is a no-op.
+ * @param {Tab | null} tab - The tab to move. `null` is a no-op.
  * @param {string} mode
  */
 function setCanvasMode(tab: Tab | null, mode: string) {

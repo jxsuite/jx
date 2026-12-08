@@ -637,7 +637,7 @@ const OPEN_PROJECT_REPORT: Record<Exclude<ProjectOpenOutcome, "cancelled">, stri
  * makes the pair safe: pressing Cancel fires both the answer and, as the dialog closes,
  * `onClosed`.
  *
- * @param {string} openName The project already open in this window, named in the sentence.
+ * @param {string} openName - The project already open in this window, named in the sentence.
  * @returns {Promise<ProjectOpenTarget | "cancel">}
  */
 function askWhereToOpen(openName: string): Promise<ProjectOpenTarget | "cancel"> {
@@ -979,8 +979,8 @@ function dispatchKey(registry: CommandRegistry, event: KeyboardEvent): string | 
 /**
  * Install the canvas gestures and the keyboard dispatcher.
  *
- * @param registry The app's command registry, already populated.
- * @param getContext Live pointer/pan state, read fresh on every gesture.
+ * @param registry - The app's command registry, already populated.
+ * @param getContext - Live pointer/pan state, read fresh on every gesture.
  */
 export function initShortcuts(registry: CommandRegistry, stageContext: StageContext): void {
   // Publish the composed registry to the chrome. `studio.ts` mounts the Command Bar and the Palette
@@ -1074,8 +1074,8 @@ const SELF_SCROLLING_MODES: ReadonlySet<string> = new Set([
  * browser scroll the page natively would chain out of it into the shell.
  *
  * @param {WheelEvent} e
- * @param {HTMLElement} stage The cell the listener is on — the walk's upper bound, exclusive.
- * @param {HTMLElement | null} pageScroller The box the Edit branch scrolls itself.
+ * @param {HTMLElement} stage - The cell the listener is on — the walk's upper bound, exclusive.
+ * @param {HTMLElement | null} pageScroller - The box the Edit branch scrolls itself.
  */
 function wheelBelongsInside(
   e: WheelEvent,

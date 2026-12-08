@@ -86,10 +86,10 @@ function partOf(def: JxElement | string): string {
 /**
  * Mount the Variables view into `host`, the pane's canvas stage.
  *
- * @param {HTMLElement} host The pane's canvas stage, emptied first.
- * @param {VariablesView} view What to draw right now.
- * @param {VariablesActions} actions What the view's control does.
- * @param {VariablesIslands} islands Where the editor lands.
+ * @param {HTMLElement} host - The pane's canvas stage, emptied first.
+ * @param {VariablesView} view - What to draw right now.
+ * @param {VariablesActions} actions - What the view's control does.
+ * @param {VariablesIslands} islands - Where the editor lands.
  * @returns {VariablesSurfaceHandle}
  */
 export function mountVariablesSurface(

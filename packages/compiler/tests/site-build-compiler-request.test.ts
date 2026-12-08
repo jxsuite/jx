@@ -14,7 +14,7 @@ const TMP = resolve(import.meta.dir, "__test-site-compiler-request__");
 const RELEASES = "https://api.example.com/releases";
 const ROWS = "https://api.example.com/rows";
 
-/** @param {string} path @param {JsonValue} obj */
+/** @param {string} path - @param {JsonValue} obj */
 function writeJSON(path: string, obj: JsonValue) {
   mkdirSync(resolve(TMP, ...path.split("/").slice(0, -1)), { recursive: true });
   writeFileSync(resolve(TMP, path), JSON.stringify(obj, null, 2), "utf8");

@@ -49,8 +49,8 @@ const STAGED_DIR = join(import.meta.dirname, PREVIEW_BUNDLES_DIR);
 /**
  * Bundle one browser module from its package's source.
  *
- * @param name Which module.
- * @param from Where its package resolves from; this module by default.
+ * @param name - Which module.
+ * @param from - Where its package resolves from; this module by default.
  */
 export async function buildPreviewBundle(
   name: PreviewBundleName,
@@ -64,10 +64,10 @@ export async function buildPreviewBundle(
  * One browser module's bytes: the staged copy when a host staged one, then the package's own built
  * file where it publishes one, then a bundle built here from source.
  *
- * @param name Which module.
- * @param stagedDir Where staged copies live; {@link PREVIEW_BUNDLES_DIR} beside this module by
+ * @param name - Which module.
+ * @param stagedDir - Where staged copies live; {@link PREVIEW_BUNDLES_DIR} beside this module by
  *   default.
- * @param from Where its package resolves from; this module by default.
+ * @param from - Where its package resolves from; this module by default.
  */
 export async function loadPreviewBundle(
   name: PreviewBundleName,

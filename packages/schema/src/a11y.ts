@@ -690,7 +690,7 @@ function activedescendantNotFocusable(visit: Ancestry): A11yDefect | null {
 /**
  * Every accessibility defect in a document, in document order.
  *
- * @param doc The document (or element definition, or fragment) to judge.
+ * @param doc - The document (or element definition, or fragment) to judge.
  */
 export function findA11yDefects(doc: JxElement): A11yDefect[] {
   const visits = [...walkAncestry(doc)];

@@ -657,8 +657,8 @@ async function importModule(path: string): Promise<ModuleNamespace> {
  * Import the server module a document carries (spec.md §23.2), as its namespace object. One
  * importer for every dev host in the process, so a script is imported once whichever route asks.
  *
- * @param documentPath Absolute path of the document. The caller has checked it may be read.
- * @param projectRoot The project the document belongs to.
+ * @param documentPath - Absolute path of the document. The caller has checked it may be read.
+ * @param projectRoot - The project the document belongs to.
  */
 export const importServerScript = serverScriptImporter(importModule);
 
@@ -676,7 +676,7 @@ async function instanceResult(
  * Whether a class document's `$defs.constructor` is its own constructor definition, rather than the
  * `Object.prototype.constructor` function every object parsed from JSON inherits.
  *
- * @param rawCtor What `$defs.constructor` reads as
+ * @param rawCtor - What `$defs.constructor` reads as
  */
 function isCtorDef(
   rawCtor: NonNullable<JxClassDef["$defs"]>["constructor"],
