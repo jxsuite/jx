@@ -1,5 +1,30 @@
 # Changelog
 
+## [9.5.0](https://github.com/jxsuite/jx/compare/server-v9.4.1...server-v9.5.0) (2026-12-08)
+
+
+### Features
+
+* **server:** an install operation in the packages service ([#899](https://github.com/jxsuite/jx/issues/899)) ([7ffc2bf](https://github.com/jxsuite/jx/commit/7ffc2bf7c048f6ecee16d7fe9d0ae466ebe969d7))
+
+
+### Bug Fixes
+
+* **studio:** resolve classes and load plugin schemas on the cloud platform ([#897](https://github.com/jxsuite/jx/issues/897)) ([605849c](https://github.com/jxsuite/jx/commit/605849cc4bd1db13ac2c4bf6112e57ef7d6d4b0f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 0.45.5
+    * @jxsuite/catalog bumped to 0.1.22
+    * @jxsuite/compiler bumped to 11.2.2
+    * @jxsuite/create bumped to 1.8.10
+    * @jxsuite/import bumped to 0.44.13
+    * @jxsuite/protocol bumped to 7.1.1
+    * @jxsuite/starters bumped to 5.3.1
+
 ## [9.4.1](https://github.com/jxsuite/jx/compare/server-v9.4.0...server-v9.4.1) (2026-12-07)
 
 

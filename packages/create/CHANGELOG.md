@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.8.10](https://github.com/jxsuite/jx/compare/create-v1.8.9...create-v1.8.10) (2026-12-08)
+
+
+### Performance Improvements
+
+* faster first package edit in the cloud (starter lockfiles, warm-up, accurate progress label) ([#900](https://github.com/jxsuite/jx/issues/900)) ([7336ec9](https://github.com/jxsuite/jx/commit/7336ec99c2576e23cbfa795070489269be0dc6cd))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/starters bumped to 5.3.1
+
 ## [1.8.9](https://github.com/jxsuite/jx/compare/create-v1.8.8...create-v1.8.9) (2026-12-04)
 
 

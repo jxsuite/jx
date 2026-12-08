@@ -1,5 +1,14 @@
 # Changelog
 
+## [11.2.2](https://github.com/jxsuite/jx/compare/compiler-v11.2.1...compiler-v11.2.2) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/create bumped to 1.8.10
+
 ## [11.2.1](https://github.com/jxsuite/jx/compare/compiler-v11.2.0...compiler-v11.2.1) (2026-12-07)
 
 

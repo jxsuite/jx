@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.44.13](https://github.com/jxsuite/jx/compare/import-v0.44.12...import-v0.44.13) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 7.1.1
+  * optionalDependencies
+    * @jxsuite/compiler bumped to 11.2.2
+
 ## [0.44.12](https://github.com/jxsuite/jx/compare/import-v0.44.11...import-v0.44.12) (2026-12-07)
 
 

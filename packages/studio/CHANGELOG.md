@@ -1,5 +1,26 @@
 # Changelog
 
+## [14.1.1](https://github.com/jxsuite/jx/compare/studio-v14.1.0...studio-v14.1.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **studio:** resolve classes and load plugin schemas on the cloud platform ([#897](https://github.com/jxsuite/jx/issues/897)) ([605849c](https://github.com/jxsuite/jx/commit/605849cc4bd1db13ac2c4bf6112e57ef7d6d4b0f))
+
+
+### Performance Improvements
+
+* faster first package edit in the cloud (starter lockfiles, warm-up, accurate progress label) ([#900](https://github.com/jxsuite/jx/issues/900)) ([7336ec9](https://github.com/jxsuite/jx/commit/7336ec99c2576e23cbfa795070489269be0dc6cd))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 0.45.5
+    * @jxsuite/create bumped to 1.8.10
+    * @jxsuite/protocol bumped to 7.1.1
+
 ## [14.1.0](https://github.com/jxsuite/jx/compare/studio-v14.0.0...studio-v14.1.0) (2026-12-04)
 
 

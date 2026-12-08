@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/create",
-  "version": "1.8.9",
+  "version": "1.8.10",
   "description": "Scaffold a new Jx project",
   "license": "MIT",
   "repository": {
