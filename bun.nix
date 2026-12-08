@@ -4734,9 +4734,9 @@
     url = "https://registry.npmjs.org/ts-algebra/-/ts-algebra-2.0.0.tgz";
     hash = "sha512-FPAhNPFMrkwz76P7cdjdmiShwMynZYN6SgOujD1urY4oNm80Ou9oMdmbR45LotcKOXoy7wSmHkRFE6Mxbrhefw==";
   };
-  "ts-blank-space@0.9.0" = fetchurl {
-    url = "https://registry.npmjs.org/ts-blank-space/-/ts-blank-space-0.9.0.tgz";
-    hash = "sha512-TU6coIZm6RxGgAjroRKmi6aCQ7Pq7cT+1I+bTKBepD6joOuWqUCOptVlz+eurqTnatnQOimlR8XB5sQZ6ULwbw==";
+  "ts-blank-space@0.10.1" = fetchurl {
+    url = "https://registry.npmjs.org/ts-blank-space/-/ts-blank-space-0.10.1.tgz";
+    hash = "sha512-BPsZyFd1/HFAKgJOV4ZMSQtEe6DxlEDkM4bWDscEFfX1nLOpbKrflhXa85e8kl8i3CZz5iCT2GSTSwBMeYpzkA==";
   };
   "ts-content-mapper@0.1.1" = fetchurl {
     url = "https://registry.npmjs.org/ts-content-mapper/-/ts-content-mapper-0.1.1.tgz";
@@ -4974,9 +4974,9 @@
     url = "https://registry.npmjs.org/vscode-oniguruma/-/vscode-oniguruma-2.0.1.tgz";
     hash = "sha512-poJU8iHIWnC3vgphJnrLZyI3YdqRlR27xzqDmpPXYzA93R4Gk8z7T6oqDzDoHjoikA2aS82crdXFkjELCdJsjQ==";
   };
-  "vscode-textmate@9.3.2" = fetchurl {
-    url = "https://registry.npmjs.org/vscode-textmate/-/vscode-textmate-9.3.2.tgz";
-    hash = "sha512-n2uGbUcrjhUEBH16uGA0TvUfhWwliFZ1e3+pTjrkim1Mt7ydB41lV08aUvsi70OlzDWp6X7Bx3w/x3fAXIsN0Q==";
+  "vscode-textmate@9.4.0" = fetchurl {
+    url = "https://registry.npmjs.org/vscode-textmate/-/vscode-textmate-9.4.0.tgz";
+    hash = "sha512-Atz4eCs8R2fpF9hHVa6MwkmEL7YGvjlQBwCQuMxRuWArrO3O+Y/cTUYrA4UIM3bj4iR5IEHjN7anPeuszwu5MA==";
   };
   "walk-up-path@4.0.0" = fetchurl {
     url = "https://registry.npmjs.org/walk-up-path/-/walk-up-path-4.0.0.tgz";
