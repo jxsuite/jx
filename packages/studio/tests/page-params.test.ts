@@ -3,7 +3,7 @@
  * the compiler's resolvePathEntries), and preview substitution ($ref → literal + state.$page).
  */
 import { installMockPlatform } from "./harness";
-import { beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { refreshFormats, setExtensions } from "../src/format/format-host";
 import {
   documentUrlPattern,
@@ -18,7 +18,7 @@ import {
 } from "../src/page-params";
 import { childArray } from "@jxsuite/schema/doc-ops";
 import { isJsonObject } from "@jxsuite/schema/guards";
-import type { JsonObject, JxMutableNode } from "@jxsuite/schema/types";
+import type { JsonObject, JsonValue, JxMutableNode } from "@jxsuite/schema/types";
 
 /** One `state` entry of a document, which every entry these tests read is: a JSON object. */
 function stateEntry(doc: JxMutableNode, key: string): JsonObject {
@@ -398,6 +398,22 @@ describe("paramBoundStateKeys / resolveParamBoundState", () => {
     const product = stateEntry(out, "product");
     expect(product.$prototype).toBe("ContentEntry");
     expect(product.id).toBe("a-1");
+  });
+
+  test("a backend that does not answer holds the render for a bounded time", async () => {
+    installMockPlatform({ resolveClass: () => new Promise<JsonValue>(() => {}) });
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const doc: JxMutableNode = { state: sourceState(), tagName: "main" };
+      const keys = paramBoundStateKeys(doc.state);
+      const out = substitutePreviewParams(doc, { sku: "a-1" }, "pages/[sku].json");
+      await resolveParamBoundState(out, keys, undefined, 5);
+      // Left as written, for the runtime's own resolution.
+      expect(stateEntry(out, "product").$prototype).toBe("ContentEntry");
+      expect(String(warn.mock.calls.at(-1)?.[0])).toContain("no answer for state.");
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   test("no-ops without keys or a resolveClass-capable platform", async () => {

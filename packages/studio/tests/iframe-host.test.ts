@@ -1965,7 +1965,7 @@ describe("a host that cannot resolve the project's collections", () => {
     await mountIframeCanvas(3, { tagName: "main" }, canvasEl);
     const said = toasts.filter((toast) => toast.key === "canvas.sources-unresolved");
     expect(said).toHaveLength(1);
-    expect(said[0]!.message).toBe("This host cannot read the project's collections.");
+    expect(said[0]!.message).toBe("Some of the project's collections could not be read here.");
 
     // A host that resolves them all says nothing.
     toasts.length = 0;

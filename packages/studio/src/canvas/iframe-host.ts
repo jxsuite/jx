@@ -3599,11 +3599,12 @@ function preparePassRender(
     if (resolved.specimen) {
       prepared.specimen = resolved.specimen;
     }
-    /* A host with no backend to resolve a class through (the cloud) draws each list that reads a
-       collection as its template row. Said once for the tab, not once per list or per render
+    /* A collection the render could not resolve (the host has no backend to resolve a class
+       through, or its backend refused the entry or did not answer in time) draws each list that
+       reads it as its template row. Said once for the tab, not once per list or per render
        (studio.md §4.5). */
     if (resolved.unresolvedSources.length > 0 && viewTab && takeSourcesNotice(viewTab)) {
-      notify.info("This host cannot read the project's collections.", {
+      notify.info("Some of the project's collections could not be read here.", {
         detail:
           "Lists that draw a collection show their template row here. " +
           "They fill with the collection's entries on the built site.",

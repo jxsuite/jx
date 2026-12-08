@@ -19,6 +19,7 @@ import { getPlatform, hasPlatform } from "../platform";
 import { toRaw } from "../reactivity";
 import type { RemoteResult, RemoteWire } from "./iframe-protocol";
 import type { Tab } from "../tabs/tab";
+import type { StudioPlatform } from "../types";
 
 /** One tab's kept answers. */
 interface TabRemote {
@@ -62,6 +63,14 @@ export function remoteSessionTabId(session: string): string {
 }
 
 /**
+ * Whether `platform` can run a `timing: "server"` function: it resolves classes, and does not say
+ * it cannot.
+ */
+function serverCapable(platform: StudioPlatform): boolean {
+  return platform.resolveClass !== undefined && platform.serverFunctions !== false;
+}
+
+/**
  * What a render of `tab` on `host` is told about the tab's remote data.
  *
  * The first host asked becomes the session's fetcher and stays it while `isLive` says it is still
@@ -85,8 +94,9 @@ export function remoteWireFor(
     fetch: record.fetcher === host,
     results: Object.fromEntries(record.results),
     /* A `timing: "server"` function runs in the backend, through the same door a class is
-       resolved through. A host with no such door (the cloud) can run none. */
-    server: hasPlatform() && getPlatform().resolveClass !== undefined,
+       resolved through. A host with no such door can run none, and neither can one that resolves
+       classes but executes no project JS (the cloud, which says so with `serverFunctions`). */
+    server: hasPlatform() && serverCapable(getPlatform()),
     session: remoteSession(tab),
   };
 }
