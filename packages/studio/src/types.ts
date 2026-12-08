@@ -606,6 +606,13 @@ export interface StudioPlatform {
    * resolve backend omit it and the picker falls back to a plain fetch.
    */
   resolveClass?: (body: JsonObject) => Promise<JsonValue>;
+  /**
+   * Whether the canvas may run a `timing: "server"` function through the runtime's
+   * `/__jx_server__`. Absent means the host's answer is `resolveClass`'s presence, which is true of
+   * every host that has both; `false` is a host that resolves classes but executes no project JS
+   * (the cloud), whose server functions then read "Runs on the live page".
+   */
+  serverFunctions?: false;
   gitStatus: () => Promise<GitStatusResult>;
   gitBranches: () => Promise<GitBranchesResult>;
   gitLog: (limit?: number) => Promise<GitLogEntry[]>;

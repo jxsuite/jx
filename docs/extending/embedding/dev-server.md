@@ -29,7 +29,7 @@ code:
 `createDevServer()` stands up a single `Bun.serve` fetch handler that checks routes in a fixed order; the first claimant wins, and anything unclaimed falls through to static file serving:
 
 1. `/__reload`: the SSE live-reload endpoint (skipped when `watch: false`).
-2. `POST /__jx_resolve__`: the `$prototype`/`$src` resolution proxy.
+2. `POST /__jx_resolve__`: the `$prototype`/`$src` resolution proxy. With the Studio API on, `POST /__studio/resolve` is the same proxy at the protocol's path, which Studio's `resolveClass` reaches.
 3. `POST /__jx_server__`: the `timing: "server"` function proxy.
 4. `/_jx/*`: extension server mounts.
 5. `/__studio/*` is the Studio API (skipped when `studio: false`): the collab WebSocket upgrade, the project state stream, `activate`, then the AI, site-import, and code sub-APIs, then `handleStudioApi` for everything else.

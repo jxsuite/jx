@@ -1848,12 +1848,125 @@ describe("formats (session backend registry)", () => {
   });
 });
 
+/* The session describes and resolves the classes its Worker bundles. Before these members the
+   adapter answered `null` without asking and omitted `resolveClass`, so a `ContentCollection` a
+   repeater read drew as `null` and its Data panel entry read "Loading schema…" for good. */
+describe("class resolution", () => {
+  const COLLECTION: JsonObject = {
+    $prototype: "ContentCollection",
+    $src: "@jxsuite/parser/ContentCollection.class.json",
+    contentType: "project",
+    limit: 6,
+    sort: [{ field: "date", order: "desc" }],
+    $base: "https://studio.example/api/v1/p/octocat/my-site/main/studio/raw/pages/index.json",
+  };
+
+  test("resolveClass posts the entry to the session's /resolve and answers its value", async () => {
+    const entries = [{ id: "kitchen", data: { title: "Kitchen" } }];
+    const calls = mockFetch({ "/resolve": { body: entries } });
+    const p = createCloudPlatform(PROJECT);
+    expect(await p.resolveClass?.(COLLECTION)).toEqual(entries);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(`${CLOUD_SESSION_BASE}/resolve`);
+    expect(calls[0]?.init?.method).toBe("POST");
+    expect(calls[0]?.init?.credentials).toBe("include");
+    expect(new Headers(calls[0]?.init?.headers).get("content-type")).toBe("application/json");
+    expect(sentJson(calls[0]?.init)).toEqual(COLLECTION);
+  });
+
+  test("resolveClass throws with the status, and the backend's sentence when it sends one", async () => {
+    // A platform that predates the route: the bake catches this and leaves the entry as written.
+    stubFetch(() => Promise.resolve(new Response("", { status: 405 })));
+    const p = createCloudPlatform(PROJECT);
+    const missing = await p.resolveClass?.(COLLECTION).catch((error: Error) => error);
+    expect(missing).toBeInstanceOf(Error);
+    expect(missing).toMatchObject({ message: "Class resolution failed: 405", status: 405 });
+
+    mockFetch({ "/resolve": { status: 404, body: { error: "No bundled class at that $src" } } });
+    const refused = await p.resolveClass?.(COLLECTION).catch((error: Error) => error);
+    expect(refused).toMatchObject({ message: "No bundled class at that $src", status: 404 });
+  });
+
+  test("resolveClass needs a session", async () => {
+    const failed = await createCloudPlatform(null)
+      .resolveClass?.(COLLECTION)
+      .catch((error: Error) => error);
+    expect(failed).toBeInstanceOf(Error);
+    expect(String(failed)).toContain("No project is open");
+  });
+
+  test("fetchPluginSchema asks the session's /plugin-schema and unwraps { schema }", async () => {
+    const schema = { properties: { contentType: { type: "string" } }, type: "object" };
+    const calls = mockFetch({ "/plugin-schema": { body: { schema } } });
+    const p = createCloudPlatform(PROJECT);
+    const base = "https://studio.example/pages/index.json";
+    expect(
+      await p.fetchPluginSchema(
+        "@jxsuite/parser/ContentCollection.class.json",
+        "ContentCollection",
+        base,
+      ),
+    ).toEqual(schema);
+    const url = new URL(calls[0]?.url ?? "", "https://studio.example");
+    expect(url.pathname).toBe(`${CLOUD_SESSION_BASE}/plugin-schema`);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      base,
+      prototype: "ContentCollection",
+      src: "@jxsuite/parser/ContentCollection.class.json",
+    });
+    expect(calls[0]?.init?.method).toBeUndefined();
+    expect(calls[0]?.init?.credentials).toBe("include");
+
+    // Prototype and base ride only when known.
+    await p.fetchPluginSchema("./w.js");
+    expect(calls[1]?.url).toBe(`${CLOUD_SESSION_BASE}/plugin-schema?src=.%2Fw.js`);
+  });
+
+  test("fetchPluginSchema answers null only when the answer is definitive", async () => {
+    const p = createCloudPlatform(PROJECT);
+    mockFetch({ "/plugin-schema": { body: { error: "not resolvable", schema: null } } });
+    expect(await p.fetchPluginSchema("x")).toBeNull();
+    // A platform that predates the route, through its own 404 or the assets layer's 405.
+    mockFetch({ "/plugin-schema": { status: 404, body: { error: "Not found" } } });
+    expect(await p.fetchPluginSchema("x")).toBeNull();
+    stubFetch(() => Promise.resolve(new Response("", { status: 405 })));
+    expect(await p.fetchPluginSchema("x")).toBeNull();
+    // A 200 that is not this route answering.
+    mockFetch({ "/plugin-schema": { body: ["not", "an", "envelope"] } });
+    expect(await p.fetchPluginSchema("x")).toBeNull();
+    // Project-less mode has no session to ask.
+    expect(await createCloudPlatform(null).fetchPluginSchema("x")).toBeNull();
+  });
+
+  test("fetchPluginSchema throws a transient failure, so it is not cached as 'no form'", async () => {
+    const p = createCloudPlatform(PROJECT);
+    // A Durable Object still starting.
+    mockFetch({ "/plugin-schema": { status: 503, body: { error: "Session starting" } } });
+    expect(await p.fetchPluginSchema("x").catch((error: Error) => error)).toMatchObject({
+      message: "Session starting",
+      status: 503,
+    });
+    // An expired session.
+    stubFetch(() => Promise.resolve(new Response("", { status: 401 })));
+    expect(await p.fetchPluginSchema("x").catch((error: Error) => error)).toMatchObject({
+      message: "Class schema lookup failed: 401",
+      status: 401,
+    });
+    // A dropped connection.
+    stubFetch(() => Promise.reject(new TypeError("network down")));
+    expect(await p.fetchPluginSchema("x").catch((error: Error) => error)).toBeInstanceOf(TypeError);
+  });
+
+  test("a resolving session still runs no server function", () => {
+    expect(createCloudPlatform(PROJECT).serverFunctions).toBe(false);
+  });
+});
+
 describe("static-posture members", () => {
   test("code services stay inert — those DO need project JS", async () => {
     mockFetch({});
     const p = createCloudPlatform(PROJECT);
     expect(await p.codeService("lint", {})).toBeNull();
-    expect(await p.fetchPluginSchema("src")).toBeNull();
     expect(p.aiChatUrl()).toBe("/api/v1/ai/chat?project=octocat%2Fmy-site");
   });
 

@@ -47,7 +47,6 @@ import { isPagePath, pageContextFor } from "./canvas-page-context";
 import { loadExtensions } from "../format/format-host";
 import { bakeRepeaterSources, extensionClassKeys, repeaterSourceKeys } from "./repeater-sources";
 import { withStateValues } from "./state-values";
-import { getPlatform } from "../platform";
 import { repeaterSampleItems, tagTitlesOf } from "../editor/repeater-scope";
 import type { RepeaterSamples } from "../editor/repeater-scope";
 import type { TagTitles } from "../utils/edit-display";
@@ -434,9 +433,10 @@ export async function resolveCanvasDocument(
   /** The client script of every document this render is composed from, by its specifier. */
   scripts: CanvasScripts;
   /**
-   * The state keys of the collections this render reads that this host cannot resolve, because it
-   * has no backend to resolve a class through (the cloud). Empty everywhere else. Each list that
-   * reads one draws its template row (studio.md §4.5).
+   * The state keys of the collections this render reads that were not resolved before it: the host
+   * has no backend to resolve a class through, or its backend refused the entry or did not answer
+   * in time. Empty when every one resolved. Each list that reads one draws its template row
+   * (studio.md §4.5).
    */
   unresolvedSources: string[];
   /**
@@ -599,8 +599,13 @@ export async function resolveCanvasDocument(
   const bakeKeys = extensionClassKeys(renderDoc, classes);
   bakeKeys.push(...repeaterSourceKeys(doc));
   const sourceKeys = [...new Set(bakeKeys)];
-  renderDoc = await bakeRepeaterSources(renderDoc, sourceKeys, docBase, classes);
-  const unresolvedSources = getPlatform().resolveClass === undefined ? sourceKeys : [];
+  /* The keys left as written come from the bake's outcome, not from whether the host has a
+     resolver: one that has one can still fail an entry (a platform that predates the route, a
+     project-local class its backend will not run, a lookup that does not answer in time), and the
+     list then draws its template row all the same, so it is said all the same. */
+  const baked = await bakeRepeaterSources(renderDoc, sourceKeys, docBase, classes);
+  ({ renderDoc } = baked);
+  const { unresolved: unresolvedSources } = baked;
 
   /* A component inherits the project's pure named formulas (spec.md §13.4). An instance gets them
      from the frame's runtime, which is handed the same set below; a definition drawn as the
