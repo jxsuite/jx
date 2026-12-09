@@ -13,6 +13,7 @@ spec:
 code:
   - packages/studio/src/surfaces/commandbar.json
   - packages/studio/src/surfaces/commandbar.ts
+  - packages/studio/src/preview/browser-target.ts
   - packages/studio/src/preview/preview-overlay.ts
   - packages/studio/src/surfaces/rail.ts
   - packages/studio/src/panels/search-panel.ts
@@ -86,7 +87,7 @@ Press it again and you get **the same tab**, moved to whatever page you're on no
 
 It works on more than pages. With a component or a layout open, it runs that file on its own: a component with the test values you've set, a layout around placeholder content. See [Run a component in your browser](/docs/studio/design/components#run-a-component-in-your-browser).
 
-It is always there. When it can't open the file you're on, it tells you why: a data file is not a page, a component or a layout, a `[slug]` route needs a value picked in the pane context bar's **resolving with** popover first, and a project that doesn't build a site has nothing to serve.
+It is always there while a project is open. When it can't open the file you're on it's greyed out and its tooltip says why: a data file is not a page, a component or a layout, a `[slug]` route needs a value picked in the pane context bar's **resolving with** popover first, a project that doesn't build a site has nothing to serve, and some hosts can't serve a preview at all. Pressing :kbd[⇧⌘O] then does nothing, and the command palette shows the same reason under the greyed row.
 
 **Build Site** is the other half, and it answers a different question: not "what does this page look like?" but "does my site build?" It's in the Studio menu and the Command Center. It runs the real compiler (bundling, image variants, the sitemap and the rest) and reports what it produced. That's the one to reach for before you publish; Open in Browser is the one for everything else. It builds what you would publish, so [held entries](/docs/framework/site/content-collections#holding-entries-back) are left out, and **Open in Browser** still shows them. It does not clear the output folder first, so a page an earlier build wrote stays until the next `jx build`.
 

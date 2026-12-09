@@ -124,6 +124,12 @@ export interface CommandDeps {
   undo: () => void;
   redo: () => void;
   openInBrowser: () => void | Promise<void>;
+  /**
+   * The phrase that blocks Open in Browser now, or `undefined` when it can act. Injected because
+   * the answer reads the active tab, the project and the platform, none of which this module may
+   * import.
+   */
+  openInBrowserBlocked: () => string | null;
   buildSite: () => void | Promise<void>;
   closeDocument: () => void;
   duplicateSelection: () => void;
@@ -171,6 +177,7 @@ export function noopCommandDeps(): CommandDeps {
     undo: () => {},
     redo: () => {},
     openInBrowser: () => {},
+    openInBrowserBlocked: () => null,
     buildSite: () => {},
     closeDocument: () => {},
     duplicateSelection: () => {},
@@ -187,6 +194,9 @@ export function noopCommandDeps(): CommandDeps {
     cycleRegion: () => {},
   };
 }
+
+/** What the generated command reference prints for Open in Browser: the sentence with no state. */
+const OPEN_IN_BROWSER_REQUIRES = "a page, component or layout to preview";
 
 /** A document is open and editable — the precondition most document-level verbs share. */
 const documentOpen = (ctx: CommandContext) => ctx.document.open;
@@ -286,12 +296,14 @@ export function defaultCommands(deps: CommandDeps): AnyCommand[] {
       keybinding: "mod+shift+o",
       menus: ["commandbar/primary", "statusbar/document", "palette"],
       group: "2_output",
-      when: (ctx) => ctx.project.isSite,
-      enablement: documentOpen,
-      /* "To preview", not "a built page to open". Nothing is built on the way here any more: the
-         working tree is rendered at a page's real route, and a component or a layout is run on its
-         own (§4.5), so what this waits for is a document rather than an output file. */
-      requires: "a page, component or layout to preview",
+      /* Drawn whenever a project is open and disabled with its reason when it cannot act, because a
+         control the author can hover is discoverable and an absent one is not. studio.md §10.1's
+         table is the contract for the reasons. */
+      when: (ctx) => ctx.project.open,
+      enablement: () => deps.openInBrowserBlocked() === null,
+      get requires() {
+        return deps.openInBrowserBlocked() ?? OPEN_IN_BROWSER_REQUIRES;
+      },
       run: () => deps.openInBrowser(),
     },
     {

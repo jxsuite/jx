@@ -219,7 +219,7 @@ beforeAll(async () => {
   registerPrimaryStage();
   initLayers();
   const { platform: mockPlatform } = installMockPlatform();
-  // A site project, so `view.openInBrowser`'s `when` holds — ⌘⇧O is one of the chords the port adds.
+  // A project is open, so `view.openInBrowser`'s `when` holds — ⌘⇧O is one of the chords the port adds.
   resetStudioState({ isSiteProject: true });
   // Happy-dom's pointer capture needs an active pointer; stub it out.
   wrapEl().setPointerCapture = () => {};
@@ -1409,8 +1409,33 @@ describe("deliberate divergences", () => {
     // ⌘K is the picker and ⌘⇧P the command list: two modes, not one palette opened twice.
     expect(openQuickSearch).toHaveBeenNthCalledWith(1, "picker");
     expect(openQuickSearch).toHaveBeenNthCalledWith(2, "commands");
-    pressDoc("O", { ctrlKey: true, shiftKey: true });
-    expect(openInBrowser).toHaveBeenCalledTimes(1);
+    /* The gate is the real resolution now, so the chord needs a page on a backend that previews. */
+    const tab = activeTab.value!;
+    const path = tab.documentPath;
+    tab.documentPath = "pages/index.json";
+    installMockPlatform({ previewSite: () => Promise.reject(new Error("unused")) });
+    try {
+      pressDoc("O", { ctrlKey: true, shiftKey: true });
+      expect(openInBrowser).toHaveBeenCalledTimes(1);
+    } finally {
+      tab.documentPath = path;
+      installMockPlatform();
+    }
+  });
+
+  test("⌘⇧O while Open in Browser is blocked is claimed and runs nothing", () => {
+    openInBrowser.mockClear();
+    notified.mockClear();
+    installMockPlatform({ previewSite: () => Promise.reject(new Error("unused")) });
+    try {
+      // The fixture's tab is not under pages/, so the resolution refuses it.
+      const e = pressDoc("O", { ctrlKey: true, shiftKey: true });
+      expect(e.defaultPrevented).toBe(true);
+      expect(openInBrowser).not.toHaveBeenCalled();
+      expect(notified).not.toHaveBeenCalled();
+    } finally {
+      installMockPlatform();
+    }
   });
 
   test("⌘B / ⌥⌘B / ⌘J toggle the three docks", () => {
