@@ -96,7 +96,7 @@ One plan owns both sections (the imports audit record's spec-wide decision): the
 
 **Integration contract.** Once this lands:
 
-- `@jxsuite/site/elements` exports `discoverComponentPaths(root, source, skip?)` and `componentFileTag(path)`, the one implementation of imports.md §1.4's undeclared rule, used by the live preview and the canvas. Any host with a list of project paths and a reader may reuse it (`plan:desktop/component-scope-sections` may, for the components a document uses).
+- `@jxsuite/site/elements` exports `discoverComponentPaths(root, source, skip?)` and `componentFileTag(path)`, the one implementation of imports.md §1.4's undeclared rule, used by the live preview and the canvas. Any host with a list of project paths and a reader may reuse it (the Insert palette's component scoping (desktop.md §6.4, landed) may, for the components a document uses).
 - `resolveLayout` carries a page's `imports` over its layouts' in every host, at every level of the chain.
 - `packages/studio/src/files/project-refs.ts` exports `projectPathOf`, `rebaseRef`, `rebaseElements`, `canvasImportRebaser` and `resolveCanvasElements`; `readComponentDefinition` in `files/components.ts` is a cached, save-refreshed reader of component definitions. `plan:_shared/collection-directive-elements`' deferred Studio half (a collection's own `$elements` on an entry opened on its own) would rebase through `rebaseElements`.
 - The canvas render document's `$elements` is a fresh, document-relative array with one entry per resolved file, and project `imports` in it are document-relative; `getEffectiveImports` and `getEffectiveElements` rebase only when handed a document path.

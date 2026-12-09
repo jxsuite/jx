@@ -60,6 +60,14 @@ export interface ComponentCardView {
   title: string;
 }
 
+/** One section of the Components tab: a scope label, whether it is open, and its cards. */
+export interface ComponentSectionView {
+  key: string;
+  label: string;
+  open: boolean;
+  cards: ComponentCardView[];
+}
+
 /** The palette's two tabs (§5.3). */
 export type InsertTab = "elements" | "components";
 
@@ -81,7 +89,7 @@ export interface ElementsValues {
   /** The filter's accessible name and placeholder, which says what it narrows. */
   filterLabel: string;
   categories: ElementCategoryView[];
-  components: ComponentCardView[];
+  componentSections: ComponentSectionView[];
   elementsEmpty: ElementsEmptyState;
   componentsEmpty: ElementsEmptyState;
   /**
@@ -137,7 +145,7 @@ function project(scope: ElementsScope, values: ElementsValues): void {
   scope.filter = values.filter;
   scope.filterLabel = values.filterLabel;
   scope.categories = values.categories;
-  scope.components = values.components;
+  scope.componentSections = values.componentSections;
   scope.elementsEmpty = values.elementsEmpty;
   scope.componentsEmpty = values.componentsEmpty;
   scope.otherMatches = values.otherMatches;
@@ -160,7 +168,7 @@ export function mountElementsSurface(
   const scope: ElementsScope = reactive<ElementsScope>({
     categories: [],
     clearFilter: actions.clearFilter,
-    components: [],
+    componentSections: [],
     componentsEmpty: "none",
     componentsShowing: false,
     elementsEmpty: "none",

@@ -122,7 +122,7 @@ function makeHost(): HTMLElement {
 function blankValues(): ElementsValues {
   return {
     categories: [],
-    components: [],
+    componentSections: [],
     componentsEmpty: "empty",
     elementsEmpty: "empty",
     filter: "",
@@ -474,7 +474,8 @@ describe("Insert panel — components", () => {
       tabPanel("components").querySelector(".components-section [data-component-tag]"),
     ).not.toBeNull();
     expect(tabPanel("elements").querySelector("[data-component-tag]")).toBeNull();
-    expect(sectionNames()).not.toContain("components");
+    // The document uses nothing, so the one project component is under Other Components.
+    expect(sectionNames().at(-1)).toBe("components-global");
   });
 
   test("an $elements entry naming package/modulePath enables that one component", async () => {
@@ -565,6 +566,109 @@ describe("Insert panel — components", () => {
     await renderElements();
     hostElement('[data-block-tag="h1"]').click();
     expect(activeTab.value?.doc.document.$elements).toBeUndefined();
+  });
+});
+
+describe("Insert panel — component scope", () => {
+  const card: ComponentEntry = {
+    path: "components/card.json",
+    props: [],
+    source: "project",
+    tagName: "my-card",
+  };
+  const hero: ComponentEntry = {
+    path: "components/hero.json",
+    props: [],
+    source: "project",
+    tagName: "my-hero",
+  };
+  const page = (doc: JxMutableNode) =>
+    resetWorkspaceWithTab(doc, { documentPath: "pages/index.json" });
+
+  /** The tags of the cards inside the section keyed `key`. */
+  function tagsIn(key: string): (string | undefined)[] {
+    return [...section(key).querySelectorAll("[data-component-tag]")].map((el) =>
+      el instanceof HTMLElement ? el.dataset.componentTag : undefined,
+    );
+  }
+
+  test("with no document open, one All Components section lists every listed component", async () => {
+    await seedRegistry([card, hero]);
+    closeAllTabs();
+    await renderElements();
+    expect(sectionNames()).toEqual(["text", "media", "inline", "components"]);
+    expect(section("components").label).toBe("All Components");
+    expect(tagsIn("components")).toEqual(["my-card", "my-hero"]);
+  });
+
+  test("a document's components are listed first under In This Document, the rest under Other Components", async () => {
+    await seedRegistry([card, hero]);
+    page({ children: [{ tagName: "my-hero" }], tagName: "div" });
+    await renderElements();
+    expect(section("components-active").label).toBe("In This Document");
+    expect(section("components-global").label).toBe("Other Components");
+    expect(tagsIn("components-active")).toEqual(["my-hero"]);
+    expect(tagsIn("components-global")).toEqual(["my-card"]);
+    expect(sectionNames().slice(-2)).toEqual(["components-active", "components-global"]);
+  });
+
+  test("a component the document only imports through $elements is In This Document", async () => {
+    await seedRegistry([card, hero]);
+    page({ $elements: [{ $ref: "../components/card.json" }], children: [], tagName: "div" });
+    await renderElements();
+    expect(tagsIn("components-active")).toEqual(["my-card"]);
+    expect(tagsIn("components-global")).toEqual(["my-hero"]);
+  });
+
+  test("a component only project.json's $elements names stays under Other Components", async () => {
+    await seedRegistry([card]);
+    resetStudioState({
+      dirs: new Map(),
+      projectConfig: { $elements: [{ $ref: "./components/card.json" }] },
+    });
+    page({ children: [], tagName: "div" });
+    await renderElements();
+    expect(tagsIn("components-global")).toEqual(["my-card"]);
+    expect(host.querySelector('[data-section="components-active"]')).toBeNull();
+  });
+
+  test("an empty section is not drawn", async () => {
+    await seedRegistry([card]);
+    page({ children: [{ tagName: "my-card" }], tagName: "div" });
+    await renderElements();
+    const names = sectionNames();
+    expect(names).toContain("components-active");
+    expect(names).not.toContain("components-global");
+  });
+
+  test("the filter applies to both sections and drops the one it empties", async () => {
+    await seedRegistry([card, hero]);
+    page({ children: [{ tagName: "my-hero" }], tagName: "div" });
+    await renderElements();
+    await typeFilter("card");
+    expect(sectionNames()).not.toContain("components-active");
+    expect(tagsIn("components-global")).toEqual(["my-card"]);
+  });
+
+  test("inserting an Other Components card moves it to In This Document on the next repaint", async () => {
+    await seedRegistry([card, hero]);
+    page({ children: [], tagName: "div" });
+    await renderElements();
+    hostElement('[data-component-tag="my-card"]').click();
+    mountElementsPanel(panelContext(deps), host);
+    await flush();
+    expect(tagsIn("components-active")).toEqual(["my-card"]);
+    expect(tagsIn("components-global")).toEqual(["my-hero"]);
+  });
+
+  test("each section remembers its own disclosure", async () => {
+    await seedRegistry([card, hero]);
+    page({ children: [{ tagName: "my-hero" }], tagName: "div" });
+    await renderElements();
+    await toggleSection("components-global", false);
+    expect(view.elementsOpen.get("components-global")).toBe(false);
+    expect(section("components-active").open).toBe(true);
+    expect(section("components-global").open).toBe(false);
   });
 });
 
