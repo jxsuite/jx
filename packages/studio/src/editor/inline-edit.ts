@@ -303,8 +303,8 @@ export function isTextMark(el: HTMLElement): boolean {
  * Check if a node is an inline child. When parentNode is provided, uses context-aware scoping from
  * metadata. Without parent, uses the fallback INLINE_TAGS set.
  *
- * @param {JxMutableNode | JsonPrimitive} node A document child entry; a text or other scalar child
- *   is never an inline element.
+ * @param {JxMutableNode | JsonPrimitive} node - A document child entry; a text or other scalar
+ *   child is never an inline element.
  * @param {JxMutableNode} [parentNode]
  * @returns {boolean}
  */
@@ -1157,7 +1157,7 @@ let _slashAnchored = true;
  * ordinary block the editing host is the canvas container, so the "/" gesture is recognised at the
  * host ({@link handleSlashTrigger}) and a command opens it from the other realm entirely.
  *
- * @param opts.anchored Whether a literal "/" precedes the caret. See {@link _slashAnchored}.
+ * @param opts.anchored - Whether a literal "/" precedes the caret. See {@link _slashAnchored}.
  */
 export function openSlashMenu(opts?: { anchored?: boolean }): void {
   if (!activeEl || !insertFn || !activePath) {

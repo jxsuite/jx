@@ -309,6 +309,8 @@ import { registerPreferencesCommands } from "./settings/preferences-dialog";
 import { registerAboutCommands } from "./about/about-modal";
 import { registerCollabCommands } from "./collab/collab-commands";
 import { registerContentViewCommands } from "./browse/library-commands";
+import { registerSearchCommands } from "./panels/search-panel";
+import { invalidateSearchIndex } from "./services/project-search";
 import { registerFileFormatCommands } from "./format/convert-file";
 import { registerPublishCommands } from "./publish/publish-commands";
 import { registerGridViewCommands } from "./grid/grid-panel";
@@ -420,7 +422,7 @@ function getCanvasMode() {
  * walks straight back out of. Both panes host every kind, so the only thing that can refuse a mode
  * is the document not declaring it — which `canvas.setMode` checks by name.
  *
- * @param {Tab | null} tab — the tab to move. `null` is a no-op.
+ * @param {Tab | null} tab - The tab to move. `null` is a no-op.
  * @param {string} mode
  */
 function setCanvasMode(tab: Tab | null, mode: string) {
@@ -1084,6 +1086,9 @@ let fsUnsub: (() => void) | null = null;
 function ensureFsSync() {
   fsUnsub?.();
   fsUnsub = startFsSync({
+    /* The Search index holds what each document SAYS rather than which files exist, so it takes
+       the raw batch (echoes included: Studio's own saves, renames and deletes change what matches). */
+    onFileEvents: invalidateSearchIndex,
     /* The four caches keyed on the project's file listing. Each one is derived — the pages tree
        behind the Link-target picker, the layouts listing plus the effective layout's `$head`, the
        `$paths` value enumerations, and the context bar's own memo of the enumerations it has
@@ -1927,6 +1932,7 @@ registerExtensionCommands(commandRegistry);
 commandRegistry.registerAll(fileTypeCommands());
 registerPreferencesCommands(commandRegistry);
 registerContentViewCommands(commandRegistry);
+registerSearchCommands(commandRegistry);
 registerFileFormatCommands(commandRegistry);
 registerContentCommands(commandRegistry);
 registerAddNewCommands(commandRegistry);

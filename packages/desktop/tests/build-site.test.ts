@@ -49,8 +49,12 @@ describe("buildSite", () => {
         url: "http://127.0.0.1:4321",
       });
       // `clean: false` — the reader is on their way to a page, and wiping the output first would
-      // Mean every asset 404s for as long as the build takes.
-      expect(compilerBuild.mock.calls.at(-1)).toEqual([root, { clean: false, verbose: false }]);
+      // Mean every asset 404s for as long as the build takes. `localeRoots: false` — the preview is
+      // One origin, so an `origin`-routed site is built as one prefixed tree (§13.8).
+      expect(compilerBuild.mock.calls.at(-1)).toEqual([
+        root,
+        { clean: false, localeRoots: false, verbose: false },
+      ]);
       expect(startSitePreview.mock.calls.at(-1)).toEqual([root]);
     } finally {
       rmSync(root, { force: true, recursive: true });

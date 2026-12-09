@@ -4,6 +4,7 @@ description: "What bunx jx build writes to dist/, how trailingSlash shapes URLs,
 spec:
   - site-architecture.md#14
   - site-architecture.md#14.7
+  - site-architecture.md#13.8
 code:
   - packages/compiler/src/site/site-build.ts
   - packages/compiler/src/site/server-entries.ts
@@ -12,6 +13,7 @@ code:
   - packages/compiler/src/site/well-known.ts
   - packages/compiler/src/site/service-worker.ts
   - packages/compiler/src/site/base-path.ts
+  - packages/compiler/src/site/locale-roots.ts
   - packages/compiler/src/cli.ts
 ---
 
@@ -43,6 +45,8 @@ dist/
 ├── favicon.svg               # public/ is copied in verbatim
 └── worker.js                 # Only with a server adapter (see below)
 ```
+
+With `"routing": "origin"` in the project's `i18n` block, the tree above is written once per language instead, as `dist/en/`, `dist/es/` and so on: each a complete site for that language's origin, with its own pages, sitemap and `robots.txt` and a copy of everything shared. See [one origin per language](/docs/framework/site/i18n#one-origin-per-language).
 
 Pages only load JavaScript for components that actually need it, so a fully static component ships as pre-rendered HTML and CSS with no script. Files from `public/` are copied verbatim, and the `copy` map in the project file can place additional files at chosen output paths.
 
@@ -341,7 +345,7 @@ Three route families:
 | `/_jx/data/*`          | The connector extension: table CRUD                            |
 | `/_jx/server/<export>` | One route per server function export name                      |
 
-On a site with more than one locale, or with `prefix-always`, it also answers the site root, sending a visitor to their language before the page is served (see [Locales and languages](/docs/framework/site/i18n#sending-a-visitor-to-their-language)).
+On a site with more than one locale, or with `prefix-always`, it also answers the site root, sending a visitor to their language before the page is served (see [Locales and languages](/docs/framework/site/i18n#sending-a-visitor-to-their-language)). Under `origin` routing it doesn't: each language is its own site with its own `/`.
 
 **Pages are never rendered per request.** Every route is prerendered at build time and served as static HTML; the worker answers the `/_jx/*` API surface and falls through to the assets for everything else. Interactivity arrives by hydration, so a page that shows signed-in content ships its signed-out state in the HTML and swaps once the session resolves in the browser. See [Auth and secrets](/docs/studio/data/auth-and-secrets).
 
@@ -349,7 +353,7 @@ Worker deployment details:
 
 - Server functions are collected from every page, the layouts it uses, the project file's `state` and every component, and bundled once into the worker; no build writes per-route server files. A relative `$src` is resolved from the file that declares it. Each export name is one route: one module declared in several places is served once, and two modules exporting the same name stop the build with an error naming both files.
 - The worker is **self-contained**: hono, extension mounts, database connectors, and your server modules are inlined at build time, so `dist/` deploys and runs with no `node_modules` and no deploy-time bundling step.
-- On Cloudflare Pages, `_routes.json` limits worker invocation to `/_jx/*`, plus `/` when the site has more than one locale or uses `prefix-always` so the worker can choose a language for the root, and static assets are served without waking the worker. A Pages site with no server functions, no mounts and a single locale without `prefix-always` gets no worker at all, and the deployment stays purely static.
+- On Cloudflare Pages, `_routes.json` limits worker invocation to `/_jx/*`, plus `/` when the site has more than one locale or uses `prefix-always` (but not `origin` routing) so the worker can choose a language for the root, and static assets are served without waking the worker. A Pages site with no server functions, no mounts, and either a single locale without `prefix-always` or `origin` routing gets no worker at all, and the deployment stays purely static.
 - A project with a non-empty `data` or `auth` section (served by extension mounts) or any `timing: "server"` entry **must** set a server-capable adapter. On static the build stops with an error naming the offending sections or entries, since a static site has nothing to serve them with.
 - Switching hosts means switching the adapter; your source never changes.
 

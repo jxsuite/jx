@@ -100,11 +100,19 @@ const ENTITY_QUOTE_RE = /^(&quot;|&#34;|&apos;|&#39;)([\s\S]*)\1$/;
  * @returns {string}
  */
 export function rewriteCssUrls(css: string, base: string): string {
+  return mapCssUrls(css, (url) => withBase(base, url));
+}
+
+/** One URL in, the URL to ship out: the shape both rewrites in this module are written against. */
+export type UrlMap = (url: string) => string;
+
+/** {@link rewriteCssUrls} under any {@link UrlMap}. */
+function mapCssUrls(css: string, map: UrlMap): string {
   return css.replaceAll(CSS_URL_RE, (match, quote: string, inner: string) => {
     const raw = inner.trim();
     const escaped = ENTITY_QUOTE_RE.exec(raw);
     const target = escaped ? escaped[2]! : raw;
-    const out = withBase(base, target);
+    const out = map(target);
     if (out === target) {
       return match;
     }
@@ -113,24 +121,22 @@ export function rewriteCssUrls(css: string, base: string): string {
 }
 
 /** Rewrite one attribute value, or return it unchanged when the attribute carries no URL. */
-function rewriteAttrValue(tag: string, attrs: string, name: string, value: string, base: string) {
+function rewriteAttrValue(tag: string, attrs: string, name: string, value: string, map: UrlMap) {
   const lower = name.toLowerCase();
   if (URL_ATTRS.has(lower)) {
-    return withBase(base, value);
+    return map(value);
   }
   if (SRCSET_ATTRS.has(lower)) {
     const candidates = parseSrcset(value);
     return candidates.length === 0
       ? value
-      : formatSrcset(
-          candidates.map((c) => ({ descriptor: c.descriptor, url: withBase(base, c.url) })),
-        );
+      : formatSrcset(candidates.map((c) => ({ descriptor: c.descriptor, url: map(c.url) })));
   }
   if (lower === "style") {
-    return rewriteCssUrls(value, base);
+    return mapCssUrls(value, map);
   }
   if (lower === "content" && tag === "meta" && URL_META_RE.test(attrs)) {
-    return withBase(base, value);
+    return map(value);
   }
   return value;
 }
@@ -149,20 +155,35 @@ export function rewriteHtmlBase(html: string, base: string): string {
   if (base === "") {
     return html;
   }
+  return rewriteHtmlUrls(html, (url) => withBase(base, url));
+}
 
+/**
+ * Pass every URL a page's HTML carries through `map`: the attributes, `srcset` candidates, `url()`
+ * targets and import-map entries {@link rewriteHtmlBase} re-roots.
+ *
+ * The base-path rewrite is one map; publishing a locale's pages onto its own origin
+ * (site-architecture.md §13.8) is another, over the same places for the same reason — one pass over
+ * the bytes that ship cannot drift from the list of emitters that wrote them.
+ *
+ * @param {string} html - A finished page
+ * @param {UrlMap} map - Answers each URL with the one to ship; returns its input to leave it alone
+ * @returns {string}
+ */
+export function rewriteHtmlUrls(html: string, map: UrlMap): string {
   let out = html.replaceAll(IMPORTMAP_RE, (_match, open: string, body: string, close: string) => {
     /* The import map's KEYS are addressable too: a map may name a module by URL rather than by bare
        specifier, and a key left at the old root would resolve to a file the build did not write. */
     const rewritten = body.replaceAll(
       JSON_ABS_PATH_RE,
-      (_literal, path: string) => `"${withBase(base, path)}"`,
+      (_literal, path: string) => `"${map(path)}"`,
     );
     return open + rewritten + close;
   });
 
   out = out.replaceAll(
     STYLE_BLOCK_RE,
-    (_m, open: string, css: string, close: string) => open + rewriteCssUrls(css, base) + close,
+    (_m, open: string, css: string, close: string) => open + mapCssUrls(css, map) + close,
   );
 
   return out.replaceAll(TAG_RE, (match, tagName: string, attrs: string) => {
@@ -175,7 +196,7 @@ export function rewriteHtmlBase(html: string, base: string): string {
       (whole, name: string, _quoted: string, dq: string | undefined, sq: string | undefined) => {
         const quote = dq === undefined ? "'" : '"';
         const value = dq ?? sq ?? "";
-        const next = rewriteAttrValue(tag, attrs, name, value, base);
+        const next = rewriteAttrValue(tag, attrs, name, value, map);
         return next === value ? whole : `${name}=${quote}${next}${quote}`;
       },
     );
@@ -190,7 +211,7 @@ function rebaseNode(node: JxElement | JxMutableNode, base: string): void {
   if (isNonNullObject(attributes)) {
     for (const [name, value] of Object.entries(attributes)) {
       if (isString(value)) {
-        attributes[name] = rewriteAttrValue(tag, "", name, value, base);
+        attributes[name] = rewriteAttrValue(tag, "", name, value, (url) => withBase(base, url));
       }
     }
   }
@@ -201,7 +222,7 @@ function rebaseNode(node: JxElement | JxMutableNode, base: string): void {
     const lower = name.toLowerCase();
     const value = node[name];
     if (isString(value) && (URL_ATTRS.has(lower) || SRCSET_ATTRS.has(lower))) {
-      node[name] = rewriteAttrValue(tag, "", lower, value, base);
+      node[name] = rewriteAttrValue(tag, "", lower, value, (url) => withBase(base, url));
     }
   }
   // Markup a node carries as text is HTML like any other, optimized pictures included.

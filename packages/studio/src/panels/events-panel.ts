@@ -195,7 +195,7 @@ function seedForHandlerMode(
  *
  * @param {readonly JxPath[]} targets
  * @param {string} key
- * @param {JsonValue} [value] — omitted deletes the key.
+ * @param {JsonValue} [value] - Omitted deletes the key.
  */
 function commitToTargets(targets: readonly JxPath[], key: string, value?: JsonValue): void {
   transactDoc(activeTab.value, (t) => {

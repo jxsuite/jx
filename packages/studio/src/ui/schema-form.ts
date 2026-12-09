@@ -477,10 +477,10 @@ export function resetSchemaForms(): void {
 /**
  * Mount (or update) a schema-driven form and hand back the element it lives in.
  *
- * @param {string} formKey Stable identity for this form — the same key updates the standing mount
+ * @param {string} formKey - Stable identity for this form — the same key updates the standing mount
  *   instead of building a second one, which is what keeps the caret in a field across a repaint.
  * @param {JsonSchema} schema
- * @param {JsonObject} value The record being edited
+ * @param {JsonObject} value - The record being edited
  * @param {RenderFormOptions} opts
  * @returns {HTMLElement} The form's own host, for a lit caller to place in its tree
  */

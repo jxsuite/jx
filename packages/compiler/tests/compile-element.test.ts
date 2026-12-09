@@ -2955,4 +2955,19 @@ describe("compileElement — external $switch cases", () => {
     expect(files[0]!.content).not.toContain("_jxSwitch");
     expect(files[0]!.content).not.toContain("@jx-case-loader");
   });
+
+  test("a compiler-timed Request outside a site build is a compile error", async () => {
+    let message = "";
+    try {
+      await compileElement({
+        state: { data: { $prototype: "Request", timing: "compiler", url: "https://x.test/d" } },
+        tagName: "x-timed",
+      });
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).toBe(
+      'state entry "data": a timing "compiler" Request resolves only in a site build',
+    );
+  });
 });

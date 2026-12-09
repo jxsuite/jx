@@ -913,7 +913,7 @@ export function ensureCollab(tab: Tab): void {
  * other value. Calling it twice with the same value does nothing, which is the property the
  * `app-commands` pairing test checks for.
  *
- * @param {Tab} tab @param {boolean} enabled
+ * @param {Tab} tab - @param {boolean} enabled
  */
 export function setCollabEnabled(tab: Tab, enabled: boolean): void {
   const runtime = runtimeFor(tab);

@@ -278,7 +278,7 @@ export function report(findings: Finding[], root: string): CliReport {
  * lost its Spectrum rule — the module got smaller, the four unreachable lines did not, and a file's
  * coverage floor is a ratio.
  *
- * @param {string} [root] Default is the package root this script sits in
+ * @param {string} [root] - Default is the package root this script sits in
  * @returns {number} 0 when the package is pure, 1 when it is not
  */
 export function runCli(root = resolve(import.meta.dir, "..")): number {

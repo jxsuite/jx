@@ -162,9 +162,9 @@ export function localeMarked(label: string, path: string, i18n: ResolvedI18n | n
  * ({@link localeMarked}): `pages/ar/index.json` is "Home (ar)" and `pages/fr-ca/a-propos.json` is
  * "A propos (fr-CA)", where the route alone named them "Ar" and "Fr ca"'s page.
  *
- * @param route The page's route, `fileToRoute(path)`.
- * @param path The page file.
- * @param i18n The project's resolved `i18n`, or null for a project with one language.
+ * @param route - The page's route, `fileToRoute(path)`.
+ * @param path - The page file.
+ * @param i18n - The project's resolved `i18n`, or null for a project with one language.
  */
 export function pageLabel(
   route: FileRoute,
@@ -247,11 +247,11 @@ interface RoutedPage {
  * A file whose format is not loaded ({@link isUnresolvedPageFile}) is listed in route order as an
  * `unresolved` row, never nested: its `$paths` could not be read without the format.
  *
- * @param pages Every file under `pages/`, routed or not.
- * @param collections Declared collection names, mapped to their entry counts (`null` while
+ * @param pages - Every file under `pages/`, routed or not.
+ * @param collections - Declared collection names, mapped to their entry counts (`null` while
  *   unknown).
- * @param activePath The focused document's path, which marks its row selected.
- * @param routing What the router knows besides the paths: the extensions the build routes (a file
+ * @param activePath - The focused document's path, which marks its row selected.
+ * @param routing - What the router knows besides the paths: the extensions the build routes (a file
  *   without one, `index.json.bak`, is not a page; omitted, the extension is not judged) and the
  *   project's `i18n`, which marks a page in a locale folder with its language.
  */

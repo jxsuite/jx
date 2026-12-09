@@ -107,8 +107,8 @@ function readManifest(path: string): JsonObject {
 /**
  * Write the platform packages and list them in the loader packages' manifests.
  *
- * @param artifacts A directory holding one `jx-compiler.<triple>.node` per released triple.
- * @param root The repository root of the tree being published.
+ * @param artifacts - A directory holding one `jx-compiler.<triple>.node` per released triple.
+ * @param root - The repository root of the tree being published.
  * @returns The platform package directories, relative to `root`, in release order.
  * @throws {Error} Naming every triple with no addon. A release missing one would install on that
  *   platform and then fail the first build with an image in it.

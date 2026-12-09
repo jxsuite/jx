@@ -340,7 +340,7 @@ function onPick(value: string): void {
   ctx.renderLeftPanel();
 }
 
-/** @param {string} elementRef The element reference to drop. Not `ref` — that is lit's directive. */
+/** @param {string} elementRef - The element reference to drop. Not `ref` — that is lit's directive. */
 function onRemoveRef(elementRef: string): void {
   const ctx = context();
   if (!ctx) {
@@ -396,8 +396,8 @@ const ACTIONS: ImportsActions = {
 /**
  * Draw the panel into `host`, or bring the one already there up to date.
  *
- * @param {HTMLElement} host The panel's content area.
- * @param {ImportsContext} ctx What the panel is drawn against.
+ * @param {HTMLElement} host - The panel's content area.
+ * @param {ImportsContext} ctx - What the panel is drawn against.
  */
 export function renderImportsPanel(host: HTMLElement, ctx: ImportsContext): void {
   if (host !== _host) {

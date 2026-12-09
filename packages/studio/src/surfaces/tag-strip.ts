@@ -105,9 +105,9 @@ export function unmountTagStrip(host: HTMLElement): void {
 /**
  * Draw one strip into `host`, or bring the one already there up to date.
  *
- * @param host The element the row left for this control; the document clears it.
- * @param view What to draw.
- * @param actions What a press does. Read at every press, so a repaint may hand in fresh ones.
+ * @param host - The element the row left for this control; the document clears it.
+ * @param view - What to draw.
+ * @param actions - What a press does. Read at every press, so a repaint may hand in fresh ones.
  */
 export function renderTagStripSurface(
   host: HTMLElement,

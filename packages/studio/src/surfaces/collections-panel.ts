@@ -122,9 +122,9 @@ function project(scope: CollectionsPanelScope, values: CollectionsPanelValues): 
 /**
  * Mount the Collections panel into `container`, the content box the Navigator painted.
  *
- * @param container Where the document goes.
- * @param values What it shows to begin with.
- * @param actions What its controls do.
+ * @param container - Where the document goes.
+ * @param values - What it shows to begin with.
+ * @param actions - What its controls do.
  */
 export function mountCollectionsPanelSurface(
   container: HTMLElement,

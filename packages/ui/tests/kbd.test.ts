@@ -127,7 +127,9 @@ describe("jx-kbd", () => {
            margin             0px
 
        Nothing in that list is the browser default, so a deleted declaration is visible in the
-       measurement as well as here. */
+       measurement as well as here. The `font` line is a historical record: it was measured at 10px,
+       before `--jx-text-xs` became 11px (#599), so the token now resolves to 11px and the cap no
+       longer draws 10px. The assertions below are token-valued and do not depend on that size. */
     const base = rulesOf(await kbd()).get("&") ?? "";
     for (const decl of [
       "padding: 0 var(--jx-space-2)",

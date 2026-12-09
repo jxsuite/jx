@@ -85,7 +85,7 @@ function ownsNode(group: HTMLElement, node: EventTarget | null): boolean {
  * THE SEAM IS NARROWER: the segmented rules in `jx-action-group.json` are direct-child rules, so a
  * button a surface has wrapped is roved but not joined, and a nested group's buttons are neither.
  *
- * @param group The `jx-action-group` element.
+ * @param group - The `jx-action-group` element.
  * @returns Its own action buttons, in document order.
  */
 export function itemsOf(group: HTMLElement): ItemElement[] {
@@ -163,8 +163,8 @@ function caretFor(group: GroupElement, items: ItemElement[]): ItemElement | null
 /**
  * Move the caret to the enabled child at `index`, wrapping at both ends, and focus it.
  *
- * @param group The group whose caret is moving.
- * @param index An index into the group's ENABLED children; negative counts from the end.
+ * @param group - The group whose caret is moving.
+ * @param index - An index into the group's ENABLED children; negative counts from the end.
  * @returns The child that took the caret, or null when the group has none that can.
  */
 export function focusItem(group: GroupElement, index: number): ItemElement | null {
@@ -192,7 +192,7 @@ export function focusItem(group: GroupElement, index: number): ItemElement | nul
  * Idempotent, which is what lets it be called from a lifecycle event that may arrive more than
  * once, and from the observer below on every change to the group.
  *
- * @param group The `jx-action-group` element.
+ * @param group - The `jx-action-group` element.
  */
 export function syncRoving(group: GroupElement): void {
   const items = itemsOf(group);
@@ -207,7 +207,7 @@ export function syncRoving(group: GroupElement): void {
  * Before mount the element does not yet know itself and has no children to write to; the value
  * still comes back, so the attribute is right from the first paint.
  *
- * @param scope The `jx-action-group` reactive scope.
+ * @param scope - The `jx-action-group` reactive scope.
  * @returns The stop, for the attribute that reads it.
  */
 export function applyRoving(scope: ActionGroupState): string {
@@ -245,7 +245,7 @@ const watched = new WeakSet<HTMLElement>();
  * `el.disabled = true` on the caret-holder is still asked to let the group hear about it, which an
  * arrow key, a click or a re-render all do.
  *
- * @param group The `jx-action-group` element.
+ * @param group - The `jx-action-group` element.
  */
 function watchRoving(group: GroupElement): void {
   if (watched.has(group)) {

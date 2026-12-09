@@ -354,8 +354,8 @@ export function unmount() {
  * document-level number offsets both stages by whichever pane painted last. A host outside a cell
  * writes the root, which is what it meant when the shell had one bar.
  *
- * @param {number} height Band height in px. `0` when the pane has no chrome.
- * @param {HTMLElement | null} [host] The bar's host. Its cell takes the variable when it has one.
+ * @param {number} height - Band height in px. `0` when the pane has no chrome.
+ * @param {HTMLElement | null} [host] - The bar's host. Its cell takes the variable when it has one.
  */
 export function applyPaneContextOffset(height: number, host?: HTMLElement | null): void {
   const target = host?.closest<HTMLElement>(PANE_SELECTOR) ?? document.documentElement;

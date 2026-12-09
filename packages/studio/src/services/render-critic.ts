@@ -49,7 +49,7 @@ import type { RenderSource } from "./ai-write-report";
 /**
  * Translate a render-time error into an actionable message the model can fix.
  *
- * @param {unknown} cause What the render threw — an Error in practice; anything else is printed
+ * @param {unknown} cause - What the render threw — an Error in practice; anything else is printed
  *   as-is.
  * @returns {string}
  */

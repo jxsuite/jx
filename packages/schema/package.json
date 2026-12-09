@@ -1,9 +1,9 @@
 {
   "dependencies": {
     "@bgotink/kdl": "0.4.2",
-    "@webref/css": "^8.8.1",
+    "@webref/css": "^8.8.2",
     "@webref/elements": "^2.9.2",
-    "@webref/idl": "^3.88.0",
+    "@webref/idl": "^3.88.1",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1"
   },
@@ -31,6 +31,7 @@
     "./type-refs": "./src/type-refs.ts",
     "./overlays": "./src/overlays.ts",
     "./dialogs": "./src/dialogs.ts",
+    "./tag-expressions": "./src/tag-expressions.ts",
     "./a11y": "./src/a11y.ts",
     "./ijson": "./src/ijson.ts",
     "./parse": "./src/parse.ts",
@@ -77,7 +78,7 @@
     "upgrade": "bun update --latest && bun install"
   },
   "type": "module",
-  "version": "8.2.1",
+  "version": "8.3.0",
   "devDependencies": {
     "json-schema-to-ts": "^3.1.1"
   }

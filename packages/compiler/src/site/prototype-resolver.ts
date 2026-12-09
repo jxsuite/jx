@@ -20,13 +20,16 @@ import { isJsonObject, isPrototypeDef, isString } from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
 import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
 import type {
+  JsonValue,
   JxDocument,
   JxMutableNode,
   JxPrototypeDef,
   JxStateDefinition,
   ProjectConfig,
 } from "@jxsuite/schema/types";
-import { externalClassConfig, isExternalClassDef } from "../shared.ts";
+import { buildInitialScope, externalClassConfig, isExternalClassDef } from "../shared.ts";
+import { fetchAtBuildTime } from "./build-time-request.ts";
+import type { BuildRequestCache } from "./build-time-request.ts";
 import { instantiateAndResolve, loadClass, locateClass } from "./external-class.ts";
 import type { ClassRoute, ExternalClassConfig } from "./external-class.ts";
 import type { ProjectSections } from "./project-sections.ts";
@@ -49,6 +52,11 @@ interface PrototypeProjectContext {
    * for one has to stay a state entry; a page's is baked into its markup and then stripped.
    */
   asInitialValues?: boolean;
+  /**
+   * Shares each distinct `timing: "compiler"` `Request` fetch between the pages of one build, so a
+   * request a layout names is sent once. Absent, every entry is fetched on its own.
+   */
+  requestCache?: BuildRequestCache;
 }
 
 /**
@@ -57,11 +65,14 @@ interface PrototypeProjectContext {
  * A client- or server-timed entry stays for its own pipeline, unless its registry class has a
  * `lower` capability, which compiles it away here into a core-shape def (specs/extensions.md §8.3).
  * Every other entry that names an external class (`timing: "compiler"`, or no `timing`) is located,
- * loaded, constructed and replaced with its value (`external-class.ts`).
+ * loaded, constructed and replaced with its value (`external-class.ts`). A `timing: "compiler"`
+ * `Request` is fetched once, after the classes, and replaced with its JSON response
+ * (`build-time-request.ts`). Any other built-in at compiler timing has no build-time value, so it
+ * is refused.
  *
- * Nothing is swallowed: a `lower` that throws, a compiler-timed entry that names no class, and a
- * class that cannot be located, loaded or resolved are each collected, and one error naming every
- * such entry is thrown after the rest have been tried.
+ * Nothing is swallowed: a `lower` that throws, a compiler-timed entry that names no class or has no
+ * build-time value, and a class or request that cannot be located, loaded, fetched or resolved are
+ * each collected, and one error naming every such entry is thrown after the rest have been tried.
  *
  * @param {JxMutableNode | JxDocument} doc - The document (mutated in place)
  * @param {ClassRoute} route - Route info
@@ -92,14 +103,40 @@ export async function resolvePrototypes(
     registry: projectContext.registry,
   };
 
+  /** The `timing: "compiler"` `Request` entries, fetched once every class has resolved. */
+  const requests: [string, JxPrototypeDef][] = [];
+  /** Writes one resolved value as its entry's state, in the shape the caller asked for. */
+  const assign = (key: string, def: JxPrototypeDef, value: JsonValue): void => {
+    if (projectContext.asInitialValues) {
+      state[key] = { default: value ?? null };
+    } else {
+      // Preserve timing metadata on the resolved value so compilePage() can strip it
+      if (def.timing && isJsonObject(value)) {
+        value.timing = def.timing;
+      }
+      state[key] = value;
+    }
+    replaced[key] = state[key];
+  };
+
   for (const [key, def] of Object.entries(state)) {
     if (!isPrototypeDef(def)) {
+      continue;
+    }
+    const label = `"${key}" ($prototype "${def.$prototype}")`;
+    /* A built-in at compiler timing has a build-time value only when it is a `Request`. Any other
+       one is refused, because the page it would bake is the one the build reports as built. */
+    if (isBuiltInAtCompilerTiming(def)) {
+      if (def.$prototype === "Request") {
+        requests.push([key, def]);
+      } else {
+        failures.push(`${label}: has no build-time value; remove "timing" or use "client"`);
+      }
       continue;
     }
     if (SKIP_PROTOTYPES.has(def.$prototype)) {
       continue;
     }
-    const label = `"${key}" ($prototype "${def.$prototype}")`;
     // Only resolve timing: "compiler" (or unset timing with a class mapping). Timing: "server"
     // And timing: "client" stay for their pipelines — but a registry class with a `lower`
     // Capability compiles away here into a core-shape def (specs/extensions.md §8.3): dynamic
@@ -139,9 +176,10 @@ export async function resolvePrototypes(
     try {
       const located = locateClass(def, lookup);
       if (located === undefined) {
-        // A built-in at compiler timing, and an unset-timing name nothing maps, are not this
-        // Resolver's: the first belongs to its own target, the second may only ever run interpreted.
-        if (def.timing === "compiler" && isExternalClassDef(def)) {
+        /* A built-in that maps to no class belongs to its own target, or to the interpreter. An
+           external class that maps to none fails the build, whatever its timing: no target would
+           construct it, so the page would be bound to nothing while the build reports success. */
+        if (isExternalClassDef(def)) {
           failures.push(
             `${label} names no class: give it a $src or an imports entry, or enable the ` +
               `extension that provides "${def.$prototype}"`,
@@ -154,20 +192,29 @@ export async function resolvePrototypes(
         Ctor,
         buildConfig(def, route, projectRoot, state, projectContext),
       );
-      if (projectContext.asInitialValues) {
-        state[key] = { default: value ?? null };
-      } else {
-        // Preserve timing metadata on the resolved value so compilePage() can strip it
-        if (def.timing && isJsonObject(value)) {
-          value.timing = def.timing;
-        }
-        state[key] = value;
-      }
-      replaced[key] = state[key];
+      assign(key, def, value);
     } catch (error) {
       const hint = def.timing ? "" : ' (set "timing": "client" if it must run in the browser)';
       failures.push(`${label}: ${errorMessage(error)}${hint}`);
     }
+  }
+
+  if (requests.length > 0) {
+    /* One scope over the state as the classes left it: a `url` may read `$site`, `$page`, constants
+       and resolved values, and a runtime-only entry (another `Request`) fails as unresolvable. */
+    const scope = buildInitialScope(state);
+    await Promise.all(
+      requests.map(async ([key, def]) => {
+        try {
+          const value = await fetchAtBuildTime(def, scope, {
+            cache: projectContext.requestCache,
+          });
+          assign(key, def, value);
+        } catch (error) {
+          failures.push(`"${key}" ($prototype "Request"): ${errorMessage(error)}`);
+        }
+      }),
+    );
   }
 
   if (failures.length > 0) {
@@ -178,6 +225,14 @@ export async function resolvePrototypes(
     );
   }
   return replaced;
+}
+
+/**
+ * Whether an entry is a built-in at `timing: "compiler"`. Such an entry has a build-time value only
+ * when it is a `Request`, which is fetched; any other is refused.
+ */
+function isBuiltInAtCompilerTiming(def: JxPrototypeDef): boolean {
+  return def.timing === "compiler" && !isExternalClassDef(def);
 }
 
 /**

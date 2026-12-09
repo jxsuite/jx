@@ -2,9 +2,9 @@
 
 ## Static HTML Compiler, Custom Element Emitter, and Island Detector
 
-**Version:** 0.8.8\
+**Version:** 0.8.16\
 **Status:** Implemented\
-**Updated:** 2026-11-17\
+**Updated:** 2026-12-04\
 **License:** MIT
 
 ---
@@ -986,6 +986,14 @@ An earlier revision of this table claimed ~7 kB and ~3 kB (~10 kB total); those 
 
 ## Changelog
 
+- **0.8.16** (2026-12-04) — §8.1 the children of a page-level component instance are compiled by the page's target in the page's scope.
+- **0.8.15** (2026-12-04) — The element and client targets render an external $switch case as its compiled element, loaded on first activation, instead of skipping it.
+- **0.8.14** (2026-12-04) — §11: the static-scope helper's heading names its optional options parameter, which now also carries the document's function roles.
+- **0.8.13** (2026-12-04) — §11 lists formulaGuardSource, the call-depth bound a generated module inlines around its named formulas.
+- **0.8.12** (2026-12-04) — A component instance on a built page resolves its bound props at build time, and a prop that reads changing state is written onto the element by the page module on every change.
+- **0.8.11** (2026-12-04) — An element's Request fetch applies debounce and is aborted when its effect re-runs or is stopped on disconnect.
+- **0.8.10** (2026-12-04) — §11 names isPureTypeDef, the one pure type definition predicate both tiers share, in place of isSchemaOnly.
+- **0.8.9** (2026-12-04) — A dynamic page compiles a $switch inside a mapped row or inside another switch case, as the element target already did.
 - **0.8.8** (2026-11-17) — §8.1: an emitter writes a newline and indent between siblings only where one is block-level and neither is text, so a link followed by a period no longer builds as "link .".
 - **0.8.7** (2026-11-17) — §6.3: a cloudflare-pages site whose root negotiates a locale gets a worker, and compileSiteServer registers the negotiation middleware at the deployment base whenever the site declares more than one locale or prefix-always.
 - **0.8.6** (2026-11-15) — A form-associated definition compiles to a form-associated class that inlines the runtime's form-association rule (4.10).
@@ -1077,4 +1085,4 @@ An earlier revision of this table claimed ~7 kB and ~3 kB (~10 kB total); those 
 
 ---
 
-_`@jxsuite/compiler` Specification v0.8.8_
+_`@jxsuite/compiler` Specification v0.8.16_

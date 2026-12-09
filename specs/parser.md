@@ -2,9 +2,9 @@
 
 ## Content Formats and the Reference Format-Extension Classes
 
-**Version:** 0.3.6-draft\
+**Version:** 0.3.12-draft\
 **Status:** Partial\
-**Updated:** 2026-11-15\
+**Updated:** 2026-12-04\
 **License:** MIT
 
 ---
@@ -363,6 +363,12 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.3.12-draft** (2026-12-04) — §3 and §10: the Markdown class's type is what every Jx server sends for .md once the parser is enabled, and the core table answers where no registry does.
+- **0.3.11-draft** (2026-12-04) — §10 describes mdast as a specification only the parser's own modules exchange, not a library, which is why it is not cited, and points at §1 for remark and unified.
+- **0.3.10-draft** (2026-12-04) — §10: the CommonMark and GFM notes cite the mapping in jx-markdown.md and say that task lists and column alignment reach Jx.
+- **0.3.9-draft** (2026-12-04) — §9.1: a content type whose name is not URL-safe is reported with a warning whether its source is plain or per-locale, and the section states the per-locale mount shape.
+- **0.3.8-draft** (2026-12-04) — §9.3 declared dates are coerced on every loading branch, native JSON and remote sources included, a refused date is reported once, and every entry loaded from a local file carries its file's modification time while a remote entry carries none.
+- **0.3.7-draft** (2026-12-04) — §3: heading anchors keep the combining marks written on their letters (vowel signs, viramas, points) and drop variation selectors and enclosing marks, so a Hindi, Thai, Arabic or Hebrew heading's anchor spells its heading; an existing link to such a heading's old anchor stops resolving.
 - **0.3.6-draft** (2026-11-15) — §9.2 a reference written as the asset's published address, the project url followed by this collection's mount path, is remapped like a relative one when the file is on disk, and left as authored without a warning when it is not.
 - **0.3.5-draft** (2026-11-06) — §9: projectData leaves out entries a type's hold rules match unless its host passes includeHeld.
 - **0.3.4-draft** (2026-11-06) — The Markdown serializer keeps a computed-children template as a directive attribute instead of dropping it on save.
@@ -392,4 +398,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/parser` Specification v0.3.6-draft_
+_`@jxsuite/parser` Specification v0.3.12-draft_

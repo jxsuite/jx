@@ -73,11 +73,11 @@ interface StreamLine {
 /**
  * POST an import request and consume its NDJSON progress stream.
  *
- * @param {string} endpoint — the platform's import-site URL (may carry an auth token)
- * @param {ImportSiteOptions} opts — the import request; `apiKey`/`baseUrl` travel as headers
+ * @param {string} endpoint - The platform's import-site URL (may carry an auth token)
+ * @param {ImportSiteOptions} opts - The import request; `apiKey`/`baseUrl` travel as headers
  * @param {(evt: ImportProgressEvent) => void} onProgress
  * @param {AbortSignal} [signal]
- * @param {(evt: ImportReadyEvent) => void} [onReady] — fires once, as soon as the destination holds
+ * @param {(evt: ImportReadyEvent) => void} [onReady] - Fires once, as soon as the destination holds
  *   an openable project. Minutes before `done` on a real crawl, which is the whole reason it
  *   exists.
  */

@@ -518,6 +518,13 @@ export interface StudioPlatform {
    */
   packageVersions?: () => Promise<PackageVersionInfo[]>;
   /**
+   * Ask the backend to start its package service ahead of an operation, so the first add, remove or
+   * version update does not also pay its start-up. Fire-and-forget: it resolves at once, never
+   * rejects, and nothing waits on it. Optional: a backend whose package operations run in-process
+   * (the dev server, the desktop) has nothing to start and omits it.
+   */
+  warmPackages?: () => void;
+  /**
    * Rewrite the version range of each named package (preserving its dependencies/devDependencies
    * placement) and install. Used by the @jxsuite bump and per-dependency updates.
    */
@@ -606,6 +613,13 @@ export interface StudioPlatform {
    * resolve backend omit it and the picker falls back to a plain fetch.
    */
   resolveClass?: (body: JsonObject) => Promise<JsonValue>;
+  /**
+   * Whether the canvas may run a `timing: "server"` function through the runtime's
+   * `/__jx_server__`. Absent means the host's answer is `resolveClass`'s presence, which is true of
+   * every host that has both; `false` is a host that resolves classes but executes no project JS
+   * (the cloud), whose server functions then read "Runs on the live page".
+   */
+  serverFunctions?: false;
   gitStatus: () => Promise<GitStatusResult>;
   gitBranches: () => Promise<GitBranchesResult>;
   gitLog: (limit?: number) => Promise<GitLogEntry[]>;

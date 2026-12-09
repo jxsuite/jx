@@ -2,9 +2,9 @@
 
 ## References Between Named Entries Across Extension Sections
 
-**Version:** 0.1.5-draft\
+**Version:** 0.1.8-draft\
 **Status:** Partial\
-**Updated:** 2026-09-29\
+**Updated:** 2026-12-04\
 **License:** MIT
 
 Companion to [extensions.md](./extensions.md) §5/§9. Defines the standard field types for relationships between data — content entries, dynamic table rows, and any future `referenceable` section — so a comment can belong to a product, an author to a post, an order line to a product row.
@@ -96,6 +96,9 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.1.8-draft** (2026-12-04) — §2: include resolves a table's content references from a reference view the host hands the data mount, TableQuery and TableEntry expand include under node as the data routes do, and the parser warns on a content schema pointer outside the content section.
+- **0.1.7-draft** (2026-12-04) — §1: the generated entry schema accepts a relationship pointer only into a referenceable section the project enables.
+- **0.1.6-draft** (2026-12-04) — Table to table: a to-one reference column is typed like its target's id and carries a foreign key that clears on delete, enforced on every shipped dialect, so an include onto an integer-id table resolves; existing columns are reported as drift, never altered, and a reference into another connection's table is stored without a key, a join or a junction.
 - **0.1.5-draft** (2026-09-29) — Census against the code: §2, §4 and §5 gained Partial markers for to-one includes onto integer-id tables, includes on the node path, table-to-content includes, foreign-key constraints, the content-to-table warning, reference value and write-time existence checks, and the Studio pickers' content-only, to-one scope.
 - **0.1.4-draft** (2026-08-15) — Add §6 Standards Alignment: JSON Schema 2020-12 for cardinality, and the JSON Pointer shape the reference form borrows.
 - **0.1.3-draft** (2026-07-22) — Proper spec versioning (`05c12d47`).
@@ -105,4 +108,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx Relationships Specification v0.1.5-draft_
+_Jx Relationships Specification v0.1.8-draft_

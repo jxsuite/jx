@@ -611,10 +611,10 @@ interface OperandSlot {
 /**
  * Emit one operand row, and — when it holds an expression — the rows of that expression under it.
  *
- * @param walk The walk in progress.
- * @param operand What the slot currently holds.
- * @param commit What replacing it means.
- * @param slot Everything about the slot itself.
+ * @param walk - The walk in progress.
+ * @param operand - What the slot currently holds.
+ * @param commit - What replacing it means.
+ * @param slot - Everything about the slot itself.
  */
 function walkOperand(
   walk: Walk,
@@ -1225,7 +1225,7 @@ export function mountExpressionEditor(
 /**
  * Draw ONE operand slot into `host` — statement position, where there is no operator to pick.
  *
- * @param opts The editor's options, plus what to call the slot in its own label.
+ * @param opts - The editor's options, plus what to call the slot in its own label.
  */
 export function mountOperandEditor(
   host: HTMLElement,

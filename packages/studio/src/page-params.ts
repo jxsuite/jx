@@ -12,6 +12,7 @@
 
 import { documentUrlPattern } from "@jxsuite/site/routes";
 import { getPlatform } from "./platform";
+import { REMOTE_TIMEOUT_MS } from "./canvas/iframe-protocol";
 import { loadExtensions } from "./format/format-host";
 import { isJsonObject, isRef, isString } from "@jxsuite/schema/guards";
 import { titleFieldOf } from "./content/entry-title";
@@ -350,6 +351,9 @@ export function paramBoundStateKeys(state: Record<string, JxStateDefinition> | n
   });
 }
 
+/** What a wait for a param-bound entry answers with when the time runs out first. */
+const PARAM_TIMED_OUT = Symbol("timed out");
+
 /**
  * Resolve substituted class-prototype state entries through the backend and bake the values into
  * `renderDoc.state` — compiler parity: the built site resolves ContentEntry/ContentCollection
@@ -359,15 +363,23 @@ export function paramBoundStateKeys(state: Record<string, JxStateDefinition> | n
  *
  * Failures leave the entry in place (the runtime's own async resolution remains the fallback).
  *
+ * **The render is held for a bounded time**, as `bakeRepeaterSources` holds it: an entry not
+ * resolved within `timeoutMs` (the 30 seconds a frame gives a lookup of its own) is left as written
+ * and said in the console. A local backend answers at once, but a session's `/resolve` may first
+ * fetch cold content from the forge, and one that hangs would otherwise hold the whole canvas
+ * render with nothing drawn to say why.
+ *
  * @param {JxMutableNode} renderDoc - The substituted render doc (mutated in place — it is the fresh
  *   rebuild from substitutePreviewParams, never the source doc)
  * @param {string[]} keys - From paramBoundStateKeys(originalDoc.state)
  * @param {string | undefined} docBase - Document base URL for relative-$src rebasing
+ * @param {number} timeoutMs - How long the render waits for each entry
  */
 export async function resolveParamBoundState(
   renderDoc: JxMutableNode,
   keys: string[],
   docBase?: string,
+  timeoutMs: number = REMOTE_TIMEOUT_MS,
 ) {
   if (keys.length === 0) {
     return;
@@ -393,12 +405,26 @@ export async function resolveParamBoundState(
       if (docBase) {
         body.$base = docBase;
       }
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<typeof PARAM_TIMED_OUT>((resolve) => {
+        timer = setTimeout(() => resolve(PARAM_TIMED_OUT), timeoutMs);
+      });
       try {
+        const value = await Promise.race([resolveClass.call(platform, body), late]);
+        if (value === PARAM_TIMED_OUT) {
+          console.warn(
+            `page-params: no answer for state.${key} in ${Math.round(timeoutMs / 1000)} seconds; ` +
+              "drawn as written",
+          );
+          return;
+        }
         /* SAFETY: the backend answers with the class's resolved JSON value (no `$prototype`), which
            the runtime reads as a naked-value state entry, so it is a JxStateDefinition. */
-        state[key] = (await resolveClass.call(platform, body)) as JxStateDefinition;
+        state[key] = value as JxStateDefinition;
       } catch (error) {
         console.warn(`page-params: failed to resolve state.${key} for preview:`, error);
+      } finally {
+        clearTimeout(timer);
       }
     }),
   );

@@ -497,6 +497,14 @@ export interface ShellState {
   theme: ChromeTheme;
   docks: Record<DockId, DockState>;
   /**
+   * Which side docks the active workspace's frame hides. Session state, never persisted: it is the
+   * workspace's choice and not the author's, so it is projected as a class on `#app`
+   * ({@link DOCK_HIDDEN_CLASS}) and leaves {@link DockState.collapsed} alone, and the dock returns
+   * at the size and in the state the author left it. Written by {@link applyFrame} on a workspace
+   * entry and by the `whileWriting` reflow; cleared when the author reveals the dock.
+   */
+  frameHidden: Record<FrameDockId, boolean>;
+  /**
    * Where the splitter sits between two panes, as the primary's share of the grid — [0.2, 0.8].
    *
    * On `shell` rather than on `workspace` because it is pure LAYOUT: it names no tab, no document
@@ -600,6 +608,15 @@ const DOCK_ATTR: Record<DockId, string> = {
   bottom: "data-bottom-collapsed",
   left: "data-left-collapsed",
   right: "data-right-collapsed",
+};
+
+/** The two docks a workspace's frame can hide. The Bottom dock is the author's alone. */
+export type FrameDockId = "left" | "right";
+
+/** The `#app` class a workspace's frame sets to hide a side dock, which leaves the record alone. */
+const DOCK_HIDDEN_CLASS: Record<FrameDockId, string> = {
+  left: "nav-hidden",
+  right: "insp-hidden",
 };
 
 /**
@@ -740,6 +757,7 @@ function createShellState(): ShellState {
     bottomTab: isBottomTabId(saved.bottomTab) ? saved.bottomTab : DEFAULT_BOTTOM_TAB,
     docks,
     focusRegion: "pane",
+    frameHidden: { left: false, right: false },
     paneSplit: clampPaneSplit(saved.paneSplit),
     git: freshGit(),
     publish: freshPublish(),
@@ -1023,8 +1041,8 @@ function applyFrame(id: WorkspaceId, deps?: WorkspaceDeps): void {
   if (panel) {
     shell.leftTab = panel;
   }
-  shell.docks.left.collapsed = !preset.navigator.open;
-  shell.docks.right.collapsed = !presetInspectorOpen(id, deps?.writingOnCanvas?.() === true);
+  shell.frameHidden.left = !preset.navigator.open;
+  shell.frameHidden.right = !presetInspectorOpen(id, deps?.writingOnCanvas?.() === true);
   if (preset.inspector.tab && deps) {
     deps.setInspectorTab(preset.inspector.tab);
   }
@@ -1098,6 +1116,24 @@ export function applyChromeTheme(): void {
   loadedMonaco()?.editor.setTheme(monacoTheme());
 }
 
+const FRAME_DOCK_IDS: readonly FrameDockId[] = ["left", "right"];
+
+/**
+ * Whether a dock is drawn: neither collapsed by the author nor hidden by the workspace's frame.
+ * Every reader of "is this dock open" asks here, never at the record alone.
+ */
+export function isDockOpen(dock: DockId): boolean {
+  return !shell.docks[dock].collapsed && (dock === "bottom" || !shell.frameHidden[dock]);
+}
+
+/**
+ * Hide or show a side dock on the workspace's behalf. The record is not written, so the author's
+ * collapse and size survive the workspace.
+ */
+export function setFrameHidden(dock: FrameDockId, hidden: boolean): void {
+  shell.frameHidden[dock] = hidden;
+}
+
 /**
  * The `#app` attribute that takes the rail column out of the grid. `styles/shell-frame.json` owns
  * what it means; the rail has no toggle and no size, so it is an attribute and never a dock.
@@ -1131,6 +1167,9 @@ export function applyDockLayout(): void {
   }
   for (const id of DOCK_IDS) {
     app.toggleAttribute(DOCK_ATTR[id], shell.docks[id].collapsed);
+  }
+  for (const id of FRAME_DOCK_IDS) {
+    app.classList.toggle(DOCK_HIDDEN_CLASS[id], shell.frameHidden[id]);
   }
   app.toggleAttribute(RAIL_HIDDEN_ATTR, !WORKSPACE_PRESETS[shell.workspace].rail);
   app.toggleAttribute(TAB_STRIP_HIDDEN_ATTR, !WORKSPACE_PRESETS[shell.workspace].tabStrip);
@@ -1252,6 +1291,10 @@ export function unmountShell(): void {
  * hides whichever of its four tabs was selected, assistant included.
  */
 export function setDockCollapsed(dock: DockId, collapsed: boolean): void {
+  // Revealing a dock the workspace's frame hides is the author overriding the frame.
+  if (!collapsed && dock !== "bottom") {
+    shell.frameHidden[dock] = false;
+  }
   if (shell.docks[dock].collapsed === collapsed) {
     persistDocks();
     return;
@@ -1262,7 +1305,7 @@ export function setDockCollapsed(dock: DockId, collapsed: boolean): void {
 
 /** Flip a dock's open state, and remember it. */
 export function toggleDock(dock: DockId): void {
-  setDockCollapsed(dock, !shell.docks[dock].collapsed);
+  setDockCollapsed(dock, isDockOpen(dock));
 }
 
 /** Resize a dock. Persisting is the caller's call — a drag persists once, on release. */
@@ -1318,7 +1361,7 @@ export function setChromeTheme(theme: ChromeTheme): void {
  * instead of reselecting it.
  */
 export function toggleActivityTab(tab: NavigatorPanelId): void {
-  if (tab === shell.leftTab && !shell.docks.left.collapsed) {
+  if (tab === shell.leftTab && isDockOpen("left")) {
     setDockCollapsed("left", true);
     return;
   }
@@ -1393,11 +1436,11 @@ export interface ShellCommandDeps {
    * INJECTED rather than imported for the reason the rest of this object exists: `shell` is
    * workspace state and must not reach into the panel registry, which reaches back. It is here
    * because `panel.focus.<id>` composes the record's own `when` and these two enum setters did not,
-   * so one surface answered two ways. `view.setActivity { tab: "search" }` succeeded against a
-   * panel registered `when: () => false`, wrote `shell.leftTab = "search"`, un-collapsed the dock
-   * and PERSISTED it — after which the Navigator drew "No Navigator panel is registered as
-   * 'search'", a sentence that is false: it is registered, it is gated off. Defaults to available
-   * so a caller with no registry (the CI projection) is unaffected.
+   * so one surface answered two ways. `view.setActivity { tab: "i18n" }` succeeded against a panel
+   * whose `when` is false in a monolingual project, wrote `shell.leftTab = "i18n"`, un-collapsed
+   * the dock and PERSISTED it — after which the Navigator drew "No Navigator panel is registered as
+   * 'i18n'", a sentence that is false: it is registered, it is gated off. Defaults to available so
+   * a caller with no registry (the CI projection) is unaffected.
    */
   panelAvailable?: (id: string) => boolean;
   /**

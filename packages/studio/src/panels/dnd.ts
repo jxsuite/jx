@@ -394,7 +394,8 @@ function hideDescendantRows(parentRow: HTMLElement, container: HTMLElement) {
 
 /**
  * @param {HTMLElement} rowEl
- * @param {DropTargetRecord["data"]} data The row's own drop-target data, carrying its instruction.
+ * @param {DropTargetRecord["data"]} data - The row's own drop-target data, carrying its
+ *   instruction.
  * @param {HTMLElement} container
  */
 export function showLayerDropGap(
@@ -501,8 +502,8 @@ function dropSlot(
  *
  * @param {Tab | null} tab
  * @param {{ type: string }} instruction
- * @param {ElementDragPayload["data"]} srcData The drag source's own data, as `getInitialData` made
- *   it.
+ * @param {ElementDragPayload["data"]} srcData - The drag source's own data, as `getInitialData`
+ *   made it.
  * @param {JxPath} targetPath
  */
 export function applyDropInstruction(

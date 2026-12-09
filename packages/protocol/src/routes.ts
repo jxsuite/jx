@@ -305,8 +305,27 @@ export const STUDIO_ROUTES = {
   pluginSchema: route(
     "GET",
     "/__studio/plugin-schema",
-    "Extract a $studio schema from a class source",
+    "Extract a $studio schema from a class source: ?src=&prototype?=&base? → {schema, error?}, " +
+      "schema null when the class has none (backs fetchPluginSchema)",
     "Plugin property panels fall back to generic JSON editing.",
+  ),
+  /**
+   * Resolve a class-prototype config, the runtime's `/__jx_resolve__` pipeline at the protocol's
+   * path. The body is the state entry's own members plus `$src`, and `$base` (the document's URL)
+   * when the caller knows it; `_project` and `_document` are the backend's to inject. The answer is
+   * the class's resolved JSON value, which the canvas bakes into the render as a plain value.
+   *
+   * Studio asks through `resolveClass` so a host whose page origin serves no `/__jx_resolve__` (a
+   * cloud session, whose canvas is the studio's own origin) can still draw a collection.
+   */
+  resolveClass: route(
+    "POST",
+    "/__studio/resolve",
+    "Resolve a class-prototype config {$prototype, $src, $base?, ...config} → the class's " +
+      "resolved JSON value (backs resolveClass)",
+    "The canvas leaves class-backed state to the runtime's own /__jx_resolve__, a repeater over " +
+      "a collection draws its template alone where that is not served, and the route-param " +
+      "picker offers no entries.",
   ),
   codeFormat: route(
     "POST",
@@ -418,6 +437,12 @@ export const STUDIO_ROUTES = {
     "/__studio/packages/set-versions",
     "Rewrite dependency ranges and install (lockfile-only where nothing installs)",
     "Bulk version updates are hidden.",
+  ),
+  packagesWarm: route(
+    "POST",
+    "/__studio/packages/warm",
+    "Start the package service ahead of an operation without waiting for it → 202; safe to repeat",
+    "The first package operation pays the package service's start-up.",
   ),
 
   // ─── Git ──────────────────────────────────────────────────────────────────

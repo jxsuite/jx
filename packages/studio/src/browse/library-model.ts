@@ -120,8 +120,8 @@ function namesOneFile(source: string): boolean {
  * A localized source is walked from the directory above its `{locale}` segment, which the walk
  * descends into on its own. A file-backed source is a file, not a directory to walk.
  *
- * @param projectDirs The conventional directories present at the project root.
- * @param config The project configuration whose `content` section declares the collections.
+ * @param projectDirs - The conventional directories present at the project root.
+ * @param config - The project configuration whose `content` section declares the collections.
  */
 export function libraryScanDirs(
   projectDirs: readonly string[],
@@ -172,9 +172,9 @@ export function libraryScanDirs(
  * `pages/` is a page only when it carries one of them, so `index.json.bak` beside the home page is
  * a file in the folder rather than a second page (it publishes nothing).
  *
- * @param path The project-relative file.
- * @param pageExtensions The extensions the build routes (`routedPageExtensions`); omitted, a page's
- *   extension is not judged.
+ * @param path - The project-relative file.
+ * @param pageExtensions - The extensions the build routes (`routedPageExtensions`); omitted, a
+ *   page's extension is not judged.
  */
 export function entryCollectionOf(path: string, pageExtensions?: readonly string[]): string | null {
   const key = collectionKeyOfPath(path);

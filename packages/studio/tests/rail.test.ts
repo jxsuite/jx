@@ -201,7 +201,7 @@ describe("renderActivityBar", () => {
       expect(ids).not.toContain(id);
     }
     expect(ids).not.toContain("state");
-    // Search is still declared-but-unbuilt, hidden by its own `when`.
+    // Search is built and rail-less, so it has no button.
     expect(ids).not.toContain("search");
   });
 

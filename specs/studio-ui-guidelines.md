@@ -1,8 +1,8 @@
 # Jx Studio UI/UX Interface Guidelines
 
-**Version:** 0.9.1-draft\
+**Version:** 0.9.13-draft\
 **Status:** Partial\
-**Updated:** 2026-11-15\
+**Updated:** 2026-12-04\
 **Applies to:** `packages/studio/`
 
 ---
@@ -92,15 +92,17 @@ Use CSS custom properties from `:root` — never hardcode color values.
 
 ### 2.2 Type Scale
 
-> **Status: Partial.** The scale is the kit's `--jx-text-xs`/`sm`/`md`/`lg` (11/11/12/14px, `ui.md` §4.3), and the 12px base, the 11px row labels and the 1.5 line height hold. Nothing in the chrome draws under 11px, and `check-styles.ts` refuses a literal that would. `jx-field` labels and `jx-accordion-item` headers draw at `--jx-text-md` (12px), not the 11px this table assigns, because Studio stamps no `data-density="compact"`; and no 1.7 content-mode line height exists.
+The scale is the kit's `--jx-text-xs`/`sm`/`md`/`lg`, at 11, 11, 12 and 14px, each with its `--jx-leading-*` step (`ui.md` §4.3). Nothing in the chrome draws under 11px, and `check-styles.ts` refuses a literal that would. Studio stamps no `data-density`, so the chrome draws the kit's default density, and `--jx-text-md` is the 12px base (`ui.md` §4.2).
 
-| Size     | Usage                                                                                                                                |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| **12px** | Base body text, main UI                                                                                                              |
-| **11px** | Form labels (`jx-field`), breadcrumbs, accordion headers                                                                             |
-| **11px** | Hints (`.style-row-label`), badges, data explorer, secondary labels, layer toggle icons, micro indicators: `--jx-text-xs`, the floor |
+| Size     | Token                             | Usage                                                                                                                                                       |
+| -------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **14px** | `--jx-text-lg`                    | Headlines and headline values: a dialog's headline, the welcome screen's subtitle, the palette's input, the current branch                                  |
+| **12px** | `--jx-text-md`                    | Base body text (`:root`), the kit controls' own text, accordion headers                                                                                     |
+| **11px** | `--jx-text-xs` and `--jx-text-sm` | Row labels (`[part="row-label"]`), form labels (`jx-field`) and badges (`xs`); breadcrumbs (the jump bar), a field's help line and the data explorer (`sm`) |
 
-**Line height:** 1.5 (base), 1.7 (content mode)
+In Studio, form labels draw 11px: the Inspector's style row labels (`[part="row-label"]`) use `--jx-text-xs`, and the Signals panel's `jx-field` rows override the kit's rule to `--jx-text-xs` (`[part="field"]` in `packages/studio/src/surfaces/panel-signals.json`). The kit's own `jx-field` rule, `packages/ui/components/jx-field.json`, still sets form labels to 12px; that is a known difference, and the kit rule is not changed here. Accordion headers draw the kit's 12px, because `jx-accordion-item` owns that size. A panel whose own text runs a step smaller sizes its section headers in its own style block (§5.2), as the Signals panel's category headers do at 11px.
+
+**Line height:** 1.5 on `:root`, the chrome's only body line height. A kit element draws its own `--jx-leading-*` step.
 
 ### 2.3 Label Conventions
 
@@ -117,7 +119,7 @@ Use CSS custom properties from `:root` — never hardcode color values.
 
 ### 3.1 Application Grid
 
-> **Status: Partial.** The grid is `#app` in `packages/studio/styles/shell-frame.json` (generated into `shell-frame.css`), its cells are `src/surfaces/shell.json`, and the dock record, its first-run sizes and its projection onto the grid are `src/shell.ts` (`DOCK_DEFAULTS`, `applyDockLayout()`, `persistDocks()`); all of that ships as drawn. The per-workspace frame ships as `WORKSPACE_PRESETS` in `src/shell.ts`, applied on every workspace entry (`studio.md` §22.3): the rail is taken out of the grid by the `rail-hidden` class on `#app` (`RAIL_HIDDEN_CLASS`, `applyDockLayout()`), every pane's tab strip by the `tabs-hidden` class in the three workspaces that draw none (`TAB_STRIP_HIDDEN_CLASS`), and the Inspector's strip is the three tabs drawn here (`studio.md` §6). Two parts do not ship as drawn: the Navigator and the Inspector are hidden by collapsing their docks on entry, which writes the dock record's `collapsed` rather than setting a class that leaves the record alone (their widths are kept); and Content draws no Navigator, because its Collections panel does not exist yet (`studio.md` §22.5).
+> **Status: Implemented.** The grid is `#app` in `packages/studio/styles/shell-frame.json` (generated into `shell-frame.css`), its cells are `src/surfaces/shell.json`, and the dock record, its first-run sizes and its projection onto the grid are `src/shell.ts` (`DOCK_DEFAULTS`, `applyDockLayout()`, `persistDocks()`). The per-workspace frame ships as `WORKSPACE_PRESETS` in `src/shell.ts`, applied on every workspace entry (`studio.md` §22.3): the rail is taken out of the grid by the `rail-hidden` class on `#app` (`RAIL_HIDDEN_CLASS`), every pane's tab strip by `tabs-hidden` in the three workspaces that draw none (`TAB_STRIP_HIDDEN_CLASS`), and the Navigator and Inspector by `nav-hidden` and `insp-hidden`, stamped from `shell.frameHidden` by `applyDockLayout()` and leaving the dock record alone (`isDockOpen()` is the one reader of whether a dock is drawn). The Inspector's strip is the three tabs drawn here (`studio.md` §6), and Content's Navigator is the Collections panel (`panels/collections-panel.ts`, `studio.md` §22.5).
 
 ```
 ┌────────────────────────────────────────────────────────────────┐
@@ -154,7 +156,7 @@ Use CSS custom properties from `:root` — never hardcode color values.
 
 ### 3.2 Panel Structure
 
-> **Status: Partial.** The three anatomies ship as `packages/studio/src/surfaces/inspector-dock.json`, `bottom-dock.json` and `navigator-dock.json`, with their adapters `src/panels/right-panel.ts`, `bottom-dock.ts` and `left-panel.ts`. The Inspector's strip is Page · Element · Assistant, with Element's sub-switch a single-select `jx-action-group` inside its panel (`studio.md` §6). One part does not ship: the Navigator's panel is chosen from the rail in every workspace rather than by the workspace's frame outside Design (`studio.md` §22.3).
+> **Status: Implemented.** The three anatomies ship as `packages/studio/src/surfaces/inspector-dock.json`, `bottom-dock.json` and `navigator-dock.json`, with their adapters `src/panels/right-panel.ts`, `bottom-dock.ts` and `left-panel.ts`. The Inspector's strip is Page · Element · Assistant, with Element's sub-switch a single-select `jx-action-group` inside its panel (`studio.md` §6), and the Navigator's panel is chosen by the workspace's frame outside Design (`applyFrame()` in `src/shell.ts`, `studio.md` §22.3).
 
 The three docks have three anatomies, because each switches its contents a different way. Each document draws the dock's chrome and leaves the body an empty island its adapter fills (§9.4).
 
@@ -1059,6 +1061,18 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.9.13-draft** (2026-12-04) — §2.2 re-bases the type table on the 11px floor: 14px headlines, 12px for the base and accordion headers, 11px for small text, for the Inspector's style row labels (`[part="row-label"]`, `--jx-text-xs`) and for form labels in Signals (`[part="field"]` overrides the kit's `jx-field` rule, which still says 12px, a known difference); the 10px and 9px rows and the content-mode line height are gone.
+- **0.9.12-draft** (2026-12-04) — §3.1 and §3.2: each workspace's frame hides docks by an #app class without touching the dock record, and the Inspector dock is three tabs with the Element tab's sub-switch inside its body.
+- **0.9.11-draft** (2026-12-04) — §4.4 states the form text-field pattern as it ships: a write when typing pauses and an immediate write on change, the text and code delays named once in the timing module, change-only fields and the draft layer; §4.5 states the two events as a document binds them.
+- **0.9.10-draft** (2026-12-04) — §8.4 a menu that picks one of several draws radio rows, and a row stating a fact of its own stays a checkbox.
+- **0.9.9-draft** (2026-12-04) — §12.4 is Implemented: every surface that still ran a command bare now runs it through runReported, so a refusal from the canvas, the context menu, the context bar, the Inspector, Search appearance and Publish lands in Problems under that surface's name, and the bare-run ratchet is gone.
+- **0.9.8-draft** (2026-12-04) — Theme Tokens describes the pipeline that ships: build-styles.ts behind styles:check and styles:sync generates three of the eight stylesheets, the accent tints alias the kit's oklab mixes as gated rows of the token table, Studio's own animations live in the surface documents that play them, and the table gate refuses a documented token tokens.css does not declare.
+- **0.9.7-draft** (2026-12-04) — §5.3 specifies section open state as one binding, the accordion's toggle detail handed to a setter that writes the new state, and names where each surface keeps it: per tab in the tab's session, per window for the Insert palette, never in the document; §5.1's example drops the open binding §5.3 now gives.
+- **0.9.6-draft** (2026-12-04) — §4.3 answers multi-line text with the kit's multiline text field, scopes the input table to form rows, and records the CSS Variables colour well as the one form row that reaches past the kit and why; §4.5 names the kit field only.
+- **0.9.5-draft** (2026-12-04) — §8.1: the canvas highlights are stated as drawn, borders on boxes over the frame and never styles on the author's element: a 2px solid accent border on the primary, a 1px solid accent border on each other member of a multi-selection, a 1px dashed half-strength accent hover border never drawn over the primary, and a collaborator's selection as an outline in their colour outside the node.
+- **0.9.4-draft** (2026-12-04) — §5.2 states the accordion look the kit draws, a hairline between visible sections and header text at the medium type step, and that a surface's part-keyed rule reaches the item's own parts; §5.1's example drops a size the container does not observe.
+- **0.9.3-draft** (2026-12-04) — §9.1 and §9.2 state the transaction and history contract: a tab's document is written only inside transactDoc, mutators record forward and inverse ops with periodic checkpoints, the Code view commits as an entry, a reload re-bases the history, a write that changes nothing adds no entry, and a batch holds only its own tab and only when it wrote.
+- **0.9.2-draft** (2026-12-04) — §7 states Studio's spacing as the kit's space scale: a step is written as its token, a value between steps stays a literal and is not policed, 6px is named as the one off-scale step drawn as rhythm, and the table gives the step each recurring context draws.
 - **0.9.1-draft** (2026-11-15) — §9.3 and §9.4: a surface ships a specimen beside it, typed against its adapter's scope, importing nothing of the shell; the canvas recognises a surface by the project's url and its path, not by the save lane's suffix.
 - **0.9.0-draft** (2026-11-13) — §1 and §2.1: CANVAS_MODES loses preview, so the canvas modes are design, edit, stylebook and git-diff.
 - **0.8.36-draft** (2026-11-13) — The floating action bar draws a fact about the selection (a Bound pill, the row stepper, the case picker) only where it is true, after every verb (§8.6).
