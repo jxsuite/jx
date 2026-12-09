@@ -166,7 +166,7 @@ const GROUPS: readonly GroupSpec[] = [
   {
     addLabel: "Add breakpoint",
     desc: "Screen widths that get their own canvas and their own style values.",
-    empty: "No breakpoints yet — every width uses the base styles.",
+    empty: "Until a breakpoint is added, every width uses the base styles.",
     kind: "size",
     label: "Size breakpoints",
     newQuery: NEW_BREAKPOINT_QUERY,
@@ -175,7 +175,7 @@ const GROUPS: readonly GroupSpec[] = [
   {
     addLabel: "Add colour scheme",
     desc: "Light and dark renderings. Defining one turns on the Auto / Light / Dark control.",
-    empty: "No colour schemes yet — the project renders one way.",
+    empty: "Until a colour scheme is added, the project renders one way.",
     kind: "scheme",
     label: "Colour schemes",
     newQuery: "(prefers-color-scheme: dark)",
@@ -184,7 +184,8 @@ const GROUPS: readonly GroupSpec[] = [
   {
     addLabel: "Add feature query",
     desc: "Anything else a media query can ask: reduced motion, print, hover, orientation.",
-    empty: "No feature queries yet.",
+    empty:
+      "Until a feature query is added, reduced motion, print, hover and orientation get the base styles.",
     kind: "feature",
     label: "Feature queries",
     newQuery: NEW_FEATURE_QUERY,

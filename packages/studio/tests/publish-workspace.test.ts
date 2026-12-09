@@ -9,6 +9,7 @@
  * what reached the platform, the shell record or the registry.
  */
 import { flush, installMockPlatform, resetStudioState, setValue, surfaceOf } from "./harness";
+import { hintOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { GitStatusResult, StudioPlatform } from "../src/types";
 import type { AnyCommand } from "../src/commands/registry";
@@ -437,6 +438,19 @@ describe("Review changes", () => {
     await draw();
     expect(part("empty-message")?.textContent).toMatch(/^Nothing to publish\./);
     expect(part("headline")?.textContent).toBe("On main · nothing to publish");
+  });
+
+  test("while a git operation runs, the no-repository action is disabled and says why", async () => {
+    current = { ...repo([]), isRepo: false };
+    const { refreshGitStatus } = await import("../src/publish/source-control");
+    await refreshGitStatus();
+    await draw();
+    expect(hintOf(part("init"))).toBeNull();
+    shell.git.loading = true;
+    await flush(2);
+    expect(part("init")?.querySelector("button")?.disabled).toBe(true);
+    expect(hintOf(part("init"))).toBe("Wait for the current git operation to finish.");
+    shell.git.loading = false;
   });
 
   test("an error is the workspace's one failure line, on the home and beside the comparison", async () => {

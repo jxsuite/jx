@@ -154,6 +154,8 @@ export interface PublishWorkspaceView {
   headline: string;
   mood: "no-project" | "loading" | "no-repo" | "repo";
   busy: boolean;
+  /** Why the no-repository buttons are disabled while a git operation runs, or `""`. */
+  busyReason: string;
   hasError: boolean;
   error: string;
   canClone: boolean;
@@ -280,6 +282,7 @@ export function emptyPublishWorkspaceView(): PublishWorkspaceView {
     branchesEmpty: "",
     branchesState: "empty",
     busy: false,
+    busyReason: "",
     canClone: false,
     change: { label: "", summary: "", tag: "edit", tagLabel: "", url: "" },
     checklistSteps: [],

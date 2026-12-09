@@ -216,7 +216,7 @@ describe("grid opening", () => {
       [...document.querySelectorAll('#layer-dialog [part="group-empty"]')].map((el) =>
         el.textContent.trim(),
       ),
-    ).toEqual(["No tables — push a schema first."]);
+    ).toEqual(["This connection's tables are listed here once its schema is pushed."]);
     host.remove();
     await answer("cancel");
   });

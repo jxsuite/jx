@@ -4,7 +4,6 @@ disposition: implement
 claims:
   - studio-ui-guidelines.md#12.3
 requires:
-  - studio-ui-guidelines/empty-state-copy
   - studio-ui-guidelines/git-panel-action-list
 workspaces:
   - packages/studio
@@ -58,7 +57,7 @@ The two that fail are copies of each other (the same facts bag, required-argumen
 | "Open Layout →" (`properties-panel.json`)        | `panels/properties-panel.ts`, `openLayout`   | `pane.derive { preset: "layout" }`        | Show Beside This…     |
 | the SEO modal's provenance chips                 | `panels/seo-modal.ts`, `seoProvenance`       | `settings.open { section }`               | Open Project Settings |
 
-None takes its disabled state or its tooltip from the record. Two more doors are `plan:studio-ui-guidelines/empty-state-copy`'s, drawn through its `commandEmptyAction`: the Languages panel's "Open project settings…" (`panel-i18n.json`, disabled only when `settings.open` is unregistered) and the canvas derivation notice's `pane.pin` action (`canvas/canvas-render.ts`, built by hand, ignoring the record's `enablement`). The Content tab's bound chip (`revealSignal`) is a provenance readout whose click reveals the entry through two records; its words are the binding's, so it is not a rendering of either. `settings-css-vars.json`'s "Manage contexts…" runs no command (it switches the settings section in place).
+None takes its disabled state or its tooltip from the record. Two more doors are §11's, drawn through its `commandEmptyAction`: the Languages panel's "Open project settings…" (`panel-i18n.json`, disabled only when `settings.open` is unregistered) and the canvas derivation notice's `pane.pin` action (`canvas/canvas-render.ts`, built by hand, ignoring the record's `enablement`). The Content tab's bound chip (`revealSignal`) is a provenance readout whose click reveals the entry through two records; its words are the binding's, so it is not a rendering of either. `settings-css-vars.json`'s "Manage contexts…" runs no command (it switches the settings section in place).
 
 ## Outcome
 
@@ -68,7 +67,7 @@ None takes its disabled state or its tooltip from the record. Two more doors are
 - Rail buttons' chord: the tooltip carries `panel.focus.<id>`'s chord (NAC1.2).
 - The Bottom dock's close button: drawn from `view.toggleBottomDock` and run through it (NAC1.2). The marker names `view.setBottomDock` as the record the × should call, but also asks for ⌘J, which only the toggle carries; the Open decision below settles which, and §12.3 then states it.
 - The Source Control rename: closed by the prerequisite.
-- Not in the marker, but required by the section: the controls tabled above (NAC1.3, as the Open decision below resolves), and the two empty-state doors (the prerequisite `plan:studio-ui-guidelines/empty-state-copy`).
+- Not in the marker, but required by the section: the controls tabled above (NAC1.3, as the Open decision below resolves), and the two empty-state doors (the prerequisite §11 (studio-ui-guidelines.md)).
 
 §10 stays Partial (its owner is `plan:studio-ui-guidelines/conventions-checklist`); its command-rendering sentence goes when §12.3 flips.
 

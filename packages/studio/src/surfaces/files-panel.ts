@@ -41,6 +41,7 @@ import { isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import filesPanelDoc from "./files-panel.json";
+import type { EmptyStateActionView } from "../panels/empty-state";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { SurfaceHandle } from "../ui/surface";
@@ -82,10 +83,19 @@ export interface FileRowView {
 /** Everything the document draws, as one value. */
 export interface FilesPanelValues {
   /**
-   * Which of four things the panel is: no project, a monorepo root on a host that can open a
-   * project, the same root on one that opens from the address (`?project=`), or a tree.
+   * Which of three things the panel is: an empty region (no project, or a monorepo root that has
+   * not been pointed at a site), the same root on a host that opens from the address (`?project=`),
+   * or a tree.
    */
-  view: "none" | "welcome" | "address" | "tree";
+  view: "empty" | "address" | "tree";
+  /** The empty region's second sentence, or `""` for none. */
+  emptyDetail: string;
+  /** The empty region's one button, as the shared empty state words it. */
+  openProjectAction: EmptyStateActionView;
+  /** Whether there is a second sentence to draw. */
+  hasEmptyDetail: boolean;
+  /** Whether `project.open` is declared and visible, so the button is drawn at all. */
+  hasOpenProjectAction: boolean;
   headerState: "hidden" | "shown";
   projectName: string;
   query: string;
@@ -117,7 +127,7 @@ export interface FilesPanelValues {
 
 /** What a control can ask the tree to do. Every one of them is a decision the flow owns. */
 export interface FilesPanelActions {
-  /** The welcome state's one verb — the declared `project.open` command. */
+  /** The empty region's one verb — the declared `project.open` command. */
   openProject: () => void;
   newFile: () => void;
   refresh: () => void;
@@ -179,6 +189,10 @@ interface FilesPanelScope extends FilesPanelValues, FilesPanelActions {}
 /** Write a projection into the scope. Assignment by assignment, so an unchanged field is inert. */
 function project(scope: FilesPanelScope, values: FilesPanelValues): void {
   scope.view = values.view;
+  scope.emptyDetail = values.emptyDetail;
+  scope.hasEmptyDetail = values.hasEmptyDetail;
+  scope.openProjectAction = values.openProjectAction;
+  scope.hasOpenProjectAction = values.hasOpenProjectAction;
   scope.headerState = values.headerState;
   scope.projectName = values.projectName;
   scope.query = values.query;
@@ -201,10 +215,14 @@ export function emptyFilesPanelValues(): FilesPanelValues {
     currentPath: "",
     dragPath: "",
     dropPath: "",
+    emptyDetail: "",
+    hasEmptyDetail: false,
+    hasOpenProjectAction: false,
     headerState: "hidden",
     ignoredIcon: "eye-slash",
     ignoredLabel: "Show ignored files",
     ignoredSelected: false,
+    openProjectAction: { disabled: false, hint: "", label: "" },
     padBottom: 0,
     padTop: 0,
     projectName: "",
@@ -212,7 +230,7 @@ export function emptyFilesPanelValues(): FilesPanelValues {
     rootDrop: "",
     rows: [],
     selectedPath: "",
-    view: "none",
+    view: "empty",
   };
 }
 

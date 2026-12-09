@@ -17,7 +17,7 @@
     "fontSize": "var(--jx-text-md)",
     "color": "var(--fg)",
     "& [part=\"empty\"]": {
-      "$description": "The two states that are not a tree. They are two states and not one sentence: a window with no project at all and a monorepo root that has not been pointed at a site are different situations, and only the second has anything to offer (studio-ui-guidelines.md §11).",
+      "$description": "The states that are not a tree. A window with no project and a monorepo root that has not been pointed at a site both want the same thing, a project opened, so they are one `empty` case that differs only in its detail line (studio-ui-guidelines.md §11); the address case is the instruction for a host that opens its project from the URL.",
       "padding": "var(--jx-space-6)",
       "textAlign": "center",
       "color": "var(--fg-dim)",
@@ -124,7 +124,7 @@
         "$ref": "#/state/view"
       },
       "cases": {
-        "none": {
+        "empty": {
           "tagName": "div",
           "attributes": {
             "part": "empty"
@@ -132,7 +132,82 @@
           "children": [
             {
               "tagName": "p",
-              "textContent": "No project loaded"
+              "attributes": {
+                "part": "empty-message"
+              },
+              "textContent": "Every file in a project is listed here, ready to open in a tab."
+            },
+            {
+              "tagName": "div",
+              "attributes": {
+                "part": "empty-detail-slot",
+                "role": "none"
+              },
+              "style": {
+                "display": "contents"
+              },
+              "$switch": {
+                "$ref": "#/state/hasEmptyDetail"
+              },
+              "cases": {
+                "true": {
+                  "tagName": "p",
+                  "attributes": {
+                    "part": "empty-detail"
+                  },
+                  "textContent": "${state.emptyDetail}"
+                }
+              }
+            },
+            {
+              "tagName": "div",
+              "attributes": {
+                "part": "open-project-slot",
+                "role": "none"
+              },
+              "style": {
+                "display": "contents"
+              },
+              "$switch": {
+                "$ref": "#/state/hasOpenProjectAction"
+              },
+              "cases": {
+                "true": {
+                  "tagName": "jx-button",
+                  "attributes": {
+                    "part": "open-project"
+                  },
+                  "$props": {
+                    "variant": "accent",
+                    "size": "sm",
+                    "disabled": {
+                      "$ref": "#/state/openProjectAction/disabled"
+                    },
+                    "hint": {
+                      "$ref": "#/state/openProjectAction/hint"
+                    }
+                  },
+                  "onclick": {
+                    "$prototype": "Function",
+                    "body": [
+                      {
+                        "operator": "call",
+                        "target": {
+                          "$ref": "#/state/openProject"
+                        },
+                        "value": []
+                      }
+                    ],
+                    "description": "The declared `project.open` command, run through the registry — not a second opener of this surface's own. It is the one the chord, the palette and the status bar's PROJECT field already run, so a window that opens a project from here reports the outcome the same way they do (studio-ui-guidelines.md §12.5)."
+                  },
+                  "children": [
+                    {
+                      "tagName": "span",
+                      "textContent": "${state.openProjectAction.label}"
+                    }
+                  ]
+                }
+              }
             }
           ]
         },
@@ -145,47 +220,6 @@
             {
               "tagName": "p",
               "textContent": "Add ?project= and a project folder's absolute path to this page's address to open it."
-            }
-          ]
-        },
-        "welcome": {
-          "tagName": "div",
-          "attributes": {
-            "part": "empty"
-          },
-          "children": [
-            {
-              "tagName": "p",
-              "textContent": "Open a project folder to get started."
-            },
-            {
-              "tagName": "jx-button",
-              "attributes": {
-                "part": "open-project"
-              },
-              "$props": {
-                "variant": "accent",
-                "size": "sm"
-              },
-              "onclick": {
-                "$prototype": "Function",
-                "body": [
-                  {
-                    "operator": "call",
-                    "target": {
-                      "$ref": "#/state/openProject"
-                    },
-                    "value": []
-                  }
-                ],
-                "description": "The declared `project.open` command, run through the registry — not a second opener of this surface's own. It is the one the chord, the palette and the status bar's PROJECT field already run, so a window that opens a project from here reports the outcome the same way they do (studio-ui-guidelines.md §12.5)."
-              },
-              "children": [
-                {
-                  "tagName": "span",
-                  "textContent": "Open Project"
-                }
-              ]
             }
           ]
         },

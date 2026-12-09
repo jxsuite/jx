@@ -845,7 +845,7 @@ function emptyHint(mode: PaletteMode, query: string): string {
   }
   switch (mode) {
     case "projects": {
-      return "No recent projects — open one to get started";
+      return "Projects you open are listed here, to reopen in one click.";
     }
     case "nodes": {
       return "Open a document to jump to its elements";

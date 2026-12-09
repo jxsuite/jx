@@ -368,8 +368,13 @@ describe("the singleton guard", () => {
 
        A third, `panels/jump-bar.ts`, arrived with the `disabledReason`/`isEnabled` widening and
        left when the address bar stopped being drawn per pane: it is the status bar's one trail
-       now, about the focused pane by design, so the focus read IS its subject. */
+       now, about the focused pane by design, so the focus read IS its subject.
+
+       A fourth, `canvas/canvas-render.ts`, is the derivation notice's "Keep This Document": it asks
+       whether `pane.pin` is enabled, and that enablement scans the grid and reads no focus, so the
+       answer is the same from every pane. */
     expect(ALLOWED_FOCUS_IN_PANE_SCOPE).toEqual({
+      "src/canvas/canvas-render.ts": 1,
       "src/panels/editors.ts": 1,
       "src/settings/css-vars-editor.ts": 1,
     });

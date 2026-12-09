@@ -18,7 +18,7 @@
       "margin": "var(--jx-space-2)"
     },
     "& [part=\"empty\"]": {
-      "$description": "The one empty-state pattern (`panels/empty-state.ts`), drawn here because a document cannot render a lit helper. `.empty-state` and `.empty-state--teach` keep their stylesheet — every panel still lit renders through that helper — so this is a copy rather than a move, and it goes when the last of them converts. Its 13px was the one value with no token behind it; the kit's `--jx-text-md` is the scale this chrome is on.",
+      "$description": "The one empty-state pattern (`panels/empty-state.ts`), drawn here because a document cannot render a lit helper. It is drawn here because the shared renderer's markup is a document of its own. Its 13px was the one value with no token behind it; the kit's `--jx-text-md` is the scale this chrome is on.",
       "display": "flex",
       "flexDirection": "column",
       "alignItems": "center",

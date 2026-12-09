@@ -30,6 +30,7 @@ import {
   topDialog,
 } from "./harness";
 import type { MockPlatformState } from "./harness";
+import { hintOf, printedOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { identities } from "@jxsuite/test-support/inspect-dom";
 import { getPlatform } from "../src/platform";
@@ -365,9 +366,28 @@ describe("the panel's three states", () => {
     expect(dnd.draggables).toHaveLength(0);
   });
 
+  test("with project.open registered, no project offers it by the record's title and chord", async () => {
+    installFsPlatform();
+    const registry = createCommandRegistry({ getContext: openProjectContext, mac: true });
+    registry.register({
+      category: "Project",
+      id: "project.open",
+      keybinding: "mod+o",
+      level: "project",
+      menus: ["palette"],
+      run: () => {},
+      title: "Open Project…",
+    });
+    setActiveRegistry(registry);
+    await mountTree();
+    expect(host.querySelector('[part="empty-detail"]')).toBeNull();
+    expect(printedOf(part("open-project"))).toBe("Open Project…");
+    expect(hintOf(part("open-project"))).toBe("Open Project… (⌘O)");
+  });
+
   test("no project — the placeholder, and no tree at all", async () => {
     await mountTree();
-    expect(host.textContent).toContain("No project loaded");
+    expect(host.textContent).toContain("Every file in a project is listed here");
     expect(host.querySelector('[role="tree"]')).toBeNull();
   });
 
@@ -391,7 +411,8 @@ describe("the panel's three states", () => {
     setActiveRegistry(registry);
     await mountTree();
 
-    expect(host.textContent).toContain("Open a project folder");
+    expect(host.textContent).toContain("so it is not a Jx site");
+    expect(part("open-project").textContent.trim()).toBe("Open Project…");
     part("open-project").click();
     await flush();
     // The button runs the command the ⌘O chord and the status bar already run — not an opener of

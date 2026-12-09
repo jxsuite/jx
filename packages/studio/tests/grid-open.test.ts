@@ -237,7 +237,7 @@ describe("virtual grid openers", () => {
     await openGridSourcePicker();
     await flush(3);
     expect(document.querySelector('#layer-dialog [part="group-empty"]')?.textContent).toContain(
-      "push a schema first",
+      "once its schema is pushed",
     );
     expect(rows().map((el) => el.dataset["source"])).toEqual(["grid://pages"]);
     await dismiss();
