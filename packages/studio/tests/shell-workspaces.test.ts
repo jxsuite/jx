@@ -189,21 +189,21 @@ describe("enterWorkspace", () => {
     expect(isDockOpen("right")).toBe(false);
   });
 
-  test("a workspace hides a dock by a class and leaves the dock record and its size alone", () => {
+  test("a workspace hides a dock by an attribute and leaves the dock record and its size alone", () => {
     const app = document.querySelector("#app")!;
     setDockSize("left", 333);
     enterWorkspace("media", deps);
     applyDockLayout();
-    expect(app.classList.contains("nav-hidden")).toBe(true);
-    expect(app.classList.contains("insp-hidden")).toBe(true);
-    expect(app.classList.contains("left-collapsed")).toBe(false);
+    expect(app.hasAttribute("data-nav-hidden")).toBe(true);
+    expect(app.hasAttribute("data-insp-hidden")).toBe(true);
+    expect(app.hasAttribute("data-left-collapsed")).toBe(false);
     expect(shell.docks.left.collapsed).toBe(false);
     expect(shell.docks.right.collapsed).toBe(false);
     expect(shell.docks.left.size).toBe(333);
     enterWorkspace("design", deps);
     applyDockLayout();
-    expect(app.classList.contains("nav-hidden")).toBe(false);
-    expect(app.classList.contains("insp-hidden")).toBe(false);
+    expect(app.hasAttribute("data-nav-hidden")).toBe(false);
+    expect(app.hasAttribute("data-insp-hidden")).toBe(false);
     expect(shell.docks.left.size).toBe(333);
   });
 

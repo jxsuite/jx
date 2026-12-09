@@ -498,8 +498,8 @@ export interface ShellState {
   docks: Record<DockId, DockState>;
   /**
    * Which side docks the active workspace's frame hides. Session state, never persisted: it is the
-   * workspace's choice and not the author's, so it is projected as a class on `#app`
-   * ({@link DOCK_HIDDEN_CLASS}) and leaves {@link DockState.collapsed} alone, and the dock returns
+   * workspace's choice and not the author's, so it is projected as an attribute on `#app`
+   * ({@link FRAME_HIDDEN_ATTR}) and leaves {@link DockState.collapsed} alone, and the dock returns
    * at the size and in the state the author left it. Written by {@link applyFrame} on a workspace
    * entry and by the `whileWriting` reflow; cleared when the author reveals the dock.
    */
@@ -613,10 +613,13 @@ const DOCK_ATTR: Record<DockId, string> = {
 /** The two docks a workspace's frame can hide. The Bottom dock is the author's alone. */
 export type FrameDockId = "left" | "right";
 
-/** The `#app` class a workspace's frame sets to hide a side dock, which leaves the record alone. */
-const DOCK_HIDDEN_CLASS: Record<FrameDockId, string> = {
-  left: "nav-hidden",
-  right: "insp-hidden",
+/**
+ * The `#app` attribute a workspace's frame sets to hide a side dock, which leaves the record alone.
+ * `styles/shell-frame.json` owns what it means.
+ */
+const FRAME_HIDDEN_ATTR: Record<FrameDockId, string> = {
+  left: "data-nav-hidden",
+  right: "data-insp-hidden",
 };
 
 /**
@@ -1169,7 +1172,7 @@ export function applyDockLayout(): void {
     app.toggleAttribute(DOCK_ATTR[id], shell.docks[id].collapsed);
   }
   for (const id of FRAME_DOCK_IDS) {
-    app.classList.toggle(DOCK_HIDDEN_CLASS[id], shell.frameHidden[id]);
+    app.toggleAttribute(FRAME_HIDDEN_ATTR[id], shell.frameHidden[id]);
   }
   app.toggleAttribute(RAIL_HIDDEN_ATTR, !WORKSPACE_PRESETS[shell.workspace].rail);
   app.toggleAttribute(TAB_STRIP_HIDDEN_ATTR, !WORKSPACE_PRESETS[shell.workspace].tabStrip);
