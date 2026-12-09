@@ -3,6 +3,7 @@ title: "The workspace"
 description: "Every region of the Jx Studio window: the Command Bar, the Navigator, the pane grid, the jump bar, the Inspector, the Bottom dock, and the status bar."
 spec:
   - studio.md#3.1
+  - studio.md#5.8
   - studio.md#8.4
   - studio.md#9.1.1
   - studio.md#9.1.4
@@ -12,8 +13,11 @@ spec:
 code:
   - packages/studio/src/surfaces/commandbar.json
   - packages/studio/src/surfaces/commandbar.ts
+  - packages/studio/src/preview/browser-target.ts
   - packages/studio/src/preview/preview-overlay.ts
   - packages/studio/src/surfaces/rail.ts
+  - packages/studio/src/panels/search-panel.ts
+  - packages/studio/src/services/project-search.ts
   - packages/studio/src/workspace/workspace-ids.ts
   - packages/studio/src/workspace/tab-workspace.ts
   - packages/studio/src/workspace/workspace-switch.ts
@@ -84,7 +88,7 @@ Press it again and you get **the same tab**, moved to whatever page you're on no
 
 It works on more than pages. With a component or a layout open, it runs that file on its own: a component with the test values you've set, a layout around placeholder content. See [Run a component in your browser](/docs/studio/design/components#run-a-component-in-your-browser).
 
-It is always there. When it can't open the file you're on, it tells you why: a data file is not a page, a component or a layout, a `[slug]` route needs a value picked in the pane context bar's **resolving with** popover first, and a project that doesn't build a site has nothing to serve.
+It is always there while a project is open. When it can't open the file you're on it's greyed out and its tooltip says why: a data file is not a page, a component or a layout, a `[slug]` route needs a value picked in the pane context bar's **resolving with** popover first, a project that doesn't build a site has nothing to serve, and some hosts can't serve a preview at all. Pressing :kbd[⇧⌘O] then does nothing, and the command palette shows the same reason under the greyed row.
 
 **Build Site** is the other half, and it answers a different question: not "what does this page look like?" but "does my site build?" It's in the Studio menu and the Command Center. It runs the real compiler (bundling, image variants, the sitemap and the rest) and reports what it produced. That's the one to reach for before you publish; Open in Browser is the one for everything else. It builds what you would publish, so [held entries](/docs/framework/site/content-collections#holding-entries-back) are left out, and **Open in Browser** still shows them. It does not clear the output folder first, so a page an earlier build wrote stays until the next `jx build`.
 
@@ -132,6 +136,12 @@ Two panels are for working with the project as files and packages, and they stay
 With the switch off, both are still one palette row away: **Show Files** and **Show Packages**.
 
 Source control is not a Navigator panel: it is the **Publish** workspace, whose tab in the Command Bar counts your changes. See [Publish](/docs/studio/publish).
+
+### Search
+
+**Search** finds words across the project. It has no rail button; open it from the palette with **Show Search**. Type in its field and it lists every page, layout, component and content file that holds your words, including edits you have not saved yet. Matches are grouped by file: the text on the page, attribute values such as link targets and alt text, the values you give a component, element names, and a page's title and frontmatter. The match is a plain, case-insensitive piece of text, so `pricing` finds `Pricing`, and an expression such as `${state.date}` is not searched, though the words around it are.
+
+Click a match to open its file as a preview tab and select the element that holds it. A page title or frontmatter match opens the file and selects nothing. At most 500 matches are listed, and the summary says how many more there were. If a folder or a file could not be read, the summary names it, so "nothing matched" never hides "some files were not searched". Quick Access matches file names; Search looks inside them.
 
 ### The Site panel
 

@@ -23,6 +23,7 @@ import { projectConfigPath } from "../tabs/tab";
 import { defaultNativeExt } from "../format/default-format";
 import { fileToRoute } from "@jxsuite/site/routes";
 import { canonicalizeLocale, translationPathFor } from "@jxsuite/schema/locale";
+import type { LocaleRouting } from "@jxsuite/schema/locale";
 import { LOCALE_PLACEHOLDER } from "@jxsuite/schema/asset-paths";
 import { isJsonObject } from "@jxsuite/schema/guards";
 import { seedEntry } from "../content/entry-model";
@@ -225,7 +226,7 @@ export interface CreationI18n {
   defaultLocale: string;
   /** Canonical tags, default first. */
   locales: readonly string[];
-  routing: "prefix-except-default" | "prefix-always";
+  routing: LocaleRouting;
 }
 
 /** A format the derivation can write a body-bearing document in. */

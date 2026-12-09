@@ -1450,11 +1450,11 @@ export interface ShellCommandDeps {
    * INJECTED rather than imported for the reason the rest of this object exists: `shell` is
    * workspace state and must not reach into the panel registry, which reaches back. It is here
    * because `panel.focus.<id>` composes the record's own `when` and these two enum setters did not,
-   * so one surface answered two ways. `view.setActivity { tab: "search" }` succeeded against a
-   * panel registered `when: () => false`, wrote `shell.leftTab = "search"`, un-collapsed the dock
-   * and PERSISTED it — after which the Navigator drew "No Navigator panel is registered as
-   * 'search'", a sentence that is false: it is registered, it is gated off. Defaults to available
-   * so a caller with no registry (the CI projection) is unaffected.
+   * so one surface answered two ways. `view.setActivity { tab: "i18n" }` succeeded against a panel
+   * whose `when` is false in a monolingual project, wrote `shell.leftTab = "i18n"`, un-collapsed
+   * the dock and PERSISTED it — after which the Navigator drew "No Navigator panel is registered as
+   * 'i18n'", a sentence that is false: it is registered, it is gated off. Defaults to available so
+   * a caller with no registry (the CI projection) is unaffected.
    */
   panelAvailable?: (id: string) => boolean;
   /**
