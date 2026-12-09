@@ -628,8 +628,9 @@ export function setResolveToken(token: string | null) {
  * A resolver reads a document's language off the path of its `$base`, but a host that renders a
  * composed route at its origin root (the live preview) has one `$base` for every route, and that
  * path names no language. Without this, a `{locale}` content collection on `/es/videos` would list
- * every language there while the build lists only Spanish. The host sets the route's locale before
- * the render; unset, the proxy body carries no `$locale` and the resolver has only the path.
+ * every language there while the build lists only Spanish. The host sets the language before the
+ * render: the live preview its route's locale, Studio's canvas the author's working language
+ * (studio.md §20.6). Unset, the proxy body carries no `$locale` and the resolver has only the path.
  */
 let _resolveLocale: string | null = null;
 export function setResolveLocale(locale: string | null) {

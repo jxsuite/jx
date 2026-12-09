@@ -96,6 +96,7 @@ import type { JsonValue } from "../types";
 import type { EffectScope } from "@vue/reactivity";
 import type { MenuHandle, MenuRowProjection } from "../surfaces/menu";
 import { rectOf } from "../utils/geometry";
+import { workingLanguage } from "../i18n/working-language";
 import type {
   PaneContextActions,
   PaneContextChoice,
@@ -1264,7 +1265,10 @@ function paramKey(tab: Tab): string {
     document: tab.doc.document,
     frontmatter: tab.doc.content.frontmatter,
   });
-  return `${tab.documentPath ?? ""}::${JSON.stringify(pathsDef)}`;
+  /* And the working language (studio.md §20.6): the candidates are the collection's entries in it,
+     and reading it here is what repaints the bar when it moves, since `render()` runs inside the
+     mount's effect. */
+  return `${tab.documentPath ?? ""}::${JSON.stringify(pathsDef)}::${workingLanguage()}`;
 }
 
 /**
@@ -1308,6 +1312,12 @@ function paramValuesFor(tab: Tab): ParamValues | null {
 }
 
 /**
+ * Choose the first candidate for each parameter that has no value, or whose value the new list does
+ * not hold. A list is read again when its key moves, and the working language is in the key
+ * (studio.md §20.6): a Spanish slug kept after switching to Bengali names no Bengali entry, so the
+ * canvas would draw an empty page under a picker showing a value it does not offer. An empty list
+ * leaves the value alone, as there is nothing to move it to.
+ *
  * @param {Tab} tab
  * @param {ParamValues} values
  */
@@ -1315,7 +1325,8 @@ function autoSelectParams(tab: Tab, values: ParamValues) {
   const current = tab.session.ui.previewParams;
   const additions: Record<string, string> = {};
   for (const [name, list] of Object.entries(values)) {
-    if (!current[name] && list.length > 0) {
+    const chosen = current[name];
+    if ((!chosen || !list.includes(chosen)) && list.length > 0) {
       additions[name] = list[0]!;
     }
   }

@@ -54,6 +54,7 @@ import { DIALOG_COMMANDS, isDialog, POPOVER_COMMANDS } from "@jxsuite/schema/dia
 import { isNodeObject } from "@jxsuite/schema/guards";
 import { isPopover } from "@jxsuite/schema/overlays";
 import { localeDirection } from "@jxsuite/schema/locale";
+import { workingLanguage } from "../i18n/working-language";
 import { getPlatform, hasPlatform } from "../platform";
 import {
   assetVersionsEpoch,
@@ -3685,6 +3686,10 @@ export async function mountIframeCanvas(
     kind: "render",
     // The language this artboard draws in, per tab and at post time like the scheme.
     locale: localeWireFor(viewTab),
+    /* The working language the frame's own class resolves carry (studio.md §20.6). Window-wide,
+       and read at post time: a change of it re-renders every pane (`studio.ts`), so the render it
+       causes is the one that carries it. */
+    workingLocale: workingLanguage() || null,
     // Read at POST time for the same reason `colorScheme` is: a render replaces the DOM, so a panel
     // The author opened before this pass would close under them without it.
     popoverOpen: plainCopy(viewTab?.session.ui.openPopover ?? null),

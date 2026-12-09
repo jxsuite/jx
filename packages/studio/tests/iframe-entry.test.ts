@@ -436,6 +436,45 @@ describe("startCanvasIframe", () => {
     }
   });
 
+  /* The working language (studio.md §20.6) reaches the frame's own dev-proxy resolves through the
+     render, and a render without it sends none: the setting is realm-wide, so the last render's
+     language must not scope the next one's collections. */
+  test("a render's working language rides every class the frame resolves", async () => {
+    const realFetch = globalThis.fetch;
+    const posted: string[] = [];
+    globalThis.fetch = fetchDouble(async (input, init) => {
+      if (String(input).includes("/__jx_resolve__")) {
+        posted.push(String(init?.body));
+        return Response.json([]);
+      }
+      return realFetch(input, init);
+    });
+    try {
+      const pair = fakeChannelPair<ParentToIframe, IframeToParent>();
+      const container = document.createElement("div");
+      teardown = startCanvasIframe({ channel: pair.iframe, container });
+      pair.flush();
+      const doc = {
+        state: { videos: { $prototype: "Catalog", $src: "some-pkg/Catalog.class.json" } },
+        tagName: "div",
+      };
+
+      pair.parent.post(renderMsg(1, doc, doc, { workingLocale: "es" }));
+      pair.flush();
+      await flush();
+      expect(posted).toHaveLength(1);
+      expect(posted[0]).toContain('"$locale":"es"');
+
+      pair.parent.post(renderMsg(2, doc));
+      pair.flush();
+      await flush();
+      expect(posted).toHaveLength(2);
+      expect(posted[1]).not.toContain("$locale");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
   test("ignores a render with a stale (lower) generation", async () => {
     const pair = fakeChannelPair<ParentToIframe, IframeToParent>();
     const acks: IframeToParent[] = [];

@@ -45,6 +45,8 @@ export interface SitePanelValues {
   pages: SitePageRow[];
   pagesState: SiteSectionState;
   pagesCount: string;
+  /** The Pages section's empty sentence, naming the working language when one is chosen. */
+  pagesEmpty: string;
   templates: SiteTemplateRow[];
   templatesState: SiteSectionState;
   templatesCount: string;
@@ -110,6 +112,7 @@ export function emptySitePanelValues(): SitePanelValues {
     mediaState: "loading",
     pages: [],
     pagesCount: "",
+    pagesEmpty: "",
     pagesState: "loading",
     templates: [],
     templatesCount: "",
@@ -124,6 +127,7 @@ function project(scope: SitePanelScope, values: SitePanelValues): void {
   scope.pages = values.pages;
   scope.pagesState = values.pagesState;
   scope.pagesCount = values.pagesCount;
+  scope.pagesEmpty = values.pagesEmpty;
   scope.templates = values.templates;
   scope.templatesState = values.templatesState;
   scope.templatesCount = values.templatesCount;

@@ -28,6 +28,7 @@ import { LOCALE_PLACEHOLDER } from "@jxsuite/schema/asset-paths";
 import { projectState } from "../store";
 import { notedListing } from "../files/asset-versions";
 import { localDay } from "../utils/local-day";
+import { inWorkingLanguage } from "../i18n/working-language";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { isString } from "@jxsuite/schema/guards";
 import { resolveI18n, servedLocaleOfPath } from "@jxsuite/schema/locale";
@@ -318,7 +319,10 @@ export interface LibraryFilter {
   /** The collection key to keep: `pages`, or a declared collection's name. */
   collection: string;
   query: string;
-  /** A canonical tag, or "" for every language. Never a label — the labels are not unique. */
+  /**
+   * A canonical tag, or "" for every language. Never a label — the labels are not unique. A file in
+   * no language is kept under every one (`inWorkingLanguage`, studio.md §20.6).
+   */
   locale?: string;
 }
 
@@ -334,9 +338,9 @@ export function filterLibrary(
       (f) => f.name.toLowerCase().includes(query) || f.path.toLowerCase().includes(query),
     );
   }
-  const locale = filter.locale?.trim();
-  if (locale) {
-    result = result.filter((f) => f.locale === locale);
+  const locale = filter.locale?.trim() ?? "";
+  if (locale !== "") {
+    result = result.filter((f) => inWorkingLanguage(f.locale, locale));
   }
   return result;
 }
@@ -391,8 +395,8 @@ export function libraryDate(file: LibraryFile): string | null {
 }
 
 /**
- * The locales this project DECLARES, canonical and in declaration order — the value space of the
- * Content home's language facet and of `content.setLocale`'s `enum`.
+ * The locales this project DECLARES, canonical and in declaration order — the order every language
+ * list the Content home draws is in.
  *
  * Read at call time rather than cached: `projectState` is a plain binding replaced wholesale on a
  * project switch, so a cached list would describe the project before last.

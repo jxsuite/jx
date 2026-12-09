@@ -1529,8 +1529,9 @@ export function createCloudPlatform(project: CloudProject | null): StudioPlatfor
     /**
      * Resolve a class-prototype config on the session — the dev server's `POST /__jx_resolve__`
      * pipeline, served under this session's base path as `POST /resolve`, with the same body (the
-     * entry's members, `$src`, and `$base` when the caller knows the document's URL) and the same
-     * answer: the class's resolved JSON value.
+     * entry's members, `$src`, `$base` when the caller knows the document's URL, and `$locale`
+     * while a working language is chosen, studio.md §20.6) and the same answer: the class's
+     * resolved JSON value.
      *
      * Without it the canvas could not bake the collections a repeater reads before its first render
      * (`canvas/repeater-sources.ts`), so the frame fell back to its own `/__jx_resolve__`, which a

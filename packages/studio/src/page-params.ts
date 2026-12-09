@@ -14,6 +14,9 @@ import { documentUrlPattern } from "@jxsuite/site/routes";
 import { getPlatform } from "./platform";
 import { REMOTE_TIMEOUT_MS } from "./canvas/iframe-protocol";
 import { loadExtensions } from "./format/format-host";
+import { withWorkingLanguage, workingLanguage } from "./i18n/working-language";
+import { documentBase } from "./canvas/canvas-origin";
+import { projectState } from "./store";
 import { isJsonObject, isRef, isString } from "@jxsuite/schema/guards";
 import { titleFieldOf } from "./content/entry-title";
 import type {
@@ -121,10 +124,11 @@ function loadParams(
   if (!pathsDef) {
     return Promise.resolve({ labels: {}, values: {} });
   }
-  const key = `${documentPath ?? ""}::${JSON.stringify(pathsDef)}`;
+  // Per working language too: the candidates a collection offers are the ones in that language.
+  const key = `${documentPath ?? ""}::${JSON.stringify(pathsDef)}::${workingLanguage()}`;
   let pending = valueCache.get(key);
   if (!pending) {
-    pending = resolveParamValues(pathsDef).catch((error): ParamResolution => {
+    pending = resolveParamValues(pathsDef, documentPath).catch((error): ParamResolution => {
       valueCache.delete(key);
       console.warn("page-params: failed to enumerate $paths values:", error);
       return { labels: {}, values: {} };
@@ -138,9 +142,13 @@ function loadParams(
  * Resolve one `$paths` shape to values, mirroring the compiler's `resolvePathEntries`.
  *
  * @param {JxPathsDef} pathsDef
+ * @param {string | null | undefined} documentPath - The page the values are for
  * @returns {Promise<ParamValues>}
  */
-async function resolveParamValues(pathsDef: JxPathsDef): Promise<ParamResolution> {
+async function resolveParamValues(
+  pathsDef: JxPathsDef,
+  documentPath: string | null | undefined,
+): Promise<ParamResolution> {
   // Legacy: array of param objects — group values per param key
   if (Array.isArray(pathsDef)) {
     const out: ParamValues = {};
@@ -159,7 +167,7 @@ async function resolveParamValues(pathsDef: JxPathsDef): Promise<ParamResolution
   if ("contentType" in pathsDef && isString(pathsDef.contentType) && pathsDef.contentType) {
     const param = pathsDef.param ?? "slug";
     const field = pathsDef.field ?? "id";
-    const resolved = await resolveContentCollection(pathsDef.contentType);
+    const resolved = await resolveContentCollection(pathsDef.contentType, documentPath);
     const out = { [param]: [] } satisfies ParamValues;
     const labels: Record<string, string> = {};
     if (!Array.isArray(resolved)) {
@@ -242,18 +250,42 @@ async function contentCollectionSrc(): Promise<string> {
 }
 
 /**
+ * The URL a page posts its class entries from, as the canvas forms it (`canvas-live-render.ts`):
+ * its path under the document base. Null when the base cannot be formed, so the picker posts as it
+ * did before rather than failing to offer anything.
+ */
+function pageBase(documentPath: string): string | null {
+  const base = documentBase(projectState?.projectRoot);
+  return URL.canParse(base) ? new URL(documentPath, base).href : null;
+}
+
+/**
  * Resolve a ContentCollection for a content type via the PAL, falling back to a plain dev-proxy
  * fetch on platforms that predate `resolveClass`.
  *
  * @param {string} contentType
+ * @param {string | null | undefined} documentPath - The page whose route parameter is being picked
  * @returns {Promise<JsonValue>}
  */
-async function resolveContentCollection(contentType: string): Promise<JsonValue> {
-  const body = {
+async function resolveContentCollection(
+  contentType: string,
+  documentPath: string | null | undefined,
+): Promise<JsonValue> {
+  /* Posted as the page posts its own entry (studio.md §20.6): with the page's URL as `$base` and
+     the working language as `$locale`. The backend reads the language from the page's path first,
+     so the candidates are the entries the page's `ContentEntry` can find: `pages/es/[slug].json`
+     is offered Spanish slugs whatever the working language is, and an unprefixed page under
+     `prefix-except-default` the default language's. A picker scoped by the working language
+     alone would offer slugs the page then draws as nothing. */
+  const body: JsonObject = withWorkingLanguage({
     $prototype: "ContentCollection",
     $src: await contentCollectionSrc(),
     contentType,
-  };
+  });
+  const base = documentPath ? pageBase(documentPath) : null;
+  if (base) {
+    body.$base = base;
+  }
   const platform = getPlatform();
   if (platform.resolveClass) {
     /* SAFETY: resolveClass hands back the backend's parsed `/__jx_resolve__` response, and that
@@ -401,7 +433,7 @@ export async function resolveParamBoundState(
       if (!isJsonObject(entry)) {
         return;
       }
-      const body = { ...entry };
+      const body = withWorkingLanguage({ ...entry });
       if (docBase) {
         body.$base = docBase;
       }

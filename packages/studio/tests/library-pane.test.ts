@@ -95,8 +95,8 @@ void mock.module("../src/services/references.js", () => ({
 /* The witness for **Add one**: the real flow writes the page through Add new's derivation, which
    `add-new.test.ts` covers; this file asserts the home asks for it, for the collection shown. */
 void mock.module("../src/create/add-new-flow.js", () => ({
-  addCollectionPage: (name: string) => {
-    pagesAdded.push(name);
+  addCollectionPage: (name: string, locale?: string) => {
+    pagesAdded.push(locale === undefined ? name : `${name} (${locale})`);
     return Promise.resolve(`pages/${name}/[slug].json`);
   },
 }));
@@ -119,11 +119,11 @@ const {
   filterFieldOf,
   setLibraryFilter,
   setLibraryLayout,
-  setLibraryLocale,
   setLibrarySearch,
   shownCollection,
 } = await import("../src/browse/library-pane");
 const { invalidatePreviews } = await import("../src/browse/library-preview");
+const { setWorkingLanguage, workingLanguageState } = await import("../src/i18n/working-language");
 const { invalidateCollectionPages } = await import("../src/content/collection-pages");
 const { templateDisplayName } = await import("../src/content/content-collections");
 const { invalidateEntrySummaries } = await import("../src/content/entry-summaries");
@@ -131,7 +131,8 @@ const { invalidatePageSummaries } = await import("../src/content/page-summaries"
 const store = await import("../src/store");
 const { openTab, closeAllTabs } = await import("../src/workspace/workspace");
 const { createCommandRegistry } = await import("../src/commands/registry");
-const { emptyContext } = await import("../src/commands/context");
+const { i18nCommands } = await import("../src/i18n/i18n-commands");
+const { makeContext } = await import("../src/commands/context");
 const { setActiveRegistry } = await import("../src/commands/active-registry");
 const { argsSchema, stringProperty } = await import("../src/commands/command-args");
 const { previewRootOf } = await import("../src/browse/preview-root");
@@ -141,7 +142,11 @@ const { previewRootOf } = await import("../src/browse/preview-root");
  * than flows of their own, so the witnesses are stand-in records in the active registry.
  */
 const runs: { id: string; args: unknown }[] = [];
-const registry = createCommandRegistry({ getContext: emptyContext });
+/* A multilingual project's context, because `i18n.setWorkingLanguage` is gated on it; the stand-in
+   records carry no gate. */
+const registry = createCommandRegistry({
+  getContext: () => makeContext({ project: { isMultilingual: true, open: true } }),
+});
 registry.register({
   args: argsSchema(
     {
@@ -169,6 +174,8 @@ registry.register({
   },
   title: "Project Settings",
 });
+/* The real record, so the home's language picker is witnessed reaching the window's one writer. */
+registry.registerAll(i18nCommands().filter((command) => command.id === "i18n.setWorkingLanguage"));
 registry.register({
   args: argsSchema({ name: stringProperty("name") }),
   category: "Project",
@@ -362,6 +369,7 @@ beforeEach(() => {
   resetActivities();
   detachLibraryPane("primary");
   resetContentView();
+  setWorkingLanguage("");
   invalidateCollectionPages();
   invalidateEntrySummaries();
   // Cards, because most of what is asserted here is a card per file.
@@ -940,7 +948,7 @@ describe("collections", () => {
     expect(collectionCounts()?.get("pages")).toBe(2);
   });
 
-  test("each collection keeps its own view, search and language", async () => {
+  test("each collection keeps its own view and search", async () => {
     await mount();
     setLibraryLayout("board");
     setLibrarySearch("about");
@@ -954,7 +962,6 @@ describe("collections", () => {
     expect(collectionView("pages")).toEqual({
       filter: "",
       layout: "board",
-      locale: "",
       query: "about",
       selected: [],
       selecting: false,
@@ -967,19 +974,18 @@ describe("collections", () => {
     expect(shownCollection().key).toBe("pages");
   });
 
-  test("a stale collection key never receives the view, search or language writes", async () => {
+  test("a stale collection key never receives the view or search writes", async () => {
     await mount();
     contentView.collection = "gone";
     setLibraryLayout("board");
     setLibrarySearch("about");
     await flush();
     expect(part("board")).not.toBeNull();
-    setLibraryLocale("fr");
+    setLibraryFilter("draft");
     expect(contentView.views["gone"]).toBeUndefined();
     expect(collectionView("pages")).toEqual({
-      filter: "",
+      filter: "draft",
       layout: "board",
-      locale: "fr",
       query: "about",
       selected: [],
       selecting: false,
@@ -1089,8 +1095,12 @@ describe("collections", () => {
     expect(part("new")!.textContent).toContain("New post");
     part("new")!.click();
     await flush();
-    // The language the view is filtered to is the one the new entry is written in.
-    setLibraryLocale("fr", "posts");
+    // The working language is the one the new entry is written in.
+    store.projectState!.projectConfig = {
+      ...store.projectState!.projectConfig,
+      i18n: { defaultLocale: "en", locales: ["en", "fr"] },
+    };
+    setWorkingLanguage("fr");
     await flush();
     part("new")!.click();
     await flush();
@@ -1453,6 +1463,146 @@ describe("the header line", () => {
     // One page, or pages outside every locale tree, is the single line.
     expect(pageLineFor(posts, page, null, [page]).pattern).toBe("/:slug");
     expect(pageLineFor(posts, en, null, [{ ...en, locale: "xx" }, en]).pattern).toContain("(xx)");
+    // Under a working language with no page of its own, the line says whose entries have none.
+    expect(pageLineFor(posts, null, null, [], "fr-CA").text).toBe(
+      "Entries in français canadien have no page of their own",
+    );
+  });
+});
+
+/* One localized collection, its entries in a folder per language, and a template page in English
+   (unprefixed, `prefix-except-default`) and French. What the reader sees under a working language is
+   that language's entries, its Filter, its page and its counts (§20.6). */
+describe("the working language over a localized collection", () => {
+  const LOCALIZED = { ...POSTS, format: "json", source: "./content/{locale}" };
+  const BLOG_PAGE = JSON.stringify({
+    $paths: { contentType: "posts", param: "slug" },
+    tagName: "a",
+  });
+
+  function setupLocalized(pages: string[], locales: string[] = ["en", "fr", "de"]) {
+    const tree = {
+      content: [
+        { name: "en", path: "content/en", type: "directory" },
+        { name: "fr", path: "content/fr", type: "directory" },
+      ],
+      "content/en": [file("a.json", "content/en/a.json"), file("b.json", "content/en/b.json")],
+      "content/fr": [file("c.json", "content/fr/c.json")],
+      pages: [
+        file("index.json", "pages/index.json"),
+        { name: "blog", path: "pages/blog", type: "directory" },
+        { name: "fr", path: "pages/fr", type: "directory" },
+      ],
+      "pages/blog": pages.includes("en") ? [file("[slug].json", "pages/blog/[slug].json")] : [],
+      "pages/fr": [{ name: "blog", path: "pages/fr/blog", type: "directory" }],
+      "pages/fr/blog": pages.includes("fr")
+        ? [file("[slug].json", "pages/fr/blog/[slug].json")]
+        : [],
+    } satisfies Record<string, DirEntry[]>;
+    installMockPlatform(
+      { listDirectory: (path: string) => Promise.resolve(listingIn(tree, path) ?? []) },
+      {
+        ...INDEX_ONLY,
+        "content/en/a.json": JSON.stringify({ draft: true, title: "Alpha" }),
+        "content/en/b.json": JSON.stringify({ title: "Beta" }),
+        "content/fr/c.json": JSON.stringify({ title: "Gamma" }),
+        "pages/blog/[slug].json": BLOG_PAGE,
+        "pages/fr/blog/[slug].json": BLOG_PAGE,
+      },
+    );
+    resetStudioState({
+      projectConfig: {
+        content: { posts: LOCALIZED },
+        i18n: { defaultLocale: "en", locales, routing: "prefix-except-default" },
+      },
+      projectDirs: ["content", "pages"],
+      projectRoot: "",
+    });
+    invalidateLibrary();
+  }
+
+  async function settle(done: () => boolean): Promise<void> {
+    for (let turn = 0; turn < 40 && !done(); turn++) {
+      await flush();
+    }
+  }
+
+  test("the Filter and the Status column come from the working language's entries", async () => {
+    setupLocalized(["en", "fr"]);
+    setLibraryLayout("table", "posts");
+    setContentCollection("posts");
+    await mount();
+    const filterShown = () => part("filter") !== null;
+    await settle(filterShown);
+    // Every language: Alpha is a draft, the others are published, so there is a choice.
+    expect(filterShown()).toBe(true);
+    setWorkingLanguage("fr");
+    await settle(() => !filterShown());
+    // French holds one published entry: one value is no choice, so no Filter is drawn.
+    expect(filterShown()).toBe(false);
+    expect(parts("table-row").map((row) => row.dataset.path)).toEqual(["content/fr/c.json"]);
+  });
+
+  test("a search that matched nothing counts in the working language", async () => {
+    setupLocalized(["en", "fr"]);
+    setContentCollection("posts");
+    await mount();
+    setWorkingLanguage("fr");
+    setLibrarySearch("zzz");
+    await flush();
+    expect(text()).toContain("1 post in français.");
+    setWorkingLanguage("");
+    await flush();
+    expect(text()).toContain("3 posts in all.");
+  });
+
+  test("the line names the working language's page, never another's, and Add one writes its own", async () => {
+    setupLocalized(["en"]);
+    setContentCollection("posts");
+    await mount();
+    setWorkingLanguage("fr");
+    await settle(() => part("page-line")?.dataset.state === "none");
+    expect(part("page-line")!.dataset.state).toBe("none");
+    expect(text()).toContain("Entries in français have no page of their own");
+    part("add-page")!.click();
+    await flush();
+    await flush();
+    expect(pagesAdded).toEqual(["posts (fr)"]);
+    // In English the unprefixed page is the language's own, and Design opens it.
+    setWorkingLanguage("en");
+    await settle(() => part("page-line")?.dataset.state === "page");
+    expect(part("page-pattern")!.textContent).toBe("/blog/:slug");
+    part("design-page")!.click();
+    await flush();
+    expect(opened).toEqual(["pages/blog/[slug].json"]);
+  });
+
+  test("under every language Add one writes the unprefixed page", async () => {
+    setupLocalized([]);
+    setContentCollection("posts");
+    await mount();
+    await settle(() => part("page-line")?.dataset.state === "none");
+    expect(text()).toContain("Entries have no page of their own");
+    part("add-page")!.click();
+    await flush();
+    await flush();
+    expect(pagesAdded).toEqual(["posts"]);
+  });
+
+  test("each template page counts its own language's entries", async () => {
+    setupLocalized(["en", "fr"]);
+    setLibraryLayout("table", "pages");
+    await mount();
+    const subOf = (path: string) =>
+      host.querySelector(`[part="table-row"][data-path="${path}"] [part="cell-sub"]`)?.textContent;
+    await settle(() => subOf("pages/fr/blog/[slug].json") === "One page per post · 1 post");
+    expect(subOf("pages/blog/[slug].json")).toBe("One page per post · 2 posts");
+    expect(subOf("pages/fr/blog/[slug].json")).toBe("One page per post · 1 post");
+    // Working in French lists French pages alone, still counted in French.
+    setWorkingLanguage("fr");
+    await flush();
+    expect(subOf("pages/blog/[slug].json")).toBeUndefined();
+    expect(subOf("pages/fr/blog/[slug].json")).toBe("One page per post · 1 post");
   });
 });
 
@@ -1597,7 +1747,7 @@ describe("the language facet", () => {
     return part("locale")?.querySelector("select") ?? null;
   }
 
-  test("draws a picker of the locales PRESENT, labelled in each language's own words", async () => {
+  test("draws the working language's picker: every declared language by its own words", async () => {
     setupI18n();
     await mount();
     const options = [...picker()!.options].map((el) => [el.value, el.textContent.trim()]);
@@ -1609,7 +1759,7 @@ describe("the language facet", () => {
     ]);
   });
 
-  test("draws no picker at all where there is nothing to choose between", async () => {
+  test("draws no picker where the project or the collection has no languages to scope", async () => {
     setupI18n(["en"]);
     await mount();
     expect(picker()).toBeNull();
@@ -1618,48 +1768,96 @@ describe("the language facet", () => {
     expect(picker()).toBeNull();
   });
 
-  test("its options come from every file of the collection, not from the filtered ones", async () => {
-    setupI18n();
+  test("lists every declared language even where the collection holds one of them", async () => {
+    setupI18n(["en", "fr", "de", "ar"]);
     await mount();
-    setLibraryLocale("fr");
+    setWorkingLanguage("ar");
     await flush();
-    expect([...picker()!.options]).toHaveLength(4);
+    expect([...picker()!.options].map((el) => el.value)).toEqual(["all", "en", "fr", "de", "ar"]);
+    expect(picker()!.value).toBe("ar");
   });
 
-  test("choosing a language filters to it, and All puts every file back", async () => {
+  test("choosing a language runs the working language's command, and All puts every file back", async () => {
     setupI18n();
     await mount();
     const select = picker()!;
     select.value = "fr";
     select.dispatchEvent(new Event("change", { bubbles: true }));
     await flush();
+    expect(workingLanguageState.stored).toBe("fr");
     expect(parts("card").map((card) => card.dataset.path)).toEqual(["pages/fr/about.json"]);
     picker()!.value = "all";
     picker()!.dispatchEvent(new Event("change", { bubbles: true }));
     await flush();
-    expect(collectionView().locale).toBe("");
+    expect(workingLanguageState.stored).toBe("");
     expect(parts("card")).toHaveLength(3);
   });
 
-  test("the locale is in the render effect's dependency list, not merely in the setter's bump", async () => {
+  test("the working language is in the render effect's dependency list", async () => {
     setupI18n();
     await mount();
-    collectionView().locale = "de";
+    workingLanguageState.stored = "de";
     await flush();
     expect(parts("card").map((card) => card.dataset.path)).toEqual(["pages/de/index.json"]);
   });
 
-  test("a filter that matched nothing names the LANGUAGE too, and Clear filters clears it", async () => {
+  test("the default locale's unprefixed page is listed under it", async () => {
+    setupI18n();
+    await mount();
+    setWorkingLanguage("en");
+    await flush();
+    expect(parts("card").map((card) => card.dataset.path)).toEqual(["pages/index.json"]);
+  });
+
+  test("a stored language the project no longer declares lists every language", async () => {
+    setupI18n();
+    await mount();
+    setWorkingLanguage("ar");
+    await flush();
+    expect(parts("card")).toHaveLength(3);
+    expect(picker()!.value).toBe("all");
+  });
+
+  test("a language with nothing in it says so, naming it and what the others hold", async () => {
+    setupI18n(["en", "fr", "de", "ar"]);
+    await mount();
+    setWorkingLanguage("ar");
+    await flush();
+    const said = text();
+    expect(said).toContain("No pages in العربية yet.");
+    expect(said).toContain("3 in other languages.");
+  });
+
+  test("the counts follow the working language; a file in no language counts in every one", async () => {
+    setupI18n();
+    await mount();
+    expect(collectionCounts()?.get("pages")).toBe(3);
+    setWorkingLanguage("fr");
+    expect(collectionCounts()?.get("pages")).toBe(1);
+  });
+
+  test("the Locale column is left out while one language is worked in", async () => {
+    setupI18n();
+    await mount();
+    setLibraryLayout("table");
+    await flush();
+    expect(text()).toContain("Language");
+    setWorkingLanguage("fr");
+    await flush();
+    expect(text()).not.toContain("Language");
+  });
+
+  test("a filter that matched nothing names the LANGUAGE; Clear filters keeps the language", async () => {
     setupI18n();
     await mount();
     setLibrarySearch("zzz");
-    setLibraryLocale("fr");
+    setWorkingLanguage("fr");
     await flush();
     expect(text()).toContain("in français");
     part("reset")!.click();
     await flush();
-    expect(collectionView().locale).toBe("");
     expect(collectionView().query).toBe("");
+    expect(workingLanguageState.stored).toBe("fr");
   });
 });
 

@@ -29,6 +29,11 @@ import { loadedMonaco } from "./services/monaco-lazy";
 import { applyStartupProfile } from "./services/profile";
 import { workspace } from "./workspace/workspace";
 import { captureSession, readSession } from "./workspace/session";
+import {
+  setWorkingLanguage,
+  storedWorkingLanguage,
+  workingLanguageState,
+} from "./i18n/working-language";
 import type { PersistedSession } from "./workspace/session";
 import {
   argsSchema,
@@ -842,7 +847,8 @@ export function persistDocks(): void {
 // ─── The project's record: its workspace, and its session ────────────────────
 
 /**
- * What a project's namespaced record holds: the workspace it was left in, and the session.
+ * What a project's namespaced record holds: the workspace it was left in, the session, and the
+ * working language.
  *
  * A record written by a build that had named layouts also carries `layouts` and `activeLayout`.
  * Neither is read, and the next write drops them: the layouts they name were replaced by the
@@ -850,6 +856,12 @@ export function persistDocks(): void {
  */
 interface PersistedProject {
   workspace?: WorkspaceId;
+  /**
+   * The working language (studio.md §20.6), a tag as the author chose it; `""` (or absent, in a
+   * record an older build wrote) for every language. Kept here because it is the same kind of fact
+   * as the workspace: how this author works on this project, and nobody else's business.
+   */
+  workingLanguage?: string;
   /**
    * §14.8's session — open documents per pane, the active one, and each one's view settings. A
    * session this boot has not read yet is carried over as the stored JSON it was.
@@ -970,6 +982,7 @@ export function persistProjectShell(): void {
       JSON.stringify({
         // Only for a project whose session has been read — see {@link markSessionRestored}.
         session: root === _sessionRoot ? captureSession() : rawPersistedProject(root).session,
+        workingLanguage: workingLanguageState.stored,
         workspace: shell.workspace,
       } satisfies PersistedProject),
     );
@@ -998,6 +1011,7 @@ export function syncProjectWorkspace(root: string | null): void {
   _panels = {};
   _previous = null;
   shell.workspace = persistedWorkspace(root);
+  setWorkingLanguage(storedWorkingLanguage(rawPersistedProject(root).workingLanguage));
   if (root === null) {
     /* No frame to apply, but the Navigator is still on screen beside the rail: a panel only the
        closed project's workspace drew (Collections, left in Content) is not this window's to show. */

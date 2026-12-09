@@ -908,6 +908,55 @@ describe("canvas render effects", () => {
     expect(scheduleCanvasRenderMock).toHaveBeenCalledWith(PRIMARY_PANE);
   });
 
+  /* Every class the canvas resolves carries the working language (studio.md §20.6), so a change of
+     it is a render, or the artboard goes on drawing the last language's lists. It is the language
+     in force that is tracked, not the stored choice: on a project in one language nothing is
+     posted, so a stored change is no render, and declaring the stored language is one. */
+  describe("the working language", () => {
+    const multilingual = { i18n: { defaultLocale: "en", locales: ["en", "es", "bn"] } };
+
+    test("a changed working language schedules a render", async () => {
+      const { setWorkingLanguage, workingLanguageState } =
+        await import("../src/i18n/working-language");
+      workspace.projectConfig = multilingual;
+      openShellTab();
+      await flush();
+      scheduleCanvasRenderMock.mockClear();
+      setWorkingLanguage(workingLanguageState.stored === "es" ? "bn" : "es");
+      expect(scheduleCanvasRenderMock).toHaveBeenCalledWith(PRIMARY_PANE);
+      setWorkingLanguage("");
+      workspace.projectConfig = null;
+    });
+
+    test("a stored change that moves nothing posted is no render", async () => {
+      const { setWorkingLanguage, workingLanguageIn } =
+        await import("../src/i18n/working-language");
+      workspace.projectConfig = { i18n: { defaultLocale: "en", locales: ["en"] } };
+      openShellTab();
+      await flush();
+      scheduleCanvasRenderMock.mockClear();
+      setWorkingLanguage("es");
+      // Nothing is posted on a project in one language, so there is nothing to draw again for.
+      expect(workingLanguageIn(workspace.projectConfig)).toBe("");
+      expect(scheduleCanvasRenderMock.mock.calls).toEqual([]);
+      setWorkingLanguage("");
+      workspace.projectConfig = null;
+    });
+
+    test("declaring the stored language schedules a render", async () => {
+      const { setWorkingLanguage } = await import("../src/i18n/working-language");
+      workspace.projectConfig = { i18n: { defaultLocale: "en", locales: ["en", "bn"] } };
+      setWorkingLanguage("es");
+      openShellTab();
+      await flush();
+      scheduleCanvasRenderMock.mockClear();
+      workspace.projectConfig = multilingual;
+      expect(scheduleCanvasRenderMock).toHaveBeenCalledWith(PRIMARY_PANE);
+      setWorkingLanguage("");
+      workspace.projectConfig = null;
+    });
+  });
+
   /*
    * The effects are keyed on the PANE, and this is the bug that proves why.
    *

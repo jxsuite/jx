@@ -59,6 +59,14 @@ import {
   SETTINGS_MENU_PLACEMENT,
 } from "../panels/settings-menu";
 import { SWITCHER_WORKSPACES } from "../workspace/workspace-ids";
+import {
+  workingLanguage,
+  workingLanguageLabel,
+  workingLanguageOptions,
+  workingLanguageState,
+  workingLanguageValue,
+} from "../i18n/working-language";
+import type { WorkingLanguageOption } from "../i18n/working-language";
 import type { WorkspaceId } from "../workspace/workspace-ids";
 import commandbarDoc from "./commandbar.json";
 import type { PresenceProjection } from "../collab/presence-chips";
@@ -174,6 +182,17 @@ interface CommandBarScope {
   workspaces: WorkspaceTabProjection[];
   /** The selected workspace tab's value: `shell.workspace`. */
   workspace: string;
+  /**
+   * The working language control (studio.md §20.6): drawn while `i18n.setWorkingLanguage` is, which
+   * is on a project in more than one language.
+   */
+  languageVisible: boolean;
+  languageOptions: WorkingLanguageOption[];
+  /** The select's value: a declared tag, or `all`. */
+  languageValue: string;
+  /** What the choice does, in the record's words and the language's. */
+  languageTooltip: string;
+  setLanguage: (value: string) => void;
   /** The quick-publish chevron beside the Publish tab: `publish.quick`, drawn when registered. */
   quickVisible: boolean;
   quickDisabled: boolean;
@@ -223,6 +242,9 @@ const DOCKS = [
 
 /** The record the chevron beside the Publish tab renders. */
 const QUICK_PUBLISH = "publish.quick";
+
+/** The record the working language control renders. */
+const SET_WORKING_LANGUAGE = "i18n.setWorkingLanguage";
 
 /** The palette mode each segment of the address opens. */
 const SEGMENT_MODES = { document: "files", project: "projects", selection: "nodes" } as const;
@@ -594,6 +616,16 @@ function projectWorkspaces(registry: CommandRegistry | null): WorkspaceTabProjec
   });
 }
 
+/**
+ * The working language control's tooltip: what the choice does, for the language chosen. The
+ * select's own name is "Working language"; this is the sentence that says what that means.
+ */
+export function workingLanguageTooltip(working: string): string {
+  return working === ""
+    ? "Working language: every language's pages and entries are listed"
+    : `Working language: only ${workingLanguageLabel(working)} pages and entries are listed`;
+}
+
 /** The primary verb cluster: exactly what declared `commandbar/primary`, in the registry's order. */
 function projectPrimary(registry: CommandRegistry | null): PrimaryProjection[] {
   if (!registry) {
@@ -760,11 +792,20 @@ function state(): CommandBarScope {
     setWorkspace: (id) => {
       void runActiveReported("view.setWorkspace", { workspace: id }, "Command Bar");
     },
+    /* By id, through the record, so the refusal of a language the project no longer declares (a
+       select left open across a Settings edit) is filed in Problems like any other. */
+    setLanguage: (value) => {
+      void runActiveReported(SET_WORKING_LANGUAGE, { locale: value }, "Command Bar");
+    },
     settingsOpen: false,
     settingsVisible: false,
     windowControl: (action) => {
       windowControls()?.[action]();
     },
+    languageOptions: [],
+    languageTooltip: "",
+    languageValue: "",
+    languageVisible: false,
     quickDisabled: true,
     quickTooltip: "",
     quickVisible: false,
@@ -797,6 +838,16 @@ function project(): void {
     scope.workspacesVisible && registry?.get(quick) !== undefined && registry.isVisible(quick);
   scope.quickDisabled = !scope.quickVisible || !registry?.isEnabled(quick);
   scope.quickTooltip = registry && scope.quickVisible ? commandTooltip(registry, quick) : "";
+  /* The working language: drawn while its record is, which is what `isMultilingual` gates, so a
+     monolingual project has no control and no language to scope to. */
+  scope.languageVisible =
+    registry?.get(SET_WORKING_LANGUAGE) !== undefined &&
+    registry.isVisible(SET_WORKING_LANGUAGE) &&
+    registry.isEnabled(SET_WORKING_LANGUAGE);
+  const working = workingLanguage();
+  scope.languageOptions = scope.languageVisible ? workingLanguageOptions() : [];
+  scope.languageValue = workingLanguageValue(working);
+  scope.languageTooltip = workingLanguageTooltip(working);
   scope.settingsVisible =
     registry !== null && registry.forPlacement(SETTINGS_MENU_PLACEMENT).length > 0;
   scope.settingsOpen = isSettingsMenuOpen();
@@ -846,6 +897,10 @@ export function mount(rootEl: HTMLElement, _ctx: ToolbarCtx = {}): void {
       // The workspace tabs follow the shell, so a switch made by a chord, a script or a tab's
       // Activation repaints the selected tab.
       void shell.workspace;
+      // The working language, and the project config it is read against (§20.6): a language
+      // Declared or removed in Settings shows or hides the control.
+      void workingLanguageState.stored;
+      void workspace.projectConfig;
       // The project opening is what makes the workspace tabs (and the pill's project name) live:
       // `projectState` is not reactive, and the reactive root it is opened beside is.
       void workspace.projectRoot;
