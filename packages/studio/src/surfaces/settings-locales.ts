@@ -28,10 +28,16 @@ import type { SurfaceHandle, SurfaceOption, TaggedLabel } from "../ui/surface";
 
 registerSurface("settings-locales", localesDoc);
 
+/** One declared language's row. */
+export interface LocaleRow extends TaggedLabel {
+  /** The origin `i18n.origins` gives it as written, or `""`; edited only under `origin` routing. */
+  origin: string;
+}
+
 /** What the section shows — the flow's projection of `project.json` and of the form beside it. */
 export interface LocalesView {
   /** Each declared language: the tag as the author wrote it, and the name it calls itself. */
-  locales: TaggedLabel[];
+  locales: LocaleRow[];
   localeOptions: SurfaceOption[];
   routings: SurfaceOption[];
   defaultLocale: string;
@@ -42,6 +48,12 @@ export interface LocalesView {
   refusal: string;
   /** What the last write failed with, or `""`. */
   error: string;
+  /**
+   * What `resolveI18n` refuses in the block as it stands, one sentence after another, or `""` — the
+   * build's own words, so a configuration Studio accepted is never one the build rejects without
+   * the section having said so first.
+   */
+  problems: string;
 }
 
 /** Everything the reader can do here. Each one is a write the flow decides and makes. */
@@ -51,6 +63,8 @@ export interface LocalesActions {
   edit: (value: string) => void;
   chooseDefault: (value: string) => void;
   chooseRouting: (value: string) => void;
+  /** Set one locale's origin; `""` removes it. */
+  setOrigin: (tag: string, value: string) => void;
 }
 
 /** What the document discriminates on. Derived here, so the flow never has to spell it. */
@@ -66,6 +80,9 @@ interface LocalesFlags {
   /** The tag field's own refusal state, beside the sentence it draws under itself. */
   invalid: boolean;
   hasError: boolean;
+  hasProblems: boolean;
+  /** Under `origin` routing each row offers its locale's origin field (site-architecture.md §13.8). */
+  originRouting: boolean;
 }
 
 export interface LocalesScope extends LocalesView, LocalesActions, LocalesFlags {}
@@ -83,9 +100,11 @@ function derive(view: LocalesView): LocalesView & LocalesFlags {
   return {
     ...view,
     hasError: view.error !== "",
+    hasProblems: view.problems !== "",
     invalid: view.refusal !== "",
     listState: view.locales.length === 0 ? "empty" : "listed",
     noLocales: view.locales.length === 0,
+    originRouting: view.routing === "origin",
   };
 }
 

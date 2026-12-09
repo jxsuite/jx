@@ -1136,6 +1136,7 @@ When `url` is set in `project.json`, the build emits `dist/sitemap.xml` from the
 - **Dynamic routes** are listed by their expanded concrete URLs, each dated by **the entry it was generated from** rather than by the template. A route's `sourcePath` is the `[slug]` file that rendered it, and a template is edited far more often than the posts beneath it — so dating by the template made an entire archive announce itself as changed whenever the template moved, which is the opposite of what `<lastmod>` is for. A `resolvePaths` result therefore carries the entry's `_meta` (`parser.md` §9.3) beside its route parameters; `_meta` is reserved, is never a route parameter, and is stripped before URL substitution. A route with no entry behind it — an authored page, or a `$paths` shape describing only parameter values — still uses its own file's modification time, which for those is the right answer.
 - **Paged routes** (§4.3) are dated by the newest of their template and every item of the paged list that carries `_meta`, because one new or edited entry can move every page.
 - **`<loc>` form** is the canonical URL exactly, and both are the route as `build.trailingSlash` serves it (§14.1.1): `/about/` under `"always"`, where the page is written to `about/index.html`, and `/about` under `"never"`, where it is written to `about.html`. The root is `/` either way. An earlier revision left both un-normalized, so a site built with the default `"always"` named URLs other than the ones its host serves. The `hreflang` alternates (§13.5) follow the same rule.
+- **Per origin under `origin` routing** (§13.8). Each locale's site root gets a `sitemap.xml` of its own pages, every `<loc>` on that locale's origin, and a `robots.txt` whose `Sitemap:` line names that origin. One sitemap listing several origins is valid only when every host verifies the others, which a static build cannot arrange; one per origin needs nothing.
 - **`robots.txt`.** After the `public/` copy, a `Sitemap: <url>/sitemap.xml` line is appended to `dist/robots.txt` (creating a minimal `robots.txt` if none was provided). An existing `Sitemap:` line is left untouched.
 
 Redirect sources are not pages and never appear in the sitemap.
@@ -1149,7 +1150,7 @@ A page at the route `/404` (`pages/404.json`, `pages/404.md`, or any registered 
 - leaves it out of the sitemap (§8.4.1);
 - writes no Markdown twin for it (§8.4.3), since a twin is of a URL and this page has none.
 
-A `404.html` in `public/` is copied over it like any other `public/` file, so a project that wants a hand-written one can ship it. Only the route `/404` is special: `/docs/404` and a locale-prefixed `/fr/404` are ordinary pages.
+A `404.html` in `public/` is copied over it like any other `public/` file, so a project that wants a hand-written one can ship it. Only the route `/404` is special: `/docs/404` and a locale-prefixed `/fr/404` are ordinary pages. The exception is `origin` routing (§13.8), where each locale is its own site and `/fr/404` is published as the French origin's `/404`; the shared `pages/404.*` is then compiled once per locale that has none of its own.
 
 #### 8.4.3 Export sidecars and how a page points to them
 
@@ -1859,7 +1860,7 @@ Static assets are emitted per component, with page styles inlined:
 
 ## 13. Internationalization
 
-> **Status: Implemented.** §13.1–§13.7 ship: tags are validated and canonicalized, a route's prefix decides its locale, a `{locale}` collection source expands over the declared locales, each page carries the `lang` and `dir` that follow, translations advertise one another in `<head>` and in the sitemap, and under any adapter the root sends a visitor to their own language.
+> **Status: Partial.** §13.1–§13.7 ship: tags are validated and canonicalized, a route's prefix decides its locale, a `{locale}` collection source expands over the declared locales, each page carries the `lang` and `dir` that follow, translations advertise one another in `<head>` and in the sitemap, and under any adapter the root sends a visitor to their own language. §13.8's per-locale origins ship for the build and Studio, with the gaps its own marker names.
 >
 > This marker previously said negotiation was absent and `{locale}` collections unread. Both had shipped — §13.6 and §13.3 each said so — so the parent contradicted two of its own subsections. A summary marker that restates what its children already record is a second source of truth, and this one drifted; it now names the boundary and defers the rest to the sections that own it.
 >
@@ -1885,7 +1886,7 @@ pages/
         └── [slug].json    # → /fr/blog/:slug
 ```
 
-This is the `prefix-always` layout (§13.2); under `prefix-except-default` the default locale's pages sit directly in `pages/`, unprefixed. No page claims `/`: under an adapter the generated worker sends a visitor who arrives there to their own language (§13.6), and a static build with no page at `/` says so.
+This is the `prefix-always` layout (§13.2); under `prefix-except-default` the default locale's pages sit directly in `pages/`, unprefixed. Under `origin` the directories are the same as `prefix-always`'s, and each one is published at its locale's own origin with the prefix removed (§13.8). No page claims `/`: under an adapter the generated worker sends a visitor who arrives there to their own language (§13.6), and a static build with no page at `/` says so.
 
 ### 13.2 Configuration
 
@@ -1904,6 +1905,8 @@ This is the `prefix-always` layout (§13.2); under `prefix-except-default` the d
 - `/about` → English (default, no prefix)
 - `/fr/about` → French
 - `/de/about` → German
+
+`"prefix-always"` names every locale, the default included: `/en/about`, `/fr/about`. `"origin"` publishes each locale on an origin of its own, `https://example.com/about` and `https://fr.example.com/about`, and is configured with an `origins` map beside it (§13.8). An `origins` map under any other mode is a build error rather than a key nothing reads.
 
 **Tags are BCP 47 and a malformed one is a build error.** `en_US`, `en--US` and `e` are rejected by the RFC 5646 grammar; `EN-us` is accepted and canonicalized to `en-US`. That case matters, because the same tag is compared as a string in a route table, written into `<html lang>` and later into an `hreflang` attribute — so there is one spelling of it, applied everywhere.
 
@@ -2023,13 +2026,15 @@ Four rules follow from what the annotation means rather than from convenience:
 - **`x-default` names the default locale's URL**, and is omitted when the set has no default-locale member — inventing one would advertise a URL that does not exist.
 - **A duplicate locale within a set is dropped rather than emitted twice.** Two routes claiming one translation is a contradiction, and a single-valued annotation is the better failure.
 
+**Under `origin` routing every `href` is on its member's own origin** (§13.8): `/fr/about/` is advertised as `https://fr.example.com/about/`, and `x-default` names the default locale's member on the default locale's origin. The rules above are otherwise unchanged — the set is still complete and still lists the page itself — and they matter more here, because a crawler has no shared host from which to infer that two origins are one site.
+
 An author-supplied alternate for the same `hreflang` wins, like every other auto-injected entry (§8.4). This whole section depends on the §8.3 dedup key: these links share `rel="alternate"` and differ only in `hreflang`, and `x-default` conventionally shares its `href` with the default locale's entry, so a key of `rel` + `href` alone collapsed the set into one link.
 
 **The same set is readable from the page**, as `$page.alternates`: an array of `{ code, label, url, dir, current }`, ordered by tag, which maps straight into a language switcher through the ordinary `{"$prototype": "Array"}` form. A switcher is the one part of a multilingual site the framework cannot write for the author, and without this the only way to build one is a hardcoded list of URLs — which goes stale the moment a page gains or loses a translation, silently, in the one place a reader would have used it.
 
 Three differences from the `<head>` annotation above, each following from who reads it:
 
-- **URLs are site-absolute, not absolute.** A switcher is an internal link, and it has to work in a project that has not configured `url` yet — which is every project in development. The `<head>` form must be absolute because a crawler may have arrived at the page by any URL.
+- **URLs are site-absolute, not absolute** — except under `origin` routing, where every other member is on another origin and only an absolute URL reaches it (§13.8). A switcher is an internal link, and it has to work in a project that has not configured `url` yet — which is every project in development. The `<head>` form must be absolute because a crawler may have arrived at the page by any URL.
 - **A page with no translations gets itself**, where `<head>` gets nothing. A lone `hreflang` pointing at itself is noise to a crawler; a template asking "which languages is this page in" wants the honest answer, and dropping the page itself would leave a switcher unable to mark where the reader is.
 - **`x-default` is absent.** It names no language a reader could choose.
 
@@ -2050,6 +2055,8 @@ Both readings are derived from one grouping, so they cannot come to disagree abo
 **A static `prefix-always` site is told about its root.** The two facts above compose into one deployment that is simply broken: `prefix-always` puts every page under a locale, negotiation is what answers `/`, and an adapter-less build has no runtime to negotiate with — so the site's front door is a 404 and nothing else in the build says so. The `prefix-always` check in §13.2 deliberately never reports `/`, because under any adapter the worker answers it, with one locale or several; this is the one shape where it is not, so the build names it, once, with the locale a visitor would have been sent to.
 
 A warning and not a generated redirect. Which URL the root should serve is a deployment decision — a redirect, a language-choice page, a rewrite at the CDN — and emitting one would be the compiler overruling a choice it cannot see the reason for.
+
+**Not under `origin` routing.** Each origin's `/` is its own locale's index page, so there is no root left to answer and nothing to negotiate: a reader arrives at a language by arriving at its origin, and the alternates in `<head>` (§13.5) are what tell a crawler the others exist. `negotiatesRoot` is false for the mode, so no worker is generated for it alone.
 
 **The bare `/` only.** A visitor who asked for `/fr/about/` has expressed a preference far stronger than a header, and overriding it would make a shared link mean different things to different people. Under `prefix-except-default` the default locale owns `/`, so a negotiation landing there continues down the ordinary chain rather than redirecting to itself; under `prefix-always` nothing lives at `/` and the redirect is what makes the root work at all. The implementation is middleware for exactly that reason: one of its two outcomes is "carry on". On a site served below a base path (§14.7) the root is the base, `/m/my-site/`, and every redirect keeps it; the origin's own `/` is not the site's root.
 
@@ -2089,6 +2096,64 @@ A document formats through **blessed `Intl` helpers**, listed once in `packages/
 **`DurationFormat` is deliberately absent.** Its baseline support is not universal, and a blessed global that throws on a browser Jx claims to support is worse than one that does not exist: the author writes a formula that works on their machine and fails on a visitor's.
 
 **What is not built.** There is no `i18n.timeZone` key: an unread config key is the exact defect §13.2 records `i18n` itself having had for months, and unlike a locale a time zone is not derivable from anything the route already says. A **component's** own scope has no `$page`, so a formula inside a custom element formats in `en-US` unless the locale is passed to it — the component boundary is the state boundary (§10.4), and reaching across it for one value would make `$page` ambient in a way nothing else is.
+
+### 13.8 Locale Origins
+
+> **Status: Partial.** `resolveI18n` validates the block for the build and Studio alike, and the build publishes one deployable root per locale with its own sitemap, `robots.txt`, alternates, canonical links and `$site.url`; `jx dev`, the live preview, Studio's canvas and both build previews (the server's and the desktop app's) stay on one prefixed origin. Studio's Locales section edits `i18n.origins` (`studio.md` §20.5). Not built: the URLs inside an extension's own output (a feed's links, a search index's results, an entry's `_meta.url` held in a hydrated island's state) are written in the route table's prefixed form and are not published onto origins, as only a page's finished HTML is; **no deploy path publishes the roots** — Studio's Cloudflare publish uploads `dist/` as one site, and `jx preview` serves `dist/` itself, both of which under this mode hold only the roots, so each root is deployed by hand or by a pipeline that names it; `custom-elements.json` keeps the pre-split `dist/components/…` paths; every locale's mounted content assets are copied into every root rather than only its own; and Studio does not say, when the mode is chosen, which pages sit outside the locale tree and will fail the build.
+
+A language with its own translation team, its own release order and its own audience is often published as its own site: `videostorytelling.org` in English, `es.videostorytelling.org` in Spanish. That is one project with one component set and one content model, and N deployments. The mode that says so is `"origin"`:
+
+```json
+{
+  "i18n": {
+    "defaultLocale": "en",
+    "locales": ["en", "es", "ar"],
+    "routing": "origin",
+    "origins": {
+      "en": "https://videostorytelling.org",
+      "es": "https://es.videostorytelling.org",
+      "ar": "https://ar.videostorytelling.org"
+    }
+  }
+}
+```
+
+The value is an **origin** in the WHATWG URL Standard's sense — a scheme, a host and an optional port — because that is exactly what a locale owns under this mode: everything at that origin, and nothing anywhere else. A URL with a path would be a base path (§14.7), which is a different deployment.
+
+**The block is checked by `resolveI18n`**, so the build and Studio refuse the same configurations with the same sentences, each naming the key:
+
+- `routing: "origin"` with no `origins` map;
+- a key that is not a declared locale, compared canonically, so `"ES"` names `es`;
+- a declared locale with no origin, because its pages would have nowhere to be published;
+- a value that is not an origin: one the URL parser rejects, or one whose serialized origin differs from the value once a single trailing `/` is removed — which refuses a path, a query, a fragment, credentials and a scheme with an opaque origin (`mailto:`, `data:`) alike, and accepts `https://example.com/` as `https://example.com`;
+- two locales on one origin, since both would claim its `/`;
+- two keys naming one locale (`"en"` and `"EN"`), since which of the two the build read would be decided by key order;
+- `origins` under any other `routing`, because the map is read by this mode alone and an unread key is the defect §13.2 records the whole `i18n` block having had.
+
+**`url` is the default locale's origin.** Absent, it is filled from `origins[defaultLocale]` when the roots are built, so a project need not say the same thing twice; a build for one origin (below) leaves it absent, because the default's production origin is not where that build is served. Present, it must name that origin with no path — `https://videostorytelling.org` or `https://videostorytelling.org/` — and anything else is a build error. `url` is the base every reference is resolved against (§14.7) and `origins` would be a second writer on the same fact; requiring them to agree is the only reading under which neither is silently ignored.
+
+**The pages are laid out as under `prefix-always`.** The default locale's pages are in `pages/en/`, not in `pages/`, and the route table is `prefix-always`'s: `/es/about/` is the route, and everything route-shaped — collection expansion scoped by locale (§13.3), `$translationKey` (§13.5), `localeUrlPrefix` — works unchanged. That layout was chosen over `prefix-except-default`'s because every locale is the default of its own origin; giving one of them the unprefixed directory would make one language's tree look different from the others' in the editor for a reason that no longer exists in the output. A page outside the locale tree has no origin to be published on and is a **build error** naming every one, with one exception: `pages/404.*` is the shared not-found page. It is compiled once for each locale that has no `pages/<locale>/404.*` of its own, as that locale's page — its `<html lang>`, its `$site.url` and the links the build publishes all follow the locale — because one compile copied into every root would tell every origin's reader the page is in the default language and point its links at a prefix no origin serves. An existing `prefix-except-default` site moving to this mode therefore moves its default locale's pages from `pages/` into `pages/<default>/`.
+
+**What is built.** Each locale is published as its own deployable site root at `dist/<tag>/`, the tag lowercased as its directory is (§13.3). A root holds:
+
+- its locale's pages, with the prefix removed: route `/es/about/` is `dist/es/about/index.html`, served at `https://es.videostorytelling.org/about/`, and `pages/es/404.*` (or the shared `pages/404.*` compiled for `es`) is that origin's `404.html` (§8.4.2);
+- a copy of everything the build writes outside the locale trees: components, bundles and runtime modules, optimized images, mounted content assets, the `public/` copy, `_redirects`, `_headers`, `.nojekyll`, the manifest, `security.txt` and the worker, so each directory deploys alone. The copy replaces what the root already holds, so a build without `clean` ships this build's shared files and not the last one's; where a shared file and a locale's page name the same path the shared file wins, as the `public/` copy and the redirect pages win over a page in a single-root build;
+- a `sitemap.xml` of that locale's pages on that locale's origin, and a `robots.txt` whose `Sitemap:` line names it (§8.4.1). A `public/sitemap.xml` is kept instead; whether one exists is asked of `public/`, not of the root, which after a build without `clean` holds the last build's generated one;
+- the service worker, when one is configured (§14.6), built against the root's own files.
+
+`dist/` itself then holds the roots and nothing else. Redirects (§11) are published to every root as written: they are path-shaped, and a project that needs one origin's redirect only writes it in a path that origin alone serves.
+
+**What a page says.** Everything the build writes about a page names it on its locale's origin:
+
+- the canonical link and `og:url`: `https://es.videostorytelling.org/about/`;
+- the `hreflang` alternates (§13.5), each on its member's origin, `x-default` on the default locale's;
+- `$site.url`, which is the page's own locale's origin — the origin the page is actually served from, which is what a template that builds an absolute URL from it means;
+- `$page.url`, which is the path on that origin, `/about/`, and every URL in `$page.pagination`;
+- `$page.alternates[].url`, which is absolute: every other member is on another origin, and a site-absolute link would resolve on the wrong one.
+
+**Links are written in the route table's form and published by the build.** A page in `pages/es/` links to `/es/about/`, which is the URL `jx dev` serves it at; the build rewrites it to `/about/` on the page's own origin and to `https://videostorytelling.org/about/` from a page in another locale. It is the same pass over finished HTML as the base-path rewrite (§14.7), over the same attributes, for the same reason: a list of emitters is complete until the next one is added, and one pass over the bytes that ship cannot drift from them. An unprefixed link is left as written and resolves on the page's own origin. A component's module is shared by every root, so its markup is not rewritten per locale; a component that links into a locale takes the URL from the page.
+
+**Origins are a build concern.** `jx dev`, the live preview, Studio's canvas and the build previews (the server's and the desktop app's) serve every locale from one origin, prefixed exactly as `prefix-always` would — a preview that needed N hostnames to show N languages could not be opened from a link. `buildSite` takes `localeRoots: false` for that, and every value above (`$site.url`, `$page.url`, the alternates) takes its prefixed, single-origin form under it: `$site.url` is the project's `url` as written, or empty, exactly as the live preview and the canvas give it.
 
 ## 14. Deployment
 
@@ -2410,6 +2475,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 | [Permissions Policy](https://www.w3.org/TR/permissions-policy/)                           | **Subset**    | §14.3             | packages/compiler/src/site/headers-emitter.ts                                                                                                                                                                    | A default deny-list for camera, microphone and geolocation is emitted, and the whole header is author-replaceable. The structured-field grammar is passed through rather than parsed.                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | [IPTC Photo Metadata](https://iptc.org/standards/photo-metadata/iptc-standard/)           | **Subset**    | §9.2.8            | packages/compiler/src/site/image-transform.ts, packages/compiler/tests/image-transform.test.ts, packages/site/src/xmp-packet.ts                                                                                  | A picture's focal point is read from its Image Region (`Iptc4xmpExt:ImageRegion`): the first one-vertex polygon in relative units whose Region Role is `areaOfInterest`. No other region is read.                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [JSON Schema 2020-12](https://json-schema.org/draft/2020-12/schema)                       | **Divergent** | §3.1              | packages/schema/src/type-refs.ts, packages/schema/tests/type-refs.test.ts, packages/compiler/tests/validate-command.test.ts                                                                                      | A `#/$defs/` reference resolves against the document that carries it exactly as the standard reads it, with one deviation: a name the document does not define falls back to the project's `$defs`, where the standard would report the reference as unresolvable. The fallback is by definition name, never by longer pointer, and a reference inside the project's own definitions sees the project alone.                                                                                                                                                                                                        |
+| [WHATWG URL](https://url.spec.whatwg.org/)                                                | **Subset**    | §13.8             | packages/schema/src/locale.ts, packages/schema/tests/locale.test.ts                                                                                                                                              | An `i18n.origins` value is parsed with the URL parser and must equal the ASCII serialization of its own origin once one trailing `/` is removed, so a path, a query, a fragment, credentials, a written-out default port and a scheme with an opaque origin are all refused. Only the origin concept and its serialization are used; Jx does not parse or resolve any other URL through this standard here.                                                                                                                                                                                                         |
 
 ## Appendix: Element Annotations
 

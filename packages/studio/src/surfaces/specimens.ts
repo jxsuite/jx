@@ -77,7 +77,7 @@ const TABLE = {
   },
   "settings-locales": {
     load: () => import("./settings-locales.specimen"),
-    variants: ["failed", "none"],
+    variants: ["failed", "none", "origins"],
   },
   "settings-overview": {
     load: () => import("./settings-overview.specimen"),
