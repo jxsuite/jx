@@ -3,6 +3,7 @@ title: "The workspace"
 description: "Every region of the Jx Studio window: the Command Bar, the Navigator, the pane grid, the jump bar, the Inspector, the Bottom dock, and the status bar."
 spec:
   - studio.md#3.1
+  - studio.md#5.8
   - studio.md#8.4
   - studio.md#9.1.1
   - studio.md#9.1.4
@@ -14,6 +15,8 @@ code:
   - packages/studio/src/surfaces/commandbar.ts
   - packages/studio/src/preview/preview-overlay.ts
   - packages/studio/src/surfaces/rail.ts
+  - packages/studio/src/panels/search-panel.ts
+  - packages/studio/src/services/project-search.ts
   - packages/studio/src/workspace/workspace-ids.ts
   - packages/studio/src/workspace/tab-workspace.ts
   - packages/studio/src/workspace/workspace-switch.ts
@@ -131,6 +134,12 @@ Two panels are for working with the project as files and packages, and they stay
 With the switch off, both are still one palette row away: **Show Files** and **Show Packages**.
 
 Source control is not a Navigator panel: it is the **Publish** workspace, whose tab in the Command Bar counts your changes. See [Publish](/docs/studio/publish).
+
+### Search
+
+**Search** finds words across the project. It has no rail button; open it from the palette with **Show Search**. Type in its field and it lists every page, layout, component and content file that holds your words, including edits you have not saved yet. Matches are grouped by file: the text on the page, attribute values such as link targets and alt text, the values you give a component, element names, and a page's title and frontmatter. The match is a plain, case-insensitive piece of text, so `pricing` finds `Pricing`, and an expression such as `${state.date}` is not searched, though the words around it are.
+
+Click a match to open its file as a preview tab and select the element that holds it. A page title or frontmatter match opens the file and selects nothing. At most 500 matches are listed, and the summary says how many more there were. If a folder or a file could not be read, the summary names it, so "nothing matched" never hides "some files were not searched". Quick Access matches file names; Search looks inside them.
 
 ### The Site panel
 

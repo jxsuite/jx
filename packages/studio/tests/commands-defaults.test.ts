@@ -53,13 +53,14 @@ void mock.module("../src/editor/convert-to-repeater", () => ({ convertToRepeater
 /**
  * A stand-in rail, so the ⌘1–8 generator is testable without the panel registry.
  *
- * Four shapes in one list: two ordinary rail panels, one that holds a rail slot but is not built
- * yet (`when: () => false`), and one that is reachable by name with no rail button at all.
+ * Four shapes in one list: two ordinary rail panels, one that holds a rail slot but is hidden in
+ * this context (`when: () => false`), and one that is reachable by name with no rail button at
+ * all.
  */
 const RAIL_PANELS: readonly RailPanel[] = [
   { id: "files", title: "Files" },
   { id: "layers", title: "Outline" },
-  { id: "search", title: "Search", when: () => false },
+  { id: "hidden", title: "Hidden", when: () => false },
   { id: "insert", title: "Insert", rail: false },
 ];
 
@@ -459,7 +460,7 @@ describe("the implementations", () => {
     const registry = createCommandRegistry({ getContext: everythingContext, mac: true });
     registry.registerAll(defaultCommands(deps));
     for (const command of registry.list()) {
-      // `panel.focus.search` stands for a declared-but-unbuilt surface: its own `when` refuses it,
+      // `panel.focus.hidden` stands for a panel its own `when` refuses in this context,
       // Which is the composition this loop should skip rather than assert against.
       if (registry.isEnabled(command.id)) {
         void registry.run(command.id);
@@ -559,9 +560,9 @@ describe("the direct keys (§5.1, §6)", () => {
     }
   });
 
-  test("a declared-but-unbuilt panel has no live command", () => {
+  test("a panel its `when` hides has no live command", () => {
     const registry = registryWithRail();
-    expect(registry.isVisible("panel.focus.search")).toBe(false);
+    expect(registry.isVisible("panel.focus.hidden")).toBe(false);
     expect(registry.isVisible("panel.focus.files")).toBe(true);
   });
 
