@@ -529,8 +529,10 @@ export function createProjectSession(
     const root = requireRoot();
     const { buildSite: build } = await import("@jxsuite/compiler/site");
     // `clean: false` — the reader is on their way to a page, and wiping the output first would
-    // Mean every asset 404s for as long as the build takes.
-    const result = await build(root, { clean: false, verbose: false });
+    // Mean every asset 404s for as long as the build takes. The preview is served from one origin,
+    // So an `origin`-routed site is built as one prefixed tree rather than one root per locale
+    // (site-architecture.md §13.8), exactly as the server's build preview builds it.
+    const result = await build(root, { clean: false, localeRoots: false, verbose: false });
     const preview = await startSitePreview(root);
     const reply: BuildSiteResult = {
       errors: result.errors,

@@ -45,7 +45,12 @@ import type { ShadowMode } from "@jxsuite/runtime/css";
 import { inheritableFormulas } from "@jxsuite/runtime/expression";
 import { qualifyScripts } from "@jxsuite/schema/document-scripts";
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
-import { localeDirection, localeOfRoute, resolveI18n } from "@jxsuite/schema/locale";
+import {
+  localeDirection,
+  localeOfRoute,
+  resolveI18n,
+  singleOriginI18n,
+} from "@jxsuite/schema/locale";
 import { isNativeDocumentPath, parseNativeDocument } from "@jxsuite/schema/jxn";
 import type {
   JxDocument,
@@ -390,7 +395,9 @@ export async function composePage(
     merged.$elements = elements;
   }
 
-  const { i18n } = resolveI18n(config);
+  /* A live page is served from one origin, so `origin` routing is read as the prefixed tree it is
+     underneath (site-architecture.md §13.8): publishing onto origins is the build's concern. */
+  const i18n = singleOriginI18n(resolveI18n(config).i18n);
   const siteRoute = {
     _pathParams: pathParams(route, pageDoc, params),
     sourcePath: route.sourcePath,
