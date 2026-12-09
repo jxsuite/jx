@@ -267,8 +267,8 @@ export const DERIVED_REGION_PATTERNS: readonly RegExp[] = [
      and neither of them was in the Inspector. `ui/regions.ts` derives it now, by finding `.media-picker-browse`
      inside the Inspector's own `[data-prop]` row, so it is one of the ids nobody authors. */
   /^inspector\/field:[\w$.-]+\/browse$/,
-  // Already in `PLACEMENTS`.
-  /^statusbar\/(?:project|document|selection)$/,
+  // The status bar's field regions (`packages/studio/src/surfaces/statusbar.ts`).
+  /^statusbar\/(?:project|document|selection|zoom)$/,
   // The pane's own tab strip — names the pane, not `#tab-strip`.
   /^pane(?:\.(?:primary|secondary))?\/tabs$/,
   // `ui/layers.ts:550` already keys `_namedSlots` as `${layer}:${id}`.

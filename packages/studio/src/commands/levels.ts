@@ -14,10 +14,10 @@
  * and there is none.
  *
  * {@link PLACEMENT_MATRIX} is the normative table: each placement declares the set of levels it
- * admits. Mixed regions are mixed IN THE TABLE, never by prose exemption — the status bar is four
- * separate single-level placements, not one "mixed" one. `scripts/check-command-levels.ts`
- * validates every registered command's `menus` against this table, and `createCommandRegistry`
- * applies the same check at registration so a violation cannot reach a running app either.
+ * admits. Mixed regions are mixed IN THE TABLE, never by prose exemption — the rail is two
+ * single-level groups, not one "mixed" one. `scripts/check-command-levels.ts` validates every
+ * registered command's `menus` against this table, and `createCommandRegistry` applies the same
+ * check at registration so a violation cannot reach a running app either.
  *
  * Panel placements (the two rail groups, the navigator dock body, the bottom dock, the inspector
  * dock) are part of the same matrix in `studio-ui-guidelines.md` §12 and live here too, in
@@ -59,29 +59,17 @@ export type Category = (typeof CATEGORIES)[number];
 export const PLACEMENTS = [
   "commandbar/primary",
   "commandbar/overflow",
-  "statusbar/project",
-  "statusbar/document",
-  "statusbar/selection",
-  /**
-   * The status bar's fourth field, at its far right: the focused pane's zoom. A document-level
-   * placement of its own, for the reason the other three are separate: the bar's mixedness is
-   * structural, one level per field, so a zoom verb never has to be excused from the PROJECT or the
-   * SELECTION field it would otherwise have to borrow.
-   */
-  "statusbar/zoom",
   "context/element",
   "context/file",
-  "context/layer",
   "context/tab",
   "context/pane",
   "blockbar",
   /**
    * The block action bar's SECOND cluster — inline formatting, shown while the caret is in text.
    *
-   * A separate placement rather than a crowd inside `blockbar`, for the reason the status bar is
-   * four placements and not one "mixed" region: the bar's verb cluster is capped at five, and eight
-   * format verbs sharing that cap would push Bold into a `⋮` menu. Same level, same surface,
-   * different budget — which is a row in the table, not an exemption in prose.
+   * A separate placement rather than a crowd inside `blockbar`: the bar's verb cluster is capped at
+   * five, and eight format verbs sharing that cap would push Bold into a `⋮` menu. Same level, same
+   * region, separate budget: a row is how the table gives one surface two budgets.
    */
   "blockbar/format",
   "outline/row",
@@ -96,9 +84,10 @@ export const PLACEMENTS = [
   /**
    * The rail foot's ⚙ Settings menu — the settings FAMILY, and only it.
    *
-   * A separate placement rather than a second use of `commandbar/overflow`, for the reason the
-   * status bar is four placements: the ⬢ menu is the chrome's residue for retired controls and this
-   * is a named family with its own trigger. Same admits, different surface, different budget.
+   * A separate placement rather than a second use of `commandbar/overflow`: the ⬢ menu is the
+   * chrome's residue for retired controls and this is a named family with its own trigger. Same
+   * admits, different surface, different budget: a row is how the table gives one surface two
+   * budgets.
    */
   "settings/menu",
   "palette",
@@ -129,15 +118,16 @@ export const PLACEMENT_MATRIX: Readonly<Record<Placement, PlacementRule>> = {
     admits: ["application", "project", "document"],
     note: "never selection — the Command Bar is not a selection surface",
   },
-  "statusbar/project": { admits: ["project"], note: "the status bar's left field" },
-  "statusbar/document": { admits: ["document"], note: "the status bar's centre field" },
-  "statusbar/selection": { admits: ["selection"], note: "the status bar's selection field" },
-  "statusbar/zoom": { admits: ["document"], note: "the status bar's zoom field, at its far right" },
-  "context/element": { admits: ["selection"], note: "the canvas element menu acts on a selection" },
+  "context/element": {
+    admits: ["selection"],
+    note: "the element menu, opened on a canvas element or an outline row, acts on a selection",
+  },
   "context/file": { admits: ["project"], note: "a file row addresses the project's file set" },
-  "context/layer": { admits: ["selection"], note: "an outline row IS a selection" },
   "context/tab": { admits: ["document"], note: "a tab addresses one document" },
-  "context/pane": { admits: ["document"], note: "a pane hosts one document" },
+  "context/pane": {
+    admits: ["document"],
+    note: "a pane hosts one document; each record answers for the pane whose menu draws it",
+  },
   blockbar: { admits: ["selection"], note: "the floating bar owns selection-scoped verbs" },
   "blockbar/format": {
     admits: ["selection"],

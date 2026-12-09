@@ -1796,12 +1796,19 @@ function projectBar(): BlockBarView | null {
   const formatDisabled = snapshot?.collapsed ?? true;
   /* The SET is the schema's, the VERBS are the registry's (see {@link formatCommands}).
      `$inlineActions` says which of the eight this tag accepts and in what order — four on an `<h1>`,
-     eight on a `<p>` — and each one's name, icon, chord and behaviour come off its record. An action
-     the registry has no record for is dropped rather than drawn as a button that runs nothing, so
+     eight on a `<p>` — and each one's name, icon, chord and behaviour come off its record. A record
+     is drawn only when it declares `blockbar/format`, read by MEMBERSHIP (`declaredIn`) and not
+     `forPlacement`: the format records' `when` is `caret.inCanvas`, which would remove the cluster
+     for a block selected from the outline, where it is drawn disabled today
+     (studio-ui-guidelines.md §12.1). An action the registry has no such record for is dropped
+     rather than drawn as a button that runs nothing, so
      adding a ninth verb to the data file without a record shows up as a missing button and as a red
      `tests/block-action-bar.test.ts`, not as a silent no-op. */
+  const formatPlaced = new Set(registry.declaredIn("blockbar/format").map((c) => c.id));
   const formats = actions.flatMap((action) => {
-    const command = registry.get(`format.${action.command}`);
+    const command = formatPlaced.has(`format.${action.command}`)
+      ? registry.get(`format.${action.command}`)
+      : undefined;
     return command
       ? [
           toolOf(registry, command, {

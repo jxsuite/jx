@@ -872,7 +872,7 @@ describe("canvas.fitPage", () => {
     void registry.run("canvas.fitPage");
     expect(getFit()).toBe("page");
     const record = registry.get("canvas.fitPage");
-    expect(record?.menus).toEqual(["statusbar/zoom", "palette"]);
+    expect(record?.menus).toEqual(["palette"]);
     expect(record?.level).toBe("document");
   });
 

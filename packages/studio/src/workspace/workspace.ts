@@ -1661,6 +1661,10 @@ export function tabCommands(deps: TabCommandDeps): AnyCommand[] {
   ];
 }
 
+/** The sentences `pane.splitRight` and `pane.unsplit` print, shared with their `paneRows`. */
+const SPLIT_REQUIRES = "an open document";
+const UNSPLIT_REQUIRES = "a second pane";
+
 /**
  * The pane commands.
  *
@@ -1695,7 +1699,14 @@ export function paneCommands(deps: TabCommandDeps): AnyCommand[] {
       enablement: () => workspace.activeTabId !== null,
       // A `requires` string is printed verbatim in every refusal, tooltip and palette row, so it
       // May only promise what a reader will actually see.
-      requires: "an open document",
+      requires: SPLIT_REQUIRES,
+      /* Offered in the primary pane's menu only: it moves THAT pane's document to the right, and
+         from the secondary it would move the document left under a label that says right
+         (studio-ui-guidelines.md §12.1). */
+      paneRows: (paneId) =>
+        paneId === PRIMARY_PANE && !paneById(paneId)?.derived
+          ? [{ disabled: paneById(paneId)?.activeTabId ? null : SPLIT_REQUIRES }]
+          : [],
       undo: "none",
       run: () => {
         /* The non-drag equivalent of every drag move (SC 2.5.7): `splitRight` moves the active tab
@@ -1713,7 +1724,10 @@ export function paneCommands(deps: TabCommandDeps): AnyCommand[] {
       title: "Compare With…",
       category: "View",
       level: "document",
-      menus: ["context/pane", "context/tab", "palette"],
+      /* `never`, because no surface can supply its required `path`: the tab menu skips a record whose
+         argument it cannot answer, command mode cannot prompt for a free string, and the pane menu
+         has no document picker (studio-ui-guidelines.md §12.1). Only `registry.run` reaches it. */
+      menus: ["never"],
       group: "5_pane",
       when: (ctx) => ctx.document.open,
       /* This is NOT `pane.derive`, and the distinction is the whole reason both exist. `derive`
@@ -1789,7 +1803,8 @@ export function paneCommands(deps: TabCommandDeps): AnyCommand[] {
       menus: ["context/pane", "palette"],
       group: "5_pane",
       enablement: twoPanes,
-      requires: "a second pane",
+      requires: UNSPLIT_REQUIRES,
+      paneRows: () => [{ disabled: twoPanes() ? null : UNSPLIT_REQUIRES }],
       undo: "none",
       run: runUnsplit,
     },

@@ -1199,6 +1199,15 @@ function redrawOutline(): void {
   standing?.handle.update(outlineValues());
 }
 
+/**
+ * The Navigator's repaint of the Outline, for an opener outside the Outline. A canvas right-click
+ * hands this to the element menu so its Set Title edits the row it names, through the same repaint
+ * a row's own menu uses.
+ */
+export function repaintOutline(): void {
+  _outlineRerender?.();
+}
+
 // The action bar's commands repaint through this, so a run from the palette is seen at once.
 setOutlineRedraw(redrawOutline);
 

@@ -10,7 +10,6 @@ requires:
   - studio-ui-guidelines/git-panel-action-list
   - studio-ui-guidelines/label-abbreviations
   - studio-ui-guidelines/name-and-chord-gaps
-  - studio-ui-guidelines/unrendered-placements
 size: S
 ---
 
@@ -40,7 +39,7 @@ size: S
 - "Text inputs are debounced (400ms standard)": §4.4, now Implemented.
 - "State mutations are immutable (produce new objects)": §9.1, now Implemented and headed "Transactions", reading "A tab's document is written only inside a transaction"; rewrite the item to that rule.
 - "An empty region says its piece through `EmptyStateSpec`" and, for the empty-state action, "renders disabled with the reason in its tooltip": §11 (`plan:studio-ui-guidelines/empty-state-copy`).
-- "A control that opens a MENU … draws its rows from a placement": the pane context bar's preset menu builds its rows by id (§12.1, `plan:studio-ui-guidelines/unrendered-placements`, which moves it onto `context/pane`), and Source Control's commit menu is hand-built (§12.5). `plan:studio-ui-guidelines/git-panel-action-list` draws that menu's one row from the `git.commit` record by id, not from a placement, and asks this plan to word the item to admit it, so the item is reworded to rows drawn from records rather than from a placement alone.
+- "A control that opens a MENU … draws its rows from a placement": the pane context bar's preset menu now draws its rows from `context/pane` records (§12.1, Implemented), and Source Control's commit menu is hand-built (§12.5). `plan:studio-ui-guidelines/git-panel-action-list` draws that menu's one row from the `git.commit` record by id, not from a placement, and asks this plan to word the item to admit it, so the item is reworded to rows drawn from records rather than from a placement alone.
 
 **False, and stated only by §10** (moved to `plan:studio-ui-guidelines/conventions-checklist-controls`, which has the evidence): "A control carries ONE accessible name" (eight surface nodes give `title` and `aria-label` one value); "A control that cannot act renders disabled with the reason in its tooltip" (43 disabled buttons give no reason, and six disabled fields have no tooltip to give one in); "a live `aria-expanded`" (twenty-two popup openers bind none, and a kit opener then reports closed while open); "Every class emitted from TypeScript has a rule in `styles/*.css`" (six `ALLOWED_ORPHANS` in `check-styles.ts` draw from inline `cssText`, which the gate tolerates as a backlog). "`outline: none` is scoped to `:focus:not(:focus-visible)`" holds in effect but not in shape: what ships and what `check-styles.ts` enforces is a suppression paired with a `:focus-visible` restore (`FOCUS_RING_ALLOWANCES`), and the gate stops at stylesheets.
 
@@ -48,7 +47,7 @@ size: S
 
 **Found here, now claimed by §12.3's owner.** §12.3 applies "wherever a command is rendered", and about a dozen controls run a command by id under words of their own ("Search appearance…" twice, "Manage contexts…", "Content types…", "Preferences › Accounts", "Edit Global Styles", "Open Layout →", the SEO modal's provenance chips, the Languages panel's "Open project settings…", the derivation notice's `pane.pin` action). `plan:studio-ui-guidelines/name-and-chord-gaps` tables them and takes them in NAC1.3 (the last two through `plan:studio-ui-guidelines/empty-state-copy`), and holds the Open on how each is named. "A control that invokes an action renders it from its command record" is false until it lands; see Decisions.
 
-The census named five prerequisites. Detailing makes it nine: the five, §2.3's, §4.1's and §12.1's owners, and the enabling plan, as the audit record's Spec-wide decisions now list them.
+The census named five prerequisites. Detailing makes it eight: the five, §2.3's and §4.1's owners, and the enabling plan, as the audit record's Spec-wide decisions now list them.
 
 Disposition `reconcile`: every code change lives with a plan this one requires, so what is left is §10's text. Twelve items are reworded to the sections as they will read, and the marker goes.
 
@@ -79,7 +78,6 @@ The work is the §10 rewrite in **Specs & docs**, made in place in `specs/studio
 | `plan:studio-ui-guidelines/empty-state-copy`               | §11 Implemented; no allowance left in `DISABLED_ALLOWANCES`                                                                                                               | empty regions, disabled reason                           |
 | `plan:studio-ui-guidelines/name-and-chord-gaps`            | §12.3 Implemented, including NAC1.3 and the Open decision above                                                                                                           | projection prints, command record                        |
 | `plan:studio-ui-guidelines/git-panel-action-list`          | §12.5 Implemented; no Source Control control is drawn from a list that duplicates a record, and the commit menu's row is the `git.commit` record                          | command record, menu rows                                |
-| `plan:studio-ui-guidelines/unrendered-placements`          | §12.1 Implemented; the pane menu projects `context/pane`                                                                                                                  | menu rows                                                |
 | `plan:studio-ui-guidelines/conventions-checklist-controls` | `tests/control-semantics.test.ts` with its three allowance maps empty; `checkJsonFocusRings` in `scripts/check-styles.ts`, called by `collect()`; `ALLOWED_ORPHANS` empty | one name, disabled reason, focus, popup, emitted classes |
 
 Then re-run the hand checks for the ungated items with the greps in **Acceptance**.

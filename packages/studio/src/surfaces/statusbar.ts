@@ -32,9 +32,12 @@
  * prevent), and unsaved changes are stated by the tab strip's dirty marker and the Command Bar's
  * Save. A trail of ancestors is worth more on this row than any of the three.
  *
- * `statusbar/project`, `statusbar/document`, `statusbar/selection` and `statusbar/zoom` are four
- * placements the level × placement matrix declares, each admitting exactly one level — so the bar's
- * mixedness is structural rather than an exemption.
+ * **The status bar is not a placement** (`studio-ui-guidelines.md` §12.1). Its fields are regions
+ * (`statusbar/project`, `statusbar/document`, `statusbar/selection`, `statusbar/zoom`) ordered by
+ * the level of the state they report, and no record declares itself into the bar: what it shows is
+ * decided by state. An item that can act is a door to the one command that shows or changes that
+ * state, whatever that command's level. The text is the state, and the tooltip prints the command's
+ * title, chord and `requires`, so the text renames nothing.
  *
  * **Every interactive item is a command.** There are no click handlers in this file: an item names
  * a command id, and renders as a button only when the registry has that command and its `when`

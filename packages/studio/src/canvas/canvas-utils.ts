@@ -1242,7 +1242,7 @@ export function canvasViewCommands(deps: CanvasCommandDeps): AnyCommand[] {
       category: "View",
       id: "canvas.fitPage",
       level: "document",
-      menus: ["statusbar/zoom", "palette"],
+      menus: ["palette"],
       group: "3_canvas",
       requires: "a document on the pan-zoom surface",
       when: documentOpen,

@@ -79,6 +79,12 @@ export interface Command<A = void> {
   args?: CommandArgsSchema;
   /** Surfaces this command renders in. Defaults to `["palette"]`. */
   menus?: readonly Placement[];
+  /**
+   * `context/pane` only: the rows this record contributes to ONE pane's menu, each refusal answered
+   * for that pane. It is never a focus read: the menu is about the pane it was opened on, wherever
+   * the keyboard is (`studio-ui-guidelines.md` §12.1). An empty answer draws nothing.
+   */
+  paneRows?: (paneId: string) => readonly PaneRow[];
   /** Menu ordering key: "1_clipboard", "3_structure", "9_danger". */
   group?: string;
   /**
@@ -101,6 +107,16 @@ export interface Command<A = void> {
    */
   aiTool?: AiToolProjection<A>;
   run: (ctx: CommandContext, args: A) => void | Promise<void>;
+}
+
+/**
+ * One row a record contributes to one pane's menu, its refusal answered for that pane. An absent
+ * `label` is the record's `title`; `disabled` is the `requires` sentence, or null when it can run.
+ */
+export interface PaneRow {
+  label?: string;
+  args?: CommandArgValues;
+  disabled: string | null;
 }
 
 /** What a projected command tells the model after `run` resolved. A string is a summary alone. */
@@ -210,6 +226,11 @@ export interface CommandRegistry {
   visible: () => readonly AnyCommand[];
   /** Commands declaring `placement`, visible right now, sorted by `group` then title. */
   forPlacement: (placement: Placement) => readonly AnyCommand[];
+  /**
+   * Every command declaring `placement`, hidden ones included, in `forPlacement`'s order. A surface
+   * that answers per subject rather than for the focus reads membership here.
+   */
+  declaredIn: (placement: Placement) => readonly AnyCommand[];
   isVisible: (id: string) => boolean;
   isEnabled: (id: string) => boolean;
   /** The `requires` sentence when a visible command is disabled; `undefined` when it is usable. */
@@ -369,19 +390,19 @@ export function createCommandRegistry(options: CommandRegistryOptions): CommandR
       const ctx = options.getContext();
       return [...commands.values()].filter((command) => visibleWith(command, ctx));
     },
-    forPlacement(placement) {
-      const ctx = options.getContext();
+    declaredIn(placement) {
       return [...commands.values()]
-        .filter(
-          (command) =>
-            (command.menus ?? ["palette"]).includes(placement) && visibleWith(command, ctx),
-        )
+        .filter((command) => (command.menus ?? ["palette"]).includes(placement))
         .toSorted(
           (a, b) =>
             (a.group ?? "").localeCompare(b.group ?? "") ||
             (a.order ?? Number.POSITIVE_INFINITY) - (b.order ?? Number.POSITIVE_INFINITY) ||
             a.title.localeCompare(b.title),
         );
+    },
+    forPlacement(placement) {
+      const ctx = options.getContext();
+      return registry.declaredIn(placement).filter((command) => visibleWith(command, ctx));
     },
     isVisible(id) {
       return visibleWith(mustGet(id), options.getContext());

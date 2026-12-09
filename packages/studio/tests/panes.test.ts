@@ -725,6 +725,16 @@ describe("the pane commands", () => {
     expect(workspace.panes.length).toBe(1);
   });
 
+  test("Close Side Pane answers for any pane from the grid alone", () => {
+    const record = paneCommands(paneDeps).find((c) => c.id === "pane.unsplit")!;
+    open("a");
+    expect(record.paneRows?.(SECONDARY_PANE)).toEqual([{ disabled: "a second pane" }]);
+    open("b");
+    splitRight();
+    expect(record.paneRows?.(PRIMARY_PANE)).toEqual([{ disabled: null }]);
+    expect(record.paneRows?.(SECONDARY_PANE)).toEqual([{ disabled: null }]);
+  });
+
   test("Unsplit from the primary collapses the side pane, not the primary", async () => {
     const registry = registryWith(paneCommands(paneDeps));
     open("a");
@@ -969,6 +979,13 @@ describe("pane.compareWith", () => {
     // oxlint-disable-next-line typescript/await-thenable -- Bun types the matcher `void`; it returns a real Promise and the await is load-bearing.
     await expect(registry.run("pane.compareWith", { path: "a.json" })).rejects.toThrow(RangeError);
     expect(compared).toEqual([]);
+  });
+
+  test("pane.compareWith declares no surface it cannot be drawn in", () => {
+    /* Its `path` is a required free string: the tab menu skips a record whose argument it cannot
+       answer, command mode cannot prompt for one, and the pane menu has no document picker. */
+    const record = paneCommands(deps).find((c) => c.id === "pane.compareWith");
+    expect(record?.menus).toEqual(["never"]);
   });
 
   test("it needs a document, and says so", () => {
