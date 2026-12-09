@@ -118,7 +118,7 @@
     "release-please": "^17.12.0",
     "ts-migrate": "^0.1.35",
     "ts-migrate-plugins": "^0.1.35",
-    "typescript": "7.1.0-dev.20261201.1",
+    "typescript": "7.1.0-dev.20261202.1",
     "vitest": "^5.1.2"
   },
   "nano-staged": {
