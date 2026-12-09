@@ -523,7 +523,7 @@ export function localeDirOf(
 }
 
 /** A path moved into a language's tree (`pages/x.json` → `pages/fr-ca/x.json`), or unchanged. */
-function inLocale(path: string, locale: string | null, ctx: CreationContext): string {
+export function inLocale(path: string, locale: string | null, ctx: CreationContext): string {
   const i18n = ctx.i18n ?? null;
   if (locale === null || i18n === null) {
     return path;

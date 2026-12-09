@@ -610,7 +610,9 @@ export interface StudioPlatform {
    * Resolve a class-prototype config through the backend's `/__jx_resolve__` pipeline (with the
    * project's content types loaded) and return the parsed result. Used by the tab-bar's dynamic
    * route-param picker to enumerate ContentCollection entries. Optional: platforms without a
-   * resolve backend omit it and the picker falls back to a plain fetch.
+   * resolve backend omit it and the picker falls back to a plain fetch. The body is posted as the
+   * caller built it: the caller adds the working language as `$locale` (studio.md §20.6), so a
+   * platform forwards it and adds nothing of its own.
    */
   resolveClass?: (body: JsonObject) => Promise<JsonValue>;
   /**

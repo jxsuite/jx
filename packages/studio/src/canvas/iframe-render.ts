@@ -30,6 +30,7 @@ import {
   setProjectFormulas,
   setRootMedia,
   setRemoteLookupHandler,
+  setResolveLocale,
   setSkipAutoRequests,
   setSkipServerFunctions,
   setStampPropBindings,
@@ -1458,6 +1459,11 @@ export interface RenderDocumentOptions {
    * and which of its variants. Absent or null for every other document.
    */
   specimen?: { name: string; variant: string | null } | null;
+  /**
+   * The working language the runtime sends as `$locale` with each class it resolves (studio.md
+   * §20.6), or absent/null for none.
+   */
+  workingLocale?: string | null;
 }
 
 /**
@@ -1505,6 +1511,9 @@ export async function prepareResolvedDocument(
   setSkipServerFunctions(!runsRemote);
   setDocumentParser(parseDocumentText);
   setSkipAutoRequests(!runsRemote);
+  /* Set every render, to null too, for the resolver's reason: realm-wide, so a previous render's
+     language would otherwise scope this one's collections. */
+  setResolveLocale(opts.workingLocale ?? null);
   // Transpose viewport units (vh/vw/…) → container units (cqh/cqw/…) so they resolve against the
   // Canvas's fixed-size query container (canvas.html) instead of the iframe element. That decouples
   // Them from the iframe height, letting the host size the iframe to its content without `100vh`

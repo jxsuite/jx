@@ -45,7 +45,7 @@ import {
 } from "./workspace/workspace";
 import { derivationCommands, installDerivationEffects } from "./workspace/pane-derive";
 import type { DerivationDeps } from "./workspace/pane-derive";
-import { effect, effectScope } from "./reactivity";
+import { computed, effect, effectScope } from "./reactivity";
 import type { EffectScope } from "@vue/reactivity";
 
 import {
@@ -158,6 +158,7 @@ import { invalidateCollectionPages, resetCollectionPages } from "./content/colle
 import { invalidatePageSummaries } from "./content/page-summaries";
 import { invalidateEntrySummaries, noteSavedEntry } from "./content/entry-summaries";
 import { invalidateRepeaterSources } from "./canvas/repeater-sources";
+import { workingLanguageIn } from "./i18n/working-language";
 import { refreshRemoteData } from "./canvas/remote-data";
 import { commitEntryTextField, entryFields } from "./content/entry-fields";
 import { contentCacheDrops } from "./content/content-collections";
@@ -811,6 +812,15 @@ initWelcome({
    because it changed hands. */
 
 /**
+ * The working language in force, as the canvas renders it: computed rather than read from the
+ * stored choice, so a render is scheduled when the language that is posted moves and not when it
+ * does not. Over `workspace.projectConfig`, the reactive config, so declaring the stored language
+ * draws the canvas in it, and a choice stored on a project in one language (where none is posted)
+ * draws nothing again.
+ */
+const effectiveWorkingLanguage = computed(() => workingLanguageIn(workspace.projectConfig));
+
+/**
  * One pane's render subscriptions.
  *
  * Effect-driven canvas rendering, split into three triggers so document changes can be
@@ -897,6 +907,10 @@ function installPaneRenderEffects(paneId: string): void {
     // Repaints the canvas with or without a document focused.
     void shell.stylebook.filter;
     void shell.stylebook.customizedOnly;
+    /* And the working language: every class the canvas resolves carries it (studio.md §20.6), so
+       a change is a render, or the artboard goes on drawing the last language's lists. The bake
+       cache is keyed by the body, `$locale` included, so nothing need be dropped for it. */
+    void effectiveWorkingLanguage.value;
     scheduleCanvasRender(paneId);
   });
   effect(() => {

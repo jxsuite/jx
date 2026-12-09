@@ -35,6 +35,7 @@ import {
   workspaceDrawsTabStrip,
 } from "../src/shell";
 import { setWorkspaceProject } from "../src/workspace/workspace";
+import { setWorkingLanguage, workingLanguageState } from "../src/i18n/working-language";
 import { SWITCHER_WORKSPACES, WORKSPACE_IDS } from "../src/workspace/workspace-ids";
 import { isJsonObject } from "@jxsuite/schema/guards";
 import type { JsonObject } from "@jxsuite/schema/types";
@@ -359,6 +360,36 @@ describe("persistence per project root", () => {
     setWorkspaceProject("/acme");
     syncProjectWorkspace("/acme");
     expect(shell.workspace).toBe("publish");
+  });
+
+  test("the working language is kept in each project's own record, and read back on open", () => {
+    setWorkspaceProject("/acme");
+    syncProjectWorkspace("/acme");
+    setWorkingLanguage("bn");
+    persistProjectShell();
+    expect(stored("/acme").workingLanguage).toBe("bn");
+    resetProjectShell();
+    setWorkspaceProject("/other");
+    syncProjectWorkspace("/other");
+    // Another project's record names none, so it opens in every language.
+    expect(workingLanguageState.stored).toBe("");
+    resetProjectShell();
+    setWorkspaceProject("/acme");
+    syncProjectWorkspace("/acme");
+    expect(workingLanguageState.stored).toBe("bn");
+    syncProjectWorkspace(null);
+    expect(workingLanguageState.stored).toBe("");
+  });
+
+  test("a stored working language that is not a tag is read as every language", () => {
+    localStorage.setItem(recordKey("/odd"), JSON.stringify({ workingLanguage: "not_a_tag" }));
+    setWorkspaceProject("/odd");
+    syncProjectWorkspace("/odd");
+    expect(workingLanguageState.stored).toBe("");
+    localStorage.setItem(recordKey("/num"), JSON.stringify({ workingLanguage: 7 }));
+    setWorkspaceProject("/num");
+    syncProjectWorkspace("/num");
+    expect(workingLanguageState.stored).toBe("");
   });
 
   test("loading is idempotent per root, so a re-run does not clobber the live value", () => {

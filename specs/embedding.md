@@ -153,6 +153,8 @@ One more is per realm for the canvas iframe's reason, and is the third answer th
 
 A lookup started through `run` is the host's. It is not aborted when the binding that asked for it is torn down, since the host may be keeping the answer for the next one that asks; the runtime only declines to write an answer that arrives for a binding no longer there, or for a server call a later one has superseded. One call is not offered: a `timing: "server"` export of a module the host registered itself (§6), with no reactive argument, is called in process and awaited while the scope is built, and is the host's own act already.
 
+The dev proxy's two settings are per realm too. `setResolveToken(token | null)` appends the token a loopback server gates `/__jx_resolve__` and `/__jx_server__` on (`server.md` §4.2), and `setResolveLocale(locale | null)` names the language every class the runtime resolves through `/__jx_resolve__` is asked for in: the body carries it as `$locale`, beside `$base`, and with null (the default) carries none, so a built site and a plain dev page post what they always did. A document whose path names a language is answered in that language by the backend whatever this says; the setting is for one whose path names none (a layout, a component), whose collections would otherwise be read in every language at once. The runtime only carries the tag; validating it against the project's declared locales is the backend's job. Studio's canvas sets it on every render from the author's working language (studio.md §20.6).
+
 ## 6. Preloading Bundled Documents and Modules
 
 > **Status: Implemented.**

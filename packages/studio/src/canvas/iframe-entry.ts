@@ -1383,6 +1383,7 @@ export function startCanvasIframe(opts: {
           popoverOpen: msg.popoverOpen ? serializeJxPath(msg.popoverOpen) : null,
           dialogOpen: msg.dialogOpen ? serializeJxPath(msg.dialogOpen) : null,
           siteStyle: msg.siteStyle,
+          workingLocale: msg.workingLocale ?? null,
         };
         /* Remote data, for an editable view the host sent some for (studio.md §4.5). Adopted
            before the scope is built, since building it is what asks. */

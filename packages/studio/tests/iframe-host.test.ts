@@ -577,6 +577,38 @@ describe("mountIframeCanvas", () => {
     }
   });
 
+  /* The frame's own class resolves carry the working language (studio.md §20.6), so the render
+     that a change of it causes is the one that tells the frame. */
+  test("the render message carries the working language, and null under All languages", async () => {
+    resetWorkspaceWithTab();
+    setProjectState({
+      dirs: new Map(),
+      expanded: new Set(),
+      isSiteProject: true,
+      name: "site",
+      projectConfig: { i18n: { defaultLocale: "en", locales: ["en", "es"] }, name: "site" },
+      projectRoot: "",
+      searchQuery: "",
+      selectedPath: null,
+    });
+    const { setWorkingLanguage } = await import("../src/i18n/working-language");
+    try {
+      const canvasEl = document.createElement("div");
+      document.body.append(canvasEl);
+      setWorkingLanguage("es");
+      await mountIframeCanvas(1, { tagName: "div" }, canvasEl);
+      channels[0]!.deliver({ kind: "ready" });
+      expect(channels[0]!.posts[0]).toMatchObject({ kind: "render", workingLocale: "es" });
+
+      setWorkingLanguage("");
+      await mountIframeCanvas(2, { tagName: "div" }, canvasEl);
+      expect(channels[0]!.posts.at(-1)).toMatchObject({ kind: "render", workingLocale: null });
+    } finally {
+      setWorkingLanguage("");
+      setProjectState(null);
+    }
+  });
+
   /*
    * The scheme a render posts belongs to the tab being RENDERED, not to the tab with the keyboard.
    *

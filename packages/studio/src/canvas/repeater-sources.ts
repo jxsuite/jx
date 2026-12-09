@@ -28,6 +28,7 @@ import {
   templateExpressions,
 } from "@jxsuite/schema/guards";
 import { getPlatform } from "../platform";
+import { withWorkingLanguage } from "../i18n/working-language";
 import { REMOTE_TIMEOUT_MS } from "./iframe-protocol";
 import type {
   JsonObject,
@@ -268,7 +269,12 @@ export async function bakeRepeaterSources(
       if (!isStaticClassEntry(entry, classes)) {
         return;
       }
-      const body: JsonObject = { ...entry, $src: classSourceOf(entry, classes) };
+      /* In the working language (studio.md §20.6), which is also what keys the cache: a list
+         resolved in English is not the Spanish one, so a changed language asks again. */
+      const body: JsonObject = withWorkingLanguage({
+        ...entry,
+        $src: classSourceOf(entry, classes),
+      });
       if (docBase) {
         body.$base = docBase;
       }
