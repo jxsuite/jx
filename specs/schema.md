@@ -131,7 +131,7 @@ Validates `project.json` files. Its properties are `projectConfigSchema.properti
 - `style` — global CSS styles
 - `state` — site-wide reactive state
 - `redirects` — static redirect and rewrite rules; a redirect's status is one of `REDIRECT_STATUSES` (site-architecture.md §11.3)
-- `i18n` — internationalization (`defaultLocale`, `locales`, `routing`), site-architecture.md §13.2
+- `i18n` — internationalization (`defaultLocale`, `locales`, `routing`, `origins`), site-architecture.md §13.2 and §13.8
 - `images` — image optimization, the `ImageConfig` definition (site-architecture.md §9.2)
 - `copy` — declarative file copy map, project-relative source to `outDir`-relative destination
 - `build` — build configuration (`outDir`, `trailingSlash`, `adapter`, `sitemap`, `headers`, `deploy`, `format`); `format` is reserved and unused (site-architecture.md §14.1.1), and `headers` is site-architecture.md §14.3

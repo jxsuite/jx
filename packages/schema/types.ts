@@ -801,7 +801,9 @@ export interface ProjectConfig {
   i18n?: {
     defaultLocale?: string;
     locales?: string[];
-    routing?: "prefix-except-default" | "prefix-always";
+    routing?: "prefix-except-default" | "prefix-always" | "origin";
+    /** With `routing: "origin"`, each locale's origin (site-architecture.md §13.8). */
+    origins?: Record<string, string>;
   };
   defaults?: {
     /** Default layout path; `null` means explicitly no layout. */

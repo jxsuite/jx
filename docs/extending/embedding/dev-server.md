@@ -40,6 +40,8 @@ Ordering is load-bearing: the privileged endpoints must be claimed before the st
 
 `jx dev` on a site project passes a `middleware` (step 6) that answers `POST /_jx/server/<export>` for the server functions its last build collected, then serves the built pages from `dist/`. A built page calls that route, as it does the deployed worker, and the middleware stands in for it. It is exported as `createServerFunctionMiddleware` for embedders that host a built site.
 
+Both `jx dev` and the `/__studio/build` preview build with `localeRoots: false`. A site whose languages are published at [origins of their own](/docs/framework/site/i18n#one-origin-per-language) is then built as one prefixed tree, `/es/about/` beside `/en/about/`, because the preview is served from a single origin; `jx build` writes one site root per language.
+
 ## The Studio API mount and activation
 
 `handleStudioApi` (in `studio-api.ts`) implements the protocol's route table against the filesystem. Its central piece of state is the **active project root**: `POST /__studio/activate` stores an absolute path, and from then on file operations, static serving, and format dispatch resolve against it. This is what lets one server open projects that live outside its own `root`.

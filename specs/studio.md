@@ -2462,6 +2462,12 @@ A **Locales** section in Project Settings, writing through the single `project.j
 
 The patch is merged at the top level only (§17.3), so the section spreads the parent block itself: a patch of `{ i18n: { locales } }` would delete `defaultLocale` and `routing`. `i18n.addLocale` is the one verb here **not** gated on `isMultilingual` — a project with no locales is exactly where it is needed.
 
+**Origins** (`site-architecture.md` §13.8). The routing picker offers `origin` beside the two prefix modes, and under it each language's row grows a field for its origin, written to `i18n.origins` on commit rather than on every keystroke — a half-typed host is not an origin, and saving one would put the build's refusal under the field while the author is still typing. The value is written as typed, trimmed; the build serializes it. Clearing a field removes that key, and the map with its last key, rather than writing an empty string or an empty object. Removing a language takes its origin with it, because an origin for an undeclared locale is a build error the author would have reached only by deleting a row. **Leaving the mode takes the map out of the file**, because the build refuses `origins` under any other routing and the fields that would let the author clear it are drawn only under `origin`: kept, it would be a build error with no control in reach. The section parks the map instead and gives it back if the author returns to `origin` before the section goes away, less any language removed meanwhile, so trying a prefix mode does not mean typing every origin again. A map written into `project.json` by hand under another mode is not removed by a write the author did not make; it is reported, as below.
+
+**Choosing the mode does not move pages.** Under `origin` every page lives in a locale's directory, the default's included, so a `prefix-except-default` site switching to it must move its default locale's pages from `pages/` into `pages/<default>/`, and until it does the build names each one as an error. The section does not yet say this when the mode is chosen (`site-architecture.md` §13.8's marker records it).
+
+**The section states what the build would refuse.** Beneath the routing picker it shows `resolveI18n`'s own errors for the block as it stands — the resolver the build runs — so an origin missing, malformed or shared, a locale given two origin keys, or an `origins` map under a prefix mode, is said here in the build's words before a build says it.
+
 ---
 
 ## 21. Change Review
