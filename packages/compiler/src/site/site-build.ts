@@ -1704,7 +1704,10 @@ export async function buildSite(
   // ── 7c(ii). Copy public/ assets ─────────────────────────────────────────
   if (existsSync(publicDir)) {
     log("Copying public/ assets...");
-    cpSync(publicDir, outDir, { recursive: true });
+    /* `dereference`: a symlinked public/ (or a link inside it) is copied as the files it points at.
+       Without it, a symlinked public/ fails the copy outright and a link inside it lands in dist/ as
+       a link to an absolute path on the build machine. */
+    cpSync(publicDir, outDir, { dereference: true, recursive: true });
   }
 
   // ── 7d. Reference the sitemap from robots.txt ───────────────────────────
@@ -1828,7 +1831,8 @@ export async function buildSite(
       const srcPath = resolve(projectRoot, src);
       const destPath = resolve(outDir, dest);
       mkdirSync(dirname(destPath), { recursive: true });
-      cpSync(srcPath, destPath);
+      // A symlinked source is copied as the file it points at, never as a link (see public/ above).
+      cpSync(srcPath, destPath, { dereference: true });
     }
   }
 

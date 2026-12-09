@@ -296,6 +296,8 @@ The file path determines the URL path:
 | `pages/blog/first-post.json`      | `/blog/first-post`      |
 | `pages/docs/getting-started.json` | `/docs/getting-started` |
 
+A symlink in `pages/` routes as what it points at: a link to a folder is walked as that folder and a link to a page file is that page, so `pages/` itself or any folder in it can be a link into a template other sites share. A dangling link is skipped, and so is a link to a folder the walk is already inside, which would otherwise never end. The `public/` copy follows links the same way: `dist/` receives the files a link points at, never the link. This is the build's behaviour only. Studio's hosts follow a link only when it resolves inside the project root (project-state.md), and the cloud host does not follow links.
+
 ### 4.2 Dynamic Routes
 
 Bracket syntax in filenames creates parameterized routes:
