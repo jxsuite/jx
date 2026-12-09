@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.3.1](https://github.com/jxsuite/jx/compare/starters-v5.3.0...starters-v5.3.1) (2026-12-08)
+
+
+### Performance Improvements
+
+* faster first package edit in the cloud (starter lockfiles, warm-up, accurate progress label) ([#900](https://github.com/jxsuite/jx/issues/900)) ([7336ec9](https://github.com/jxsuite/jx/commit/7336ec99c2576e23cbfa795070489269be0dc6cd))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 7.1.1
+
 ## [5.3.0](https://github.com/jxsuite/jx/compare/starters-v5.2.1...starters-v5.3.0) (2026-12-04)
 
 

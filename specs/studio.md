@@ -2,9 +2,9 @@
 
 ## Visual Builder for Jx Documents
 
-**Version:** 0.18.15-draft\
+**Version:** 0.18.16-draft\
 **Status:** Partial\
-**Updated:** 2026-12-04\
+**Updated:** 2026-12-08\
 **License:** MIT
 
 ---
@@ -2704,6 +2704,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.18.16-draft** (2026-12-08) — §4.5: the once-per-tab notice for template rows drawn in place of a collection is raised for every collection the canvas could not resolve before the render (a host with no resolver, a refusal, or no answer in time), not only on a host with no resolver.
 - **0.18.15-draft** (2026-12-04) — §11 lists every package Studio declares with what it is used for, and check-studio-package fails when the table and package.json disagree; §1 no longer says Spectrum draws any surface, and §11.2 no longer counts the scaffolder among what a server dependency would add.
 - **0.18.14-draft** (2026-12-04) — §5.6: a Request's Timing select offers client, compiler and server, and keeps a stored value none of those names.
 - **0.18.13-draft** (2026-12-04) — §22.3: a workspace's frame hides a side dock by an #app class and leaves the dock record alone, so the author's collapse and widths survive the workspace.
@@ -3016,4 +3017,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/studio` Specification v0.18.15-draft_
+_`@jxsuite/studio` Specification v0.18.16-draft_
