@@ -311,9 +311,12 @@ export const STUDIO_ROUTES = {
   ),
   /**
    * Resolve a class-prototype config, the runtime's `/__jx_resolve__` pipeline at the protocol's
-   * path. The body is the state entry's own members plus `$src`, and `$base` (the document's URL)
-   * when the caller knows it; `_project` and `_document` are the backend's to inject. The answer is
-   * the class's resolved JSON value, which the canvas bakes into the render as a plain value.
+   * path. The body is the state entry's own members plus `$src`, `$base` (the document's URL) when
+   * the caller knows it, and `$locale` (the editor's working language) when it has one; `_project`
+   * and `_document` are the backend's to inject. The route's locale is the one the `$base` document
+   * is served in, else `$locale`, and a `$locale` the project does not declare is refused with a
+   * 400 (server.md §3.2). The answer is the class's resolved JSON value, which the canvas bakes
+   * into the render as a plain value.
    *
    * Studio asks through `resolveClass` so a host whose page origin serves no `/__jx_resolve__` (a
    * cloud session, whose canvas is the studio's own origin) can still draw a collection.
@@ -321,7 +324,7 @@ export const STUDIO_ROUTES = {
   resolveClass: route(
     "POST",
     "/__studio/resolve",
-    "Resolve a class-prototype config {$prototype, $src, $base?, ...config} → the class's " +
+    "Resolve a class-prototype config {$prototype, $src, $base?, $locale?, ...config} → the class's " +
       "resolved JSON value (backs resolveClass)",
     "The canvas leaves class-backed state to the runtime's own /__jx_resolve__, a repeater over " +
       "a collection draws its template alone where that is not served, and the route-param " +

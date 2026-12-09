@@ -79,6 +79,13 @@ export interface ComposedPage {
    * a mode, which reads as light here as it does in a build.
    */
   shadow?: ShadowMode;
+  /**
+   * The locale the route serves, as a build gives it to `_document.route.locale`: absent in a
+   * project with no `i18n`. Not `lang`, which a page's `$lang` or `defaults.lang` can override and
+   * which need not be a declared locale. The shell hands it to the runtime's resolve proxy, whose
+   * `$base` at the origin root names no language (server.md §3.2).
+   */
+  locale?: string;
 }
 
 /**
@@ -427,7 +434,8 @@ export async function composePage(
   const pageHead = [...(facts.head ?? [])];
   const layoutHead = merged.$head ?? [];
   const siteHead = config.$head ?? [];
-  const lang = facts.lang ?? localeOfRoute(url, i18n) ?? config.defaults?.lang ?? "en";
+  const locale = localeOfRoute(url, i18n);
+  const lang = facts.lang ?? locale ?? config.defaults?.lang ?? "en";
 
   const headContext: HeadMergeContext = { lang };
   if (facts.title !== undefined) {
@@ -458,6 +466,9 @@ export async function composePage(
   const formulas = inheritableFormulas(config.state);
   if (Object.keys(formulas).length > 0) {
     composed.formulas = formulas;
+  }
+  if (locale !== null) {
+    composed.locale = locale;
   }
   const shadow = resolveShadowMode(null, config.defaults);
   if (shadow !== null) {
