@@ -621,6 +621,20 @@ let _resolveToken: string | null = null;
 export function setResolveToken(token: string | null) {
   _resolveToken = token || null;
 }
+
+/*
+ * The language the dev proxy resolves classes for (server.md §3.2, `$locale`).
+ *
+ * A resolver reads a document's language off the path of its `$base`, but a host that renders a
+ * composed route at its origin root (the live preview) has one `$base` for every route, and that
+ * path names no language. Without this, a `{locale}` content collection on `/es/videos` would list
+ * every language there while the build lists only Spanish. The host sets the route's locale before
+ * the render; unset, the proxy body carries no `$locale` and the resolver has only the path.
+ */
+let _resolveLocale: string | null = null;
+export function setResolveLocale(locale: string | null) {
+  _resolveLocale = locale || null;
+}
 /** Append the dev-proxy auth token to a privileged resolve path when one is configured. */
 function resolveProxyPath(path: string): string {
   return _resolveToken ? `${path}?token=${encodeURIComponent(_resolveToken)}` : path;
@@ -4869,15 +4883,19 @@ async function resolveViaDevProxy(def: JxPrototypeDef, state: JxScope, key: stri
   const hasTemplates = Object.values(config).some((v) => isTemplateString(v));
 
   /** @param {JxScope} resolvedConfig */
-  const doResolve = (resolvedConfig: JxScope) =>
-    fetch(resolveProxyPath("/__jx_resolve__"), {
-      body: JSON.stringify({
-        $base: base,
-        $export: def.$export,
-        $prototype: def.$prototype,
-        $src: def.$src,
-        ...resolvedConfig,
-      }),
+  const doResolve = (resolvedConfig: JxScope) => {
+    const body: JxScope = {
+      $base: base,
+      $export: def.$export,
+      $prototype: def.$prototype,
+      $src: def.$src,
+      ...resolvedConfig,
+    };
+    if (_resolveLocale !== null) {
+      body.$locale = _resolveLocale;
+    }
+    return fetch(resolveProxyPath("/__jx_resolve__"), {
+      body: JSON.stringify(body),
       headers: { "Content-Type": "application/json" },
       method: "POST",
     }).then((r): Promise<JsonValue> => {
@@ -4887,6 +4905,7 @@ async function resolveViaDevProxy(def: JxPrototypeDef, state: JxScope, key: stri
       // The dev proxy answers with the resolved value serialized as JSON.
       return r.json();
     });
+  };
 
   // Always wrap in ref for reactivity
   const s: Ref<JxScopeValue> = ref(null);
