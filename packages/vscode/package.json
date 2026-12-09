@@ -31,7 +31,7 @@
     "@jxsuite/schema": "workspace:^",
     "@types/vscode": "1.100.0",
     "vscode-oniguruma": "2.0.1",
-    "vscode-textmate": "9.4.0"
+    "vscode-textmate": "9.4.1"
   },
   "contributes": {
     "languages": [

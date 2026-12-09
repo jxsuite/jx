@@ -127,7 +127,7 @@
     },
     "packages/ai": {
       "name": "@jxsuite/ai",
-      "version": "0.45.4",
+      "version": "0.45.5",
       "dependencies": {
         "@jxsuite/protocol": "workspace:^",
         "@jxsuite/schema": "workspace:^",
@@ -141,7 +141,7 @@
     },
     "packages/catalog": {
       "name": "@jxsuite/catalog",
-      "version": "0.1.21",
+      "version": "0.1.22",
       "dependencies": {
         "@jxsuite/protocol": "workspace:^",
       },
@@ -161,7 +161,7 @@
     },
     "packages/compiler": {
       "name": "@jxsuite/compiler",
-      "version": "11.2.1",
+      "version": "11.2.2",
       "bin": {
         "jx": "./bin/jx.js",
       },
@@ -202,7 +202,7 @@
     },
     "packages/create": {
       "name": "@jxsuite/create",
-      "version": "1.8.9",
+      "version": "1.8.10",
       "bin": {
         "create-jxsuite": "./index.ts",
       },
@@ -213,7 +213,7 @@
     },
     "packages/desktop": {
       "name": "@jxsuite/desktop",
-      "version": "10.1.1",
+      "version": "10.1.2",
       "dependencies": {
         "@jxsuite/compiler": "workspace:^",
         "@jxsuite/create": "workspace:^",
@@ -255,7 +255,7 @@
     },
     "packages/import": {
       "name": "@jxsuite/import",
-      "version": "0.44.12",
+      "version": "0.44.13",
       "bin": {
         "jx-import": "./src/cli.ts",
       },
@@ -298,7 +298,7 @@
     },
     "packages/protocol": {
       "name": "@jxsuite/protocol",
-      "version": "7.1.0",
+      "version": "7.1.1",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
       },
@@ -335,7 +335,7 @@
     },
     "packages/server": {
       "name": "@jxsuite/server",
-      "version": "9.4.1",
+      "version": "9.5.0",
       "dependencies": {
         "@jxsuite/ai": "workspace:^",
         "@jxsuite/catalog": "workspace:^",
@@ -378,7 +378,7 @@
     },
     "packages/starters": {
       "name": "@jxsuite/starters",
-      "version": "5.3.0",
+      "version": "5.3.1",
       "dependencies": {
         "@jxsuite/protocol": "workspace:^",
       },
@@ -392,7 +392,7 @@
     },
     "packages/studio": {
       "name": "@jxsuite/studio",
-      "version": "14.1.0",
+      "version": "14.1.1",
       "dependencies": {
         "@atlaskit/pragmatic-drag-and-drop": "^4.0.0",
         "@atlaskit/pragmatic-drag-and-drop-hitbox": "^3.0.0",
@@ -459,7 +459,7 @@
         "@jxsuite/schema": "workspace:^",
         "@types/vscode": "1.100.0",
         "vscode-oniguruma": "2.0.1",
-        "vscode-textmate": "9.4.0",
+        "vscode-textmate": "9.4.1",
       },
     },
     "sites/jxsuite.com": {
@@ -2738,7 +2738,7 @@
 
     "vscode-oniguruma": ["vscode-oniguruma@2.0.1", "", {}, "sha512-poJU8iHIWnC3vgphJnrLZyI3YdqRlR27xzqDmpPXYzA93R4Gk8z7T6oqDzDoHjoikA2aS82crdXFkjELCdJsjQ=="],
 
-    "vscode-textmate": ["vscode-textmate@9.4.0", "", {}, "sha512-Atz4eCs8R2fpF9hHVa6MwkmEL7YGvjlQBwCQuMxRuWArrO3O+Y/cTUYrA4UIM3bj4iR5IEHjN7anPeuszwu5MA=="],
+    "vscode-textmate": ["vscode-textmate@9.4.1", "", {}, "sha512-E783VjU3LhOf9CPCZno+lL/zLtLJzFCBaCXobHiOW1Z6PdWeW0RQy3StXtuEUWyklSbXj2e623EOe7utDmQGOg=="],
 
     "walk-up-path": ["walk-up-path@4.0.0", "", {}, "sha512-3hu+tD8YzSLGuFYtPRb48vdhKMi0KQV5sn+uWr8+7dMEq/2G/dtLrdDinkLjqq5TIbIBjYJ4Ax/n3YiaW7QM8A=="],
 
