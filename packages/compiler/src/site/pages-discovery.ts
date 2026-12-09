@@ -225,7 +225,7 @@ export async function discoverPages(pagesDir: string, registry?: FormatRegistry)
     routes,
     pageExtensions,
     registry,
-    new Set([realPath(pagesDir)]),
+    new Set([realpathSync(pagesDir)]),
   );
 
   // Segment-by-segment priority (spec §4.4), ties broken by file path so every host agrees.
@@ -306,15 +306,6 @@ export function resolveRouteCollisions(routes: Route[]): RouteResolution {
   return { collisions, routes: kept };
 }
 
-/** `path` with every symlink resolved, or `path` itself when it cannot be resolved. */
-function realPath(path: string): string {
-  try {
-    return realpathSync(path);
-  } catch {
-    return path;
-  }
-}
-
 /**
  * Recursively walk the pages directory tree.
  *
@@ -356,7 +347,8 @@ async function walkDir(
       if (entry.name.startsWith("_")) {
         continue;
       }
-      const real = realPath(fullPath);
+      // It exists: it was just listed, and a link to it was just stat-ed as a directory.
+      const real = realpathSync(fullPath);
       if (inside.has(real)) {
         continue;
       }
