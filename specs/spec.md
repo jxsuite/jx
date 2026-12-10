@@ -269,6 +269,8 @@ This separation aligns `$defs` with its standard JSON Schema 2020-12 meaning and
 
 Every entry in `state` falls into exactly one of four shapes, determinable by inspection alone.
 
+> **Status: Partial.** The rule under Shape 3 that a single expression keeps its own type is the current behaviour, and it is superseded. The planned rule: a template string is text in every position, and a typed property value is a JSON pointer binding (`{ "$ref": "#/state/…" }`, §7.1), not a `${…}` template. An attribute whose value is absent keeps its removal rule (§8.3); how that case reads under the new rule is settled before the change lands. Until then the runtime, the build-time scope and the compiler still read one whole `${…}` as its expression's value.
+
 #### Shape 1 — Naked Value
 
 **Identified by:** a JSON scalar (number, string without `${}`, boolean, null), array, or plain object with no Jx reserved keys.
@@ -375,7 +377,7 @@ The `format` keyword provides rendering hints for visual editors. It does not af
 - The string must be a pure expression — no statements, no assignments, no semicolons
 - `return` is never written — the expression value is the signal value
 - `state` refers exclusively to the current component's reactive scope
-- **A single expression keeps its own type.** `"${state.items.length === 0}"` is the boolean `false`, `"${state.count * 2}"` is a number, and `"${state.icons[state.name]}"` is `undefined` when the key is absent. Any text outside the one `${…}`, or a second `${…}`, makes the value a string by template-literal interpolation: `"${state.score}%"` is `"90%"`. This is the line an attribute binding draws (§8.3), and every tier draws it in the same place, so a prerendered page, a hydrated component and Studio's canvas read one entry as one value.
+- _Current behaviour, superseded by the Status marker at the head of §5.3._ **A single expression keeps its own type.** `"${state.items.length === 0}"` is the boolean `false`, `"${state.count * 2}"` is a number, and `"${state.icons[state.name]}"` is `undefined` when the key is absent. Any text outside the one `${…}`, or a second `${…}`, makes the value a string by template-literal interpolation: `"${state.score}%"` is `"90%"`. This is the line an attribute binding draws (§8.3), and every tier draws it in the same place, so a prerendered page, a hydrated component and Studio's canvas read one entry as one value.
 
 > **Status: Implemented.** The runtime (`evaluateValueTemplate`), the build-time scope (`evaluateStaticTemplate`) and both compile targets (`templateValueSource`) decide "single expression" with the one `isSingleExpression` scan, which reads quotes, comments and nested template literals (`templateExpressions`), so a `}` inside a string does not end the expression.
 
