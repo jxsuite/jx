@@ -254,6 +254,8 @@ A directive attribute is an HTML attribute unless Jx gives its name a meaning of
 - **The element definition** (spec.md §8.1): the structural keys `style`, `children`, `cases` (the companion of `switch`, spec.md §14.1), `textContent`, `innerText` and `innerHTML`; every `$`-key (§6.2, §6.3); every key beginning `on`, which both renderers bind as an event handler (spec.md §4.3); and the element properties `id`, `className`, `hidden`, `tabIndex`, `lang` and `dir`.
 - **The `attributes` object** (spec.md §8.3): every other key. That includes `aria-*`, `data-*` and `slot`, the attributes a property reflects (`href`, `src`, `alt`, `title`, `type`, `name`, `placeholder`, `disabled`), and any attribute a custom element reads (`variant`). A value meant for a component's state is written `props.*` instead (§6.4).
 
+The code of a `script` or `style` element is not Markdown, so it is written as a `textContent` attribute (`::script{textContent="…"}`, line breaks as `&#xA;`) rather than as a directive body, which would escape it and read it back as a paragraph.
+
 A name is written as HTML spells it (`for`, `colspan`, `readonly`) and reaches the page as written: the runtime sets it with `setAttribute`, and the static emitter writes it into the tag. remark-directive's shorthands follow the same rule, so `#main` gives the element-level `id` and `.card` gives `attributes.class`. A bare `hidden`, written without a value, is `true`, as the attribute is in HTML; every other value is the string written (§6.1).
 
 `value`, `checked` and `selected` are attributes too, so on a form control they set its default, as they do in HTML. A bound `value` stops updating a text field once the user has typed in it, and a `select` has no `value` attribute at all (§10).

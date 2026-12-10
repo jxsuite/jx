@@ -24,7 +24,7 @@ describe("clipboardToJx: the text is HTML source", () => {
   });
 
   test("markup text with only dropped elements falls through to the rest of the clipboard", () => {
-    const nodes = clipboardToJx({ html: "<b>kept</b>", text: "<script>alert(1)</script>" });
+    const nodes = clipboardToJx({ html: "<b>kept</b>", text: "<style>p{}</style>" });
     expect(nodes).toEqual([{ children: [{ tagName: "b", textContent: "kept" }], tagName: "p" }]);
   });
 
@@ -34,8 +34,8 @@ describe("clipboardToJx: the text is HTML source", () => {
   });
 
   test("markup that yields nothing at all is shown as the text it is", () => {
-    const nodes = clipboardToJx({ text: "<script>alert(1)</script>" });
-    expect(nodes).toEqual([{ tagName: "p", textContent: "<script>alert(1)</script>" }]);
+    const nodes = clipboardToJx({ text: "<style>p{}</style>" });
+    expect(nodes).toEqual([{ tagName: "p", textContent: "<style>p{}</style>" }]);
   });
 
   test("text that only mentions a tag is words", () => {
@@ -361,5 +361,53 @@ describe("clipboardToJx: an empty or blank clipboard", () => {
     expect(clipboardToJx({ text: "line one\nline two" })).toEqual([
       { tagName: "p", textContent: "line one\nline two" },
     ]);
+  });
+});
+
+describe("clipboardToJx: scripts in copied source", () => {
+  test("an embed snippet keeps its container and its script", () => {
+    const nodes = clipboardToJx({
+      text: '<div class="_form_25"></div><script src="https://example.activehosted.com/f/embed.php?id=25"></script>',
+    });
+    expect(nodes).toEqual([
+      { attributes: { class: "_form_25" }, tagName: "div" },
+      {
+        attributes: {
+          src: "https://example.activehosted.com/f/embed.php?id=25",
+        },
+        tagName: "script",
+      },
+    ]);
+  });
+
+  test("inline code is kept byte for byte, nested in its element", () => {
+    const code = 'if (a && b < 2) {\n  go("</p>");\n}';
+    const nodes = clipboardToJx({ text: `<div><script>${code}</script></div>` });
+    expect(nodes).toEqual([
+      { children: [{ tagName: "script", textContent: code }], tagName: "div" },
+    ]);
+  });
+
+  test("an inline script holding a ${ is left out, since Jx would read it as a binding", () => {
+    const nodes = clipboardToJx({ text: "<div></div><script>log(`${a}`)</script>" });
+    expect(nodes).toEqual([{ tagName: "div" }]);
+  });
+
+  test("event handlers are removed, and a script URL takes the script with it", () => {
+    const nodes = clipboardToJx({
+      text: '<div></div><script src="javascript:alert(1)"></script><script src="/a.js" onload="x()"></script>',
+    });
+    expect(nodes).toEqual([
+      { tagName: "div" },
+      { attributes: { src: "/a.js" }, tagName: "script" },
+    ]);
+  });
+
+  test("a rendered copy still takes no script", () => {
+    const nodes = clipboardToJx({
+      html: '<div>kept</div><script src="/a.js"></script>',
+      text: "kept",
+    });
+    expect(nodes).toEqual([{ tagName: "div", textContent: "kept" }]);
   });
 });

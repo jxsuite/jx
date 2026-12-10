@@ -2193,6 +2193,28 @@ export const PREFORMATTED_TAGS = new Set(["pre", "textarea", "listing", "plainte
 export type InnerCompileContext = Omit<CompileContext, "scope"> & { scope: JxScope | null };
 
 /**
+ * A node's text as the HTML between its tags. `script` and `style` are raw text elements: HTML
+ * reads no character reference inside them, so escaping would change the code (`a && b` would reach
+ * the engine as `a &amp;&amp; b`). Their only hazard is a sequence that ends the element early,
+ * which a backslash defuses without changing what a string, a regular expression or JSON means.
+ *
+ * @param {string} tag
+ * @param {string} text
+ * @returns {string}
+ */
+export function escapeTextContent(tag: string, text: string): string {
+  if (tag === "script") {
+    const closed = text.replaceAll(/<\/(?=script)/giu, String.raw`<\/`);
+    // `<!--` before `<script` makes the parser read past the element's own end tag.
+    return /<script/iu.test(closed) ? closed.replaceAll("<!--", String.raw`<\!--`) : closed;
+  }
+  if (tag === "style") {
+    return text.replaceAll(/<\/(?=style)/giu, String.raw`<\/`);
+  }
+  return escapeHtml(text);
+}
+
+/**
  * Build the inner HTML (textContent, innerHTML, a content property or children) for a node.
  *
  * @param {JxElement} def
@@ -2219,7 +2241,8 @@ export function buildInner(
 
   if (source.textContent !== undefined) {
     const value = resolveStaticValue(source.textContent, context.scope);
-    return value == null ? "" : escapeHtml(String(value));
+    const tag = resolveStaticTagName(source.tagName, context.scope);
+    return value == null ? "" : escapeTextContent(tag, String(value));
   }
   if (source.innerHTML) {
     const value = resolveStaticValue(source.innerHTML, context.scope);
@@ -4182,7 +4205,8 @@ function renderInner(
   const literal = isLiteralNode(node);
   if (node.textContent !== undefined) {
     const val = literal ? node.textContent : resolveStaticValue(node.textContent, scope);
-    return val != null ? escapeHtml(String(val)) : "";
+    const tag = resolveStaticTagName(node.tagName, scope);
+    return val != null ? escapeTextContent(tag, String(val)) : "";
   }
   if (node.innerHTML) {
     const val = literal ? node.innerHTML : resolveStaticValue(node.innerHTML, scope);
