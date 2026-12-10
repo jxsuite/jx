@@ -38,54 +38,56 @@ The rule was written before the JSON pointer concept was settled. The decision i
 
 **What is missing.** The spec does not yet say what a typed value looks like where a whole-value template is used today: a computed-children splice (§8.4), a boolean attribute's removal (§8.3), and an expression that is more than one read (a conditional, a fallback, a comparison). The pointer grammar reads a value and computes nothing (§7.1), so those cases need a named state entry.
 
-**Scope.** The census figure this plan starts from is about 641 whole-value template uses in about 122 documents, mostly in Studio surfaces (`packages/studio/src/surfaces`), the UI kit (`packages/ui/components`), `examples/` and `sites/`. A raw grep over those trees finds far more lines (1551 in the surfaces alone), because it also matches TypeScript string literals that are not Jx templates. Slice TV1.1 replaces the grep figure with a parser-based count before any file is edited.
+**Scope.** The census figure is 3,600 whole-value template uses in 409 documents: 1,554 in `packages/studio` (101 documents), 1,420 in `packages/starters` (208 `.jxn` documents), 453 in the UI kit (`packages/ui`), 122 in `sites/` and 36 in `examples/`. The earlier figure of about 641 uses in about 122 documents is withdrawn; the reconciliation under Census says why it is not reproduced. A raw grep over the Studio surfaces finds far more lines (1551), because it also matches TypeScript string literals that are not Jx templates. Slice TV1.1 replaced the grep figure with the parser-based count below, before any file was edited.
 
 ### Census (TV1.1)
 
-Counted by `JSON.parse` over every git-tracked `.json` and `.jxn` file, 910 files after excluding `*.schema.json`, `node_modules` and `dist`. A use is a string value that is exactly one `${…}`, checked with `templateExpressions` (`packages/schema/src/guards.ts`) so that the one expression spans the whole string. Not counted: 837 whole templates in text positions, under `textContent` or `innerHTML` or as text children (strings in a `children` array), because the flip does not change them.
+Counted over the 910 git-tracked `.json` and `.jxn` files, excluding `*.schema.json`, `node_modules` and `dist`. `.json` files are read with `JSON.parse`. `.jxn` files are read with `parseNativeDocument` (`packages/schema/src/jxn/document.ts`), the reader `jx build` uses for documents (`packages/compiler/src/compiler.ts`, line 123), and `project.jxn` files with `parseProjectSource` (`packages/schema/src/project-file.ts`), the reader for project files. Five `.json` files are JSON with comments (`tsconfig.json` and `.oxlintrc.json` files), which `JSON.parse` rejects; none holds a whole-value template, and they are not counted. The other 905 files are read, `.jxn` included.
 
-Positions: a state entry sits under a `state` key; a `$props` value sits under `$props`; a child is a whole template that is the `children` value itself; an attribute sits under `attributes` or has an HTML attribute name (`data-*` and `aria-*` included, with `hidden` and `open` counted by name); a property is any other element key, style values such as `fontWeight` included.
+A use is a string value that `templateExpressions` (`packages/schema/src/guards.ts`) reads as exactly one `${…}` spanning the whole string. Positions: a state entry is under a `state` key; a `$props` value is under `$props`; a child is a whole template that is the `children` value itself; text is under `textContent` or `innerHTML`, or is a string in a `children` array; an attribute is under `attributes` or has an HTML attribute name (`data-*` and `aria-*` included); a property is any other element key, style values included. `title`, `description` and `$`-prefixed keys are counted in their own table, so each use sits in one row of each table.
 
-| Package | Documents | State entry | Attribute | Property | Child | $props | Total |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| packages/studio | 90 | 2 | 757 | 13 | 0 | 81 | 853 |
-| packages/ui | 49 | 27 | 342 | 21 | 0 | 17 | 407 |
-| sites | 12 | 2 | 25 | 30 | 1 | 0 | 58 |
-| examples | 6 | 2 | 6 | 16 | 1 | 0 | 25 |
-| **Total** | **157** | **33** | **1130** | **80** | **2** | **98** | **1343** |
+By position and package (each row sums to its total):
 
-By property name, the 25 largest and the rest grouped:
+| Package | Documents | State entry | Attribute | Property | Child | $props | Text | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `examples` | 8 | 2 | 5 | 17 | 1 | 0 | 11 | 36 |
+| `sites` | 24 | 2 | 25 | 30 | 1 | 0 | 64 | 122 |
+| `packages/ui` | 60 | 27 | 342 | 21 | 0 | 17 | 46 | 453 |
+| `packages/studio` | 101 | 4 | 757 | 14 | 0 | 80 | 699 | 1,554 |
+| others (`packages/starters`, `scripts`, `packages/desktop`) | 216 | 0 | 188 | 396 | 3 | 127 | 721 | 1,435 |
+| **Total** | **409** | **35** | **1,317** | **478** | **5** | **224** | **1,541** | **3,600** |
 
-| Property | State entry | Attribute | Property | Child | $props | Total |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `title` | 2 | 111 | 0 | 0 | 0 | 113 |
-| `label` | 0 | 17 | 0 | 0 | 56 | 73 |
-| `aria-label` | 0 | 58 | 0 | 0 | 0 | 58 |
-| `hidden` | 0 | 45 | 0 | 0 | 0 | 45 |
-| `value` | 0 | 32 | 0 | 0 | 11 | 43 |
-| `id` | 0 | 30 | 0 | 0 | 0 | 30 |
-| `data-prop` | 0 | 27 | 0 | 0 | 0 | 27 |
-| `data-jx-region` | 0 | 26 | 0 | 0 | 0 | 26 |
-| `src` | 0 | 26 | 0 | 0 | 0 | 26 |
-| `data-state` | 0 | 25 | 0 | 0 | 0 | 25 |
-| `aria-current` | 0 | 21 | 0 | 0 | 0 | 21 |
-| `data-field` | 0 | 21 | 0 | 0 | 0 | 21 |
-| `data-path` | 0 | 21 | 0 | 0 | 0 | 21 |
-| `aria-labelledby` | 0 | 18 | 0 | 0 | 0 | 18 |
-| `data-value` | 0 | 17 | 0 | 0 | 0 | 17 |
-| `tabindex` | 0 | 15 | 0 | 0 | 2 | 17 |
-| `href` | 0 | 15 | 0 | 0 | 0 | 15 |
-| `selected` | 0 | 14 | 0 | 0 | 1 | 15 |
-| `data-kind` | 0 | 14 | 0 | 0 | 0 | 14 |
-| `aria-expanded` | 0 | 12 | 0 | 0 | 0 | 12 |
-| `data-size` | 0 | 12 | 0 | 0 | 0 | 12 |
-| `aria-describedby` | 0 | 11 | 0 | 0 | 0 | 11 |
-| `checked` | 0 | 1 | 0 | 0 | 10 | 11 |
-| `color` | 0 | 0 | 10 | 0 | 1 | 11 |
-| `data-disabled` | 0 | 11 | 0 | 0 | 0 | 11 |
-| 313 other names | 31 | 530 | 70 | 2 | 17 | 650 |
+By key, `title` and `description` apart, and `$`-prefixed keys apart:
 
-The parser count is 1,343 uses in 157 documents, all in these four packages. It does not reproduce the figure of about 641 uses in about 122 documents, and the method behind that figure is not recorded. Three facts bound the gap. The four trees named under Scope (`examples/`, `sites/`, `packages/ui/components`, `packages/studio/src/surfaces`) hold 1,309 uses in 148 documents, and the other 34 sit in `packages/ui/stylebook` (29) and `packages/studio/tests` (5). Dropping the `aria-*` and `data-*` names from those four trees leaves 625 uses in 121 documents, the nearest subset found, which is a coincidence check and not a reconciliation. And the walk is not complete: the 257 `.jxn` files are KDL, so `JSON.parse` rejects every one of them, 209 of them contain `${`, and three sit in the four trees (`examples/project.jxn`, `sites/jxsuite.com/project.jxn`, `sites/test-blank/project.jxn`). The `.ts` specimens named in Implementation step 1 are outside this walk. From TV2 on, the parser count above is the census figure, and the grep estimate is superseded.
+| Package | `title` | `description` | `$`-prefixed | Other | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `examples` | 0 | 0 | 0 | 36 | 36 |
+| `sites` | 0 | 0 | 0 | 122 | 122 |
+| `packages/ui` | 4 | 1 | 0 | 448 | 453 |
+| `packages/studio` | 107 | 2 | 0 | 1,445 | 1,554 |
+| others | 10 | 9 | 0 | 1,416 | 1,435 |
+| **Total** | **121** | **12** | **0** | **3,467** | **3,600** |
+
+The property names with the most uses, with their positions:
+
+| Name | Uses | Documents | Positions |
+| --- | ---: | ---: | --- |
+| `textContent` | 1,531 | 341 | text 1,529, state entry 2 |
+| `display` | 181 | 89 | property 181 |
+| `title` | 121 | 57 | attribute 111, `$props` 10 |
+| `href` | 97 | 70 | attribute 97 |
+| `value` | 88 | 38 | `$props` 55, attribute 32, property 1 |
+| `label` | 74 | 30 | `$props` 57, attribute 17 |
+| `src` | 72 | 54 | attribute 72 |
+| `color` | 70 | 26 | property 69, `$props` 1 |
+| `aria-label` | 60 | 47 | attribute 60 |
+| `hidden` | 45 | 12 | attribute 45 |
+| `alt` | 43 | 36 | attribute 43 |
+| `backgroundColor` | 42 | 19 | property 42 |
+
+The whole-value count is 3,600 uses in 409 documents: 2,180 uses in 201 `.json` documents and 1,420 uses in 208 `.jxn` documents, all of them in `packages/starters`. Text positions hold 1,541 uses, so 2,059 sit in the other positions. No `$`-prefixed key holds a whole-value template.
+
+**Reconciliation with the earlier figure.** The earlier figure, about 641 uses in about 122 documents, is withdrawn, because this walk does not reproduce it, and the method behind it is not recorded. Read as a `.json`-only count with `title`, `description` and `$`-keys excluded, the walk gives 2,066 uses in 201 documents with every position, 1,231 in 157 without text positions, and 1,197 in 148 without text inside the four trees (`examples/`, `sites/`, `packages/ui/components/`, `packages/studio/src/surfaces/`). Every combination of file type, tree scope, key exclusion and position subset (378 in all) was checked, and none falls in 620 to 660 uses with 116 to 128 documents. The earlier table's 1,343 uses in 157 documents is the `.json` count without text positions; this walk gives 1,345 for that subset, and the two-use difference is not traced. Its 837 text uses and 1,343 uses sum to 2,180, the `.json` total here. The earlier walk claimed the `.jxn` files, but read them with `JSON.parse`, which rejects every one (KDL), so they contributed nothing; the 1,420 `.jxn` uses are the addition. The `.ts` specimens named in Implementation step 1 are outside this walk. From TV2 on, the table above is the census figure, and the grep estimate is superseded.
 
 ## Outcome
 
@@ -142,7 +144,7 @@ Each step lists the existing functions it touches so a reviewer can check the ch
 
 - `bun scripts/docs/check-plans.ts` passes with this plan claiming `spec.md#5.3`, the only open item in §5.3.
 - `bun run docs:status` passes, and the §5.3 leading marker is the open item the plan claims.
-- The census table is in Context, and its total is the census figure, about 641 uses in about 122 documents, with any difference explained.
+- The census table is in Context, and its total is the census figure, 3,600 uses in 409 documents. The earlier figure of about 641 in about 122 is withdrawn, and the reconciliation in Context says why it is not reproduced.
 - After TV2.1 to TV2.3, the migration parity test renders every migrated document identically under the template and under the pointer.
 - After TV3.1, a parser-based scan finds no whole-value template in a typed position across `examples/`, `sites/`, `packages/studio/src/surfaces` and `packages/ui/components`, and a whole-value template on a boolean is a build error in test.
 - After TV4.1, the §5.3 marker reads Implemented, and `bun run docs:check`, `bun run docs:status`, `bun run docs:spec-release`, `bun run docs:prose`, `bun run docs:section-refs` and `bun scripts/docs/check-plans.ts` all pass with this file deleted.
