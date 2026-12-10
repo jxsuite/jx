@@ -706,7 +706,7 @@ function buildClientNode(
       const key = `_t${counter.t}`;
       counter.t += 1;
       bindAttrs.push(`:${camelToKebab(prop)}="${key}"`);
-      bindings.set(key, `() => \`${val}\``);
+      bindings.set(key, `() => ${templateValueSource(val)}`);
       needsBind = true;
     }
   }
@@ -724,7 +724,7 @@ function buildClientNode(
       if (isRefObject(val)) {
         bindings.set(key, `() => ${mapRefToClientExpr(val.$ref)}`);
       } else if (isTemplateString(val)) {
-        bindings.set(key, `() => \`${val}\``);
+        bindings.set(key, `() => ${templateValueSource(val)}`);
       } else {
         bindings.set(key, `() => (${JSON.stringify(val)})`);
       }

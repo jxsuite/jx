@@ -664,6 +664,31 @@ describe("compileClient — $ref bindings and attributes", () => {
     expect(html).toContain(":title=");
   });
 
+  /* A property takes the expression's own value. As a template literal, `hidden` got the string
+     "false", which is truthy, so the element was hidden whenever the expression was false. An
+     attribute still takes the string. */
+  test("a single-expression template on a property binds the value, keeping its type", () => {
+    /* A page arrives as JSON, which binds `hidden` to a template string; `JSON.parse` types the
+       result `any`, so the string reaches the compiler as a loaded file delivers it, past the
+       `boolean | JxRef` a `JxElement` declares for `hidden`. */
+    const doc: JxDocument = JSON.parse(
+      '{"children":[{"hidden":"${!state.prev}","tagName":"a","textContent":"Newer"}],"state":{"prev":false},"tagName":"div"}',
+    );
+    const js = compileClient(doc, { title: "Test" }).files[0]!.content;
+    expect(js).toContain("() => (!state.prev)");
+    expect(js).not.toContain("`${!state.prev}`");
+  });
+
+  test("a single-expression template on an attribute stays a string", () => {
+    const doc = {
+      children: [{ attributes: { "data-prev": "${!state.prev}" }, tagName: "a" }],
+      state: { prev: false },
+      tagName: "div",
+    };
+    const js = compileClient(doc, { title: "Test" }).files[0]!.content;
+    expect(js).toContain("() => `${!state.prev}`");
+  });
+
   test("nested $ref path uses underscore-delimited key", () => {
     const doc = {
       children: [{ tagName: "span", textContent: { $ref: "#/state/user/name" } }],

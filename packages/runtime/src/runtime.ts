@@ -2780,8 +2780,15 @@ function bindProperty(
   // Universal ${} reactivity — template strings in element properties
   if (isTemplateString(val)) {
     const template = val;
+    /* Text (`textContent`, `innerHTML`) interpolates, as the compiler emits it. Any other property
+       takes a single expression's own value, as an attribute does, so a boolean property is not
+       handed the string "false", which is truthy. */
+    const text = key === "textContent" || key === "innerHTML";
     bindTemplate(template, () => {
-      write(asAsset(evaluateTemplate(template, state)));
+      const resolved = text
+        ? evaluateTemplate(template, state)
+        : evaluateValueTemplate(template, state);
+      write(asAsset(resolved));
     });
     return;
   }
@@ -6990,7 +6997,7 @@ function renderCustomElementWithProps(
       });
     } else if (isTemplateString(val)) {
       bindTemplate(val, () => {
-        write(evaluateTemplate(val, state));
+        write(evaluateValueTemplate(val, state));
       });
     } else {
       write(val);

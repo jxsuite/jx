@@ -1528,6 +1528,27 @@ describe("renderNode", () => {
     expect(el instanceof HTMLButtonElement && el.disabled).toBe(true);
   });
 
+  /* A property bound to one expression takes the expression's value. The string "false" is truthy,
+     so a boolean property that read it was set, and the element was hidden whenever the expression
+     was false. */
+  test("a property bound to one expression takes its value, not its text", () => {
+    const state = reactive({ prev: true });
+    /* A page arrives as JSON, which binds `hidden` to a template string; `JSON.parse` types the
+       result `any`, so the string reaches the runtime as a loaded file delivers it, past the
+       `boolean | JxRef` a `JxElement` declares for `hidden`. */
+    const def: JxElement = JSON.parse('{"hidden":"${!state.prev}","tagName":"a"}');
+    const el = renderNode(def, state);
+    expect(el.hidden).toBe(false);
+    state.prev = false;
+    expect(el.hidden).toBe(true);
+  });
+
+  test("a text property still interpolates a falsy single expression", () => {
+    const def = { tagName: "span", textContent: "${state.n}" };
+    const el = renderNode(def, reactive({ n: 0 }));
+    expect(el.textContent).toBe("0");
+  });
+
   test("sets reactive property from $ref", async () => {
     const state = reactive({ msg: "initial" });
     const el = renderNode({ tagName: "span", textContent: { $ref: "#/state/msg" } }, state);

@@ -38,6 +38,8 @@ Property names follow the DOM, not HTML source: `className` (not `class`), `text
 }
 ```
 
+A template that is one `${}` expression gives the property that expression's value, so `hidden` receives `true` or `false`, not the text `"false"`, which a browser reads as true. A template with text around the expression, such as `"${state.count} items"`, gives the property a string, and so does `textContent`, which always holds text.
+
 Two properties are **protected**: `id` and `tagName` identify the element and may not be set via `$ref` bindings.
 
 ### In a built page
