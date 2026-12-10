@@ -1,5 +1,26 @@
 # Changelog
 
+## [9.2.0](https://github.com/jxsuite/jx/compare/runtime-v9.1.0...runtime-v9.2.0) (2026-12-10)
+
+
+### Features
+
+* **studio:** a working language that scopes Studio to one language ([#907](https://github.com/jxsuite/jx/issues/907)) ([f966cfb](https://github.com/jxsuite/jx/commit/f966cfb7366a3ceb1c8c3d1966bb6c809a9d8b3c))
+
+
+### Bug Fixes
+
+* **content:** list only the page's language from a localized collection ([#906](https://github.com/jxsuite/jx/issues/906)) ([7861e55](https://github.com/jxsuite/jx/commit/7861e5560d09e71d9670e9994285fff3ebd4531f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.4.0
+  * devDependencies
+    * @jxsuite/erase bumped to 0.3.9
+
 ## [9.1.0](https://github.com/jxsuite/jx/compare/runtime-v9.0.3...runtime-v9.1.0) (2026-12-04)
 
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.14.1](https://github.com/jxsuite/jx/compare/collab-v0.14.0...collab-v0.14.1) (2026-12-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.4.0
+
 ## [0.14.0](https://github.com/jxsuite/jx/compare/collab-v0.13.1...collab-v0.14.0) (2026-12-04)
 
 

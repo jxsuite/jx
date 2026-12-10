@@ -1,8 +1,8 @@
 # Jx Studio UI/UX Interface Guidelines
 
-**Version:** 0.9.13-draft\
+**Version:** 0.9.16-draft\
 **Status:** Partial\
-**Updated:** 2026-12-04\
+**Updated:** 2026-12-10\
 **Applies to:** `packages/studio/`
 
 ---
@@ -1061,6 +1061,9 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.9.16-draft** (2026-12-10) — §3.1: the rail, the tab strips and a side dock a workspace hides are #app attributes (data-rail-hidden, data-tabs-hidden, data-nav-hidden, data-insp-hidden), not classes; the dock record is still left alone.
+- **0.9.15-draft** (2026-12-10) — §9.4 names check-surface-purity as the gate that refuses a class in a surface document outside a platform contract.
+- **0.9.14-draft** (2026-12-10) — §3.1 the Command Bar carries the working language after the workspace switcher on a multilingual project.
 - **0.9.13-draft** (2026-12-04) — §2.2 re-bases the type table on the 11px floor: 14px headlines, 12px for the base and accordion headers, 11px for small text, for the Inspector's style row labels (`[part="row-label"]`, `--jx-text-xs`) and for form labels in Signals (`[part="field"]` overrides the kit's `jx-field` rule, which still says 12px, a known difference); the 10px and 9px rows and the content-mode line height are gone.
 - **0.9.12-draft** (2026-12-04) — §3.1 and §3.2: each workspace's frame hides docks by an #app class without touching the dock record, and the Inspector dock is three tabs with the Element tab's sub-switch inside its body.
 - **0.9.11-draft** (2026-12-04) — §4.4 states the form text-field pattern as it ships: a write when typing pauses and an immediate write on change, the text and code delays named once in the timing module, change-only fields and the draft layer; §4.5 states the two events as a document binds them.

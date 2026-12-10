@@ -2,9 +2,9 @@
 
 ## File-Based Routing, Content Collections, Layouts, and Static Site Generation
 
-**Version:** 0.9.27-draft\
+**Version:** 0.9.31-draft\
 **Status:** Partial\
-**Updated:** 2026-12-04\
+**Updated:** 2026-12-10\
 **License:** MIT
 
 ---
@@ -2558,6 +2558,10 @@ This spec builds on existing Jx primitives wherever possible:
 
 ## Changelog
 
+- **0.9.31-draft** (2026-12-10) — §8.4.3: a Markdown twin's links are published as its page's are, onto the base path and, under origin routing, onto each locale's origin; §13.8: the not-found page carries no hreflang alternates.
+- **0.9.30-draft** (2026-12-10) — §13.3: a ContentCollection listing is scoped to the route's language before its filter, sort and limit, each type of a combined list on its own, so a localized page lists its own translations and a paginate source counts pages from them alone. The resolve endpoint and the live preview give the class the same route locale, so every host lists what the build lists.
+- **0.9.29-draft** (2026-12-10) — §13.8 adds per-locale origins: i18n.routing "origin" with an i18n.origins map, validated by resolveI18n; the build publishes one deployable site root per locale with its own sitemap, robots.txt, canonical links, absolute alternates and $site.url, while jx dev, the live preview and Studio stay on one prefixed origin. §13.1, §13.2, §13.5, §13.6 and §8.4.1 name the mode, and §16 cites the WHATWG URL Standard for what an origin is. The shared pages/404.* is compiled once per locale without its own (§8.4.2 notes the exception), two keys for one locale are refused, a build without clean replaces each root's shared files and regenerates its sitemap, and url is filled from the default's origin only when the roots are built.
+- **0.9.28-draft** (2026-12-10) — §4.1: the build follows symlinks in pages/ and public/ (dangling and looping links are skipped); Studio's hosts and the cloud do not.
 - **0.9.27-draft** (2026-12-04) — §8.6: Search appearance edits one Schema.org JSON-LD block of the page as a form, with a closed list of types, template strings accepted, and unmodelled properties and blocks kept and listed; structured data that is invalid or lacks a required property is warned about; the description is counted to 160; and document.openSeo is stated to have no assistant tool.
 - **0.9.26-draft** (2026-12-04) — §16 cites the Open Graph protocol as a Subset bound to §8.4: the build emits og:url and og:site_name as the protocol defines them.
 - **0.9.25-draft** (2026-12-04) — An external $switch case ships as its own module under dist/components, imported by its switch on first activation, with its sheet inlined on every page that can reach it.

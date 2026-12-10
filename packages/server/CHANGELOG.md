@@ -1,5 +1,39 @@
 # Changelog
 
+## [9.6.0](https://github.com/jxsuite/jx/compare/server-v9.5.0...server-v9.6.0) (2026-12-10)
+
+
+### Features
+
+* **i18n:** publish each language on its own origin ([#905](https://github.com/jxsuite/jx/issues/905)) ([a2c98f0](https://github.com/jxsuite/jx/commit/a2c98f03250a7fc211cbf1653f57de7a6045b4de))
+
+
+### Bug Fixes
+
+* **content:** list only the page's language from a localized collection ([#906](https://github.com/jxsuite/jx/issues/906)) ([7861e55](https://github.com/jxsuite/jx/commit/7861e5560d09e71d9670e9994285fff3ebd4531f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 0.45.6
+    * @jxsuite/catalog bumped to 0.1.23
+    * @jxsuite/collab bumped to 0.14.1
+    * @jxsuite/compiler bumped to 11.3.0
+    * @jxsuite/create bumped to 1.8.11
+    * @jxsuite/erase bumped to 0.3.9
+    * @jxsuite/import bumped to 0.44.14
+    * @jxsuite/protocol bumped to 7.1.2
+    * @jxsuite/runtime bumped to 9.2.0
+    * @jxsuite/schema bumped to 8.4.0
+    * @jxsuite/site bumped to 4.3.0
+    * @jxsuite/starters bumped to 5.4.0
+  * devDependencies
+    * @jxsuite/auth bumped to 0.9.1
+    * @jxsuite/connector bumped to 0.9.1
+    * @jxsuite/parser bumped to 5.3.1
+
 ## [9.5.0](https://github.com/jxsuite/jx/compare/server-v9.4.1...server-v9.5.0) (2026-12-08)
 
 

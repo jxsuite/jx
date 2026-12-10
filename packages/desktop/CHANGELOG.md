@@ -1,5 +1,29 @@
 # Changelog
 
+## [10.2.0](https://github.com/jxsuite/jx/compare/desktop-v10.1.2...desktop-v10.2.0) (2026-12-10)
+
+
+### Features
+
+* **desktop:** submit the waiting Mac App Store build on a schedule ([#909](https://github.com/jxsuite/jx/issues/909)) ([870d9b3](https://github.com/jxsuite/jx/commit/870d9b3d4378af4f9d9244d7c4ff1a87511d04ee))
+* **i18n:** publish each language on its own origin ([#905](https://github.com/jxsuite/jx/issues/905)) ([a2c98f0](https://github.com/jxsuite/jx/commit/a2c98f03250a7fc211cbf1653f57de7a6045b4de))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 11.3.0
+    * @jxsuite/create bumped to 1.8.11
+    * @jxsuite/protocol bumped to 7.1.2
+    * @jxsuite/schema bumped to 8.4.0
+    * @jxsuite/server bumped to 9.6.0
+    * @jxsuite/starters bumped to 5.4.0
+    * @jxsuite/studio bumped to 14.2.0
+  * devDependencies
+    * @jxsuite/server bumped to 9.6.0
+    * @jxsuite/ui bumped to 0.18.0
+
 ## [10.1.2](https://github.com/jxsuite/jx/compare/desktop-v10.1.1...desktop-v10.1.2) (2026-12-08)
 
 

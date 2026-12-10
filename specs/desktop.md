@@ -2,9 +2,9 @@
 
 ## Platform Abstraction, Project Loading, and Component Scoping
 
-**Version:** 0.8.12-draft\
+**Version:** 0.8.13-draft\
 **Status:** Partial\
-**Updated:** 2026-12-08\
+**Updated:** 2026-12-10\
 **License:** MIT
 
 ---
@@ -1178,6 +1178,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.8.13-draft** (2026-12-10) — §7.7: a scheduled lane submits the newest release's Mac App Store build once an earlier version is out of the queue.
 - **0.8.12-draft** (2026-12-08) — Packages capability row and cloud adapter: warmPackages? posts the session's /packages/warm when the Dependencies section opens, fire-and-forget.
 - **0.8.11-draft** (2026-12-08) — §10.1: the cloud adapter resolves classes and describes their settings on the session (resolveClass over /resolve, fetchPluginSchema over /plugin-schema, which answers null only for a definitive answer and throws a transient failure) and declares that it runs no server function (serverFunctions: false).
 - **0.8.10-draft** (2026-12-04) — The backend stages the live preview's runtime and eraser bundles beside itself, and the smoke test fetches them (§7.4).
@@ -1307,4 +1308,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx Studio Desktop Architecture Specification v0.8.12-draft_
+_Jx Studio Desktop Architecture Specification v0.8.13-draft_

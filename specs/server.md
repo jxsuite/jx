@@ -2,9 +2,9 @@
 
 ## Development Server with Live Reload, Proxy Resolution, and Studio API
 
-**Version:** 0.4.17-draft\
+**Version:** 0.4.18-draft\
 **Status:** Partial\
-**Updated:** 2026-12-08\
+**Updated:** 2026-12-10\
 **License:** MIT
 
 ---
@@ -391,6 +391,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.4.18-draft** (2026-12-10) — §3.2: the class resolve body takes an optional $locale, the editor's working language; the route's locale is the one the $base document is served in, else $locale, and an undeclared $locale is refused with a 400. The check runs after $src resolves, as the cloud's does. The runtime's proxy posts $locale when its host sets one (setResolveLocale), and the live preview sets each composed route's locale, because its $base is the origin root and names no language.
 - **0.4.17-draft** (2026-12-08) — Packages family: an optional POST packages/warm (202 at once) lets a host whose package service starts on demand start it when the Dependencies section opens; the dev server does not serve it.
 - **0.4.16-draft** (2026-12-08) — §3.2: the resolve proxy also answers POST /__studio/resolve, the protocol's path for it (STUDIO_ROUTES.resolveClass).
 - **0.4.15-draft** (2026-12-08) — The packages service accepts an install operation: it writes the package-lock.json package.json declares, changing no dependency.
@@ -472,4 +473,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/server` Specification v0.4.17-draft_
+_`@jxsuite/server` Specification v0.4.18-draft_
