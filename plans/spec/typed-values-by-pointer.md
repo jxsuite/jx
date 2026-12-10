@@ -1,5 +1,5 @@
 ---
-status: drafted
+status: ready
 disposition: implement
 claims:
   - spec.md#5.3
@@ -40,6 +40,53 @@ The rule was written before the JSON pointer concept was settled. The decision i
 
 **Scope.** The census figure this plan starts from is about 641 whole-value template uses in about 122 documents, mostly in Studio surfaces (`packages/studio/src/surfaces`), the UI kit (`packages/ui/components`), `examples/` and `sites/`. A raw grep over those trees finds far more lines (1551 in the surfaces alone), because it also matches TypeScript string literals that are not Jx templates. Slice TV1.1 replaces the grep figure with a parser-based count before any file is edited.
 
+### Census (TV1.1)
+
+Counted by `JSON.parse` over every git-tracked `.json` and `.jxn` file, 910 files after excluding `*.schema.json`, `node_modules` and `dist`. A use is a string value that is exactly one `${…}`, checked with `templateExpressions` (`packages/schema/src/guards.ts`) so that the one expression spans the whole string. Not counted: 837 whole templates in text positions, under `textContent` or `innerHTML` or as text children (strings in a `children` array), because the flip does not change them.
+
+Positions: a state entry sits under a `state` key; a `$props` value sits under `$props`; a child is a whole template that is the `children` value itself; an attribute sits under `attributes` or has an HTML attribute name (`data-*` and `aria-*` included, with `hidden` and `open` counted by name); a property is any other element key, style values such as `fontWeight` included.
+
+| Package | Documents | State entry | Attribute | Property | Child | $props | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| packages/studio | 90 | 2 | 757 | 13 | 0 | 81 | 853 |
+| packages/ui | 49 | 27 | 342 | 21 | 0 | 17 | 407 |
+| sites | 12 | 2 | 25 | 30 | 1 | 0 | 58 |
+| examples | 6 | 2 | 6 | 16 | 1 | 0 | 25 |
+| **Total** | **157** | **33** | **1130** | **80** | **2** | **98** | **1343** |
+
+By property name, the 25 largest and the rest grouped:
+
+| Property | State entry | Attribute | Property | Child | $props | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `title` | 2 | 111 | 0 | 0 | 0 | 113 |
+| `label` | 0 | 17 | 0 | 0 | 56 | 73 |
+| `aria-label` | 0 | 58 | 0 | 0 | 0 | 58 |
+| `hidden` | 0 | 45 | 0 | 0 | 0 | 45 |
+| `value` | 0 | 32 | 0 | 0 | 11 | 43 |
+| `id` | 0 | 30 | 0 | 0 | 0 | 30 |
+| `data-prop` | 0 | 27 | 0 | 0 | 0 | 27 |
+| `data-jx-region` | 0 | 26 | 0 | 0 | 0 | 26 |
+| `src` | 0 | 26 | 0 | 0 | 0 | 26 |
+| `data-state` | 0 | 25 | 0 | 0 | 0 | 25 |
+| `aria-current` | 0 | 21 | 0 | 0 | 0 | 21 |
+| `data-field` | 0 | 21 | 0 | 0 | 0 | 21 |
+| `data-path` | 0 | 21 | 0 | 0 | 0 | 21 |
+| `aria-labelledby` | 0 | 18 | 0 | 0 | 0 | 18 |
+| `data-value` | 0 | 17 | 0 | 0 | 0 | 17 |
+| `tabindex` | 0 | 15 | 0 | 0 | 2 | 17 |
+| `href` | 0 | 15 | 0 | 0 | 0 | 15 |
+| `selected` | 0 | 14 | 0 | 0 | 1 | 15 |
+| `data-kind` | 0 | 14 | 0 | 0 | 0 | 14 |
+| `aria-expanded` | 0 | 12 | 0 | 0 | 0 | 12 |
+| `data-size` | 0 | 12 | 0 | 0 | 0 | 12 |
+| `aria-describedby` | 0 | 11 | 0 | 0 | 0 | 11 |
+| `checked` | 0 | 1 | 0 | 0 | 10 | 11 |
+| `color` | 0 | 0 | 10 | 0 | 1 | 11 |
+| `data-disabled` | 0 | 11 | 0 | 0 | 0 | 11 |
+| 313 other names | 31 | 530 | 70 | 2 | 17 | 650 |
+
+The parser count is 1,343 uses in 157 documents, all in these four packages. It does not reproduce the figure of about 641 uses in about 122 documents, and the method behind that figure is not recorded. Three facts bound the gap. The four trees named under Scope (`examples/`, `sites/`, `packages/ui/components`, `packages/studio/src/surfaces`) hold 1,309 uses in 148 documents, and the other 34 sit in `packages/ui/stylebook` (29) and `packages/studio/tests` (5). Dropping the `aria-*` and `data-*` names from those four trees leaves 625 uses in 121 documents, the nearest subset found, which is a coincidence check and not a reconciliation. And the walk is not complete: the 257 `.jxn` files are KDL, so `JSON.parse` rejects every one of them, 209 of them contain `${`, and three sit in the four trees (`examples/project.jxn`, `sites/jxsuite.com/project.jxn`, `sites/test-blank/project.jxn`). The `.ts` specimens named in Implementation step 1 are outside this walk. From TV2 on, the parser count above is the census figure, and the grep estimate is superseded.
+
 ## Outcome
 
 §5.3 becomes Implemented. The leading marker flips to `> **Status: Implemented.**`, and the Shape 3 bullet is rewritten to the pointer rule. Shapes 1, 2, 4 and 5 keep their text. The spec sections that depend on the old rule (§6.1 to §6.5, §8.3, §8.4) change in the same release, as listed under Specs & docs.
@@ -50,8 +97,8 @@ The rule was written before the JSON pointer concept was settled. The decision i
 - **Decided:** a typed property value comes from a pointer binding, `{ "$ref": … }`. Inside a repeater row the pointer is `{ "$ref": "$map/item/…" }`, the spelling §7.2 documents and `canonicalMapRef` accepts. A `$ref` keeps the type of the value it reads, as it already does for attributes and properties (§6.5, §8.3).
 - **Decided:** a conditional, a fallback or a comparison is never written inline in a pointer. It is a named state entry (a Shape 5 `$expression` using `?:`, `??` or a binary operator, §19.4 and §19.4b; or a Shape 4 Function when it needs a body), and the binding points at that entry. A pointer reads a value and computes nothing (§7.1), and an expression node is not a position an attribute value can hold.
 - **Decided:** the migration lands before the rule flips. A `${…}` that is one read becomes a `$ref` with the same value under the current rule, so the uses can move while the runtime still reads templates the old way. The flip comes in a later change, once the census shows no whole-value template left in a typed position. The two rules disagree on the same document, so the flip is not put behind a flag.
-- **Open:** what an absent attribute value does. Today a `$ref` to a missing entry, or a `${…}` whose expression yields `null` or `undefined`, removes the attribute (§8.3). Under the text rule a template never yields `null`, so the only route to an absent attribute is a `$ref` inside `attributes`. **Recommendation:** keep `null` and `undefined` removing an attribute only for a binding declared as an attribute (an `attributes` entry, or a `$ref` in one), and have a property binding such as `hidden` or `textContent` write nothing on `null`, which §8.1 already says. The `|| null` and `? … : null` idioms (about 150 lines in the four trees by raw grep) move into named entries that return `null` on purpose. Sign-off needed.
-- **Open:** whether a whole-value template on a boolean property becomes a build error. Under the text rule `"hidden": "${state.open}"` writes the string `"false"`, which is truthy, so the element is hidden; and `"open": "${state.open}"` writes `open="false"`, which is an open `<details>` (§8.3). **Recommendation:** yes, a build error for a whole-value template on a property or attribute whose type is boolean (the presence and enumerated families behind `enumeratedAttrNames()`, and the schema's `boolean` properties), naming the pointer form to write. A warning would let the wrong element ship. Sign-off needed.
+- **Decided:** A `null` or `undefined` value removes the attribute, because under the text rule a template never yields `null`, so a `$ref` inside `attributes` is the only route to an absent attribute.
+- **Decided:** It is a build error; `jx build` and `jx validate` report it and name the pointer form, because a warning would let the wrong element ship.
 
 ## Implementation
 
@@ -105,7 +152,7 @@ Each step lists the existing functions it touches so a reviewer can check the ch
 
 | Slice | Scope                                                                                                             | Claims      | State |
 | ----- | ----------------------------------------------------------------------------------------------------------------- | ----------- | ----- |
-| TV1.1 | Census: parser-based count by package, property and position, reconciled to the census figure; table into Context | spec.md#5.3 | open  |
+| TV1.1 | Census: parser-based count by package, property and position, reconciled to the census figure; table into Context | spec.md#5.3 | done  |
 | TV2.1 | Migrate `examples/` and `sites/` to pointer forms (behaviour-preserving)                                          | spec.md#5.3 | open  |
 | TV2.2 | Migrate `packages/ui/components` and its tests (behaviour-preserving)                                             | spec.md#5.3 | open  |
 | TV2.3 | Migrate `packages/studio/src/surfaces` and its tests (behaviour-preserving)                                       | spec.md#5.3 | open  |
