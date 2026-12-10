@@ -91,6 +91,7 @@ const FILES = {
   "pages/about.json": '{"tagName":"main"}',
   "pages/blog/[slug].json": '{"tagName":"article","$paths":{"contentType":"posts"}}',
   "pages/index.json": '{"tagName":"main"}',
+  "public/Inter.woff2": "font",
   "public/brochure.pdf": "%PDF",
   "public/hero.png": "png",
 } satisfies Record<string, string>;
@@ -501,6 +502,10 @@ describe("Media", () => {
     });
     expect(mediaDragData("public/brochure.pdf")?.fragment.tagName).toBe("a");
     expect(mediaDragData("public/missing.png")).toBeNull();
+  });
+
+  test("fonts are left out of the strip and its count", () => {
+    expect(part("media-thumb").map((el) => el.dataset.path)).not.toContain("public/Inter.woff2");
   });
 
   test("a strip of the first few, and the rest one click away in Media", async () => {

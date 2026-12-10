@@ -91,6 +91,7 @@ import {
 } from "../files/media-record";
 import { xmpFormatOf } from "@jxsuite/site/xmp-containers";
 import { onProjectMediaChange, projectMediaFiles } from "../ui/media-picker";
+import { loadFontInfo, peekFontInfo } from "../files/font-meta";
 import { openMenu } from "../surfaces/menu";
 import {
   canDuplicateMedia,
@@ -534,15 +535,22 @@ function libraryFiles(mount: LibraryMount): LibraryListing {
     listing === null ? null : mount.images ? listing.filter((f) => f.isImage) : listing;
   const files = (listed ?? []).map((file) => {
     const meta = peekMediaMeta(file.file);
-    return {
+    const model: LibraryMediaFile = {
       bytes: meta?.bytes ?? null,
       file: file.file,
       kind: file.kind,
       modified: meta?.modified ?? null,
       name: file.name,
     };
+    return Object.assign(model, fontTitle(file.file));
   });
   return { files, listed };
+}
+
+/** The title a font file has been read to carry, as the model's optional member. */
+function fontTitle(file: string): { title?: string } {
+  const info = peekFontInfo(file);
+  return info ? { title: info.title } : {};
 }
 
 /** The filters a mount offers: an image picker has only images to filter. */
@@ -584,6 +592,7 @@ export function selectedEntry(mount: {
     kind: entry.kind,
     modified: null,
     name: entry.name,
+    ...fontTitle(entry.file),
   };
   const answers = filterAnswers();
   return passesFilter(modelled, filter, answers) &&
@@ -686,22 +695,45 @@ function libraryView(mount: LibraryMount): MediaLibraryView {
     gridState = files.length === 0 ? "empty" : "nomatch";
   }
 
+  /* Titles are what the grid shows, sorts and searches fonts by, so every font is read as soon as
+     it is listed rather than as its tile scrolls into view. */
+  for (const file of files) {
+    if (file.kind === "font" && peekFontInfo(file.file) === undefined) {
+      void loadFontInfo(file.file).then(() => scheduleRedraw(mount));
+    }
+  }
+
   const entry = selectedEntry(mount);
   const stop = visible.some((file) => file.file === choice.selected)
     ? choice.selected
     : (visible[0]?.file ?? null);
   const tiles: MediaTileRow[] = visible.map((file) => {
     const isImage = file.kind === "image";
+    const visibleNow = mount.visible.has(file.file);
+    // Drawn once the file has been read: until then there are no letters known to be in it.
+    const font = visibleNow ? peekFontInfo(file.file) : null;
+    const specimen = font ? specimenOf(file.file) : null;
+    let thumbState: MediaTileRow["thumbState"] = "glyph";
+    if (isImage) {
+      thumbState = visibleNow ? "image" : "pending";
+    } else if (specimen) {
+      thumbState = "font";
+    }
     return {
       caption: mediaMetaSummary(peekMediaMeta(file.file)) || KIND_WORD[file.kind],
       file: file.file,
       glyph: KIND_GLYPH[file.kind],
       key: file.file,
-      name: file.name,
+      // The whole of a title the tile cuts short, and the name on disk it stands in for.
+      hint: file.title ? `${file.title} (${file.name})` : file.name,
+      fontFace: specimen?.fontFace ?? "",
+      fontFamily: specimen?.specimenFamily ?? "",
+      fontSample: specimen?.sample ?? "",
+      name: file.title ?? file.name,
       selected: file.file === choice.selected ? "true" : "false",
       tabindex: file.file === stop ? "0" : "-1",
-      thumbSrc: isImage && mount.visible.has(file.file) ? previewFileSrc(file.file) : "",
-      thumbState: isImage ? (mount.visible.has(file.file) ? "image" : "pending") : "glyph",
+      thumbSrc: isImage && visibleNow ? previewFileSrc(file.file) : "",
+      thumbState,
     };
   });
 
@@ -889,12 +921,14 @@ function detailView(
   | "detailHint"
   | "selectedFile"
   | "detailName"
+  | "detailFile"
   | "detailFacts"
   | "detailRef"
   | "previewKind"
   | "previewSrc"
   | "previewGlyph"
   | "previewFontFace"
+  | "previewSample"
   | "previewSpecimen"
   | "previewSpecimenFamily"
   | "replaceAccept"
@@ -907,6 +941,7 @@ function detailView(
   if (entry === null) {
     return {
       detailFacts: "",
+      detailFile: "",
       detailHint:
         mount.mode === "pick" ? "Choose a file to use it." : "Select a file to see its details.",
       detailName: "",
@@ -915,6 +950,7 @@ function detailView(
       previewFontFace: "",
       previewGlyph: "",
       previewKind: "glyph",
+      previewSample: "",
       previewSpecimen: "",
       previewSpecimenFamily: "",
       previewSrc: "",
@@ -948,16 +984,20 @@ function detailView(
   const specimen =
     previewKind === "font"
       ? specimenOf(entry.file)
-      : { fontFace: "", specimen: "", specimenFamily: "" };
+      : { fontFace: "", sample: "", specimen: "", specimenFamily: "" };
+  const font = previewKind === "font" ? peekFontInfo(entry.file) : null;
   return {
     detailFacts: factsLine(entry.file, meta),
+    // The file's own name, which Rename edits, when the heading above says something else.
+    detailFile: font ? entry.name : "",
     detailHint: "",
-    detailName: entry.name,
+    detailName: font?.title ?? entry.name,
     detailRef: entry.ref,
     detailState: "shown",
     previewFontFace: specimen.fontFace,
     previewGlyph: KIND_GLYPH[entry.kind],
     previewKind,
+    previewSample: specimen.sample,
     previewSpecimen: specimen.specimen,
     previewSpecimenFamily: specimen.specimenFamily,
     previewSrc: previewKind === "glyph" ? "" : previewFileSrc(entry.file),
