@@ -617,14 +617,6 @@ function handleInput() {
 let plainPasteChordAt: number | null = null;
 const PLAIN_PASTE_WINDOW_MS = 1000;
 
-/** Test override for the chord's platform: null reads the running platform, as the command bar does. */
-let chordMacOverride: boolean | null = null;
-
-/** Force (or restore, with null) the platform the plain-paste chord is read for. */
-export function setChordMacOverride(value: boolean | null): void {
-  chordMacOverride = value;
-}
-
 /**
  * Records the plain-paste chord from every keydown in the document. The chord is the platform's
  * modifier with Shift and V (`⌘⇧V` on macOS, `Ctrl+Shift+V` elsewhere), and only that keydown arms
@@ -634,7 +626,7 @@ export function setChordMacOverride(value: boolean | null): void {
  * @param {KeyboardEvent} e
  */
 function noteKeydown(e: KeyboardEvent): void {
-  const mac = chordMacOverride ?? isMacPlatform();
+  const mac = isMacPlatform();
   const modifier = mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
   const chord = modifier && e.shiftKey && !e.altKey && e.key.toLowerCase() === "v";
   plainPasteChordAt = chord ? e.timeStamp : null;

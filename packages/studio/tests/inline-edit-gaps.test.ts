@@ -21,7 +21,6 @@ const {
   getActiveElement,
   handleSlashTrigger,
   isEditing,
-  setChordMacOverride,
   setInlineVocabulary,
   setSlashController,
   splitActiveBlock,
@@ -482,7 +481,38 @@ describe("slash menu", () => {
   });
 });
 
+/**
+ * Makes `globalThis.navigator` report `platform`, which is what the chord reads on each keydown,
+ * and returns the function that puts the navigator back.
+ */
+function reportPlatform(platform: string): () => void {
+  const before = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { platform, userAgent: platform },
+  });
+  return () => {
+    if (before) {
+      Object.defineProperty(globalThis, "navigator", before);
+    } else {
+      Reflect.deleteProperty(globalThis, "navigator");
+    }
+  };
+}
+
 describe("the plain-paste chord", () => {
+  /*
+   * The chord is read for the platform `navigator` reports on each keydown, so each test states its
+   * platform: Linux by default, and macOS only where a test says so.
+   */
+  let restorePlatform: () => void = () => {};
+  beforeEach(() => {
+    restorePlatform = reportPlatform("Linux x86_64");
+  });
+  afterEach(() => {
+    restorePlatform();
+  });
+
   test("Ctrl+Shift+V inserts a paste whose text reads as markup as typed words", () => {
     edit();
     caretAt(el.firstChild!, 5);
@@ -493,7 +523,7 @@ describe("the plain-paste chord", () => {
   });
 
   test("on macOS, Cmd+Shift+V is the chord and Ctrl+Shift+V is not", () => {
-    setChordMacOverride(true);
+    const restoreMac = reportPlatform("MacIntel");
     try {
       edit();
       caretAt(el.firstChild!, 5);
@@ -502,12 +532,12 @@ describe("the plain-paste chord", () => {
       expect(el.querySelector("strong")).toBeNull();
       expect(execCommand).toHaveBeenCalledWith("insertText", false, "<b>bold</b>");
     } finally {
-      setChordMacOverride(null);
+      restoreMac();
     }
   });
 
   test("on macOS, Ctrl+Shift+V is a rich paste, not the chord", () => {
-    setChordMacOverride(true);
+    const restoreMac = reportPlatform("MacIntel");
     try {
       edit();
       caretAt(el.firstChild!, 5);
@@ -515,7 +545,7 @@ describe("the plain-paste chord", () => {
       el.dispatchEvent(pasteEvent({ "text/html": "<b>bold</b>", "text/plain": "bold" }));
       expect(el.querySelector("strong")?.textContent).toBe("bold");
     } finally {
-      setChordMacOverride(null);
+      restoreMac();
     }
   });
 
