@@ -14,8 +14,9 @@
 
 import { isString } from "@jxsuite/schema/guards";
 import { htmlToJx, isBlockTag } from "./html-to-jx";
+import { DROPPED_TAGS, keepAttribute, neutralizeCopied, startsMarkup } from "./paste-policy";
 
-import type { JxAttributeValue, JxElement, JxMutableNode } from "@jxsuite/schema/types";
+import type { JxAttributeValue, JxElement, JxMutableNode, JxStyle } from "@jxsuite/schema/types";
 
 /**
  * What the clipboard carries, as the browser reports it. A payload the clipboard does not hold is
@@ -72,152 +73,25 @@ export function clipboardToJx({ html, text }: ClipboardContent): JxMutableNode[]
     }
   }
 
-  const line = plain || words;
-  return line ? [{ tagName: "p", textContent: line }] : [];
+  return plainTextToJx(plain || words);
 }
 
 /**
- * Whether a string is HTML source: it begins with a tag of an element the platform defines (or a
- * custom element, whose name has a hyphen), or with a comment or a declaration. Text that merely
- * mentions a tag, such as `Use <div> for blocks`, is words, and so is a word in angle brackets:
- * `<T> is the type parameter` begins with no tag, though the parser would read one there.
+ * What a plain paste inserts for a clipboard's `text/plain`: the words as one paragraph, with no
+ * markup read. It is the paste `Ctrl+Shift+V` (`⌘⇧V`) makes, so `<b>x</b>` pastes as those seven
+ * characters, and a paste that wants the copy's formatting takes {@link clipboardToJx}.
  *
- * @param {string} text
- * @returns {boolean}
+ * The words are copied text, so a `${` in them is split by a zero-width space
+ * ({@link neutralizeCopied}): a page's copied `${…}` never opens a binding, and typing one is the
+ * way to write one.
+ *
+ * @param {string | null | undefined} text
+ * @returns {JxMutableNode[]}
  */
-function startsMarkup(text: string) {
-  if (text.startsWith("<!")) {
-    return true;
-  }
-  const tag = /^<\/?([a-zA-Z][a-zA-Z0-9-]*)/.exec(text);
-  if (!tag) {
-    return false;
-  }
-  const name = (tag[1] ?? "").toLowerCase();
-  return KNOWN_ELEMENTS.has(name) || name.includes("-");
+export function plainTextToJx(text: string | null | undefined): JxMutableNode[] {
+  const line = text?.trim() ?? "";
+  return line ? [{ tagName: "p", textContent: neutralizeCopied(line) }] : [];
 }
-
-/**
- * Every element the HTML standard defines, and the two foreign roots a copy of a page carries
- * (`svg`, `math`). A tag name outside this set is not markup, unless it is a custom element.
- */
-const KNOWN_ELEMENTS = new Set([
-  "a",
-  "abbr",
-  "address",
-  "area",
-  "article",
-  "aside",
-  "audio",
-  "b",
-  "base",
-  "bdi",
-  "bdo",
-  "blockquote",
-  "body",
-  "br",
-  "button",
-  "canvas",
-  "caption",
-  "cite",
-  "code",
-  "col",
-  "colgroup",
-  "data",
-  "datalist",
-  "dd",
-  "del",
-  "details",
-  "dfn",
-  "dialog",
-  "div",
-  "dl",
-  "dt",
-  "em",
-  "embed",
-  "fieldset",
-  "figcaption",
-  "figure",
-  "footer",
-  "form",
-  "h1",
-  "h2",
-  "h3",
-  "h4",
-  "h5",
-  "h6",
-  "head",
-  "header",
-  "hgroup",
-  "hr",
-  "html",
-  "i",
-  "iframe",
-  "img",
-  "input",
-  "ins",
-  "kbd",
-  "label",
-  "legend",
-  "li",
-  "link",
-  "main",
-  "map",
-  "mark",
-  "math",
-  "menu",
-  "meta",
-  "meter",
-  "nav",
-  "noscript",
-  "object",
-  "ol",
-  "optgroup",
-  "option",
-  "output",
-  "p",
-  "param",
-  "picture",
-  "pre",
-  "progress",
-  "q",
-  "rp",
-  "rt",
-  "ruby",
-  "s",
-  "samp",
-  "script",
-  "search",
-  "section",
-  "select",
-  "slot",
-  "small",
-  "source",
-  "span",
-  "strong",
-  "style",
-  "sub",
-  "summary",
-  "sup",
-  "svg",
-  "table",
-  "tbody",
-  "td",
-  "template",
-  "textarea",
-  "tfoot",
-  "th",
-  "thead",
-  "time",
-  "title",
-  "tr",
-  "track",
-  "u",
-  "ul",
-  "var",
-  "video",
-  "wbr",
-]);
 
 /**
  * @param {(JxElement | string)[]} nodes
@@ -234,29 +108,6 @@ function hasElement(nodes: (JxElement | string)[]) {
 function markupToJx(markup: string) {
   return cleanNodes(htmlToJx(markup, { preserveInlineSpace: true }));
 }
-
-/**
- * Elements a paste never takes from a clipboard. `script` would run in the page; `style` would
- * inject a global stylesheet (a Word or Google Docs copy carries one); the rest is the head
- * metadata of a whole document, which belongs to the page the paste lands in, not to its body.
- */
-const DROPPED_TAGS = new Set(["base", "link", "meta", "script", "style", "title"]);
-
-/** Attributes whose value is a URL, which a script scheme would make run as script. */
-const URL_ATTRIBUTES = new Set([
-  "action",
-  "background",
-  "data",
-  "formaction",
-  "href",
-  "poster",
-  "src",
-  "xlink:href",
-]);
-
-/** The URL schemes a browser runs or renders as active content. */
-// oxlint-disable-next-line no-script-url -- detection, not usage: the list of schemes this removes
-const SCRIPT_SCHEMES = ["javascript:", "vbscript:", "data:text/html"];
 
 /**
  * Elements that are phrasing content, as the HTML standard defines the category: a run of them and
@@ -333,17 +184,26 @@ function cleanNodes(nodes: (JxElement | string)[]): (JxElement | string)[] {
  */
 function cleanNode(node: JxElement | string): (JxElement | string)[] {
   if (isString(node)) {
-    return [node];
+    return [neutralizeCopied(node)];
   }
   const tagName = tagOf(node);
   if (DROPPED_TAGS.has(tagName)) {
     return [];
   }
   const kept: JxElement = { ...node };
+  if (isString(node.textContent)) {
+    kept.textContent = neutralizeCopied(node.textContent);
+  }
+  if (node.style) {
+    kept.style = neutralizeStyle(node.style);
+  }
   if (node.attributes) {
-    const attributes = Object.fromEntries(
-      Object.entries(node.attributes).filter(([name, value]) => keepAttribute(name, value)),
-    );
+    const attributes: Record<string, JxAttributeValue> = {};
+    for (const [name, value] of Object.entries(node.attributes)) {
+      if (keepAttribute(name, value)) {
+        attributes[name] = isString(value) ? neutralizeCopied(value) : value;
+      }
+    }
     if (Object.keys(attributes).length > 0) {
       kept.attributes = attributes;
     } else {
@@ -359,40 +219,24 @@ function cleanNode(node: JxElement | string): (JxElement | string)[] {
   }
   if (tagName.includes(":")) {
     // An element the converter gave one text child holds it as `textContent`, not as `children`.
-    return isString(node.textContent) ? [node.textContent] : children;
+    return isString(node.textContent) ? [neutralizeCopied(node.textContent)] : children;
   }
   return [kept];
 }
 
 /**
- * @param {string} name
- * @param {JxAttributeValue} value
- * @returns {boolean}
- */
-function keepAttribute(name: string, value: JxAttributeValue) {
-  const lower = name.toLowerCase();
-  if (/^on[a-z]/.test(lower) || lower === "srcdoc") {
-    return false;
-  }
-  return !(URL_ATTRIBUTES.has(lower) && isString(value) && isScriptUrl(value));
-}
-
-/**
- * Whether a URL is a script scheme. It is read the way the URL parser reads it, which strips the
- * spaces and control characters a browser ignores, so `java&#x09;script:` is caught too.
+ * A pasted style with every string value neutralised ({@link neutralizeCopied}), so a `${` in a
+ * copied declaration opens no binding.
  *
- * @param {string} url
- * @returns {boolean}
+ * @param {JxStyle} style
+ * @returns {JxStyle}
  */
-function isScriptUrl(url: string) {
-  let scheme = "";
-  for (const char of url) {
-    const code = char.codePointAt(0) ?? 0;
-    if (code > 0x20 && code !== 0x7f) {
-      scheme += char.toLowerCase();
-    }
+function neutralizeStyle(style: JxStyle): JxStyle {
+  const out: JxStyle = {};
+  for (const [property, value] of Object.entries(style)) {
+    out[property] = isString(value) ? neutralizeCopied(value) : value;
   }
-  return SCRIPT_SCHEMES.some((prefix) => scheme.startsWith(prefix));
+  return out;
 }
 
 /**

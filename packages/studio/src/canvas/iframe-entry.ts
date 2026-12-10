@@ -71,6 +71,7 @@ import {
   isEditableBlock,
   isEditing,
   setEditableVerdicts,
+  setInlineVocabulary,
   stopEditing,
 } from "../editor/inline-edit";
 import { captureDocSelection, restoreDocSelection } from "./iframe-editable-root";
@@ -1357,6 +1358,7 @@ export function startCanvasIframe(opts: {
     // The format class, and a `.md` page and a native `.json` component do not agree. Absent means
     // A document with no format, where the studio's own element metadata answers on its own.
     setEditableVerdicts(msg.editableTags ?? null);
+    setInlineVocabulary(msg.inlineTags ?? null);
     // Before anything is drawn: a document in this render may be the first to name one of them.
     adoptScripts(msg.scripts);
     const { gen, mapperCtx } = msg;

@@ -1277,25 +1277,31 @@ The match is by name against that one prop, so an unrelated `class` or `classNam
 
 #### 8.2.9 Pasting markup
 
-> **Status: Implemented.** A block selection's ⌘V converts the clipboard (`readFromClipboard` in `packages/studio/src/editor/context-menu.ts`, `clipboardToJx` and `htmlToJx` in `packages/markup/src/`). A caret in the canvas keeps ⌘V as the text editor's (§10), which inserts plain text.
+> **Status: Implemented.** A block selection's ⌘V converts the clipboard (`readFromClipboard` in `packages/studio/src/editor/context-menu.ts`, `clipboardToJx` and `htmlToJx` in `packages/markup/src/`). A caret in a paragraph keeps the formatting a copy carries (`packages/studio/src/editor/paste-inline.ts`, §10). ⌘⇧V pastes the copy's words alone, at a caret or with a block selected (`edit.pastePlain`).
 
 **The clipboard decides what a paste is.** ⌘V with a block selected reads the clipboard through the Clipboard API, and takes the first of these readings that yields a node:
 
-1. A Jx node in Jx's own clipboard type (`web application/jx+json`), which pastes the node back.
-2. A Jx node written as JSON text, the fallback a write leaves when the custom type is refused.
+1. A Jx node in Jx's own clipboard type (`web application/jx+json`), which pastes the node back, when this session wrote that node to the clipboard. A page can set that type on a copy with any attributes it likes, so a node of that type the session did not write is not read as a node here.
+2. A Jx node written as JSON text, the fallback a write leaves when the custom type is refused, read as a node only when it is the text this session wrote. Any other JSON text is words.
 3. Markup: the plain text begins with a tag of an element the HTML standard defines, or of a custom element (a name with a hyphen), or with a comment or a declaration, and parses to at least one element. This is HTML source copied from an editor or a code block, and it inserts the markup the source names. A word in angle brackets, such as `<T>`, begins with no tag, so it is words.
 4. The `text/html` payload has an element in it: a copy of rendered content, which carries its own structure. A `text/html` payload that is text alone is read as markup when it is escaped source (`&lt;div&gt;`), and as words otherwise.
 5. The plain text, as one paragraph with its ends trimmed.
 
 A copy that yields none of these inserts nothing. Reading (3) before (4) is deliberate: a copy of code usually comes with a rendering of the same code, and the code is what was copied. When the browser refuses the read, the paste falls back to the last Jx node copied in Studio, and nothing else.
 
+**⌘⇧V reads the words alone.** It takes readings (1) and (2), which are Jx's own and not foreign formatting, and then reading (5): the plain text as one paragraph, with its markup, if it has any, taken as characters. It never reads the `text/html` payload, so a copy of a bold word pastes as the word and a copy of text that begins with a tag pastes as that text. A copy that holds only `text/html` inserts nothing. In a paragraph the chord is read wherever the caret is: `⌘⇧V` on macOS and `Ctrl+Shift+V` elsewhere, read from the keydown in the document. A paste that follows the chord within a second inserts the copy's words as typed, whatever the clipboard holds, so a browser that offers `text/html` for the chord still pastes words. Any other keystroke between the chord and the paste disarms it (§8.2.9, the caret paste below).
+
 **Markup is parsed as an HTML fragment**, by the WHATWG fragment parsing algorithm as `htmlToJx` applies it, so the paste holds what a browser would build from the markup: a tag's attributes become `attributes`, its inline style becomes `style`, and character references are decoded. The space between two inline elements is kept, because a browser draws it. Whitespace beside a block, or at the edge of one, is the indentation of the source and is dropped.
 
-**A paste is cleaned before it is inserted.** Its content comes from elsewhere and is not trusted. `script`, `style`, `link`, `meta`, `base` and `title` elements are dropped with their content: the head metadata a browser adds to a copy and the stylesheet a word processor adds belong to the page the paste lands in, not to its body. An element in another namespace, such as Word's `o:p`, is unwrapped and its text kept. An `on…` event handler and `srcdoc` are removed, and so is a URL whose scheme is `javascript:`, `vbscript:` or `data:text/html`, read as the URL parser reads it, which ignores the spaces and control characters a browser strips. Everything else is kept as written.
+**A paste is cleaned before it is inserted.** Its content comes from elsewhere and is not trusted. `script`, `style`, `link`, `meta`, `base` and `title` elements are dropped with their content: the head metadata a browser adds to a copy and the stylesheet a word processor adds belong to the page the paste lands in, not to its body. The SVG animation elements (`animate`, `animateColor`, `animateMotion`, `animateTransform` and `set`) are dropped too: they can turn an inert `href` into a `javascript:` URL, or set an event handler, at run time, after the URL and handler checks have passed the element. An element in another namespace, such as Word's `o:p`, is unwrapped and its text kept. An `on…` event handler, a `data-jx-*` attribute (the canvas's own, §4.5) and `srcdoc` are removed. So is a URL whose scheme is `javascript:`, `vbscript:`, `data:text/html`, `data:image/svg+xml` or `data:application/xhtml+xml`, read as the URL parser reads it, which ignores the spaces and control characters a browser strips. An attribute or style name that is not a plain name is removed too, since the commit would write it as a key. Everything else is kept as written. A `${` in the text, attribute or style value of a paste is split by a zero-width space (`neutralizeCopied` in `packages/markup/src/paste-policy.ts`), so it reads as the copy did and opens no binding: the runtime evaluates a binding wherever it sits, and a binding is written by hand, not copied from a page. Plain words are split too, whether the paste is ⌘⇧V, a copy with no HTML, or a copy whose plain text begins with a tag, so typing a `${` remains the way to write a binding.
 
 **A canvas inserts elements, so the top level of a paste is elements.** A string cannot be a sibling of a block, so a run of inline content (text and the phrasing elements a paragraph holds) becomes one `p`, and a block stands on its own. `Hello <b>world</b> and more` pastes as one paragraph, not as three nodes. A phrasing element that holds a block is not phrasing, since a paragraph cannot hold a block: it stands on its own with its content inside it, as a Google Docs wrapper around its paragraphs does. Media and embeds (`audio`, `canvas`, `embed`, `iframe`, `object`, `video`) stand on their own too, because a copied embed is a page element of its own. Plain text is one paragraph per paste, however many lines it has.
 
 **The whole paste is one undo step**, however many nodes it inserts.
+
+**A paste into a paragraph keeps its formatting.** A caret in a paragraph pastes the copy's formatting into the run it is in, with the cleaning above, and three differences from a block paste. The copy is read as markup when its plain text begins with a tag, and as its `text/html` otherwise. The elements kept are the ones the paragraph may hold. In a native document these are the text-holding phrasing elements the HTML standard defines, from a curated list in `packages/studio/src/editor/paste-inline.ts`, with media, embeds, form controls and `img` left out. In a format they are the inline elements its `$studio.elements` declares: a Markdown paragraph keeps `em`, `strong`, `del`, `code`, `a` and `br`. `b`, `i`, `s` and `strike` are kept as `strong`, `em` and `del`, and any other element is unwrapped to its content. Second, a block in the copy becomes a line break, because a paragraph cannot hold a block: a kept element that holds one ends there and starts again after the break, so no element spans it. A `pre`'s newlines are kept as line breaks, and a blank line in a `pre` stays blank; a block paste keeps the block structure instead. Third, an image is never kept, and in a format a link keeps only its `href` and `title`, which is what Markdown can say. A link pasted where the selection starts inside a link the paragraph already holds is unwrapped to its text, since the paste lands there, and a selection that holds a binding chip is left to the native paste, which reports the chip to the canvas. A space at the edge of an element the paragraph keeps stays where the text on either side of it is inline, so `<b>a</b><span> </span><b>b</b>` pastes as `a b`, and a space at a line's edge is trimmed. A no-break space stays as written, and a `br` at the end of a block draws no blank line after it.
+
+In a native document a kept element keeps its other attributes and its `style` (in Jx's camelCase keys, with Word's `mso-` declarations and `!important` dropped). They are carried on the element as `data-jx-keep`, which the commit writes back verbatim (§4.5). A link's `href` goes to `data-jx-href`, the attribute the canvas reads for a de-linked anchor. `data-*`, `id`, `contenteditable`, `tabindex`, `spellcheck` and `draggable` are never kept, so a copy from the canvas does not bring its own editor markup into the document. A paste whose copy has no element to keep is inserted as its plain text, and a plain session (a text whose value is a prop) takes the plain text always. The commit is scheduled the way an edit of the paragraph's text is, by an `insertFromPaste` input on the block (`packages/studio/src/editor/inline-edit.ts`, `handlePaste`).
 
 ### 8.3 Format File Loading
 
@@ -1740,21 +1746,23 @@ A source too large to bake is refused before anything is decoded, with the limit
 
 **With a caret in the canvas** — the caret owns the editing and navigation keys, and the clipboard:
 
-| Shortcut                                  | Action                                                         |
-| ----------------------------------------- | -------------------------------------------------------------- |
-| Click                                     | Place the caret at the clicked character, and select the block |
-| Arrows, Home/End, word and line motion    | Move the caret, across block boundaries                        |
-| `Shift` + motion, or drag                 | Extend the selection, across block boundaries                  |
-| `Enter`                                   | Split the block                                                |
-| `Shift+Enter`                             | Line break within the block                                    |
-| `Backspace` at a block start              | Join onto the previous block                                   |
-| `Delete` at a block end                   | Pull the next block up                                         |
-| `Cmd+C` / `Cmd+X` / `Cmd+V`               | Copy / cut / paste the TEXT selection, never the block         |
-| `Cmd+A`                                   | Select the text of the block, natively                         |
-| `Cmd+B` / `Cmd+I` / `Cmd+U` / `` Cmd+` `` | Bold / italic / underline / code                               |
-| `Cmd+K`                                   | Link the selected run of text                                  |
-| `/`                                       | Slash menu (at a block start or after a space)                 |
-| `Escape`                                  | Dismiss the caret                                              |
+| Shortcut                                  | Action                                                           |
+| ----------------------------------------- | ---------------------------------------------------------------- |
+| Click                                     | Place the caret at the clicked character, and select the block   |
+| Arrows, Home/End, word and line motion    | Move the caret, across block boundaries                          |
+| `Shift` + motion, or drag                 | Extend the selection, across block boundaries                    |
+| `Enter`                                   | Split the block                                                  |
+| `Shift+Enter`                             | Line break within the block                                      |
+| `Backspace` at a block start              | Join onto the previous block                                     |
+| `Delete` at a block end                   | Pull the next block up                                           |
+| `Cmd+C` / `Cmd+X`                         | Copy / cut the TEXT selection, never the block                   |
+| `Cmd+V`                                   | Paste into the text, keeping the copy's formatting (§8.2.9)      |
+| `Cmd+Shift+V`                             | Paste the copy's words alone, at the caret or as blocks (§8.2.9) |
+| `Cmd+A`                                   | Select the text of the block, natively                           |
+| `Cmd+B` / `Cmd+I` / `Cmd+U` / `` Cmd+` `` | Bold / italic / underline / code                                 |
+| `Cmd+K`                                   | Link the selected run of text                                    |
+| `/`                                       | Slash menu (at a block start or after a space)                   |
+| `Escape`                                  | Dismiss the caret                                                |
 
 **The slash menu has two doors, and the gesture is recognised at the EDITING HOST.** `/` at a block start or after a space opens it; so does `insert.openSlashMenu`, which is what puts it in the palette, under a rebindable chord, and in reach of the automation runner and the assistant. Opened by name there is no `/` in the document to filter against, so the menu carries its own filter field and choosing a block deletes nothing — the anchored gesture still strips the `/…` run it opened with. The trigger listens on the canvas container rather than on the block: for an ordinary block the container is the editing host, so it is the focused element and every keystroke's target, and a listener anywhere below it never fires.
 

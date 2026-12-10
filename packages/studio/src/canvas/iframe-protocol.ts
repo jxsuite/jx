@@ -115,6 +115,11 @@ export type ParentToIframe =
        * fall back to the studio's own element metadata. See `formatEditableVerdicts`.
        */
       editableTags?: Record<string, boolean>;
+      /**
+       * The inline elements a paragraph of the document may hold, from its format's
+       * `$studio.elements.inline`, or absent for a native document. A rich paste keeps only these.
+       */
+      inlineTags?: string[];
       mode: CanvasMode;
       docBase: string;
       /**
