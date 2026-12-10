@@ -121,8 +121,13 @@ describe("buildSite — one site root per locale origin", () => {
     expect(read("es/404.html")).toContain("No encontrado");
     expect(read("en/404.html")).toContain("Not found");
     expect(read("ar/404.html")).toContain("Not found");
-    // The not-found page has no canonical URL on any origin.
-    expect(read("es/404.html")).not.toContain('rel="canonical"');
+    /* The not-found page has no canonical URL on any origin, and no alternates: no locale's 404 is
+       served at a URL of its own, so each one would name a page that answers 404. */
+    for (const root of ["en", "es", "ar"]) {
+      const notFound = read(`${root}/404.html`);
+      expect(notFound).not.toContain('rel="canonical"');
+      expect(notFound).not.toContain("hreflang");
+    }
   });
 
   it("compiles the shared not-found page for each root's own locale and origin", () => {

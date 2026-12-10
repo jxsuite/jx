@@ -280,3 +280,59 @@ export function rebaseDocument(doc: JxDocument | JxElement, base: string): void 
     rebaseTree(doc, base);
   }
 }
+
+/** A fenced code block: its text is code, not links, and is shipped as written. */
+const MD_FENCE_RE = /^( {0,3})(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\2[`~]*[ \t]*$/gm;
+
+/** An inline link or image destination: `](dest)`, `](<dest>)`, `](dest "title")`. */
+const MD_INLINE_RE = /\]\(([ \t]*)(<[^<>\n]*>|[^\s()<>]+)/g;
+
+/** A link reference definition: `[id]: dest`. */
+const MD_REFDEF_RE = /^( {0,3}\[[^\]\n]+\]:[ \t]*)(<[^<>\n]*>|\S+)/gm;
+
+/** One destination through `map`, its angle brackets kept. */
+function mapMarkdownDestination(dest: string, map: UrlMap): string {
+  if (dest.startsWith("<") && dest.endsWith(">")) {
+    const inner = dest.slice(1, -1);
+    const out = map(inner);
+    return out === inner ? dest : `<${out}>`;
+  }
+  return map(dest);
+}
+
+/**
+ * Pass every URL a Markdown document carries through `map`: inline link and image destinations,
+ * link reference definitions, and the URLs of any raw HTML it holds ({@link rewriteHtmlUrls}).
+ *
+ * An export sidecar (`index.md` beside `index.html`) is a page of its own that a reader follows
+ * links in, so it needs the same publishing as the HTML: under `origin` routing a route-table link
+ * `/es/about/` would otherwise 404 on the origin that serves it as `/about/` (site-architecture.md
+ * §13.8), and under a base path every site-absolute link would miss the subpath. Fenced code is
+ * left as written.
+ *
+ * @param {string} markdown - A finished Markdown document
+ * @param {UrlMap} map - Answers each URL with the one to ship; returns its input to leave it alone
+ * @returns {string}
+ */
+export function rewriteMarkdownUrls(markdown: string, map: UrlMap): string {
+  let out = "";
+  let last = 0;
+  for (const fence of markdown.matchAll(MD_FENCE_RE)) {
+    out += rewriteMarkdownProse(markdown.slice(last, fence.index), map) + fence[0];
+    last = fence.index + fence[0].length;
+  }
+  return out + rewriteMarkdownProse(markdown.slice(last), map);
+}
+
+function rewriteMarkdownProse(text: string, map: UrlMap): string {
+  const links = text
+    .replaceAll(
+      MD_INLINE_RE,
+      (_m, space: string, dest: string) => `](${space}${mapMarkdownDestination(dest, map)}`,
+    )
+    .replaceAll(
+      MD_REFDEF_RE,
+      (_m, head: string, dest: string) => head + mapMarkdownDestination(dest, map),
+    );
+  return rewriteHtmlUrls(links, map);
+}

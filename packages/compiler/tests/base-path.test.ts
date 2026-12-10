@@ -21,6 +21,7 @@ import {
   rewriteCssUrls,
   rewriteHtmlBase,
   rewriteHtmlUrls,
+  rewriteMarkdownUrls,
 } from "../src/site/base-path";
 import { buildSite } from "../src/site/site-build";
 
@@ -161,6 +162,27 @@ describe("rewriteHtmlUrls", () => {
     expect(out).toContain('"x":"/x.js"');
     expect(out).toContain('content="/about/">');
     expect(out).toContain('content="/es/ prose"');
+  });
+});
+
+describe("rewriteMarkdownUrls", () => {
+  const map = (url: string) => (url.startsWith("/es/") ? url.slice(3) : url);
+
+  test("maps inline link and image destinations, with or without a title or brackets", () => {
+    expect(rewriteMarkdownUrls('[a](/es/x/) ![b](/es/i.png "t") [c](</es/y z/>)', map)).toBe(
+      '[a](/x/) ![b](/i.png "t") [c](</y z/>)',
+    );
+  });
+
+  test("maps reference definitions and raw HTML", () => {
+    expect(rewriteMarkdownUrls('[r]: /es/r/\n<a href="/es/h/">h</a>', map)).toBe(
+      '[r]: /r/\n<a href="/h/">h</a>',
+    );
+  });
+
+  test("leaves fenced code, fragments and other URLs as written", () => {
+    const md = "```\n[a](/es/x/)\n```\n[f](#main) [o](https://e.example/es/z/)";
+    expect(rewriteMarkdownUrls(md, map)).toBe(md);
   });
 });
 
