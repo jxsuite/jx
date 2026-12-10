@@ -421,7 +421,7 @@ export interface WorkspacePreset {
    * documents are open at once. Media, Styles and Publish draw their home surface alone, and what
    * they open beside it (a media file, a comparison, `project.json` as Code) is left through the
    * pane context bar's Back control (`workspace/workspace-back.ts`), so no strip is needed to get
-   * back. Projected as {@link TAB_STRIP_HIDDEN_CLASS} on `#app`.
+   * back. Projected as {@link TAB_STRIP_HIDDEN_ATTR} on `#app`.
    */
   tabStrip: boolean;
 }
@@ -503,8 +503,8 @@ export interface ShellState {
   docks: Record<DockId, DockState>;
   /**
    * Which side docks the active workspace's frame hides. Session state, never persisted: it is the
-   * workspace's choice and not the author's, so it is projected as a class on `#app`
-   * ({@link DOCK_HIDDEN_CLASS}) and leaves {@link DockState.collapsed} alone, and the dock returns
+   * workspace's choice and not the author's, so it is projected as an attribute on `#app`
+   * ({@link FRAME_HIDDEN_ATTR}) and leaves {@link DockState.collapsed} alone, and the dock returns
    * at the size and in the state the author left it. Written by {@link applyFrame} on a workspace
    * entry and by the `whileWriting` reflow; cleared when the author reveals the dock.
    */
@@ -609,19 +609,22 @@ const DOCK_CSS_VAR: Record<DockId, string> = {
   right: "--panel-w-right",
 };
 
+const DOCK_ATTR: Record<DockId, string> = {
+  bottom: "data-bottom-collapsed",
+  left: "data-left-collapsed",
+  right: "data-right-collapsed",
+};
+
 /** The two docks a workspace's frame can hide. The Bottom dock is the author's alone. */
 export type FrameDockId = "left" | "right";
 
-/** The `#app` class a workspace's frame sets to hide a side dock, which leaves the record alone. */
-const DOCK_HIDDEN_CLASS: Record<FrameDockId, string> = {
-  left: "nav-hidden",
-  right: "insp-hidden",
-};
-
-const DOCK_CLASS: Record<DockId, string> = {
-  bottom: "bottom-collapsed",
-  left: "left-collapsed",
-  right: "right-collapsed",
+/**
+ * The `#app` attribute a workspace's frame sets to hide a side dock, which leaves the record alone.
+ * `styles/shell-frame.json` owns what it means.
+ */
+const FRAME_HIDDEN_ATTR: Record<FrameDockId, string> = {
+  left: "data-nav-hidden",
+  right: "data-insp-hidden",
 };
 
 /**
@@ -1149,17 +1152,17 @@ export function setFrameHidden(dock: FrameDockId, hidden: boolean): void {
 }
 
 /**
- * The `#app` class that takes the rail column out of the grid. `styles/shell-frame.json` owns what
- * it means; the rail has no toggle and no size, so it is a class and never a dock.
+ * The `#app` attribute that takes the rail column out of the grid. `styles/shell-frame.json` owns
+ * what it means; the rail has no toggle and no size, so it is an attribute and never a dock.
  */
-export const RAIL_HIDDEN_CLASS = "rail-hidden";
+export const RAIL_HIDDEN_ATTR = "data-rail-hidden";
 
 /**
- * The `#app` class that takes every pane's tab strip out of the grid, in a workspace whose preset
- * draws none ({@link WorkspacePreset.tabStrip}). `styles/shell-frame.json` owns what it means; the
- * strips stay mounted underneath, so returning to Design repaints nothing.
+ * The `#app` attribute that takes every pane's tab strip out of the grid, in a workspace whose
+ * preset draws none ({@link WorkspacePreset.tabStrip}). `styles/shell-frame.json` owns what it
+ * means; the strips stay mounted underneath, so returning to Design repaints nothing.
  */
-export const TAB_STRIP_HIDDEN_CLASS = "tabs-hidden";
+export const TAB_STRIP_HIDDEN_ATTR = "data-tabs-hidden";
 
 /** Whether the workspace on screen draws pane tab strips. */
 export function workspaceDrawsTabStrip(id: WorkspaceId = shell.workspace): boolean {
@@ -1167,8 +1170,8 @@ export function workspaceDrawsTabStrip(id: WorkspaceId = shell.workspace): boole
 }
 
 /**
- * Project the dock record onto the shell grid: collapse classes on #app, sizes as CSS vars, and the
- * active workspace's rail and tab strips.
+ * Project the dock record onto the shell grid: collapse attributes on #app, sizes as CSS vars, and
+ * the active workspace's rail and tab strips.
  */
 export function applyDockLayout(): void {
   const root = document.documentElement;
@@ -1180,13 +1183,13 @@ export function applyDockLayout(): void {
     return;
   }
   for (const id of DOCK_IDS) {
-    app.classList.toggle(DOCK_CLASS[id], shell.docks[id].collapsed);
+    app.toggleAttribute(DOCK_ATTR[id], shell.docks[id].collapsed);
   }
   for (const id of FRAME_DOCK_IDS) {
-    app.classList.toggle(DOCK_HIDDEN_CLASS[id], shell.frameHidden[id]);
+    app.toggleAttribute(FRAME_HIDDEN_ATTR[id], shell.frameHidden[id]);
   }
-  app.classList.toggle(RAIL_HIDDEN_CLASS, !WORKSPACE_PRESETS[shell.workspace].rail);
-  app.classList.toggle(TAB_STRIP_HIDDEN_CLASS, !WORKSPACE_PRESETS[shell.workspace].tabStrip);
+  app.toggleAttribute(RAIL_HIDDEN_ATTR, !WORKSPACE_PRESETS[shell.workspace].rail);
+  app.toggleAttribute(TAB_STRIP_HIDDEN_ATTR, !WORKSPACE_PRESETS[shell.workspace].tabStrip);
 }
 
 let _scope: EffectScope | null = null;

@@ -21,8 +21,8 @@ import {
   persistedWorkspace,
   persistProjectShell,
   presetInspectorOpen,
-  RAIL_HIDDEN_CLASS,
-  TAB_STRIP_HIDDEN_CLASS,
+  RAIL_HIDDEN_ATTR,
+  TAB_STRIP_HIDDEN_ATTR,
   registerShellViewCommands,
   resetProjectShell,
   isDockOpen,
@@ -190,21 +190,21 @@ describe("enterWorkspace", () => {
     expect(isDockOpen("right")).toBe(false);
   });
 
-  test("a workspace hides a dock by a class and leaves the dock record and its size alone", () => {
-    const app = document.querySelector("#app")!;
+  test("a workspace hides a dock by an attribute and leaves the dock record and its size alone", () => {
+    const app = document.querySelector<HTMLElement>("#app")!;
     setDockSize("left", 333);
     enterWorkspace("media", deps);
     applyDockLayout();
-    expect(app.classList.contains("nav-hidden")).toBe(true);
-    expect(app.classList.contains("insp-hidden")).toBe(true);
-    expect(app.classList.contains("left-collapsed")).toBe(false);
+    expect("navHidden" in app.dataset).toBe(true);
+    expect("inspHidden" in app.dataset).toBe(true);
+    expect("leftCollapsed" in app.dataset).toBe(false);
     expect(shell.docks.left.collapsed).toBe(false);
     expect(shell.docks.right.collapsed).toBe(false);
     expect(shell.docks.left.size).toBe(333);
     enterWorkspace("design", deps);
     applyDockLayout();
-    expect(app.classList.contains("nav-hidden")).toBe(false);
-    expect(app.classList.contains("insp-hidden")).toBe(false);
+    expect("navHidden" in app.dataset).toBe(false);
+    expect("inspHidden" in app.dataset).toBe(false);
     expect(shell.docks.left.size).toBe(333);
   });
 
@@ -244,15 +244,15 @@ describe("the rail", () => {
   test("is drawn in Design, and its column is taken out of the grid everywhere else", () => {
     const app = document.querySelector("#app")!;
     applyDockLayout();
-    expect(app.classList.contains(RAIL_HIDDEN_CLASS)).toBe(false);
+    expect(app.hasAttribute(RAIL_HIDDEN_ATTR)).toBe(false);
     for (const id of ["content", "media", "styles", "publish"] as const) {
       enterWorkspace(id, deps);
       applyDockLayout();
-      expect(app.classList.contains(RAIL_HIDDEN_CLASS)).toBe(true);
+      expect(app.hasAttribute(RAIL_HIDDEN_ATTR)).toBe(true);
     }
     enterWorkspace("design", deps);
     applyDockLayout();
-    expect(app.classList.contains(RAIL_HIDDEN_CLASS)).toBe(false);
+    expect(app.hasAttribute(RAIL_HIDDEN_ATTR)).toBe(false);
   });
 });
 
@@ -260,15 +260,15 @@ describe("the tab strips", () => {
   test("are drawn in Design and Content, and taken out of every pane in the other three", () => {
     const app = document.querySelector("#app")!;
     applyDockLayout();
-    expect(app.classList.contains(TAB_STRIP_HIDDEN_CLASS)).toBe(false);
+    expect(app.hasAttribute(TAB_STRIP_HIDDEN_ATTR)).toBe(false);
     for (const id of ["media", "styles", "publish"] as const) {
       enterWorkspace(id, deps);
       applyDockLayout();
-      expect(app.classList.contains(TAB_STRIP_HIDDEN_CLASS)).toBe(true);
+      expect(app.hasAttribute(TAB_STRIP_HIDDEN_ATTR)).toBe(true);
     }
     enterWorkspace("content", deps);
     applyDockLayout();
-    expect(app.classList.contains(TAB_STRIP_HIDDEN_CLASS)).toBe(false);
+    expect(app.hasAttribute(TAB_STRIP_HIDDEN_ATTR)).toBe(false);
   });
 });
 
