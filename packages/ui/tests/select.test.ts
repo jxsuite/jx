@@ -799,6 +799,35 @@ describe("jx-select", () => {
     expect(el.unlisted).toEqual([{ label: "system-ui", value: "system-ui" }]);
   });
 
+  test("a pick survives the engine mirroring the row into selectedcontent", async () => {
+    /* What the engine does between `input` and `change`, done by hand: happy-dom mirrors nothing. */
+    const el = await select(
+      {},
+      {
+        options: [
+          { label: "A", value: "a" },
+          { label: "B", value: "b" },
+        ],
+        value: "a",
+      },
+    );
+    const sel = control(el);
+    const mirror = el.querySelector("selectedcontent")!;
+
+    const text = document.createElement("span");
+    mirror.append(text);
+    text.append(document.createElement("b"));
+    /* After the appends and before the observer's microtask: happy-dom resets selectedness on any
+       insert under a select, which no engine does. */
+    sel.value = "b";
+    await tick();
+    expect(sel.value).toBe("b");
+
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    expect(el.value).toBe("b");
+  });
+
   test("the sidecar writes selectedness only onto a value the list holds", async () => {
     const el = await select({ label: "Font" }, { options: FACES });
     const sel = control(el);
