@@ -2,9 +2,9 @@
 
 ## JSON Schema 2020-12 Meta-Schema Generator
 
-**Version:** 0.4.19-draft\
+**Version:** 0.4.20-draft\
 **Status:** Partial\
-**Updated:** 2026-12-04\
+**Updated:** 2026-12-10\
 **License:** MIT
 
 ---
@@ -261,6 +261,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.4.20-draft** (2026-12-10) — §3.2 lists i18n.origins among the i18n block's sub-keys (site-architecture.md §13.8).
 - **0.4.19-draft** (2026-12-04) — §3.4 judges an integer however it is spelt and any literal outside a double's range, §3.5 refuses two keys that differ only by normalization form, every reader of a Jx document, a project.json or a class definition crosses the parse boundary, and jx validate reports a file that fails it as an issue naming the file.
 - **0.4.18-draft** (2026-12-04) — §3.1: ExternalClassDef declares FormData fields and Blob parts and type, each bound to its own prototype by an if/then on $prototype.
 - **0.4.17-draft** (2026-12-04) — §3.2 lists every top-level key the core project schema declares with complete defaults, build and i18n sub-keys, points content collections at the parser extension's content section, and states that the core schema is open, every top-level key is described, and a test holds the list to the schema.
@@ -300,4 +301,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/schema` Specification v0.4.19-draft_
+_`@jxsuite/schema` Specification v0.4.20-draft_

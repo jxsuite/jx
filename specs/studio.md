@@ -2,9 +2,9 @@
 
 ## Visual Builder for Jx Documents
 
-**Version:** 0.18.16-draft\
+**Version:** 0.18.23-draft\
 **Status:** Partial\
-**Updated:** 2026-12-08\
+**Updated:** 2026-12-10\
 **License:** MIT
 
 ---
@@ -2790,6 +2790,13 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.18.23-draft** (2026-12-10) — A paste into a paragraph keeps the formatting the copy carries; ⌘⇧V (Ctrl+Shift+V) pastes the words alone at a caret or with a block selected (edit.pastePlain); a Jx node a page copies is not read as a node; a ${ in pasted text opens no binding, and SVG animation elements are dropped from a paste.
+- **0.18.22-draft** (2026-12-10) — §22.3: a workspace's frame hides the rail, the tab strips and a side dock by #app attributes (data-rail-hidden, data-tabs-hidden, data-nav-hidden, data-insp-hidden) in place of classes, and the dock record is still left alone.
+- **0.18.21-draft** (2026-12-10) — §8.2.9 pasting markup: a block selection's paste converts HTML source and text/html into Jx nodes (WHATWG fragment parsing via @jxsuite/markup), cleans script, head metadata and script URLs, and keeps inline runs in one paragraph.
+- **0.18.20-draft** (2026-12-10) — §20.6 the working language: one per-project choice, set in the Command Bar by i18n.setWorkingLanguage, scopes the Site panel's pages, the Content home, the Collections panel's counts and Add new's default to one language, reads the Filter, Board and columns from that language's entries, names its template page or none (Add one then writing that language's), and names the language in every empty list; content.setLocale and the per-collection language filter are retired into it; the class resolves Studio posts for the canvas (the canvas bake, the $paths candidates of the resolving-with picker and the entry-preview bar, posted with the page's $base so a page's own language wins, the canvas runtime through the render message, and the assistant's render check) carry it as $locale, none under All languages; a change of the language in force re-renders the canvas, re-reads the candidates and moves a route parameter the new list does not hold to its first entry; preview-realm cards are not scoped.
+- **0.18.19-draft** (2026-12-10) — §10.1 Open in Browser is never hidden while a project is open: it renders disabled with its first blocking condition as its requires phrase, a blocked chord runs nothing, and what only the backend can answer is reported after the press; §13.1 lets a state-dependent requires be a getter, and §13.3 states that a disabled command's chord is claimed and runs nothing.
+- **0.18.18-draft** (2026-12-10) — The Search panel ships as a rail-less Navigator panel and finds text, attribute and component values, element names and page strings across the project's documents (new 5.8), and 5.1 no longer lists Search as unbuilt.
+- **0.18.17-draft** (2026-12-10) — §20.5: the Locales section offers origin routing, edits each language's origin in i18n.origins, drops a removed language's origin, takes the map out of the file when the author leaves the mode (parking it to give back on return) and notes that choosing the mode does not move the default locale's pages, and states resolveI18n's own errors for the block beneath the routing picker.
 - **0.18.16-draft** (2026-12-08) — §4.5: the once-per-tab notice for template rows drawn in place of a collection is raised for every collection the canvas could not resolve before the render (a host with no resolver, a refusal, or no answer in time), not only on a host with no resolver.
 - **0.18.15-draft** (2026-12-04) — §11 lists every package Studio declares with what it is used for, and check-studio-package fails when the table and package.json disagree; §1 no longer says Spectrum draws any surface, and §11.2 no longer counts the scaffolder among what a server dependency would add.
 - **0.18.14-draft** (2026-12-04) — §5.6: a Request's Timing select offers client, compiler and server, and keeps a stored value none of those names.
@@ -3103,4 +3110,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/studio` Specification v0.18.16-draft_
+_`@jxsuite/studio` Specification v0.18.23-draft_
