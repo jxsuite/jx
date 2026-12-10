@@ -1,5 +1,19 @@
 # Changelog
 
+## [7.1.2](https://github.com/jxsuite/jx/compare/protocol-v7.1.1...protocol-v7.1.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **content:** list only the page's language from a localized collection ([#906](https://github.com/jxsuite/jx/issues/906)) ([7861e55](https://github.com/jxsuite/jx/commit/7861e5560d09e71d9670e9994285fff3ebd4531f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.4.0
+
 ## [7.1.1](https://github.com/jxsuite/jx/compare/protocol-v7.1.0...protocol-v7.1.1) (2026-12-08)
 
 

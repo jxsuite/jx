@@ -1,5 +1,23 @@
 # Changelog
 
+## [5.4.0](https://github.com/jxsuite/jx/compare/starters-v5.3.1...starters-v5.4.0) (2026-12-10)
+
+
+### Features
+
+* **i18n:** publish each language on its own origin ([#905](https://github.com/jxsuite/jx/issues/905)) ([a2c98f0](https://github.com/jxsuite/jx/commit/a2c98f03250a7fc211cbf1653f57de7a6045b4de))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 7.1.2
+  * devDependencies
+    * @jxsuite/parser bumped to 5.3.1
+    * @jxsuite/runtime bumped to 9.2.0
+    * @jxsuite/schema bumped to 8.4.0
+
 ## [5.3.1](https://github.com/jxsuite/jx/compare/starters-v5.3.0...starters-v5.3.1) (2026-12-08)
 
 

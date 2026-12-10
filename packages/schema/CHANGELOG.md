@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.4.0](https://github.com/jxsuite/jx/compare/schema-v8.3.0...schema-v8.4.0) (2026-12-10)
+
+
+### Features
+
+* **i18n:** publish each language on its own origin ([#905](https://github.com/jxsuite/jx/issues/905)) ([a2c98f0](https://github.com/jxsuite/jx/commit/a2c98f03250a7fc211cbf1653f57de7a6045b4de))
+
 ## [8.3.0](https://github.com/jxsuite/jx/compare/schema-v8.2.1...schema-v8.3.0) (2026-12-04)
 
 

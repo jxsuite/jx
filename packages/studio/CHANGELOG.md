@@ -1,5 +1,35 @@
 # Changelog
 
+## [14.2.0](https://github.com/jxsuite/jx/compare/studio-v14.1.1...studio-v14.2.0) (2026-12-10)
+
+
+### Features
+
+* **i18n:** publish each language on its own origin ([#905](https://github.com/jxsuite/jx/issues/905)) ([a2c98f0](https://github.com/jxsuite/jx/commit/a2c98f03250a7fc211cbf1653f57de7a6045b4de))
+* **studio:** a paste into a paragraph keeps the formatting the copy carries ([#912](https://github.com/jxsuite/jx/issues/912)) ([89bb675](https://github.com/jxsuite/jx/commit/89bb6754bb0529c0f935bbbb888dc077a16cddf5))
+* **studio:** a working language that scopes Studio to one language ([#907](https://github.com/jxsuite/jx/issues/907)) ([f966cfb](https://github.com/jxsuite/jx/commit/f966cfb7366a3ceb1c8c3d1966bb6c809a9d8b3c))
+* **studio:** add the Search panel that finds text across the project ([#871](https://github.com/jxsuite/jx/issues/871)) ([de3bb51](https://github.com/jxsuite/jx/commit/de3bb51f5983d229964e102e1d90edea67c5daa8))
+* **studio:** address surface boxes by part and state by attribute, and gate any other class ([#873](https://github.com/jxsuite/jx/issues/873)) ([302995d](https://github.com/jxsuite/jx/commit/302995d4b3d1d79ccd684c4c6e51f9b2c255f3b9))
+* **studio:** draw Open in Browser disabled with its reason while a project is open ([#861](https://github.com/jxsuite/jx/issues/861)) ([92ce424](https://github.com/jxsuite/jx/commit/92ce4246573192c8ea9bfbce6c01e5aa5697ae49))
+* **studio:** paste HTML source and rendered HTML as Jx elements ([#911](https://github.com/jxsuite/jx/issues/911)) ([71c0ed3](https://github.com/jxsuite/jx/commit/71c0ed37b9be33c1da43edfd75bb5707e34b6b64))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 0.45.6
+    * @jxsuite/collab bumped to 0.14.1
+    * @jxsuite/create bumped to 1.8.11
+    * @jxsuite/erase bumped to 0.3.9
+    * @jxsuite/formulas bumped to 0.0.42
+    * @jxsuite/markup bumped to 1.1.0
+    * @jxsuite/protocol bumped to 7.1.2
+    * @jxsuite/runtime bumped to 9.2.0
+    * @jxsuite/schema bumped to 8.4.0
+    * @jxsuite/site bumped to 4.3.0
+    * @jxsuite/ui bumped to 0.18.0
+
 ## [14.1.1](https://github.com/jxsuite/jx/compare/studio-v14.1.0...studio-v14.1.1) (2026-12-08)
 
 

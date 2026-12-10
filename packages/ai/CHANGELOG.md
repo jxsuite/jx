@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.45.6](https://github.com/jxsuite/jx/compare/ai-v0.45.5...ai-v0.45.6) (2026-12-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 7.1.2
+    * @jxsuite/schema bumped to 8.4.0
+
 ## [0.45.5](https://github.com/jxsuite/jx/compare/ai-v0.45.4...ai-v0.45.5) (2026-12-08)
 
 

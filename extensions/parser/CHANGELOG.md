@@ -1,5 +1,22 @@
 # Changelog
 
+## [5.3.1](https://github.com/jxsuite/jx/compare/parser-v5.3.0...parser-v5.3.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **content:** list only the page's language from a localized collection ([#906](https://github.com/jxsuite/jx/issues/906)) ([7861e55](https://github.com/jxsuite/jx/commit/7861e5560d09e71d9670e9994285fff3ebd4531f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/markup bumped to 1.1.0
+    * @jxsuite/schema bumped to 8.4.0
+  * devDependencies
+    * @jxsuite/runtime bumped to 9.2.0
+
 ## [5.3.0](https://github.com/jxsuite/jx/compare/parser-v5.2.3...parser-v5.3.0) (2026-12-04)
 
 
