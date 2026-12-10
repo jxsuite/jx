@@ -1,0 +1,241 @@
+{
+  "$schema": "../document.schema.json",
+  "$id": "UserCard",
+  "$script": {
+    "client": "const NAMES = [\n  { first: \"Jane\", last: \"Smith\" },\n  { first: \"Bob\", last: \"Johnson\" },\n  { first: \"Alice\", last: \"Wilson\" },\n  { first: \"Priya\", last: \"Patel\" },\n  { first: \"Marcus\", last: \"Chen\" },\n  { first: \"John\", last: \"Doe\" },\n];\n\nexport function changeName(state) {\n  const candidate = NAMES[Math.floor(Math.random() * NAMES.length)];\n  state.firstName = candidate.first;\n  state.lastName = candidate.last;\n}\n"
+  },
+
+  "state": {
+    "firstName": { "type": "string", "default": "John" },
+    "lastName": { "type": "string", "default": "Doe" },
+    "score": { "type": "integer", "default": 85 },
+    "level": { "type": "integer", "default": 1 },
+
+    "fullName": {
+      "$prototype": "Function",
+      "body": "return state.firstName + ' ' + state.lastName;"
+    },
+    "displayTitle": {
+      "$prototype": "Function",
+      "body": "const s = state.score, l = state.level; return s >= 90 ? `Expert (Level ${l})` : s >= 70 ? `Advanced (Level ${l})` : s >= 50 ? `Intermediate (Level ${l})` : `Beginner (Level ${l})`;"
+    },
+    "levelClass": {
+      "$prototype": "Function",
+      "body": "const s = state.score; return s >= 90 ? 'expert' : s >= 70 ? 'advanced' : s >= 50 ? 'intermediate' : 'beginner';"
+    },
+    "scoreLabel": "${state.score + '%'}",
+
+    "addScore": {
+      "$prototype": "Function",
+      "body": "const next = Math.min(100, state.score + 10); state.score = next; if (next >= state.level * 20) state.level++;"
+    },
+    "subtractScore": {
+      "$prototype": "Function",
+      "body": "state.score = Math.max(0, state.score - 10);"
+    },
+    "changeName": {
+      "$prototype": "Function",
+      "$src": "#client",
+      "description": "Pick a random name (an export of this document's own script)"
+    }
+  },
+
+  "tagName": "user-card",
+  "style": {
+    "display": "block",
+    "fontFamily": "system-ui, sans-serif",
+    "background": "#f8f9fa",
+    "minHeight": "100vh",
+    "padding": "2em",
+    "margin": "0",
+    "boxSizing": "border-box"
+  },
+
+  "children": [
+    {
+      "tagName": "h1",
+      "textContent": "Computed Signals",
+      "style": { "textAlign": "center", "color": "#333" }
+    },
+    {
+      "tagName": "p",
+      "textContent": "$fullName, $displayTitle, and $scoreLabel are computed signals declared in user-card.json. They update automatically when their deps change — zero handler code required.",
+      "style": {
+        "textAlign": "center",
+        "color": "#666",
+        "maxWidth": "540px",
+        "margin": "0 auto 2em"
+      }
+    },
+    {
+      "tagName": "div",
+      "attributes": { "data-level": "${state.levelClass}" },
+      "style": {
+        "display": "block",
+        "maxWidth": "400px",
+        "margin": "1em auto",
+        "padding": "1.5em",
+        "border": "1px solid #ddd",
+        "borderRadius": "8px",
+        "backgroundColor": "white",
+        "boxShadow": "0 2px 4px rgba(0,0,0,0.1)",
+
+        "[data-level=\"beginner\"] .badge": { "backgroundColor": "#6c757d" },
+        "[data-level=\"intermediate\"] .badge": { "backgroundColor": "#ffc107" },
+        "[data-level=\"advanced\"] .badge": { "backgroundColor": "#007bff" },
+        "[data-level=\"expert\"] .badge": { "backgroundColor": "#28a745" },
+
+        "[data-level=\"beginner\"] .level-text": { "color": "#6c757d" },
+        "[data-level=\"intermediate\"] .level-text": { "color": "#ffc107" },
+        "[data-level=\"advanced\"] .level-text": { "color": "#007bff" },
+        "[data-level=\"expert\"] .level-text": { "color": "#28a745" },
+
+        "[data-level=\"beginner\"] .progress-bar": { "backgroundColor": "#6c757d" },
+        "[data-level=\"intermediate\"] .progress-bar": { "backgroundColor": "#ffc107" },
+        "[data-level=\"advanced\"] .progress-bar": { "backgroundColor": "#007bff" },
+        "[data-level=\"expert\"] .progress-bar": { "backgroundColor": "#28a745" }
+      },
+
+      "children": [
+        {
+          "tagName": "div",
+          "style": {
+            "display": "flex",
+            "alignItems": "center",
+            "gap": "1em",
+            "marginBottom": "1.25em"
+          },
+          "children": [
+            {
+              "tagName": "div",
+              "className": "badge",
+              "style": {
+                "width": "56px",
+                "height": "56px",
+                "borderRadius": "50%",
+                "color": "white",
+                "display": "flex",
+                "alignItems": "center",
+                "justifyContent": "center",
+                "fontWeight": "bold",
+                "fontSize": "1.25rem",
+                "flexShrink": "0"
+              },
+              "textContent": "${state.level}"
+            },
+            {
+              "tagName": "div",
+              "style": { "flex": "1" },
+              "children": [
+                {
+                  "tagName": "h3",
+                  "textContent": { "$ref": "#/state/fullName" },
+                  "style": { "margin": "0 0 0.25em", "fontSize": "1.15em", "color": "#222" }
+                },
+                {
+                  "tagName": "span",
+                  "className": "level-text",
+                  "textContent": { "$ref": "#/state/displayTitle" },
+                  "style": { "fontSize": "0.875em", "fontWeight": "500" }
+                }
+              ]
+            }
+          ]
+        },
+
+        {
+          "tagName": "div",
+          "style": { "marginBottom": "1.25em" },
+          "children": [
+            {
+              "tagName": "div",
+              "style": {
+                "display": "flex",
+                "justifyContent": "space-between",
+                "marginBottom": "0.5em",
+                "fontSize": "0.875em",
+                "color": "#666"
+              },
+              "children": [
+                { "tagName": "span", "textContent": "Progress" },
+                { "tagName": "span", "textContent": { "$ref": "#/state/scoreLabel" } }
+              ]
+            },
+            {
+              "tagName": "div",
+              "style": {
+                "height": "8px",
+                "backgroundColor": "#e9ecef",
+                "borderRadius": "4px",
+                "overflow": "hidden"
+              },
+              "children": [
+                {
+                  "tagName": "div",
+                  "className": "progress-bar",
+                  "style": {
+                    "height": "100%",
+                    "width": "${state.score + '%'}",
+                    "transition": "width 0.3s ease, background-color 0.3s ease"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+
+        {
+          "tagName": "div",
+          "style": { "display": "flex", "gap": "0.5em", "flexWrap": "wrap" },
+          "children": [
+            {
+              "tagName": "button",
+              "textContent": "+10 Score",
+              "onclick": { "$ref": "#/state/addScore" },
+              "style": {
+                "padding": "0.4em 0.9em",
+                "backgroundColor": "#28a745",
+                "color": "white",
+                "border": "none",
+                "borderRadius": "4px",
+                "cursor": "pointer",
+                "fontSize": "0.875em",
+                ":hover": { "backgroundColor": "#218838" }
+              }
+            },
+            {
+              "tagName": "button",
+              "textContent": "\u221210 Score",
+              "onclick": { "$ref": "#/state/subtractScore" },
+              "style": {
+                "padding": "0.4em 0.9em",
+                "backgroundColor": "#dc3545",
+                "color": "white",
+                "border": "none",
+                "borderRadius": "4px",
+                "cursor": "pointer",
+                "fontSize": "0.875em",
+                ":hover": { "backgroundColor": "#c82333" }
+              }
+            },
+            {
+              "tagName": "button",
+              "textContent": "Change Name",
+              "onclick": { "$ref": "#/state/changeName" },
+              "style": {
+                "padding": "0.4em 0.9em",
+                "border": "1px solid #007bff",
+                "borderRadius": "4px",
+                "backgroundColor": "white",
+                "color": "#007bff",
+                "cursor": "pointer",
+                "fontSize": "0.875em",
+                ":hover": { "backgroundColor": "#f0f7ff" }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
