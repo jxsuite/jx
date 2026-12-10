@@ -37,7 +37,7 @@ export const REGISTER_FILE_TYPES = "file.registerFileTypes";
 /**
  * The host's registration, or null on every host that has none.
  *
- * @param platform The registered adapter, the current one by default.
+ * @param platform - The registered adapter, the current one by default.
  */
 export function fileTypeRegistration(
   platform: LauncherHost | null = hasPlatform() ? getPlatform() : null,

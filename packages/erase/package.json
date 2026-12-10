@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/erase",
-  "version": "0.3.7",
+  "version": "0.3.8",
   "description": "Erases TypeScript from Jx function bodies, so every tier that analyses or runs one sees JavaScript",
   "license": "MIT",
   "repository": {
@@ -25,6 +25,6 @@
   },
   "dependencies": {
     "@jxsuite/schema": "workspace:^",
-    "ts-blank-space": "^0.9.0"
+    "ts-blank-space": "^0.10.1"
   }
 }

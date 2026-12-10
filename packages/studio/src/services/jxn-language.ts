@@ -105,7 +105,7 @@ export type MonacoLanguages = Pick<
 /**
  * Teach Monaco the language.
  *
- * @param languages `monaco.languages`. Absent under a double of Monaco that has no language API,
+ * @param languages - `monaco.languages`. Absent under a double of Monaco that has no language API,
  *   and there is nothing to teach then.
  */
 export function registerJxnLanguage(languages?: MonacoLanguages): void {

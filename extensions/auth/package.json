@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/auth",
-  "version": "0.8.16",
+  "version": "0.9.0",
   "description": "Better Auth sessions, sign-in flows, and table permissions for Jx sites over /_jx/auth",
   "license": "MIT",
   "repository": {
@@ -40,7 +40,7 @@
   "dependencies": {
     "@jxsuite/connector": "workspace:^",
     "@jxsuite/schema": "workspace:^",
-    "better-auth": "^1.7.29",
+    "better-auth": "^1.7.30",
     "kysely": "^0.29.9"
   },
   "devDependencies": {

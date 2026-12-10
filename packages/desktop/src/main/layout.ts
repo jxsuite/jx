@@ -28,9 +28,10 @@ export interface AppLayout {
 /**
  * The layout of a packaged application.
  *
- * @param resourcesPath Electron's `process.resourcesPath`.
- * @param appPath Electron's `app.getAppPath()`, which for a packaged app is the `app.asar` itself.
- * @param platform The OS the app runs on; macOS draws its window icon from the bundle.
+ * @param resourcesPath - Electron's `process.resourcesPath`.
+ * @param appPath - Electron's `app.getAppPath()`, which for a packaged app is the `app.asar`
+ *   itself.
+ * @param platform - The OS the app runs on; macOS draws its window icon from the bundle.
  */
 export function packagedLayout(
   resourcesPath: string,

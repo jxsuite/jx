@@ -2,9 +2,9 @@
 
 ## JSON Schema 2020-12 Meta-Schema Generator
 
-**Version:** 0.4.14-draft\
+**Version:** 0.4.19-draft\
 **Status:** Partial\
-**Updated:** 2026-11-15\
+**Updated:** 2026-12-04\
 **License:** MIT
 
 ---
@@ -131,7 +131,7 @@ Validates `project.json` files. Its properties are `projectConfigSchema.properti
 - `style` — global CSS styles
 - `state` — site-wide reactive state
 - `redirects` — static redirect and rewrite rules; a redirect's status is one of `REDIRECT_STATUSES` (site-architecture.md §11.3)
-- `i18n` — internationalization (`defaultLocale`, `locales`, `routing`), site-architecture.md §13.2
+- `i18n` — internationalization (`defaultLocale`, `locales`, `routing`, `origins`), site-architecture.md §13.2 and §13.8
 - `images` — image optimization, the `ImageConfig` definition (site-architecture.md §9.2)
 - `copy` — declarative file copy map, project-relative source to `outDir`-relative destination
 - `build` — build configuration (`outDir`, `trailingSlash`, `adapter`, `sitemap`, `headers`, `deploy`, `format`); `format` is reserved and unused (site-architecture.md §14.1.1), and `headers` is site-architecture.md §14.3
@@ -261,6 +261,11 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.4.19-draft** (2026-12-04) — §3.4 judges an integer however it is spelt and any literal outside a double's range, §3.5 refuses two keys that differ only by normalization form, every reader of a Jx document, a project.json or a class definition crosses the parse boundary, and jx validate reports a file that fails it as an issue naming the file.
+- **0.4.18-draft** (2026-12-04) — §3.1: ExternalClassDef declares FormData fields and Blob parts and type, each bound to its own prototype by an if/then on $prototype.
+- **0.4.17-draft** (2026-12-04) — §3.2 lists every top-level key the core project schema declares with complete defaults, build and i18n sub-keys, points content collections at the parser extension's content section, and states that the core schema is open, every top-level key is described, and a test holds the list to the schema.
+- **0.4.16-draft** (2026-12-04) — §3.3 lists the connector block's declared keys without serve, matching the class schema.
+- **0.4.15-draft** (2026-12-04) — §3.2: the build refuses a language tag with surrounding whitespace instead of trimming it, so the pattern accepts every tag the build accepts, and the compiler keys its redirect policy by REDIRECT_STATUSES.
 - **0.4.14-draft** (2026-11-15) — §2 the dynamic-tag model reads one or more sources under one operator, and a whole tag in parentheses as a source.
 - **0.4.13-draft** (2026-11-13) — §2 exports dynamic-tag: a template expression read as a structured tag, or null outside the subset.
 - **0.4.12-draft** (2026-10-27) — §2 inverseOf refuses a non-integer index and a set-key on a non-node; the structural-path helpers move into doc-ops.
@@ -295,4 +300,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/schema` Specification v0.4.14-draft_
+_`@jxsuite/schema` Specification v0.4.19-draft_

@@ -57,6 +57,7 @@ beforeAll(() => {
   writeFileSync(join(FIXTURE, "components", "widget.json"), "{}\n");
   writeFileSync(join(FIXTURE, "public", "images", "hero.jpg"), "binary");
   writeFileSync(join(FIXTURE, "images.json"), '{"site":"fixture"}');
+  writeFileSync(join(FIXTURE, "package-lock.json"), '{"lockfileVersion":3,"packages":{}}');
   writeFileSync(join(FIXTURE, "node_modules", "junk", "x.js"), "nope");
 });
 
@@ -101,6 +102,8 @@ describe("generateProject — starter clone", () => {
     // Build artifacts and the authoring-only fetch manifest are excluded.
     expect(existsSync(join(TMP, "images.json"))).toBe(false);
     expect(existsSync(join(TMP, "node_modules"))).toBe(false);
+    // The starter's lockfile matches the starter's manifest, not the one rebuilt here.
+    expect(existsSync(join(TMP, "package-lock.json"))).toBe(false);
   });
 
   test("records build.adapter and writes wrangler.jsonc for a cloudflare adapter", async () => {

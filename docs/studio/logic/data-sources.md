@@ -27,7 +27,7 @@ Each source's editor shows just the fields that source needs.
 
 - **URL**: where to fetch from.
 - **Method**: `GET`, `POST`, `PUT`, `DELETE`, or `PATCH`.
-- **Timing**: `client` fetches in the visitor's browser; `server` runs the request on the server instead, which is useful when an API can't be called from a browser.
+- **Timing**: the select offers `client`, `compiler` and `server`, and keeps an entry's stored value when it is none of those, so the timing an entry has is never shown as another one. `client` fetches in the visitor's browser; `compiler` fetches once while the site builds and bakes the response into the page, which suits data that changes only when you publish; `server` does not move a request to the server, so it is fetched in the browser too. Studio's preview fetches it live either way.
 
 While you edit, a `GET` request runs once and its answer is kept for the tab, so the canvas shows the real response without calling the API on every edit. While it is in flight the entry reads **Loading** in the **[Data panel](/docs/studio/logic/data#fetched-once)**; the resolved response then flows wherever the entry is used. A request with any other method is not sent from the canvas, and reads **Not run** there.
 
@@ -97,7 +97,7 @@ Both extensions are covered from the other side in **[Databases](/docs/studio/da
 
 ## External sources
 
-**From a module…** points an entry at a JavaScript module of your own (**Source** and **Kind** fields); if the module describes its options, Studio renders them as a form, the same way it does for ContentCollection. Sources added by any other installed extension list themselves in the **+ Add…** picker the same way. If your project or page imports a class under the same name as an extension's, the picker lists only your import, because that name resolves to it.
+**From a module…** points an entry at a JavaScript module of your own (**Source** and **Kind** fields); if the module describes its options, Studio renders them as a form, the same way it does for ContentCollection. One that describes none says **No settings form for this class.** under its fields. If Studio could not reach the backend to ask, it says **Could not load the settings form.** instead, and asks again a little later. Sources added by any other installed extension list themselves in the **+ Add…** picker the same way. If your project or page imports a class under the same name as an extension's, the picker lists only your import, because that name resolves to it.
 
 :::doc-note
 Every source is stored as a small JSON object in the file's `state`, a `$prototype` naming the kind plus the fields above. Nothing here is code; the runtime interprets these declarations, as described in **[Reactivity](/docs/framework/concepts/reactivity)**. The table sources are rewritten at build time into ordinary fetches against `/_jx/data`, so no extension code ships to the browser.

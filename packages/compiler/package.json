@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/compiler",
-  "version": "11.1.2",
+  "version": "11.2.2",
   "description": "Jx static HTML compiler, island detector, and site builder",
   "license": "MIT",
   "repository": {
@@ -62,7 +62,7 @@
     "@jxsuite/runtime": "workspace:^",
     "@jxsuite/schema": "workspace:^",
     "@jxsuite/site": "workspace:^",
-    "@vue/reactivity": "3.5.46",
+    "@vue/reactivity": "3.5.47",
     "esbuild": "^0.28.2",
     "lit-html": "^3.3.3"
   },

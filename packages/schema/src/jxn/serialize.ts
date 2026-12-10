@@ -102,9 +102,9 @@ function multiline(value: string, indent: string): string | null {
  * A string holding a backslash is raw whenever it can be, so a person editing it does not have to
  * know that KDL's `\s` is a space.
  *
- * @param value The string.
- * @param indent Where a multi-line form would sit.
- * @param where The JSON Pointer, which a refusal names.
+ * @param value - The string.
+ * @param indent - Where a multi-line form would sit.
+ * @param where - The JSON Pointer, which a refusal names.
  */
 function writeString(value: string, indent: string, where: string): string {
   if (!isWellFormed(value)) {
@@ -451,10 +451,10 @@ function writeScripts(scripts: JsonValue, indent: string): string[] | null {
 /**
  * An element.
  *
- * @param element The element.
- * @param indent Where it sits.
- * @param where Its JSON Pointer.
- * @param scripts The document's `script` nodes, which only its root element holds.
+ * @param element - The element.
+ * @param indent - Where it sits.
+ * @param where - Its JSON Pointer.
+ * @param scripts - The document's `script` nodes, which only its root element holds.
  */
 function writeElement(
   element: JsonObject,
@@ -603,8 +603,8 @@ function readDocument(text: string): JxnReading {
 /**
  * Write a document.
  *
- * @param document The document.
- * @param previous The file it is replacing. Everything that still means the same keeps its exact
+ * @param document - The document.
+ * @param previous - The file it is replacing. Everything that still means the same keeps its exact
  *   text, comments and blank lines included. Without one, the whole file is canonical.
  * @throws {JxnError} When it holds what Jx Notation cannot spell, naming the JSON Pointer.
  */

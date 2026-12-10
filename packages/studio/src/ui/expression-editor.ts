@@ -51,6 +51,8 @@ import {
   renderExpressionEditorSurface,
 } from "../surfaces/expression-editor";
 
+import { fieldCommits } from "./field-input";
+import type { FieldCommits } from "./field-input";
 import type { ExprRowView, ExpressionActions } from "../surfaces/expression-editor";
 import type { ExpressionFields, ExpressionValue } from "./formula-chips";
 import type { JxExpressionOperand, JxStateDefinition } from "@jxsuite/schema/types";
@@ -609,10 +611,10 @@ interface OperandSlot {
 /**
  * Emit one operand row, and — when it holds an expression — the rows of that expression under it.
  *
- * @param walk The walk in progress.
- * @param operand What the slot currently holds.
- * @param commit What replacing it means.
- * @param slot Everything about the slot itself.
+ * @param walk - The walk in progress.
+ * @param operand - What the slot currently holds.
+ * @param commit - What replacing it means.
+ * @param slot - Everything about the slot itself.
  */
 function walkOperand(
   walk: Walk,
@@ -1132,12 +1134,35 @@ interface Held {
  */
 const held = new Map<HTMLElement, Held>();
 
+/**
+ * Each host's pending literal keystrokes (`studio-ui-guidelines.md` §4.4). The host panels'
+ * `onChange` closures resolve `activeTab.value` when they run, so a pending write is dropped when
+ * the host repaints (a re-targeted host arrives that way) or goes away.
+ */
+const typing = new WeakMap<HTMLElement, FieldCommits>();
+
+/** The pending-keystroke set of `host`, made on first use. */
+function typingFor(host: HTMLElement): FieldCommits {
+  let commits = typing.get(host);
+  if (!commits) {
+    commits = fieldCommits();
+    typing.set(host, commits);
+  }
+  return commits;
+}
+
 /** The actions for a host, resolved through whatever that host is showing right now. */
 function actionsFor(host: HTMLElement): ExpressionActions {
   const plan = (key: string) => held.get(host)?.projection.plans.get(key);
   return {
     act: (key) => plan(key)?.act?.(),
     browse: (key, anchor) => plan(key)?.browse?.(anchor),
+    editText: (key, value) => {
+      const write = plan(key)?.setText;
+      if (write) {
+        typingFor(host).edit(key, value, write);
+      }
+    },
     pickChip: (key) => {
       const current = held.get(host);
       const path = current?.projection.chipPaths.get(key);
@@ -1153,7 +1178,12 @@ function actionsFor(host: HTMLElement): ExpressionActions {
     setOperator: (key, value) => plan(key)?.setOperator?.(value),
     setRef: (key, value) => plan(key)?.setRef?.(value),
     setSource: (key, value) => plan(key)?.setSource?.(value),
-    setText: (key, value) => plan(key)?.setText?.(value),
+    setText: (key, value) => {
+      const write = plan(key)?.setText;
+      if (write) {
+        typingFor(host).commit(key, value, write);
+      }
+    },
   };
 }
 
@@ -1165,8 +1195,10 @@ function actionsFor(host: HTMLElement): ExpressionActions {
  * moment this module is guaranteed to run.
  */
 function paint(host: HTMLElement, projection: ExpressionProjection, opts: ExpressionEditorOpts) {
+  typing.get(host)?.drop();
   for (const other of held.keys()) {
     if (!other.isConnected) {
+      typing.get(other)?.drop();
       held.delete(other);
     }
   }
@@ -1193,7 +1225,7 @@ export function mountExpressionEditor(
 /**
  * Draw ONE operand slot into `host` — statement position, where there is no operator to pick.
  *
- * @param opts The editor's options, plus what to call the slot in its own label.
+ * @param opts - The editor's options, plus what to call the slot in its own label.
  */
 export function mountOperandEditor(
   host: HTMLElement,

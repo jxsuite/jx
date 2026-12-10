@@ -47,7 +47,7 @@ You do not have to guess it. Every page that has a copy says so in its `<head>`:
 <link href="/templates/index.md" rel="alternate" type="text/markdown" />
 ```
 
-That `rel="alternate"` link is the discovery mechanism the llms.txt proposal recommends. An agent that fetched the HTML follows it, and a crawler that understands alternates finds the copy on its own. The link names only a copy the build wrote, and the [404 page](/docs/framework/site/deployment#the-404-page) has none. To point a page at a different Markdown file, write the same `<link>` in the page's `$head`: yours wins.
+That `rel="alternate"` link is the discovery mechanism the llms.txt proposal recommends. An agent that fetched the HTML follows it, and a crawler that understands alternates finds the copy on its own. The link names only a copy the build wrote, and the [404 page](/docs/framework/site/deployment#the-404-page) has none. Links in the copy point where the page's links do, including under a [base path](/docs/framework/site/deployment) and on [per-language domains](/docs/framework/site/i18n). To point a page at a different Markdown file, write the same `<link>` in the page's `$head`: yours wins.
 
 ### `full-docs.json`
 

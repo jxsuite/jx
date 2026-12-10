@@ -51,6 +51,11 @@ export interface SiteContext {
 export interface ServeOptions {
   shell: ShellOptions;
   /** Tried after routes and before the 404 — a host's own lane for site-legitimate paths. */
+  /**
+   * The host's `Content-Type` for a project-relative file, tried before this package's table: a
+   * registered format's declared media type (specs/extensions.md §7). Null keeps the table's.
+   */
+  mediaType?: (path: string) => Promise<string | null>;
   fallback?: (requestPath: string) => Promise<Response | null>;
 }
 
@@ -113,7 +118,7 @@ export async function serveSite(
     }
     if (bytes) {
       return new Response(isJsonPath(candidate) ? jsonForReader(bytes) : bytes, {
-        headers: siteHeaders(contentTypeFor(candidate)),
+        headers: siteHeaders((await options.mediaType?.(candidate)) ?? contentTypeFor(candidate)),
       });
     }
   }
@@ -158,7 +163,7 @@ const SCRIPT_KEY = '"$script"';
  * anything, and one that does not parse is served as it is: what is wrong with it is the author's
  * to see, and it holds no module this could have found.
  *
- * @param bytes The file.
+ * @param bytes - The file.
  */
 function jsonForReader(bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> | string {
   const text = new TextDecoder().decode(bytes);
@@ -198,9 +203,9 @@ function jsonForReader(bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> 
  * server's canvas origin answers the same way, with its own headers. The document's server module
  * is left out, as it is from a `.json` document (`spec.md` §23.2).
  *
- * @param bytes The file.
- * @param path Its path, which names it in an error.
- * @param headers The headers for a response of a media type.
+ * @param bytes - The file.
+ * @param path - Its path, which names it in an error.
+ * @param headers - The headers for a response of a media type.
  */
 export function jxnAsJson(
   bytes: Uint8Array<ArrayBuffer>,

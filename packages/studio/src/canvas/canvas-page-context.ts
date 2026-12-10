@@ -18,7 +18,7 @@
 import { injectContext } from "@jxsuite/site/context";
 import { documentUrlPattern } from "@jxsuite/site/routes";
 import { isString } from "@jxsuite/schema/guards";
-import { resolveI18n } from "@jxsuite/schema/locale";
+import { resolveI18n, singleOriginI18n } from "@jxsuite/schema/locale";
 import { collectionForFile } from "../content/collection-match";
 import { collectionPage, entryLocale, entryUrl } from "../content/collection-pages";
 import type { SiteRoute } from "@jxsuite/site/context";
@@ -111,7 +111,15 @@ export async function pageContextFor(
   if (isString(source.lang)) {
     doc.$lang = source.lang;
   }
-  const scratch = injectContext(doc, projectConfig, route, null, resolveI18n(projectConfig).i18n);
+  /* The canvas shows every locale from one origin, so `origin` routing is read as its prefixed tree
+     (site-architecture.md §13.8) and `$page.url` is the URL the canvas is browsing. */
+  const scratch = injectContext(
+    doc,
+    projectConfig,
+    route,
+    null,
+    singleOriginI18n(resolveI18n(projectConfig).i18n),
+  );
   const { $page, $site } = scratch.state ?? {};
   return $page === undefined || $site === undefined ? null : { $page, $site };
 }

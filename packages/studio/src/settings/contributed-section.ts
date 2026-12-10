@@ -382,7 +382,7 @@ function sectionValue(key: string): JsonObject | null {
  * is on screen, as every region is (`ui/regions.ts`). A container not yet in a home names the
  * primary pane's.
  *
- * @param {HTMLElement} container The element the section was rendered into
+ * @param {HTMLElement} container - The element the section was rendered into
  * @param {string} part
  * @returns {string}
  */

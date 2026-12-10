@@ -33,7 +33,7 @@ import {
   WORKSPACE_PRESETS,
   enterWorkspace,
   presetInspectorOpen,
-  setDockCollapsed,
+  setFrameHidden,
   shell,
 } from "../shell";
 import {
@@ -310,7 +310,7 @@ export function installWorkspaceFollow(deps: WorkspaceFollowDeps): () => void {
           nowWriting !== writing &&
           WORKSPACE_PRESETS[id].inspector.whileWriting === true
         ) {
-          setDockCollapsed("right", !presetInspectorOpen(id, nowWriting));
+          setFrameHidden("right", !presetInspectorOpen(id, nowWriting));
         }
       } finally {
         resetTracking();

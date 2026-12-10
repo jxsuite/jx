@@ -69,6 +69,7 @@ import { mountStatementEditor } from "./statement-editor";
 import { NAVIGATOR_STATEMENTS_REGION } from "../ui/regions";
 import { livePreviewExpression } from "../services/live-preview";
 import { mountMediaPicker } from "../ui/media-picker";
+import { CODE_DEBOUNCE } from "../ui/timing";
 import { renderOnly } from "../store";
 import { mountSchemaForm } from "../ui/schema-form";
 import { resolveContextPointer } from "../services/context-resolver";
@@ -85,7 +86,12 @@ import type {
   JxStatement,
   JxStateDefinition,
 } from "@jxsuite/schema/types";
-import { fetchPluginSchema, pluginSchemaCache } from "../services/code-services";
+import {
+  fetchPluginSchema,
+  forgetPluginSchema,
+  pluginSchemaCache,
+  pluginSchemaFailed,
+} from "../services/code-services";
 import { getExtensions, loadExtensions } from "../format/format-host";
 import { optionalStringArg, stringProperty } from "../commands/command-args";
 import { runActiveReported } from "../commands/run-reported";
@@ -236,9 +242,6 @@ const STUDIO_RESERVED_KEYS = new Set([
   "deprecated",
   "emits",
 ]);
-
-/** How long a typed value waits before it is written, where typing commits at all. */
-const DEBOUNCE_MS = 500;
 
 // ─── Signals / defs helpers ──────────────────────────────────────────────────
 
@@ -504,8 +507,8 @@ function asText(value: JsonValue | undefined, indent = false): string {
 interface FieldPlan {
   /** What the projection put in the control — a commit equal to it is nothing happening. */
   value: string;
-  /** What a KEYSTROKE is worth here: nothing (commit on leaving), a debounce, or a write. */
-  live: "none" | "debounce" | "commit";
+  /** What a KEYSTROKE is worth here: nothing (commit on leaving) or a debounced write. */
+  live: "none" | "debounce";
   write?: (value: string) => void;
   check?: (checked: boolean) => void;
   press?: (action: string) => void;
@@ -930,6 +933,16 @@ function computedFields(name: string, def: SignalDef): SignalFieldView[] {
   return out;
 }
 
+/**
+ * The timings a `Request`'s Timing select lists: `client`, `compiler` (fetched once while the site
+ * builds) and `server`. A stored value none of those names stays listed, so an entry's timing is
+ * never silently shown as another one.
+ */
+function requestTimings(stored: string | undefined): string[] {
+  const offered = ["client", "compiler", "server"];
+  return stored && !offered.includes(stored) ? [...offered, stored] : offered;
+}
+
 /** A fetched, stored or constructed value — one case per `$prototype`. */
 function dataFields(S: SignalsPanelState, name: string, def: SignalDef): SignalFieldView[] {
   const patch = (value: DefPatch): void => {
@@ -948,8 +961,13 @@ function dataFields(S: SignalsPanelState, name: string, def: SignalDef): SignalF
         def.method || "GET",
         (v) => patch({ method: v }),
       ),
-      selectField(name, "timing", "Timing", ["client", "server"], def.timing || "client", (v) =>
-        patch({ timing: v }),
+      selectField(
+        name,
+        "timing",
+        "Timing",
+        requestTimings(def.timing),
+        def.timing || "client",
+        (v) => patch({ timing: v }),
       ),
     ];
   }
@@ -1033,7 +1051,8 @@ function dataFields(S: SignalsPanelState, name: string, def: SignalDef): SignalF
  * An external `$prototype` — its source, and the config form its own schema describes.
  *
  * The schema arrives asynchronously and is cached, so the field list says "Loading schema…" once
- * and the fetch's resolution is what repaints the panel with the form in it.
+ * and the fetch's resolution is what repaints the panel: with the form in it, or with a line saying
+ * the class has none when the answer is `null`.
  */
 function externalFields(S: SignalsPanelState, name: string, def: SignalDef): SignalFieldView[] {
   const patch = (value: DefPatch): void => {
@@ -1050,11 +1069,11 @@ function externalFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
     out.push(
       textField(name, "src", "Source", def.$src || "", (v) => {
         patch({ $src: v || undefined });
-        pluginSchemaCache.delete(`${v}::${def.$prototype}`);
+        forgetPluginSchema(`${v}::${def.$prototype}`);
       }),
       textField(name, "kind", "Kind", def.$prototype || "", (v) => {
         patch({ $prototype: v || undefined });
-        pluginSchemaCache.delete(`${def.$src}::${v}`);
+        forgetPluginSchema(`${def.$src}::${v}`);
       }),
     );
   }
@@ -1072,6 +1091,20 @@ function externalFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
     return out;
   }
   const cacheKey = `${resolvedSrc}::${def.$prototype}`;
+  if (!pluginSchemaCache.has(cacheKey) && pluginSchemaFailed(cacheKey)) {
+    /* The lookup failed rather than answered (a backend that was down, a session that expired):
+       said as that, not as "no form", and not asked again until the retry window has passed, so
+       the repaint the failure causes does not loop on a backend that stays down. */
+    out.push(
+      field({
+        key: "schema-failed",
+        kind: "hint",
+        signal: name,
+        value: "Could not load the settings form.",
+      }),
+    );
+    return out;
+  }
   if (!pluginSchemaCache.has(cacheKey)) {
     out.push(
       field({ key: "schema-loading", kind: "hint", signal: name, value: "Loading schema…" }),
@@ -1084,17 +1117,29 @@ function externalFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
       void fetchPluginSchema(def, {
         ...(S.documentPath != null && { documentPath: S.documentPath }),
       })
-        .then((schema) => {
-          if (schema) {
-            repaint();
-          }
-        })
+        /* Repaint on ANY answer, `null` included. This repainted only for a schema, so a `null`
+           left "Loading schema…" on screen until something unrelated redrew the panel — which on
+           a host that describes no class (the cloud, before it could) was never, so the entry
+           read as forever loading. `fetchPluginSchema` caches an answer (`null` included) and
+           remembers a failure for a while, so the repaint takes one of the branches beside this
+           one rather than asking again. */
+        .then(() => repaint())
         .finally(() => schemaRequests.delete(cacheKey));
     }
     return out;
   }
   const schema = pluginSchemaCache.get(cacheKey);
   if (!schema) {
+    /* The answer is that there is no form: said, rather than drawn as nothing, so an entry with
+       no settings is told apart from one whose rows failed to draw. */
+    out.push(
+      field({
+        key: "schema-none",
+        kind: "hint",
+        signal: name,
+        value: "No settings form for this class.",
+      }),
+    );
     return out;
   }
   if (schema.description) {
@@ -1480,7 +1525,7 @@ function functionFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
         signal: name,
         value: source,
       },
-      { live: "commit", value: source, write: (v: string) => patch({ body: v }) },
+      { live: "debounce", value: source, write: (v: string) => patch({ body: v }) },
     ),
   );
   return out;
@@ -2111,17 +2156,13 @@ const ACTIONS: SignalsActions = {
     if (!plan?.write || plan.live === "none") {
       return;
     }
-    if (plan.live === "commit") {
-      plan.write(value);
-      return;
-    }
     clearTimeout(timers.get(key));
     timers.set(
       key,
       setTimeout(() => {
         timers.delete(key);
         plans.get(key)?.write?.(value);
-      }, DEBOUNCE_MS),
+      }, CODE_DEBOUNCE),
     );
   },
   pressField: (signal, fieldKey, action) => planFor(signal, fieldKey)?.press?.(action),

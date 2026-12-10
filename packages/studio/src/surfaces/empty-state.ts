@@ -73,7 +73,7 @@ export interface EmptyStateSurface {
 /**
  * Mount an empty state into a host of the surface's own.
  *
- * @param {EmptyStateSpec} spec What the region says to begin with.
+ * @param {EmptyStateSpec} spec - What the region says to begin with.
  * @returns {EmptyStateSurface}
  */
 export function createEmptyStateSurface(spec: EmptyStateSpec): EmptyStateSurface {
@@ -154,8 +154,8 @@ const _surfaces = new WeakMap<HTMLElement, EmptyStateSurface>();
  * first time the region is empty and ASSIGNED every time after, so flipping between a panel's own
  * markup and its empty state neither rebuilds the document nor leaves it behind.
  *
- * @param {HTMLElement} owner The lit host the region renders into.
- * @param {EmptyStateSpec} spec What this region says right now.
+ * @param {HTMLElement} owner - The lit host the region renders into.
+ * @param {EmptyStateSpec} spec - What this region says right now.
  * @returns {HTMLElement} The node to hand lit.
  */
 export function emptyState(owner: HTMLElement, spec: EmptyStateSpec): HTMLElement {

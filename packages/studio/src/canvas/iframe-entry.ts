@@ -71,6 +71,7 @@ import {
   isEditableBlock,
   isEditing,
   setEditableVerdicts,
+  setInlineVocabulary,
   stopEditing,
 } from "../editor/inline-edit";
 import { captureDocSelection, restoreDocSelection } from "./iframe-editable-root";
@@ -1357,6 +1358,7 @@ export function startCanvasIframe(opts: {
     // The format class, and a `.md` page and a native `.json` component do not agree. Absent means
     // A document with no format, where the studio's own element metadata answers on its own.
     setEditableVerdicts(msg.editableTags ?? null);
+    setInlineVocabulary(msg.inlineTags ?? null);
     // Before anything is drawn: a document in this render may be the first to name one of them.
     adoptScripts(msg.scripts);
     const { gen, mapperCtx } = msg;
@@ -1383,6 +1385,7 @@ export function startCanvasIframe(opts: {
           popoverOpen: msg.popoverOpen ? serializeJxPath(msg.popoverOpen) : null,
           dialogOpen: msg.dialogOpen ? serializeJxPath(msg.dialogOpen) : null,
           siteStyle: msg.siteStyle,
+          workingLocale: msg.workingLocale ?? null,
         };
         /* Remote data, for an editable view the host sent some for (studio.md §4.5). Adopted
            before the scope is built, since building it is what asks. */

@@ -111,8 +111,8 @@ function ownsNode(bar: HTMLElement, node: EventTarget | null): boolean {
  * through the `display: contents` wrappers a `$switch` branch leaves around a single control, which
  * Studio's grid toolbar has four of.
  *
- * @param bar The toolbar.
- * @param node A focusable node inside it.
+ * @param bar - The toolbar.
+ * @param node - A focusable node inside it.
  * @returns The item that node belongs to.
  */
 function itemFor(bar: HTMLElement, node: HTMLElement): ItemElement {
@@ -140,7 +140,7 @@ function itemFor(bar: HTMLElement, node: HTMLElement): ItemElement {
  * plain native control is its own answer, and anything else falls back to the first focusable node
  * the item holds.
  *
- * @param item A toolbar item.
+ * @param item - A toolbar item.
  * @returns The node to focus and to ask about a key.
  */
 export function controlOf(item: ItemElement): HTMLElement {
@@ -166,7 +166,7 @@ export function controlOf(item: ItemElement): HTMLElement {
 /**
  * The toolbar's own items, in document order.
  *
- * @param bar The `jx-toolbar` element.
+ * @param bar - The `jx-toolbar` element.
  * @returns The controls it roves, a composite that declares the caret prop counting as ONE; a
  *   nested toolbar's controls, a composite's own children, a composite that declares no such prop
  *   and a control that owns its own arrow keys are not among them.
@@ -201,8 +201,8 @@ export function itemsOf(bar: HTMLElement): ItemElement[] {
  * Outermost, because a composite inside another belongs to that one: a group in a tree row is the
  * tree's business, and the toolbar holds neither.
  *
- * @param bar The toolbar.
- * @param node A node inside it.
+ * @param bar - The toolbar.
+ * @param node - A node inside it.
  * @returns The composite that owns the node, or null when none does.
  */
 function compositeAround(bar: HTMLElement, node: HTMLElement): ItemElement | null {
@@ -271,8 +271,8 @@ function caretFor(items: ItemElement[]): ItemElement | null {
 /**
  * Move the caret to the reachable item at `index`, wrapping at both ends, and focus its control.
  *
- * @param bar The toolbar whose caret is moving.
- * @param index An index into the REACHABLE items; negative counts from the end.
+ * @param bar - The toolbar whose caret is moving.
+ * @param index - An index into the REACHABLE items; negative counts from the end.
  * @returns The item that took the caret, or null when the toolbar has none that can.
  */
 export function focusItem(bar: HTMLElement, index: number): ItemElement | null {
@@ -336,9 +336,9 @@ function isTextEntry(node: HTMLElement): node is HTMLInputElement | HTMLTextArea
  * is lost either way. Home and End are the field's unconditionally, because inside text they mean
  * the ends of the line and a toolbar that stole them would break editing to save a keystroke.
  *
- * @param node The event's target.
- * @param key The key pressed.
- * @param forward The toolbar's own forward key on its own axis.
+ * @param node - The event's target.
+ * @param key - The key pressed.
+ * @param forward - The toolbar's own forward key on its own axis.
  * @returns Whether to stand aside.
  */
 export function cedesKey(node: EventTarget | null, key: string, forward: string): boolean {
@@ -361,7 +361,7 @@ export function cedesKey(node: EventTarget | null, key: string, forward: string)
  * Idempotent, which is what lets it be called from a lifecycle event that may arrive more than once
  * and from the observer below on every change to the row.
  *
- * @param bar The `jx-toolbar` element.
+ * @param bar - The `jx-toolbar` element.
  */
 export function syncRoving(bar: HTMLElement): void {
   const items = itemsOf(bar);
@@ -390,7 +390,7 @@ const watched = new WeakSet<HTMLElement>();
  * `hidden` is watched beside `disabled` because {@link isOut} reads it, and the `$switch` branches a
  * surface writes are not the only way a control leaves the row.
  *
- * @param bar The `jx-toolbar` element.
+ * @param bar - The `jx-toolbar` element.
  */
 function watchRoving(bar: HTMLElement): void {
   if (watched.has(bar)) {

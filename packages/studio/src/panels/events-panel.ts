@@ -63,6 +63,8 @@ import {
 import { attributeCandidates, observedRows, unlinkedEntries } from "../services/component-contract";
 import { clickAnythingTo, openPageAction, staleSelectionMessage } from "./empty-state";
 import { mountExpressionEditor } from "../ui/expression-editor";
+import { fieldCommits } from "../ui/field-input";
+import { CODE_DEBOUNCE } from "../ui/timing";
 import { mountStatementEditor } from "./statement-editor";
 import { inspectorStatementsRegion } from "../ui/regions";
 import { livePreviewExpression } from "../services/live-preview";
@@ -111,6 +113,7 @@ import type {
 import type { JsonValue } from "../types";
 import type { EffectScope } from "@vue/reactivity";
 import type { SlotCapsSource, SlotMode } from "../ui/value-source";
+import { pathsEqual } from "../state";
 import type { JxPath } from "../state";
 import type {
   JxDocumentValue,
@@ -192,7 +195,7 @@ function seedForHandlerMode(
  *
  * @param {readonly JxPath[]} targets
  * @param {string} key
- * @param {JsonValue} [value] — omitted deletes the key.
+ * @param {JsonValue} [value] - Omitted deletes the key.
  */
 function commitToTargets(targets: readonly JxPath[], key: string, value?: JsonValue): void {
   transactDoc(activeTab.value, (t) => {
@@ -384,6 +387,13 @@ export function projectLogicPanel(): LogicView {
   const tab = activeTab.value;
   const selection = primarySelection(tab?.session.selection);
   const doc = tab?.doc.document;
+  if (
+    typedAgainst &&
+    (typedAgainst.tab !== (tab?.id ?? "") || !pathsEqual(typedAgainst.selection, selection))
+  ) {
+    typing.drop();
+    typedAgainst = null;
+  }
   const nothingToWire = (message: string, actions: SurfaceAction[] = []): LogicView => {
     plans = { bindings, cases, fields, functionDefs: [], selection: null, targets: [] };
     view.emptyActions = actions;
@@ -765,6 +775,20 @@ function bindingView(
 
 // ─── The surface ─────────────────────────────────────────────────────────────
 
+/**
+ * The text fields' keystrokes waiting out their pause (`studio-ui-guidelines.md` §4.4), and the tab
+ * and element they were typed against. The `onChange` closures resolve `activeTab.value` when they
+ * run, so a pending write must not outlive the element it belongs to: the projection drops it when
+ * either differs, and an unbind drops it too.
+ */
+const typing = fieldCommits();
+let typedAgainst: { tab: string; selection: JxPath | null } | null = null;
+
+/** Arm `key` against the tab and element showing now. */
+function typedInto(): void {
+  typedAgainst = { selection: plans.selection, tab: activeTab.value?.id ?? "" };
+}
+
 let surface: LogicSurface | null = null;
 let watcher: EffectScope | null = null;
 /** Every island host the tab has been handed, so a re-projection can repaint it. */
@@ -796,6 +820,8 @@ export function bindLogicPanelHost(el: HTMLElement | null): void {
   watcher = null;
   surface?.dispose();
   surface = null;
+  typing.drop();
+  typedAgainst = null;
   controlHosts.clear();
   expressionHosts.clear();
   statementHosts.clear();
@@ -860,29 +886,38 @@ export function bindLogicPanelHost(el: HTMLElement | null): void {
         }
       },
       setBodyMode: setHandlerBodyMode,
+      editCode: (key, value) => {
+        const { selection } = plans;
+        const plan = plans.bindings.get(key);
+        if (selection && plan?.fn) {
+          typedInto();
+          typing.edit(
+            `code:${key}`,
+            value,
+            (v) => writeCode(selection, plan, key, v),
+            CODE_DEBOUNCE,
+          );
+        }
+      },
+      editField: (key, value) => {
+        const plan = plans.fields.get(key);
+        if (plan) {
+          typedInto();
+          typing.edit(`field:${key}`, value, (v) => writeField(plan, v));
+        }
+      },
       setCode: (key, value) => {
         const { selection } = plans;
         const plan = plans.bindings.get(key);
         if (selection && plan?.fn) {
-          transactDoc(activeTab.value, (t) =>
-            mutateUpdateProperty(t, selection, key, {
-              $prototype: "Function",
-              body: value,
-              parameters: plan.fn?.parameters || [],
-            }),
-          );
+          typing.commit(`code:${key}`, value, (v) => writeCode(selection, plan, key, v));
         }
       },
       setField: (key, value) => {
         const plan = plans.fields.get(key);
-        if (!plan) {
-          return;
+        if (plan) {
+          typing.commit(`field:${key}`, value, (v) => writeField(plan, v));
         }
-        if (plan.mode === "ref") {
-          plan.onChange(value ? { $ref: value } : undefined);
-          return;
-        }
-        plan.onChange(value);
       },
       setHandlerRef: (key, value) => {
         const { selection } = plans;
@@ -936,6 +971,26 @@ export function bindLogicPanelHost(el: HTMLElement | null): void {
     },
   );
   watch();
+}
+
+/** Write a handler body into the element's `key` handler. */
+function writeCode(selection: JxPath, plan: BindingPlan, key: string, value: string): void {
+  transactDoc(activeTab.value, (t) =>
+    mutateUpdateProperty(t, selection, key, {
+      $prototype: "Function",
+      body: value,
+      parameters: plan.fn?.parameters || [],
+    }),
+  );
+}
+
+/** Write a text field's value through its plan, as a reference when the field holds one. */
+function writeField(plan: FieldPlan, value: string): void {
+  if (plan.mode === "ref") {
+    plan.onChange(value ? { $ref: value } : undefined);
+    return;
+  }
+  plan.onChange(value);
 }
 
 /** Whether a projection is already queued for the end of this tick. */

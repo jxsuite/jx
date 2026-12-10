@@ -5,7 +5,7 @@
  * root `scripts/` so `scripts/ci/affected.ts` classifies it by its owning workspace instead of
  * failing open into the whole matrix.
  *
- * Five rules, each closing something that has gone wrong or that nothing else can see:
+ * Six rules, each closing something that has gone wrong or that nothing else can see:
  *
  * 1. **The stylesheet list is the stylesheets.** `STUDIO_STYLESHEETS` must equal `styles/*.css` on
  *    disk. The document's link tags are generated from that list, so a sheet added to the directory
@@ -17,10 +17,10 @@
  *    so the package's own `.` export has never resolved from a tarball.
  * 3. **The layering rule.** `@jxsuite/studio` declares no backend package in any dependency field, and
  *    no module under `src/` imports one. `@jxsuite/server` is one PAL implementation's backend;
- *    depending on it would make the abstraction depend on an implementation, and would put
- *    compiler, create, import and starters into every studio install, the cloud's included.
- *    `scripts/check-dep-rules.ts` cannot catch this — it forbids only core-to-extension edges, and
- *    server and studio are both core, so the edge passes it silently.
+ *    depending on it would make the abstraction depend on an implementation, and would put the
+ *    compiler, the importer and the extension catalogue into every studio install, the cloud's
+ *    included. `scripts/check-dep-rules.ts` cannot catch this — it forbids only core-to-extension
+ *    edges, and server and studio are both core, so the edge passes it silently.
  * 4. **The purity rule.** Only `src/hosting/stage.ts` may import `node:`. The other hosting modules
  *    are the contract, and a subscriber in a Worker, a Vite plugin or a Deno host must be able to
  *    read them.
@@ -31,6 +31,11 @@
  *    directory's share of the tarball more than doubled under a green build, because staging and
  *    the bundle budget both skip `**\/*.map`, so neither gate could see it. Only npm consumers
  *    paid.
+ * 6. **The dependency table is the dependencies.** `specs/studio.md` §11 names every key of
+ *    `dependencies`, and nothing else. The table went stale without anyone noticing, which is the
+ *    failure `guidelineTokenFindings` in `scripts/check-styles.ts` exists for. The live spec is
+ *    read only from the CLI entry point (the ungated `checks` job), so the studio suite drives the
+ *    rule with fixture strings and does not need to rerun for every edit to the spec.
  *
  * Run in the CI `checks` job. Every rule is a pure function over an injected listing, so
  * `tests/check-studio-package.test.ts` can drive them with fixtures under `bun test`, which never
@@ -47,6 +52,9 @@ import { PUBLISHED_EXTRAS, STUDIO_ASSETS, STUDIO_STYLESHEETS } from "../src/host
 
 const PKG_DIR = resolve(import.meta.dir, "..");
 
+/** The spec whose §11 lists the dependencies (rule 6). */
+export const STUDIO_SPEC = resolve(PKG_DIR, "..", "..", "specs", "studio.md");
+
 /** Packages that are a PAL implementation's backend rather than part of the abstraction. */
 export const BACKEND_PACKAGES = ["@jxsuite/server", "@jxsuite/desktop"] as const;
 
@@ -55,7 +63,7 @@ export interface Problem {
   detail: string;
 }
 
-/** @param onDisk POSIX `styles/*.css` paths found in the package. */
+/** @param onDisk - POSIX `styles/*.css` paths found in the package. */
 export function stylesheetDrift(onDisk: readonly string[]): Problem[] {
   const declared = new Set(STUDIO_STYLESHEETS);
   const found = new Set(onDisk);
@@ -214,9 +222,74 @@ export function nodeImports(sources: Record<string, string>): Problem[] {
   return problems;
 }
 
+/** Package names in the first cell of each row of studio.md §11, or `null` without that heading. */
+export function dependencyTable(specMd: string): string[] | null {
+  const lines = specMd.split("\n");
+  const start = lines.findIndex((line) => line.startsWith("## 11. "));
+  if (start === -1) {
+    return null;
+  }
+  const names: string[] = [];
+  for (const line of lines.slice(start + 1)) {
+    if (/^#{1,3} /.test(line)) {
+      break;
+    }
+    if (line.startsWith("|")) {
+      const cell = line.split("|")[1] ?? "";
+      for (const m of cell.matchAll(/`([^`]+)`/g)) {
+        names.push(m[1]!);
+      }
+    }
+  }
+  return names;
+}
+
+/** Rule 6: the §11 table and `dependencies` name the same packages. */
+export function dependencyTableDrift(
+  specMd: string,
+  dependencies: Record<string, string>,
+): Problem[] {
+  const listed = dependencyTable(specMd) ?? [];
+  if (listed.length === 0) {
+    return [
+      {
+        detail:
+          "studio.md §11's table parsed to no packages; the table moved, and this rule stopped checking anything",
+        rule: "dependencies",
+      },
+    ];
+  }
+  const table = new Set(listed);
+  const problems: Problem[] = [];
+  for (const name of Object.keys(dependencies)) {
+    if (!table.has(name)) {
+      problems.push({
+        detail: `package.json declares ${name}, which studio.md §11 does not list; add a row saying what Studio uses it for`,
+        rule: "dependencies",
+      });
+    }
+  }
+  for (const name of table) {
+    if (!(name in dependencies)) {
+      problems.push({
+        detail: `studio.md §11 lists ${name}, which package.json does not declare`,
+        rule: "dependencies",
+      });
+    }
+  }
+  return problems;
+}
+
 /** Whether a package.json member is a list of strings, the only shape `files` takes. */
 function isStringList(value: JsonValue | undefined): value is string[] {
   return Array.isArray(value) && value.every((entry) => isString(entry));
+}
+
+/** The string-valued members of a manifest map, which is all `dependencies` holds. */
+function stringValues(map: JsonObject): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(map).filter((entry): entry is [string, string] => isString(entry[1])),
+  );
 }
 
 function readSources(dir: string) {
@@ -228,7 +301,7 @@ function readSources(dir: string) {
   return out;
 }
 
-export function analyze(root = PKG_DIR): Problem[] {
+export function analyze(root = PKG_DIR, specMd?: string): Problem[] {
   // SAFETY: a package.json is a JSON object: npm, bun and every workspace tool refuse anything else.
   const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as JsonObject;
   const files = isStringList(pkg.files) ? pkg.files : [];
@@ -241,6 +314,12 @@ export function analyze(root = PKG_DIR): Problem[] {
     ...backendDependencies(pkg),
     ...backendImports(sources),
     ...nodeImports(sources),
+    ...(specMd === undefined
+      ? []
+      : dependencyTableDrift(
+          specMd,
+          isJsonObject(pkg.dependencies) ? stringValues(pkg.dependencies) : {},
+        )),
   ];
 }
 
@@ -251,7 +330,7 @@ export function report(problems: readonly Problem[]): string[] {
       `✓ check-studio-package: ${STUDIO_STYLESHEETS.length} stylesheet(s) declared and present, ` +
         `${STUDIO_ASSETS.length} manifest entr(ies) publishable, no source map published, ` +
         `no backend dependency, ` +
-        `node: confined to the stager.`,
+        `node: confined to the stager, studio.md §11 lists every dependency.`,
     ];
   }
   return [
@@ -267,7 +346,7 @@ export function report(problems: readonly Problem[]): string[] {
 }
 
 if (import.meta.main) {
-  const problems = analyze();
+  const problems = analyze(PKG_DIR, readFileSync(STUDIO_SPEC, "utf8"));
   console.log(report(problems).join("\n"));
   process.exit(problems.length > 0 ? 1 : 0);
 }

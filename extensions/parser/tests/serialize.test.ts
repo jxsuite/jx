@@ -23,7 +23,7 @@ function root(...children: any[]) {
   return { children, type: "root" };
 }
 
-/** @param {any} depth @param {any} text */
+/** @param {any} depth - @param {any} text */
 function heading(depth: any, text: any) {
   return { children: [{ type: "text", value: text }], depth, type: "heading" };
 }
@@ -43,7 +43,7 @@ function strong(text: any) {
   return { children: [{ type: "text", value: text }], type: "strong" };
 }
 
-/** @param {any} url @param {any} text @param {any} [title] */
+/** @param {any} url - @param {any} text @param {any} [title] */
 function link(url: any, text: any, title?: any) {
   return {
     children: [{ type: "text", value: text }],
@@ -53,7 +53,7 @@ function link(url: any, text: any, title?: any) {
   };
 }
 
-/** @param {any} url @param {any} alt @param {any} title */
+/** @param {any} url - @param {any} alt @param {any} title */
 function image(url: any, alt: any, title: any) {
   return { alt: alt ?? "", title: title ?? null, type: "image", url };
 }
@@ -63,7 +63,7 @@ function inlineCode(value: any) {
   return { type: "inlineCode", value };
 }
 
-/** @param {any} ordered @param {any[]} items */
+/** @param {any} ordered - @param {any[]} items */
 function list(ordered: any, ...items: any[]) {
   return { children: items, ordered, spread: false, type: "list" };
 }
@@ -73,7 +73,7 @@ function listItem(...children: any[]) {
   return { children, spread: false, type: "listItem" };
 }
 
-/** @param {any} value @param {any} lang */
+/** @param {any} value - @param {any} lang */
 function codeBlock(value: any, lang: any) {
   return { lang: lang ?? null, type: "code", value };
 }

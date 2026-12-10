@@ -168,9 +168,10 @@ function derive(view: ImportsView): ImportsView & ImportsFlags {
  * time — from rebuilding the list under the reader and taking the caret out of the field they are
  * typing into.
  *
- * @param {HTMLElement} host The panel's content area.
- * @param {ImportsView} view What to show.
- * @param {ImportsActions} actions What the reader may do — read once, when the surface is mounted.
+ * @param {HTMLElement} host - The panel's content area.
+ * @param {ImportsView} view - What to show.
+ * @param {ImportsActions} actions - What the reader may do — read once, when the surface is
+ *   mounted.
  */
 export function renderImportsSurface(
   host: HTMLElement,

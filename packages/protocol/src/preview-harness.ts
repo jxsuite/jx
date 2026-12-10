@@ -44,8 +44,8 @@ export interface HarnessAddress {
  * than truncated: half a JSON object is not a smaller set of values, and the document still runs
  * with its defaults.
  *
- * @param documentPath The document's project path, e.g. `components/user-card.json`.
- * @param props The test values to carry, when the document is a component that has any.
+ * @param documentPath - The document's project path, e.g. `components/user-card.json`.
+ * @param props - The test values to carry, when the document is a component that has any.
  */
 export function harnessAddress(
   documentPath: string,

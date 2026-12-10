@@ -134,7 +134,7 @@ export const SHEETS: readonly Sheet[] = [
  * wrong. One selector per line is what the formatter does, so the two agree by construction and
  * `styles:sync` is idempotent under `format`.
  *
- * @param rule One rule's text, as the builder emits it
+ * @param rule - One rule's text, as the builder emits it
  * @returns The same rule, one declaration per line
  */
 export function expandRule(rule: string, indent = ""): string {
@@ -269,7 +269,7 @@ function splitDeclarations(body: string): string[] {
  * and those sentences are the most valuable thing in them. A migration that moved the declarations
  * and dropped the reasoning would be a loss no gate could see.
  *
- * @param text The block's prose
+ * @param text - The block's prose
  * @returns A CSS comment, indented as a block
  */
 export function commentOf(text: string): string {
@@ -319,8 +319,8 @@ export async function readSource(root = ROOT, source = "styles/tokens.json"): Pr
 /**
  * Compare, or write.
  *
- * @param root The package directory
- * @param fix Write the generated file instead of reporting drift
+ * @param root - The package directory
+ * @param fix - Write the generated file instead of reporting drift
  * @returns Whether the committed file matches (always true after a fix)
  */
 export async function run(root = ROOT, fix = false): Promise<boolean> {
@@ -372,8 +372,8 @@ async function runSheet(root: string, fix: boolean, sheet: Sheet): Promise<boole
  * every importer — so the half a person actually reads, the green line naming what matched, was the
  * one half no test could reach. Everything but the exit itself lives here now.
  *
- * @param root The package directory
- * @param argv The invocation, so `--fix` is an argument rather than an ambient fact
+ * @param root - The package directory
+ * @param argv - The invocation, so `--fix` is an argument rather than an ambient fact
  * @returns The process exit code: 0 when every sheet matches (or was just written), 1 on drift
  */
 export async function main(root = ROOT, argv: readonly string[] = process.argv): Promise<number> {

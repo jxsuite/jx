@@ -142,8 +142,8 @@ const ruleFor = (el: HTMLElement, selector: string) =>
 /**
  * Every key/value pair in the document, however deeply nested.
  *
- * @param node The document or a subtree of it.
- * @param path A label for messages.
+ * @param node - The document or a subtree of it.
+ * @param path - A label for messages.
  * @yields {[string, string, unknown]} The owner's path, the key, and the value
  */
 function* entries(

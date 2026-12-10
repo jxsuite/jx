@@ -17,7 +17,7 @@
  */
 
 import { erasedDocument } from "../erased.ts";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { isNativeDocumentPath, parseNativeDocument } from "@jxsuite/schema/jxn";
 import { errorMessage } from "@jxsuite/schema/parse";
@@ -37,6 +37,7 @@ import type {
   ResolvePathsContext,
 } from "@jxsuite/schema/format-registry";
 import type { JsonValue, JxDocument, JxPathsDef, ProjectConfig } from "@jxsuite/schema/types";
+import type { BuildRequestCache } from "./build-time-request.ts";
 import { localeOfRoute } from "./i18n.ts";
 import type { ResolvedI18n } from "./i18n.ts";
 import type { ProjectSections } from "./project-sections.ts";
@@ -72,6 +73,11 @@ interface Route {
 export interface ExpandOptions {
   /** Collects one message per misconfigured route; without it the first one throws. */
   errors?: string[];
+  /**
+   * The build's `timing: "compiler"` `Request` fetches, shared with every other document the build
+   * resolves, so a paged list's request is sent once per build. Absent, each list fetches alone.
+   */
+  requestCache?: BuildRequestCache;
 }
 
 /**
@@ -213,7 +219,14 @@ export async function discoverPages(pagesDir: string, registry?: FormatRegistry)
     ".jxn",
     ...(registry?.documentExtensions("page") ?? []),
   ]);
-  await walkDir(pagesDir, pagesDir, routes, pageExtensions, registry);
+  await walkDir(
+    pagesDir,
+    pagesDir,
+    routes,
+    pageExtensions,
+    registry,
+    new Set([realpathSync(pagesDir)]),
+  );
 
   // Segment-by-segment priority (spec §4.4), ties broken by file path so every host agrees.
   routes.sort(
@@ -296,30 +309,56 @@ export function resolveRouteCollisions(routes: Route[]): RouteResolution {
 /**
  * Recursively walk the pages directory tree.
  *
+ * A symlink is followed: a link to a directory is walked as that directory and a link to a page
+ * file is that page, so a site whose `pages/blog` points at a folder shared with other sites routes
+ * it exactly as if the folder were copied in. A dangling link is skipped. A link that resolves to a
+ * directory the walk is already inside (`pages/loop` pointing at `..`) is skipped too, since
+ * walking it would never end.
+ *
  * @param {string} dir
  * @param {string} pagesRoot
  * @param {Route[]} routes
  * @param {Set<string>} pageExtensions
- * @param {FormatRegistry} [registry]
+ * @param {FormatRegistry | undefined} registry
+ * @param {Set<string>} inside - Real paths of the directories the walk is inside right now
  */
 async function walkDir(
   dir: string,
   pagesRoot: string,
   routes: Route[],
   pageExtensions: Set<string>,
-  registry?: FormatRegistry,
+  registry: FormatRegistry | undefined,
+  inside: Set<string>,
 ) {
   const entries = readdirSync(dir, { withFileTypes: true });
 
   for (const entry of entries) {
     const fullPath = join(dir, entry.name);
+    let isDirectory = entry.isDirectory();
+    let isFile = entry.isFile();
+    if (entry.isSymbolicLink()) {
+      const target = statSync(fullPath, { throwIfNoEntry: false });
+      isDirectory = target?.isDirectory() === true;
+      isFile = target?.isFile() === true;
+    }
 
-    if (entry.isDirectory()) {
+    if (isDirectory) {
       // Skip underscore-prefixed directories
       if (entry.name.startsWith("_")) {
         continue;
       }
-      await walkDir(fullPath, pagesRoot, routes, pageExtensions, registry);
+      // It exists: it was just listed, and a link to it was just stat-ed as a directory.
+      const real = realpathSync(fullPath);
+      if (inside.has(real)) {
+        continue;
+      }
+      inside.add(real);
+      await walkDir(fullPath, pagesRoot, routes, pageExtensions, registry, inside);
+      inside.delete(real);
+      continue;
+    }
+
+    if (!isFile) {
       continue;
     }
 
@@ -513,6 +552,7 @@ export async function expandDynamicRoutes(
           projectRoot,
           registry,
           report,
+          requestCache: options.requestCache,
           sections,
         });
         expanded.push(...pages);
@@ -586,6 +626,7 @@ interface PagedContext {
   projectRoot: string;
   registry: ExtensionRegistry | undefined;
   report: (route: Route, message: string) => void;
+  requestCache: BuildRequestCache | undefined;
   sections: ProjectSections;
 }
 
@@ -739,6 +780,7 @@ async function resolvePagedEntry(
   await resolvePrototypes(mini, pageRoute, ctx.projectRoot, {
     ...(ctx.projectConfig && { config: ctx.projectConfig }),
     ...(ctx.registry && { registry: ctx.registry }),
+    ...(ctx.requestCache && { requestCache: ctx.requestCache }),
     sections: ctx.sections,
   });
   /* SAFETY: a resolved class entry is the JSON its `resolve()` answered with, and an unresolved

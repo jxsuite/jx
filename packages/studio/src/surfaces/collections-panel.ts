@@ -64,6 +64,8 @@ export interface CollectionsPanelValues {
   backTitle: string;
   backCount: string;
   entriesState: "loading" | "empty" | "listed";
+  /** What an empty entries list says: "No videos in বাংলা yet. 12 in other languages." */
+  entriesEmpty: string;
   entries: CollectionEntryRow[];
   /** The create row under the entries: "New post". */
   newLabel: string;
@@ -103,6 +105,7 @@ export function emptyCollectionsPanelValues(): CollectionsPanelValues {
     body: "none",
     collections: [],
     entries: [],
+    entriesEmpty: "",
     entriesState: "loading",
     newLabel: "",
   };
@@ -115,6 +118,7 @@ function project(scope: CollectionsPanelScope, values: CollectionsPanelValues): 
   scope.backTitle = values.backTitle;
   scope.backCount = values.backCount;
   scope.entriesState = values.entriesState;
+  scope.entriesEmpty = values.entriesEmpty;
   scope.entries = values.entries;
   scope.newLabel = values.newLabel;
 }
@@ -122,9 +126,9 @@ function project(scope: CollectionsPanelScope, values: CollectionsPanelValues): 
 /**
  * Mount the Collections panel into `container`, the content box the Navigator painted.
  *
- * @param container Where the document goes.
- * @param values What it shows to begin with.
- * @param actions What its controls do.
+ * @param container - Where the document goes.
+ * @param values - What it shows to begin with.
+ * @param actions - What its controls do.
  */
 export function mountCollectionsPanelSurface(
   container: HTMLElement,

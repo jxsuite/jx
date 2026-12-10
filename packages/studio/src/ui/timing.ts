@@ -7,42 +7,24 @@
  * 600 ms in three different panels and a retune meant a grep. Name the intent once here, import the
  * name, and the retune is a single edit.
  *
- * All values are milliseconds. The two input debounces are contractual:
- * `specs/studio-ui-guidelines.md` §4.4 fixes 400 ms for text inputs and 500 ms for code/expression
- * textareas. Do not change either without releasing that spec section.
+ * All values are milliseconds. The two form delays are contractual: `studio-ui-guidelines.md` §4.4
+ * names them, and `tests/timing.test.ts` refuses a form delay declared anywhere else. Do not change
+ * either without releasing that spec section.
  */
 
 /**
- * Text/style input debounce — the studio-ui-guidelines.md §4.4 standard. Long enough that a normal
- * typing cadence produces one commit per pause rather than one per keystroke, short enough that the
- * canvas still feels live.
+ * Every live text field: the draft layer's, a style value, an attribute, a table cell, a media
+ * path. Long enough that a normal typing cadence produces one write per pause rather than one per
+ * keystroke, short enough that the canvas still feels live.
  */
 export const INPUT_DEBOUNCE = 400;
 
 /**
- * Code and expression textareas — the studio-ui-guidelines.md §4.4 standard. Longer than
- * {@link INPUT_DEBOUNCE} because each commit re-parses source (or re-lints), and because half-typed
- * code is usually invalid, so committing eagerly just burns work on states the user is about to
- * leave.
+ * Text that is parsed or is source: JSON, a `$compute` expression, a function or handler body, a
+ * script or style body. Longer than {@link INPUT_DEBOUNCE} because half-typed code is usually
+ * invalid, so writing eagerly spends a parse on a state the reader is about to leave.
  */
 export const CODE_DEBOUNCE = 500;
-
-/**
- * Draft-layer live preview (ui/field-input.ts) — how long after a keystroke the in-progress draft
- * is pushed to the document so the canvas updates while the field stays focused. Deliberately below
- * {@link INPUT_DEBOUNCE}: this commit is provisional (the draft survives it, and blur/Enter commits
- * again), so it can afford to fire sooner than a committing input.
- */
-export const LIVE_PREVIEW = 350;
-
-/**
- * How long a keystroke in a `<head>` field waits before it is written: the Search-appearance
- * dialog's fields (a document mutation the previews repaint from) and Project Settings' `$head`
- * rows (a `project.json` write). Both time each field separately, so editing one field and then
- * another inside the window lands both, and a `change` (blur, or a clear button) commits at once,
- * so nothing is lost to the wait.
- */
-export const HEAD_EDIT_DEBOUNCE = 300;
 
 /*
  * `STATUS_MESSAGE = 3000` used to live here: how long a transient message stayed in the status bar

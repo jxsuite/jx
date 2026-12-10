@@ -165,7 +165,7 @@ export function saveAiProvider(provider: AiProvider) {
  * loaded the same unnormalised value again. Normalising the stored side is the comparison the
  * sentence above always claimed to be making.
  *
- * @param {AiProvider} provider The drafts.
+ * @param {AiProvider} provider - The drafts.
  * @returns {boolean} `true` when at least one of the values would move.
  */
 export function aiProviderDiffers(provider: AiProvider): boolean {

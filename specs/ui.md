@@ -2,9 +2,9 @@
 
 ## Interface Elements Authored as Jx Documents
 
-**Version:** 0.1.76-draft\
+**Version:** 0.1.83-draft\
 **Status:** Partial\
-**Updated:** 2026-11-15\
+**Updated:** 2026-12-04\
 **License:** MIT\
 **Applies to:** `packages/ui/`, `packages/studio/src/surfaces/`
 
@@ -34,7 +34,7 @@ The kit is **interpreter-first**. Its elements register through `defineElement` 
 
 ### 3.1 Element, part, surface
 
-> **Status: Partial.** The kit's side holds: no element writes a class and the only sheet the kit emits is the token block (`packages/ui/tests/conformance.test.ts`, `theme.test.ts`). The surface side does not: `packages/studio/src/surfaces/shell.json` writes `resize-handle` on its `jx-split` handles to reach the rules in `styles/shell-frame.json`, and `surfaces/panel-elements.json` writes `components-section` and `element-card*`, which `styles/panels.css` styles and `src/panels/dnd.ts` queries as runtime handles where this section says a handle is `part`; no gate refuses a class in a surface document outside the platform and third-party contract.
+> **Status: Implemented.** The kit's side: no element writes a class, and the only sheet the kit emits is the token block (`packages/ui/tests/conformance.test.ts`, `theme.test.ts`). The surface side: a box a Studio surface draws is addressed by `part` or by the id a host adopts it by, and a state a host writes onto one is an attribute. The dock handles in `packages/studio/src/surfaces/shell.json` are `[part="dock-handle"]`, the Insert palette's cards in `surfaces/panel-elements.json` are parts that document styles and `src/panels/dnd.ts` finds, and `#app`'s collapsed docks and the Edit column's width readout are `data-*` attributes. `packages/studio/scripts/check-surface-purity.ts` refuses a class a surface document or adapter writes outside the platform contracts it lists, a class either computes, and a class a surface's `style` selects outside the third-party and island markup it lists.
 
 | Kind        | Where                                 | Registers as                         | Owns                                                                                                                            |
 | ----------- | ------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -52,7 +52,7 @@ The kind is decided by **how many definitions draw the box**, never by how much 
 
 An element that would once have been called a recipe still owes §3.2 everything §3.2 asks for. What it does not owe is behaviour it does not have: a `jx-divider` declaring `role="separator"` and nothing else is a complete element, and the absence of state is not evidence that it should have been a class.
 
-**`className` is never a look.** A `class` attribute in a document is legal for one reason: a platform or third-party contract the schema does not own, such as `app-region-drag` or Tabulator's own class names. A runtime handle is `part`, which `regions.ts` resolves identically. A class written to reach a rule is a defect.
+**`className` is never a look.** A `class` attribute in a document is legal for one reason: a platform or third-party contract the schema does not own, such as `app-region-drag` or Tabulator's own class names. A runtime handle is `part`, which `regions.ts` resolves identically, or, for a box a host adopts by id, that id: the shell frame's boxes in `surfaces/shell.json` (`#app`, its docks and the three dock handles), which `styles/shell-frame.json` lays out by id and `ui/panel-resize.ts` binds the handles by. A class written to reach a rule is a defect. A state a host writes onto a node a document draws is an attribute, as `jx-split` mirrors its own gesture as `data-dragging`. A surface's `style` selects a class only on markup no document draws, a third-party component's or an island's, such as the rows Tabulator hands Studio's grid.
 
 **Host position is a contract too**, because some parents accept only particular children. §3.5 states the legal table shapes and the forbidden one; the general rule is that an element which cannot legally stand where its box must appear is redesigned to BE that box, never wrapped around it.
 
@@ -514,6 +514,13 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.1.83-draft** (2026-12-04) — §4.1 every theme colour resolves to a ramp step: the neutral ramp gains a white end, the syntax colours gain violet and indigo steps, and jx-spinner's colour hooks are named as the element's own rather than theme tokens.
+- **0.1.82-draft** (2026-12-04) — §5.1 jx-menu-item takes radio, so a one-of-N row is a menuitemradio, and a checked row draws its tick; jx-menu-group is Future until a menu needs a heading.
+- **0.1.81-draft** (2026-12-04) — §3.2 states the element contract the kit holds: an element takes its name as label, labelledby and describedby props and writes them on the node that carries its role; named slots come from one vocabulary with one meaning each; the events it dispatches bubble, are not composed and are declared in emits, jx-ready included.
+- **0.1.80-draft** (2026-12-04) — §2 principle 1 makes a box only a surface draws the surface's own, addressed as §3.1 says, and forbids redrawing a kit element, and principle 2 lists the id references the kit writes, anchors a panel to its invoker with no anchor-name, and says an element's own rules are unlayered so a host overrides them by weight or order, never by layer; §11's CSS Scoping row says no kit document writes :host and names where the host translation lives.
+- **0.1.79-draft** (2026-12-04) — §11 says why the Design Tokens Community Group format is prose: a community specification the tokens are not bound to yet, not a non-standard.
+- **0.1.78-draft** (2026-12-04) — §5.5 is Implemented: its audit paragraph records Studio's var() parsing as closed by the style panel reading style/token-ref.ts, the jx-breakpoint-bar row calls jx-split's side of the Edit column's snapping the modifier report the handles paragraph specifies rather than a snap hook, and the jx-box-editor row counts 13 shorthands, nine of them border and its eight sides.
+- **0.1.77-draft** (2026-12-04) — §3.3 describes the three shapes a behaviour takes and the six kinds of work the kit's sidecars do, naming label scrubbing, overflow measurement and tree drag and drop as the host's or promised nowhere per §5.5; §7 says a sidecar also owns a key that activates a control through its own click or writes a value the operator set cannot compute; §2 principle 5's allowed set adds blur, click, child prop writes, the inner control's selection and event dispatch.
 - **0.1.76-draft** (2026-11-15) — 9: the published kit carries an optional compiled distribution in dist/, built by compileElementPack, beside the interpreted registration that stays the default.
 - **0.1.75-draft** (2026-11-15) — 5.4 jx-table, jx-tr, jx-th and jx-td ship in the CSS table shape with table, row, header and cell roles, a row-header scope and row counts for a windowed table; Studio's Packages and Library tables are drawn with them and the Languages grid stays a native table on a measurement; 5.1 records that jx-menu-group is not built ahead of a consumer (3.5, 5, 10, 11).
 - **0.1.74-draft** (2026-11-15) — The seven value-carrying controls are form-associated: a reset, a disabled fieldset, a missing-value validity and a label reach them (3.2).
@@ -594,4 +601,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx UI Kit Specification v0.1.76-draft_
+_Jx UI Kit Specification v0.1.83-draft_

@@ -45,8 +45,8 @@ export interface OpeningHandle {
 /**
  * Record that a project is opening.
  *
- * @param name What the pane calls the project.
- * @param steps The plan, shown as a checklist.
+ * @param name - What the pane calls the project.
+ * @param steps - The plan, shown as a checklist.
  * @returns The handle, or `null` when another open is already in flight (the caller must stop).
  */
 export function beginProjectOpening(

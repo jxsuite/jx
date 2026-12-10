@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/server",
-  "version": "9.3.1",
+  "version": "9.5.0",
   "description": "Jx development server with live reload, server-side proxy, and studio integration",
   "license": "MIT",
   "repository": {
@@ -81,8 +81,8 @@
     "chokidar": "^6.0.0",
     "kysely": "^0.29.9",
     "npm-package-arg": "^14.0.0",
-    "oxfmt": "^0.80.0",
-    "oxlint": "^1.95.0",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
     "ws": "^8.23.1",
     "zod": "^4.6.7"
   },

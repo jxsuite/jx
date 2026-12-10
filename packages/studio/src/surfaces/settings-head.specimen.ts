@@ -18,6 +18,7 @@ function section(fonts: HeadScope["fonts"], rows: HeadRow[]): HeadScope {
     addFont: () => {
       scope.fontDraft = "";
     },
+    commit: () => null,
     draftFont: (value) => {
       scope.fontDraft = value;
     },

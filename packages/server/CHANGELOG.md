@@ -1,5 +1,86 @@
 # Changelog
 
+## [9.5.0](https://github.com/jxsuite/jx/compare/server-v9.4.1...server-v9.5.0) (2026-12-08)
+
+
+### Features
+
+* **server:** an install operation in the packages service ([#899](https://github.com/jxsuite/jx/issues/899)) ([7ffc2bf](https://github.com/jxsuite/jx/commit/7ffc2bf7c048f6ecee16d7fe9d0ae466ebe969d7))
+
+
+### Bug Fixes
+
+* **studio:** resolve classes and load plugin schemas on the cloud platform ([#897](https://github.com/jxsuite/jx/issues/897)) ([605849c](https://github.com/jxsuite/jx/commit/605849cc4bd1db13ac2c4bf6112e57ef7d6d4b0f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 0.45.5
+    * @jxsuite/catalog bumped to 0.1.22
+    * @jxsuite/compiler bumped to 11.2.2
+    * @jxsuite/create bumped to 1.8.10
+    * @jxsuite/import bumped to 0.44.13
+    * @jxsuite/protocol bumped to 7.1.1
+    * @jxsuite/starters bumped to 5.3.1
+
+## [9.4.1](https://github.com/jxsuite/jx/compare/server-v9.4.0...server-v9.4.1) (2026-12-07)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 11.2.1
+    * @jxsuite/import bumped to 0.44.12
+
+## [9.4.0](https://github.com/jxsuite/jx/compare/server-v9.3.1...server-v9.4.0) (2026-12-04)
+
+
+### Features
+
+* **collab:** a room's history never changes under a client without an epoch it acts on ([#803](https://github.com/jxsuite/jx/issues/803)) ([cbd930d](https://github.com/jxsuite/jx/commit/cbd930d31b58ee3bceb181ab2596e01511465be1))
+* **collab:** a save answers once, and presence names the rooms a client holds ([#751](https://github.com/jxsuite/jx/issues/751)) ([b1e1073](https://github.com/jxsuite/jx/commit/b1e10730a105f835e2ec35cb7635ee5fa30d2827))
+* **collab:** declare the shared-document version in every open ([#801](https://github.com/jxsuite/jx/issues/801)) ([51d07e7](https://github.com/jxsuite/jx/commit/51d07e728e95601da0beed7e15ace9f6f4cf86bc))
+* **compiler:** gate every section-owner contribution on one non-empty predicate ([#767](https://github.com/jxsuite/jx/issues/767)) ([461f53a](https://github.com/jxsuite/jx/commit/461f53a42242238d54bff3931fdac2c3b8efdc88))
+* **compiler:** jx db push runs section owners' deploySchema after the connector plan ([#772](https://github.com/jxsuite/jx/issues/772)) ([86ae47e](https://github.com/jxsuite/jx/commit/86ae47edded62bccb3800163c8bc744bbcaea5f5))
+* **connector:** expand include for table-to-content references on every read path ([#820](https://github.com/jxsuite/jx/issues/820)) ([43f1647](https://github.com/jxsuite/jx/commit/43f16470a35beae2986474c185fbe1795f455852))
+* **desktop:** the backend formats and lints function bodies in its own process ([#774](https://github.com/jxsuite/jx/issues/774)) ([21da4b4](https://github.com/jxsuite/jx/commit/21da4b4a9957e5340c597bc60d108da437c91d11))
+* **schema:** discover npm Custom Elements Manifest components through one shared scan ([#810](https://github.com/jxsuite/jx/issues/810)) ([e720cc4](https://github.com/jxsuite/jx/commit/e720cc48e4bfafcc529790c3bd407653d7b8ccea))
+* **schema:** judge every number literal and key collision at every reader of a Jx document ([#819](https://github.com/jxsuite/jx/issues/819)) ([32fbe8e](https://github.com/jxsuite/jx/commit/32fbe8e179f47bbfbab13881c6d5079b58955d1e))
+* **server:** list declared dependencies on every backend and contain package dirs ([#811](https://github.com/jxsuite/jx/issues/811)) ([bb63ad6](https://github.com/jxsuite/jx/commit/bb63ad6a711b2cb0a6256919c61d5c6f35a23f79))
+* **server:** read a class's returnType through one extractor for both Studio hosts ([#827](https://github.com/jxsuite/jx/issues/827)) ([d3fa0f9](https://github.com/jxsuite/jx/commit/d3fa0f98cf9b37c962447e9f8e79a285ab5904b2))
+* **server:** send a registered format's declared media type from every server ([#812](https://github.com/jxsuite/jx/issues/812)) ([91b934c](https://github.com/jxsuite/jx/commit/91b934c7c99333fcb4438b8a017ddb0f10311a86))
+* **studio:** show an attach that could not open as Not connected with its reason ([#750](https://github.com/jxsuite/jx/issues/750)) ([d46ef7f](https://github.com/jxsuite/jx/commit/d46ef7fc3a56e68e324f0e7af318e7bbcdf7a7a6))
+
+
+### Bug Fixes
+
+* **desktop:** stage the live preview's runtime so Open in Browser renders ([#886](https://github.com/jxsuite/jx/issues/886)) ([34ce9b0](https://github.com/jxsuite/jx/commit/34ce9b07db9e9ae52dfc36a497667d7d0db74ca2))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 0.45.4
+    * @jxsuite/catalog bumped to 0.1.21
+    * @jxsuite/collab bumped to 0.14.0
+    * @jxsuite/compiler bumped to 11.2.0
+    * @jxsuite/create bumped to 1.8.9
+    * @jxsuite/erase bumped to 0.3.8
+    * @jxsuite/import bumped to 0.44.11
+    * @jxsuite/protocol bumped to 7.1.0
+    * @jxsuite/runtime bumped to 9.1.0
+    * @jxsuite/schema bumped to 8.3.0
+    * @jxsuite/site bumped to 4.2.0
+    * @jxsuite/starters bumped to 5.3.0
+  * devDependencies
+    * @jxsuite/auth bumped to 0.9.0
+    * @jxsuite/connector bumped to 0.9.0
+    * @jxsuite/parser bumped to 5.3.0
+
 ## [9.3.1](https://github.com/jxsuite/jx/compare/server-v9.3.0...server-v9.3.1) (2026-11-23)
 
 
