@@ -472,6 +472,44 @@ describe("pasteNode", () => {
     readResult = [fakeItem({ "text/plain": "x" })];
     await pasteNode(); // Must not throw
   });
+
+  // The paste that used to land as paragraphs of source: a copy of HTML code is markup to insert.
+  test("copied HTML source in text/plain pastes as the elements it names", async () => {
+    readResult = [fakeItem({ "text/plain": '<h2 class="hero">Hi</h2>' })];
+    select(["children", 0]);
+    await pasteNode();
+    expect(rootChildren()[1]).toEqual({
+      attributes: { class: "hero" },
+      tagName: "h2",
+      textContent: "Hi",
+    });
+  });
+
+  test("HTML source escaped inside text/html pastes as the elements it names", async () => {
+    readResult = [fakeItem({ "text/html": "&lt;h2&gt;Hi&lt;/h2&gt;" })];
+    select(["children", 0]);
+    await pasteNode();
+    expect(rootChildren()[1]).toEqual({ tagName: "h2", textContent: "Hi" });
+  });
+
+  test("inline HTML pastes as one paragraph, not a paragraph per run of text", async () => {
+    readResult = [fakeItem({ "text/html": "Hello <b>world</b> and more" })];
+    select(["children", 0]);
+    await pasteNode();
+    expect(rootChildren().length).toBe(3);
+    expect(rootChildren()[1]).toEqual({
+      children: ["Hello ", { tagName: "b", textContent: "world" }, " and more"],
+      tagName: "p",
+    });
+  });
+
+  test("a rendered fragment pastes its elements without the head metadata a browser adds", async () => {
+    readResult = [fakeItem({ "text/html": "<meta charset='utf-8'><h3>Title</h3>" })];
+    select(["children", 0]);
+    await pasteNode();
+    expect(rootChildren().length).toBe(3);
+    expect(rootChildren()[1]).toEqual({ tagName: "h3", textContent: "Title" });
+  });
 });
 
 // ─── copyStyles / pasteStyles ────────────────────────────────────────────────

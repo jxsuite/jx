@@ -1,10 +1,14 @@
 ---
 title: "Writing and formatting"
-description: "Write directly on the page in Jx Studio's Edit mode: paragraphs, the inline formatting toolbar, links, clean pasting, and text inside components."
+description: "Write directly on the page in Jx Studio's Edit mode: paragraphs, the inline formatting toolbar, links, pasting text and HTML, and text inside components."
 spec:
   - studio.md#8.2
+  - studio.md#8.2.9
   - studio-ui-guidelines.md#8.3
 code:
+  - packages/markup/src/clipboard-to-jx.ts
+  - packages/markup/src/html-to-jx.ts
+  - packages/studio/src/editor/context-menu.ts
   - packages/studio/src/canvas/iframe-editable-root.ts
   - packages/studio/src/canvas/iframe-position.ts
   - packages/studio/src/canvas/iframe-chips.ts
@@ -95,7 +99,11 @@ Some bound content cannot be typed into at all, because none of its words are th
 
 ## Pasting
 
-Paste is always plain text: copy from a website or a Word document and you get the words, never the fonts, colors, or stray markup they were wrapped in. Add your own formatting after pasting.
+Pasting into a line you are typing in is always plain text: copy from a website or a Word document and you get the words, never the fonts, colors, or stray markup they were wrapped in. Add your own formatting after pasting.
+
+Pasting with a block selected, and not typing in it, inserts the clipboard as page elements instead. Copied HTML code, such as a snippet from an editor or a code block, becomes the elements it describes, so a `<div class="hero">` pastes as a div with that class. A copy from a web page keeps its structure: its headings, lists and links, and the bold or italic inside a paragraph stays bold or italic. A block pastes after the one you selected, and one paste is one undo step.
+
+Studio leaves out what a page should not take from a copy: scripts and stylesheets, removed with their contents; the page metadata a browser adds to a copy (`<meta>`, `<link>`, `<title>`, `<base>`); event handlers such as `onclick`; and links that run script. Everything else is kept as written.
 
 ## Text inside components
 

@@ -24,7 +24,7 @@
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
 import { displayTagName, isNodeObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { jsonClone } from "../utils/studio-utils";
-import { htmlToJx } from "@jxsuite/markup/html-to-jx";
+import { clipboardToJx } from "@jxsuite/markup/clipboard-to-jx";
 import { childIndex, parentElementPath } from "../store";
 import { activeTab, workspace } from "../workspace/workspace";
 import { isSelected, isSpliceablePath, primarySelection } from "../tabs/selection";
@@ -130,11 +130,44 @@ async function writeToClipboard(json: JxMutableNode) {
 }
 
 /**
+ * The text of one clipboard type, or null when the item does not offer that type.
+ *
+ * @param {ClipboardItem} item
+ * @param {string} type
+ * @returns {Promise<string | null>}
+ */
+async function clipboardText(item: ClipboardItem, type: string): Promise<string | null> {
+  if (!item.types.includes(type)) {
+    return null;
+  }
+  const blob = await item.getType(type);
+  return blob.text();
+}
+
+/**
+ * A Jx node written as JSON text, or null when the text is anything else.
+ *
+ * @param {string} text
+ * @returns {JxMutableNode | null}
+ */
+function jxNodeFromText(text: string): JxMutableNode | null {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return isNodeObject(parsed) && parsed.tagName ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Read from the system clipboard. Returns Jx node(s) or null.
+ *
+ * Jx's own type comes first, so a copy of a node pastes the node back. Anything else is what
+ * `clipboardToJx` makes of the clipboard's text and HTML.
  *
  * @returns {Promise<JxMutableNode[] | null>}
  */
-async function readFromClipboard() {
+async function readFromClipboard(): Promise<JxMutableNode[] | null> {
   try {
     const items = await navigator.clipboard.read();
     for (const item of items) {
@@ -145,32 +178,16 @@ async function readFromClipboard() {
         const json = JSON.parse(await blob.text()) as JxMutableNode;
         return [json];
       }
-      if (item.types.includes("text/html")) {
-        const blob = await item.getType("text/html");
-        const htmlStr = await blob.text();
-        const nodes = htmlToJx(htmlStr);
-        const jxNodes: JxMutableNode[] = nodes.map((n) =>
-          isString(n) ? { tagName: "p", textContent: n } : n,
-        );
-        if (jxNodes.length > 0) {
-          return jxNodes;
-        }
+      const text = await clipboardText(item, "text/plain");
+      // A node written as text is the fallback `writeToClipboard` leaves, and it is still a node.
+      const node = text === null ? null : jxNodeFromText(text);
+      if (node) {
+        return [node];
       }
-      if (item.types.includes("text/plain")) {
-        const blob = await item.getType("text/plain");
-        const text = await blob.text();
-        // Try parsing as Jx JSON
-        try {
-          const parsed: unknown = JSON.parse(text);
-          if (isNodeObject(parsed) && parsed.tagName) {
-            return [parsed];
-          }
-        } catch {
-          // Plain text → paragraph node
-        }
-        if (text.trim()) {
-          return [{ tagName: "p", textContent: text.trim() }];
-        }
+      // Markup or words: what the clipboard's HTML and text make of a paste (`@jxsuite/markup`).
+      const nodes = clipboardToJx({ html: await clipboardText(item, "text/html"), text });
+      if (nodes.length > 0) {
+        return nodes;
       }
     }
   } catch {
