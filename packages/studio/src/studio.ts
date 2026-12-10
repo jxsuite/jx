@@ -92,6 +92,7 @@ import {
   setCanvasTagClickHandler,
   setCanvasSlashHandler,
   setEntryFieldWriter,
+  setEntryImagePicker,
   setIframePatchEscalation,
   setFileDropHandler,
   setInsertZoneClickHandler,
@@ -160,7 +161,7 @@ import { invalidateEntrySummaries, noteSavedEntry } from "./content/entry-summar
 import { invalidateRepeaterSources } from "./canvas/repeater-sources";
 import { workingLanguageIn } from "./i18n/working-language";
 import { refreshRemoteData } from "./canvas/remote-data";
-import { commitEntryTextField, entryFields } from "./content/entry-fields";
+import { commitEntryFields, commitEntryTextField, entryFields } from "./content/entry-fields";
 import { contentCacheDrops } from "./content/content-collections";
 import { resetWritingBanners } from "./content/writing-banner";
 import { invalidateEntryPreview, resetEntryPreview } from "./content/entry-preview";
@@ -319,7 +320,7 @@ import { registerRedirectsCommands } from "./grid/redirects-grid";
 import { registerContentCommands } from "./content/entry-commands";
 import { registerAddNewCommands } from "./create/add-new-commands";
 import { registerMediaCommands } from "./media/media-commands";
-import { focusMediaHome, resetMediaLibrary } from "./media/media-library";
+import { focusMediaHome, openMediaPickDialog, resetMediaLibrary } from "./media/media-library";
 import { focusPublishHome, startPublishReview } from "./publish/publish-workspace";
 import { registerI18nCommands } from "./i18n/i18n-commands";
 import { convertToComponent } from "./editor/convert-to-component";
@@ -773,6 +774,14 @@ initCanvasPatcher({
 // When the iframe canvas can't apply a posted patch surgically, fall back to a full render.
 setIframePatchEscalation(scheduleCanvasRender);
 setEntryFieldWriter(commitEntryTextField);
+setEntryImagePicker((tab, field) => {
+  openMediaPickDialog({
+    images: true,
+    onPick: (ref) => {
+      commitEntryFields(tab, { [field]: ref });
+    },
+  });
+});
 // One global coordinator monitor drives cross-frame palette→canvas drops (Phase 4c).
 registerCanvasDndBridge();
 initCanvasRender({

@@ -76,6 +76,8 @@ export interface EditableRootDeps {
    * (`data-jx-entry-field`, studio.md §22.5). Returns whether it was activated.
    */
   onFieldActivate?: (el: HTMLElement) => boolean;
+  /** A picture drawn from a field of the entry being written was pressed (studio.md §22.5). */
+  onMediaPick?: (field: string) => void;
   /** Split the active block at the caret. Returns whether it was handled. */
   onSplit?: () => boolean;
   /** Join the block at `at` onto the previous one. Returns whether it was handled. */
@@ -659,6 +661,17 @@ export function startEditableRoot(
        stayed open (and unwritten) until the caret happened to reach another block. */
     if (activeEl?.dataset.jxEntryField !== undefined && !(target && activeEl.contains(target))) {
       deactivate();
+    }
+    /* An entry's picture, wherever the page draws it: a press chooses another. */
+    const picture =
+      deps.onMediaPick && target?.tagName === "IMG"
+        ? target.closest<HTMLElement>("[data-jx-entry-media]")
+        : null;
+    if (picture?.dataset.jxEntryMedia) {
+      e.preventDefault();
+      deactivate();
+      deps.onMediaPick!(picture.dataset.jxEntryMedia);
+      return;
     }
     /* An entry's field, drawn by the locked page it is written in: its own nested editing host,
        the way a prop-bound marker inside a component is, because the page around it is frozen. */

@@ -121,6 +121,25 @@ function ownerInstanceOf(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
+/**
+ * Make a component's prop-bound text the editing host of the entry field the instance draws it from
+ * (`data-jx-entry-props`, studio.md §22.5), and answer whether it is one.
+ */
+function tagEntryProp(el: HTMLElement, host: HTMLElement, prop: string): boolean {
+  const entry = (host.dataset.jxEntryProps ?? "")
+    .split("&")
+    .map((part) => part.split("|"))
+    .find(([name]) => name === prop);
+  const [, field, prefix = "", suffix = ""] = entry ?? [];
+  if (!field) {
+    return false;
+  }
+  el.dataset.jxEntryField = field;
+  el.dataset.jxEntryPrefix = decodeURIComponent(prefix);
+  el.dataset.jxEntrySuffix = decodeURIComponent(suffix);
+  return true;
+}
+
 /** Locate the rendered element for a document path via its stamped `data-jx-path`. */
 function elementForPath(container: HTMLElement, path: JxPath): HTMLElement | null {
   const serialized = serializeJxPath(path);
@@ -513,6 +532,9 @@ export function startIframeInlineEdit(
   const activateProp = (el: HTMLElement): boolean => {
     const prop = el.dataset.jxBoundProp;
     const host = ownerInstanceOf(el);
+    if (prop && host && tagEntryProp(el, host, prop)) {
+      return activateField(el);
+    }
     const hostPathRaw = host?.dataset.jxPath;
     if (!prop || !host || !hostPathRaw) {
       return false;
@@ -536,11 +558,29 @@ export function startIframeInlineEdit(
     if (!field) {
       return false;
     }
+    /* A component prop may draw the field between words of its own, which are not the field's. */
+    const prefix = el.dataset.jxEntryPrefix ?? "";
+    const suffix = el.dataset.jxEntrySuffix ?? "";
+    const drawn = el.textContent;
     channel.post({ field, kind: "editStart", path: [] });
     enterPlainSession(el, [], (_path, value, inPlace) => {
-      if (!inPlace) {
-        channel.post({ field, kind: "editCommitField", value });
+      if (inPlace) {
+        return;
       }
+      if (
+        value.length < prefix.length + suffix.length ||
+        !value.startsWith(prefix) ||
+        !value.endsWith(suffix)
+      ) {
+        // The words around the field were typed over: there is no value to read back.
+        el.textContent = drawn;
+        return;
+      }
+      channel.post({
+        field,
+        kind: "editCommitField",
+        value: value.slice(prefix.length, value.length - suffix.length),
+      });
     });
     return true;
   };
@@ -678,6 +718,7 @@ export function startIframeInlineEdit(
     onMergeForward: (at) => postMerge(at.path, 1),
     onReplaceRange: (from, to, text) => postRangeReplace(from, to, text),
     onFieldActivate: activateField,
+    onMediaPick: (field) => channel.post({ field, kind: "editPickEntryImage" }),
     onPropActivate: activateProp,
     onSelectionChange: () => onSelectionChange(),
     onSplit: () => splitActiveBlock(),
