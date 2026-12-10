@@ -404,14 +404,17 @@ export function mediaMoreLabel(admitted: number, shown: number): string {
   return admitted > shown ? `Show all ${admitted} in Media` : "";
 }
 
-/** The media thumbnails the filter admits. */
+/**
+ * The media thumbnails the filter admits. Fonts are left out: one cannot be placed on a page by
+ * dragging it there, and a project's font files crowded out the pictures the strip is for (§5.7).
+ */
 function mediaRows(
   files: readonly ProjectMediaFile[],
   needle: string,
   activePath: string | null,
 ): SiteMediaRow[] {
   return files.flatMap((file) =>
-    matchesFilter(needle, file.name, file.file)
+    file.kind !== "font" && matchesFilter(needle, file.name, file.file)
       ? [
           {
             key: file.file,
