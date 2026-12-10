@@ -280,6 +280,8 @@ export interface ImageConfig {
   picture?: boolean;
   service?: "build" | "cloudflare";
   remoteDomains?: string[];
+  /** The widest `og:image` and `twitter:image` are published at, in pixels. 0 turns it off. */
+  socialWidth?: number;
 }
 
 /** A CEM-compatible function parameter. Every member is JSON (see {@link JxDocumentValue}). */

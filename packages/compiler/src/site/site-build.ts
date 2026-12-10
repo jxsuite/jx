@@ -168,7 +168,7 @@ import { resolvePrototypes } from "./prototype-resolver.ts";
 import type { BuildRequestCache } from "./build-time-request.ts";
 import { classEntrySource, locateClass, readsBuildContext } from "./external-class.ts";
 import { literalReplacement, transformImageNodes } from "./image-transform.ts";
-import { withSocialImageSize } from "./social-image.ts";
+import { withSocialImage } from "./social-image.ts";
 import { collectCspSources, emptyCspSources } from "./csp.ts";
 import { resolveShadowMode } from "../shadow.ts";
 import {
@@ -2389,8 +2389,13 @@ async function compilePage(
       pageUrl: servedRoute(servedPath, projectConfig.build.trailingSlash),
     }),
   });
-  // `og:image:width` and `og:image:height`, read from the image file when the build can open it (§8.4.4).
-  const mergedHead = await withSocialImageSize(mergedHeadBase, {
+  /* SAFETY: `loadProjectConfig` spreads its `images` defaults (optimize, widths, formats, quality,
+     sizes, lazyLoad, socialWidth) under the author's block, so every member the optimizer's config
+     requires is present. */
+  const imageConfig = projectConfig.images as ImageConfig;
+  // A social image too large for crawlers is resized, and its size stated (§8.4.4).
+  const mergedHead = await withSocialImage(mergedHeadBase, {
+    images: { cache: imageCache, config: imageConfig, metaCache: imageMetaCache ?? undefined },
     mounts: assetMounts,
     projectRoot,
     siteUrl: pageSiteUrl,
@@ -2413,10 +2418,6 @@ async function compilePage(
    * it is governed by `images.lazyLoad`, and declining to generate variants for an image says
    * nothing about when the browser should fetch it.
    */
-  /* SAFETY: `loadProjectConfig` spreads its `images` defaults (optimize, widths, formats, quality,
-     sizes, lazyLoad) under the author's block, so every member the optimizer's config requires is
-     present. */
-  const imageConfig = projectConfig.images as ImageConfig;
   await transformImageNodes(
     layoutDoc,
     imageConfig,
