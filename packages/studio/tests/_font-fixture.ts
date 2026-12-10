@@ -11,6 +11,10 @@ export interface FontFixture {
   variable?: boolean;
   /** The platform the name records claim; 1 writes single bytes. */
   platform?: 1 | 3;
+  /** Name records written after `names`, as `[platform, name ID, value]`. */
+  records?: [0 | 1 | 3, number, string][];
+  /** Tables besides the ones above, which the parser has no use for. */
+  extra?: [string, number[]][];
 }
 
 function u16(...values: number[]): number[] {
@@ -25,21 +29,22 @@ function tag(text: string): number[] {
   return [...text].map((c) => c.codePointAt(0)!);
 }
 
-function nameTable(names: Record<number, string>, platform: 1 | 3): number[] {
-  const records: number[] = [];
+function nameTable(records: [0 | 1 | 3, number, string][]): number[] {
+  const entries: number[] = [];
   const strings: number[] = [];
-  for (const [id, value] of Object.entries(names)) {
+  for (const [platform, id, value] of records) {
+    // Unicode and Windows records are two bytes a character, a Macintosh one is one.
     const bytes = [...value].flatMap((c) =>
-      platform === 3 ? u16(c.codePointAt(0)!) : [c.codePointAt(0)!],
+      platform === 1 ? [c.codePointAt(0)!] : u16(c.codePointAt(0)!),
     );
-    records.push(
-      ...u16(platform, platform === 3 ? 1 : 0, platform === 3 ? 0x4_09 : 0, Number(id)),
+    entries.push(
+      ...u16(platform, platform === 3 ? 1 : 0, platform === 3 ? 0x4_09 : 0, id),
       ...u16(bytes.length, strings.length),
     );
     strings.push(...bytes);
   }
-  const count = Object.keys(names).length;
-  return [...u16(0, count, 6 + count * 12), ...records, ...strings];
+  const { length } = records;
+  return [...u16(0, length, 6 + length * 12), ...entries, ...strings];
 }
 
 function cmapTable(chars: string, format: 4 | 12): number[] {
@@ -69,7 +74,18 @@ function cmapTable(chars: string, format: 4 | 12): number[] {
 function tablesOf(font: FontFixture): [string, number[]][] {
   const { names = { 1: "Test Sans", 2: "Regular" }, chars = "Aa", cmap = 4, platform = 3 } = font;
   const fvar: [string, number[]][] = font.variable ? [["fvar", [0, 1, 0, 0]]] : [];
-  return [["cmap", cmapTable(chars, cmap)], ...fvar, ["name", nameTable(names, platform)]];
+  const records: [0 | 1 | 3, number, string][] = Object.entries(names).map(([id, value]) => [
+    platform,
+    Number(id),
+    value,
+  ]);
+  records.push(...(font.records ?? []));
+  return [
+    ["cmap", cmapTable(chars, cmap)],
+    ...fvar,
+    ["name", nameTable(records)],
+    ...(font.extra ?? []),
+  ];
 }
 
 function buffer(bytes: number[]): ArrayBuffer {
@@ -138,7 +154,14 @@ export function woff2Font(font: FontFixture = {}): ArrayBuffer {
     63,
     ...tag("TEST"),
     ...base128(extra.length),
-    ...tables.flatMap(([name, bytes]) => [index.get(name)!, ...base128(bytes.length)]),
+    ...tables.flatMap(([name, bytes]) => {
+      const known = index.get(name);
+      if (known !== undefined) {
+        return [known, ...base128(bytes.length)];
+      }
+      // `glyf` at transform version 0 is transformed: original length, then transformed length.
+      return [10, ...base128(bytes.length * 2), ...base128(bytes.length)];
+    }),
   ];
   const stream = [
     ...brotliCompressSync(Uint8Array.from([...extra, ...tables.flatMap(([, bytes]) => bytes)])),

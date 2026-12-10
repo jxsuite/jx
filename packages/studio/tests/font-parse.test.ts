@@ -58,9 +58,53 @@ describe("parseFont", () => {
     expect(info?.title).toBe("Test Sans");
   });
 
+  test("tables it has no use for are stepped over", async () => {
+    const extra: [string, number[]][] = [["glyf", [1, 2, 3, 4]]];
+    for (const build of [woffFont, woff2Font]) {
+      const info = await parseFont(build({ extra }));
+      expect(info?.title).toBe("Test Sans");
+    }
+  });
+
+  test("the Windows spelling of a name wins over the Unicode and Macintosh ones", async () => {
+    const info = await parseFont(
+      sfntFont({
+        names: {},
+        records: [
+          [0, 1, "Unicode Sans"],
+          [3, 1, "Windows Sans"],
+          [1, 1, "Mac Sans"],
+        ],
+      }),
+    );
+    expect(info?.title).toBe("Windows Sans");
+  });
+
+  test("a cmap with no subtable it reads still names the font", async () => {
+    const bytes = new Uint8Array(sfntFont());
+    const data = new DataView(bytes.buffer);
+    // The first table record is `cmap`; its one subtable's format becomes 0.
+    const cmap = data.getUint32(12 + 8);
+    data.setUint16(cmap + data.getUint32(cmap + 8), 0);
+    const info = await parseFont(bytes.buffer);
+    expect(info).toEqual({ sample: "Aa", specimen: LATIN_SPECIMEN, title: "Test Sans" });
+  });
+
+  test("a WOFF 2.0 collection, or a table length that never ends, is null", async () => {
+    const collection = new Uint8Array(woff2Font());
+    collection.set(new TextEncoder().encode("ttcf"), 4);
+    expect(await parseFont(collection.buffer)).toBeNull();
+    // The first directory entry is flags, a four-byte tag, then its length.
+    const endless = new Uint8Array(woff2Font());
+    endless.fill(0xff, 53, 58);
+    expect(await parseFont(endless.buffer)).toBeNull();
+  });
+
   test("what is not a font, or names no family, is null", async () => {
     expect(await parseFont(new TextEncoder().encode("not really a font").buffer)).toBeNull();
     expect(await parseFont(new ArrayBuffer(2))).toBeNull();
+    // A well-formed directory with neither table in it.
+    expect(await parseFont(new ArrayBuffer(12))).toBeNull();
     expect(await parseFont(sfntFont({ names: { 3: "id only" } }))).toBeNull();
   });
 });
