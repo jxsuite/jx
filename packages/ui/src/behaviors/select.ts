@@ -26,6 +26,11 @@
  * row, and on list churn while sitting on the row. Eight observer runs across five list mutations,
  * so it is not a hot path.
  *
+ * Records from inside `<selectedcontent>` are ignored, because that subtree is the ENGINE's mirror
+ * of the picked row and a pick rewrites it. Measured in Chrome 158 with a real click: `input` read
+ * the picked value, this observer ran on the re-clone, wrote the not yet updated `state.value`
+ * back, and `change` read the old value, so no pick ever stuck.
+ *
  * The observer watches `data-value` as well as `childList`, and that half is this file's one
  * addition to the contract it implements. A host write to `value` mutates no option, so it produces
  * no childList record at all — and the stand-in row below is computed FROM that value, so a value
@@ -83,6 +88,14 @@ let minted = 0;
 /** The element's own native control. */
 function controlOf(host: HTMLElement): HTMLSelectElement | null {
   return host.querySelector<HTMLSelectElement>('select[part="control"]');
+}
+
+/**
+ * Whether a node is in the closed control's mirror of the picked row, which the engine rewrites on
+ * every pick and which says nothing about the option list.
+ */
+function isMirrored(node: Node): boolean {
+  return node instanceof Element && node.closest("selectedcontent") !== null;
 }
 
 /**
@@ -162,7 +175,11 @@ export function mountSelect(state: SelectState, host: HTMLElement): void {
     return;
   }
   syncSelect(state, sel);
-  const observer = new MutationObserver(() => syncSelect(state, sel));
+  const observer = new MutationObserver((records) => {
+    if (records.some((record) => !isMirrored(record.target))) {
+      syncSelect(state, sel);
+    }
+  });
   observer.observe(sel, {
     attributeFilter: ["data-value"],
     attributes: true,
