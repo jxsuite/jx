@@ -3564,6 +3564,9 @@ function preparePassRender(
     const renderTab = tabId ? (workspace.tabs.get(tabId) ?? null) : null;
     const formatElements = formatByName(renderTab?.doc.sourceFormat)?.studio?.elements;
     const editableTags = formatElements ? formatEditableVerdicts(formatElements) : undefined;
+    // The format's inline list, which a rich paste is filtered by. A format that declares none
+    // Holds no inline element, so a paste into it is plain.
+    const inlineTags = formatElements ? [...(formatElements.inline ?? [])] : undefined;
     const prepared: PreparedRender = {
       assets: resolved.assets,
       doc: cloneableDoc,
@@ -3587,6 +3590,9 @@ function preparePassRender(
     }
     if (editableTags) {
       prepared.editableTags = editableTags;
+    }
+    if (inlineTags) {
+      prepared.inlineTags = inlineTags;
     }
     if (resolved.entryRoot !== null) {
       prepared.entryRoot = resolved.entryRoot;

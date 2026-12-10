@@ -15,6 +15,8 @@ import {
 } from "@jxsuite/schema/guards";
 import { normalizeInlineContent } from "./inline-format";
 import { execEditingCommand } from "./inline-link";
+import { isMacPlatform } from "../commands/keymap";
+import { neutralizeCopied } from "@jxsuite/markup/paste-policy";
 import { isWholeTemplate, sameContent } from "./content-slice";
 import { keptNodeOf } from "./kept-node";
 import { ELEMENT_DEFS, isEditableTag } from "./editable-tags";
@@ -28,7 +30,9 @@ import {
   TEXT_ATTR,
   unescapeTemplateText,
 } from "../utils/edit-display";
+import { insertRichPaste } from "./paste-inline";
 import type { EditableVerdicts } from "./editable-tags";
+import type { InlineVocabulary } from "./paste-inline";
 import type { JxPath } from "../state";
 import type { JsonPrimitive, JxMutableNode } from "@jxsuite/schema/types";
 
@@ -250,6 +254,19 @@ export function setEditableVerdicts(verdicts: EditableVerdicts): void {
 }
 
 /**
+ * The inline elements a paragraph of the live document may hold, from its format's
+ * `$studio.elements.inline`; null for a native document. A rich paste keeps only these
+ * (`editor/paste-inline.ts`), so a Markdown paragraph never receives an element Markdown cannot
+ * write.
+ */
+let inlineVocabulary: InlineVocabulary = null;
+
+/** Adopt the format's inline vocabulary for the live render (null = a native document). */
+export function setInlineVocabulary(tags: readonly string[] | null): void {
+  inlineVocabulary = tags;
+}
+
+/**
  * Whether an element can hold a text caret.
  *
  * Derived from the document's element vocabulary rather than a hand-maintained list — see
@@ -404,6 +421,9 @@ export function startEditing(
   el.addEventListener("keydown", handleKeydown);
   el.addEventListener("input", handleInput);
   el.addEventListener("paste", handlePaste);
+  // The chord's keydown goes to the editing host, the container for an ordinary block.
+  // So the chord is read from the document, where every keydown passes.
+  el.ownerDocument.addEventListener("keydown", noteKeydown, true);
 }
 
 /**
@@ -430,6 +450,7 @@ export function stopEditing(silent = false) {
   activeEl.removeEventListener("keydown", handleKeydown);
   activeEl.removeEventListener("input", handleInput);
   activeEl.removeEventListener("paste", handlePaste);
+  activeEl.ownerDocument.removeEventListener("keydown", noteKeydown, true);
 
   activeEl = null;
   activePath = null;
@@ -588,12 +609,64 @@ function handleInput() {
   }
 }
 
-/** @param {ClipboardEvent} e */
+/**
+ * When the last keydown was the plain-paste chord (`Ctrl+Shift+V`, `⌘⇧V`), its timestamp; else
+ * null. The browser's paste follows the chord's keydown at once, so a paste that does is the plain
+ * one.
+ */
+let plainPasteChordAt: number | null = null;
+const PLAIN_PASTE_WINDOW_MS = 1000;
+
+/** Test override for the chord's platform: null reads the running platform, as the command bar does. */
+let chordMacOverride: boolean | null = null;
+
+/** Force (or restore, with null) the platform the plain-paste chord is read for. */
+export function setChordMacOverride(value: boolean | null): void {
+  chordMacOverride = value;
+}
+
+/**
+ * Records the plain-paste chord from every keydown in the document. The chord is the platform's
+ * modifier with Shift and V (`⌘⇧V` on macOS, `Ctrl+Shift+V` elsewhere), and only that keydown arms
+ * a plain paste: any other key, including the other modifier, disarms it, so a paste is plain only
+ * when the chord was the keystroke just before it.
+ *
+ * @param {KeyboardEvent} e
+ */
+function noteKeydown(e: KeyboardEvent): void {
+  const mac = chordMacOverride ?? isMacPlatform();
+  const modifier = mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+  const chord = modifier && e.shiftKey && !e.altKey && e.key.toLowerCase() === "v";
+  plainPasteChordAt = chord ? e.timeStamp : null;
+}
+
+/**
+ * A paste into the paragraph keeps its rich text (`editor/paste-inline.ts`): the formatting the
+ * copy carries, filtered to what the document's format allows. A plain session holds one plain
+ * string, and a `Ctrl+Shift+V` paste arrives as `text/plain` alone, so both take the plain text.
+ * The commit is scheduled the way a DOM edit is (`canvas/iframe-tags.ts`), by an `input` event on
+ * the block, since a paste that inserts nodes is not one the browser reports as an edit of this
+ * block's text.
+ *
+ * @param {ClipboardEvent} e
+ */
 function handlePaste(e: ClipboardEvent) {
   e.preventDefault();
-  // Paste as plain text to avoid foreign HTML
-  const text = e.clipboardData?.getData("text/plain") ?? "";
-  execEditingCommand("insertText", text);
+  const data = e.clipboardData;
+  const text = data?.getData("text/plain") ?? "";
+  const plain =
+    plainPasteChordAt !== null && e.timeStamp - plainPasteChordAt < PLAIN_PASTE_WINDOW_MS;
+  plainPasteChordAt = null;
+  const root = e.currentTarget instanceof HTMLElement ? e.currentTarget : null;
+  if (root && !plain && !isPlainSession()) {
+    const html = data?.getData("text/html") ?? "";
+    if (insertRichPaste(root, { html, text }, inlineVocabulary)) {
+      root.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertFromPaste" }));
+      return;
+    }
+  }
+  // The words a plain paste inserts are copied text, so a `${` in them is split, as a rich paste's is.
+  execEditingCommand("insertText", neutralizeCopied(text));
 }
 
 // ─── Enter: split the active block ─────────────────────────────────────────
@@ -671,6 +744,7 @@ function releaseWithoutCommit(): void {
   activeEl.removeEventListener("keydown", handleKeydown);
   activeEl.removeEventListener("input", handleInput);
   activeEl.removeEventListener("paste", handlePaste);
+  activeEl.ownerDocument.removeEventListener("keydown", noteKeydown, true);
   activeEl = null;
   activePath = null;
   commitFn = null;

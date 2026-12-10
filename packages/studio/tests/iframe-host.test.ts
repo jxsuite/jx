@@ -2325,6 +2325,8 @@ describe("iframe canvas inline-edit bridge", () => {
     expect(render!.editableTags!.a).toBe(false);
     // Tags markdown never mentions are left to the studio's own metadata.
     expect(render!.editableTags!.figcaption).toBeUndefined();
+    // The same format names the inline tags a paste keeps inside a paragraph, in its own order.
+    expect(render!.inlineTags).toEqual(["em", "strong", "del", "code", "a", "img", "br"]);
     setFormats([]);
   });
 
@@ -2336,6 +2338,7 @@ describe("iframe canvas inline-edit bridge", () => {
     const render = channels[0]!.posts.find(ofKind("render"));
     expect(render).toBeDefined();
     expect(render!.editableTags).toBeUndefined();
+    expect(render!.inlineTags).toBeUndefined();
   });
 
   test("flushCanvasEdits asks the frame to commit, and resolves on its acknowledgement", async () => {

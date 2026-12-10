@@ -739,6 +739,21 @@ export function canvasCommands(pointer: () => ShortcutPointerContext): AnyComman
       when: inDocument,
     },
     {
+      category: "Edit",
+      group: "1_clipboard",
+      id: "edit.pastePlain",
+      keybinding: "mod+shift+v",
+      keyScope: "canvas",
+      level: "document",
+      requires: "an open document",
+      run: () => {
+        void pasteNode("plain");
+      },
+      title: "Paste as Plain Text",
+      undo: "document",
+      when: inDocument,
+    },
+    {
       category: "Selection",
       group: "3_structure",
       id: "selection.insertSibling",

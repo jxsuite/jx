@@ -2,6 +2,7 @@ import { fromHtml } from "hast-util-from-html";
 import { whitespace } from "hast-util-whitespace";
 import { find, html } from "property-information";
 import { isString } from "@jxsuite/schema/guards";
+import { BLOCK_TAGS } from "./paste-policy.ts";
 
 import type { Properties, RootContent } from "hast";
 import type { JxElement } from "@jxsuite/schema/types";
@@ -63,67 +64,6 @@ function isInlineSpace(children: RootContent[], index: number) {
   const after = children[index + 1];
   return before !== undefined && after !== undefined && !isBlock(before) && !isBlock(after);
 }
-
-/**
- * The elements a browser lays out as blocks, and the head metadata that stands outside the flow, so
- * whitespace beside one is never a space.
- */
-const BLOCK_TAGS = new Set([
-  "address",
-  "article",
-  "aside",
-  "base",
-  "blockquote",
-  "body",
-  "caption",
-  "col",
-  "colgroup",
-  "dd",
-  "details",
-  "dialog",
-  "div",
-  "dl",
-  "dt",
-  "fieldset",
-  "figcaption",
-  "figure",
-  "footer",
-  "form",
-  "h1",
-  "h2",
-  "h3",
-  "h4",
-  "h5",
-  "h6",
-  "head",
-  "header",
-  "hgroup",
-  "hr",
-  "html",
-  "li",
-  "link",
-  "main",
-  "menu",
-  "meta",
-  "nav",
-  "ol",
-  "p",
-  "pre",
-  "script",
-  "section",
-  "style",
-  "summary",
-  "table",
-  "tbody",
-  "td",
-  "template",
-  "tfoot",
-  "th",
-  "thead",
-  "title",
-  "tr",
-  "ul",
-]);
 
 /**
  * @param {RootContent} node

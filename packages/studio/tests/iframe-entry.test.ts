@@ -758,6 +758,36 @@ describe("startCanvasIframe — patch", () => {
     setEditableVerdicts(null);
   });
 
+  test("a render adopts the format's inline vocabulary for a paste into a block", async () => {
+    // A format without <strong> keeps a pasted bold as text: the block holds the format's tags.
+    const { acks, container, pair } = await bootRendered(3);
+    const { caretInto } = await import("./harness");
+    const { setInlineVocabulary } = await import("../src/editor/inline-edit");
+    document.body.append(container);
+    pair.parent.post({ ...renderMsg(4, freshH1(), freshH1()), inlineTags: ["em"] });
+    pair.flush();
+    await flush();
+    acks.length = 0;
+
+    const h1 = rendered(container, "h1");
+    caretInto(h1, 1);
+    pair.flush();
+    const paste = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(paste, "clipboardData", {
+      value: {
+        getData: (type: string) =>
+          type === "text/html" ? "<b>bold</b> <i>it</i>" : type === "text/plain" ? "bold it" : "",
+      },
+    });
+    try {
+      h1.dispatchEvent(paste);
+      expect(h1.querySelector("strong")).toBeNull();
+      expect(h1.querySelector("em")?.textContent).toBe("it");
+    } finally {
+      setInlineVocabulary(null);
+    }
+  });
+
   test("a render with no format verdicts resets to the built-in vocabulary", async () => {
     const { pair } = await bootRendered(3);
     const { isEditableBlock } = await import("../src/editor/inline-edit");

@@ -9,6 +9,7 @@ import "./harness";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { JxMutableNode } from "@jxsuite/schema/types";
 import { isString } from "@jxsuite/schema/guards";
+import { neutralizeCopied } from "@jxsuite/markup/paste-policy";
 
 const toggleInlineFormat = mock((_tag: string, _el: HTMLElement | null) => {});
 void mock.module("../src/editor/inline-format.js", () => ({
@@ -20,6 +21,8 @@ const {
   getActiveElement,
   handleSlashTrigger,
   isEditing,
+  setChordMacOverride,
+  setInlineVocabulary,
   setSlashController,
   splitActiveBlock,
   startEditing,
@@ -89,6 +92,15 @@ function caretAt(node: Node, offset: number) {
   range.collapse(true);
   sel.removeAllRanges();
   sel.addRange(range);
+}
+
+/** A `paste` event whose clipboard holds `parts`, keyed by MIME type. */
+function pasteEvent(parts: Record<string, string>): Event {
+  const e = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "clipboardData", {
+    value: { getData: (type: string) => parts[type] ?? "" },
+  });
+  return e;
 }
 
 function keydown(target: HTMLElement, key: string, init: KeyboardEventInit = {}): KeyboardEvent {
@@ -236,6 +248,47 @@ describe("editing interactions", () => {
     el.dispatchEvent(e);
     expect(e.defaultPrevented).toBe(true);
     expect(execCommand).toHaveBeenCalledWith("insertText", false, "pasted!");
+  });
+
+  test("a rich paste keeps the copy's formatting, and schedules the commit with an input event", () => {
+    edit();
+    caretAt(el.firstChild!, 5);
+    const inputs: string[] = [];
+    el.addEventListener("input", (ev) => inputs.push(ev instanceof InputEvent ? ev.inputType : ""));
+    const e = pasteEvent({ "text/html": "<b>bold</b>", "text/plain": "bold" });
+    el.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+    expect(el.querySelector("strong")?.textContent).toBe("bold");
+    expect(execCommand).not.toHaveBeenCalled();
+    expect(inputs).toEqual(["insertFromPaste"]);
+  });
+
+  test("a plain session takes the paste as plain text, whatever the copy carries", () => {
+    startEditing(
+      el,
+      ["children", 0],
+      { onCommit: () => {}, onEnd: () => {}, onInsert: () => {}, onSplit: () => {} },
+      { plainText: true },
+    );
+    caretAt(el.firstChild!, 5);
+    el.dispatchEvent(pasteEvent({ "text/html": "<b>bold</b>", "text/plain": "bold" }));
+    expect(el.querySelector("strong")).toBeNull();
+    expect(execCommand).toHaveBeenCalledWith("insertText", false, "bold");
+  });
+
+  test("a format's inline vocabulary limits what a rich paste keeps", () => {
+    setInlineVocabulary(["em"]);
+    try {
+      edit();
+      caretAt(el.firstChild!, 5);
+      el.dispatchEvent(
+        pasteEvent({ "text/html": "<b>bold</b> <i>it</i>", "text/plain": "bold it" }),
+      );
+      expect(el.querySelector("strong")).toBeNull();
+      expect(el.querySelector("em")?.textContent).toBe("it");
+    } finally {
+      setInlineVocabulary(null);
+    }
   });
 
   test("a blur does NOT end the block — the editing host outlives focus changes", async () => {
@@ -426,5 +479,106 @@ describe("slash menu", () => {
     document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }));
     expect(isSlashMenuOpen()).toBe(false);
     expect(isEditing()).toBe(true);
+  });
+});
+
+describe("the plain-paste chord", () => {
+  test("Ctrl+Shift+V inserts a paste whose text reads as markup as typed words", () => {
+    edit();
+    caretAt(el.firstChild!, 5);
+    keydown(el, "V", { ctrlKey: true, shiftKey: true });
+    el.dispatchEvent(pasteEvent({ "text/html": "<b>bold</b>", "text/plain": "<b>bold</b>" }));
+    expect(el.querySelector("strong")).toBeNull();
+    expect(execCommand).toHaveBeenCalledWith("insertText", false, "<b>bold</b>");
+  });
+
+  test("on macOS, Cmd+Shift+V is the chord and Ctrl+Shift+V is not", () => {
+    setChordMacOverride(true);
+    try {
+      edit();
+      caretAt(el.firstChild!, 5);
+      keydown(el, "V", { metaKey: true, shiftKey: true });
+      el.dispatchEvent(pasteEvent({ "text/html": "<b>bold</b>", "text/plain": "<b>bold</b>" }));
+      expect(el.querySelector("strong")).toBeNull();
+      expect(execCommand).toHaveBeenCalledWith("insertText", false, "<b>bold</b>");
+    } finally {
+      setChordMacOverride(null);
+    }
+  });
+
+  test("on macOS, Ctrl+Shift+V is a rich paste, not the chord", () => {
+    setChordMacOverride(true);
+    try {
+      edit();
+      caretAt(el.firstChild!, 5);
+      keydown(el, "V", { ctrlKey: true, shiftKey: true });
+      el.dispatchEvent(pasteEvent({ "text/html": "<b>bold</b>", "text/plain": "bold" }));
+      expect(el.querySelector("strong")?.textContent).toBe("bold");
+    } finally {
+      setChordMacOverride(null);
+    }
+  });
+
+  test("off macOS, Cmd+Shift+V is a keystroke of its own, so the paste is rich", () => {
+    edit();
+    caretAt(el.firstChild!, 5);
+    keydown(el, "V", { metaKey: true, shiftKey: true });
+    el.dispatchEvent(pasteEvent({ "text/html": "<b>bold</b>", "text/plain": "bold" }));
+    expect(el.querySelector("strong")?.textContent).toBe("bold");
+  });
+
+  test("the chord is read from the document, so a keydown on the host arms it for the block", () => {
+    // An ordinary block's editing host is its container: the keydown targets that, not the block.
+    const host = document.createElement("div");
+    document.body.append(host);
+    host.append(el);
+    edit();
+    caretAt(el.firstChild!, 5);
+    keydown(host, "V", { ctrlKey: true, shiftKey: true });
+    el.dispatchEvent(pasteEvent({ "text/html": "<b>bold</b>", "text/plain": "<b>bold</b>" }));
+    expect(el.querySelector("strong")).toBeNull();
+    expect(execCommand).toHaveBeenCalledWith("insertText", false, "<b>bold</b>");
+  });
+
+  test("any other keydown on the host disarms the chord", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    host.append(el);
+    edit();
+    caretAt(el.firstChild!, 5);
+    keydown(host, "V", { ctrlKey: true, shiftKey: true });
+    keydown(host, "x");
+    el.dispatchEvent(pasteEvent({ "text/html": "<b>bold</b>", "text/plain": "bold" }));
+    expect(el.querySelector("strong")?.textContent).toBe("bold");
+  });
+
+  test("the plain paste splits a dollar-brace in the words, so pasted text opens no binding", () => {
+    edit();
+    caretAt(el.firstChild!, 5);
+    keydown(el, "V", { ctrlKey: true, shiftKey: true });
+    el.dispatchEvent(pasteEvent({ "text/plain": "${state.count}" }));
+    expect(execCommand).toHaveBeenCalledWith(
+      "insertText",
+      false,
+      neutralizeCopied("${state.count}"),
+    );
+    expect(neutralizeCopied("${state.count}")).not.toContain("${");
+  });
+
+  test("a key pressed after the chord disarms it, so a later paste is rich", () => {
+    edit();
+    caretAt(el.firstChild!, 5);
+    keydown(el, "V", { ctrlKey: true, shiftKey: true });
+    keydown(el, "Shift", { shiftKey: true });
+    el.dispatchEvent(pasteEvent({ "text/html": "<b>bold</b>", "text/plain": "bold" }));
+    expect(el.querySelector("strong")?.textContent).toBe("bold");
+  });
+
+  test("a plain Ctrl+V is a rich paste", () => {
+    edit();
+    caretAt(el.firstChild!, 5);
+    keydown(el, "v", { ctrlKey: true });
+    el.dispatchEvent(pasteEvent({ "text/html": "<b>bold</b>", "text/plain": "bold" }));
+    expect(el.querySelector("strong")?.textContent).toBe("bold");
   });
 });
