@@ -52,7 +52,13 @@ import {
   withBase,
 } from "@jxsuite/schema/asset-paths";
 import { resolveBuildTime } from "./build-time.ts";
-import { rebaseDocument, rewriteCssUrls, rewriteHtmlBase, rewriteHtmlUrls } from "./base-path.ts";
+import {
+  rebaseDocument,
+  rewriteCssUrls,
+  rewriteHtmlBase,
+  rewriteHtmlUrls,
+  rewriteMarkdownUrls,
+} from "./base-path.ts";
 import {
   CLIENT_EXTERNALS,
   bundleEntries,
@@ -1384,8 +1390,17 @@ export async function buildSite(
           : rewriteHtmlUrls(result.html, (url) => publishedUrl(url, published.locale, i18n));
       writeFileSync(outPath, rewriteHtmlBase(html, basePath), "utf8");
       fileCount += 1;
+      /* A Markdown twin is read the way the page is, links followed, so its URLs are published the
+         same way: onto the locale's origin and under the base path. Another format's syntax is its
+         own, and is shipped as written. */
+      const shipUrl = (url: string) =>
+        withBase(basePath, published === null ? url : publishedUrl(url, published.locale, i18n));
       for (const sidecar of sidecars) {
-        writeFileSync(sidecar.path, sidecar.content, "utf8");
+        const content =
+          sidecar.type === "text/markdown" && (published !== null || basePath !== "")
+            ? rewriteMarkdownUrls(sidecar.content, shipUrl)
+            : sidecar.content;
+        writeFileSync(sidecar.path, content, "utf8");
         fileCount += 1;
       }
 
@@ -2358,7 +2373,13 @@ async function compilePage(
     charset: projectConfig.defaults.charset ?? DEFAULT_CHARSET,
     siteName: projectConfig.name,
     siteUrl: pageSiteUrl,
-    ...(locale.alternates.length > 0 && { alternates: locale.alternates }),
+    /*
+     * Alternates name a page's translations. The not-found page has none to name: under `origin`
+     * routing each locale's 404 is one of a set, but none is served at a URL of its own (§13.8), so
+     * every alternate would point at a page that answers 404.
+     */
+    ...(locale.alternates.length > 0 &&
+      !isNotFoundRoute(servedPath) && { alternates: locale.alternates }),
     /*
      * The canonical link and og:url name the URL the host answers with the page: the route as
      * `build.trailingSlash` serves it. The not-found page gets neither, since the URL it answers at
