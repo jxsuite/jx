@@ -174,9 +174,10 @@ export const KNOWN_ELEMENTS = new Set([
 ]);
 
 /**
- * Elements a paste never takes from a clipboard. `script` would run in the page; `style` would
- * inject a global stylesheet (a Word or Google Docs copy carries one); the rest is the head
- * metadata of a whole document, which belongs to the page the paste lands in, not to its body.
+ * Elements a paste never takes from a clipboard. `script` would run in the page (a block paste of
+ * copied HTML source is the one reading that keeps it, `clipboard-to-jx`); `style` would inject a
+ * global stylesheet (a Word or Google Docs copy carries one); the rest is the head metadata of a
+ * whole document, which belongs to the page the paste lands in, not to its body.
  *
  * The SVG animation elements are dropped too. `animate`, `set` and their kin change an attribute at
  * run time, so one can turn an inert `href` into a `javascript:` URL, or set an `on…` handler,

@@ -12,7 +12,7 @@
  * @docs studio/editing/writing
  */
 
-import { isString } from "@jxsuite/schema/guards";
+import { isString, isTemplateString } from "@jxsuite/schema/guards";
 import { htmlToJx, isBlockTag } from "./html-to-jx";
 import { DROPPED_TAGS, keepAttribute, neutralizeCopied, startsMarkup } from "./paste-policy";
 
@@ -33,7 +33,8 @@ export interface ClipboardContent {
  * The nodes a paste inserts for the clipboard's content. The first reading that yields a node wins:
  *
  * 1. The plain text is HTML source, because it begins with a tag. That is a copy of code, and the code
- *    is the markup the author meant to paste.
+ *    is the markup the author meant to paste, so its `<script>` elements are kept: a form or widget
+ *    embed is a container and the script that fills it. No other reading keeps one.
  * 2. The `text/html` payload has elements in it. That is a copy of rendered content, which carries its
  *    own structure.
  * 3. The `text/html` payload is text alone. Escaped source (`&lt;div&gt;`) is markup and is parsed as
@@ -51,7 +52,7 @@ export function clipboardToJx({ html, text }: ClipboardContent): JxMutableNode[]
   const plain = text?.trim() ?? "";
 
   if (startsMarkup(plain)) {
-    const nodes = markupToJx(plain);
+    const nodes = markupToJx(plain, { scripts: true });
     if (hasElement(nodes)) {
       return groupInline(nodes);
     }
@@ -103,10 +104,17 @@ function hasElement(nodes: (JxElement | string)[]) {
 
 /**
  * @param {string} markup
+ * @param {CleanOptions} [options]
  * @returns {(JxElement | string)[]}
  */
-function markupToJx(markup: string) {
-  return cleanNodes(htmlToJx(markup, { preserveInlineSpace: true }));
+function markupToJx(markup: string, options: CleanOptions = {}) {
+  return cleanNodes(htmlToJx(markup, { preserveInlineSpace: true }), options);
+}
+
+/** What the cleaning of a paste lets through beyond the default. */
+interface CleanOptions {
+  /** Keep `<script>` elements: the markup is source the author copied, not a rendered page. */
+  scripts?: boolean;
 }
 
 /**
@@ -167,10 +175,11 @@ const PHRASING_TAGS = new Set([
 
 /**
  * @param {(JxElement | string)[]} nodes
+ * @param {CleanOptions} options
  * @returns {(JxElement | string)[]}
  */
-function cleanNodes(nodes: (JxElement | string)[]): (JxElement | string)[] {
-  return nodes.flatMap((node) => cleanNode(node));
+function cleanNodes(nodes: (JxElement | string)[], options: CleanOptions): (JxElement | string)[] {
+  return nodes.flatMap((node) => cleanNode(node, options));
 }
 
 /**
@@ -180,13 +189,17 @@ function cleanNodes(nodes: (JxElement | string)[]): (JxElement | string)[] {
  * and a URL that starts with a script scheme. Everything else is kept as written.
  *
  * @param {JxElement | string} node
+ * @param {CleanOptions} options
  * @returns {(JxElement | string)[]}
  */
-function cleanNode(node: JxElement | string): (JxElement | string)[] {
+function cleanNode(node: JxElement | string, options: CleanOptions): (JxElement | string)[] {
   if (isString(node)) {
     return [neutralizeCopied(node)];
   }
   const tagName = tagOf(node);
+  if (tagName === "script" && options.scripts) {
+    return cleanScript(node);
+  }
   if (DROPPED_TAGS.has(tagName)) {
     return [];
   }
@@ -197,21 +210,9 @@ function cleanNode(node: JxElement | string): (JxElement | string)[] {
   if (node.style) {
     kept.style = neutralizeStyle(node.style);
   }
-  if (node.attributes) {
-    const attributes: Record<string, JxAttributeValue> = {};
-    for (const [name, value] of Object.entries(node.attributes)) {
-      if (keepAttribute(name, value)) {
-        attributes[name] = isString(value) ? neutralizeCopied(value) : value;
-      }
-    }
-    if (Object.keys(attributes).length > 0) {
-      kept.attributes = attributes;
-    } else {
-      delete kept.attributes;
-    }
-  }
+  cleanAttributes(kept);
   // The converter only builds plain arrays; a mapped array is a binding, never a clipboard node.
-  const children = Array.isArray(node.children) ? cleanNodes(node.children) : [];
+  const children = Array.isArray(node.children) ? cleanNodes(node.children, options) : [];
   if (children.length > 0) {
     kept.children = children;
   } else {
@@ -222,6 +223,47 @@ function cleanNode(node: JxElement | string): (JxElement | string)[] {
     return isString(node.textContent) ? [neutralizeCopied(node.textContent)] : children;
   }
   return [kept];
+}
+
+/**
+ * Replace an element's attributes with the ones a paste keeps ({@link keepAttribute}), their string
+ * values neutralised. The element is the paste's own copy.
+ *
+ * @param {JxElement} element
+ */
+function cleanAttributes(element: JxElement) {
+  if (!element.attributes) {
+    return;
+  }
+  const attributes: Record<string, JxAttributeValue> = {};
+  for (const [name, value] of Object.entries(element.attributes)) {
+    if (keepAttribute(name, value)) {
+      attributes[name] = isString(value) ? neutralizeCopied(value) : value;
+    }
+  }
+  if (Object.keys(attributes).length > 0) {
+    element.attributes = attributes;
+  } else {
+    delete element.attributes;
+  }
+}
+
+/**
+ * A script copied as source. Its attributes are cleaned like any element's, and its code is kept
+ * byte for byte, since a zero-width space inside code changes what it does. That leaves no way to
+ * neutralise a `${`, which Jx reads as a binding, so an inline script holding one is left out. So
+ * is one whose `src` the cleaning removed, which would be an empty element.
+ *
+ * @param {JxElement} node
+ * @returns {JxElement[]}
+ */
+function cleanScript(node: JxElement): JxElement[] {
+  if (isTemplateString(node.textContent)) {
+    return [];
+  }
+  const kept: JxElement = { ...node };
+  cleanAttributes(kept);
+  return node.attributes?.src !== undefined && kept.attributes?.src === undefined ? [] : [kept];
 }
 
 /**

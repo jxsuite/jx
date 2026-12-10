@@ -712,3 +712,15 @@ describe("jxDocToMd", () => {
     expect(md).not.toContain("<script");
   });
 });
+
+describe("script and style code", () => {
+  test("is held in an attribute and reads back unchanged", () => {
+    const children = [
+      { tagName: "script", textContent: 'if (a && b) {\n  x("**hi**", `y`);\n\n  // :z\n}' },
+      { tagName: "style", textContent: "a > b {\n  color: red;\n}" },
+    ];
+    const md = serializeJxMarkdown({ children });
+    expect(md).toContain("::script{textContent=");
+    expect(transpileJxMarkdown(md).children).toEqual(children);
+  });
+});

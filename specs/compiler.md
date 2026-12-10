@@ -786,6 +786,8 @@ Until 0.4.4 the definition walk had no registry. A nested instance went through 
 
 **A definition that names itself is a build error, not a stack overflow.** The expansion path is tracked per instance — tag, resolved props and observed attributes (spec.md §16.9) — and meeting a frame already on the path is the instance rendering itself with the same props, the one shape that can never terminate. The route fails with a diagnostic naming the chain (`a-loop → b-loop → a-loop`) and the other routes still build. A self-reference whose props change at every level is data-driven recursion — a tree node rendering its children until a `$switch` on its depth says stop — and is allowed, bounded by a depth cap of 32 levels; exceeding it is the same kind of error, with the same chain.
 
+**Raw text elements.** HTML reads no character reference inside `<script>` or `<style>`, so the static emitters write their `textContent` unescaped (`escapeTextContent` in `packages/compiler/src/shared.ts`). A sequence that would end the element early is defused with a backslash: `</script` becomes `<\/script`, `<!--` becomes `<\!--` in a script that also holds `<script`, and `</style` becomes `<\/style`.
+
 ### 8.2 CSS Extraction
 
 All static `style` definitions are extracted into a single `<style>` block in `<head>`.
