@@ -190,20 +190,20 @@ describe("enterWorkspace", () => {
   });
 
   test("a workspace hides a dock by an attribute and leaves the dock record and its size alone", () => {
-    const app = document.querySelector("#app")!;
+    const app = document.querySelector<HTMLElement>("#app")!;
     setDockSize("left", 333);
     enterWorkspace("media", deps);
     applyDockLayout();
-    expect(app.hasAttribute("data-nav-hidden")).toBe(true);
-    expect(app.hasAttribute("data-insp-hidden")).toBe(true);
-    expect(app.hasAttribute("data-left-collapsed")).toBe(false);
+    expect("navHidden" in app.dataset).toBe(true);
+    expect("inspHidden" in app.dataset).toBe(true);
+    expect("leftCollapsed" in app.dataset).toBe(false);
     expect(shell.docks.left.collapsed).toBe(false);
     expect(shell.docks.right.collapsed).toBe(false);
     expect(shell.docks.left.size).toBe(333);
     enterWorkspace("design", deps);
     applyDockLayout();
-    expect(app.hasAttribute("data-nav-hidden")).toBe(false);
-    expect(app.hasAttribute("data-insp-hidden")).toBe(false);
+    expect("navHidden" in app.dataset).toBe(false);
+    expect("inspHidden" in app.dataset).toBe(false);
     expect(shell.docks.left.size).toBe(333);
   });
 
