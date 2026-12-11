@@ -12,7 +12,15 @@
  *   `browser-target.test.ts`.
  */
 import { isAppRegionDragTarget } from "./app-region-drag";
-import { flush, installMockPlatform, mountOverlayLayers, pointer } from "./harness";
+import {
+  flush,
+  installMockPlatform,
+  installResizeObserver,
+  mountOverlayLayers,
+  pointer,
+  stubRect,
+} from "./harness";
+import commandbarDoc from "../src/surfaces/commandbar.json";
 import { hintOf, printedOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { notifyModule } from "./notify-mock";
@@ -43,6 +51,7 @@ const { closeAllTabs, openTab } = await import("../src/workspace/workspace");
 const { createCommandRegistry } = await import("../src/commands/registry");
 const { defaultCommands, noopCommandDeps } = await import("../src/commands/defaults");
 const { shellViewCommands } = await import("../src/shell");
+const { sourceControlCommands } = await import("../src/publish/source-control");
 const { makeContext } = await import("../src/commands/context");
 const { collabState } = await import("../src/collab/collab-state");
 const { setActiveRegistry } = await import("../src/commands/active-registry");
@@ -548,6 +557,311 @@ describe("the ⬢ Studio menu", () => {
     expect(studioMenu()).not.toBeNull();
     expect(rowFor("test.overflowGated")).toBeUndefined();
     expect(rowFor("project.open")).toBeDefined();
+  });
+});
+
+// ─── Label stripping, and what a crowded bar gives up ─────────────────────────
+
+describe("fitPrimary", () => {
+  const widths = [66, 134, 130];
+  test("keeps every unit while the slack is not negative", () => {
+    expect(toolbar.fitPrimary(widths, 3, 0)).toBe(3);
+  });
+  test("gives up the last unit first, and as many as the shortfall needs", () => {
+    expect(toolbar.fitPrimary(widths, 3, -80)).toBe(2);
+    expect(toolbar.fitPrimary(widths, 3, -250)).toBe(1);
+    expect(toolbar.fitPrimary(widths, 3, -400)).toBe(0);
+  });
+  test("takes a unit back only with room for it and the margin", () => {
+    expect(toolbar.fitPrimary(widths, 2, 137)).toBe(2);
+    expect(toolbar.fitPrimary(widths, 2, 138)).toBe(3);
+  });
+});
+
+describe("the Command Bar document keeps its labels", () => {
+  const style = JSON.stringify(commandbarDoc.style);
+
+  test("no rule in the document hides a primary button's words", () => {
+    expect(style).not.toContain("@container");
+    // A selector naming a text or label part, whose own block sets `display: none`.
+    expect(style).not.toMatch(/\[part=\\"(?:text|label)\\"\][^{}]*\{[^{}]*"display":"none"/);
+  });
+
+  test("the pill is the only cluster that shrinks", () => {
+    const rules = new Map(Object.entries(commandbarDoc.style));
+    for (const part of ["primary", "workspaces-group", "presence", "docks", "window-controls"]) {
+      expect(JSON.stringify(rules.get(`& [part="${part}"]`))).toContain('"flexShrink":"0"');
+    }
+  });
+});
+
+describe("a crowded bar", () => {
+  const WIDTHS = new Map<string, number>([
+    ["file.save", 64],
+    ["edit.redo", 64],
+    ["edit.undo", 66],
+    ["view.openInBrowser", 128],
+    ["git.pull", 96],
+  ]);
+
+  const frame = async () => {
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => {
+        resolve();
+      });
+    });
+    await flush();
+    await flush();
+  };
+
+  /** Give the happy-dom bar the boxes a browser would. */
+  function lay(pill: number, overflow = 0): void {
+    Object.defineProperty(root, "clientWidth", { configurable: true, value: 1000 });
+    Object.defineProperty(root, "scrollWidth", { configurable: true, value: 1000 + overflow });
+    stubRect(root.querySelector('[part="center"]')!, { width: pill });
+    for (const spacer of root.querySelectorAll('[part="spacer"]')) {
+      stubRect(spacer, { width: 0 });
+    }
+    for (const button of root.querySelectorAll<HTMLElement>("[data-command-id]")) {
+      const width = WIDTHS.get(button.dataset["commandId"]!);
+      if (width !== undefined) {
+        stubRect(button, { width });
+      }
+    }
+  }
+
+  const barIds = () =>
+    [...root.querySelectorAll<HTMLElement>('[part="primary"] jx-button')].map(
+      (b) => b.dataset["commandId"],
+    );
+
+  const site = () => {
+    stageProject();
+    ctx = makeContext({
+      document: { open: true, canRedo: true, canUndo: true, dirty: true },
+      project: { open: true, isSite: true },
+    });
+    openTestTab("pages/index.json");
+  };
+
+  async function crowd(
+    observers: ReturnType<typeof installResizeObserver>,
+    pill: number,
+    over = 0,
+  ) {
+    await mountBar();
+    lay(pill, over);
+    observers.resize(root);
+    await frame();
+  }
+
+  test("a narrow bar sends Open in Browser to the top of the Studio menu, and the rest keep their labels", async () => {
+    const observers = installResizeObserver();
+    try {
+      site();
+      await crowd(observers, 120);
+      expect(barIds()).toEqual(["file.save", "edit.undo", "edit.redo"]);
+      for (const title of ["Save", "Redo", "Undo"]) {
+        expect(printedOf(btn(title))).toContain(title);
+      }
+      await openStudioMenu();
+      const ids = menuRows().map((row) => row.dataset["commandId"]);
+      expect(ids[0]).toBe("view.openInBrowser");
+      expect(
+        rowFor("view.openInBrowser")!.querySelector('[slot="value"]')?.textContent.trim(),
+      ).toBe("⌘⇧O");
+      const first = rowFor(ids[1]!)!;
+      expect(
+        first.previousElementSibling?.querySelector("hr") ??
+          first.previousElementSibling?.tagName.toLowerCase(),
+      ).toBeTruthy();
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("Undo and Redo leave together", async () => {
+    const observers = installResizeObserver();
+    try {
+      site();
+      await crowd(observers, 0, 50);
+      expect(barIds()).toEqual(["file.save"]);
+      await openStudioMenu();
+      expect(
+        menuRows()
+          .map((row) => row.dataset["commandId"])
+          .slice(0, 3),
+      ).toEqual(["edit.undo", "edit.redo", "view.openInBrowser"]);
+    } finally {
+      observers.restore();
+    }
+  });
+
+  /** A site whose repository is behind its remote, so Pull Updates is drawn in Save's group. */
+  const pullable = () => {
+    site();
+    ctx = makeContext({
+      document: { open: true, canRedo: true, canUndo: true, dirty: true },
+      git: { behind: 2 },
+      project: { isRepo: true, isSite: true, open: true },
+    });
+    installRegistry().registerAll(
+      sourceControlCommands().filter((command) => command.id === "git.pull"),
+    );
+  };
+
+  test("Pull Updates stays with Save while the bar keeps their group", async () => {
+    const observers = installResizeObserver();
+    try {
+      pullable();
+      await crowd(observers, 0);
+      expect(barIds()).toEqual(["git.pull", "file.save"]);
+      await openStudioMenu();
+      expect(
+        menuRows()
+          .map((row) => row.dataset["commandId"])
+          .slice(0, 3),
+      ).toEqual(["edit.undo", "edit.redo", "view.openInBrowser"]);
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("Pull Updates and Save leave the bar together", async () => {
+    const observers = installResizeObserver();
+    try {
+      pullable();
+      await crowd(observers, 0, 100);
+      expect(barIds()).toEqual([]);
+      await openStudioMenu();
+      expect(
+        menuRows()
+          .map((row) => row.dataset["commandId"])
+          .slice(0, 2),
+      ).toEqual(["git.pull", "file.save"]);
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("a yielded command that cannot act is listed disabled with its reason", async () => {
+    const observers = installResizeObserver();
+    try {
+      stageProject();
+      ctx = makeContext({
+        document: { open: true, canRedo: true, canUndo: false, dirty: true },
+        project: { open: true, isSite: true },
+      });
+      openTestTab("pages/index.json");
+      await crowd(observers, 0, 50);
+      await openStudioMenu();
+      const undo = rowFor("edit.undo")!;
+      expect(undo.getAttribute("aria-disabled")).toBe("true");
+      expect(undo.getAttribute("title")).toBe("a change to undo");
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("widening gives a command back, and not before there is room for it", async () => {
+    const observers = installResizeObserver();
+    try {
+      site();
+      await crowd(observers, 120);
+      await openStudioMenu();
+      expect(rowFor("view.openInBrowser")).toBeDefined();
+      lay(330);
+      observers.resize(root);
+      await frame();
+      expect(rowFor("view.openInBrowser")).toBeDefined();
+      expect(barIds()).not.toContain("view.openInBrowser");
+      lay(340);
+      observers.resize(root);
+      await frame();
+      expect(barIds()).toContain("view.openInBrowser");
+      expect(rowFor("view.openInBrowser")).toBeUndefined();
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("a host with no box keeps every command", async () => {
+    const observers = installResizeObserver();
+    try {
+      site();
+      await mountBar();
+      stubRect(root.querySelector('[part="center"]')!, { width: 0 });
+      observers.resize(root);
+      await frame();
+      expect(barIds()).toEqual(["file.save", "edit.undo", "edit.redo", "view.openInBrowser"]);
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("a command first drawn while crowded is measured, then placed", async () => {
+    const observers = installResizeObserver();
+    try {
+      stageProject();
+      ctx = makeContext({ project: { open: true, isSite: true } });
+      await mountBar();
+      Object.defineProperty(root, "clientWidth", { configurable: true, value: 1000 });
+      Object.defineProperty(root, "scrollWidth", { configurable: true, value: 1000 });
+      lay(120);
+      observers.resize(root);
+      await frame();
+      // Only Open in Browser is projected, and it is already alone: nothing yet to measure against.
+      ctx = makeContext({
+        document: { open: true, canRedo: true, canUndo: true, dirty: true },
+        project: { open: true, isSite: true },
+      });
+      openTestTab("pages/index.json");
+      toolbar.render();
+      await frame();
+      expect(barIds().toSorted()).toEqual(
+        ["edit.undo", "edit.redo", "file.save", "view.openInBrowser"].toSorted(),
+      );
+      lay(120);
+      observers.resize(root.querySelector('[part="primary"]')!);
+      await frame();
+      expect(barIds()).toEqual(["file.save", "edit.undo", "edit.redo"]);
+      await openStudioMenu();
+      expect(rowFor("view.openInBrowser")).toBeDefined();
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("unmount stops observing", async () => {
+    const observers = installResizeObserver();
+    try {
+      site();
+      await mountBar();
+      const cluster = root.querySelector('[part="primary"]')!;
+      expect(observers.observes(root)).toBe(true);
+      expect(observers.observes(cluster)).toBe(true);
+      toolbar.unmount();
+      expect(observers.observes(root)).toBe(false);
+      expect(observers.observes(cluster)).toBe(false);
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("with no ResizeObserver the bar still fits on projection", async () => {
+    const original = globalThis.ResizeObserver;
+    // @ts-expect-error the environment may lack it
+    delete globalThis.ResizeObserver;
+    try {
+      site();
+      await mountBar();
+      lay(120);
+      toolbar.render();
+      await frame();
+      expect(barIds()).toEqual(["file.save", "edit.undo", "edit.redo"]);
+    } finally {
+      globalThis.ResizeObserver = original;
+    }
   });
 });
 
