@@ -1,5 +1,23 @@
 # Changelog
 
+## [5.4.1](https://github.com/jxsuite/jx/compare/starters-v5.4.0...starters-v5.4.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **compiler:** publish a resized og:image instead of the full-size original ([#927](https://github.com/jxsuite/jx/issues/927)) ([de79934](https://github.com/jxsuite/jx/commit/de7993411b65b6eabf45b972dc7dd38764def00a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 7.2.0
+  * devDependencies
+    * @jxsuite/parser bumped to 5.4.0
+    * @jxsuite/runtime bumped to 9.2.1
+    * @jxsuite/schema bumped to 8.4.1
+
 ## [5.4.0](https://github.com/jxsuite/jx/compare/starters-v5.3.1...starters-v5.4.0) (2026-12-10)
 
 
