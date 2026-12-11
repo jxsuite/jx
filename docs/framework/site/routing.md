@@ -220,7 +220,7 @@ This builds `/tags/news`, `/tags/news/2` and so on for every tag. The list is re
 A mistake in a paged source fails the build, naming the page, and that page builds nothing while the rest of the site builds: a `paginate` that does not point at `#/state/<key>`, a `pageSize` that is not a whole number above zero, an `each` that is not a `$paths` shape (or is itself paged), a route that does not leave exactly one parameter for the page number, a state entry the page does not declare, and an entry that is not a list. In the sitemap every page of a list is dated by its newest item, since one new post can move every page.
 
 :::doc-note
-Studio's **resolving with** popover does not list page numbers yet, and its canvas shows the whole list on a paged page. The build pages it as described.
+Studio's **resolving with** popover lists a paged page's numbers, and the canvas shows the chosen page's slice with its `$page.pagination`, as the build does.
 :::
 
 ## Route priority
@@ -250,7 +250,7 @@ Inside a dynamic page, the current route's parameters are addressable as `#/$par
 Each generated page resolves the reference to its own concrete value, so `/blog/hello-world` sees `slug` as `"hello-world"`. The compiler also injects a read-only `$page` state entry carrying `params`, `title`, and `url` (and `pagination` on a [paged list](#paging-a-list)), alongside the site-level `$site` context (see [the project file](/docs/framework/site/project-json)). In static builds all of this resolves at compile time; nothing route-related ships to the browser.
 
 :::doc-tip
-In Studio, opening a dynamic page puts a picker per parameter in the context bar's **resolving with** popover, so the canvas previews a real entry instead of a placeholder.
+In Studio, opening a dynamic page puts a picker per parameter in the context bar's **resolving with** popover, so the canvas previews a real entry instead of a placeholder. On a paged page it lists the page numbers, and the canvas shows that page.
 :::
 
 ## Related

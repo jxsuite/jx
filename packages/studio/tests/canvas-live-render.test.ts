@@ -251,6 +251,48 @@ describe("resolveCanvasDocument", () => {
     expect(tab.doc.document.state?.product).toHaveProperty("id", { $ref: "#/$params/sku" });
   });
 
+  test("a paged route is cut to the chosen page and $page carries the pager", async () => {
+    resetStudioState({ isSiteProject: true, projectConfig: {} });
+    const tab = resetWorkspaceWithTab(
+      {
+        $paths: { paginate: { $ref: "#/state/posts" }, pageSize: 2 },
+        children: [],
+        state: { posts: [1, 2, 3, 4, 5] },
+        tagName: "div",
+      },
+      { documentPath: "pages/blog/[page].json" },
+    );
+    tab.session.ui.previewParams = { page: "3" };
+    const { renderDoc } = await resolveCanvasDocument(tab.doc.document, tab);
+    expect(renderDoc.state?.posts).toEqual([5]);
+    expect(renderDoc.state?.$page).toMatchObject({
+      params: { page: "3" },
+      pagination: { number: 3, pageCount: 3, prev: "/blog/2", next: null },
+    });
+    // The source document still holds the whole list.
+    expect(tab.doc.document.state?.posts).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  test("a paged route with no page chosen yet is drawn as page 1, so its pager is set on the first render", async () => {
+    resetStudioState({ isSiteProject: true, projectConfig: {} });
+    const tab = resetWorkspaceWithTab(
+      {
+        $paths: { paginate: { $ref: "#/state/posts" }, pageSize: 2 },
+        children: [],
+        state: { posts: [1, 2, 3, 4, 5] },
+        tagName: "div",
+      },
+      { documentPath: "pages/blog/[page].json" },
+    );
+    expect(tab.session.ui.previewParams).toEqual({});
+    const { renderDoc } = await resolveCanvasDocument(tab.doc.document, tab);
+    expect(renderDoc.state?.posts).toEqual([1, 2]);
+    expect(renderDoc.state?.$page).toMatchObject({
+      pagination: { number: 1, pageCount: 3, prev: null, next: "/blog/2" },
+    });
+    expect(tab.doc.document.state?.posts).toEqual([1, 2, 3, 4, 5]);
+  });
+
   test("substitution composes with layout wrapping", async () => {
     resetStudioState({ isSiteProject: true, projectConfig: {} });
     installMockPlatform({}, { "layouts/base.json": JSON.stringify(LAYOUT) });
