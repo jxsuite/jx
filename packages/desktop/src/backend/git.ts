@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { pullBranch } from "@jxsuite/protocol/git-pull";
 import { projectCommitArgs, projectRelativePath, readGitPrefix } from "@jxsuite/protocol/git-scope";
 import type {
   GitBranchesResult,
@@ -331,7 +332,7 @@ export function createGitOps(
 
   async function gitPull(): Promise<void> {
     await requireHttpsRemote();
-    await repoGit("pull");
+    await pullBranch((args) => repoGit(...args));
   }
 
   async function gitFetch(): Promise<void> {

@@ -29,7 +29,7 @@ import { ensureDependenciesInstalled } from "../packages/ensure-deps";
 import { getPlatform } from "../platform";
 import { autoSyncProjectOnOpen } from "../packages/pull-package-sync";
 import { disarmPreviewOverlay } from "../preview/preview-overlay";
-import { cleanupSourceControl } from "../publish/source-control";
+import { armRemoteWatch, cleanupSourceControl } from "../publish/source-control";
 import { resetProjectShell } from "../shell";
 import { resetContentStore } from "../project-state/store";
 import { stopProjectStateSync } from "../project-state/subscription";
@@ -181,6 +181,7 @@ export async function loadOpenedProject({
 }: LoadOpenedProjectOptions): Promise<LoadOpenedProjectResult> {
   onPhase?.("Sync with the remote");
   await autoSyncProjectOnOpen();
+  armRemoteWatch();
   onPhase?.("Install dependencies");
   const installed = await ensureDependenciesInstalled();
   if (installed) {

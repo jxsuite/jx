@@ -2,9 +2,9 @@
 
 ## Declarative Document Object Model — JSON Edition
 
-**Version:** 0.10.13-draft\
+**Version:** 0.10.14-draft\
 **Status:** Partial\
-**Updated:** 2026-12-04\
+**Updated:** 2026-12-11\
 **License:** MIT
 
 ---
@@ -3215,6 +3215,7 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ## Changelog
 
+- **0.10.14-draft** (2026-12-11) — §5.3 marks the single-expression rule as superseded (Partial): a template string is text, and a typed property value comes from a JSON pointer binding.
 - **0.10.13-draft** (2026-12-04) — §11.3: a timing compiler Request is fetched once per build and its JSON response baked into the page, any other built-in prototype at compiler timing and an external class the build cannot locate fail the build, and every row of the timing table is Implemented; §21.2 names the build-time fetch.
 - **0.10.12-draft** (2026-12-04) — §19.6: jx validate warns, and Studio files a Problem on save, when a chosen tag reads a pointer the same document writes or a pending Request, and the marker names the compiled gaps that remain.
 - **0.10.11-draft** (2026-12-04) — §16.5 states that a state entry whose key has no kebab-case spelling cannot be set from an observed attribute.
@@ -3404,4 +3405,4 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ---
 
-_Jx Specification v0.10.13-draft — subject to revision_
+_Jx Specification v0.10.14-draft — subject to revision_

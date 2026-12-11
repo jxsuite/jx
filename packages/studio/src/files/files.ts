@@ -82,7 +82,8 @@ import { collectionOfPath } from "../content/entry-model";
 import { confirmFileDelete, parseSourceForPath, renamePromptMessage } from "./file-ops";
 import { parseJsonDocument } from "@jxsuite/schema/json-layout";
 import { normalizeDocument } from "../tabs/bare-repeaters";
-import { isProjectConfigPath } from "../tabs/tab";
+import { isProjectConfigPath, projectConfigPath } from "../tabs/tab";
+import { reloadProjectConfig } from "../tabs/project-config";
 // The pure half of the differ: order-insensitive equality with no Yjs behind it.
 import { deepEqual } from "@jxsuite/collab/diff-core";
 import type { JsonLayout } from "@jxsuite/schema/json-layout";
@@ -2168,7 +2169,8 @@ export function notifyMoveOutcome(headline: string, report: RenameResult, path: 
 /** Reload any open tabs whose references the refactor rewrote (so the editor shows new paths). */
 function reloadRewrittenTabs(report: RenameResult, skipPath: string): void {
   for (const f of report.references?.files ?? []) {
-    if (f.path !== skipPath && workspace.tabs.has(f.path)) {
+    // The project file is re-read into the configuration document, open or not.
+    if (f.path !== skipPath && !isProjectConfigPath(f.path) && workspace.tabs.has(f.path)) {
       void reloadFileInTab(f.path);
     }
   }
@@ -2211,6 +2213,10 @@ export async function settleRename(from: string, to: string, report: RenameResul
     state.selectedPath = to + state.selectedPath.slice(from.length);
   }
   reloadRewrittenTabs(report, to);
+  const configPath = projectConfigPath();
+  if ((report.references?.files ?? []).some((f) => f.path === configPath)) {
+    await reloadProjectConfig();
+  }
 }
 
 /**

@@ -25,6 +25,7 @@ const { makeContext } = await import("../src/commands/context");
 const { setActiveRegistry } = await import("../src/commands/active-registry");
 const { initLayers } = await import("../src/ui/layers");
 const { dismissSettingsMenu, isSettingsMenuOpen } = await import("../src/panels/settings-menu");
+const { sourceControlCommands } = await import("../src/publish/source-control");
 
 let projectOpen = true;
 const shown: WorkspaceId[] = [];
@@ -342,5 +343,38 @@ describe("the gear", () => {
     installRegistry(false);
     await mounted();
     expect(gear()).toBeNull();
+  });
+});
+
+describe("Pull Updates", () => {
+  const button = () => root.querySelector<HTMLElement>('jx-button[data-command-id="git.pull"]');
+
+  function installPull(behind: () => number) {
+    const registry = createCommandRegistry({
+      getContext: () =>
+        makeContext({ git: { behind: behind() }, project: { open: true, isRepo: true } }),
+      mac: true,
+    });
+    registry.registerAll(sourceControlCommands().filter((command) => command.id === "git.pull"));
+    setActiveRegistry(registry);
+  }
+
+  test("is not drawn with nothing to pull", async () => {
+    installPull(() => 0);
+    await mounted();
+    expect(button()).toBeNull();
+  });
+
+  test("is drawn filled with the count, spinning while the pull runs", async () => {
+    installPull(() => 2);
+    shell.git.status = { ...gitStatusWith(0), behind: 2 };
+    await mounted();
+    expect(button()?.textContent).toContain("Pull Updates (2)");
+    // SAFETY: a mounted jx-button exposes its props, and both assertions below read them.
+    const props = () => button() as (HTMLElement & { variant: string; loading: boolean }) | null;
+    expect(props()?.variant).toBe("accent");
+    shell.git.pulling = true;
+    await flush(2);
+    expect(props()?.loading).toBe(true);
   });
 });

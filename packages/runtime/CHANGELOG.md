@@ -1,5 +1,16 @@
 # Changelog
 
+## [9.2.1](https://github.com/jxsuite/jx/compare/runtime-v9.2.0...runtime-v9.2.1) (2026-12-11)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.4.1
+  * devDependencies
+    * @jxsuite/erase bumped to 0.3.10
+
 ## [9.2.0](https://github.com/jxsuite/jx/compare/runtime-v9.1.0...runtime-v9.2.0) (2026-12-10)
 
 

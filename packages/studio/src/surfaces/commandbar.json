@@ -839,7 +839,15 @@
                 "$ref": "$map/item/disabled"
               },
               "size": "md",
-              "quiet": true
+              "quiet": {
+                "$ref": "$map/item/quiet"
+              },
+              "variant": {
+                "$ref": "$map/item/variant"
+              },
+              "loading": {
+                "$ref": "$map/item/loading"
+              }
             },
             "attributes": {
               "data-command-id": "${$map.item.id}",

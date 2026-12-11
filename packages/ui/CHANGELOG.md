@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.19.0](https://github.com/jxsuite/jx/compare/ui-v0.18.0...ui-v0.19.0) (2026-12-11)
+
+
+### Features
+
+* **ui:** fade every kit overlay and route popovers into an open dialog's slot ([#874](https://github.com/jxsuite/jx/issues/874)) ([9477d44](https://github.com/jxsuite/jx/commit/9477d440361e70d4777f338f05bb02e44d399a7b))
+
+
+### Bug Fixes
+
+* **compiler:** publish a resized og:image instead of the full-size original ([#927](https://github.com/jxsuite/jx/issues/927)) ([de79934](https://github.com/jxsuite/jx/commit/de7993411b65b6eabf45b972dc7dd38764def00a))
+* **ui:** keep a pick in jx-select when the engine mirrors the row ([#925](https://github.com/jxsuite/jx/issues/925)) ([3794236](https://github.com/jxsuite/jx/commit/37942360fca42c8fa87d2f2ed92cc699afe7c23c))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 9.2.1
+    * @jxsuite/schema bumped to 8.4.1
+
 ## [0.18.0](https://github.com/jxsuite/jx/compare/ui-v0.17.0...ui-v0.18.0) (2026-12-10)
 
 
