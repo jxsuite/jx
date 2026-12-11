@@ -229,6 +229,12 @@ export interface LibraryView {
   bulkState: "hidden" | "shown";
   /** `2 posts selected`. */
   bulkText: string;
+  /**
+   * `Entries are dated by Date.`: the Calendar's statement of its date field, `shown` only with
+   * one.
+   */
+  calendarNote: string;
+  calendarNoteState: "hidden" | "shown";
   groups: LibraryGroup[];
   truncated: string;
   truncatedState: "hidden" | "shown";
@@ -316,6 +322,8 @@ function project(scope: LibraryScope, view: LibraryView): void {
   scope.rows = view.rows;
   scope.rowCount = view.rowCount;
   scope.columns = view.columns;
+  scope.calendarNote = view.calendarNote;
+  scope.calendarNoteState = view.calendarNoteState;
   scope.groups = view.groups;
   scope.truncated = view.truncated;
   scope.truncatedState = view.truncatedState;
@@ -370,6 +378,8 @@ export function mountLibrarySurface(
     bannerState: "hidden",
     bulkState: "hidden",
     bulkText: "",
+    calendarNote: "",
+    calendarNoteState: "hidden",
     clearSelection: actions.clearSelection,
     coverState: "hidden",
     deleteSelected: actions.deleteSelected,

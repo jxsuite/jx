@@ -103,10 +103,19 @@ import {
   LIBRARY_LAYOUT_LABELS,
   PREVIEW_LAYOUTS,
   filterLibrary,
+  isLibraryLayout,
   libraryLocales,
   projectLocales,
 } from "./library-model";
-import { createLibrarySource, entryFieldColumns, libraryColumns } from "./library-source";
+import { loadGridLayout, saveGridLayout } from "../grid/grid-layout";
+import { makeGridTabId } from "../grid/grid-source";
+import type { GridLayout } from "../grid/grid-layout";
+import {
+  createLibrarySource,
+  entryFieldColumns,
+  fieldTitle,
+  libraryColumns,
+} from "./library-source";
 import {
   createPreviewCache,
   createPreviewObserver,
@@ -203,16 +212,51 @@ export function collectionView(key: string = shownCollectionKey()): CollectionVi
   if (existing) {
     return existing;
   }
+  const stored = loadGridLayout(savedViewId(key));
   const created: CollectionViewState = {
     filter: "",
-    layout: DEFAULT_LAYOUT,
-    query: "",
+    layout: storedLayout(stored),
+    query: stored?.filter ?? "",
     selected: [],
     selecting: false,
   };
   contentView.views[key] = created;
   // Read back through the reactive record, so a later write to the returned object is tracked.
   return contentView.views[key] ?? created;
+}
+
+/**
+ * The saved-view record a collection's view lives in: the one its grid saves (`grid-layout.ts`), so
+ * a layout, search, grouping or named view set in either surface is the other's too.
+ */
+export function savedViewId(key: string): string {
+  return key === PAGES_COLLECTION
+    ? makeGridTabId({ kind: "pages" })
+    : makeGridTabId({ kind: "collection", name: key });
+}
+
+/** The layout a saved record names, or the default when it names none this version draws. */
+function storedLayout(stored: GridLayout | null): LibraryLayout {
+  const name = stored?.layout;
+  return name !== undefined && isLibraryLayout(name) ? name : DEFAULT_LAYOUT;
+}
+
+/**
+ * Take the stored layout and search back onto a collection's view.
+ *
+ * The grid writes the same record: applying a saved view there, or resetting it, changes what the
+ * home should show, and the home's own copy is a session cache of it. Only a stored facet is
+ * adopted, so a reset (which stores none) leaves the view as the reader has it.
+ */
+function adoptStoredView(key: string): void {
+  const stored = loadGridLayout(savedViewId(key));
+  const view = collectionView(key);
+  if (stored?.layout !== undefined && storedLayout(stored) !== view.layout) {
+    view.layout = storedLayout(stored);
+  }
+  if (stored?.filter !== undefined && stored.filter !== view.query) {
+    view.query = stored.filter;
+  }
 }
 
 /** The collection the home shows, falling back to Pages when its name has gone from the project. */
@@ -286,11 +330,13 @@ export function setContentCollection(key: string): void {
 
 export function setLibraryLayout(layout: LibraryLayout, key: string = shownCollectionKey()): void {
   collectionView(key).layout = layout;
+  saveGridLayout(savedViewId(key), { layout });
   bump();
 }
 
 export function setLibrarySearch(query: string, key: string = shownCollectionKey()): void {
   collectionView(key).query = query;
+  saveGridLayout(savedViewId(key), { filter: query });
   bump();
 }
 
@@ -857,7 +903,14 @@ function listing(collection: ReturnType<typeof shownCollection>, view: Collectio
   const schema = collection.kind === "collection" ? collectionSchema(collection.key) : null;
   const def = collection.kind === "collection" ? entryCollection(collection.key)?.def : null;
   const fieldColumns = entryFieldColumns(schema, listedElsewhere(schema, def));
-  const boardField = boardFieldOf(fieldColumns, fieldEnums(schema), facts);
+  const enums = fieldEnums(schema);
+  /* A grouping set in the collection's saved view (its grid's View panel writes the same record)
+     is the field the Board groups by; with none, the schema's own choice. */
+  const groupBy = loadGridLayout(savedViewId(collection.key))?.groupBy ?? null;
+  const grouped = fieldColumns.find((column) => column.name === groupBy);
+  const boardField = grouped
+    ? { ...grouped, order: enums.get(grouped.name) ?? [] }
+    : boardFieldOf(fieldColumns, enums, facts);
   // Pages are listed by route; the Filter is a collection's, over what its entries say.
   const filterField = collection.kind === "collection" ? filterFieldOf(facts, boardField) : null;
   const filterValue =
@@ -874,6 +927,7 @@ function listing(collection: ReturnType<typeof shownCollection>, view: Collectio
   return {
     all,
     boardField,
+    boardChosen: grouped !== undefined,
     factsOf,
     facts,
     fieldColumns,
@@ -1359,6 +1413,12 @@ export function filterFieldOf(
   };
 }
 
+/** The heading of the date field a collection's schema declares, or null when it declares none. */
+function dateTitleOf(schema: ContentTypeSchema | null): string | null {
+  const field = declaredDateField(schema);
+  return field === null ? null : fieldTitle(field);
+}
+
 /** Everything the home draws in a pane, as one value. */
 function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView {
   const current = librarySource();
@@ -1368,6 +1428,7 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
   const {
     all,
     boardField,
+    boardChosen,
     factsOf,
     facts,
     fieldColumns,
@@ -1399,7 +1460,9 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
   });
   const live = kind === "cards";
   const calendar =
-    kind === "calendar" ? calendarView(files, factsOf) : { groups: [], truncated: "" };
+    kind === "calendar"
+      ? calendarView(files, factsOf, dateTitleOf(schema))
+      : { dateNote: "", groups: [], truncated: "" };
   const pages = collection.kind === "pages";
   const plural = pages ? "pages" : collection.title.toLowerCase();
   /* The Table's selection and Cover column (§22.5): a collection whose rows are files of their own
@@ -1424,6 +1487,8 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
         : `This list is incomplete — ${failures.length} ${
             failures.length === 1 ? "directory" : "directories"
           } could not be read (${failures[0]!.dir}${failures.length > 1 ? ", …" : ""}).`,
+    calendarNote: calendar.dateNote,
+    calendarNoteState: calendar.dateNote === "" ? "hidden" : "shown",
     columns: kind === "table" ? columns.map((c) => ({ field: c.field, title: c.title })) : [],
     emptyDetail:
       kind === "incomplete"
@@ -1444,7 +1509,7 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
           ? `No ${plural}${working === "" ? "" : ` in ${localeLabel(working)}`} yet.`
           : "",
     fieldsState: collection.kind === "collection" ? "shown" : "hidden",
-    groups: kind === "board" ? boardView(files, factsOf, boardField) : calendar.groups,
+    groups: kind === "board" ? boardView(files, factsOf, boardField, boardChosen) : calendar.groups,
     layouts: LIBRARY_LAYOUTS.map((name) =>
       chip(name, LIBRARY_LAYOUT_LABELS[name], layout === name),
     ),
@@ -1685,6 +1750,7 @@ export function renderLibraryMode(surface: CanvasSurface, tab: Tab): void {
       void contentView.revision;
       void contentView.collection;
       void contentView.loading;
+      adoptStoredView(shownCollectionKey());
       const view = collectionView(shownCollectionKey());
       void view.layout;
       void view.query;

@@ -173,7 +173,10 @@
     "& [part=\"card-meta\"]": {
       "padding": "0 var(--jx-space-3) 6px",
       "fontSize": "var(--jx-text-sm)",
-      "color": "var(--fg-dim)"
+      "color": "var(--fg-dim)",
+      "whiteSpace": "nowrap",
+      "overflow": "hidden",
+      "textOverflow": "ellipsis"
     },
     "& [part=\"table\"]": {
       "$description": "A windowed list that writes the table roles itself rather than through the kit's table elements (ui.md §5.4): at a window of rows by a collection's columns, one custom element per cell cost the Content home a quarter more main-thread time in the Studio trace. The roles, the name and the whole-set counts (`aria-rowcount`, `aria-rowindex`) are the same ones `jx-table` writes.",
@@ -1804,6 +1807,25 @@
                 "part": "calendar"
               },
               "children": [
+                {
+                  "tagName": "div",
+                  "attributes": {
+                    "part": "note-slot",
+                    "role": "none"
+                  },
+                  "$switch": {
+                    "$ref": "#/state/calendarNoteState"
+                  },
+                  "cases": {
+                    "shown": {
+                      "tagName": "p",
+                      "attributes": {
+                        "part": "note"
+                      },
+                      "textContent": "${state.calendarNote}"
+                    }
+                  }
+                },
                 {
                   "$prototype": "Array",
                   "items": {

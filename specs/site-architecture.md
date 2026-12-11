@@ -906,16 +906,16 @@ Additionally, the **Browse** canvas mode provides a full-screen project file tab
 
 ### 7.2 Content Collection Browser
 
-> **Status: Partial.** The browser ships as the Content workspace's home (`studio.md` §22.5): one collection at a time, the built-in Pages or a declared collection, over a `GridSource` scan with four views and windowed, LRU-capped previews (`packages/studio/src/browse/library-pane.ts`, `library-source.ts`, `library-layouts.ts`, `library-preview.ts`). Each collection keeps its own view, search and language for the session (`contentView` in `library-pane.ts`). Cards, Calendar and Board work over the collection's files rather than its entries' own fields, and a collection's view is not saved with a grid view: `packages/studio/src/grid/grid-layout.ts` saves only columns, sort, grouping and filter per grid.
+> **Status: Partial.** The browser ships as the Content workspace's home (`studio.md` §22.5): one collection at a time, the built-in Pages or a declared collection, over a `GridSource` scan with four views and windowed, LRU-capped previews (`packages/studio/src/browse/library-pane.ts`, `library-source.ts`, `library-layouts.ts`, `library-preview.ts`). Cards, Calendar and Board read the entries' own fields (title, picture, summary, date and the grouping field), and a collection's layout and search are the `layout` and `filter` facets of the record its grid saves (`packages/studio/src/grid/grid-layout.ts`). What is still missing is the View panel in the home itself: a named view is saved and applied from the grid.
 
 The **Content home** is the collection browser, over a `GridSource`, so a collection is the same kind of thing as a data table and is windowed by the same primitive. Media is not a collection: it is browsed in the Media workspace (`studio.md` §22.6).
 
-| Layout       | Status                                                                   | Description                                                               |
-| ------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| **Table**    | **Implemented**                                                          | Name, URL (for Pages), Locale, Modified, Path. Filterable by search.      |
-| **Cards**    | **Partial** — windowed previews ship; no entry field is read into a card | Hero image, title and summary, with previews mounted only while on screen |
-| **Calendar** | **Partial** — dated by a filename prefix or mtime, never a schema date   | Date-sorted, for date-bearing collections                                 |
-| **Board**    | **Partial** — grouped by the folder an entry is in, not a chosen field   | Grouped by a chosen field                                                 |
+| Layout       | Status          | Description                                                               |
+| ------------ | --------------- | ------------------------------------------------------------------------- |
+| **Table**    | **Implemented** | Name, URL (for Pages), Locale, Modified, Path. Filterable by search.      |
+| **Cards**    | **Implemented** | Hero image, title and summary, with previews mounted only while on screen |
+| **Calendar** | **Implemented** | Date-sorted, for date-bearing collections                                 |
+| **Board**    | **Implemented** | Grouped by a chosen field                                                 |
 
 **Views are windowed, and the window is the contract.** Rendering a live runtime instance per card does not survive a real project: the measured case is 300 pages in one category, where the whole list is 300 cards and 1,830 DOM nodes against a window's 40 and 270. Previews are mounted by an `IntersectionObserver` and held in an LRU whose cap must exceed one window's worth — a cap smaller than the window thrashes against itself and re-renders continuously.
 

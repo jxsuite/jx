@@ -482,6 +482,16 @@ describe("renderGridMode", () => {
     expect(text(wrap2)).not.toContain("rewrites frontmatter");
   });
 
+  test("a JSON collection's toolbar does not warn that frontmatter is rewritten", async () => {
+    resetStudioState({
+      projectConfig: {
+        content: { posts: { format: "json", schema: {}, source: "./content/posts/" } },
+      },
+    });
+    const { wrap } = await mountGrid(stubSource());
+    expect(text(wrap)).not.toContain("rewrites frontmatter");
+  });
+
   test("toolbar actions drive the view: refresh, delete-selected, fill-down, filter", async () => {
     const { controller, wrap } = await mountGrid(stubSource());
     const table = FakeTabulator.instances.at(-1)!;

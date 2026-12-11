@@ -380,10 +380,16 @@ const DATE_PREFIX = /^(\d{4}-\d{2}-\d{2})/;
  * rather than being parked on today — the Calendar says how many it could not date.
  */
 export function libraryDate(file: LibraryFile): string | null {
-  const prefix = DATE_PREFIX.exec(file.name);
-  if (prefix) {
-    return prefix[1]!;
-  }
+  return filenameDate(file) ?? modifiedDay(file);
+}
+
+/** The `YYYY-MM-DD` a file's name starts with, or null: authored, where a modified time is not. */
+export function filenameDate(file: LibraryFile): string | null {
+  return DATE_PREFIX.exec(file.name)?.[1] ?? null;
+}
+
+/** The day a file was last modified, or null when the platform reported none. */
+function modifiedDay(file: LibraryFile): string | null {
   if (file.modified) {
     // The day it was modified where the reader is, not in UTC (`utils/local-day.ts`).
     const day = localDay(new Date(file.modified));

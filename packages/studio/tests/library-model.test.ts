@@ -18,6 +18,7 @@ import {
   groupByDate,
   groupByFolder,
   isLibraryLayout,
+  filenameDate,
   libraryDate,
   libraryLocales,
   projectLocales,
@@ -610,5 +611,22 @@ describe("grouping", () => {
   test("a file at the root is in the root folder", () => {
     expect(folderOf("README.md")).toBe(".");
     expect(folderOf("pages/blog/a.md")).toBe("pages/blog");
+  });
+});
+
+describe("filenameDate", () => {
+  const base = {
+    collection: "posts",
+    ext: ".md",
+    media: false,
+    modified: "2026-10-06T12:00:00Z",
+    path: "content/posts/x.md",
+    type: ".md",
+  };
+
+  test("is the filename's date prefix and never the modified time", () => {
+    expect(filenameDate({ ...base, name: "2026-06-14-slow.md" })).toBe("2026-06-14");
+    expect(filenameDate({ ...base, name: "slow.md" })).toBeNull();
+    expect(libraryDate({ ...base, name: "slow.md" })).not.toBeNull();
   });
 });
