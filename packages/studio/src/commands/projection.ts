@@ -31,7 +31,7 @@ export interface CommandControlView {
  * With no registry, or no record, the control is a disabled, invisible skeleton: a surface painted
  * a frame before the bootstrap published the registry shows nothing rather than guessing.
  *
- * @param suffix State the caller owns, appended to the title (a count). Never part of the title.
+ * @param suffix - State the caller owns, appended to the title (a count). Never part of the title.
  */
 export function commandControl(
   registry: CommandRegistry | null,
