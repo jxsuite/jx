@@ -164,6 +164,43 @@ describe("the Document format section", () => {
   });
 });
 
+describe("the project file", () => {
+  const CONFIG = '{\n  "name": "Site"\n}\n';
+
+  test("is offered on its own, converted, and what was skipped stays listed", async () => {
+    const container = await setup(
+      {},
+      {
+        "pages/c.jxn": "tagName div\n",
+        "pages/d.json": DOC,
+        "pages/d.jxn": "tagName div\n",
+        "project.json": CONFIG,
+      },
+    );
+    expect(part(container, "convert")?.textContent).toContain(
+      "Convert 1 document and project.json to Jx Notation",
+    );
+    pointer(part(container, "convert")!, "click");
+    for (let i = 0; i < 50 && !topDialog(); i += 1) {
+      await flush();
+    }
+    expect(topDialog()?.textContent).toContain("project.json becomes project.jxn");
+    await answerConfirm(true);
+    await flush(8);
+    expect(state.files.has("project.jxn")).toBe(true);
+    expect(state.files.has("project.json")).toBe(false);
+    expect(projectState?.projectConfig?.defaults?.format).toBe("jxn");
+    expect(problems.at(-1)?.message).toContain("1 left as they were");
+  });
+
+  test("names only itself when no document needs converting", async () => {
+    const container = await setup({}, { "project.json": CONFIG });
+    expect(part(container, "convert")?.textContent).toContain(
+      "Convert project.json to Jx Notation",
+    );
+  });
+});
+
 describe("the surface and the section's redraw", () => {
   test("a standing section is updated, not remounted, and a disposed surface is not connected", async () => {
     const container = await setup({}, { "pages/a.json": DOC });

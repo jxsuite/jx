@@ -245,6 +245,17 @@ describe("applyRename", () => {
   });
 });
 
+describe("applyRename: a tag the filename never spelled", () => {
+  test("a conversion or a move that keeps the name leaves the tag", async () => {
+    write("pages/index.json", JSON.stringify({ children: [{ tagName: "x-card" }] }));
+    write("components/card-view.json", JSON.stringify({ tagName: "x-card" }));
+    const report = await move("components/card-view.json", "components/ui/card-view.json");
+    expect(report.tag).toBeUndefined();
+    expect(report.tagSkipped).toBeUndefined();
+    expect(JSON.parse(read("pages/index.json")).children[0].tagName).toBe("x-card");
+  });
+});
+
 describe("applyRename's write half", () => {
   test("names a referrer it could not write, and leaves it as it was", async () => {
     write("old.json", "{}");

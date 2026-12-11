@@ -303,7 +303,8 @@ describe("the dialog's sentences", () => {
       branches: { branches: [], current: "main", kind: "none" },
       dirty: [],
       /* SAFETY: planLines counts files and never reads a file's plan. */
-      files: [{ original: "", path: "a.json", plan: {} as never }],
+      files: [{ original: "", path: "a.json", plan: { lines: [] } as never }],
+      projectFile: null,
       skipped: [1, 2, 3, 4].map((n) => ({ path: `s${n}.json`, reason: "bad" })),
       target: ".jxn",
     });
@@ -312,8 +313,141 @@ describe("the dialog's sentences", () => {
     expect(text).toContain("2 already are Jx Notation (.jxn)");
     expect(text).toContain("4 will be left as they are");
     expect(text).toContain("and 1 more");
-    expect(resultLine({ converted: 1, failed: [], filesChanged: 1, refsUpdated: 1 }, ".json")).toBe(
+    const done = { failed: [], filesChanged: 1, projectFileConverted: false, refsUpdated: 1 };
+    expect(resultLine({ ...done, converted: 1 }, ".json")).toBe(
       "Converted 1 document to JSON (.json); updated 1 reference in 1 file",
     );
+    expect(
+      resultLine({ ...done, converted: 0, projectFileConverted: true, refsUpdated: 0 }, ".jxn"),
+    ).toBe("Converted the project file to Jx Notation (.jxn)");
+  });
+});
+
+describe("what earlier moves repaired", () => {
+  const LINKED =
+    '{\n  "tagName": "div",\n  "children": [{ "$ref": "../components/card.json" }]\n}\n';
+
+  test("a later file keeps the reference an earlier move rewrote in it", async () => {
+    install({ "components/card.json": PAGE, "pages/about.json": LINKED });
+    const { planProjectConversion, runProjectConversion } =
+      await import("../src/format/convert-project");
+    const plan = await planProjectConversion(".jxn");
+    // The card moves first, and its refactor pass rewrites the page on disk.
+    state.files.set("pages/about.json", LINKED.replace("card.json", "card.jxn"));
+    await runProjectConversion(plan);
+    const page = state.files.get("pages/about.jxn")!;
+    expect(page).toContain("card.jxn");
+    expect(page).not.toContain("card.json");
+  });
+
+  test("a file that stops converting, or stops reading, is reported", async () => {
+    install({ "pages/a.json": PAGE, "pages/b.json": PAGE });
+    const { planProjectConversion, runProjectConversion } =
+      await import("../src/format/convert-project");
+    const plan = await planProjectConversion(".jxn");
+    state.files.set("pages/a.json", "{ not json");
+    state.files.delete("pages/b.json");
+    const result = await runProjectConversion(plan);
+    expect(result.converted).toBe(0);
+    expect(result.failed.map((f) => f.path)).toEqual(["pages/a.json", "pages/b.json"]);
+  });
+
+  test("empty namespaced elements are removed, and the plan says so", async () => {
+    const pasted = JSON.stringify({
+      children: [
+        { children: [{ tagName: "o:p" }, { tagName: "o:p", textContent: "" }], tagName: "p" },
+      ],
+      tagName: "div",
+    });
+    install({ "pages/word.json": pasted });
+    const { planProjectConversion } = await import("../src/format/convert-project");
+    const { planLines } = await import("../src/format/convert-project-flow");
+    const plan = await planProjectConversion(".jxn");
+    expect(plan.files[0]?.plan.text).not.toContain("o:p");
+    expect(planLines(plan).join("\n")).toContain("pages/word.json: 2 empty <o:p> elements");
+  });
+});
+
+describe("the project file", () => {
+  const CONFIG = '{\n  "name": "Site",\n  "defaults": { "layout": "./layouts/base.json" }\n}\n';
+
+  test("moves to project.jxn, last, and Studio follows it", async () => {
+    install({ "pages/about.json": PAGE, "project.json": CONFIG });
+    const { planProjectConversion, runProjectConversion } =
+      await import("../src/format/convert-project");
+    const { projectConfigPath } = await import("../src/tabs/project-config");
+    const store = await import("../src/store");
+    const { learnProjectFileName } = await import("../src/files/project-file-name");
+    const { getPlatform } = await import("../src/platform");
+    await learnProjectFileName(getPlatform());
+    openTab({ document: {}, documentPath: "project.json", id: "project.json" });
+    const plan = await planProjectConversion(".jxn");
+    expect(plan.projectFile).toEqual({ from: "project.json", to: "project.jxn" });
+    const result = await runProjectConversion(plan);
+    expect(result.failed).toEqual([]);
+    expect(result.projectFileConverted).toBe(true);
+    expect(fsCalls().slice(-2)).toEqual(["writeFile project.json", "renameFile project.json"]);
+    expect(state.files.get("project.jxn")).toContain("./layouts/base.json");
+    expect(projectConfigPath()).toBe("project.jxn");
+    expect(store.projectState?.projectConfig?.name).toBe("Site");
+    expect(workspace.tabs.has("project.jxn")).toBe(true);
+    expect(workspace.tabs.has("project.json")).toBe(false);
+  });
+
+  test("moves back to project.json", async () => {
+    const { serializeProjectFile } = await import("@jxsuite/schema/project-file");
+    install({ "project.jxn": serializeProjectFile({ name: "Site" }, null, "project.jxn") });
+    const { planProjectConversion, runProjectConversion } =
+      await import("../src/format/convert-project");
+    const result = await runProjectConversion(await planProjectConversion(".json"));
+    expect(result.projectFileConverted).toBe(true);
+    expect(JSON.parse(state.files.get("project.json")!)).toEqual({ name: "Site" });
+  });
+
+  test("comments keep a project.jxn from becoming JSON", async () => {
+    const { serializeProjectFile } = await import("@jxsuite/schema/project-file");
+    const text = serializeProjectFile({ name: "Site" }, null, "project.jxn");
+    install({ "project.jxn": `${text}// keep me\n` });
+    const { planProjectConversion } = await import("../src/format/convert-project");
+    const plan = await planProjectConversion(".json");
+    expect(plan.projectFile).toBeNull();
+    expect(plan.skipped[0]?.reason).toContain("1 comment");
+  });
+
+  test("a failed rename puts it back and is reported", async () => {
+    install(
+      { "project.json": CONFIG },
+      {
+        renameFile: async () => {
+          throw new Error("locked");
+        },
+      },
+    );
+    const { planProjectConversion, runProjectConversion } =
+      await import("../src/format/convert-project");
+    const result = await runProjectConversion(await planProjectConversion(".jxn"));
+    expect(result.projectFileConverted).toBe(false);
+    expect(result.failed[0]?.path).toBe("project.json");
+    expect(state.files.get("project.json")).toBe(CONFIG);
+  });
+
+  test("a rename that repairs it is read back into the configuration", async () => {
+    install({ "project.json": CONFIG.replace("base.json", "base.jxn") });
+    const { settleRename } = await import("../src/files/files");
+    const store = await import("../src/store");
+    const { resetProjectConfigDocument, projectConfigPath } =
+      await import("../src/tabs/project-config");
+    const { setProjectConfigPath } = await import("../src/tabs/tab");
+    setProjectConfigPath("project.json");
+    resetProjectConfigDocument();
+    /* SAFETY: settleRename reads only `references` from a rename's report. */
+    await settleRename("layouts/base.json", "layouts/base.jxn", {
+      references: {
+        files: [{ changes: [], count: 1, path: projectConfigPath() }],
+        filesChanged: 1,
+        refsUpdated: 1,
+      },
+    } as never);
+    expect(store.projectState?.projectConfig?.defaults?.layout).toBe("./layouts/base.jxn");
   });
 });
