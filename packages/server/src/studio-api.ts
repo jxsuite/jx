@@ -23,7 +23,7 @@ import {
 import { readBundledProjectSchemas } from "@jxsuite/compiler/schema-command";
 import { pullBranch, PullConflictError } from "@jxsuite/protocol/git-pull";
 import { projectCommitArgs, projectRelativePath, readGitPrefix } from "@jxsuite/protocol/git-scope";
-import { PROJECT_RENAME_PATH } from "@jxsuite/protocol/project-state-frames";
+import { PROJECT_RENAME_PATH, PROJECT_ROOT_PARAM } from "@jxsuite/protocol/project-state-frames";
 import { handleDataApi } from "./data-api.ts";
 import { containedPath } from "./net-guard.ts";
 import { startSitePreview } from "./site-preview.ts";
@@ -387,6 +387,19 @@ export interface StudioApiOptions {
    */
   projectEvents?: ProjectEventsService;
 }
+
+/**
+ * The `409` an overlay request gets for a project other than the active one, or for none: overlays
+ * belong to the active project alone (`project-state.md` §11.3). Without the project state service
+ * the active project is the one the route serves, so this is its refusal too.
+ */
+const overlayNotActive = (named: string | null): Response =>
+  problem(
+    "conflict",
+    named === null
+      ? "The overlay names no project; name the active one with ?root=."
+      : `${named} is not the active project, which alone has overlays.`,
+  );
 
 /**
  * Handle /__studio/* requests.
@@ -923,6 +936,9 @@ export async function handleStudioApi(
    * POST publishes one document, DELETE retracts one or all of them. Studio owns the lifecycle — it
    * knows which documents are dirty and when a save, a close or a discard ends that — so this route
    * stores what it is told and decides nothing.
+   *
+   * The request names its project with `?root=`, and overlays belong to the active project alone
+   * (`project-state.md` §11.3): one that names none, or any other project, is a `409 conflict`.
    */
   if (path === "/__studio/preview/overlay") {
     const dir = activeProjectRoot ?? root;
@@ -934,29 +950,36 @@ export async function handleStudioApi(
     } catch {
       return problem("invalidRequest", "Invalid JSON body");
     }
-    /* The project the host serves keys its overlays by document and client (`project-state.md`
-       §11.3), so a rename moves one and a removal drops it; any other is keyed by path. */
-    const keyed = opts.projectEvents?.root === resolve(dir) ? opts.projectEvents : undefined;
+    /* The project the request names, resolved as the project routes resolve theirs; `null` when it
+       names none, which is refused like a project other than the active one. */
+    const named = url.searchParams.get(PROJECT_ROOT_PARAM);
+    const served = named ? resolve(root, named) : null;
+    const events = opts.projectEvents;
     const clientId = isString(body.clientId) && body.clientId !== "" ? body.clientId : undefined;
     const owner = clientId === undefined ? {} : { clientId };
     if (req.method === "POST") {
       if (!isString(body.path) || !isString(body.contents)) {
         return problem("invalidRequest", "Missing path or contents");
       }
-      if (keyed) {
-        keyed.setOverlay({ contents: body.contents, path: body.path, ...owner });
-      } else {
-        setLivePreviewOverlay(dir, body.path, body.contents);
+      // The host of the project the request names keys its overlays by document and client (§11.3).
+      if (events) {
+        return events.setOverlay(served, { contents: body.contents, path: body.path, ...owner });
       }
+      if (served !== resolve(dir)) {
+        return overlayNotActive(served);
+      }
+      setLivePreviewOverlay(dir, body.path, body.contents);
       return new Response(null, { status: 204 });
     }
     if (req.method === "DELETE") {
       const at = isString(body.path) ? body.path : undefined;
-      if (keyed) {
-        keyed.clearOverlay({ ...owner, ...(at !== undefined && { path: at }) });
-      } else {
-        clearLivePreviewOverlay(dir, at);
+      if (events) {
+        return events.clearOverlay(served, { ...owner, ...(at !== undefined && { path: at }) });
       }
+      if (served !== resolve(dir)) {
+        return overlayNotActive(served);
+      }
+      clearLivePreviewOverlay(dir, at);
       return new Response(null, { status: 204 });
     }
   }
@@ -1294,10 +1317,8 @@ export async function handleStudioApi(
       req,
       url,
       (named) => resolve(root, named),
-      (moved) => {
-        if (events.root !== null) {
-          opts.onFileMoved?.(resolve(events.root, moved));
-        }
+      (moved, project) => {
+        opts.onFileMoved?.(resolve(project, moved));
       },
     );
   }
