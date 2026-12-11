@@ -6,11 +6,12 @@
  * (site-architecture.md §4.3). At build time the compiler expands those into concrete routes
  * (`resolvePathEntries` in `@jxsuite/compiler`); in the studio the same shapes are resolved live so
  * the author can pick one value to render. The chosen values are substituted into the canvas render
- * document (`substitutePreviewParams`), which mirrors what the compiler's context injection
- * produces for the matching built page.
+ * document (`substitutePreviewParams`), and `canvasPageRoute` gives the page's context injection
+ * the route the build gives the matching built page (§4.1).
  */
 
-import { documentUrlPattern } from "@jxsuite/site/routes";
+import { routeForPage } from "@jxsuite/site/page-index";
+import type { SiteRoute } from "@jxsuite/site/context";
 import { getPlatform } from "./platform";
 import { REMOTE_TIMEOUT_MS } from "./canvas/iframe-protocol";
 import { loadExtensions } from "./format/format-host";
@@ -323,12 +324,31 @@ function pushValue(out: ParamValues, param: string, value: JsonValue | undefined
 }
 
 /**
+ * The route a page is drawn at on the canvas: the build's route for the page with the parameters
+ * chosen for its preview (`routeForPage`, `@jxsuite/site/page-index`). `injectContext` takes it to
+ * write `$page.url` and `$page.params` (§4.1), so the URL is concrete once a value is chosen and
+ * the route pattern before that.
+ *
+ * @param {string} documentPath - The page's project path
+ * @param {Readonly<Record<string, string>>} [params] - The values chosen for its preview
+ * @returns {SiteRoute}
+ */
+export function canvasPageRoute(
+  documentPath: string,
+  params: Readonly<Record<string, string>> = {},
+): SiteRoute {
+  return routeForPage(documentPath, params);
+}
+
+/**
  * Substitute chosen param values into a canvas render document:
  *
  * - Every `{ "$ref": "#/$params/<name>" }` value with a chosen `<name>` becomes the literal string
- *   (the exact dereference `ContentEntry.resolve()` performs against `route._pathParams`), and
- * - `state.$page` is injected mirroring the compiler's `injectContext`, so `${state.$page.params.x}`
- *   template expressions render.
+ *   (the exact dereference `ContentEntry.resolve()` performs against `route._pathParams`).
+ *
+ * `$page` is not written here: `injectContext` writes it from the route (`canvasPageRoute`), and
+ * the substitution runs after that injection, as `resolvePrototypes` runs after `injectContext` in
+ * the build (§4.1).
  *
  * Pure: returns a rebuilt tree. The design/edit render doc shares node references with the tab's
  * source document (stripEventHandlers/prepareForEditMode shallow-rebuild), so in-place mutation
@@ -336,13 +356,11 @@ function pushValue(out: ParamValues, param: string, value: JsonValue | undefined
  *
  * @param {JxMutableNode} renderDoc
  * @param {Record<string, string>} params
- * @param {string | null | undefined} documentPath
  * @returns {JxMutableNode}
  */
 export function substitutePreviewParams(
   renderDoc: JxMutableNode,
   params: Record<string, string>,
-  documentPath: string | null | undefined,
 ): JxMutableNode {
   if (Object.keys(params).length === 0) {
     return renderDoc;
@@ -350,14 +368,7 @@ export function substitutePreviewParams(
   /* SAFETY: a render document is a JSON tree (it reaches the canvas iframe by structured clone and
      is serialized back to disk), so its root is a JSON object; substituteObjectRefs rebuilds it key
      for key, replacing only `$params` ref values with strings, so the copy keeps the node's shape. */
-  const doc = substituteObjectRefs(renderDoc as JsonObject, params) as JxMutableNode;
-  doc.state ??= {};
-  doc.state.$page = {
-    params: { ...params },
-    title: isString(doc.title) ? doc.title : "",
-    url: documentUrlPattern(documentPath),
-  };
-  return doc;
+  return substituteObjectRefs(renderDoc as JsonObject, params) as JxMutableNode;
 }
 
 /**

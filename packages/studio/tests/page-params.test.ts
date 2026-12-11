@@ -15,6 +15,7 @@ import {
   paramBoundStateKeys,
   resolveParamBoundState,
   substitutePreviewParams,
+  canvasPageRoute,
 } from "../src/page-params";
 import { childArray } from "@jxsuite/schema/doc-ops";
 import { isJsonObject } from "@jxsuite/schema/guards";
@@ -287,7 +288,7 @@ describe("substitutePreviewParams", () => {
       tagName: "main",
     };
 
-    const out = substitutePreviewParams(doc, { sku: "mini-trencher" }, "pages/products/[sku].json");
+    const out = substitutePreviewParams(doc, { sku: "mini-trencher" });
 
     expect(stateEntry(out, "product").id).toBe("mini-trencher");
     const [child] = childArray(out);
@@ -296,14 +297,44 @@ describe("substitutePreviewParams", () => {
     expect(stateEntry(doc, "product").id).toEqual(paramRef("sku"));
   });
 
-  test("injects state.$page mirroring the compiler's context injection", () => {
+  test("writes no $page: injectContext writes it from the route, after the substitution", () => {
     const doc: JxMutableNode = { tagName: "main", title: "Product" };
-    const out = substitutePreviewParams(doc, { sku: "b-2" }, "pages/products/[sku].json");
-    expect(out.state?.$page).toEqual({
-      params: { sku: "b-2" },
-      title: "Product",
-      url: "/products/:sku",
+    const out = substitutePreviewParams(doc, { sku: "b-2" });
+    expect(out.state?.$page).toBeUndefined();
+    expect(out.title).toBe("Product");
+  });
+
+  test("canvasPageRoute: the build's route for the page with its chosen values", () => {
+    expect(canvasPageRoute("pages/about.json")).toEqual({
+      _pathParams: {},
+      sourcePath: "pages/about.json",
+      urlPattern: "/about",
     });
+    expect(canvasPageRoute("pages/products/[sku].json", { sku: "b-2" })).toEqual({
+      _pathParams: { sku: "b-2" },
+      sourcePath: "pages/products/[sku].json",
+      urlPattern: "/products/b-2",
+    });
+  });
+
+  test("canvasPageRoute: a catch-all takes the value chosen under its bracket name", () => {
+    expect(canvasPageRoute("pages/docs/[...slug].json", { slug: "a/b" }).urlPattern).toBe(
+      "/docs/a/b",
+    );
+  });
+
+  test("canvasPageRoute: a catch-all takes the one value no named segment consumes", () => {
+    // The picker keys a catch-all by its `$paths.param`, which need not be the bracket name.
+    expect(canvasPageRoute("pages/docs/[...path].json", { rest: "a/b" })).toEqual({
+      _pathParams: { rest: "a/b" },
+      sourcePath: "pages/docs/[...path].json",
+      urlPattern: "/docs/a/b",
+    });
+  });
+
+  test("canvasPageRoute: a missing value leaves the pattern, and a ./ path is the same page", () => {
+    expect(canvasPageRoute("pages/products/[sku].json").urlPattern).toBe("/products/:sku");
+    expect(canvasPageRoute("./pages/about.json").sourcePath).toBe("pages/about.json");
   });
 
   test("leaves refs for params without a chosen value and other $refs untouched", () => {
@@ -314,14 +345,14 @@ describe("substitutePreviewParams", () => {
       },
       tagName: "main",
     };
-    const out = substitutePreviewParams(doc, { sku: "a" }, "pages/[sku].json");
+    const out = substitutePreviewParams(doc, { sku: "a" });
     expect(stateEntry(out, "pricing").id).toEqual(paramRef("missing"));
     expect(stateEntry(out, "other").id).toEqual({ $ref: "#/$defs/thing" });
   });
 
   test("returns the doc unchanged for an empty params map", () => {
     const doc: JxMutableNode = { state: { x: { id: paramRef("sku") } }, tagName: "main" };
-    const out = substitutePreviewParams(doc, {}, "pages/[sku].json");
+    const out = substitutePreviewParams(doc, {});
     expect(out).toBe(doc);
     expect(out.state?.$page).toBeUndefined();
   });
@@ -371,7 +402,7 @@ describe("paramBoundStateKeys / resolveParamBoundState", () => {
     });
     const doc: JxMutableNode = { state: sourceState(), tagName: "main" };
     const keys = paramBoundStateKeys(doc.state);
-    const out = substitutePreviewParams(doc, { sku: "a-1" }, "pages/[sku].json");
+    const out = substitutePreviewParams(doc, { sku: "a-1" });
     await resolveParamBoundState(out, keys, "http://x/pages/[sku].json");
 
     expect(out.state?.product).toEqual({ data: { sku: "a-1" }, id: "resolved" });
@@ -393,7 +424,7 @@ describe("paramBoundStateKeys / resolveParamBoundState", () => {
     });
     const doc: JxMutableNode = { state: sourceState(), tagName: "main" };
     const keys = paramBoundStateKeys(doc.state);
-    const out = substitutePreviewParams(doc, { sku: "a-1" }, "pages/[sku].json");
+    const out = substitutePreviewParams(doc, { sku: "a-1" });
     await resolveParamBoundState(out, keys);
     const product = stateEntry(out, "product");
     expect(product.$prototype).toBe("ContentEntry");
@@ -406,7 +437,7 @@ describe("paramBoundStateKeys / resolveParamBoundState", () => {
     try {
       const doc: JxMutableNode = { state: sourceState(), tagName: "main" };
       const keys = paramBoundStateKeys(doc.state);
-      const out = substitutePreviewParams(doc, { sku: "a-1" }, "pages/[sku].json");
+      const out = substitutePreviewParams(doc, { sku: "a-1" });
       await resolveParamBoundState(out, keys, undefined, 5);
       // Left as written, for the runtime's own resolution.
       expect(stateEntry(out, "product").$prototype).toBe("ContentEntry");
@@ -419,7 +450,7 @@ describe("paramBoundStateKeys / resolveParamBoundState", () => {
   test("no-ops without keys or a resolveClass-capable platform", async () => {
     installMockPlatform(); // No resolveClass
     const doc: JxMutableNode = { state: sourceState(), tagName: "main" };
-    const out = substitutePreviewParams(doc, { sku: "a-1" }, "pages/[sku].json");
+    const out = substitutePreviewParams(doc, { sku: "a-1" });
     await resolveParamBoundState(out, ["product"]);
     expect(stateEntry(out, "product").id).toBe("a-1");
   });

@@ -10,13 +10,11 @@ import { projectState, stripEventHandlers } from "../store";
 import { displayTagName, isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { canvasModeOfTab } from "./canvas-surface";
 import {
-  distributePageIntoLayout,
-  getEffectiveElements,
-  getEffectiveHead,
   extensionClassPaths,
+  getEffectiveHead,
   getEffectiveImports,
   getEffectiveLayoutPath,
-  getEffectiveMedia,
+  getEffectiveLocales,
   resolveLayoutDoc,
 } from "../site-context";
 import { documentBase } from "./canvas-origin";
@@ -24,12 +22,15 @@ import { scriptCollector } from "./canvas-scripts";
 import { componentRegistry, computeRelativePath } from "../files/components";
 import { collectUsedTags } from "@jxsuite/schema/component-meta";
 import { inheritableFormulas } from "@jxsuite/runtime/expression";
-import { injectContext } from "@jxsuite/site/context";
-import { documentUrlPattern } from "@jxsuite/site/routes";
+import { singleOriginI18n } from "@jxsuite/schema/locale";
+import { injectContext, injectSiteContext } from "@jxsuite/site/context";
+import { unionElements } from "@jxsuite/site/compose";
+import { LayoutCycleError, readPageFacts, resolveLayout } from "@jxsuite/site/layout";
 import { entryBoundFields, entryRootsOf, prepareForEditMode } from "../utils/edit-display";
 import { liveEntryState, noteEntryPage } from "./live-entry";
 import { markEntryFields, queriedFields } from "./entry-marks";
 import {
+  canvasPageRoute,
   paramBoundStateKeys,
   resolveParamBoundState,
   substitutePreviewParams,
@@ -39,7 +40,7 @@ import { assetContextFor, hostAssetDeclarations } from "./asset-refs";
 import { collectionForFile } from "../content/collection-match";
 import { writesEntryOnCanvas } from "../content/content-collections";
 import { collectionPage, entryLayoutPath, entryLocale } from "../content/collection-pages";
-import { isPagePath, pageContextFor } from "./canvas-page-context";
+import { isPagePath, pageContextFor, translationsForRoute } from "./canvas-page-context";
 import { loadExtensions } from "../format/format-host";
 import {
   bakeRepeaterSources,
@@ -147,54 +148,83 @@ export function markLayoutNodes(node: JxMutableNode, file: string, path: JxPath 
   }
 }
 
+/** A layout a page names that the project does not have: the page is drawn unwrapped. */
+class CanvasLayoutMissingError extends Error {
+  override readonly name = "CanvasLayoutMissingError";
+}
+
 /**
- * A layout as the canvas wraps a document in it: read, its nodes marked with the file they come
- * from, and itself wrapped in the layout ITS `$layout` names, all the way up.
+ * One layout file as the canvas wraps a document in it: read, its nodes marked with the file they
+ * come from (`markLayoutNodes`), and its client script addressed to it before the levels merge
+ * (`canvas-scripts.ts`), because the merged document cannot say which level an entry was written
+ * in.
  *
- * A layout can sit in another layout (`layouts/post.json` → `layouts/base.json`), and the build
- * resolves the whole chain (`@jxsuite/site` `resolveLayout`), so a page drawn in the inner layout
- * alone lost the outer one's nav and footer on the canvas and nowhere else. Each level is merged
- * the way the build merges it, and each node keeps the marker of the file it was authored in, so
- * opening a locked node still opens the layout that holds it. A cycle stops at the first repeat
- * rather than recursing forever, and a parent that cannot be read leaves the chain where it is.
- *
- * Each layout's own script is addressed to it before the levels are merged (`canvas-scripts.ts`),
- * because the merged document cannot say which level an entry was written in.
- *
- * @param {string} layoutPath - The `$layout` reference, project-relative as authored
- * @param {Set<string>} [seen] - Files already on the chain
- * @param {ScriptCollector} [scripts] - Where each layout's client script is gathered
- * @returns {Promise<JxMutableNode | null>} The merged, marked layout, or null when unreadable
+ * @param {string} ref - The `$layout` reference, project-relative as authored
+ * @param {ScriptCollector} scripts - Where each layout's client script is gathered
+ * @returns {Promise<JxMutableNode>}
  */
-export async function resolveCanvasLayout(
-  layoutPath: string,
-  seen = new Set<string>(),
-  scripts: ScriptCollector | null = null,
-): Promise<JxMutableNode | null> {
-  const file = layoutPath.replace(/^\.\//, "");
-  if (seen.has(file)) {
-    return null;
-  }
-  seen.add(file);
-  const read = await resolveLayoutDoc(layoutPath);
+async function loadCanvasLayout(ref: string, scripts: ScriptCollector): Promise<JxMutableNode> {
+  const file = ref.replace(/^\.\//, "");
+  const read = await resolveLayoutDoc(ref);
   if (!read) {
-    return null;
+    throw new CanvasLayoutMissingError(ref);
   }
-  const layoutDoc = scripts ? scripts.own(read, file) : read;
-  // The SAME normalization resolveLayoutDoc reads the file with, so the marker's `file` is a path
-  // The editor can hand straight to navigateToComponent when the author asks to open it.
+  const layoutDoc = scripts.own(read, file);
   markLayoutNodes(layoutDoc, file);
-  const parentRef = layoutDoc.$layout;
-  if (!isString(parentRef) || !parentRef) {
-    return layoutDoc;
+  return layoutDoc;
+}
+
+/**
+ * A document wrapped in its whole layout chain, the way the build composes it (`resolveLayout`,
+ * site-architecture.md §5.4, §4.1): every level is loaded and marked, the page fills the innermost
+ * slot, and `$elements` is the union of every level's, outermost first, then the page's
+ * (`unionElements`, the live preview's rule). A level that cannot load, or a cycle, leaves the page
+ * unwrapped, as a missing layout does on the site.
+ *
+ * @param {JxMutableNode} page - The page's render document (not mutated)
+ * @param {string} layoutPath - The page's `$layout`, as authored
+ * @param {ScriptCollector} scripts
+ * @returns {Promise<JxMutableNode | null>} The wrapped document, or null when it cannot be wrapped
+ */
+export async function wrapInLayout(
+  page: JxMutableNode,
+  layoutPath: string,
+  scripts: ScriptCollector,
+): Promise<JxMutableNode | null> {
+  // Every level, innermost first, because `layoutLevels` loads in that order.
+  const levels: JxMutableNode[] = [];
+  let merged: JxDocument;
+  try {
+    /* SAFETY: a render document is a JxDocument in all but its declared (mutable) type; the wrap only
+       reads it and the levels it is merged with, and `resolveLayout` clones every layout it merges. */
+    merged = await resolveLayout(
+      { ...page, $layout: layoutPath } as JxDocument,
+      {},
+      async (ref) => {
+        const level = await loadCanvasLayout(ref, scripts);
+        levels.push(level);
+        /* SAFETY: a layout level is a document read from a project file, in the shape
+           `resolveLayout` takes as a JxDocument. */
+        return level as JxDocument;
+      },
+    );
+  } catch (error) {
+    if (error instanceof CanvasLayoutMissingError || error instanceof LayoutCycleError) {
+      return null;
+    }
+    throw error;
   }
-  const parent = await resolveCanvasLayout(parentRef, seen, scripts);
-  if (!parent) {
-    return layoutDoc;
+  /* SAFETY: a layout's and a page's `$elements` entries are tag-name strings, `{ $ref }` imports or
+     inline element definitions, which `unionElements` dedups by the string or the `$ref`. */
+  const elements = unionElements(
+    ...levels.toReversed().map((level) => level.$elements as (JxElement | string)[] | undefined),
+    page.$elements as (JxElement | string)[] | undefined,
+  );
+  if (elements) {
+    merged.$elements = elements;
   }
-  const merged = distributePageIntoLayout(parent, layoutDoc);
-  delete merged.$layout;
-  return merged;
+  /* SAFETY: the merged document is the page's render copy, in the shape `resolveLayout` returns. */
+  return merged as JxMutableNode;
 }
 
 /**
@@ -486,9 +516,18 @@ export async function resolveCanvasDocument(
     !isPage && Boolean(projectState?.isSiteProject) && writesEntryOnCanvas(S.documentPath);
   let pageContentPrefix: (string | number)[] | null = null;
   let pageContentOffset = 0;
+  /* What the page says about itself, read from the page source (the document merged over the tab's
+     frontmatter, which is where a format-backed page keeps `title`, `$head` and `$layout`) before any
+     layout wraps it (site-architecture.md §5.5). */
+  /* SAFETY: a page source is a document's JSON, and `readPageFacts` only reads its facts from it. */
+  const pageSource = {
+    ...tab?.doc.content.frontmatter,
+    ...doc,
+  } as JxDocument;
+  const pageFacts = isPage ? readPageFacts(pageSource) : null;
 
-  // Layout wrapping obeys the tab-bar's "show layout elements" toggle (default on); with it off,
-  // The page renders alone — the unwrapped path is identical to a non-layout page.
+  // Layout wrapping obeys the tab-bar's "show layout elements" toggle (default on); with it off, the
+  // The page renders alone, as a page with no layout does.
   let entryPage: EntryPage | null = null;
   if ((isPage || isEntry) && tab?.session.ui.showLayout !== false) {
     const layoutPath = isEntry
@@ -507,25 +546,13 @@ export async function resolveCanvasDocument(
       );
       pageForSlots = entryPage?.doc ?? pageForSlots;
     }
-    const layoutDoc = layoutPath
-      ? await resolveCanvasLayout(layoutPath, new Set<string>(), scripts)
-      : null;
-    if (!layoutDoc && entryPage) {
-      // A page with no layout: the page alone is the frame the entry is written in.
-      const pageDoc = entryPage.doc;
-      renderDoc = prepareForEditMode(stripEventHandlers(pageDoc), tagTitles);
-      layoutWrapped = true;
-      const pageContent = findPageContentPrefix(pageDoc);
-      pageContentPrefix = pageContent?.prefix ?? null;
-      pageContentOffset = pageContent?.offset ?? 0;
-    }
-    if (layoutDoc) {
-      const merged = distributePageIntoLayout(layoutDoc, pageForSlots);
-      renderDoc = prepareForEditMode(stripEventHandlers(merged), tagTitles);
+    const wrapped = layoutPath ? await wrapInLayout(pageForSlots, layoutPath, scripts) : null;
+    if (wrapped) {
+      renderDoc = prepareForEditMode(stripEventHandlers(wrapped), tagTitles);
       layoutWrapped = true;
       if (S.documentPath) {
         /* SAFETY: a document's `$elements` entries are tag-name strings, `{ $ref }` imports or
-             inline element definitions (a hand-edited null among them is skipped by the walk). */
+           inline element definitions (a hand-edited null among them is skipped by the walk). */
         rebaseLayoutElementRefs(
           renderDoc.$elements as (JxElement | string | null)[] | undefined,
           S.documentPath,
@@ -536,33 +563,77 @@ export async function resolveCanvasDocument(
       const bare = entryPage?.body === false ? entryPage.file : null;
       const pageContent =
         bare === null
-          ? findPageContentPrefix(merged)
+          ? findPageContentPrefix(wrapped)
           : findPageContentPrefix(
-              merged,
+              wrapped,
               /* SAFETY: markLayoutNodes is the only writer of `$__layout`. */
               (child) => (child.$__layout as LayoutMarker | undefined)?.file === bare,
             );
       pageContentPrefix = pageContent?.prefix ?? null;
       pageContentOffset = pageContent?.offset ?? 0;
+    } else if (entryPage) {
+      // An entry with no layout to wrap it (or one that cannot load): its page alone is the frame.
+      const pageDoc = entryPage.doc;
+      renderDoc = prepareForEditMode(stripEventHandlers(pageDoc), tagTitles);
+      layoutWrapped = true;
+      const pageContent = findPageContentPrefix(pageDoc);
+      pageContentPrefix = pageContent?.prefix ?? null;
+      pageContentOffset = pageContent?.offset ?? 0;
     }
   }
 
-  /* `$site` / `$page`, and the project's own state, exactly as the build injects them — a layout
-     that binds `${state.$page.url}` (a header marking its current link) threw on the canvas, and
-     where templates are live that one TypeError blanked the whole page. Onto COPIES of
-     `state` and `imports`: the edit-mode render doc shares both with the tab's source document,
-     which must not gain injected keys it would then save. */
+  /* The document's `$site`, `$page` and project context, exactly as the build injects it (§4.1). A
+     page gets the whole injection, on the route `canvasPageRoute` gives it, with its translation set
+     from the project's pages; a collection entry drawn in its page gets `$page` from its route; any
+     other document gets the page-less site context (`injectSiteContext`), with no `$page`. The render
+     copies `state`, `imports` and `$elements` first: the injection writes into them, and the
+     edit-mode render shares them with the tab's source document, which must not gain keys it saves. */
   const projectConfig = projectState?.projectConfig;
-  if (isPage && projectConfig) {
+  /* The canvas shows every locale from one origin, so `origin` routing is read as its prefixed tree
+     (canvas-page-context.ts), the same tree the entry's own `$page` is drawn on. */
+  const i18n = singleOriginI18n(getEffectiveLocales());
+  if (projectConfig) {
     renderDoc = { ...renderDoc, state: { ...renderDoc.state } };
     if (renderDoc.imports) {
       renderDoc.imports = { ...renderDoc.imports };
     }
-    /* SAFETY: a page render document is a JxDocument in all but its declared (mutable) type;
-       `injectContext` writes `state`, `$media` and `imports`, all of which the copy above owns. */
-    injectContext(renderDoc as JxDocument, projectConfig, {
-      urlPattern: documentUrlPattern(S.documentPath),
-    });
+    if (renderDoc.$elements) {
+      renderDoc.$elements = [...renderDoc.$elements];
+    }
+    /* SAFETY: a render document is a JxDocument in all but its declared (mutable) type; the injection
+       writes `state`, `$media`, `imports` and `$elements`, all of which the copies above own. */
+    const site = renderDoc as JxDocument;
+    if (isPage && S.documentPath && pageFacts) {
+      const route = canvasPageRoute(S.documentPath, tab?.session.ui.previewParams ?? {});
+      injectContext(
+        site,
+        projectConfig,
+        route,
+        null,
+        i18n,
+        await translationsForRoute(route, i18n),
+        pageFacts,
+      );
+    } else {
+      injectSiteContext(site, projectConfig, i18n);
+      const context =
+        isEntry && S.documentPath
+          ? await pageContextFor(
+              {
+                documentPath: S.documentPath,
+                fields: tab?.doc.content.frontmatter ?? null,
+                isEntry: true,
+                lang: doc.$lang,
+                params: tab?.session.ui.previewParams ?? {},
+                title: doc.title,
+              },
+              projectConfig,
+            )
+          : null;
+      if (context) {
+        renderDoc.state = { ...renderDoc.state, $page: context.$page };
+      }
+    }
   }
 
   const docBase = S.documentPath ? new URL(S.documentPath, fileBase).href : undefined;
@@ -580,7 +651,7 @@ export async function resolveCanvasDocument(
    */
   const assets = assetContextFor(S.documentPath, hostAssetDeclarations());
 
-  // Substitute chosen dynamic route params ({$ref: "#/$params/x"} → literal), inject state.$page,
+  // Substitute chosen dynamic route params ({$ref: "#/$params/x"} → literal), after the page's context injection,
   // And bake the substituted class-prototype state entries via the backend resolver — in every
   // Mode, so ContentEntry state is real data for the canvas's templates AND the data
   // Explorer. Pure rebuild: renderDoc shares node references with the tab's source document
@@ -589,39 +660,18 @@ export async function resolveCanvasDocument(
     const { previewParams } = tab.session.ui;
     if (Object.keys(previewParams).length > 0) {
       const boundKeys = paramBoundStateKeys(doc.state ?? null);
-      renderDoc = substitutePreviewParams(renderDoc, previewParams, S.documentPath);
+      renderDoc = substitutePreviewParams(renderDoc, previewParams);
       await resolveParamBoundState(renderDoc, boundKeys, docBase);
     }
   }
 
-  // `$site` and `$page`, as the build injects them (canvas-page-context.ts), in every mode: the
-  // Canvas resolves every binding live, a component's bound props included (§4.5). For a page
-  // This refines the pair injected above with the chosen route params and the project's i18n, and
-  // It is the only injection a collection entry gets.
-  if ((isPage || isEntry) && S.documentPath) {
-    const context = await pageContextFor(
-      {
-        documentPath: S.documentPath,
-        fields: isEntry ? (tab?.doc.content.frontmatter ?? null) : null,
-        isEntry,
-        lang: doc.$lang,
-        params: tab?.session.ui.previewParams ?? {},
-        title: doc.title,
-      },
-      projectState?.projectConfig,
-    );
-    if (context) {
-      // A rebuild, not a write: the render doc shares nodes with the tab's source document.
-      renderDoc = { ...renderDoc, state: { ...renderDoc.state, ...context } };
-    }
-  }
-
   /* The page's entry state is the entry being written, set before the lists are resolved, because a
-     list may be filtered by one of its fields (`#/state/entry/data/style`). */
+     list may be filtered by one of its fields (`#/state/entry/data/style`). The context injection
+     above wrote `$page`, whose `params` are the route's. */
   let routeParams: Record<string, string> = {};
   if (entryPage && S.documentPath) {
     noteEntryPage(tab, entryPage);
-    /* SAFETY: `pageContextFor` wrote `$page`, whose `params` are the route's. */
+    /* SAFETY: the injection wrote `$page`, whose `params` are the route's. */
     const page = renderDoc.state?.$page as { params?: Record<string, string> } | undefined;
     routeParams = page?.params ?? {};
     renderDoc = {
@@ -686,7 +736,7 @@ export async function resolveCanvasDocument(
   /* SAFETY: a document's `$elements` entries are tag-name strings, `{ $ref }` imports or inline
      element definitions, each a JxElement or a string; getEffectiveElements only dedups them by the
      string itself or by `$ref`. */
-  const effectiveElements = getEffectiveElements(renderDoc.$elements as (JxElement | string)[]);
+  const effectiveElements = [...((renderDoc.$elements ?? []) as (JxElement | string)[])];
   if ((S.mode === "content" || layoutWrapped || isLayoutDoc) && componentRegistry.length > 0) {
     const existingRefs = new Set(
       // A null entry in a document's `$elements` names nothing, so it contributes no ref.
@@ -723,10 +773,18 @@ export async function resolveCanvasDocument(
   if (effectiveElements.length > 0) {
     renderDoc.$elements = effectiveElements;
   }
+  /* The extension classes a bare `$prototype` names sit beneath the document's own imports: the build
+     resolves them through the extension registry, not `imports`. The project's imports are already
+     merged by the injection above, so this adds only the classes, and the document's names win. */
   renderDoc.imports = getEffectiveImports(renderDoc.imports, extensions);
-  // The effective-media/head getters always answer a value: the merge, or an empty one.
-  renderDoc.$media = getEffectiveMedia(renderDoc.$media);
-  renderDoc.$head = getEffectiveHead(renderDoc.$head);
+  renderDoc.$media ??= {};
+  /* A page's `$head` is its layout's (when it is wrapped) and then its own, which the injection does not
+     merge (the build merges it with `mergeHead`); any other document's is its own. */
+  renderDoc.$head = getEffectiveHead(
+    isPage
+      ? [...(layoutWrapped ? (renderDoc.$head ?? []) : []), ...(pageFacts?.head ?? [])]
+      : renderDoc.$head,
+  );
 
   /* A state value set for the canvas (`canvas.setStateValue`, studio.md §4.5), last, so nothing
      above (an injected context) is drawn over the author's choice. A component's test values are
