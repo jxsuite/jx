@@ -358,6 +358,13 @@ describe("the frame's table is the app's keymap", () => {
     }
   });
 
+  test("F8 is forwarded from the canvas and caret stacks, so the notification key works there", () => {
+    expect(chords).toContainEqual({ chord: "f8", scope: "global" });
+    const f8 = () => key({ key: "F8" });
+    expect(shouldForwardKey(f8(), live, true)).toBe(true);
+    expect(shouldForwardKey(f8(), live, false)).toBe(true);
+  });
+
   test("alt+f10 is forwarded with a caret and without one", () => {
     const f10 = () => key({ altKey: true, key: "F10" });
     expect(shouldForwardKey(f10(), live, true)).toBe(true);

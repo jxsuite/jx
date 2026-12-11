@@ -168,6 +168,10 @@ export interface CommandDeps {
   focusInspectorTab: (tabId: string) => void;
   /** F6 / ⇧F6 — move focus to the next (or previous) shell region. */
   cycleRegion: (direction: 1 | -1) => void;
+  /** F8 — move focus to the first control in the notification stack. */
+  focusNotifications: () => boolean;
+  /** Whether a notification is on screen, which is when F8 has somewhere to go. */
+  hasNotifications: () => boolean;
 }
 
 /** A dependency set whose verbs do nothing — what the CI checks load the records with. */
@@ -192,6 +196,8 @@ export function noopCommandDeps(): CommandDeps {
     focusPanel: () => {},
     focusInspectorTab: () => {},
     cycleRegion: () => {},
+    focusNotifications: () => false,
+    hasNotifications: () => true,
   };
 }
 
@@ -634,6 +640,20 @@ export function defaultCommands(deps: CommandDeps): AnyCommand[] {
       menus: ["palette"],
       group: "4_docks",
       run: () => deps.cycleRegion(-1),
+    },
+    {
+      id: "view.focusNotifications",
+      title: "Focus Notifications",
+      category: "View",
+      level: "application",
+      keybinding: "f8",
+      menus: ["palette"],
+      group: "4_docks",
+      enablement: () => deps.hasNotifications(),
+      requires: "a notification on screen",
+      run: () => {
+        deps.focusNotifications();
+      },
     },
   ];
   return commands;
