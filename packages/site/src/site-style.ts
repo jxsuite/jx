@@ -44,8 +44,8 @@ import {
   isNestedSelectorKey,
   pureSchemeOf,
 } from "@jxsuite/runtime/css";
-import type { CssBuildOptions } from "@jxsuite/runtime/css";
-import { isNonNullObject, isString } from "@jxsuite/schema/guards";
+import type { CssBuildOptions, CssValueSite } from "@jxsuite/runtime/css";
+import { isNonNullObject, isRef, isString } from "@jxsuite/schema/guards";
 import type { JxRef, JxStyle } from "@jxsuite/schema/types";
 
 /** Id of the injected site-style tag (replace-in-place, never accumulate). */
@@ -59,12 +59,14 @@ export const SITE_STYLE_ID = "jx-site-style";
  *
  * The hosts omit it: a canvas or a preview tab has no scope to evaluate a project-level template
  * against, so a reactive project declaration is dropped. The compiler passes a recorder so the same
- * drop is REPORTED by the build (`takeDroppedReactiveStyles`) rather than silent.
+ * drop is REPORTED by the build (`takeDroppedReactiveStyles`) rather than silent. `site` is where
+ * the declaration sits inside the block handed to the builder, as authored keys.
  */
 export type SiteStyleValueResolver = (
   property: string,
   value: string | JxRef,
   selector: string | null,
+  site: CssValueSite,
 ) => string | null;
 
 /**
@@ -149,7 +151,8 @@ export function buildSiteStyleCSS(
        the compiler's report names the selector, so this is where it is known. Set only when given:
        `exactOptionalPropertyTypes` refuses an explicit `undefined` for an optional hook. */
     if (resolveValue) {
-      build.resolveValue = (property, value) => resolveValue(property, value, selector);
+      build.resolveValue = (property, value, _target, site) =>
+        resolveValue(property, value, selector, site);
     }
     for (const rule of buildStyleRules(style, build)) {
       rules.push(options.comments === true ? commentedRuleText(rule) : rule.text);
@@ -166,7 +169,7 @@ export function buildSiteStyleCSS(
   const selectorBlocks: [string, JxStyle][] = [];
 
   for (const [key, value] of Object.entries(siteStyle)) {
-    if (isNonNullObject(value) && !Array.isArray(value)) {
+    if (isNonNullObject(value) && !Array.isArray(value) && !isRef(value)) {
       if (key.startsWith("@")) {
         condBlocks.push([key, value]);
       } else if (!key.startsWith("--")) {
@@ -230,7 +233,7 @@ export function buildSiteStyleCSS(
     const condBody: JxStyle = {};
     const condSubs: [string, JxStyle][] = [];
     for (const [k, v] of Object.entries(block)) {
-      if (isNonNullObject(v) && !Array.isArray(v)) {
+      if (isNonNullObject(v) && !Array.isArray(v) && !isRef(v)) {
         if (!k.startsWith("@")) {
           condSubs.push([k, v]);
         }

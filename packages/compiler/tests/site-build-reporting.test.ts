@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { buildSite } from "../src/site/site-build.ts";
+import { compileStyles } from "../src/shared.ts";
 import type { JsonObject } from "@jxsuite/schema/types";
 
 /** Capture console.warn/error for one call, restoring both afterwards. */
@@ -734,6 +735,82 @@ describe("buildSite — a page named in URL pattern syntax", () => {
     expect(named[0]).toContain("(marketing)");
     expect(errors.some((e) => e.startsWith("pages/(marketing)/about.json:"))).toBe(true);
     expect(existsSync(resolve(DIR, "dist/index.html"))).toBe(true);
+  });
+});
+
+describe("buildSite — a reactive style value the built page cannot carry", () => {
+  const DIR = resolve(import.meta.dir, "__test-site-dropped-styles__");
+  const write = (path: string, doc: JsonObject) => {
+    mkdirSync(resolve(DIR, path, ".."), { recursive: true });
+    writeFileSync(resolve(DIR, path), JSON.stringify(doc), "utf8");
+  };
+  const dropWarnings = (warnings: string[]) =>
+    warnings.filter((w) => w.includes("reactive style declaration"));
+
+  afterAll(() => rmSync(DIR, { force: true, recursive: true }));
+
+  it("each dropped declaration is warned once, naming the pages and components, and project.json", async () => {
+    scaffold(DIR, { name: "Drops", style: { "--tint": "${state.t}" } });
+    write("layouts/base.json", {
+      children: [
+        {
+          children: [{ tagName: "slot" }],
+          style: { ":hover": { color: "${state.h}" }, color: "${state.c}" },
+          tagName: "main",
+        },
+      ],
+      state: { c: "red", h: "blue" },
+      tagName: "div",
+    });
+    for (const page of ["pages/index.json", "pages/about.json"]) {
+      write(page, { $layout: "./layouts/base.json", children: ["Hi"], tagName: "section" });
+    }
+    write("components/x-ref.json", {
+      state: { face: "serif" },
+      style: { fontFamily: { $ref: "#/state/face" } },
+      tagName: "x-ref",
+    });
+    const { errors, warnings } = await captured(() => buildSite(DIR));
+    expect(errors).toEqual([]);
+    const drops = dropWarnings(warnings);
+    const hover = drops.filter((w) => w.includes("color: ${state.h}"));
+    expect(hover).toHaveLength(1);
+    expect(hover[0]).toContain(":hover");
+    expect(hover[0]).toContain("pages/about.json");
+    expect(hover[0]).toContain("pages/index.json");
+    expect(drops.some((w) => w.includes("color: ${state.c}"))).toBe(false);
+    const component = drops.filter((w) => w.includes("fontFamily: #/state/face"));
+    expect(component).toHaveLength(1);
+    expect(component[0]).toContain("components/x-ref.json");
+    const project = drops.filter((w) => w.includes("--tint: ${state.t}"));
+    expect(project).toHaveLength(1);
+    expect(project[0]).toContain("(project.json)");
+  });
+
+  it("base templates alone print nothing", async () => {
+    scaffold(DIR, { name: "Carried" });
+    write("components/x-ok.json", {
+      children: [{ style: { color: "${state.c}" }, tagName: "span" }],
+      state: { c: "red" },
+      style: { color: "${state.c}" },
+      tagName: "x-ok",
+    });
+    write("pages/index.json", {
+      children: [{ tagName: "x-ok" }],
+      state: { c: "red" },
+      style: { color: "${state.c}" },
+      tagName: "main",
+    });
+    const { errors, warnings } = await captured(() => buildSite(DIR));
+    expect(errors).toEqual([]);
+    expect(dropWarnings(warnings)).toEqual([]);
+  });
+
+  it("a drop left by an earlier compile in the same process is not reported", async () => {
+    scaffold(DIR, { name: "Clean" });
+    compileStyles({ children: [], style: { ":hover": { color: "${state.old}" } }, tagName: "p" });
+    const { warnings } = await captured(() => buildSite(DIR));
+    expect(dropWarnings(warnings)).toEqual([]);
   });
 });
 

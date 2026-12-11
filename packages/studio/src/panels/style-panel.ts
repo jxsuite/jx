@@ -1068,9 +1068,15 @@ interface EditorCtx {
  * the document happened to declare a signal — the old panel's own test asserted "literal and
  * template only" and passed only because its fixture had none — so a document with one signal in it
  * put a control on every style row that writes an invalid style block.
+ *
+ * The project stylesheet derives from the static def instead, which refuses a template: it becomes
+ * the site stylesheet before any state exists, so it offers Fixed value alone (spec.md §9.3).
  */
-function styleCaps(): SlotMode[] {
-  return slotCaps("styleProperty").filter((mode) => mode !== "ref");
+function styleCaps(tab: Tab): SlotMode[] {
+  const position = isProjectStylesheet(tab.documentPath ?? "")
+    ? "projectStyleProperty"
+    : "styleProperty";
+  return slotCaps(position).filter((mode) => mode !== "ref");
 }
 
 /** One ordinary property row: the label, the chip, the ladder and whichever control it draws. */
@@ -1109,7 +1115,7 @@ function fieldRow(
   // Is not a document position of its own — its value is a slice of the shorthand above it — so it
   // Carries no chip, which is what it has always done.
   if (!opts.child) {
-    const caps = styleCaps();
+    const caps = styleCaps(ctx.tab);
     const fieldKey = `${ctx.coord}|${prop}`;
     const mode = effectiveSlotMode(fieldKey, value === "" ? undefined : value);
     row.hasSource = true;

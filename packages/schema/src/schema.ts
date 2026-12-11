@@ -53,7 +53,7 @@ import {
   refObjectSchema,
   stateRefSchema,
 } from "../defs/ref-object.schema";
-import { styleObjectSchema } from "../defs/style-object.schema";
+import { staticStyleObjectSchema, styleObjectSchema } from "../defs/style-object.schema";
 import { arrayNamespaceSchema, childrenValueSchema } from "../defs/children-value.schema";
 import {
   attributesObjectSchema,
@@ -545,22 +545,6 @@ export async function generateSchema() {
     type: "object",
   };
 }
-
-/**
- * `StyleObject` without the reactive-value branch, for a schema whose style block is emitted
- * STATICALLY.
- *
- * A project's `style` block becomes the site stylesheet at build time, with no live scope to
- * resolve against — so a `{ $ref }` there could never mean anything, and admitting it would
- * validate a document the builder must silently drop. The document schema keeps the branch, because
- * an element's style IS resolved against a scope.
- */
-const staticStyleObjectSchema = {
-  ...styleObjectSchema,
-  additionalProperties: {
-    anyOf: [{ type: "string" }, { type: "number" }, { $ref: "#/$defs/StyleObject" }],
-  },
-} as const;
 
 // ─── Project Schema Generator ────────────────────────────────────────────────
 

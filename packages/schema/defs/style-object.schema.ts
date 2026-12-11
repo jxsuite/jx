@@ -60,3 +60,31 @@ export const styleObjectSchema = {
   },
   type: "object",
 } as const;
+
+/**
+ * A static CSS value: a string that is not a template. `isTemplateString`'s own test, so the schema
+ * and the emitters agree about what is reactive.
+ */
+export const staticStyleValueSchema = {
+  description:
+    "A static CSS value. The project's style block becomes the site stylesheet before any state " +
+    "exists, so a ${…} template is refused here (spec.md §9.3).",
+  not: { pattern: String.raw`\$\{` },
+  type: "string",
+} as const;
+
+/**
+ * `StyleObject` for a schema whose style block is emitted STATICALLY: a project's `style` becomes
+ * the site stylesheet at build time, with no live scope to resolve against (spec.md §9.3). It
+ * refuses both reactive forms. A `${…}` string is refused by {@link staticStyleValueSchema}. A `{
+ * $ref }` needs the explicit `not`: the object would otherwise match the nested-block branch
+ * vacuously, since a block admits a string under any key, and `$ref: "#/state/x"` is a string. The
+ * document schema keeps both forms, because an element's style IS resolved against a scope.
+ */
+export const staticStyleObjectSchema = {
+  ...styleObjectSchema,
+  additionalProperties: {
+    anyOf: [staticStyleValueSchema, { type: "number" }, { $ref: "#/$defs/StyleObject" }],
+  },
+  not: { required: ["$ref"] },
+} as const;

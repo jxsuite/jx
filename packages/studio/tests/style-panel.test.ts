@@ -626,6 +626,16 @@ describe("the Value Source ladder", () => {
     expect(offered.map((el) => el.dataset.commandId)).toEqual(["literal", "template"]);
   });
 
+  test("in the project stylesheet, style rows offer Fixed value only", async () => {
+    // The project's style becomes the site stylesheet before any state exists (spec.md §9.3).
+    const tab = setupTab({ display: "flex" });
+    tab.documentPath = "project.json";
+    const c = await renderPanel();
+    const source = sourceChip(row(c, "display"))!;
+    const offered = await openList(source);
+    expect(offered.map((el) => el.dataset.commandId)).toEqual(["literal"]);
+  });
+
   test("switching to Mixed text seeds a state-based template string", async () => {
     resetStudioState();
     const doc: JxMutableNode = {
