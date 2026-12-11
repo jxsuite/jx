@@ -179,11 +179,12 @@ export interface ActivityHandle {
    * Finish with a failure — and raise the Problem that outlives it.
    *
    * The log goes into the notification's `detail`, so the persistent, inspectable error view §16.4
-   * asks for is the Problems row, not a modal that has to stay open to be read.
+   * asks for is the Problems row, not a modal that has to stay open to be read. A `key` dedupes the
+   * Problem: a repeat of the same failure replaces its row (studio.md §16.1 rule 3).
    */
   fail: (
     message: string,
-    opts?: { action?: string; actionArgs?: CommandArgValues; path?: string },
+    opts?: { action?: string; actionArgs?: CommandArgValues; key?: string; path?: string },
   ) => void;
 }
 
@@ -243,7 +244,7 @@ export function beginActivity(options: ActivityOptions): ActivityHandle {
     entry: live,
     fail(
       message: string,
-      opts: { action?: string; actionArgs?: CommandArgValues; path?: string } = {},
+      opts: { action?: string; actionArgs?: CommandArgValues; key?: string; path?: string } = {},
     ) {
       // An operation that has already ended does not get to raise a Problem: the first outcome is
       // The one that happened, and a late `fail()` after a successful `done()` would put a failure
@@ -262,6 +263,9 @@ export function beginActivity(options: ActivityOptions): ActivityHandle {
       }
       if (opts.actionArgs !== undefined) {
         notice.actionArgs = opts.actionArgs;
+      }
+      if (opts.key !== undefined) {
+        notice.key = opts.key;
       }
       if (opts.path !== undefined) {
         notice.path = opts.path;
