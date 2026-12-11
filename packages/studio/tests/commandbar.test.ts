@@ -51,6 +51,7 @@ const { closeAllTabs, openTab } = await import("../src/workspace/workspace");
 const { createCommandRegistry } = await import("../src/commands/registry");
 const { defaultCommands, noopCommandDeps } = await import("../src/commands/defaults");
 const { shellViewCommands } = await import("../src/shell");
+const { sourceControlCommands } = await import("../src/publish/source-control");
 const { makeContext } = await import("../src/commands/context");
 const { collabState } = await import("../src/collab/collab-state");
 const { setActiveRegistry } = await import("../src/commands/active-registry");
@@ -600,6 +601,7 @@ describe("a crowded bar", () => {
     ["edit.redo", 64],
     ["edit.undo", 66],
     ["view.openInBrowser", 128],
+    ["git.pull", 96],
   ]);
 
   const frame = async () => {
@@ -690,6 +692,53 @@ describe("a crowded bar", () => {
           .map((row) => row.dataset["commandId"])
           .slice(0, 3),
       ).toEqual(["edit.undo", "edit.redo", "view.openInBrowser"]);
+    } finally {
+      observers.restore();
+    }
+  });
+
+  /** A site whose repository is behind its remote, so Pull Updates is drawn in Save's group. */
+  const pullable = () => {
+    site();
+    ctx = makeContext({
+      document: { open: true, canRedo: true, canUndo: true, dirty: true },
+      git: { behind: 2 },
+      project: { isRepo: true, isSite: true, open: true },
+    });
+    installRegistry().registerAll(
+      sourceControlCommands().filter((command) => command.id === "git.pull"),
+    );
+  };
+
+  test("Pull Updates stays with Save while the bar keeps their group", async () => {
+    const observers = installResizeObserver();
+    try {
+      pullable();
+      await crowd(observers, 0);
+      expect(barIds()).toEqual(["git.pull", "file.save"]);
+      await openStudioMenu();
+      expect(
+        menuRows()
+          .map((row) => row.dataset["commandId"])
+          .slice(0, 3),
+      ).toEqual(["edit.undo", "edit.redo", "view.openInBrowser"]);
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("Pull Updates and Save leave the bar together", async () => {
+    const observers = installResizeObserver();
+    try {
+      pullable();
+      await crowd(observers, 0, 100);
+      expect(barIds()).toEqual([]);
+      await openStudioMenu();
+      expect(
+        menuRows()
+          .map((row) => row.dataset["commandId"])
+          .slice(0, 2),
+      ).toEqual(["git.pull", "file.save"]);
     } finally {
       observers.restore();
     }
