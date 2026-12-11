@@ -2,9 +2,9 @@
 
 ## Extension Packages, Schema Composition, and the Capability Contract
 
-**Version:** 0.5.20-draft\
+**Version:** 0.5.21-draft\
 **Status:** Partial\
-**Updated:** 2026-12-04\
+**Updated:** 2026-12-11\
 **License:** MIT
 
 Supersedes v1 ("Format-Extension Classes and the Capability Contract"). The format-class contract from v1 survives unchanged (§6–§8); v2 adds the package layer around it: extension packages, manifest-driven registration, JSON-Schema composition, project sections, server mounts, and the studio settings vocabulary. The relationships vocabulary has a companion spec: [relationships.md](./relationships.md).
@@ -794,6 +794,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.5.21-draft** (2026-12-11) — §3 and §8.3: the $src of a state entry or a project-local imports entry wins over a same-named manifest class at every timing, so the lower capability of a manifest class rewrites only an entry that resolves to that class.
 - **0.5.20-draft** (2026-12-04) — §7: every server Jx runs sends a registered format's declared mediaType, with a UTF-8 charset on text types, as the Content-Type of the extensions it claims; two classes may not declare different types for one extension; the row names the consumers that read the value, and a deployed site's files are typed by its host.
 - **0.5.19-draft** (2026-12-04) — §11: a mount whose section references file-based entries receives them as the references option, inlined by the site build and read from the loaded project context by the dev server.
 - **0.5.18-draft** (2026-12-04) — §9: the registry reports which project sections are referenceable, and the generated entry document constrains every field's relationship pointer to their keys, so jx validate and editors refuse a pointer into any other section. The project block's description is documented as carried, not drawn.
@@ -853,4 +854,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx Extensions Specification v0.5.20-draft_
+_Jx Extensions Specification v0.5.21-draft_

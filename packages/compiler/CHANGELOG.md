@@ -1,5 +1,33 @@
 # Changelog
 
+## [11.4.0](https://github.com/jxsuite/jx/compare/compiler-v11.3.0...compiler-v11.4.0) (2026-12-11)
+
+
+### Features
+
+* **studio:** keep script elements when pasting HTML source ([#919](https://github.com/jxsuite/jx/issues/919)) ([8e34e5f](https://github.com/jxsuite/jx/commit/8e34e5f53d33bfa35779f92e872a9a159f81dcbb))
+
+
+### Bug Fixes
+
+* **compiler:** a local $src or imports entry wins over a same-named manifest class at every timing ([#809](https://github.com/jxsuite/jx/issues/809)) ([53fc62e](https://github.com/jxsuite/jx/commit/53fc62eda43eb6e805fef248ba312c5b07569804))
+* **compiler:** publish a resized og:image instead of the full-size original ([#927](https://github.com/jxsuite/jx/issues/927)) ([de79934](https://github.com/jxsuite/jx/commit/de7993411b65b6eabf45b972dc7dd38764def00a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/create bumped to 1.8.12
+    * @jxsuite/erase bumped to 0.3.10
+    * @jxsuite/runtime bumped to 9.2.1
+    * @jxsuite/schema bumped to 8.4.1
+    * @jxsuite/site bumped to 4.3.1
+  * devDependencies
+    * @jxsuite/auth bumped to 0.9.2
+    * @jxsuite/connector bumped to 0.9.2
+    * @jxsuite/parser bumped to 5.4.0
+
 ## [11.3.0](https://github.com/jxsuite/jx/compare/compiler-v11.2.2...compiler-v11.3.0) (2026-12-10)
 
 
