@@ -99,6 +99,29 @@ describe("scanning and counting", () => {
   });
 });
 
+describe("scanProjectFile", () => {
+  test("answers the notation of the one project file at the root", async () => {
+    install({ "project.json": "{}" });
+    const { scanProjectFile } = await import("../src/format/convert-project");
+    expect(await scanProjectFile()).toBe(".json");
+  });
+
+  test("answers null when the root cannot be listed, or holds both project files", async () => {
+    install({ "project.json": "{}", "project.jxn": "name: Site\n" });
+    const { scanProjectFile } = await import("../src/format/convert-project");
+    expect(await scanProjectFile()).toBeNull();
+    install(
+      { "project.json": "{}" },
+      {
+        listDirectory: async () => {
+          throw new Error("denied");
+        },
+      },
+    );
+    expect(await scanProjectFile()).toBeNull();
+  });
+});
+
 describe("planProjectConversion", () => {
   test("a file that cannot be read is skipped with the reason", async () => {
     install(
@@ -178,6 +201,51 @@ describe("planProjectConversion", () => {
     expect(plan.dirty).toEqual(["pages/about.json"]);
     expect(runProjectConversion(plan)).rejects.toThrow("Unsaved changes");
     expect(fsCalls()).toEqual([]);
+  });
+});
+
+describe("empty namespaced elements, wherever they sit", () => {
+  const NESTED = {
+    children: [
+      {
+        $switch: "#/state/view",
+        cases: { a: { children: [{ tagName: "o:p" }], tagName: "div" } },
+      },
+      {
+        children: {
+          $prototype: "Array",
+          items: [],
+          map: { children: [{ tagName: "o:p" }], tagName: "li" },
+        },
+        tagName: "ul",
+      },
+    ],
+    tagName: "div",
+  };
+
+  test("those in a $switch case and a repeater's template are removed too", async () => {
+    install({ "pages/word.json": JSON.stringify(NESTED) });
+    const { planProjectConversion } = await import("../src/format/convert-project");
+    const {
+      files: [file],
+    } = await planProjectConversion(".jxn");
+    expect(file?.plan.lines.join("\n")).toContain("2 empty <o:p> elements");
+    expect(file?.plan.text).not.toContain("o:p");
+  });
+
+  test("converting to JSON removes them as well", async () => {
+    install({ "pages/word.jxn": "tagName div\n" });
+    const { planProjectConversion } = await import("../src/format/convert-project");
+    const { serializeJxn } = await import("@jxsuite/schema/jxn");
+    state.files.set(
+      "pages/word.jxn",
+      serializeJxn({ children: [{ tagName: "o:p" }], tagName: "div" }),
+    );
+    const {
+      files: [file],
+    } = await planProjectConversion(".json");
+    expect(file?.plan.lines.join("\n")).toContain("1 empty <o:p> element is removed");
+    expect(file?.plan.text).not.toContain("o:p");
   });
 });
 
@@ -320,6 +388,9 @@ describe("the dialog's sentences", () => {
     expect(
       resultLine({ ...done, converted: 0, projectFileConverted: true, refsUpdated: 0 }, ".jxn"),
     ).toBe("Converted the project file to Jx Notation (.jxn)");
+    expect(
+      resultLine({ ...done, converted: 2, projectFileConverted: true, refsUpdated: 0 }, ".jxn"),
+    ).toBe("Converted 2 documents and the project file to Jx Notation (.jxn)");
   });
 });
 
@@ -365,6 +436,29 @@ describe("what earlier moves repaired", () => {
     const plan = await planProjectConversion(".jxn");
     expect(plan.files[0]?.plan.text).not.toContain("o:p");
     expect(planLines(plan).join("\n")).toContain("pages/word.json: 2 empty <o:p> elements");
+  });
+
+  test("an element carrying only empty members is removed, and one holding anything is kept", async () => {
+    const pasted = JSON.stringify({
+      children: [
+        { attributes: {}, children: [], tagName: "o:p" },
+        { children: [], style: {}, tagName: "v:shape" },
+        { tagName: "o:p", textContent: "kept" },
+        { children: ["kept"], tagName: "w:r" },
+        { attributes: { id: "kept" }, tagName: "o:smarttag" },
+      ],
+      tagName: "div",
+    });
+    install({ "pages/word.json": pasted });
+    const { planProjectConversion } = await import("../src/format/convert-project");
+    const plan = await planProjectConversion(".jxn");
+    // Only the two empty ones go: the other three hold content or an attribute, and are kept.
+    const [file] = plan.files;
+    expect(file?.plan.lines.join("\n")).toContain("2 empty <o:p>, <v:shape> elements are removed");
+    expect(file?.plan.text).not.toContain("v:shape");
+    expect(file?.plan.text).toContain("o:smarttag");
+    expect(file?.plan.text).toContain("w:r");
+    expect(file?.plan.text).toContain("o:p");
   });
 });
 
@@ -448,6 +542,111 @@ describe("the project file", () => {
         refsUpdated: 1,
       },
     } as never);
+    expect(store.projectState?.projectConfig?.defaults?.layout).toBe("./layouts/base.jxn");
+  });
+
+  test("a settings tab with unsaved changes is not read over, and says so", async () => {
+    install({ "project.json": CONFIG.replace("base.json", "base.jxn") });
+    const { reloadProjectConfig } = await import("../src/tabs/project-config");
+    const store = await import("../src/store");
+    const { setProjectConfigPath } = await import("../src/tabs/tab");
+    const { problems } = await import("../src/services/notify");
+    setProjectConfigPath("project.json");
+    openTab({ document: { name: "Unsaved" }, documentPath: "project.json", id: "project.json" });
+    const tab = workspace.tabs.get("project.json")!;
+    tab.doc.dirty = true;
+    const before = store.projectState?.projectConfig;
+    await reloadProjectConfig();
+    expect(problems.at(-1)?.message).toContain("project.json was updated on disk");
+    expect(tab.doc.document).toEqual({ name: "Unsaved" });
+    expect(store.projectState?.projectConfig).toBe(before);
+    expect(state.calls.filter(([name]) => name === "readFile")).toEqual([]);
+  });
+
+  test("an unsaved settings tab blocks the whole run", async () => {
+    install({ "project.json": CONFIG });
+    openTab({ document: {}, documentPath: "project.json", id: "project.json" });
+    workspace.tabs.get("project.json")!.doc.dirty = true;
+    const { planProjectConversion, runProjectConversion } =
+      await import("../src/format/convert-project");
+    const plan = await planProjectConversion(".jxn");
+    expect(plan.dirty).toEqual(["project.json"]);
+    expect(runProjectConversion(plan)).rejects.toThrow("Unsaved changes");
+    expect(fsCalls()).toEqual([]);
+  });
+
+  test("with no settings tab open it follows the selection and opens none", async () => {
+    install({ "project.json": CONFIG });
+    const { planProjectConversion, runProjectConversion } =
+      await import("../src/format/convert-project");
+    const store = await import("../src/store");
+    store.projectState!.selectedPath = "project.json";
+    await runProjectConversion(await planProjectConversion(".jxn"));
+    expect(store.projectState?.selectedPath).toBe("project.jxn");
+    expect(workspace.tabs.size).toBe(0);
+    const root = store.projectState?.dirs.get(".")?.map((entry) => entry.name);
+    expect(root).toContain("project.jxn");
+    expect(root).not.toContain("project.json");
+  });
+
+  /** Open a settings tab on `path`, then settle a move whose refactor pass rewrote that file. */
+  async function rewrittenUnderTab(
+    path: "project.json" | "project.jxn",
+    onDisk: string,
+    dirty: boolean,
+  ) {
+    install({ [path]: onDisk });
+    const { settleRename } = await import("../src/files/files");
+    const { resetProjectConfigDocument } = await import("../src/tabs/project-config");
+    const { setProjectConfigPath } = await import("../src/tabs/tab");
+    setProjectConfigPath(path);
+    resetProjectConfigDocument();
+    openTab({ document: { name: "In the tab" }, documentPath: path, id: path });
+    workspace.tabs.get(path)!.doc.dirty = dirty;
+    /* SAFETY: settleRename reads only `references` from a rename's report. */
+    await settleRename("layouts/base.json", "layouts/base.jxn", {
+      references: {
+        files: [{ changes: [], count: 1, path }],
+        filesChanged: 1,
+        refsUpdated: 1,
+      },
+    } as never);
+    await new Promise((resume) => {
+      setTimeout(resume, 0);
+    });
+    return workspace.tabs.get(path)!;
+  }
+
+  test("a rewrite under an unsaved settings tab leaves its edits alone", async () => {
+    const { problems } = await import("../src/services/notify");
+    const tab = await rewrittenUnderTab("project.json", CONFIG, true);
+    expect(tab.doc.document).toEqual({ name: "In the tab" });
+    expect(tab.doc.dirty).toBe(true);
+    expect(problems.at(-1)?.message).toContain("unsaved changes");
+  });
+
+  test("a rewrite under a saved settings tab is read into it", async () => {
+    const { problems } = await import("../src/services/notify");
+    const tab = await rewrittenUnderTab(
+      "project.json",
+      CONFIG.replace("base.json", "base.jxn"),
+      false,
+    );
+    const store = await import("../src/store");
+    expect(store.projectState?.projectConfig?.defaults?.layout).toBe("./layouts/base.jxn");
+    expect(tab.doc.document).toEqual(JSON.parse(CONFIG.replace("base.json", "base.jxn")));
+    expect(problems).toEqual([]);
+  });
+
+  test("a rewritten project.jxn is read as Jx Notation", async () => {
+    const { serializeProjectFile } = await import("@jxsuite/schema/project-file");
+    const text = serializeProjectFile(
+      { defaults: { layout: "./layouts/base.jxn" }, name: "Site" },
+      null,
+      "project.jxn",
+    );
+    await rewrittenUnderTab("project.jxn", `// kept\n${text}`, false);
+    const store = await import("../src/store");
     expect(store.projectState?.projectConfig?.defaults?.layout).toBe("./layouts/base.jxn");
   });
 });

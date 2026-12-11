@@ -17,6 +17,7 @@ import type { AssetMount } from "@jxsuite/schema/asset-paths";
 import type { FormatHostIO } from "@jxsuite/schema/format-registry";
 import type { JsonValue, ProjectConfig } from "@jxsuite/schema/types";
 import { rewriteJson } from "@jxsuite/schema/json-layout";
+import { serializeJxn } from "@jxsuite/schema/jxn";
 
 let root = "";
 const tmpRoots: string[] = [];
@@ -253,6 +254,32 @@ describe("applyRename: a tag the filename never spelled", () => {
     expect(report.tag).toBeUndefined();
     expect(report.tagSkipped).toBeUndefined();
     expect(JSON.parse(read("pages/index.json")).children[0].tagName).toBe("x-card");
+  });
+
+  test("a conversion between notations rewrites the path and keeps the tag", async () => {
+    write(
+      "pages/index.json",
+      JSON.stringify({
+        children: [{ tagName: "x-card" }],
+        imports: { $ref: "../components/card-view.json" },
+      }),
+    );
+    // As Studio converts: the new notation's text is written to the old path, then renamed.
+    write("components/card-view.json", serializeJxn({ tagName: "x-card" }));
+    const report = await move("components/card-view.json", "components/card-view.jxn");
+    expect(report.tag).toBeUndefined();
+    expect(report.references.refsUpdated).toBe(1);
+    const page = JSON.parse(read("pages/index.json"));
+    expect(page.imports.$ref).toBe("../components/card-view.jxn");
+    expect(page.children[0].tagName).toBe("x-card");
+    expect(read("components/card-view.jxn")).toContain("x-card");
+  });
+
+  test("a move that keeps a one-word name reports no skipped tag", async () => {
+    write("components/card.json", JSON.stringify({ tagName: "x-card" }));
+    const report = await move("components/card.json", "components/ui/card.json");
+    expect(report.tag).toBeUndefined();
+    expect(report.tagSkipped).toBeUndefined();
   });
 });
 

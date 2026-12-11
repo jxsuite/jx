@@ -191,6 +191,7 @@ describe("the project file", () => {
     expect(state.files.has("project.json")).toBe(false);
     expect(projectState?.projectConfig?.defaults?.format).toBe("jxn");
     expect(problems.at(-1)?.message).toContain("1 left as they were");
+    expect(problems.at(-1)?.detail).toContain("pages/d.json: pages/d.jxn already exists");
   });
 
   test("names only itself when no document needs converting", async () => {
@@ -344,6 +345,19 @@ describe("convertProject", () => {
     await setup({}, { "pages/a.json": DOC, "pages/a.jxn": "tagName div\n" });
     expect(await convertProject("jxn")).toBe(false);
     expect(toasts.at(-1)?.message).toContain("skipped");
+    expect(toasts.at(-1)?.detail).toContain("pages/a.json: ");
+  });
+
+  test("converting only the project file counts as converting, and promises no documents", async () => {
+    await setup({}, { "project.json": "{}\n" });
+    const pending = convertProject("jxn");
+    for (let i = 0; i < 50 && !topDialog(); i += 1) {
+      await flush();
+    }
+    expect(topDialog()?.textContent).not.toContain("0 documents");
+    await answerConfirm(true);
+    expect(await pending).toBe(true);
+    expect(state.files.has("project.jxn")).toBe(true);
   });
 
   test("declining moves nothing", async () => {

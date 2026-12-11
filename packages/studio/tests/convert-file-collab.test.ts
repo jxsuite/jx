@@ -14,12 +14,15 @@ const FROM = "pages/index.json";
 const TO = "pages/index.jxn";
 
 /** A co-edited tab on {@link FROM}, over a server that resets the room of a file it sees rewritten. */
-async function opened(rename: "works" | "fails") {
+async function opened(rename: "works" | "fails", write: "works" | "fails" = "works") {
   const hub = createMockCollabHub();
   const reread: string[] = [];
   resetStudioState({ dirs: new Map(), projectConfig: {}, projectDirs: ["pages"] });
   const { platform } = installMockPlatform({ collab: hub.capability });
   platform.writeFile = (path: string) => {
+    if (write === "fails") {
+      return Promise.reject(new Error("read-only"));
+    }
     hub.reset(path);
     return Promise.resolve();
   };
@@ -60,6 +63,14 @@ describe("applyConversion over a co-edited tab", () => {
     expect(outcome.ok).toBe(false);
     await settleCollab();
     expect(reread).toEqual([]);
+    expect(isCollabPath(FROM)).toBe(true);
+  });
+
+  test("joins the room again when the converted bytes cannot be written", async () => {
+    await opened("works", "fails");
+    const outcome = await applyConversion(FROM, plan, "{}", true);
+    expect(outcome.ok).toBe(false);
+    await settleCollab();
     expect(isCollabPath(FROM)).toBe(true);
   });
 });
