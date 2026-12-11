@@ -445,22 +445,27 @@ export async function applyPreviewPage(
   const parsed = Math.trunc(Number(params[pageParam] ?? ""));
   const count = pageCount(items.length, paged.pageSize);
   const number = Number.isNaN(parsed) ? 1 : Math.min(Math.max(parsed, 1), count);
-  state[paged.key] = pageSlice(items, number, paged.pageSize);
   const urlPattern = documentUrlPattern(documentPath);
   const $page = isJsonObject(state.$page) ? state.$page : {};
   const pager = pagination(urlPattern, number, paged.pageSize, items.length);
-  state.$page = {
-    ...$page,
-    pagination: {
-      first: pager.first,
-      itemCount: pager.itemCount,
-      last: pager.last,
-      next: pager.next,
-      number: pager.number,
-      pageCount: pager.pageCount,
-      pageSize: pager.pageSize,
-      pages: pager.pages.map(({ current, number: n, url }) => ({ current, number: n, url })),
-      prev: pager.prev,
+  /* A new state object, not an edit of the one read: the render document can still share its
+     state with the tab's source document, which the canvas must never change. */
+  renderDoc.state = {
+    ...state,
+    [paged.key]: pageSlice(items, number, paged.pageSize),
+    $page: {
+      ...$page,
+      pagination: {
+        first: pager.first,
+        itemCount: pager.itemCount,
+        last: pager.last,
+        next: pager.next,
+        number: pager.number,
+        pageCount: pager.pageCount,
+        pageSize: pager.pageSize,
+        pages: pager.pages.map(({ current, number: n, url }) => ({ current, number: n, url })),
+        prev: pager.prev,
+      },
     },
   };
 }

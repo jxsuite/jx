@@ -600,6 +600,22 @@ describe("applyPreviewPage", () => {
     expect(odd.state?.posts).toEqual([1, 2]);
   });
 
+  test("never writes into the state object it was handed", async () => {
+    const state = { $page: { url: "/blog/:page" }, posts: [1, 2, 3, 4, 5] };
+    const out: JxMutableNode = { state, tagName: "main" };
+    await applyPreviewPage(out, paginate, { page: "2" }, "pages/blog/[page].json");
+    expect(out.state).not.toBe(state);
+    expect(state.posts).toEqual([1, 2, 3, 4, 5]);
+    expect(state).not.toHaveProperty("$page.pagination");
+  });
+
+  test("with no chosen page, the first page is cut and its pager set", async () => {
+    const out = doc();
+    await applyPreviewPage(out, paginate, {}, "pages/blog/[page].json");
+    expect(out.state?.posts).toEqual([1, 2]);
+    expect(stateEntry(out, "$page").pagination).toMatchObject({ number: 1, prev: null });
+  });
+
   test("resolves a class entry through the backend before cutting", async () => {
     installMockPlatform({ resolveClass: async () => [9, 8, 7] });
     const out: JxMutableNode = {

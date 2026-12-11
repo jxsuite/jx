@@ -619,8 +619,10 @@ export async function resolveCanvasDocument(
   }
 
   /* A paged route (site-architecture.md §4.3): its list is cut to the chosen page and `$page`
-     carries the pager, after the context injection that would otherwise replace `$page`. */
-  if (isPage && tab && Object.keys(tab.session.ui.previewParams).length > 0) {
+     carries the pager, after the context injection that would otherwise replace `$page`. Before a
+     page is chosen (the first render, ahead of the picker's list) that is page 1, so a template
+     that reads `$page.pagination` finds it set rather than undefined. */
+  if (isPage && tab) {
     await applyPreviewPage(
       renderDoc,
       pagePathsDef({ document: doc, frontmatter: tab.doc.content.frontmatter }),
