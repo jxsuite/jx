@@ -21,6 +21,7 @@
  * @docs studio/logic/data
  */
 
+import { parseStateRef, stateRef, stateRefLabel } from "../ui/state-pointer";
 import {
   displayTagName,
   isJsonObject,
@@ -28,6 +29,7 @@ import {
   isNumber,
   isRef,
   isString,
+  observedAttributeFor,
 } from "@jxsuite/schema/guards";
 import {
   DEFS_POINTER_PREFIX,
@@ -38,15 +40,19 @@ import {
 } from "@jxsuite/schema/type-refs";
 import { dynamicRouteParams } from "../page-params";
 import { projectState } from "../state";
+import { getEffectiveImports } from "../site-context";
 import type { JsonValue } from "../types";
 import { activeTab } from "../workspace/workspace";
 import {
   mutateAddDef,
+  mutateObserveAttribute,
   mutateRemoveDef,
   mutateRenameDef,
+  mutateUnobserveAttribute,
   mutateUpdateDef,
   transactDoc,
 } from "../tabs/transact";
+import { attributeCoercion } from "../services/component-contract";
 import { expressionHint, isActionExpression, mountExpressionEditor } from "../ui/expression-editor";
 import {
   dataTypeLabel,
@@ -64,6 +70,7 @@ import { mountStatementEditor } from "./statement-editor";
 import { NAVIGATOR_STATEMENTS_REGION } from "../ui/regions";
 import { livePreviewExpression } from "../services/live-preview";
 import { mountMediaPicker } from "../ui/media-picker";
+import { CODE_DEBOUNCE } from "../ui/timing";
 import { renderOnly } from "../store";
 import { mountSchemaForm } from "../ui/schema-form";
 import { resolveContextPointer } from "../services/context-resolver";
@@ -80,7 +87,12 @@ import type {
   JxStatement,
   JxStateDefinition,
 } from "@jxsuite/schema/types";
-import { fetchPluginSchema, pluginSchemaCache } from "../services/code-services";
+import {
+  fetchPluginSchema,
+  forgetPluginSchema,
+  pluginSchemaCache,
+  pluginSchemaFailed,
+} from "../services/code-services";
 import { getExtensions, loadExtensions } from "../format/format-host";
 import { optionalStringArg, stringProperty } from "../commands/command-args";
 import { runActiveReported } from "../commands/run-reported";
@@ -109,13 +121,21 @@ import type {
 } from "../surfaces/panel-signals";
 import type { SurfaceOptionGroup } from "../ui/surface";
 
+/**
+ * Whether a Data panel category is open: the tab's own record, open until the reader closes it. The
+ * record is the tab's session, not this panel's state object, which every Navigator paint replaces
+ * (`studio-ui-guidelines.md` §5.3).
+ */
+function categoryOpen(key: string): boolean {
+  return activeTab.value?.session.ui.dataCategories[key] ?? true;
+}
+
 interface SignalsPanelState {
   document: JxMutableNode;
   ui?: TabUi;
   mode?: string;
   selection?: (string | number)[][];
   canvas?: Tab["session"]["canvas"] | null;
-  _collapsedSignalCats?: Set<string>;
   documentPath?: string | null | undefined;
 }
 
@@ -223,9 +243,6 @@ const STUDIO_RESERVED_KEYS = new Set([
   "deprecated",
   "emits",
 ]);
-
-/** How long a typed value waits before it is written, where typing commits at all. */
-const DEBOUNCE_MS = 500;
 
 // ─── Signals / defs helpers ──────────────────────────────────────────────────
 
@@ -387,30 +404,6 @@ export function isCustomElementDoc(S: SignalsPanelState) {
 }
 
 /**
- * Recursively collect CSS `part` attributes from the document tree.
- *
- * @param {JxMutableNode | null | undefined} node
- * @param {{ name: string; tag: string }[]} [parts]
- */
-export function collectCssParts(
-  node: JxMutableNode | null | undefined,
-  parts: { name: string; tag: string }[] = [],
-) {
-  const part = node?.attributes?.part;
-  if (isString(part) && part) {
-    parts.push({ name: part, tag: displayTagName(node.tagName) || "div" });
-  }
-  if (Array.isArray(node?.children)) {
-    for (const c of node.children) {
-      if (!isString(c)) {
-        collectCssParts(c, parts);
-      }
-    }
-  }
-  return parts;
-}
-
-/**
  * Resolve a $ref value to a display string using signal defaults. Used by the canvas to show real
  * values instead of raw refs.
  *
@@ -428,8 +421,11 @@ export function resolveDefaultForCanvas(
   const ref = value.$ref;
   /** @type {string | undefined} */
   let defName;
-  if (ref.startsWith("#/state/")) {
-    defName = ref.slice(8);
+  const target = parseStateRef(ref);
+  if (target && target.path.length === 0) {
+    defName = target.name;
+  } else if (target) {
+    return `{${stateRefLabel(ref)}}`;
   } else if (ref.startsWith("$")) {
     defName = ref;
   } else {
@@ -515,8 +511,8 @@ function asText(value: JsonValue | undefined, indent = false): string {
 interface FieldPlan {
   /** What the projection put in the control — a commit equal to it is nothing happening. */
   value: string;
-  /** What a KEYSTROKE is worth here: nothing (commit on leaving), a debounce, or a write. */
-  live: "none" | "debounce" | "commit";
+  /** What a KEYSTROKE is worth here: nothing (commit on leaving) or a debounced write. */
+  live: "none" | "debounce";
   write?: (value: string) => void;
   check?: (checked: boolean) => void;
   press?: (action: string) => void;
@@ -831,25 +827,62 @@ function stateFields(S: SignalsPanelState, name: string, def: SignalDef): Signal
     ),
   );
   if (isCustomElementDoc(S)) {
+    /* An attribute writes the entry its camel-cased name spells (spec.md §16.5), so the one name an
+       entry can be observed as is its key in kebab case; an entry without one gets no control. */
+    const spelling = observedAttributeFor(name);
+    const observed =
+      spelling !== null && Boolean(S.document.observedAttributes?.includes(spelling));
+    if (spelling !== null && (observed || attributeCoercion(S.document.state?.[name]) !== null)) {
+      out.push(
+        field(
+          {
+            checked: observed,
+            key: "observed",
+            kind: "checkbox",
+            label: `Observed as ${spelling}`,
+            prop: "observed",
+            signal: name,
+          },
+          {
+            check: (checked) =>
+              transactDoc(activeTab.value, (t) =>
+                checked
+                  ? mutateObserveAttribute(t, spelling)
+                  : mutateUnobserveAttribute(t, spelling),
+              ),
+            live: "none",
+            value: "",
+          },
+        ),
+      );
+    }
+    if (observed || def.reflects) {
+      out.push(
+        field(
+          {
+            checked: Boolean(def.reflects),
+            key: "reflects",
+            kind: "checkbox",
+            label: "Reflects",
+            prop: "reflects",
+            signal: name,
+          },
+          {
+            check: (checked) =>
+              /* One write: a typed observed entry carries its `attribute`, and this makes a Shape 1
+                 value typed. */
+              patch(
+                checked && observed
+                  ? { attribute: spelling, reflects: true }
+                  : { reflects: checked || undefined },
+              ),
+            live: "none",
+            value: "",
+          },
+        ),
+      );
+    }
     out.push(
-      textField(name, "attribute", "Attribute", def.attribute || "", (v) =>
-        patch({ attribute: v || undefined }),
-      ),
-      field(
-        {
-          checked: Boolean(def.reflects),
-          key: "reflects",
-          kind: "checkbox",
-          label: "Reflects",
-          prop: "reflects",
-          signal: name,
-        },
-        {
-          check: (checked) => patch({ reflects: checked || undefined }),
-          live: "none",
-          value: "",
-        },
-      ),
       textField(
         name,
         "deprecated",
@@ -881,7 +914,7 @@ function computedFields(name: string, def: SignalDef): SignalFieldView[] {
         value: expression,
         write: (expr: string) => {
           const depMatches = expr.match(/\$[a-zA-Z_]\w*/g) || [];
-          const deps = [...new Set(depMatches)].map((d) => `#/state/${d}`);
+          const deps = [...new Set(depMatches)].map((d) => stateRef(d));
           transactDoc(activeTab.value, (t) =>
             mutateUpdateDef(t, name, { $compute: expr, $deps: deps }),
           );
@@ -897,11 +930,21 @@ function computedFields(name: string, def: SignalDef): SignalFieldView[] {
         label: "Dependencies",
         prop: "dependencies",
         signal: name,
-        value: def.$deps.map((d: string) => d.replace("#/state/", "")).join(", "),
+        value: def.$deps.map((d: string) => stateRefLabel(d)).join(", "),
       }),
     );
   }
   return out;
+}
+
+/**
+ * The timings a `Request`'s Timing select lists: `client`, `compiler` (fetched once while the site
+ * builds) and `server`. A stored value none of those names stays listed, so an entry's timing is
+ * never silently shown as another one.
+ */
+function requestTimings(stored: string | undefined): string[] {
+  const offered = ["client", "compiler", "server"];
+  return stored && !offered.includes(stored) ? [...offered, stored] : offered;
 }
 
 /** A fetched, stored or constructed value — one case per `$prototype`. */
@@ -922,8 +965,13 @@ function dataFields(S: SignalsPanelState, name: string, def: SignalDef): SignalF
         def.method || "GET",
         (v) => patch({ method: v }),
       ),
-      selectField(name, "timing", "Timing", ["client", "server"], def.timing || "client", (v) =>
-        patch({ timing: v }),
+      selectField(
+        name,
+        "timing",
+        "Timing",
+        requestTimings(def.timing),
+        def.timing || "client",
+        (v) => patch({ timing: v }),
       ),
     ];
   }
@@ -1007,7 +1055,8 @@ function dataFields(S: SignalsPanelState, name: string, def: SignalDef): SignalF
  * An external `$prototype` — its source, and the config form its own schema describes.
  *
  * The schema arrives asynchronously and is cached, so the field list says "Loading schema…" once
- * and the fetch's resolution is what repaints the panel with the form in it.
+ * and the fetch's resolution is what repaints the panel: with the form in it, or with a line saying
+ * the class has none when the answer is `null`.
  */
 function externalFields(S: SignalsPanelState, name: string, def: SignalDef): SignalFieldView[] {
   const patch = (value: DefPatch): void => {
@@ -1024,11 +1073,11 @@ function externalFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
     out.push(
       textField(name, "src", "Source", def.$src || "", (v) => {
         patch({ $src: v || undefined });
-        pluginSchemaCache.delete(`${v}::${def.$prototype}`);
+        forgetPluginSchema(`${v}::${def.$prototype}`);
       }),
       textField(name, "kind", "Kind", def.$prototype || "", (v) => {
         patch({ $prototype: v || undefined });
-        pluginSchemaCache.delete(`${def.$src}::${v}`);
+        forgetPluginSchema(`${def.$src}::${v}`);
       }),
     );
   }
@@ -1046,6 +1095,20 @@ function externalFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
     return out;
   }
   const cacheKey = `${resolvedSrc}::${def.$prototype}`;
+  if (!pluginSchemaCache.has(cacheKey) && pluginSchemaFailed(cacheKey)) {
+    /* The lookup failed rather than answered (a backend that was down, a session that expired):
+       said as that, not as "no form", and not asked again until the retry window has passed, so
+       the repaint the failure causes does not loop on a backend that stays down. */
+    out.push(
+      field({
+        key: "schema-failed",
+        kind: "hint",
+        signal: name,
+        value: "Could not load the settings form.",
+      }),
+    );
+    return out;
+  }
   if (!pluginSchemaCache.has(cacheKey)) {
     out.push(
       field({ key: "schema-loading", kind: "hint", signal: name, value: "Loading schema…" }),
@@ -1058,17 +1121,29 @@ function externalFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
       void fetchPluginSchema(def, {
         ...(S.documentPath != null && { documentPath: S.documentPath }),
       })
-        .then((schema) => {
-          if (schema) {
-            repaint();
-          }
-        })
+        /* Repaint on ANY answer, `null` included. This repainted only for a schema, so a `null`
+           left "Loading schema…" on screen until something unrelated redrew the panel — which on
+           a host that describes no class (the cloud, before it could) was never, so the entry
+           read as forever loading. `fetchPluginSchema` caches an answer (`null` included) and
+           remembers a failure for a while, so the repaint takes one of the branches beside this
+           one rather than asking again. */
+        .then(() => repaint())
         .finally(() => schemaRequests.delete(cacheKey));
     }
     return out;
   }
   const schema = pluginSchemaCache.get(cacheKey);
   if (!schema) {
+    /* The answer is that there is no form: said, rather than drawn as nothing, so an entry with
+       no settings is told apart from one whose rows failed to draw. */
+    out.push(
+      field({
+        key: "schema-none",
+        kind: "hint",
+        signal: name,
+        value: "No settings form for this class.",
+      }),
+    );
     return out;
   }
   if (schema.description) {
@@ -1454,7 +1529,7 @@ function functionFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
         signal: name,
         value: source,
       },
-      { live: "commit", value: source, write: (v: string) => patch({ body: v }) },
+      { live: "debounce", value: source, write: (v: string) => patch({ body: v }) },
     ),
   );
   return out;
@@ -1888,9 +1963,6 @@ export function signalsView(S: SignalsPanelState, ctx: SignalsPanelCtx): Signals
     grouped.get(defCategory(raw))?.push([name, asSignalDef(raw)]);
   }
 
-  S._collapsedSignalCats ??= new Set();
-  const collapsed = S._collapsedSignalCats;
-
   const categories: SignalCategoryView[] = [];
   for (const { key, label } of CATEGORY_LABELS) {
     const items = grouped.get(key) ?? [];
@@ -1929,7 +2001,7 @@ export function signalsView(S: SignalsPanelState, ctx: SignalsPanelCtx): Signals
         }),
       };
     });
-    categories.push({ key, label: `${label} (${items.length})`, open: !collapsed.has(key), rows });
+    categories.push({ key, label: `${label} (${items.length})`, open: categoryOpen(key), rows });
   }
 
   const groups = [...ADD_GROUPS];
@@ -1941,7 +2013,9 @@ export function signalsView(S: SignalsPanelState, ctx: SignalsPanelCtx): Signals
       rows: Object.keys(imports).map((k) => ({ label: k, value: `import:${k}` })),
     });
   }
-  const classes = extensionStateClasses();
+  // A class an import shadows is not what its name resolves to (specs/extensions.md §3).
+  const shadowed = getEffectiveImports(S.document.imports);
+  const classes = extensionStateClasses().filter((cls) => !Object.hasOwn(shadowed, cls.name));
   if (classes.length > 0) {
     groups.splice(imports ? 3 : 2, 0, {
       id: "extensions",
@@ -2086,17 +2160,13 @@ const ACTIONS: SignalsActions = {
     if (!plan?.write || plan.live === "none") {
       return;
     }
-    if (plan.live === "commit") {
-      plan.write(value);
-      return;
-    }
     clearTimeout(timers.get(key));
     timers.set(
       key,
       setTimeout(() => {
         timers.delete(key);
         plans.get(key)?.write?.(value);
-      }, DEBOUNCE_MS),
+      }, CODE_DEBOUNCE),
     );
   },
   pressField: (signal, fieldKey, action) => planFor(signal, fieldKey)?.press?.(action),
@@ -2104,16 +2174,12 @@ const ACTIONS: SignalsActions = {
     panelCtx?.refreshData?.();
     repaint();
   },
-  toggleCategory: (key, open) => {
-    const collapsed = panelState?._collapsedSignalCats;
-    if (!collapsed) {
+  setCategory: (key, open) => {
+    const tab = activeTab.value;
+    if (!tab) {
       return;
     }
-    if (open) {
-      collapsed.delete(key);
-    } else {
-      collapsed.add(key);
-    }
+    tab.session.ui.dataCategories = { ...tab.session.ui.dataCategories, [key]: open };
     repaint();
   },
   toggleRow: (name) => {

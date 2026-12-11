@@ -39,6 +39,7 @@
  * mount, updated rather than rebuilt on every repaint (specs/extensions.md §9.1).
  */
 
+import { stateRef } from "./state-pointer";
 import {
   isBoolean,
   isJsonObject,
@@ -50,6 +51,7 @@ import {
 import type { ReadonlyJsonObject } from "@jxsuite/schema/project-schemas";
 import type { JsonObject, JsonValue, JxDocumentValue } from "@jxsuite/schema/types";
 import { createSchemaFormSurface } from "../surfaces/schema-form";
+import { CODE_DEBOUNCE, INPUT_DEBOUNCE } from "./timing";
 import { openMenu } from "../surfaces/menu";
 import type { MenuHandle } from "../surfaces/menu";
 import { cloneValue } from "../tabs/doc-op-apply";
@@ -57,6 +59,7 @@ import {
   effectiveSlotMode,
   hasStashedSlotValue,
   slotModeSeed,
+  stateRefOptions,
   stashSlotValue,
   switchSlotMode,
 } from "./dynamic-slot";
@@ -318,11 +321,19 @@ function isBindableField(ps: JsonSchema): boolean {
   return ps.format !== "json-schema" && ps.type !== "object" && ps.type !== "array";
 }
 
-/** Every pointer this form's host says a value may come from. */
+/** The route-param pointers this form's host says a value may come from. */
+function paramRowsFor(ctx: SchemaFormContext): SurfaceOption[] {
+  return (ctx.params ?? []).map((name) => ({
+    label: `$params/${name}`,
+    value: `#/$params/${name}`,
+  }));
+}
+
+/** Every pointer this form's host says a value may come from: its state entries, then params. */
 function refSourcesFor(ctx: SchemaFormContext): SurfaceOption[] {
   return [
-    ...(ctx.signals ?? []).map((name) => ({ label: name, value: `#/state/${name}` })),
-    ...(ctx.params ?? []).map((name) => ({ label: `$params/${name}`, value: `#/$params/${name}` })),
+    ...(ctx.signals ?? []).map((name) => ({ label: name, value: stateRef(name) })),
+    ...paramRowsFor(ctx),
   ];
 }
 
@@ -454,11 +465,6 @@ interface FieldPlan {
   refCells?: Set<string>;
 }
 
-/** The debounce a JSON editor gets: long, because a half-typed object is not a refusal. */
-const JSON_COMMIT_MS = 500;
-/** The debounce a scalar gets, so the canvas follows a value being typed. */
-const TEXT_COMMIT_MS = 400;
-
 // ─── The controller ──────────────────────────────────────────────────────────
 
 interface FormController {
@@ -481,10 +487,10 @@ export function resetSchemaForms(): void {
 /**
  * Mount (or update) a schema-driven form and hand back the element it lives in.
  *
- * @param {string} formKey Stable identity for this form — the same key updates the standing mount
+ * @param {string} formKey - Stable identity for this form — the same key updates the standing mount
  *   instead of building a second one, which is what keeps the caret in a field across a repaint.
  * @param {JsonSchema} schema
- * @param {JsonObject} value The record being edited
+ * @param {JsonObject} value - The record being edited
  * @param {RenderFormOptions} opts
  * @returns {HTMLElement} The form's own host, for a lit caller to place in its tree
  */
@@ -545,6 +551,16 @@ function createController(): FormController {
     clearTimeout(timers.get(key));
     timers.delete(key);
     run();
+  };
+
+  /** A pending cell names its row by index, so a row added or removed takes them with it. */
+  const dropCellTimers = (field: string): void => {
+    for (const [key, timer] of timers) {
+      if (key.startsWith(`${field}/`)) {
+        clearTimeout(timer);
+        timers.delete(key);
+      }
+    }
   };
 
   const patch = (prop: string, next: JsonValue | undefined): void => {
@@ -641,6 +657,7 @@ function createController(): FormController {
           seed[k] = v.default as JsonValue;
         }
       }
+      dropCellTimers(field);
       patchRows(plan, [...cellRows(plan), seed]);
       opts.rerender?.();
     },
@@ -663,7 +680,10 @@ function createController(): FormController {
       }
     },
     editCell: (field: string, row: string, cell: string, raw: string) => {
-      writeCell(field, row, cell, raw);
+      now(`${field}/${row}/${cell}`, () => writeCell(field, row, cell, raw));
+    },
+    editCellText: (field: string, row: string, cell: string, raw: string) => {
+      later(`${field}/${row}/${cell}`, INPUT_DEBOUNCE, () => writeCell(field, row, cell, raw));
     },
     editCellChecked: (field: string, row: string, cell: string, checked: boolean) => {
       writeCell(field, row, cell, checked);
@@ -671,7 +691,7 @@ function createController(): FormController {
     editJson: (key: string, raw: string) => {
       const plan = plans.get(key);
       if (plan) {
-        later(key, JSON_COMMIT_MS, () => write(plan, raw));
+        later(key, CODE_DEBOUNCE, () => write(plan, raw));
       }
     },
     pickSource: (key: string, anchor: HTMLElement) => {
@@ -682,6 +702,7 @@ function createController(): FormController {
       if (!plan) {
         return;
       }
+      dropCellTimers(field);
       const idx = Number(row);
       patchRows(
         plan,
@@ -771,6 +792,7 @@ function createController(): FormController {
       region: "value-source",
       rows: offered.map((rung) => ({
         checked: rung === mode ? ("true" as const) : ("false" as const),
+        radio: true,
         destructive: false,
         disabled: false,
         dividerAbove: false,
@@ -1044,7 +1066,7 @@ interface DeriveArgs {
 function deriveField(prop: string, ps: JsonSchema, args: DeriveArgs): SchemaFormFieldView {
   const { ctx, opts, plans, required, sources, value } = args;
   const current = value[prop];
-  const plan: FieldPlan = { commit: "text", debounceMs: TEXT_COMMIT_MS, prop, schema: ps };
+  const plan: FieldPlan = { commit: "text", debounceMs: INPUT_DEBOUNCE, prop, schema: ps };
   plans.set(prop, plan);
 
   // Host diagnostics win over the intrinsic check — see RenderFormOptions.errors.
@@ -1117,7 +1139,10 @@ function deriveField(prop: string, ps: JsonSchema, args: DeriveArgs): SchemaForm
       plan.debounceMs = 0;
       row.kind = "pointer";
       row.value = isRef(current) ? current.$ref : "";
-      row.options = sources.map((s) => ({ label: s.label, value: s.value }));
+      row.options = [
+        ...stateRefOptions(ctx.signals ?? [], { held: row.value }),
+        ...paramRowsFor(ctx),
+      ];
       row.hasOptions = row.options.length > 0;
       return row;
     }

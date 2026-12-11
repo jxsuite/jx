@@ -18,6 +18,8 @@ import { createHash } from "node:crypto";
 import type { AppInfo } from "@jxsuite/protocol";
 import type { ImportApiOptions } from "@jxsuite/server/import-api";
 import { createProjectServer } from "@jxsuite/server/project-server";
+import { recordBootRequests } from "../boot-probe";
+import type { BootProbe } from "../boot-probe";
 import type {
   CreateProjectServerOptions,
   ProjectServerHandle,
@@ -42,6 +44,8 @@ import type { BackendMessage, DialogKind, ShellMessage } from "../shared/protoco
 
 /** What the hub is built from. */
 export interface WindowHubOptions {
+  /** Records the requests each window's adapter sends, when the launch is a boot probe. */
+  bootProbe?: BootProbe | null;
   /** Version, channel and commit for the About screen. */
   appInfo: () => AppInfo;
   /** Site import's options, or absent when there is no browser to drive it with. */
@@ -84,7 +88,7 @@ export interface WindowHub {
 /**
  * A window's title: the project's folder name, then the app's.
  *
- * @param root The project root, or null for a welcome window.
+ * @param root - The project root, or null for a welcome window.
  */
 export function titleFor(root: string | null): string {
   if (!root) {
@@ -105,7 +109,7 @@ export function titleFor(root: string | null): string {
  * layout and settings stay apart from another's, and survive the window. Hashed because a path is
  * not a legal partition name and a project's location is nobody's business but the user's.
  *
- * @param root The project root.
+ * @param root - The project root.
  */
 export function projectPartition(root: string): string {
   const key = createHash("sha256").update(normalizeRoot(root)).digest("hex").slice(0, 16);
@@ -123,7 +127,7 @@ const QUIT_GRACE_MS = 300;
 /**
  * Create the hub.
  *
- * @param options Its collaborators.
+ * @param options - Its collaborators.
  */
 export function createWindowHub(options: WindowHubOptions): WindowHub {
   const { appInfo, importApi, send, studioDir, trust = openTrustStore() } = options;
@@ -295,8 +299,8 @@ export function createWindowHub(options: WindowHubOptions): WindowHub {
   /**
    * Ask the user for a path through the shell's native dialog.
    *
-   * @param kind Whether to pick a project file or a folder.
-   * @param title The dialog's title.
+   * @param kind - Whether to pick a project file or a folder.
+   * @param title - The dialog's title.
    */
   function requestDialog(kind: DialogKind, title: string): Promise<string | null> {
     const requestId = nextDialog;
@@ -414,7 +418,10 @@ export function createWindowHub(options: WindowHubOptions): WindowHub {
     }
     const session = createProjectSession(authorized, gate);
     const window: HubWindow = { id, pendingDocuments: files, session };
-    const handlers = buildWindowHandlers(window, control);
+    const handlers = recordBootRequests(
+      options.bootProbe ?? null,
+      buildWindowHandlers(window, control),
+    );
     const serverOptions: CreateProjectServerOptions = {
       resolveSession: () => ({
         get projectRoot(): string | null {

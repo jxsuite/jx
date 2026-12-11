@@ -1,5 +1,6 @@
 import { installMockPlatform } from "./harness";
 import { beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { setExtensions } from "../src/format/format-host";
 import { isNonNullObject } from "@jxsuite/schema/guards";
 import type { editor } from "monaco-editor";
 import type { StudioPlatform } from "../src/types";
@@ -8,7 +9,10 @@ import {
   codeService,
   locateDocument,
   fetchPluginSchema,
+  PLUGIN_SCHEMA_RETRY_MS,
+  forgetPluginSchema,
   pluginSchemaCache,
+  pluginSchemaFailed,
   setLintMarkers,
   getFunctionArgs,
 } from "../src/services/code-services";
@@ -142,15 +146,63 @@ describe("fetchPluginSchema", () => {
     expect(mockFn).toHaveBeenCalledTimes(1);
   });
 
-  test("caches null on error", async () => {
+  test("fetchPluginSchema falls back to an enabled extension's class path", async () => {
+    const mockFn = mock<StudioPlatform["fetchPluginSchema"]>(async () => ({
+      returnType: { type: "array" },
+    }));
+    installMockPlatform({ fetchPluginSchema: mockFn });
+    setExtensions([
+      {
+        classes: [{ name: "Csv", path: "/ext/Csv.class.json" }],
+        contributions: [],
+        name: "@jxsuite/parser",
+        specifier: "@jxsuite/parser",
+      },
+    ]);
+    const result = await fetchPluginSchema({ $prototype: "Csv" }, { documentPath: "p.json" });
+    expect(result).toEqual({ returnType: { type: "array" } });
+    expect(mockFn).toHaveBeenCalledWith("/ext/Csv.class.json", "Csv", undefined);
+    setExtensions([]);
+  });
+
+  test("a prototype with no source anywhere is null", async () => {
+    const mockFn = mock<StudioPlatform["fetchPluginSchema"]>(async () => ({}));
+    installMockPlatform({ fetchPluginSchema: mockFn });
+    setExtensions([{ classes: [], contributions: [], name: "x", specifier: "x" }]);
+    expect(await fetchPluginSchema({ $prototype: "Nope" }, {})).toBeNull();
+    expect(mockFn).not.toHaveBeenCalled();
+  });
+
+  test("a failure answers null but is not cached: it is remembered for a while, then asked again", async () => {
+    let fail = true;
     const mockFn = mock<StudioPlatform["fetchPluginSchema"]>(async () => {
-      throw new Error("network");
+      if (fail) {
+        throw new Error("network");
+      }
+      return { properties: {} };
     });
     installMockPlatform({ fetchPluginSchema: mockFn });
     const def = { $prototype: "Err", $src: "./err.js" };
     const result = await fetchPluginSchema(def, {});
     expect(result).toBeNull();
-    expect(pluginSchemaCache.get("./err.js::Err")).toBeNull();
+    // Not the backend saying the class has no form, so not cached as that.
+    expect(pluginSchemaCache.has("./err.js::Err")).toBe(false);
+    expect(pluginSchemaFailed("./err.js::Err")).toBe(true);
+    expect(pluginSchemaFailed("./err.js::Err", Date.now() + PLUGIN_SCHEMA_RETRY_MS)).toBe(false);
+    // The next ask reaches the backend, and an answer clears the failure.
+    fail = false;
+    expect(await fetchPluginSchema(def, {})).toEqual({ properties: {} });
+    expect(mockFn).toHaveBeenCalledTimes(2);
+    expect(pluginSchemaFailed("./err.js::Err")).toBe(false);
+    // So does forgetting the pair, which drops its answer too.
+    fail = true;
+    pluginSchemaCache.clear();
+    await fetchPluginSchema(def, {});
+    expect(pluginSchemaFailed("./err.js::Err")).toBe(true);
+    pluginSchemaCache.set("./err.js::Err", null);
+    forgetPluginSchema("./err.js::Err");
+    expect(pluginSchemaFailed("./err.js::Err")).toBe(false);
+    expect(pluginSchemaCache.has("./err.js::Err")).toBe(false);
   });
 });
 

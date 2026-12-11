@@ -45,7 +45,7 @@ export function projectConfigPath(): ProjectFileName {
 /**
  * Say which file the open project is declared by.
  *
- * @param name The file's name.
+ * @param name - The file's name.
  */
 export function setProjectConfigPath(name: ProjectFileName): void {
   projectFileName = name;
@@ -179,6 +179,15 @@ export interface TabUi {
    */
   dataRows: Record<string, boolean>;
   /**
+   * Which Data panel categories are open or closed, by `CATEGORY_LABELS` key. A missing key is
+   * open.
+   *
+   * PER TAB, for the reason `dataRows` is: the categories group the open document's own entries,
+   * and the record has to outlive the object a Navigator paint builds (`studio-ui-guidelines.md`
+   * §5.3).
+   */
+  dataCategories: Record<string, boolean>;
+  /**
    * Which Outline rows are OPEN, by `pathKey`. A row is open only when its key is here, so an empty
    * record is a tree closed to its top level; the document root's key (`""`) is seeded open.
    *
@@ -218,6 +227,10 @@ export interface StoredLivePreview {
   error: string | null;
 }
 
+/**
+ * One history entry (studio-ui-guidelines.md §9.2). `document` is set only on a checkpoint: the
+ * tab's first entry, every 20th, one whose transaction recorded no ops, and a batch's.
+ */
 export interface HistorySnapshot {
   /** Full document at this state (checkpoint), or null when the ops describe the transition. */
   document: JxMutableNode | null;
@@ -392,7 +405,7 @@ export interface Tab {
 }
 
 /**
- * @param {string} canvasMode — initial canvas mode (the tab's first allowed mode)
+ * @param {string} canvasMode - Initial canvas mode (the tab's first allowed mode)
  * @returns {TabUi}
  */
 function createDefaultUi(canvasMode: string): TabUi {
@@ -424,6 +437,7 @@ function createDefaultUi(canvasMode: string): TabUi {
     styleFilter: "",
     styleSections: {},
     dataRows: {},
+    dataCategories: {},
     outlineOpen: { "": true },
     outlineSeen: "",
     dataLimits: {},
@@ -478,7 +492,7 @@ export function scriptTargetName(side: "client" | "server"): string {
  * The deduplication key of the Problem saying a file does not read, which the source-view commit
  * that makes it read withdraws.
  *
- * @param path The file's project-relative path.
+ * @param path - The file's project-relative path.
  */
 export function unreadProblemKey(path: string): string {
   return `unread:${path}`;

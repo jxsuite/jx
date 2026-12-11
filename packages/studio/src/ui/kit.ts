@@ -19,7 +19,7 @@ let ready: Promise<void> | null = null;
 /**
  * Register the kit into a document, once.
  *
- * @param {Document} [doc] Default is the global document
+ * @param {Document} [doc] - Default is the global document
  * @returns {Promise<void>} Settles when every element is defined
  */
 export function registerKit(doc: Document = document): Promise<void> {

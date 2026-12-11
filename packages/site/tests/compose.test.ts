@@ -89,6 +89,19 @@ describe("readProjectConfig", () => {
     expect(await readProjectConfig(io)).toEqual({});
   });
 
+  test("a project.json with a repeated key reads as an empty configuration, as unparseable text does", async () => {
+    expect(await readProjectConfig(treeIO({ "project.json": '{"name":"A","name":"B"}' }))).toEqual(
+      {},
+    );
+  });
+
+  test("a decomposed project.json reads composed", async () => {
+    const config = await readProjectConfig(
+      treeIO({ "project.json": String.raw`{"name":"Cafe\u0301"}` }),
+    );
+    expect(config.name).toBe("Caf\u00E9");
+  });
+
   test("a project.json that does not parse still leaves the pages renderable", async () => {
     // Refusing every page would hide the one error the author can act on behind a blank origin.
     expect(await readProjectConfig(treeIO({ "project.json": "{ oops" }))).toEqual({});
@@ -658,6 +671,24 @@ describe("composePage", () => {
     };
     const page = await composePage(io, routeTable(io.paths())[0]!, config, {});
     expect(page.lang).toBe("fr");
+  });
+
+  /* The locale the shell hands the resolve proxy is the route's, as a build's `route.locale` is:
+     a page's `$lang` changes what `<html lang>` says, not which translations a collection lists. */
+  test("a localized route carries the locale it serves, whatever the page's $lang says", async () => {
+    const io = treeIO({
+      "pages/fr/index.json": JSON.stringify({ $lang: "de", tagName: "main" }),
+    });
+    const config: ProjectConfig = { i18n: { defaultLocale: "en", locales: ["en", "fr"] } };
+    const page = await composePage(io, routeTable(io.paths())[0]!, config, {});
+    expect(page.lang).toBe("de");
+    expect(page.locale).toBe("fr");
+  });
+
+  test("a project with no i18n composes a page with no locale", async () => {
+    const page = await compose({ "pages/index.json": PAGE }, { defaults: { lang: "en" } });
+    expect(page.lang).toBe("en");
+    expect(Object.hasOwn(page, "locale")).toBe(false);
   });
 
   test("$site and $page context is injected before anything renders", async () => {

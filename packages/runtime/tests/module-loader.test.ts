@@ -69,8 +69,8 @@ function withSource(src: string): JxDocument {
 /**
  * Read a document from a URL the way a page does, answered with `doc`.
  *
- * @param url What is fetched.
- * @param doc What the host answers.
+ * @param url - What is fetched.
+ * @param doc - What the host answers.
  */
 async function fetched(url: string, doc: JxDocument): Promise<JxDocument> {
   const fetchSpy = spyOn(globalThis, "fetch").mockResolvedValue(Response.json(doc));

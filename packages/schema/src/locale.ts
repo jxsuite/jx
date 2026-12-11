@@ -194,8 +194,14 @@ export function localeLabel(tag: JsonValue | undefined): string {
   return new Intl.DisplayNames([canonical], { type: "language" }).of(canonical) ?? canonical;
 }
 
-/** How locales appear in URLs. */
-export type LocaleRouting = "prefix-except-default" | "prefix-always";
+/**
+ * How locales appear in URLs.
+ *
+ * `origin` is the one mode that is not a prefix: each locale is published on an origin of its own
+ * (site-architecture.md §13.8). Its route table is `prefix-always`'s, so every reader that asks "is
+ * the default locale prefixed" answers it the way `prefix-always` does; only what ships differs.
+ */
+export type LocaleRouting = "prefix-except-default" | "prefix-always" | "origin";
 
 /** A project's `i18n` block after validation, or null when the project declares none. */
 export interface ResolvedI18n {
@@ -203,6 +209,12 @@ export interface ResolvedI18n {
   /** Canonical tags: the default first, then the rest in declaration order. */
   locales: string[];
   routing: LocaleRouting;
+  /**
+   * Under `origin` routing, each declared locale's origin keyed by its canonical tag, serialized as
+   * the WHATWG URL Standard serializes an origin (`https://es.example.org`, no trailing slash).
+   * Absent under every other mode, and absent from a block that failed validation.
+   */
+  origins?: Readonly<Record<string, string>>;
 }
 
 /** What {@link resolveI18n} answers: the resolved block, and every problem found on the way. */
@@ -261,11 +273,215 @@ export function resolveI18n(projectConfig: ProjectConfig): I18nResolution {
   const ordered = [defaultLocale, ...locales.filter((tag) => tag !== defaultLocale)];
 
   const routing: LocaleRouting =
-    raw.routing === "prefix-always" || raw.routing === "prefix-except-default"
+    raw.routing === "prefix-always" ||
+    raw.routing === "prefix-except-default" ||
+    raw.routing === "origin"
       ? raw.routing
       : DEFAULT_ROUTING;
 
-  return { errors, i18n: { defaultLocale, locales: ordered, routing } };
+  const resolved: ResolvedI18n = { defaultLocale, locales: ordered, routing };
+  const origins = resolveOrigins(raw.origins, resolved, projectConfig.url, errors);
+  if (origins !== null) {
+    resolved.origins = origins;
+  }
+  return { errors, i18n: resolved };
+}
+
+/**
+ * The value `origin` names when it is an origin and nothing else, or null.
+ *
+ * Parsed with the WHATWG URL parser and compared with the origin it serializes to, after one
+ * trailing `/` is removed from the value: `https://example.com/` is an origin written as a URL,
+ * which is how an author copies one out of an address bar. Everything else that makes the two
+ * differ — a path, a query, a fragment, credentials, a default port written out, a scheme whose
+ * origin is opaque and serializes as `"null"` — is a value that is not an origin, and refusing it
+ * here is cheaper than shipping a sitemap whose every `<loc>` is on a URL nobody serves.
+ *
+ * @param {JsonValue | undefined} value
+ * @returns {string | null} The serialized origin
+ */
+export function serializedOrigin(value: JsonValue | undefined): string | null {
+  if (!isString(value) || !URL.canParse(value)) {
+    return null;
+  }
+  const { origin } = new URL(value);
+  const written = value.endsWith("/") ? value.slice(0, -1) : value;
+  return origin !== "null" && origin === written ? origin : null;
+}
+
+/**
+ * Validate `i18n.origins` against the rest of the block, pushing one sentence per problem.
+ *
+ * Every rule here exists because its violation builds something that looks right and is not: a
+ * locale with no origin has pages with nowhere to be published, two locales on one origin both
+ * claim its `/`, and an `origins` map under a prefix mode is a key nothing reads — the defect
+ * site-architecture.md §13.2 records the whole `i18n` block having had.
+ *
+ * `url` is checked here too, because it is the same fact: the base every reference resolves against
+ * (§14.7). Under `origin` routing it is the default locale's origin, and a `url` naming anything
+ * else is a second writer on that fact that one of the two readers would silently lose.
+ *
+ * @param {JsonValue | undefined} raw - `i18n.origins` as written
+ * @param {ResolvedI18n} i18n - The block resolved so far
+ * @param {string | undefined} url - The project's `url`
+ * @param {string[]} errors - Appended to
+ * @returns {Record<string, string> | null} The origins, keyed by canonical tag, when valid
+ */
+function resolveOrigins(
+  raw: JsonValue | undefined,
+  i18n: ResolvedI18n,
+  url: string | undefined,
+  errors: string[],
+): Record<string, string> | null {
+  if (i18n.routing !== "origin") {
+    if (raw !== undefined) {
+      errors.push(
+        `i18n.origins is read only when i18n.routing is "origin", and routing is ` +
+          `"${i18n.routing}". Set routing to "origin" or remove origins.`,
+      );
+    }
+    return null;
+  }
+  if (!isNonNullObject(raw) || Array.isArray(raw)) {
+    errors.push(
+      'i18n.routing is "origin", but i18n.origins is missing. Give every locale an origin, ' +
+        'such as { "en": "https://example.com" }.',
+    );
+    return null;
+  }
+
+  const before = errors.length;
+  const origins: Record<string, string> = {};
+  const owners = new Map<string, string>();
+  /* The key each locale was first written under. `"en"` and `"EN"` are one locale, so a second key
+     for it is refused rather than left to overwrite the first: which of two writers wins would be
+     decided by key order, and Studio's field shows the first while the build published the last. */
+  const keys = new Map<string, string>();
+  for (const [key, value] of Object.entries(raw)) {
+    const tag = canonicalizeLocale(key);
+    if (tag === null || !i18n.locales.includes(tag)) {
+      errors.push(`i18n.origins.${key}: "${key}" is not one of i18n.locales.`);
+      continue;
+    }
+    const first = keys.get(tag);
+    if (first !== undefined) {
+      errors.push(`i18n.origins.${key}: "${key}" names the same locale as "${first}".`);
+      continue;
+    }
+    keys.set(tag, key);
+    const origin = serializedOrigin(value);
+    if (origin === null) {
+      errors.push(
+        `i18n.origins.${key}: ${JSON.stringify(value)} is not an origin. Write a scheme and ` +
+          "host, with a port if it needs one, and no path, query or fragment: " +
+          '"https://example.com".',
+      );
+      continue;
+    }
+    const owner = owners.get(origin);
+    if (owner !== undefined) {
+      errors.push(
+        `i18n.origins.${key}: ${origin} is already the origin of "${owner}". Two locales on one ` +
+          "origin would both claim its /.",
+      );
+      continue;
+    }
+    owners.set(origin, tag);
+    origins[tag] = origin;
+  }
+  for (const tag of i18n.locales) {
+    if (!keys.has(tag)) {
+      errors.push(`i18n.origins.${tag}: the locale "${tag}" has no origin to be published on.`);
+    }
+  }
+
+  const home = origins[i18n.defaultLocale];
+  /* An empty `url` is the build's spelling of "none" (`loadProjectConfig` defaults it to `""`). */
+  if (url !== undefined && url !== "" && home !== undefined && !isOriginRoot(url, home)) {
+    errors.push(
+      `url: ${JSON.stringify(url)} must be the default locale's origin, ${home}, when i18n.routing ` +
+        'is "origin". Remove url, or set it to that origin.',
+    );
+  }
+  return errors.length === before ? origins : null;
+}
+
+/** Whether `url` names `origin` itself: that origin, with no path past `/`. */
+function isOriginRoot(url: string, origin: string): boolean {
+  return serializedOrigin(url) === origin;
+}
+
+/** Where a route is published under `origin` routing: its locale, that locale's origin, the path. */
+export interface PublishedRoute {
+  locale: string;
+  origin: string;
+  /** The route with its locale prefix removed: `/es/about/` is `/about/`, `/es/` is `/`. */
+  path: string;
+}
+
+/**
+ * Where a route-table URL is published, under `origin` routing; null under every other mode, and
+ * for a URL whose first segment names no declared locale.
+ *
+ * The route table keeps `prefix-always`'s form under this mode (site-architecture.md §13.8), so
+ * this is the one function that turns `/es/about/` into `https://es.example.org` + `/about/`. A
+ * query or fragment stays with the path.
+ *
+ * @param {string} url - Site-absolute, e.g. `/es/about/`
+ * @param {ResolvedI18n | null} i18n
+ * @returns {PublishedRoute | null}
+ */
+export function publishedRoute(url: string, i18n: ResolvedI18n | null): PublishedRoute | null {
+  if (i18n?.origins === undefined || !url.startsWith("/") || url.startsWith("//")) {
+    return null;
+  }
+  const end = url.slice(1).search(/[/?#]/);
+  const segment = end === -1 ? url.slice(1) : url.slice(1, end + 1);
+  const locale = canonicalizeLocale(segment);
+  const origin = locale === null ? undefined : i18n.origins[locale];
+  if (locale === null || origin === undefined) {
+    return null;
+  }
+  const rest = url.slice(segment.length + 1);
+  return { locale, origin, path: rest.startsWith("/") ? rest : `/${rest}` };
+}
+
+/**
+ * A route-table URL as a page in `pageLocale` links to it, under `origin` routing.
+ *
+ * Its own locale's URL is the path on the page's own origin; another locale's is absolute on that
+ * locale's origin, since no path on this one reaches it. Anything else — an unprefixed path, an
+ * asset, an absolute URL — is returned as written, and so is everything under the other modes.
+ *
+ * @param {string} url
+ * @param {string | null} pageLocale - The locale of the page the link is on
+ * @param {ResolvedI18n | null} i18n
+ * @returns {string}
+ */
+export function publishedUrl(url: string, pageLocale: string | null, i18n: ResolvedI18n | null) {
+  const published = publishedRoute(url, i18n);
+  if (published === null) {
+    return url;
+  }
+  return published.locale === pageLocale ? published.path : published.origin + published.path;
+}
+
+/**
+ * The same block as one origin serves it: `origin` routing read as `prefix-always`.
+ *
+ * Origins are a build and deploy concern (site-architecture.md §13.8). `jx dev`, the live preview
+ * and Studio's canvas show every locale from one origin, and they do it by reading the route table
+ * the mode already has — which is `prefix-always`'s — without the map that would publish it
+ * elsewhere. Every other block is returned as it is.
+ *
+ * @param {ResolvedI18n | null} i18n
+ * @returns {ResolvedI18n | null}
+ */
+export function singleOriginI18n(i18n: ResolvedI18n | null): ResolvedI18n | null {
+  if (i18n === null || i18n.routing !== "origin") {
+    return i18n;
+  }
+  return { defaultLocale: i18n.defaultLocale, locales: i18n.locales, routing: "prefix-always" };
 }
 
 /**
@@ -275,6 +491,10 @@ export function resolveI18n(projectConfig: ProjectConfig): I18nResolution {
  * `prefix-except-default` the default locale owns the unprefixed URL space; under `prefix-always`
  * every locale is named, including the default. An extension that spells this itself is how a
  * search result or a feed entry comes to link at the default locale's URL for a French post.
+ *
+ * Under `origin` routing this is the **route table's** prefix, as under `prefix-always`: the build
+ * removes it from what ships ({@link publishedUrl}), so a URL built with it is right in `jx dev`
+ * and is published onto the locale's origin from a page's HTML.
  *
  * Lowercase, matching the directory the build reads (see {@link translationPathFor}).
  *
@@ -477,4 +697,150 @@ export function localeOfRoute(urlPattern: string, i18n: ResolvedI18n | null): st
   }
   const canonical = canonicalizeLocale(first);
   return canonical !== null && i18n.locales.includes(canonical) ? canonical : i18n.defaultLocale;
+}
+
+/**
+ * One route in a translation set: the locale it serves, and where it lives. The shape `<head>` and
+ * `$page.alternates` share.
+ */
+export interface TranslationMember {
+  /** Canonical BCP 47 tag. */
+  locale: string;
+  /** Site-absolute route pattern, e.g. `/fr-ca/about/`. */
+  urlPattern: string;
+}
+
+/**
+ * A route's identity across locales: its path with the locale prefix removed.
+ *
+ * `/fr-ca/about/` and `/about/` share the key `about/`, which is what makes them translations of
+ * one another. The directory layout is the default mapping, and it is enough whenever the paths are
+ * parallel.
+ *
+ * A **localized slug** is not parallel, and that is the case this cannot derive: `/fr-ca/a-propos/`
+ * shares nothing with `/about/`. A document says so itself with `$translationKey`, which overrides
+ * this exactly as `$lang` overrides the locale its route implies (§13.4) — one key, and the whole
+ * annotation follows.
+ *
+ * @param {string} urlPattern
+ * @param {ResolvedI18n | null} i18n
+ * @returns {string}
+ */
+export function translationKey(urlPattern: string, i18n: ResolvedI18n | null): string {
+  const segments = urlPattern.split("/").filter(Boolean);
+  const canonical = canonicalizeLocale(segments[0]);
+  if (i18n !== null && canonical !== null && i18n.locales.includes(canonical)) {
+    return segments.slice(1).join("/");
+  }
+  return segments.join("/");
+}
+
+/** A route as translation grouping sees it: its URL, and the key its document declared. */
+export interface TranslationRoute {
+  /** From the document's `$translationKey`; absent when the key is derived from the path. */
+  translationKey?: string | undefined;
+  urlPattern: string;
+}
+
+/** Two routes claiming to be the same page in the same language. */
+export interface TranslationConflict {
+  /** True when at least one of them said so with `$translationKey`. */
+  declared: boolean;
+  key: string;
+  locale: string;
+  /** In route order; the first is the one that keeps the set. */
+  urlPatterns: string[];
+}
+
+/** Routes grouped into translation sets, and the collisions found while grouping them. */
+export interface TranslationSets {
+  conflicts: TranslationConflict[];
+  /** Keyed by `urlPattern`; members of one set share one array. */
+  sets: Map<string, TranslationMember[]>;
+}
+
+/**
+ * Group routes into translation sets: for each route, every route that is the same page in another
+ * language, itself included, ordered by tag.
+ *
+ * One derivation, two readers. {@link localeAlternates} turns a set into absolute `<link
+ * rel="alternate">` hrefs for crawlers; `injectContext` turns it into `$page.alternates` for a
+ * language switcher a reader can click. Deriving it twice is how the two would come to disagree
+ * about which pages are translations of one another — and the disagreement would be invisible,
+ * because one of them is only ever read by a machine.
+ *
+ * **A set of one is kept here and dropped there.** A lone `hreflang` pointing at itself is noise in
+ * `<head>` (§13.5), but a template asking "which languages is this page in" wants the honest
+ * answer, and dropping the page itself would leave a switcher unable to mark where the reader is.
+ *
+ * URLs stay **site-absolute** rather than becoming absolute hrefs, because a switcher is a link
+ * within the site and works before `url` is configured — which is every project during
+ * development.
+ *
+ * @param {readonly TranslationRoute[]} routes - Concrete routes only
+ * @param {ResolvedI18n | null} i18n
+ * @returns {TranslationSets} Sets are keyed by `urlPattern`; members of one set share one array
+ */
+export function translationSets(
+  routes: readonly TranslationRoute[],
+  i18n: ResolvedI18n | null,
+): TranslationSets {
+  const out = new Map<string, TranslationMember[]>();
+  const conflicts: TranslationConflict[] = [];
+  if (i18n === null) {
+    return { conflicts, sets: out };
+  }
+
+  const sets = new Map<string, TranslationMember[]>();
+  const declared = new Set<string>();
+  for (const route of routes) {
+    /*
+     * Slashes at the ends are trimmed so a declared key can be written the way the URL reads.
+     * The derived form has none — `/about/` reduces to `about` — and a `"/about"` that silently
+     * matched nothing would look exactly like a key that was ignored.
+     */
+    const key =
+      route.translationKey === undefined
+        ? translationKey(route.urlPattern, i18n)
+        : route.translationKey.replaceAll(/^\/+|\/+$/g, "");
+    if (route.translationKey !== undefined) {
+      declared.add(route.urlPattern);
+    }
+    const locale = localeOfRoute(route.urlPattern, i18n);
+    if (locale === null) {
+      continue;
+    }
+    const members = sets.get(key) ?? [];
+    /*
+     * A duplicate locale in one set means two routes claim to be the same page in one language.
+     * The first wins, which keeps the set single-valued rather than advertising a contradiction;
+     * the loser is keyed nowhere, so it carries no alternates and no switcher.
+     *
+     * How loudly to say so is the caller's decision, and it turns on which kind of collision it
+     * is: a declared one is a promise the author wrote down and broke, while a derived one may be
+     * a deliberate alias the compiler cannot see the reason for.
+     */
+    const taken = members.find((m) => m.locale === locale);
+    if (taken === undefined) {
+      members.push({ locale, urlPattern: route.urlPattern });
+    } else {
+      conflicts.push({
+        declared: declared.has(taken.urlPattern) || route.translationKey !== undefined,
+        key,
+        locale,
+        urlPatterns: [taken.urlPattern, route.urlPattern],
+      });
+    }
+    sets.set(key, members);
+  }
+
+  for (const members of sets.values()) {
+    const ordered = members.toSorted((a, b) =>
+      a.locale === b.locale ? 0 : a.locale < b.locale ? -1 : 1,
+    );
+    for (const member of members) {
+      out.set(member.urlPattern, ordered);
+    }
+  }
+  return { conflicts, sets: out };
 }

@@ -14,9 +14,12 @@ import {
   compileStyles,
   createCompileContext,
   escapeHtml,
+  escapeTextContent,
   PREFORMATTED_TAGS,
   pureSchemeOf,
   resolveStaticTagName,
+  fillSlotted,
+  slottedChildren,
   isExpandedInstance,
   isLiteralNode,
   renderStaticNode,
@@ -159,12 +162,18 @@ function compileNode(
 function buildStaticInner(def: JxMutableNode, tag: string, context: CompileContext): string {
   if (def.textContent !== undefined) {
     const value = resolveStaticValue(def.textContent, context.scope);
-    return value == null ? "" : escapeHtml(String(value));
+    return value == null ? "" : escapeTextContent(tag, String(value));
   }
   if (def.innerHTML) {
     // An expanded instance's markup is finished HTML, never a template (`isExpandedInstance`).
     if (isExpandedInstance(def)) {
-      return def.innerHTML;
+      const slotted = slottedChildren(def);
+      /* The children written inside a page-level instance are compiled in the page's scope
+         (spec.md §15.2). SAFETY: a repeater among them is the pseudo-element the tree holds, which
+         `compileNode` renders as it does among any children. */
+      return slotted
+        ? fillSlotted(def.innerHTML, slotted, (c) => compileNode(c as StaticChild, context))
+        : def.innerHTML;
     }
     // Raw HTML may itself be a template; one that resolves to nothing keeps its authored text.
     const resolved = resolveStaticValue(def.innerHTML, context.scope);

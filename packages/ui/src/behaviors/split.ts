@@ -124,7 +124,7 @@ function modifiersOf(event: Partial<SplitModifiers>): SplitModifiers {
  * `Event` a host dispatched itself, a `UIEvent` whose `detail` is a click count — reads as no
  * modifiers, so a host's snap runs and its bypass does not.
  *
- * @param event The `input` or `change`.
+ * @param event - The `input` or `change`.
  */
 export function splitModifiersOf(event: Event): SplitModifiers {
   const detail = "detail" in event ? event.detail : undefined;
@@ -176,11 +176,11 @@ function hostOf(event: Event): HTMLElement | null {
  * Say the value moved, from the HOST, in the platform's own names, carrying the step's modifiers.
  *
  * A `CustomEvent` rather than an `Event`, and only for the `detail`: it is still an `Event` to
- * every listener that only wanted `e.target.value`.
+ * every listener that only wanted `e.target.value`. It bubbles and is not composed (ui.md §3.2).
  */
 function announce(host: HTMLElement, modifiers: SplitModifiers, ...names: string[]): void {
   for (const name of names) {
-    host.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail: modifiers }));
+    host.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: modifiers }));
   }
 }
 
@@ -230,8 +230,8 @@ function coordOf(vertical: boolean, event: { clientX: number; clientY: number })
  * when the remembered track measures zero, because an unlaid-out track resolving later (the first
  * frame after a pane opens) is the case the walk exists for.
  *
- * @param host The element.
- * @param vertical Whether the drag is along x.
+ * @param host - The element.
+ * @param vertical - Whether the drag is along x.
  * @returns The length in pixels, or 0 when nothing above the splitter has one.
  */
 const trackCache = new WeakMap<HTMLElement, { element: HTMLElement; vertical: boolean }>();
@@ -277,8 +277,8 @@ export function trackOf(host: HTMLElement, vertical: boolean): number {
  * crossed bounds** rather than one end of them. With a symmetric gap that is the even split, which
  * is the only position that treats the two sides alike when neither can have its minimum.
  *
- * @param state The element's reactive scope.
- * @param host The element.
+ * @param state - The element's reactive scope.
+ * @param host - The element.
  */
 function boundsOf(state: SplitState, host: HTMLElement): SplitBounds {
   const length = trackOf(host, isVertical(state));
@@ -298,10 +298,10 @@ function boundsOf(state: SplitState, host: HTMLElement): SplitBounds {
 /**
  * Move the splitter, bounded. Answers whether anything actually moved.
  *
- * @param state The element's reactive scope.
- * @param next Where it is being asked to go.
- * @param lo The low bound.
- * @param hi The high one.
+ * @param state - The element's reactive scope.
+ * @param next - Where it is being asked to go.
+ * @param lo - The low bound.
+ * @param hi - The high one.
  */
 function writeValue(state: SplitState, next: number, lo: number, hi: number): boolean {
   const bounded = Math.min(hi, Math.max(lo, next));
@@ -322,9 +322,9 @@ function writeValue(state: SplitState, next: number, lo: number, hi: number): bo
  * the first press on a splitter whose stored position happens to equal `collapse` would be a
  * control that visibly does nothing, and the reader has no way to tell that from a broken one.
  *
- * @param state The element's reactive scope.
- * @param lo The low bound.
- * @param hi The high one.
+ * @param state - The element's reactive scope.
+ * @param lo - The low bound.
+ * @param hi - The high one.
  */
 function toggleTarget(state: SplitState, lo: number, hi: number): number {
   const collapse = Math.min(hi, Math.max(lo, finiteOr(state.collapse, lo)));
@@ -344,8 +344,8 @@ function toggleTarget(state: SplitState, lo: number, hi: number): number {
  * somebody's application, and swallowing ArrowUp on a column splitter would take a scroll away from
  * the reader for nothing.
  *
- * @param vertical Whether the drag is along x.
- * @param key The event's key.
+ * @param vertical - Whether the drag is along x.
+ * @param key - The event's key.
  */
 function signFor(vertical: boolean, key: string): number {
   if (vertical) {
@@ -365,8 +365,8 @@ function signFor(vertical: boolean, key: string): number {
  * is why the focus is taken explicitly on the line after: a cancelled `pointerdown` never focuses,
  * and a splitter the reader has just used must be the thing the arrow keys move next.
  *
- * @param state The element's reactive scope.
- * @param event The pointer event.
+ * @param state - The element's reactive scope.
+ * @param event - The pointer event.
  */
 export function onSplitPointerDown(state: SplitState, event: PointerEvent): void {
   const host = hostOf(event);
@@ -412,8 +412,8 @@ export function onSplitPointerDown(state: SplitState, event: PointerEvent): void
  * a gesture is one continuous act, and a floor that moved under it — the window resized mid-drag —
  * would make the same pointer distance mean two different things.
  *
- * @param state The element's reactive scope.
- * @param event The pointer event.
+ * @param state - The element's reactive scope.
+ * @param event - The pointer event.
  */
 export function onSplitPointerMove(state: SplitState, event: PointerEvent): void {
   const host = hostOf(event);
@@ -441,8 +441,8 @@ export function onSplitPointerMove(state: SplitState, event: PointerEvent): void
  * `change` is dispatched even when the last move changed nothing, because the commit is about the
  * gesture ending rather than about the final pixel.
  *
- * @param state The element's reactive scope.
- * @param event The pointer event.
+ * @param state - The element's reactive scope.
+ * @param event - The pointer event.
  */
 export function onSplitPointerUp(state: SplitState, event: PointerEvent): void {
   const host = hostOf(event);
@@ -470,8 +470,8 @@ export function onSplitPointerUp(state: SplitState, event: PointerEvent): void {
  * carries — so Tab still leaves, and an application chord pressed with the caret on a splitter
  * still runs.
  *
- * @param state The element's reactive scope.
- * @param event The keydown.
+ * @param state - The element's reactive scope.
+ * @param event - The keydown.
  */
 export function onSplitKeydown(state: SplitState, event: KeyboardEvent): void {
   const host = hostOf(event);
@@ -506,8 +506,8 @@ export function onSplitKeydown(state: SplitState, event: KeyboardEvent): void {
  * This is the SC 2.5.7 door rather than a convenience. It is deliberately the same function Enter
  * runs, so the pointer alternative cannot drift from the keyboard one.
  *
- * @param state The element's reactive scope.
- * @param event The double click.
+ * @param state - The element's reactive scope.
+ * @param event - The double click.
  */
 export function onSplitDoubleClick(state: SplitState, event: MouseEvent): void {
   const host = hostOf(event);

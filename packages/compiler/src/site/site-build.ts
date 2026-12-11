@@ -42,6 +42,7 @@ import type { CemDefinition } from "@jxsuite/schema/cem-manifest";
 import { DEFAULT_CHARSET, REDIRECT_STATUSES } from "@jxsuite/schema/defs";
 import { classifyFunctionEntries } from "@jxsuite/schema/function-role";
 import { errorMessage } from "@jxsuite/schema/parse";
+import { buildReferenceView, relationshipTargets } from "@jxsuite/schema/reference-view";
 import {
   isNpmSpecifier,
   npmAssetPath,
@@ -51,7 +52,13 @@ import {
   withBase,
 } from "@jxsuite/schema/asset-paths";
 import { resolveBuildTime } from "./build-time.ts";
-import { rebaseDocument, rewriteCssUrls, rewriteHtmlBase } from "./base-path.ts";
+import {
+  rebaseDocument,
+  rewriteCssUrls,
+  rewriteHtmlBase,
+  rewriteHtmlUrls,
+  rewriteMarkdownUrls,
+} from "./base-path.ts";
 import {
   CLIENT_EXTERNALS,
   bundleEntries,
@@ -63,6 +70,8 @@ import {
 } from "./bundler.ts";
 import type { BundleRequest } from "./bundler.ts";
 import { negotiatesRoot } from "./locale-negotiation.ts";
+import { splitLocaleRoots } from "./locale-roots.ts";
+import { publishedRoute, publishedUrl, singleOriginI18n } from "@jxsuite/schema/locale";
 import { pageRelativePath, routePatternProblem } from "@jxsuite/site/routes";
 import { loadProjectConfig } from "./site-loader.ts";
 import type { ResolvedProjectConfig } from "./site-loader.ts";
@@ -95,6 +104,7 @@ import {
   scriptRefSide,
 } from "@jxsuite/schema/document-scripts";
 import { layoutChain, resolveLayout } from "./layout-resolver.ts";
+import { lowerExternalCases, wrapCaseDocument } from "../switch-cases.ts";
 import { dedupeServerEntries, documentServerEntries } from "./server-entries.ts";
 import type { DedupedServerEntries, ServerEntryRecord } from "./server-entries.ts";
 import { unrenderedHeadWarnings, mergeHead, renderHead } from "@jxsuite/site/head-merger";
@@ -122,6 +132,8 @@ import {
   colorSchemePrePaintScript,
   computeLiveTags,
   createSlotFill,
+  keepSlotted,
+  slotPlaceholder,
   definitionHasSlot,
   escapeStyleText,
   evaluateStaticTemplate,
@@ -143,19 +155,20 @@ import {
   resolveStaticValue,
   pureSchemeOf,
   referencesStateKey,
-  renderStaticNode,
   resolveHostAttributes,
   resolveHostStyle,
   refuseTemplateItems,
   buildListRows,
   tagNameToClassName,
+  assertExpressionRules,
 } from "../shared.ts";
-import type { ComponentPrerenderContext, StaticChild } from "../shared.ts";
+import type { ComponentPrerenderContext, SlottedChild, StaticChild } from "../shared.ts";
 import { SLOT_ATTR } from "@jxsuite/runtime";
 import { resolvePrototypes } from "./prototype-resolver.ts";
+import type { BuildRequestCache } from "./build-time-request.ts";
 import { classEntrySource, locateClass, readsBuildContext } from "./external-class.ts";
 import { literalReplacement, transformImageNodes } from "./image-transform.ts";
-import { withSocialImageSize } from "./social-image.ts";
+import { withSocialImage } from "./social-image.ts";
 import { collectCspSources, emptyCspSources } from "./csp.ts";
 import { resolveShadowMode } from "../shadow.ts";
 import {
@@ -180,11 +193,13 @@ import {
 import {
   localeAlternates,
   localeOfRoute,
+  localizedNotFoundRoutes,
   pageLanguage,
   resolveI18n,
   translationSets,
   undeclaredLocalePrefix,
   unprefixedRoutes,
+  unpublishedRoutes,
 } from "./i18n.ts";
 import type { LocaleAlternate, PageLocaleContext } from "./i18n.ts";
 import {
@@ -265,6 +280,9 @@ export type BuildTimings = Record<BuildPhase | "total", number>;
  * @param {boolean} [options.optimizeImages] - `false` builds as if the project said
  *   `images.optimize: false`, whatever it says: no variant is encoded and every `<img>` keeps its
  *   source. For a build nobody measures, such as a preview deploy (site-architecture.md §9.2.1).
+ * @param {boolean} [options.localeRoots] - `false` builds an `i18n.routing: "origin"` project as
+ *   one prefixed tree, read as `prefix-always`, rather than one site root per locale: how `jx dev`
+ *   and a build preview show every locale from one origin (site-architecture.md §13.8).
  * @returns {Promise<{ routes: number; files: number; errors: string[]; timings: BuildTimings }>}
  */
 export async function buildSite(
@@ -274,9 +292,16 @@ export async function buildSite(
     verbose?: boolean;
     includeHeld?: boolean;
     optimizeImages?: boolean;
+    localeRoots?: boolean;
   } = {},
 ) {
-  const { clean = true, includeHeld = false, optimizeImages = true, verbose = false } = options;
+  const {
+    clean = true,
+    includeHeld = false,
+    localeRoots = true,
+    optimizeImages = true,
+    verbose = false,
+  } = options;
   const errors: string[] = [];
   const log = verbose ? console.log.bind(console) : () => {};
   const timings: BuildTimings = {
@@ -386,11 +411,29 @@ export async function buildSite(
    * locale is a URL prefix, an `hreflang` value and an `<html lang>` at once — a typo does not
    * degrade, it produces a site claiming a language that does not exist.
    */
-  const { errors: i18nErrors, i18n } = resolveI18n(projectConfig);
+  const { errors: i18nErrors, i18n: declaredI18n } = resolveI18n(projectConfig);
   for (const error of i18nErrors) {
     errors.push(error);
     console.error(error);
   }
+  /*
+   * Under `origin` routing `url` is the default locale's origin (§13.8), and `resolveI18n` has
+   * already refused a `url` that says otherwise — so filling an absent one in is the same fact, not
+   * a guess, and every reader below (the sitemap gate, the base path, `$site.url` on a page-less
+   * document) gets it without a branch.
+   *
+   * Only when the roots are built. With `localeRoots: false` every locale is served from one
+   * origin, and the default's production origin is not it: filled in, it would name
+   * `/es/about/` on the English domain in the canonical link and `hreflang` of every page `jx dev`
+   * serves, a URL that exists nowhere, where the live preview and the canvas name none at all.
+   */
+  const homeOrigin = declaredI18n?.origins?.[declaredI18n.defaultLocale];
+  if (localeRoots && homeOrigin !== undefined && projectConfig.url === "") {
+    projectConfig.url = homeOrigin;
+  }
+  /* With `localeRoots: false` the mode is read as the one-origin tree it already is underneath, so
+     nothing below publishes onto an origin and `jx dev` serves every locale from its own. */
+  const i18n = localeRoots ? declaredI18n : singleOriginI18n(declaredI18n);
   for (const warning of clientRuntime.warnings) {
     console.warn(warning);
   }
@@ -560,6 +603,11 @@ export async function buildSite(
     );
   }
 
+  // The worker's imports, resolved here rather than at step 6c so a mount or connector with no
+  // Import specifier (specs/extensions.md §11, §12) fails before dist/ is cleaned. Mount options
+  // Inline the project's section manifest, never a secret value (§13).
+  const workerImports = buildMountSpecs(activeMounts, registry, projectConfig);
+
   closePhase("setup");
 
   // ── 2. Clean output directory ───────────────────────────────────────────
@@ -618,10 +666,14 @@ export async function buildSite(
 
   // ── 4. Expand dynamic routes ────────────────────────────────────────────
   const extensionHead = await collectExtensionHead(registry, projectConfig, projectRoot);
+  // One build's `timing: "compiler"` `Request` fetches, shared by every page and component it serves.
+  // Declared before the expansion, which resolves a paged list's request from the same cache.
+  const requestCache: BuildRequestCache = new Map();
 
   const { collisions, routes: expandedRoutes } = resolveRouteCollisions(
     await expandDynamicRoutes(staticRoutes, projectRoot, sections, registry, projectConfig, i18n, {
       errors,
+      requestCache,
     }),
   );
   for (const collision of collisions) {
@@ -642,7 +694,7 @@ export async function buildSite(
    * Stamped onto each route object in place, so every holder of a route (the extension `emit`
    * capability receives this table) sees the same `locale` member.
    */
-  const routes = expandedRoutes.map((route) =>
+  const routes = localizedNotFoundRoutes(expandedRoutes, i18n).map((route) =>
     Object.assign(route, { locale: localeOfRoute(route.urlPattern, i18n) }),
   );
   log(`  ${routes.length} route(s) after expansion`);
@@ -679,7 +731,12 @@ export async function buildSite(
   const componentPathByTag = new Map<string, string>();
   /* What this build compiles: every file directly in `components/`, plus every component a page,
      a layout or project.json names by `$ref`, wherever it lives (site-architecture.md §10.3). */
-  const { components: siteComponents, errors: componentErrors } = await collectSiteComponents({
+  const {
+    components: siteComponents,
+    errors: componentErrors,
+    cases: siteCases,
+    caseReach,
+  } = await collectSiteComponents({
     formatRegistry,
     pageSources: routes.map((route) => route.sourcePath),
     projectConfig,
@@ -689,7 +746,15 @@ export async function buildSite(
     errors.push(message);
     console.error(message);
   }
-  if (siteComponents.length > 0) {
+  /* Each external `$switch` case the build accepted is a compiled element under its generated tag
+     (spec.md §14.1). Every document is lowered against the file that declares it, so a case
+     reference becomes an instance of that element before any merge or compile. */
+  const casePathToTag = new Map(siteCases.map((c) => [c.path, c.tagName]));
+  const lowerCases = (doc: JxDocument, filePath: string): JxDocument =>
+    lowerExternalCases(doc, dirname(filePath), (path) => casePathToTag.get(path));
+  const caseTags = new Set(casePathToTag.values());
+  const elementCaseModules = new Map([...caseTags].map((tag) => [tag, `./${tag}.js`]));
+  if (siteComponents.length > 0 || siteCases.length > 0) {
     log("Compiling components...");
     const componentOutDir = resolve(outDir, "components");
     mkdirSync(componentOutDir, { recursive: true });
@@ -697,7 +762,9 @@ export async function buildSite(
     // Emitted modules are named after the component's `tagName` — the name the page's loader
     // `<script>` and the CSS sidecar both use, wherever the source file lives. So a component's
     // `$elements` imports are renamed to match, which needs every component's tag up front.
-    const componentTagByPath = new Map(siteComponents.map((c) => [c.path, c.tagName]));
+    const componentTagByPath = new Map(
+      [...siteComponents, ...siteCases].map((c) => [c.path, c.tagName]),
+    );
     // The components whose stylesheet this build writes, and so the only ones a module may link.
     const localTags = new Set(componentTagByPath.values());
     // Each component's own rules, and which of them render into a shadow root (spec.md §16.6).
@@ -758,6 +825,7 @@ export async function buildSite(
               rewriteSidecarSrc(specifier, null);
             },
             registry,
+            requestCache,
             sections,
           },
         );
@@ -771,13 +839,23 @@ export async function buildSite(
       }
     };
 
-    for (const { doc: written, path: componentPath } of siteComponents) {
+    const toCompile: { doc: JxDocument; path: string; caseTag?: string }[] = [
+      ...siteComponents.map((c) => ({ doc: c.doc, path: c.path })),
+      ...siteCases.map((c) => ({ caseTag: c.tagName, doc: c.doc, path: c.path })),
+    ];
+    for (const { doc: written, path: componentPath, caseTag } of toCompile) {
       /* The definition every page prerenders from, with the project formulas it reads (spec.md
-         §13.4). The module is compiled from the file, and is given the same project state. */
-      const doc = inheritProjectFormulas(written, projectConfig.state);
+         §13.4). The module is compiled from the file, and is given the same project state. A case
+         is its generated host holding the document's root, as `compileElement` wraps it. */
+      const lowered = lowerCases(written, componentPath);
+      const doc = inheritProjectFormulas(
+        caseTag === undefined ? lowered : wrapCaseDocument(lowered, caseTag),
+        projectConfig.state,
+      );
       try {
         await prepareComponent(doc, componentPath);
         const elementOptions: CompileElementOptions = {
+          caseModules: elementCaseModules,
           formats: formatRegistry,
           /* The module's own copy of the definition is re-rooted after its images are decided, so
              what the module draws is what the page rewrite makes of the prerender. The copy every
@@ -798,6 +876,7 @@ export async function buildSite(
           rewriteSrc: (specifier: string, docDir: string | null) =>
             withBase(componentBase, rewriteSidecarSrc(specifier, docDir)),
           serverBaseUrl,
+          transformDocument: lowerCases,
           /* A root the module attaches itself links the sheet its prerender would have. Only for
              a component whose sheet is written below; a `$elements` dependency compiled from
              elsewhere has none. */
@@ -811,6 +890,9 @@ export async function buildSite(
            it a page shipped a declarative root and a module that cleared the light DOM and
            rendered into the host beside it. */
         elementOptions.defaults = projectConfig.defaults;
+        if (caseTag !== undefined) {
+          elementOptions.caseTag = caseTag;
+        }
         const result = await compileElement(componentPath, elementOptions);
         for (const f of result.files) {
           // Name the output after the tag. `injectComponentScripts` emits
@@ -873,8 +955,9 @@ export async function buildSite(
       } catch (error) {
         const message = errorMessage(error);
         const file = relative(projectRoot, componentPath).replaceAll("\\", "/");
-        errors.push(`Error compiling component ${file}: ${message}`);
-        console.error(`Error compiling component ${file}: ${message}`);
+        const kind = caseTag === undefined ? "component" : "case";
+        errors.push(`Error compiling ${kind} ${file}: ${message}`);
+        console.error(`Error compiling ${kind} ${file}: ${message}`);
       }
     }
     /* A shadow component's file carries its own rules and those of every light component it can
@@ -903,8 +986,11 @@ export async function buildSite(
    * its own `package.json` and nothing else has to be rewritten. A build that compiled no
    * component writes none.
    */
-  if (componentDefs.size > 0) {
-    const definitions = [...componentDefs].map(([tag, doc]): CemDefinition => ({
+  /* The generated host of an external `$switch` case is the build's, not the project's own element
+     (spec.md §14.1), so the manifest leaves it out. */
+  const manifestDefs = [...componentDefs].filter(([tag]) => !caseTags.has(tag));
+  if (manifestDefs.length > 0) {
+    const definitions = manifestDefs.map(([tag, doc]): CemDefinition => ({
       className: tagNameToClassName(tag),
       doc,
       modulePath: relative(projectRoot, resolve(outDir, "components", `${tag}.js`))
@@ -1053,6 +1139,22 @@ export async function buildSite(
   }
 
   /*
+   * Under `origin` routing a page outside every locale tree is published on no origin, so it is an
+   * error rather than `prefix-always`'s warning: there is no site root for it to land in. Named
+   * once, with the whole list, for the same reason.
+   */
+  const unpublished = unpublishedRoutes(routes, i18n);
+  if (unpublished.length > 0) {
+    const message =
+      `i18n.routing is "origin", but ${unpublished.length} route(s) sit outside the locale tree ` +
+      `and have no origin to be published on: ${unpublished.slice(0, 10).join(", ")}` +
+      `${unpublished.length > 10 ? `, and ${unpublished.length - 10} more` : ""}. ` +
+      `Move them under pages/<locale>/.`;
+    errors.push(message);
+    console.error(message);
+  }
+
+  /*
    * `prefix-always` with no adapter, and no page at `/`. The mode leaves the root for negotiation
    * to answer (§13.6), negotiation needs a request, and a static deployment never sees one — so the
    * site's front door is a 404 and nothing else in the build says so. `unprefixedRoutes` above
@@ -1063,9 +1165,11 @@ export async function buildSite(
    * A warning rather than a generated redirect: which URL the root should send a visitor to is a
    * deployment decision, and inventing one would be the compiler overruling a choice it cannot see.
    */
+  /* Read off the DECLARED mode: an `origin`-routed site built as one tree for `jx dev` is read as
+     `prefix-always`, but each of its origins has a `/` of its own and the warning would be false. */
   if (
     i18n !== null &&
-    i18n.routing === "prefix-always" &&
+    declaredI18n?.routing === "prefix-always" &&
     !projectConfig.build.adapter &&
     !routes.some((r) => r.urlPattern === "/")
   ) {
@@ -1085,6 +1189,20 @@ export async function buildSite(
    * therefore on every page.
    */
   const warnedRelations = new Set<string>();
+  /* Each case module's specifier from this route's own module, which is written beside its HTML:
+     relative, so a base-path deployment resolves it as it resolves the module itself. Measured
+     from the site root the page ships in, which under `origin` routing is its locale's, where the
+     split puts a copy of `components/` (§13.8). */
+  const pageCaseModules = (outPath: string, siteRoot: string): Map<string, string> => {
+    const pageDir = dirname(outPath);
+    return new Map(
+      [...caseTags].map((tag) => {
+        const target = relative(pageDir, resolve(siteRoot, "components", `${tag}.js`));
+        const specifier = target.split(sep).join("/");
+        return [tag, specifier.startsWith(".") ? specifier : `./${specifier}`];
+      }),
+    );
+  };
   /* Head material the build does not render (a flat attribute key, a `<title>` entry) is as silent
      as a mistyped `rel`, and lives in the same shared heads, so it is warned once per message too. */
   const warnedUnrenderedHead = new Set<string>();
@@ -1098,6 +1216,15 @@ export async function buildSite(
           `Rename the directory to "${mismatch.meant.toLowerCase()}" or declare the shorter tag.`,
       );
     }
+    /*
+     * Where the page ships. Under `origin` routing (§13.8) it is its locale's site root and the
+     * route with the prefix removed, so `/es/about/` is `dist/es/about/index.html` either way and
+     * `/es/404` is the Spanish origin's `404.html`; under every other mode it is the route itself.
+     */
+    const published = publishedRoute(route.urlPattern, i18n);
+    const siteRoot = published === null ? outDir : resolve(outDir, published.locale.toLowerCase());
+    const servedPath = published?.path ?? route.urlPattern;
+    const outPath = routeToOutputPath(servedPath, siteRoot, trailingSlash);
     try {
       log(`  Compiling ${route.urlPattern} ...`);
       const result = await compilePage(
@@ -1122,6 +1249,9 @@ export async function buildSite(
         runtimeImports,
         registerElementBundle,
         deliverClass,
+        lowerCases,
+        pageCaseModules(outPath, siteRoot),
+        requestCache,
       );
       siteServerEntries.push(...result.serverEntries);
 
@@ -1157,6 +1287,7 @@ export async function buildSite(
           result.files.map((f: { content: string }) => f.content).join("\n"),
           runtimeImports,
           scriptOrder,
+          { reach: caseReach, tags: caseTags },
         );
       }
 
@@ -1174,8 +1305,6 @@ export async function buildSite(
       collectAssetRefs(result.html, assetMounts, assetRefs);
       collectCspSources(result.html, cspSources);
 
-      // Determine output path
-      const outPath = routeToOutputPath(route.urlPattern, outDir, trailingSlash);
       mkdirSync(dirname(outPath), { recursive: true });
       // Record a sitemap entry for this concrete page (skip unexpanded dynamic routes and
       // Pages that opted out via $sitemap: false). <loc> is built like the canonical URL so
@@ -1185,7 +1314,7 @@ export async function buildSite(
        * A page the sitemap would list and the page itself disowns sends two answers to one question,
        * so a page that asks crawlers for `noindex` is left out, and so is the not-found page.
        */
-      const indexable = !isNotFoundRoute(route.urlPattern) && !htmlDeclaresNoindex(result.html);
+      const indexable = !isNotFoundRoute(servedPath) && !htmlDeclaresNoindex(result.html);
       if (sitemapEnabled && !result.excludeFromSitemap && indexable && isConcrete) {
         const routeAlternates = alternateMap.get(route.urlPattern) ?? [];
         sitemapEntries.push({
@@ -1200,7 +1329,10 @@ export async function buildSite(
             isString(route.sourceMtime) && route.sourceMtime !== ""
               ? route.sourceMtime
               : toRfc3339(statSync(route.sourcePath).mtime),
-          loc: siteAbsoluteUrl(servedRoute(route.urlPattern, trailingSlash), siteUrl),
+          loc: siteAbsoluteUrl(
+            servedRoute(servedPath, trailingSlash),
+            published?.origin ?? siteUrl,
+          ),
           ...(routeAlternates.length > 0 && { alternates: routeAlternates }),
         });
       }
@@ -1213,7 +1345,7 @@ export async function buildSite(
        */
       const sidecars: { content: string; path: string; type: string | null }[] = [];
       for (const fmt of formatRegistry.withCapability("serialize")) {
-        if (!fmt.exportTarget || isNotFoundRoute(route.urlPattern)) {
+        if (!fmt.exportTarget || isNotFoundRoute(servedPath)) {
           continue;
         }
         try {
@@ -1242,18 +1374,33 @@ export async function buildSite(
       for (const sidecar of sidecars) {
         if (sidecar.type !== null) {
           result.html = withAlternateLink(result.html, {
-            href: outputUrlPath(outDir, sidecar.path),
+            href: outputUrlPath(siteRoot, sidecar.path),
             type: sidecar.type,
           });
         }
       }
 
       /* Last, after the scans above: they ask what this page REFERENCES, and the answer is a
-         build-output path, not a deployed URL. Re-rooting first would make every one of them miss. */
-      writeFileSync(outPath, rewriteHtmlBase(result.html, basePath), "utf8");
+         build-output path, not a deployed URL. Re-rooting first would make every one of them miss.
+         Under `origin` routing the page's links are published onto origins in the same pass family:
+         its own locale's `/es/about/` becomes `/about/`, another's becomes absolute (§13.8). */
+      const html =
+        published === null
+          ? result.html
+          : rewriteHtmlUrls(result.html, (url) => publishedUrl(url, published.locale, i18n));
+      writeFileSync(outPath, rewriteHtmlBase(html, basePath), "utf8");
       fileCount += 1;
+      /* A Markdown twin is read the way the page is, links followed, so its URLs are published the
+         same way: onto the locale's origin and under the base path. Another format's syntax is its
+         own, and is shipped as written. */
+      const shipUrl = (url: string) =>
+        withBase(basePath, published === null ? url : publishedUrl(url, published.locale, i18n));
       for (const sidecar of sidecars) {
-        writeFileSync(sidecar.path, sidecar.content, "utf8");
+        const content =
+          sidecar.type === "text/markdown" && (published !== null || basePath !== "")
+            ? rewriteMarkdownUrls(sidecar.content, shipUrl)
+            : sidecar.content;
+        writeFileSync(sidecar.path, content, "utf8");
         fileCount += 1;
       }
 
@@ -1338,9 +1485,17 @@ export async function buildSite(
       console.error(error);
     }
 
-    // Extension server mounts: static imports of the mount modules and used connector classes,
-    // Inlined JSON options (the project's section manifest — identifiers only, never secrets).
-    const { mounts, connectors } = buildMountSpecs(activeMounts, registry, projectConfig);
+    // The mount and connector specs were resolved at step 1c (`workerImports`). `references`
+    // Inlines the referenced entries' `projectData` output (id and frontmatter), attached here
+    // From the step-3b sections.
+    const { connectors } = workerImports;
+    const mounts = attachReferenceViews(
+      workerImports.mounts,
+      activeMounts,
+      projectConfig,
+      sections,
+      log,
+    );
     if (mounts.length > 0) {
       log(
         `  Mounting ${mounts.length} extension route(s): ${mounts.map((m) => m.basePath).join(", ")}`,
@@ -1599,7 +1754,11 @@ export async function buildSite(
   // ── 7. Generate redirects ───────────────────────────────────────────────
   if (projectConfig.redirects && Object.keys(projectConfig.redirects).length > 0) {
     log("Generating redirects...");
-    const compiledUrls = new Set(routes.map((r) => r.urlPattern));
+    /* The URLs pages are served at, which under `origin` routing are the routes without their
+       prefix: that is the namespace a redirect, published to every root as written, lives in. */
+    const compiledUrls = new Set(
+      routes.map((r) => publishedRoute(r.urlPattern, i18n)?.path ?? r.urlPattern),
+    );
     const redirects = generateRedirects(projectConfig.redirects, outDir, {
       basePath,
       compiledUrls,
@@ -1610,7 +1769,8 @@ export async function buildSite(
   }
 
   // ── 7b. Generate sitemap.xml ────────────────────────────────────────────
-  if (sitemapEnabled) {
+  // Under `origin` routing each root gets its own, once the roots exist (step 8b).
+  if (sitemapEnabled && i18n?.origins === undefined) {
     log(`Generating sitemap (${sitemapEntries.length} URL(s))...`);
     fileCount += generateSitemap(sitemapEntries, outDir);
   } else if (!siteUrl && projectConfig.build.sitemap !== false) {
@@ -1632,118 +1792,153 @@ export async function buildSite(
   // ── 7c(ii). Copy public/ assets ─────────────────────────────────────────
   if (existsSync(publicDir)) {
     log("Copying public/ assets...");
-    cpSync(publicDir, outDir, { recursive: true });
+    /* `dereference`: a symlinked public/ (or a link inside it) is copied as the files it points at.
+       Without it, a symlinked public/ fails the copy outright and a link inside it lands in dist/ as
+       a link to an absolute path on the build machine. */
+    cpSync(publicDir, outDir, { dereference: true, recursive: true });
   }
 
-  // ── 7d. Reference the sitemap from robots.txt ───────────────────────────
-  // Runs after the public/ copy so it edits the deployed dist/robots.txt.
-  if (sitemapEnabled) {
-    fileCount += ensureRobotsSitemap(outDir, siteUrl);
-  }
-
-  // ── 7d.1 manifest.webmanifest and .well-known/security.txt ──────────────
   /*
-   * After the public/ copy, and skipping anything already there. That skip is how an author ships
-   * a **clearsigned** security.txt: signing needs a private key at build time, so the build cannot
-   * do it, but `public/.well-known/security.txt` shadows this at zero cost.
+   * Steps 7d–7e finish a site ROOT: the directory a host serves at one origin. A site has one,
+   * `dist/` itself, unless `i18n.routing` is `"origin"`, where each locale's directory is one and
+   * they are finished after the split in step 8b (§13.8). What depends only on the project — the
+   * manifest and security.txt, the header rules, their errors — is decided once here, so a
+   * mistake in project.json is reported once rather than once per locale.
    */
-  {
-    const generated = [buildManifest(projectConfig), buildSecurityTxt(projectConfig, new Date())];
-    for (const output of generated) {
-      for (const error of output.errors) {
-        errors.push(error);
-        console.error(error);
-      }
-      for (const warning of output.warnings) {
-        console.warn(warning);
-      }
+  const wellKnown = [buildManifest(projectConfig), buildSecurityTxt(projectConfig, new Date())];
+  for (const output of wellKnown) {
+    for (const error of output.errors) {
+      errors.push(error);
+      console.error(error);
     }
-    const { skipped, written } = writeWellKnown(
-      generated.flatMap((o) => o.files),
-      outDir,
-      existsSync,
-    );
-    fileCount += written;
-    for (const path of skipped) {
-      log(`  ${path} — kept the copy from public/`);
+    for (const warning of output.warnings) {
+      console.warn(warning);
     }
   }
+  const { errors: headerErrors, rules: securityRules } = buildHeaderRules(
+    projectConfig.build,
+    cspSources,
+  );
+  errors.push(...headerErrors);
+  /* A service worker is checked against the files of the root it is built for, so its messages
+     can repeat across roots; each distinct one is reported once. */
+  const reportedWorkerMessages = new Set<string>();
+  let headersNoted = false;
 
-  // ── 7d.2 The service worker, or the tombstone that removes one ──────────
-  /*
-   * `serviceWorker: false` is not the same as omitting the key, and this is the one place in the
-   * build where that distinction carries weight. A worker is sticky: deleting the file leaves
-   * every previous visitor running the old one forever, because a 404 at that URL is not an
-   * instruction to stop. `false` says "I had one" and emits the instruction.
-   */
-  {
-    const sw = normalizeServiceWorker(projectConfig.serviceWorker);
-    if (sw !== null) {
-      const output =
-        sw === false ? tombstoneServiceWorker() : buildServiceWorker(sw, outDir, basePath);
-      for (const warning of output.warnings) {
-        console.warn(warning);
-      }
-      for (const error of output.errors) {
-        errors.push(error);
-        console.error(error);
-      }
-      // `path` is null only when there is nothing to emit; both builders always name sw.js.
-      if (output.path !== null) {
-        writeFileSync(join(outDir, output.path), output.source, "utf8");
-        fileCount += 1;
-        log(sw === false ? "  sw.js — tombstone (unregisters and clears)" : "  sw.js");
+  const finishRoot = (root: string, rootUrl: string | undefined) => {
+    // ── 7d. Reference the sitemap from robots.txt ───────────────────────────
+    // Runs after the public/ copy so it edits the deployed dist/robots.txt.
+    if (sitemapEnabled && rootUrl !== undefined) {
+      fileCount += ensureRobotsSitemap(root, rootUrl);
+    }
+
+    // ── 7d.1 manifest.webmanifest and .well-known/security.txt ──────────────
+    /*
+     * After the public/ copy, and skipping anything already there. That skip is how an author ships
+     * a **clearsigned** security.txt: signing needs a private key at build time, so the build cannot
+     * do it, but `public/.well-known/security.txt` shadows this at zero cost.
+     */
+    {
+      const { skipped, written } = writeWellKnown(
+        wellKnown.flatMap((o) => o.files),
+        root,
+        existsSync,
+      );
+      fileCount += written;
+      for (const path of skipped) {
+        log(`  ${path} — kept the copy from public/`);
       }
     }
-  }
 
-  // ── 7e. Response headers and the Jekyll opt-out ─────────────────────────
-  // Also after the public/ copy, for the same reason — but PREPENDING rather than appending, since
-  // A later `_headers` rule wins for a duplicate header name and the author's block must override.
-  {
-    const { errors: headerErrors, rules: securityRules } = buildHeaderRules(
-      projectConfig.build,
-      cspSources,
-    );
-    errors.push(...headerErrors);
-    // Runs here, after every emitter, so it can see which of these files the build actually wrote.
-    const rules = rebaseHeaderRules([...securityRules, ...contentTypeRules(outDir)], basePath);
-    if (rules.length > 0) {
-      log("Writing response headers...");
-      fileCount += writeHeaders(outDir, rules);
-      const { adapter, deploy } = projectConfig.build;
-      if (adapter === "node" || adapter === "bun") {
-        console.warn(
-          `The "${adapter}" adapter serves no static assets, so dist/_headers is documentation ` +
-            `rather than configuration — apply these headers at the reverse proxy in front of it.`,
-        );
-      } else if (adapter === undefined && deploy === undefined) {
-        /*
-         * `_headers` is a Cloudflare/Netlify convention, not a web standard, and the build has no
-         * way to know where a plain static `dist/` is going. Most static hosts — GitHub Pages among
-         * them — ignore the file entirely and serve their own `Cache-Control`, which is how a site
-         * ends up shipping a year-long `immutable` rule for its content-addressed images and
-         * getting ten minutes.
-         *
-         * A `public/CNAME` is GitHub Pages' custom-domain marker and nothing else's, so it is a
-         * specific enough signal to say so out loud rather than warn every static build.
-         */
-        if (existsSync(resolve(publicDir, "CNAME"))) {
-          console.warn(
-            "GitHub Pages ignores dist/_headers and serves its own Cache-Control: max-age=600, " +
-              "so the generated caching and security rules will not take effect. Deploy behind a " +
-              "host that reads _headers (Cloudflare Pages, Cloudflare Workers assets, Netlify) " +
-              "to apply them.",
-          );
-        } else {
-          log(
-            "  note: _headers is read by Cloudflare Pages, Cloudflare Workers assets and Netlify; " +
-              "other static hosts ignore it and serve their own Cache-Control.",
-          );
+    // ── 7d.2 The service worker, or the tombstone that removes one ──────────
+    /*
+     * `serviceWorker: false` is not the same as omitting the key, and this is the one place in the
+     * build where that distinction carries weight. A worker is sticky: deleting the file leaves
+     * every previous visitor running the old one forever, because a 404 at that URL is not an
+     * instruction to stop. `false` says "I had one" and emits the instruction.
+     */
+    {
+      const sw = normalizeServiceWorker(projectConfig.serviceWorker);
+      if (sw !== null) {
+        const output =
+          sw === false ? tombstoneServiceWorker() : buildServiceWorker(sw, root, basePath);
+        for (const warning of output.warnings) {
+          if (!reportedWorkerMessages.has(warning)) {
+            reportedWorkerMessages.add(warning);
+            console.warn(warning);
+          }
+        }
+        for (const error of output.errors) {
+          if (!reportedWorkerMessages.has(error)) {
+            reportedWorkerMessages.add(error);
+            errors.push(error);
+            console.error(error);
+          }
+        }
+        // `path` is null only when there is nothing to emit; both builders always name sw.js.
+        if (output.path !== null) {
+          writeFileSync(join(root, output.path), output.source, "utf8");
+          fileCount += 1;
+          log(sw === false ? "  sw.js — tombstone (unregisters and clears)" : "  sw.js");
         }
       }
     }
-    fileCount += writeNoJekyll(outDir);
+
+    // ── 7e. Response headers and the Jekyll opt-out ─────────────────────────
+    // Also after the public/ copy, for the same reason — but PREPENDING rather than appending, since
+    // A later `_headers` rule wins for a duplicate header name and the author's block must override.
+    {
+      // Runs here, after every emitter, so it can see which of these files the build actually wrote.
+      const rules = rebaseHeaderRules([...securityRules, ...contentTypeRules(root)], basePath);
+      if (rules.length > 0) {
+        log("Writing response headers...");
+        fileCount += writeHeaders(root, rules);
+        if (!headersNoted) {
+          headersNoted = true;
+          noteHeaders();
+        }
+      }
+      fileCount += writeNoJekyll(root);
+    }
+  };
+
+  /** Say, once, which hosts will not read the `_headers` the build just wrote. */
+  const noteHeaders = () => {
+    const { adapter, deploy } = projectConfig.build;
+    if (adapter === "node" || adapter === "bun") {
+      console.warn(
+        `The "${adapter}" adapter serves no static assets, so dist/_headers is documentation ` +
+          `rather than configuration — apply these headers at the reverse proxy in front of it.`,
+      );
+    } else if (adapter === undefined && deploy === undefined) {
+      /*
+       * `_headers` is a Cloudflare/Netlify convention, not a web standard, and the build has no
+       * way to know where a plain static `dist/` is going. Most static hosts — GitHub Pages among
+       * them — ignore the file entirely and serve their own `Cache-Control`, which is how a site
+       * ends up shipping a year-long `immutable` rule for its content-addressed images and
+       * getting ten minutes.
+       *
+       * A `public/CNAME` is GitHub Pages' custom-domain marker and nothing else's, so it is a
+       * specific enough signal to say so out loud rather than warn every static build.
+       */
+      if (existsSync(resolve(publicDir, "CNAME"))) {
+        console.warn(
+          "GitHub Pages ignores dist/_headers and serves its own Cache-Control: max-age=600, " +
+            "so the generated caching and security rules will not take effect. Deploy behind a " +
+            "host that reads _headers (Cloudflare Pages, Cloudflare Workers assets, Netlify) " +
+            "to apply them.",
+        );
+      } else {
+        log(
+          "  note: _headers is read by Cloudflare Pages, Cloudflare Workers assets and Netlify; " +
+            "other static hosts ignore it and serve their own Cache-Control.",
+        );
+      }
+    }
+  };
+
+  if (i18n?.origins === undefined) {
+    finishRoot(outDir, siteUrl);
   }
 
   // ── 8. Copy declarative file mappings ──────────────────────────────────
@@ -1756,7 +1951,32 @@ export async function buildSite(
       const srcPath = resolve(projectRoot, src);
       const destPath = resolve(outDir, dest);
       mkdirSync(dirname(destPath), { recursive: true });
-      cpSync(srcPath, destPath);
+      // A symlinked source is copied as the file it points at, never as a link (see public/ above).
+      cpSync(srcPath, destPath, { dereference: true });
+    }
+  }
+
+  // ── 8b. One site root per locale (§13.8) ────────────────────────────────
+  /*
+   * Last of all, so every file any step above wrote outside the locale trees is in the copy each
+   * root receives. Each root then gets the outputs that name its origin — a sitemap of its own
+   * pages, the `robots.txt` line pointing at it — and the rest of what finishes a root. A
+   * `sitemap.xml` from `public/` is kept, as the public copy shadows it in a single-root build.
+   * That is asked of `public/` and not of the root: a build without `clean` finds last build's
+   * generated sitemap there, and reading it as the author's would freeze the page list.
+   */
+  if (i18n?.origins !== undefined) {
+    const roots = splitLocaleRoots(outDir, i18n);
+    log(`Published ${roots.length} locale root(s): ${roots.map((r) => r.origin).join(", ")}`);
+    const authoredSitemap = existsSync(join(publicDir, "sitemap.xml"));
+    for (const root of roots) {
+      if (sitemapEnabled && !authoredSitemap) {
+        fileCount += generateSitemap(
+          sitemapEntries.filter((entry) => new URL(entry.loc).origin === root.origin),
+          root.dir,
+        );
+      }
+      finishRoot(root.dir, root.origin);
     }
   }
 
@@ -1827,6 +2047,12 @@ async function compilePage(
     docDir: string | null,
     imports: Record<string, string>,
   ) => string,
+  /** Lowers a document's external `$switch` cases against the file that declares them. */
+  lower: (doc: JxDocument, filePath: string) => JxDocument,
+  /** Generated case tag to its module's specifier from this page's module (spec.md §14.1). */
+  caseModules: ReadonlyMap<string, string>,
+  /** The build's shared `timing: "compiler"` `Request` fetches (spec.md §11.3). */
+  requestCache: BuildRequestCache,
 ) {
   /* Derived rather than passed as one more parameter: it is a pure function of
      `projectConfig.url`, which is already here, so the two cannot disagree. */
@@ -1834,14 +2060,17 @@ async function compilePage(
 
   // Load the raw page document (.json natively, other formats via the registry). Its `#client` and
   // `#server` name this page from here on, before a layout's can meet them (spec.md §23.2).
-  const pageDoc = qualifiedDocument(
-    await readPageDocument(route.sourcePath, formatRegistry),
+  const pageDoc = lower(
+    qualifiedDocument(
+      await readPageDocument(route.sourcePath, formatRegistry),
+      route.sourcePath,
+      projectRoot,
+    ),
     route.sourcePath,
-    projectRoot,
   );
 
   // Resolve layout (wraps page in layout with slot distribution)
-  const layoutDoc = await resolveLayout(pageDoc, projectConfig, projectRoot);
+  const layoutDoc = await resolveLayout(pageDoc, projectConfig, projectRoot, lower);
 
   /*
    * This page's and its layouts' server entries, each read from the file that declares it, so a
@@ -1873,6 +2102,9 @@ async function compilePage(
     locale.translations,
     facts,
   );
+  /* Before `resolvePrototypes` and `buildInitialScope` evaluate anything, so a refused page is never
+     run at build time, and `project.json`'s state, merged in just above, is judged with it. */
+  assertExpressionRules(layoutDoc);
   /* The title is page metadata and never the root's `title` attribute, which would be a tooltip over
      the whole page. `pageTitle` was read above and `injectContext` has just read `$page.title`; with
      no layout this is `pageDoc` itself, and with one it is a clone of the outermost layout, whose own
@@ -1907,6 +2139,14 @@ async function compilePage(
     layoutDoc.state[route.pagedState.key] = route.pagedState.items;
   }
 
+  /* The keys the author declared `timing: "compiler"`, read before resolution: a resolved value is
+     no longer a prototype def that says so, and an array value carries no marker to say so either. */
+  const compilerTimedKeys = new Set(
+    Object.entries(layoutDoc.state ?? {})
+      .filter(([, def]) => isJsonObject(def) && def.timing === "compiler")
+      .map(([key]) => key),
+  );
+
   // Resolve generic $prototype entries via .class.json imports (and lower registry classes)
   await resolvePrototypes(layoutDoc, route, projectRoot, {
     config: projectConfig,
@@ -1914,6 +2154,7 @@ async function compilePage(
       rewriteSidecarSrc(specifier, null);
     },
     registry,
+    requestCache,
     sections,
   });
 
@@ -1997,16 +2238,6 @@ async function compilePage(
   };
   // One counter per page, so every `data-jx-slots` id on it is unique (spec.md §8.5).
   const slotIds = { n: 0 };
-  /* Children written inside an instance are serialized here, before the page compiles, so nothing
-     binds them afterwards (spec.md §15.2). A template the pass above left for the client would
-     therefore be lost, so it is resolved against a scope that does not hold: the entry's initial
-     value is what the page shows. Built on first use: most pages place no such template, and the
-     scope clones the page's whole state. */
-  let slotScopeMemo: JxScope | undefined;
-  const slotScope = () =>
-    (slotScopeMemo ??= buildInitialScope(layoutDoc.state ?? {}, null, {
-      roles: classifyFunctionEntries(layoutDoc),
-    }));
   /*
    * Which components ship their module on this page (compiler.md §8.1): a definition that is not
    * fully static, and every registered tag such a definition renders when this page draws it,
@@ -2023,7 +2254,6 @@ async function compilePage(
     scope,
     slotCss,
     slotIds,
-    slotScope,
   });
 
   // Strip resolved timing: "compiler" state entries — they're now baked into the tree
@@ -2047,7 +2277,7 @@ async function compilePage(
       if (key === "$site" || key === "$page") {
         continue;
       }
-      if (isJsonObject(def) && def.timing === "compiler") {
+      if (compilerTimedKeys.has(key) || (isJsonObject(def) && def.timing === "compiler")) {
         delete layoutDoc.state[key];
       } else if (Array.isArray(def)) {
         droppable.add(key);
@@ -2128,27 +2358,47 @@ async function compilePage(
     ...resolveHeadBareSpecifiers(projectConfig.$head ?? [], rewriteNpmAsset),
   ];
 
+  /*
+   * The origin the page is served from and its path there. Under `origin` routing that is its
+   * locale's origin and the route without its prefix (§13.8), so the canonical link and `og:url`
+   * name the URL a reader actually reaches; under every other mode it is `url` and the route.
+   */
+  const published = publishedRoute(route.urlPattern, locale.i18n);
+  const pageSiteUrl = published?.origin ?? projectConfig.url;
+  const servedPath = published?.path ?? route.urlPattern;
+
   // Merge $head from site + layout + page
   const mergedHeadBase = mergeHead(resolvedSiteHead, resolvedLayoutHead, resolvedPageHead, {
     title,
     charset: projectConfig.defaults.charset ?? DEFAULT_CHARSET,
     siteName: projectConfig.name,
-    siteUrl: projectConfig.url,
-    ...(locale.alternates.length > 0 && { alternates: locale.alternates }),
+    siteUrl: pageSiteUrl,
+    /*
+     * Alternates name a page's translations. The not-found page has none to name: under `origin`
+     * routing each locale's 404 is one of a set, but none is served at a URL of its own (§13.8), so
+     * every alternate would point at a page that answers 404.
+     */
+    ...(locale.alternates.length > 0 &&
+      !isNotFoundRoute(servedPath) && { alternates: locale.alternates }),
     /*
      * The canonical link and og:url name the URL the host answers with the page: the route as
      * `build.trailingSlash` serves it. The not-found page gets neither, since the URL it answers at
      * is whatever the visitor mistyped.
      */
-    ...(!isNotFoundRoute(route.urlPattern) && {
-      pageUrl: servedRoute(route.urlPattern, projectConfig.build.trailingSlash),
+    ...(!isNotFoundRoute(servedPath) && {
+      pageUrl: servedRoute(servedPath, projectConfig.build.trailingSlash),
     }),
   });
-  // `og:image:width` and `og:image:height`, read from the image file when the build can open it (§8.4.4).
-  const mergedHead = await withSocialImageSize(mergedHeadBase, {
+  /* SAFETY: `loadProjectConfig` spreads its `images` defaults (optimize, widths, formats, quality,
+     sizes, lazyLoad, socialWidth) under the author's block, so every member the optimizer's config
+     requires is present. */
+  const imageConfig = projectConfig.images as ImageConfig;
+  // A social image too large for crawlers is resized, and its size stated (§8.4.4).
+  const mergedHead = await withSocialImage(mergedHeadBase, {
+    images: { cache: imageCache, config: imageConfig, metaCache: imageMetaCache ?? undefined },
     mounts: assetMounts,
     projectRoot,
-    siteUrl: projectConfig.url,
+    siteUrl: pageSiteUrl,
   });
 
   // Merge project-level $media into the layout document so responsive queries are available
@@ -2168,10 +2418,6 @@ async function compilePage(
    * it is governed by `images.lazyLoad`, and declining to generate variants for an image says
    * nothing about when the browser should fetch it.
    */
-  /* SAFETY: `loadProjectConfig` spreads its `images` defaults (optimize, widths, formats, quality,
-     sizes, lazyLoad) under the author's block, so every member the optimizer's config requires is
-     present. */
-  const imageConfig = projectConfig.images as ImageConfig;
   await transformImageNodes(
     layoutDoc,
     imageConfig,
@@ -2183,6 +2429,7 @@ async function compilePage(
 
   // Compile the document using the existing compiler
   const compileOptions: CompileOptions = {
+    caseModules,
     lang: language.lang,
     prePaintScheme: false, // Injected via the merged <head> above, not the target template
     projectStyle: projectConfig.style ?? null,
@@ -2280,8 +2527,11 @@ async function compilePage(
  *
  * Mount options inline the extension-contributed sections from project.json — identifiers only,
  * never secrets (§13). Connector classes are included when any section entry names their
- * `connector.provider`; the import specifier comes from the descriptor's `connector.module` (bare
- * specifier — Workers cannot import filesystem paths).
+ * `connector.provider`; the import specifier comes from the descriptor's `connector.module`.
+ *
+ * Runs at step 1c of `buildSite`, before `dist/` is cleaned, so a missing import specifier leaves
+ * the previous build in place. Specifiers resolve from the project root when the worker is bundled
+ * (`bundleWorkerSource`).
  *
  * @param {FormatEntry[]} activeMounts - Server-mount classes with active sections
  * @param {ExtensionRegistry} registry
@@ -2309,10 +2559,12 @@ function buildMountSpecs(
   const mounts: SiteMountSpec[] = activeMounts.map((entry) => {
     const server = entry.server!;
     const { module } = server;
+    const className = entry.classDef.title ?? entry.name;
     if (!isString(module) || module === "") {
       throw new Error(
-        `Extension class "${entry.name}": server.module (a bare import specifier) is required ` +
-          `to generate a deployable worker`,
+        `Extension class "${entry.name}" mounts ${server.basePath} but declares no server.module, ` +
+          `the import specifier (resolved from the project root) a deployable worker imports ` +
+          `"${className}" from. The dev server's $implementation is not used for a build.`,
       );
     }
     /* Both are request paths in the deployed worker: the route it registers, and the prefix the
@@ -2321,7 +2573,7 @@ function buildMountSpecs(
     const mountBase = withBase(base, server.basePath);
     return {
       basePath: mountBase,
-      className: entry.classDef.title ?? entry.name,
+      className,
       module,
       options: { basePath: mountBase, sections },
       order: server.order ?? 100,
@@ -2364,6 +2616,45 @@ function buildMountSpecs(
   }
 
   return { connectors, mounts };
+}
+
+/**
+ * Attach each mount's `references`: the entries of the file-based sections its own section points
+ * at (specs/relationships.md §2), built from the step-3b loaded sections. A deployed worker has no
+ * content directory, so this snapshot is how `?include=` reaches content. A mount whose section
+ * holds no pointer keeps its options as they were.
+ *
+ * @param {SiteMountSpec[]} mounts - Specs from {@link buildMountSpecs}, one per active mount
+ * @param {FormatEntry[]} activeMounts - The classes those specs were built from, in the same order
+ * @param {ProjectConfig} projectConfig
+ * @param {ProjectSections} sections - Extension-loaded project sections
+ * @param {(message: string) => void} log
+ * @returns {SiteMountSpec[]}
+ */
+function attachReferenceViews(
+  mounts: SiteMountSpec[],
+  activeMounts: FormatEntry[],
+  projectConfig: ProjectConfig,
+  sections: ProjectSections,
+  log: (message: string) => void,
+): SiteMountSpec[] {
+  return mounts.map((spec) => {
+    const key = activeMounts.find(
+      (entry) => (entry.classDef.title ?? entry.name) === spec.className,
+    )?.project?.key;
+    const targets = key === undefined ? [] : relationshipTargets(projectConfig[key]);
+    const view = buildReferenceView(targets, sections, projectConfig);
+    const named = targets.filter(({ name, section }) => view[section]?.[name] !== undefined);
+    if (named.length === 0) {
+      return spec;
+    }
+    log(
+      `  Inlined referenced entries: ${named
+        .map(({ name, section }) => `${section}/${name} (${view[section]![name]!.length})`)
+        .join(", ")}`,
+    );
+    return { ...spec, options: { ...spec.options, references: view } };
+  });
 }
 
 /** What the generated worker imports and mounts, as `buildMountSpecs` derives it. */
@@ -2943,8 +3234,6 @@ interface ExpandOptions {
   slotIds?: { n: number };
   /** The tags whose instances ship their module (`computeLiveTags`). */
   liveTags?: ReadonlySet<string>;
-  /** The scope the children written inside an instance resolve in: the page's, not holding. */
-  slotScope?: () => JxScope;
   /** The page's build-time scope, which a `$ref` prop of an instance resolves against. */
   scope?: JxScope;
   /** Collects the tags of instances left with a prop the page's module delivers (compiler.md §8.1). */
@@ -2966,7 +3255,7 @@ function expandComponents(
   componentDefs: Map<string, JxElement>,
   options: ExpandOptions = {},
 ) {
-  const { defaults, liveTags, slotCss, slotIds, slotScope, scope, liveInstanceTags } = options;
+  const { defaults, liveTags, slotCss, slotIds, scope, liveInstanceTags } = options;
   if (!isNonNullObject(node)) {
     return;
   }
@@ -3008,12 +3297,15 @@ function expandComponents(
      * was given. Instances written inside `def` itself are another matter — those are reached
      * below, through `preRenderComponentHtml`, with `node` as the first frame of the path.
      */
-    const childScope = (): JxScope => slotScope?.() ?? {};
-    const renderSlotted = (c: StaticChild | JxMappedArray) => {
+    /* The children stay nodes on the instance and the markup holds a placeholder for each: the
+       target that compiles the page renders them in the page's scope, so a binding among them is
+       bound by the page's module (spec.md §15.2). Their styles are collected here, as before. */
+    const slotted: SlottedChild[] = [];
+    const renderSlotted = (c: SlottedChild) => {
       if (slotCss && isNonNullObject(c) && !Array.isArray(c)) {
         collectStyles(c, slotCss.rules, slotCss.media, "", slotCss.counter, "jxs");
       }
-      return renderStaticNode(c, childScope(), null);
+      return slotPlaceholder(slotted, c);
     };
 
     /*
@@ -3077,7 +3369,7 @@ function expandComponents(
     const innerHTML = preRenderComponentHtml(
       def,
       props,
-      shadow ? null : createSlotFill(children, childScope(), renderSlotted, slotId),
+      shadow ? null : createSlotFill(children, scope ?? null, renderSlotted, slotId),
       context,
     );
     if (slotId !== null) {
@@ -3096,6 +3388,9 @@ function expandComponents(
         `${innerHTML}</template>${slotContent ?? ""}`
       : innerHTML;
     delete node.children;
+    if (slotted.length > 0) {
+      keepSlotted(node, slotted);
+    }
 
     /*
      * Resolve template-string host styles against the instance (per-instance values like
@@ -3165,23 +3460,30 @@ function expandComponents(
  *
  * @param {string} html
  * @param {string[]} allComponentTags - All compiled component tag names
- * @param {Map<string, string>} [cssMap] - TagName → CSS text (for link injection)
- * @param {Set<string>} [staticTags] - Tags where ALL instances are fully static (skip JS)
- * @param {string} [islandSource] - Concatenated island modules emitted for this page
- * @param {Record<string, string>} [runtimeImports] - The import map's `imports` object
- * @param {readonly string[]} [scriptOrder] - The tags in the order their module scripts are written
+ * @param {Map<string, string>} cssMap - TagName → CSS text (for link injection)
+ * @param {Set<string>} staticTags - Tags where ALL instances are fully static (skip JS)
+ * @param {string} islandSource - Concatenated island modules emitted for this page
+ * @param {Record<string, string>} runtimeImports - The import map's `imports` object
+ * @param {readonly string[]} scriptOrder - The tags in the order their module scripts are written
  *   (`orderComponentTags`); the component CSS keeps the order of `allComponentTags`, so the cascade
  *   does not move
+ * @param {object} cases - The external `$switch` cases (spec.md §14.1): every generated case tag,
+ *   and what each module that renders a case, or a component a case declares, reaches. A case is
+ *   loaded by the switch that renders it, never by a `<script>`.
  * @returns {string}
  */
 function injectComponentScripts(
   html: string,
   allComponentTags: string[],
-  cssMap = new Map<string, string>(),
-  staticTags = new Set<string>(),
-  islandSource = "",
-  runtimeImports: Record<string, string> = {},
-  scriptOrder: readonly string[] = allComponentTags,
+  cssMap: Map<string, string>,
+  staticTags: Set<string>,
+  islandSource: string,
+  runtimeImports: Record<string, string>,
+  scriptOrder: readonly string[],
+  cases: {
+    tags: ReadonlySet<string>;
+    reach: ReadonlyMap<string, readonly string[]>;
+  },
 ) {
   // A component reaches a page two ways: as a literal tag in the static HTML, or referenced only
   // From inside an island's client template — in which case the tag exists solely in the island's
@@ -3189,7 +3491,17 @@ function injectComponentScripts(
   // Kind entirely, so its module was never loaded and the element sat in the DOM un-upgraded.
   const inHtml = (tag: string) => html.includes(`<${tag}`); // Matches <tag> and <tag ...>
   const inIsland = (tag: string) => islandSource.includes(`<${tag}`);
-  const usedTags = allComponentTags.filter((tag: string) => inHtml(tag) || inIsland(tag));
+  const direct = new Set(allComponentTags.filter((tag: string) => inHtml(tag) || inIsland(tag)));
+  /* A module that renders a case imports it, and one that declares a component imports that: no
+     scan of this page sees either. They count as used for the sheets, in first-seen order, and for
+     no script (a case's module is loaded by the switch that renders it). */
+  const reached = new Set(direct);
+  for (const tag of reached) {
+    for (const next of cases.reach.get(tag) ?? []) {
+      reached.add(next);
+    }
+  }
+  const usedTags = allComponentTags.filter((tag: string) => reached.has(tag));
   if (usedTags.length === 0) {
     return html;
   }
@@ -3226,9 +3538,9 @@ function injectComponentScripts(
   // Never prerendered, so it needs its module even when the component itself is fully static —
   // That module is what fills the element in client-side. This holds when the tag ALSO appears in
   // The static HTML: those instances are prerendered, but the ones the island creates are not.
-  const used = new Set(usedTags);
   const jsTags = scriptOrder.filter(
-    (tag: string) => used.has(tag) && (inIsland(tag) || !staticTags.has(tag)),
+    (tag: string) =>
+      direct.has(tag) && !cases.tags.has(tag) && (inIsland(tag) || !staticTags.has(tag)),
   );
   if (jsTags.length === 0) {
     return intoHead([styleBlock]);
@@ -3250,7 +3562,13 @@ function injectComponentScripts(
    * where each hop is a round trip. The component modules are hinted too so the whole set starts
    * downloading while the HTML is still being parsed.
    */
-  const preloads = [...pageRuntimeAssets, ...jsTags.map((tag: string) => `/components/${tag}.js`)]
+  // A case the prerendered markup already holds is part of the first visit, so it is hinted.
+  const prerenderedCases = [...cases.tags].filter((tag) => inHtml(tag));
+  const preloads = [
+    ...pageRuntimeAssets,
+    ...jsTags.map((tag: string) => `/components/${tag}.js`),
+    ...prerenderedCases.map((tag) => `/components/${tag}.js`),
+  ]
     .map((href) => `<link rel="modulepreload" href="${href}">`)
     .join("\n  ");
 

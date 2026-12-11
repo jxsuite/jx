@@ -4,6 +4,7 @@ description: "Build dynamic values without code: the value source chip on bindab
 code:
   - packages/studio/src/ui/value-source.ts
   - packages/studio/src/ui/dynamic-slot.ts
+  - packages/studio/src/ui/state-pointer.ts
   - packages/studio/src/ui/expression-editor.ts
   - packages/studio/src/surfaces/expression-editor.ts
   - packages/studio/src/ui/formula-chips.ts
@@ -20,13 +21,13 @@ A formula is a value Studio calculates instead of one you type: a price times a 
 Bindable value rows across the Inspector (**[Content](/docs/studio/design/properties)**, **[Style](/docs/studio/design/style-inspector)** and **[Logic](/docs/studio/logic/events)**) carry a **value source** chip beside their label. It names, in plain language, how that value is produced: gray while the value is fixed, accent-colored once it comes from somewhere else. Click it and a picker opens, listing every source the row accepts with a line of explanation each:
 
 - **Fixed value**: a value you type here, the same every time.
-- **From data…**: the current value of a signal, picked from a list.
+- **From data…**: the current value of a signal, or of a value inside it, picked from a list.
 - **Mixed text**: text with placeholders that fill in from your data, like "Hello" followed by a name. The row draws each placeholder as a [tag](/docs/studio/editing/dynamic-tags) with its name and current value; click one to change it, or **Edit as text** to type the `${…}` form, like `Hello ${state.$name}`.
 - **Formula**: computed from other values, built up operator by operator.
 
 Those four names are the whole vocabulary. Every surface that asks how a value is produced (a field row, an operand inside a formula, a handler on the Logic tab) spells the answer the same way, so learning it once is learning it everywhere.
 
-The picker lists them all at once, so **any source is one action away**. Which of them a row offers follows what the document format accepts in that position: an attribute, a component setting or an element's text take **Fixed value**, **From data…** or **Mixed text**; a CSS declaration takes **Fixed value** or **Mixed text**; a repeater's **Items**, **Filter** and **Sort** take **Fixed value** or **From data…**; an element's **Tag** takes **Fixed value** or **Formula** (never _Mixed text_, because a tag is a name, not something assembled from other text). A row with only one possible source shows its name with nothing to click, and **From data…** drops out of the picker when the document declares no signals to point at.
+The picker lists them all at once, with a tick beside the one the row uses now, so **any source is one action away**. Which of them a row offers follows what the document format accepts in that position: an attribute, a component setting or an element's text take **Fixed value**, **From data…** or **Mixed text**; a CSS declaration takes **Fixed value** or **Mixed text**; a repeater's **Items**, **Filter** and **Sort** take **Fixed value** or **From data…**; an element's **Tag** takes **Fixed value** or **Formula** (never _Mixed text_, because a tag is a name, not something assembled from other text). A row with only one possible source shows its name with nothing to click, and **From data…** drops out of the picker when the document declares no signals to point at.
 
 Studio remembers what you had at each source for the rest of your session, so switching away and back restores your value rather than resetting it. And because a keystroke can only ever move a value between **Fixed value** and **Mixed text**, typing a `${` doesn't swap the widget out from under your cursor mid-word. Prefer the plainest source that does the job. **From data…** is easier to read, and to revisit, than a formula that only fetches one value.
 
@@ -39,7 +40,7 @@ Formulas also appear as their own state entries (_+ Add… > Expression_ in the 
 A formula is a tree of small operations, and the editor edits one operation at a time:
 
 - **Operator**: what this step does. The picker groups the whole vocabulary: assignment, arithmetic, comparison, logical, conditional, array methods, pure string/array/number methods, aggregates (`map`, `filter`, `reduce`), and `call` for invoking a named formula. The complete list, with what each operator means, is the **[operator reference](/docs/framework/reference/operators)**.
-- **Target** and **Value**: the operands. Each carries its own **Value source** picker, using the same names as everywhere else: **Fixed value** (a typed-in string, number, boolean, or null), **From data…** (a state value), or **Formula**, a nested formula of its own, drawn indented beneath its parent. Operands that can only be a signal (a `map`'s or `filter`'s target) show the signal picker alone, with no choice to make. Inside a **[repeating list](/docs/studio/design/repeaters)**, the signal picker also has a **List item** group holding the current item, its fields and its index.
+- **Target** and **Value**: the operands. Each carries its own **Value source** picker, using the same names as everywhere else: **Fixed value** (a typed-in string, number, boolean, or null), **From data…** (a state value, or a value inside one), or **Formula**, a nested formula of its own, drawn indented beneath its parent. A nested formula computes a value, so its operator list leaves out assignment and the array-mutation operators, which only a handler's top step may use. Operands that can only be a signal (a `map`'s or `filter`'s target) show the signal picker alone, with no choice to make. Inside a **[repeating list](/docs/studio/design/repeaters)**, the signal picker also has a **List item** group holding the current item, its fields and its index.
 
 A **From data…** operand on a page that holds no values yet has nothing to pick from, so instead of an empty picker the row explains what a binding is and points you at the **[Data panel](/docs/studio/logic/data)** to declare one.
 

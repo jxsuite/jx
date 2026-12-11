@@ -17,9 +17,11 @@
  * chip, is there a font preview, is there anything under this token at all — into four `$switch`
  * discriminants computed on this side.
  *
- * **The colour well is a native `<input type="color">`,** because the kit has no colour control and
- * inventing one to be photographed is what the screenshot policy forbids. It is the one place a
- * document reaches past the kit, and it reaches for a platform element rather than a Spectrum one.
+ * **The colour well is a native `<input type="color">` beside a free-text `jx-textfield`,** not a
+ * `jx-color-field`. A token's value is typed CSS (an alias `var()`, an `hsl()`, a `color-mix()`, a
+ * keyword), and the kit's colour field commits only a typed hex, `rgb()` or `oklch()` it can
+ * decompose (`ui.md` §5.6). It is the one form row that reaches past the kit
+ * (`studio-ui-guidelines.md` §4.3); the text field is the value and the well is a quick pick.
  *
  * **Keyed by host, not by module.** The Variables view is a pane document and a pane can be split,
  * so two containers may be showing this section at once; a single module-level mount would take the
@@ -201,7 +203,7 @@ interface CssVarsFlags {
   hasError: boolean;
 }
 
-interface CssVarsScope extends CssVarsView, CssVarsActions, CssVarsFlags {}
+export interface CssVarsScope extends CssVarsView, CssVarsActions, CssVarsFlags {}
 
 interface Mounted {
   scope: CssVarsScope;
@@ -230,9 +232,10 @@ function derive(view: CssVarsView): CssVarsView & CssVarsFlags {
  * runtime already has — and it is what puts the add-an-override picker back on its placeholder
  * after a pick, and what would snap a refused value back into its field.
  *
- * @param {HTMLElement} host The section container the registry handed the renderer.
- * @param {CssVarsView} view What to show.
- * @param {CssVarsActions} actions What the reader may do — read once, when the surface is mounted.
+ * @param {HTMLElement} host - The section container the registry handed the renderer.
+ * @param {CssVarsView} view - What to show.
+ * @param {CssVarsActions} actions - What the reader may do — read once, when the surface is
+ *   mounted.
  */
 export function renderCssVarsSurface(
   host: HTMLElement,
@@ -267,8 +270,8 @@ export function renderCssVarsSurface(
  * searches the mounted root as it stands then, so a section redrawn since the call is the one
  * searched. A host with no surface, or a name with no row, moves nothing.
  *
- * @param {HTMLElement} host The section container the editor was rendered into.
- * @param {string} name A custom property, `--accent`.
+ * @param {HTMLElement} host - The section container the editor was rendered into.
+ * @param {string} name - A custom property, `--accent`.
  */
 export function revealCssVarsToken(host: HTMLElement, name: string): void {
   const record = mounts.get(host);
@@ -306,9 +309,9 @@ export function revealCssVarsToken(host: HTMLElement, name: string): void {
  * reason {@link revealCssVarsToken} does. A host with no surface, or a group the section does not
  * draw (an empty Other), moves nothing.
  *
- * @param {HTMLElement} host The section container the editor was rendered into.
- * @param {string} group A token group id: `color`, `font`, `size` or `other`.
- * @param {boolean} add Whether to focus the group's Add row.
+ * @param {HTMLElement} host - The section container the editor was rendered into.
+ * @param {string} group - A token group id: `color`, `font`, `size` or `other`.
+ * @param {boolean} add - Whether to focus the group's Add row.
  */
 export function revealCssVarsGroup(host: HTMLElement, group: string, add: boolean): void {
   const record = mounts.get(host);

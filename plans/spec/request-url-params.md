@@ -57,7 +57,7 @@ Re-verified against `d4cecc34` on 2026-09-27.
 
 - §11.2: the compiled `Request`'s debounce and abort (spec.md §11.2 (the landed compiled Request fetch)); the `URLSearchParams` row and its compiled lowering (`plan:spec/web-api-prototype-parity`).
 - §12.1: this plan owns the `Request` row's phrase, and `plan:spec/reconcile-built-in-prototypes` owns the section. That plan requires this one and leaves the row's wording as this plan leaves it.
-- `schema.md` §3.1: `plan:schema/generator-inventory` requires this plan and takes the `Request` line as this plan leaves it (`urlParams` kept under the implement, struck under the fallback). `plan:schema/prototype-property-declarations` narrows the same marker for other names; the two plans have no edge, and the marker edit below is written for either landing order.
+- `schema.md` §3.1: `plan:schema/generator-inventory` requires this plan and takes the `Request` line as this plan leaves it (`urlParams` kept under the implement, struck under the fallback). schema.md §3.1 narrows the same marker for other names; the two plans have no edge, and the marker edit below is written for either landing order.
 
 ## Outcome
 
@@ -75,7 +75,7 @@ Re-verified against `d4cecc34` on 2026-09-27.
   - A template does not encode. `?q=${state.q}` sends a typed `&`, `#` or `=` raw and splits the query, and a template cannot drop an optional parameter: it sends `sort=null`.
   - `urlParams` encodes by construction (`URLSearchParams`) and leaves out a `null`. It costs one small pure function and its inlined copy.
   - Five places document it, and §12.1's row advertises it.
-  - Fallback if signed the other way: this becomes a `reconcile` with a `major` fragment, because authors were told the field works. §11.1 and §5.3 4e use `"url": "/api/users?id=${state.userId}"`. The field is struck from schema.md §3.1's `Request` line, data-prototypes.md and §12.1's row ("HTTP fetch with a reactive URL"). No code changes, and `workspaces` shrinks to `specs` and `docs`. In schema.md §3.1, the marker loses its `urlParams` clause by the either-order wording under Specs & docs (so "four statements" becomes "three" once `plan:schema/prototype-property-declarations` has landed), the flat-set bullet gains no `urlParams` sentence, and the schema.md fragment becomes `bun run spec:change schema.md patch -m "The Request prototype's configuration no longer lists urlParams, which no tier reads."`
+  - Fallback if signed the other way: this becomes a `reconcile` with a `major` fragment, because authors were told the field works. §11.1 and §5.3 4e use `"url": "/api/users?id=${state.userId}"`. The field is struck from schema.md §3.1's `Request` line, data-prototypes.md and §12.1's row ("HTTP fetch with a reactive URL"). No code changes, and `workspaces` shrinks to `specs` and `docs`. In schema.md §3.1, the marker loses its `urlParams` clause by the either-order wording under Specs & docs (so "four statements" becomes "three" once schema.md §3.1 has landed), the flat-set bullet gains no `urlParams` sentence, and the schema.md fragment becomes `bun run spec:change schema.md patch -m "The Request prototype's configuration no longer lists urlParams, which no tier reads."`
 - **Open:** what does a missing value do? Recommendation: `undefined` holds the fetch, `null` leaves the parameter out, and every other value is sent.
   - `undefined` is Jx's existing "not ready" signal: a `url` that interpolates `undefined` is not fetched in either tier today. It is what a `$ref` to an entry or a prop not yet set resolves to, and a path through a `Request` entry still at its initial `null`. §8.3 drops an attribute for both, but an attribute has no fetch to hold.
   - `null` is a value an author writes on purpose. Dropping it is §8.3's rule that nothing is an attribute the element does not have, applied to the query, and it is what makes an optional filter expressible.
@@ -102,13 +102,13 @@ Re-verified against `d4cecc34` on 2026-09-27.
 
   This is the spec-wide rule in `plans/spec/README.md`, in the shape the cookie helper (`cookieHelperSource` in `shared.ts`, spec.md §11.2a) chose. The code string lives in the compiler, so `dist/runtime.js` does not carry text it never runs. Outputs are compared rather than source text, because a changed branch would otherwise pass.
 
-- **Decided:** the schema declares `urlParams` in an `allOf` entry, `if` `$prototype` is `"Request"` `then` the property. Only `Request` reads it, and a flat declaration would constrain an extension class's parameter of the same name, which is the `filter`/`sort` trap schema.md §3.1 records. `plan:schema/prototype-property-declarations` introduces the same `allOf` for `FormData` and `Blob`. Whichever lands second appends to the other's array, and neither requires the other.
+- **Decided:** the schema declares `urlParams` in an `allOf` entry, `if` `$prototype` is `"Request"` `then` the property. Only `Request` reads it, and a flat declaration would constrain an extension class's parameter of the same name, which is the `filter`/`sort` trap schema.md §3.1 records. schema.md §3.1 introduces the same `allOf` for `FormData` and `Blob`. Whichever lands second appends to the other's array, and neither requires the other.
 - **Decided:** Studio's Data panel gains no `urlParams` field. It edits URL, method and timing and none of a `Request`'s other options, and `docs/studio/logic/data-sources.md` documents exactly those three. A map is edited in Code view. A `$ref` `url` is shown as its pointer and is not offered as a text field, because this plan specifies that form and the panel must neither throw on it nor overwrite it.
 - **Decided:** a compiled `$ref` read is optional past its first member (`state.user?.id`), so it yields `undefined` where `readPath` does. `compileOperandSource` (`@jxsuite/runtime/expression`) is not reused for these reads: it emits plain member access, and its bare-ref branch lacks `resolveRef`'s `?? null`.
 - **Decided:** the only prerequisite is spec.md §11.2 (the landed compiled Request fetch).
   - That plan fixes the effect this one extends. Without it a compiled `urlParams` change would start one racing fetch per keystroke, and its §11.2 paragraph is the one this plan amends.
   - No edge to `plan:spec/web-api-prototype-parity`. A whole-`$ref` to a `URLSearchParams` entry reads the literal definition object in compiled output until that plan lowers the prototype, but §11.2's marker already discloses that gap, and nothing in this plan's text or code waits on it.
-  - No edge to `plan:spec/timing-values-in-built-sites`. Its `buildRequest` reads a `Request` at build time, and that plan's integration contract says this plan appends `urlParams` there. Neither needs the other: Implementation step 9 does it if that plan landed first, and the integration contract below binds it otherwise.
+  - No edge to the build-time `Request` work (`spec.md` §11.3). Its `buildRequest` reads a `Request` at build time, and that work's integration contract says this plan appends `urlParams` there. Neither needs the other: Implementation step 9 does it if that plan landed first, and the integration contract below binds it otherwise.
 
 ## Implementation
 
@@ -151,7 +151,7 @@ Re-verified against `d4cecc34` on 2026-09-27.
        description: "Query parameters appended to url: a map of parameter names to literals, $refs or ${} templates, or one $ref to an object or query string." } } } }
    ```
 
-   - `required: ["$prototype"]` keeps the `if` from passing vacuously, for the reason `plan:schema/prototype-property-declarations` gives.
+   - `required: ["$prototype"]` keeps the `if` from passing vacuously, for the reason schema.md §3.1 gives.
    - If that plan has not landed, this entry creates the `allOf` and brings the comment above it, in the `filter` comment's style: a name only one built-in reads is bound to that prototype here.
    - Then run `bun run schema:sync`. The report should name only `/$defs/ExternalClassDef/allOf/…` pointers in `packages/schema/schema.json` and the 28 committed `document.schema.json` files. Commit what it writes and never hand-edit it.
 
@@ -177,7 +177,7 @@ Re-verified against `d4cecc34` on 2026-09-27.
    - A private `requestUrlText(url)` returns the pointer of a `$ref` and the string otherwise.
    - `defHint` and `resolveDefaultForCanvas` print through it.
    - `dataFields` omits the URL text field when `url` is a `$ref`.
-9. **Only if `packages/compiler/src/site/build-time-request.ts` exists** (`plan:spec/timing-values-in-built-sites` landed first): `buildRequest` builds its URL with `requestUrl`.
+9. **Only if `packages/compiler/src/site/build-time-request.ts` exists** (the build-time `Request` work, `spec.md` §11.3, landed first): `buildRequest` builds its URL with `requestUrl`.
    - The base is its resolved `url`.
    - The params are `resolveStaticValue(def.urlParams, scope)` for a whole `$ref`, or the map with each value through `resolveStaticValue` (`shared.ts`).
    - An `undefined` result throws that function's existing "does not resolve at build time" error.
@@ -189,7 +189,7 @@ Re-verified against `d4cecc34` on 2026-09-27.
 - **The rule.** `@jxsuite/runtime` exports `requestUrl(url, params)`, the one definition of a `Request`'s URL. It returns `undefined` for "do not fetch" and takes `null` params as "none".
 - **The compiler exports.** `packages/compiler/src/shared.ts` exports `REQUEST_URL_HELPER`, `requestUrlHelperSource()` and `requestNeedsUrlHelper(def)`. A target that emits a `Request` block for which the predicate holds must emit the helper once in its preamble; the drift test then covers it with no new case.
 - **The emitter.** `emitRequestFetch`'s signature is unchanged, and so is the order spec.md §11.2 (the landed compiled Request fetch) fixed. Every read, `urlParams` included, is on the `const url` line.
-- **For `plan:spec/timing-values-in-built-sites`.** If this lands first, that plan's `buildRequest` builds its URL as step 9 describes (`requestUrl` over `resolveStaticValue`d values), so a `urlParams` entry fetches the same URL at either timing, and its §11.3 paragraph names `urlParams` beside `url`, `method`, `headers` and `body`.
+- **For the build-time `Request` work (`spec.md` §11.3).** If this lands first, its `buildRequest` builds its URL as step 9 describes (`requestUrl` over `resolveStaticValue`d values), so a `urlParams` entry fetches the same URL at either timing, and its §11.3 paragraph names `urlParams` beside `url`, `method`, `headers` and `body`.
 - **Reads that may be pending.** Every compiled `$ref` read on the `const url` line is optional past its first member, as `readPath` is.
 - **Studio.** The Data panel shows a `$ref` `url` as its pointer, and edits neither it nor `urlParams`.
 - **For `plan:spec/web-api-prototype-parity`.** Its compiled `URLSearchParams` lowering must yield the query string the interpreter's `computed` yields. A whole-`$ref` `urlParams` then reads it in compiled output with no change here.
@@ -265,7 +265,7 @@ The compiled tier prepends `requestUrlHelperSource()` to the `new Function` body
 - `signals-panel.test.ts`: "Request shows method and url, with defaults" and "Request def → ⟳ url" each gain a `url: { $ref: "#/state/endpoint" }` case that prints the pointer. Today the first throws.
 - `signals-panel-template.test.ts`, "the data-source editors": "Request: a $ref url is not offered as a text field", which leaves `url` untouched after method and timing commit.
 
-**`packages/schema/tests/prototype-config.test.ts`** (created by `plan:schema/prototype-property-declarations`)
+**`packages/schema/tests/prototype-config.test.ts`** (created by schema.md §3.1)
 
 If that file does not exist yet, create it with the same module-scope `Ajv2020` compile of `await generateSchema()`.
 
@@ -306,12 +306,12 @@ If that file does not exist yet, create it with the same module-scope `Ajv2020` 
     > Parameters are serialized in key order with `URLSearchParams` encoding. An array sends its parameter once per item, `null` leaves the parameter out, and any other value is sent as its text. An `undefined` value, or a whole `$ref` that resolves to `undefined`, holds the fetch, as a `url` that interpolates `undefined` does. The query joins one `url` already carries with `&`, or starts one with `?`, and precedes any `#` fragment; a name `url` already carries is repeated rather than replaced, and an empty query leaves `url` as it is. Every value is read inside the fetch's effect, so a change re-fetches, with the `debounce` and abort §11.2 defines. A `manual` entry never fetches, so it reads neither.
 - **§11.2**, in the paragraph spec.md §11.2 (the landed compiled Request fetch) adds. Its first sentence becomes: "A `Request` entry that is not `manual` fetches inside an effect, so a `${…}` template or a `$ref` in its `url`, or any value its `urlParams` reads (§11.1), re-fetches when the state it reads changes; nothing is fetched while `url` interpolates `undefined` or a `urlParams` value is `undefined`." The rest of the paragraph is unchanged.
 - **§12.1 marker.** Delete ", except `Request`'s URL params (§11.1)". The sentence then reads "…resolve in the interpreter; their compiled lowering is §11.2's." The marker stays Partial, and the `Request` row is untouched.
-- **§11.3, only with step 9.** The `"compiler"` `Request` paragraph `plan:spec/timing-values-in-built-sites` added lists `urlParams` beside `url`, `method`, `headers` and `body`.
+- **§11.3, only with step 9.** The `"compiler"` `Request` paragraph that `spec.md` §11.3 gained lists `urlParams` beside `url`, `method`, `headers` and `body`.
 - **Fragment:** `bun run spec:change spec.md minor -m "A Request's urlParams, a map of literals, references and templates or one reference to an object or query string, is appended to its url as a query string in both tiers and re-fetches when a value it reads changes, and url itself may be a reference."`
 
 **schema.md §3.1 marker**, written for either landing order:
 
-- **If `plan:schema/prototype-property-declarations` has not landed**, "declares none of Request `urlParams`, FormData `fields` or Blob `parts` and `type`" becomes "declares none of FormData `fields` or Blob `parts` and `type`".
+- **If schema.md §3.1 has not landed**, "declares none of Request `urlParams`, FormData `fields` or Blob `parts` and `type`" becomes "declares none of FormData `fields` or Blob `parts` and `type`".
 - **If it has landed**, delete the clause "`ExternalClassDef` does not declare Request `urlParams`, and"; the sentence opens "A computed `state` entry…", and "four statements outrun" becomes "three statements outrun".
 - The marker stays Partial.
 - **The flat-set bullet** (implement only; the fallback declares nothing, so it adds nothing here). If it carries that plan's exception sentence, add "and `Request`'s `urlParams`" to the list of names it gives. If it does not, append: "`Request`'s `urlParams` is the exception: only `Request` reads it, so it is declared under an `if`/`then` on `$prototype` and binds no other prototype's parameter of that name."
@@ -335,7 +335,7 @@ If that file does not exist yet, create it with the same module-scope `Ajv2020` 
 
 - deletes this file;
 - removes `spec/request-url-params` from the `requires` of `plans/spec/reconcile-built-in-prototypes.md` and `plans/schema/generator-inventory.md`;
-- rewrites every `plan:spec/request-url-params` mention left in `plans/` (those two files, `plans/schema/prototype-property-declarations.md` if it is still open, `plans/spec/web-api-prototype-parity.md`, and `plans/spec/timing-values-in-built-sites.md` if it is still open, whose integration contract then says its own `buildRequest` calls `requestUrl`);
+- rewrites every `plan:spec/request-url-params` mention left in `plans/` (those two files, `plans/schema/prototype-property-declarations.md` if it is still open, `plans/spec/web-api-prototype-parity.md`);
 - re-reads both dependents against the integration contract.
 
 ## Acceptance

@@ -1,6 +1,6 @@
 /**
  * Signals panel — pure helper coverage: defCategory, defBadgeLabel, defHint, isCustomElementDoc,
- * collectCssParts, resolveDefaultForCanvas and normParam.
+ * resolveDefaultForCanvas and normParam.
  *
  * `signalFieldRow` is gone with the lit template: the panel is a document and a text row is one
  * case of its field vocabulary, so what that helper stood for — a row carrying `data-prop`, a
@@ -10,7 +10,6 @@
 import "./harness";
 import { describe, expect, test } from "bun:test";
 import {
-  collectCssParts,
   defBadgeLabel,
   defCategory,
   defHint,
@@ -19,7 +18,6 @@ import {
   resolveDefaultForCanvas,
 } from "../src/panels/signals-panel";
 import type { SignalDef } from "../src/panels/signals-panel";
-import type { JxMutableNode } from "@jxsuite/schema/types";
 
 // ─── defCategory ──────────────────────────────────────────────────────────────
 
@@ -173,38 +171,6 @@ describe("isCustomElementDoc", () => {
   });
 });
 
-// ─── collectCssParts ──────────────────────────────────────────────────────────
-
-describe("collectCssParts", () => {
-  test("collects part attributes recursively with tag names", () => {
-    const tree: JxMutableNode = {
-      attributes: { part: "base" },
-      children: [
-        { attributes: { part: "label" }, tagName: "span" },
-        "text child",
-        { children: [{ attributes: { part: "icon" }, tagName: "i" }], tagName: "div" },
-      ],
-      tagName: "my-button",
-    };
-    expect(collectCssParts(tree)).toEqual([
-      { name: "base", tag: "my-button" },
-      { name: "label", tag: "span" },
-      { name: "icon", tag: "i" },
-    ]);
-  });
-
-  test("node without tagName defaults tag to div", () => {
-    expect(collectCssParts({ attributes: { part: "x" } })).toEqual([{ name: "x", tag: "div" }]);
-  });
-
-  test("ignores empty / non-string part values and null nodes", () => {
-    expect(collectCssParts(null)).toEqual([]);
-    expect(collectCssParts({ attributes: { part: "" }, tagName: "div" })).toEqual([]);
-    expect(collectCssParts({ attributes: { part: 5 }, tagName: "div" })).toEqual([]);
-    expect(collectCssParts({ tagName: "div" })).toEqual([]);
-  });
-});
-
 // ─── resolveDefaultForCanvas ──────────────────────────────────────────────────
 
 describe("resolveDefaultForCanvas", () => {
@@ -285,5 +251,19 @@ describe("normParam", () => {
   test("object passes through unchanged", () => {
     const p = { name: "x", optional: true };
     expect(normParam(p)).toBe(p);
+  });
+});
+
+describe("resolveDefaultForCanvas reads escaped and deep pointers (§6.8)", () => {
+  test("an escaped pointer finds the entry named a/b", () => {
+    expect(resolveDefaultForCanvas({ $ref: "#/state/a~1b" }, { "a/b": { default: "hi" } })).toBe(
+      "hi",
+    );
+  });
+
+  test("a deep pointer reads as its path", () => {
+    expect(resolveDefaultForCanvas({ $ref: "#/state/nav/data" }, { nav: { default: {} } })).toBe(
+      "{nav › data}",
+    );
   });
 });

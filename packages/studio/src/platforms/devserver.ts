@@ -139,10 +139,10 @@ const SSE_BLOCK_END = /\r\n\r\n|\n\n|\r\r/;
  * later one goes to `listener`, and the end of the stream ends the subscription. Resolves with the
  * answer; rejects when the stream ends before it.
  *
- * @param body The stream's bytes.
- * @param isCurrent Whether this is still the adapter's subscription: one a later subscribe replaced
- *   delivers nothing more and reports no end.
- * @param listener Where the later frames and the end go.
+ * @param body - The stream's bytes.
+ * @param isCurrent - Whether this is still the adapter's subscription: one a later subscribe
+ *   replaced delivers nothing more and reports no end.
+ * @param listener - Where the later frames and the end go.
  */
 function readProjectStream(
   body: ReadableStream<Uint8Array>,
@@ -695,8 +695,8 @@ export function createDevServerPlatform() {
     /**
      * Upload a binary file (image, video, font, etc.).
      *
-     * @param {string} path — project-relative destination path
-     * @param {File | Blob | ArrayBuffer} data — file content
+     * @param {string} path - Project-relative destination path
+     * @param {File | Blob | ArrayBuffer} data - File content
      */
     async uploadFile(path: string, data: string | File | Blob | ArrayBuffer) {
       const res = await fetch(
@@ -1008,7 +1008,7 @@ export function createDevServerPlatform() {
      * Given an absolute file path, walk up to find the nearest project file's folder. Returns {
      * sitePath, projectConfig } or { sitePath: null }.
      *
-     * @param {string} filePath — absolute system path
+     * @param {string} filePath - Absolute system path
      * @throws {Error} When the folder holds both project files, which the person has to resolve.
      */
     async resolveSiteContext(filePath: string) {
@@ -1043,7 +1043,7 @@ export function createDevServerPlatform() {
 
     /**
      * @param {string} query
-     * @param {string[]} [extensions] — extra extensions beyond .json (from the format registry)
+     * @param {string[]} [extensions] - Extra extensions beyond .json (from the format registry)
      */
     async searchFiles(query: string, extensions: string[] = []) {
       const exts = ["json", ...extensions.map((e: string) => e.replace(/^\./, ""))];
@@ -1063,7 +1063,10 @@ export function createDevServerPlatform() {
 
     // ─── Format registry ──────────────────────────────────────────────────
 
-    /** List the project's registered format classes (auto-discovered from imports). */
+    /**
+     * List the project's registered format classes (built by the host from the extensions
+     * project.json enables).
+     */
     async listFormats() {
       const res = await fetch(`/__studio/formats?dir=${encodeURIComponent(serverPath("."))}`);
       if (!res.ok) {
@@ -1248,7 +1251,7 @@ export function createDevServerPlatform() {
     /**
      * Invoke a format capability (parse/serialize) server-side.
      *
-     * @param payload — { format, action, source?, doc?, options? }
+     * @param payload - { format, action, source?, doc?, options? }
      */
     async formatAction(payload: Parameters<NonNullable<StudioPlatform["formatAction"]>>[0]) {
       const res = await fetch("/__studio/format", {

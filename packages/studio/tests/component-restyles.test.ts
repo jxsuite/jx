@@ -26,7 +26,7 @@ async function landed(tag: string, read?: (path: string) => Promise<JxDocument |
   return componentRestyles(tag, read);
 }
 
-function entry(tagName: string, path?: string, source?: string): ComponentEntry {
+function entry(tagName: string, path?: string, source?: "jx" | "npm"): ComponentEntry {
   const made: ComponentEntry = { props: [], slots: [], tagName };
   if (path !== undefined) {
     made.path = path;

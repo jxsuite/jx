@@ -18,20 +18,22 @@
  * carries the log as its detail (§16.4). The caller therefore never also notifies.
  *
  * **The dialog is a document.** `surfaces/github-publish.json` collects the name, the description
- * and the visibility; this module keeps the token, the requests and the activity. What it used to
- * be is worth recording, because it is the shape every converted surface starts from: three `ref()`
- * callbacks holding three Spectrum controls, read for their `.value` at the moment confirm fired.
- * Nothing owned the reader's answer until the answer was needed.
+ * and the visibility; this module keeps the requests and the activity; on the desktop the launcher
+ * holds the token. What it used to be is worth recording, because it is the shape every converted
+ * surface starts from: three `ref()` callbacks holding three Spectrum controls, read for their
+ * `.value` at the moment confirm fired. Nothing owned the reader's answer until the answer was
+ * needed.
  */
 
 import { errorMessage } from "@jxsuite/schema/parse";
 import { layerHost } from "../ui/layers";
 import { openGithubPublishSurface } from "../surfaces/github-publish";
-import { authenticateGithub } from "./github-auth";
+import { authenticateGithub, getGithubToken, nativeGithubAuth } from "./github-auth";
 import { beginActivity } from "../panels/activity-panel";
 import { getPlatform } from "../platform";
 import { notify } from "../services/notify";
 import type { RepoOptions } from "../surfaces/github-publish";
+import type { GithubRepositoryResult } from "./github-auth";
 import type { DialogLayerHandle } from "../ui/surface";
 
 interface GithubErrorResponse {
@@ -96,6 +98,66 @@ function askForRepoOptions(projectName: string): Promise<RepoOptions | null> {
 }
 
 /**
+ * Create the repository: through the launcher on the desktop, which holds the token, and with the
+ * browser's own device-flow token otherwise. Refusal is a value either way.
+ */
+async function requestRepository(opts: RepoOptions): Promise<GithubRepositoryResult> {
+  const native = nativeGithubAuth();
+  if (native) {
+    try {
+      return await native.createRepository(opts);
+    } catch (error) {
+      return { detail: errorMessage(error), ok: false, reason: "refused" };
+    }
+  }
+
+  const token = getGithubToken();
+  if (token === null) {
+    return { detail: "No GitHub account is signed in.", ok: false, reason: "signed-out" };
+  }
+  let response: Response;
+  try {
+    response = await fetch("https://api.github.com/user/repos", {
+      body: JSON.stringify({
+        auto_init: false,
+        description: opts.description,
+        name: opts.name,
+        private: opts.isPrivate,
+      }),
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      method: "POST",
+    });
+  } catch (error) {
+    return { detail: errorMessage(error), ok: false, reason: "unreachable" };
+  }
+
+  if (!response.ok) {
+    let body: GithubErrorResponse = {};
+    try {
+      /* SAFETY: GitHub's REST API answers a failed request with a JSON body carrying `message` and,
+         For a validation failure, an `errors` array; both are optional here and read with fallbacks. */
+      body = (await response.json()) as GithubErrorResponse;
+    } catch {
+      // A body that is not JSON (a proxy's error page) falls through to the status line.
+    }
+    return {
+      detail: body.errors?.[0]?.message || body.message || `GitHub answered ${response.status}.`,
+      ok: false,
+      reason: "refused",
+    };
+  }
+
+  /* SAFETY: `response.ok` was checked above, and a successful `POST /user/repos` answers with the
+     Full repository object, of which `clone_url` and `html_url` are required members. */
+  const repo = (await response.json()) as GithubRepoResponse;
+  return { cloneUrl: repo.clone_url, htmlUrl: repo.html_url, ok: true };
+}
+
+/**
  * Full "Create GitHub Repository" flow: 1. Authenticate (or reuse a stored token) 2. Prompt for
  * repo name / visibility 3. Create the repo via the GitHub API 4. Add remote + push
  *
@@ -107,8 +169,7 @@ function askForRepoOptions(projectName: string): Promise<RepoOptions | null> {
  * @returns {Promise<boolean>} True if the repository was created and pushed.
  */
 export async function createGithubRepository({ projectName }: { projectName: string }) {
-  const token = await authenticateGithub();
-  if (!token) {
+  if (!(await authenticateGithub())) {
     return false;
   }
 
@@ -126,44 +187,25 @@ export async function createGithubRepository({ projectName }: { projectName: str
   });
 
   activity.step(REPO_STEPS[0]);
-  let createRes: Response;
-  try {
-    createRes = await fetch("https://api.github.com/user/repos", {
-      body: JSON.stringify({
-        auto_init: false,
-        description: repoOpts.description,
-        name: repoOpts.name,
-        private: repoOpts.isPrivate,
-      }),
-      headers: {
-        Accept: "application/vnd.github+json",
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      method: "POST",
-    });
-  } catch (error) {
-    activity.log(errorMessage(error));
-    activity.fail("Could not reach GitHub to create the repository.", {
-      action: "git.createGithubRepository",
-    });
+  const created = await requestRepository(repoOpts);
+  if (!created.ok) {
+    activity.log(created.detail);
+    if (created.reason === "signed-out") {
+      activity.fail("Sign in to GitHub to create the repository.", {
+        action: "git.signInToGithub",
+      });
+    } else {
+      activity.fail(
+        created.reason === "unreachable"
+          ? "Could not reach GitHub to create the repository."
+          : "Could not create the GitHub repository.",
+        { action: "git.createGithubRepository" },
+      );
+    }
     return false;
   }
 
-  if (!createRes.ok) {
-    /* SAFETY: GitHub's REST API answers a failed request with a JSON body carrying `message` and,
-       For a validation failure, an `errors` array; both are optional here and read with fallbacks. */
-    const err = (await createRes.json()) as GithubErrorResponse;
-    activity.log(err.errors?.[0]?.message || err.message || `GitHub answered ${createRes.status}.`);
-    activity.fail("Could not create the GitHub repository.", {
-      action: "git.createGithubRepository",
-    });
-    return false;
-  }
-
-  /* SAFETY: `createRes.ok` was checked above, and a successful `POST /user/repos` answers with the
-     Full repository object, of which `clone_url` and `html_url` are required members. */
-  const repo = (await createRes.json()) as GithubRepoResponse;
+  const repo = { clone_url: created.cloneUrl, html_url: created.htmlUrl };
   activity.log(`Created ${repo.html_url}`);
   const platform = getPlatform();
 

@@ -13,11 +13,16 @@
  */
 
 import { siteAbsoluteUrl } from "@jxsuite/schema/asset-paths";
-import { canonicalizeLocale, localeDirection, localeOfRoute } from "@jxsuite/schema/locale";
-import type { ResolvedI18n, TextDirection } from "@jxsuite/schema/locale";
+import {
+  canonicalizeLocale,
+  localeDirection,
+  publishedRoute,
+  translationSets,
+} from "@jxsuite/schema/locale";
+import type { ResolvedI18n, TextDirection, TranslationRoute } from "@jxsuite/schema/locale";
 import type { TranslationMember } from "@jxsuite/site/context";
 
-import { servedRoute } from "./static-host.ts";
+import { isNotFoundRoute, servedRoute } from "./static-host.ts";
 
 /*
  * `resolveI18n` and the two types beside it live in `@jxsuite/schema/locale` rather than here.
@@ -34,6 +39,14 @@ export type { LocaleRouting, ResolvedI18n } from "@jxsuite/schema/locale";
    does: the studio and the cloud preview both have to answer "what language is this URL" and
    neither can import this package. Re-exported so nothing in the build had to change its import. */
 export { localeOfRoute } from "@jxsuite/schema/locale";
+/* The translation sets live beside `resolveI18n` in `@jxsuite/schema/locale`: the studio's page index
+   and the live preview derive them from the same routes the build does, and cannot import this package. */
+export { translationKey, translationSets } from "@jxsuite/schema/locale";
+export type {
+  TranslationConflict,
+  TranslationRoute,
+  TranslationSets,
+} from "@jxsuite/schema/locale";
 
 /**
  * Routes sitting outside the locale tree under `prefix-always`.
@@ -76,6 +89,81 @@ export function unprefixedRoutes(
 }
 
 /**
+ * Routes with no origin to be published on, under `origin` routing.
+ *
+ * The mode publishes each locale's tree at that locale's origin (site-architecture.md §13.8), so a
+ * page outside every tree is published nowhere. Unlike {@link unprefixedRoutes} this is an error
+ * rather than a warning: under `prefix-always` the stray page is still served, as the default
+ * locale; here there is no site root it would land in.
+ *
+ * Read after {@link localizedNotFoundRoutes}, which has already given the shared `/404` a route in
+ * every locale that lacks one, so the not-found page is never reported.
+ *
+ * @param {readonly { urlPattern: string }[]} routes
+ * @param {ResolvedI18n | null} i18n
+ * @returns {string[]} Offending URL patterns, in route order
+ */
+export function unpublishedRoutes(
+  routes: readonly { urlPattern: string }[],
+  i18n: ResolvedI18n | null,
+): string[] {
+  if (i18n?.origins === undefined) {
+    return [];
+  }
+  return routes.flatMap(({ urlPattern }) =>
+    publishedRoute(urlPattern, i18n) !== null ? [] : [urlPattern],
+  );
+}
+
+/**
+ * The route table with the shared not-found page given a route in every locale, under `origin`
+ * routing.
+ *
+ * `pages/404.*` is the one page outside the locale tree the mode accepts, because every origin
+ * needs a not-found page and an author with one design for it should not have to copy the file N
+ * times. But a page is compiled for a locale: its `<html lang>`, its `$site.url`, and the links in
+ * it that the build publishes onto origins (site-architecture.md §13.8) all depend on which one. A
+ * single compile copied into every root would tell a Spanish reader the page is English, and point
+ * its "home" link at `/en/`, a path no origin serves. So the shared page becomes `/<tag>/404` for
+ * each locale with no `pages/<tag>/404` of its own, and from there on is an ordinary page of that
+ * locale. A locale's own not-found page is left as it is: it is the more specific claim.
+ *
+ * Every other mode, and a site with no shared not-found page, is returned as it is.
+ *
+ * @template {{ urlPattern: string }} T - The build's route type, kept whole on every copy
+ * @param {T[]} routes
+ * @param {ResolvedI18n | null} i18n
+ * @returns {T[]}
+ */
+export function localizedNotFoundRoutes<T extends { urlPattern: string }>(
+  routes: T[],
+  i18n: ResolvedI18n | null,
+): T[] {
+  if (i18n?.origins === undefined) {
+    return routes;
+  }
+  const owned = new Set(
+    routes.flatMap(({ urlPattern }) => {
+      const published = publishedRoute(urlPattern, i18n);
+      return published !== null && isNotFoundRoute(published.path) ? [published.locale] : [];
+    }),
+  );
+  const localized: T[] = [];
+  for (const route of routes) {
+    if (!isNotFoundRoute(route.urlPattern)) {
+      localized.push(route);
+      continue;
+    }
+    for (const locale of i18n.locales) {
+      if (!owned.has(locale)) {
+        localized.push({ ...route, urlPattern: `/${locale.toLowerCase()}${route.urlPattern}` });
+      }
+    }
+  }
+  return localized;
+}
+
+/**
  * A route prefix that looks like one of the declared locales but is not one of them.
  *
  * The precise mistake this catches: `i18n.locales` says `fr-CA` and the pages live in `pages/fr/`.
@@ -110,59 +198,10 @@ export function undeclaredLocalePrefix(
   return meant === undefined ? null : { meant, segment: first };
 }
 
-/**
- * A route's identity across locales: its path with the locale prefix removed.
- *
- * `/fr-ca/about/` and `/about/` share the key `about/`, which is what makes them translations of
- * one another. The directory layout is the default mapping, and it is enough whenever the paths are
- * parallel.
- *
- * A **localized slug** is not parallel, and that is the case this cannot derive: `/fr-ca/a-propos/`
- * shares nothing with `/about/`. A document says so itself with `$translationKey`, which overrides
- * this exactly as `$lang` overrides the locale its route implies (§13.4) — one key, and the whole
- * annotation follows.
- *
- * @param {string} urlPattern
- * @param {ResolvedI18n | null} i18n
- * @returns {string}
- */
-export function translationKey(urlPattern: string, i18n: ResolvedI18n | null): string {
-  const segments = urlPattern.split("/").filter(Boolean);
-  const canonical = canonicalizeLocale(segments[0]);
-  if (i18n !== null && canonical !== null && i18n.locales.includes(canonical)) {
-    return segments.slice(1).join("/");
-  }
-  return segments.join("/");
-}
-
 /** One `<link rel="alternate">` / sitemap `xhtml:link`. */
 export interface LocaleAlternate {
   hreflang: string;
   href: string;
-}
-
-/** A route as translation grouping sees it: its URL, and the key its document declared. */
-export interface TranslationRoute {
-  /** From the document's `$translationKey`; absent when the key is derived from the path. */
-  translationKey?: string | undefined;
-  urlPattern: string;
-}
-
-/** Two routes claiming to be the same page in the same language. */
-export interface TranslationConflict {
-  /** True when at least one of them said so with `$translationKey`. */
-  declared: boolean;
-  key: string;
-  locale: string;
-  /** In route order; the first is the one that keeps the set. */
-  urlPatterns: string[];
-}
-
-/** Routes grouped into translation sets, and the collisions found while grouping them. */
-export interface TranslationSets {
-  conflicts: TranslationConflict[];
-  /** Keyed by `urlPattern`; members of one set share one array. */
-  sets: Map<string, TranslationMember[]>;
 }
 
 /** The `lang` a page ships with, and its `dir` when that is worth writing down. */
@@ -181,92 +220,6 @@ export interface PageLocaleContext {
 }
 
 /**
- * Group routes into translation sets: for each route, every route that is the same page in another
- * language, itself included, ordered by tag.
- *
- * One derivation, two readers. {@link localeAlternates} turns a set into absolute `<link
- * rel="alternate">` hrefs for crawlers; `injectContext` turns it into `$page.alternates` for a
- * language switcher a reader can click. Deriving it twice is how the two would come to disagree
- * about which pages are translations of one another — and the disagreement would be invisible,
- * because one of them is only ever read by a machine.
- *
- * **A set of one is kept here and dropped there.** A lone `hreflang` pointing at itself is noise in
- * `<head>` (§13.5), but a template asking "which languages is this page in" wants the honest
- * answer, and dropping the page itself would leave a switcher unable to mark where the reader is.
- *
- * URLs stay **site-absolute** rather than becoming absolute hrefs, because a switcher is a link
- * within the site and works before `url` is configured — which is every project during
- * development.
- *
- * @param {readonly TranslationRoute[]} routes - Concrete routes only
- * @param {ResolvedI18n | null} i18n
- * @returns {TranslationSets} Sets are keyed by `urlPattern`; members of one set share one array
- */
-export function translationSets(
-  routes: readonly TranslationRoute[],
-  i18n: ResolvedI18n | null,
-): TranslationSets {
-  const out = new Map<string, TranslationMember[]>();
-  const conflicts: TranslationConflict[] = [];
-  if (i18n === null) {
-    return { conflicts, sets: out };
-  }
-
-  const sets = new Map<string, TranslationMember[]>();
-  const declared = new Set<string>();
-  for (const route of routes) {
-    /*
-     * Slashes at the ends are trimmed so a declared key can be written the way the URL reads.
-     * The derived form has none — `/about/` reduces to `about` — and a `"/about"` that silently
-     * matched nothing would look exactly like a key that was ignored.
-     */
-    const key =
-      route.translationKey === undefined
-        ? translationKey(route.urlPattern, i18n)
-        : route.translationKey.replaceAll(/^\/+|\/+$/g, "");
-    if (route.translationKey !== undefined) {
-      declared.add(route.urlPattern);
-    }
-    const locale = localeOfRoute(route.urlPattern, i18n);
-    if (locale === null) {
-      continue;
-    }
-    const members = sets.get(key) ?? [];
-    /*
-     * A duplicate locale in one set means two routes claim to be the same page in one language.
-     * The first wins, which keeps the set single-valued rather than advertising a contradiction;
-     * the loser is keyed nowhere, so it carries no alternates and no switcher.
-     *
-     * How loudly to say so is the caller's decision, and it turns on which kind of collision it
-     * is: a declared one is a promise the author wrote down and broke, while a derived one may be
-     * a deliberate alias the compiler cannot see the reason for.
-     */
-    const taken = members.find((m) => m.locale === locale);
-    if (taken === undefined) {
-      members.push({ locale, urlPattern: route.urlPattern });
-    } else {
-      conflicts.push({
-        declared: declared.has(taken.urlPattern) || route.translationKey !== undefined,
-        key,
-        locale,
-        urlPatterns: [taken.urlPattern, route.urlPattern],
-      });
-    }
-    sets.set(key, members);
-  }
-
-  for (const members of sets.values()) {
-    const ordered = members.toSorted((a, b) =>
-      a.locale === b.locale ? 0 : a.locale < b.locale ? -1 : 1,
-    );
-    for (const member of members) {
-      out.set(member.urlPattern, ordered);
-    }
-  }
-  return { conflicts, sets: out };
-}
-
-/**
  * Group routes into translation sets and give each one its alternates.
  *
  * A page with no translations gets **none** — a lone `hreflang` pointing at itself is noise, and
@@ -277,6 +230,10 @@ export function translationSets(
  *
  * Reciprocity is automatic: every member of a set lists every member **including itself**, which is
  * what the annotation is specified to do and what validators check for.
+ *
+ * Under `origin` routing each `href` is on its member's own origin rather than on `siteUrl`
+ * (site-architecture.md §13.8), and `x-default` on the default locale's: the origins are already
+ * absolute, so the set is built even where `siteUrl` would be empty.
  *
  * @param {readonly TranslationRoute[]} routes - Concrete routes only
  * @param {ResolvedI18n | null} i18n
@@ -292,9 +249,16 @@ export function localeAlternates(
   trailingSlash?: string,
 ): Map<string, LocaleAlternate[]> {
   const out = new Map<string, LocaleAlternate[]>();
-  if (i18n === null || siteUrl === "") {
+  if (i18n === null || (siteUrl === "" && i18n.origins === undefined)) {
     return out;
   }
+  /* A member's absolute URL: on its locale's origin when it has one, else on the site's. */
+  const hrefOf = (urlPattern: string) => {
+    const published = publishedRoute(urlPattern, i18n);
+    return published === null
+      ? siteAbsoluteUrl(servedRoute(urlPattern, trailingSlash), siteUrl)
+      : siteAbsoluteUrl(servedRoute(published.path, trailingSlash), published.origin);
+  };
 
   /* Built once per set rather than once per member: every member advertises the same list. */
   const built = new Map<readonly TranslationMember[], LocaleAlternate[]>();
@@ -304,16 +268,10 @@ export function localeAlternates(
     }
     let alternates = built.get(members);
     if (alternates === undefined) {
-      alternates = members.map((m) => ({
-        href: siteAbsoluteUrl(servedRoute(m.urlPattern, trailingSlash), siteUrl),
-        hreflang: m.locale,
-      }));
+      alternates = members.map((m) => ({ href: hrefOf(m.urlPattern), hreflang: m.locale }));
       const fallback = members.find((m) => m.locale === i18n.defaultLocale);
       if (fallback !== undefined) {
-        alternates.push({
-          href: siteAbsoluteUrl(servedRoute(fallback.urlPattern, trailingSlash), siteUrl),
-          hreflang: "x-default",
-        });
+        alternates.push({ href: hrefOf(fallback.urlPattern), hreflang: "x-default" });
       }
       built.set(members, alternates);
     }

@@ -284,7 +284,7 @@ export function bodyReturnsValue(body: string): boolean {
  * entry, or a class member, which a `.class.json` names by its `role` alone. A field is a member
  * with no body. Any other `body` may be data, so it is never read as code.
  *
- * @param value An object in a document or class definition.
+ * @param value - An object in a document or class definition.
  */
 export function isFunctionEntry(value: JsonObject): boolean {
   return value.$prototype === "Function" || (isString(value.role) && value.role !== "field");
@@ -300,7 +300,7 @@ export function isFunctionEntry(value: JsonObject): boolean {
  * one. Its known limit: a regular expression literal is read as code, so a quote inside one can
  * blank what follows it.
  *
- * @param body The body, already JavaScript.
+ * @param body - The body, already JavaScript.
  */
 export function maskCode(body: string): string {
   // Nothing can open a comment or a string: the body is all code, and most handlers are.
@@ -358,7 +358,7 @@ export interface TemplateExpression {
  *
  * The result is shared and must not be changed.
  *
- * @param template The template string, without the backticks of a literal.
+ * @param template - The template string, without the backticks of a literal.
  */
 export function templateExpressions(template: string): readonly TemplateExpression[] {
   if (!template.includes("${")) {
@@ -762,4 +762,31 @@ export function isPrivateStateKey(key: string): boolean {
  */
 export function attributeStateKey(name: string): string {
   return name.replaceAll(/-([a-z])/g, (_: string, c: string) => c.toUpperCase());
+}
+
+/**
+ * Whether a string can be an observed attribute name (spec.md §16.5): lowercase letters and digits
+ * in hyphen-separated runs, starting with a letter. The HTML parser lowercases the attribute names
+ * it reads, so a list entry with an uppercase letter never matches, and a double or trailing hyphen
+ * does not camel-case back to the key it came from.
+ *
+ * @param {string} name - A candidate attribute name
+ * @returns {boolean}
+ */
+export function isObservedAttributeName(name: string): boolean {
+  return /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(name);
+}
+
+/**
+ * The attribute that writes a state key (spec.md §16.5): the key in kebab case, so `userName` is
+ * set by `user-name`. The inverse of {@link attributeStateKey} on the names
+ * {@link isObservedAttributeName} accepts; a key with no such spelling (`URL`, `$open`) cannot be
+ * set from markup and gives `null`.
+ *
+ * @param {string} key - A `state` key
+ * @returns {string | null}
+ */
+export function observedAttributeFor(key: string): string | null {
+  const name = key.replaceAll(/[A-Z]/gu, (c: string) => `-${c.toLowerCase()}`);
+  return isObservedAttributeName(name) && attributeStateKey(name) === key ? name : null;
 }

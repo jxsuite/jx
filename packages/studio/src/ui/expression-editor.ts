@@ -32,7 +32,10 @@
  *
  * @docs studio/logic/formulas
  */
+import { stateRefOptions } from "./dynamic-slot";
+import { stateRefLabel } from "./state-pointer";
 import { PURE_METHOD_OPS } from "@jxsuite/runtime/expression";
+import { MUTATING_OPERATORS, PURE_OPERATORS } from "@jxsuite/schema/expressions";
 import {
   isBoolean,
   isJsonObject,
@@ -50,6 +53,8 @@ import {
   renderExpressionEditorSurface,
 } from "../surfaces/expression-editor";
 
+import { fieldCommits } from "./field-input";
+import type { FieldCommits } from "./field-input";
 import type { ExprRowView, ExpressionActions } from "../surfaces/expression-editor";
 import type { ExpressionFields, ExpressionValue } from "./formula-chips";
 import type { JxExpressionOperand, JxStateDefinition } from "@jxsuite/schema/types";
@@ -201,6 +206,9 @@ function restrictGroups(operators: readonly string[]): SurfaceOptionGroup[] {
     return rows.length > 0 ? [{ ...group, rows }] : [];
   });
 }
+
+/** What a nested operand slot offers: pure operators only (spec.md §19.3). */
+const OPERAND_OPERATOR_SELECT_GROUPS: SurfaceOptionGroup[] = restrictGroups([...PURE_OPERATORS]);
 
 /** The three rungs of the value ladder, spelled the way `ui/value-source.ts` spells them (§6.6). */
 const SOURCE_OPTIONS: SurfaceOption[] = [
@@ -407,7 +415,7 @@ export function expressionHint(node: ExpressionValue | undefined) {
   const { target } = fields;
   const targetOp = fieldsOf(target)?.operator;
   const targetLabel = isRef(target)
-    ? target.$ref.replace("#/state/", "")
+    ? stateRefLabel(target.$ref)
     : isString(targetOp)
       ? `(${targetOp}…)`
       : String(target ?? "?");
@@ -447,6 +455,12 @@ export interface ExpressionEditorOpts {
   /** Pointers beyond the document's own signals: inside a repeater, its item and that item's fields. */
   extraRefs?: readonly SurfaceOption[] | null | undefined;
   depth?: number;
+  /**
+   * The mounted node sits in an operand slot, never at a handler boundary (spec.md §19.3), so it
+   * offers pure operators only. Keyed to the slot, not to `depth`: the Logic tab mounts every
+   * selection, a handler's own root included, at depth 1.
+   */
+  operand?: boolean;
   preview?: ExpressionPreview | null;
   path?: (string | number)[];
   /** Full state defs map — resolves named-formula catalog entries (call labels, palette). */
@@ -599,10 +613,10 @@ interface OperandSlot {
 /**
  * Emit one operand row, and — when it holds an expression — the rows of that expression under it.
  *
- * @param walk The walk in progress.
- * @param operand What the slot currently holds.
- * @param commit What replacing it means.
- * @param slot Everything about the slot itself.
+ * @param walk - The walk in progress.
+ * @param operand - What the slot currently holds.
+ * @param commit - What replacing it means.
+ * @param slot - Everything about the slot itself.
  */
 function walkOperand(
   walk: Walk,
@@ -611,7 +625,6 @@ function walkOperand(
   slot: OperandSlot,
 ): void {
   const { allowEventRef, extraRefs, stateDefs } = walk.opts;
-  const stateRefs = stateDefs.map((k) => `#/state/${k}`);
   // Shown as written: a malformed (non-string) pointer is coerced the way the picker would show it.
   const refValue = String(fieldsOf(operand)?.$ref ?? "");
   const plan: RowPlan = {
@@ -639,7 +652,7 @@ function walkOperand(
         ? [{ id: "event", label: "Event", rows: EVENT_REFS.map((r) => ({ label: r, value: r })) }]
         : []),
     ],
-    refOptions: stateRefs.map((r) => ({ label: r.replace("#/state/", ""), value: r })),
+    refOptions: stateRefOptions(stateDefs, { held: refValue }),
     removable: Boolean(slot.removable),
     title: slot.title ?? "",
     value: refValue,
@@ -647,7 +660,7 @@ function walkOperand(
 
   /* Nothing to pick and nothing already picked: a picker whose only entry is a disabled "No state
      defined" is a dead end. Say what a binding IS instead, in the shell's one empty-state voice. */
-  const nothingToBind = stateRefs.length === 0 && !extraRefs?.length && !allowEventRef && !refValue;
+  const nothingToBind = stateDefs.length === 0 && !extraRefs?.length && !allowEventRef && !refValue;
 
   if (slot.mustBeRef) {
     walk.plans.set(slot.key, plan);
@@ -706,7 +719,7 @@ function walkOperand(
     }),
   );
   if (mode === "expression") {
-    walkExpression(walk, operand, commit, slot.depth + 1, slot.path);
+    walkExpression(walk, operand, commit, slot.depth + 1, slot.path, true);
   }
 }
 
@@ -883,6 +896,7 @@ function walkExpression(
   onChange: (node: ExpressionValue) => void,
   depth: number,
   path: (string | number)[],
+  operand: boolean,
 ): void {
   const safeNode = fieldsOf(node) ?? { operator: "=", target: null };
   // Shown as written: a malformed (non-string) operator is coerced the way the picker would show it.
@@ -935,7 +949,11 @@ function walkExpression(
     operatorPlan.browse = (anchor: HTMLElement) =>
       openFormulaPalette({
         anchor,
-        entries: formulaCatalog(opts.stateEntries),
+        entries: operand
+          ? formulaCatalog(opts.stateEntries).filter(
+              (entry) => !(entry.kind === "operator" && MUTATING_OPERATORS.has(entry.name)),
+            )
+          : formulaCatalog(opts.stateEntries),
         onPick: (entry) =>
           applyCatalogPick(entry, onChange, {
             onInsertDef: opts.onInsertDef,
@@ -948,7 +966,11 @@ function walkExpression(
     blankRow({
       ...rootBadge,
       catalog: grammar === undefined,
-      groups: grammar ? restrictGroups(grammar) : OPERATOR_SELECT_GROUPS,
+      groups: grammar
+        ? restrictGroups(grammar)
+        : operand
+          ? OPERAND_OPERATOR_SELECT_GROUPS
+          : OPERATOR_SELECT_GROUPS,
       indent: indentAt(depth),
       key: operatorKey,
       kind: "operator",
@@ -1000,6 +1022,7 @@ function walkExpression(
       (v) => onChange({ ...safeNode, value: v }),
       depth + 1,
       [...path, "value"],
+      true,
     );
   }
 
@@ -1064,7 +1087,7 @@ export function flattenExpression(
   opts: ExpressionEditorOpts,
 ): ExpressionProjection {
   const walk = newWalk(opts);
-  walkExpression(walk, node, onChange, opts.depth ?? 0, opts.path ?? []);
+  walkExpression(walk, node, onChange, opts.depth ?? 0, opts.path ?? [], opts.operand === true);
   return { chipPaths: walk.chipPaths, plans: walk.plans, rows: walk.rows };
 }
 
@@ -1112,12 +1135,35 @@ interface Held {
  */
 const held = new Map<HTMLElement, Held>();
 
+/**
+ * Each host's pending literal keystrokes (`studio-ui-guidelines.md` §4.4). The host panels'
+ * `onChange` closures resolve `activeTab.value` when they run, so a pending write is dropped when
+ * the host repaints (a re-targeted host arrives that way) or goes away.
+ */
+const typing = new WeakMap<HTMLElement, FieldCommits>();
+
+/** The pending-keystroke set of `host`, made on first use. */
+function typingFor(host: HTMLElement): FieldCommits {
+  let commits = typing.get(host);
+  if (!commits) {
+    commits = fieldCommits();
+    typing.set(host, commits);
+  }
+  return commits;
+}
+
 /** The actions for a host, resolved through whatever that host is showing right now. */
 function actionsFor(host: HTMLElement): ExpressionActions {
   const plan = (key: string) => held.get(host)?.projection.plans.get(key);
   return {
     act: (key) => plan(key)?.act?.(),
     browse: (key, anchor) => plan(key)?.browse?.(anchor),
+    editText: (key, value) => {
+      const write = plan(key)?.setText;
+      if (write) {
+        typingFor(host).edit(key, value, write);
+      }
+    },
     pickChip: (key) => {
       const current = held.get(host);
       const path = current?.projection.chipPaths.get(key);
@@ -1133,7 +1179,12 @@ function actionsFor(host: HTMLElement): ExpressionActions {
     setOperator: (key, value) => plan(key)?.setOperator?.(value),
     setRef: (key, value) => plan(key)?.setRef?.(value),
     setSource: (key, value) => plan(key)?.setSource?.(value),
-    setText: (key, value) => plan(key)?.setText?.(value),
+    setText: (key, value) => {
+      const write = plan(key)?.setText;
+      if (write) {
+        typingFor(host).commit(key, value, write);
+      }
+    },
   };
 }
 
@@ -1145,8 +1196,10 @@ function actionsFor(host: HTMLElement): ExpressionActions {
  * moment this module is guaranteed to run.
  */
 function paint(host: HTMLElement, projection: ExpressionProjection, opts: ExpressionEditorOpts) {
+  typing.get(host)?.drop();
   for (const other of held.keys()) {
     if (!other.isConnected) {
+      typing.get(other)?.drop();
       held.delete(other);
     }
   }
@@ -1173,7 +1226,7 @@ export function mountExpressionEditor(
 /**
  * Draw ONE operand slot into `host` — statement position, where there is no operator to pick.
  *
- * @param opts The editor's options, plus what to call the slot in its own label.
+ * @param opts - The editor's options, plus what to call the slot in its own label.
  */
 export function mountOperandEditor(
   host: HTMLElement,

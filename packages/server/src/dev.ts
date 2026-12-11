@@ -20,7 +20,7 @@ import { errorMessage } from "@jxsuite/schema/parse";
 import type { JsonObject } from "@jxsuite/schema/types";
 import { projectDevEnv } from "./dev-vars.ts";
 import { problem } from "./problem.ts";
-import { callServerExport, importServerScript } from "./resolve.ts";
+import { callServerExport, importServerScript, withProjectMediaType } from "./resolve.ts";
 import type { ModuleNamespace } from "./resolve.ts";
 import { serverScriptAddress } from "./server-script.ts";
 import { createDevServer } from "./server.ts";
@@ -96,7 +96,11 @@ export function createDistMiddleware(
         headers: { "Cache-Control": "no-cache", "Content-Type": "text/html; charset=utf-8" },
       });
     }
-    return new Response(Bun.file(filePath), { headers: { "Cache-Control": "no-cache" } });
+    return withProjectMediaType(
+      new Response(Bun.file(filePath), { headers: { "Cache-Control": "no-cache" } }),
+      root,
+      filePath,
+    );
   };
 }
 
@@ -214,13 +218,17 @@ export async function startDev({ port, root }: DevArgs): Promise<DevServerHandle
   const rebuild = () => {
     building = building.then(async () => {
       const { buildSite } = await import("@jxsuite/compiler/site");
-      // A dev server shows authors their work, so entries a project holds back stay in it.
-      const result = await buildSite(root, { includeHeld: true, verbose: false });
+      // A dev server shows authors their work, so entries a project holds back stay in it. It
+      // Serves every locale from its own origin, so an `origin`-routed site is built as one
+      // Prefixed tree rather than one root per locale (site-architecture.md §13.8).
+      const result = await buildSite(root, {
+        includeHeld: true,
+        localeRoots: false,
+        verbose: false,
+      });
       ({ serverEntries } = result);
-      if (result.errors.length > 0) {
-        for (const err of result.errors) {
-          console.error(`  build error: ${err}`);
-        }
+      for (const err of result.errors) {
+        console.error(`  build error: ${err}`);
       }
     });
     return building;

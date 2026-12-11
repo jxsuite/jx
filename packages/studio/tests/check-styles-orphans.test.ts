@@ -8,13 +8,14 @@
  */
 import "./harness";
 import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   ALLOWED_ORPHANS,
   FOCUS_RING_ALLOWANCES,
   checkFocusRings,
+  checkJsonFocusRings,
   collect,
   cssOfHtml,
   extractCssTemplates,
@@ -40,6 +41,7 @@ import {
   jsonStyleBlocks,
   surfaceClasses,
   surfaceDefinedClasses,
+  surfaceSelectedClasses,
   stackedClasses,
   SPECTRUM_ALLOWED,
   overlayOrderFindings,
@@ -236,6 +238,102 @@ describe("extractRules", () => {
     expect(extractRules("/* .dead { outline: none } */ .live { color: red } .trailing")).toEqual([
       { body: " color: red ", line: 1, selectors: [".live"] },
     ]);
+  });
+});
+
+/** A style fixture: declarations, nested rules, or a list of rules. */
+type StyleFixture = string | number | StyleFixture[] | { [key: string]: StyleFixture };
+
+describe("checkJsonFocusRings", () => {
+  /** A document whose root `style` is `style`, pretty-printed so lines are meaningful. */
+  const doc = (style: Record<string, StyleFixture>): string =>
+    JSON.stringify({ tagName: "div", style }, null, 2);
+
+  test("a suppression with a nested :focus-visible outline passes", () => {
+    const source = doc({
+      "& input": {
+        outline: "none",
+        ":focus-visible": { outline: "var(--jx-focus-ring)" },
+      },
+    });
+    expect(checkJsonFocusRings("a.json", source)).toEqual([]);
+  });
+
+  test("the ampersand spelling of the restore counts", () => {
+    const source = doc({
+      outline: "none",
+      "&:focus-visible": { outline: "2px solid red" },
+    });
+    expect(checkJsonFocusRings("a.json", source)).toEqual([]);
+  });
+
+  test("a suppression with no restore fails at its own line", () => {
+    const source = doc({ color: "red", outline: "none" });
+    const [finding] = checkJsonFocusRings("a.json", source);
+    expect(finding?.file).toBe("a.json");
+    expect(source.split("\n")[finding!.line - 1]).toContain('"outline"');
+  });
+
+  test("a restore that itself says none fails, and so does an empty one", () => {
+    expect(
+      checkJsonFocusRings(
+        "a.json",
+        doc({ outline: "none", ":focus-visible": { outline: "none" } }),
+      ),
+    ).toHaveLength(2);
+    expect(
+      checkJsonFocusRings("a.json", doc({ outline: "none", ":focus-visible": { color: "red" } })),
+    ).toHaveLength(1);
+  });
+
+  test("a sibling :focus-visible selector restores, and so does one that moves the ring", () => {
+    const sibling = doc({
+      "& [part=a]": { outline: "none" },
+      "& [part=a]:focus-visible": { outline: "2px solid red" },
+    });
+    expect(checkJsonFocusRings("a.json", sibling)).toEqual([]);
+    const moved = doc({
+      "& [part=a]:focus-visible": { outline: "none" },
+      "& [part=a]:focus-visible > [part=b]": { outline: "2px solid red" },
+    });
+    expect(checkJsonFocusRings("a.json", moved)).toEqual([]);
+    const lost = doc({
+      "& [part=a]:focus-visible": { outline: "none" },
+      "& [part=a]:focus-visible-x": { outline: "2px solid red" },
+      "& [part=b]": { outline: "none" },
+    });
+    expect(checkJsonFocusRings("a.json", lost)).toHaveLength(2);
+  });
+
+  test("outline: 0 counts as a suppression", () => {
+    expect(checkJsonFocusRings("a.json", doc({ outline: "0" }))).toHaveLength(1);
+  });
+
+  test("walks arrays, skips prose, and ignores a document with no style", () => {
+    const source = JSON.stringify({
+      tagName: "div",
+      style: {
+        "@media x": [{ outline: "none" }],
+        $description: { outline: "none" },
+        n: 1,
+      },
+    });
+    expect(checkJsonFocusRings("a.json", source)).toHaveLength(1);
+    expect(checkJsonFocusRings("a.json", '{"tagName":"div"}')).toEqual([]);
+  });
+
+  test("every live surface document passes", () => {
+    for (const name of [
+      "slash-menu",
+      "palette",
+      "formula-palette",
+      "media-library",
+      "settings-css-vars",
+    ]) {
+      const rel = `src/surfaces/${name}.json`;
+      const source = readFileSync(join(import.meta.dir, "..", rel), "utf8");
+      expect(checkJsonFocusRings(rel, source)).toEqual([]);
+    }
   });
 });
 
@@ -617,9 +715,12 @@ describe("collect", () => {
     expect(result.staleAllowed).toEqual([...ALLOWED_ORPHANS].toSorted());
   });
 
-  test("excludes allow-listed names from the failing set", () => {
-    const allowed = [...ALLOWED_ORPHANS][0]!;
-    expect(result.orphans.some((o) => o.text === allowed)).toBe(false);
+  test("the backlog is empty: every emitted class in the package has a rule", async () => {
+    expect(ALLOWED_ORPHANS.size).toBe(0);
+    const live = await collect(join(import.meta.dir, ".."));
+    expect(live.orphans).toEqual([]);
+    expect(live.staleAllowed).toEqual([]);
+    expect(live.focusRings).toEqual([]);
   });
 
   test("runs the focus-ring rule over html style blocks and over .css files alike", () => {
@@ -1067,6 +1168,25 @@ describe("guidelineTokenFindings", () => {
     expect(findings[0]!.file).toBe("specs/studio-ui-guidelines.md");
   });
 
+  test("a documented token tokens.css does not declare is itself a finding", () => {
+    const findings = guidelineTokenFindings("| `--accent-12` | Tint | `x` |", css);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.file).toBe("specs/studio-ui-guidelines.md");
+    expect(findings[0]!.text).toContain("declares no such token");
+  });
+
+  test("an accent tint row is held to its whole declaration", () => {
+    const tint = "var(--jx-accent-8, color-mix(in oklab, var(--accent) 8%, transparent))";
+    const tintCss = `:root {\n  --accent-8: ${tint};\n}`;
+    expect(guidelineTokenFindings(`| \`--accent-8\` | Tint | \`${tint}\` |`, tintCss)).toEqual([]);
+    const findings = guidelineTokenFindings(
+      `| \`--accent-8\` | Tint | \`${tint.replace("oklab", "srgb")}\` |`,
+      tintCss,
+    );
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.text).toContain("--accent-8");
+  });
+
   test("a table that stopped parsing is itself the finding", () => {
     // Otherwise moving the table would silently turn the rule into a no-op that always passes.
     const findings = guidelineTokenFindings("no table here", css);
@@ -1188,6 +1308,13 @@ describe("surfaceDefinedClasses", () => {
   test("a class emitted by an island and styled by its document is not an orphan", () => {
     const doc = '{ "style": { "& .tabulator-row.jx-grid-row--stale": { "opacity": "0.5" } } }';
     expect(surfaceDefinedClasses(doc)).toContain("jx-grid-row--stale");
+  });
+});
+
+describe("surfaceSelectedClasses", () => {
+  test("pairs each selected class with its key's line", () => {
+    const src = '{\n  "style": {\n    "& [part=\\"a\\"].is-open": { "color": "red" }\n  }\n}';
+    expect(surfaceSelectedClasses(src)).toEqual([["is-open", 3]]);
   });
 });
 

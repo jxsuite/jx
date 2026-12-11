@@ -2,9 +2,12 @@
 
 import { eraseClass } from "@jxsuite/erase";
 import { siteBasePath } from "@jxsuite/schema/asset-paths";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { errorMessage, parseClassDef } from "@jxsuite/schema/parse";
 import { isScriptSpecifier } from "@jxsuite/schema/document-scripts";
+import { canonicalizeLocale, resolveI18n, servedLocaleOfPath } from "@jxsuite/schema/locale";
+import { mediaTypeForPath } from "@jxsuite/schema/media-type";
+import { isJxnPath } from "@jxsuite/schema/jxn";
 import { isFunction, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -80,7 +83,7 @@ interface ProjectEntry {
   config: ProjectConfig;
   registry: ExtensionRegistry;
   mounts: AssetMount[];
-  /** The full `_project` context, started by the first {@link loadProjectContext} and shared. */
+  /** The full `_project` context, started by the first {@link projectContext} and shared. */
   context?: Promise<ProjectContext> | undefined;
 }
 
@@ -125,6 +128,8 @@ interface ResolveBody {
   $prototype?: string;
   $export?: string;
   $base?: string;
+  /** The editor's working language, for a document whose path names none (server.md §3.2). */
+  $locale?: JsonValue;
   [key: string]: JsonValue | undefined;
 }
 
@@ -214,6 +219,28 @@ function pathOfUrl(url: URL, urlPath: string, root: string, projectRoot: string)
 }
 
 /**
+ * The project-relative path of the document a `$base` names, by the rule {@link baseDirectory} reads
+ * it with: the path a page's served locale is read off (`pages/es/videos.json`). `""` when there is
+ * no `$base`, or when it names a document outside the project, whose path says nothing about the
+ * project's locales: a `../es/x.json` would otherwise read as Spanish.
+ *
+ * @param {string | undefined} $base - The document URL the caller sent
+ * @param {string} root - The root a site URL names a path under
+ * @param {string} projectRoot - The active project
+ * @returns {string} A `/`-separated project-relative path, or `""`
+ */
+function documentPathInProject($base: string | undefined, root: string, projectRoot: string) {
+  if (!$base) {
+    return "";
+  }
+  const rel = relative(projectRoot, documentFile(new URL($base), root, projectRoot));
+  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    return "";
+  }
+  return rel.split(sep).join("/");
+}
+
+/**
  * Per-project cache, invalidated when project.json changes on disk. It holds the PROMISE, keyed by
  * the mtime it was started for, so concurrent requests on a cold cache share one load.
  *
@@ -238,7 +265,7 @@ const projectEntryCache = new Map<
  * @param {string} projectRoot
  * @returns {Promise<ProjectContext | null>} `{ config, root, ...sections }` or null
  */
-async function loadProjectContext(projectRoot: string): Promise<ProjectContext | null> {
+export async function projectContext(projectRoot: string): Promise<ProjectContext | null> {
   const entry = await loadProjectEntry(projectRoot);
   if (!entry) {
     return null;
@@ -338,6 +365,44 @@ export async function projectSiteBase(projectRoot: string): Promise<string> {
 }
 
 /**
+ * The `Content-Type` a server sends for a project file: the media type an enabled format declares
+ * for its extension, else the core correction table (specs/extensions.md §7).
+ *
+ * @param {string} projectRoot
+ * @param {string} path - A file path or name; only its extension is read
+ * @returns {Promise<string | null>} Null leaves the host's own answer alone
+ */
+export async function projectMediaType(projectRoot: string, path: string): Promise<string | null> {
+  const entry = await loadProjectEntry(projectRoot);
+  return mediaTypeForPath(path, entry?.registry.formats);
+}
+
+/**
+ * Set `Content-Type` on a static response when {@link projectMediaType} answers.
+ *
+ * A `.jxn` file is left alone: its responder already serves it as the JSON a reader parses.
+ *
+ * @param {Response} res
+ * @param {string} projectRoot
+ * @param {string} path
+ * @returns {Promise<Response>} `res`
+ */
+export async function withProjectMediaType(
+  res: Response,
+  projectRoot: string,
+  path: string,
+): Promise<Response> {
+  if (isJxnPath(path)) {
+    return res;
+  }
+  const type = await projectMediaType(projectRoot, path);
+  if (type !== null) {
+    res.headers.set("Content-Type", type);
+  }
+  return res;
+}
+
+/**
  * Extension asset mounts for a project (specs/extensions.md §8.5) — the directories the dev server
  * serves at their site URLs, so content-relative images resolve exactly as they will once built.
  *
@@ -371,11 +436,14 @@ export async function handleResolve(
     return problem("invalidRequest", "Invalid JSON body");
   }
 
-  const { $src, $prototype, $export: xport, $base, ...members } = body;
+  const { $src, $prototype, $export: xport, $base, $locale, ...members } = body;
   const config: ResolveConfig = members;
   if (!$src) {
     return problem("invalidRequest", "Missing $src");
   }
+  const projectRoot = activeProjectRoot || root;
+  const project = await loadProjectEntry(projectRoot);
+  const { i18n } = resolveI18n(project?.config ?? {});
 
   let moduleAbsPath;
   let docDir: string | null = null;
@@ -394,12 +462,29 @@ export async function handleResolve(
     } else {
       // Npm/bare specifier — the project's own install, never the server's (a class package is an
       // Extension of the project, specs/extensions.md §3, and the build resolves it the same way).
-      const projectRoot = activeProjectRoot || root;
       moduleAbsPath = createRequire(resolve(projectRoot, "package.json")).resolve($src);
       trustedResolution = true;
     }
   } catch (error) {
     return new Response(`Cannot resolve $src "${$src}": ${errorMessage(error)}`, { status: 400 });
+  }
+
+  /* The language the editor is working in, for a document whose path names none: a layout, a
+     component, or a body posted with no `$base`, such as Studio's `$paths` parameter picker. A tag
+     the project does not declare is refused rather than ignored: answering unscoped would draw
+     every translation at once, which is the defect the locale exists to prevent. The cloud
+     session's resolver refuses the same bodies, so a body means one thing on every host, and in
+     the same order: after `$src` resolves, so a body wrong in both ways is answered for its `$src`
+     on either. */
+  let workingLocale: string | null = null;
+  if ($locale !== undefined) {
+    workingLocale = canonicalizeLocale($locale);
+    if (workingLocale === null || !i18n?.locales.includes(workingLocale)) {
+      return problem(
+        "invalidRequest",
+        `$locale ${JSON.stringify($locale)} is not one of the project's declared locales`,
+      );
+    }
   }
 
   // Rebase relative config paths from doc-relative to CWD-relative
@@ -418,12 +503,19 @@ export async function handleResolve(
       const classDef = parseClassDef(content, moduleAbsPath);
 
       // Inject project context for classes that need it
-      const projectRoot = activeProjectRoot || root;
-      const projectCtx = await loadProjectContext(projectRoot);
+      const projectCtx = await projectContext(projectRoot);
       if (projectCtx) {
         config._project = projectCtx;
       }
-      config._document = { route: { _pathParams: {} }, state: {} };
+      /* The route's locale, which a `ContentEntry` or `ContentCollection` scopes a `{locale}` type
+         by (site-architecture.md §13.3). The page's own language wins over the working one:
+         `pages/es/x.json` is served in Spanish whatever the editor last picked. */
+      const locale =
+        servedLocaleOfPath(documentPathInProject($base, root, projectRoot), i18n) ?? workingLocale;
+      config._document = {
+        route: { _pathParams: {}, ...(locale !== null && { locale }) },
+        state: {},
+      };
 
       if (classDef.$implementation) {
         // Hybrid mode: redirect to the JS implementation
@@ -617,8 +709,8 @@ async function importModule(path: string): Promise<ModuleNamespace> {
  * Import the server module a document carries (spec.md §23.2), as its namespace object. One
  * importer for every dev host in the process, so a script is imported once whichever route asks.
  *
- * @param documentPath Absolute path of the document. The caller has checked it may be read.
- * @param projectRoot The project the document belongs to.
+ * @param documentPath - Absolute path of the document. The caller has checked it may be read.
+ * @param projectRoot - The project the document belongs to.
  */
 export const importServerScript = serverScriptImporter(importModule);
 
@@ -636,7 +728,7 @@ async function instanceResult(
  * Whether a class document's `$defs.constructor` is its own constructor definition, rather than the
  * `Object.prototype.constructor` function every object parsed from JSON inherits.
  *
- * @param rawCtor What `$defs.constructor` reads as
+ * @param rawCtor - What `$defs.constructor` reads as
  */
 function isCtorDef(
   rawCtor: NonNullable<JxClassDef["$defs"]>["constructor"],

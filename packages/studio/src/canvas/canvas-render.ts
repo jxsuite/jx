@@ -12,7 +12,7 @@ import { loadedMonaco, loadMonaco, mountStillWanted } from "../services/monaco-l
 
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
 import { isString } from "@jxsuite/schema/guards";
-import { errorMessage } from "@jxsuite/schema/parse";
+import { errorMessage, parseJxDocument } from "@jxsuite/schema/parse";
 import { stageOf } from "./surface-registry";
 import { updateCanvas } from "../store";
 import { activeTab, tabIsLive, workspace } from "../workspace/workspace";
@@ -26,6 +26,8 @@ import {
   tabOfPane,
 } from "./canvas-surface";
 import type { CanvasSurface } from "./canvas-surface";
+import { toRaw } from "../reactivity";
+import { mutateReplaceDocument, transactDoc } from "../tabs/transact";
 import { primarySelection, uniquePaths } from "../tabs/selection";
 import {
   argsSchema,
@@ -159,6 +161,7 @@ import { dismissSlashMenu } from "../editor/slash-menu";
 import { mediaDisplayName } from "../panels/shared";
 import { tabLabel } from "../panels/tab-strip";
 import { activeRegistry } from "../commands/active-registry";
+import { runActiveReported } from "../commands/run-reported";
 import { clearProblems, notify } from "../services/notify";
 import * as overlaysPanel from "../panels/overlays";
 
@@ -248,7 +251,7 @@ const _canvasRafIds = new Map<string, number>();
 /**
  * Schedule a full render of one pane's stage.
  *
- * @param {string} [paneId] — defaults to the focused pane
+ * @param {string} [paneId] - Defaults to the focused pane
  */
 export function scheduleCanvasRender(paneId: string = workspace.activePaneId) {
   if (_canvasRafIds.has(paneId)) {
@@ -966,8 +969,15 @@ async function mountSourceEditor(
           if (!tabIsLive(tab)) {
             return;
           }
-          tab.doc.document = document;
-          tab.doc.content.frontmatter = frontmatter;
+          /* The commit is one transaction, so a hand edit is one undo step like any other
+             (studio-ui-guidelines.md §9.1). A parse equal to the document opens none. A refused
+             commit leaves the buffer ahead, which is the dock editor's rule. */
+          const same =
+            JSON.stringify(document) === JSON.stringify(toRaw(tab.doc.document)) &&
+            JSON.stringify(frontmatter) === JSON.stringify(toRaw(tab.doc.content.frontmatter));
+          if (!same && !transactDoc(tab, (t) => mutateReplaceDocument(t, document, frontmatter))) {
+            return;
+          }
           // The buffer is the author's own spelling now, so it is what the next save keeps.
           tab.doc.source = sourceEditor.getValue();
           settleUnread(tab);
@@ -981,13 +991,16 @@ async function mountSourceEditor(
         try {
           // The buffer's text is the author's own layout now — the objects they opened up or
           // Closed, the blank lines they left — so it is what the next save preserves.
-          const parsed = parseJsonDocument(sourceEditor.getValue());
+          const parsed = parseJsonDocument(sourceEditor.getValue(), tab.documentPath ?? tab.id);
           /* SAFETY: a JSON source tab holds a Jx document, whose schema makes the top-level object
              parseJsonDocument returns a node; text that does not parse throws into the catch. */
           const document = parsed.document as JxMutableNode;
           // The member form every edit assumes, and the record of the bare repeaters the text wrote.
           tab.doc.bareRepeaters = normalizeDocument(document);
-          tab.doc.document = document;
+          const same = JSON.stringify(document) === JSON.stringify(toRaw(tab.doc.document));
+          if (!same && !transactDoc(tab, (t) => mutateReplaceDocument(t, document))) {
+            return;
+          }
           tab.doc.layout = parsed.layout;
           // A JSON document's record is its layout; the text it was shown as while unread is done.
           tab.doc.source = null;
@@ -1027,8 +1040,8 @@ export function renderCanvas(paneId: string = workspace.activePaneId) {
  * makes the redefinition visible; the message alone would leave every open canvas drawing the old
  * element beside a shell drawing the new one.
  *
- * @param {JxMutableNode} doc The component document, as saved.
- * @param {string} base The URL the frame resolves the document's own references against — the
+ * @param {JxMutableNode} doc - The component document, as saved.
+ * @param {string} base - The URL the frame resolves the document's own references against — the
  *   file's URL under the project, so `$elements` siblings resolve to the project's copies.
  * @returns {number} How many frames were told.
  */
@@ -1086,7 +1099,7 @@ function renderDerivationNotice(
             {
               label: pin.title,
               run: () => {
-                void registry?.run(pin.id);
+                void runActiveReported(pin.id, undefined, "Canvas");
               },
             },
           ],
@@ -1680,9 +1693,10 @@ function renderCanvasImpl(surface: CanvasSurface) {
       return Promise.resolve().then(() => {
         try {
           /* SAFETY: a side of a VISUAL comparison is a revision of a document the canvas renders
-             (canRenderComparison chose this half), a JSON Jx document; unparseable text throws into
-             the catch, which draws the failure instead. */
-          return JSON.parse(content) as JxMutableNode;
+             (canRenderComparison chose this half), a JSON Jx document read through the parse
+             boundary; text that does not cross it throws into the catch, which draws the failure
+             instead. */
+          return parseJxDocument(content, fmtPath) as JxMutableNode;
         } catch {
           return {
             children: [{ tagName: "p", textContent: "Failed to parse" }],

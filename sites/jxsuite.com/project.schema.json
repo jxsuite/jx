@@ -9,7 +9,13 @@
         {
           "$ref": "#/$defs/project-core-v2/$defs/RelationshipRef"
         }
-      ]
+      ],
+      "properties": {
+        "$ref": {
+          "description": "A relationship pointer into one of this project's referenceable sections: content (specs/extensions.md §9).",
+          "pattern": "^#/(?:content)/[A-Za-z0-9._-]+$"
+        }
+      }
     },
     "project-core-v2": {
       "$defs": {
@@ -68,6 +74,11 @@
             },
             "sizes": {
               "type": "string"
+            },
+            "socialWidth": {
+              "description": "The widest a local og:image or twitter:image is published at, in pixels (default 1200). A wider one, or one that is not a JPEG or PNG, is published as a resized JPEG (PNG where it has transparency). 0 leaves social images as written. Needs optimize.",
+              "minimum": 0,
+              "type": "integer"
             },
             "widths": {
               "items": {
@@ -818,11 +829,25 @@
               },
               "type": "array"
             },
+            "origins": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "With routing \"origin\", the origin each locale is published on, keyed by its tag: a scheme, a host and an optional port, with no path, query or fragment (WHATWG URL Standard). Every declared locale needs one and no two may share one; project `url`, when set, must be the default locale's. Read by no other routing mode.",
+              "examples": [
+                {
+                  "en": "https://example.com",
+                  "fr": "https://fr.example.com"
+                }
+              ],
+              "type": "object"
+            },
             "routing": {
-              "description": "Locale routing strategy.",
+              "description": "Locale routing strategy. `prefix-except-default` leaves the default locale unprefixed, `prefix-always` prefixes every locale, and `origin` publishes each locale at its own origin (see `origins`), building one site root per locale.",
               "enum": [
                 "prefix-except-default",
-                "prefix-always"
+                "prefix-always",
+                "origin"
               ],
               "type": "string"
             }
@@ -839,8 +864,7 @@
           "description": "Global import map: $prototype names to .class.json file paths. Makes external classes available by name in all pages.",
           "examples": [
             {
-              "Markdown": "@jxsuite/parser/Markdown.class.json",
-              "MarkdownCollection": "@jxsuite/parser/MarkdownCollection.class.json"
+              "GeoLocation": "./lib/GeoLocation.class.json"
             }
           ],
           "type": "object"

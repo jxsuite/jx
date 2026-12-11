@@ -2,9 +2,9 @@
 
 ## File-Based Routing, Content Collections, Layouts, and Static Site Generation
 
-**Version:** 0.9.20-draft\
+**Version:** 0.9.31-draft\
 **Status:** Partial\
-**Updated:** 2026-11-23\
+**Updated:** 2026-12-10\
 **License:** MIT
 
 ---
@@ -296,6 +296,8 @@ The file path determines the URL path:
 | `pages/blog/first-post.json`      | `/blog/first-post`      |
 | `pages/docs/getting-started.json` | `/docs/getting-started` |
 
+A symlink in `pages/` routes as what it points at: a link to a folder is walked as that folder and a link to a page file is that page, so `pages/` itself or any folder in it can be a link into a template other sites share. A dangling link is skipped, and so is a link to a folder the walk is already inside, which would otherwise never end. The `public/` copy follows links the same way: `dist/` receives the files a link points at, never the link. This is the build's behaviour only. Studio's hosts follow a link only when it resolves inside the project root (project-state.md), and the cloud host does not follow links.
+
 ### 4.2 Dynamic Routes
 
 Bracket syntax in filenames creates parameterized routes:
@@ -373,7 +375,7 @@ The page number fills the route's one parameter that nothing else fills. A catch
 | `pages/blog/[...page].json` | `/blog`, `/blog/2`, `/blog/3`   |
 | `pages/blog/[page].json`    | `/blog/1`, `/blog/2`, `/blog/3` |
 
-`$page.params.<name>` is the page number as a string on every page, `"1"` included, even where the URL omits it. `$page.pagination` carries `{ number, pageCount, pageSize, itemCount, first, prev, next, last, pages }`: the URLs are site-absolute route URLs in the form `$page.url` uses, `prev` is `null` on the first page and `next` on the last, and `pages` is `{ number, url, current }[]`, which maps straight into a numbered pager. No `<link rel="prev">` or `<link rel="next">` is injected; a template can emit them from `$page.pagination`.
+`$page.params.<name>` is the page number as a string on every page, `"1"` included, even where the URL omits it. `$page.pagination` carries `{ number, pageCount, pageSize, itemCount, first, prev, next, last, pages }`: the URLs are site-absolute route URLs in the form `$page.url` uses, `prev` is `null` on the first page and `next` on the last, and `pages` is `{ number, url, current }[]`, which maps straight into a numbered pager. No `<link rel="prev">` or `<link rel="next">` is injected; a template can emit them from `$page.pagination`. A pager hides a link through a boolean `state` entry that holds an expression (`spec.md` §19.7) and binds the property to it by `$ref`, because a template string in a property yields text and is always truthy.
 
 **A list per value of another parameter.** `each` holds another `$paths` source (any shape above but a paged one, or an extension's), and the list is paged once per value it gives, as a paged archive per tag is: `{ "each": { "contentType": "tags", "param": "tag" }, "paginate": { "$ref": "#/state/posts" }, "pageSize": 10 }` on `pages/tags/[tag]/[...page].json` gives `/tags/news`, `/tags/news/2`, … for every tag. The entry is resolved once per value, with that value among the route's parameters, so a filter reads it as `{ "$ref": "#/$params/tag" }` (§6.4). Only the paged entry is resolved there, so its filter may read route parameters but not the page's other state.
 
@@ -818,8 +820,6 @@ The value `"jane-doe"` is resolved at build time to the matching entry in the `a
 
 ### 6.5 Filesystem Correlation
 
-> **Status: Partial.** The key rules ship except the source of format classes: `format` resolves only through the extension registry built from project `extensions` (`registry.byName` in `extensions/parser/src/content-loader.ts`, `buildProjectExtensionRegistry` in `packages/compiler/src/site/format-host.ts`), never the `imports` map, so a class declared only in `imports` is refused as "not a registered format class". §6.2 already states the shipped rule.
-
 The filesystem structure directly mirrors the logical model:
 
 ```
@@ -839,7 +839,7 @@ content/                         # Schemas live in project.json `content`
 **Key rules:**
 
 - One directory per collection (named after the collection)
-- `format` names a **format class** from the project `imports` map (e.g. `"Markdown"`, `"Csv"`) — see specs/extensions.md. `"json"` is the only built-in. When omitted, the format is derived from the source file extension via the format registry; directory sources require an explicit `format`.
+- `format` names a **format class** provided by an extension the project enables in `extensions` (e.g. `"Markdown"`, `"Csv"` from `@jxsuite/parser`; see `extensions.md` §3 and §4). A name no enabled extension provides is refused as not a registered format class; declaring the class in `imports` does not register it. `"json"` is the only built-in. When omitted, the format is derived from the source file extension via the format registry; directory sources require an explicit `format`.
 - Remote `http(s)` sources require an explicit `format` whose class declares `"remote": true` (e.g. `Csv`). There is no implicit remote format.
 - For directory-based collections, the format class's `discover` capability lists entry files; each file is one entry
 - Discovery is **recursive**: a document in a subdirectory of the source (`content/blog/2026/hello.md`) is an entry of that collection, while a co-located media file in the same subdirectory is not — an entry is a file whose extension the collection's format claims
@@ -1138,6 +1138,7 @@ When `url` is set in `project.json`, the build emits `dist/sitemap.xml` from the
 - **Dynamic routes** are listed by their expanded concrete URLs, each dated by **the entry it was generated from** rather than by the template. A route's `sourcePath` is the `[slug]` file that rendered it, and a template is edited far more often than the posts beneath it — so dating by the template made an entire archive announce itself as changed whenever the template moved, which is the opposite of what `<lastmod>` is for. A `resolvePaths` result therefore carries the entry's `_meta` (`parser.md` §9.3) beside its route parameters; `_meta` is reserved, is never a route parameter, and is stripped before URL substitution. A route with no entry behind it — an authored page, or a `$paths` shape describing only parameter values — still uses its own file's modification time, which for those is the right answer.
 - **Paged routes** (§4.3) are dated by the newest of their template and every item of the paged list that carries `_meta`, because one new or edited entry can move every page.
 - **`<loc>` form** is the canonical URL exactly, and both are the route as `build.trailingSlash` serves it (§14.1.1): `/about/` under `"always"`, where the page is written to `about/index.html`, and `/about` under `"never"`, where it is written to `about.html`. The root is `/` either way. An earlier revision left both un-normalized, so a site built with the default `"always"` named URLs other than the ones its host serves. The `hreflang` alternates (§13.5) follow the same rule.
+- **Per origin under `origin` routing** (§13.8). Each locale's site root gets a `sitemap.xml` of its own pages, every `<loc>` on that locale's origin, and a `robots.txt` whose `Sitemap:` line names that origin. One sitemap listing several origins is valid only when every host verifies the others, which a static build cannot arrange; one per origin needs nothing.
 - **`robots.txt`.** After the `public/` copy, a `Sitemap: <url>/sitemap.xml` line is appended to `dist/robots.txt` (creating a minimal `robots.txt` if none was provided). An existing `Sitemap:` line is left untouched.
 
 Redirect sources are not pages and never appear in the sitemap.
@@ -1151,7 +1152,7 @@ A page at the route `/404` (`pages/404.json`, `pages/404.md`, or any registered 
 - leaves it out of the sitemap (§8.4.1);
 - writes no Markdown twin for it (§8.4.3), since a twin is of a URL and this page has none.
 
-A `404.html` in `public/` is copied over it like any other `public/` file, so a project that wants a hand-written one can ship it. Only the route `/404` is special: `/docs/404` and a locale-prefixed `/fr/404` are ordinary pages.
+A `404.html` in `public/` is copied over it like any other `public/` file, so a project that wants a hand-written one can ship it. Only the route `/404` is special: `/docs/404` and a locale-prefixed `/fr/404` are ordinary pages. The exception is `origin` routing (§13.8), where each locale is its own site and `/fr/404` is published as the French origin's `/404`; the shared `pages/404.*` is then compiled once per locale that has none of its own.
 
 #### 8.4.3 Export sidecars and how a page points to them
 
@@ -1167,17 +1168,26 @@ The `type` is the format's media type without its parameters, and the `href` is 
 - **Only files that exist.** Twins are serialized before the page is written, and the link is added only for a twin that was. A format that throws or returns nothing for a page leaves that page without a link, and the build still reports the error.
 - **No twin for the not-found page** (§8.4.2): the URL it answers at is whatever was mistyped, so there is nothing for a twin to be a twin of. None is written, and none is advertised.
 - **A format without a media type** advertises nothing, since an alternate with no type says only that something else exists.
+- **A Markdown twin's links are published as the page's are.** Its inline and reference link destinations, and the URLs in any HTML it holds, pass through the same map as the page's HTML: under a base path (§14.7) they are re-rooted onto it, and under `origin` routing (§13.8) a route-table link is published onto its locale's origin. A twin is read the way its page is, links followed, so a twin whose links 404 where the page's work is a broken copy of the page. Fenced code is shipped as written. A format other than Markdown keeps its own syntax and is shipped as serialized.
 
 #### 8.4.4 Social image size and alt text
 
 A link preview is drawn before the image has been fetched, so Open Graph's `og:image:width` and `og:image:height` let a consumer reserve the card's box without downloading the picture. They are a fact about the file, not a decision, so the build states them instead of leaving a page to type them twice and let them drift when the image is replaced.
 
-After the head is merged, the build looks at the last `<meta property="og:image">`. When the head holds neither `og:image:width` nor `og:image:height` and the image is one the build can open, it writes both after `og:image`, as the size a viewer sees (an EXIF orientation that turns the image on its side has already exchanged the two).
+After the head is merged, the build looks at `<meta property="og:image">`. When the head holds neither `og:image:width` nor `og:image:height` and the image is one the build can open, it writes both after `og:image`, as the size a viewer sees (an EXIF orientation that turns the image on its side has already exchanged the two).
 
 - **Local only.** The image is read when its content is a site-absolute path (`/og/card.png`), or an absolute URL under the project's own `url` (`${state.$site.url}/og/card.png`, with that `url`'s path removed), and the file exists under `public/` or an extension's asset mount (extensions.md §8.5). A query or fragment is dropped and a percent-encoded path is decoded. A remote image, a scheme-relative URL, a `data:` URI, a path that climbs out of `public/` and a file that does not exist state no size, because a wrong size is worse than none.
 - **Formats.** PNG, JPEG, WebP, TIFF and BMP through the compiler's native core (§9.2), and GIF from its 10-byte header. A file whose header cannot be read (an SVG, an unknown format, no native addon for the platform) states no size and does not fail the build.
-- **The author's wins.** A head, from any of the three levels (§8.3), that already carries `og:image:width` or `og:image:height` is left exactly as written, so a card whose image is served from elsewhere declares its own.
+- **The author's wins.** A head, from any of the three levels (§8.3), that already carries `og:image:width` or `og:image:height` is left exactly as written, so a card whose image is served from elsewhere declares its own. The one exception is an image the build replaces with a resized derivative, below.
 - **No new key.** Nothing in `project.json` or a page's frontmatter names a social image: `og:image` is a `$head` entry, and a layout that wants one default with a per-page override declares it as a `timing: "compiler"` state entry and templates it (§8.2).
+
+A camera original is also larger than some consumers will fetch (Facebook documents an 8 MB limit), so with `images.optimize` on (§9.2) the build publishes a **resized derivative** of a local social image and rewrites the meta to name it. This applies to `og:image`, `og:image:url`, `og:image:secure_url`, `twitter:image` and `twitter:image:src`.
+
+- **When.** The file is local, by the rule above, and either wider than `images.socialWidth` (default 1200 pixels) or not a JPEG or PNG. A JPEG or PNG no wider than the cap is published as written, as is a remote image, a GIF, an SVG and a file whose header cannot be read. `socialWidth: 0` leaves every social image as written.
+- **What.** One copy, no wider than the cap and never upscaled, in JPEG, or PNG where the source has transparency, at `quality.jpeg`. AVIF is never written, and `images.formats` and `images.widths` do not apply, because a crawler negotiates nothing. It is a variant like any other: cached (§9.2.5) and copied to `dist/images/_optimized/`. An AVIF source is published as written, since the native core cannot decode it.
+- **URL.** Absolute under the project's `url` (a locale's origin under `origin` routing). With no `url`, the path stays root-relative.
+- **Size and type.** `og:image:width` and `og:image:height` state the derivative's size and `og:image:type`, where the head has one, its type. Values the author wrote described the file that is no longer named, so they are replaced.
+- **Cloudflare.** Under `images.service: "cloudflare"` (§9.2.6) the meta names a transform URL, `/cdn-cgi/image/width=1200,quality=80,fit=scale-down/…`, which keeps a JPEG or PNG in its own format and adds `format=jpeg` for any other source, AVIF included. Like the other transform URLs, it resolves only on a zone with Image Transformations enabled.
 
 The alternative text is not derived, because it describes the picture and only its author can. It is two more `$head` entries, templated from a state entry the same way, so a page overrides only what it needs:
 
@@ -1235,7 +1245,7 @@ The compiler serializes the `textContent` object to a JSON string within the `<s
 
 ### 8.6 Studio SEO Panel
 
-> **Status: Partial.** The `Search appearance` modal ships the merged-`$head` previews with provenance, the counters, the warnings and the grouped live fields (`packages/studio/src/panels/seo-modal.ts`, `packages/studio/src/panels/head-panel.ts`). The Schema.org editor does not exist anywhere in `packages/studio`, and `document.openSeo` deliberately declares no `aiTool` (`studio-ui-guidelines.md` §12.4), where this section says it has one.
+> **Status: Implemented.** The `Search appearance` modal ships the merged-`$head` previews with provenance, the counters, the warnings, the grouped live fields and the structured-data form (`packages/studio/src/panels/seo-modal.ts`, `packages/studio/src/panels/head-panel.ts`, `packages/studio/src/panels/structured-data.ts`).
 >
 > The previews live in a **modal**, `Search appearance`, rather than an inspector tab: they describe the document rather than a selection, and a rendered SERP row is a picture you study at width, not a field you fill in beside four others. They began as a disclosure inside the Document Header card, which Edit no longer draws (`studio.md` §4.2), and outgrew it: a card's job is the handful of values you type while writing, and those are the Inspector's Page tab now.
 
@@ -1243,17 +1253,21 @@ The compiler serializes the `textContent` object to a JSON string within the `<s
 
 **There is no score.** Counters and named warnings only. A number out of 100 invites optimising the number, and the number is not the thing.
 
-**One door and a command.** The surface is opened by `document.openSeo` — a document-level command in the palette, with an `aiTool` projection — and projected onto one button in the Inspector's Page tab, beside its `Page` heading, whether the tab is drawing a page's settings or a collection entry's (`studio.md` §6). The tab does not own it, so the palette reaches it by name. (A second button stood at the foot of the Document Header card until Edit stopped drawing that card, `studio.md` §4.2.)
+**One door and a command.** The surface is opened by `document.openSeo` — a document-level command in the palette, with no `aiTool` projection, because a verb whose whole effect is opening a surface for a person is not a tool (`studio-ui-guidelines.md` §12.4) — and projected onto one button in the Inspector's Page tab, beside its `Page` heading, whether the tab is drawing a page's settings or a collection entry's (`studio.md` §6). The tab does not own it, so the palette reaches it by name. (A second button stood at the foot of the Document Header card until Edit stopped drawing that card, `studio.md` §4.2.)
 
 For any page or content entry it shows:
 
 - **Title preview:** Shows how the title will appear in Google search results (truncated to ~60 chars)
-- **Description preview:** Shows the meta description (truncated to ~155 chars)
+- **Description preview:** Shows the meta description (truncated to ~160 chars)
 - **OG preview:** Renders a social media card preview (Facebook/Twitter)
-- **Schema.org editor:** Form-based JSON-LD editor for structured data
-- **Warnings:** Missing title, missing description, description too long, missing OG image
+- **Structured data:** a form over one Schema.org JSON-LD block (below)
+- **Warnings:** missing title, description, Open Graph title, description or image; a counted field over its budget; no site URL; a `<title>` in `$head`; and structured data that is not valid JSON or lacks a property its type requires
 
-The editable fields sit **below** the previews and the warnings, grouped by the preview each group feeds — `Search result` (description, viewport, icon) and `Social card` (the Open Graph four). Ungrouped they collide: Open Graph carries its own `Title`, `Description` and `Image`, so one flat column gave `Description` two meanings. Every field commits live, and the previews redraw with it.
+The editable fields sit **below** the previews and the warnings, grouped by the preview each group feeds — `Search result` (description, viewport, icon) and `Social card` (the Open Graph four), then `Structured data`, which feeds no preview. Ungrouped they collide: Open Graph carries its own `Title`, `Description` and `Image`, so one flat column gave `Description` two meanings. Every field commits live, and the previews redraw with it.
+
+**Structured data is a form over one block.** The `Structured data` group edits one entry of the page's own `$head`, written as `{ "tagName": "script", "attributes": { "type": "application/ld+json" }, "textContent": { "@context": "https://schema.org", "@type": … } }`, which §8.5 serializes. A type picker offers Article, BlogPosting, NewsArticle, Event, LocalBusiness, Organization, Person and Product, each drawing its common properties as fields; a nested property (`author`, `offers`, `location`, `address`) creates its object with the Schema.org type it needs. Every field takes a template string, resolved as §8.5 says. Changing the type keeps every property; `None` removes the block. The warnings judge this block: text that is not valid JSON, and a property the type's table marks required, where required means what the search engine the table cites requires, since Schema.org requires nothing.
+
+**What the form cannot model it keeps and names.** It edits the first block whose `@type` it offers. A property with no field is kept as written and listed; every other JSON-LD block on the page, and every block the page inherits from the site or its layout, is listed read-only with its donor, the provenance rule the previews follow. The Page panel's custom tags remain where a block is removed.
 
 ### 8.7 Bare Specifiers in `$head` and `$elements`
 
@@ -1312,7 +1326,8 @@ Image optimization is configured in `project.json` under the `images` key. All p
     "sizes": "(max-width: 768px) 100vw, 50vw",
     "lazyLoad": true,
     "picture": true,
-    "service": "build"
+    "service": "build",
+    "socialWidth": 1200
   }
 }
 ```
@@ -1328,6 +1343,7 @@ Image optimization is configured in `project.json` under the `images` key. All p
 | `picture`       | `boolean`  | `true`                             | Wrap a multi-format image in a `<picture>`, one `<source>` per format (§9.2.2)                                                               |
 | `service`       | `string`   | `"build"`                          | `"build"` = encoded at build time; `"cloudflare"` = `/cdn-cgi/image` transform URLs served by Cloudflare (§9.2.6)                            |
 | `remoteDomains` | `string[]` | `[]`                               | Hostnames whose remote (https) images get transform srcsets — `"cloudflare"` service only (see §9.2.6)                                       |
+| `socialWidth`   | `integer`  | `1200`                             | Widest a local `og:image` or `twitter:image` is published at; `0` leaves social images as written (§8.4.4)                                   |
 
 **One build can leave images alone without the project saying so.** `jx build --no-optimize-images`, `JX_IMAGES_OPTIMIZE` set to `false`, `0`, `no` or `off` in the build's environment, and `buildSite`'s `optimizeImages: false` each build as if `optimize` were `false`: no variant is encoded, the native core is never loaded, and every `<img>` keeps its source, while `lazyLoad` and the focal point apply as they do in any project with `optimize: false`. It is for a build nobody measures, a preview deployment above all, where encoding is most of the build's time. The switch only turns off: any other value of the variable, and its absence, leave the project's own `optimize` in charge, so it cannot turn on what a project turned off. The build says so in one line when it applies.
 
@@ -1848,8 +1864,8 @@ The build system tracks dependencies between files. When a content entry changes
 Static assets are emitted per component, with page styles inlined:
 
 - **CSS:** Page and layout styles are inlined into each page's `<style>` block, and so is the CSS of every light-DOM component the page uses — appended after the page block, so the cascade matches the `<link>` order it replaces (compiler.md §8.2). Each compiled component still ships its own `dist/components/<tag>.css` for anything that references it directly. A shadow-mode component's sheet is linked from inside its declarative shadow root instead
-- **JS:** Each interactive component ships its own module (`dist/components/<tag>.js`), loaded via `<script type="module">` only by pages that use it; fully static components ship no script. A page "uses" a component when its tag appears in the prerendered HTML, in one of the page's island modules, **or** in the template of a live component the page loads (compiler.md §8.1: a component a live one renders is live with it, and its module is written first) — an island builds its markup in the browser, so a component it renders needs its module even when the component is fully static, because no prerendered markup exists for that instance
-- **Preload hints:** A page emits `<link rel="modulepreload">` in `<head>` for every component module it loads and every client-runtime asset its import map names. An import map declares where a bare specifier lives; it does not ask for it. Without the hints `/assets/vue-reactivity.js` is discovered only after a component module has been fetched **and parsed** — a three-deep request chain on the critical path, where every hop is a round trip. The hints name only what **this** page loads, never the build-wide set, and never a module reached through a dynamic `import()` (spec.md §5.3 `$lazy`), which by definition is not part of the first visit
+- **JS:** Each interactive component ships its own module (`dist/components/<tag>.js`), loaded via `<script type="module">` only by pages that use it; fully static components ship no script. An external `$switch` case (spec.md §14.1) ships as `dist/components/<tag>.js` too, but no page loads it with a `<script>`: the switch that renders it imports it the first time the case is active, and it imports the components it declares itself. Its sheet, and theirs, is inlined on every page that can reach it, through the page's own module or a component the page uses. A page "uses" a component when its tag appears in the prerendered HTML, in one of the page's island modules, **or** in the template of a live component the page loads (compiler.md §8.1: a component a live one renders is live with it, and its module is written first) — an island builds its markup in the browser, so a component it renders needs its module even when the component is fully static, because no prerendered markup exists for that instance
+- **Preload hints:** A page emits `<link rel="modulepreload">` in `<head>` for every component module it loads and every client-runtime asset its import map names. An import map declares where a bare specifier lives; it does not ask for it. Without the hints `/assets/vue-reactivity.js` is discovered only after a component module has been fetched **and parsed** — a three-deep request chain on the critical path, where every hop is a round trip. The hints name only what **this** page loads, never the build-wide set, and never a module reached through a dynamic `import()` (spec.md §5.3 `$lazy`, an external `$switch` case), which by definition is not part of the first visit, unless the prerendered markup already holds its element: a component's prerendered initial case is hinted
 - **Images:** Optimized variants are written to `dist/images/_optimized/` with content-hash-suffixed filenames for caching
 - **Fonts:** Copied verbatim from `public/`
 
@@ -1857,7 +1873,7 @@ Static assets are emitted per component, with page styles inlined:
 
 ## 13. Internationalization
 
-> **Status: Implemented.** §13.1–§13.7 ship: tags are validated and canonicalized, a route's prefix decides its locale, a `{locale}` collection source expands over the declared locales, each page carries the `lang` and `dir` that follow, translations advertise one another in `<head>` and in the sitemap, and under any adapter the root sends a visitor to their own language.
+> **Status: Partial.** §13.1–§13.7 ship: tags are validated and canonicalized, a route's prefix decides its locale, a `{locale}` collection source expands over the declared locales, each page carries the `lang` and `dir` that follow, translations advertise one another in `<head>` and in the sitemap, and under any adapter the root sends a visitor to their own language. §13.8's per-locale origins ship for the build and Studio, with the gaps its own marker names.
 >
 > This marker previously said negotiation was absent and `{locale}` collections unread. Both had shipped — §13.6 and §13.3 each said so — so the parent contradicted two of its own subsections. A summary marker that restates what its children already record is a second source of truth, and this one drifted; it now names the boundary and defers the rest to the sections that own it.
 >
@@ -1883,7 +1899,7 @@ pages/
         └── [slug].json    # → /fr/blog/:slug
 ```
 
-This is the `prefix-always` layout (§13.2); under `prefix-except-default` the default locale's pages sit directly in `pages/`, unprefixed. No page claims `/`: under an adapter the generated worker sends a visitor who arrives there to their own language (§13.6), and a static build with no page at `/` says so.
+This is the `prefix-always` layout (§13.2); under `prefix-except-default` the default locale's pages sit directly in `pages/`, unprefixed. Under `origin` the directories are the same as `prefix-always`'s, and each one is published at its locale's own origin with the prefix removed (§13.8). No page claims `/`: under an adapter the generated worker sends a visitor who arrives there to their own language (§13.6), and a static build with no page at `/` says so.
 
 ### 13.2 Configuration
 
@@ -1902,6 +1918,8 @@ This is the `prefix-always` layout (§13.2); under `prefix-except-default` the d
 - `/about` → English (default, no prefix)
 - `/fr/about` → French
 - `/de/about` → German
+
+`"prefix-always"` names every locale, the default included: `/en/about`, `/fr/about`. `"origin"` publishes each locale on an origin of its own, `https://example.com/about` and `https://fr.example.com/about`, and is configured with an `origins` map beside it (§13.8). An `origins` map under any other mode is a build error rather than a key nothing reads.
 
 **Tags are BCP 47 and a malformed one is a build error.** `en_US`, `en--US` and `e` are rejected by the RFC 5646 grammar; `EN-us` is accepted and canonicalized to `en-US`. That case matters, because the same tag is compared as a string in a route table, written into `<html lang>` and later into an `hreflang` attribute — so there is one spelling of it, applied everywhere.
 
@@ -1943,13 +1961,15 @@ The collection config can specify locale awareness:
 }
 ```
 
-> **Status: Implemented.** `extensions/parser/src/content-loader.ts` expands `{locale}` over the declared locales, stamps each entry with the locale its directory named, and scopes route expansion to it.
+> **Status: Implemented.** `extensions/parser/src/content-loader.ts` expands `{locale}` over the declared locales, stamps each entry with the locale its directory named, and scopes route expansion to it; `entriesForLocale` in `extensions/parser/src/content-data.ts` is the one scoping rule that expansion, `ContentEntry` and `ContentCollection` share.
 
 **One content type, N directories — not N content types.** That distinction is what keeps a translated post the same post: it keeps one schema, one set of relationship targets, and one name in `$paths`, and differs only in which directory it was read from.
 
 Each entry carries the locale it was loaded for in `_meta.locale`, and that is load-bearing rather than informational. **Two translations of one post share an id** — `blog/en/hello.md` and `blog/fr/hello.md` are both `hello` — so a `[slug]` route expanding the whole collection would emit each URL twice and let the second overwrite the first. The route's own locale prefix scopes the expansion, so `/fr/blog/:slug` expands the French entries and no others. A collection whose entries carry no locale is untouched by this, whatever the route's locale happens to be.
 
 **A `ContentEntry` lookup is scoped the same way.** Two translations share an id, so an unscoped lookup answers with whichever language loaded first: under `/fr-ca/…` that is the English copy, rendered on a page whose `<html lang>` and every `hreflang` say French. The route carries the locale it serves and the lookup reads it, exactly as route expansion does. A collection whose entries carry no locale is untouched — it is not in one language, and filtering it by the route's would empty it.
+
+**A `ContentCollection` listing is scoped the same way**, before its `filter`, `sort` and `limit` apply. A `{locale}` type holds every translation at once, so an unscoped listing draws each post once per language on a page that is in one, and `limit: 5` would be five entries from every language rather than five in the page's. On `/es/videos` the list holds the Spanish entries and no others, and a `paginate` source over it counts its pages from those entries alone. When `contentType` names several types, each type is scoped on its own: a localized type keeps the route's language, and an unlocalized type listed beside it keeps every entry. A route with no locale (a project without `i18n`, or a page outside the locale tree) lists every entry. Outside a build the route's locale reaches the class through the resolve endpoint (server.md §3.2), and the live preview hands each composed route's locale to it, so the dev server, the desktop and the live preview list what the build lists.
 
 **The directory is matched case-insensitively.** Two writers name it: an author who declared `fr-CA` most likely typed `fr-CA/`, while Studio creates the lowercase form, because a locale directory becomes a URL segment and the site's own URLs are lowercase. Reading one spelling only would make a translation somebody just created invisible to the build — the directory there, the entries there, and the collection loading none of them, with nothing to report. The canonical spelling wins where both exist, and a locale nobody has written yet reports against the tag that was declared.
 
@@ -2021,13 +2041,15 @@ Four rules follow from what the annotation means rather than from convenience:
 - **`x-default` names the default locale's URL**, and is omitted when the set has no default-locale member — inventing one would advertise a URL that does not exist.
 - **A duplicate locale within a set is dropped rather than emitted twice.** Two routes claiming one translation is a contradiction, and a single-valued annotation is the better failure.
 
+**Under `origin` routing every `href` is on its member's own origin** (§13.8): `/fr/about/` is advertised as `https://fr.example.com/about/`, and `x-default` names the default locale's member on the default locale's origin. The rules above are otherwise unchanged — the set is still complete and still lists the page itself — and they matter more here, because a crawler has no shared host from which to infer that two origins are one site.
+
 An author-supplied alternate for the same `hreflang` wins, like every other auto-injected entry (§8.4). This whole section depends on the §8.3 dedup key: these links share `rel="alternate"` and differ only in `hreflang`, and `x-default` conventionally shares its `href` with the default locale's entry, so a key of `rel` + `href` alone collapsed the set into one link.
 
 **The same set is readable from the page**, as `$page.alternates`: an array of `{ code, label, url, dir, current }`, ordered by tag, which maps straight into a language switcher through the ordinary `{"$prototype": "Array"}` form. A switcher is the one part of a multilingual site the framework cannot write for the author, and without this the only way to build one is a hardcoded list of URLs — which goes stale the moment a page gains or loses a translation, silently, in the one place a reader would have used it.
 
 Three differences from the `<head>` annotation above, each following from who reads it:
 
-- **URLs are site-absolute, not absolute.** A switcher is an internal link, and it has to work in a project that has not configured `url` yet — which is every project in development. The `<head>` form must be absolute because a crawler may have arrived at the page by any URL.
+- **URLs are site-absolute, not absolute** — except under `origin` routing, where every other member is on another origin and only an absolute URL reaches it (§13.8). A switcher is an internal link, and it has to work in a project that has not configured `url` yet — which is every project in development. The `<head>` form must be absolute because a crawler may have arrived at the page by any URL.
 - **A page with no translations gets itself**, where `<head>` gets nothing. A lone `hreflang` pointing at itself is noise to a crawler; a template asking "which languages is this page in" wants the honest answer, and dropping the page itself would leave a switcher unable to mark where the reader is.
 - **`x-default` is absent.** It names no language a reader could choose.
 
@@ -2048,6 +2070,8 @@ Both readings are derived from one grouping, so they cannot come to disagree abo
 **A static `prefix-always` site is told about its root.** The two facts above compose into one deployment that is simply broken: `prefix-always` puts every page under a locale, negotiation is what answers `/`, and an adapter-less build has no runtime to negotiate with — so the site's front door is a 404 and nothing else in the build says so. The `prefix-always` check in §13.2 deliberately never reports `/`, because under any adapter the worker answers it, with one locale or several; this is the one shape where it is not, so the build names it, once, with the locale a visitor would have been sent to.
 
 A warning and not a generated redirect. Which URL the root should serve is a deployment decision — a redirect, a language-choice page, a rewrite at the CDN — and emitting one would be the compiler overruling a choice it cannot see the reason for.
+
+**Not under `origin` routing.** Each origin's `/` is its own locale's index page, so there is no root left to answer and nothing to negotiate: a reader arrives at a language by arriving at its origin, and the alternates in `<head>` (§13.5) are what tell a crawler the others exist. `negotiatesRoot` is false for the mode, so no worker is generated for it alone.
 
 **The bare `/` only.** A visitor who asked for `/fr/about/` has expressed a preference far stronger than a header, and overriding it would make a shared link mean different things to different people. Under `prefix-except-default` the default locale owns `/`, so a negotiation landing there continues down the ordinary chain rather than redirecting to itself; under `prefix-always` nothing lives at `/` and the redirect is what makes the root work at all. The implementation is middleware for exactly that reason: one of its two outcomes is "carry on". On a site served below a base path (§14.7) the root is the base, `/m/my-site/`, and every redirect keeps it; the origin's own `/` is not the site's root.
 
@@ -2087,6 +2111,64 @@ A document formats through **blessed `Intl` helpers**, listed once in `packages/
 **`DurationFormat` is deliberately absent.** Its baseline support is not universal, and a blessed global that throws on a browser Jx claims to support is worse than one that does not exist: the author writes a formula that works on their machine and fails on a visitor's.
 
 **What is not built.** There is no `i18n.timeZone` key: an unread config key is the exact defect §13.2 records `i18n` itself having had for months, and unlike a locale a time zone is not derivable from anything the route already says. A **component's** own scope has no `$page`, so a formula inside a custom element formats in `en-US` unless the locale is passed to it — the component boundary is the state boundary (§10.4), and reaching across it for one value would make `$page` ambient in a way nothing else is.
+
+### 13.8 Locale Origins
+
+> **Status: Partial.** `resolveI18n` validates the block for the build and Studio alike, and the build publishes one deployable root per locale with its own sitemap, `robots.txt`, alternates, canonical links and `$site.url`; `jx dev`, the live preview, Studio's canvas and both build previews (the server's and the desktop app's) stay on one prefixed origin. Studio's Locales section edits `i18n.origins` (`studio.md` §20.5). Not built: the URLs inside an extension's own output (a feed's links, a search index's results, an entry's `_meta.url` held in a hydrated island's state) are written in the route table's prefixed form and are not published onto origins, as only a page's finished HTML and its Markdown twin (§8.4.3) are; **no deploy path publishes the roots** — Studio's Cloudflare publish uploads `dist/` as one site, and `jx preview` serves `dist/` itself, both of which under this mode hold only the roots, so each root is deployed by hand or by a pipeline that names it; `custom-elements.json` keeps the pre-split `dist/components/…` paths; every locale's mounted content assets are copied into every root rather than only its own; and Studio does not say, when the mode is chosen, which pages sit outside the locale tree and will fail the build.
+
+A language with its own translation team, its own release order and its own audience is often published as its own site: `videostorytelling.org` in English, `es.videostorytelling.org` in Spanish. That is one project with one component set and one content model, and N deployments. The mode that says so is `"origin"`:
+
+```json
+{
+  "i18n": {
+    "defaultLocale": "en",
+    "locales": ["en", "es", "ar"],
+    "routing": "origin",
+    "origins": {
+      "en": "https://videostorytelling.org",
+      "es": "https://es.videostorytelling.org",
+      "ar": "https://ar.videostorytelling.org"
+    }
+  }
+}
+```
+
+The value is an **origin** in the WHATWG URL Standard's sense — a scheme, a host and an optional port — because that is exactly what a locale owns under this mode: everything at that origin, and nothing anywhere else. A URL with a path would be a base path (§14.7), which is a different deployment.
+
+**The block is checked by `resolveI18n`**, so the build and Studio refuse the same configurations with the same sentences, each naming the key:
+
+- `routing: "origin"` with no `origins` map;
+- a key that is not a declared locale, compared canonically, so `"ES"` names `es`;
+- a declared locale with no origin, because its pages would have nowhere to be published;
+- a value that is not an origin: one the URL parser rejects, or one whose serialized origin differs from the value once a single trailing `/` is removed — which refuses a path, a query, a fragment, credentials and a scheme with an opaque origin (`mailto:`, `data:`) alike, and accepts `https://example.com/` as `https://example.com`;
+- two locales on one origin, since both would claim its `/`;
+- two keys naming one locale (`"en"` and `"EN"`), since which of the two the build read would be decided by key order;
+- `origins` under any other `routing`, because the map is read by this mode alone and an unread key is the defect §13.2 records the whole `i18n` block having had.
+
+**`url` is the default locale's origin.** Absent, it is filled from `origins[defaultLocale]` when the roots are built, so a project need not say the same thing twice; a build for one origin (below) leaves it absent, because the default's production origin is not where that build is served. Present, it must name that origin with no path — `https://videostorytelling.org` or `https://videostorytelling.org/` — and anything else is a build error. `url` is the base every reference is resolved against (§14.7) and `origins` would be a second writer on the same fact; requiring them to agree is the only reading under which neither is silently ignored.
+
+**The pages are laid out as under `prefix-always`.** The default locale's pages are in `pages/en/`, not in `pages/`, and the route table is `prefix-always`'s: `/es/about/` is the route, and everything route-shaped — collection expansion scoped by locale (§13.3), `$translationKey` (§13.5), `localeUrlPrefix` — works unchanged. That layout was chosen over `prefix-except-default`'s because every locale is the default of its own origin; giving one of them the unprefixed directory would make one language's tree look different from the others' in the editor for a reason that no longer exists in the output. A page outside the locale tree has no origin to be published on and is a **build error** naming every one, with one exception: `pages/404.*` is the shared not-found page. It is compiled once for each locale that has no `pages/<locale>/404.*` of its own, as that locale's page — its `<html lang>`, its `$site.url` and the links the build publishes all follow the locale — because one compile copied into every root would tell every origin's reader the page is in the default language and point its links at a prefix no origin serves. An existing `prefix-except-default` site moving to this mode therefore moves its default locale's pages from `pages/` into `pages/<default>/`.
+
+**What is built.** Each locale is published as its own deployable site root at `dist/<tag>/`, the tag lowercased as its directory is (§13.3). A root holds:
+
+- its locale's pages, with the prefix removed: route `/es/about/` is `dist/es/about/index.html`, served at `https://es.videostorytelling.org/about/`, and `pages/es/404.*` (or the shared `pages/404.*` compiled for `es`) is that origin's `404.html` (§8.4.2);
+- a copy of everything the build writes outside the locale trees: components, bundles and runtime modules, optimized images, mounted content assets, the `public/` copy, `_redirects`, `_headers`, `.nojekyll`, the manifest, `security.txt` and the worker, so each directory deploys alone. The copy replaces what the root already holds, so a build without `clean` ships this build's shared files and not the last one's; where a shared file and a locale's page name the same path the shared file wins, as the `public/` copy and the redirect pages win over a page in a single-root build;
+- a `sitemap.xml` of that locale's pages on that locale's origin, and a `robots.txt` whose `Sitemap:` line names it (§8.4.1). A `public/sitemap.xml` is kept instead; whether one exists is asked of `public/`, not of the root, which after a build without `clean` holds the last build's generated one;
+- the service worker, when one is configured (§14.6), built against the root's own files.
+
+`dist/` itself then holds the roots and nothing else. Redirects (§11) are published to every root as written: they are path-shaped, and a project that needs one origin's redirect only writes it in a path that origin alone serves.
+
+**What a page says.** Everything the build writes about a page names it on its locale's origin:
+
+- the canonical link and `og:url`: `https://es.videostorytelling.org/about/`;
+- the `hreflang` alternates (§13.5), each on its member's origin, `x-default` on the default locale's — except on the not-found page, which carries none: each locale's 404 is one of a set, but none is served at a URL of its own, so every alternate would name a page that answers 404;
+- `$site.url`, which is the page's own locale's origin — the origin the page is actually served from, which is what a template that builds an absolute URL from it means;
+- `$page.url`, which is the path on that origin, `/about/`, and every URL in `$page.pagination`;
+- `$page.alternates[].url`, which is absolute: every other member is on another origin, and a site-absolute link would resolve on the wrong one.
+
+**Links are written in the route table's form and published by the build.** A page in `pages/es/` links to `/es/about/`, which is the URL `jx dev` serves it at; the build rewrites it to `/about/` on the page's own origin and to `https://videostorytelling.org/about/` from a page in another locale. It is the same pass over finished HTML as the base-path rewrite (§14.7), over the same attributes, for the same reason: a list of emitters is complete until the next one is added, and one pass over the bytes that ship cannot drift from them. An unprefixed link is left as written and resolves on the page's own origin. A component's module is shared by every root, so its markup is not rewritten per locale; a component that links into a locale takes the URL from the page.
+
+**Origins are a build concern.** `jx dev`, the live preview, Studio's canvas and the build previews (the server's and the desktop app's) serve every locale from one origin, prefixed exactly as `prefix-always` would — a preview that needed N hostnames to show N languages could not be opened from a link. `buildSite` takes `localeRoots: false` for that, and every value above (`$site.url`, `$page.url`, the alternates) takes its prefixed, single-origin form under it: `$site.url` is the project's `url` as written, or empty, exactly as the live preview and the canvas give it.
 
 ## 14. Deployment
 
@@ -2389,6 +2471,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 | [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110)                                        | **Subset**    | §11.3, §13.6      | packages/compiler/src/site/site-build.ts, packages/compiler/src/site/locale-negotiation.ts                                                                                                                       | All five §15.4 redirection statuses are accepted and validated — 301, 302, 303, 307 and 308 — so a redirect can preserve a request method. A rewrite is modelled as `{destination, rewrite: true}` rather than as status `200`, which was never a redirection status but the host's own convention for serving another URL's content in place. Not implemented: content negotiation, `Retry-After` on 503, or any conditional-request handling — a static host owns those. Also §12.5.4 `Accept-Language`, parsed for locale negotiation: quality order, and `q=0` read as a refusal rather than a weak preference. |
 | [RFC 8288](https://www.rfc-editor.org/rfc/rfc8288)                                        | **Subset**    | §8.1, §8.3, §13.5 | packages/site/src/head-merger.ts, packages/compiler/src/site/link-relations.ts, packages/site/tests/head-merger.test.ts, packages/compiler/tests/link-relations.test.ts                                          | Link identity accounts for the target attributes — `rel`, `href`, and whichever of `hreflang`, `type`, `media` or `sizes` distinguishes two links sharing the first two. That is what lets a set of `alternate` links coexist. Relation types are checked against a snapshot of the IANA registry, with RFC 8288 §2.1.2 extension URIs accepted; unregistered values warn once per build. Absent: the header form of `Link:` — Jx expresses every relation in HTML.                                                                                                                                                 |
 | [JSON-LD 1.1](https://www.w3.org/TR/json-ld11/)                                           | **Subset**    | §8.5              | packages/site/src/head-merger.ts, packages/site/tests/head-merger.test.ts                                                                                                                                        | An object `textContent` is serialized into the tag and templates inside it resolve, so a document can carry structured data that references itself. Jx does not process the JSON-LD — no context expansion, no compaction, no framing; it is emitted for the consumer to interpret.                                                                                                                                                                                                                                                                                                                                 |
+| [Open Graph](https://ogp.me/)                                                             | **Subset**    | §8.4              | packages/site/src/head-merger.ts, packages/site/tests/head-merger.test.ts                                                                                                                                        | `og:url` (the canonical) and `og:site_name` (`$site.name`) are emitted with the meanings the protocol gives them, unless the author supplied either. Every other property, three of the four the protocol requires among them, is whatever the page's `$head` declares (§8.1).                                                                                                                                                                                                                                                                                                                                      |
 | [BCP 47](https://www.rfc-editor.org/info/bcp47)                                           | **Subset**    | §13.2, §13.4      | packages/schema/src/locale.ts, packages/schema/tests/locale.test.ts, packages/compiler/src/site/i18n.ts                                                                                                          | Tags are parsed against the RFC 5646 grammar and canonicalized (`EN-us` → `en-US`) through `Intl.Locale`; a malformed tag fails the build. Well-formedness only — the IANA registry is not consulted, so `zz` and `xx-YY` are accepted for languages that do not exist.                                                                                                                                                                                                                                                                                                                                             |
 | [RFC 4647](https://www.rfc-editor.org/rfc/rfc4647)                                        | **Subset**    | §13.6             | packages/compiler/src/site/locale-negotiation.ts, packages/compiler/tests/locale-negotiation.test.ts, packages/compiler/tests/locale-worker.test.ts                                                              | §3.4 Lookup, run against `i18n.locales` in the generated worker: progressive truncation, singleton subtags removed with their parent, RFC 9110 §12.5.4 quality order, `q=0` honoured as a refusal, and `*` skipped when another range follows it and otherwise answered with `defaultLocale`. Absent: §3.3 Filtering, which returns a set and cannot answer "which page". Adapter-less static output negotiates nothing and permanently cannot — there is no runtime that sees a request (§13.6).                                                                                                                   |
 | [ECMA-402](https://ecma-international.org/publications-and-standards/standards/ecma-402/) | **Subset**    | §13.4, §13.7      | packages/schema/src/intl.ts, packages/schema/src/locale.ts, packages/schema/tests/intl.test.ts, packages/runtime/tests/expression.test.ts                                                                        | `Intl.Locale` supplies tag parsing, canonical case and likely-subtags maximization. The formatting half is now reachable from a document: eight blessed helpers wrap the ECMA-402 constructors as pure calls, and each defaults to the **page's** locale and a **fixed** time zone rather than the host's, so a build's output is a function of its input. `DurationFormat` is deliberately not offered — its baseline support is not universal, and a blessed global that throws on a supported browser is worse than its absence.                                                                                 |
@@ -2407,6 +2490,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 | [Permissions Policy](https://www.w3.org/TR/permissions-policy/)                           | **Subset**    | §14.3             | packages/compiler/src/site/headers-emitter.ts                                                                                                                                                                    | A default deny-list for camera, microphone and geolocation is emitted, and the whole header is author-replaceable. The structured-field grammar is passed through rather than parsed.                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | [IPTC Photo Metadata](https://iptc.org/standards/photo-metadata/iptc-standard/)           | **Subset**    | §9.2.8            | packages/compiler/src/site/image-transform.ts, packages/compiler/tests/image-transform.test.ts, packages/site/src/xmp-packet.ts                                                                                  | A picture's focal point is read from its Image Region (`Iptc4xmpExt:ImageRegion`): the first one-vertex polygon in relative units whose Region Role is `areaOfInterest`. No other region is read.                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [JSON Schema 2020-12](https://json-schema.org/draft/2020-12/schema)                       | **Divergent** | §3.1              | packages/schema/src/type-refs.ts, packages/schema/tests/type-refs.test.ts, packages/compiler/tests/validate-command.test.ts                                                                                      | A `#/$defs/` reference resolves against the document that carries it exactly as the standard reads it, with one deviation: a name the document does not define falls back to the project's `$defs`, where the standard would report the reference as unresolvable. The fallback is by definition name, never by longer pointer, and a reference inside the project's own definitions sees the project alone.                                                                                                                                                                                                        |
+| [WHATWG URL](https://url.spec.whatwg.org/)                                                | **Subset**    | §13.8             | packages/schema/src/locale.ts, packages/schema/tests/locale.test.ts                                                                                                                                              | An `i18n.origins` value is parsed with the URL parser and must equal the ASCII serialization of its own origin once one trailing `/` is removed, so a path, a query, a fragment, credentials, a written-out default port and a scheme with an opaque origin are all refused. Only the origin concept and its serialization are used; Jx does not parse or resolve any other URL through this standard here.                                                                                                                                                                                                         |
 
 ## Appendix: Element Annotations
 
@@ -2484,6 +2568,17 @@ This spec builds on existing Jx primitives wherever possible:
 
 ## Changelog
 
+- **0.9.31-draft** (2026-12-10) — §8.4.3: a Markdown twin's links are published as its page's are, onto the base path and, under origin routing, onto each locale's origin; §13.8: the not-found page carries no hreflang alternates.
+- **0.9.30-draft** (2026-12-10) — §13.3: a ContentCollection listing is scoped to the route's language before its filter, sort and limit, each type of a combined list on its own, so a localized page lists its own translations and a paginate source counts pages from them alone. The resolve endpoint and the live preview give the class the same route locale, so every host lists what the build lists.
+- **0.9.29-draft** (2026-12-10) — §13.8 adds per-locale origins: i18n.routing "origin" with an i18n.origins map, validated by resolveI18n; the build publishes one deployable site root per locale with its own sitemap, robots.txt, canonical links, absolute alternates and $site.url, while jx dev, the live preview and Studio stay on one prefixed origin. §13.1, §13.2, §13.5, §13.6 and §8.4.1 name the mode, and §16 cites the WHATWG URL Standard for what an origin is. The shared pages/404.* is compiled once per locale without its own (§8.4.2 notes the exception), two keys for one locale are refused, a build without clean replaces each root's shared files and regenerates its sitemap, and url is filled from the default's origin only when the roots are built.
+- **0.9.28-draft** (2026-12-10) — §4.1: the build follows symlinks in pages/ and public/ (dangling and looping links are skipped); Studio's hosts and the cloud do not.
+- **0.9.27-draft** (2026-12-04) — §8.6: Search appearance edits one Schema.org JSON-LD block of the page as a form, with a closed list of types, template strings accepted, and unmodelled properties and blocks kept and listed; structured data that is invalid or lacks a required property is warned about; the description is counted to 160; and document.openSeo is stated to have no assistant tool.
+- **0.9.26-draft** (2026-12-04) — §16 cites the Open Graph protocol as a Subset bound to §8.4: the build emits og:url and og:site_name as the protocol defines them.
+- **0.9.25-draft** (2026-12-04) — An external $switch case ships as its own module under dist/components, imported by its switch on first activation, with its sheet inlined on every page that can reach it.
+- **0.9.24-draft** (2026-12-04) — §6.5: a collection format names a format class provided by an enabled extension, never one declared only in imports.
+- **0.9.23-draft** (2026-12-04) — §4.4 routes rank segment by segment, so a more specific dynamic route outranks a less specific one; when two pages generate one URL the route with priority builds it with a warning, and a tie between two pages of one shape fails the build.
+- **0.9.22-draft** (2026-12-04) — §4 page routes are checked at build time: a page file whose name would derive a pattern outside the URLPattern forms routes use (a parameter that is not a whole segment, a catch-all before the end, a malformed or repeated parameter name, or a character URLPattern reads as syntax) is a build error naming the file, and a literal route segment matches its percent-encoded spelling.
+- **0.9.21-draft** (2026-12-04) — §15.2: jx db push runs section owners' push steps after the connector sync, so the auth extension's Better Auth tables arrive through the CLI.
 - **0.9.20-draft** (2026-11-23) — §2: defaults.format chooses the native notation new documents are written in.
 - **0.9.19-draft** (2026-11-17) — §5.5: $page describes the page and never its layout, so $page.title is the page's own title as its title element shows it, resolved in the build before a layout reads it, $page.description carries the page's description meta and $page.locale follows the page's own $lang; the live preview gives a dynamic page its concrete URL and named parameters; the $page.$head, $page.frontmatter and $site.$head rows are dropped because nothing reads them.
 - **0.9.18-draft** (2026-11-17) — A page's title property is never rendered as its root element's title attribute, with or without a layout, and the build warns once about a head entry key it does not render: a top-level attribute-like key, or a title entry.

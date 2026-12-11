@@ -3,6 +3,7 @@
 import { getPlatform } from "../platform";
 import { isJsonObject, paramNames } from "@jxsuite/schema/guards";
 import { projectState } from "../state";
+import { loadExtensions } from "../format/format-host";
 import { getNodeAtPath } from "../store";
 import { loadedMonaco } from "./monaco-lazy";
 import type { JxPath } from "../state";
@@ -49,12 +50,42 @@ export interface PluginSchema {
   description?: string;
   properties?: JsonObject;
   required?: string[];
-  returns?: { type?: string };
+  /** What `resolve()` returns (spec.md §12.3), resolved and inherited by the backend. */
+  returnType?: JsonObject & { type?: string | string[] };
   [key: string]: JsonValue | undefined;
 }
 
 /** Cache of plugin schemas keyed by "$src::$prototype". */
 export const pluginSchemaCache = new Map<string, PluginSchema | null>();
+
+/**
+ * How long a failed schema lookup is remembered before the panel asks again. Long enough that the
+ * repaint a failure itself causes does not ask again at once (which would loop for as long as the
+ * backend stays down), short enough that a cold start or a dropped connection heals on its own.
+ */
+export const PLUGIN_SCHEMA_RETRY_MS = 15_000;
+
+/**
+ * Lookups that failed rather than answered, by the same key, with when they failed. Kept apart from
+ * {@link pluginSchemaCache}: a cached `null` is the backend saying the class has no form, for the
+ * session, and a failure is only that it could not say this time.
+ */
+const pluginSchemaFailures = new Map<string, number>();
+
+/** Whether the lookup for `cacheKey` failed within the last {@link PLUGIN_SCHEMA_RETRY_MS}. */
+export function pluginSchemaFailed(cacheKey: string, now: number = Date.now()): boolean {
+  const failedAt = pluginSchemaFailures.get(cacheKey);
+  return failedAt !== undefined && now - failedAt < PLUGIN_SCHEMA_RETRY_MS;
+}
+
+/**
+ * Forget what is known of `cacheKey`'s schema, its answer and any failure alike, so the next ask
+ * goes to the backend. Editing an entry's Source or Kind does this for the pair it now names.
+ */
+export function forgetPluginSchema(cacheKey: string): void {
+  pluginSchemaCache.delete(cacheKey);
+  pluginSchemaFailures.delete(cacheKey);
+}
 
 /**
  * Fetch and cache the schema for a $prototype module via the server. Works for both external
@@ -70,8 +101,15 @@ export async function fetchPluginSchema(
   const importedPath = def.$prototype
     ? projectState?.projectConfig?.imports?.[def.$prototype]
     : null;
-  const src = def.$src || importedPath;
-  if (!src || !def.$prototype) {
+  const proto = def.$prototype;
+  // The runtime's order: `$src`, the project's imports, then the enabled extension whose manifest
+  // Declares a class of that name (the way every shipped array class is reached).
+  let src = def.$src || importedPath;
+  if (!src && proto) {
+    const extensions = await loadExtensions();
+    src = extensions.flatMap((e) => e.classes ?? []).find((c) => c.name === proto)?.path;
+  }
+  if (!src || !proto) {
     return null;
   }
   const cacheKey = `${src}::${def.$prototype}`;
@@ -82,20 +120,24 @@ export async function fetchPluginSchema(
   try {
     const platform = getPlatform();
     const base =
-      !importedPath && state.documentPath ? `${location.origin}/${state.documentPath}` : undefined;
+      def.$src && !importedPath && state.documentPath
+        ? `${location.origin}/${state.documentPath}`
+        : undefined;
     /* SAFETY: every platform answers with the plugin module's JSON Schema export, parsed from JSON,
-       Or null when it has none; PluginSchema is the all-optional, JSON-open view of that object. A
-       Platform without the method throws here, and the catch below caches null exactly as for a
-       Failed fetch. */
+       Or null when it has none; PluginSchema is the all-optional, JSON-open view of that object. */
     const schema = (await platform.fetchPluginSchema(
       src,
       def.$prototype,
       base,
     )) as PluginSchema | null;
+    pluginSchemaFailures.delete(cacheKey);
     pluginSchemaCache.set(cacheKey, schema);
     return schema;
   } catch {
-    pluginSchemaCache.set(cacheKey, null);
+    /* A throw is a failure to answer, not an answer (a backend that is down, a session that has
+       expired, a platform without the method): not cached, so it is asked again once
+       PLUGIN_SCHEMA_RETRY_MS has passed, and remembered until then so the caller can say so. */
+    pluginSchemaFailures.set(cacheKey, Date.now());
     return null;
   }
 }

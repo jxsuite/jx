@@ -27,7 +27,7 @@ The dock opens on its **Logic** tab with that formula in it. **Close**, in the w
 
 - **Header**: the formula's name and kind (a state expression or an event expression), a **Catalog** button that opens the **[formula palette](/docs/studio/logic/formulas)**, and **Close**.
 - **Chip strip**: the whole formula as a left-to-right pipeline of chips, each with its live value badge. This is the map.
-- **Editor pane**: the currently selected step, edited with the same operator/operand form as everywhere else. A **Selected:** line above it names the step you're on.
+- **Editor pane**: the currently selected step, edited with the same operator/operand form as everywhere else. A **Selected:** line above it names the step you're on. A step nested inside another offers only the operators that compute a value.
 - **Data**: a column on the right listing every value in scope with its type and an expandable tree of its contents, exactly as the **[Data panel](/docs/studio/logic/data)** shows it. A second opinion, now that the page itself is on screen.
 - **Result**: the bottom line, literally `= result`, computed live. Formulas that change a value rather than produce one are marked **(mutates target)**, and an evaluation problem shows its error message here in red.
 

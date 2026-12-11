@@ -390,8 +390,8 @@ describe("jx-textfield", () => {
     const grows = ruleFor(el, "[data-grows] textarea");
     expect(grows).toContain("field-sizing: content");
     expect(grows).toContain("resize: none");
-    /* Where the engine HAS field-sizing, nothing floors the growth. The declaration is inside
-       @supports rather than in the rule above, so an engine without it keeps a floor. */
+    // Where the engine HAS field-sizing, nothing floors the growth. The declaration is inside
+    // @supports rather than in the rule above, so an engine without it keeps a floor.
     const supported = rules(el).find((line) =>
       line.startsWith("@supports (field-sizing: content)"),
     );

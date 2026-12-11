@@ -26,6 +26,7 @@ import { collectSlotDefs } from "./component-meta";
 import { LIFECYCLE_KEYS, classifyFunctionEntries } from "./function-role";
 import {
   attributeStateKey,
+  displayTagName,
   isPureTypeDef,
   isBoolean,
   isExpandedSignal,
@@ -325,45 +326,68 @@ function addEvents(emits: JsonValue | undefined, events: Map<string, CemEventOut
 }
 
 /**
- * The `part` names a definition's own tree exposes, in first-seen order: each whitespace-separated
- * name of a string `attributes.part`, over the static `children` walk `collectSlotDefs` makes. The
- * walk starts at the root's `children`: a `part` on the root names the host in the tree around it,
- * not a part of its own shadow tree.
- *
- * @param doc The component document
+ * One element that carries a `part` name: the name, the element's tag, and its path in the
+ * document.
  */
-export function cssPartNames(doc: JxElement | JxDocument): string[] {
-  const names = new Set<string>();
-  const visit = (node: JsonValue | undefined): void => {
+export interface CssPartCarrier {
+  name: string;
+  tagName: string;
+  path: (string | number)[];
+}
+
+/**
+ * Each `part` name a definition's own tree exposes with the element that carries it, in first-seen
+ * order: each whitespace-separated name of a string `attributes.part`, over the static `children`
+ * walk `collectSlotDefs` makes. The walk starts at the root's `children`: a `part` on the root
+ * names the host in the tree around it, not a part of its own shadow tree.
+ *
+ * @param doc - The component document
+ */
+export function cssPartCarriers(doc: JxElement | JxDocument | null | undefined): CssPartCarrier[] {
+  const carriers: CssPartCarrier[] = [];
+  const visit = (node: JsonValue | undefined, path: (string | number)[]): void => {
     if (!isJsonObject(node)) {
       return;
     }
     const part = isJsonObject(node.attributes) ? node.attributes.part : undefined;
     if (isString(part)) {
+      /* SAFETY: a Jx element is JSON data; its tagName slot is a string or absent. */
+      const tagName = displayTagName(node.tagName as string | undefined) || "div";
       for (const name of part.split(/\s+/u)) {
         if (name !== "") {
-          names.add(name);
+          carriers.push({ name, tagName, path });
         }
       }
     }
-    visitChildren(node);
+    visitChildren(node, path);
   };
-  const visitChildren = (node: JsonObject): void => {
+  const visitChildren = (node: JsonObject, path: (string | number)[]): void => {
     if (Array.isArray(node.children)) {
-      for (const child of node.children) {
-        visit(child);
+      for (const [i, child] of node.children.entries()) {
+        visit(child, [...path, "children", i]);
       }
     }
   };
-  /* SAFETY: a Jx element is JSON data; its type names what it holds. */
-  visitChildren(doc as JsonObject);
-  return [...names];
+  if (isJsonObject(doc)) {
+    /* SAFETY: a Jx element is JSON data; the guard above established it is an object. */
+    visitChildren(doc as JsonObject, []);
+  }
+  return carriers;
+}
+
+/**
+ * The `part` names a definition's own tree exposes, deduplicated, in first-seen order.
+ *
+ * @param doc - The component document
+ */
+export function cssPartNames(doc: JxElement | JxDocument): string[] {
+  return [...new Set(cssPartCarriers(doc).map((carrier) => carrier.name))];
 }
 
 /**
  * The manifest module of one compiled definition, and what the generator has to say about it.
  *
- * @param def The definition, as the host that compiled it describes it
+ * @param def - The definition, as the host that compiled it describes it
  * @returns The module, and a warning for every `attribute` annotation the element does not observe
  */
 export function cemModule(def: CemDefinition): CemModuleResult {
@@ -491,7 +515,7 @@ export function cemModule(def: CemDefinition): CemModuleResult {
  * The manifest of a set of compiled definitions: one module each, sorted by tag name so the file is
  * the same whatever order a build compiled them in, with every generator warning in that order.
  *
- * @param defs The definitions a build compiled
+ * @param defs - The definitions a build compiled
  */
 export function cemManifest(defs: readonly CemDefinition[]): CemManifestResult {
   const sorted = defs.toSorted((a, b) => (a.tagName < b.tagName ? -1 : 1));

@@ -147,6 +147,8 @@ export interface SchemaFormActions {
   editJson: (key: string, text: string) => void;
   /** Open the value-source picker over the chip that was clicked. */
   pickSource: (key: string, anchor: HTMLElement) => void;
+  /** A keystroke in a text cell: the flow writes the cell once typing pauses. */
+  editCellText: (field: string, row: string, cell: string, value: string) => void;
   editCell: (field: string, row: string, cell: string, value: string) => void;
   editCellChecked: (field: string, row: string, cell: string, checked: boolean) => void;
   removeRow: (field: string, row: string) => void;
@@ -205,9 +207,9 @@ function partOf(def: JxElement | string): string {
 /**
  * Create the form's surface, mounted into a host of its own.
  *
- * @param {SchemaFormView} view The rows to begin with.
- * @param {SchemaFormActions} actions What each control does.
- * @param {ControlHostSink} onControlHost Called for every registered-control host the document
+ * @param {SchemaFormView} view - The rows to begin with.
+ * @param {SchemaFormActions} actions - What each control does.
+ * @param {ControlHostSink} onControlHost - Called for every registered-control host the document
  *   draws, as it is drawn, with the id the flow put on it.
  * @returns {SchemaFormSurface}
  */

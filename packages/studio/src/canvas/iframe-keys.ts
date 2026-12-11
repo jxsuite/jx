@@ -37,6 +37,9 @@
  * The remaining local rule is a real one: a genuine `INPUT` / `TEXTAREA` / `SELECT` inside the
  * rendered page (an author's own form) keeps every keystroke, because Backspace and Enter are
  * canvas-bound and a resolved table would happily prevent them mid-field.
+ *
+ * Space is not a chord, so the table never forwards it. The pan it arms is reported on its own
+ * terms ({@link startPanKeyReport}, studio.md §4.3).
  */
 
 import { chordFromEvent } from "../commands/keymap";
@@ -44,6 +47,7 @@ import { chordFromEvent } from "../commands/keymap";
 import type { KeyScope } from "../commands/levels";
 
 import type { IframeChannel } from "./iframe-channel";
+import { PAN_MODES } from "./iframe-protocol";
 import type { IframeToParent, ParentToIframe, SerializedKey, SyncedChord } from "./iframe-protocol";
 
 /**
@@ -157,4 +161,58 @@ export function startKeyForwarding(
   };
   doc.addEventListener("keydown", onKey, true);
   return () => doc.removeEventListener("keydown", onKey, true);
+}
+
+/**
+ * Whether this keydown is a Space the frame reports for the stage pan: bare, unclaimed, and in a
+ * pan/zoom render with no caret session and no author's form field under it.
+ */
+export function shouldReportPanKey(e: KeyboardEvent, sessionLive: boolean, mode: string): boolean {
+  if (e.key !== " " || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.isComposing) {
+    return false;
+  }
+  return !isPageTextEntry(e.target) && !sessionLive && PAN_MODES.has(mode);
+}
+
+/**
+ * Report Space holds and releases to the host. Registered after {@link startKeyForwarding}, so a
+ * rebinding on Space is forwarded and prevented first. Returns a teardown function.
+ */
+export function startPanKeyReport(
+  channel: IframeChannel<IframeToParent, ParentToIframe>,
+  doc: Document = document,
+  isSessionLive: () => boolean = () => false,
+  getMode: () => string = () => "design",
+): () => void {
+  let reported = false;
+  const release = () => {
+    if (reported) {
+      reported = false;
+      channel.post({ held: false, kind: "panKey" });
+    }
+  };
+  const onDown = (e: KeyboardEvent) => {
+    if (!shouldReportPanKey(e, isSessionLive(), getMode())) {
+      return;
+    }
+    e.preventDefault();
+    if (!reported) {
+      reported = true;
+      channel.post({ held: true, kind: "panKey" });
+    }
+  };
+  const onUp = (e: KeyboardEvent) => {
+    if (e.key === " ") {
+      release();
+    }
+  };
+  const win = doc.defaultView;
+  doc.addEventListener("keydown", onDown, true);
+  doc.addEventListener("keyup", onUp, true);
+  win?.addEventListener("blur", release);
+  return () => {
+    doc.removeEventListener("keydown", onDown, true);
+    doc.removeEventListener("keyup", onUp, true);
+    win?.removeEventListener("blur", release);
+  };
 }

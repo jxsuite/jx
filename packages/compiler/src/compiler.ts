@@ -24,6 +24,8 @@ import {
   isDynamic,
   pageImportMap,
   tagNameToClassName,
+  assertExpressionRules,
+  carryStyleHandles,
 } from "./shared.ts";
 
 import { emitElementModule } from "./targets/compile-element.ts";
@@ -78,6 +80,11 @@ export interface CompileOptions {
    * it today: the document's own `lang` is what reaches the emitted markup.
    */
   lang?: string;
+  /**
+   * Generated case tag to the module specifier (relative to the page module) that defines it. A
+   * site build supplies it so a lowered external `$switch` case loads its module on first use.
+   */
+  caseModules?: ReadonlyMap<string, string>;
 }
 
 /** The page-target options {@link compile} forwards only when its caller set them. */
@@ -128,7 +135,11 @@ export async function compile(sourcePath: string | JxDocument, opts: CompileOpti
     raw = sourcePath;
   }
   // Function bodies as JavaScript before anything analyses them (spec.md §23.1).
-  raw = erasedDocument(raw, isString(sourcePath) ? sourcePath : "the document");
+  const unerased = raw;
+  raw = erasedDocument(unerased, isString(sourcePath) ? sourcePath : "the document");
+  // The erased copy is a new tree that keeps none of the style handles minted before this call.
+  // Carry them over, so a slot child keeps the class its rule names.
+  carryStyleHandles(unerased, raw);
 
   // Route 0: a class document (`$prototype: "Class"`, whatever the file is called) → JS class module
   if (isClassDef(raw)) {
@@ -140,6 +151,8 @@ export async function compile(sourcePath: string | JxDocument, opts: CompileOpti
       : `${raw.title}.js`;
     return { files: [{ content: jsContent, path: outputPath }], html: "" };
   }
+
+  assertExpressionRules(raw);
 
   // Route 1: Fully static → plain HTML/CSS
   if (!isDynamic(raw)) {
@@ -164,6 +177,8 @@ export async function compile(sourcePath: string | JxDocument, opts: CompileOpti
       opts.serverBaseUrl,
       [],
       opts.resolveClass,
+      null,
+      opts.caseModules,
     );
     const moduleFile = {
       content: moduleContent,
@@ -206,6 +221,9 @@ export async function compile(sourcePath: string | JxDocument, opts: CompileOpti
   }
   if (opts.runtimeImports !== undefined) {
     clientOptions.runtimeImports = opts.runtimeImports;
+  }
+  if (opts.caseModules !== undefined) {
+    clientOptions.caseModules = opts.caseModules;
   }
   return compileClient(raw, clientOptions);
 }

@@ -1,8 +1,8 @@
 # Jx Markdown Specification
 
-**Version:** 0.1.11-draft\
+**Version:** 0.1.16-draft\
 **Status:** Partial\
-**Updated:** 2026-09-29\
+**Updated:** 2026-12-04\
 **License:** MIT
 
 ---
@@ -98,10 +98,12 @@ Get started today.
 
 ### 4.2 Leaf Directives
 
-Leaf directives are self-closing (no children).
+Leaf directives take no block content. An optional label in square brackets is the element's inline content: a single run of text becomes `textContent`, anything else `children`.
 
 ```markdown
 ::hr
+
+::li[Buy _fresh_ milk]
 
 ::input{type="text" placeholder="Enter name"}
 
@@ -209,15 +211,15 @@ This expands to:
 
 ### 6.5 Prototype Directives (`:::Array`)
 
-> **Status: Partial.** The directive ships: `prototypeDirectiveToJx` (`extensions/parser/src/transpile.ts`) restores `$prototype`, expands the attributes and takes the first element child as `map`, `prototypeToDirective` (`extensions/parser/src/serialize.ts`) writes it back, and the older dot-path form still parses. The worked example does not produce the JSON shown: the `:li{…}` line parses as a `p` wrapping the `li`, and `children.0` expands to an object keyed `"0"`. The round trip is not lossless for a template markdown can only write inside a parent: an `li` map serializes as a bare `- …` list item and re-parses as `ul > li > p`. A repeater among a list's items, the shape Studio's Convert to Repeater leaves when it converts a list item, fares worse: it is written between the `- …` items and re-parses outside the list, as its sibling.
+> **Status: Implemented.** extensions/parser/src/transpile.ts (prototypeDirectiveToJx, directiveToJx), extensions/parser/src/serialize.ts (prototypeToDirective, partToDirective, holdsNatively), extensions/parser/tests/repeater-roundtrip.test.ts.
 
-An array pseudo-element (repeater) has no `tagName`, so it serializes as a directive **named after its `$prototype`** — e.g. `:::Array`. The directive's attributes carry `items`/`filter`/`sort` (dot-path encoded), and its nested block content is the `map` template. On parse, the synthetic tagName is dropped and `$prototype` is restored. Because it is an ordinary block directive, a repeater can sit among sibling blocks:
+An array pseudo-element (repeater) has no `tagName`, so it serializes as a directive **named after its `$prototype`** — e.g. `:::Array`. The directive's attributes carry `items`, `filter`, `sort` and `key` (dot-path encoded), and its first element child is the `map` template; anything after it is ignored. On parse, the synthetic tagName is dropped and `$prototype` is restored. Because it is an ordinary block directive, a repeater can sit among sibling blocks:
 
 ```markdown
 # Recent posts
 
 :::Array{items.ref="#/state/posts"}
-:li{children.0="${$map/item/title}"}
+::li[${$map/item/title}]
 :::
 ```
 
@@ -227,11 +229,23 @@ Expands to:
 {
   "$prototype": "Array",
   "items": { "$ref": "#/state/posts" },
-  "map": { "tagName": "li", "children": ["${$map/item/title}"] }
+  "map": { "tagName": "li", "textContent": "${$map/item/title}" }
 }
 ```
 
-This is the canonical, round-trippable encoding. The older dot-path form (`children.prototype="Array" …` on the parent directive) is still accepted on parse for backward compatibility.
+A template markdown can write only inside a parent (`li`, and the table parts `thead`, `tbody`, `tr`, `th` and `td`) is written as a directive: a leaf directive whose label (§4.2) holds its inline content, or a container directive when it holds blocks. A bound `textContent` is written as a dot-path attribute. A list or table that holds a repeater, or anything else its markdown form cannot hold, is written as a directive with each of its items or parts a directive too, so the repeater stays where it is; so is a list or table written as a directive for attributes of its own:
+
+```markdown
+::::ul
+::li[Header]
+
+:::Array{items.ref="#/state/todoList"}
+::li{textContent.ref="$map/item"}
+:::
+::::
+```
+
+This is the canonical, round-trippable encoding. The older dot-path form (`children.prototype="Array" …` on the parent directive) is still accepted on parse for backward compatibility, and a list whose `children` is itself the Array object is written back in that form (§8).
 
 ### 6.6 HTML Attributes
 
@@ -239,6 +253,8 @@ A directive attribute is an HTML attribute unless Jx gives its name a meaning of
 
 - **The element definition** (spec.md §8.1): the structural keys `style`, `children`, `cases` (the companion of `switch`, spec.md §14.1), `textContent`, `innerText` and `innerHTML`; every `$`-key (§6.2, §6.3); every key beginning `on`, which both renderers bind as an event handler (spec.md §4.3); and the element properties `id`, `className`, `hidden`, `tabIndex`, `lang` and `dir`.
 - **The `attributes` object** (spec.md §8.3): every other key. That includes `aria-*`, `data-*` and `slot`, the attributes a property reflects (`href`, `src`, `alt`, `title`, `type`, `name`, `placeholder`, `disabled`), and any attribute a custom element reads (`variant`). A value meant for a component's state is written `props.*` instead (§6.4).
+
+The code of a `script` or `style` element is not Markdown, so it is written as a `textContent` attribute (`::script{textContent="…"}`, line breaks as `&#xA;`) rather than as a directive body, which would escape it and read it back as a paragraph.
 
 A name is written as HTML spells it (`for`, `colspan`, `readonly`) and reaches the page as written: the runtime sets it with `setAttribute`, and the static emitter writes it into the tag. remark-directive's shorthands follow the same rule, so `#main` gives the element-level `id` and `.card` gives `attributes.class`. A bare `hidden`, written without a value, is `true`, as the attribute is in HTML; every other value is the string written (§6.1).
 
@@ -465,7 +481,7 @@ Inverse of `expandStylePaths`: strips the `:`, `::` and `@` prefixes §12.5 adds
 
 ### 12.8 `serializeJxMarkdown(doc: object, options?): string`
 
-> **Status: Partial.** Both modes ship (`serializeRoundtrip` and `serializeExport` in `extensions/parser/src/serialize.ts`; Studio saves through roundtrip mode in `packages/studio/src/files/serialize-document.ts`), and a `tagName` chosen at render time throws as stated. Roundtrip mode is not the inverse of `transpileJxMarkdown` for several ordinary shapes, and no test feeds its output back through `transpileJxMarkdown`. `textContent` or inline children of a directive outside the transpiler's phrasing set (`div`, `section`, any custom element) are written as bare block content and come back wrapped in `p`, one paragraph per inline child, with edge whitespace lost. An element-level `href`, `title` or `value` comes back under `attributes` (§6.6). The first two render the same, but a bound `value`, `checked` or `selected` becomes the control's default. An `li` or table-part `map` template, or a repeater among a list's items, does not come back as written (§6.5). The `popover-open`, `open` and `modal` pseudo-class keys and every pseudo-element key (`backdrop`, `placeholder`, `selection`, `before`, `after`) are written with their colons (`style.:popover-open.opacity`, `style.::placeholder.color`), because the serializer keeps its own pseudo-class set instead of using `collapseStylePaths` (§12.7); they re-parse, but not in the §7.3 spelling.
+> **Status: Partial.** Both modes ship (`serializeRoundtrip` and `serializeExport` in `extensions/parser/src/serialize.ts`; Studio saves through roundtrip mode in `packages/studio/src/files/serialize-document.ts`), and a `tagName` chosen at render time throws as stated. Roundtrip mode is not the inverse of `transpileJxMarkdown` for several ordinary shapes, and no test feeds its output back through `transpileJxMarkdown`. `textContent` or inline children of a directive outside the transpiler's phrasing set (`div`, `section`, any custom element) are written as bare block content and come back wrapped in `p`, one paragraph per inline child, with edge whitespace lost. An element-level `href`, `title` or `value` comes back under `attributes` (§6.6). The first two render the same, but a bound `value`, `checked` or `selected` becomes the control's default. In a leaf directive's label (§4.2), a hard break is written as a space and a code span holding `]` ends the label early, and a bound `textContent` on a `pre`'s `code` child is written as an empty fence. The `popover-open`, `open` and `modal` pseudo-class keys and every pseudo-element key (`backdrop`, `placeholder`, `selection`, `before`, `after`) are written with their colons (`style.:popover-open.opacity`, `style.::placeholder.color`), because the serializer keeps its own pseudo-class set instead of using `collapseStylePaths` (§12.7); they re-parse, but not in the §7.3 spelling.
 
 Converts a Jx JSON document back to markdown source (`@jxsuite/parser/serialize`). Two modes:
 
@@ -484,6 +500,11 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.1.16-draft** (2026-12-04) — A repeater round-trips whatever its map template is and wherever it sits: list items and table parts are written as directives, a leaf directive's label is its inline content, a list or table holding a repeater is written as directives, a bound textContent is written as a dot-path attribute, and the worked example parses as shown.
+- **0.1.15-draft** (2026-12-04) — §9: reference-style links and images resolve against their definitions, GFM footnotes, task-list checkboxes and table column alignment map to Jx elements, the Markdown between a raw-HTML start tag and its end tag nests inside that element, a tight list's items hold their text directly, and §10 names the raw-HTML content with no Jx node.
+- **0.1.14-draft** (2026-12-04) — §7.3: placeholder, selection, before and after are pseudo-elements restored with two colons, and style keys are restored at every depth wherever they name a block, so a custom property keeps its name.
+- **0.1.13-draft** (2026-12-04) — Directive attributes route by one rule on every element: structural keys, keyword keys, on-handlers and the id, className, hidden, tabIndex, lang and dir properties stay on the element, a bare hidden is true, and every other name, value and checked included, is an HTML attribute.
+- **0.1.12-draft** (2026-12-04) — 3.1 states the component rule on the parsed frontmatter tagName, names the Markdown class's documentMode hint as where Studio reads it, and describes the tagName-less content root Studio edits instead of a div wrapper; isJxMarkdown applies the same rule and returns false for a source that does not transpile.
 - **0.1.11-draft** (2026-09-29) — Census against the code: §3.1, §6.5, §6.6, §7.3, §9 and §12.8 gain Partial markers. They record where the content-document root, the repeater example and its round trip, the HTML-attribute routing, the placeholder and selection pseudo-elements, reference links and the CommonMark note, and roundtrip serialization differ from the text.
 - **0.1.10-draft** (2026-08-31) — popover-open, open and modal are recognized pseudo-classes; backdrop is a pseudo-element taking two colons.
 - **0.1.9-draft** (2026-08-27) — 12.8: roundtrip serialization is lossless where expressible, not total.

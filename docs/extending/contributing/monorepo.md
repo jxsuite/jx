@@ -17,6 +17,8 @@ code:
   - scripts/ci/approve-held-runs.ts
   - scripts/ci/no-credit-label.ts
   - scripts/check-schema-freshness.ts
+  - packages/desktop/src/boot-probe.ts
+  - packages/desktop/scripts/boot-probe-runner.ts
   - packages/test-support/src/preload.ts
   - packages/test-support/src/dom-equality.ts
   - packages/test-support/src/bun-pin.ts
@@ -115,7 +117,7 @@ Some changes run a workspace's whole suite, because imports cannot say who reads
 
 - a file no module imports, such as a fixture, a data file or a deleted file;
 - a workspace's `package.json`, `bunfig.toml` or `tsconfig`;
-- a file that reaches the workspace through an edge declared in `scripts/ci/affected.ts`.
+- a file that reaches the workspace through an edge declared in `scripts/ci/affected.ts`, such as `specs/schema.md`, whose key list a `packages/schema` test holds to the schema.
 
 A file that holds only types selects nothing. No test can load it, and `bun run typecheck` is what checks it.
 
@@ -146,6 +148,8 @@ Pushes to `main`, the nightly cron, and manual dispatch are never gated: they al
 `lint`, both typechecks and all the docs and schema gates run **unconditionally**, in one `checks` job. Each is a few seconds and a fresh CI job costs longer than that to start, so gating them would spend more time than it saves.
 
 **Interaction-performance gate**: `.github/workflows/studio-perf.yml` traces Studio headless with `bun run perf:studio`. On PRs touching Studio, the UI kit or the runtime it is a same-runner A/B: the job builds the PR's merge base beside the PR, serves both, and interleaves five repetitions of every scenario between the two builds. Each scenario gets a fresh browser on each side. The gate fails on wall time or main-thread work (scripting, style and layout together), and only when the PR's median is more than 20 % and 25 ms above the base's and the repetitions separate (a one-sided Mann-Whitney test, p < 0.05). The three components are reported beside them as diagnostics. A scenario the base does not have yet is held to the ceilings in `scripts/perf/budgets.json` instead. A scenario that throws on either build, or whose command the PR no longer declares, fails the gate rather than leaving it. The A/B table is the job summary, and the failure names the scenario, the metric and the hottest source files. Nightly on `main`, the job compares against the tracked `scripts/perf/baseline.json` to watch for drift and uploads a fresh baseline captured on the runner. The comparison only fails the run when the baseline was captured under the current analyzer version; an older one is report-only. That `baseline.json` is only ever replaced from such a CI artifact, never from your machine; `scripts/perf/REPORT.md` has the adoption steps.
+
+**Desktop boot probe**: a packaged desktop window can be booted and checked locally. After `bun run desktop:build -- --dir`, `bun run --cwd packages/desktop boot-probe electron` launches the unpacked app with `JX_STUDIO_BOOT_PROBE` pointing at a report file. The app writes every request its window's adapter sends to its backend, quits once Studio asks for its settings, and the command fails unless Studio reached the backend through the window. A failed run leaves the launcher's log and, on Linux and macOS, a screenshot of the window in the output directory. No CI job runs it yet.
 
 **Function benchmarks**: `.github/workflows/codspeed.yml` runs `bun run bench` on every pull request and on `main`, and CodSpeed comments on the pull request with a per-benchmark comparison against `main`. The benchmarks live in `bench/*.bench.ts` and cover hot paths in the runtime (expressions, CSS, pointers), the compiler's static output, collab diffing and markup conversion. CodSpeed's CPU simulation counts instructions rather than timing them, so results stay stable on shared runners. It is the one place the repository runs under Node: CodSpeed's JavaScript integration depends on V8 internals, so the benchmarks use `vitest bench`, and Bun still does the install and every test. Vitest 5 hands benchmarks to a test through its `bench` fixture: each group is a `test()` named for the area, which passes two or more `bench()` registrations to `bench.compare()`, or calls `bench(...).run()` when it holds one. The test name becomes the group in CodSpeed's benchmark id, so renaming one starts a new history. Add a benchmark to the file for its package, or start a new `bench/<area>.bench.ts`. Run the set locally with `bun run bench` (it needs Node on your path); outside CI the plugin reports timings only.
 
@@ -240,6 +244,8 @@ Two places ship `@jxsuite/*` version ranges to people outside this repo, and nei
 - `packages/create/template-versions.json`: the ranges `create` stamps into every project it generates, including starter clones, whose `package.json` it rebuilds from scratch.
 
 Both are **generated**. `bun run templates:check` blocks in CI; `bun run templates:sync` is the fixer. Never hand-edit `template-versions.json`.
+
+Each starter also ships a generated `package-lock.json`, so a scaffolded project's first dependency edit does not resolve the whole tree. `bun run starters:lock:sync` regenerates them from the public registry; run it after a release publishes new `@jxsuite/*` versions. `bun run starters:lock:check` blocks in CI when a lockfile is missing, is not lockfileVersion 3, or no longer locks the declared dependency names. It only reports a trailing range, because the release commit moves the ranges before the versions exist on npm.
 
 Keeping them current at release time is release-please's `extra-files`, which rewrites both surfaces **inside the release commit**, so the tree that gets published already carries the right ranges. A jsonpath addressing a scoped key must use the `[?(@property === '@jxsuite/x')]` filter form. The bracket form throws when a section exists without that key, which aborts the run and produces no release PR for any package. A test pins the spelling.
 

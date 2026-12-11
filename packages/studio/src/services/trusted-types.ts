@@ -126,7 +126,7 @@ export function studioPolicy(): StudioPolicy | null {
  * **both** cases the assertion has run, so the check is not contingent on a browser feature. A
  * guard that only fires under Trusted Types would be a guard that never fires in the tests.
  *
- * @param {string} value Markup from `markdownToHtml`.
+ * @param {string} value - Markup from `markdownToHtml`.
  * @returns {TrustedHtml | string} A `TrustedHTML`, or the asserted string.
  */
 export function trustedHtml(value: string): TrustedHtml | string {

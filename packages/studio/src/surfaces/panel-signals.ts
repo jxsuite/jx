@@ -213,7 +213,7 @@ export interface SignalsView {
 
 /** What a control can ask the panel to do. Every one of them is a decision the flow owns. */
 export interface SignalsActions {
-  toggleCategory: (key: string, open: boolean) => void;
+  setCategory: (key: string, open: boolean) => void;
   toggleRow: (name: string) => void;
   dropSignal: (name: string) => void;
   /** Stop drawing the canvas with a value set for this entry; the document's own is drawn again. */
@@ -245,9 +245,9 @@ export interface SignalsActions {
 /**
  * Fill one island the document has drawn an empty host for.
  *
- * @param {HTMLElement} host The empty node the document created.
- * @param {string} signal The entry it belongs to.
- * @param {string} slot Which island it is: `expression`, `statements`, `media`, `schema`, `tree`.
+ * @param {HTMLElement} host - The empty node the document created.
+ * @param {string} signal - The entry it belongs to.
+ * @param {string} slot - Which island it is: `expression`, `statements`, `media`, `schema`, `tree`.
  */
 export type SignalIslandPainter = (host: HTMLElement, signal: string, slot: string) => void;
 
@@ -317,10 +317,10 @@ function project(scope: SignalsScope, view: SignalsView): void {
 /**
  * Mount the Data document into `container`, which is the `.panel-content` the Navigator painted.
  *
- * @param {HTMLElement} container The panel body's content node.
- * @param {SignalsView} view What to draw first.
- * @param {SignalsActions} actions What each control does.
- * @param {SignalIslandPainter} paint Fills one island — see {@link SignalIslandPainter}.
+ * @param {HTMLElement} container - The panel body's content node.
+ * @param {SignalsView} view - What to draw first.
+ * @param {SignalsActions} actions - What each control does.
+ * @param {SignalIslandPainter} paint - Fills one island — see {@link SignalIslandPainter}.
  * @returns {SignalsSurfaceHandle}
  */
 export function mountSignalsSurface(

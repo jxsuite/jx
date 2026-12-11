@@ -215,6 +215,76 @@ describe("handleJxMounts", () => {
   });
 });
 
+describe("content references on the data mount", () => {
+  const REF_TMP = `${TMP}-refs`;
+
+  beforeAll(() => {
+    rmSync(REF_TMP, { force: true, recursive: true });
+    mkdirSync(resolve(REF_TMP, "content/authors"), { recursive: true });
+    writeFileSync(
+      resolve(REF_TMP, "content/authors/jane.md"),
+      "---\nname: Jane\n---\n\nJane writes.\n",
+      "utf8",
+    );
+    writeFileSync(
+      resolve(REF_TMP, "project.json"),
+      JSON.stringify({
+        connections: { main: { provider: "sqlite" } },
+        content: {
+          authors: {
+            format: "Markdown",
+            schema: { properties: { name: { type: "string" } }, type: "object" },
+            source: "./content/authors/",
+          },
+        },
+        data: {
+          comments: {
+            connection: "main",
+            permissions: { insert: "public", read: "public" },
+            schema: {
+              properties: {
+                message: { type: "string" },
+                writer: { $ref: "#/content/authors" },
+              },
+              type: "object",
+            },
+          },
+        },
+        extensions: ["@jxsuite/parser", "@jxsuite/connector"],
+        name: "Refs Fixture",
+      }),
+      "utf8",
+    );
+    resetJxMounts();
+  });
+
+  afterAll(() => {
+    rmSync(REF_TMP, { force: true, recursive: true });
+    resetJxMounts();
+  });
+
+  function refCall(method: string, path: string, body?: JsonObject) {
+    const url = `http://localhost:3000${path}`;
+    const init: RequestInit = { method };
+    if (body !== undefined) {
+      init.body = JSON.stringify(body);
+      init.headers = { "Content-Type": "application/json" };
+    }
+    return handleJxMounts(new Request(url, init), new URL(url), REF_TMP);
+  }
+
+  test("a to-one content include resolves through the resolve proxy's project context", async () => {
+    const created = await refCall("POST", "/_jx/data/comments", { message: "hi", writer: "jane" });
+    expect(created!.status).toBe(201);
+    const first = await refCall("GET", "/_jx/data/comments?include=writer");
+    const rows: { writer: unknown }[] = await first!.json();
+    expect(rows[0]!.writer).toEqual({ data: { name: "Jane" }, id: "jane" });
+    // A second read reuses the view built for the same context.
+    const second = await refCall("GET", "/_jx/data/comments?include=writer");
+    expect(await second!.json()).toEqual(rows);
+  });
+});
+
 describe("dev-vars", () => {
   test("parseDevVars handles comments, quotes, and malformed lines", () => {
     const parsed = parseDevVars(

@@ -61,8 +61,8 @@ const compilerSections: SectionLoader = async (root, config, registry, options) 
  * reached through its extension registry; a project that installs none, a type the loader did not
  * answer, or a load that failed falls back to the source's files.
  *
- * @param registryFor The project's extension registry, as the session builds it.
- * @param loadSections The section loader; the compiler's by default.
+ * @param registryFor - The project's extension registry, as the session builds it.
+ * @param loadSections - The section loader; the compiler's by default.
  */
 export function collectionLoaderResolver(
   registryFor: () => Promise<ExtensionRegistry>,

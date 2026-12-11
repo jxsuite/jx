@@ -436,6 +436,45 @@ describe("startCanvasIframe", () => {
     }
   });
 
+  /* The working language (studio.md §20.6) reaches the frame's own dev-proxy resolves through the
+     render, and a render without it sends none: the setting is realm-wide, so the last render's
+     language must not scope the next one's collections. */
+  test("a render's working language rides every class the frame resolves", async () => {
+    const realFetch = globalThis.fetch;
+    const posted: string[] = [];
+    globalThis.fetch = fetchDouble(async (input, init) => {
+      if (String(input).includes("/__jx_resolve__")) {
+        posted.push(String(init?.body));
+        return Response.json([]);
+      }
+      return realFetch(input, init);
+    });
+    try {
+      const pair = fakeChannelPair<ParentToIframe, IframeToParent>();
+      const container = document.createElement("div");
+      teardown = startCanvasIframe({ channel: pair.iframe, container });
+      pair.flush();
+      const doc = {
+        state: { videos: { $prototype: "Catalog", $src: "some-pkg/Catalog.class.json" } },
+        tagName: "div",
+      };
+
+      pair.parent.post(renderMsg(1, doc, doc, { workingLocale: "es" }));
+      pair.flush();
+      await flush();
+      expect(posted).toHaveLength(1);
+      expect(posted[0]).toContain('"$locale":"es"');
+
+      pair.parent.post(renderMsg(2, doc));
+      pair.flush();
+      await flush();
+      expect(posted).toHaveLength(2);
+      expect(posted[1]).not.toContain("$locale");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
   test("ignores a render with a stale (lower) generation", async () => {
     const pair = fakeChannelPair<ParentToIframe, IframeToParent>();
     const acks: IframeToParent[] = [];
@@ -580,7 +619,15 @@ describe("startCanvasIframe: a surface specimen (studio.md §4.6)", () => {
     tagName: "div",
   });
 
-  /** Post a render and wait for the frame to acknowledge it: a specimen is imported on demand. */
+  /**
+   * Post a render and wait for the frame to acknowledge it: a specimen is imported on demand.
+   *
+   * The wait is on the ack under a wall-clock deadline, not a count of turns. A turn is two
+   * zero-delay timers, a couple of milliseconds, so a count of 20 was a budget of about 40ms, and
+   * the first specimen render in a process imports its module graph inside that budget. Fast on a
+   * warm machine; on a slower one the ack arrived after the loop had given up and the assertions
+   * read a canvas that had not been drawn.
+   */
   async function draw(extra: Partial<RenderMsg>) {
     const pair = fakeChannelPair<ParentToIframe, IframeToParent>();
     const acks: IframeToParent[] = [];
@@ -588,7 +635,8 @@ describe("startCanvasIframe: a surface specimen (studio.md §4.6)", () => {
     const container = document.createElement("div");
     teardown = startCanvasIframe({ channel: pair.iframe, container });
     pair.parent.post(renderMsg(4, tree(), tree(), extra));
-    for (let turn = 0; turn < 20 && !findAck(acks, "renderComplete"); turn += 1) {
+    const deadline = Date.now() + 2000;
+    while (!findAck(acks, "renderComplete") && Date.now() < deadline) {
       pair.flush();
       await flush();
     }
@@ -708,6 +756,36 @@ describe("startCanvasIframe — patch", () => {
     expect(isEditableBlock(document.createElement("figcaption"))).toBe(true);
     expect(container).toBeTruthy();
     setEditableVerdicts(null);
+  });
+
+  test("a render adopts the format's inline vocabulary for a paste into a block", async () => {
+    // A format without <strong> keeps a pasted bold as text: the block holds the format's tags.
+    const { acks, container, pair } = await bootRendered(3);
+    const { caretInto } = await import("./harness");
+    const { setInlineVocabulary } = await import("../src/editor/inline-edit");
+    document.body.append(container);
+    pair.parent.post({ ...renderMsg(4, freshH1(), freshH1()), inlineTags: ["em"] });
+    pair.flush();
+    await flush();
+    acks.length = 0;
+
+    const h1 = rendered(container, "h1");
+    caretInto(h1, 1);
+    pair.flush();
+    const paste = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(paste, "clipboardData", {
+      value: {
+        getData: (type: string) =>
+          type === "text/html" ? "<b>bold</b> <i>it</i>" : type === "text/plain" ? "bold it" : "",
+      },
+    });
+    try {
+      h1.dispatchEvent(paste);
+      expect(h1.querySelector("strong")).toBeNull();
+      expect(h1.querySelector("em")?.textContent).toBe("it");
+    } finally {
+      setInlineVocabulary(null);
+    }
   });
 
   test("a render with no format verdicts resets to the built-in vocabulary", async () => {
@@ -1649,6 +1727,109 @@ describe("startCanvasIframe — content-height auto-sizing + wheel forwarding", 
     const wheel = acks.find((m) => m.kind === "forwardWheel");
     expect(wheel).toMatchObject({ deltaX: 3, deltaY: 7, kind: "forwardWheel" });
     expect(evt.defaultPrevented).toBe(true);
+  });
+
+  test("Space with no caret session reports panKey, and a rebinding on Space is forwarded instead", async () => {
+    const { acks, container, pair } = await bootRendered(1);
+    acks.length = 0;
+    const doc = container.ownerDocument;
+    const space = () => new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: " " });
+    const held = space();
+    doc.body.dispatchEvent(held);
+    doc.body.dispatchEvent(
+      new KeyboardEvent("keyup", { bubbles: true, cancelable: true, key: " " }),
+    );
+    pair.flush();
+    expect(held.defaultPrevented).toBe(true);
+    expect(acks.filter((m) => m.kind === "panKey")).toEqual([
+      { held: true, kind: "panKey" },
+      { held: false, kind: "panKey" },
+    ]);
+
+    acks.length = 0;
+    pair.parent.post({ chords: [{ chord: " ", scope: "global" }], kind: "keymap", mac: false });
+    pair.flush();
+    doc.body.dispatchEvent(space());
+    pair.flush();
+    expect(acks.map((m) => m.kind)).toEqual(["forwardKey"]);
+  });
+
+  describe("a middle-button drag", () => {
+    function middle(type: string, init: PointerEventInit & { screenX?: number; screenY?: number }) {
+      const e = new PointerEvent(type, { bubbles: true, button: 1, cancelable: true, ...init });
+      for (const k of ["screenX", "screenY"] as const) {
+        if (init[k] !== undefined) {
+          Object.defineProperty(e, k, { value: init[k] });
+        }
+      }
+      return e;
+    }
+
+    test("in Design relays forwardPan in screen space, and Edit relays nothing", async () => {
+      const { acks, container, pair } = await bootRendered(1);
+      const doc = container.ownerDocument;
+      const root = doc.documentElement;
+      root.setPointerCapture = () => {};
+      acks.length = 0;
+
+      const down = middle("pointerdown", { pointerId: 1, screenX: 10, screenY: 10 });
+      doc.body.dispatchEvent(down);
+      expect(down.defaultPrevented).toBe(true);
+      expect(root.style.cursor).toBe("grabbing");
+      root.dispatchEvent(middle("pointermove", { pointerId: 1, screenX: 14, screenY: 25 }));
+      root.dispatchEvent(middle("pointerup", { pointerId: 1 }));
+      const aux = new MouseEvent("auxclick", { bubbles: true, button: 1, cancelable: true });
+      doc.body.dispatchEvent(aux);
+      pair.flush();
+      expect(root.style.cursor).toBe("");
+      expect(aux.defaultPrevented).toBe(true);
+      expect(acks.map((m) => m.kind)).toEqual([
+        "paneFocus",
+        "forwardPan",
+        "forwardPan",
+        "forwardPan",
+      ]);
+      expect(acks.filter((m) => m.kind === "forwardPan")).toEqual([
+        { dx: 0, dy: 0, kind: "forwardPan", phase: "start" },
+        { dx: 4, dy: 15, kind: "forwardPan", phase: "move" },
+        { dx: 0, dy: 0, kind: "forwardPan", phase: "end" },
+      ]);
+
+      // A cancelled drag ends the relay too.
+      acks.length = 0;
+      doc.body.dispatchEvent(middle("pointerdown", { pointerId: 2, screenX: 0, screenY: 0 }));
+      root.dispatchEvent(middle("pointercancel", { pointerId: 2 }));
+      pair.flush();
+      expect(acks.at(-1)).toEqual({ dx: 0, dy: 0, kind: "forwardPan", phase: "end" });
+
+      // Edit owns its own scroll: nothing is relayed, nothing prevented.
+      pair.parent.post(renderMsg(2, freshH1(), freshH1(), { mode: "edit" }));
+      pair.flush();
+      await flush();
+      pair.flush();
+      acks.length = 0;
+      const editDown = middle("pointerdown", { pointerId: 3, screenX: 1, screenY: 1 });
+      doc.body.dispatchEvent(editDown);
+      const editAux = new MouseEvent("auxclick", { bubbles: true, button: 1, cancelable: true });
+      doc.body.dispatchEvent(editAux);
+      pair.flush();
+      expect(acks.some((m) => m.kind === "forwardPan")).toBe(false);
+      expect(editAux.defaultPrevented).toBe(false);
+    });
+
+    test("a primary press is not a pan, and teardown removes the relay", async () => {
+      const { acks, container, pair } = await bootRendered(1);
+      const doc = container.ownerDocument;
+      acks.length = 0;
+      doc.body.dispatchEvent(middle("pointerdown", { button: 0, pointerId: 4 }));
+      pair.flush();
+      expect(acks.some((m) => m.kind === "forwardPan")).toBe(false);
+      teardown!();
+      teardown = undefined;
+      doc.body.dispatchEvent(middle("pointerdown", { pointerId: 5 }));
+      pair.flush();
+      expect(acks.some((m) => m.kind === "forwardPan")).toBe(false);
+    });
   });
 
   test("teardown removes the wheel listener: a later wheel dispatch posts nothing", async () => {

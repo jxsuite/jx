@@ -16,6 +16,7 @@ import { displayTagName, isString } from "@jxsuite/schema/guards";
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { identities } from "@jxsuite/test-support/inspect-dom";
 import { notifyModule } from "./notify-mock";
+import { REFUSAL, publishRefusing } from "./refusing-registry";
 import { problems } from "../src/services/notify";
 import { initShellRefs, setProjectState } from "../src/store";
 import {
@@ -37,6 +38,7 @@ import {
 import { view } from "../src/view";
 import { commitTabBuffers, tabBufferUnsaved } from "../src/services/monaco-buffer";
 import { toRaw } from "../src/reactivity";
+import { redo, setTransactGate, undo } from "../src/tabs/transact";
 import { shell } from "../src/shell";
 import { setFormats } from "../src/format/format-host";
 import { serializeJson } from "@jxsuite/schema/json-layout";
@@ -109,6 +111,8 @@ const renderWelcome = mock((host: HTMLElement) => {
 });
 const renderFunctionEditor = mock(() => {});
 const notified = mock((_message: string) => {});
+/** `[source, message]` per error reported, which `notified` (one argument) cannot say. */
+const errorsFiled: [string | undefined, string][] = [];
 const overlaysRender = mock(() => {});
 /* Async, because the real one is: the stage is a mounted document and the artboards land one
    microtask after the view is written, so `renderCanvasImpl` chains its fit off the promise. */
@@ -316,6 +320,7 @@ void mock.module("../src/canvas/canvas-live-render.js", () => ({
 }));
 
 void mock.module("../src/canvas/iframe-host.js", () => ({
+  resumeCanvasCaret: () => false,
   requestTemplateEval: () => Promise.resolve(null),
   flushCanvasEdits: () => Promise.resolve(),
   commitActiveEditSession: () => {},
@@ -385,7 +390,14 @@ void mock.module("../src/panels/formula-workspace.js", () => ({
   revealLogicPanel: () => {},
 }));
 
-void mock.module("../src/services/notify.js", () => notifyModule((call) => notified(call.message)));
+void mock.module("../src/services/notify.js", () =>
+  notifyModule((call) => {
+    notified(call.message);
+    if (call.severity === "error") {
+      errorsFiled.push([call.options.source, call.message]);
+    }
+  }),
+);
 
 /* The Code view's type check, doubled: the real one needs a TypeScript worker, and what this suite
    asserts is that the mount ASKS for a check at the right moments (`source-type-check.test.ts` and
@@ -517,6 +529,27 @@ function setupShell() {
 /** The primary pane's stage — what `#canvas-wrap` used to be, resolved through its surface. */
 function stageEl(): HTMLElement {
   return surfaceForPane("primary").wrap;
+}
+
+/**
+ * Wait until `part` is mounted in the primary stage, on the same deadline {@link waitForEditors}
+ * uses: a surface that mounts behind a dynamic import is drawn when the import lands, not when a
+ * fixed number of timer turns has passed.
+ *
+ * @param {string} part - The `part` attribute of the node the mount draws.
+ */
+async function waitForStagePart(part: string): Promise<Element> {
+  const deadline = performance.now() + 10_000;
+  for (;;) {
+    const found = stageEl().querySelector(`[part="${part}"]`);
+    if (found !== null) {
+      return found;
+    }
+    if (performance.now() > deadline) {
+      throw new Error(`waitForStagePart(${part}): nothing mounted in the stage`);
+    }
+    await flush(1);
+  }
 }
 
 /** The first match for `selector` under `root` (the primary stage), which must have been drawn. */
@@ -1148,6 +1181,12 @@ describe("source mode", () => {
       await runPending();
       expect(tab.doc.document.tagName).toBe("main");
       expect(tab.doc.dirty).toBe(true);
+      // One commit is one undo step.
+      expect(tab.history.snapshots).toHaveLength(2);
+      undo(tab);
+      expect(tab.doc.document.tagName).toBe("div");
+      redo(tab);
+      expect(tab.doc.document.tagName).toBe("main");
       // The buffer's layout is the document's now: the root was typed on one line, and the next
       // Save keeps it there (issue 308).
       expect(tab.doc.layout?.inline.get("")).toBe(true);
@@ -1293,6 +1332,92 @@ describe("source mode", () => {
       expect(parseSourceForPathMock).toHaveBeenCalledWith("/project/post.md", "# Edited");
       expect(tab.doc.document.tagName).toBe("article");
       expect(tab.doc.content.frontmatter).toEqual({ title: "Parsed" });
+      expect(tab.doc.dirty).toBe(true);
+      undo(tab);
+      expect(tab.doc.document.tagName).not.toBe("article");
+      expect(tab.doc.content.frontmatter).not.toEqual({ title: "Parsed" });
+    });
+  });
+
+  test("a commit the gate refuses leaves the buffer typed and the document alone", async () => {
+    const tab = openSyncedTab();
+    setMode("source");
+    setTransactGate(() => "frozen");
+    try {
+      await withFastTimers(async (runPending) => {
+        renderCanvas();
+        await waitForEditors(1);
+        const [editor] = createdEditors;
+        editor!._ignoreNextChange = false;
+        editor!._model!._value = '{ "children": [], "tagName": "main" }';
+        fireModelChange(editor!);
+        await runPending();
+        expect(tab.doc.document.tagName).toBe("div");
+        expect(tab.history.snapshots).toHaveLength(1);
+      });
+    } finally {
+      setTransactGate(null);
+    }
+  });
+
+  test("a format commit the gate refuses leaves the document alone", async () => {
+    setFormats([MARKDOWN_FORMAT]);
+    closeAllTabs();
+    const tab = openSyncedTab(undefined, { documentPath: "/project/post.md" });
+    tab.doc.sourceFormat = "Markdown";
+    setMode("source");
+    setTransactGate(() => "frozen");
+    try {
+      await withFastTimers(async (runPending) => {
+        renderCanvas();
+        await waitForEditors(1);
+        const [editor] = createdEditors;
+        editor!._ignoreNextChange = false;
+        editor!._model!._value = "# Edited";
+        fireModelChange(editor!);
+        await runPending();
+        expect(tab.doc.document.tagName).not.toBe("article");
+        expect(tab.history.snapshots).toHaveLength(1);
+      });
+    } finally {
+      setTransactGate(null);
+    }
+  });
+
+  test("a format commit that parses to the same document and frontmatter pushes no entry", async () => {
+    setFormats([MARKDOWN_FORMAT]);
+    closeAllTabs();
+    const tab = openSyncedTab(undefined, { documentPath: "/project/post.md" });
+    tab.doc.sourceFormat = "Markdown";
+    const parsed = await parseSourceForPathMock("/project/post.md", "# Edited");
+    tab.doc.document = parsed.document;
+    tab.doc.content.frontmatter = parsed.frontmatter;
+    setMode("source");
+    await withFastTimers(async (runPending) => {
+      renderCanvas();
+      await waitForEditors(1);
+      const [editor] = createdEditors;
+      editor!._ignoreNextChange = false;
+      editor!._model!._value = "# Edited";
+      fireModelChange(editor!);
+      await runPending();
+      expect(tab.history.snapshots).toHaveLength(1);
+      expect(tab.doc.dirty).toBe(true);
+    });
+  });
+
+  test("a commit that parses to the same document pushes no entry", async () => {
+    const tab = openSyncedTab();
+    setMode("source");
+    await withFastTimers(async (runPending) => {
+      renderCanvas();
+      await waitForEditors(1);
+      const [editor] = createdEditors;
+      editor!._ignoreNextChange = false;
+      editor!._model!._value = JSON.stringify(toRaw(tab.doc.document));
+      fireModelChange(editor!);
+      await runPending();
+      expect(tab.history.snapshots).toHaveLength(1);
       expect(tab.doc.dirty).toBe(true);
     });
   });
@@ -1831,15 +1956,14 @@ describe("image mode", () => {
     tab.capabilities.modes = ["media", "image"];
     setMode("image");
     renderCanvas();
-    await flush(6);
-
-    const editor = stageEl().querySelector('[part="editor"]');
-    expect(editor).not.toBeNull();
+    /* The editor mounts behind a dynamic import, so how many timer turns it takes is a property of
+       the machine. Wait for the node itself, as `waitForEditors` does for the source editor. */
+    const editor = await waitForStagePart("editor");
     expect(canvasPanels.length).toBe(0);
 
     renderCanvas();
     await flush(4);
-    expect(stageEl().querySelector('[part="editor"]')).toBe(editor!);
+    expect(stageEl().querySelector('[part="editor"]')).toBe(editor);
 
     setMode("media");
     renderCanvas();
@@ -3085,6 +3209,39 @@ describe("a derived pane's stage", () => {
       expect(wrap.querySelector('[part="empty-action"]')?.textContent.trim()).toBe(
         "Keep This Document",
       );
+    } finally {
+      setActiveRegistry(null);
+      wrap.remove();
+    }
+  });
+
+  test("Keep This Document files a refusal under Canvas", async () => {
+    const page = openSyncedTab();
+    setMode("design");
+    publishRefusing("pane.pin");
+    const wrap = document.createElement("div");
+    document.body.append(wrap);
+    workspace.panes.push({
+      activeTabId: page.id,
+      derived: {
+        kind: "companion",
+        preset: "layout",
+        reason: "This page has no layout.",
+        resolved: page.documentPath,
+        sourcePaneId: PRIMARY_PANE,
+        status: "unavailable",
+      },
+      id: SECONDARY_PANE,
+      tabOrder: [page.id],
+    });
+    registerCanvasSurface(SECONDARY_PANE, wrap);
+    try {
+      renderCanvas(SECONDARY_PANE);
+      await flush();
+      errorsFiled.length = 0;
+      const action = wrap.querySelector<HTMLElement>('[part="empty-action"]');
+      expect(() => action?.click()).not.toThrow();
+      expect(errorsFiled).toEqual([["Canvas", REFUSAL]]);
     } finally {
       setActiveRegistry(null);
       wrap.remove();

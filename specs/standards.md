@@ -2,9 +2,9 @@
 
 ## Which External Standards Jx Adopts, and How That Is Recorded
 
-**Version:** 0.1.21-draft\
-**Status:** Partial\
-**Updated:** 2026-11-08\
+**Version:** 0.1.23\
+**Status:** Implemented\
+**Updated:** 2026-12-04\
 **License:** MIT
 
 ---
@@ -26,23 +26,27 @@ The specs own the tables. Nothing generates them, and nothing else is authoritat
 
 ### 2.1 Recognized issuing bodies
 
-> **Status: Partial.** The catalog admits one issuing body outside these eight: `ORGS` in `scripts/docs/lib/standards.ts` ends in `Other`, under which `scripts/docs/standards.json` files CommonMark, GFM, Gitignore, IPTC Photo Metadata, JSON Feed 1.1 and Sitemaps 0.9, and `bun run docs:standards` refuses any other `org` (`catalog-org-unknown`). This section does not name that class, so six standards it does not admit are cited as rows across several specs.
+> **Status: Implemented.** `ORGS` in `scripts/docs/lib/standards.ts` is these eight bodies and `Other`, and `bun run docs:standards` refuses a catalog entry filed under anything else (`catalog-org-unknown`) or an `Other` entry whose URL is on a listed body's domain (`catalog-org-mismatch`).
 
-A row may cite a published standard from IETF, W3C, WHATWG, the Unicode Consortium, Ecma International, IANA (its registries), ISO, or JSON Schema. The issuing body is not a column: it is a property of the standard rather than of the binding, so it is recorded once in the catalog (§5.1) and rendered on the generated page.
+A row may cite a published standard from IETF, W3C, WHATWG, the Unicode Consortium, Ecma International, IANA (its registries), ISO, or JSON Schema, or a **community specification** (§2.2), which the catalog files under `Other`. The issuing body is not a column: it is a property of the standard rather than of the binding, so it is recorded once in the catalog (§5.1) and rendered on the generated page.
 
 ### 2.2 What is not a standard
 
-> **Status: Partial.** The three resolutions below hold, but the rule is not applied to the rest of the corpus: CommonMark (`parser.md` §10, `jx-markdown.md` §13), GFM (`parser.md` §10), Gitignore (`studio.md` §19), and JSON Feed 1.1 and Sitemaps 0.9 (`site-architecture.md` §16) are de-facto or community formats cited as rows, while `spec.md` §18 and `imports.md` §7 keep the Custom Elements Manifest in prose for having no standards body.
+> **Status: Implemented.** Every community specification a spec cites is a catalog entry under `Other`, held to §5.2's `Other` form, and the exclusions below are prose in the specs that make them.
 
-A library, a framework convention, or a de-facto vendor format is **not** citable, however widely adopted. Those belong in ordinary spec prose.
+A **community specification** is citable. It is a document published at a stable address that defines a format or protocol precisely enough for an independent implementation to be checked against it; it names the edition a claim is made against, by a version number or by a "current" address the document itself maintains; and it is maintained outside the bodies in §2.1. The test is the document, not its maintainer: GFM is GitHub's, and it is a versioned specification written for other implementations. Its canonical URL is the address of the document that defines it (§5.2), not the site of a tool that merely implements it.
+
+A library, a framework convention, or a de-facto vendor format is **not** citable, however widely adopted. Those belong in ordinary spec prose. None has a document of that kind: a library's behaviour is its code, a convention has no text of its own, and a vendor's wire format is documented as its own service's interface and changes when the service does, so nothing fixes what a conformance claim would be checked against.
+
+Citable is not cited. A spec cites what it binds itself to: a standard whose text decides what a Jx document, a Jx output or a Jx host does. A specification only a library's own modules exchange, such as the mdast tree `remark` hands the parser, or one Jx may adopt later, is described in prose.
 
 This rule resolves three entries that sat in `spec.md` §18's alignment tables before this specification existed:
 
 - **`@vue/reactivity`** is a library. §18 already said so ("a library, not a web standard"); it now says so in prose instead of in the table.
 - **The CSS `@custom-media` convention** is a syntax borrowed from an unshipped Media Queries Level 5 feature that Jx resolves itself. The convention is prose; a `Borrowed` row against Media Queries Level 5 is the citable form.
-- **The OpenAI chat-completions wire format** (`ai.md` §2) is a vendor de-facto format with no standards body, so it is described in that spec's prose and appears in no row at all.
+- **The OpenAI chat-completions wire format** (`ai.md` §2) is a vendor de-facto format: one service's interface, documented by that service and changed when it changes. It is described in that spec's prose and appears in no row at all.
 
-`Rejected` is **not** the class for these. It is for a real standard from a recognized body that was considered and declined, so that a deliberate decision reads as a decision rather than as an oversight. A thing that was never citable cannot be rejected.
+`Rejected` is **not** the class for these. It is for a real standard, from a recognized body or a community specification, that was considered and declined, so that a deliberate decision reads as a decision rather than as an oversight. A thing that was never citable cannot be rejected.
 
 ## 3. The Conformance Vocabulary
 
@@ -81,7 +85,7 @@ A standard Jx intends to adopt and has not. The note opens with a `` `gap:<slug>
 
 ### 3.6 `Rejected`
 
-A standard that was considered and declined. The note opens with `because:` and states either the alternative Jx uses instead or the constraint that makes adoption wrong here. A short or evasive reason fails the gate; see §8.
+A standard that was considered and declined. The note opens with `because:` and states either the alternative Jx uses instead or the constraint that makes adoption wrong here. A reason shorter than 24 characters fails the gate (`rejection-missing`); whether a longer one is evasive is for review to judge by §8.
 
 ## 4. The Standards Alignment Section
 
@@ -89,7 +93,7 @@ A standard that was considered and declined. The note opens with `because:` and 
 
 The section is **numbered**, sits before any `## Appendix` heading so the numbered sections stay contiguous, and always precedes the `## Changelog` heading.
 
-It must never be an appendix. Unnumbered headings are invisible to `scripts/docs/check-doc-refs.ts` and `scripts/docs/lib/spec-status.ts` alike: an unnumbered section is not an anchor, so no docs page can reference it, it never reaches the implementation-status page, and — because the status parser resets its current section only at `## Changelog` — a `> **Status:**` marker placed under it is silently credited to the last numbered section **above** it. The gate reports this case by name.
+It must never be an appendix. Unnumbered headings are invisible to `scripts/docs/check-doc-refs.ts` and `scripts/docs/lib/spec-status.ts` alike: an unnumbered section is not an anchor, so no docs page can reference it, and it never reaches the implementation-status page. A `> **Status:**` marker under an unnumbered heading at the level of the numbered sections is credited to none of them, which `bun run docs:status` reports as a bad form. The gate reports the unnumbered heading by name (`section-unnumbered`).
 
 The section itself carries **no** `> **Status:**` marker. A registry is not a feature; its state is the union of its rows.
 
@@ -250,12 +254,11 @@ An entry names the spec that will own it. When that section is written, the entr
 | Standard                                                                          | Target           | Why not yet                                                                                                                                                                                                                                                                                                                                                                       |
 | --------------------------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [WebAuthn Level 3](https://www.w3.org/TR/webauthn-3/)                             | `desktop.md` §10 | Passkeys need a registered relying-party id and a recovery story, neither of which is designed.                                                                                                                                                                                                                                                                                   |
-| [CSS Containment 3](https://www.w3.org/TR/css-contain-3/)                         | `spec.md` §9     | `$media` is viewport-only. Container queries would need a named-container model in the style object.                                                                                                                                                                                                                                                                              |
 | [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28)        | `ai.md`          | The assistant's tools already project to MCP's tool and result shapes (`ai.md` §3.10), but nothing serves them yet: the MCP server that would bind the protocol has no section of its own.                                                                                                                                                                                        |
 | [WebAssembly Component Model](https://github.com/WebAssembly/component-model)     | `spec.md` §12.2  | A `.wasm` component as a `$src` specifier form, so logic written in any language that targets components runs unchanged on the web and in a native host. It is a proposal of the W3C WebAssembly Community Group, not a Recommendation, and no browser runs components natively: the web path today is `jco transpile`, whose browser output its maintainers call experimental.   |
 | [WIT](https://github.com/WebAssembly/component-model/blob/main/design/mvp/WIT.md) | `spec.md` §12    | The form for a host API that handlers and components both call (state, events, navigation, storage), declared once and implemented by the web runtime and by a native host, each interface curated from the WebIDL of the web API it mirrors. No section defines that host API or a native profile yet, and WIT is versioned with the Component Model, which has not reached 1.0. |
 
-Three entries this table used to carry — CSS Cascade Layers, Media Queries 5 and CSS Shadow Parts — moved to `ui.md` §11 when the UI kit gave each a section to bind: its theme sheet lives in a layer, honours the user-preference media features, and emits `part` on every internal node. The `@custom-media` caveat Media Queries 5 carried here is restated in that row.
+Three entries this table used to carry — CSS Cascade Layers, Media Queries 5 and CSS Shadow Parts — moved to `ui.md` §11 when the UI kit gave each a section to bind: its theme sheet lives in a layer, honours the user-preference media features, and emits `part` on every internal node. The `@custom-media` caveat Media Queries 5 carried here is restated in that row. CSS Containment 3 left for a row in `spec.md` §18 bound to §9.2: a container query, named or not, is a standard at-rule the style object already carries.
 
 ## 12. Normative Keywords
 
@@ -271,6 +274,8 @@ This section is the whole declaration. Individual specifications do not repeat t
 
 ## Changelog
 
+- **0.1.23** (2026-12-04) — §5.2 and §5.3 are enforced rather than true by accident: every body's URL form is exact (WHATWG with no fragment, IANA with no trailing slash, JSON Schema as its draft meta-schema URI), Other gets a form with no port, query or fragment, an unknown org fails, a body that numbers its documents is catalogued by the number its URL names, and no two entries share a URL; a name's first word may carry a dot (Schema.org); Gitignore and IPTC Photo Metadata are filed under Other.
+- **0.1.22** (2026-11-28) — §2.1 and §2.2 admit community specifications, catalogued under Other and cited only where a spec binds itself to one; CSS Containment 3 leaves the adoption backlog for a spec.md §18 row; §3.6 and §4.1 say what the gates check; every section is implemented.
 - **0.1.21-draft** (2026-11-08) — The adoption backlog (§11) gains the WebAssembly Component Model, for a .wasm component as a $src specifier form in spec.md §12.2, and WIT, for a host API declared once and implemented by the web runtime and a native host.
 - **0.1.20-draft** (2026-10-27) — §11 MCP 2026-07-28 joins the adoption backlog, owned by ai.md.
 - **0.1.19-draft** (2026-09-29) — Census against the code: §2.1 and §2.2 marked Partial for the catalog's issuing bodies outside the recognized eight, §5.2 marked Partial for the canonical-URL patterns that admit a second spelling or skip a body entirely, and §5.3 marked Partial because nothing stops a numbering body's document from taking a title-cased identifier or two catalog entries from sharing a URL.
@@ -296,4 +301,4 @@ This section is the whole declaration. Individual specifications do not repeat t
 
 ---
 
-_Jx Standards Alignment Specification v0.1.21-draft_
+_Jx Standards Alignment Specification v0.1.23_

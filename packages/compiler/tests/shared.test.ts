@@ -23,6 +23,9 @@ import {
   compileStyles,
   createCompileContext,
   createSlotFill,
+  fillSlotted,
+  keepSlotted,
+  slotPlaceholder,
   definitionHasSlot,
   nextSlotId,
   escapeHtml,
@@ -42,10 +45,13 @@ import {
   renderStaticNode,
   resolveRefValue,
   resolveStaticValue,
+  assignStyleHandles,
+  carryStyleHandles,
   styleHandleOf,
   tagNameToClassName,
   titleToTagName,
 } from "../src/shared";
+import type { SlottedChild } from "../src/shared";
 import { BUILT_IN_PROTOTYPES } from "@jxsuite/schema/defs";
 import { isPureTypeDef as guardsIsPureTypeDef } from "@jxsuite/schema/guards";
 import type { JsonObject, JxElement, JxMutableNode } from "@jxsuite/schema/types";
@@ -2581,21 +2587,28 @@ describe("emitStatementsFn", () => {
     return new Function("state", "target", `${formulaGuardSource()}\nreturn ${src}`) as (
       state: Target,
       target: EventTarget,
-    ) => (...a: number[] | string[]) => void;
+    ) => (...a: number[] | string[]) => Promise<void>;
   };
 
-  test("maps positional arguments onto parameter names and applies defaults", () => {
+  test("maps positional arguments onto parameter names and applies defaults", async () => {
     const make = build({ parameters: ["item", { name: "qty", default: 2 }] }, [
       { operator: "push", target: { $ref: "#/state/cart" }, value: { $ref: "$args/item" } },
       { operator: "=", target: { $ref: "#/state/qty" }, value: { $ref: "$args/qty" } },
     ]);
     const state: Target = { cart: [], qty: 0 };
-    make(state, new EventTarget())("apple");
+    await make(state, new EventTarget())("apple");
     expect(state.cart).toEqual(["apple"]);
     expect(state.qty).toBe(2);
   });
 
-  test("runs without an event: the event verbs are no-ops and dispatch uses the given target", () => {
+  test("returns a promise", () => {
+    const make = build({ parameters: ["x"] }, [
+      { operator: "pop", target: { $ref: "#/state/cart" } },
+    ]);
+    expect(make({ cart: [] }, new EventTarget())(1)).toBeInstanceOf(Promise);
+  });
+
+  test("runs without an event: the event verbs are no-ops and dispatch uses the given target", async () => {
     const make = build({ parameters: ["x"] }, [
       { stopPropagation: true },
       { preventDefault: true },
@@ -2606,7 +2619,80 @@ describe("emitStatementsFn", () => {
     target.addEventListener("ping", (ev) => {
       seen.push(ev instanceof CustomEvent ? ev.detail : undefined);
     });
-    expect(() => make({}, target)(7)).not.toThrow();
+    // oxlint-disable-next-line typescript/await-thenable -- Bun types `.resolves` as void, but it returns a Promise at runtime.
+    await expect(make({}, target)(7)).resolves.toBeUndefined();
     expect(seen).toEqual([7]);
+  });
+});
+
+describe("fillSlotted", () => {
+  test("each placeholder takes its child's render", () => {
+    const slotted: SlottedChild[] = [];
+    const a = slotPlaceholder(slotted, "a");
+    const b = slotPlaceholder(slotted, "b");
+    expect(fillSlotted(`<i>${a}</i>${b}`, slotted, (c) => `[${String(c)}]`)).toBe("<i>[a]</i>[b]");
+  });
+
+  test("a missing entry throws naming the instance", () => {
+    expect(() => fillSlotted("<!--jx-slotted 3-->", [], String)).toThrow(/component instance/);
+  });
+
+  test("renderStaticNode fills a static render's placeholders in the scope it was given", () => {
+    const node: JxElement = { innerHTML: "<!--jx-slotted 0-->", tagName: "my-box" };
+    keepSlotted(node, [{ tagName: "b", textContent: "${state.v}" }]);
+    expect(renderStaticNode(node, { v: "hi" }, null)).toBe("<my-box><b>hi</b></my-box>");
+  });
+
+  test("isDynamic sees a template among an instance's slotted children", () => {
+    const bound: JxElement = { tagName: "my-box" };
+    keepSlotted(bound, [{ tagName: "span", textContent: "${state.n}" }]);
+    const plain: JxElement = { tagName: "my-box" };
+    keepSlotted(plain, [{ tagName: "span", textContent: "x" }]);
+    expect(isDynamic(bound)).toBe(true);
+    expect(isDynamic(plain)).toBe(false);
+  });
+});
+
+describe("carryStyleHandles", () => {
+  test("gives a copy the handle of each styled object in the source, at any depth", () => {
+    const div: JxElement = {
+      children: ["text", { style: {}, tagName: "b" }],
+      style: { color: "red" },
+      tagName: "div",
+    };
+    const em: JxElement = { style: { color: "blue" }, tagName: "em" };
+    const parent: JxElement = { children: [div, { tagName: "p" }] };
+    keepSlotted(parent, [em]);
+    const counter = { n: 0 };
+    assignStyleHandles(div, counter, "jxs");
+    assignStyleHandles(em, counter, "jxs");
+    // A structured clone drops the symbol-keyed handles, as the erased copy does.
+    const copy: JxElement = structuredClone(parent);
+    expect(styleHandleOf(copy)).toBeUndefined();
+    carryStyleHandles(parent, copy);
+    /* SAFETY: the clone keeps the parent's children array and its `$slotted` list, in order. */
+    const [copiedDiv, copiedP] = copy.children as JxElement[];
+    /* SAFETY: as above; the list is the one `keepSlotted` wrote. */
+    const [copiedEm] = (copy as { $slotted: JxElement[] }).$slotted;
+    expect(styleHandleOf(copiedDiv!)).toBe("jxs-0");
+    /* SAFETY: the clone of `div` keeps its child array, whose second member is the styled `b`. */
+    const [, copiedB] = copiedDiv!.children as JxElement[];
+    expect(styleHandleOf(copiedB!)).toBe("jxs-1");
+    expect(styleHandleOf(copiedP!)).toBeUndefined();
+    expect(styleHandleOf(copiedEm!)).toBe("jxs-2");
+  });
+
+  test("leaves a copy alone where the source has an array the copy does not", () => {
+    const source: JxElement = { children: [{ style: { color: "red" }, tagName: "div" }] };
+    assignStyleHandles(source, { n: 0 }, "jxs");
+    const copy: JxElement = {};
+    expect(() => carryStyleHandles(source, copy)).not.toThrow();
+    expect(styleHandleOf(copy)).toBeUndefined();
+  });
+
+  test("ignores a primitive or a missing counterpart on either side", () => {
+    expect(() => carryStyleHandles("text", "text")).not.toThrow();
+    expect(() => carryStyleHandles({ a: 1 }, { b: 1 })).not.toThrow();
+    expect(() => carryStyleHandles(1, { a: 1 })).not.toThrow();
   });
 });

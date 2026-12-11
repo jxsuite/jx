@@ -73,11 +73,22 @@ function declaredParts(entry: JsonObject, site: SchemaSite): TypePart[] {
 }
 
 /**
+ * The TypeScript an entry's `$type` holds (`spec.md` §23.3), where it has one the checker reads. It
+ * is read beside a `default`, a `$prototype` or an `$expression`, because an object with none of
+ * them is a value, and a `$type` in one is data.
+ */
+function typeAnnotation(entry: JsonObject): string | null {
+  const { $type: type } = entry;
+  const given = "default" in entry || isString(entry.$prototype) || "$expression" in entry;
+  return given && isString(type) && type.trim() !== "" ? type : null;
+}
+
+/**
  * The type of one `state` entry, by the shapes of `spec.md` §5, in parts.
  *
- * @param entry The entry.
- * @param role What its document uses it as, when it is a function.
- * @param site Where it is, and whether its document has `$defs`.
+ * @param entry - The entry.
+ * @param role - What its document uses it as, when it is a function.
+ * @param site - Where it is, and whether its document has `$defs`.
  */
 export function entryParts(
   entry: JsonValue | undefined,
@@ -90,6 +101,12 @@ export function entryParts(
   }
   if (!isJsonObject(entry)) {
     return [typeOfValue(entry, 0)];
+  }
+  const annotation = typeAnnotation(entry);
+  if (annotation !== null) {
+    // In brackets and closed on a line of its own, as a parameter's `text` is.
+    const pointer = pointerInto(site.pointer, "$type");
+    return ["(", { kind: "text", name: annotation, pointer, written: annotation }, "\n)"];
   }
   if (isFunctionDef(entry)) {
     return [role === "computed" ? "any" : "(...args: any[]) => any"];
@@ -105,9 +122,9 @@ export function entryParts(
 /**
  * The type of one `state` entry, as text.
  *
- * @param entry The entry.
- * @param role What its document uses it as, when it is a function.
- * @param defs Whether its document has `$defs`.
+ * @param entry - The entry.
+ * @param role - What its document uses it as, when it is a function.
+ * @param defs - Whether its document has `$defs`.
  */
 export function typeOfEntry(
   entry: JsonValue | undefined,
@@ -159,8 +176,8 @@ function parameterType(parameter: JsonObject, site: SchemaSite): TypePart[] | nu
  * The parameters a function's body is called with: `state` first, then the declared ones in their
  * order (`spec.md` §5.3), each with the type it declares.
  *
- * @param definition The function's entry.
- * @param site Where the entry is, and whether its document has `$defs`.
+ * @param definition - The function's entry.
+ * @param site - Where the entry is, and whether its document has `$defs`.
  */
 export function declaredParameters(
   definition: JsonValue | undefined,
@@ -224,7 +241,7 @@ export interface ProjectGives {
 /**
  * What a project's file says the project gives its documents.
  *
- * @param config The project's configuration, as its file holds it.
+ * @param config - The project's configuration, as its file holds it.
  */
 export function givenByProject(config: ProjectConfig): ProjectGives {
   return {
@@ -240,9 +257,9 @@ export function givenByProject(config: ProjectConfig): ProjectGives {
  * what wraps a page: the default one does not wrap it, and the state of each page it wraps reaches
  * it. Every other document is a page, as far as its state goes.
  *
- * @param folder The first folder on the document's path from its project: `layouts` for
+ * @param folder - The first folder on the document's path from its project: `layouts` for
  *   `layouts/base.jxn`.
- * @param gives What the project gives.
+ * @param gives - What the project gives.
  */
 export function outsideAt(folder: string | undefined, gives: ProjectGives): OutsideState {
   if (folder === "components") {
@@ -261,8 +278,8 @@ export function outsideAt(folder: string | undefined, gives: ProjectGives): Outs
  * page it wraps. Otherwise only the `$` members the host adds (`$media`, `$props`) are. `$layout:
  * false` is a page saying it has no layout, the project's default included.
  *
- * @param doc The document.
- * @param outside What its project gives it. Nothing, when the reader knows of no project.
+ * @param doc - The document.
+ * @param outside - What its project gives it. Nothing, when the reader knows of no project.
  */
 export function stateIndex(doc: JxElement, outside: OutsideState = {}): string {
   const wrapped = doc.$layout === undefined ? outside.layout === true : doc.$layout !== false;

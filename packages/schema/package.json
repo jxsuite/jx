@@ -1,9 +1,9 @@
 {
   "dependencies": {
     "@bgotink/kdl": "0.4.2",
-    "@webref/css": "^8.7.10",
+    "@webref/css": "^8.8.3",
     "@webref/elements": "^2.9.2",
-    "@webref/idl": "^3.87.1",
+    "@webref/idl": "^3.88.2",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1"
   },
@@ -13,6 +13,7 @@
     "./asset-paths": "./src/asset-paths.ts",
     "./cem-manifest": "./src/cem-manifest.ts",
     "./component-meta": "./src/component-meta.ts",
+    "./npm-components": "./src/npm-components.ts",
     "./content-query": "./src/content-query.ts",
     "./extension-registry": "./src/extension-registry.ts",
     "./format-registry": "./src/format-registry.ts",
@@ -20,14 +21,17 @@
     "./validate-project": "./src/validate-project.ts",
     "./types": "./types.ts",
     "./function-role": "./src/function-role.ts",
+    "./expressions": "./src/expressions.ts",
     "./guards": "./src/guards.ts",
     "./locale": "./src/locale.ts",
+    "./reference-view": "./src/reference-view.ts",
     "./intl": "./src/intl.ts",
     "./media-type": "./src/media-type.ts",
     "./which": "./src/which.ts",
     "./type-refs": "./src/type-refs.ts",
     "./overlays": "./src/overlays.ts",
     "./dialogs": "./src/dialogs.ts",
+    "./tag-expressions": "./src/tag-expressions.ts",
     "./a11y": "./src/a11y.ts",
     "./ijson": "./src/ijson.ts",
     "./parse": "./src/parse.ts",
@@ -74,7 +78,7 @@
     "upgrade": "bun update --latest && bun install"
   },
   "type": "module",
-  "version": "8.2.1",
+  "version": "8.4.0",
   "devDependencies": {
     "json-schema-to-ts": "^3.1.1"
   }

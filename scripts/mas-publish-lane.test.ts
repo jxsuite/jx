@@ -95,6 +95,21 @@ describe("mas-publish.yml", () => {
   });
 });
 
+describe("mas-submit-latest.yml", () => {
+  const job = parse("mas-submit-latest.yml").jobs["mas-submit-latest"];
+  const step = job?.steps.find((candidate) => candidate.name === "Submit to App Review");
+
+  test("runs on a schedule with the same variables a release uses", () => {
+    expect(read("mas-submit-latest.yml")).toContain("- cron:");
+    expect(job?.if).toContain("vars.MAS_SUBMIT != 'false'");
+    expect(step?.env).toMatchObject({
+      MAS_ENCRYPTION: "${{ vars.MAS_ENCRYPTION }}",
+      RELEASE_TYPE: "${{ vars.MAS_RELEASE_TYPE || 'MANUAL' }}",
+    });
+    expect(step?.run).toContain('args=(--latest --release-type "$RELEASE_TYPE")');
+  });
+});
+
 describe("release-please.yml", () => {
   test("calls the lane with the repository variables that steer the submission", () => {
     const call = release.jobs["mas-publish"];

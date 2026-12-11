@@ -186,6 +186,57 @@ describe("buildSite with the connector extension", () => {
     // Heavily parallel `bun test --isolate` run can't time it out under filesystem load.
   }, 30_000);
 
+  test("the worker inlines the referenced content entries' id and data, and nothing else", async () => {
+    const dir = `${TMP}-references`;
+    rmSync(dir, { force: true, recursive: true });
+    try {
+      writeFile(`${dir}/project.json`, {
+        ...PROJECT,
+        content: {
+          authors: {
+            format: "Markdown",
+            schema: { properties: { name: { type: "string" } }, type: "object" },
+            source: "./content/authors/",
+          },
+          posts: {
+            format: "Markdown",
+            schema: { properties: { title: { type: "string" } }, type: "object" },
+            source: "./content/posts/",
+          },
+        },
+        data: {
+          comments: {
+            connection: "main",
+            permissions: { insert: "public", read: "public" },
+            schema: {
+              properties: { message: { type: "string" }, writer: { $ref: "#/content/authors" } },
+              type: "object",
+            },
+          },
+        },
+      });
+      writeFile(
+        `${dir}/content/authors/jane.md`,
+        "---\nname: Quillfeather Jane\n---\n\nBodyline about marmalade harvests.\n",
+      );
+      writeFile(
+        `${dir}/content/posts/one.md`,
+        "---\ntitle: Unreferenced Walrus Title\n---\n\nSome text.\n",
+      );
+      writeFile(`${dir}/pages/index.json`, { tagName: "main" });
+      const result = await buildSite(dir, { clean: true });
+      expect(result.errors).toEqual([]);
+      const worker = readFileSync(resolve(dir, "dist/worker.js"), "utf8");
+      expect(worker).toContain("Quillfeather Jane");
+      expect(worker).not.toContain("marmalade");
+      expect(worker).not.toContain("Walrus");
+      // The raw content section rides in `sections`, so the key is there; its entries are not.
+      expect(worker).toContain("posts");
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  }, 30_000);
+
   test("static adapter + data tables is a clear build error", async () => {
     const staticDir = `${TMP}-static`;
     rmSync(staticDir, { force: true, recursive: true });
@@ -223,7 +274,7 @@ describe("buildSite with the connector extension", () => {
     }
   });
 
-  test("a server-mount class declaring no server.module is a clear build error", async () => {
+  test("a server-mount class declaring no server.module fails the build before dist/ is touched", async () => {
     const dir = `${TMP}-no-server-module`;
     rmSync(dir, { force: true, recursive: true });
     try {
@@ -249,9 +300,14 @@ describe("buildSite with the connector extension", () => {
         }),
       );
       writeFileSync(resolve(dir, "pages/index.json"), JSON.stringify({ tagName: "main" }));
-      expect(buildSite(dir, {})).rejects.toThrow(
-        /Extension class "NoModule": server\.module .* is required/,
+      mkdirSync(resolve(dir, "dist"), { recursive: true });
+      writeFileSync(resolve(dir, "dist/keep.txt"), "previous build");
+      // oxlint-disable-next-line typescript/await-thenable -- Bun types `.rejects.toThrow` as void, but it resolves a Promise at runtime; the await is required.
+      await expect(buildSite(dir, {})).rejects.toThrow(
+        /Extension class "NoModule" mounts \/_jx\/x but declares no server\.module/,
       );
+      expect(existsSync(resolve(dir, "dist/keep.txt"))).toBe(true);
+      expect(existsSync(resolve(dir, "dist/index.html"))).toBe(false);
     } finally {
       rmSync(dir, { force: true, recursive: true });
     }
@@ -298,18 +354,143 @@ describe("buildSite with the connector extension", () => {
         }),
       );
       writeFileSync(resolve(dir, "pages/index.json"), JSON.stringify({ tagName: "main" }));
-      expect(buildSite(dir, {})).rejects.toThrow(
+      mkdirSync(resolve(dir, "dist"), { recursive: true });
+      writeFileSync(resolve(dir, "dist/keep.txt"), "previous build");
+      // oxlint-disable-next-line typescript/await-thenable -- Bun types `.rejects.toThrow` as void, but it resolves a Promise at runtime; the await is required.
+      await expect(buildSite(dir, {})).rejects.toThrow(
         /Connector class "BrokenConn": connector\.module .* is required/,
       );
+      expect(existsSync(resolve(dir, "dist/keep.txt"))).toBe(true);
     } finally {
       rmSync(dir, { force: true, recursive: true });
     }
   });
+
+  test("a local extension's project-relative server.module is bundled into the worker", async () => {
+    const dir = `${TMP}-local-module`;
+    rmSync(dir, { force: true, recursive: true });
+    try {
+      mkdirSync(resolve(dir, "ext"), { recursive: true });
+      mkdirSync(resolve(dir, "pages"), { recursive: true });
+      writeFileSync(
+        resolve(dir, "ext/jx-extension.json"),
+        JSON.stringify({ classes: { Hello: "./Hello.class.json" }, name: "hello-ext" }),
+      );
+      writeFileSync(
+        resolve(dir, "ext/Hello.class.json"),
+        JSON.stringify({
+          $implementation: "./hello.js",
+          methods: { mount: { role: "mount", static: true, timing: ["server"] } },
+          server: { basePath: "/_jx/hello", module: "./ext/hello.js" },
+          title: "Hello",
+        }),
+      );
+      writeFileSync(
+        resolve(dir, "ext/hello.js"),
+        'export const Hello = { mount() { return async () => new Response("jx-hello-marker"); } };\n',
+      );
+      writeFileSync(
+        resolve(dir, "project.json"),
+        JSON.stringify({
+          build: { adapter: "cloudflare-workers", outDir: "./dist" },
+          extensions: ["./ext"],
+          name: "Local Module",
+        }),
+      );
+      writeFileSync(resolve(dir, "pages/index.json"), JSON.stringify({ tagName: "main" }));
+      const result = await buildSite(dir, {});
+      expect(result.errors).toEqual([]);
+      const worker = readFileSync(resolve(dir, "dist/worker.js"), "utf8");
+      expect(worker).toContain("/_jx/hello/*");
+      expect(worker).toContain("jx-hello-marker");
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  }, 30_000);
 });
 
 // ─── Generic lower capability ────────────────────────────────────────────────
 
 describe("prototype-resolver lower", () => {
+  function writeLocalTableQuery() {
+    writeFile("local/table-query.class.json", {
+      $implementation: "./table-query.js",
+      title: "TableQuery",
+    });
+    writeFile(
+      "local/table-query.js",
+      "export class TableQuery { constructor(c) { this.table = c.table; } resolve() { return { local: true, table: this.table }; } }\n",
+    );
+  }
+
+  test("a project-local imports entry named like a lowering class keeps its own class at every timing", async () => {
+    writeLocalTableQuery();
+    const doc: JxDocument = {
+      imports: { TableQuery: "./local/table-query.class.json" },
+      state: {
+        client: { $prototype: "TableQuery", table: "comments", timing: "client" },
+        compiler: { $prototype: "TableQuery", table: "comments", timing: "compiler" },
+        server: { $prototype: "TableQuery", table: "comments", timing: "server" },
+        unset: { $prototype: "TableQuery", table: "comments" },
+      },
+      tagName: "main",
+    };
+    const clientBefore = structuredClone(doc.state?.client);
+    const serverBefore = structuredClone(doc.state?.server);
+    await resolvePrototypes(doc, {}, TMP, { config: PROJECT, registry });
+    expect(doc.state?.client).toEqual(clientBefore);
+    expect(doc.state?.server).toEqual(serverBefore);
+    expect(doc.state?.compiler).toEqual({ local: true, table: "comments", timing: "compiler" });
+    expect(doc.state?.unset).toEqual({ local: true, table: "comments" });
+  });
+
+  test("an entry's own $src naming another class file is not lowered", async () => {
+    writeLocalTableQuery();
+    const doc: JxDocument = {
+      state: {
+        q: {
+          $prototype: "TableQuery",
+          $src: "./local/table-query.class.json",
+          table: "comments",
+          timing: "client",
+        },
+      },
+      tagName: "main",
+    };
+    const before = structuredClone(doc.state?.q);
+    await resolvePrototypes(doc, {}, TMP, { config: PROJECT, registry });
+    expect(doc.state?.q).toEqual(before);
+  });
+
+  test("an imports entry naming the manifest class's own descriptor still lowers", async () => {
+    const doc: JxDocument = {
+      imports: { TableQuery: "@jxsuite/connector/TableQuery.class.json" },
+      state: { q: { $prototype: "TableQuery", table: "comments", timing: "client" } },
+      tagName: "main",
+    };
+    await resolvePrototypes(doc, {}, TMP, { config: PROJECT, registry });
+    const q = resolvedEntry(doc, "q");
+    expect(q.$prototype).toBe("Request");
+    expect(q.url).toStartWith("/_jx/data/comments");
+  });
+
+  test("a declared class that does not resolve is not lowered", async () => {
+    const doc: JxDocument = {
+      state: {
+        q: {
+          $prototype: "TableQuery",
+          $src: "./local/missing.class.json",
+          table: "comments",
+          timing: "client",
+        },
+      },
+      tagName: "main",
+    };
+    const before = structuredClone(doc.state?.q);
+    await resolvePrototypes(doc, {}, TMP, { config: PROJECT, registry });
+    expect(doc.state?.q).toEqual(before);
+  });
+
   test("TableQuery lowers to a Request def; actions lower to Function defs", async () => {
     const doc: JxDocument = {
       state: {

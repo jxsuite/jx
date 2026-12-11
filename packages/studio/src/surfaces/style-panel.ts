@@ -16,8 +16,8 @@
  * with it.
  *
  * **The mount is only ever ASSIGNED to.** A repaint that rebuilt it would take the field a reader
- * is typing into out from under them, which is the whole reason the lit panel needed
- * `panels/panel-scheduler.ts`'s focus guard and the reason this one is not allowed near it.
+ * is typing into out from under them, which is the whole reason the lit panel needed the deleted
+ * `panels/panel-scheduler.ts`'s focus guard, which this one never needed.
  *
  * @docs studio/design/style-inspector
  */
@@ -280,7 +280,7 @@ export interface StylePanelActions {
   /** The empty state's one button. */
   runEmptyAction: () => void;
   setFilter: (value: string) => void;
-  toggleSection: (key: string, open: boolean) => void;
+  setSection: (key: string, open: boolean) => void;
   clearSection: (key: string) => void;
   /** The reader is typing: commit after a pause, so the canvas follows without a write per key. */
   editText: (key: string, value: string) => void;
@@ -349,10 +349,10 @@ function project(scope: StylePanelScope, view: StylePanelView): void {
  * The host is CLEARED first: a document owns the node it is given, and whatever the dock painted
  * there belongs to a state this tab is no longer in.
  *
- * @param {HTMLElement} host The Inspector's Style tab body.
- * @param {StylePanelView} view What the tab says to begin with.
- * @param {StylePanelActions} actions What each control does. Read once, when the scope is made.
- * @param {StyleHostSink} hosts Where the announced Target Line host is handed to.
+ * @param {HTMLElement} host - The Inspector's Style tab body.
+ * @param {StylePanelView} view - What the tab says to begin with.
+ * @param {StylePanelActions} actions - What each control does. Read once, when the scope is made.
+ * @param {StyleHostSink} hosts - Where the announced Target Line host is handed to.
  * @returns {StylePanelSurface}
  */
 export function mountStylePanelSurface(

@@ -15,7 +15,11 @@
  *   stay external and unstaged.
  * - Inlined modules that read their own data files do it relative to `import.meta.dirname`, which in
  *   a bundle is the directory of `index.js`. The directories they read are copied beside it at
- *   exactly the names in {@link BACKEND_DATA}.
+ *   exactly the names in {@link BACKEND_DATA}. The live preview's browser modules (the runtime a
+ *   previewed page imports, and the body eraser) are found the same way, but they are built rather
+ *   than copied: {@link stagePreviewBundles} bundles them from source into `@jxsuite/server`'s
+ *   `PREVIEW_BUNDLES_DIR`. Without them every page Open in Browser showed was blank, because the
+ *   page's script imports the runtime and the bundle had none to serve.
  * - Some packages find files of their own by path at run time, which no bundler can follow: `esbuild`
  *   loads a platform binary from a sibling package, and Arborist resolves its own helpers
  *   (`node-gyp`'s path, `@npmcli/run-script`). They stay external ({@link BACKEND_NATIVES}) and are
@@ -50,6 +54,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import {
+  buildPreviewBundle,
+  PREVIEW_BUNDLES,
+  PREVIEW_BUNDLES_DIR,
+} from "@jxsuite/server/preview-bundles";
+import type { PreviewBundleName } from "@jxsuite/server/preview-bundles";
 
 /** Modules the backend bundle leaves out and nothing stages. */
 export const BACKEND_EXTERNALS = [
@@ -119,8 +129,8 @@ export function addonFiles(dir: string): string[] {
 /**
  * Copy this host's build of the compiler addon beside the bundle.
  *
- * @param outdir The directory the bundle is in.
- * @param from The directory the addon was built into.
+ * @param outdir - The directory the bundle is in.
+ * @param from - The directory the addon was built into.
  * @throws {Error} When no addon has been built, because a backend staged without one starts and
  *   then fails the first build that has an image in it.
  */
@@ -180,7 +190,7 @@ export function napiTriple(platform: string, arch: string): string {
  * `index.js` is in. This is the one list: `stageCodeTools` copies it and the smoke test proves what
  * was copied loads.
  *
- * @param triple The target's {@link napiTriple}, this host's unless a test says so.
+ * @param triple - The target's {@link napiTriple}, this host's unless a test says so.
  */
 export function BACKEND_CODE_TOOLS(
   triple = napiTriple(process.platform, process.arch),
@@ -205,8 +215,8 @@ const desktopDir = resolve(import.meta.dirname, "../..");
 /**
  * Copy the code services' tools beside the bundle.
  *
- * @param outdir The directory the bundle is in.
- * @param tools The rows to copy, this host's by default.
+ * @param outdir - The directory the bundle is in.
+ * @param tools - The rows to copy, this host's by default.
  * @throws {Error} Naming the source that is not installed, because a backend staged without one
  *   starts and then formats and lints nothing.
  */
@@ -262,8 +272,8 @@ function resolvePackageDir(name: string, fromDir: string, root: string): string 
  * `optionalDependencies`, recursively. A dependency installed nested under its dependent travels
  * with that package's directory, but its own dependencies are still followed.
  *
- * @param names The packages the bundle reaches.
- * @param modules The install they are resolved from (the workspace's hoisted `node_modules`).
+ * @param names - The packages the bundle reaches.
+ * @param modules - The install they are resolved from (the workspace's hoisted `node_modules`).
  * @throws {Error} When one of `names` is not installed.
  */
 export function moduleClosure(names: readonly string[], modules = WORKSPACE_MODULES): string[] {
@@ -316,8 +326,8 @@ export interface BackendBundle {
  * Copy `names` and their installed dependency closure into `outdir/node_modules`, as real files, so
  * the bundle resolves them from its own directory once the workspace is gone.
  *
- * @param outdir The directory the bundle is in.
- * @param names The packages to stage.
+ * @param outdir - The directory the bundle is in.
+ * @param names - The packages to stage.
  */
 export function stageModuleClosure(outdir: string, names: readonly string[]): void {
   for (const name of moduleClosure(names)) {
@@ -328,11 +338,26 @@ export function stageModuleClosure(outdir: string, names: readonly string[]): vo
 }
 
 /**
+ * Build the live preview's browser modules into `<outdir>/<PREVIEW_BUNDLES_DIR>`, where the live
+ * preview inlined into the bundle reads them first. Built from this checkout's source, never copied
+ * from a package's `dist`, which a checkout may hold from an older build.
+ */
+export async function stagePreviewBundles(outdir: string): Promise<void> {
+  const dir = join(outdir, PREVIEW_BUNDLES_DIR);
+  mkdirSync(dir, { recursive: true });
+  for (const [name, { file }] of Object.entries(PREVIEW_BUNDLES)) {
+    // SAFETY: `name` is a key of PREVIEW_BUNDLES, read from it on the line above.
+    writeFileSync(join(dir, file), await buildPreviewBundle(name as PreviewBundleName));
+  }
+}
+
+/**
  * Bundle the backend into `outdir`: `index.js`, the `package.json` that makes Node read it as ESM,
- * the data its inlined modules read, and the compiler's native addon. With `stageModules`, also the
- * `node_modules` of {@link BACKEND_NATIVES} and {@link BACKEND_MODULES} with their closure, and the
- * {@link BACKEND_CODE_TOOLS}, which is what an installer ships; a caller whose bundle sits inside
- * an install that already resolves them (the Nix package) passes false.
+ * the data its inlined modules read, the live preview's browser modules, and the compiler's native
+ * addon. With `stageModules`, also the `node_modules` of {@link BACKEND_NATIVES} and
+ * {@link BACKEND_MODULES} with their closure, and the {@link BACKEND_CODE_TOOLS}, which is what an
+ * installer ships; a caller whose bundle sits inside an install that already resolves them (the Nix
+ * package) passes false.
  *
  * @throws {AggregateError} With the bundler's diagnostics when bundling fails.
  */
@@ -358,6 +383,7 @@ export async function bundleBackend(
   for (const { from, to } of BACKEND_DATA) {
     cpSync(join(desktopDir, from), join(outdir, to), { recursive: true });
   }
+  await stagePreviewBundles(outdir);
   stageAddon(outdir);
   if (options.stageModules) {
     stageCodeTools(outdir);

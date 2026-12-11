@@ -235,14 +235,14 @@ const mounts = new WeakMap<HTMLElement, Mounted>();
  * A mount whose root has left the document is remade; one still standing is only assigned to. That
  * is what keeps the Navigator's repaint — which runs on every document edit, and calls this every
  * time — from rebuilding the field list under the reader and taking the caret out of the box they
- * are typing into. It is also why the Page panel must not go through `panels/panel-scheduler.ts`:
- * the focus guard exists because a lit repaint rebuilds every control, and a document binds each
- * value on its own effect and skips a write equal to what the control already holds
- * (specs/studio-ui-guidelines.md §9.3). There is no window left to withhold.
+ * are typing into. It is also why the Page panel never needed the deleted
+ * `panels/panel-scheduler.ts`: its focus guard existed because a lit repaint rebuilt every control,
+ * and a document binds each value on its own effect and skips a write equal to what the control
+ * already holds (specs/studio-ui-guidelines.md §9.3). There is no window left to withhold.
  *
- * @param {HTMLElement} host The panel's content area.
- * @param {PagePanelView} view What to show.
- * @param {PagePanelActions} actions What the reader may do — read once, when the surface is
+ * @param {HTMLElement} host - The panel's content area.
+ * @param {PagePanelView} view - What to show.
+ * @param {PagePanelActions} actions - What the reader may do — read once, when the surface is
  *   mounted.
  */
 export function renderPagePanelSurface(
@@ -296,7 +296,7 @@ export function renderPagePanelSurface(
  * Take the panel out of `host`, if it is there — the Inspector's Page tab with no document open.
  * Idempotent: a host with no mount is left as it is.
  *
- * @param {HTMLElement} host The panel's content area.
+ * @param {HTMLElement} host - The panel's content area.
  */
 export function unmountPagePanelSurface(host: HTMLElement): void {
   const existing = mounts.get(host);

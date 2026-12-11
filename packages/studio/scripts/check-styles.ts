@@ -46,7 +46,9 @@
  * have been the weaker gate, because the defect is not the suppression: it is a suppression whose
  * RESTORE is missing. So each allowance names the `:focus-visible` rule that puts the ring back,
  * and the check verifies that rule still exists and still sets an outline — deleting the restore
- * turns the allowance red at the line the suppression is on. See FOCUS_RING_ALLOWANCES.
+ * turns the allowance red at the line the suppression is on. See FOCUS_RING_ALLOWANCES. A surface
+ * document is held too (checkJsonFocusRings), and needs no allowance: its restore sits beside the
+ * suppression.
  *
  * The fifth and sixth rules are about SILENCE rather than styling, and they live here because this
  * file is the package's idiom for "a wide, shallow property with a ratcheting allow-list" — the
@@ -146,47 +148,118 @@ const VENDOR_CLASS_PREFIXES = [
  * entry. The check fails both ways: adding a new orphan fails, and leaving a name here after it has
  * been given a stylesheet rule fails too, so the list can only ratchet down.
  *
- * Grouped by the file that first emits each name. `collect()` returns `allOrphans` (the list
- * including these) if you ever need to regenerate the grouping wholesale.
+ * The backlog is empty, so every class emitted from TypeScript has a rule
+ * (`studio-ui-guidelines.md` §10). `collect()` returns `allOrphans` (the list including these) if a
+ * backlog ever has to be regenerated wholesale.
  */
-export const ALLOWED_ORPHANS = new Set<string>([
-  // Owner: canvas/iframe-host.ts
-  "jx-canvas-iframe",
-  // Owner: canvas/iframe-overlay.ts
-  "jx-canvas-iframe-overlay",
-  "overlay-presence",
-  "overlay-presence-group",
-  "overlay-presence-tag",
-  /* Owner: collab/presence-chips.ts — jx-presence, -chip, -status and the two new flags now have
-     rules in styles/shell.css. The flagship co-editing affordance shipped unstyled
-     (collab.md §4). */
-  // Owner: panels/drag-ghost.ts
-  "jx-drag-ghost",
-  // Owner: panels/events-panel.ts
-  /* Owner: panels/formula-workspace.ts — the seventeen `fw-*` classes that were here are styled in
-     styles/panels.css now. The takeover held itself together with inline `style=` attributes; a
-     dock tab cannot, because its height is the dock's rather than the stage's. Two remain: both
-     are Spectrum action buttons the surface only needs a HANDLE on, and neither carries a rule. */
-  // Owner: panels/layers-panel.ts
-  /* Owner: panels/properties-panel.ts — the breakpoint form these three belonged to is gone.
-     $media is defined in Project Settings › Contexts and nowhere else (studio.md §6.2). */
-  /* Owner: panels/statement-editor.ts — the whole surface (twenty names, including the two
-     drag-feedback classes that had no rule anywhere) is styled in styles/inspector.css now. It
-     held itself together with inline `style=` attributes, and an attribute cannot carry the
-     `min-width: 0` a flex chain needs, so the Logic tab's operand controls were clipped by the
-     right edge of the window at Inspector width. */
-  // Owner: settings/css-vars-editor.ts
-  /* "css-vars-enable-dark" retired with the button: this section overrides tokens per scheme, it
-     no longer DEFINES a scheme — that is Settings › Contexts (studio.md §6.2). */
-  /* Owner: ui/expression-editor.ts — styled in styles/inspector.css beside the statement editor it
-     is drawn inside. `array-object-*` and `expr-live-badge` are shared with ui/schema-form.ts and
-     ui/formula-chips.ts, which still pass their own inline copies; the rule they now inherit is
-     the wrap and the shrink. */
-  /* Owner: ui/value-selector.ts — the module is gone. Its two names were the picker and the
-     popover of a dual-mode combobox that had already lost every caller: the Style tab's unit row
-     and the Logic tab's event name are documents over the kit. Deleting the file discharged the
-     entries, which is the only way this list is ever meant to shrink. */
-]);
+export const ALLOWED_ORPHANS = new Set<string>();
+
+/** A parsed surface document: JSON, which is all `JSON.parse` of a document can produce. */
+type DocValue = string | number | boolean | null | DocValue[] | DocObject;
+interface DocObject {
+  [key: string]: DocValue;
+}
+
+/** Whether a parsed value is an object, as opposed to an array or a scalar. */
+function isDocObject(value: DocValue | undefined): value is DocObject {
+  // oxlint-disable-next-line deslop/no-runtime-typeof -- the discriminant of parsed JSON is the one runtime check there is.
+  return (
+    value !== null && value !== undefined && typeof value === "object" && !Array.isArray(value)
+  );
+}
+
+/** An `outline` value normalised for comparison, or `""` when the value is not a string. */
+function outlineOf(rule: DocValue | undefined): string {
+  const value = isDocObject(rule) ? rule.outline : undefined;
+  // oxlint-disable-next-line deslop/no-runtime-typeof -- a style value is a string or it is not an outline.
+  return typeof value === "string"
+    ? value
+        .replace(/!important/i, "")
+        .trim()
+        .toLowerCase()
+    : "";
+}
+
+/** Whether a rule object removes the ring: `outline: none` or `0`. */
+function removesOutline(rule: DocValue | undefined): boolean {
+  return ["none", "0"].includes(outlineOf(rule));
+}
+
+/** Whether a rule object declares an `outline` that draws a ring. */
+function drawsOutline(rule: DocValue | undefined): boolean {
+  return outlineOf(rule) !== "" && !removesOutline(rule);
+}
+
+/**
+ * Walk one style object, pushing a verdict per `outline` removal in source order: `true` when
+ * nothing restores the ring. A removal at selector key `K` is restored by a nested `:focus-visible`
+ * object, by a sibling `K:focus-visible` rule, or, when `K` is itself a `:focus-visible` rule that
+ * moves the ring to a descendant, by a sibling that extends `K` with a combinator.
+ */
+function jsonRingFindings(
+  node: DocValue,
+  out: boolean[],
+  siblings: DocObject = {},
+  key = "",
+): void {
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      jsonRingFindings(item, out, siblings, key);
+    }
+    return;
+  }
+  if (!isDocObject(node)) {
+    return;
+  }
+  if (removesOutline(node)) {
+    const nested = drawsOutline(node[":focus-visible"]) || drawsOutline(node["&:focus-visible"]);
+    const sibling = key !== "" && drawsOutline(siblings[`${key}:focus-visible`]);
+    const moved =
+      key.includes(":focus-visible") &&
+      Object.entries(siblings).some(
+        ([other, rule]) =>
+          /^\s*[>+~ ]/.test(other.slice(key.length)) && other.startsWith(key) && drawsOutline(rule),
+      );
+    out.push(!(nested || sibling || moved));
+  }
+  for (const [child, value] of Object.entries(node)) {
+    if (child !== "$description") {
+      jsonRingFindings(value, out, node, child);
+    }
+  }
+}
+
+/**
+ * The focus-ring rule over a surface document (`studio-ui-guidelines.md` §10): an object in a
+ * `style` block that removes the outline has a `:focus-visible` rule beside it, nested or as a
+ * sibling selector, that declares one that is not a removal. A document needs no allowance, because
+ * its restore sits beside the suppression.
+ *
+ * @param rel - Repo-relative path, for the finding
+ * @param source - The document's raw text, so a finding carries the line of the suppressing key
+ */
+export function checkJsonFocusRings(rel: string, source: string): Finding[] {
+  const findings: Finding[] = [];
+  for (const block of jsonStyleBlocks(source)) {
+    const verdicts: boolean[] = [];
+    // SAFETY: a `style` block is a JSON object by construction (`jsonStyleBlocks` slices `{ … }`).
+    jsonRingFindings(JSON.parse(block.text) as DocObject, verdicts);
+    const keys = [
+      ...block.text.matchAll(/"outline"\s*:\s*"(?:\s*(?:none|0)\s*(?:!important)?\s*)"/gi),
+    ];
+    for (const [i, unrestored] of verdicts.entries()) {
+      if (unrestored) {
+        const at = block.line + block.text.slice(0, keys[i]!.index).split("\n").length - 1;
+        findings.push({
+          file: rel,
+          line: at,
+          text: "outline removed with no :focus-visible outline beside it",
+        });
+      }
+    }
+  }
+  return findings;
+}
 
 export interface Finding {
   file: string;
@@ -537,10 +610,10 @@ export function scanHex(rel: string, source: string): ScanFindings {
 /**
  * A `font-size` in px under {@link MIN_FONT_PX} on one line, as findings.
  *
- * @param rel Repo-relative path, for the finding
- * @param line The line number the text is on
- * @param text The line, with `var(--x, #hex)` fallbacks already dropped
- * @param re `FONT_PX_RE` for CSS, `JSON_FONT_PX_RE` for a document's style block
+ * @param rel - Repo-relative path, for the finding
+ * @param line - The line number the text is on
+ * @param text - The line, with `var(--x, #hex)` fallbacks already dropped
+ * @param re - `FONT_PX_RE` for CSS, `JSON_FONT_PX_RE` for a document's style block
  */
 export function undersizedText(rel: string, line: number, text: string, re: RegExp): Finding[] {
   const out: Finding[] = [];
@@ -567,12 +640,12 @@ export function undersizedText(rel: string, line: number, text: string, re: RegE
  * either way. Two surfaces that each define `pulse` therefore leave one of them animating the
  * other's timeline.
  *
- * That is a latent trap today, when the three animations live one per stylesheet, and a certain one
- * once the surfaces carry their own: the runtime hoists a declaration-body at-rule ONCE PER RULE
- * TEXT (`spec.md` §9.6), so two documents naming one animation with different bodies produce two
- * definitions of one name rather than a collision anybody notices.
+ * The surfaces carry their own animations, and the runtime hoists a declaration-body at-rule ONCE
+ * PER RULE TEXT (`spec.md` §9.6), so two documents naming one animation with different bodies
+ * produce two definitions of one name rather than a collision anybody notices. The kit's component
+ * documents are outside this scan.
  *
- * @param source A stylesheet, or a surface document's raw text
+ * @param source - A stylesheet, or a surface document's raw text
  * @returns Each name and the line it is defined on
  */
 export function keyframeNames(source: string): [string, number][] {
@@ -609,8 +682,8 @@ export function keyframeNames(source: string): [string, number][] {
  * own prose is data or commentary, not chrome styling, and flagging it would make the gate
  * something to switch off.
  *
- * @param rel Repo-relative path, for the finding
- * @param source The document's raw text, so a finding carries the line it is on
+ * @param rel - Repo-relative path, for the finding
+ * @param source - The document's raw text, so a finding carries the line it is on
  */
 export function scanJsonStyle(rel: string, source: string): ScanFindings {
   const errors: Finding[] = [];
@@ -704,8 +777,9 @@ export function jsonStyleBlocks(source: string): { line: number; text: string }[
  *
  * A document should name none — the kit's elements carry `part` and the document styles them
  * through it (`ui.md` §3.1) — so this exists to make an exception VISIBLE rather than to support
- * one. A name here is held to the same orphan rule as one emitted by a lit template: give it a rule
- * in a stylesheet, or it is a surface opting out of the design system.
+ * one, and `check-surface-purity.ts` refuses one outside a platform contract. A name here is held
+ * to the same orphan rule as one emitted by a lit template: give it a rule in a stylesheet, or it
+ * is a surface opting out of the design system.
  *
  * A token carrying a `${…}` is dropped, because a computed name is not a name this gate can check.
  */
@@ -726,7 +800,7 @@ export function surfaceClasses(source: string): [string, number][] {
 }
 
 /**
- * Every class a surface document's own style block DEFINES a rule for.
+ * Every class a surface document's own style block SELECTS, with the line of the key it appears in.
  *
  * A document's style object is a stylesheet: its keys are selectors, and `"&
  * .tabulator-cell.jx-grid-cell--dirty"` declares a rule exactly as a `.css` file would. The orphan
@@ -734,21 +808,29 @@ export function surfaceClasses(source: string): [string, number][] {
  * only `styles/*.css` and the `css` templates in TypeScript — and reported six live grid state
  * classes as unstyled while the rules for them sat in `surfaces/grid-panel.json`. An island's state
  * vocabulary is the case that surfaces it: the document styles what its island writes, so the
- * definition and the emission are in different files by construction.
+ * definition and the emission are in different files by construction. `check-surface-purity.ts`
+ * reads the same list to refuse a selector on a class no contract owns.
  */
-export function surfaceDefinedClasses(source: string): string[] {
-  const found: string[] = [];
+export function surfaceSelectedClasses(source: string): [string, number][] {
+  const found: [string, number][] = [];
   for (const block of jsonStyleBlocks(source)) {
-    for (const [, key] of block.text.matchAll(/"((?:[^"\\]|\\.)*)"\s*:/g)) {
+    for (const match of block.text.matchAll(/"((?:[^"\\]|\\.)*)"\s*:/g)) {
+      const [, key] = match;
       if (!key || !key.includes(".")) {
         continue;
       }
+      const line = block.line + block.text.slice(0, match.index).split("\n").length - 1;
       for (const [, name] of key.matchAll(SELECTOR_CLASS_RE)) {
-        found.push(name!);
+        found.push([name!, line]);
       }
     }
   }
   return found;
+}
+
+/** Every class a surface document's own style block selects; see {@link surfaceSelectedClasses}. */
+export function surfaceDefinedClasses(source: string): string[] {
+  return surfaceSelectedClasses(source).map(([name]) => name);
 }
 
 /* --------------------------------------------------------------------- source-text scanning --- */
@@ -1481,15 +1563,20 @@ export function guidelineTokenFindings(specMd: string, css: string): Finding[] {
     const actual = tokens.get(token!);
     if (actual === undefined) {
       /*
-       * Not every documented token carries a hex fallback — `--radius` is a Spectrum token with a
-       * `3px` fallback and `--hover-bg` is a literal `rgba()`. The documented value is compared
-       * against the declaration OR the fallback inside it, whitespace-insensitively: a spec that
-       * writes `3px` for `var(--spectrum-corner-radius-100, 3px)` is telling the truth about what a
-       * reader gets, and holding it to the declaration's exact text would only teach people to
-       * ignore this rule.
+       * Not every documented token carries a hex fallback — `--radius` falls back to `4px`, and
+       * `--hover-bg` and the accent tints fall back to a `color-mix()`, so those rows quote the whole
+       * declaration. The documented value is compared against the declaration OR the fallback
+       * inside it, whitespace-insensitively: a spec that writes `4px` for
+       * `var(--jx-radius-sm, 4px)` is telling the truth about what a reader gets, and holding it to
+       * the declaration's exact text would only teach people to ignore this rule.
        */
       const declared = new RegExp(`${token}:\\s*([^;]+);`).exec(css)?.[1]?.trim();
       if (declared === undefined) {
+        findings.push({
+          file: "specs/studio-ui-guidelines.md",
+          line: 0,
+          text: `${token} is documented in studio-ui-guidelines.md but tokens.css declares no such token.`,
+        });
         continue;
       }
       const fallback = /var\(\s*--[a-z0-9-]+\s*,\s*([^)]+)\)/.exec(declared)?.[1]?.trim();
@@ -1551,7 +1638,7 @@ export interface StyleCheckResult {
   guidelineTokens: Finding[];
 }
 
-function isVendorClass(name: string): boolean {
+export function isVendorClass(name: string): boolean {
   return VENDOR_CLASS_PREFIXES.some((p) => name.startsWith(p));
 }
 
@@ -1690,6 +1777,7 @@ export async function collect(root: string): Promise<StyleCheckResult> {
     const { errors, warnings } = scanJsonStyle(rel, source);
     hexErrors.push(...errors);
     pxWarnings.push(...warnings);
+    focusRings.push(...checkJsonFocusRings(rel, source));
     scanAnimations(rel, source);
     spectrum.push(...scanSpectrum(rel, stripDocProse(source)));
     for (const [name, line] of surfaceClasses(source)) {

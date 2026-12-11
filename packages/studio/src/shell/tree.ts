@@ -67,7 +67,7 @@ export function overlayLayers(): TemplateResult {
  * microtask after insertion and waits for the kit to be defined first, so there is no synchronous
  * spelling of this to fall back on.
  *
- * @param host Where the frame goes. Defaults to the document body.
+ * @param host - Where the frame goes. Defaults to the document body.
  */
 export async function mountShellTree(host: ParentNode = document.body): Promise<void> {
   const root = shellRoot(host);
@@ -98,8 +98,8 @@ export async function mountShellTree(host: ParentNode = document.body): Promise<
  * It mounts into the same {@link shellRoot} the frame would have, and clears it the same way, so a
  * test (or a host) that already painted a frame there is left with the screen alone.
  *
- * @param refusal Why the dev-server fallback was refused.
- * @param host Where the screen goes. Defaults to the document body.
+ * @param refusal - Why the dev-server fallback was refused.
+ * @param host - Where the screen goes. Defaults to the document body.
  */
 export async function mountBootFailureTree(
   refusal: BootRefusal,

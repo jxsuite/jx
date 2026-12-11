@@ -21,6 +21,7 @@ import {
 import {
   backendDependencies,
   backendImports,
+  dependencyTableDrift,
   escapingImports,
   filesCovers,
   nodeImports,
@@ -318,6 +319,40 @@ describe("studioPreload", () => {
 });
 
 describe("check-studio-package rules", () => {
+  const SPEC = [
+    "## 11. Dependencies",
+    "| Package | Use |",
+    "| --- | --- |",
+    "| `a` | x |",
+    "| `b`, `c` | y |",
+    "### 11.1 Bundle Layout",
+    "| `d` | z |",
+  ].join("\n");
+
+  test("the dependency table must name every dependency, and nothing else", () => {
+    expect(dependencyTableDrift(SPEC, { a: "1", b: "1", c: "1" })).toEqual([]);
+    const extra = dependencyTableDrift(SPEC, { a: "1", b: "1", c: "1", e: "1" });
+    expect(extra).toHaveLength(1);
+    expect(extra[0]!.detail).toContain("e,");
+    expect(extra[0]!.detail).toContain("does not list");
+    const missing = dependencyTableDrift(SPEC, { a: "1", b: "1" });
+    expect(missing).toHaveLength(1);
+    expect(missing[0]!.detail).toContain("c,");
+    expect(missing[0]!.detail).toContain("does not declare");
+  });
+
+  test("a package named in the purpose column is not a row's package", () => {
+    expect(dependencyTableDrift("## 11. D\n| `a` | loaded by `b` |", { a: "1" })).toEqual([]);
+  });
+
+  test("a table that moved is a finding, not a silent pass", () => {
+    for (const spec of ["# nothing here", "## 11. Dependencies\nprose only"]) {
+      const out = dependencyTableDrift(spec, { a: "1" });
+      expect(out).toHaveLength(1);
+      expect(out[0]!.detail).toContain("stopped checking anything");
+    }
+  });
+
   test("a stylesheet on disk but not in the list is a finding, and vice versa", () => {
     expect(
       stylesheetDrift(["styles/tokens.css"]).some((p) => p.detail.includes("not on disk")),

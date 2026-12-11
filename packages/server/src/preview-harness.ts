@@ -112,8 +112,8 @@ export interface HarnessTarget {
  * all absent from it. The normalization ahead of it refuses traversal rather than resolving it, as
  * every other read on this origin does.
  *
- * @param surfacePath What follows `/__jx_live__/harness/`, still URL-encoded.
- * @param paths Every path the tree lists.
+ * @param surfacePath - What follows `/__jx_live__/harness/`, still URL-encoded.
+ * @param paths - Every path the tree lists.
  */
 export function harnessTarget(surfacePath: string, paths: readonly string[]): HarnessTarget | null {
   const path = normalizeRequestPath(surfacePath);
@@ -199,9 +199,9 @@ export interface HarnessProps {
  * render, and repeating it on the page would be the one way text from an address could reach a
  * reader.
  *
- * @param search The request's query string, as sent.
- * @param declared The component's props.
- * @param keyed Whether the address carried this origin's harness key. Without it no value is
+ * @param search - The request's query string, as sent.
+ * @param declared - The component's props.
+ * @param keyed - Whether the address carried this origin's harness key. Without it no value is
  *   applied or even parsed, whatever the query holds.
  */
 export function readHarnessProps(
@@ -390,11 +390,11 @@ async function layoutHost(io: SiteIO, path: string): Promise<JxDocument> {
  * Throws a `ComposeError` for anything the author can act on, exactly as composing a route does, so
  * the caller reports both through one page.
  *
- * @param io Reads the working tree, unsaved documents first.
- * @param config The project's configuration.
- * @param target The component or layout to run.
- * @param search The request's query string, as sent.
- * @param keyed Whether the address carried this origin's harness key.
+ * @param io - Reads the working tree, unsaved documents first.
+ * @param config - The project's configuration.
+ * @param target - The component or layout to run.
+ * @param search - The request's query string, as sent.
+ * @param keyed - Whether the address carried this origin's harness key.
  */
 export async function composeHarness(
   io: SiteIO,
