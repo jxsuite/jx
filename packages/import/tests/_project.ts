@@ -7,7 +7,7 @@ import type { ProjectConfig } from "@jxsuite/schema/types";
 /**
  * Read the project file an import wrote, which is `project.jxn` for a new project.
  *
- * @param dir The project's root.
+ * @param dir - The project's root.
  */
 export function readProject(dir: string): ProjectConfig {
   const path = projectFilePath(dir);

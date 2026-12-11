@@ -13,9 +13,14 @@
 import { documentUrlPattern, dynamicRouteParams } from "@jxsuite/site/routes";
 import { pageCount, pagedSource, pageSlice, pagination } from "@jxsuite/site/pagination";
 import { getPlatform } from "./platform";
+import { REMOTE_TIMEOUT_MS } from "./canvas/iframe-protocol";
 import { loadExtensions } from "./format/format-host";
+import { withWorkingLanguage, workingLanguage } from "./i18n/working-language";
+import { documentBase } from "./canvas/canvas-origin";
+import { projectState } from "./store";
 import { isJsonObject, isRef, isString } from "@jxsuite/schema/guards";
 import { titleFieldOf } from "./content/entry-title";
+import { readsState } from "./canvas/repeater-sources";
 import type {
   JsonObject,
   JsonValue,
@@ -137,7 +142,8 @@ function loadParams(
   } catch {
     // A malformed paged source resolves to no values below; nothing to key on.
   }
-  const key = `${documentPath ?? ""}::${JSON.stringify(pathsDef)}::${entry}`;
+  // Per working language too: the candidates a collection offers are the ones in that language.
+  const key = `${documentPath ?? ""}::${JSON.stringify(pathsDef)}::${entry}::${workingLanguage()}`;
   let pending = valueCache.get(key);
   if (!pending) {
     pending = resolveParamValues(pathsDef, documentPath, page).catch((error): ParamResolution => {
@@ -154,6 +160,7 @@ function loadParams(
  * Resolve one `$paths` shape to values, mirroring the compiler's `resolvePathEntries`.
  *
  * @param {JxPathsDef} pathsDef
+ * @param {string | null | undefined} documentPath - The page the values are for
  * @returns {Promise<ParamValues>}
  */
 async function resolveParamValues(
@@ -192,10 +199,18 @@ async function resolveParamValues(
   if ("contentType" in pathsDef && isString(pathsDef.contentType) && pathsDef.contentType) {
     const param = pathsDef.param ?? "slug";
     const field = pathsDef.field ?? "id";
-    const resolved = await resolveStateEntry({
-      $prototype: "ContentCollection",
-      contentType: pathsDef.contentType,
-    });
+    /* Posted as the page posts its own entry (studio.md §20.6): with the page's URL as `$base` and
+       the working language as `$locale` (resolveStateEntry adds it). The backend reads the language
+       from the page's path first, so the candidates are the entries the page's `ContentEntry` can
+       find: `pages/es/[slug].json` is offered Spanish slugs whatever the working language is, and an
+       unprefixed page under `prefix-except-default` the default language's. A picker scoped by the
+       working language alone would offer slugs the page then draws as nothing. */
+    const base = documentPath ? pageBase(documentPath) : null;
+    const resolved = await resolveStateEntry(
+      { $prototype: "ContentCollection", contentType: pathsDef.contentType },
+      undefined,
+      base ?? undefined,
+    );
     const out = { [param]: [] } satisfies ParamValues;
     const labels: Record<string, string> = {};
     if (!Array.isArray(resolved)) {
@@ -320,9 +335,23 @@ async function classSrc(
 }
 
 /**
+ * The URL a page posts its class entries from, as the canvas forms it (`canvas-live-render.ts`):
+ * its path under the document base. Null when the base cannot be formed, so the picker posts as it
+ * did before rather than failing to offer anything.
+ */
+function pageBase(documentPath: string): string | null {
+  const base = documentBase(projectState?.projectRoot);
+  return URL.canParse(base) ? new URL(documentPath, base).href : null;
+}
+
+/**
  * Resolve a state entry the canvas can bake: a literal array as is, a class entry through the PAL
  * (falling back to a plain dev-proxy fetch on platforms that predate `resolveClass`). Null for
  * anything else, including a class with no findable `$src`, which the backend would answer 400.
+ *
+ * A class entry is posted in the working language (studio.md §20.6), as the canvas's bakes post it:
+ * `$locale` is added by {@link withWorkingLanguage}, and the same entry resolves the same way
+ * whether it is a bake, a paged list or a `$paths` candidate.
  *
  * @param {JxStateDefinition | undefined} def
  * @param {Record<string, string> | null} [imports]
@@ -344,7 +373,11 @@ export async function resolveStateEntry(
   if (!$src) {
     return null;
   }
-  const body = { ...def, $src, ...(docBase && { $base: docBase }) };
+  const body = withWorkingLanguage<JsonObject>({
+    ...def,
+    $src,
+    ...(docBase && { $base: docBase }),
+  });
   const platform = getPlatform();
   if (platform.resolveClass) {
     /* SAFETY: resolveClass hands back the backend's parsed `/__jx_resolve__` response, and that
@@ -524,10 +557,15 @@ export function paramBoundStateKeys(state: Record<string, JxStateDefinition> | n
       isJsonObject(entry) &&
       isString(entry.$prototype) &&
       isString(entry.$src) &&
-      JSON.stringify(entry).includes('"#/$params/')
+      JSON.stringify(entry).includes('"#/$params/') &&
+      // A query that also reads another entry waits for it (canvas/repeater-sources.ts).
+      !readsState(entry)
     );
   });
 }
+
+/** What a wait for a param-bound entry answers with when the time runs out first. */
+const PARAM_TIMED_OUT = Symbol("timed out");
 
 /**
  * Resolve substituted class-prototype state entries through the backend and bake the values into
@@ -538,15 +576,23 @@ export function paramBoundStateKeys(state: Record<string, JxStateDefinition> | n
  *
  * Failures leave the entry in place (the runtime's own async resolution remains the fallback).
  *
+ * **The render is held for a bounded time**, as `bakeRepeaterSources` holds it: an entry not
+ * resolved within `timeoutMs` (the 30 seconds a frame gives a lookup of its own) is left as written
+ * and said in the console. A local backend answers at once, but a session's `/resolve` may first
+ * fetch cold content from the forge, and one that hangs would otherwise hold the whole canvas
+ * render with nothing drawn to say why.
+ *
  * @param {JxMutableNode} renderDoc - The substituted render doc (mutated in place — it is the fresh
  *   rebuild from substitutePreviewParams, never the source doc)
  * @param {string[]} keys - From paramBoundStateKeys(originalDoc.state)
  * @param {string | undefined} docBase - Document base URL for relative-$src rebasing
+ * @param {number} timeoutMs - How long the render waits for each entry
  */
 export async function resolveParamBoundState(
   renderDoc: JxMutableNode,
   keys: string[],
   docBase?: string,
+  timeoutMs: number = REMOTE_TIMEOUT_MS,
 ) {
   if (keys.length === 0) {
     return;
@@ -568,16 +614,30 @@ export async function resolveParamBoundState(
       if (!isJsonObject(entry)) {
         return;
       }
-      const body = { ...entry };
+      const body = withWorkingLanguage({ ...entry });
       if (docBase) {
         body.$base = docBase;
       }
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<typeof PARAM_TIMED_OUT>((resolve) => {
+        timer = setTimeout(() => resolve(PARAM_TIMED_OUT), timeoutMs);
+      });
       try {
+        const value = await Promise.race([resolveClass.call(platform, body), late]);
+        if (value === PARAM_TIMED_OUT) {
+          console.warn(
+            `page-params: no answer for state.${key} in ${Math.round(timeoutMs / 1000)} seconds; ` +
+              "drawn as written",
+          );
+          return;
+        }
         /* SAFETY: the backend answers with the class's resolved JSON value (no `$prototype`), which
            the runtime reads as a naked-value state entry, so it is a JxStateDefinition. */
-        state[key] = (await resolveClass.call(platform, body)) as JxStateDefinition;
+        state[key] = value as JxStateDefinition;
       } catch (error) {
         console.warn(`page-params: failed to resolve state.${key} for preview:`, error);
+      } finally {
+        clearTimeout(timer);
       }
     }),
   );

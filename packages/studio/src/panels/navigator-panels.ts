@@ -18,11 +18,9 @@
  * advertisement, in the shell's own furniture, for a place to find things wrong with the product.
  * The count reaches the user from the status bar the moment there is one.
  *
- * **Search is declared and hidden.** It is a surface a later phase builds (the palette's project
- * index), and it is off the rail like every other panel the Design rail does not list (§5.1). A
- * `when: () => false` record is the honest way to say "this exists in the design and not yet in the
- * app": the id is reserved, and the day it ships the only edit is deleting one predicate — as
- * opposed to a stub button that lies to whoever clicks it.
+ * **Rail order is chord order**, and a panel hidden by `when` keeps its number, so no chord moves
+ * when one appears. Search, like Languages, is registered `rail: false` and is built: it is the one
+ * panel that finds a word across the project's documents (§5.8).
  */
 
 import { registerFilesPanel } from "../files/files";
@@ -32,14 +30,12 @@ import { registerI18nPanel } from "./i18n-panel";
 import { registerPackagesPanel } from "./imports-panel";
 import { registerBottomPanels } from "./bottom-dock";
 import { registerLayersPanel } from "./layers-panel";
+import { registerSearchPanel } from "./search-panel";
 import { registerSitePanel } from "./site-panel";
 import { registerCollectionsPanel } from "./collections-panel";
 import { registerStylesPanel } from "./styles-panel";
-import { getPanel, listPanels, railPanelSet, registerPanel, resetPanels } from "./panel-registry";
+import { getPanel, listPanels, railPanelSet, resetPanels } from "./panel-registry";
 import type { PanelRecord } from "./panel-registry";
-
-/** Surfaces the design has declared and the app has not built. Registered, hidden, budgeted. */
-const NOT_YET_BUILT = () => false;
 
 /**
  * Register every Navigator panel, in rail order. Idempotent — a second call is a no-op.
@@ -64,16 +60,7 @@ export function registerNavigatorPanels(): void {
      rail for the same reason. */
   registerStylesPanel();
   registerFilesPanel();
-  registerPanel({
-    id: "search",
-    title: "Search",
-    level: "project",
-    dock: "navigator",
-    icon: "magnifying-glass",
-    rail: false,
-    when: NOT_YET_BUILT,
-    render: () => nothingYet(),
-  });
+  registerSearchPanel();
   /* No Source Control panel: its change list, commit and branch picker are the Publish workspace's
      Review changes and Branches (§5.5, §22.8), and a Navigator beside that workspace would be a
      second list of the same things. */
@@ -97,19 +84,6 @@ export function registerNavigatorPanels(): void {
   // Shell's mount lifecycle — see its `registerShellSurface` call. Problems arrives with them and,
   // Like every Bottom-dock tab, has no rail button (§16.3).
   registerBottomPanels();
-}
-
-/**
- * The body a declared-but-unbuilt panel would draw.
- *
- * Unreachable while `when` is false — it exists so the record is complete rather than carrying an
- * `undefined` render that would throw the first time someone deleted the predicate without reading
- * this file.
- */
-function nothingYet(): never {
-  throw new Error(
-    "This Navigator panel is declared but not built — its `when` predicate should have hidden it.",
-  );
 }
 
 /** Every panel the Navigator dock DRAWS, in registration order. */

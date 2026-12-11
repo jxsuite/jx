@@ -1,5 +1,64 @@
 # Changelog
 
+## [5.4.0](https://github.com/jxsuite/jx/compare/starters-v5.3.1...starters-v5.4.0) (2026-12-10)
+
+
+### Features
+
+* **i18n:** publish each language on its own origin ([#905](https://github.com/jxsuite/jx/issues/905)) ([a2c98f0](https://github.com/jxsuite/jx/commit/a2c98f03250a7fc211cbf1653f57de7a6045b4de))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 7.1.2
+  * devDependencies
+    * @jxsuite/parser bumped to 5.3.1
+    * @jxsuite/runtime bumped to 9.2.0
+    * @jxsuite/schema bumped to 8.4.0
+
+## [5.3.1](https://github.com/jxsuite/jx/compare/starters-v5.3.0...starters-v5.3.1) (2026-12-08)
+
+
+### Performance Improvements
+
+* faster first package edit in the cloud (starter lockfiles, warm-up, accurate progress label) ([#900](https://github.com/jxsuite/jx/issues/900)) ([7336ec9](https://github.com/jxsuite/jx/commit/7336ec99c2576e23cbfa795070489269be0dc6cd))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 7.1.1
+
+## [5.3.0](https://github.com/jxsuite/jx/compare/starters-v5.2.1...starters-v5.3.0) (2026-12-04)
+
+
+### Features
+
+* **schema:** a state entry's $type is the type the checker reads ([#828](https://github.com/jxsuite/jx/issues/828)) ([056ec1d](https://github.com/jxsuite/jx/commit/056ec1d696942ec0a845c3acc61c2c8efff5a573))
+* **schema:** declare FormData fields and Blob parts and type per prototype ([#815](https://github.com/jxsuite/jx/issues/815)) ([72942bd](https://github.com/jxsuite/jx/commit/72942bd2283cfcfc879d73eb5fd4756608d146e1))
+* **schema:** refuse relationship pointers into non-referenceable sections ([#808](https://github.com/jxsuite/jx/issues/808)) ([c7df40e](https://github.com/jxsuite/jx/commit/c7df40e243ae01060d20c39de6e83aacb2962881))
+* **schema:** refuse unknown operators, nested mutation and misplaced event refs at build ([#831](https://github.com/jxsuite/jx/issues/831)) ([1c11b09](https://github.com/jxsuite/jx/commit/1c11b09d9af338fb0899b7a6ac19a1f69966d8d0))
+* **server:** send a registered format's declared media type from every server ([#812](https://github.com/jxsuite/jx/issues/812)) ([91b934c](https://github.com/jxsuite/jx/commit/91b934c7c99333fcb4438b8a017ddb0f10311a86))
+
+
+### Bug Fixes
+
+* **compiler:** require server.module at build preflight, before dist/ is cleaned ([#807](https://github.com/jxsuite/jx/issues/807)) ([ed3625e](https://github.com/jxsuite/jx/commit/ed3625ef99260f70c3244ae98a02be94b72b04f4))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 7.1.0
+  * devDependencies
+    * @jxsuite/parser bumped to 5.3.0
+    * @jxsuite/runtime bumped to 9.1.0
+    * @jxsuite/schema bumped to 8.3.0
+
 ## [5.2.1](https://github.com/jxsuite/jx/compare/starters-v5.2.0...starters-v5.2.1) (2026-11-23)
 
 

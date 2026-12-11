@@ -26,7 +26,7 @@ const DAY = 24 * HOUR;
  * date.
  *
  * @param {number} ts
- * @param {number} [at] Epoch milliseconds to measure against; defaults to the {@link now} seam.
+ * @param {number} [at] - Epoch milliseconds to measure against; defaults to the {@link now} seam.
  * @returns {string}
  */
 export function relativeTime(ts: number, at: number = now()): string {

@@ -19,7 +19,7 @@
  *   nothing else, so a test states it by giving the document a hyphenated tag — one source of truth
  *   instead of a helper a caller could disagree with.
  */
-import { answerPromptDialog, flush, installMockPlatform, pointer } from "./harness";
+import { answerPromptDialog, flush, installMockPlatform, pause, pointer } from "./harness";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
@@ -53,6 +53,7 @@ installMockPlatform();
 const { activeTab, closeAllTabs } = await import("../src/workspace/workspace");
 const { getNodeAtPath } = await import("../src/store");
 const { initLayers } = await import("../src/ui/layers");
+const { CODE_DEBOUNCE, INPUT_DEBOUNCE } = await import("../src/ui/timing");
 const { resetSlotModeMemory } = await import("../src/ui/dynamic-slot");
 const { resetWorkspaceWithTab } = await import("./harness");
 const { EVENT_NAMES, bindLogicPanelHost } = await import("../src/panels/events-panel");
@@ -512,15 +513,62 @@ describe("Logic tab — editing bindings", () => {
     expect(selectedNode().onchange).toBeUndefined();
   });
 
-  test("typing in the inline body updates the function def", async () => {
+  test("a body keystroke writes once typing pauses", async () => {
     const c = await logic(makeDoc());
     type(binding(c, "onclick")!.querySelector('[part="body-field"]'), "save();");
+    await settle();
+    expect(selectedNode().onclick).toEqual({
+      $prototype: "Function",
+      body: "doIt()",
+      parameters: [],
+    });
+    await pause(CODE_DEBOUNCE + 60);
+    expect(selectedNode().onclick).toEqual({
+      $prototype: "Function",
+      body: "save();",
+      parameters: [],
+    });
+  });
+
+  test("leaving the body writes it at once", async () => {
+    const c = await logic(makeDoc());
+    const field = binding(c, "onclick")!.querySelector('[part="body-field"]');
+    type(field, "sav");
+    commit(field, "save();");
     await settle();
     expect(selectedNode().onclick).toEqual({
       $prototype: "Function",
       body: "save();",
       parameters: [],
     });
+    // The keystroke's timer was cancelled: it would otherwise write the shorter text back.
+    await pause(CODE_DEBOUNCE + 60);
+    expect(selectedNode().onclick).toEqual({
+      $prototype: "Function",
+      body: "save();",
+      parameters: [],
+    });
+  });
+
+  test("a burst of typing is one undo entry", async () => {
+    const c = await logic(makeDoc());
+    const field = binding(c, "onclick")!.querySelector('[part="body-field"]');
+    const before = activeTab.value!.history.snapshots.length;
+    type(field, "s");
+    type(field, "sa");
+    type(field, "sav");
+    await pause(CODE_DEBOUNCE + 60);
+    expect(activeTab.value!.history.snapshots.length).toBe(before + 1);
+  });
+
+  test("a keystroke pending when the selection changes is dropped", async () => {
+    const c = await logic(makeDoc());
+    type(binding(c, "onclick")!.querySelector('[part="body-field"]'), "save();");
+    activeTab.value!.session.selection = [["children", 1]];
+    await settle();
+    await pause(CODE_DEBOUNCE + 60);
+    const first = getNodeAtPath(activeTab.value!.doc.document, ["children", 0]);
+    expect(first?.onclick).toEqual({ $prototype: "Function", body: "doIt()", parameters: [] });
   });
 
   test("open-in-editor sets editingFunction, and the formula body opens the workspace", async () => {
@@ -762,13 +810,27 @@ describe("Logic tab — repeating list", () => {
 
   test("typing a filter sets it; emptying it removes the key", async () => {
     const c = await logic(repeaterDoc());
-    type(row(c, "filter")!.querySelector('[part="text"]'), "a > 1");
+    commit(row(c, "filter")!.querySelector('[part="text"]'), "a > 1");
     await settle();
     expect(repeaterNow().filter).toBe("a > 1");
 
-    type(row(c, "filter")!.querySelector('[part="text"]'), "");
+    commit(row(c, "filter")!.querySelector('[part="text"]'), "");
     await settle();
     expect(repeaterNow().filter).toBeUndefined();
+  });
+
+  test("a repeater field's keystroke waits out INPUT_DEBOUNCE and its change writes at once", async () => {
+    const c = await logic(repeaterDoc());
+    type(row(c, "filter")!.querySelector('[part="text"]'), "a > 1");
+    await settle();
+    expect(repeaterNow().filter).toBeUndefined();
+    await pause(INPUT_DEBOUNCE + 60);
+    expect(repeaterNow().filter).toBe("a > 1");
+
+    type(row(c, "filter")!.querySelector('[part="text"]'), "a > 2");
+    commit(row(c, "filter")!.querySelector('[part="text"]'), "a > 3");
+    await settle();
+    expect(repeaterNow().filter).toBe("a > 3");
   });
 
   test("the Filter row's set dot removes the key outright", async () => {
@@ -1305,5 +1367,48 @@ describe("Logic tab — a repeater inside a repeater", () => {
       (o) => o.getAttribute("value"),
     );
     expect(options).toEqual(["#/state/trips"]);
+  });
+});
+
+// ─── From data… addresses the pointer grammar (studio.md §6.8) ───────────────
+
+describe("Logic tab — Items addresses the pointer grammar (§6.8)", () => {
+  const itemOptions = (c: HTMLElement) =>
+    [...row(c, "items")!.querySelectorAll('[part="select"] [part="option"]')].map((o) =>
+      o.getAttribute("value"),
+    );
+  const entryDoc = (): JxMutableNode => ({
+    children: {
+      $prototype: "Array",
+      items: { $ref: "#/state/entry" },
+      map: { tagName: "li" },
+    },
+    state: { entry: { default: {} }, "a/b": { default: [] } },
+    tagName: "ul",
+  });
+
+  test("lists entry › $children from the scope, and writes the pointer picked", async () => {
+    const tab = resetWorkspaceWithTab(entryDoc());
+    tab.session.canvas.scope = { entry: { $children: [1, 2] }, "a/b": [] };
+    tab.session.selection = [["children", 0]];
+    host = document.createElement("div");
+    document.body.append(host);
+    bindLogicPanelHost(host);
+    await flush(6);
+    const c = host;
+    expect(itemOptions(c)).toEqual(
+      expect.arrayContaining(["#/state/entry/$children", "#/state/a~1b"]),
+    );
+    commit(row(c, "items")!.querySelector('[part="select"]'), "#/state/entry/$children");
+    await settle();
+    expect(repeaterNow().items).toEqual({ $ref: "#/state/entry/$children" });
+  });
+
+  test("a scope assigned after the first render adds the path rows", async () => {
+    const c = await logic(entryDoc());
+    expect(itemOptions(c)).not.toContain("#/state/entry/$children");
+    activeTab.value!.session.canvas.scope = { entry: { $children: [1] } };
+    await settle();
+    expect(itemOptions(c)).toContain("#/state/entry/$children");
   });
 });

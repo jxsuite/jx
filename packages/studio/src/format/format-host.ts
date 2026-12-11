@@ -171,7 +171,7 @@ function noteFormats(formats: readonly StudioFormat[]): void {
  * files are routed pages, is stale the moment the set changes, and this is the one signal that says
  * so. Not fired when a re-fetch answers with the set it already had.
  *
- * @param listener Called with no arguments after the new set is readable through `getFormats()`.
+ * @param listener - Called with no arguments after the new set is readable through `getFormats()`.
  * @returns Unsubscribe.
  */
 export function onFormatsChanged(listener: () => void): () => void {
@@ -412,8 +412,8 @@ const warnedGlyphs = new Set<string>();
  * missing, empty or non-string value is undeclared, silently; any other name is undeclared too,
  * with one console warning per name, because a third-party author has no other signal.
  *
- * @param name The declared value, as it arrived over the wire.
- * @param owner Who declared it, for the warning.
+ * @param name - The declared value, as it arrived over the wire.
+ * @param owner - Who declared it, for the warning.
  * @returns The glyph name, or undefined when it is undeclared.
  */
 export function declaredGlyph(name: string | undefined, owner: string): string | undefined {
@@ -436,7 +436,7 @@ export function declaredGlyph(name: string | undefined, owner: string): string |
  * The glyph a file row draws for the format claiming its extension: the first class, in registry
  * order, whose declared `icon` the kit ships. Never answers `.json`, which no registry claims.
  *
- * @param path A file name or path; only the last segment's extension is read.
+ * @param path - A file name or path; only the last segment's extension is read.
  * @returns A kit glyph name, or undefined when no claiming class declares a usable one.
  * @docs extending/extensions/formats
  */
@@ -505,7 +505,7 @@ export const NATIVE_EXT = ".jxn";
  * what a format offers to CREATE one in; the native pair is offered by the picker itself
  * (`format-choices.ts` `creationFormats`).
  *
- * @param kind A document kind, or every kind.
+ * @param kind - A document kind, or every kind.
  */
 export function readableDocumentExtensions(kind?: string): string[] {
   return [...NATIVE_DOCUMENT_EXTENSIONS, ...documentExtensions(kind)];

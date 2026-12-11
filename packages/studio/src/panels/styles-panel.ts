@@ -177,7 +177,7 @@ function schemeRows(media: Record<string, string> | undefined): StylesSchemeRow[
  * What the panel shows. Pure over its input: the configuration, the catalogue, the components and
  * the two current rows.
  *
- * @param {StylesPanelInput} [input] Defaults to the live project.
+ * @param {StylesPanelInput} [input] - Defaults to the live project.
  * @returns {StylesPanelValues}
  */
 export function stylesPanelValues(input: StylesPanelInput = liveInput()): StylesPanelValues {

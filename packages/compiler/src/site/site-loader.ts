@@ -56,6 +56,7 @@ const DEFAULTS = {
     quality: { avif: 65, jpeg: 80 },
     service: "build",
     sizes: "(max-width: 768px) 100vw, 50vw",
+    socialWidth: 1200,
     widths: [320, 640, 960, 1280, 1920],
   },
   imports: {},

@@ -56,6 +56,7 @@ import {
   resetMediaLibrary,
   selectedEntry,
 } from "../src/media/media-library";
+import { woff2Font } from "./_font-fixture";
 import type { DirEntry, ReferencesResult } from "../src/types";
 import type { MockPlatformState } from "./harness";
 import type { MediaRecord } from "@jxsuite/site/xmp-packet";
@@ -682,6 +683,31 @@ describe("the detail pane", () => {
     pointer(tileOf("public/media/menu.pdf"), "click");
     await settle();
     expect(iconName(part("preview-glyph"))).toBe("file-text");
+  });
+
+  test("a font is shown by its own title and letters, and found by either name", async () => {
+    bytesByPath.set(
+      "public/media/Inter.woff2",
+      new Uint8Array(woff2Font({ chars: "Бб", names: { 1: "Inter", 2: "Regular" } })),
+    );
+    await mountHome();
+    const tile = tileOf("public/media/Inter.woff2");
+    expect(text("tile-name", tile)).toBe("Inter · Cyrillic");
+    expect(tile.getAttribute("title")).toBe("Inter · Cyrillic (Inter.woff2)");
+    expect(part("thumb-font", tile).querySelector("span")?.textContent).toBe("Бб");
+    expect(part("thumb-font", tile).querySelector("style")?.textContent).toContain(
+      'url("/media/Inter.woff2")',
+    );
+    pointer(tile, "click");
+    await settle();
+    expect(text("detail-name")).toBe("Inter · Cyrillic");
+    expect(text("detail-file")).toBe("Inter.woff2");
+    expect(part("preview-specimen").textContent).toContain("Съешь же ещё");
+    for (const query of ["cyrillic", "inter.woff2"]) {
+      applyMediaBrowse({ filter: "all", query });
+      await settle();
+      expect(tileFiles()).toEqual(["public/media/Inter.woff2"]);
+    }
   });
 
   test("a collection's image is described at its published URL", async () => {

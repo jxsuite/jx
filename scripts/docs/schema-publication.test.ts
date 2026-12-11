@@ -26,7 +26,7 @@ export const CANONICAL = "https://jxsuite.com/schema/";
 /**
  * Map each canonical URL the site publishes to its repo-relative source.
  *
- * @param copy The site's `copy` map, source (relative to the site) to destination
+ * @param copy - The site's `copy` map, source (relative to the site) to destination
  * @returns The canonical URL to repo-relative source path
  */
 export function publishedSchemas(copy: Record<string, string>): Map<string, string> {
@@ -43,7 +43,7 @@ export function publishedSchemas(copy: Record<string, string>): Map<string, stri
 /**
  * Collect every canonical `$ref` URL under a node, without its fragment.
  *
- * @param node Any parsed JSON value
+ * @param node - Any parsed JSON value
  * @returns The sorted unique canonical URLs
  */
 export function canonicalRefs(node: JsonValue): string[] {

@@ -645,7 +645,7 @@ export function renderTagPopover(): void {
  * Start the flow: watch the focused tab's open tag, and the document under it, and keep the panel
  * saying what they say.
  *
- * @param returnToCanvas Hand the keyboard back to the canvas, for a popover a chip opened.
+ * @param returnToCanvas - Hand the keyboard back to the canvas, for a popover a chip opened.
  */
 export function initDynamicTag(returnToCanvas: () => void): () => void {
   _returnToCanvas = returnToCanvas;

@@ -123,7 +123,7 @@ const { invalidateLayoutCache } = await import("../src/site-context");
  * variant beside it: that shape has to stub `clearTimeout` to a no-op, so a test written with it
  * cannot tell a cancelled debounce from one that ran — which is exactly the distinction the
  * pending-edit guard exists for — and the timer it failed to cancel stays on the REAL queue, to
- * fire `LIVE_PREVIEW` later into whichever document the panel holds by then. This one records,
+ * fire `INPUT_DEBOUNCE` later into whichever document the panel holds by then. This one records,
  * cancels for real, and lets the test fire whatever survived.
  */
 function withCapturedTimers<T>(fn: (runPending: () => void) => T): T {
@@ -353,7 +353,7 @@ describe("page section", () => {
   test("typing into a field commits once, after the live-preview pause", async () => {
     /* Captured rather than immediate timers, because `withImmediateTimers` stubs `clearTimeout` to
        a no-op: the first keystroke's timer then survived the second, on the REAL queue, and fired
-       `LIVE_PREVIEW` later into whatever document the panel held by then — which is a stray
+       `INPUT_DEBOUNCE` later into whatever document the panel held by then — which is a stray
        `description: half` in a test several hundred milliseconds down the file, appearing only when
        the suite ran slowly enough. Cancelling for real is also the stronger assertion: a survivor
        here would overwrite "whole" with "half" rather than escaping into another test. */
@@ -372,7 +372,7 @@ describe("page section", () => {
   test("a half-typed edit is dropped when the panel changes document, not landed on the next one", async () => {
     /* The debounce belongs to the DOCUMENT it was typed into. The panel keeps its host across a tab
        switch, so cancelling only on a new host let a queued commit outlive its subject and write,
-       `LIVE_PREVIEW` later, into whatever was open by then. */
+       `INPUT_DEBOUNCE` later, into whatever was open by then. */
     const first = await draw({ tagName: "div" });
     const next: JxMutableNode = { tagName: "section" };
 

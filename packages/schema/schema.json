@@ -724,7 +724,7 @@
           "type": "array"
         },
         "mediaType": {
-          "description": "MIME type for the format (icons, labels, HTTP).",
+          "description": "Media type (RFC 6838) of the claimed files: every Jx server sends it as their Content-Type, and its essence keys Studio's file pickers and editor language id.",
           "type": "string"
         },
         "remote": {
@@ -14827,6 +14827,32 @@
           ]
         },
         "display": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/RefObject"
+            }
+          ]
+        },
+        "display-visibility": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/RefObject"
+            }
+          ]
+        },
+        "displayVisibility": {
           "oneOf": [
             {
               "type": "string"
@@ -29231,6 +29257,11 @@
         },
         "sizes": {
           "type": "string"
+        },
+        "socialWidth": {
+          "description": "The widest a local og:image or twitter:image is published at, in pixels (default 1200). A wider one, or one that is not a JPEG or PNG, is published as a resized JPEG (PNG where it has transparency). 0 leaves social images as written. Needs optimize.",
+          "minimum": 0,
+          "type": "integer"
         },
         "widths": {
           "items": {

@@ -566,7 +566,8 @@ function view(): PreferencesView {
  * is what makes "Assistant: no provider connected → Preferences" land on the Assistant section from
  * inside the assistant, rather than on top of itself.
  *
- * @param section One of {@link PREFERENCES_SECTIONS}' ids. An unknown id falls back to Appearance.
+ * @param section - One of {@link PREFERENCES_SECTIONS}' ids. An unknown id falls back to
+ *   Appearance.
  */
 export function openPreferences(section?: string): Promise<null> {
   /* Opening is a fresh look, so nothing may be reported from the last one: a brokered Cloudflare

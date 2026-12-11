@@ -24,7 +24,7 @@
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
 import { displayTagName, isNodeObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { jsonClone } from "../utils/studio-utils";
-import { htmlToJx } from "@jxsuite/markup/html-to-jx";
+import { clipboardToJx, plainTextToJx } from "@jxsuite/markup/clipboard-to-jx";
 import { childIndex, parentElementPath } from "../store";
 import { activeTab, workspace } from "../workspace/workspace";
 import { isSelected, isSpliceablePath, primarySelection } from "../tabs/selection";
@@ -108,10 +108,19 @@ function nodeToHtml(node: JxMutableNode | string): string {
  *
  * @param {JxMutableNode} json
  */
+/**
+ * The JSON this session last wrote to the clipboard as a node. A page can set `web
+ * application/jx+json` or any JSON text on a copy, with any attributes, so a node is read back only
+ * when the clipboard holds exactly what this session wrote.
+ */
+let trustedJson: string | null = null;
+
 async function writeToClipboard(json: JxMutableNode) {
   workspace.clipboard = json;
+  const serialized = JSON.stringify(json);
+  trustedJson = serialized;
   try {
-    const jxBlob = new Blob([JSON.stringify(json)], { type: JX_MIME });
+    const jxBlob = new Blob([serialized], { type: JX_MIME });
     const htmlBlob = new Blob([nodeToHtml(json)], { type: "text/html" });
     await navigator.clipboard.write([
       new ClipboardItem({
@@ -122,7 +131,7 @@ async function writeToClipboard(json: JxMutableNode) {
   } catch {
     // Fallback: write as plain text if custom MIME not supported
     try {
-      await navigator.clipboard.writeText(JSON.stringify(json));
+      await navigator.clipboard.writeText(serialized);
     } catch {
       // Clipboard API unavailable — workspace.clipboard is the fallback
     }
@@ -130,47 +139,85 @@ async function writeToClipboard(json: JxMutableNode) {
 }
 
 /**
+ * The text of one clipboard type, or null when the item does not offer that type.
+ *
+ * @param {ClipboardItem} item
+ * @param {string} type
+ * @returns {Promise<string | null>}
+ */
+async function clipboardText(item: ClipboardItem, type: string): Promise<string | null> {
+  if (!item.types.includes(type)) {
+    return null;
+  }
+  const blob = await item.getType(type);
+  return blob.text();
+}
+
+/**
+ * A Jx node written as JSON text, or null when the text is anything else.
+ *
+ * @param {string} text
+ * @returns {JxMutableNode | null}
+ */
+function jxNodeFromText(text: string): JxMutableNode | null {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return isNodeObject(parsed) && parsed.tagName ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * How a paste reads the clipboard. `rich` keeps what the copy is (its markup, its formatting);
+ * `plain` takes its words alone, which is what `Ctrl+Shift+V` (`⌘⇧V`) asks for.
+ */
+export type ClipboardReading = "rich" | "plain";
+
+/**
  * Read from the system clipboard. Returns Jx node(s) or null.
  *
+ * A copy of a node pastes the node back, whichever reading is asked for, but only when the
+ * clipboard holds the node this session wrote (see {@link trustedJson}): a page's copy of a node is
+ * not a node. Anything else is what the reading makes of the clipboard's text: `rich` takes the
+ * markup and HTML (`clipboardToJx`), and `plain` takes the text as words (`plainTextToJx`), both of
+ * which clean it.
+ *
+ * @param {ClipboardReading} reading
  * @returns {Promise<JxMutableNode[] | null>}
  */
-async function readFromClipboard() {
+async function readFromClipboard(
+  reading: ClipboardReading = "rich",
+): Promise<JxMutableNode[] | null> {
   try {
     const items = await navigator.clipboard.read();
     for (const item of items) {
       if (item.types.includes(JX_MIME)) {
         const blob = await item.getType(JX_MIME);
-        /* SAFETY: `web application/jx+json` is Jx's own clipboard type, and `writeToClipboard` puts a
-           node there serialized with JSON.stringify; malformed text throws into the fallback below. */
-        const json = JSON.parse(await blob.text()) as JxMutableNode;
-        return [json];
-      }
-      if (item.types.includes("text/html")) {
-        const blob = await item.getType("text/html");
-        const htmlStr = await blob.text();
-        const nodes = htmlToJx(htmlStr);
-        const jxNodes: JxMutableNode[] = nodes.map((n) =>
-          isString(n) ? { tagName: "p", textContent: n } : n,
-        );
-        if (jxNodes.length > 0) {
-          return jxNodes;
+        const raw = await blob.text();
+        // Any page can set this type on a copy, so an untrusted one is ignored and read as text below.
+        if (raw === trustedJson) {
+          /* SAFETY: `raw` is the string `writeToClipboard` serialized from a JxMutableNode, equal to the one just checked. */
+          return [JSON.parse(raw) as JxMutableNode];
         }
       }
-      if (item.types.includes("text/plain")) {
-        const blob = await item.getType("text/plain");
-        const text = await blob.text();
-        // Try parsing as Jx JSON
-        try {
-          const parsed: unknown = JSON.parse(text);
-          if (isNodeObject(parsed) && parsed.tagName) {
-            return [parsed];
-          }
-        } catch {
-          // Plain text → paragraph node
+      const text = await clipboardText(item, "text/plain");
+      // A node written as text is the fallback `writeToClipboard` leaves, and it is trusted only so.
+      const node = text !== null && text === trustedJson ? jxNodeFromText(text) : null;
+      if (node) {
+        return [node];
+      }
+      if (reading === "plain") {
+        const words = plainTextToJx(text);
+        if (words.length > 0) {
+          return words;
         }
-        if (text.trim()) {
-          return [{ tagName: "p", textContent: text.trim() }];
-        }
+        continue;
+      }
+      // Markup or words: what the clipboard's HTML and text make of a paste (`@jxsuite/markup`).
+      const nodes = clipboardToJx({ html: await clipboardText(item, "text/html"), text });
+      if (nodes.length > 0) {
+        return nodes;
       }
     }
   } catch {
@@ -225,13 +272,20 @@ export async function cutNode() {
   notify.success("Cut", { action: "edit.undo", key: "clipboard" });
 }
 
-export async function pasteNode() {
+/**
+ * Paste the clipboard as nodes after the selection, or inside the selected container. `reading`
+ * decides what the clipboard's text is: `rich` (the default, `Cmd+V`) keeps its markup, `plain`
+ * (`Cmd+Shift+V`) takes its words.
+ *
+ * @param {ClipboardReading} [reading]
+ */
+export async function pasteNode(reading: ClipboardReading = "rich") {
   const tab = activeTab.value;
   if (!tab) {
     return;
   }
 
-  const nodes = await readFromClipboard();
+  const nodes = await readFromClipboard(reading);
   if (!nodes || nodes.length === 0) {
     return;
   }

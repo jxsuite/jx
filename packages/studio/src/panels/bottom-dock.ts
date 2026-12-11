@@ -63,9 +63,9 @@ import type { EffectScope } from "@vue/reactivity";
 /** The dock's host — a bare `<div id>` in index.html, like every other shell host. */
 export const BOTTOM_DOCK_SELECTOR = "#bottom-dock";
 
-// No `NOT_YET_BUILT` placeholder here. The Navigator keeps one (`panels/navigator-panels.ts`, for
-// Search) because Search exists nowhere else and a reserved rail slot is an honest promise. This
-// Dock's reservation was for Diff, and Diff shipped somewhere better — see `registerBottomPanels`.
+// No placeholder record here: a surface the design names and the app has not built is not
+// Registered at all. This dock's reservation was for Diff, and Diff shipped somewhere better — see
+// `registerBottomPanels`.
 
 /**
  * Register the Bottom dock's three panels. Idempotent — a second call is a no-op.
@@ -317,7 +317,7 @@ function paintBody(): void {
  * "am I still on screen?" into a question each surface can answer for itself, which is what
  * `syncFunctionEditor` does with it, and keeps the dock from having to know that Logic is special.
  *
- * @param {HTMLElement} painted The dock body, or the host itself when the dock is collapsed.
+ * @param {HTMLElement} painted - The dock body, or the host itself when the dock is collapsed.
  */
 function runAfterRender(painted: HTMLElement): void {
   const ctx = bottomContext();

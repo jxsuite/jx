@@ -4,8 +4,8 @@
  *
  * Two unrelated jobs share this file because they share the canvas element:
  *
- * 1. **Wheel, middle-mouse pan and resize.** Unchanged: these are gestures over `canvasWrap`, not
- *    commands, and there is no chord to register them under.
+ * 1. **Wheel, the middle-button and Space pans, and resize.** Unchanged: these are gestures over
+ *    `canvasWrap`, not commands, and there is no chord to register them under.
  * 2. **Keyboard.** Formerly a 403-line `keydown` switch — twelve modifier chords and seven bare keys
  *    hand-matched against the canvas mode, with three blanket guards in front. It is now a
  *    dispatcher of about thirty lines: build the scope stack from the command context, hand the
@@ -30,6 +30,7 @@
  * to the code that runs, so a chord and its behaviour cannot drift apart again.
  */
 
+import { openInBrowserBlocked } from "../preview/browser-target";
 import { isFunction, isNonNullObject } from "@jxsuite/schema/guards";
 import { childIndex, childList, getNodeAtPath, parentElementPath, projectState } from "../store";
 import { activeTab, workspace } from "../workspace/workspace";
@@ -66,6 +67,8 @@ import { isPopoverOpen, layerHost } from "../ui/layers";
 import { openDialogSurface } from "../surfaces/dialog";
 import {
   DOCK_IDS,
+  isDockOpen,
+  persistDocks,
   requireNavigatorPanelId,
   setActivityTab,
   setDockCollapsed,
@@ -76,6 +79,16 @@ import { getPlatform, hasPlatform } from "../platform";
 import { notify } from "../services/notify";
 import { panelFocusRoster } from "../panels/navigator-panels";
 import { clipboardCommands, pasteNode } from "./context-menu";
+import {
+  isPanHeld,
+  panStageBy,
+  publishStageContext,
+  setPanHeld,
+  setPanning,
+  spaceArmsPan,
+  stageContextOf,
+} from "../canvas/stage-pan";
+import type { ShortcutPointerContext, StageContext } from "../canvas/stage-pan";
 
 import { hasElementSelection, hasSelection, inCanvas, keyScopeStack } from "../commands/context";
 import { defaultCommands } from "../commands/defaults";
@@ -91,17 +104,7 @@ import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import type { DockId, FocusRegion } from "../shell";
 import type { JxPath } from "../state";
 
-/** What the pointer handlers need from `studio.ts` on every gesture. */
-export interface ShortcutPointerContext {
-  canvasMode: string;
-  panX: number;
-  panY: number;
-  setPan: (x: number, y: number) => void;
-  applyTransform: () => void;
-}
-
-/** Read a live pointer context for one pane's stage. */
-export type StageContext = (surface: CanvasSurface) => ShortcutPointerContext;
+export type { ShortcutPointerContext, StageContext } from "../canvas/stage-pan";
 
 /** Where a project the user is about to pick should open. */
 export type ProjectOpenTarget = "thisWindow" | "newWindow";
@@ -413,12 +416,12 @@ const DOCK_FOR_COMMAND: Readonly<Record<Exclude<CommandDockId, "bottom">, DockId
  */
 function toggleShellDock(registry: CommandRegistry, dock: CommandDockId): void {
   if (dock === "bottom") {
-    const showing = !shell.docks.right.collapsed && inspectorTab() === "assistant";
+    const showing = isDockOpen("right") && inspectorTab() === "assistant";
     runIfPresent(registry, "view.setAssistant", { open: !showing });
     return;
   }
   const target = DOCK_FOR_COMMAND[dock];
-  setDockCollapsed(target, !shell.docks[target].collapsed);
+  setDockCollapsed(target, isDockOpen(target));
 }
 
 /**
@@ -450,8 +453,11 @@ function toggleZen(): void {
     const restore = zenRestore;
     zenRestore = null;
     for (const id of DOCK_IDS) {
-      setDockCollapsed(id, restore[id] ?? false);
+      // The record, not the dock's visibility: leaving Zen must not reveal a dock the workspace
+      // Hides, so it puts back what the author had and leaves the frame's choice alone.
+      shell.docks[id].collapsed = restore[id] ?? false;
     }
+    persistDocks();
     return;
   }
   const snapshot: Partial<Record<DockId, boolean>> = {};
@@ -582,7 +588,7 @@ function focusPanel(panelId: string): void {
      is precisely the defect this change is closing. */
   const id = requireNavigatorPanelId(panelId, "panel.focus");
   const alreadyThere =
-    shell.leftTab === id && !shell.docks.left.collapsed && shell.focusRegion === "navigator";
+    shell.leftTab === id && isDockOpen("left") && shell.focusRegion === "navigator";
   if (alreadyThere) {
     setDockCollapsed("left", true);
     focusShellRegion("pane");
@@ -632,7 +638,7 @@ const OPEN_PROJECT_REPORT: Record<Exclude<ProjectOpenOutcome, "cancelled">, stri
  * makes the pair safe: pressing Cancel fires both the answer and, as the dialog closes,
  * `onClosed`.
  *
- * @param {string} openName The project already open in this window, named in the sentence.
+ * @param {string} openName - The project already open in this window, named in the sentence.
  * @returns {Promise<ProjectOpenTarget | "cancel">}
  */
 function askWhereToOpen(openName: string): Promise<ProjectOpenTarget | "cancel"> {
@@ -729,6 +735,21 @@ export function canvasCommands(pointer: () => ShortcutPointerContext): AnyComman
         void pasteNode();
       },
       title: "Paste",
+      undo: "document",
+      when: inDocument,
+    },
+    {
+      category: "Edit",
+      group: "1_clipboard",
+      id: "edit.pastePlain",
+      keybinding: "mod+shift+v",
+      keyScope: "canvas",
+      level: "document",
+      requires: "an open document",
+      run: () => {
+        void pasteNode("plain");
+      },
+      title: "Paste as Plain Text",
       undo: "document",
       when: inDocument,
     },
@@ -912,6 +933,7 @@ export function registerStudioCommands(
       focusPanel,
       buildSite: () => hooks.buildSite(),
       openInBrowser: () => hooks.openInBrowser(),
+      openInBrowserBlocked,
       openPalette: (mode) => {
         openQuickSearch(mode);
       },
@@ -974,15 +996,15 @@ function dispatchKey(registry: CommandRegistry, event: KeyboardEvent): string | 
 /**
  * Install the canvas gestures and the keyboard dispatcher.
  *
- * @param registry The app's command registry, already populated.
- * @param getContext Live pointer/pan state, read fresh on every gesture.
+ * @param registry - The app's command registry, already populated.
+ * @param getContext - Live pointer/pan state, read fresh on every gesture.
  */
 export function initShortcuts(registry: CommandRegistry, stageContext: StageContext): void {
   // Publish the composed registry to the chrome. `studio.ts` mounts the Command Bar and the Palette
   // At the top of its body and builds the registry at the bottom, so this — the last bootstrap call
   // Before the automation hook — is the point at which "the registry" exists to be rendered.
   setActiveRegistry(registry);
-  _stageContext = stageContext;
+  publishStageContext(stageContext);
 
   // Re-fit the edit-mode content zoom on resize: its layout width derives from the LIVE column
   // Width, which tracks the studio window.
@@ -998,6 +1020,19 @@ export function initShortcuts(registry: CommandRegistry, stageContext: StageCont
   installCompositionGuard();
   document.addEventListener("keydown", (e) => {
     dispatchKey(registry, e);
+    // Space is not a chord: it arms the stage pan only when nothing else has the key (§4.3).
+    if (spaceArmsPan(e, registry.context())) {
+      e.preventDefault();
+      setPanHeld(true);
+    }
+  });
+  document.addEventListener("keyup", (e) => {
+    if (e.key === " ") {
+      setPanHeld(false);
+    }
+  });
+  window.addEventListener("blur", () => {
+    setPanHeld(false);
   });
 
   /* Block ctrl+scroll (browser zoom) everywhere that is not A STAGE.
@@ -1069,8 +1104,8 @@ const SELF_SCROLLING_MODES: ReadonlySet<string> = new Set([
  * browser scroll the page natively would chain out of it into the shell.
  *
  * @param {WheelEvent} e
- * @param {HTMLElement} stage The cell the listener is on — the walk's upper bound, exclusive.
- * @param {HTMLElement | null} pageScroller The box the Edit branch scrolls itself.
+ * @param {HTMLElement} stage - The cell the listener is on — the walk's upper bound, exclusive.
+ * @param {HTMLElement | null} pageScroller - The box the Edit branch scrolls itself.
  */
 function wheelBelongsInside(
   e: WheelEvent,
@@ -1121,9 +1156,6 @@ function canScrollBy(el: HTMLElement, dx: number, dy: number): boolean {
   );
 }
 
-/** The stage-context reader, published by {@link initShortcuts} for {@link installStageGestures}. */
-let _stageContext: StageContext | null = null;
-
 /** The mark a column the stage draws beside its boards carries (`surfaces/canvas-stage.json`). */
 export const STAGE_ASIDE_SELECTOR = "[data-stage-aside]";
 
@@ -1133,7 +1165,8 @@ export function overStageAside(target: EventTarget | null): boolean {
 }
 
 /**
- * Install one pane's stage gestures: wheel zoom/pan, middle-mouse drag pan, background deselect.
+ * Install one pane's stage gestures: wheel zoom/pan, the middle-button and Space drag pans
+ * (studio.md §4.3), background deselect.
  *
  * Per CELL, with the surface in a closure, because every one of these gestures reads or writes
  * state that belongs to the stage the pointer is over — its pan offsets, its tab's zoom, its tab's
@@ -1165,7 +1198,10 @@ export function installStageGestures(surface: CanvasSurface): () => void {
       }
     });
   };
-  const getContext = () => _stageContext?.(surface) ?? stageless();
+  const getContext = () => stageContextOf(surface);
+  /* Whether the press that began the current drag was a primary-button Space pan, so the click that
+     ends it is not a background click and never reaches the insertion "+" (studio.md §4.3). */
+  let panClick = false;
   const controller = new AbortController();
   const { signal } = controller;
 
@@ -1254,37 +1290,54 @@ export function installStageGestures(surface: CanvasSurface): () => void {
     { passive: false, signal },
   );
 
-  // Middle-mouse drag panning
+  // Middle-button drag, or a primary-button drag while Space is held: one pan (studio.md §4.3).
   canvasWrap.addEventListener(
     "pointerdown",
     (e: PointerEvent) => {
-      const ctx = getContext();
-      if (ctx.canvasMode === "edit") {
+      panClick = false;
+      if (surface.panzoomWrap === null || overStageAside(e.target)) {
         return;
-      } // No panning in edit mode
-      if (e.button !== 1 || overStageAside(e.target)) {
+      }
+      if (!(e.button === 1 || (e.button === 0 && isPanHeld()))) {
         return;
-      } // Middle button only, and over the boards rather than a column beside them
+      }
+      panClick = e.button === 0;
       e.preventDefault();
       canvasWrap.setPointerCapture(e.pointerId);
+      setPanning(surface, true);
       let lastX = e.clientX;
       let lastY = e.clientY;
       const onMove = (ev: PointerEvent) => {
-        const { panX, panY, setPan, applyTransform } = getContext();
-        setPan(panX + (ev.clientX - lastX), panY + (ev.clientY - lastY));
+        panStageBy(surface, ev.clientX - lastX, ev.clientY - lastY);
         lastX = ev.clientX;
         lastY = ev.clientY;
-        applyTransform();
       };
       const onUp = () => {
         canvasWrap.releasePointerCapture(e.pointerId);
         canvasWrap.removeEventListener("pointermove", onMove);
         canvasWrap.removeEventListener("pointerup", onUp);
+        canvasWrap.removeEventListener("pointercancel", onUp);
+        setPanning(surface, false);
       };
       canvasWrap.addEventListener("pointermove", onMove);
       canvasWrap.addEventListener("pointerup", onUp);
+      canvasWrap.addEventListener("pointercancel", onUp);
     },
     { signal },
+  );
+
+  /* The click that ends a Space pan must not reach the insertion "+" button under the pointer, nor
+     the background handler below when the stage itself is the target. Immediate, so both are
+     covered whether or not the platform runs at-target capture and bubble listeners as one stop. */
+  canvasWrap.addEventListener(
+    "click",
+    (e: MouseEvent) => {
+      if (panClick) {
+        panClick = false;
+        e.stopImmediatePropagation();
+      }
+    },
+    { capture: true, signal },
   );
 
   /* Clicking the stage background (outside any artboard) deselects — and clears THIS pane's tab.
@@ -1330,15 +1383,4 @@ export function isStageBackground(
     return true;
   }
   return target instanceof HTMLElement && target.dataset.slot === "frame" && stage.contains(target);
-}
-
-/** The context a stage answers with before the bootstrap has published a reader. */
-function stageless(): ShortcutPointerContext {
-  return {
-    applyTransform: () => {},
-    canvasMode: "design",
-    panX: 0,
-    panY: 0,
-    setPan: () => {},
-  };
 }

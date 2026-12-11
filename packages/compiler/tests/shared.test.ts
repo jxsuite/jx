@@ -45,6 +45,8 @@ import {
   renderStaticNode,
   resolveRefValue,
   resolveStaticValue,
+  assignStyleHandles,
+  carryStyleHandles,
   styleHandleOf,
   tagNameToClassName,
   titleToTagName,
@@ -2648,5 +2650,49 @@ describe("fillSlotted", () => {
     keepSlotted(plain, [{ tagName: "span", textContent: "x" }]);
     expect(isDynamic(bound)).toBe(true);
     expect(isDynamic(plain)).toBe(false);
+  });
+});
+
+describe("carryStyleHandles", () => {
+  test("gives a copy the handle of each styled object in the source, at any depth", () => {
+    const div: JxElement = {
+      children: ["text", { style: {}, tagName: "b" }],
+      style: { color: "red" },
+      tagName: "div",
+    };
+    const em: JxElement = { style: { color: "blue" }, tagName: "em" };
+    const parent: JxElement = { children: [div, { tagName: "p" }] };
+    keepSlotted(parent, [em]);
+    const counter = { n: 0 };
+    assignStyleHandles(div, counter, "jxs");
+    assignStyleHandles(em, counter, "jxs");
+    // A structured clone drops the symbol-keyed handles, as the erased copy does.
+    const copy: JxElement = structuredClone(parent);
+    expect(styleHandleOf(copy)).toBeUndefined();
+    carryStyleHandles(parent, copy);
+    /* SAFETY: the clone keeps the parent's children array and its `$slotted` list, in order. */
+    const [copiedDiv, copiedP] = copy.children as JxElement[];
+    /* SAFETY: as above; the list is the one `keepSlotted` wrote. */
+    const [copiedEm] = (copy as { $slotted: JxElement[] }).$slotted;
+    expect(styleHandleOf(copiedDiv!)).toBe("jxs-0");
+    /* SAFETY: the clone of `div` keeps its child array, whose second member is the styled `b`. */
+    const [, copiedB] = copiedDiv!.children as JxElement[];
+    expect(styleHandleOf(copiedB!)).toBe("jxs-1");
+    expect(styleHandleOf(copiedP!)).toBeUndefined();
+    expect(styleHandleOf(copiedEm!)).toBe("jxs-2");
+  });
+
+  test("leaves a copy alone where the source has an array the copy does not", () => {
+    const source: JxElement = { children: [{ style: { color: "red" }, tagName: "div" }] };
+    assignStyleHandles(source, { n: 0 }, "jxs");
+    const copy: JxElement = {};
+    expect(() => carryStyleHandles(source, copy)).not.toThrow();
+    expect(styleHandleOf(copy)).toBeUndefined();
+  });
+
+  test("ignores a primitive or a missing counterpart on either side", () => {
+    expect(() => carryStyleHandles("text", "text")).not.toThrow();
+    expect(() => carryStyleHandles({ a: 1 }, { b: 1 })).not.toThrow();
+    expect(() => carryStyleHandles(1, { a: 1 })).not.toThrow();
   });
 });

@@ -21,16 +21,21 @@ import {
   persistedWorkspace,
   persistProjectShell,
   presetInspectorOpen,
-  RAIL_HIDDEN_CLASS,
-  TAB_STRIP_HIDDEN_CLASS,
+  RAIL_HIDDEN_ATTR,
+  TAB_STRIP_HIDDEN_ATTR,
   registerShellViewCommands,
   resetProjectShell,
+  isDockOpen,
+  setDockCollapsed,
+  setDockSize,
   shell,
+  toggleDock,
   syncProjectWorkspace,
   WORKSPACE_PRESETS,
   workspaceDrawsTabStrip,
 } from "../src/shell";
 import { setWorkspaceProject } from "../src/workspace/workspace";
+import { setWorkingLanguage, workingLanguageState } from "../src/i18n/working-language";
 import { SWITCHER_WORKSPACES, WORKSPACE_IDS } from "../src/workspace/workspace-ids";
 import { isJsonObject } from "@jxsuite/schema/guards";
 import type { JsonObject } from "@jxsuite/schema/types";
@@ -57,6 +62,8 @@ beforeEach(() => {
   shell.leftTab = "layers";
   shell.docks.left.collapsed = false;
   shell.docks.right.collapsed = false;
+  shell.frameHidden.left = false;
+  shell.frameHidden.right = false;
   shell.docks.bottom.collapsed = true;
   document.body.textContent = "";
   const app = document.createElement("div");
@@ -111,8 +118,8 @@ describe("enterWorkspace", () => {
     expect(shell.workspace).toBe("design");
     expect(enterWorkspace("media", deps)).toBe(true);
     expect(shell.workspace).toBe("media");
-    expect(shell.docks.left.collapsed).toBe(true);
-    expect(shell.docks.right.collapsed).toBe(true);
+    expect(isDockOpen("left")).toBe(false);
+    expect(isDockOpen("right")).toBe(false);
     // The Bottom dock is no workspace's: it stays as it was left.
     expect(shell.docks.bottom.collapsed).toBe(true);
     expect(setInspectorTab).not.toHaveBeenCalled();
@@ -122,32 +129,34 @@ describe("enterWorkspace", () => {
     shell.leftTab = "files";
     enterWorkspace("styles", deps);
     expect(shell.leftTab).toBe("styles");
-    expect(shell.docks.left.collapsed).toBe(false);
+    expect(isDockOpen("left")).toBe(true);
     // Entered on Variables (no canvas being written), so the Inspector leaves the pane its width.
-    expect(shell.docks.right.collapsed).toBe(true);
+    expect(isDockOpen("right")).toBe(false);
     expect(setInspectorTab).toHaveBeenCalledWith("style");
     enterWorkspace("design", deps);
     enterWorkspace("styles", { ...deps, writingOnCanvas: () => true });
-    expect(shell.docks.right.collapsed).toBe(false);
+    expect(isDockOpen("right")).toBe(true);
   });
 
   test("re-entering the workspace on screen changes nothing — the verb is idempotent", () => {
     enterWorkspace("media", deps);
     // The author opens the Navigator inside Media; entering Media again must not put it back.
-    shell.docks.left.collapsed = false;
+    setDockCollapsed("left", false);
     expect(enterWorkspace("media", deps)).toBe(false);
-    expect(shell.docks.left.collapsed).toBe(false);
+    expect(isDockOpen("left")).toBe(true);
   });
 
-  test("every entry applies the preset again; only the Navigator panel is carried", () => {
+  test("every entry applies the frame again; the Navigator panel and the author's record are carried", () => {
     shell.leftTab = "data";
     shell.docks.right.collapsed = true;
     enterWorkspace("publish", deps);
-    expect(shell.docks.left.collapsed).toBe(true);
+    expect(isDockOpen("left")).toBe(false);
     enterWorkspace("design", deps);
-    // Design's preset draws both docks, over the Inspector the author had closed before leaving…
-    expect(shell.docks.left.collapsed).toBe(false);
-    expect(shell.docks.right.collapsed).toBe(false);
+    // Design draws the Navigator again, and the Inspector the author had closed stays closed: a
+    // Workspace never writes the record, so the author's own collapse survives the round trip…
+    expect(isDockOpen("left")).toBe(true);
+    expect(isDockOpen("right")).toBe(false);
+    expect(shell.docks.right.collapsed).toBe(true);
     // …and comes back on the panel it was left on.
     expect(shell.leftTab).toBe("data");
   });
@@ -170,13 +179,45 @@ describe("enterWorkspace", () => {
     expect(shell.leftTab).toBe("files");
   });
 
-  test("the dock toggles still work inside a workspace, and the next entry resets them", () => {
+  test("revealing a dock the frame hides clears the frame's choice, and the next entry applies it", () => {
     enterWorkspace("content", deps);
-    shell.docks.right.collapsed = false;
-    expect(shell.docks.right.collapsed).toBe(false);
+    expect(shell.frameHidden.right).toBe(true);
+    setDockCollapsed("right", false);
+    expect(isDockOpen("right")).toBe(true);
+    expect(shell.frameHidden.right).toBe(false);
     enterWorkspace("design", deps);
     enterWorkspace("content", deps);
-    expect(shell.docks.right.collapsed).toBe(true);
+    expect(isDockOpen("right")).toBe(false);
+  });
+
+  test("a workspace hides a dock by an attribute and leaves the dock record and its size alone", () => {
+    const app = document.querySelector<HTMLElement>("#app")!;
+    setDockSize("left", 333);
+    enterWorkspace("media", deps);
+    applyDockLayout();
+    expect("navHidden" in app.dataset).toBe(true);
+    expect("inspHidden" in app.dataset).toBe(true);
+    expect("leftCollapsed" in app.dataset).toBe(false);
+    expect(shell.docks.left.collapsed).toBe(false);
+    expect(shell.docks.right.collapsed).toBe(false);
+    expect(shell.docks.left.size).toBe(333);
+    enterWorkspace("design", deps);
+    applyDockLayout();
+    expect("navHidden" in app.dataset).toBe(false);
+    expect("inspHidden" in app.dataset).toBe(false);
+    expect(shell.docks.left.size).toBe(333);
+  });
+
+  test("toggling a hidden dock reveals it, and toggling a shown one collapses the record", () => {
+    enterWorkspace("media", deps);
+    toggleDock("left");
+    expect(isDockOpen("left")).toBe(true);
+    toggleDock("left");
+    expect(isDockOpen("left")).toBe(false);
+    expect(shell.docks.left.collapsed).toBe(true);
+    expect(isDockOpen("bottom")).toBe(false);
+    setDockCollapsed("bottom", false);
+    expect(isDockOpen("bottom")).toBe(true);
   });
 
   test("Content draws its Inspector only while an entry is written on the canvas", () => {
@@ -185,12 +226,12 @@ describe("enterWorkspace", () => {
     expect(presetInspectorOpen("media", true)).toBe(false);
     expect(presetInspectorOpen("design", false)).toBe(true);
     enterWorkspace("content", { ...deps, writingOnCanvas: () => true });
-    expect(shell.docks.right.collapsed).toBe(false);
-    expect(shell.docks.left.collapsed).toBe(false);
+    expect(isDockOpen("right")).toBe(true);
+    expect(isDockOpen("left")).toBe(true);
     expect(shell.leftTab).toBe("collections");
     enterWorkspace("design", deps);
     enterWorkspace("content", { ...deps, writingOnCanvas: () => false });
-    expect(shell.docks.right.collapsed).toBe(true);
+    expect(isDockOpen("right")).toBe(false);
   });
 
   test("works with no Inspector writer to hand", () => {
@@ -203,15 +244,15 @@ describe("the rail", () => {
   test("is drawn in Design, and its column is taken out of the grid everywhere else", () => {
     const app = document.querySelector("#app")!;
     applyDockLayout();
-    expect(app.classList.contains(RAIL_HIDDEN_CLASS)).toBe(false);
+    expect(app.hasAttribute(RAIL_HIDDEN_ATTR)).toBe(false);
     for (const id of ["content", "media", "styles", "publish"] as const) {
       enterWorkspace(id, deps);
       applyDockLayout();
-      expect(app.classList.contains(RAIL_HIDDEN_CLASS)).toBe(true);
+      expect(app.hasAttribute(RAIL_HIDDEN_ATTR)).toBe(true);
     }
     enterWorkspace("design", deps);
     applyDockLayout();
-    expect(app.classList.contains(RAIL_HIDDEN_CLASS)).toBe(false);
+    expect(app.hasAttribute(RAIL_HIDDEN_ATTR)).toBe(false);
   });
 });
 
@@ -219,15 +260,15 @@ describe("the tab strips", () => {
   test("are drawn in Design and Content, and taken out of every pane in the other three", () => {
     const app = document.querySelector("#app")!;
     applyDockLayout();
-    expect(app.classList.contains(TAB_STRIP_HIDDEN_CLASS)).toBe(false);
+    expect(app.hasAttribute(TAB_STRIP_HIDDEN_ATTR)).toBe(false);
     for (const id of ["media", "styles", "publish"] as const) {
       enterWorkspace(id, deps);
       applyDockLayout();
-      expect(app.classList.contains(TAB_STRIP_HIDDEN_CLASS)).toBe(true);
+      expect(app.hasAttribute(TAB_STRIP_HIDDEN_ATTR)).toBe(true);
     }
     enterWorkspace("content", deps);
     applyDockLayout();
-    expect(app.classList.contains(TAB_STRIP_HIDDEN_CLASS)).toBe(false);
+    expect(app.hasAttribute(TAB_STRIP_HIDDEN_ATTR)).toBe(false);
   });
 });
 
@@ -249,15 +290,15 @@ describe("persistence per project root", () => {
     setWorkspaceProject("/a");
     syncProjectWorkspace("/a");
     enterWorkspace("media", deps);
-    expect(shell.docks.left.collapsed).toBe(true);
-    expect(shell.docks.right.collapsed).toBe(true);
+    expect(isDockOpen("left")).toBe(false);
+    expect(isDockOpen("right")).toBe(false);
     localStorage.setItem(recordKey("/b"), JSON.stringify({ workspace: "design" }));
     resetProjectShell();
     setWorkspaceProject("/b");
     syncProjectWorkspace("/b");
     expect(shell.workspace).toBe("design");
-    expect(shell.docks.left.collapsed).toBe(false);
-    expect(shell.docks.right.collapsed).toBe(false);
+    expect(isDockOpen("left")).toBe(true);
+    expect(isDockOpen("right")).toBe(true);
   });
 
   test("closing to no project leaves the docks alone", () => {
@@ -268,7 +309,7 @@ describe("persistence per project root", () => {
     setWorkspaceProject(null);
     syncProjectWorkspace(null);
     expect(shell.workspace).toBe("design");
-    expect(shell.docks.left.collapsed).toBe(true);
+    expect(isDockOpen("left")).toBe(false);
   });
 
   test("closing to no project from Content does not leave the Collections panel up", () => {
@@ -319,6 +360,36 @@ describe("persistence per project root", () => {
     setWorkspaceProject("/acme");
     syncProjectWorkspace("/acme");
     expect(shell.workspace).toBe("publish");
+  });
+
+  test("the working language is kept in each project's own record, and read back on open", () => {
+    setWorkspaceProject("/acme");
+    syncProjectWorkspace("/acme");
+    setWorkingLanguage("bn");
+    persistProjectShell();
+    expect(stored("/acme").workingLanguage).toBe("bn");
+    resetProjectShell();
+    setWorkspaceProject("/other");
+    syncProjectWorkspace("/other");
+    // Another project's record names none, so it opens in every language.
+    expect(workingLanguageState.stored).toBe("");
+    resetProjectShell();
+    setWorkspaceProject("/acme");
+    syncProjectWorkspace("/acme");
+    expect(workingLanguageState.stored).toBe("bn");
+    syncProjectWorkspace(null);
+    expect(workingLanguageState.stored).toBe("");
+  });
+
+  test("a stored working language that is not a tag is read as every language", () => {
+    localStorage.setItem(recordKey("/odd"), JSON.stringify({ workingLanguage: "not_a_tag" }));
+    setWorkspaceProject("/odd");
+    syncProjectWorkspace("/odd");
+    expect(workingLanguageState.stored).toBe("");
+    localStorage.setItem(recordKey("/num"), JSON.stringify({ workingLanguage: 7 }));
+    setWorkspaceProject("/num");
+    syncProjectWorkspace("/num");
+    expect(workingLanguageState.stored).toBe("");
   });
 
   test("loading is idempotent per root, so a re-run does not clobber the live value", () => {
@@ -374,8 +445,8 @@ describe("persistence per project root", () => {
     syncProjectWorkspace("/frames");
     expect(shell.workspace).toBe("media");
     enterWorkspace("design", deps);
-    expect(shell.docks.left.collapsed).toBe(false);
-    expect(shell.docks.right.collapsed).toBe(false);
+    expect(isDockOpen("left")).toBe(true);
+    expect(isDockOpen("right")).toBe(true);
     expect(stored("/frames").frames).toBeUndefined();
   });
 

@@ -687,7 +687,7 @@ export function npDismiss(): void {
  * reconciler builds — `part="stage"`, stamped, registered — and nothing else.
  *
  * @param {string} [paneId]
- * @param {ParentNode} [parent] Where to attach. Defaults to `document.body`.
+ * @param {ParentNode} [parent] - Where to attach. Defaults to `document.body`.
  * @returns {CanvasSurface}
  */
 export function standUpPaneGrid(paneId = "primary", parent: ParentNode = document.body) {
@@ -850,4 +850,11 @@ export function mountOverlayLayers(host: HTMLElement = document.body): void {
   // @ts-expect-error -- _$litPart$ is lit's private render-part marker, not in the DOM types
   delete host["_$litPart$"];
   litRender(overlayLayers(), host);
+}
+
+/** Let real time pass, for a debounce that has to run out. */
+export function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }

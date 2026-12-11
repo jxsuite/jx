@@ -50,7 +50,7 @@ A blank scaffold produces:
 - `layouts/base.jxn` (in [Jx Notation](/docs/framework/concepts/jxn-files)), `pages/index.md`, empty `components/`, `content/`, and `public/` directories, and a `.gitignore`
 - `wrangler.jsonc` for the Cloudflare adapters; the `mobile-app` template overlays an app-shell layout and home page
 
-Choosing a starter instead copies the starter site verbatim (minus build artifacts), then re-stamps its project file with your name, URL, description, and adapter, and rebuilds `package.json` with current dependency ranges.
+Choosing a starter instead copies the starter site verbatim (minus build artifacts and the starter's `package-lock.json`), then re-stamps its project file with your name, URL, description, and adapter, and rebuilds `package.json` with current dependency ranges. The lockfile is left behind because the rebuilt `package.json` adds dependencies it does not hold; your first install writes a matching one.
 
 The new project is always writable, whatever permissions the templates themselves carry. Templates are copied from wherever `@jxsuite/create` and `@jxsuite/starters` are installed, and a read-only install (every path under `/nix/store` is read-only by construction) would otherwise hand you a project you could not edit, install into, or build.
 
@@ -99,7 +99,7 @@ jx preview [root] [--port <n>]
 | ------------ | ----------------------------------- |
 | `--port <n>` | Port to listen on (default `4173`). |
 
-Directory URLs map to their `index.html` (with or without a trailing slash) and `404.html` is served for missing routes when present.
+Directory URLs map to their `index.html` (with or without a trailing slash) and `404.html` is served for missing routes when present. Files are typed as the dev server types them: a format your project enables sends its declared media type, and `.md` and `.yaml` get their registered types.
 
 ## `jx schema`
 
@@ -125,7 +125,7 @@ Every file is read the way the build reads it. A file that isn't JSON, repeats a
 
 Prints `Project is valid (N files checked)` on success; otherwise lists each file's violations with their instance paths and exits `1`.
 
-After the schema checks, every well-formed document is also judged by the popover, dialog and [accessibility](/docs/framework/concepts/accessibility) rules. Their findings print beside the verdict, one per line as `file: severity: message [source/rule, WCAG n]`, and they are advisory: a well-formed project stays valid. Pass `--strict` to fail the run, and exit `1`, on a lint error. A warning or an `info` line never fails it.
+After the schema checks, every well-formed document is also judged by the popover, dialog, [accessibility](/docs/framework/concepts/accessibility) and [chosen-tag](/docs/framework/concepts/expressions) rules. Their findings print beside the verdict, one per line as `file: severity: message [source/rule, WCAG n]`, and they are advisory: a well-formed project stays valid. Pass `--strict` to fail the run, and exit `1`, on a lint error. A warning or an `info` line never fails it.
 
 :::doc-note
 `jx validate` never writes. If an entry document is older than the project file it composes a current one in memory for the duration of the run and leaves the committed file exactly as it is. Run `jx schema` when you want the file itself updated. A checker that edits what it is checking can report green on bytes it just wrote.

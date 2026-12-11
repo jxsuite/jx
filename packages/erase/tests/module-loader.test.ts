@@ -39,8 +39,8 @@ function documentWith(client: string): string {
 /**
  * Load a module for the exports its test wrote into it.
  *
- * @param specifier What to load.
- * @param options The host's base and package resolver.
+ * @param specifier - What to load.
+ * @param options - The host's base and package resolver.
  */
 async function load<Exports>(specifier: string, options?: ModuleLoadOptions): Promise<Exports> {
   /* SAFETY: each test serves the module it loads, so it knows what that module exports. */

@@ -33,7 +33,7 @@ export type SpawnBackend = (script: string, env: NodeJS.ProcessEnv) => BackendPr
  *
  * Standard output and error are inherited, so the backend's log lines land where the app's do.
  *
- * @param utilityProcess Electron's `utilityProcess` module.
+ * @param utilityProcess - Electron's `utilityProcess` module.
  * @returns A {@link SpawnBackend} that forks through it.
  */
 export function utilityBackend(utilityProcess: UtilityProcessFork): SpawnBackend {
