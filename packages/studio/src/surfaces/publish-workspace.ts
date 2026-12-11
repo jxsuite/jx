@@ -162,7 +162,9 @@ export interface PublishWorkspaceView {
   lastUpdated: string;
   hasLastUpdated: boolean;
   remoteState: "remote" | "local";
-  pullLabel: string;
+  incomingState: "some" | "none";
+  incomingLabel: string;
+  pulling: boolean;
   pushLabel: string;
   filesState: "listed" | "empty";
   includedLabel: string;
@@ -234,7 +236,6 @@ export interface PublishWorkspaceView {
 export interface PublishWorkspaceActions {
   selectTab: (tab: string) => void;
   refresh: () => void;
-  fetch: () => void;
   pull: () => void;
   push: () => void;
   clone: () => void;
@@ -330,7 +331,9 @@ export function emptyPublishWorkspaceView(): PublishWorkspaceView {
     previewsState: "empty",
     primaryDisabled: true,
     primaryLabel: "",
-    pullLabel: "Pull",
+    incomingLabel: "",
+    incomingState: "none",
+    pulling: false,
     pushLabel: "Push",
     refusal: "",
     region: "",

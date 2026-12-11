@@ -860,7 +860,7 @@ Every capability Studio has is a **command record** (`specs/studio.md` §13). Th
 
 | Placement             | Admits levels                             | Why                                                                                                                                                           |
 | --------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `commandbar/primary`  | application, document                     | document only for Save / Undo / Redo / Open in Browser, by frequency; ≤5 total                                                                                |
+| `commandbar/primary`  | application, project, document            | document only for Save / Undo / Redo / Open in Browser, by frequency; project only for Pull Updates, drawn while behind; ≤5 total                             |
 | `commandbar/overflow` | application, project, document            | never selection — the Command Bar is not a selection surface                                                                                                  |
 | `statusbar/project`   | project                                   | the status bar's left field                                                                                                                                   |
 | `statusbar/document`  | document                                  | the status bar's centre field                                                                                                                                 |

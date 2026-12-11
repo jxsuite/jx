@@ -552,7 +552,7 @@ Git-integrated source control providing commit, staging, branch management, and 
 
 Review changes is two columns, the changes on the left and the publish card on the right; below 760px of pane the card drops under the list.
 
-1. **Sync bar** — Refresh, the ahead/behind status with the last-updated time, then the Fetch/Pull/Push action group. With no remote it reads "Local only (no remote)" and offers **Create GitHub repository**.
+1. **Sync bar** — **Check for updates** (a fetch and a status read), the ahead/behind status with the last-updated time, then **Push**. There is no separate Fetch or Pull in the bar (see Pulling updates, below). With no remote it reads "Local only (no remote)" and offers **Create GitHub repository**.
 2. **Changes** — "N of M included" and an **Include all** checkbox, then the changed files grouped by component, each row a checkbox that includes it in the next publish (stages it) or leaves it out (unstages it), its name and folder, its status badge, **Before and after** (the comparison, §21) and **Discard**.
 3. **Recent commits** — the recent commits (short hash, message, author, how long ago), or the sentence that says what a commit is before the first one exists. They are read the first time Review changes is shown.
 4. **The publish card** — the checks, the destination, the summary that becomes the commit message, and the one primary button (§22.8).
@@ -561,6 +561,14 @@ Review changes is two columns, the changes on the left and the publish card on t
 The branch list and its verbs are Publish › Branches (Branch Management, below). There is no commit split button: committing without syncing is **Publish live** on a repository with no remote, and committing to a branch of its own is **Send for review**.
 
 The sync bar is a wrapping row (`studio-ui-guidelines.md` §4.6). Refresh and the status form one group that never splits, and the remote verbs (or Create GitHub repository) drop to a line of their own when the column is too narrow to hold them beside it; where the wrap happens is decided by the content's width (the status text, the clock format), never by a breakpoint.
+
+#### Pulling updates
+
+Fetching is not a verb the author runs. A project with a remote is fetched when it opens, every 3 minutes while it stays open and the window is visible, and when the author returns to the window (at most once a minute). A background fetch raises no busy state and reports no failure; one that fails quiets the automatic checks for 15 minutes. The status is re-read only when the ahead or behind count moved.
+
+Pulling is one command, `git.pull` (**Pull Updates**), which exists only while the branch is behind its remote. The Command Bar draws it beside **Save**, filled, with the number of commits, and spinning while it runs. The Publish workspace draws a callout with the same button above its content, on Review changes and on the other tabs. A pull that fails is reported as a notification with a Retry, because the Command Bar's button runs it from workspaces that draw no error line.
+
+**What a pull does** is the same on both git backends (`@jxsuite/protocol/git-pull`). A branch with commits on both sides is merged when neither `pull.rebase` nor `branch.<name>.rebase` states a preference, and a stated preference is followed. Git will not merge over a staged change, and Review changes stages what it shows, so staged paths leave the index for the merge and return after it. A pull that stops on a conflict is aborted, leaving the working tree as it was, and the refusal names the files (on the HTTP route, `409` with `conflicts`). A merge or conflict already underway before the pull is never aborted.
 
 #### File Rows
 
@@ -609,7 +617,7 @@ Publish › Branches lists every local branch, the current one marked with its a
 
 #### Auto-refresh
 
-Status is fetched when the Publish workspace first mounts, after every git operation, after every save, and after every batch the file watcher delivers (Studio's own writes included, since they move the status as much as an outside edit does) and every `gitChanged` the project state subscription reports, debounced so a burst is one read (`scheduleGitRefresh`, `GIT_REFRESH_DEBOUNCE`). Reads never stack and never answer out of order: each read takes a generation and only the latest writes the status, and a refresh asked for while one is in flight arms exactly one trailing read rather than being dropped, because the read in flight may predate the change. A 30-second polling interval refreshes it while the Publish workspace is showing, as a fallback for what no watcher reports (a commit made outside Studio touches only `.git`).
+Status is fetched when the Publish workspace first mounts, after every git operation, after every save, and after every batch the file watcher delivers (Studio's own writes included, since they move the status as much as an outside edit does) and every `gitChanged` the project state subscription reports, debounced so a burst is one read (`scheduleGitRefresh`, `GIT_REFRESH_DEBOUNCE`). Reads never stack and never answer out of order: each read takes a generation and only the latest writes the status, and a refresh asked for while one is in flight arms exactly one trailing read rather than being dropped, because the read in flight may predate the change. A 30-second polling interval refreshes it while the Publish workspace is showing, as a fallback for what no watcher reports (a commit made outside Studio touches only `.git`). The background fetch above is separate: it is what moves the behind count.
 
 **An open comparison follows the working tree.** A comparison is two texts read once, so nothing about it notices a save or a commit — invisible while the artboards merely drew two documents, and a lie the moment change marks are drawn on them (§21). Every refresh bumps a revision that re-issues a Diff lens's read and re-reads the comparison Review changes opened; a save does the same for the file it wrote. A file that is no longer changed loses its comparison rather than keeping a stale one, and a read that fails leaves the last clean comparison on screen rather than blanking a review in progress.
 
