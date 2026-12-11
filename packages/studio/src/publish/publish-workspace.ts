@@ -347,7 +347,7 @@ let _viewTab: { path: string; tab: Tab } | null = null;
  * routes no edits (a comparison's frames route none), and it carries the default view settings a
  * file opened fresh would have. One is kept, for the file on screen, and a new file replaces it.
  *
- * @param {string} path The compared file
+ * @param {string} path - The compared file
  */
 export function reviewViewTab(path: string): Tab {
   if (_viewTab?.path === path) {
@@ -370,7 +370,7 @@ export function reviewViewTab(path: string): Tab {
  * What the two sides of Review changes' comparison are called: what is on the site now, and what
  * publishing puts there (studio.md §22.8). A side that has no file says so.
  *
- * @param fileStatus The change's git status letter.
+ * @param fileStatus - The change's git status letter.
  */
 export function reviewSideLabels(fileStatus: string) {
   return {
@@ -643,10 +643,15 @@ function hostView(): Pick<PublishWorkspaceView, "hostSummary" | "hostTitle"> {
   };
 }
 
+/** The callout's sentence for `behind` commits waiting on the remote. */
+function incomingLabel(behind: number): string {
+  return behind === 1 ? "1 new update is ready to pull" : `${behind} new updates are ready to pull`;
+}
+
 /**
  * Everything the document draws, as one value, for the pane `region` names.
  *
- * @param region The pane's region (`pane.primary/publish`), which also seeds the document's ids.
+ * @param region - The pane's region (`pane.primary/publish`), which also seeds the document's ids.
  */
 export function publishWorkspaceView(
   region: string,
@@ -753,7 +758,9 @@ export function publishWorkspaceView(
     previewsState: previews.length > 0 ? "listed" : "empty",
     primaryDisabled: mood !== "repo" || blocker !== "",
     primaryLabel: publishLabel(destination),
-    pullLabel: git.status?.behind ? `Pull (${git.status.behind} behind)` : "Pull",
+    incomingLabel: incomingLabel(git.status?.behind ?? 0),
+    incomingState: remote && git.status?.behind ? "some" : "none",
+    pulling: git.pulling,
     pushLabel: git.status?.ahead ? `Push (${git.status.ahead} ahead)` : "Push",
     refusal,
     region,
@@ -853,9 +860,6 @@ function actionsFor(paneId: string): PublishWorkspaceActions {
     editSummary: (value) => {
       shell.git.commitMessage = value;
     },
-    fetch: () => {
-      void fetchRemote();
-    },
     include: (path, included) => {
       void setIncluded(path, included);
     },
@@ -891,7 +895,8 @@ function actionsFor(paneId: string): PublishWorkspaceActions {
       void runActiveReported("git.push", undefined, "Publish");
     },
     refresh: () => {
-      void refreshGitStatus();
+      // A check that only re-read the local tree would miss what the remote has.
+      void (shell.git.status?.remotes.length ? fetchRemote() : refreshGitStatus());
     },
     reloadDeployments: () => {
       void loadDeployments();
@@ -1047,7 +1052,7 @@ function disposeRegion(mount: RegionMount): void {
  * (the stage's layout came back) replaces the mount in the one it left.
  *
  * @param {string} paneId
- * @param {string} part The stage part, one of {@link REVIEW_REGION_PARTS}
+ * @param {string} part - The stage part, one of {@link REVIEW_REGION_PARTS}
  * @param {HTMLElement} host
  */
 export function attachReviewRegion(paneId: string, part: string, host: HTMLElement): void {

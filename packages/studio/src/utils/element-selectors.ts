@@ -58,7 +58,7 @@ function extraSelectorsFor(node: JxMutableNode): string[] {
  * element-specific ones after. Callers union this with what the element already DECLARES and with
  * the active selector, so nothing an author has written can drop out of the menu.
  *
- * @param node The selected node, or undefined when there is no selection.
+ * @param node - The selected node, or undefined when there is no selection.
  * @returns The offerable selectors.
  */
 export function selectorsForNode(node: JxMutableNode | null | undefined): string[] {

@@ -19,7 +19,9 @@ import {
   wrapInLayout,
 } from "../src/canvas/canvas-live-render";
 import { classifyRenderNode } from "../src/canvas/path-mapping";
-import { liveEntryState } from "../src/canvas/live-entry";
+import { drawnEntryPage, liveEntryState } from "../src/canvas/live-entry";
+import { classifyFields, classifyOps } from "../src/canvas/canvas-patcher";
+import type { JxFmOp } from "../src/tabs/patch-ops";
 import { invalidateLayoutCache } from "../src/site-context";
 import { invalidateCollectionPages } from "../src/content/collection-pages";
 import { closeAllTabs, openTab } from "../src/workspace/workspace";
@@ -415,11 +417,28 @@ describe("writing an entry inside its collection's page", () => {
     });
     // A field typed in place keeps its text the field's live value: no chip to type around.
     expect(h1.textContent).toBe("${state.entry.data.title}");
-    // Two fields on one line have no single field to write back to: named, not typed in place.
+    // Two fields on one line are two places to type in, each its own field's.
     const meta = renderNodeAt(result.renderDoc, ["children", 1, "children", 0, "children", 1]);
-    expect(meta.attributes).toMatchObject({ "data-jx-bound-field": "Date \u00B7 Tag" });
-    expect(meta.attributes?.["data-jx-entry-field"]).toBeUndefined();
-    expect(meta.textContent).toBeUndefined();
+    const drawn = JSON.stringify(meta.children);
+    expect(drawn).toMatch(/"data-jx-entry-field":"date".*"data-jx-entry-field":"tag"/u);
+  });
+
+  test("a picture field of the collection's schema is marked where the page draws it", async () => {
+    setup({
+      "layouts/base.json": JSON.stringify(BASE),
+      "pages/blog/[slug].json": postPage({
+        children: [{ attributes: { src: "${state.entry.data.cover}" }, tagName: "img" }],
+      }),
+    });
+    const properties = { cover: { format: "image", type: "string" }, title: { type: "string" } };
+    resetStudioState({
+      isSiteProject: true,
+      projectConfig: { content: { posts: { ...CONTENT.posts, schema: { properties } } } },
+    });
+    const tab = openEntryTab(entryBody(), { cover: "/a.jpg" });
+    const result = await resolveCanvasDocument(tab.doc.document, tab);
+    const img = renderNodeAt(result.renderDoc, ["children", 1, "children", 0]);
+    expect(img.attributes).toMatchObject({ "data-jx-entry-media": "cover" });
   });
 
   test("a page with no layout is itself the frame the entry is written in", async () => {
@@ -429,13 +448,19 @@ describe("writing an entry inside its collection's page", () => {
     expect(result.mapperCtx.pageContentPrefix).toEqual(["children", 1, "children"]);
   });
 
-  test("a page that draws no body leaves the entry in its layout alone", async () => {
-    const { result } = await resolved(
+  test("a page that draws no body is still what the entry looks like, with no region to write in", async () => {
+    const { result, ctx, tab } = await resolved(
       postPage({ children: [{ tagName: "h1", textContent: "${state.entry.data.title}" }] }),
     );
-    expect(result.mapperCtx.pageContentPrefix).toEqual(["children", 1, "children"]);
-    expect(renderNodeAt(result.renderDoc, ["children", 1, "children", 0]).tagName).toBe("h1");
-    expect(result.renderDoc.state?.entry).toBeUndefined();
+    const h1 = renderNodeAt(result.renderDoc, ["children", 1, "children", 0]);
+    expect(h1.tagName).toBe("h1");
+    expect(h1.attributes).toMatchObject({ "data-jx-entry-field": "title" });
+    expect(result.renderDoc.state?.entry).toMatchObject({ id: "spring-planting" });
+    // What holds the page's nodes is the page's, not site chrome, though no entry node is in it.
+    expect(ctx.pageContentPrefix).toEqual(["children", 1, "children"]);
+    expect(drawnEntryPage(tab)).toEqual({ body: false, queried: new Set() });
+    // The body is nowhere in the frame, so an edit to it must not be patched onto the page.
+    expect(classifyOps(tab, []).patchable).toBe(false);
   });
 
   test("a hand-edited null among the page's children is stepped over", async () => {
@@ -451,10 +476,35 @@ describe("writing an entry inside its collection's page", () => {
   });
 
   test("a body that reads anything besides the entry is not where the entry goes", async () => {
-    const { result } = await resolved(
+    const { tab } = await resolved(
       postPage({ children: [{ children: "${state.other.$children}", tagName: "section" }] }),
     );
+    expect(drawnEntryPage(tab)?.body).toBe(false);
+  });
+
+  test("a page that reads no entry leaves the entry in its layout alone", async () => {
+    const { result, tab } = await resolved(postPage({ state: {} }));
     expect(result.renderDoc.state?.entry).toBeUndefined();
+    expect(drawnEntryPage(tab)).toBeNull();
+  });
+
+  test("a field a list is filtered by asks for a redraw when it changes", async () => {
+    const { tab } = await resolved(
+      postPage({
+        state: {
+          entry: { $prototype: "ContentEntry", contentType: "posts" },
+          related: {
+            $prototype: "ContentCollection",
+            contentType: "posts",
+            filter: [{ field: "tag", op: "==", value: { $ref: "#/state/entry/data/tag" } }],
+          },
+        },
+      }),
+    );
+    expect(drawnEntryPage(tab)?.queried).toEqual(new Set(["tag"]));
+    /* SAFETY: the verdict reads only the op's `field`. */
+    const verdict = classifyFields(tab, [{ field: "tag" } as JxFmOp]);
+    expect(verdict).toEqual({ patchable: false, reason: "fields-filter-a-list" });
   });
 
   test("an unreadable page, and the show-layout toggle off, leave the entry alone", async () => {

@@ -1,8 +1,8 @@
 # Jx Markdown Specification
 
-**Version:** 0.1.11-draft\
+**Version:** 0.1.17-draft\
 **Status:** Partial\
-**Updated:** 2026-09-29\
+**Updated:** 2026-12-11\
 **License:** MIT
 
 ---
@@ -254,6 +254,8 @@ A directive attribute is an HTML attribute unless Jx gives its name a meaning of
 - **The element definition** (spec.md §8.1): the structural keys `style`, `children`, `cases` (the companion of `switch`, spec.md §14.1), `textContent`, `innerText` and `innerHTML`; every `$`-key (§6.2, §6.3); every key beginning `on`, which both renderers bind as an event handler (spec.md §4.3); and the element properties `id`, `className`, `hidden`, `tabIndex`, `lang` and `dir`.
 - **The `attributes` object** (spec.md §8.3): every other key. That includes `aria-*`, `data-*` and `slot`, the attributes a property reflects (`href`, `src`, `alt`, `title`, `type`, `name`, `placeholder`, `disabled`), and any attribute a custom element reads (`variant`). A value meant for a component's state is written `props.*` instead (§6.4).
 
+The code of a `script` or `style` element is not Markdown, so it is written as a `textContent` attribute (`::script{textContent="…"}`, line breaks as `&#xA;`) rather than as a directive body, which would escape it and read it back as a paragraph.
+
 A name is written as HTML spells it (`for`, `colspan`, `readonly`) and reaches the page as written: the runtime sets it with `setAttribute`, and the static emitter writes it into the tag. remark-directive's shorthands follow the same rule, so `#main` gives the element-level `id` and `.card` gives `attributes.class`. A bare `hidden`, written without a value, is `true`, as the attribute is in HTML; every other value is the string written (§6.1).
 
 `value`, `checked` and `selected` are attributes too, so on a form control they set its default, as they do in HTML. A bound `value` stops updating a text field once the user has typed in it, and a `select` has no `value` attribute at all (§10).
@@ -498,6 +500,12 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.1.17-draft** (2026-12-11) — §6.6: script and style code serializes as a textContent attribute and round-trips unchanged.
+- **0.1.16-draft** (2026-12-04) — A repeater round-trips whatever its map template is and wherever it sits: list items and table parts are written as directives, a leaf directive's label is its inline content, a list or table holding a repeater is written as directives, a bound textContent is written as a dot-path attribute, and the worked example parses as shown.
+- **0.1.15-draft** (2026-12-04) — §9: reference-style links and images resolve against their definitions, GFM footnotes, task-list checkboxes and table column alignment map to Jx elements, the Markdown between a raw-HTML start tag and its end tag nests inside that element, a tight list's items hold their text directly, and §10 names the raw-HTML content with no Jx node.
+- **0.1.14-draft** (2026-12-04) — §7.3: placeholder, selection, before and after are pseudo-elements restored with two colons, and style keys are restored at every depth wherever they name a block, so a custom property keeps its name.
+- **0.1.13-draft** (2026-12-04) — Directive attributes route by one rule on every element: structural keys, keyword keys, on-handlers and the id, className, hidden, tabIndex, lang and dir properties stay on the element, a bare hidden is true, and every other name, value and checked included, is an HTML attribute.
+- **0.1.12-draft** (2026-12-04) — 3.1 states the component rule on the parsed frontmatter tagName, names the Markdown class's documentMode hint as where Studio reads it, and describes the tagName-less content root Studio edits instead of a div wrapper; isJxMarkdown applies the same rule and returns false for a source that does not transpile.
 - **0.1.11-draft** (2026-09-29) — Census against the code: §3.1, §6.5, §6.6, §7.3, §9 and §12.8 gain Partial markers. They record where the content-document root, the repeater example and its round trip, the HTML-attribute routing, the placeholder and selection pseudo-elements, reference links and the CommonMark note, and roundtrip serialization differ from the text.
 - **0.1.10-draft** (2026-08-31) — popover-open, open and modal are recognized pseudo-classes; backdrop is a pseudo-element taking two colons.
 - **0.1.9-draft** (2026-08-27) — 12.8: roundtrip serialization is lossless where expressible, not total.

@@ -487,9 +487,13 @@ function uploadInto(key: string): void {
  * all images…** row opening the Media workspace's surface in pick mode.
  *
  * Not a list of this module's own. It kept one (a walk of `public/` alone, and a kit menu of site
- * URLs) because the old picker painted into a layer div UNDER the modal; the browser is a top-layer
- * `jx-popover` now, so it paints over the modal that opened it, and the field and this dialog
- * answer "what media does this project have" from the same listing (studio.md §9.3).
+ * URLs) because the old picker painted into a layer div UNDER the modal; the browser is a
+ * `jx-popover` surface now, and `openPopoverSurface` mounts it inside this dialog's
+ * `[part="overlay-slot"]` because Browse is its anchor: a modal `<dialog>` makes everything outside
+ * its own subtree inert, and neither the top layer nor a popover's `source` changes that
+ * (`specs/ui.md` §6). The Browse button as `source` is what returns focus to it and anchors the
+ * panel. The field and this dialog answer "what media does this project have" from the same listing
+ * (studio.md §9.3).
  */
 function browseFor(key: string, anchor: HTMLElement): void {
   showMediaPickerPopover(anchor, (ref: string) => commitField(key, ref), { images: true });

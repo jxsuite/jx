@@ -95,8 +95,8 @@ export interface InspectorDockOptions {
   /**
    * One leaf's body host, announced once, as it is created.
    *
-   * @param tabId The leaf the host belongs to
-   * @param host The empty `[part="panel-body"]`
+   * @param tabId - The leaf the host belongs to
+   * @param host - The empty `[part="panel-body"]`
    */
   onBody: (tabId: string, host: HTMLElement) => void;
 }

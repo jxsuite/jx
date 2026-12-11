@@ -260,7 +260,7 @@ const LAYOUT_SOURCE_DIRS = ["layouts/", "components/"];
  * whole cache goes for a batch that touches a cached layout, or anything under `layouts/` or
  * `components/`; a batch that cannot say what changed drops it too.
  *
- * @param paths Project-relative paths that changed, or undefined when the batch cannot say.
+ * @param paths - Project-relative paths that changed, or undefined when the batch cannot say.
  * @returns Whether the cache was dropped.
  */
 export function invalidateLayoutCacheFor(paths?: readonly string[]): boolean {

@@ -169,9 +169,9 @@ function mappedChipKey(state: JxScope | undefined): string {
  * The host is CLEARED first: a pane cell hands the strip a div of its own, and whatever is in it
  * belongs to a pane this strip is no longer drawing.
  *
- * @param {HTMLElement} host The pane cell's strip slot.
- * @param {TabStripValues} values What to say on the first paint.
- * @param {TabStripActions} actions What a gesture does. Read once, when the scope is made.
+ * @param {HTMLElement} host - The pane cell's strip slot.
+ * @param {TabStripValues} values - What to say on the first paint.
+ * @param {TabStripActions} actions - What a gesture does. Read once, when the scope is made.
  * @returns {TabStripSurface}
  */
 export function mountTabStripSurface(

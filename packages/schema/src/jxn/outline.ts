@@ -441,8 +441,8 @@ class Outliner {
 /**
  * Read a `.jxn` file as far as it can be read, and say where a position in it is.
  *
- * @param text The file, which need not parse.
- * @param offset The position, as an offset in `text`.
+ * @param text - The file, which need not parse.
+ * @param offset - The position, as an offset in `text`.
  * @returns The file's nodes, and the position: null where nothing can be offered at it.
  */
 export function outlineJxn(text: string, offset: number): Outline {

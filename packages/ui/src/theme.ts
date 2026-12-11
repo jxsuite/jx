@@ -61,7 +61,7 @@ const installed = new WeakMap<Document, CSSStyleSheet | HTMLStyleElement>();
  * Adopt the theme into a document, once. A constructable sheet where the host has one, a `<style>`
  * element otherwise; calling it again for the same document is a no-op.
  *
- * @param {Document} [doc] Default is the global document
+ * @param {Document} [doc] - Default is the global document
  */
 export function installTheme(doc: Document = document): void {
   if (installed.has(doc)) {

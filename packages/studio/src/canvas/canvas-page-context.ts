@@ -20,7 +20,7 @@ import { injectContext } from "@jxsuite/site/context";
 import { isRoutedPageFile } from "@jxsuite/site/routes";
 import { translationsFor } from "@jxsuite/site/page-index";
 import { isString } from "@jxsuite/schema/guards";
-import { resolveI18n } from "@jxsuite/schema/locale";
+import { resolveI18n, singleOriginI18n } from "@jxsuite/schema/locale";
 import type { ResolvedI18n, TranslationMember } from "@jxsuite/schema/locale";
 import { collectionForFile } from "../content/collection-match";
 import { collectionPage, entryLocale, entryUrl } from "../content/collection-pages";
@@ -150,7 +150,10 @@ export async function pageContextFor(
   if (isString(source.lang)) {
     doc.$lang = source.lang;
   }
-  const { i18n } = resolveI18n(projectConfig);
+  /* The canvas shows every locale from one origin, so `origin` routing is read as its prefixed tree
+     (site-architecture.md §13.8) and `$page.url` is the URL the canvas is browsing. The translation
+     set is read off the same tree, so `$page.alternates` and `$page.url` agree. */
+  const i18n = singleOriginI18n(resolveI18n(projectConfig).i18n);
   const translations = source.isEntry ? [] : await translationsForRoute(route, i18n);
   const scratch = injectContext(doc, projectConfig, route, null, i18n, translations);
   const { $page, $site } = scratch.state ?? {};

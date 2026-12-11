@@ -112,9 +112,9 @@ function isWithin(directory: string, path: string): boolean {
  * to the source file's name at build time, and `require.main` is Electron's own internal module.) A
  * packaged app's argv has no script, and nothing then lies inside `appPath`.
  *
- * @param args The launch's arguments: everything after the program.
- * @param cwd The launch's working directory.
- * @param appPath The directory the app lives in (`app.getAppPath()`), which holds no project.
+ * @param args - The launch's arguments: everything after the program.
+ * @param cwd - The launch's working directory.
+ * @param appPath - The directory the app lives in (`app.getAppPath()`), which holds no project.
  */
 export function launchPathsFrom(args: readonly string[], cwd: string, appPath = ""): string[] {
   const paths: string[] = [];
@@ -143,11 +143,11 @@ export function launchPathsFrom(args: readonly string[], cwd: string, appPath = 
  * A path nobody typed has to prove itself. A launch from a desktop entry or a shell sitting in
  * `$HOME` must not adopt the home directory as a project, so that window is a welcome window.
  *
- * @param args The launch's arguments: everything after the program.
- * @param env The launch's environment.
- * @param cwd The launch's working directory.
- * @param exists Whether a path exists.
- * @param appPath The directory the app lives in (`app.getAppPath()`), which holds no project.
+ * @param args - The launch's arguments: everything after the program.
+ * @param env - The launch's environment.
+ * @param cwd - The launch's working directory.
+ * @param exists - Whether a path exists.
+ * @param appPath - The directory the app lives in (`app.getAppPath()`), which holds no project.
  */
 export function projectRootFrom(
   args: readonly string[],
@@ -178,7 +178,7 @@ export interface LaunchRequest {
 /**
  * Whether a value handed over by a second launch is one of these.
  *
- * @param value What arrived with `second-instance`.
+ * @param value - What arrived with `second-instance`.
  */
 export function isLaunchRequest(
   value: Electron.LaunchData | undefined,
@@ -197,12 +197,12 @@ export function isLaunchRequest(
 /**
  * Read the app's switches.
  *
- * @param args The launch's arguments: everything after the program.
- * @param env The launch's environment.
- * @param cwd The launch's working directory.
- * @param exists Whether a path exists.
- * @param appPath The directory the app lives in (`app.getAppPath()`), which holds no project.
- * @param layout A packaged app's own layout, which is all it is told.
+ * @param args - The launch's arguments: everything after the program.
+ * @param env - The launch's environment.
+ * @param cwd - The launch's working directory.
+ * @param exists - Whether a path exists.
+ * @param appPath - The directory the app lives in (`app.getAppPath()`), which holds no project.
+ * @param layout - A packaged app's own layout, which is all it is told.
  * @throws {Error} When neither a switch nor a layout says where something is.
  */
 export function parseAppArgs(
@@ -284,7 +284,7 @@ export async function loadAutoUpdater(): Promise<AutoUpdater> {
  * is the default, because this is the one answer that cannot be taken back by anything the folder
  * does.
  *
- * @param root The folder.
+ * @param root - The folder.
  */
 export function trustPrompt(root: string): Electron.MessageBoxOptions {
   const shown = root.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "\uFFFD");
@@ -350,9 +350,9 @@ async function choosePath(
 /**
  * Start the application: take the instance lock, spawn the backend, open what it asks for.
  *
- * @param electron The Electron API (`app-main.ts` passes the real module).
- * @param argv The process argv.
- * @param deps The machine, replaceable by a test.
+ * @param electron - The Electron API (`app-main.ts` passes the real module).
+ * @param argv - The process argv.
+ * @param deps - The machine, replaceable by a test.
  * @returns The running app, or null when another instance holds the lock and has been told.
  * @throws {Error} When an unpackaged run left out a switch.
  */

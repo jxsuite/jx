@@ -78,7 +78,7 @@ export async function githubSignOut(): Promise<{ ok: boolean }> {
  * nothing. The token itself never leaves this module.
  *
  * @param {object} [params]
- * @param {boolean} [params.force] Ignore the stored token and run the flow again.
+ * @param {boolean} [params.force] - Ignore the stored token and run the flow again.
  * @returns {Promise<{ stored: boolean }>}
  */
 export async function githubSignIn(params: { force?: boolean } = {}): Promise<{ stored: boolean }> {

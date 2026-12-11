@@ -146,14 +146,19 @@ export function negotiateLocale(
  * Whether the site root has something to negotiate, and so whether a worker answers it.
  *
  * The root has a choice to make with two locales, and under `prefix-always` it has no page of its
- * own even with one (site-architecture.md §13.6). The middleware, the Pages worker exemption and
- * the `_routes.json` root entry all read this one definition.
+ * own even with one (site-architecture.md §13.6). Under `origin` routing there is no shared root at
+ * all: each origin's `/` is its own locale's index (§13.8). The middleware, the Pages worker
+ * exemption and the `_routes.json` root entry all read this one definition.
  *
  * @param {ResolvedI18n | null} i18n
  * @returns {boolean}
  */
 export function negotiatesRoot(i18n: ResolvedI18n | null): boolean {
-  return i18n !== null && (i18n.locales.length > 1 || i18n.routing === "prefix-always");
+  return (
+    i18n !== null &&
+    i18n.routing !== "origin" &&
+    (i18n.locales.length > 1 || i18n.routing === "prefix-always")
+  );
 }
 
 /**

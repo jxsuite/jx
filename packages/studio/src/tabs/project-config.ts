@@ -326,7 +326,7 @@ function liveConfig(): ProjectConfig | null {
 /**
  * The configuration a configuration document holds, unwrapped.
  *
- * @param {JxMutableNode} document The bound tab's `doc.document`.
+ * @param {JxMutableNode} document - The bound tab's `doc.document`.
  * @returns {ProjectConfig}
  */
 function configOf(document: JxMutableNode): ProjectConfig {
@@ -591,8 +591,8 @@ export async function commitProjectConfig(
  * cannot replay an entry recorded against the previous configuration (studio-ui-guidelines.md
  * §9.1).
  *
- * @param {ProjectConfig} config The configuration as written — already past the schema gate.
- * @param {string} text The bytes that reached the file, which `config` is the parse of.
+ * @param {ProjectConfig} config - The configuration as written — already past the schema gate.
+ * @param {string} text - The bytes that reached the file, which `config` is the parse of.
  * @returns {Promise<void>}
  */
 export async function adoptProjectConfig(config: ProjectConfig, text: string): Promise<void> {
@@ -624,6 +624,27 @@ export async function adoptProjectConfig(config: ProjectConfig, text: string): P
   _layout = deriveJsonLayout(text);
   tab.doc.layout = _layout;
   _committed = serializeProjectConfig(config);
+}
+
+/**
+ * Read the project file again after the app's own refactor pass rewrote it.
+ *
+ * A rename repairs the references the project file holds (`defaults.layout` among them) on disk.
+ * The configuration in memory still names the old path, and the next settings commit would write it
+ * back. A tab with unsaved authoring is left alone and said so.
+ */
+export async function reloadProjectConfig(): Promise<void> {
+  const path = projectConfigPath();
+  if (openConfigTab()?.doc.dirty) {
+    notify.error(
+      `${path} was updated on disk, and its tab has unsaved changes. Revert the tab to take the ` +
+        "new references.",
+      { key: `save:${path}`, path, source: "Settings" },
+    );
+    return;
+  }
+  const text = await getPlatform().readFile(path);
+  await adoptProjectConfig(parseProjectSource(text, path), text);
 }
 
 /**

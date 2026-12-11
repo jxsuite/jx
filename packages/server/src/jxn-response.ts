@@ -23,8 +23,8 @@ import { fileResponse, openFile } from "./file-response.ts";
  * `.jxn` document answers JSON (422 with the reason when it does not parse); anything else streams
  * as {@link fileResponse} does.
  *
- * @param path An absolute path the caller has already contained.
- * @param headers The headers for a `.jxn` answer of a media type; the site origin's by default.
+ * @param path - An absolute path the caller has already contained.
+ * @param headers - The headers for a `.jxn` answer of a media type; the site origin's by default.
  */
 export async function projectFileResponse(
   path: string,

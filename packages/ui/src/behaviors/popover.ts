@@ -119,8 +119,8 @@ export function anchorOf(host: HTMLElement): Element | null {
  * The host's door in, together with {@link close}: `open` is mirrored FROM the platform and writing
  * it shows nothing.
  *
- * @param host The panel element.
- * @param anchor The element the panel was opened from, if any.
+ * @param host - The panel element.
+ * @param anchor - The element the panel was opened from, if any.
  */
 export function openAt(host: HTMLElement, anchor?: Element | null): void {
   if (!isFunction(host.showPopover)) {
@@ -168,7 +168,7 @@ function show(host: HTMLElement, anchor: Element): void {
 /**
  * Hide a panel. `open`, `data-open` and `settling` follow from the platform's own toggle.
  *
- * @param host The panel element.
+ * @param host - The panel element.
  */
 export function close(host: HTMLElement): void {
   if (isFunction(host.hidePopover)) {
@@ -217,9 +217,9 @@ function toggleSourceOf(host: HTMLElement, event: Event): Element | null {
  * On toggle only, which is parity with what a Spectrum overlay does at `@sp-opened` rather than a
  * regression: a resize observer on every open panel would measure on every frame of a drag.
  *
- * @param state The panel's reactive state.
- * @param host The panel element.
- * @param anchor The element to measure; defaults to whatever opened the panel.
+ * @param state - The panel's reactive state.
+ * @param host - The panel element.
+ * @param anchor - The element to measure; defaults to whatever opened the panel.
  */
 export function measureAnchor(
   state: PopoverState,
@@ -260,8 +260,8 @@ function clearWhenStill(state: PopoverState, host: HTMLElement): void {
  * its coordinates and then jump to its anchor. A closing `beforetoggle` clears it, so the
  * coordinate rule is back in force for whatever shows the panel next.
  *
- * @param state The panel's reactive state.
- * @param event The platform's ToggleEvent.
+ * @param state - The panel's reactive state.
+ * @param event - The platform's ToggleEvent.
  */
 export function onBeforeToggle(state: PopoverState, event: Event): void {
   const host = hostOf(event);
@@ -279,8 +279,8 @@ export function onBeforeToggle(state: PopoverState, event: Event): void {
  * An opening toggle measures the element the toggle names as its source and, unless the platform is
  * placing the panel by anchor, clamps it into its area; a closing one drops the recorded anchor.
  *
- * @param state The panel's reactive state.
- * @param event The platform's ToggleEvent.
+ * @param state - The panel's reactive state.
+ * @param event - The platform's ToggleEvent.
  */
 export function onToggle(state: PopoverState, event: Event): void {
   const host = hostOf(event);
@@ -307,8 +307,8 @@ export function onToggle(state: PopoverState, event: Event): void {
  * The panel's own transition finishing. A transition on a child is not the panel coming to rest, so
  * an event that merely bubbled through is ignored.
  *
- * @param state The panel's reactive state.
- * @param event The platform's TransitionEvent.
+ * @param state - The panel's reactive state.
+ * @param event - The platform's TransitionEvent.
  */
 export function onTransitionEnd(state: PopoverState, event: Event): void {
   if (event.target === event.currentTarget) {
@@ -353,9 +353,9 @@ function blockOffsetOf(panel: HTMLElement): number {
  * Measured after a frame, because an unlaid-out panel is zero wide and would never appear to
  * overflow anything; a zero-size box (a test DOM) is left where it is.
  *
- * @param state The panel's reactive state, whose `x` and `y` are moved.
- * @param panel The element to measure.
- * @param options The floor, and what to flip against.
+ * @param state - The panel's reactive state, whose `x` and `y` are moved.
+ * @param panel - The element to measure.
+ * @param options - The floor, and what to flip against.
  */
 export function clampIntoViewport(
   state: PopoverState,
