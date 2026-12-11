@@ -352,6 +352,59 @@ describe("injectContext", () => {
   });
 });
 
+/*
+ * Under `origin` routing the route table is prefixed and what ships is not (§13.8): every URL the
+ * page's state holds is the one a reader reaches, on the origin the page is served from.
+ */
+describe("injectContext under origin routing", () => {
+  const i18n = {
+    defaultLocale: "en",
+    locales: ["en", "es"],
+    origins: { en: "https://example.com", es: "https://es.example.com" },
+    routing: "origin" as const,
+  };
+  const project = { name: "Stories", url: "https://example.com" };
+
+  test("$site.url is the page's own origin and $page.url its path there", () => {
+    const doc: JxDocument = {};
+    injectContext(doc, project, { urlPattern: "/es/about/" }, null, i18n);
+    expect(doc.state?.$site).toMatchObject({ url: "https://es.example.com" });
+    expect(doc.state?.$page).toMatchObject({ locale: "es", url: "/about/" });
+  });
+
+  test("every alternate is absolute on its own origin", () => {
+    const doc: JxDocument = {};
+    injectContext(doc, project, { urlPattern: "/es/about/" }, null, i18n, [
+      { locale: "en", urlPattern: "/en/about/" },
+      { locale: "es", urlPattern: "/es/about/" },
+    ]);
+    expect(doc.state?.$page).toMatchObject({
+      alternates: [
+        { code: "en", current: false, url: "https://example.com/about/" },
+        { code: "es", current: true, url: "https://es.example.com/about/" },
+      ],
+    });
+  });
+
+  test("a paged route's links are paths on the page's origin", () => {
+    const doc: JxDocument = {};
+    const paging = pagination("/es/blog/*", 2, 10, 25);
+    injectContext(doc, project, { pagination: paging, urlPattern: "/es/blog/2" }, null, i18n);
+    const published = doc.state?.$page;
+    expect(published).toMatchObject({
+      pagination: { first: "/blog", last: "/blog/3", next: "/blog/3", prev: "/blog" },
+      url: "/blog/2",
+    });
+  });
+
+  test("the first and last pages have no neighbour to publish", () => {
+    const doc: JxDocument = {};
+    const paging = pagination("/es/blog/*", 1, 10, 5);
+    injectContext(doc, project, { pagination: paging, urlPattern: "/es/blog/" }, null, i18n);
+    expect(doc.state?.$page).toMatchObject({ pagination: { next: null, prev: null } });
+  });
+});
+
 describe("injectContext import rebasing", () => {
   const route: SiteRoute = { sourcePath: "/site/pages/blog/hello.json", urlPattern: "/blog/hello" };
 

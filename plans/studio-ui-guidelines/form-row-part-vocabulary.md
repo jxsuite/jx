@@ -48,7 +48,7 @@ Both markers are accurate about the spec. The spec's `style-row`, `style-row-lab
 - `studio-ui-guidelines.md` §10's item "An inspector row is a `jx-field` inside the tab's own document" is false for the Style and Content tabs, whose rows are `[part="row"]` around a kit field. §10 belongs to `plan:studio-ui-guidelines/conventions-checklist`, which already requires this plan and rewords the item to §4.1's vocabulary.
 - Every chip `button` and the Style tab's clear dot carry `title` and `aria-label` with the same string, and `[part="dots"]` puts an `aria-label` on a role-less `span`. Both are §10's "one accessible name" item, which `plan:studio-ui-guidelines/conventions-checklist-controls#CCO2.1` fixes. Neither plan requires the other; step 5 below says how the copied `[part="dots"]` follows whichever lands first.
 - The kit's `jx-dot` draws a fill-only disc with no forced-colours rule, so every `jx-dot` in Studio (the Logic tab's three, including the binding dot inside its clear button, and the stylebook layer list's) has the defect this plan fixes for the chip. That is the kit's contract (`ui.md` §4), not §4.2's; this plan redraws only the SEO dialog's set chip, in its own document.
-- §2.2's type-scale row still names `.style-row-label`; `plan:studio-ui-guidelines/chrome-type-scale` rewrites that table to `[part="row-label"]`.
+- §2.2's type-scale table names row labels by part, `[part="row-label"]` (`studio-ui-guidelines.md` §2.2), so no §2.2 cell names `.style-row-label`.
 - `.status-dot` and `.severity-dot` in `forced-colors.json` also have no emitter; they are not the chip's and stay for whoever next touches that sheet, as the audit left `.empty-state*`.
 
 ## Outcome
@@ -337,7 +337,7 @@ All edits are to `specs/studio-ui-guidelines.md`, in place; no heading is renumb
 - `bun run --cwd packages/studio lint:styles` and `bun run --cwd packages/studio styles:check` pass.
 - `grep -nE '\.(style-row|set-dot|provenance-chip)' packages/studio/styles/*.css packages/studio/styles/*.json` prints nothing.
 - `grep -rnE 'part="provenance-chip"|"section-dot"|--text-secondary|still draw a .\.style-row|DEAD in the stylesheets|§4\.1.s standard form row, stacked, with' packages/studio/src` prints nothing.
-- `grep -nE 'style-row|set-dot' specs/studio-ui-guidelines.md` prints only §10's "`.style-row` and `.field-row` are gone" item, the changelog, and §2.2's cell if `plan:studio-ui-guidelines/chrome-type-scale` has not landed.
+- `grep -nE 'style-row|set-dot' specs/studio-ui-guidelines.md` prints only §10's "`.style-row` and `.field-row` are gone" item, the changelog, and no §2.2 cell, since the type table names row labels by part.
 - `bun run plans:status --spec studio-ui-guidelines` no longer lists §4.1 or §4.2.
 - These gates pass: `bun run plans:check`, `bun run docs:status`, `bun run docs:spec-release`, `bun run docs:check`, `bun run docs:links`, `bun run docs:section-refs`, `bun run docs:prose` and `bun run docs:markdown`.
 - By hand, with `bun run dev` from the repository root (the `packages/studio:verify` recipe):

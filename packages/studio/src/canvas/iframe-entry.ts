@@ -48,7 +48,7 @@ import {
 } from "./iframe-drop";
 import { startIframeInlineEdit } from "./iframe-inline-edit";
 import { startIframeSlashBridge } from "./iframe-slash";
-import { NO_TABLE, startKeyForwarding } from "./iframe-keys";
+import { NO_TABLE, startKeyForwarding, startPanKeyReport } from "./iframe-keys";
 import type { ForwardTable } from "./iframe-keys";
 import { applyIframePatch, redrawStaleRows, textOpRedraws } from "./iframe-patch";
 import { stampKept } from "../editor/kept-node";
@@ -71,6 +71,7 @@ import {
   isEditableBlock,
   isEditing,
   setEditableVerdicts,
+  setInlineVocabulary,
   stopEditing,
 } from "../editor/inline-edit";
 import { captureDocSelection, restoreDocSelection } from "./iframe-editable-root";
@@ -99,7 +100,7 @@ import { scriptAdopter } from "./iframe-scripts";
 import type { AssetContext } from "./asset-resolve";
 import { KIT_LOADERS } from "@jxsuite/ui/loaders";
 import type { CanvasEnvelope, IframeChannel } from "./iframe-channel";
-import { FRAME_CAPABILITIES } from "./iframe-protocol";
+import { FRAME_CAPABILITIES, PAN_MODES } from "./iframe-protocol";
 import { elementForPath } from "./iframe-position";
 import { chipBlockActive, evaluateTemplates, rowCountOf, tagClickAt } from "./iframe-tags";
 import type {
@@ -691,6 +692,51 @@ export function startCanvasIframe(opts: {
   /* Whether the chip under the last press stood in a block that already held the caret, read
      before the press moves the caret there (studio.md §6.9). */
   let pressedChipActive = false;
+  /* A middle-button drag over the page pans the host's stage (studio.md §4.3). The artboard moves
+     with the pointer, so only screen-space deltas mean anything: the frame relays them. Registered
+     ahead of the interaction's and the editable root's capture listeners, which it pre-empts. */
+  const panDoc = container.ownerDocument;
+  const onPanDown = (e: PointerEvent) => {
+    if (e.button !== 1 || !PAN_MODES.has(currentMode)) {
+      return;
+    }
+    channel.post({ kind: "paneFocus" });
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const root = panDoc.documentElement;
+    root.setPointerCapture(e.pointerId);
+    root.style.cursor = "grabbing";
+    let lastX = e.screenX;
+    let lastY = e.screenY;
+    channel.post({ dx: 0, dy: 0, kind: "forwardPan", phase: "start" });
+    const onMove = (ev: PointerEvent) => {
+      channel.post({
+        dx: ev.screenX - lastX,
+        dy: ev.screenY - lastY,
+        kind: "forwardPan",
+        phase: "move",
+      });
+      lastX = ev.screenX;
+      lastY = ev.screenY;
+    };
+    const onEnd = () => {
+      root.removeEventListener("pointermove", onMove);
+      root.removeEventListener("pointerup", onEnd);
+      root.removeEventListener("pointercancel", onEnd);
+      root.style.cursor = "";
+      channel.post({ dx: 0, dy: 0, kind: "forwardPan", phase: "end" });
+    };
+    root.addEventListener("pointermove", onMove);
+    root.addEventListener("pointerup", onEnd);
+    root.addEventListener("pointercancel", onEnd);
+  };
+  const onPanAux = (e: MouseEvent) => {
+    if (e.button === 1 && PAN_MODES.has(currentMode)) {
+      e.preventDefault();
+    }
+  };
+  panDoc.addEventListener("pointerdown", onPanDown, true);
+  panDoc.addEventListener("auxclick", onPanAux, true);
   const stopInteraction = startInteraction(channel, container.ownerDocument, {
     getGen: () => renderedGen,
     getMode: () => currentMode,
@@ -731,6 +777,13 @@ export function startCanvasIframe(opts: {
     container.ownerDocument,
     isEditing,
     () => forwardTable,
+  );
+  // Space arms the host's stage pan; it is no chord, so the table above never forwards it.
+  const stopPanKeyReport = startPanKeyReport(
+    channel,
+    container.ownerDocument,
+    isEditing,
+    () => currentMode,
   );
   // Run inline editing (contenteditable) here, posting committed/split/insert results to the parent.
   // The shadow-doc accessor gates prop-bound sessions on the RAW instance prop value (template/$ref
@@ -1357,6 +1410,7 @@ export function startCanvasIframe(opts: {
     // The format class, and a `.md` page and a native `.json` component do not agree. Absent means
     // A document with no format, where the studio's own element metadata answers on its own.
     setEditableVerdicts(msg.editableTags ?? null);
+    setInlineVocabulary(msg.inlineTags ?? null);
     // Before anything is drawn: a document in this render may be the first to name one of them.
     adoptScripts(msg.scripts);
     const { gen, mapperCtx } = msg;
@@ -1383,6 +1437,7 @@ export function startCanvasIframe(opts: {
           popoverOpen: msg.popoverOpen ? serializeJxPath(msg.popoverOpen) : null,
           dialogOpen: msg.dialogOpen ? serializeJxPath(msg.dialogOpen) : null,
           siteStyle: msg.siteStyle,
+          workingLocale: msg.workingLocale ?? null,
         };
         /* Remote data, for an editable view the host sent some for (studio.md §4.5). Adopted
            before the scope is built, since building it is what asks. */
@@ -1495,6 +1550,9 @@ export function startCanvasIframe(opts: {
     applyPreviewLocale(container.ownerDocument, null, localeBaseline);
     stopInteraction();
     stopKeyForwarding();
+    stopPanKeyReport();
+    panDoc.removeEventListener("pointerdown", onPanDown, true);
+    panDoc.removeEventListener("auxclick", onPanAux, true);
     stopInlineEdit();
     stopSlashBridge();
     stopImageRetry();

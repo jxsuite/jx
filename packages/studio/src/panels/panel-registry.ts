@@ -132,7 +132,7 @@ export interface PanelRecord {
   /**
    * The rail button's visible text, for a title too long to sit under the glyph.
    *
-   * The stacked label box is 48px at `--jx-text-xs` (10px), and "Source Control" is 71px, so the
+   * The stacked label box is 48px at `--jx-text-xs` (11px), and "Source Control" is 71px, so the
    * kit's ellipsis drew it as "Source …". Absent: the rail prints `title`. It must be a LEADING
    * part of `title`, because the button's accessible name stays the title and the words on screen
    * must be inside it (WCAG 2.5.3 Label in Name; best practice is that they lead it).
@@ -172,7 +172,10 @@ export interface PanelRecord {
    * you have chosen where to put anything.
    */
   requiresDocument?: string;
-  /** Hide entirely — for a surface that does not exist yet. Default: always present. */
+  /**
+   * Hide entirely in a context that cannot use the panel (Languages, in one language). Default:
+   * always present.
+   */
   when?: (ctx: CommandContext) => boolean;
   /** The rail badge, e.g. Source Control's changed-file count. `null`/`0` renders nothing. */
   badge?: (ctx: CommandContext) => number | string | null;
@@ -356,8 +359,8 @@ export function railPanelSet(): PanelRecord[] {
  * counts, observed rather than written down. `commands/budget.ts` no longer carries a copy.
  *
  * `when` is deliberately NOT applied: the budget caps what the shell may GROW to, not what happens
- * to be visible in one context. Search is registered and hidden today, and it still spends its rail
- * slot — which is the point, because its arrival must not silently push the rail to five.
+ * to be visible in one context. A rail panel its `when` hides still spends its rail slot, so its
+ * arrival must not silently push the rail past its budget.
  */
 export function railDeclarations(): DockDeclaration[] {
   const railable = railablePanels();

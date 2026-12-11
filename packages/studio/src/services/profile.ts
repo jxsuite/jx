@@ -134,7 +134,7 @@ let _startup: StartupState | null = null;
  * Read `?profile=` and `?clock=` and apply them. Idempotent — the first call wins, so importing
  * this from a second module cannot re-clear storage the app has already written to.
  *
- * @param search The query string to read. Defaults to the live location, and is passed explicitly
+ * @param search - The query string to read. Defaults to the live location, and is passed explicitly
  *   by the tests, which have no navigation.
  */
 export function applyStartupProfile(search?: string): StartupState {

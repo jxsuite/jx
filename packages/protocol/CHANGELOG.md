@@ -1,5 +1,62 @@
 # Changelog
 
+## [7.2.0](https://github.com/jxsuite/jx/compare/protocol-v7.1.2...protocol-v7.2.0) (2026-12-11)
+
+
+### Features
+
+* **studio:** pull updates from the header and Publish, and merge diverged branches ([#928](https://github.com/jxsuite/jx/issues/928)) ([0a72d05](https://github.com/jxsuite/jx/commit/0a72d0567a3cb39f9bb7be68aa2701b13a28f560))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.4.1
+
+## [7.1.2](https://github.com/jxsuite/jx/compare/protocol-v7.1.1...protocol-v7.1.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **content:** list only the page's language from a localized collection ([#906](https://github.com/jxsuite/jx/issues/906)) ([7861e55](https://github.com/jxsuite/jx/commit/7861e5560d09e71d9670e9994285fff3ebd4531f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.4.0
+
+## [7.1.1](https://github.com/jxsuite/jx/compare/protocol-v7.1.0...protocol-v7.1.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **studio:** resolve classes and load plugin schemas on the cloud platform ([#897](https://github.com/jxsuite/jx/issues/897)) ([605849c](https://github.com/jxsuite/jx/commit/605849cc4bd1db13ac2c4bf6112e57ef7d6d4b0f))
+
+
+### Performance Improvements
+
+* faster first package edit in the cloud (starter lockfiles, warm-up, accurate progress label) ([#900](https://github.com/jxsuite/jx/issues/900)) ([7336ec9](https://github.com/jxsuite/jx/commit/7336ec99c2576e23cbfa795070489269be0dc6cd))
+
+## [7.1.0](https://github.com/jxsuite/jx/compare/protocol-v7.0.0...protocol-v7.1.0) (2026-12-04)
+
+
+### Features
+
+* **desktop:** the backend formats and lints function bodies in its own process ([#774](https://github.com/jxsuite/jx/issues/774)) ([21da4b4](https://github.com/jxsuite/jx/commit/21da4b4a9957e5340c597bc60d108da437c91d11))
+* **schema:** discover npm Custom Elements Manifest components through one shared scan ([#810](https://github.com/jxsuite/jx/issues/810)) ([e720cc4](https://github.com/jxsuite/jx/commit/e720cc48e4bfafcc529790c3bd407653d7b8ccea))
+* **server:** list declared dependencies on every backend and contain package dirs ([#811](https://github.com/jxsuite/jx/issues/811)) ([bb63ad6](https://github.com/jxsuite/jx/commit/bb63ad6a711b2cb0a6256919c61d5c6f35a23f79))
+* **studio:** describe a relative-path extension by the string project.json holds ([#798](https://github.com/jxsuite/jx/issues/798)) ([37f808e](https://github.com/jxsuite/jx/commit/37f808efd471343781667e578e4166d8eb36f28f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.3.0
+
 ## [7.0.0](https://github.com/jxsuite/jx/compare/protocol-v6.7.0...protocol-v7.0.0) (2026-11-23)
 
 

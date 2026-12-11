@@ -102,10 +102,10 @@ function partOf(def: JxElement | string): string {
 /**
  * Mount the Entry tab into `host`, the Inspector's Page body.
  *
- * @param host The body host.
- * @param view What to draw.
- * @param actions What the controls do.
- * @param islands Where the field form goes.
+ * @param host - The body host.
+ * @param view - What to draw.
+ * @param actions - What the controls do.
+ * @param islands - Where the field form goes.
  */
 export function mountEntryInspectorSurface(
   host: HTMLElement,

@@ -42,7 +42,7 @@ export const NEW_PROJECT_FILE_NAME: ProjectFileName = "project.jxn";
 /**
  * Whether a file name is one a project file may have.
  *
- * @param name A bare file name, with no folder.
+ * @param name - A bare file name, with no folder.
  */
 export function isProjectFileName(name: string | null | undefined): name is ProjectFileName {
   return name === "project.jxn" || name === "project.json";
@@ -54,7 +54,7 @@ export function isProjectFileName(name: string | null | undefined): name is Proj
  * Exact, on purpose: `endsWith` also answers for `new-project.json`, and `pages/project.json` is a
  * page.
  *
- * @param path A path relative to the project's root.
+ * @param path - A path relative to the project's root.
  */
 export function isProjectConfigPath(path: string | null | undefined): boolean {
   return isProjectFileName(path);
@@ -63,7 +63,7 @@ export function isProjectConfigPath(path: string | null | undefined): boolean {
 /**
  * The file name at the end of a path, in either separator.
  *
- * @param path A path.
+ * @param path - A path.
  */
 export function baseName(path: string): string {
   return path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
@@ -72,7 +72,7 @@ export function baseName(path: string): string {
 /**
  * What a folder holding both project files is told.
  *
- * @param root The folder, as the person will recognise it.
+ * @param root - The folder, as the person will recognise it.
  */
 export function projectFileConflict(root: string): string {
   return `${root} holds both project.jxn and project.json, and a project has one. Keep the one you edit and delete the other`;
@@ -80,7 +80,7 @@ export function projectFileConflict(root: string): string {
 
 /** A folder holding both project files. */
 export class ProjectFileConflictError extends Error {
-  /** @param root The folder. */
+  /** @param root - The folder. */
   constructor(root: string) {
     super(projectFileConflict(root));
     this.name = "ProjectFileConflictError";
@@ -90,7 +90,7 @@ export class ProjectFileConflictError extends Error {
 /**
  * Which project file a folder holds, from the names in it.
  *
- * @param has Whether the folder holds a file by this name.
+ * @param has - Whether the folder holds a file by this name.
  * @returns The name; "conflict" when it holds both; null when neither.
  */
 export function pickProjectFileName(
@@ -138,8 +138,8 @@ export type ProjectFileVerdict = "other" | "project" | "unreadable";
  * parsing the file, so a typo further down still leaves its folder a project. A `project.json` is
  * judged by its members, because JSON has no way to say.
  *
- * @param text The file's text.
- * @param path The file's name or path, which decides the format.
+ * @param text - The file's text.
+ * @param path - The file's name or path, which decides the format.
  */
 export function classifyProjectFile(text: string, path = "project.json"): ProjectFileVerdict {
   if (isJxnPath(path)) {
@@ -184,9 +184,9 @@ export interface EnclosingProject {
 /**
  * Find the nearest project at or above a folder.
  *
- * @param startDirectory Where to begin; it is checked first.
- * @param io The filesystem.
- * @param stopAt The last folder to check. Without one the walk ends at the filesystem's root.
+ * @param startDirectory - Where to begin; it is checked first.
+ * @param io - The filesystem.
+ * @param stopAt - The last folder to check. Without one the walk ends at the filesystem's root.
  * @returns The project, or null when nothing up to the limit is one.
  */
 export function findEnclosingProject(
@@ -222,8 +222,8 @@ export type ProjectFileRead =
  * live preview carries on, because refusing would hide the one error the author can act on behind a
  * blank origin. So this answers with the problem, and does not throw on a host's behalf.
  *
- * @param path The file's path, which a problem names.
- * @param text The file's text.
+ * @param path - The file's path, which a problem names.
+ * @param text - The file's text.
  */
 export function parseProjectFile(path: string, text: string): ProjectFileRead {
   try {
@@ -236,8 +236,8 @@ export function parseProjectFile(path: string, text: string): ProjectFileRead {
 /**
  * Parse a project file's text in the format its name says.
  *
- * @param text The file's text.
- * @param path The file's path, which decides the format and names it in an error.
+ * @param text - The file's text.
+ * @param path - The file's path, which decides the format and names it in an error.
  * @throws {Error} When it does not read: a `JxnError`, with a line and column, for `project.jxn`.
  */
 export function parseProjectSource(text: string, path: string): ProjectConfig {
@@ -250,9 +250,9 @@ export function parseProjectSource(text: string, path: string): ProjectConfig {
  * A `project.jxn` keeps its comments through the merge `spec.md` §22.4 describes, and a
  * `project.json` keeps its layout.
  *
- * @param config The configuration.
- * @param previous The file's current text, or null for a new one.
- * @param path The file's path, which decides the format. A new project's name without one.
+ * @param config - The configuration.
+ * @param previous - The file's current text, or null for a new one.
+ * @param path - The file's path, which decides the format. A new project's name without one.
  * @throws {Error} When a `project.jxn` holds what Jx Notation cannot spell, naming the pointer.
  */
 export function serializeProjectFile(

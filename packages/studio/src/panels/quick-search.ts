@@ -417,7 +417,7 @@ export function initQuickSearch(ctx?: QuickCtx) {
  * `"picker"`, the pill's segments pass theirs), so the bare call is the "open a page…" gesture an
  * empty state offers — and that has to land on files rather than on a list of modes.
  *
- * @param mode Which mode to open in. `"picker"` (⌘K) lists the modes until something is typed.
+ * @param mode - Which mode to open in. `"picker"` (⌘K) lists the modes until something is typed.
  */
 export function openQuickSearch(mode: PaletteMode = "files") {
   _open = true;

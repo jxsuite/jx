@@ -23,6 +23,8 @@
  * @docs studio/editing/dynamic-tags
  */
 
+import { escapeToken } from "@jxsuite/runtime/pointer";
+import { stateRef } from "../ui/state-pointer";
 import {
   dynamicPipePath,
   dynamicTagKind,
@@ -458,18 +460,21 @@ export function refOfTag(tag: DynamicTag): string | null {
     if (!isString(name)) {
       return null;
     }
-    names.push(name.replaceAll("~", "~0").replaceAll("/", "~1"));
+    names.push(name);
   }
   if (names.length === 0) {
     return null;
   }
   if (root === "state") {
-    return `#/state/${names.join("/")}`;
+    const [first = "", ...rest] = names;
+    return stateRef(first, ...rest);
   }
   if (root === "$map") {
-    return `$map/${names.join("/")}`;
+    return `$map/${names.map((n) => escapeToken(n)).join("/")}`;
   }
-  return root === "item" || root === "index" ? `$map/${[root, ...names].join("/")}` : null;
+  return root === "item" || root === "index"
+    ? `$map/${[root, ...names].map((n) => escapeToken(n)).join("/")}`
+    : null;
 }
 
 // ─── Fallback and negation ───────────────────────────────────────────────────

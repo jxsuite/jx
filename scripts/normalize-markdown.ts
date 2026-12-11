@@ -196,7 +196,7 @@ export interface FormatResult {
  *
  * @param {string} source
  * @param {object} [options]
- * @param {boolean} [options.wrap] Apply rule 2. Off until the sweep lands — see the header.
+ * @param {boolean} [options.wrap] - Apply rule 2. Off until the sweep lands — see the header.
  * @returns {FormatResult}
  */
 export function formatMarkdown(source: string, options: { wrap?: boolean } = {}): FormatResult {

@@ -284,7 +284,7 @@ export function bodyReturnsValue(body: string): boolean {
  * entry, or a class member, which a `.class.json` names by its `role` alone. A field is a member
  * with no body. Any other `body` may be data, so it is never read as code.
  *
- * @param value An object in a document or class definition.
+ * @param value - An object in a document or class definition.
  */
 export function isFunctionEntry(value: JsonObject): boolean {
   return value.$prototype === "Function" || (isString(value.role) && value.role !== "field");
@@ -300,7 +300,7 @@ export function isFunctionEntry(value: JsonObject): boolean {
  * one. Its known limit: a regular expression literal is read as code, so a quote inside one can
  * blank what follows it.
  *
- * @param body The body, already JavaScript.
+ * @param body - The body, already JavaScript.
  */
 export function maskCode(body: string): string {
   // Nothing can open a comment or a string: the body is all code, and most handlers are.
@@ -358,7 +358,7 @@ export interface TemplateExpression {
  *
  * The result is shared and must not be changed.
  *
- * @param template The template string, without the backticks of a literal.
+ * @param template - The template string, without the backticks of a literal.
  */
 export function templateExpressions(template: string): readonly TemplateExpression[] {
   if (!template.includes("${")) {

@@ -242,7 +242,7 @@ function unmountStanding(): void {
  * given, and the effect beside it is what keeps it current, so a repaint with this tab showing does
  * nothing at all.
  *
- * @param {HTMLElement} host The panel body the dock painted, whichever tab it painted into it.
+ * @param {HTMLElement} host - The panel body the dock painted, whichever tab it painted into it.
  */
 export function syncProblemsSurface(host: HTMLElement): void {
   const painted = _painted;

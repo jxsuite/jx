@@ -111,7 +111,7 @@
       "children": [
         {
           "tagName": "input",
-          "value": "${state.searchTerm}",
+          "value": { "$ref": "#/state/searchTerm" },
           "attributes": { "type": "text", "placeholder": "Search titles and content\u2026" },
           "oninput": { "$ref": "#/state/onSearch" },
           "style": {
@@ -127,7 +127,7 @@
         {
           "tagName": "select",
           "attributes": { "aria-label": "Filter by user" },
-          "value": "${state.selectedUserId}",
+          "value": { "$ref": "#/state/selectedUserId" },
           "onchange": { "$ref": "#/state/onUserFilter" },
           "style": {
             "padding": "0.5em 0.5em",
@@ -144,7 +144,7 @@
               "map": {
                 "tagName": "option",
                 "textContent": "${$map.item.name}",
-                "attributes": { "value": "${$map.item.id}" }
+                "attributes": { "value": { "$ref": "$map/item/id" } }
               }
             }
           ]

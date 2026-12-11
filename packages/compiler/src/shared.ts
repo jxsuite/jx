@@ -182,7 +182,7 @@ export function formulaGuardSource(): string {
 /**
  * The message for one call cycle, from its path (`["a", "b", "a"]`).
  *
- * @param cycle The path {@link findCallCycles} returned
+ * @param cycle - The path {@link findCallCycles} returned
  * @returns {string}
  */
 export function callCycleMessage(cycle: string[]): string {
@@ -192,7 +192,7 @@ export function callCycleMessage(cycle: string[]): string {
 /**
  * Refuse a scope whose callable entries reach themselves (spec.md §19.4c).
  *
- * @param defs The scope's state entries
+ * @param defs - The scope's state entries
  * @throws {Error} One message per cycle, joined by newlines
  */
 export function assertNoCallCycles(defs: Record<string, JxStateDefinition>): void {
@@ -207,7 +207,7 @@ export function assertNoCallCycles(defs: Record<string, JxStateDefinition>): voi
  * node outside a handler boundary, or an `event#/` pointer outside handler position (spec.md §19.3
  * to §19.5). `jx validate` reports the same findings as issues.
  *
- * @param doc The document, or `project.json`
+ * @param doc - The document, or `project.json`
  * @throws {Error} One line per defect, each naming its JSON Pointer
  */
 export function assertExpressionRules(doc: ExpressionSource): void {
@@ -222,7 +222,7 @@ export function assertExpressionRules(doc: ExpressionSource): void {
 /**
  * Whether a scope declares a callable entry, so its module needs {@link formulaGuardSource}.
  *
- * @param defs The scope's state entries
+ * @param defs - The scope's state entries
  * @returns {boolean}
  */
 export function hasCallableEntries(defs: Record<string, JxStateDefinition>): boolean {
@@ -559,7 +559,7 @@ const SERVER_CALL_REFUSED_REFS = ["$map/", "event#/", "$args/", "$reduce/"];
  *
  * @param {string} key - State key receiving the answer
  * @param {JxServerFnDef} def - The server entry
- * @param {{ statePrefix?: string; indent?: string; collect?: string; serverBaseUrl?: string }} [opts] -
+ * @param {{ statePrefix?: string; indent?: string; collect?: string; serverBaseUrl?: string }} [opts]
  *   `statePrefix` is the expression the emitted code assigns through (`state` for the client module
  *   scope, `this.state` inside a custom element); `indent` prefixes every emitted line; `collect`,
  *   when given, is an array expression the effect runner is pushed onto so the caller can `stop()`
@@ -1085,7 +1085,7 @@ export interface CompileContext {
  * @param {JxScope | null} [parentScope]
  * @param {Record<string, JxStateDefinition>} [scopeDefs]
  * @param {Record<string, string>} [media]
- * @param roles The node's verdicts when the caller already classified this same node, so the
+ * @param roles - The node's verdicts when the caller already classified this same node, so the
  *   document is not walked for usage twice.
  * @returns {CompileContext}
  */
@@ -1197,10 +1197,10 @@ function movesState(read: string, at: number, bare: boolean): boolean {
  * and in a body only code moves, so a string or a comment that mentions `state.` is left as
  * written.
  *
- * @param text The body, or an expression.
- * @param to What `state` becomes.
- * @param options `bare` moves `state` alone too, not only `state.member`; `code: false` reads text
- *   that is not a body (an attribute's template), where nothing is a string or a comment.
+ * @param text - The body, or an expression.
+ * @param to - What `state` becomes.
+ * @param options - `bare` moves `state` alone too, not only `state.member`; `code: false` reads
+ *   text that is not a body (an attribute's template), where nothing is a string or a comment.
  */
 /**
  * Whether emitted source still names `state` on its own, after {@link rewriteState} moved every
@@ -1339,8 +1339,8 @@ function collectInlineHandlerWrites(children: SlotChildren, into: Set<string>): 
  * first, so no target lets the pair through, and `where` names the declaration for the build
  * error.
  *
- * @param where What the declaration is, for the message: `state entry "save"`.
- * @param def The value found there; anything but a Function declaration is left alone.
+ * @param where - What the declaration is, for the message: `state entry "save"`.
+ * @param def - The value found there; anything but a Function declaration is left alone.
  */
 export function refuseBodyWithSrc(
   where: string,
@@ -1377,8 +1377,8 @@ export interface SrcImportText {
  * synchronously and a lazy binding can only hand back a promise, so binding it would render
  * `[object Promise]`.
  *
- * @param defs The document's `state`.
- * @param roles The document's verdicts from `classifyFunctionEntries`.
+ * @param defs - The document's `state`.
+ * @param roles - The document's verdicts from `classifyFunctionEntries`.
  */
 export function collectFunctionImports(
   defs: Record<string, JxStateDefinition>,
@@ -1424,8 +1424,8 @@ export function collectFunctionImports(
  * The local binding keeps its name so every call site is unchanged; what changes is that it now
  * returns a promise.
  *
- * @param imports What the document imports.
- * @param rewriteSrc Maps a bundleable specifier (`npm:…`, `./relative`) to its `/assets/` bundle
+ * @param imports - What the document imports.
+ * @param rewriteSrc - Maps a bundleable specifier (`npm:…`, `./relative`) to its `/assets/` bundle
  *   URL; the site build bundles them after all documents compile (spec.md §12).
  */
 export function emitSrcImports(
@@ -1936,7 +1936,7 @@ export function getPathValue(base: JxScope[string], path: string) {
  * A deep copy of an object, so a scope never aliases the document it was built from; anything else
  * is returned as is.
  *
- * @template T
+ * @template T The value being copied; returned unchanged unless it is an object.
  * @param {T} value
  * @returns {T}
  */
@@ -2186,7 +2186,7 @@ export function buildAttrs(def: JxElement | JxMutableNode, scope: JxScope | null
         continue;
       }
       const value = resolve(v);
-      /*
+      /**
        * A boolean is the attribute's PRESENCE or its text, depending on which family HTML puts the
        * attribute in — `booleanAttrValue` owns that judgement, and the runtime asks it the same
        * question so a prerendered page cannot change meaning as it hydrates.
@@ -2199,7 +2199,7 @@ export function buildAttrs(def: JxElement | JxMutableNode, scope: JxScope | null
        * Which restores the raw `${…}` source on a null. Absence therefore has to be expressible
        * HERE, and `false` is the only value that can mean it.
        *
-       * A *string* is never reinterpreted, in either family. `"aria-current": "false"` is the docs
+       * A _string_ is never reinterpreted, in either family. `"aria-current": "false"` is the docs
        * Sidebar's own not-the-current-page marker, and second-guessing it would be this same defect
        * Pointed the other way.
        */
@@ -2284,9 +2284,12 @@ export function contentPropertyText(
     return undefined;
   }
   // The four keys `isContentProperty` can say yes to: most elements name none of them.
-  if (
-    !("innerText" in source || "value" in source || "defaultValue" in source || "text" in source)
-  ) {
+  if (!(
+    "innerText" in source ||
+    "value" in source ||
+    "defaultValue" in source ||
+    "text" in source
+  )) {
     return undefined;
   }
   for (const [key, raw] of Object.entries(source)) {
@@ -2317,6 +2320,28 @@ export const PREFORMATTED_TAGS = new Set(["pre", "textarea", "listing", "plainte
 export type InnerCompileContext = Omit<CompileContext, "scope"> & { scope: JxScope | null };
 
 /**
+ * A node's text as the HTML between its tags. `script` and `style` are raw text elements: HTML
+ * reads no character reference inside them, so escaping would change the code (`a && b` would reach
+ * the engine as `a &amp;&amp; b`). Their only hazard is a sequence that ends the element early,
+ * which a backslash defuses without changing what a string, a regular expression or JSON means.
+ *
+ * @param {string} tag
+ * @param {string} text
+ * @returns {string}
+ */
+export function escapeTextContent(tag: string, text: string): string {
+  if (tag === "script") {
+    const closed = text.replaceAll(/<\/(?=script)/giu, String.raw`<\/`);
+    // `<!--` before `<script` makes the parser read past the element's own end tag.
+    return /<script/iu.test(closed) ? closed.replaceAll("<!--", String.raw`<\!--`) : closed;
+  }
+  if (tag === "style") {
+    return text.replaceAll(/<\/(?=style)/giu, String.raw`<\/`);
+  }
+  return escapeHtml(text);
+}
+
+/**
  * Build the inner HTML (textContent, innerHTML, a content property or children) for a node.
  *
  * @param {JxElement} def
@@ -2343,7 +2368,8 @@ export function buildInner(
 
   if (source.textContent !== undefined) {
     const value = resolveStaticValue(source.textContent, context.scope);
-    return value == null ? "" : escapeHtml(String(value));
+    const tag = resolveStaticTagName(source.tagName, context.scope);
+    return value == null ? "" : escapeTextContent(tag, String(value));
   }
   if (source.innerHTML) {
     const value = resolveStaticValue(source.innerHTML, context.scope);
@@ -3098,6 +3124,32 @@ export function isClientExternalClass(def: unknown): def is JxPrototypeDef {
   return isExternalClassDef(def) && def.timing === "client";
 }
 
+/**
+ * Refuses a built-in prototype at `timing: "compiler"` reaching a compile target. A site build
+ * resolves each one it has a value for (`prototype-resolver.ts`), and fails on the rest, so a
+ * target that sees one was compiled outside a site build, where nothing would bake it (spec.md
+ * §11.3).
+ *
+ * @param key - The state key of the entry
+ * @param def - The state entry
+ * @throws {Error} For a `Request`, or any other built-in, at compiler timing
+ */
+export function refuseBuiltInCompilerTiming(key: string, def: JxStateDefinition): void {
+  if (
+    !isPrototypeDef(def) ||
+    def.timing !== "compiler" ||
+    !BUILT_IN_PROTOTYPE_NAMES.has(def.$prototype)
+  ) {
+    return;
+  }
+  throw new Error(
+    def.$prototype === "Request"
+      ? `state entry "${key}": a timing "compiler" Request resolves only in a site build`
+      : `state entry "${key}" ($prototype "${def.$prototype}"): has no build-time value; ` +
+          `remove "timing" or use "client"`,
+  );
+}
+
 /** The name of the helper a module holding a `timing: "client"` external class declares once. */
 export const EXTERNAL_CLASS_HELPER = "__jxInstantiate";
 
@@ -3640,6 +3692,48 @@ export function assignStyleHandles(
       handleFor(node, counter, prefix);
     }
   });
+}
+
+/**
+ * Give each object under `copy` the style handle its counterpart under `source` holds. A pass that
+ * copies a document shape for shape (`erasedDocument`) builds new objects, and a symbol-keyed
+ * handle does not survive the copy. A child a style pass gave one while its instance was expanded,
+ * and which the page's target then compiles from `$slotted`, would be emitted without its class
+ * while its rule stays in the page's stylesheet.
+ *
+ * @param {JxDocumentValue | undefined} source - The document as the style pass left it
+ * @param {JxDocumentValue | undefined} copy - Its copy, of the same shape
+ */
+export function carryStyleHandles(
+  source: JxDocumentValue | undefined,
+  copy: JxDocumentValue | undefined,
+): void {
+  if (Array.isArray(source)) {
+    if (Array.isArray(copy)) {
+      for (const [index, item] of source.entries()) {
+        carryStyleHandles(item, copy[index]);
+      }
+    }
+    return;
+  }
+  if (!isNonNullObject(source) || !isNonNullObject(copy)) {
+    return;
+  }
+  /* SAFETY: `styleHandleOf` reads a private slot that is undefined on any object no pass has
+     walked, so it answers for a document's objects of any kind. */
+  const handle = styleHandleOf(source as StyleScopeNode);
+  if (handle !== undefined) {
+    /* SAFETY: the same private slot `styleHandleOf` reads, which `handleFor` writes. */
+    (copy as Handled)[STYLE_HANDLE] = handle;
+  }
+  /* SAFETY: a document object's own keys name its members, each a document value. */
+  const members = source as Record<string, JxDocumentValue | undefined>;
+  /* SAFETY: the copy keeps every key of the source under the same name, so each lookup finds the
+     counterpart of the member it reads. */
+  const copied = copy as Record<string, JxDocumentValue | undefined>;
+  for (const key of Object.keys(members)) {
+    carryStyleHandles(members[key], copied[key]);
+  }
 }
 
 /**
@@ -4238,7 +4332,8 @@ function renderInner(
   const literal = isLiteralNode(node);
   if (node.textContent !== undefined) {
     const val = literal ? node.textContent : resolveStaticValue(node.textContent, scope);
-    return val != null ? escapeHtml(String(val)) : "";
+    const tag = resolveStaticTagName(node.tagName, scope);
+    return val != null ? escapeTextContent(tag, String(val)) : "";
   }
   if (node.innerHTML) {
     const val = literal ? node.innerHTML : resolveStaticValue(node.innerHTML, scope);

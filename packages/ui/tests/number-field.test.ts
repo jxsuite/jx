@@ -39,7 +39,7 @@ afterEach(() => {
  * rather than from the element: a listener on the dispatch target hears an event whether or not it
  * bubbles, and "the platform's own names" is only a promise a delegated listener can rely on.
  *
- * @param attrs Attributes to set before the element is connected.
+ * @param attrs - Attributes to set before the element is connected.
  * @returns The element.
  */
 async function field(attrs: Record<string, string> = {}): Promise<JxNumberField> {

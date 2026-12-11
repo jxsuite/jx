@@ -200,7 +200,7 @@ export const RESERVED_FM_KEYS = new Set(["title"]);
  * the head's empty one), and only one of them reaches the browser. A layout's or component's
  * `description` is data the build does not read, so it stays an ordinary field.
  *
- * @param tab The document whose fields are listed.
+ * @param tab - The document whose fields are listed.
  */
 export function reservedFmKeys(tab: Tab | null): ReadonlySet<string> {
   return isPageDocument(tab) ? new Set([...RESERVED_FM_KEYS, "description"]) : RESERVED_FM_KEYS;
@@ -210,7 +210,7 @@ export function reservedFmKeys(tab: Tab | null): ReadonlySet<string> {
  * A page's description, from wherever the build reads it: a `<meta name="description">` in its own
  * `$head` when it has one (stated last, it wins), else its `description` property.
  *
- * @param doc The head-bearing view of the document (`buildHeadDoc` for a Markdown page).
+ * @param doc - The head-bearing view of the document (`buildHeadDoc` for a Markdown page).
  */
 export function pageDescription(doc: JxMutableNode): string {
   const meta = findMetaEntry(doc.$head ?? [], "name", "description");
@@ -226,8 +226,8 @@ export function pageDescription(doc: JxMutableNode): string {
  * and its `$head` states none, else the head's meta (a page with neither gets the meta, as before).
  * An empty value removes it.
  *
- * @param doc The head-bearing view of the document.
- * @param value The new description, already trimmed.
+ * @param doc - The head-bearing view of the document.
+ * @param value - The new description, already trimmed.
  */
 export function setPageDescription(doc: JxMutableNode, value: string): void {
   if (!findMetaEntry(doc.$head ?? [], "name", "description") && isString(doc.description)) {
@@ -654,7 +654,7 @@ export const SEO_PROBLEM_SOURCE = "Search appearance";
  * surfaces name the same thing.
  *
  * @param {SeoPreview} preview
- * @param {string} [path] The document's path, so a row can open the file it is about.
+ * @param {string} [path] - The document's path, so a row can open the file it is about.
  * @returns {number} How many Problems were filed.
  */
 export function reportSeoProblems(preview: SeoPreview, path?: string): number {
@@ -715,7 +715,7 @@ function hasTitleEntry(layers: HeadLayers): boolean {
  * `head-merger.ts`. "Missing" is decided on the MERGED value, so a page that inherits a description
  * from the site is never told it has none — the defect site-architecture.md §8.6 names by name.
  *
- * @param {SeoPreview} preview — `warnings` is ignored; this computes it.
+ * @param {SeoPreview} preview - `warnings` is ignored; this computes it.
  * @param {HeadLayers} layers
  * @returns {SeoWarningView[]}
  */
@@ -940,7 +940,7 @@ export interface LayoutHead {
  * lands. Showing nothing briefly is the honest state — the alternative is attributing the layout's
  * entries to the page.
  *
- * @param {Tab | null} tab — the tab whose document the entries are being resolved FOR.
+ * @param {Tab | null} tab - The tab whose document the entries are being resolved FOR.
  * @param {string | false} [docLayout]
  * @returns {LayoutHead}
  */
@@ -960,9 +960,9 @@ export function layoutHeadEntries(tab: Tab | null, docLayout?: string | false): 
 /**
  * The preview for the document the card is showing.
  *
- * @param {Tab | null} tab — the tab the card was drawn for; its route and its layout, not the
+ * @param {Tab | null} tab - The tab the card was drawn for; its route and its layout, not the
  *   focused pane's.
- * @param {JxMutableNode} doc — the head-bearing view of the document (`buildHeadDoc` for content).
+ * @param {JxMutableNode} doc - The head-bearing view of the document (`buildHeadDoc` for content).
  * @returns {SeoPreview}
  */
 export function seoPreviewFor(tab: Tab | null, doc: JxMutableNode): SeoPreview {
@@ -1061,7 +1061,7 @@ export function buildHeadDoc(
  * pane's; resolving `activeTab.value` here once let an edit in one pane retitle the document in the
  * other.
  *
- * @param {Tab | null} tab The document to commit into.
+ * @param {Tab | null} tab - The document to commit into.
  * @param {() => void} rerender
  * @param {(doc: JxMutableNode) => void} fn
  */
@@ -1911,8 +1911,8 @@ const ACTIONS: PagePanelActions = {
 /**
  * Draw the panel into `host`, or bring the one already there up to date.
  *
- * @param {HTMLElement} host The panel's content area.
- * @param {PagePanelContext} ctx What the panel is drawn against.
+ * @param {HTMLElement} host - The panel's content area.
+ * @param {PagePanelContext} ctx - What the panel is drawn against.
  */
 export function renderPagePanel(host: HTMLElement, ctx: PagePanelContext): void {
   if (host !== _host) {

@@ -173,3 +173,64 @@ describe("a page that says something itself", () => {
     expect(twins(html(root, "index.html"))).toEqual([]);
   }, 60_000);
 });
+
+describe("a Markdown twin's links are published as the page's are", () => {
+  /** A link the twin carries, as its Markdown text. */
+  const linkPage = (title: string, href: string) => ({
+    children: [
+      { tagName: "h1", textContent: title },
+      { attributes: { href }, tagName: "a", textContent: "next" },
+    ],
+    tagName: "div",
+    title,
+  });
+
+  it("under origin routing, onto each locale's own origin", async () => {
+    const root = mkdtempSync(join(tmpdir(), "jx-md-origin-"));
+    installWorkspaceExtension(root, "@jxsuite/parser");
+    roots.push(root);
+    const write = (path: string, contents: JsonValue) => {
+      const full = join(root, path);
+      mkdirSync(join(full, ".."), { recursive: true });
+      writeFileSync(full, JSON.stringify(contents), "utf8");
+    };
+    write("project.json", {
+      build: { outDir: "./dist" },
+      extensions: ["@jxsuite/parser"],
+      i18n: {
+        defaultLocale: "en",
+        locales: ["en", "es"],
+        origins: { en: "https://stories.example", es: "https://es.stories.example" },
+        routing: "origin",
+      },
+      name: "Origins",
+    });
+    write("pages/en/index.json", linkPage("Home", "/en/about/"));
+    write("pages/en/about.json", linkPage("About", "/es/about/"));
+    write("pages/es/index.json", linkPage("Inicio", "/es/about/"));
+    write("pages/es/about.json", linkPage("Acerca", "/en/"));
+    const result = await buildSite(root, { clean: true });
+    expect(result.errors).toEqual([]);
+
+    const md = (path: string) => readFileSync(join(root, "dist", path), "utf8");
+    // Its own locale's route-table link is a path on its own origin, as in the HTML.
+    expect(md("en/index.md")).toContain("](/about/)");
+    expect(md("es/index.md")).toContain("](/about/)");
+    // Another locale's is absolute, on that locale's origin.
+    expect(md("en/about/index.md")).toContain("](https://es.stories.example/about/)");
+    expect(md("es/about/index.md")).toContain("](https://stories.example/)");
+    for (const path of ["en/index.md", "en/about/index.md", "es/index.md", "es/about/index.md"]) {
+      expect(md(path)).not.toMatch(/\]\(\/(en|es)\//);
+    }
+  });
+
+  it("under a base path, onto the subpath", async () => {
+    const root = await build({
+      extraPages: { "pages/links.json": linkPage("Links", "/about/") },
+      url: "https://example.pages.dev/m/site/",
+    });
+    expect(readFileSync(join(root, "dist", "links", "index.md"), "utf8")).toContain(
+      "](/m/site/about/)",
+    );
+  });
+});

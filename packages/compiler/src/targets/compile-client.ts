@@ -36,6 +36,7 @@ import {
   emitExternalClassResolution,
   externalClassHelperSource,
   isClientExternalClass,
+  refuseBuiltInCompilerTiming,
   booleanAttrValue,
   DEFAULT_LIT_HTML_SRC,
   DEFAULT_REACTIVITY_SRC,
@@ -51,6 +52,7 @@ import {
   emitRequestFetch,
   emitServerCall,
   escapeHtml,
+  escapeTextContent,
   isMutating,
   isRefObject,
   isPureTypeDef,
@@ -360,6 +362,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
     }
 
     if (isPrototypeDef(def)) {
+      refuseBuiltInCompilerTiming(key, def);
       // $prototype: "LocalStorage" / "SessionStorage"
       if (def.$prototype === "LocalStorage" || def.$prototype === "SessionStorage") {
         const storeName = def.$prototype === "LocalStorage" ? "localStorage" : "sessionStorage";
@@ -769,10 +772,10 @@ function buildClientNode(
   const contentText = contentPropertyText(source, tag, nextContext.scope);
   if (source.textContent !== undefined && !needsBind) {
     const value = resolveStaticValue(source.textContent, nextContext.scope);
-    inner = value == null ? "" : escapeHtml(String(value));
+    inner = value == null ? "" : escapeTextContent(tag, String(value));
   } else if (source.textContent !== undefined && needsBind) {
     const value = resolveStaticValue(source.textContent, nextContext.scope);
-    inner = value == null ? "" : escapeHtml(String(value));
+    inner = value == null ? "" : escapeTextContent(tag, String(value));
   } else if (source.innerHTML) {
     // ResolveStaticValue may return null if innerHTML contains `${` from rendered content
     // (e.g., code examples) that isn't an actual template expression. Fall back to raw value.
@@ -1262,7 +1265,7 @@ function mapRefsToLit(str: string) {
  * `$map.item` becomes the callback's `item`, and a `state.$map.item` the author wrote is left to
  * read the published context, rather than losing its `$map.` to `state.item`.
  *
- * @param body The handler body source.
+ * @param body - The handler body source.
  */
 function bareMapRefsToLit(body: string): string {
   return body.replaceAll(/(?<![\w$.])\$map\./gu, "");
@@ -1275,7 +1278,7 @@ function bareMapRefsToLit(body: string): string {
  * @param {[string, string][]} computedEntries
  * @param {[string, string][]} bindEntries
  * @param {[string, any][]} onEntries
- * @param {Set<string>} stateCallables Keys of callable string-body entries, assigned to `state`
+ * @param {Set<string>} stateCallables - Keys of callable string-body entries, assigned to `state`
  *   before the init blocks; their `on` entry delegates to that function.
  * @param {string[]} initBlocks
  * @param {string[]} serverCalls

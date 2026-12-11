@@ -2,9 +2,9 @@
 
 ## Declarative Document Object Model — JSON Edition
 
-**Version:** 0.9.55-draft\
+**Version:** 0.10.14-draft\
 **Status:** Partial\
-**Updated:** 2026-11-23\
+**Updated:** 2026-12-11\
 **License:** MIT
 
 ---
@@ -269,6 +269,8 @@ This separation aligns `$defs` with its standard JSON Schema 2020-12 meaning and
 
 Every entry in `state` falls into exactly one of four shapes, determinable by inspection alone.
 
+> **Status: Partial.** The rule under Shape 3 that a single expression keeps its own type is the current behaviour, and it is superseded. The planned rule: a template string is text in every position, and a typed property value is a JSON pointer binding (`{ "$ref": "#/state/…" }`, §7.1), not a `${…}` template. An attribute whose value is absent keeps its removal rule (§8.3); how that case reads under the new rule is settled before the change lands. Until then the runtime, the build-time scope and the compiler still read one whole `${…}` as its expression's value.
+
 #### Shape 1 — Naked Value
 
 **Identified by:** a JSON scalar (number, string without `${}`, boolean, null), array, or plain object with no Jx reserved keys.
@@ -375,7 +377,7 @@ The `format` keyword provides rendering hints for visual editors. It does not af
 - The string must be a pure expression — no statements, no assignments, no semicolons
 - `return` is never written — the expression value is the signal value
 - `state` refers exclusively to the current component's reactive scope
-- **A single expression keeps its own type.** `"${state.items.length === 0}"` is the boolean `false`, `"${state.count * 2}"` is a number, and `"${state.icons[state.name]}"` is `undefined` when the key is absent. Any text outside the one `${…}`, or a second `${…}`, makes the value a string by template-literal interpolation: `"${state.score}%"` is `"90%"`. This is the line an attribute binding draws (§8.3), and every tier draws it in the same place, so a prerendered page, a hydrated component and Studio's canvas read one entry as one value.
+- _Current behaviour, superseded by the Status marker at the head of §5.3._ **A single expression keeps its own type.** `"${state.items.length === 0}"` is the boolean `false`, `"${state.count * 2}"` is a number, and `"${state.icons[state.name]}"` is `undefined` when the key is absent. Any text outside the one `${…}`, or a second `${…}`, makes the value a string by template-literal interpolation: `"${state.score}%"` is `"90%"`. This is the line an attribute binding draws (§8.3), and every tier draws it in the same place, so a prerendered page, a hydrated component and Studio's canvas read one entry as one value.
 
 > **Status: Implemented.** The runtime (`evaluateValueTemplate`), the build-time scope (`evaluateStaticTemplate`) and both compile targets (`templateValueSource`) decide "single expression" with the one `isSingleExpression` scan, which reads quotes, comments and nested template literals (`templateExpressions`), so a `}` inside a string does not end the expression.
 
@@ -1300,17 +1302,17 @@ The binding writes the cookie when the entry is created and again on every chang
 
 ### 11.3 Timing Values
 
-> **Status: Partial.** The compiler row ships for an external class, but a `$prototype: "Request"` is never fetched at build time, because `resolvePrototypes` (`packages/compiler/src/site/prototype-resolver.ts`) finds no class mapping for it and skips it, yet the site build strips it as a resolved compiler entry, so nothing is baked and the page gets no fetch either. The client row holds in the interpreter, and in compiled output for an external class (compiler.md §3) and for the built-ins a target lowers (§11.2). The server row does not hold in a built site: the route is generated, but no compiled page calls it (§11.4).
+> **Status: Implemented.** A site build resolves a `"compiler"` external class during the build, with or without an `$implementation` (§12.4, compiler.md §5.4), fetches a `"compiler"` `Request` (`resolvePrototypes` in `packages/compiler/src/site/prototype-resolver.ts`, `fetchAtBuildTime` in `packages/compiler/src/site/build-time-request.ts`), bakes both into the page, and fails on an entry it cannot resolve. A compiled page or element constructs a `"client"` external class (compiler.md §3) and calls a `"server"` entry's route (§11.4); each built-in's compiled support is §11.2's.
 
-| Value        | When                                                                      | Status                                                                               |
-| ------------ | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `"client"`   | Resolved at runtime in the browser (the default for a built-in prototype) | **Implemented** — external classes (compiler.md §3); each built-in as §11.2 marks it |
-| `"server"`   | Resolved at runtime on the server via RPC                                 | **Partial** — the route ships, no compiled caller (§11.4)                            |
-| `"compiler"` | Resolved at build time; result baked into emitted HTML                    | **Partial** — an external class; not a `Request`                                     |
+| Value        | When                                                                      | Status                                                                                                   |
+| ------------ | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `"client"`   | Resolved at runtime in the browser (the default for a built-in prototype) | **Implemented** — external classes hydrate (compiler.md §3); each built-in's compiled support is §11.2's |
+| `"server"`   | Resolved at runtime on the server via RPC                                 | **Implemented** — a built page calls the route (§11.4)                                                   |
+| `"compiler"` | Resolved at build time; result baked into emitted HTML                    | **Implemented** — an external class (§12.4) and a `Request`; any other built-in is a build error         |
 
-**An unset `timing`.** What an entry with no `timing` means depends on what it names. A built-in prototype (§11.2) is `"client"`. An external class (§12) is resolved by a site build during the build, as a `"compiler"` one is, and templates over its value are baked into the page; unlike a `"compiler"` entry it is not stripped afterwards, so the built page also keeps the value as the entry's initial state (an array only while something the page runs in the browser still reads it, compiler.md §8.1). A class that must be constructed in the browser says `"client"`; one that only the HTML reads is best written `"compiler"`, which ships no state for it. An interpreting host (Studio's canvas and preview, or `jx dev` on a root without a `project.json`) has no build: it resolves every `$prototype` entry when it interprets the document, whatever its `timing`, so only a function entry's `"server"` (§11.4) changes where an interpreted value comes from.
+**An unset `timing`.** What an entry with no `timing` means depends on what it names. A built-in prototype (§11.2) is `"client"`. An external class (§12) is resolved by a site build during the build, as a `"compiler"` one is, and templates over its value are baked into the page; unlike a `"compiler"` entry it is not stripped afterwards, so the built page also keeps the value as the entry's initial state (an array only while something the page runs in the browser still reads it, compiler.md §8.1). A class that must be constructed in the browser says `"client"`; one that only the HTML reads is best written `"compiler"`, which ships no state for it. An interpreting host (Studio's canvas and preview, or `jx dev` on a root without a `project.json`) has no build: it resolves every `$prototype` entry when it interprets the document, whatever its `timing`, so only a function entry's `"server"` (§11.4) changes where an interpreted value comes from. A site build fails on an external class with no `timing` that it cannot locate, as it does on a `"compiler"` one.
 
-> **Status: Implemented.** The site build resolves a `timing: "compiler"` external class at build time (`prototype-resolver`) and bakes the resolved data into the compiled tree; the resolved entries are then stripped from emitted output. The compiler's `isDynamic` check skips them, so a component whose only state is compiler-timed compiles as fully static HTML.
+**A `Request` at `"compiler"` timing** is fetched once per build with the `url`, `method`, `headers` and `body` the interpreter sends (§11.2), its `url` template evaluated against the build-time scope, and its parsed JSON response becomes the entry's value; identical requests from several pages share one fetch. The `url` must resolve to an absolute `http:` or `https:` URL, since a build has no page origin. A `manual` entry, a `url` that does not resolve, a request that fails, a non-2xx answer, a body that is not JSON, or no answer within 30 seconds fails the build naming the entry. No other built-in prototype has a build-time value, so one marked `"compiler"` is a build error, and a compile target outside a site build refuses every built-in marked `"compiler"`. An interpreting host fetches it in the browser (see above). `"server"` is a function entry's timing (§11.4); no `$prototype` entry resolves on the server.
 
 ### 11.4 Server Timing — RPC Function Boundary
 
@@ -2410,7 +2412,7 @@ Example — an input handler with no `body` string:
 
 ### 19.6 Placement
 
-> **Status: Partial.** All three positions ship in the interpreter, the element target and the static target. Two parts do not: `jx validate` has no lint for a tag discriminant that is also an assignment target (`packages/compiler/src/site/validate-command.ts` runs only the popover, dialog and accessibility lints), and `compile-client.ts` refuses a tag expression on a dynamic page ("A tag chosen at creation is not supported on a dynamic page yet").
+> **Status: Partial.** All three positions ship in the interpreter, and `jx validate` and Studio warn when a tag discriminant is also written (`findTagExpressionDefects` in `packages/schema/src/tag-expressions.ts`). Compiled output does not honour the tag position yet. `compile-client.ts` refuses a tag expression on a dynamic page. The element target re-reads the discriminant on every render, emits `[object Object]` for a chosen tag at a repeater row's root, and compiles a `$map/` discriminant to an unbound `_item`. The static target reads a nested discriminant node as a truthy object and resolves a build-time row's `$map/` discriminant against the page. And `switch` looks a case up on inherited keys in every tier (`resolveTagName`, `resolveStaticTagName` and the element target's emitted lookup), so a discriminant of `"constructor"` yields a function rather than a tag.
 
 `$expression` is valid in three positions:
 
@@ -2472,7 +2474,9 @@ A **pure** expression (§19.1) used as a `state` entry is a computed value — i
 
    **Why the results are tag names and not operands.** The candidate set has to be readable without evaluating anything: the compiler emits one template per candidate (lit cannot bind a tag name), `jx validate` refuses an illegal name at authoring time, and the void-element, preformatted and slot analyses that read a tag structurally keep a finite set to reason about. A `${…}` template here would surrender all of it — and did: nothing in the pipeline evaluated one, so each consumer failed differently and silently.
 
-   **Why once and not live.** A tag that changed after mount means replacing the element, and the subtree's listeners, focus, typed input values and component instances go with it. `jx validate` warns when a tag discriminant is also an assignment target, so the case where the rule bites is caught before it ships. The document ROOT's `tagName` and a `$head` entry's stay literal — they are a custom element's name and a head tag.
+   **Why once and not live.** A tag that changed after mount means replacing the element, and the subtree's listeners, focus, typed input values and component instances go with it. `jx validate` warns when the discriminant is also written (below), so the case where the rule bites is caught before it ships. The document ROOT's `tagName` and a `$head` entry's stay literal — they are a custom element's name and a head tag.
+
+   **The warning.** `jx validate` warns, and Studio files a Problem when the document is saved, when a pointer the discriminant reads is written in the same document. The reads are every `$ref` in the discriminant's operand tree, plus, for each `state` entry they name that is computed (a `${}` template, a pure `$expression`, or a Function whose string body returns), that entry's own reads. A write is the `target` of an assignment or array-mutation node anywhere in the document, statement lists included, or a `state` member a Function's string body assigns, updates, deletes or calls an array-mutation method on. A read and a write overlap when either path is a prefix of the other, and a `$map/` pointer is compared with writes in the same repeater's template and with writes to that repeater's `items`, since a row the list keeps takes its new item in place (§10.4). Writes made through an alias or by a `$src` module are not seen. A discriminant that reads a `Request` entry, unless its `timing` is `"compiler"`, draws the same warning, because the response arrives after the element is created.
 
 ### 19.7 Shape Detection (amends §5.7)
 
@@ -2627,7 +2631,7 @@ The corollary is a **build-time** concern, not a runtime one: because template t
 
 ### 21.2 Build Host — Trusted-Input Evaluation
 
-During a build the compiler evaluates project code (resolving `timing: "compiler"` prototypes, importing `$src` modules). This is the same trust class as running the project's own `npm`/`bun` scripts: build inputs are trusted by definition.
+During a build the compiler evaluates project code (resolving `timing: "compiler"` prototypes, including a `Request`'s network fetch, whose response is then as trusted as the project's own files, and importing `$src` modules). This is the same trust class as running the project's own `npm`/`bun` scripts: build inputs are trusted by definition.
 
 ### 21.3 Interpreting Runtime — Requires `'unsafe-eval'`
 
@@ -3218,6 +3222,30 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ## Changelog
 
+- **0.10.14-draft** (2026-12-11) — §5.3 marks the single-expression rule as superseded (Partial): a template string is text, and a typed property value comes from a JSON pointer binding.
+- **0.10.13-draft** (2026-12-04) — §11.3: a timing compiler Request is fetched once per build and its JSON response baked into the page, any other built-in prototype at compiler timing and an external class the build cannot locate fail the build, and every row of the timing table is Implemented; §21.2 names the build-time fetch.
+- **0.10.12-draft** (2026-12-04) — §19.6: jx validate warns, and Studio files a Problem on save, when a chosen tag reads a pointer the same document writes or a pending Request, and the marker names the compiled gaps that remain.
+- **0.10.11-draft** (2026-12-04) — §16.5 states that a state entry whose key has no kebab-case spelling cannot be set from an observed attribute.
+- **0.10.10-draft** (2026-12-04) — §19.3 to §19.5: jx build and jx validate refuse an unknown operator, a mutating node outside a handler boundary and an event#/ pointer outside handler position, the schema operand admits only pure nodes, and the operator table lists call and the pure method operators.
+- **0.10.9-draft** (2026-12-04) — Studio reads the returnType a class declares on resolve, following a local ref and inheriting it through extends, and offers a class whose result is an array as a repeater source; the class example in 12.4 now validates.
+- **0.10.8-draft** (2026-12-04) — Signal forwarding is one way in every tier: a bound prop is re-delivered from parent to child, a child's write stays in the child except through a shared object, and a child reaches its parent by dispatching an event.
+- **0.10.7-draft** (2026-12-04) — §15.2 children written inside a component instance keep the scope of the document that wrote them in built output, so a binding or bound prop among them is prerendered and hydrated by the page.
+- **0.10.6-draft** (2026-12-04) — §23.3: a state entry's $type holds the TypeScript the checker reads as its type.
+- **0.10.5-draft** (2026-12-04) — §18 cites CSS Containment 3 as a Subset bound to §9.2, since an @container key passes through a style object verbatim, and cites the Custom Elements Manifest against §16.8 as a community specification.
+- **0.10.4-draft** (2026-12-04) — A site build compiles each external $switch case to an element module that its switch loads the first time the key is active, and fails on a case it cannot compile.
+- **0.10.3-draft** (2026-12-04) — §20.2: a structured body runs as an async function in the interpreter and every compiled target, suspending only on a call that returns a thenable; a captured call stores the settled value, a call of a structured function suspends its caller, the dispatch target is read when the body starts, and stopPropagation and preventDefault are guaranteed to act only before the first suspension.
+- **0.10.2-draft** (2026-12-04) — §5.3 4b: an inline Function body is a computed value only when it declares no parameters, nothing uses it as a callable, and it returns a value, in every tier; a bound handler whose body returns a value now handles its event.
+- **0.10.1-draft** (2026-12-04) — §19.4c: a call cycle among named formulas fails the build and jx validate with its path, MAX_CALL_DEPTH bounds nested formula invocations in the interpreter and in compiled output, $args/ resolves inside an aggregate body, and the Intl helper table lists the eight shipped helpers with their signatures.
+- **0.10.0-draft** (2026-12-04) — §8.4 content spliced in by a computed-children template is literal: its text, attributes and styles are no longer evaluated as templates at build time or bound in the page's module.
+- **0.9.64-draft** (2026-12-04) — §3.1: a document's root tagName is optional, as the schema and every renderer already treat it; a missing one renders as a div, a hyphenated one makes the document a custom element definition, and a page wrapped by a layout renders inside the layout's root, so its own root tagName is not used. The section is Implemented.
+- **0.9.63-draft** (2026-12-04) — The compiled Request applies debounce and aborts the fetch a change replaces, as the interpreter does, and the section now states both rules.
+- **0.9.62-draft** (2026-12-04) — §5.7 names the pure type definition step both tiers apply: an object whose every key is a JSON Schema keyword and not only annotations holds no value, so an empty object or a data object with a type field is a value in the interpreter and in built output alike.
+- **0.9.61-draft** (2026-12-04) — §11.3 states what an unset timing means: client for a built-in prototype, and build-time resolution for an external class, whose value a built page keeps as initial state; an interpreting host resolves every prototype entry as it interprets the document.
+- **0.9.60-draft** (2026-12-04) — An external $switch case registers its own $elements before it renders and runs onMount and onUnmount as a mounted document does.
+- **0.9.59-draft** (2026-12-04) — The element target and the build-time scope lower a parameterised structured body to a positional callable, and a callable run without an event dispatches from its mount root in every tier.
+- **0.9.58-draft** (2026-12-04) — §13.1: the component-instance example registers its dependency as an $elements array entry, the form the schema, the runtime and the compiler accept, and the section says the instance tag is the tagName the referenced definition declares; the section is Implemented.
+- **0.9.57-draft** (2026-12-04) — §16.7 names the hosts behind each renderer, interpreting hosts (Studio's canvas and live preview, and pages that load the runtime) and compiled output (jx build, and jx dev on a site project), and cites compiler.md Appendix A for the bundle sizes in place of an unmeasured figure; §21.3's host list follows, and §16.7 is Implemented.
+- **0.9.56-draft** (2026-12-04) — A compiled page reads a Cookie entry by splitting the cookie header and persists every change with the runtime's derived Secure, Path and Domain attributes, through an inlined copy of the runtime's rule.
 - **0.9.55-draft** (2026-11-23) — Describe Jx as a serializable framework: the JSON data model, JSON Schema as the authoritative definition, and .json or .jxn as first-class spellings, rather than as a plain-JSON format.
 - **0.9.54-draft** (2026-11-15) — §16.10 Adopting a Prerendered Instance, Pending: an upgrade replaces the prerendered nodes in one synchronous pass, and what adoption needs is stated. The §15.2 and §10.3 markers say what a component's prerender now writes.
 - **0.9.53-draft** (2026-11-15) — 8.1 the interpreter writes a property's first empty string, so an empty title, lang or dir is an empty attribute in every tier.
@@ -3384,4 +3412,4 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ---
 
-_Jx Specification v0.9.55-draft — subject to revision_
+_Jx Specification v0.10.14-draft — subject to revision_

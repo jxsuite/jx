@@ -107,7 +107,7 @@ describe("checkRecordPlacements", () => {
     );
     expect(violation?.commandId).toBe("selection.duplicate");
     expect(violation?.placement).toBe("commandbar/primary");
-    expect(violation?.message).toContain("admits only application, document");
+    expect(violation?.message).toContain("admits only application, project, document");
     // The matrix note travels with the failure so the fix does not need the spec open.
     expect(violation?.message).toContain("by frequency");
   });

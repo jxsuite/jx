@@ -23,8 +23,8 @@ export const MODULE_PROBLEM_SOURCE = "Modules";
 /**
  * File the advice about `doc`'s modules as Problems, replacing whatever this source filed before.
  *
- * @param doc The document to read.
- * @param path The document's project-relative path, for the Problem's file column.
+ * @param doc - The document to read.
+ * @param path - The document's project-relative path, for the Problem's file column.
  * @returns How many records were filed.
  */
 export function reportModuleAdvice(doc: JxDocument | JxElement, path?: string): number {

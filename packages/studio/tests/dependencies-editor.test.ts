@@ -178,6 +178,18 @@ describe("renderDependenciesEditor", () => {
     expect(cell(c, "local-thing", "latest")).toBe("—");
   });
 
+  test("opening the section warms the package service once", async () => {
+    const warmPackages = mock(() => {});
+    const c = await setup({ ...TWO_DEPS, warmPackages });
+    expect(warmPackages).toHaveBeenCalledTimes(1);
+    expect(row(c, "hono")).not.toBeNull();
+  });
+
+  test("a backend with no warm-up still draws the section", async () => {
+    const c = await setup(TWO_DEPS);
+    expect(row(c, "hono")).not.toBeNull();
+  });
+
   test("renders the empty state when there are no dependencies", async () => {
     const c = await setup({ listPackages: async () => [] });
     expect(status(c)).toContain("No dependencies");

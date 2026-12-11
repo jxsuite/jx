@@ -166,8 +166,8 @@ function announce(host: HTMLElement, ...names: string[]): void {
  * The two things every path needs whatever else it did: the opaque form of the colour, and the ink
  * that can be seen on it.
  *
- * @param state The element's reactive scope.
- * @param rgb The colour now in force.
+ * @param state - The element's reactive scope.
+ * @param rgb - The colour now in force.
  */
 function paint(state: ColorFieldState, rgb: Rgb): void {
   const opaque: Rgb = { ...rgb, a: 1 };
@@ -178,7 +178,7 @@ function paint(state: ColorFieldState, rgb: Rgb): void {
 /**
  * Write the channels out into `value`, the text field and the drawing.
  *
- * @param state The element's reactive scope.
+ * @param state - The element's reactive scope.
  */
 function compose(state: ColorFieldState): void {
   const rgb = currentRgb(state);
@@ -195,7 +195,7 @@ function compose(state: ColorFieldState): void {
  * slider is where the reader left it and a colour with no chroma says nothing about where that
  * was.
  *
- * @param state The element's reactive scope.
+ * @param state - The element's reactive scope.
  */
 export function syncFromValue(state: ColorFieldState): void {
   /*
@@ -281,9 +281,9 @@ function targetValue(event: Event): string {
 /**
  * The root's `input` and `change`, for every control inside the element.
  *
- * @param state The element's reactive scope.
- * @param event The event from whichever control the reader touched.
- * @param name Which of the platform's two names this is.
+ * @param state - The element's reactive scope.
+ * @param event - The event from whichever control the reader touched.
+ * @param name - Which of the platform's two names this is.
  */
 function route(state: ColorFieldState, event: Event, name: "input" | "change"): void {
   const host = hostOf(event);
@@ -346,8 +346,8 @@ function route(state: ColorFieldState, event: Event, name: "input" | "change"): 
 /**
  * Take a parsed colour into the working channels, keeping the hue a colourless value cannot supply.
  *
- * @param state The element's reactive scope.
- * @param rgb The colour.
+ * @param state - The element's reactive scope.
+ * @param rgb - The colour.
  */
 function applyRgb(state: ColorFieldState, rgb: Rgb): void {
   const hsv = rgbToHsv(rgb);
@@ -364,8 +364,8 @@ function applyRgb(state: ColorFieldState, rgb: Rgb): void {
 /**
  * The root's `input`: a value moving under the reader's hand.
  *
- * @param state The element's reactive scope.
- * @param event The event.
+ * @param state - The element's reactive scope.
+ * @param event - The event.
  */
 export function onFieldInput(state: ColorFieldState, event: Event): void {
   route(state, event, "input");
@@ -374,8 +374,8 @@ export function onFieldInput(state: ColorFieldState, event: Event): void {
 /**
  * The root's `change`: a value the reader has committed.
  *
- * @param state The element's reactive scope.
- * @param event The event.
+ * @param state - The element's reactive scope.
+ * @param event - The event.
  */
 export function onFieldChange(state: ColorFieldState, event: Event): void {
   route(state, event, "change");
@@ -388,8 +388,8 @@ export function onFieldChange(state: ColorFieldState, event: Event): void {
  * `jx-popover` asks of whoever opens it: the coordinates are written before the panel is shown, so
  * the panel's own toggle handler clamps a real position into the viewport rather than the origin.
  *
- * @param state The element's reactive scope.
- * @param event The click.
+ * @param state - The element's reactive scope.
+ * @param event - The click.
  */
 export function onOpenPicker(state: ColorFieldState, event: Event): void {
   const host = ownerOf(event);
@@ -418,7 +418,7 @@ export function onOpenPicker(state: ColorFieldState, event: Event): void {
  * `parameters` is an event handler, and calling one from a template throws in the middle of the
  * render, which takes the element's whole child tree with it and says nothing.
  *
- * @param offered The element's own `eyedropper` prop.
+ * @param offered - The element's own `eyedropper` prop.
  * @returns Whether to draw the button.
  */
 export function eyeDropperAvailable(offered: JsonValue | undefined): boolean {
@@ -439,8 +439,8 @@ function eyeDropperOf(): (new () => EyeDropperApi) | undefined {
  * Nothing happens where it does not, and a reader who dismisses the picker has cancelled rather
  * than failed: the rejection is swallowed and the colour is left where it was.
  *
- * @param state The element's reactive scope.
- * @param event The click.
+ * @param state - The element's reactive scope.
+ * @param event - The click.
  * @returns The promise, so a test can wait for it.
  */
 export function onEyeDropper(state: ColorFieldState, event: Event): Promise<void> {
@@ -475,8 +475,8 @@ export function onEyeDropper(state: ColorFieldState, event: Event): Promise<void
  * alternative is a reactive effect, which would make the kit depend on the runtime's reactivity
  * library to learn something the document can simply say out loud.
  *
- * @param state The element's reactive scope.
- * @param event The element's own `jx-ready`.
+ * @param state - The element's reactive scope.
+ * @param event - The element's own `jx-ready`.
  */
 export function onFieldMount(state: ColorFieldState, event: Event): void {
   const host = hostOf(event);

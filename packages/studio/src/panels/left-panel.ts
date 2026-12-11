@@ -250,9 +250,9 @@ function paintContent(): void {
 /**
  * One attempt: draw the panel, or the sentence it renders instead, and hand it the box.
  *
- * @param deps The Navigator's injections
- * @param panel The record, or null for an id the registry does not declare
- * @param host The content box
+ * @param deps - The Navigator's injections
+ * @param panel - The record, or null for an id the registry does not declare
+ * @param host - The content box
  */
 function paintInto(deps: NavigatorPanelDeps, panel: PanelRecord | null, host: HTMLElement): void {
   if (!panel) {
