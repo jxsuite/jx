@@ -110,6 +110,76 @@ function classSourceOf(entry: JsonObject, classes: ClassPaths): string | null {
 }
 
 /** Whether a state entry is a class-backed source the backend can resolve once, for good. */
+/** A `{ "$ref" }` into the route or into state: what only the host that resolves the page knows. */
+const PAGE_REF_RE = /^#\/(?:\$params|state)\//u;
+
+/** Whether a class entry's query reads the route or another entry. */
+function readsPage(
+  entry: JsonValue | JxStateDefinition | undefined,
+  prefix = PAGE_REF_RE,
+): boolean {
+  if (Array.isArray(entry)) {
+    return entry.some((member) => readsPage(member, prefix));
+  }
+  if (!isJsonObject(entry)) {
+    return false;
+  }
+  return isString(entry.$ref)
+    ? prefix.test(entry.$ref)
+    : Object.values(entry).some((member) => readsPage(member, prefix));
+}
+
+/** Whether a class entry's query reads a value of another entry (`#/state/…`). */
+export function readsState(entry: JsonValue | JxStateDefinition | undefined): boolean {
+  return readsPage(entry, /^#\/state\//u);
+}
+
+/** The class entries of `doc` whose query reads the route or another entry. */
+export function refBoundKeys(doc: JxMutableNode): string[] {
+  return Object.entries(doc.state ?? {})
+    .filter(([, entry]) => isJsonObject(entry) && isString(entry.$prototype) && readsPage(entry))
+    .map(([key]) => key);
+}
+
+/**
+ * A query with its references to the page followed, as the build follows them (site-architecture.md
+ * §6.4): the host that resolves a class is handed the entry alone, so it has neither the route nor
+ * the page's state. A parameter nobody chose is left as written; a state pointer that finds nothing
+ * is `null`.
+ */
+function followPageRefs(
+  value: JsonValue,
+  state: Record<string, JxStateDefinition>,
+  params: Record<string, string>,
+): JsonValue {
+  if (Array.isArray(value)) {
+    return value.map((member) => followPageRefs(member, state, params));
+  }
+  if (!isJsonObject(value)) {
+    return value;
+  }
+  const { $ref } = value;
+  if (isString($ref) && $ref.startsWith("#/$params/")) {
+    return params[$ref.slice("#/$params/".length)] ?? value;
+  }
+  if (isString($ref) && $ref.startsWith("#/state/")) {
+    /* SAFETY: the render document's state is JSON by construction, and is only read here. */
+    let current = state as JsonValue | undefined;
+    for (const token of $ref.slice("#/state/".length).split("/")) {
+      const key = token.replaceAll("~1", "/").replaceAll("~0", "~");
+      current =
+        (isJsonObject(current) || Array.isArray(current)) && Object.hasOwn(current, key)
+          ? /* SAFETY: an array's indices are its keys, so one record type reads both. */
+            (current as JsonObject)[key]
+          : undefined;
+    }
+    return current ?? null;
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, member]) => [key, followPageRefs(member, state, params)]),
+  );
+}
+
 function isStaticClassEntry(
   entry: JxStateDefinition | undefined,
   classes: ClassPaths = {},
@@ -245,6 +315,7 @@ export async function bakeRepeaterSources(
   docBase?: string,
   classes: ClassPaths = {},
   timeoutMs: number = REMOTE_TIMEOUT_MS,
+  params: Record<string, string> = {},
 ): Promise<BakedSources> {
   const platform = getPlatform();
   const { resolveClass } = platform;
@@ -260,65 +331,75 @@ export async function bakeRepeaterSources(
   }
   const state = { ...source };
   const unresolvedKeys: string[] = [];
-  await Promise.all(
-    keys.map(async (key) => {
-      const entry = state[key];
-      if (!isStaticClassEntry(entry, classes)) {
-        return;
-      }
-      /* In the working language (studio.md §20.6), which is also what keys the cache: a list
+  const bake = async (key: string) => {
+    const written = state[key];
+    if (!isStaticClassEntry(written, classes)) {
+      return;
+    }
+    /* SAFETY: following references rebuilds the entry key for key, so it is still an object. */
+    const entry = followPageRefs(written, state, params) as JsonObject;
+    /* In the working language (studio.md §20.6), which is also what keys the cache: a list
          resolved in English is not the Spanish one, so a changed language asks again. */
-      const body: JsonObject = withWorkingLanguage({
-        ...entry,
-        $src: classSourceOf(entry, classes),
+    const body: JsonObject = withWorkingLanguage({
+      ...entry,
+      $src: classSourceOf(entry, classes),
+    });
+    if (docBase) {
+      body.$base = docBase;
+    }
+    const id = JSON.stringify(body);
+    let lookup = _cache.get(id);
+    if (!lookup) {
+      const asked: Lookup = {
+        answer: resolveClass.call(platform, body).then(
+          (value): Resolved => value ?? null,
+          (error: Error | string) => {
+            asked.failed = true;
+            _cache.delete(id);
+            return unresolved(key, error);
+          },
+        ),
+        failed: false,
+        late: false,
+        settled: false,
+      };
+      void asked.answer.then(() => {
+        asked.settled = true;
       });
-      if (docBase) {
-        body.$base = docBase;
-      }
-      const id = JSON.stringify(body);
-      let lookup = _cache.get(id);
-      if (!lookup) {
-        const asked: Lookup = {
-          answer: resolveClass.call(platform, body).then(
-            (value): Resolved => value ?? null,
-            (error: Error | string) => {
-              asked.failed = true;
-              _cache.delete(id);
-              return unresolved(key, error);
-            },
-          ),
-          failed: false,
-          late: false,
-          settled: false,
-        };
-        void asked.answer.then(() => {
-          asked.settled = true;
-        });
-        lookup = asked;
-        _cache.set(id, lookup);
-      }
-      // Given up on once and still out: this render does not wait for it either.
-      if (lookup.late && !lookup.settled) {
-        unresolvedKeys.push(key);
-        return;
-      }
-      const value = await within(lookup.answer, timeoutMs);
-      if (value === TIMED_OUT) {
-        lookup.late = true;
-        unresolvedKeys.push(key);
-        unresolved(key, `no answer from the backend in ${Math.round(timeoutMs / 1000)} seconds`);
-        return;
-      }
-      if (lookup.failed) {
-        unresolvedKeys.push(key);
-        return;
-      }
-      if (value !== null) {
-        /* SAFETY: the backend answers with the class's resolved JSON value (no `$prototype`), which
+      lookup = asked;
+      _cache.set(id, lookup);
+    }
+    // Given up on once and still out: this render does not wait for it either.
+    if (lookup.late && !lookup.settled) {
+      unresolvedKeys.push(key);
+      return;
+    }
+    const value = await within(lookup.answer, timeoutMs);
+    if (value === TIMED_OUT) {
+      lookup.late = true;
+      unresolvedKeys.push(key);
+      unresolved(key, `no answer from the backend in ${Math.round(timeoutMs / 1000)} seconds`);
+      return;
+    }
+    if (lookup.failed) {
+      unresolvedKeys.push(key);
+      return;
+    }
+    if (value !== null) {
+      /* SAFETY: the backend answers with the class's resolved JSON value (no `$prototype`), which
            the runtime reads as a naked-value state entry, so it is a JxStateDefinition. */
-        state[key] = value as JxStateDefinition;
-      }
-    }),
-  );
+      state[key] = value as JxStateDefinition;
+    }
+  };
+  /* An entry that reads another one waits for it, and those are taken in declaration order, which
+     is the order the build resolves them in. The rest are asked together. */
+  const reading = new Set(keys.filter((key) => readsState(source[key])));
+  const independent = keys.filter((key) => !reading.has(key));
+  await Promise.all(independent.map((key) => bake(key)));
+  for (const key of Object.keys(source)) {
+    if (reading.has(key)) {
+      await bake(key);
+    }
+  }
   return { renderDoc: { ...renderDoc, state }, unresolved: unresolvedKeys };
 }

@@ -1335,6 +1335,14 @@ export function setEntryFieldWriter(fn: (tab: Tab, field: string, value: string)
   entryFieldWriter = fn;
 }
 
+/** The picker behind a press on an entry's picture (studio.md §22.5), injected by studio init. */
+let entryImagePicker: ((tab: Tab, field: string) => void) | null = null;
+
+/** Register what an `editPickEntryImage` message runs. */
+export function setEntryImagePicker(fn: (tab: Tab, field: string) => void): void {
+  entryImagePicker = fn;
+}
+
 /** Full-render escalation, injected by studio init (a patchError can't apply surgically). */
 let patchEscalation: ((paneId: string) => void) | null = null;
 
@@ -3124,6 +3132,13 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
       const tab = hostTab(state);
       if (tab) {
         entryFieldWriter?.(tab, msg.field, msg.value);
+      }
+      return;
+    }
+    case "editPickEntryImage": {
+      const tab = hostTab(state);
+      if (tab) {
+        entryImagePicker?.(tab, msg.field);
       }
       return;
     }

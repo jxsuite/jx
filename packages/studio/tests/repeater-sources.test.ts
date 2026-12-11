@@ -8,6 +8,7 @@ import {
   bakeRepeaterSources,
   extensionClassKeys,
   invalidateRepeaterSources,
+  refBoundKeys,
   repeaterSourceKeys,
 } from "../src/canvas/repeater-sources";
 import type { JsonObject, JsonValue, JxMutableNode } from "@jxsuite/schema/types";
@@ -232,5 +233,47 @@ describe("bakeRepeaterSources: what it left as written", () => {
     const bare = await bakeRepeaterSources({ tagName: "p" }, ["shows"]);
     expect(bare.unresolved).toEqual([]);
     warn.mockRestore();
+  });
+});
+
+describe("a query that reads the page", () => {
+  const doc: JxMutableNode = {
+    state: {
+      entry: { data: { style: "workshop" }, id: "mini" },
+      prices: {
+        ...SHOWS,
+        filter: [{ field: "model", op: "==", value: { $ref: "#/$params/slug" } }],
+      },
+      related: {
+        ...SHOWS,
+        contentType: "models",
+        filter: [
+          { field: "style", op: "==", value: { $ref: "#/state/entry/data/style" } },
+          { field: "id", op: "!=", value: { $ref: "#/$params/other" } },
+          { field: "size", op: "==", value: { $ref: "#/state/entry/data/missing" } },
+        ],
+      },
+      shows: SHOWS,
+    },
+    tagName: "main",
+  };
+
+  test("is named, whether it reads the route or another entry", () => {
+    expect(refBoundKeys(doc)).toEqual(["prices", "related"]);
+  });
+
+  test("is asked with its references followed, after what it reads", async () => {
+    await bakeRepeaterSources(doc, ["related", "prices"], undefined, {}, undefined, {
+      slug: "mini",
+    });
+    expect(asked.map((body) => body.filter)).toEqual([
+      [{ field: "model", op: "==", value: "mini" }],
+      [
+        { field: "style", op: "==", value: "workshop" },
+        // A parameter nobody chose is left as written; a pointer that finds nothing is null.
+        { field: "id", op: "!=", value: { $ref: "#/$params/other" } },
+        { field: "size", op: "==", value: null },
+      ],
+    ]);
   });
 });

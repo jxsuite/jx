@@ -284,6 +284,17 @@ ${MISSING_IMAGE_SELECTOR} {
 [data-jx-entry-field] {
   cursor: text;
 }
+[data-jx-entry-field]:hover {
+  outline: 1px dashed color-mix(in srgb, #808080 40%, transparent);
+  outline-offset: 1px;
+}
+[data-jx-entry-media] img, img[data-jx-entry-media] {
+  cursor: pointer;
+}
+[data-jx-entry-media] img:hover, img[data-jx-entry-media]:hover {
+  outline: 2px dashed var(--jx-canvas-binding, #7c3aed);
+  outline-offset: -2px;
+}
 data[data-jx-tag]:empty::before {
   content: attr(data-jx-tag-label);
   opacity: 0.45;

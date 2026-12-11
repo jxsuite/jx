@@ -1487,6 +1487,29 @@ describe("entry-field inline editing", () => {
     stop();
   });
 
+  test("a component prop drawn from a field posts the field's part, never the template's words", () => {
+    const { channel, posts } = fakeChannel();
+    const { container, h3, host, shadowDoc } = propBoundContainer();
+    host.dataset.jxEntryProps = "title|title||%20Features";
+    h3.textContent = "Mini Features";
+    const stop = boot(channel, container, { getShadowDoc: () => shadowDoc });
+    clickInto(h3);
+    expect(posts).toContainEqual({ field: "title", kind: "editStart", path: [] });
+    h3.textContent = "Maxi Features";
+    stopEditing();
+    expect(posts.filter((m) => m.kind === "editCommitField")).toEqual([
+      { field: "title", kind: "editCommitField", value: "Maxi" },
+    ]);
+    // Typing over the template's words leaves nothing to read back, so the text is put back.
+    clickInto(h3);
+    const before = h3.textContent;
+    h3.textContent = "Something else";
+    stopEditing();
+    expect(posts.filter((m) => m.kind === "editCommitField")).toHaveLength(1);
+    expect(h3.textContent).toBe(before);
+    stop();
+  });
+
   test("an element whose field name is empty is not a field to open", () => {
     const { channel, posts } = fakeChannel();
     const { container, h1 } = fieldContainer();

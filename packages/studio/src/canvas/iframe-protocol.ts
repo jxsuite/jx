@@ -997,6 +997,8 @@ export type IframeToParent =
   // Typed one of the page's whole-field nodes; the parent writes `value` to the entry's `field`.
   // Sent on release only, never on the idle tick: a field write redraws the page around the caret.
   | { kind: "editCommitField"; field: string; value: string }
+  /** A picture drawn from a field of the entry was pressed (studio.md §22.5): choose another. */
+  | { kind: "editPickEntryImage"; field: string }
   // Enter split a paragraph: keep `before` in the node, insert a new one with `after`.
   | {
       kind: "editSplit";

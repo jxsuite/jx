@@ -921,6 +921,12 @@ export const BOUND_FIELD_ATTR = "data-jx-bound-field";
  */
 export const ENTRY_FIELD_ATTR = "data-jx-entry-field";
 
+/** The attribute on a component instance naming the props it draws from entry fields (§22.5). */
+export const ENTRY_PROPS_ATTR = "data-jx-entry-props";
+
+/** The attribute on whatever draws a picture field of the entry, naming the field (§22.5). */
+export const ENTRY_MEDIA_ATTR = "data-jx-entry-media";
+
 /** At most this many names are spelled out in a bound block's label; the rest are counted. */
 const MAX_BOUND_NAMES = 3;
 
