@@ -27,6 +27,7 @@ import {
   isString,
   templateExpressions,
 } from "@jxsuite/schema/guards";
+import { STATE_POINTER } from "../ui/state-pointer";
 import { ENTRY_FIELD_ATTR, ENTRY_MEDIA_ATTR, ENTRY_PROPS_ATTR } from "../utils/edit-display";
 import type { JsonObject, JxDocumentValue, JxMutableNode } from "@jxsuite/schema/types";
 
@@ -278,7 +279,7 @@ export function markEntryFields(doc: JxMutableNode, options: EntryMarkOptions): 
 /** The entry fields a page's queries filter by: a change to one asks for the lists again. */
 export function queriedFields(doc: JxMutableNode, root: string): Set<string> {
   const out = new Set<string>();
-  const prefix = `#/state/${root}/data/`;
+  const prefix = `${STATE_POINTER}${root}/data/`;
   const walk = (value: JxDocumentValue | undefined): void => {
     if (Array.isArray(value)) {
       for (const member of value) {
