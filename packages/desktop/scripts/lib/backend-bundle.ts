@@ -129,8 +129,8 @@ export function addonFiles(dir: string): string[] {
 /**
  * Copy this host's build of the compiler addon beside the bundle.
  *
- * @param outdir The directory the bundle is in.
- * @param from The directory the addon was built into.
+ * @param outdir - The directory the bundle is in.
+ * @param from - The directory the addon was built into.
  * @throws {Error} When no addon has been built, because a backend staged without one starts and
  *   then fails the first build that has an image in it.
  */
@@ -190,7 +190,7 @@ export function napiTriple(platform: string, arch: string): string {
  * `index.js` is in. This is the one list: `stageCodeTools` copies it and the smoke test proves what
  * was copied loads.
  *
- * @param triple The target's {@link napiTriple}, this host's unless a test says so.
+ * @param triple - The target's {@link napiTriple}, this host's unless a test says so.
  */
 export function BACKEND_CODE_TOOLS(
   triple = napiTriple(process.platform, process.arch),
@@ -215,8 +215,8 @@ const desktopDir = resolve(import.meta.dirname, "../..");
 /**
  * Copy the code services' tools beside the bundle.
  *
- * @param outdir The directory the bundle is in.
- * @param tools The rows to copy, this host's by default.
+ * @param outdir - The directory the bundle is in.
+ * @param tools - The rows to copy, this host's by default.
  * @throws {Error} Naming the source that is not installed, because a backend staged without one
  *   starts and then formats and lints nothing.
  */
@@ -272,8 +272,8 @@ function resolvePackageDir(name: string, fromDir: string, root: string): string 
  * `optionalDependencies`, recursively. A dependency installed nested under its dependent travels
  * with that package's directory, but its own dependencies are still followed.
  *
- * @param names The packages the bundle reaches.
- * @param modules The install they are resolved from (the workspace's hoisted `node_modules`).
+ * @param names - The packages the bundle reaches.
+ * @param modules - The install they are resolved from (the workspace's hoisted `node_modules`).
  * @throws {Error} When one of `names` is not installed.
  */
 export function moduleClosure(names: readonly string[], modules = WORKSPACE_MODULES): string[] {
@@ -326,8 +326,8 @@ export interface BackendBundle {
  * Copy `names` and their installed dependency closure into `outdir/node_modules`, as real files, so
  * the bundle resolves them from its own directory once the workspace is gone.
  *
- * @param outdir The directory the bundle is in.
- * @param names The packages to stage.
+ * @param outdir - The directory the bundle is in.
+ * @param names - The packages to stage.
  */
 export function stageModuleClosure(outdir: string, names: readonly string[]): void {
   for (const name of moduleClosure(names)) {

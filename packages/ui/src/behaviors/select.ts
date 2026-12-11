@@ -26,6 +26,11 @@
  * row, and on list churn while sitting on the row. Eight observer runs across five list mutations,
  * so it is not a hot path.
  *
+ * Records from inside `<selectedcontent>` are ignored, because that subtree is the ENGINE's mirror
+ * of the picked row and a pick rewrites it. Measured in Chrome 158 with a real click: `input` read
+ * the picked value, this observer ran on the re-clone, wrote the not yet updated `state.value`
+ * back, and `change` read the old value, so no pick ever stuck.
+ *
  * The observer watches `data-value` as well as `childList`, and that half is this file's one
  * addition to the contract it implements. A host write to `value` mutates no option, so it produces
  * no childList record at all — and the stand-in row below is computed FROM that value, so a value
@@ -86,6 +91,14 @@ function controlOf(host: HTMLElement): HTMLSelectElement | null {
 }
 
 /**
+ * Whether a node is in the closed control's mirror of the picked row, which the engine rewrites on
+ * every pick and which says nothing about the option list.
+ */
+function isMirrored(node: Node): boolean {
+  return node instanceof Element && node.closest("selectedcontent") !== null;
+}
+
+/**
  * Whether the wanted value is held by a row the DOCUMENT listed.
  *
  * The stand-in row is excluded by its own `part`, and that exclusion is what stops the computation
@@ -119,8 +132,8 @@ function isListed(sel: HTMLSelectElement, want: string): boolean {
  * `sel.value` alone cannot tell those apart: it reads `""` both for a picked `""` row and for no
  * row at all, so the index is what discriminates.
  *
- * @param state The element's reactive scope.
- * @param sel The element's own `<select>`.
+ * @param state - The element's reactive scope.
+ * @param sel - The element's own `<select>`.
  */
 export function syncSelect(state: SelectState, sel: HTMLSelectElement): void {
   const want = String(state.value ?? "");
@@ -150,8 +163,8 @@ export function syncSelect(state: SelectState, sel: HTMLSelectElement): void {
  * A document cannot mint the stem: the closed operator set has no counter and no identity, and two
  * selects on one surface must not collide. This is the sidecar case specs/ui.md §3.2 sanctions.
  *
- * @param state The element's reactive scope, whose `uid` and `unlisted` this writes.
- * @param host The `jx-select` element.
+ * @param state - The element's reactive scope, whose `uid` and `unlisted` this writes.
+ * @param host - The `jx-select` element.
  */
 export function mountSelect(state: SelectState, host: HTMLElement): void {
   minted += 1;
@@ -162,7 +175,11 @@ export function mountSelect(state: SelectState, host: HTMLElement): void {
     return;
   }
   syncSelect(state, sel);
-  const observer = new MutationObserver(() => syncSelect(state, sel));
+  const observer = new MutationObserver((records) => {
+    if (records.some((record) => !isMirrored(record.target))) {
+      syncSelect(state, sel);
+    }
+  });
   observer.observe(sel, {
     attributeFilter: ["data-value"],
     attributes: true,

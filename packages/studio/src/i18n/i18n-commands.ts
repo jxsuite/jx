@@ -1,21 +1,23 @@
 /**
- * The `i18n:` family — the four verbs that are NOT a rendering context.
+ * The `i18n:` family — the five verbs that are NOT a rendering context.
  *
  * Jx has no message catalogue. A translation is a different file in a different directory
  * (`specs/site-architecture.md` §13.3), so "show this page in French" is two unrelated jobs, and
  * conflating them is how a language control comes to change a chip and nothing else:
  *
- * | id                       | job                                                         |
- * | ------------------------ | ----------------------------------------------------------- |
- * | `i18n.openTranslation`   | NAVIGATION — open the sibling file for a locale             |
- * | `i18n.createTranslation` | create that sibling, seeded from the document it translates |
- * | `i18n.showParity`        | reveal the Languages panel                                  |
- * | `i18n.addLocale`         | declare a language in `project.json`                        |
+ * | id                        | job                                                         |
+ * | ------------------------- | ----------------------------------------------------------- |
+ * | `i18n.openTranslation`    | NAVIGATION — open the sibling file for a locale             |
+ * | `i18n.createTranslation`  | create that sibling, seeded from the document it translates |
+ * | `i18n.showParity`         | reveal the Languages panel                                  |
+ * | `i18n.addLocale`          | declare a language in `project.json`                        |
+ * | `i18n.setWorkingLanguage` | SCOPE — list one language's pages and entries everywhere    |
  *
- * `i18n.switchLocale` is the fifth verb and lives in `canvas/canvas-utils.ts` with the per-tab UI
+ * `i18n.switchLocale` is the sixth verb and lives in `canvas/canvas-utils.ts` with the per-tab UI
  * state it writes: it changes how the artboard RENDERS — `lang`, `dir` and the injected `$locale` —
- * while the text on screen stays whatever file is open. These four change which file that is, or
- * which languages exist.
+ * while the text on screen stays whatever file is open. The first four change which file that is,
+ * or which languages exist; `i18n.setWorkingLanguage` changes which files the listings show
+ * (`i18n/working-language.ts`), and is the window's one writer of that choice.
  *
  * **`i18n.addLocale` is the one that is not gated on `isMultilingual`.** Gating it would make the
  * first language of a project unreachable by every door except a text editor, which is the state
@@ -34,13 +36,16 @@ import { getPlatform } from "../platform";
 import { getEffectiveLocales } from "../site-context";
 import { canonicalizeLocale, localeLabel, translationPathFor } from "@jxsuite/schema/locale";
 import { notify } from "../services/notify";
-import { setActivityTab } from "../shell";
+import { persistProjectShell, setActivityTab } from "../shell";
+import { renderOnly } from "../store";
+import { ALL_LANGUAGES, setWorkingLanguage, workingLanguageChoices } from "./working-language";
 import { tabOfPane } from "../canvas/canvas-surface";
 import { activeTab } from "../workspace/workspace";
 import { addProjectLocale } from "../settings/locales-section";
 import {
   argsSchema,
   derivedEnumProperty,
+  enumArg,
   optionalStringArg,
   stringArg,
   stringProperty,
@@ -171,7 +176,7 @@ const ADDRESS_PROPERTIES = {
   ),
 };
 
-/** The four records. */
+/** The five records. */
 export function i18nCommands(): AnyCommand[] {
   return [
     {
@@ -389,6 +394,45 @@ export function i18nCommands(): AnyCommand[] {
         _lastAddLocaleWrote = await addProjectLocale(tag);
       },
       title: "Add Language",
+    },
+    {
+      args: argsSchema(
+        {
+          /* Derived, for the reason this file's header gives: the record is built before a project
+             is open. "all" rather than "": a palette prompt lists the enum, and an empty row is a
+             choice nobody can read. */
+          locale: derivedEnumProperty(
+            workingLanguageChoices,
+            "The language every listing of pages and entries shows, as a BCP 47 tag the project " +
+              'declares. "all" lists every language.',
+          ),
+        },
+        ["locale"],
+      ),
+      category: "View",
+      id: "i18n.setWorkingLanguage",
+      level: "project",
+      /* The Command Bar's Working language control runs this by id (studio.md §20.6); it is a
+         placement of its own, like the workspace switcher, and declares no `commandbar/*` menu. */
+      menus: ["palette"],
+      group: "2_view",
+      requires: "a project that declares more than one language",
+      when: (ctx) => ctx.project.isMultilingual,
+      /* No `aiTool`, by studio-ui-guidelines.md §12.4's first rule: the whole effect is which rows
+         the person's listings show. A creation the model names is never placed by it (`file.new`
+         without the dialog reads only its own `locale`, §20.6), so there is no hidden state the
+         model would need to read or set, and the assistant budget stays where it is. */
+      run: (_ctx, args) => {
+        /* The schema has already refused an undeclared tag by name ("declared: all, en, es"),
+           before `run`; this read is the typed value. */
+        const choice = enumArg("i18n.setWorkingLanguage", args, "locale", workingLanguageChoices());
+        setWorkingLanguage(choice === ALL_LANGUAGES ? "" : choice);
+        persistProjectShell();
+        /* The Content home and the Command Bar repaint from the reactive state; the Navigator's
+           panels (Site, Collections) are painted on demand. */
+        renderOnly("leftPanel");
+      },
+      title: "Set Working Language",
     },
   ];
 }

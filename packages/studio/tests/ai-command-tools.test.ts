@@ -85,7 +85,8 @@ function minimalArgs(parameters: JSONSchema): JsonObject {
     if (Array.isArray(choices) && choices.length > 0) {
       /* SAFETY: an `enum` lists JSON values, never subschemas (JSON Schema 2020-12 validation §6.1.2),
          and the length check above makes this one non-empty. */
-      [args[key]] = choices as [JsonValue, ...JsonValue[]];
+      const [firstChoice] = choices as [JsonValue, ...JsonValue[]];
+      args[key] = firstChoice;
     } else if (property.type === "array") {
       args[key] = [["children", 0]];
     } else if (property.type === "boolean") {

@@ -54,10 +54,10 @@ function kindsOf(
 /**
  * What may be written at a position of a `.jxn` model, as Monaco lists it.
  *
- * @param kinds `monaco.languages.CompletionItemKind`.
- * @param schemas The schemas in force.
- * @param model The model.
- * @param position The position in it.
+ * @param kinds - `monaco.languages.CompletionItemKind`.
+ * @param schemas - The schemas in force.
+ * @param model - The model.
+ * @param position - The position in it.
  * @returns The reader's offers in the reader's order, each replacing the stretch the reader names.
  */
 export function jxnSuggestions(
@@ -101,9 +101,9 @@ export function jxnSuggestions(
 /**
  * The provider Monaco asks for a `.jxn` model.
  *
- * @param kinds `monaco.languages.CompletionItemKind`.
- * @param schemas The schemas in force, asked for at each completion so a project that is opened or
- *   changed is followed.
+ * @param kinds - `monaco.languages.CompletionItemKind`.
+ * @param schemas - The schemas in force, asked for at each completion so a project that is opened
+ *   or changed is followed.
  * @returns A provider that answers with {@link jxnSuggestions}.
  */
 export function jxnCompletionProvider(
@@ -119,9 +119,9 @@ export function jxnCompletionProvider(
 /**
  * Have Monaco complete Jx Notation.
  *
- * @param monaco `monaco.languages`. Absent under a double of Monaco that has no language API, and
+ * @param monaco - `monaco.languages`. Absent under a double of Monaco that has no language API, and
  *   there is nothing to register with then.
- * @param schemas The schemas in force when a completion is asked for.
+ * @param schemas - The schemas in force when a completion is asked for.
  */
 export function registerJxnCompletion(
   monaco: MonacoCompletion | undefined,

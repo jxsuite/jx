@@ -163,7 +163,7 @@ const SCRIPT_KEY = '"$script"';
  * anything, and one that does not parse is served as it is: what is wrong with it is the author's
  * to see, and it holds no module this could have found.
  *
- * @param bytes The file.
+ * @param bytes - The file.
  */
 function jsonForReader(bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> | string {
   const text = new TextDecoder().decode(bytes);
@@ -203,9 +203,9 @@ function jsonForReader(bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> 
  * server's canvas origin answers the same way, with its own headers. The document's server module
  * is left out, as it is from a `.json` document (`spec.md` §23.2).
  *
- * @param bytes The file.
- * @param path Its path, which names it in an error.
- * @param headers The headers for a response of a media type.
+ * @param bytes - The file.
+ * @param path - Its path, which names it in an error.
+ * @param headers - The headers for a response of a media type.
  */
 export function jxnAsJson(
   bytes: Uint8Array<ArrayBuffer>,

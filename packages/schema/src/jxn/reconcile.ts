@@ -383,12 +383,12 @@ function writeNew(merge: Merge, node: Node, from: string, to: string): string {
  * What follows an opening brace on its line belongs to the brace, not to the first node, so it
  * stays when that node goes.
  *
- * @param merge Both files.
- * @param older The block as it was.
- * @param newer What it should hold.
- * @param indent How deep this block's lines are in the previous file.
- * @param from How deep they are in the writer's text.
- * @param moved Old nodes that now say what an entry of the parent says.
+ * @param merge - Both files.
+ * @param older - The block as it was.
+ * @param newer - What it should hold.
+ * @param indent - How deep this block's lines are in the previous file.
+ * @param from - How deep they are in the writer's text.
+ * @param moved - Old nodes that now say what an entry of the parent says.
  */
 function mergeBlock(
   merge: Merge,
@@ -460,9 +460,9 @@ function mergeBlock(
 /**
  * Bring a file's text up to date with what the writer says it should mean.
  *
- * @param previous The file as it is.
- * @param next The writer's canonical text for the new document.
- * @param read The grammar both are read with.
+ * @param previous - The file as it is.
+ * @param next - The writer's canonical text for the new document.
+ * @param read - The grammar both are read with.
  * @returns `previous` where it still holds, and `next` where it does not; all of `next` when the
  *   previous file does not read or the merge would not read back to the same meaning.
  */

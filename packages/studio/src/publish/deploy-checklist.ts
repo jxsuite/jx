@@ -430,7 +430,7 @@ const CHECKLIST_SURFACE = { project: deployChecklistView, runAction: runNextStep
  * is `dock.bottom/panel:activity`, which the dock derives, and a hand-stamped leaf is a committed
  * budget (`scripts/screenshots/README.md`, "The region grammar") that this does not need to spend.
  *
- * @param host The dock body element the tab was rendered into.
+ * @param host - The dock body element the tab was rendered into.
  */
 export function syncDeployChecklist(host: HTMLElement): void {
   const container = host.querySelector<HTMLElement>("[data-deploy-checklist]");

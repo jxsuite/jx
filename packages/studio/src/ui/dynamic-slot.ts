@@ -19,11 +19,20 @@
  * different things in two panels.
  */
 
+import { dataTypeLabel } from "../panels/data-explorer";
 import { cloneValue } from "../tabs/doc-op-apply";
 import { activeTab } from "../workspace/workspace";
+import {
+  parseStateRef,
+  readSegments,
+  stateAccessor,
+  stateRef,
+  stateRefLabel,
+} from "./state-pointer";
 import { slotMode } from "./value-source";
 
 import type { JxDocumentValue } from "@jxsuite/schema/types";
+import type { ScopeRecord, ScopeValue } from "../editor/merge-tags";
 import type { JsonValue } from "../types";
 import type { SlotMode } from "./value-source";
 import type { SurfaceOption } from "./surface";
@@ -123,6 +132,121 @@ export interface SlotSeedSources {
   literalDefault?: JsonValue | undefined;
 }
 
+/** How many levels below an entry the From data… list walks. */
+export const PATH_DEPTH = 3;
+/** How many keys of one object the walk lists. */
+export const PATH_KEYS = 30;
+/** How many path rows one entry contributes. */
+export const PATH_ROWS = 40;
+
+/** The state pointer rows a From data… position offers: each name, then the paths into its value. */
+export interface StateRefOptionsInit {
+  /** The resolved scope; absent reads the active tab's canvas scope, null lists names alone. */
+  scope?: ScopeRecord | null;
+  /** The pointer the position holds, listed (with its keys) when the walk does not reach it. */
+  held?: string;
+}
+
+function isWalkable(value: ScopeValue): value is ScopeRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The child paths one value contributes: an object its keys, an array its `length`. */
+function childKeys(value: ScopeValue): string[] {
+  if (Array.isArray(value)) {
+    return ["length"];
+  }
+  return isWalkable(value) ? Object.keys(value).slice(0, PATH_KEYS) : [];
+}
+
+/**
+ * The From data… list (studio.md §6.8): each state entry as a row, followed by the paths into the
+ * value the canvas resolved it to, and the held pointer when the walk does not reach it.
+ *
+ * @param {readonly string[]} names - Top-level state entries
+ * @param {StateRefOptionsInit} opts
+ * @returns {SurfaceOption[]}
+ */
+export function stateRefOptions(
+  names: readonly string[],
+  opts: StateRefOptionsInit = {},
+): SurfaceOption[] {
+  const scope =
+    opts.scope === undefined ? (activeTab.value?.session.canvas.scope ?? null) : opts.scope;
+  const rows: SurfaceOption[] = [];
+  const listed = new Set<string>();
+  const add: RowAdder = (name, path, resolved) => {
+    const value = stateRef(name, ...path);
+    listed.add(value);
+    rows.push({
+      label: stateRefLabel(value),
+      value,
+      description: dataTypeLabel(resolved),
+    });
+  };
+  for (const name of names) {
+    const value = stateRef(name);
+    listed.add(value);
+    rows.push({ label: name, value });
+    if (scope && Object.hasOwn(scope, name)) {
+      walkEntry(name, scope[name], add);
+    }
+  }
+  const held = opts.held ? parseStateRef(opts.held) : null;
+  if (scope && held && held.path.length > 0 && Object.hasOwn(scope, held.name)) {
+    const root = scope[held.name];
+    if (!listed.has(stateRef(held.name, ...held.path))) {
+      add(held.name, held.path, readSegments(root, held.path));
+    }
+    for (const key of childKeys(readSegments(root, held.path))) {
+      const path = [...held.path, key];
+      if (!listed.has(stateRef(held.name, ...path))) {
+        add(held.name, path, readSegments(root, path));
+      }
+    }
+  }
+  return rows;
+}
+
+/** A value met on the walk, and the decoded path it sits at. */
+interface Walked {
+  path: string[];
+  value: ScopeValue;
+}
+
+/** Adds one path row, described by the type of what it resolved to. */
+type RowAdder = (name: string, path: string[], resolved: ScopeValue) => void;
+
+/** Breadth-first walk of one entry's value, listed shallowest-first up to the row cap. */
+function walkEntry(name: string, root: ScopeValue, add: RowAdder): void {
+  let level: Walked[] = [{ path: [], value: root }];
+  const found: Walked[] = [];
+  for (let depth = 0; depth < PATH_DEPTH && found.length < PATH_ROWS; depth += 1) {
+    const next: Walked[] = [];
+    for (const { path, value } of level) {
+      for (const key of childKeys(value)) {
+        if (found.length >= PATH_ROWS) {
+          break;
+        }
+        const entry = { path: [...path, key], value: readSegments(value, [key]) };
+        found.push(entry);
+        next.push(entry);
+      }
+    }
+    level = next;
+  }
+  /* Tree order: a path sorts by its ancestors, so each key sits under the row it belongs to. */
+  const children = (path: string[]) =>
+    found.filter((f) => f.path.length === path.length + 1 && path.every((k, i) => f.path[i] === k));
+  const emit = (path: string[]) => {
+    for (const child of children(path)) {
+      add(name, child.path, child.value);
+      emit(child.path);
+    }
+  };
+  emit([]);
+}
+
 /**
  * The value a field takes when it arrives at a rung with nothing remembered there.
  *
@@ -138,13 +262,11 @@ export function slotModeSeed(mode: SlotMode, sources: SlotSeedSources): JsonValu
   switch (mode) {
     case "ref": {
       const [first] = sources.stateDefs;
-      return first
-        ? { $ref: `#/state/${first}` }
-        : { $ref: sources.extraSignals?.[0]?.value ?? "" };
+      return first ? { $ref: stateRef(first) } : { $ref: sources.extraSignals?.[0]?.value ?? "" };
     }
     case "template": {
       const [first] = sources.stateDefs;
-      return first ? `\${state.${first}}` : "${}";
+      return first ? `\${${stateAccessor(first)}}` : "${}";
     }
     case "expression": {
       return { $expression: { operator: "??", target: null, value: null } };

@@ -55,6 +55,7 @@ import type { ContentSectionEntry } from "../../types";
 import type { EntryFields } from "../../content/entry-fields";
 import type { JxDocumentValue, JxMutableNode } from "@jxsuite/schema/types";
 import { isJsonPrimitive, isNonNullObject, isString } from "@jxsuite/schema/guards";
+import { localeOfPath, resolveI18n } from "@jxsuite/schema/locale";
 
 /** The synthetic identity column: the entry's project path. Editable only on pending inserts. */
 export const PATH_FIELD = "__path";
@@ -188,7 +189,7 @@ async function fileRecordIds(info: CollectionInfo): Promise<string[] | null> {
 
 /**
  * Entry ids of a collection (file stems, or a file-backed collection's record ids), used by
- * relationship cell editors and the Site panel's counts.
+ * relationship cell editors.
  */
 export async function listCollectionEntryIds(typeName: string): Promise<string[]> {
   await loadFormats().catch(() => {}); // Extension resolution needs the format registry.
@@ -205,6 +206,29 @@ export async function listCollectionEntryIds(typeName: string): Promise<string[]
     const base = path.split("/").pop() ?? path;
     return base.slice(0, base.length - info.ext.length);
   });
+}
+
+/**
+ * The language each entry of a collection is written in, one per entry in the order
+ * {@link listCollectionEntryIds} lists them, `null` for an entry in no locale folder; used by the
+ * Site panel's counts, which count under the working language (studio.md §20.6).
+ *
+ * A file-backed collection's records are rows of one file, which no locale folder holds, so each is
+ * `null`: listed under every language, as an unlocalized collection's entries are.
+ */
+export async function listCollectionEntryLocales(typeName: string): Promise<(string | null)[]> {
+  await loadFormats().catch(() => {}); // Extension resolution needs the format registry.
+  const info = collectionInfo(typeName);
+  if (!info) {
+    return [];
+  }
+  const recordIds = await fileRecordIds(info);
+  if (recordIds !== null) {
+    return recordIds.map(() => null);
+  }
+  const { i18n } = resolveI18n(projectState?.projectConfig ?? {});
+  const files = await listCollectionFiles(info);
+  return files.map((path) => localeOfPath(path, i18n));
 }
 
 /** Bounded-concurrency map that preserves item order. */

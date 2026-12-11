@@ -88,7 +88,7 @@ export interface ChangelogUnsafePart {
  * text of any `BREAKING CHANGE:` note. The body is otherwise dropped, so it is not checked — a
  * commit may still explain itself with markup below the fold.
  *
- * @param message A full commit message.
+ * @param message - A full commit message.
  * @returns One entry per offending part.
  */
 export function findChangelogUnsafeParts(message: string): ChangelogUnsafePart[] {

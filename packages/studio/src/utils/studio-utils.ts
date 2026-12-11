@@ -155,8 +155,8 @@ export function inferInputType(entry: FieldControlMeta) {
  * Membership itself — the `{locale}` expansion, the recursive subdirectory, the single-file
  * catalogue, longest-source-wins — is the matcher's, and is no longer restated here.
  *
- * @param {string | null} documentPath — project-relative path (e.g. "content/products/widget.md")
- * @param {ProjectConfig | null | undefined} projectConfig — parsed project.json
+ * @param {string | null} documentPath - Project-relative path (e.g. "content/products/widget.md")
+ * @param {ProjectConfig | null | undefined} projectConfig - Parsed project.json
  * @returns {{ name: string; schema: ContentTypeSchema } | null}
  */
 export function findContentTypeSchema(

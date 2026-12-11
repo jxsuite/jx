@@ -434,7 +434,7 @@
                   "attributes": {
                     "part": "note"
                   },
-                  "textContent": "No entries yet."
+                  "textContent": "${state.entriesEmpty}"
                 },
                 "listed": {
                   "tagName": "div",

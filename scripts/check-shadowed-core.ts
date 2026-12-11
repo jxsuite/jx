@@ -189,11 +189,31 @@ export function removeScopeBinLinks(nodeModules: string): string[] {
 }
 
 /**
+ * Whether git tracks `name` inside `root`. Outside a repository nothing is tracked.
+ *
+ * @param {string} root - Absolute directory to ask from
+ * @param {string} name - File name relative to `root`
+ * @returns {boolean}
+ */
+export function isTracked(root: string, name: string): boolean {
+  if (!existsSync(join(root, name))) {
+    return false;
+  }
+  const result = Bun.spawnSync(["git", "ls-files", "--error-unmatch", "--", name], {
+    cwd: root,
+    stdout: "ignore",
+    stderr: "ignore",
+  });
+  return result.exitCode === 0;
+}
+
+/**
  * Remove a shadow, and the stray lockfile the same install dropped beside it.
  *
  * The lockfile goes too because leaving it means the next install in that root faithfully
  * reproduces the shadow that was just removed. Studio installs with npm's installer and writes
- * `package-lock.json`; a `bun install` from a terminal writes `bun.lock`. Either is the stray.
+ * `package-lock.json`; a `bun install` from a terminal writes `bun.lock`. Either is the stray —
+ * unless git tracks it, which is the starter's own committed lockfile and stays.
  *
  * @param {Shadow} shadow
  * @returns {void}
@@ -208,7 +228,14 @@ export function removeShadow(shadow: Shadow): void {
    */
   if (shadow.kind === "shadow") {
     for (const lockfile of ["bun.lock", "bun.lockb", "package-lock.json"]) {
-      rmSync(join(shadow.root, lockfile), { force: true });
+      /*
+       * A COMMITTED lockfile is not the stray: every starter ships a `package-lock.json`
+       * (scripts/starter-lockfiles.ts) so a new project's first dependency edit is not a full-tree
+       * resolution. Only an untracked one is residue of this install.
+       */
+      if (!isTracked(shadow.root, lockfile)) {
+        rmSync(join(shadow.root, lockfile), { force: true });
+      }
     }
   }
 

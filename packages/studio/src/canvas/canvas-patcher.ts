@@ -473,7 +473,7 @@ export function classifyOps(tab: Tab, ops: JxPatchOp[]): PatchVerdict {
  *
  * @param {Tab} tab
  * @param {JxPatchOp[]} ops
- * @param {TransactionRecord} [record] Value-carrying ops, used by the iframe host.
+ * @param {TransactionRecord} [record] - Value-carrying ops, used by the iframe host.
  */
 export function applyPatchBatch(tab: Tab, _ops: JxPatchOp[], record?: TransactionRecord) {
   // The canvas renders inside the iframe — the parent has no DOM to mutate. Post the value-carrying

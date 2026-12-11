@@ -149,7 +149,7 @@ class Writer {
   readonly spans: VirtualSpan[] = [];
   text = "";
 
-  /** @param source The file every span points into. */
+  /** @param source - The file every span points into. */
   constructor(source: string) {
     this.source = source;
   }
@@ -175,8 +175,8 @@ class Writer {
   /**
    * Text that stands for a whole token, when the file says where it is.
    *
-   * @param text What the module says.
-   * @param span The token, when the read recorded one.
+   * @param text - What the module says.
+   * @param span - The token, when the read recorded one.
    */
   whole(text: string, span: JxnSpan | undefined): this {
     return span ? this.mapped(text, span.start, span.end, "atom") : this.add(text);
@@ -193,8 +193,8 @@ class Writer {
   /**
    * A string's value, mapped when the file says where it is.
    *
-   * @param value The value.
-   * @param span Its token, when the read recorded one.
+   * @param value - The value.
+   * @param span - Its token, when the read recorded one.
    */
   value(value: string, span: JxnSpan | undefined): this {
     return span ? this.pieces(stringPieces(this.source, span, value)) : this.add(value);
@@ -205,9 +205,9 @@ class Writer {
    * renames both. Where it does not (a name in quotes that TypeScript writes differently), the name
    * stands for its token as a whole.
    *
-   * @param name The name as the document holds it.
-   * @param span Its token, when the read recorded one.
-   * @param written The name as TypeScript writes it here.
+   * @param name - The name as the document holds it.
+   * @param span - Its token, when the read recorded one.
+   * @param written - The name as TypeScript writes it here.
    */
   name(name: string, span: JxnSpan | undefined, written = name): this {
     if (!span) {
@@ -222,11 +222,11 @@ class Writer {
   /**
    * Part of a string's value, written as itself or as something that stands for it.
    *
-   * @param written What the module says.
-   * @param span The string's token, which the part stands for whole when no piece of it does.
-   * @param pieces The string's pieces.
-   * @param from Where the part starts in the value.
-   * @param to One past where it ends.
+   * @param written - What the module says.
+   * @param span - The string's token, which the part stands for whole when no piece of it does.
+   * @param pieces - The string's pieces.
+   * @param from - Where the part starts in the value.
+   * @param to - One past where it ends.
    */
   part(
     written: string,
@@ -256,9 +256,9 @@ class Writer {
   /**
    * The end of a string's value, mapped when the file says where the string is.
    *
-   * @param written What the value ends in, which is what the module says.
-   * @param span The string's token, when the read recorded one.
-   * @param value The value.
+   * @param written - What the value ends in, which is what the module says.
+   * @param span - The string's token, when the read recorded one.
+   * @param value - The value.
    */
   ending(written: string, span: JxnSpan | undefined, value: string): this {
     const pieces = span ? stringPieces(this.source, span, value) : [];
@@ -867,10 +867,10 @@ function writeElements(
 /**
  * Write one prop: its name and its value, held against what the component its tag names takes.
  *
- * @param out The module.
- * @param reading The file.
- * @param prop The prop.
- * @param read Writes the path the prop's value reads, when it is a reference into `state`.
+ * @param out - The module.
+ * @param reading - The file.
+ * @param prop - The prop.
+ * @param read - Writes the path the prop's value reads, when it is a reference into `state`.
  */
 function writeProp(out: Writer, reading: Reading, prop: Prop, read: (() => void) | null): void {
   const { key, pointer, value } = prop;
@@ -937,8 +937,8 @@ function unreadable(problems: VirtualProblem[]): VirtualDocument {
 /**
  * Write the modules a checker reads for one `.jxn` file.
  *
- * @param source The file.
- * @param options What its reader knows about where it stands.
+ * @param source - The file.
+ * @param options - What its reader knows about where it stands.
  * @returns The modules. A project file is an empty one, because it holds no code, and so is a file
  *   that is not Jx Notation, which is the one problem reported for it.
  */
@@ -1032,9 +1032,9 @@ const writtenEnd = (span: VirtualSpan): number => span.originalStart + span.orig
  * Where a stretch of a module was written in the file, which is how a reader that asks a compiler
  * about the modules itself puts an answer back where the author can see it.
  *
- * @param unit The module.
- * @param start The stretch's first character, an offset in the module's text.
- * @param length How many characters it runs for. Nothing is read as one character.
+ * @param unit - The module.
+ * @param start - The stretch's first character, an offset in the module's text.
+ * @param length - How many characters it runs for. Nothing is read as one character.
  * @returns The stretch of the file. A stretch that starts in a `verbatim` span starts at the same
  *   character of the file, and one that starts in an `atom` takes the whole of what the atom stands
  *   for. It ends where its last character was written, or at the end of the last span it reaches
@@ -1061,8 +1061,8 @@ export function writtenRange(unit: VirtualUnit, start: number, length: number): 
  * some syntax errors after the code that caused them (an unclosed brace is found where the module
  * closes it), and this is where such an error belongs in the file.
  *
- * @param unit The module.
- * @param offset A position in the module's text.
+ * @param unit - The module.
+ * @param offset - A position in the module's text.
  * @returns The place in the file, or null where the author wrote nothing before the position.
  */
 export function writtenBefore(unit: VirtualUnit, offset: number): number | null {

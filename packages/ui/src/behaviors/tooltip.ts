@@ -252,8 +252,8 @@ function hideTip(tip: HTMLElement): void {
  * counts for neither: the hover already scheduled the tip, and the focus is not one the reader is
  * reading — {@link keyboardFocus} is what tells the two apart.
  *
- * @param tip The `jx-tooltip` element.
- * @param trigger The control it describes. Nothing is written on it.
+ * @param tip - The `jx-tooltip` element.
+ * @param trigger - The control it describes. Nothing is written on it.
  * @returns A disposer that removes every listener this added.
  */
 export function bindTooltip(tip: HTMLElement, trigger: Element): () => void {
@@ -458,8 +458,8 @@ function anchorOf(state: TooltipState, tip: HTMLElement): HTMLElement | null {
  * one edge in CSS and cannot know which side of the control the tip landed on; a tip above its
  * control with an arrow still on its block-start edge points at the ceiling.
  *
- * @param state The tip's reactive state, whose `x`, `y` and `flipped` this writes.
- * @param tip The `jx-tooltip` element.
+ * @param state - The tip's reactive state, whose `x`, `y` and `flipped` this writes.
+ * @param tip - The `jx-tooltip` element.
  */
 export function placeTooltip(state: TooltipState, tip: HTMLElement): void {
   const anchor = anchorOf(state, tip);
@@ -520,8 +520,8 @@ export function placeTooltip(state: TooltipState, tip: HTMLElement): void {
  * no animation frames (a DOM with no layout) measures once, synchronously, and watches nothing: it
  * has no frames to coalesce to and nothing that scrolls.
  *
- * @param state The tip's reactive state, whose `flipped` this writes.
- * @param tip The `jx-tooltip` element.
+ * @param state - The tip's reactive state, whose `flipped` this writes.
+ * @param tip - The `jx-tooltip` element.
  * @returns A disposer that stops the watch and cancels a measurement it had scheduled.
  */
 export function measureAnchoredFlip(state: TooltipState, tip: HTMLElement): () => void {
@@ -590,8 +590,8 @@ export function measureAnchoredFlip(state: TooltipState, tip: HTMLElement): () =
  * trigger and `showPopover({ source })` both set) or that the binding knows is anchored; a closing
  * clears it. A tip shown from nothing — a host that placed it itself — keeps its coordinates.
  *
- * @param state The tip's reactive state.
- * @param event The platform's ToggleEvent.
+ * @param state - The tip's reactive state.
+ * @param event - The platform's ToggleEvent.
  */
 export function onTooltipBeforeToggle(state: TooltipState, event: Event): void {
   const tip = event.currentTarget;
@@ -616,8 +616,8 @@ export function onTooltipBeforeToggle(state: TooltipState, event: Event): void {
  * placed here at all: the platform has it, and the element only reads back which side it chose, for
  * as long as it is showing. The closing toggle is where that reading stops.
  *
- * @param state The tip's reactive state.
- * @param event The platform's ToggleEvent.
+ * @param state - The tip's reactive state.
+ * @param event - The platform's ToggleEvent.
  */
 export function onTooltipToggle(state: TooltipState, event: Event): void {
   const tip = event.currentTarget;
@@ -650,8 +650,8 @@ export function onTooltipToggle(state: TooltipState, event: Event): void {
  * The wiring is read at mount and not watched: an element cannot hear its own attribute change from
  * a sidecar, and a host that wires a tip up later calls {@link bindTooltip} itself.
  *
- * @param state The tip's reactive state.
- * @param event The `jx-ready` the element dispatches on itself when it has rendered.
+ * @param state - The tip's reactive state.
+ * @param event - The `jx-ready` the element dispatches on itself when it has rendered.
  */
 export function onTooltipReady(state: TooltipState, event: Event): void {
   const tip = event.currentTarget;
@@ -680,7 +680,7 @@ export function onTooltipReady(state: TooltipState, event: Event): void {
  * synchronous move always is. A tip taken out for good is disposed as before, one tick later; a tip
  * that was rebound in the meantime (a re-mount, which changes the entry) is not touched.
  *
- * @param state The tip's reactive state.
+ * @param state - The tip's reactive state.
  */
 export function onTooltipUnmount(state: TooltipState): void {
   /* A tip removed while showing gets no toggle from the platform, so its flip watch is stopped
@@ -732,8 +732,8 @@ let mintedHints = 0;
  * on it being there. A control disabled at mount never gets a tip at all; its `hint` is the native
  * `title` until it is enabled.
  *
- * @param state The control's reactive scope, whose `uid` this writes.
- * @param host The `jx-action-button`, `jx-button` or `jx-switch` element.
+ * @param state - The control's reactive scope, whose `uid` this writes.
+ * @param host - The `jx-action-button`, `jx-button` or `jx-switch` element.
  */
 export function mintHintId(state: HintState, host: HTMLElement): void {
   mintedHints += 1;

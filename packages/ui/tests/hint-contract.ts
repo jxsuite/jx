@@ -89,8 +89,8 @@ const tipOf = (el: Element) => el.querySelector<HTMLElement>('[part="tooltip"] >
 /**
  * Register the hint suite for one element.
  *
- * @param tag The element under test.
- * @param make Renders one instance with the given attributes and waits for it to settle.
+ * @param tag - The element under test.
+ * @param make - Renders one instance with the given attributes and waits for it to settle.
  */
 export function describeHint(
   tag: "jx-action-button" | "jx-button" | "jx-switch",

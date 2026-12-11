@@ -66,6 +66,23 @@ describe("dev-server hardening", () => {
     ).toBe(403);
   });
 
+  /* `/__studio/resolve` is the same `handleResolve` pipeline as `/__jx_resolve__`, and so the same
+     dynamic `import()` of a project module. It is kept off other origins only by the privileged
+     `/__studio/` gate running before dispatch, so these pin it there on its own: narrowing that
+     gate, or moving the alias above it, fails here. */
+  test("gates /__studio/resolve like /__jx_resolve__: foreign Origin, foreign Host, loopback", async () => {
+    const post = (headers: Record<string, string>) =>
+      status("/__studio/resolve", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify({}),
+      });
+    expect(await post({ origin: "https://evil.example" })).toBe(403);
+    expect(await post({ host: "evil.example" })).toBe(403);
+    // Past the gate: the handler's own 400 for the missing $src, not the gate's 403.
+    expect(await post({})).toBe(400);
+  });
+
   test("gates /__jx_server__ against a rebinding Host header", async () => {
     expect(
       await status("/__jx_server__", {
