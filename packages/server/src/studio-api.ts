@@ -21,6 +21,7 @@ import {
   missingExtensionsNotice,
 } from "@jxsuite/compiler/format-host";
 import { readBundledProjectSchemas } from "@jxsuite/compiler/schema-command";
+import { pullBranch, PullConflictError } from "@jxsuite/protocol/git-pull";
 import { projectCommitArgs, projectRelativePath, readGitPrefix } from "@jxsuite/protocol/git-scope";
 import { PROJECT_RENAME_PATH, PROJECT_ROOT_PARAM } from "@jxsuite/protocol/project-state-frames";
 import { handleDataApi } from "./data-api.ts";
@@ -410,29 +411,6 @@ const overlayNotActive = (named: string | null): Response =>
  * @param {StudioApiOptions} [opts]
  * @returns {Promise<Response | null>}
  */
-/**
- * The paths git reported as conflicting, from a failed merge or pull's output.
- *
- * Parsed from the porcelain text because there is no machine-readable form of it: `git pull` writes
- * `CONFLICT (content): Merge conflict in <path>` to stdout and exits non-zero, and the alternative
- * — a second `git diff --name-only --diff-filter=U` — would be a separate command whose answer
- * could already have changed. An empty result means the failure was not a conflict, and the caller
- * rethrows rather than mislabelling it.
- *
- * @param {string} output - Combined git output from the failed command
- * @returns {string[]} Conflicting paths, deduplicated, in the order git reported them
- */
-function conflictingPaths(output: string): string[] {
-  const paths = new Set<string>();
-  for (const line of output.split("\n")) {
-    const match = /^CONFLICT \([^)]*\): Merge conflict in (.+)$/.exec(line.trim());
-    if (match?.[1]) {
-      paths.add(match[1].trim());
-    }
-  }
-  return [...paths];
-}
-
 /**
  * Order a directory listing so two identical requests answer identically.
  *
@@ -1962,31 +1940,14 @@ export async function handleStudioApi(
       }
 
       if (gitCmd === "pull" && req.method === "POST") {
-        /*
-         * The one failure the route table has always published — `409 {conflicts}` — and never
-         * produced: a conflicting pull threw like any other git failure and reached the catch-all
-         * as a 500, so Studio told the user the backend broke rather than that their branch and
-         * the remote both touched the same files. The conflicting paths are the only thing that
-         * makes the message actionable, so they ride along as the extension member the type
-         * documents.
-         */
         try {
-          await runGit(["pull"]);
+          await pullBranch(runGit);
         } catch (error) {
-          const conflicting =
-            error instanceof GitCommandError
-              ? conflictingPaths(`${error.stdout}\n${error.stderr}`)
-              : [];
-          if (conflicting.length === 0) {
+          if (!(error instanceof PullConflictError)) {
             throw error;
           }
-          const prefix = await readGitPrefix(runGit);
-          const conflicts = conflicting.map((conflict) => projectRelativePath(prefix, conflict));
-          return problem(
-            "conflict",
-            `Pull stopped: ${conflicts.length} file(s) changed on both sides.`,
-            { conflicts },
-          );
+          // The route table's `409 {conflicts}`: the paths are what make the failure actionable.
+          return problem("conflict", error.message, { conflicts: error.conflicts });
         }
         return Response.json({ ok: true });
       }

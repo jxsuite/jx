@@ -20,7 +20,7 @@
  * @docs studio/interface/canvas
  */
 
-import { parseStateRef } from "../ui/state-pointer";
+import { parseStateRef, STATE_POINTER } from "../ui/state-pointer";
 import {
   isJsonObject,
   isNodeObject,
@@ -162,10 +162,10 @@ function followPageRefs(
   if (isString($ref) && $ref.startsWith("#/$params/")) {
     return params[$ref.slice("#/$params/".length)] ?? value;
   }
-  if (isString($ref) && $ref.startsWith("#/state/")) {
+  if (isString($ref) && $ref.startsWith(STATE_POINTER)) {
     /* SAFETY: the render document's state is JSON by construction, and is only read here. */
     let current = state as JsonValue | undefined;
-    for (const token of $ref.slice("#/state/".length).split("/")) {
+    for (const token of $ref.slice(STATE_POINTER.length).split("/")) {
       const key = token.replaceAll("~1", "/").replaceAll("~0", "~");
       current =
         (isJsonObject(current) || Array.isArray(current)) && Object.hasOwn(current, key)

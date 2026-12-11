@@ -151,10 +151,17 @@ export async function planRename(opts: PlanRenameOptions): Promise<RenamePlan> {
   const absTo = fwd(opts.absTo);
   const plan: RenamePlan = { errors: [], rewrites: [], tagRename: null };
 
-  // For a component file rename, derive the new tag from the new filename (Pillar C).
+  /* For a component file rename, derive the new tag from the new filename (Pillar C). Only when the
+     name itself changes: a move to another folder, or a conversion between notations, keeps a tag
+     the filename never spelled. */
   const oldTag = isJsonObject(opts.renamed?.doc) ? opts.renamed.doc.tagName : undefined;
   const newTag = deriveTag(absTo);
-  if (isString(oldTag) && oldTag.includes("-") && newTag !== oldTag) {
+  if (
+    isString(oldTag) &&
+    oldTag.includes("-") &&
+    newTag !== oldTag &&
+    newTag !== deriveTag(absFrom)
+  ) {
     if (newTag.includes("-")) {
       plan.tagRename = { from: oldTag, to: newTag };
     } else {

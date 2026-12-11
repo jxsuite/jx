@@ -201,10 +201,9 @@ async function woff2Tables(bytes: Uint8Array): Promise<Tables> {
     entries.push({ length, tag: tag ?? "" });
   }
   // Lazily: the decoder and its dictionary are only wanted once a WOFF 2.0 file is on screen.
-  const { default: decompress } = await import("brotli/decompress.js");
+  const { decompress } = await import("brotli/decompress.js");
   const compressed = bytes.subarray(at, at + data.getUint32(20));
-  // SAFETY: the decoder only indexes its input; its types ask for Node's Buffer, a Uint8Array.
-  const stream = decompress(compressed as Parameters<typeof decompress>[0]);
+  const stream = decompress(compressed);
   const tables: Tables = new Map();
   let offset = 0;
   for (const { tag, length } of entries) {
