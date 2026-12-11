@@ -398,8 +398,8 @@ export function noteEntrySaved(path: string, collection: string, fields: EntryFi
  * The caller says where the fields live (`entryFields(tab)`, the live record, not a copy), which
  * keeps the editor's field store out of this data module's graph.
  *
- * @param path The saved document's path, or `null` for one with no file.
- * @param fields The saved document's fields: a JSON entry's root, any other entry's frontmatter.
+ * @param path - The saved document's path, or `null` for one with no file.
+ * @param fields - The saved document's fields: a JSON entry's root, any other entry's frontmatter.
  * @returns Whether a cached list changed, so the caller knows a repaint is due.
  */
 export function noteSavedEntry(path: string | null, fields: EntryFields): boolean {

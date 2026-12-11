@@ -53,7 +53,8 @@ import {
   readableDocumentExtensions,
   routedPageExtensions,
 } from "../format/format-host";
-import { resolveI18n } from "@jxsuite/schema/locale";
+import { localeLabel, resolveI18n } from "@jxsuite/schema/locale";
+import { workingLanguage } from "../i18n/working-language";
 import {
   createPreviewCache,
   createPreviewObserver,
@@ -75,17 +76,19 @@ import { previewFileSrc } from "../files/media-paths";
 import { elementForAsset } from "../editor/file-drop-action";
 import { loadMediaRecord } from "../files/media-record";
 import { readPageFacts } from "../content/collection-pages";
-import { listCollectionEntryIds } from "../grid/sources/content-source";
+import { listCollectionEntryLocales } from "../grid/sources/content-source";
 import { projectMediaFiles, trackProjectMedia } from "../ui/media-picker";
 import { runActiveReported } from "../commands/run-reported";
 import { emptySitePanelValues, mountSitePanelSurface } from "../surfaces/site-panel";
 import { registerPanel } from "./panel-registry";
 import {
+  entryCountsIn,
   filterNeedle,
   humanize,
   filterPageRows,
   matchesFilter,
   pageRows,
+  pagesInLanguage,
   selectedFlag,
   templateRows,
 } from "./site-model";
@@ -110,8 +113,12 @@ interface SiteIndex {
   pageExtensions: string[];
   /** Every file under `layouts/`. The model keeps the JSON ones. */
   layouts: string[];
-  /** Declared collections → entry counts; a count is `null` until its listing lands. */
-  collections: Map<string, number | null>;
+  /**
+   * Declared collections → the language of each entry (`null` for an entry in none); a list is
+   * `null` until its listing lands. Languages rather than a count, so the count shown can follow
+   * the working language (studio.md §20.6) without listing the collection again.
+   */
+  collections: Map<string, readonly (string | null)[] | null>;
 }
 
 let _index: SiteIndex | null = null;
@@ -188,7 +195,7 @@ async function readIndex(epoch: number): Promise<void> {
   _walk = false;
   // A re-read keeps the counts it already had until their own re-listing lands.
   const previous = _index?.collections;
-  const collections = new Map<string, number | null>(
+  const collections = new Map<string, readonly (string | null)[] | null>(
     declaredCollections().map((name) => [name, previous?.get(name) ?? null]),
   );
   _indexStale = false;
@@ -213,9 +220,9 @@ async function readIndex(epoch: number): Promise<void> {
   );
   await Promise.all(
     [...nested].map(async (name) => {
-      const ids = await listCollectionEntryIds(name).catch(() => null);
-      if (epoch === _epoch && ids) {
-        collections.set(name, ids.length);
+      const locales = await listCollectionEntryLocales(name).catch(() => null);
+      if (epoch === _epoch && locales) {
+        collections.set(name, locales);
       }
     }),
   );
@@ -398,14 +405,17 @@ export function mediaMoreLabel(admitted: number, shown: number): string {
   return admitted > shown ? `Show all ${admitted} in Media` : "";
 }
 
-/** The media thumbnails the filter admits. */
+/**
+ * The media thumbnails the filter admits. Fonts are left out: one cannot be placed on a page by
+ * dragging it there, and a project's font files crowded out the pictures the strip is for (§5.7).
+ */
 function mediaRows(
   files: readonly ProjectMediaFile[],
   needle: string,
   activePath: string | null,
 ): SiteMediaRow[] {
   return files.flatMap((file) =>
-    matchesFilter(needle, file.name, file.file)
+    file.kind !== "font" && matchesFilter(needle, file.name, file.file)
       ? [
           {
             key: file.file,
@@ -462,11 +472,17 @@ export function sitePanelValues(): SitePanelValues {
   ensureRegistry();
   const media = projectMediaFiles();
 
+  /* The working language narrows the pages and the counts beside them (§20.6); the templates,
+     components and media are every language's, and stay whole. */
+  const { i18n } = resolveI18n(projectState.projectConfig ?? {});
+  const working = workingLanguage();
   const allPages = index
-    ? pageRows(index.pages, index.collections, activePath, {
-        extensions: index.pageExtensions,
-        i18n: resolveI18n(projectState.projectConfig ?? {}).i18n,
-      })
+    ? pageRows(
+        pagesInLanguage(index.pages, i18n, working),
+        entryCountsIn(index.collections, working),
+        activePath,
+        { extensions: index.pageExtensions, i18n },
+      )
     : [];
   const pages = filterPageRows(allPages, needle);
   const defaultLayout = defaultLayoutPath();
@@ -492,6 +508,8 @@ export function sitePanelValues(): SitePanelValues {
     mediaState: sectionState(media === null, allMedia.length, shownMedia.length),
     pages,
     pagesCount: countLabel(countable(allPages), countable(pages), index === null),
+    // Says which language emptied the section, so a scoped empty list is not read as a lost site.
+    pagesEmpty: `No pages${working === "" ? "" : ` in ${localeLabel(working)}`} yet. Add one with +.`,
     pagesState: sectionState(index === null, allPages.length, pages.length),
     templates,
     templatesCount: countLabel(allTemplates.length, templates.length, index === null),

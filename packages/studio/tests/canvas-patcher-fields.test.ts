@@ -7,7 +7,13 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { activeCanvasSurface } from "../src/canvas/canvas-surface";
 import { closeAllTabs, openTab } from "../src/workspace/workspace";
 import { setPatchConsumer } from "../src/tabs/patch-ops";
-import { applyFieldsBatch, classifyFields, initCanvasPatcher } from "../src/canvas/canvas-patcher";
+import {
+  applyFieldsBatch,
+  classifyFields,
+  classifyOps,
+  initCanvasPatcher,
+} from "../src/canvas/canvas-patcher";
+import { noteEntryPage } from "../src/canvas/live-entry";
 import { canvasPerf, resetCanvasPerf } from "../src/canvas/canvas-perf";
 import type { CanvasPanel } from "../src/types";
 
@@ -89,5 +95,14 @@ describe("applyFieldsBatch", () => {
     expect(() => {
       applyFieldsBatch(entryTab());
     }).toThrow("no-ready-iframe-host");
+  });
+});
+
+describe("classifyOps on a page with no body", () => {
+  test("an edit to the body is not patched: the frame draws it nowhere", () => {
+    panels.push(panel());
+    const tab = entryTab();
+    noteEntryPage(tab, { body: false, queried: new Set() });
+    expect(classifyOps(tab, [])).toEqual({ patchable: false, reason: "entry-body-not-drawn" });
   });
 });

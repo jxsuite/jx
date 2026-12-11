@@ -35,7 +35,7 @@ const LARGE_VALUE_PLACEHOLDER = "[large value omitted]";
  * or a circular/unserializable value maps the key to `null`; - a value whose JSON string exceeds
  * the size cap is replaced with a short placeholder string.
  *
- * @param defs The resolved `$defs` scope (may be a Vue reactive proxy).
+ * @param defs - The resolved `$defs` scope (may be a Vue reactive proxy).
  * @returns A plain object safe to `postMessage` (every value is JSON-round-trippable).
  */
 export function serializeDataScope(defs: JxScope): JsonObject {

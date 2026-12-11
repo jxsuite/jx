@@ -196,6 +196,11 @@ describe("negotiatesRoot", () => {
     expect(negotiatesRoot(SITE)).toBe(true);
     expect(negotiatesRoot({ ...SITE, routing: "prefix-always" })).toBe(true);
   });
+
+  // Each origin's `/` is its own locale's index (site-architecture.md §13.8): no root is shared.
+  test("origin routing has no shared root to negotiate", () => {
+    expect(negotiatesRoot({ ...SITE, routing: "origin" })).toBe(false);
+  });
 });
 
 describe("localeNegotiationMiddleware", () => {

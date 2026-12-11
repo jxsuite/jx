@@ -2,9 +2,11 @@ import "./with-dom.ts";
 
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 
-import { documentStyleText, mount } from "@jxsuite/runtime";
+import { documentStyleText, mount, setCanvasDelinkPopovers } from "@jxsuite/runtime";
+import { getNestedStyle } from "@jxsuite/schema/guards";
 import type { JxDocument, JxElement } from "@jxsuite/schema/types";
 
+import { documents } from "../src/documents.ts";
 import { registerUi } from "../src/index.ts";
 import { withAnchorSupport } from "../src/testing/anchor-support.ts";
 import {
@@ -852,5 +854,52 @@ describe("jx-menu", () => {
     await flush();
     expect(menu.open).toBe(false);
     button.remove();
+  });
+});
+
+describe("jx-menu fade", () => {
+  /** The rules of one element's own sheet, by selector. */
+  const rulesOf = (el: HTMLElement) => {
+    const handle = el.dataset["jx"];
+    const out: { selector: string; block: string }[] = [];
+    for (const line of documentStyleText().split("\n")) {
+      const match = /^(.*?) \{ (.*) \}$/.exec(line);
+      if (match && handle !== undefined && line.includes(`[data-jx="${handle}"]`)) {
+        out.push({
+          block: match[2]!,
+          selector: match[1]!.replaceAll(/\[data-jx="[^"]+"\]/g, "&"),
+        });
+      }
+    }
+    return out;
+  };
+
+  test("fades in and out like a panel: display and overlay transition together under allow-discrete, and @starting-style holds opacity only", () => {
+    const { style } = documents["jx-menu"];
+    const transition = String(style?.["transition"]);
+    for (const property of ["display", "overlay"]) {
+      const clause = transition.split(",").find((part) => part.trim().startsWith(property));
+      expect(clause, property).toContain("allow-discrete");
+    }
+    expect(style?.["opacity"]).toBe("0");
+    expect(getNestedStyle(style, ":popover-open")?.["opacity"]).toBe("1");
+    const starting = getNestedStyle(style, "@starting-style");
+    expect(starting).toBeDefined();
+    expect(starting !== undefined && "display" in starting).toBe(false);
+    expect(JSON.stringify(starting)).toContain("opacity");
+  });
+
+  test("keeps the open rule's opacity with the attribute on the Studio canvas", async () => {
+    setCanvasDelinkPopovers(true);
+    try {
+      const el = document.createElement("jx-menu");
+      el.dataset["jxPath"] = "/children/0";
+      document.body.append(el);
+      await flush();
+      const shown = rulesOf(el).find((rule) => rule.selector === "&[data-jx-popover-open]");
+      expect(shown?.block).toContain("opacity: 1");
+    } finally {
+      setCanvasDelinkPopovers(false);
+    }
   });
 });

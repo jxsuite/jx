@@ -251,7 +251,7 @@ const _canvasRafIds = new Map<string, number>();
 /**
  * Schedule a full render of one pane's stage.
  *
- * @param {string} [paneId] — defaults to the focused pane
+ * @param {string} [paneId] - Defaults to the focused pane
  */
 export function scheduleCanvasRender(paneId: string = workspace.activePaneId) {
   if (_canvasRafIds.has(paneId)) {
@@ -1040,8 +1040,8 @@ export function renderCanvas(paneId: string = workspace.activePaneId) {
  * makes the redefinition visible; the message alone would leave every open canvas drawing the old
  * element beside a shell drawing the new one.
  *
- * @param {JxMutableNode} doc The component document, as saved.
- * @param {string} base The URL the frame resolves the document's own references against — the
+ * @param {JxMutableNode} doc - The component document, as saved.
+ * @param {string} base - The URL the frame resolves the document's own references against — the
  *   file's URL under the project, so `$elements` siblings resolve to the project's copies.
  * @returns {number} How many frames were told.
  */

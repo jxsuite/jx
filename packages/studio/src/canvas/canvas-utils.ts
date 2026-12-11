@@ -999,11 +999,11 @@ export function canvasViewOf(tab: ViewableTab): CanvasView | null {
  * Move a pane onto one of the views. The one writer the segmented control routes through, and
  * idempotent: arriving at the view a tab is already in writes nothing.
  *
- * @param tab The pane's tab.
- * @param value The view to land on.
- * @param setCanvasMode Writes the mode of the tab it is GIVEN — `studio.ts`'s own, injected because
- *   this module does not own the canvas render loop. It took only a mode once, which is how the
- *   side pane's control moved the FOCUSED pane's tab instead of its own.
+ * @param tab - The pane's tab.
+ * @param value - The view to land on.
+ * @param setCanvasMode - Writes the mode of the tab it is GIVEN — `studio.ts`'s own, injected
+ *   because this module does not own the canvas render loop. It took only a mode once, which is how
+ *   the side pane's control moved the FOCUSED pane's tab instead of its own.
  */
 export function setCanvasView<T extends ViewableTab>(
   tab: T,

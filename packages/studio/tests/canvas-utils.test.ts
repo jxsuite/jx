@@ -71,7 +71,7 @@ const canvasPanels = activeCanvasSurface().panels;
 /**
  * A panel record carrying only the members a test's geometry reads.
  *
- * @param members The members the code under test reads; the rest stay absent.
+ * @param members - The members the code under test reads; the rest stay absent.
  */
 function stubPanel(members: Partial<UnboundCanvasPanel>): CanvasPanel {
   /* SAFETY: a surface's `panels` already holds unbound records in production (`canvasPanelEntry`

@@ -205,7 +205,7 @@ export const CODE_HOST_SELECTOR = '[part="code-host"]';
  *
  * The panel's `afterRender` hook, so it runs against the DOM lit has just painted.
  *
- * @param {HTMLElement} host The panel body element the Logic tab was rendered into.
+ * @param {HTMLElement} host - The panel body element the Logic tab was rendered into.
  */
 export function syncFunctionEditor(host: HTMLElement): void {
   const tab = activeTab.value;
@@ -351,10 +351,10 @@ export function disposeFunctionEditor(): void {
  * `editing.path` names has been deleted out from under the open editor, in which case there is no
  * coordinate to write to at all.
  *
- * @param {Tab} tab The document this buffer was filled from.
- * @param {EditingTarget} editing The def or event binding inside it.
- * @param {BufferWrites} [writes] The buffer's debounce holder, when there is a buffer: a completed
- *   write is precisely what settles clause 3.
+ * @param {Tab} tab - The document this buffer was filled from.
+ * @param {EditingTarget} editing - The def or event binding inside it.
+ * @param {BufferWrites} [writes] - The buffer's debounce holder, when there is a buffer: a
+ *   completed write is precisely what settles clause 3.
  * @returns {(body: string) => boolean} True when the body reached the document.
  */
 function bodyWriter(tab: Tab, editing: EditingTarget, writes?: BufferWrites) {

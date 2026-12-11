@@ -43,6 +43,7 @@
  * @docs studio/logic/events
  */
 
+import { stateRef } from "../ui/state-pointer";
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
 import { cssPartCarriers } from "@jxsuite/schema/cem-manifest";
 import { resolveShadowMode } from "@jxsuite/runtime/css";
@@ -73,6 +74,7 @@ import {
   hasStashedSlotValue,
   slotModeSeed,
   stashSlotValue,
+  stateRefOptions,
   switchSlotMode,
 } from "../ui/dynamic-slot";
 import { VALUE_SOURCE_LABELS, capsForPosition, slotCaps, slotMode } from "../ui/value-source";
@@ -83,7 +85,7 @@ import { showPromptDialog } from "../ui/layers";
 import { effect, effectScope } from "../reactivity";
 import {
   bindableSignalNames,
-  defaultAsString,
+  boundLiteralDefault,
   isInspectorSectionOpen,
   mapListSignalsFor,
   mapSignalsFor,
@@ -170,7 +172,7 @@ function seedForHandlerMode(
     return { $expression: { operator: "=", target: null } };
   }
   const [firstFn] = functionDefs;
-  return firstFn ? { $ref: `#/state/${firstFn[0]}` } : { $ref: "" };
+  return firstFn ? { $ref: stateRef(firstFn[0]) } : { $ref: "" };
 }
 
 // ─── The Mixed contract ──────────────────────────────────────────────────────
@@ -195,7 +197,7 @@ function seedForHandlerMode(
  *
  * @param {readonly JxPath[]} targets
  * @param {string} key
- * @param {JsonValue} [value] — omitted deletes the key.
+ * @param {JsonValue} [value] - Omitted deletes the key.
  */
 function commitToTargets(targets: readonly JxPath[], key: string, value?: JsonValue): void {
   transactDoc(activeTab.value, (t) => {
@@ -299,7 +301,7 @@ function sourceHint(mode: SlotMode, offered: readonly SlotMode[]): string {
 /** Every pointer the From data… rung offers on a bindable position. */
 function refOptions(plan: FieldPlan): SurfaceOption[] {
   return [
-    ...plan.stateDefs.map((name) => ({ label: name, value: `#/state/${name}` })),
+    ...stateRefOptions(plan.stateDefs, isRef(plan.value) ? { held: plan.value.$ref } : {}),
     ...(plan.extraSignals ?? []),
   ];
 }
@@ -447,9 +449,7 @@ export function projectLogicPanel(): LogicView {
     if (!bound) {
       return undefined;
     }
-    return (
-      defaultAsString(defs[bound.startsWith("#/state/") ? bound.slice(8) : bound]) || undefined
-    );
+    return boundLiteralDefault(bound, defs);
   };
 
   // ── Repeating list ────────────────────────────────────────────────────────
@@ -760,7 +760,10 @@ function bindingView(
     openTitle: body === "expression" ? "Open in formula workspace" : "Open in editor",
     refOptions: [
       { label: "— none —", value: "" },
-      ...functionDefs.map(([fName]) => ({ label: fName, value: `#/state/${fName}` })),
+      ...functionDefs.map(([fName]) => ({
+        label: fName,
+        value: stateRef(fName),
+      })),
     ],
     refValue: isRef(evVal) ? evVal.$ref : "",
     showToggle: Boolean(fn),
@@ -1068,6 +1071,7 @@ function watch(): void {
         // Changes WITHIN the array.
         void tab.session.selection.map((path) => path.join("/")).join("|");
         void tab.session.ui.inspectorSections;
+        void tab.session.canvas.scope;
       }
       renderLogicPanel();
     });
@@ -1369,7 +1373,7 @@ function addEventBinding(): void {
       selection,
       evName,
       functionDefs.length > 0
-        ? { $ref: `#/state/${functionDefs[0]![0]}` }
+        ? { $ref: stateRef(functionDefs[0]![0]) }
         : { $prototype: "Function", body: "", parameters: [] },
     ),
   );

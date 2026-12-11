@@ -2251,4 +2251,37 @@ describe("compileClient — a page-level instance's $props (spec.md §13.3)", ()
     );
     expect(module.split('state["act"] =').length).toBe(2);
   });
+
+  test("a compiler-timed Request outside a site build is a compile error", () => {
+    const doc = {
+      children: [],
+      state: { data: { $prototype: "Request", timing: "compiler", url: "https://x.test/d" } },
+      tagName: "div",
+    };
+    expect(() => compileClient(doc, { title: "Test" })).toThrow(
+      'state entry "data": a timing "compiler" Request resolves only in a site build',
+    );
+  });
+
+  test("a compiler-timed LocalStorage is a compile error", () => {
+    const doc = {
+      children: [],
+      state: { store: { $prototype: "LocalStorage", key: "k", timing: "compiler" } },
+      tagName: "div",
+    };
+    expect(() => compileClient(doc, { title: "Test" })).toThrow(
+      'state entry "store" ($prototype "LocalStorage"): has no build-time value; ' +
+        'remove "timing" or use "client"',
+    );
+  });
+
+  test("a client-timed Request compiles as before", () => {
+    const doc = {
+      children: [],
+      state: { data: { $prototype: "Request", timing: "client", url: "/api/d" } },
+      tagName: "div",
+    };
+    const { files } = compileClient(doc, { title: "Test" });
+    expect(files[0]!.content).toContain("fetch(");
+  });
 });

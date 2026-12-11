@@ -1638,3 +1638,57 @@ describe("End and Home in a block that holds a chip", () => {
     }
   });
 });
+
+describe("an arrow key does not carry the caret into an echo row", () => {
+  const TAGS: JxPath = ["children", 0, "map"];
+
+  /** Stand in for the engine: the arrow lands the caret in `next`, as `selectionchange` reports. */
+  function arrow(from: HTMLElement, key: string, next: HTMLElement): KeyboardEvent {
+    const e = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key });
+    from.dispatchEvent(e);
+    caretAt(next);
+    return e;
+  }
+
+  test("ArrowDown and ArrowRight put it back at the end, ArrowUp and ArrowLeft at the start", async () => {
+    const frame = await frameWith(LEAF_ROWS("plain"));
+    const [first, second] = instances(frame.container, TAGS);
+    for (const [key, end] of [
+      ["ArrowDown", true],
+      ["ArrowRight", true],
+      ["ArrowUp", false],
+      ["ArrowLeft", false],
+    ] as const) {
+      caretAt(first!);
+      arrow(first!, key, second!);
+      const selection = document.getSelection()!;
+      expect(selection.focusNode).toBe(first!);
+      expect(selection.focusOffset).toBe(end ? first!.childNodes.length : 0);
+      first!.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key }));
+    }
+  });
+
+  test("a modified arrow, and a caret after the key came up, are left to the engine", async () => {
+    const frame = await frameWith(LEAF_ROWS("plain"));
+    const [first, second] = instances(frame.container, TAGS);
+    caretAt(first!);
+    first!.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        bubbles: true,
+        cancelable: true,
+        key: "ArrowDown",
+        shiftKey: true,
+      }),
+    );
+    caretAt(second!);
+    expect(document.getSelection()!.focusNode).not.toBe(first!);
+
+    caretAt(first!);
+    first!.dispatchEvent(
+      new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "ArrowDown" }),
+    );
+    first!.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: "ArrowDown" }));
+    caretAt(second!);
+    expect(document.getSelection()!.focusNode).not.toBe(first!);
+  });
+});

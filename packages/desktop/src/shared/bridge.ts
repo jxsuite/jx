@@ -64,7 +64,7 @@ declare global {
  * Whether this copy registers `.jxn` itself. A failure to ask only leaves the command out: the
  * window's own controls must never depend on it.
  *
- * @param ipc The preload's `ipcRenderer`.
+ * @param ipc - The preload's `ipcRenderer`.
  */
 function asksFileTypes(ipc: IpcRenderer): boolean {
   try {
@@ -77,7 +77,7 @@ function asksFileTypes(ipc: IpcRenderer): boolean {
 /**
  * Build the bridge over the renderer's IPC.
  *
- * @param ipc The preload's `ipcRenderer`.
+ * @param ipc - The preload's `ipcRenderer`.
  */
 export function shellBridge(ipc: IpcRenderer): ShellBridge {
   const bridge: ShellBridge = {
@@ -101,8 +101,8 @@ export function shellBridge(ipc: IpcRenderer): ShellBridge {
 /**
  * Publish the bridge into the page's world (the preload's whole job).
  *
- * @param bridge The preload's `contextBridge`.
- * @param ipc The preload's `ipcRenderer`.
+ * @param bridge - The preload's `contextBridge`.
+ * @param ipc - The preload's `ipcRenderer`.
  */
 export function exposeShell(bridge: ContextBridge, ipc: IpcRenderer): void {
   bridge.exposeInMainWorld(SHELL_GLOBAL, shellBridge(ipc));

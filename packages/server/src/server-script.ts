@@ -43,7 +43,7 @@ export type ServerScriptAddress =
  * §23.2). A document handed to the runtime as an object was never at either, so a host has nothing
  * to read its server script from.
  *
- * @param specifier The entry's `$src`, already known to be spelled `jx-script:…`.
+ * @param specifier - The entry's `$src`, already known to be spelled `jx-script:…`.
  */
 export function serverScriptAddress(specifier: string): ServerScriptAddress {
   const parsed = parseScriptSpecifier(specifier);
@@ -87,8 +87,8 @@ function scriptKey(modulePath: string, contents: string): string {
 /**
  * Import a document's server module.
  *
- * @param documentPath Absolute path of the document. The caller has checked it may be read.
- * @param projectRoot The project root, which bare imports resolve from and messages are relative
+ * @param documentPath - Absolute path of the document. The caller has checked it may be read.
+ * @param projectRoot - The project root, which bare imports resolve from and messages are relative
  *   to.
  * @throws {Error} When the document cannot be read, carries no server script, uses TypeScript that
  *   has to be compiled, or its script does not bundle.
@@ -98,7 +98,7 @@ export type ServerScriptImporter<T> = (documentPath: string, projectRoot: string
 /**
  * A host's importer of documents' server modules.
  *
- * @param importModule How the host imports a file, so a module is typed as that host reads one.
+ * @param importModule - How the host imports a file, so a module is typed as that host reads one.
  */
 export function serverScriptImporter<T>(
   importModule: (path: string) => Promise<T>,

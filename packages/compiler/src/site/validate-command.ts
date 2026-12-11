@@ -42,6 +42,7 @@ import {
 import { validateProjectFile } from "@jxsuite/schema/validate-project";
 import { findA11yDefects } from "@jxsuite/schema/a11y";
 import { findDialogDefects } from "@jxsuite/schema/dialogs";
+import { findTagExpressionDefects } from "@jxsuite/schema/tag-expressions";
 import { findExpressionDefects } from "@jxsuite/schema/expressions";
 import type { ExpressionSource } from "@jxsuite/schema/expressions";
 import { findScriptAdvice } from "@jxsuite/schema/document-scripts";
@@ -91,11 +92,19 @@ export interface ProjectTreeLintFinding {
   /** The node's path inside the document. */
   path: (string | number)[];
   /**
-   * Which lint: `popover`, `dialog`, `accessibility`, `notation` for a `.jxn` file's text,
-   * `function-body` for a body whose meaning reading it as TypeScript changes (`spec.md` §23.1), or
-   * `module` for advice about how a document names its modules (`spec.md` §23.2).
+   * Which lint: `popover`, `dialog`, `accessibility`, `expression` for a chosen tag the document
+   * writes (`spec.md` §19.6), `notation` for a `.jxn` file's text, `function-body` for a body whose
+   * meaning reading it as TypeScript changes (`spec.md` §23.1), or `module` for advice about how a
+   * document names its modules (`spec.md` §23.2).
    */
-  source: "popover" | "dialog" | "accessibility" | "notation" | "function-body" | "module";
+  source:
+    | "popover"
+    | "dialog"
+    | "accessibility"
+    | "expression"
+    | "notation"
+    | "function-body"
+    | "module";
   rule: string;
   message: string;
   detail: string;
@@ -564,6 +573,9 @@ function lintDocument(doc: JxElement, file: string, scope: OverlayScope): Projec
   }
   for (const defect of findA11yDefects(doc)) {
     findings.push({ ...pick(defect), criterion: defect.criterion, file, source: "accessibility" });
+  }
+  for (const defect of findTagExpressionDefects(doc)) {
+    findings.push({ ...pick(defect), file, source: "expression" });
   }
   for (const advice of findScriptAdvice(doc)) {
     findings.push({ ...pick({ ...advice, severity: "info" }), file, source: "module" });

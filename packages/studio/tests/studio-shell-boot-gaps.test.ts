@@ -63,9 +63,9 @@ document.body.innerHTML = `
     <div id="tab-strip"></div>
     <div id="activity-bar"></div>
     <div id="left-panel"></div>
-    <div id="resize-left" class="resize-handle"></div>
+    <div id="resize-left" part="dock-handle"></div>
     <div class="pane-stage" data-jx-region="pane.primary"></div>
-    <div id="resize-right" class="resize-handle"></div>
+    <div id="resize-right" part="dock-handle"></div>
     <div id="right-panel"></div>
     <div id="statusbar"></div>
   </div>
@@ -128,6 +128,7 @@ void mock.module("../src/panels/block-action-bar.ts", () => ({
   initBlockActionBar: mock(() => {}),
   // The inline-format family, composed into the app-wide registry by the bootstrap. A mock that
   // Stops at the exports one caller uses fails the boot at IMPORT time.
+  blockBarCommands: mock(() => []),
   formatCommands: mock(() => []),
   isEditChromeTarget: mock(() => false),
   registerSelectionCommands: mock(() => {}),

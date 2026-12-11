@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.1.0](https://github.com/jxsuite/jx/compare/markup-v1.0.17...markup-v1.1.0) (2026-12-10)
+
+
+### Features
+
+* **studio:** a paste into a paragraph keeps the formatting the copy carries ([#912](https://github.com/jxsuite/jx/issues/912)) ([89bb675](https://github.com/jxsuite/jx/commit/89bb6754bb0529c0f935bbbb888dc077a16cddf5))
+* **studio:** paste HTML source and rendered HTML as Jx elements ([#911](https://github.com/jxsuite/jx/issues/911)) ([71c0ed3](https://github.com/jxsuite/jx/commit/71c0ed37b9be33c1da43edfd75bb5707e34b6b64))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.4.0
+
+## [1.0.17](https://github.com/jxsuite/jx/compare/markup-v1.0.16...markup-v1.0.17) (2026-12-04)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.3.0
+
 ## [1.0.16](https://github.com/jxsuite/jx/compare/markup-v1.0.15...markup-v1.0.16) (2026-11-23)
 
 

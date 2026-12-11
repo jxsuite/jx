@@ -66,11 +66,20 @@ import {
 } from "../content/content-collections";
 import {
   onCollectionPagesRead,
+  pageInLanguage,
   peekCollectionPage,
   peekCollectionPages,
 } from "../content/collection-pages";
 import { onPageSummariesRead, peekPageSummaries } from "../content/page-summaries";
 import { localeMarked, pageLabel, singularLabel } from "../panels/site-model";
+import { workspace } from "../workspace/workspace";
+import {
+  declaredLocales,
+  inWorkingLanguage,
+  workingLanguage,
+  workingLanguageOptions,
+  workingLanguageValue,
+} from "../i18n/working-language";
 import { compareRoutes, fileToRoute } from "@jxsuite/site/routes";
 import {
   dateFieldOf,
@@ -148,13 +157,6 @@ export interface CollectionViewState {
   layout: LibraryLayout;
   query: string;
   /**
-   * The language facet: a canonical tag, or "" for every language.
-   *
-   * A tag rather than a label, because two locales can display the same autonym and only the tag
-   * matches what {@link LibraryFile.locale} carries.
-   */
-  locale: string;
-  /**
    * The Filter: one value of the collection's filter field ({@link filterFieldOf}: its status, else
    * the field its Board groups by), or "" for every entry. A value the field no longer has filters
    * nothing, rather than hiding every entry behind a choice the picker cannot show.
@@ -204,7 +206,6 @@ export function collectionView(key: string = shownCollectionKey()): CollectionVi
   const created: CollectionViewState = {
     filter: "",
     layout: DEFAULT_LAYOUT,
-    locale: "",
     query: "",
     selected: [],
     selecting: false,
@@ -298,12 +299,6 @@ export function setLibraryFilter(value: string, key: string = shownCollectionKey
   bump();
 }
 
-/** Show one language, or `""` for all of them. A setter, so "" is a value and not an absence. */
-export function setLibraryLocale(locale: string, key: string = shownCollectionKey()): void {
-  collectionView(key).locale = locale;
-  bump();
-}
-
 /**
  * Drop the scan and the rendered previews.
  *
@@ -326,9 +321,13 @@ export function invalidateLibrary(): void {
 }
 
 /**
- * How many files each collection holds, from the scan as it stands. Starts the scan when none has
- * been attempted, so the Collections panel can ask before the home has ever been shown; the panel
- * repaints when it lands.
+ * How many files each collection holds in the working language (§20.6), from the scan as it stands.
+ * Starts the scan when none has been attempted, so the Collections panel can ask before the home
+ * has ever been shown; the panel repaints when it lands.
+ *
+ * Counted under the working language because the count is a promise about what choosing the
+ * collection shows: "12 entries" over a home that lists the three in Bengali reads as nine
+ * missing.
  *
  * @returns Collection key → count, or `null` while no scan has finished.
  */
@@ -340,9 +339,10 @@ export function collectionCounts(): Map<string, number> | null {
   if (!current.scanned()) {
     return null;
   }
+  const working = workingLanguage();
   const counts = new Map<string, number>();
   for (const file of current.files()) {
-    if (file.collection !== null) {
+    if (file.collection !== null && inWorkingLanguage(file.locale, working)) {
       counts.set(file.collection, (counts.get(file.collection) ?? 0) + 1);
     }
   }
@@ -833,15 +833,25 @@ async function duplicateLibraryFile(file: LibraryFile) {
 }
 
 /**
- * What a collection lists under its view: every file, what each says, the Filter that applies, and
- * the files left once the search, the language and the Filter are applied. The home draws from it,
- * and the Table's selection reads it, so "every post" is the posts the reader is looking at.
+ * What a collection lists under its view: every file, the files in the working language (§20.6),
+ * what each says, the Filter that applies, and the files left once the search, the language and the
+ * Filter are applied. The home draws from it, and the Table's selection reads it, so "every post"
+ * is the posts the reader is looking at.
  */
 function listing(collection: ReturnType<typeof shownCollection>, view: CollectionViewState) {
   const current = librarySource();
+  const working = workingLanguage();
   const all = filterLibrary(current.files(), { collection: collection.key, query: "" });
+  const scoped = filterLibrary(current.files(), {
+    collection: collection.key,
+    locale: working,
+    query: "",
+  });
   const factsOf = entryFactsFor(collection, view.layout);
-  const facts = all.map((file) => factsOf(file));
+  /* What the entries say is read from the working language's alone: the Filter's values, whether it
+     is drawn, the Board's grouping and the Date and Status columns are about the entries listed, so
+     a status only the English videos carry is no choice in the Spanish view (§20.6). */
+  const facts = scoped.map((file) => factsOf(file));
   const schema = collection.kind === "collection" ? collectionSchema(collection.key) : null;
   const def = collection.kind === "collection" ? entryCollection(collection.key)?.def : null;
   const fieldColumns = entryFieldColumns(schema, listedElsewhere(schema, def));
@@ -852,7 +862,7 @@ function listing(collection: ReturnType<typeof shownCollection>, view: Collectio
     filterField !== null && filterField.values.includes(view.filter) ? view.filter : "";
   const searched = filterLibrary(current.files(), {
     collection: collection.key,
-    locale: view.locale,
+    locale: working,
     query: view.query,
   });
   const filtered =
@@ -869,36 +879,48 @@ function listing(collection: ReturnType<typeof shownCollection>, view: Collectio
     filterValue,
     filtered,
     schema,
+    scoped,
+    working,
   };
 }
 
 /**
  * What each page is, as the Pages Table says under its title (§22.5): the home page, or a
  * collection's template page with how many pages it makes. Any other page is just itself.
+ *
+ * Each of a collection's template pages counts the entries in its own language, since those are the
+ * pages it makes: `pages/bn/videos/[slug].json` makes one page per Bengali video, not one per video
+ * in every language. A page served in no language makes one per entry the working language lists
+ * (§20.6), so the count beside it is the one the Collections and Site panels show.
  */
-let subtitlesMemo: { files: readonly LibraryFile[]; subtitles: Map<string, string> } | null = null;
-function pageSubtitles(): Map<string, string> {
+let subtitlesMemo: {
+  files: readonly LibraryFile[];
+  working: string;
+  subtitles: Map<string, string>;
+} | null = null;
+function pageSubtitles(working: string): Map<string, string> {
   const files = librarySource().files();
-  // One answer per scan: a repaint (a scroll, a view switch) asks again and must not re-count.
-  if (subtitlesMemo?.files === files) {
+  // One answer per scan and language: a repaint (a scroll, a view switch) must not re-count.
+  if (subtitlesMemo?.files === files && subtitlesMemo.working === working) {
     return subtitlesMemo.subtitles;
   }
   const subtitles = new Map<string, string>();
   let complete = true;
   // Pages itself is no collection a page expands over: only the declared ones have template pages.
   for (const collection of contentCollections().filter((each) => each.kind === "collection")) {
-    const page = peekCollectionPage(collection.key, "");
-    if (page === undefined) {
+    const pages = peekCollectionPages(collection.key);
+    if (pages === undefined) {
       complete = false;
     }
-    if (page) {
-      const count = filterLibrary(files, { collection: collection.key, query: "" }).length;
+    for (const page of pages ?? []) {
+      const locale = page.locale ?? working;
+      const count = filterLibrary(files, { collection: collection.key, locale, query: "" }).length;
       const noun = count === 1 ? collection.item : collection.title.toLowerCase();
       subtitles.set(page.path, `One page per ${collection.item} · ${count} ${noun}`);
     }
   }
   // Remembered only once the template-page index has answered for every collection.
-  subtitlesMemo = complete ? { files, subtitles } : null;
+  subtitlesMemo = complete ? { files, subtitles, working } : null;
   return subtitles;
 }
 
@@ -1002,12 +1024,16 @@ function templateClause(page: CollectionPage, defaultLayout: string | null): str
  *
  * Pages have no line (a page is its own page), a collection whose index has not been read says
  * nothing yet, and a collection with no page says so with the way to add one.
+ *
+ * @param working - The working language (§20.6), `""` for every one: a collection with no page in
+ *   it says whose entries have none.
  */
 export function pageLineFor(
   collection: ContentCollection,
   page: CollectionPage | null | undefined,
   defaultLayout: string | null,
   every: readonly CollectionPage[] = [],
+  working = "",
 ): LibraryPageLine {
   const hidden: LibraryPageLine = {
     designLabel: "",
@@ -1023,7 +1049,9 @@ export function pageLineFor(
     return { ...hidden, state: "loading", text: "Finding where these entries are published…" };
   }
   if (page === null) {
-    return { ...hidden, state: "none", text: "Entries have no page of their own" };
+    // Under a working language, the language is what has no page: another may well have one.
+    const whose = working === "" ? "Entries" : `Entries in ${localeLabel(working)}`;
+    return { ...hidden, state: "none", text: `${whose} have no page of their own` };
   }
   /* Every language, when the view shows every language and the collection has a page in more than
      one: naming only the default language's page under "All" says the others have none. Each is
@@ -1057,19 +1085,37 @@ export function pageLineFor(
   };
 }
 
+/**
+ * The collection's template page the header line names (§22.5): under every language, the default
+ * language's; under a working language, that language's own or none, never another language's
+ * standing in for it ({@link pageInLanguage}, §20.6). `undefined` while the index is being read.
+ */
+function workingCollectionPage(name: string, working: string): CollectionPage | null | undefined {
+  if (working === "") {
+    return peekCollectionPage(name, "");
+  }
+  const pages = peekCollectionPages(name);
+  return pages === undefined ? undefined : pageInLanguage(pages, working);
+}
+
 /** Open the collection's page in Design: activating it enters Design (§22.1). */
 function designCollectionPage(name: string): void {
-  // The page in the language the view is filtered to: the one the reader is looking at.
-  const page = peekCollectionPage(name, collectionView(name).locale);
+  // The page in the working language: the one the reader is looking at.
+  const page = workingCollectionPage(name, workingLanguage());
   if (page) {
     void openFileInTab(page.path);
   }
 }
 
-/** Write the collection's page, as Add new's own-page option does, then show the new line. */
+/**
+ * Write the collection's page, as Add new's own-page option does, then show the new line. Under a
+ * working language the line said that language has no page, so the page written is that
+ * language's.
+ */
 async function addCollectionPageFor(name: string): Promise<void> {
   const { addCollectionPage } = await import("../create/add-new-flow");
-  await addCollectionPage(name);
+  const working = workingLanguage();
+  await addCollectionPage(name, working === "" ? undefined : working);
 }
 
 // ─── The projection ──────────────────────────────────────────────────────────
@@ -1079,15 +1125,27 @@ function chip(key: string, label: string, active: boolean): LibraryChip {
   return { checked: active ? "true" : "false", key, label };
 }
 
-/** The sentence a filter that matched nothing prints, naming both facets rather than one. */
-function noMatchMessage(collection: ContentCollection, view: CollectionViewState): string {
-  const where = `${view.locale === "" ? "" : ` in ${localeLabel(view.locale)}`}${
+/** The sentence a filter that matched nothing prints, naming every facet rather than one. */
+function noMatchMessage(
+  collection: ContentCollection,
+  view: CollectionViewState,
+  working: string,
+): string {
+  const where = `${working === "" ? "" : ` in ${localeLabel(working)}`}${
     view.filter === "" ? "" : ` filtered to ${view.filter}`
   }`;
   const term = view.query.trim();
   return `No ${collection.kind === "pages" ? "pages" : collection.title.toLowerCase()} match${
     term ? ` “${term}”` : ""
   }${where}.`;
+}
+
+/**
+ * " 12 in other languages." under a collection empty in the working language but not in all of
+ * them, so the reader knows the language is what emptied it; `""` when nothing is hidden.
+ */
+function otherLanguages(all: number): string {
+  return all === 0 ? "" : ` ${all} in other languages.`;
 }
 
 /** Which of the eight things the body draws right now. */
@@ -1315,19 +1373,26 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
     filterValue,
     filtered,
     schema,
+    scoped,
+    working,
   } = listing(collection, view);
   const files = collection.kind === "pages" ? inRouteOrder(filtered) : filtered;
-  const total = all.length;
+  // What the working language admits is the whole of the collection here (§20.6).
+  const total = scoped.length;
   const kind = viewKind(current, layout, files.length, total);
   const range = windowFor(panel, layout, files.length);
   const slice = files.slice(range.start, range.end);
   const failures = current.failures();
   const locales = libraryLocales(all);
+  /* A collection whose files carry a language, in a project with more than one: the toolbar's
+     language picker is drawn over it, as a second door to the working language. */
+  const localized = locales.length > 0 && declaredLocales().length > 1;
   const columns = libraryColumns(collection.key, {
     // A date the schema declares is a column even before an entry fills it in.
     date: declaredDateField(schema) !== null || facts.some((entry) => (entry?.date ?? "") !== ""),
     fields: fieldColumns,
-    locale: locales.length > 1,
+    // Under one working language every row would read the same language.
+    locale: working === "" && locales.length > 1,
     status: facts.some((entry) => (entry?.status ?? "") !== ""),
   });
   const live = kind === "cards";
@@ -1346,7 +1411,7 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
   const covered =
     table && Object.values(schema?.properties ?? {}).some((field) => isPictureField(field));
   const noun = ticked.length === 1 ? collection.item : plural;
-  const subtitles = pages && kind === "table" ? pageSubtitles() : null;
+  const subtitles = pages && kind === "table" ? pageSubtitles(working) : null;
 
   return {
     allChecked: ticked.length > 0 && ticked.length === listed.size,
@@ -1364,28 +1429,27 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
             failures.length === 1 ? "directory" : "directories"
           } could not be read, so this is not the same as an empty collection.`
         : kind === "nomatch"
-          ? `${total} ${total === 1 ? collection.item : plural} in all.`
+          ? `${total} ${total === 1 ? collection.item : plural} ${
+              working === "" ? "in all" : `in ${localeLabel(working)}`
+            }.`
           : kind === "empty"
-            ? `New ${collection.item} adds the first one.`
+            ? `New ${collection.item} adds the first one.${otherLanguages(all.length)}`
             : "",
     emptyMessage:
       kind === "nomatch"
-        ? noMatchMessage(collection, view)
+        ? noMatchMessage(collection, view, working)
         : kind === "empty"
-          ? `No ${plural} yet.`
+          ? `No ${plural}${working === "" ? "" : ` in ${localeLabel(working)}`} yet.`
           : "",
     fieldsState: collection.kind === "collection" ? "shown" : "hidden",
     groups: kind === "board" ? boardView(files, factsOf, boardField) : calendar.groups,
     layouts: LIBRARY_LAYOUTS.map((name) =>
       chip(name, LIBRARY_LAYOUT_LABELS[name], layout === name),
     ),
-    localeOptions: [
-      { label: "All languages", value: "all" },
-      ...locales.map((tag) => ({ label: localeLabel(tag), value: tag })),
-    ],
-    /* The facet's options come from ALL of the collection's files, never from the filtered ones: a
-       picker whose choices collapse to the choice just made cannot be used to make another. One
-       locale — or none — means every file already agrees. */
+    /* The working language's own rows, every declared language and not only the ones this
+       collection holds: the picker sets the window's choice, and a language with no entries here
+       yet is exactly the one a team starting its translation picks. */
+    localeOptions: workingLanguageOptions(),
     filterOptions:
       filterField === null
         ? []
@@ -1395,8 +1459,8 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
           ],
     filterState: filterField !== null && filterField.values.length > 1 ? "shown" : "hidden",
     filterValue: filterValue === "" ? "all" : filterValue,
-    localeState: locales.length < 2 ? "hidden" : "shown",
-    localeValue: view.locale === "" ? "all" : view.locale,
+    localeState: localized ? "shown" : "hidden",
+    localeValue: workingLanguageValue(working),
     newLabel: `New ${collection.item}`,
     // A file-backed collection's entries are rows of its file, added in the file's grid.
     newState: collection.fileBacked ? "hidden" : "shown",
@@ -1407,10 +1471,11 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
     padTop: `height:${range.padTop}px`,
     page: pageLineFor(
       collection,
-      pages ? null : peekCollectionPage(collection.key, view.locale),
+      pages ? null : workingCollectionPage(collection.key, working),
       defaultLayoutPath(),
-      // Under every language, the page of each; filtered to one, that language's alone.
-      pages || view.locale !== "" ? [] : (peekCollectionPages(collection.key) ?? []),
+      // Under every language, the page of each; under one working language, its page alone.
+      pages || working !== "" ? [] : (peekCollectionPages(collection.key) ?? []),
+      working,
     ),
     query: view.query,
     region: paneRegion(paneId, "content"),
@@ -1526,8 +1591,8 @@ export function renderLibraryMode(surface: CanvasSurface, tab: Tab): void {
     },
     openNew: () => {
       const collection = shownCollection();
-      // The language the view is filtered to is the one the reader is writing in.
-      const { locale } = collectionView(collection.key);
+      // The working language is the one the reader is writing in (§20.6).
+      const locale = workingLanguage();
       const args: CommandArgValues =
         collection.kind === "pages"
           ? { kind: "page" }
@@ -1542,9 +1607,11 @@ export function renderLibraryMode(surface: CanvasSurface, tab: Tab): void {
         previewSlot(panel, element, path);
       }
     },
+    /* The collection's own facets, and not the working language: that is the window's scope,
+       chosen on purpose and named in the sentence above the button, not a filter typed here. */
     reset: () => {
       setLibrarySearch("");
-      setLibraryLocale("");
+      setLibraryFilter("");
     },
     retry: () => {
       void refreshLibrary();
@@ -1569,7 +1636,10 @@ export function renderLibraryMode(surface: CanvasSurface, tab: Tab): void {
        built from LIBRARY_LAYOUTS in the projection above, so every key is a LibraryLayout. */
     setLayout: (key) => setLibraryLayout(key as LibraryLayout),
     setFilter: (value) => setLibraryFilter(value === "all" ? "" : value),
-    setLocale: (value) => setLibraryLocale(value === "all" ? "" : value),
+    // A second door to the window's working language, through its one writer.
+    setLocale: (value) => {
+      void runActiveReported("i18n.setWorkingLanguage", { locale: value }, SOURCE);
+    },
   });
 
   const scope = effectScope();
@@ -1616,7 +1686,10 @@ export function renderLibraryMode(surface: CanvasSurface, tab: Tab): void {
       const view = collectionView(shownCollectionKey());
       void view.layout;
       void view.query;
-      void view.locale;
+      /* The working language, and the declared languages it is read against: `projectState` is
+         not reactive, and `workspace.projectConfig` is replaced by every `project.json` commit. */
+      void workingLanguage();
+      void workspace.projectConfig;
       void view.selected;
       void view.selecting;
 

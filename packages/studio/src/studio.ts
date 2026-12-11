@@ -43,7 +43,7 @@ import {
 } from "./workspace/workspace";
 import { derivationCommands, installDerivationEffects } from "./workspace/pane-derive";
 import type { DerivationDeps } from "./workspace/pane-derive";
-import { effect, effectScope } from "./reactivity";
+import { computed, effect, effectScope } from "./reactivity";
 import type { EffectScope } from "@vue/reactivity";
 
 import {
@@ -90,6 +90,7 @@ import {
   setCanvasTagClickHandler,
   setCanvasSlashHandler,
   setEntryFieldWriter,
+  setEntryImagePicker,
   setIframePatchEscalation,
   setFileDropHandler,
   setInsertZoneClickHandler,
@@ -156,6 +157,7 @@ import { invalidateCollectionPages, resetCollectionPages } from "./content/colle
 import { invalidatePageSummaries } from "./content/page-summaries";
 import { invalidateEntrySummaries, noteSavedEntry } from "./content/entry-summaries";
 import { invalidateRepeaterSources } from "./canvas/repeater-sources";
+import { workingLanguageIn } from "./i18n/working-language";
 import { refreshRemoteData } from "./canvas/remote-data";
 import { commitEntryTextField, entryFields } from "./content/entry-fields";
 import { contentCacheDrops } from "./content/content-collections";
@@ -242,6 +244,7 @@ import { defaultDef } from "./panels/shared";
 import { registerFormulaEditorCommands } from "./panels/formula-workspace";
 import { closeFunctionEditor } from "./panels/editors";
 import {
+  blockBarCommands,
   formatCommands,
   initBlockActionBar,
   isEditChromeTarget,
@@ -302,6 +305,8 @@ import { registerPreferencesCommands } from "./settings/preferences-dialog";
 import { registerAboutCommands } from "./about/about-modal";
 import { registerCollabCommands } from "./collab/collab-commands";
 import { registerContentViewCommands } from "./browse/library-commands";
+import { registerSearchCommands } from "./panels/search-panel";
+import { invalidateSearchIndex } from "./services/project-search";
 import { registerFileFormatCommands } from "./format/convert-file";
 import { registerPublishCommands } from "./publish/publish-commands";
 import { registerGridViewCommands } from "./grid/grid-panel";
@@ -310,6 +315,7 @@ import { registerContentCommands } from "./content/entry-commands";
 import { registerAddNewCommands } from "./create/add-new-commands";
 import { registerMediaCommands } from "./media/media-commands";
 import { focusMediaHome, resetMediaLibrary } from "./media/media-library";
+import { pickEntryImage } from "./content/entry-image-pick";
 import { focusPublishHome, startPublishReview } from "./publish/publish-workspace";
 import { registerI18nCommands } from "./i18n/i18n-commands";
 import { convertToComponent } from "./editor/convert-to-component";
@@ -413,7 +419,7 @@ function getCanvasMode() {
  * walks straight back out of. Both panes host every kind, so the only thing that can refuse a mode
  * is the document not declaring it — which `canvas.setMode` checks by name.
  *
- * @param {Tab | null} tab — the tab to move. `null` is a no-op.
+ * @param {Tab | null} tab - The tab to move. `null` is a no-op.
  * @param {string} mode
  */
 function setCanvasMode(tab: Tab | null, mode: string) {
@@ -763,6 +769,7 @@ initCanvasPatcher({
 // When the iframe canvas can't apply a posted patch surgically, fall back to a full render.
 setIframePatchEscalation(scheduleCanvasRender);
 setEntryFieldWriter(commitEntryTextField);
+setEntryImagePicker(pickEntryImage);
 // One global coordinator monitor drives cross-frame palette→canvas drops (Phase 4c).
 registerCanvasDndBridge();
 initCanvasRender({
@@ -800,6 +807,15 @@ initWelcome({
    pane owns the stage" had to be re-answered every time focus moved. `panels/pane-grid.ts` builds a
    cell per pane and registers its stage with it; nothing moves, and nothing has to be repainted
    because it changed hands. */
+
+/**
+ * The working language in force, as the canvas renders it: computed rather than read from the
+ * stored choice, so a render is scheduled when the language that is posted moves and not when it
+ * does not. Over `workspace.projectConfig`, the reactive config, so declaring the stored language
+ * draws the canvas in it, and a choice stored on a project in one language (where none is posted)
+ * draws nothing again.
+ */
+const effectiveWorkingLanguage = computed(() => workingLanguageIn(workspace.projectConfig));
 
 /**
  * One pane's render subscriptions.
@@ -888,6 +904,10 @@ function installPaneRenderEffects(paneId: string): void {
     // Repaints the canvas with or without a document focused.
     void shell.stylebook.filter;
     void shell.stylebook.customizedOnly;
+    /* And the working language: every class the canvas resolves carries it (studio.md §20.6), so
+       a change is a render, or the artboard goes on drawing the last language's lists. The bake
+       cache is keyed by the body, `$locale` included, so nothing need be dropped for it. */
+    void effectiveWorkingLanguage.value;
     scheduleCanvasRender(paneId);
   });
   effect(() => {
@@ -1067,6 +1087,9 @@ let fsUnsub: (() => void) | null = null;
 function ensureFsSync() {
   fsUnsub?.();
   fsUnsub = startFsSync({
+    /* The Search index holds what each document SAYS rather than which files exist, so it takes
+       the raw batch (echoes included: Studio's own saves, renames and deletes change what matches). */
+    onFileEvents: invalidateSearchIndex,
     /* The four caches keyed on the project's file listing. Each one is derived — the pages tree
        behind the Link-target picker, the layouts listing plus the effective layout's `$head`, the
        `$paths` value enumerations, and the context bar's own memo of the enumerations it has
@@ -1891,6 +1914,7 @@ registerExtensionCommands(commandRegistry);
 commandRegistry.registerAll(fileTypeCommands());
 registerPreferencesCommands(commandRegistry);
 registerContentViewCommands(commandRegistry);
+registerSearchCommands(commandRegistry);
 registerFileFormatCommands(commandRegistry);
 registerContentCommands(commandRegistry);
 registerAddNewCommands(commandRegistry);
@@ -1927,6 +1951,8 @@ registerSelectionCommands(commandRegistry, { convertToComponent, navigateToCompo
    as a hand-written keydown switch rather than records, and the switch returned early whenever
    focus was inside the canvas iframe — which is the only place a canvas caret can be. */
 commandRegistry.registerAll(formatCommands());
+// Focus Block Actions: a record beside the bar it focuses, so the canvas frame forwards its chord.
+commandRegistry.registerAll(blockBarCommands());
 
 initShortcuts(commandRegistry, stageContext);
 

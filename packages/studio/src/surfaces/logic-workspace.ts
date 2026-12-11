@@ -172,11 +172,11 @@ function itemKey(state: JxScope | undefined): string {
  * Mount the Logic tab into `host` — the Bottom dock's body, which the dock re-paints for its other
  * tabs and which therefore keeps whatever lit left in it.
  *
- * @param {HTMLElement} host The dock body the Logic tab was painted into.
- * @param {LogicWorkspaceView} view The first projection.
- * @param {LogicWorkspaceActions} actions What a control does; read once, when the surface is
+ * @param {HTMLElement} host - The dock body the Logic tab was painted into.
+ * @param {LogicWorkspaceView} view - The first projection.
+ * @param {LogicWorkspaceActions} actions - What a control does; read once, when the surface is
  *   mounted.
- * @param {LogicWorkspaceIslands} islands Where Monaco, the expression editor and the trees land.
+ * @param {LogicWorkspaceIslands} islands - Where Monaco, the expression editor and the trees land.
  * @returns {LogicWorkspaceSurface}
  */
 export function mountLogicWorkspace(

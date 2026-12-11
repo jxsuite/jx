@@ -10,6 +10,8 @@ spec:
 code:
   - packages/studio/src/files/media-upload.ts
   - packages/studio/src/files/media-meta.ts
+  - packages/studio/src/files/font-meta.ts
+  - packages/studio/src/files/font-parse.ts
   - packages/studio/src/files/media-record.ts
   - packages/site/src/xmp-packet.ts
   - packages/site/src/xmp-containers.ts
@@ -50,6 +52,7 @@ The Media workspace shows every media file in the project in three columns: filt
 - **Filters**: **All media**, **Images**, **Video**, **Audio**, **Documents** and **Fonts**, each with its count; **Missing alt text**, the pictures that could carry alt text and have none (see [Alt text and tags](#alt-text-and-tags)); and **Unused**, the files no page, component or entry refers to. Unused has no number until you choose it: Studio then asks the reference search about every file, one at a time, and the count appears when the last answer is in. The search reads the project once and answers every file from what it read, so even a library of hundreds of images is counted in seconds. Choosing another filter stops the count, and the answers already in are kept for the next time you choose Unused. A file whose search failed is never counted as unused. Saving, renaming or deleting a document asks again, so a picture you have just placed on a page leaves Unused.
 - **Tags**: below the filters, one entry per tag your files carry, with how many carry it. Choose one to list those files.
 - **Search and sort**: the search field matches a file's name, its alt text and its tags, so typing `b` finds the files with a `b` in their name rather than every file under `public/`. Sort by **Newest**, **Name** or **Size** (largest first). The details pane follows what the grid shows: a search or a filter that hides the selected file hides its details too, and clearing it brings both back.
+- **Fonts**: a font is listed under the name it declares, such as _Source Sans 3_, with a sample set in its own face. Web fonts often come split by script, so a file without basic Latin letters says which script it holds (_Source Sans 3 · Cyrillic_) and shows letters from it. Hover over the tile for the full name and the file name; the details pane shows both too, and search finds either.
 - **The grid**: thumbnails load as their tiles scroll into view. Click a tile to select it, or :kbd[Tab] onto the grid, which selects the tile it lands on. Use the arrow keys to move the selection (:kbd[Home] and :kbd[End] go to the ends of a row, with :kbd[Ctrl] to the ends of the grid), and press :kbd[Enter] or double-click to open the file in its viewer.
 
 The **Unused** filter appears only when your project's host can search references. A host that cannot is never shown a filter that would always answer "nothing".
@@ -58,7 +61,7 @@ The **Unused** filter appears only when your project's host can search reference
 
 Select a file and the right-hand pane describes it:
 
-- **A preview**: the picture, a player for video and audio, or a font set in its own face.
+- **A preview**: the picture, a player for video and audio, or a font set in its own face, with its file name under the font's own.
 - **What it is**: its kind, its pixel dimensions once the picture has loaded, its size on disk, and when it was last modified. An SVG's dimensions are the ones the file declares (its `width` and `height`, or its `viewBox`), and an SVG that declares no size shows none. Anything Studio hasn't been told is left out rather than shown as a zero.
 - **Alt text** and **Tags**, for a picture (see [Alt text and tags](#alt-text-and-tags)).
 - **Site URL**: the address a document writes for this file, with a **Copy** button. A file at `public/media/hero.jpg` is referenced `/media/hero.jpg`, a string that is not its path, and writing the path instead is the commonest way an image goes missing from a page.
@@ -114,7 +117,7 @@ Drag an image from your desktop onto the page:
 
 Video, audio, and other files work too. A video becomes a `<video>` player, audio becomes an `<audio>` player, and anything else (a PDF, say) becomes a download link labelled with the filename. Drop several files at once and they land in order.
 
-Media that is already in the project is in the **Media** section of the [Site panel](/docs/studio/interface#the-site-panel): drag a thumbnail onto the canvas and it lands as an image (or, for a document, a link) pointing at the file. Its **Open Media** link switches to the Media workspace.
+Media that is already in the project, fonts aside, is in the **Media** section of the [Site panel](/docs/studio/interface#the-site-panel): drag a thumbnail onto the canvas and it lands as an image (or, for a document, a link) pointing at the file. Its **Open Media** link switches to the Media workspace.
 
 :::doc-tip
 Dropping onto a component that takes a single image (a card with a cover picture, for instance) replaces that picture, not the whole component. Dropping an image onto a video sets its poster frame, since a video's own `src` is the movie.

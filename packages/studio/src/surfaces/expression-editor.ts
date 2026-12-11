@@ -193,9 +193,9 @@ const mounts = new Map<HTMLElement, Mounted>();
 /**
  * Draw one expression editor into `host`, or bring the one already there up to date.
  *
- * @param {HTMLElement} host The element the caller left for this editor.
- * @param {ExprRowView[]} rows The flattened expression, in the order it is read.
- * @param {ExpressionActions} actions What a row may do; read once, when the surface is mounted.
+ * @param {HTMLElement} host - The element the caller left for this editor.
+ * @param {ExprRowView[]} rows - The flattened expression, in the order it is read.
+ * @param {ExpressionActions} actions - What a row may do; read once, when the surface is mounted.
  */
 export function renderExpressionEditorSurface(
   host: HTMLElement,

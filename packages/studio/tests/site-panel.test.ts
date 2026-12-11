@@ -68,6 +68,7 @@ const { closeAllTabs } = await import("../src/workspace/workspace");
 const { createCommandRegistry } = await import("../src/commands/registry");
 const { emptyContext } = await import("../src/commands/context");
 const { setActiveRegistry } = await import("../src/commands/active-registry");
+const { setWorkingLanguage } = await import("../src/i18n/working-language");
 const {
   componentDragData,
   invalidateComponentRegistry,
@@ -91,6 +92,7 @@ const FILES = {
   "pages/about.json": '{"tagName":"main"}',
   "pages/blog/[slug].json": '{"tagName":"article","$paths":{"contentType":"posts"}}',
   "pages/index.json": '{"tagName":"main"}',
+  "public/Inter.woff2": "font",
   "public/brochure.pdf": "%PDF",
   "public/hero.png": "png",
 } satisfies Record<string, string>;
@@ -267,6 +269,65 @@ describe("Pages — by route, home first, a collection's page nested under it", 
     await paint();
     expect(section("pages").querySelector('[part="note"]')?.textContent).toBe(
       "No pages yet. Add one with +.",
+    );
+  });
+});
+
+describe("Pages under the working language (studio.md §20.6)", () => {
+  /** A project in three languages, its videos kept per language as the build reads them. */
+  async function multilingual(): Promise<void> {
+    installMockPlatform(
+      {},
+      {
+        "content/videos/en/intro.json": "{}",
+        "content/videos/es/intro.json": "{}",
+        "content/videos/es/otra.json": "{}",
+        "layouts/base.json": '{"tagName":"div"}',
+        "pages/es/index.json": '{"tagName":"main"}',
+        "pages/es/videos/[slug].json": '{"tagName":"main","$paths":{"contentType":"videos"}}',
+        "pages/index.json": '{"tagName":"main"}',
+        "pages/videos/[slug].json": '{"tagName":"main","$paths":{"contentType":"videos"}}',
+      },
+    );
+    resetStudioState({
+      isSiteProject: true,
+      projectConfig: {
+        content: { videos: { format: "json", source: "./content/videos/{locale}/" } },
+        i18n: { defaultLocale: "en", locales: ["en", "es", "bn"] },
+      },
+      projectDirs: ["pages", "layouts"],
+      projectRoot: ".",
+    });
+    invalidateSiteIndex();
+  }
+
+  afterEach(() => {
+    setWorkingLanguage("");
+  });
+
+  test("lists one language's pages, and counts its entries", async () => {
+    await multilingual();
+    await paint();
+    expect(rowLabels("pages")).toEqual([
+      "Home",
+      "Home (es)",
+      "Videos",
+      "Video page (es)",
+      "Video page",
+    ]);
+    expect(texts("row-detail")).toContain("3 entries");
+    setWorkingLanguage("es");
+    await paint();
+    expect(rowLabels("pages")).toEqual(["Home (es)", "Videos", "Video page (es)"]);
+    expect(texts("row-detail")).toContain("2 entries");
+  });
+
+  test("a language with no pages yet says so by name", async () => {
+    await multilingual();
+    setWorkingLanguage("bn");
+    await paint();
+    expect(section("pages").querySelector('[part="note"]')?.textContent).toBe(
+      "No pages in বাংলা yet. Add one with +.",
     );
   });
 });
@@ -456,6 +517,10 @@ describe("Media", () => {
     });
     expect(mediaDragData("public/brochure.pdf")?.fragment.tagName).toBe("a");
     expect(mediaDragData("public/missing.png")).toBeNull();
+  });
+
+  test("fonts are left out of the strip and its count", () => {
+    expect(part("media-thumb").map((el) => el.dataset.path)).not.toContain("public/Inter.woff2");
   });
 
   test("a strip of the first few, and the rest one click away in Media", async () => {

@@ -31,6 +31,7 @@ import { leftPanel, requireShellRef } from "../store";
 import { effect, effectScope } from "../reactivity";
 import { activeTab } from "../workspace/workspace";
 import { shell } from "../shell";
+import { workingLanguageState } from "../i18n/working-language";
 
 import { navigatorPanelRegion } from "../ui/regions";
 import { openPageAction } from "./empty-state";
@@ -125,6 +126,9 @@ export function mount(deps: NavigatorPanelDeps) {
         // Changes WITHIN the array, and §6.7's helpers always replace it but nothing enforces that.
         void tab.session.selection.map((path) => path.join("/")).join("|");
       }
+      // The working language the Navigator's listings narrow by (studio.md §20.6): the Site and
+      // Collections panels read it while they paint, and a change repaints the Navigator here.
+      void workingLanguageState.stored;
       // What the panel showing draws from state that is not the document's: a listing that lands
       // Later, the canvas's data scope, a live preview result.
       currentPanel()?.track?.(navigatorDocument());
@@ -253,9 +257,9 @@ function paintContent(): void {
 /**
  * One attempt: draw the panel, or the sentence it renders instead, and hand it the box.
  *
- * @param deps The Navigator's injections
- * @param panel The record, or null for an id the registry does not declare
- * @param host The content box
+ * @param deps - The Navigator's injections
+ * @param panel - The record, or null for an id the registry does not declare
+ * @param host - The content box
  */
 function paintInto(deps: NavigatorPanelDeps, panel: PanelRecord | null, host: HTMLElement): void {
   if (!panel) {

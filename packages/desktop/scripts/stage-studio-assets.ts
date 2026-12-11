@@ -20,7 +20,7 @@ import { studioShellHtml } from "@jxsuite/studio/hosting/document";
 /**
  * Copy the built studio assets and write the launcher's own editor document.
  *
- * @param {string} desktopDir Absolute path to `packages/desktop`.
+ * @param {string} desktopDir - Absolute path to `packages/desktop`.
  * @returns {Promise<void>}
  */
 export async function stageStudioAssets(desktopDir: string): Promise<void> {

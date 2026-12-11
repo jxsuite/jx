@@ -261,7 +261,7 @@ function partOf(def: JxElement | string): string {
 /**
  * Open the wizard. The handle's `ready` resolves once the dialog is showing.
  *
- * @param options What to draw, every decision a control can ask the flow for, and the three
+ * @param options - What to draw, every decision a control can ask the flow for, and the three
  *   controllers whose own documents this one hosts.
  * @returns The handle the flow updates and closes.
  */

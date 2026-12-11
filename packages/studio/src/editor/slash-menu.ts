@@ -114,8 +114,8 @@ export function isSlashMenuOpen() {
 /**
  * Show (or update) the slash menu anchored below `anchorEl`.
  *
- * @param {HTMLElement} anchorEl — the element being edited (for positioning)
- * @param {string} filter — current typed filter text (after the "/")
+ * @param {HTMLElement} anchorEl - The element being edited (for positioning)
+ * @param {string} filter - Current typed filter text (after the "/")
  * @param {SlashMenuCallbacks} cbs
  */
 export function showSlashMenu(anchorEl: HTMLElement, filter: string, cbs: SlashMenuCallbacks) {
@@ -342,7 +342,7 @@ function onFilterInput(value: string) {
  * `selected` and brings it back on screen. Measurement belongs to the element that can see the
  * box.
  *
- * @param {string} key — "ArrowDown" | "ArrowUp" | "Enter" | "Escape"
+ * @param {string} key - "ArrowDown" | "ArrowUp" | "Enter" | "Escape"
  */
 export function handleSlashMenuKey(key: string): void {
   if (!open) {
