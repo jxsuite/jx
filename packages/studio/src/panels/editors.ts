@@ -32,7 +32,7 @@
 
 import type * as monaco from "monaco-editor";
 import { loadMonaco, mountStillWanted } from "../services/monaco-lazy";
-import { monacoTheme } from "../shell";
+import { MONACO_FONT_FAMILY, monacoTheme } from "../shell";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
@@ -521,7 +521,7 @@ async function mountFunctionEditor(
   void registerFunctionCompletions();
   const editor: FunctionEditor = monacoNs.editor.create(editorContainer, {
     automaticLayout: true,
-    fontFamily: "'JetBrains Mono', 'SF Mono', 'Fira Code', 'Consolas', monospace",
+    fontFamily: MONACO_FONT_FAMILY,
     fontSize: 12,
     language: "typescript",
     lineNumbers: "on",

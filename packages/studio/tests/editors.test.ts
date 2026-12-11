@@ -20,6 +20,7 @@ import {
 } from "./harness";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { surfaceForPane } from "../src/canvas/surface-registry";
+import { MONACO_FONT_FAMILY } from "../src/shell";
 import {
   installTypeCheckDouble,
   resetTypeCheckDouble,
@@ -428,6 +429,7 @@ describe("the code surface — def target", () => {
 
     expect(created).toHaveLength(1);
     expect(created[0]!.options.language).toBe("typescript");
+    expect(created[0]!.options.fontFamily).toBe(MONACO_FONT_FAMILY);
     expect(created[0]!.value).toBe("return 1;");
     expect(Object.is(view.functionEditor, created[0])).toBe(true);
     expect(view.functionEditor!._editingTarget).toBe(
