@@ -119,11 +119,12 @@ beforeEach(() => {
 });
 
 describe("the records", () => {
-  test("four verbs, one category, ids in the lowercase git namespace", () => {
+  test("five verbs, one category, ids in the lowercase git namespace", () => {
     const records = sourceControlCommands();
     expect(records.map((record) => record.id)).toEqual([
       "git.init",
       "git.createGithubRepository",
+      "git.pull",
       "git.push",
       "git.signInToGithub",
     ]);
@@ -138,6 +139,15 @@ describe("the records", () => {
     for (const id of ["git.init", "git.createGithubRepository", "git.push"]) {
       expect(command(id).level).toBe("project");
     }
+  });
+
+  test("Pull Updates is drawn only while a repository is behind its remote", () => {
+    const pull = command("git.pull");
+    const tracked = { open: true, isRepo: true };
+    expect(pull.when!(makeContext({ project: tracked, git: { behind: 2 } }))).toBe(true);
+    expect(pull.when!(makeContext({ project: tracked, git: { behind: 0 } }))).toBe(false);
+    expect(pull.when!(makeContext({ project: { open: true }, git: { behind: 2 } }))).toBe(false);
+    expect(pull.menus).toContain("commandbar/primary");
   });
 
   test("Initialize is refused on a project git already tracks", () => {
@@ -167,6 +177,7 @@ describe("the records", () => {
     expect([...registry.list()].map((record) => record.id).toSorted()).toEqual([
       "git.createGithubRepository",
       "git.init",
+      "git.pull",
       "git.push",
       "git.signInToGithub",
     ]);

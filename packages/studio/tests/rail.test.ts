@@ -19,6 +19,7 @@ const refreshGitStatus = mock(async () => {});
    the fetch is doubled here. Source Control itself contributes no panel: it is the Publish
    workspace (§5.5). */
 void mock.module("../src/publish/source-control.js", () => ({
+  armRemoteWatch: () => {},
   refreshGitStatus,
   cleanupSourceControl: () => {},
   cloneRepository: () => {},

@@ -14,6 +14,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./git-pull": "./src/git-pull.ts",
     "./git-scope": "./src/git-scope.ts",
     "./preview-harness": "./src/preview-harness.ts",
     "./problem": "./src/problem.ts",
