@@ -2,9 +2,9 @@
 
 ## Visual Builder for Jx Documents
 
-**Version:** 0.18.23-draft\
+**Version:** 0.18.33-draft\
 **Status:** Partial\
-**Updated:** 2026-12-10\
+**Updated:** 2026-12-11\
 **License:** MIT
 
 ---
@@ -2810,6 +2810,16 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.18.33-draft** (2026-12-11) — §5.5: a pull merges diverged branches unless a rebase preference is stated, and aborts on conflict, naming the files.
+- **0.18.32-draft** (2026-12-11) — §5.5: fetching happens in the background; Fetch and Pull are replaced by one Pull Updates command, drawn in the Command Bar and the Publish workspace only while behind.
+- **0.18.31-draft** (2026-12-11) — Convert project also moves the project file between project.json and project.jxn, keeps the reference repairs of earlier moves, and removes empty namespaced elements.
+- **0.18.30-draft** (2026-12-11) — An entry on the canvas is edited wherever its page draws a field (mixed text, component props, list rows, pictures), a page with no body area is still drawn, and the page's queries by route or entry are resolved (§22.5).
+- **0.18.29-draft** (2026-12-11) — §8.2.8 Focus Block Actions (Alt+F10) reaches the block action bar from a caret or a selected block, the bar owns Enter, Space and Escape, Escape returns the keyboard and the caret where they were, and blocks carry no landmark: the Outline and the selection keys navigate them. §4.5: an arrow key does not carry the caret into an echo row.
+- **0.18.28-draft** (2026-12-11) — §4.3 Space+drag pans a pan/zoom stage while no caret, modal or focused control has the key, a middle-button drag pans from over an artboard too, and neither drag pans a stage with no pan/zoom surface; §10's marker no longer lists Space+drag as missing.
+- **0.18.27-draft** (2026-12-11) — The From data picker escapes every name it writes, reads escaped and nested pointers back as paths, and lists the paths into each state entry's resolved value.
+- **0.18.26-draft** (2026-12-11) — §16.4 A grid save no longer blocks: a save still running after a moment is an Activity entry whose failure is one keyed Problem, the grid being saved refuses edits until it ends, and dependency installation is the only operation that opens the blocking modal.
+- **0.18.25-draft** (2026-12-11) — §22.6 names and previews a font from its own file in the Media library, and §5.7 leaves fonts out of the Site panel's Media strip.
+- **0.18.24-draft** (2026-12-11) — §8.2.9: a block paste of HTML source keeps its script elements, so a form or widget embed snippet pastes whole.
 - **0.18.23-draft** (2026-12-10) — A paste into a paragraph keeps the formatting the copy carries; ⌘⇧V (Ctrl+Shift+V) pastes the words alone at a caret or with a block selected (edit.pastePlain); a Jx node a page copies is not read as a node; a ${ in pasted text opens no binding, and SVG animation elements are dropped from a paste.
 - **0.18.22-draft** (2026-12-10) — §22.3: a workspace's frame hides the rail, the tab strips and a side dock by #app attributes (data-rail-hidden, data-tabs-hidden, data-nav-hidden, data-insp-hidden) in place of classes, and the dock record is still left alone.
 - **0.18.21-draft** (2026-12-10) — §8.2.9 pasting markup: a block selection's paste converts HTML source and text/html into Jx nodes (WHATWG fragment parsing via @jxsuite/markup), cleans script, head metadata and script URLs, and keeps inline runs in one paragraph.
@@ -3130,4 +3140,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/studio` Specification v0.18.23-draft_
+_`@jxsuite/studio` Specification v0.18.33-draft_
