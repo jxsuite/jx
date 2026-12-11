@@ -106,6 +106,22 @@ describe("a list the entry holds", () => {
     expect(map.$__layout).toEqual({ file: "pages/x.json", path: [] });
   });
 
+  test("reads a list written as a template, with its empty fallback", () => {
+    // Parsed, as a converted page is read: the document type does not name a template `items`.
+    const page = marked(
+      JSON.parse(`{ "tagName": "ul", "children": [{ "$prototype": "Array",
+        "items": "\${state.entry.data.specs ?? []}",
+        "map": { "tagName": "li", "textContent": "\${$map.item.value}" } }] }`),
+    );
+    expect(JSON.stringify(page)).toContain('"data-jx-entry-field":"specs.${$map.index}.value"');
+  });
+
+  test("a list written out in the page is not the entry's", () => {
+    const map: JxMutableNode = { tagName: "li", textContent: "${$map.item.value}" };
+    marked({ children: [{ $prototype: "Array", items: [1, 2], map }], tagName: "ul" });
+    expect(map.attributes).toBeUndefined();
+  });
+
   test("the rows of a collection are not the entry's fields", () => {
     const map: JxMutableNode = { tagName: "p", textContent: "${$map.item.title}" };
     marked({

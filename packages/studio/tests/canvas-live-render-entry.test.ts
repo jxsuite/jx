@@ -402,6 +402,24 @@ describe("writing an entry inside its collection's page", () => {
     expect(drawn).toMatch(/"data-jx-entry-field":"date".*"data-jx-entry-field":"tag"/u);
   });
 
+  test("a picture field of the collection's schema is marked where the page draws it", async () => {
+    setup({
+      "layouts/base.json": JSON.stringify(BASE),
+      "pages/blog/[slug].json": postPage({
+        children: [{ attributes: { src: "${state.entry.data.cover}" }, tagName: "img" }],
+      }),
+    });
+    const properties = { cover: { format: "image", type: "string" }, title: { type: "string" } };
+    resetStudioState({
+      isSiteProject: true,
+      projectConfig: { content: { posts: { ...CONTENT.posts, schema: { properties } } } },
+    });
+    const tab = openEntryTab(entryBody(), { cover: "/a.jpg" });
+    const result = await resolveCanvasDocument(tab.doc.document, tab);
+    const img = renderNodeAt(result.renderDoc, ["children", 1, "children", 0]);
+    expect(img.attributes).toMatchObject({ "data-jx-entry-media": "cover" });
+  });
+
   test("a page with no layout is itself the frame the entry is written in", async () => {
     const { result } = await resolved(postPage({ $layout: false }));
     expect(renderNodeAt(result.renderDoc, ["children", 0]).tagName).toBe("header");

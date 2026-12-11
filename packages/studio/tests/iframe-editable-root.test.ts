@@ -1053,3 +1053,18 @@ describe("a block redrawn under the caret is a new block", () => {
     expect(rec.activated).toHaveLength(2);
   });
 });
+
+describe("an entry's picture", () => {
+  const PICTURE = `<div data-jx-entry-media="image"><img alt="hero"></div><div data-jx-entry-media=""><img alt="none"></div>`;
+
+  test("a press on it asks for another, and places no caret", () => {
+    const picked: string[] = [];
+    const { container } = mount(PICTURE, { onMediaPick: (field) => picked.push(field) });
+    const press = new PointerEvent("pointerdown", { bubbles: true, cancelable: true });
+    nth(container, "img").dispatchEvent(press);
+    expect(picked).toEqual(["image"]);
+    expect(press.defaultPrevented).toBe(true);
+    nth(container, "img", 1).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(picked).toEqual(["image"]);
+  });
+});

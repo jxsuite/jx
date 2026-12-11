@@ -241,7 +241,7 @@ const {
   setToolbarRefresh,
 } = await import("../src/canvas/iframe-host");
 const { flushCanvasEdits } = await import("../src/canvas/iframe-host");
-const { needsRefusalRedraw, needsReleaseReconcile, setEntryFieldWriter } =
+const { needsRefusalRedraw, needsReleaseReconcile, setEntryFieldWriter, setEntryImagePicker } =
   await import("../src/canvas/iframe-host");
 const { commitEntryTextField } = await import("../src/content/entry-fields");
 
@@ -2578,6 +2578,15 @@ describe("iframe canvas inline-edit bridge", () => {
     setEntryFieldWriter(commitEntryTextField);
     channels[0]!.deliver({ field: "title", kind: "editCommitField", value: "Spring planting" });
     expect(activeTab.value!.doc.document.title).toBe("Spring planting");
+  });
+
+  test("editPickEntryImage asks the registered picker for the field, in the host's tab", async () => {
+    resetWorkspaceWithTab({ children: [], tagName: "div" });
+    await mountReady();
+    const asked: [string, string][] = [];
+    setEntryImagePicker((tab, field) => asked.push([tab.id, field]));
+    channels[0]!.deliver({ field: "image", kind: "editPickEntryImage" });
+    expect(asked).toEqual([[activeTab.value!.id, "image"]]);
   });
 
   test("an in-place prop commit is echo-suppressed — the caret must survive it", async () => {
