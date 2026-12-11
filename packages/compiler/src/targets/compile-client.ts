@@ -25,6 +25,8 @@ import {
   ATTR_HELPER,
   refuseBodyWithSrc,
   attrHelperSource,
+  requestNeedsUrlHelper,
+  requestUrlHelperSource,
   caseLoaderSource,
   formulaGuardSource,
   hasCallableEntries,
@@ -270,6 +272,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
   const onEntries: [string, HandlerDef][] = []; // [key, { args, body }] → on = {...}
   const initBlocks: string[] = []; // Lines emitted after state for prototype init
   const stateCallables = new Set<string>(); // String-body callables also assigned to `state[key]`
+  let needsRequestUrl = false; // A Request that reads urlParams or a $ref url carries the URL helper
   let needsCookie = false; // A Cookie entry makes the module carry the cookie helper
   const serverCalls: string[] = []; // One block per `timing: "server"` entry, after the computed block
 
@@ -374,6 +377,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
       if (def.$prototype === "Request") {
         stateEntries.push([key, null]);
         initBlocks.push(emitRequestFetch(key, def));
+        needsRequestUrl ||= requestNeedsUrlHelper(def);
         if (!def.manual) {
           autoFetch = true;
         }
@@ -454,7 +458,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
     clientClasses,
     mappedArrayFeatures(raw),
     autoFetch,
-    { needsCookie },
+    { needsCookie, needsRequestUrl },
   );
 
   // The page's import map: lit-html always, since compiled custom elements need it.
@@ -1298,7 +1302,7 @@ function emitClientModule(
   clientClasses: ClientClasses,
   lists: MappedArrayFeatures,
   needsEffectCleanup: boolean,
-  features: { needsCookie?: boolean } = {},
+  features: { needsCookie?: boolean; needsRequestUrl?: boolean } = {},
 ) {
   const lines: string[] = [];
   const { needsLit, textParts } = counter;
@@ -1341,6 +1345,9 @@ function emitClientModule(
   }
   if (counter.needsFormulaGuard) {
     lines.push(formulaGuardSource());
+  }
+  if (features.needsRequestUrl) {
+    lines.push(requestUrlHelperSource());
   }
   if (features.needsCookie) {
     lines.push(cookieHelperSource());

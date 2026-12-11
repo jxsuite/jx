@@ -1581,6 +1581,31 @@ describe("compileElement — Request auto-fetch", () => {
     );
   });
 
+  test("a Request with urlParams carries the url helper once", async () => {
+    const result = await compileElement({
+      children: [],
+      state: {
+        a: { $prototype: "Request", url: "/a", urlParams: { q: "x" } },
+        b: { $prototype: "Request", url: "/b", urlParams: { q: "y" } },
+      },
+      tagName: "test-req-params",
+    });
+
+    const { content } = result.files[0]!;
+    expect(content.split("function __jxRequestUrl(").length - 1).toBe(1);
+    expect(content).toContain('__jxRequestUrl("/a", { q: "x" })');
+  });
+
+  test("a module whose Requests need no helper carries none", async () => {
+    const result = await compileElement({
+      children: [],
+      state: { d: { $prototype: "Request", url: "/api/d" } },
+      tagName: "test-req-nohelper",
+    });
+
+    expect(result.files[0]!.content).not.toContain("__jxRequestUrl");
+  });
+
   test("honours manual by emitting no fetch", async () => {
     const result = await compileElement({
       children: [],

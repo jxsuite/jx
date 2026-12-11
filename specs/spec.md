@@ -465,15 +465,15 @@ An `npm:` specifier names a package export, and each renderer resolves it where 
 
 ##### 4e — Data Source (External Class)
 
-> **Status: Partial.** The `Request` example's `urlParams` field is read by nothing (§11.1): the runtime's `Request` case, `ExternalClassDef` and the compiled `emitRequestFetch` (`packages/compiler/src/shared.ts`) all ignore it, so the entry fetches `/api/users/` once and never re-fetches when `userId` changes.
+> **Status: Implemented.** A `Request` appends its `urlParams` to `url` as a query string and re-fetches when a value it reads changes (§11.1).
 
 ```json
 {
   "state": {
     "userData": {
       "$prototype": "Request",
-      "url": "/api/users/",
-      "urlParams": { "$ref": "#/state/userId" },
+      "url": "/api/users",
+      "urlParams": { "id": { "$ref": "#/state/userId" } },
       "method": "GET"
     },
     "posts": {
@@ -1236,7 +1236,7 @@ The rule is about the source, not the count: a list over client state that happe
 
 ### 11.1 Prototype Namespace Syntax
 
-> **Status: Partial.** `$prototype` dispatch ships (`resolvePrototype` in `packages/runtime/src/runtime.ts`). The example's `urlParams` field is read by nothing: the runtime's `Request` case reads only `url`, `method`, `headers`, `body`, `debounce` and `manual`, `ExternalClassDef` does not declare it, and the compiled `emitRequestFetch` (`packages/compiler/src/shared.ts`) ignores it, so a `Request` re-fetches reactively only through a `${…}` template in `url`.
+> **Status: Implemented.** `$prototype` dispatch ships (`resolvePrototype` in `packages/runtime/src/runtime.ts`). Both tiers build a `Request`'s URL through one rule, `requestUrl` (`packages/runtime/src/request-url.ts`): the runtime calls it, and `emitRequestFetch` (`packages/compiler/src/shared.ts`) emits a call to an inlined copy that a test holds to it.
 
 Web APIs are accessed via `$prototype` in a `state` entry:
 
@@ -1245,13 +1245,20 @@ Web APIs are accessed via `$prototype` in a `state` entry:
   "state": {
     "userData": {
       "$prototype": "Request",
-      "url": "/api/users/",
-      "urlParams": { "$ref": "#/state/userId" },
+      "url": "/api/users",
+      "urlParams": { "id": { "$ref": "#/state/userId" } },
       "method": "GET"
     }
   }
 }
 ```
+
+A `Request`'s `url` is a string, a `${…}` template or a `$ref`; a `$ref` that does not resolve to a non-empty string holds the fetch. `urlParams` appends a query string to it, in one of two forms:
+
+- **A map** from parameter names to values, each a literal, a `$ref` or a `${…}` template. A template that is one expression end to end keeps its value's type, as an attribute's does (§8.3), so `"${state.q}"` and `{ "$ref": "#/state/q" }` send the same parameter; any other template is text.
+- **A single `$ref`**, to an object read as a map, or to a query string. A `URLSearchParams` entry (§11.2) is such a string.
+
+Parameters are serialized in key order with `URLSearchParams` encoding. An array sends its parameter once per item, `null` leaves the parameter out, and any other value is sent as its text. An `undefined` value, or a whole `$ref` that resolves to `undefined`, holds the fetch, as a `url` that interpolates `undefined` does. The query joins one `url` already carries with `&`, or starts one with `?`, and precedes any `#` fragment; a name `url` already carries is repeated rather than replaced, and an empty query leaves `url` as it is. Every value is read inside the fetch's effect, so a change re-fetches, with the `debounce` and abort §11.2 defines. A `manual` entry never fetches, so it reads neither.
 
 ### 11.2 Supported Prototypes
 
@@ -1272,7 +1279,7 @@ Web APIs are accessed via `$prototype` in a `state` entry:
 | `Blob`            | Blob API     | **Partial** — parts and type; compiled: not lowered                                               |
 | `ReadableStream`  | Streams API  | **Pending** — stub returns `null`                                                                 |
 
-A `Request` entry that is not `manual` fetches inside an effect, so a `${…}` template in its `url` re-fetches when the state it reads changes, and a `url` that still interpolates to `undefined` is not fetched. `debounce` (milliseconds, default `0`) delays every fetch, the first included, and a change inside the delay restarts it. A change also aborts the fetch the previous value started, whether it is still waiting out its delay or in flight; an aborted fetch leaves the entry as it was, and any other failure sets the entry to an object whose `error` is the failure's reason as a string.
+A `Request` entry that is not `manual` fetches inside an effect, so a `${…}` template or a `$ref` in its `url`, or any value its `urlParams` reads (§11.1), re-fetches when the state it reads changes; nothing is fetched while `url` interpolates `undefined` or a `urlParams` value is `undefined`. `debounce` (milliseconds, default `0`) delays every fetch, the first included, and a change inside the delay restarts it. A change also aborts the fetch the previous value started, whether it is still waiting out its delay or in flight; an aborted fetch leaves the entry as it was, and any other failure sets the entry to an object whose `error` is the failure's reason as a string.
 
 #### 11.2a The `Cookie` prototype's attribute rules
 
@@ -1382,7 +1389,7 @@ When `build.adapter` is set in `project.json`, all `timing: "server"` entries ac
 
 ### 12.1 Built-in Prototypes
 
-> **Status: Partial.** `Function`, `LocalStorage`, `SessionStorage` and `Request` resolve in the interpreter, except `Request`'s URL params (§11.1); their compiled lowering is §11.2's. The compile-time rows do not match the code: there is no `MarkdownFile` (the parser's manifest, `extensions/parser/jx-extension.json`, names it `Markdown`); `MarkdownCollection`, `ContentCollection` and `ContentEntry` resolve only through the extension registry, once `@jxsuite/parser` is listed in `project.json` `extensions` (`registryClassPath` in `packages/compiler/src/site/prototype-resolver.ts`); `Array` is a children-level node (§10), not a state prototype; and the runtime built-ins `URLSearchParams`, `Cookie`, `IndexedDB`, `Set`, `Map`, `FormData`, `Blob` and `ReadableStream` (§11.2) are missing from the table.
+> **Status: Partial.** `Function`, `LocalStorage`, `SessionStorage` and `Request` resolve in the interpreter; their compiled lowering is §11.2's. The compile-time rows do not match the code: there is no `MarkdownFile` (the parser's manifest, `extensions/parser/jx-extension.json`, names it `Markdown`); `MarkdownCollection`, `ContentCollection` and `ContentEntry` resolve only through the extension registry, once `@jxsuite/parser` is listed in `project.json` `extensions` (`registryClassPath` in `packages/compiler/src/site/prototype-resolver.ts`); `Array` is a children-level node (§10), not a state prototype; and the runtime built-ins `URLSearchParams`, `Cookie`, `IndexedDB`, `Set`, `Map`, `FormData`, `Blob` and `ReadableStream` (§11.2) are missing from the table.
 
 Jx provides several `$prototype` types that resolve automatically without any `imports` or `$src` configuration:
 

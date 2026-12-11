@@ -19,6 +19,7 @@
     "./dom-properties": "./src/dom-properties.ts",
     "./expression": "./src/expression.ts",
     "./pointer": "./src/pointer.ts",
+    "./request-url": "./src/request-url.ts",
     "./statements": "./src/statements.ts",
     "./types": "./src/types.ts",
     "./dist/runtime.js": "./dist/runtime.js"

@@ -8,9 +8,10 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { resolvePrototype } from "@jxsuite/runtime";
+import { isJsonObject } from "@jxsuite/schema/guards";
 import type { JsonValue, JxPrototypeDef } from "@jxsuite/schema/types";
 import { effect, isRef, onEffectCleanup, reactive, stop, toRaw } from "@vue/reactivity";
-import { emitRequestFetch } from "../src/shared.ts";
+import { emitRequestFetch, requestUrlHelperSource } from "../src/shared.ts";
 
 /** One call the stub saw, held open until the test settles it. */
 interface Call {
@@ -89,7 +90,7 @@ async function drive(
   const calls: Call[] = [];
   stubFetch(calls);
   // SAFETY: `reactive` types the object it was given; the scenario writes only JSON values to it.
-  const state = reactive<object>({ ...initial, r: null }) as Harness["state"];
+  const state = reactive<object>({ ...structuredClone(initial), r: null }) as Harness["state"];
   const runners: Harness["runners"] = [];
   const values: JsonValue[] = [];
 
@@ -107,7 +108,7 @@ async function drive(
       "effect",
       "onEffectCleanup",
       "_runners",
-      emitRequestFetch("r", def, { collect: "_runners" }),
+      `${requestUrlHelperSource()}\n${emitRequestFetch("r", def, { collect: "_runners" })}`,
     );
     run(state, effect, onEffectCleanup, runners);
     runners.push(effect(() => values.push(snapshot(state.r))));
@@ -255,6 +256,112 @@ describe("compiled Request agrees with the interpreter", () => {
       method: "POST",
       url: "/api/x",
     });
+  });
+});
+
+describe("compiled Request agrees with the interpreter: urlParams", () => {
+  const params = (
+    urlParams: NonNullable<JxPrototypeDef["urlParams"]>,
+    extra: Partial<JxPrototypeDef> = {},
+  ): JxPrototypeDef => ({ $prototype: "Request", url: "/api/u", urlParams, ...extra });
+
+  test("urlParams build the same URL in both tiers", async () => {
+    const trace = await both(
+      params({
+        id: { $ref: "#/state/userId" },
+        n: null,
+        q: "${state.q}",
+        sort: "date",
+        tag: ["a", "b"],
+      }),
+      { q: "red shoes", userId: 7 },
+      async () => {
+        await wait(5);
+      },
+    );
+    expect(trace.calls.map((c) => c.url)).toEqual([
+      "/api/u?id=7&q=red+shoes&sort=date&tag=a&tag=b",
+    ]);
+  });
+
+  test("a urlParams change re-fetches and aborts the fetch it replaces", async () => {
+    const trace = await both(
+      params({ id: { $ref: "#/state/userId" } }),
+      { userId: 1 },
+      async (h) => {
+        await wait(5);
+        h.state.userId = 2;
+        await wait(5);
+      },
+    );
+    expect(trace.calls.map((c) => [c.url, c.aborted])).toEqual([
+      ["/api/u?id=1", true],
+      ["/api/u?id=2", false],
+    ]);
+  });
+
+  test("an undefined param holds and a null param is dropped", async () => {
+    const trace = await both(
+      params({ id: { $ref: "#/state/user/id" } }),
+      { user: null },
+      async (h) => {
+        await wait(5);
+        h.state.user = { id: 3 };
+        await wait(5);
+        h.state.user = { id: null };
+        await wait(5);
+      },
+    );
+    expect(trace.calls.map((c) => c.url)).toEqual(["/api/u?id=3", "/api/u"]);
+  });
+
+  test("a nested change under a whole reference re-fetches", async () => {
+    const trace = await both(
+      params({ $ref: "#/state/filters" }),
+      { filters: { cat: "a" } },
+      async (h) => {
+        await wait(5);
+        const { filters } = h.state;
+        if (isJsonObject(filters)) {
+          filters.cat = "b";
+        }
+        await wait(5);
+      },
+    );
+    expect(trace.calls.map((c) => c.url)).toEqual(["/api/u?cat=a", "/api/u?cat=b"]);
+  });
+
+  test("a whole reference to a query string", async () => {
+    const trace = await both(params({ $ref: "#/state/qs" }), { qs: "a=1&b=2" }, async () => {
+      await wait(5);
+    });
+    expect(trace.calls.map((c) => c.url)).toEqual(["/api/u?a=1&b=2"]);
+  });
+
+  test("debounce applies to a urlParams change", async () => {
+    const trace = await both(
+      params({ q: { $ref: "#/state/q" } }, { debounce: DELAY }),
+      { q: "a" },
+      async (h) => {
+        await wait(DELAY / 2);
+        h.state.q = "b";
+        await wait(WAIT);
+      },
+    );
+    expect(trace.calls.map((c) => c.url)).toEqual(["/api/u?q=b"]);
+  });
+
+  test("a reference url fetches and re-fetches", async () => {
+    const trace = await both(
+      { $prototype: "Request", url: { $ref: "#/state/endpoint" } },
+      { endpoint: "/one" },
+      async (h) => {
+        await wait(5);
+        h.state.endpoint = "/two";
+        await wait(5);
+      },
+    );
+    expect(trace.calls.map((c) => c.url)).toEqual(["/one", "/two"]);
   });
 });
 

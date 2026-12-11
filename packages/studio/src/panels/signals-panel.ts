@@ -178,7 +178,7 @@ export interface SignalDef {
   timing?: string;
   description?: string;
   fields?: JsonObject;
-  url?: string;
+  url?: string | { $ref: string };
   method?: string;
   key?: string;
   database?: string;
@@ -363,7 +363,7 @@ export function defHint(_name: string, def: SignalDef | null | undefined) {
     return `=${def.$compute.length > 20 ? `${def.$compute.slice(0, 20)}...` : def.$compute}`;
   }
   if (def.$prototype === "Request") {
-    return `${def.method || "GET"} ${(def.url || "").slice(0, 20)}`;
+    return `${def.method || "GET"} ${requestUrlText(def.url).slice(0, 20)}`;
   }
   if (def.$prototype === "LocalStorage" || def.$prototype === "SessionStorage") {
     return def.key || "";
@@ -454,7 +454,7 @@ export function resolveDefaultForCanvas(
   }
   // Request → URL hint
   if (def.$prototype === "Request") {
-    return `⟳ ${def.url || "fetch"}`;
+    return `⟳ ${requestUrlText(def.url) || "fetch"}`;
   }
   // Storage → use default or key
   if (def.$prototype === "LocalStorage" || def.$prototype === "SessionStorage") {
@@ -937,6 +937,11 @@ function computedFields(name: string, def: SignalDef): SignalFieldView[] {
   return out;
 }
 
+/** A Request's `url` as text: the pointer of a `$ref`, the string otherwise. */
+function requestUrlText(url: string | { $ref: string } | undefined): string {
+  return isRef(url) ? url.$ref : (url ?? "");
+}
+
 /**
  * The timings a `Request`'s Timing select lists: `client`, `compiler` (fetched once while the site
  * builds) and `server`. A stored value none of those names stays listed, so an entry's timing is
@@ -955,8 +960,22 @@ function dataFields(S: SignalsPanelState, name: string, def: SignalDef): SignalF
   const proto = def.$prototype;
 
   if (proto === "Request") {
+    /* A `$ref` url is shown as its pointer and edited in Code view, so no text field offers it as a
+       string that would replace the binding. */
+    const urlField = isRef(def.url)
+      ? [
+          field({
+            key: "url",
+            kind: "note",
+            label: "URL",
+            prop: "url",
+            signal: name,
+            value: requestUrlText(def.url),
+          }),
+        ]
+      : [textField(name, "url", "URL", def.url || "", (v) => patch({ url: v }))];
     return [
-      textField(name, "url", "URL", def.url || "", (v) => patch({ url: v })),
+      ...urlField,
       selectField(
         name,
         "method",

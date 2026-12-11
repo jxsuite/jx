@@ -493,7 +493,9 @@ export interface JxPrototypeDef {
   limit?: number;
   id?: Bindable<string>;
   /** Request prototype config. */
-  url?: string;
+  url?: Bindable<string>;
+  /** Query parameters: a map of literals, `$ref`s and templates, or one `$ref` to a map or string. */
+  urlParams?: JxRef | Record<string, JsonValue | JxRef>;
   method?: string;
   manual?: boolean;
   headers?: Record<string, string>;

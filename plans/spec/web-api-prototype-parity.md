@@ -65,7 +65,7 @@ This plan closes the rest: the element target's storage and cookie lowering, and
 
 - The landed external-class work (`compiler.md` §3) edited the element's `connectedCallback`, as the landed lifecycle and property-bridge work (`compiler.md` §4.1, §4.4) did: a definition with a `timing: "client"` class draws in `#jxRender()`. This plan leaves it untouched (see Decisions).
 - `isExternalClassDef` (`packages/compiler/src/shared.ts`, compiler.md §3) is "not in `BUILT_IN_PROTOTYPES`", and `plan:spec/reconcile-built-in-prototypes` recommends that a built-in name always means the built-in, in every tier. This plan's dispatcher lowers by name, which is the compiled half of both, so the three agree without an edge. If review signs the reconcile Open the other way, the plan that work needs adds a decline at the top of `lowerBuiltInPrototype`.
-- `plan:spec/request-url-params` edits `emitRequestFetch`, which this plan does not touch.
+- The landed `urlParams` work edited `emitRequestFetch`, which this plan does not touch.
 - `spec.md` §11.3 owns what `timing` means on a built-in.
 - schema.md §3.1 narrows what `FormData` and `Blob` accept. Nothing here depends on that, because the lowering mirrors the runtime for any value.
 
@@ -84,7 +84,7 @@ This plan closes the rest: the element target's storage and cookie lowering, and
 
 - **Decided:** one dispatcher, `lowerBuiltInPrototype`, lowers every built-in except `Request` in both targets. It lives in a new `packages/compiler/src/targets/builtin-prototypes.ts`.
   - Two targets with one list of cases cannot drift the way `compile-client.ts` and `extractInitialValue` did.
-  - `Request` keeps its own call sites, because spec.md §11.2 (the landed compiled Request fetch) and `plan:spec/request-url-params` both edit them.
+  - `Request` keeps its own call sites, because spec.md §11.2 (the landed compiled Request fetch) and spec.md §11.1's `urlParams` both edit them.
 - **Decided:** the dispatcher lowers by `$prototype` name alone. It reads neither `$src`, the document's `imports` nor `timing`.
   - Whether `$src` or `imports` can replace a built-in name is §12.5's question, which `plan:spec/reconcile-built-in-prototypes` owns. Its recommendation (a built-in name is always the built-in) is what today's compiled `Request`, storage and `Cookie` lowerings and `isExternalClassDef` already assume, and its integration contract says the compiled targets lower what §11.2 says.
   - Declining such an entry here would ship it as its literal definition object, which is worse than either reading: the only compiled path that instantiates a class in the browser (`isClientExternalClass`, compiler.md §3) excludes every built-in name.
@@ -304,7 +304,7 @@ It renders each into a `p`. The file's `beforeAll` copies a fixed list of happy-
 **Docs.**
 
 - `docs/framework/concepts/data-prototypes.md` (`spec: spec.md#11`):
-  - add `packages/compiler/src/targets/builtin-prototypes.ts` to its `code:` list, creating the list if `plan:spec/request-url-params` has not already;
+  - add `packages/compiler/src/targets/builtin-prototypes.ts` to its `code:` list, which already carries a `code:` list;
   - after the storage example, add "In a component, a stored value is read once per instance, before its props arrive, so a value its parent passes in for the same entry replaces it and is stored." Drop or invert this sentence with the Open. No em dashes.
   - The list of built-ins is otherwise already true of built sites.
 - `bun run docs:sync` also names:
@@ -313,7 +313,7 @@ It renders each into a `p`. The file's `beforeAll` copies a fixed list of happy-
 
   None describes how a built-in lowers, so the pull request states that no update is needed. The implementation-status and spec-changelog pages are generated.
 
-**Landing.** spec.md does not graduate: other open items remain. The pull request deletes this file and rewrites every `plan:spec/web-api-prototype-parity` citation still in `plans/` to cite spec.md §11.2 (today `plans/schema/generator-inventory.md`, `plans/schema/prototype-property-declarations.md`, `plans/spec/request-url-params.md`, whichever have not landed); `bun run plans:check` names each `citation-unknown` left.
+**Landing.** spec.md does not graduate: other open items remain. The pull request deletes this file and rewrites every `plan:spec/web-api-prototype-parity` citation still in `plans/` to cite spec.md §11.2 (today `plans/schema/generator-inventory.md`, `plans/schema/prototype-property-declarations.md`, whichever have not landed); `bun run plans:check` names each `citation-unknown` left.
 
 ## Acceptance
 
