@@ -62,6 +62,7 @@ import {
   localRevisionsSnapshot,
 } from "../files/asset-versions";
 import { DEFAULT_ROW_LIMIT } from "./iframe-protocol";
+import { panStageBy, setPanHeld, setPanning } from "./stage-pan";
 import type {
   ActiveRows,
   ApplyFormatIntent,
@@ -3005,6 +3006,25 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
     case "forwardKey": {
       // A global shortcut pressed while the iframe had focus — replay it for the editor's handler.
       redispatchKey(msg.event);
+      return;
+    }
+    case "panKey": {
+      // Space held or released with this frame focused: arm every pan/zoom stage (studio.md §4.3).
+      setPanHeld(msg.held);
+      return;
+    }
+    case "forwardPan": {
+      // A middle-button drag relayed from over the page, panned like a margin drag. Refused on a
+      // Stage with no pan/zoom surface, whichever build the frame is.
+      const surface = stageContaining(state.canvasEl);
+      if (!surface || surface.panzoomWrap === null) {
+        return;
+      }
+      if (msg.phase === "move") {
+        panStageBy(surface, msg.dx, msg.dy);
+      } else {
+        setPanning(surface, msg.phase === "start");
+      }
       return;
     }
     case "forwardWheel": {

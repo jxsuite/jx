@@ -236,3 +236,27 @@ describe("the two parts other modules reach for", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe("the stage's Space-pan rules (studio.md §4.3)", () => {
+  interface Rule {
+    cursor?: string;
+    pointerEvents?: string;
+  }
+  const rules = (): Record<string, Rule> => {
+    const doc = JSON.parse(readFileSync(join(SRC, "surfaces", "pane-grid.json"), "utf8"));
+    return doc.style;
+  };
+  const stage = '& > [part="row"] > [part="pane"] > [part="pane-stage"]';
+
+  test("an armed stage shows the hand and lets nothing inside it take the pointer", () => {
+    const style = rules();
+    expect(style[`${stage}[data-jx-pan-armed]`]!.cursor).toBe("grab");
+    expect(style[`${stage}[data-jx-panning]`]!.cursor).toBe("grabbing");
+    expect(style[`${stage}[data-jx-pan-armed] *`]!.pointerEvents).toBe("none");
+    for (const [selector, rule] of Object.entries(style)) {
+      if (selector.includes("data-jx-panning")) {
+        expect(rule.pointerEvents).toBeUndefined();
+      }
+    }
+  });
+});

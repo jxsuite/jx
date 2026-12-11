@@ -34,6 +34,12 @@ export const CANVAS_MODES = ["design", "edit", "stylebook", "git-diff"] as const
  */
 export type CanvasMode = (typeof CANVAS_MODES)[number];
 
+/**
+ * The frame modes rendered on the pan/zoom surface (studio.md §4.3): the stages Space arms and a
+ * middle-button drag pans. The one list, shared by the frame bundle and the host.
+ */
+export const PAN_MODES: ReadonlySet<string> = new Set(["design", "stylebook", "git-diff"]);
+
 export function isCanvasMode(value: unknown): value is CanvasMode {
   return typeof value === "string" && CANVAS_MODES.some((mode) => mode === value);
 }
@@ -910,6 +916,10 @@ export type IframeToParent =
   | { kind: "patchError"; gen: number; message: string }
   // A global-shortcut keystroke captured inside the iframe, for the parent to re-dispatch.
   | { kind: "forwardKey"; event: SerializedKey }
+  // Space was pressed or released for a pan with this frame focused (studio.md §4.3).
+  | { kind: "panKey"; held: boolean }
+  // A middle-button drag that started in this frame, in screen-space CSS px (studio.md §4.3).
+  | { kind: "forwardPan"; phase: "start" | "move" | "end"; dx: number; dy: number }
   // A wheel event over the canvas iframe, for the parent's zoom/pan handler. The iframe is sized to
   // Its content (never scrolls itself) and a cross-origin OOPIF doesn't bubble wheel to the parent, so
   // It forwards the deltas + modifiers + its own cursor (iframe-viewport coords) for the host to map.
