@@ -60,8 +60,6 @@ Rules:
 
 ## 3. Declaration model
 
-> **Status: Partial.** Declaration, project-only resolution (`createNodeFormatIO`, `packages/compiler/src/site/format-host.ts`), manifest-class visibility and the duplicate-name error ship (`buildExtensionRegistry`, `packages/schema/src/extension-registry.ts`). A project-local `imports` entry wins only where the compiler resolves a def to a `$src` (`packages/compiler/src/site/prototype-resolver.ts`): a state def whose `timing` is not `"compiler"` is lowered through `registry.byName($prototype)` before `imports` is consulted, so a project-local class named like a lowering manifest class (`TableQuery`, `Search`) is shadowed by it.
-
 A project declares its extensions in `project.json`:
 
 ```json
@@ -77,7 +75,7 @@ A project declares its extensions in `project.json`:
 
 - `extensions` entries are bare package names or relative paths (for local / unpublished extensions). Package names resolve from the **project only**: the project's own `node_modules`, through the package's exports map, and never from the host running the tool (`createNodeFormatIO`). First-party extensions get no exemption, which is the point: `@jxsuite/parser` reaches a project exactly the way a third-party extension does, so anything a first-party extension can do, a third-party one can do the same way. Projects own their extension dependencies — a scaffolded project lists `@jxsuite/parser` in its `package.json` — and a host ships none. A project whose install has not run yet resolves none of its package extensions; a host editing it lists what does resolve and says what does not (§9.2), and a build fails naming the package.
 - `imports` retains its original, reduced job ([imports.md](./imports.md)): mapping `$prototype` names to **project-local** class files. It no longer registers formats or extensions; imports-based auto-discovery is gone.
-- Name visibility: the manifest's class keys become `$prototype`-visible names. On a name collision, a project-local `imports` entry wins over a manifest class; two extensions exporting the same class name is an error the registry reports (rename via a local wrapper class to disambiguate).
+- Name visibility: the manifest's class keys become `$prototype`-visible names. On a name collision, a project-local `imports` entry wins over a manifest class, and a state entry's own `$src` wins over both (spec.md §12.5). This holds at every `timing`: a same-named manifest class's `lower` capability (§8.3) never rewrites an entry that names another class file, while an `imports` entry or `$src` naming the manifest class's own descriptor is that class. Two extensions exporting the same class name is an error the registry reports (rename via a local wrapper class to disambiguate).
 - **No implicit defaults.** A project with no `extensions` supports only `.json` documents and core state prototypes.
 
 ### 3.1 Section keys
@@ -353,7 +351,7 @@ Capability options are declared as ordinary `parameters` with JSON-Schema types.
 
 ### 8.3 `lower`
 
-`lower` lets a state class compile away: at build time, when a state entry's timing excludes the compiler, the compiler checks the class descriptor for a `lower` capability and, if present, replaces the def in place with the returned core-shape def (`Request`, `Function`, …). This is how dynamic-data queries become plain reactive fetches in compiled sites with no extension code shipped to the browser.
+`lower` lets a state class compile away: at build time, when a state entry's timing excludes the compiler, the compiler checks the class descriptor for a `lower` capability and, if present, replaces the def in place with the returned core-shape def (`Request`, `Function`, …). This is how dynamic-data queries become plain reactive fetches in compiled sites with no extension code shipped to the browser. `lower` is dispatched through the extension registry, so only a manifest class lowers, and only for an entry that resolves to it under §3's precedence: an entry whose own `$src` or `imports` entry names a different class file keeps that class and is left to its own pipeline.
 
 A lowered def may carry a `$bundle: string[]` key naming client modules it depends on (typically `npm:` specifiers, e.g. a browser client the def dynamic-imports). The compiler registers each specifier with the sidecar bundler (spec.md §5.3 "Compiled-site delivery") and strips `$bundle` from the def — it is host metadata, never part of the emitted core shape. The def obtains its bundle URL from the shared deterministic mapping (`@jxsuite/schema/asset-paths` `sidecarAssetPath`), so extension and compiler agree on the path without coordination at lower time.
 

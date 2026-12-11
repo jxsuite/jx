@@ -39,6 +39,7 @@ import {
 } from "@jxsuite/schema/type-refs";
 import { dynamicRouteParams } from "../page-params";
 import { projectState } from "../state";
+import { getEffectiveImports } from "../site-context";
 import type { JsonValue } from "../types";
 import { activeTab } from "../workspace/workspace";
 import {
@@ -2008,7 +2009,9 @@ export function signalsView(S: SignalsPanelState, ctx: SignalsPanelCtx): Signals
       rows: Object.keys(imports).map((k) => ({ label: k, value: `import:${k}` })),
     });
   }
-  const classes = extensionStateClasses();
+  // A class an import shadows is not what its name resolves to (specs/extensions.md §3).
+  const shadowed = getEffectiveImports(S.document.imports);
+  const classes = extensionStateClasses().filter((cls) => !Object.hasOwn(shadowed, cls.name));
   if (classes.length > 0) {
     groups.splice(imports ? 3 : 2, 0, {
       id: "extensions",

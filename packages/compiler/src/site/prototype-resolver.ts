@@ -15,10 +15,12 @@
  * @module prototype-resolver
  */
 
+import { realpathSync } from "node:fs";
 import { dirname } from "node:path";
 import { isJsonObject, isPrototypeDef, isString } from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
-import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
+import { projectFilePath } from "@jxsuite/schema/project-file/node";
+import type { ExtensionRegistry, FormatEntry } from "@jxsuite/schema/extension-registry";
 import type {
   JsonValue,
   JxDocument,
@@ -30,6 +32,7 @@ import type {
 import { buildInitialScope, externalClassConfig, isExternalClassDef } from "../shared.ts";
 import { fetchAtBuildTime } from "./build-time-request.ts";
 import type { BuildRequestCache } from "./build-time-request.ts";
+import { createNodeFormatIO } from "./format-host.ts";
 import { instantiateAndResolve, loadClass, locateClass } from "./external-class.ts";
 import type { ClassRoute, ExternalClassConfig } from "./external-class.ts";
 import type { ProjectSections } from "./project-sections.ts";
@@ -57,6 +60,46 @@ interface PrototypeProjectContext {
    * request a layout names is sent once. Absent, every entry is fetched on its own.
    */
   requestCache?: BuildRequestCache;
+}
+
+/**
+ * The class a state entry declares for itself: its own `$src`, else the document's `imports` entry
+ * for its `$prototype` (project `imports` already merged in). Absent when it declares none, so the
+ * enabled manifest class of that name applies (spec.md §12.5).
+ */
+function declaredClassSrc(
+  def: JxPrototypeDef,
+  imports: Record<string, string>,
+): string | undefined {
+  return def.$src ?? imports[def.$prototype];
+}
+
+/**
+ * Whether an entry resolves to the manifest class `entry`, so its `lower` capability may rewrite it
+ * (specs/extensions.md §3 and §8.3). An entry declaring no class does. One that declares a class
+ * does only when that class is the manifest descriptor itself (same real path), because an
+ * `imports` entry or `$src` naming another file wins over the manifest class. A declared class that
+ * does not resolve is not the manifest class. Paths resolve the way the registry resolved the
+ * manifest class: page-relative, then the project, then the host.
+ */
+function lowersToManifestClass(
+  def: JxPrototypeDef,
+  imports: Record<string, string>,
+  entry: FormatEntry,
+  route: ClassRoute,
+  projectRoot: string,
+): boolean {
+  const src = declaredClassSrc(def, imports);
+  if (src === undefined) {
+    return true;
+  }
+  try {
+    const base = route.sourcePath ?? projectFilePath(projectRoot);
+    const declared = createNodeFormatIO(projectRoot).resolvePath(base, src);
+    return realpathSync(declared) === realpathSync(entry.classPath);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -140,10 +183,15 @@ export async function resolvePrototypes(
     // Only resolve timing: "compiler" (or unset timing with a class mapping). Timing: "server"
     // And timing: "client" stay for their pipelines — but a registry class with a `lower`
     // Capability compiles away here into a core-shape def (specs/extensions.md §8.3): dynamic
-    // Data becomes a plain reactive fetch with no extension code shipped to the browser.
+    // Data becomes a plain reactive fetch with no extension code shipped to the browser. `lower`
+    // Runs only for an entry that resolves to the manifest class: the entry's `$src` or an
+    // `imports` entry naming another class wins over the manifest class (extensions.md §3).
     if (def.timing && def.timing !== "compiler") {
       const entry = projectContext.registry?.byName(def.$prototype);
-      if (entry?.capabilities.lower) {
+      if (
+        entry?.capabilities.lower &&
+        lowersToManifestClass(def, doc.imports ?? {}, entry, route, projectRoot)
+      ) {
         try {
           const lowered = await entry.call("lower", def, {
             projectConfig: projectContext.config,
