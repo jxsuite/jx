@@ -74,7 +74,7 @@ function onPath(name: string): string | null {
  * which is the monorepo's and the hoisted install's; and `oxlint` on PATH. Null when none exists,
  * and lint then answers no diagnostics.
  *
- * @param startDir Where the search starts, the directory of this module unless a test says so.
+ * @param startDir - Where the search starts, the directory of this module unless a test says so.
  */
 export function resolveOxlintCommand(startDir: string = import.meta.dirname): string[] | null {
   const override = process.env.JX_OXLINT_BIN;
@@ -250,8 +250,8 @@ function narrow(payload: unknown): CodeApiBody {
  * Answer one code-service request, with no HTTP in between: the dev server's route and the desktop
  * backend's `codeService` request both call it.
  *
- * @param action One of {@link CODE_SERVICE_ACTIONS}.
- * @param payload The request body, `{ code, args? }`; anything else is read as an empty body.
+ * @param action - One of {@link CODE_SERVICE_ACTIONS}.
+ * @param payload - The request body, `{ code, args? }`; anything else is read as an empty body.
  * @returns The result, or null for an unknown action and for `format` where the formatter cannot
  *   load.
  */

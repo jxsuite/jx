@@ -31,3 +31,27 @@ export function liveEntryState(tab: Tab | null, path: string): JsonObject {
     id: dot > 0 ? base.slice(0, dot) : base,
   };
 }
+
+/** What the last render of an entry drew of its page, as the patcher needs to know it. */
+export interface DrawnEntryPage {
+  /** Whether the page places the entry's body. */
+  body: boolean;
+  /** The entry fields the page's queries filter by. */
+  queried: ReadonlySet<string>;
+}
+
+const _drawn = new WeakMap<Tab, DrawnEntryPage>();
+
+/** Record how a tab's entry was drawn inside its page, or that it was not. */
+export function noteEntryPage(tab: Tab | null, page: DrawnEntryPage | null): void {
+  if (tab && page) {
+    _drawn.set(tab, { body: page.body, queried: page.queried });
+  } else if (tab) {
+    _drawn.delete(tab);
+  }
+}
+
+/** How a tab's entry was last drawn inside its page, or null. */
+export function drawnEntryPage(tab: Tab): DrawnEntryPage | null {
+  return _drawn.get(tab) ?? null;
+}

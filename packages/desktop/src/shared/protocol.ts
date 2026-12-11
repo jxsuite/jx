@@ -73,7 +73,7 @@ function hasType(value: unknown): value is { type: string } {
  * trusted once it has the shape its `type` promises, and an unknown type is ignored rather than
  * guessed at.
  *
- * @param value The deserialized IPC payload.
+ * @param value - The deserialized IPC payload.
  */
 export function isBackendMessage(value: unknown): value is BackendMessage {
   if (!hasType(value)) {
@@ -137,7 +137,7 @@ export function isBackendMessage(value: unknown): value is BackendMessage {
 /**
  * Whether a value received from the shell is one of its messages.
  *
- * @param value The deserialized IPC payload.
+ * @param value - The deserialized IPC payload.
  */
 export function isShellMessage(value: unknown): value is ShellMessage {
   if (!hasType(value)) {

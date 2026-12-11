@@ -106,6 +106,21 @@ describe("operations", () => {
     expect(JSON.parse(removed.files["package.json"]!).dependencies).toBeUndefined();
   });
 
+  test("install writes the lockfile package.json declares, replacing a bun.lock", async () => {
+    const manifest = JSON.stringify({ dependencies: { beta: "^2.0.0" }, name: "site" });
+    const installed = await reply({
+      args: {},
+      files: { "bun.lock": "{}", "package.json": manifest },
+      op: "install",
+    });
+    expect(installed.result.ok).toBe(true);
+    // No dependency changes, so the manifest comes back as it went.
+    expect(JSON.parse(installed.files["package.json"]!)).toEqual(JSON.parse(manifest));
+    const lock = JSON.parse(installed.files["package-lock.json"]!);
+    expect(Object.keys(lock.packages)).toEqual(["", "node_modules/alpha", "node_modules/beta"]);
+    expect(installed.deleted).toEqual(["bun.lock"]);
+  });
+
   test("a failed operation answers the request's files unchanged", async () => {
     const failed = await reply({
       args: { spec: "no-such-package" },
@@ -125,7 +140,7 @@ describe("operations", () => {
 
 describe("refusals", () => {
   test.each([
-    [{ args: {}, files: { "package.json": MANIFEST }, op: "install" }, "op must be"],
+    [{ args: {}, files: { "package.json": MANIFEST }, op: "ci" }, "op must be"],
     [{ args: "x", files: { "package.json": MANIFEST }, op: "add" }, "`args` must be an object"],
     [{ args: { spec: 1 }, files: { "package.json": MANIFEST }, op: "add" }, "add takes"],
     [

@@ -85,7 +85,7 @@ function scanJxn(text: string): JxnScan {
 /**
  * Find the escapes in quoted strings that mean something other than a person likely meant.
  *
- * @param text The file.
+ * @param text - The file.
  */
 export function lintJxn(text: string): JxnWarning[] {
   return scanJxn(text).escapes.flatMap((index) => {
@@ -97,7 +97,7 @@ export function lintJxn(text: string): JxnWarning[] {
 /**
  * Count what `.json` has nowhere to keep: comments, and what a slashdash has commented out.
  *
- * @param text The file.
+ * @param text - The file.
  */
 export function countJxnComments(text: string): number {
   return scanJxn(text).comments;

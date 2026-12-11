@@ -13,7 +13,26 @@
       "description": "List items — persisted transparently via the LocalStorage prototype"
     },
     "newText": { "type": "string", "default": "" },
-    "itemCount": "${state.items.length + ' ' + (state.items.length === 1 ? 'item' : 'items')}",
+    "itemCount": {
+      "$expression": {
+        "operator": "+",
+        "target": {
+          "operator": "+",
+          "target": { "$ref": "#/state/items/length" },
+          "value": " "
+        },
+        "value": {
+          "operator": "?:",
+          "target": {
+            "operator": "===",
+            "target": { "$ref": "#/state/items/length" },
+            "value": 1
+          },
+          "value": "item",
+          "initial": "items"
+        }
+      }
+    },
 
     "addItem": { "$prototype": "Function", "$src": "#client" },
     "addKeydown": { "$prototype": "Function", "$src": "#client" },

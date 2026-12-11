@@ -31,7 +31,7 @@ A repeating list is not an element, so it gets no Events section: there is nothi
 
 A condition node swaps what renders in one spot based on a value: a wizard step, a loading/ready/error switch, a client-side view. The section has two parts:
 
-- **Expression**: the value being switched on. Its **value source** chip offers **From data…** (a signal) or **Mixed text**; a condition is inherently dynamic, so there is no fixed-value rung to drop to.
+- **Expression**: the value being switched on. Its **value source** chip offers **From data…** (a signal, or a value inside one) or **Mixed text**; a condition is inherently dynamic, so there is no fixed-value rung to drop to.
 - **Cases**: one row per case. Edit a case's key in place to rename it, click **→** to select that case and edit what it renders, or click the trash button to remove it. **Add case** adds another.
 
 :::doc-note

@@ -341,7 +341,7 @@ export interface CssPartCarrier {
  * walk `collectSlotDefs` makes. The walk starts at the root's `children`: a `part` on the root
  * names the host in the tree around it, not a part of its own shadow tree.
  *
- * @param doc The component document
+ * @param doc - The component document
  */
 export function cssPartCarriers(doc: JxElement | JxDocument | null | undefined): CssPartCarrier[] {
   const carriers: CssPartCarrier[] = [];
@@ -378,7 +378,7 @@ export function cssPartCarriers(doc: JxElement | JxDocument | null | undefined):
 /**
  * The `part` names a definition's own tree exposes, deduplicated, in first-seen order.
  *
- * @param doc The component document
+ * @param doc - The component document
  */
 export function cssPartNames(doc: JxElement | JxDocument): string[] {
   return [...new Set(cssPartCarriers(doc).map((carrier) => carrier.name))];
@@ -387,7 +387,7 @@ export function cssPartNames(doc: JxElement | JxDocument): string[] {
 /**
  * The manifest module of one compiled definition, and what the generator has to say about it.
  *
- * @param def The definition, as the host that compiled it describes it
+ * @param def - The definition, as the host that compiled it describes it
  * @returns The module, and a warning for every `attribute` annotation the element does not observe
  */
 export function cemModule(def: CemDefinition): CemModuleResult {
@@ -515,7 +515,7 @@ export function cemModule(def: CemDefinition): CemModuleResult {
  * The manifest of a set of compiled definitions: one module each, sorted by tag name so the file is
  * the same whatever order a build compiled them in, with every generator warning in that order.
  *
- * @param defs The definitions a build compiled
+ * @param defs - The definitions a build compiled
  */
 export function cemManifest(defs: readonly CemDefinition[]): CemManifestResult {
   const sorted = defs.toSorted((a, b) => (a.tagName < b.tagName ? -1 : 1));

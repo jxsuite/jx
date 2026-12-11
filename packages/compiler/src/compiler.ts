@@ -25,6 +25,7 @@ import {
   pageImportMap,
   tagNameToClassName,
   assertExpressionRules,
+  carryStyleHandles,
 } from "./shared.ts";
 
 import { emitElementModule } from "./targets/compile-element.ts";
@@ -134,7 +135,11 @@ export async function compile(sourcePath: string | JxDocument, opts: CompileOpti
     raw = sourcePath;
   }
   // Function bodies as JavaScript before anything analyses them (spec.md §23.1).
-  raw = erasedDocument(raw, isString(sourcePath) ? sourcePath : "the document");
+  const unerased = raw;
+  raw = erasedDocument(unerased, isString(sourcePath) ? sourcePath : "the document");
+  // The erased copy is a new tree that keeps none of the style handles minted before this call.
+  // Carry them over, so a slot child keeps the class its rule names.
+  carryStyleHandles(unerased, raw);
 
   // Route 0: a class document (`$prototype: "Class"`, whatever the file is called) → JS class module
   if (isClassDef(raw)) {

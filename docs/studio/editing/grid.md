@@ -90,6 +90,8 @@ The same four verbs are in the Command Bar (:kbd[⌘K]) whenever a grid is on sc
 
 Nothing writes until you click **Save**, and the button counts your pending changes (:kbd[⌘S] / :kbd[Ctrl+S] does the same). On save, Studio checks required cells, confirms any deletions, writes everything, and reports what saved. If a change can't be written, that cell stays pending with the reason attached; fix it and save again. The changes count on the **Publish** workspace tab updates as soon as the save lands, the same as saving a page.
 
+While a save runs, the grid you're saving is read-only and its edit buttons are disabled; the rest of Studio stays usable. A save that takes more than a moment shows in the **Activity** tab of the Bottom dock, and if it fails, the reason is a Problem you can open.
+
 Studio also protects you from crossed wires:
 
 - A row whose file is open in a tab with unsaved changes won't save, so save or close that tab first.

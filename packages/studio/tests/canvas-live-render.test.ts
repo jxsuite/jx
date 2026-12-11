@@ -8,7 +8,7 @@
  * canvas.
  */
 import { installMockPlatform, resetStudioState, resetWorkspaceWithTab } from "./harness";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { resolveCanvasDocument } from "../src/canvas/canvas-live-render";
 import { getNodeAtPath } from "../src/state";
 import { invalidateLayoutCache } from "../src/site-context";
@@ -553,6 +553,39 @@ describe("resolveCanvasDocument", () => {
     expect(local.renderDoc.state?.rows).toEqual([{ t: "first" }]);
     const plain = await resolve({ tagName: "div" }, { canvasMode: "edit" });
     expect(plain.unresolvedSources).toEqual([]);
+  });
+
+  test("a host whose backend refuses a collection names it too, beside the ones it resolved", async () => {
+    resetStudioState({ isSiteProject: true, projectConfig: {} });
+    invalidateRepeaterSources();
+    const page: JxMutableNode = {
+      children: [
+        { $prototype: "Array", items: { $ref: "#/state/rows" }, map: { tagName: "li" } },
+        { $prototype: "Array", items: { $ref: "#/state/local" }, map: { tagName: "li" } },
+      ],
+      state: {
+        // A project-local class: the cloud's backend answers 404 `class_not_resolvable` for one.
+        local: { $prototype: "Local", $src: "./local.class.json" },
+        rows: { $prototype: "ContentCollection", $src: "@x/C.class.json", contentType: "rows" },
+      },
+      tagName: "main",
+    };
+    installMockPlatform({
+      resolveClass: (body) =>
+        body.$src === "./local.class.json"
+          ? Promise.reject(new Error("class_not_resolvable"))
+          : Promise.resolve([{ t: "first" }]),
+    });
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const out = await resolve(page, { canvasMode: "edit", documentPath: "pages/index.json" });
+      expect(out.unresolvedSources).toEqual(["local"]);
+      expect(out.renderDoc.state?.rows).toEqual([{ t: "first" }]);
+      // The refused entry reaches the frame as written, and its list draws its template row.
+      expect(out.renderDoc.state?.local).toEqual(page.state?.local);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   test("a state value set for the canvas is drawn in place of the document's, which is untouched", async () => {

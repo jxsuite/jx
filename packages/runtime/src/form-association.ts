@@ -77,10 +77,10 @@ const VALUE_MISSING_FALLBACK = "Please fill out this field.";
  * the values `reset()` returns to are read here. `start()` is called on every connection, by a
  * caller whose effects stop when the element is removed.
  *
- * @param host The element
- * @param internals What `host.attachInternals()` answered
- * @param state The element's scope, read and written under HTML's own names for a control's state
- * @param options See {@link FormAssociationOptions}
+ * @param host - The element
+ * @param internals - What `host.attachInternals()` answered
+ * @param state - The element's scope, read and written under HTML's own names for a control's state
+ * @param options - See {@link FormAssociationOptions}
  * @returns {FormAssociation}
  */
 export function associateForm(

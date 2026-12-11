@@ -3,8 +3,9 @@
  * The overlay layers — the only sanctioned way to open a popover, modal, dialog or toast in Studio.
  *
  * Everything renders into one of the four fixed hosts declared in index.html (#layer-popover,
- * #layer-modal, #layer-dialog, #layer-toast), bound once at boot by initLayers(). Native browser
- * dialogs (`prompt`, `confirm`, `alert`) are not permitted anywhere in Studio
+ * #layer-modal, #layer-dialog, #layer-toast), bound once at boot by initLayers(), except a popover
+ * opened from inside an open `jx-dialog`, which renders in that dialog's overlay slot. Native
+ * browser dialogs (`prompt`, `confirm`, `alert`) are not permitted anywhere in Studio
  * (studio-ui-guidelines.md §8.7) — use `showPromptDialog`, `showConfirmDialog`, or
  * `showSaveDiscardDialog`.
  *
@@ -17,6 +18,7 @@
  */
 import { isFunction, isString } from "@jxsuite/schema/guards";
 import { render, nothing } from "lit-html";
+import { overlaySlotFor } from "@jxsuite/ui/behaviors/dialog";
 import { overlayRegion, REGION_ATTR } from "./regions";
 import { openDialogSurface } from "../surfaces/dialog";
 import { mountSurface, registerSurface } from "./surface";
@@ -501,21 +503,36 @@ const _namedSlots = new Map<string, HTMLElement>();
  * indistinguishable to anything matching on `sp-popover[open]`, and each now answers to its own
  * id.
  *
+ * A popover-layer slot asked for with an `opener` inside an open `jx-dialog` is mounted in that
+ * dialog's `[part="overlay-slot"]`, because a modal makes everything outside its own subtree inert
+ * and neither the top layer nor a popover's `source` changes that (specs/ui.md section 6). A cached
+ * slot that left the document with its dialog is replaced, and a connected one moves to the
+ * container asked for.
+ *
  * @param {LayerKind} layer
  * @param {string} id
+ * @param {{ opener?: Element | null }} [options]
  * @returns {HTMLElement}
  */
-export function getLayerSlot(layer: LayerKind, id: string) {
+export function getLayerSlot(
+  layer: LayerKind,
+  id: string,
+  options: { opener?: Element | null } = {},
+) {
   const key = `${layer}:${id}`;
+  const container = (layer === "popover" && overlaySlotFor(options.opener)) || layerHost(layer);
   let slot = _namedSlots.get(key);
-  if (slot && slot.parentElement) {
+  if (slot?.isConnected) {
+    if (slot.parentElement !== container) {
+      container.append(slot);
+    }
     return slot;
   }
 
   slot = document.createElement("div");
   slot.style.pointerEvents = "auto";
   slot.setAttribute(REGION_ATTR, overlayRegion(layer, id));
-  layerHost(layer).append(slot);
+  container.append(slot);
   _namedSlots.set(key, slot);
   return slot;
 }

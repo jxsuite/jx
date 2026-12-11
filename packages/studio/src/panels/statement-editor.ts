@@ -376,8 +376,8 @@ function emptyField(over: Partial<StatementFieldView>): StatementFieldView {
  * Exported for its own test: the walk IS the editor now, so the order of the rows and the identity
  * of their keys are the contract, not an implementation detail of a template.
  *
- * @param {JxStatement[]} statements The body being edited.
- * @param {(next: JxStatement[]) => void} onChange Receives a fresh array on every edit.
+ * @param {JxStatement[]} statements - The body being edited.
+ * @param {(next: JxStatement[]) => void} onChange - Receives a fresh array on every edit.
  * @param {StatementEditorOpts} opts
  * @returns {Projection}
  */

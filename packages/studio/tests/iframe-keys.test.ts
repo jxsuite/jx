@@ -24,7 +24,9 @@ import {
   frameScopeStack,
   serializeKey,
   shouldForwardKey,
+  shouldReportPanKey,
   startKeyForwarding,
+  startPanKeyReport,
 } from "../src/canvas/iframe-keys";
 import { appCommandSet } from "../src/commands/app-commands";
 import { createCommandRegistry } from "../src/commands/registry";
@@ -231,6 +233,92 @@ describe("startKeyForwarding", () => {
   });
 });
 
+describe("shouldReportPanKey", () => {
+  const space = (init: KeyboardEventInit = {}) => key({ key: " ", ...init });
+
+  test("is reported in Design, Stylebook and Diff with no session", () => {
+    for (const mode of ["design", "stylebook", "git-diff"]) {
+      expect(shouldReportPanKey(space(), false, mode)).toBe(true);
+    }
+  });
+
+  test("a caret session, Edit and a page input keep Space", () => {
+    expect(shouldReportPanKey(space(), true, "design")).toBe(false);
+    expect(shouldReportPanKey(space(), false, "edit")).toBe(false);
+    const input = document.createElement("input");
+    document.body.append(input);
+    const e = space();
+    input.dispatchEvent(e);
+    expect(shouldReportPanKey(e, false, "design")).toBe(false);
+    input.remove();
+  });
+
+  test("a modified, other or prevented key is not the pan's", () => {
+    expect(shouldReportPanKey(space({ ctrlKey: true }), false, "design")).toBe(false);
+    expect(shouldReportPanKey(space({ metaKey: true }), false, "design")).toBe(false);
+    expect(shouldReportPanKey(space({ altKey: true }), false, "design")).toBe(false);
+    expect(shouldReportPanKey(key({ key: "a" }), false, "design")).toBe(false);
+    const prevented = space();
+    prevented.preventDefault();
+    expect(shouldReportPanKey(prevented, false, "design")).toBe(false);
+  });
+});
+
+describe("startPanKeyReport", () => {
+  const down = () => key({ key: " " });
+  const up = () => new KeyboardEvent("keyup", { bubbles: true, cancelable: true, key: " " });
+
+  test("posts held once per press, prevents every repeat, and posts the release", () => {
+    const posts: IframeToParent[] = [];
+    const stop = startPanKeyReport(recordingChannel(posts));
+    const first = down();
+    const repeat = down();
+    document.body.dispatchEvent(first);
+    document.body.dispatchEvent(repeat);
+    document.body.dispatchEvent(up());
+    expect(first.defaultPrevented && repeat.defaultPrevented).toBe(true);
+    expect(posts).toEqual([
+      { held: true, kind: "panKey" },
+      { held: false, kind: "panKey" },
+    ]);
+    stop();
+  });
+
+  test("the frame's blur releases a reported hold", () => {
+    const posts: IframeToParent[] = [];
+    const stop = startPanKeyReport(recordingChannel(posts));
+    document.body.dispatchEvent(down());
+    window.dispatchEvent(new Event("blur"));
+    expect(posts.at(-1)).toEqual({ held: false, kind: "panKey" });
+    stop();
+  });
+
+  test("an unreported release posts nothing, and another key's release is ignored", () => {
+    const posts: IframeToParent[] = [];
+    const stop = startPanKeyReport(recordingChannel(posts), document, () => true);
+    document.body.dispatchEvent(down());
+    document.body.dispatchEvent(up());
+    window.dispatchEvent(new Event("blur"));
+    expect(posts).toEqual([]);
+    stop();
+    const live: IframeToParent[] = [];
+    const stop2 = startPanKeyReport(recordingChannel(live));
+    document.body.dispatchEvent(down());
+    document.body.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: "a" }));
+    expect(live).toEqual([{ held: true, kind: "panKey" }]);
+    stop2();
+  });
+
+  test("teardown removes the listeners", () => {
+    const posts: IframeToParent[] = [];
+    const stop = startPanKeyReport(recordingChannel(posts));
+    stop();
+    document.body.dispatchEvent(down());
+    window.dispatchEvent(new Event("blur"));
+    expect(posts).toEqual([]);
+  });
+});
+
 // ─── The parity test ──────────────────────────────────────────────────────────
 
 describe("the frame's table is the app's keymap", () => {
@@ -275,6 +363,12 @@ describe("the frame's table is the app's keymap", () => {
     const f8 = () => key({ key: "F8" });
     expect(shouldForwardKey(f8(), live, true)).toBe(true);
     expect(shouldForwardKey(f8(), live, false)).toBe(true);
+  });
+
+  test("alt+f10 is forwarded with a caret and without one", () => {
+    const f10 = () => key({ altKey: true, key: "F10" });
+    expect(shouldForwardKey(f10(), live, true)).toBe(true);
+    expect(shouldForwardKey(f10(), live, false)).toBe(true);
   });
 
   test("Escape stays with the page mid-sentence, and selects the parent without a caret", () => {

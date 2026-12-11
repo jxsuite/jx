@@ -53,7 +53,7 @@ export interface CollabNegotiation {
 /**
  * Decide what to offer, from the body of a `GET /__studio/collab` capability probe.
  *
- * @param {JsonValue} probe The parsed probe body, or null if it did not parse as JSON.
+ * @param {JsonValue} probe - The parsed probe body, or null if it did not parse as JSON.
  * @returns {CollabNegotiation}
  */
 export function negotiateCollab(probe: JsonValue): CollabNegotiation {

@@ -396,14 +396,11 @@ describe("filterLibrary", () => {
       { ...files[0]!, locale: "fr-CA", name: "ca.json", path: "pages/fr-ca/ca.json" },
       files[1]!,
     ];
-    expect(filterLibrary(localized, { collection: "pages", locale: "fr", query: "" })).toHaveLength(
-      1,
-    );
-    expect(
-      filterLibrary(localized, { collection: "pages", locale: "fr-CA", query: "" }).map(
-        (f) => f.name,
-      ),
-    ).toEqual(["ca.json"]);
+    // `fr` never admits `fr-CA`; the file in no language is listed under every one (§20.6).
+    const paths = (locale: string) =>
+      filterLibrary(localized, { collection: "pages", locale, query: "" }).map((f) => f.path);
+    expect(paths("fr")).toEqual(["pages/fr/index.json", files[1]!.path]);
+    expect(paths("fr-CA")).toEqual(["pages/fr-ca/ca.json", files[1]!.path]);
   });
 
   test("stacks with the other two rather than replacing them", () => {

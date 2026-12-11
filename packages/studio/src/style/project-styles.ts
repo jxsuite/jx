@@ -309,7 +309,7 @@ export function readTokenOverride(
  * @param {JxStyle} style
  * @param {TokenContext} context
  * @param {string} token
- * @param {string} value — empty clears
+ * @param {string} value - Empty clears
  */
 export function writeTokenOverride(
   style: JxStyle,

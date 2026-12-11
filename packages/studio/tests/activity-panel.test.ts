@@ -182,6 +182,13 @@ describe("beginActivity", () => {
     expect(problem.path).toBe("package.json");
   });
 
+  test("fail passes its key to the Problem, so a repeated failure is one row", () => {
+    beginActivity({ source: "Data", title: "Save" }).fail("Could not save", { key: "grid.save" });
+    beginActivity({ source: "Data", title: "Save" }).fail("Could not save", { key: "grid.save" });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]!.key).toBe("grid.save");
+  });
+
   test("a failure with no log and no source still names the operation", () => {
     beginActivity({ title: "Publish" }).fail("nope");
     expect(problems[0]!.source).toBe("Publish");

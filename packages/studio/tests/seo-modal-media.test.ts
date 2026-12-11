@@ -54,9 +54,11 @@ function click(el: Element): void {
   el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 }
 
-/** The media picker's compact browser, which Browse opens over the modal. */
+/** The media picker's compact browser, which Browse mounts inside the modal's overlay slot. */
 function browser(): HTMLElement | null {
-  return document.querySelector<HTMLElement>('#layer-popover jx-popover[part="media-browser"]');
+  return document.querySelector<HTMLElement>(
+    'jx-dialog[part="seo"] [part="overlay-slot"] jx-popover[part="media-browser"]',
+  );
 }
 
 /** The site URL each row of the open browser would commit. */
@@ -193,6 +195,20 @@ describe("Browse, and the listing it keeps", () => {
       "Browse all images…",
     );
     expect(scans()).toBeGreaterThan(0);
+  });
+
+  test("Browse mounts the media browser inside the Search appearance dialog, not the popover layer", async () => {
+    setupTab();
+    await openOver();
+    click(row("og:image").querySelector('[part="browse"]')!);
+    await flush(8);
+
+    const panel = browser();
+    expect(panel).not.toBeNull();
+    expect(panel?.closest('[part="overlay-slot"]')?.parentElement?.matches('[part="dialog"]')).toBe(
+      true,
+    );
+    expect(document.querySelector('#layer-popover jx-popover[part="media-browser"]')).toBeNull();
   });
 
   test("a second Browse answers from the listing it already has", async () => {

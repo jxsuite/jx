@@ -83,6 +83,12 @@ export function pageShell(page: ComposedPage, options: ShellOptions): string {
     names.push("setResolveToken");
     setup += `\nsetResolveToken(${JSON.stringify(options.resolveToken)});`;
   }
+  /* Only with a resolver to post to: the locale is what the runtime's resolve proxy sends as
+     `$locale`, because this host's `base` is the origin root and names no language. */
+  if (options.resolveToken && page.locale) {
+    names.push("setResolveLocale");
+    setup += `\nsetResolveLocale(${JSON.stringify(page.locale)});`;
+  }
   if (options.eraserUrl) {
     names.push("setBodyEraserLoader");
     setup += `\nsetBodyEraserLoader(() => import(${JSON.stringify(options.eraserUrl)}));`;

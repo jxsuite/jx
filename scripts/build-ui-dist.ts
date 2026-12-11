@@ -48,7 +48,7 @@ const KIT_SCHEME = "jx-ui:/";
  * with a `Syntax Error` in every element module that has a behaviour. Forward slashes name the same
  * file on every platform, and Bun resolves a drive-letter path spelled with them.
  *
- * @param path An absolute path in the host's own separator.
+ * @param path - An absolute path in the host's own separator.
  * @returns The same path with forward slashes.
  */
 export function toImportSpecifier(path: string): string {
@@ -58,7 +58,7 @@ export function toImportSpecifier(path: string): string {
 /**
  * Where a kit document's `$src` behaviour module lives.
  *
- * @param specifier A `$src` that starts with `jx-ui:/`, or any other specifier, which is returned
+ * @param specifier - A `$src` that starts with `jx-ui:/`, or any other specifier, which is returned
  *   as it came.
  * @returns The specifier to import.
  */
@@ -101,7 +101,7 @@ function projectMedia(): Record<string, string> {
 /**
  * Compile the kit into `outDir`.
  *
- * @param outDir The directory to write, replaced if it exists. Default is the package's `dist/`.
+ * @param outDir - The directory to write, replaced if it exists. Default is the package's `dist/`.
  */
 export async function buildCompiledKit(
   outDir: string = resolve(PACKAGE_ROOT, "dist"),

@@ -205,10 +205,10 @@ function paneOf(state: JxScope | undefined): string {
  * The host is CLEARED first: `#pane-grid` belongs to this document alone, and anything already in
  * it is a previous mount that a project switch forgot to take down.
  *
- * @param {HTMLElement} host `#pane-grid`.
- * @param {PaneGridRow[]} rows What to draw on the first paint.
- * @param {PaneGridSplit} split The splitter's constants, and where it opens.
- * @param {PaneGridActions} actions What to tell the flow about. Read once.
+ * @param {HTMLElement} host - `#pane-grid`.
+ * @param {PaneGridRow[]} rows - What to draw on the first paint.
+ * @param {PaneGridSplit} split - The splitter's constants, and where it opens.
+ * @param {PaneGridActions} actions - What to tell the flow about. Read once.
  * @returns {PaneGridSurface}
  */
 export function mountPaneGridSurface(
