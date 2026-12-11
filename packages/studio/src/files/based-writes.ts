@@ -311,6 +311,36 @@ async function writeOnAccount(
 }
 
 /**
+ * Write `contents` over the bytes the caller has just read at `path`, naming them as the base.
+ *
+ * For a pass that reads and rewrites files the host itself has been rewriting, such as a format
+ * conversion between two renames: the host's report of its own rewrite may still be on its way, so
+ * the store's account (§5) names older bytes than the ones just read, and a plain write is refused.
+ * A file that changed after that read still refuses the write.
+ */
+export async function writeOverRead(path: string, read: string, contents: string): Promise<void> {
+  const platform = getPlatform();
+  if (!(await servedFor(platform, "writeProjectState"))) {
+    await platform.writeFile(path, contents);
+    return;
+  }
+  const writeId = newWriteId();
+  contentStore.noteWriteId(writeId);
+  noteLocalWrite(path, contents);
+  /* SAFETY: `servedFor` checked the member. */
+  const result = await platform.writeProjectState!({
+    baseHash: await contentHash(read),
+    contents,
+    path,
+    writeId,
+  });
+  if (!result.ok) {
+    await contentStore.forgetOwnWrite(path, contents);
+    throw refusal(path, "written", result.conflict);
+  }
+}
+
+/**
  * Delete `path` naming `base` (§5). Nothing indexed and nothing there: as a plain delete of a
  * missing path, a no-op. A base `known` from the store's account is final; one made without an
  * account is answered, when a file is there, by deleting against that file's hash, as the delete

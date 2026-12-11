@@ -1,5 +1,22 @@
 # Changelog
 
+## [5.4.0](https://github.com/jxsuite/jx/compare/parser-v5.3.1...parser-v5.4.0) (2026-12-11)
+
+
+### Features
+
+* **studio:** keep script elements when pasting HTML source ([#919](https://github.com/jxsuite/jx/issues/919)) ([8e34e5f](https://github.com/jxsuite/jx/commit/8e34e5f53d33bfa35779f92e872a9a159f81dcbb))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/markup bumped to 1.2.0
+    * @jxsuite/schema bumped to 8.4.1
+  * devDependencies
+    * @jxsuite/runtime bumped to 9.2.1
+
 ## [5.3.1](https://github.com/jxsuite/jx/compare/parser-v5.3.0...parser-v5.3.1) (2026-12-10)
 
 

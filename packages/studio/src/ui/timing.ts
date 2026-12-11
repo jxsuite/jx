@@ -43,6 +43,18 @@ export const CODE_DEBOUNCE = 500;
 export const POLL_GIT = 30_000;
 
 /**
+ * Background fetch while a project with a remote is open, so "there are updates to pull" is true
+ * without anyone asking. Coarser than the status poll because it is a network round trip.
+ */
+export const POLL_REMOTE = 3 * 60_000;
+
+/** The least time between two fetches that returning to the window asks for. */
+export const REMOTE_FOCUS_THROTTLE = 60_000;
+
+/** How long background fetching stays quiet after one fails (offline, or credentials refused). */
+export const REMOTE_RETRY_DELAY = 15 * 60_000;
+
+/**
  * How long the file watcher's batches must go quiet before git status is re-read. A burst (a
  * starter scaffolded, a branch checked out, a formatter run over the tree) arrives as many batches,
  * and each read shells out to git, so the burst is one read; short enough that the Publish tab's

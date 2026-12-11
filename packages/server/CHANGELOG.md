@@ -1,5 +1,35 @@
 # Changelog
 
+## [9.7.0](https://github.com/jxsuite/jx/compare/server-v9.6.0...server-v9.7.0) (2026-12-11)
+
+
+### Features
+
+* **studio:** convert the project file with the project, and keep repaired references ([#930](https://github.com/jxsuite/jx/issues/930)) ([1363fd8](https://github.com/jxsuite/jx/commit/1363fd89e321de12b55d64bb2f6fb43f294dde93))
+* **studio:** pull updates from the header and Publish, and merge diverged branches ([#928](https://github.com/jxsuite/jx/issues/928)) ([0a72d05](https://github.com/jxsuite/jx/commit/0a72d0567a3cb39f9bb7be68aa2701b13a28f560))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 0.45.7
+    * @jxsuite/catalog bumped to 0.1.24
+    * @jxsuite/collab bumped to 0.14.2
+    * @jxsuite/compiler bumped to 11.4.0
+    * @jxsuite/create bumped to 1.8.12
+    * @jxsuite/erase bumped to 0.3.10
+    * @jxsuite/import bumped to 0.44.15
+    * @jxsuite/protocol bumped to 7.2.0
+    * @jxsuite/runtime bumped to 9.2.1
+    * @jxsuite/schema bumped to 8.4.1
+    * @jxsuite/site bumped to 4.3.1
+    * @jxsuite/starters bumped to 5.4.1
+  * devDependencies
+    * @jxsuite/auth bumped to 0.9.2
+    * @jxsuite/connector bumped to 0.9.2
+    * @jxsuite/parser bumped to 5.4.0
+
 ## [9.6.0](https://github.com/jxsuite/jx/compare/server-v9.5.0...server-v9.6.0) (2026-12-10)
 
 
