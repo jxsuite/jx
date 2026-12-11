@@ -10,7 +10,7 @@ import { resetStudioState } from "./harness";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { setFormats } from "../src/format/format-host";
 import { MARKDOWN_FORMAT } from "./format-fixture";
-import { resetProjectShell, shell, syncProjectWorkspace } from "../src/shell";
+import { isDockOpen, resetProjectShell, shell, syncProjectWorkspace } from "../src/shell";
 import {
   activateTab,
   activeTab,
@@ -75,6 +75,8 @@ beforeEach(() => {
   shell.workspace = "design";
   shell.docks.left.collapsed = false;
   shell.docks.right.collapsed = false;
+  shell.frameHidden.left = false;
+  shell.frameHidden.right = false;
   inspectorWrites.length = 0;
   deps.openHome.mockClear();
   deps.openStyles.mockClear();
@@ -99,8 +101,8 @@ describe("the follow: activating a tab enters its workspace", () => {
   test("entering by activation lays the frame out too", () => {
     tab("public/logo.png", { mode: "media" });
     expect(shell.workspace).toBe("media");
-    expect(shell.docks.left.collapsed).toBe(true);
-    expect(shell.docks.right.collapsed).toBe(true);
+    expect(isDockOpen("left")).toBe(false);
+    expect(isDockOpen("right")).toBe(false);
   });
 
   /* A comparison belongs to Publish (studio.md §22.1). Opened in its edit mode and moved into Diff
@@ -325,19 +327,19 @@ describe("Content's Inspector follows what is being written", () => {
     tab("pages/index.json");
     tab("content/posts/one.md", { mode: "edit" });
     expect(shell.workspace).toBe("content");
-    expect(shell.docks.right.collapsed).toBe(false);
+    expect(isDockOpen("right")).toBe(true);
   });
 
   test("moving between the Content home and an entry inside Content opens and closes it", () => {
     tab("pages/index.json");
     switchWorkspace("content", deps);
     expect(activeTab.value?.id).toBe(workspaceHomeTabId("content"));
-    expect(shell.docks.right.collapsed).toBe(true);
+    expect(isDockOpen("right")).toBe(false);
     tab("content/posts/one.md", { mode: "edit" });
     expect(shell.workspace).toBe("content");
-    expect(shell.docks.right.collapsed).toBe(false);
+    expect(isDockOpen("right")).toBe(true);
     activateTab(workspaceHomeTabId("content"));
-    expect(shell.docks.right.collapsed).toBe(true);
+    expect(isDockOpen("right")).toBe(false);
   });
 
   test("an author's own toggle on the same tab is left alone", () => {
@@ -345,14 +347,14 @@ describe("Content's Inspector follows what is being written", () => {
     shell.docks.right.collapsed = true;
     // Re-running the follow over the same tab changes nothing about the dock.
     activateTab("content/posts/one.md");
-    expect(shell.docks.right.collapsed).toBe(true);
+    expect(isDockOpen("right")).toBe(false);
   });
 
   test("Design's Inspector does not follow the writing rule", () => {
     tab("pages/index.json", { mode: "edit" });
     shell.docks.right.collapsed = true;
     tab("pages/about.json", { mode: "source" });
-    expect(shell.docks.right.collapsed).toBe(true);
+    expect(isDockOpen("right")).toBe(false);
   });
 });
 
@@ -391,14 +393,14 @@ describe("Styles' Inspector follows the view", () => {
     tab("pages/index.json");
     tab("project.json", { mode: "tokens" });
     expect(shell.workspace).toBe("styles");
-    expect(shell.docks.right.collapsed).toBe(true);
+    expect(isDockOpen("right")).toBe(false);
     expect(inspectorWrites.at(-1)).toEqual({ tab: "project.json", value: "style" });
     const config = workspace.tabs.get("project.json")!;
     config.session.ui.canvasMode = "stylebook";
-    expect(shell.docks.right.collapsed).toBe(false);
+    expect(isDockOpen("right")).toBe(true);
     // Code has no canvas either.
     config.session.ui.canvasMode = "source";
-    expect(shell.docks.right.collapsed).toBe(true);
+    expect(isDockOpen("right")).toBe(false);
   });
 });
 

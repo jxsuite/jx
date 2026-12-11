@@ -50,8 +50,8 @@ function candidates(name: string, platform: NodeJS.Platform): string[] {
 /**
  * The absolute path of the executable `name`, or null when there is none.
  *
- * @param name A command name, or a path (absolute, or relative to the working directory)
- * @param options `PATH` overrides the environment's search path
+ * @param name - A command name, or a path (absolute, or relative to the working directory)
+ * @param options - `PATH` overrides the environment's search path
  */
 export function which(
   name: string,

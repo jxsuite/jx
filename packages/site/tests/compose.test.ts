@@ -673,6 +673,24 @@ describe("composePage", () => {
     expect(page.lang).toBe("fr");
   });
 
+  /* The locale the shell hands the resolve proxy is the route's, as a build's `route.locale` is:
+     a page's `$lang` changes what `<html lang>` says, not which translations a collection lists. */
+  test("a localized route carries the locale it serves, whatever the page's $lang says", async () => {
+    const io = treeIO({
+      "pages/fr/index.json": JSON.stringify({ $lang: "de", tagName: "main" }),
+    });
+    const config: ProjectConfig = { i18n: { defaultLocale: "en", locales: ["en", "fr"] } };
+    const page = await composePage(io, routeTable(io.paths())[0]!, config, {});
+    expect(page.lang).toBe("de");
+    expect(page.locale).toBe("fr");
+  });
+
+  test("a project with no i18n composes a page with no locale", async () => {
+    const page = await compose({ "pages/index.json": PAGE }, { defaults: { lang: "en" } });
+    expect(page.lang).toBe("en");
+    expect(Object.hasOwn(page, "locale")).toBe(false);
+  });
+
   test("$site and $page context is injected before anything renders", async () => {
     const page = await compose({ "pages/index.json": PAGE }, { name: "Acme" });
     expect(page.doc.state).toMatchObject({ $page: { title: "Acme" }, $site: { name: "Acme" } });

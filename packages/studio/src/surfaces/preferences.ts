@@ -212,7 +212,7 @@ function partOf(def: JxElement | string): string {
 /**
  * Open Preferences. The handle's `ready` resolves once the sheet is showing.
  *
- * @param options What to draw, and every decision a control can ask the flow for.
+ * @param options - What to draw, and every decision a control can ask the flow for.
  * @returns The handle the flow updates and closes.
  */
 export function openPreferencesSurface(

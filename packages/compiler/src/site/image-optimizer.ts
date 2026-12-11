@@ -58,6 +58,11 @@ export interface ImageConfig {
    * permit resizing from the remote origin); everything else is left untouched.
    */
   remoteDomains?: string[];
+  /**
+   * The widest a social image (`og:image`, `twitter:image`) is published at; 0 leaves it as written
+   * (site-architecture.md §8.4.4). A site build always has one; a direct caller may not.
+   */
+  socialWidth?: number;
 }
 
 const OPTIMIZED_DIR = "images/_optimized";

@@ -363,7 +363,7 @@ describe("Monaco binding integration surface", () => {
   test("cursor rules escape hostile display names", () => {
     const rules = cursorRulesFor(5, "#fff", String.raw`a"b\c`);
     expect(rules).toContain(String.raw`content:"a\"b\\c"`);
-    expect(rules).toContain("font:10px/1.4 var(--jx-font-sans)");
+    expect(rules).toContain("font:11px/1.4 var(--jx-font-sans)");
     expect(rules).not.toContain("sans-serif");
     const sheet = cursorStylesheet({
       clientID: 1,

@@ -45,7 +45,7 @@ export function projectConfigPath(): ProjectFileName {
 /**
  * Say which file the open project is declared by.
  *
- * @param name The file's name.
+ * @param name - The file's name.
  */
 export function setProjectConfigPath(name: ProjectFileName): void {
   projectFileName = name;
@@ -405,7 +405,7 @@ export interface Tab {
 }
 
 /**
- * @param {string} canvasMode — initial canvas mode (the tab's first allowed mode)
+ * @param {string} canvasMode - Initial canvas mode (the tab's first allowed mode)
  * @returns {TabUi}
  */
 function createDefaultUi(canvasMode: string): TabUi {
@@ -492,7 +492,7 @@ export function scriptTargetName(side: "client" | "server"): string {
  * The deduplication key of the Problem saying a file does not read, which the source-view commit
  * that makes it read withdraws.
  *
- * @param path The file's project-relative path.
+ * @param path - The file's project-relative path.
  */
 export function unreadProblemKey(path: string): string {
   return `unread:${path}`;

@@ -31,7 +31,7 @@ export function hasProjectFileConflict(): boolean {
 /**
  * Learn which project file the open project has, and say so to `projectConfigPath()`.
  *
- * @param platform The host, whose project root is already the project's.
+ * @param platform - The host, whose project root is already the project's.
  * @returns The file's name, "conflict" when the folder holds both, or null when it holds neither.
  */
 export async function learnProjectFileName(

@@ -119,7 +119,7 @@ let _verbs = 0;
  * run once the verb ends. A verb may lower the flag itself on the way (a deploy is not source
  * control being busy), and it is lowered here when the last verb ends with no read in flight.
  *
- * @param run The verb. Nested verbs (a refused push offering a branch) share the one ownership.
+ * @param run - The verb. Nested verbs (a refused push offering a branch) share the one ownership.
  */
 export async function withGitVerb<T>(run: () => Promise<T>): Promise<T> {
   _verbs += 1;
@@ -458,7 +458,7 @@ export function changedFileAt(path: string): GitFileStatus | undefined {
 /**
  * Run one platform git verb under the one loading/error contract, then re-read the status.
  *
- * @param run Calls the verb on the platform it is handed.
+ * @param run - Calls the verb on the platform it is handed.
  * @returns Whether the action succeeded; its failure is already on screen.
  */
 export async function gitAction(run: (plat: StudioPlatform) => Promise<void>): Promise<boolean> {

@@ -66,66 +66,6 @@
 .component-row.available:hover {
   opacity: 0.8;
 }
-.components-section {
-  padding: 0 0 2px;
-}
-.element-card {
-  cursor: grab;
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
-  margin-bottom: 6px;
-}
-.element-card:hover {
-  border-color: var(--accent);
-}
-.element-card-preview {
-  background: white;
-  padding: 6px 8px;
-  min-height: 32px;
-  max-height: 120px;
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-  pointer-events: none;
-}
-/* A component preview's render is in a shadow root inside this box's own (`browse/preview-root.ts`),
-   and the site's own `body` rules reach the element that root is attached to as `:host`; this is the
-   outer rule there, so the card stays on the light surface whatever the site's page background is. */
-.element-card-preview::part(preview) {
-  background: white;
-  color: var(--canvas-fg-2);
-}
-.element-card-preview > * {
-  max-width: 100%;
-  color: var(--canvas-fg-2);
-  margin: 0;
-  padding: 0;
-}
-.element-card-preview > hr {
-  width: 100%;
-  border: none;
-  border-top: 1px solid var(--canvas-muted);
-}
-.element-card-preview > input,
-.element-card-preview > textarea,
-.element-card-preview > select,
-.element-card-preview > button,
-.element-card-preview > progress,
-.element-card-preview > meter {
-  font-size: var(--jx-text-xs);
-}
-.element-card-label {
-  padding: 2px 6px;
-  font-size: var(--jx-text-xs);
-  color: var(--fg-dim);
-  background: var(--bg-input);
-  text-align: center;
-  font-family: var(--font-mono);
-}
 .empty-state-detail {
   max-width: 34ch;
   font-size: var(--jx-text-sm, 11px);

@@ -232,8 +232,8 @@ function filesToPublish(includeAll: boolean): GitFileStatus[] {
 /**
  * Why the primary button is disabled, or `""` when it may run. One sentence, drawn beside it.
  *
- * @param destination Where the change set would go.
- * @param includeAll Whether the caller publishes every change (the quick dialog) or only the
+ * @param destination - Where the change set would go.
+ * @param includeAll - Whether the caller publishes every change (the quick dialog) or only the
  *   included ones (Review changes).
  */
 export function publishBlocker(destination: PublishDestination, includeAll = false): string {
@@ -394,8 +394,8 @@ function restoreSummary(message: string): void {
 /**
  * Publish the change set to a destination.
  *
- * @param destination `live` or `review`; a refused review is never run.
- * @param options `includeAll` stages every change first (the quick dialog); otherwise only the
+ * @param destination - `live` or `review`; a refused review is never run.
+ * @param options - `includeAll` stages every change first (the quick dialog); otherwise only the
  *   included files are committed.
  * @returns Whether the change set reached its destination. A failure is already on screen.
  */
@@ -502,8 +502,8 @@ function namePaths(paths: readonly string[]): string {
  * that moved, and pulls that branch up to date now that the colliding changes have left it.
  * Cancelling puts the summary back, as any publish that never committed does.
  *
- * @param message The summary the refused commit was made with.
- * @param conflicts The files the remote changed that this change set changes too.
+ * @param message - The summary the refused commit was made with.
+ * @param conflicts - The files the remote changed that this change set changes too.
  * @returns Whether the change set reached the new branch.
  */
 export async function publishAsBranch(

@@ -38,8 +38,8 @@ function controlOf(host: HTMLElement): HTMLInputElement | HTMLTextAreaElement | 
  * Focus the field and select its value: all of it, the stem before the last dot (a filename with
  * its extension left alone), or nothing.
  *
- * @param host The `jx-textfield` element.
- * @param mode What to select once focused.
+ * @param host - The `jx-textfield` element.
+ * @param mode - What to select once focused.
  */
 export function selectValue(host: HTMLElement, mode: "all" | "stem" | "none" = "all"): void {
   const control = controlOf(host);
@@ -77,8 +77,8 @@ function hostOf(event: Event): HTMLElement | null {
  * `e.target.value` and the button's own `value` is not the field's. The platform fires nothing for
  * a value the element wrote itself, so the pair is dispatched here.
  *
- * @param state The element's reactive scope, whose `value` this empties.
- * @param event The click on the clear button.
+ * @param state - The element's reactive scope, whose `value` this empties.
+ * @param event - The click on the clear button.
  */
 export function clearField(state: TextfieldState, event: Event): void {
   const host = hostOf(event);
@@ -100,7 +100,7 @@ let minted = 0;
  * A document cannot mint one: the closed operator set has no counter and no identity, and two
  * fields on one surface must not collide. This is the sidecar case specs/ui.md §3.2 sanctions.
  *
- * @param state The element's reactive scope, whose `uid` this writes.
+ * @param state - The element's reactive scope, whose `uid` this writes.
  */
 export function mintFieldId(state: TextfieldState): void {
   minted += 1;
@@ -127,8 +127,8 @@ const FOCUSABLE_CONTROLS = "input:not([type=hidden]), select, textarea, button";
  * change a setting on a click that was aimed at reading it. A disabled control takes no focus, and
  * the platform is what says so.
  *
- * @param _state The row's reactive scope, which this never reads.
- * @param event The click on the row's label.
+ * @param _state - The row's reactive scope, which this never reads.
+ * @param event - The click on the row's label.
  */
 export function focusFieldControl(_state: FieldRowState, event: Event): void {
   const label = event.currentTarget;
@@ -198,8 +198,8 @@ function observesNaming(el: Element): boolean {
  * Both are read once, at mount, over the control slotted then. A control appended to the row
  * afterwards is neither placed in the control part nor named — see the `onMount` prop's own note.
  *
- * @param state The row's reactive scope, whose `uid` this writes.
- * @param host The `jx-field` element, whose slotted control this names.
+ * @param state - The row's reactive scope, whose `uid` this writes.
+ * @param host - The `jx-field` element, whose slotted control this names.
  */
 export function nameFieldControl(state: FieldRowState, host: HTMLElement): void {
   namedRows += 1;

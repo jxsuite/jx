@@ -23,7 +23,13 @@
       "$prototype": "Function",
       "body": "const s = state.score; return s >= 90 ? 'expert' : s >= 70 ? 'advanced' : s >= 50 ? 'intermediate' : 'beginner';"
     },
-    "scoreLabel": "${state.score + '%'}",
+    "scoreLabel": {
+      "$expression": {
+        "operator": "+",
+        "target": { "$ref": "#/state/score" },
+        "value": "%"
+      }
+    },
 
     "addScore": {
       "$prototype": "Function",
@@ -69,7 +75,7 @@
     },
     {
       "tagName": "div",
-      "attributes": { "data-level": "${state.levelClass}" },
+      "attributes": { "data-level": { "$ref": "#/state/levelClass" } },
       "style": {
         "display": "block",
         "maxWidth": "400px",

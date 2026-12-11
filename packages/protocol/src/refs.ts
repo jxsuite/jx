@@ -54,11 +54,11 @@ export interface TagRewriteResult {
 /**
  * One visit of a reference-bearing string.
  *
- * @param value — the raw authored reference, exactly as written.
- * @param refType — which key carried it (`$ref`, `$layout`, `attr`, `imports`, `$elements`, `url`,
+ * @param value - The raw authored reference, exactly as written.
+ * @param refType - Which key carried it (`$ref`, `$layout`, `attr`, `imports`, `$elements`, `url`,
  *   `source`, `copy` for a map KEY naming a copied file, or `path` for a value matched by shape
  *   rather than by key name).
- * @param rootRelativeBare — whether a bare value resolves against the project root (`$layout`,
+ * @param rootRelativeBare - Whether a bare value resolves against the project root (`$layout`,
  *   `copy`).
  * @returns A replacement string to write back, or `null` to leave the document untouched.
  */

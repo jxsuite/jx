@@ -138,8 +138,11 @@
     "lineHeight": "var(--jx-leading-md)",
     "pointerEvents": "auto",
     "outline": "none",
+    "opacity": "0",
+    "transition": "opacity var(--jx-dur-1) var(--jx-ease-out), display var(--jx-dur-1) allow-discrete, overlay var(--jx-dur-1) allow-discrete",
     ":popover-open": {
-      "display": "flex"
+      "display": "flex",
+      "opacity": "1"
     },
     "&[hidden]:popover-open": {
       "display": "none"
@@ -151,6 +154,11 @@
         "insetBlockStart": "auto",
         "positionArea": "${state.area}",
         "positionTryFallbacks": "flip-block, flip-inline, flip-block flip-inline"
+      }
+    },
+    "@starting-style": {
+      "&:popover-open": {
+        "opacity": "0"
       }
     },
     "& hr": {

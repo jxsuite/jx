@@ -377,12 +377,12 @@ export class MarkdownCollection {
   /**
    * @param {object} config
    * @param {string} config.src - Glob pattern or directory path
-   * @param {string} [config.sortBy] Default is `'frontmatter.date'`
-   * @param {string} [config.sortOrder] Default is `'desc'`
+   * @param {string} [config.sortBy] - Default is `'frontmatter.date'`
+   * @param {string} [config.sortOrder] - Default is `'desc'`
    * @param {number} [config.limit]
    * @param {(result: MarkdownFileResult) => boolean} [config.filter] - Filter function
-   * @param {unknown[]} [config.remarkPlugins] Default is `[]`
-   * @param {unknown[]} [config.rehypePlugins] Default is `[]`
+   * @param {unknown[]} [config.remarkPlugins] - Default is `[]`
+   * @param {unknown[]} [config.rehypePlugins] - Default is `[]`
    * @param {string} [config.basePath] - Base path for resolving glob
    * @param {boolean} [config.directives] - Enable directive support
    */

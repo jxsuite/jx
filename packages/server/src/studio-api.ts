@@ -882,7 +882,9 @@ export async function handleStudioApi(
       const { buildSite } = await import("@jxsuite/compiler/site");
       // `clean: false` — this runs on the way to opening a page, and wiping the output directory
       // First would mean every asset 404s for as long as the build takes.
-      const result = await buildSite(dir, { clean: false, verbose: false });
+      // The preview is served from one origin, so an `origin`-routed site is built as one prefixed
+      // Tree rather than one root per locale (site-architecture.md §13.8).
+      const result = await buildSite(dir, { clean: false, localeRoots: false, verbose: false });
       const preview = await startSitePreview(dir);
       const built = { errors: result.errors, files: result.files, routes: result.routes };
       // `url` follows the build fields, and only when a preview origin exists.

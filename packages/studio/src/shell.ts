@@ -30,6 +30,11 @@ import { loadedMonaco } from "./services/monaco-lazy";
 import { applyStartupProfile } from "./services/profile";
 import { workspace } from "./workspace/workspace";
 import { captureSession, readSession } from "./workspace/session";
+import {
+  setWorkingLanguage,
+  storedWorkingLanguage,
+  workingLanguageState,
+} from "./i18n/working-language";
 import type { PersistedSession } from "./workspace/session";
 import {
   argsSchema,
@@ -417,7 +422,7 @@ export interface WorkspacePreset {
    * documents are open at once. Media, Styles and Publish draw their home surface alone, and what
    * they open beside it (a media file, a comparison, `project.json` as Code) is left through the
    * pane context bar's Back control (`workspace/workspace-back.ts`), so no strip is needed to get
-   * back. Projected as {@link TAB_STRIP_HIDDEN_CLASS} on `#app`.
+   * back. Projected as {@link TAB_STRIP_HIDDEN_ATTR} on `#app`.
    */
   tabStrip: boolean;
 }
@@ -497,6 +502,14 @@ export interface ShellState {
   /** The Studio chrome's theme. One of {@link CHROME_THEMES}. */
   theme: ChromeTheme;
   docks: Record<DockId, DockState>;
+  /**
+   * Which side docks the active workspace's frame hides. Session state, never persisted: it is the
+   * workspace's choice and not the author's, so it is projected as an attribute on `#app`
+   * ({@link FRAME_HIDDEN_ATTR}) and leaves {@link DockState.collapsed} alone, and the dock returns
+   * at the size and in the state the author left it. Written by {@link applyFrame} on a workspace
+   * entry and by the `whileWriting` reflow; cleared when the author reveals the dock.
+   */
+  frameHidden: Record<FrameDockId, boolean>;
   /**
    * Where the splitter sits between two panes, as the primary's share of the grid — [0.2, 0.8].
    *
@@ -597,10 +610,22 @@ const DOCK_CSS_VAR: Record<DockId, string> = {
   right: "--panel-w-right",
 };
 
-const DOCK_CLASS: Record<DockId, string> = {
-  bottom: "bottom-collapsed",
-  left: "left-collapsed",
-  right: "right-collapsed",
+const DOCK_ATTR: Record<DockId, string> = {
+  bottom: "data-bottom-collapsed",
+  left: "data-left-collapsed",
+  right: "data-right-collapsed",
+};
+
+/** The two docks a workspace's frame can hide. The Bottom dock is the author's alone. */
+export type FrameDockId = "left" | "right";
+
+/**
+ * The `#app` attribute a workspace's frame sets to hide a side dock, which leaves the record alone.
+ * `styles/shell-frame.json` owns what it means.
+ */
+const FRAME_HIDDEN_ATTR: Record<FrameDockId, string> = {
+  left: "data-nav-hidden",
+  right: "data-insp-hidden",
 };
 
 /**
@@ -741,6 +766,7 @@ function createShellState(): ShellState {
     bottomTab: isBottomTabId(saved.bottomTab) ? saved.bottomTab : DEFAULT_BOTTOM_TAB,
     docks,
     focusRegion: "pane",
+    frameHidden: { left: false, right: false },
     paneSplit: clampPaneSplit(saved.paneSplit),
     git: freshGit(),
     publish: freshPublish(),
@@ -825,7 +851,8 @@ export function persistDocks(): void {
 // ─── The project's record: its workspace, and its session ────────────────────
 
 /**
- * What a project's namespaced record holds: the workspace it was left in, and the session.
+ * What a project's namespaced record holds: the workspace it was left in, the session, and the
+ * working language.
  *
  * A record written by a build that had named layouts also carries `layouts` and `activeLayout`.
  * Neither is read, and the next write drops them: the layouts they name were replaced by the
@@ -833,6 +860,12 @@ export function persistDocks(): void {
  */
 interface PersistedProject {
   workspace?: WorkspaceId;
+  /**
+   * The working language (studio.md §20.6), a tag as the author chose it; `""` (or absent, in a
+   * record an older build wrote) for every language. Kept here because it is the same kind of fact
+   * as the workspace: how this author works on this project, and nobody else's business.
+   */
+  workingLanguage?: string;
   /**
    * §14.8's session — open documents per pane, the active one, and each one's view settings. A
    * session this boot has not read yet is carried over as the stored JSON it was.
@@ -953,6 +986,7 @@ export function persistProjectShell(): void {
       JSON.stringify({
         // Only for a project whose session has been read — see {@link markSessionRestored}.
         session: root === _sessionRoot ? captureSession() : rawPersistedProject(root).session,
+        workingLanguage: workingLanguageState.stored,
         workspace: shell.workspace,
       } satisfies PersistedProject),
     );
@@ -981,6 +1015,7 @@ export function syncProjectWorkspace(root: string | null): void {
   _panels = {};
   _previous = null;
   shell.workspace = persistedWorkspace(root);
+  setWorkingLanguage(storedWorkingLanguage(rawPersistedProject(root).workingLanguage));
   if (root === null) {
     /* No frame to apply, but the Navigator is still on screen beside the rail: a panel only the
        closed project's workspace drew (Collections, left in Content) is not this window's to show. */
@@ -1024,8 +1059,8 @@ function applyFrame(id: WorkspaceId, deps?: WorkspaceDeps): void {
   if (panel) {
     shell.leftTab = panel;
   }
-  shell.docks.left.collapsed = !preset.navigator.open;
-  shell.docks.right.collapsed = !presetInspectorOpen(id, deps?.writingOnCanvas?.() === true);
+  shell.frameHidden.left = !preset.navigator.open;
+  shell.frameHidden.right = !presetInspectorOpen(id, deps?.writingOnCanvas?.() === true);
   if (preset.inspector.tab && deps) {
     deps.setInspectorTab(preset.inspector.tab);
   }
@@ -1105,18 +1140,36 @@ export function applyChromeTheme(): void {
   loadedMonaco()?.editor.setTheme(monacoTheme());
 }
 
-/**
- * The `#app` class that takes the rail column out of the grid. `styles/shell-frame.json` owns what
- * it means; the rail has no toggle and no size, so it is a class and never a dock.
- */
-export const RAIL_HIDDEN_CLASS = "rail-hidden";
+const FRAME_DOCK_IDS: readonly FrameDockId[] = ["left", "right"];
 
 /**
- * The `#app` class that takes every pane's tab strip out of the grid, in a workspace whose preset
- * draws none ({@link WorkspacePreset.tabStrip}). `styles/shell-frame.json` owns what it means; the
- * strips stay mounted underneath, so returning to Design repaints nothing.
+ * Whether a dock is drawn: neither collapsed by the author nor hidden by the workspace's frame.
+ * Every reader of "is this dock open" asks here, never at the record alone.
  */
-export const TAB_STRIP_HIDDEN_CLASS = "tabs-hidden";
+export function isDockOpen(dock: DockId): boolean {
+  return !shell.docks[dock].collapsed && (dock === "bottom" || !shell.frameHidden[dock]);
+}
+
+/**
+ * Hide or show a side dock on the workspace's behalf. The record is not written, so the author's
+ * collapse and size survive the workspace.
+ */
+export function setFrameHidden(dock: FrameDockId, hidden: boolean): void {
+  shell.frameHidden[dock] = hidden;
+}
+
+/**
+ * The `#app` attribute that takes the rail column out of the grid. `styles/shell-frame.json` owns
+ * what it means; the rail has no toggle and no size, so it is an attribute and never a dock.
+ */
+export const RAIL_HIDDEN_ATTR = "data-rail-hidden";
+
+/**
+ * The `#app` attribute that takes every pane's tab strip out of the grid, in a workspace whose
+ * preset draws none ({@link WorkspacePreset.tabStrip}). `styles/shell-frame.json` owns what it
+ * means; the strips stay mounted underneath, so returning to Design repaints nothing.
+ */
+export const TAB_STRIP_HIDDEN_ATTR = "data-tabs-hidden";
 
 /** Whether the workspace on screen draws pane tab strips. */
 export function workspaceDrawsTabStrip(id: WorkspaceId = shell.workspace): boolean {
@@ -1124,8 +1177,8 @@ export function workspaceDrawsTabStrip(id: WorkspaceId = shell.workspace): boole
 }
 
 /**
- * Project the dock record onto the shell grid: collapse classes on #app, sizes as CSS vars, and the
- * active workspace's rail and tab strips.
+ * Project the dock record onto the shell grid: collapse attributes on #app, sizes as CSS vars, and
+ * the active workspace's rail and tab strips.
  */
 export function applyDockLayout(): void {
   const root = document.documentElement;
@@ -1137,10 +1190,13 @@ export function applyDockLayout(): void {
     return;
   }
   for (const id of DOCK_IDS) {
-    app.classList.toggle(DOCK_CLASS[id], shell.docks[id].collapsed);
+    app.toggleAttribute(DOCK_ATTR[id], shell.docks[id].collapsed);
   }
-  app.classList.toggle(RAIL_HIDDEN_CLASS, !WORKSPACE_PRESETS[shell.workspace].rail);
-  app.classList.toggle(TAB_STRIP_HIDDEN_CLASS, !WORKSPACE_PRESETS[shell.workspace].tabStrip);
+  for (const id of FRAME_DOCK_IDS) {
+    app.toggleAttribute(FRAME_HIDDEN_ATTR[id], shell.frameHidden[id]);
+  }
+  app.toggleAttribute(RAIL_HIDDEN_ATTR, !WORKSPACE_PRESETS[shell.workspace].rail);
+  app.toggleAttribute(TAB_STRIP_HIDDEN_ATTR, !WORKSPACE_PRESETS[shell.workspace].tabStrip);
 }
 
 let _scope: EffectScope | null = null;
@@ -1259,6 +1315,10 @@ export function unmountShell(): void {
  * hides whichever of its four tabs was selected, assistant included.
  */
 export function setDockCollapsed(dock: DockId, collapsed: boolean): void {
+  // Revealing a dock the workspace's frame hides is the author overriding the frame.
+  if (!collapsed && dock !== "bottom") {
+    shell.frameHidden[dock] = false;
+  }
   if (shell.docks[dock].collapsed === collapsed) {
     persistDocks();
     return;
@@ -1269,7 +1329,7 @@ export function setDockCollapsed(dock: DockId, collapsed: boolean): void {
 
 /** Flip a dock's open state, and remember it. */
 export function toggleDock(dock: DockId): void {
-  setDockCollapsed(dock, !shell.docks[dock].collapsed);
+  setDockCollapsed(dock, isDockOpen(dock));
 }
 
 /** Resize a dock. Persisting is the caller's call — a drag persists once, on release. */
@@ -1325,7 +1385,7 @@ export function setChromeTheme(theme: ChromeTheme): void {
  * instead of reselecting it.
  */
 export function toggleActivityTab(tab: NavigatorPanelId): void {
-  if (tab === shell.leftTab && !shell.docks.left.collapsed) {
+  if (tab === shell.leftTab && isDockOpen("left")) {
     setDockCollapsed("left", true);
     return;
   }
@@ -1400,11 +1460,11 @@ export interface ShellCommandDeps {
    * INJECTED rather than imported for the reason the rest of this object exists: `shell` is
    * workspace state and must not reach into the panel registry, which reaches back. It is here
    * because `panel.focus.<id>` composes the record's own `when` and these two enum setters did not,
-   * so one surface answered two ways. `view.setActivity { tab: "search" }` succeeded against a
-   * panel registered `when: () => false`, wrote `shell.leftTab = "search"`, un-collapsed the dock
-   * and PERSISTED it — after which the Navigator drew "No Navigator panel is registered as
-   * 'search'", a sentence that is false: it is registered, it is gated off. Defaults to available
-   * so a caller with no registry (the CI projection) is unaffected.
+   * so one surface answered two ways. `view.setActivity { tab: "i18n" }` succeeded against a panel
+   * whose `when` is false in a monolingual project, wrote `shell.leftTab = "i18n"`, un-collapsed
+   * the dock and PERSISTED it — after which the Navigator drew "No Navigator panel is registered as
+   * 'i18n'", a sentence that is false: it is registered, it is gated off. Defaults to available so
+   * a caller with no registry (the CI projection) is unaffected.
    */
   panelAvailable?: (id: string) => boolean;
   /**

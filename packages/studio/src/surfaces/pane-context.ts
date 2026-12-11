@@ -349,10 +349,10 @@ function placeBelow(anchor: HTMLElement, panel: HTMLElement | null): ViewportPoi
 /**
  * Mount the pane chrome into `host`, which is one pane's `.pane-chrome`.
  *
- * @param {string} paneId The pane whose chrome this is — the two popovers' id stem
- * @param {HTMLElement} host The pane cell's chrome layer
- * @param {PaneContextView} view What to draw right now
- * @param {PaneContextActions} actions What each control does
+ * @param {string} paneId - The pane whose chrome this is — the two popovers' id stem
+ * @param {HTMLElement} host - The pane cell's chrome layer
+ * @param {PaneContextView} view - What to draw right now
+ * @param {PaneContextActions} actions - What each control does
  * @returns {PaneContextSurfaceHandle}
  */
 export function mountPaneContextSurface(
