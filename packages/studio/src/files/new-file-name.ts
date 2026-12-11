@@ -63,9 +63,9 @@ export function extensionOfName(name: string): string {
  * `pages/[slug].json`, `[sku].json`, `[...slug].json`. A picker that slugified would make a dynamic
  * route uncreatable and would say nothing about it.
  *
- * @param input What the reader typed.
- * @param picked The picker's value: an extension, {@link OTHER_FORMAT}, or `""` with no picker.
- * @param choice How the extension is settled; absent takes the whole name verbatim.
+ * @param input - What the reader typed.
+ * @param picked - The picker's value: an extension, {@link OTHER_FORMAT}, or `""` with no picker.
+ * @param choice - How the extension is settled; absent takes the whole name verbatim.
  */
 export function composeNewFileName(input: string, picked: string, choice?: FormatChoice): string {
   const trimmed = input.trim();
@@ -100,9 +100,9 @@ export interface NewFileNameCheck {
  * extension that contradicts the pick, a document smuggled through Other… past a collection's lock,
  * and finally a name already taken in the destination. The first that applies is the sentence.
  *
- * @param value What the reader typed.
- * @param picked The picker's value, as {@link composeNewFileName} takes it.
- * @param check The destination and what it already holds.
+ * @param value - What the reader typed.
+ * @param picked - The picker's value, as {@link composeNewFileName} takes it.
+ * @param check - The destination and what it already holds.
  */
 export function validateNewFileName(
   value: string,
@@ -170,9 +170,9 @@ export function validateNewFileName(
  * looks free whether or not there is one. An entry that is itself a dotfile is exempt: a host that
  * listed it is a host whose listing can answer.
  *
- * @param path The entry being renamed.
- * @param value What the reader typed.
- * @param taken The names in the entry's folder, in any case.
+ * @param path - The entry being renamed.
+ * @param value - What the reader typed.
+ * @param taken - The names in the entry's folder, in any case.
  */
 export function renameRefusal(path: string, value: string, taken: ReadonlySet<string>): string {
   const name = value.trim();

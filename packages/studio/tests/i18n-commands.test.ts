@@ -1,5 +1,5 @@
 /**
- * Tests for src/i18n/i18n-commands.ts — the four translation verbs.
+ * Tests for src/i18n/i18n-commands.ts — the four translation verbs and the working language.
  *
  * They are exercised through a LIVE registry (`registry.run(id, args)`) rather than by calling
  * `record.run` directly, so registration's own placement and duplicate checks run, and so the
@@ -38,7 +38,10 @@ const { i18nCommands, registerI18nCommands } = await import("../src/i18n/i18n-co
 const { createCommandRegistry } = await import("../src/commands/registry");
 const { makeContext } = await import("../src/commands/context");
 const { problems, toasts } = await import("../src/services/notify");
-const { setActivityTab, shell } = await import("../src/shell");
+const { setActivityTab, shell, syncProjectWorkspace } = await import("../src/shell");
+const { setWorkingLanguage, workingLanguage, workingLanguageState } =
+  await import("../src/i18n/working-language");
+const { paletteArgs } = await import("../src/panels/quick-search");
 
 const EN_FR = { defaultLocale: "en", locales: ["en", "fr"] };
 
@@ -109,12 +112,13 @@ beforeEach(() => {
 });
 
 describe("the records", () => {
-  test("declares four, each with a requires sentence", () => {
+  test("declares five, each with a requires sentence", () => {
     expect(i18nCommands().map((c) => c.id)).toEqual([
       "i18n.openTranslation",
       "i18n.createTranslation",
       "i18n.showParity",
       "i18n.addLocale",
+      "i18n.setWorkingLanguage",
     ]);
     for (const record of i18nCommands()) {
       expect(record.requires, `${record.id} has no requires sentence`).toBeTruthy();
@@ -403,5 +407,58 @@ describe("i18n.addLocale", () => {
     expect(writtenConfig(state).i18n).toEqual({
       locales: ["fr"],
     });
+  });
+});
+
+describe("i18n.setWorkingLanguage", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    setWorkingLanguage("");
+  });
+
+  test('names a language, and "all" lists every language again', async () => {
+    const registry = liveRegistry();
+    await registry.run("i18n.setWorkingLanguage", { locale: "fr" });
+    expect(workingLanguage()).toBe("fr");
+    await registry.run("i18n.setWorkingLanguage", { locale: "all" });
+    expect(workingLanguage()).toBe("");
+  });
+
+  test("refuses a language the project does not declare, naming the set", () => {
+    const registry = liveRegistry();
+    expect(() => registry.run("i18n.setWorkingLanguage", { locale: "de" })).toThrow(
+      "declared: all, en, fr",
+    );
+    expect(workingLanguageState.stored).toBe("");
+  });
+
+  test("is written to the open project's own record", async () => {
+    workspace.projectRoot = "/site";
+    syncProjectWorkspace("/site");
+    await liveRegistry().run("i18n.setWorkingLanguage", { locale: "fr" });
+    const record: unknown = JSON.parse(localStorage.getItem("jx-studio-project::/site") ?? "{}");
+    expect(record).toMatchObject({ workingLanguage: "fr" });
+    workspace.projectRoot = null;
+    syncProjectWorkspace(null);
+  });
+
+  test("is hidden on a project in one language, and offered to no assistant", () => {
+    expect(liveRegistry(false).isVisible("i18n.setWorkingLanguage")).toBe(false);
+    expect(command("i18n.setWorkingLanguage").aiTool).toBeUndefined();
+  });
+
+  test("the palette offers its choices, read from the project when it asks", () => {
+    const record = command("i18n.setWorkingLanguage");
+    expect(paletteArgs(record)).toEqual({
+      choices: [
+        { label: "all", value: "all" },
+        { label: "en", value: "en" },
+        { label: "fr", value: "fr" },
+      ],
+      kind: "choice",
+      name: "locale",
+    });
+    resetStudioState({ projectConfig: { i18n: { locales: ["en", "es", "bn", "ar"] } } });
+    expect(record.args?.properties?.["locale"]?.enum).toEqual(["all", "en", "es", "bn", "ar"]);
   });
 });

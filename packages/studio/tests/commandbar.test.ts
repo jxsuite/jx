@@ -8,7 +8,8 @@
  *   assert `minimalToolbarTemplate`'s hardcoded `disabled` attributes are gone with it.
  * - **The pill is the address.** `◈ project › document › selection`, each segment opening the palette
  *   pre-scoped — the one place Studio now states which project is open.
- * - **`openInBrowserTarget` is a pure function** and is tested as one, route by route.
+ * - **`runOpenInBrowser` reports what only the backend can answer**; the resolution itself is
+ *   `browser-target.test.ts`.
  */
 import { isAppRegionDragTarget } from "./app-region-drag";
 import { flush, installMockPlatform, mountOverlayLayers, pointer } from "./harness";
@@ -31,6 +32,7 @@ const notified = mock((_message: string) => {});
 void mock.module("../src/services/notify.js", () => notifyModule((call) => notified(call.message)));
 
 const toolbar = await import("../src/surfaces/commandbar");
+const { openInBrowserBlocked } = await import("../src/preview/browser-target");
 const { shell, resetProjectShell } = await import("../src/shell");
 // The assistant's toggle reports a TAB selection, so the bar reads it where the Inspector keeps it.
 const { setInspectorTab } = await import("../src/panels/right-panel");
@@ -66,11 +68,12 @@ let ran: string[] = [];
  * registry holds, so a test that invented its own commands would prove nothing about Save's icon or
  * ⌘B's tooltip.
  */
-function installRegistry(): CommandRegistry {
+function installRegistry(blocked = noopCommandDeps().openInBrowserBlocked): CommandRegistry {
   const registry = createCommandRegistry({ getContext: () => ctx, mac: true });
   registry.registerAll(
     defaultCommands({
       ...noopCommandDeps(),
+      openInBrowserBlocked: blocked,
       panelRoster: [{ id: "files", title: "Files" }],
       saveDocument: () => {
         ran.push("save");
@@ -809,13 +812,13 @@ describe("Frameless-window drag-region ancestry", () => {
 /** The origin a backend reports the built site at — its own port, never the editor's. */
 const SITE_ORIGIN = "http://127.0.0.1:4321";
 
-function openSiteProject(trailingSlash?: "always" | "never") {
+function openSiteProject(trailingSlash?: "always" | "never", isSiteProject = true) {
   registerPartialPlatform({ canvasUrl: `${SITE_ORIGIN}/__studio__/canvas.html` });
   const projectConfig: ProjectConfig = trailingSlash ? { build: { trailingSlash } } : {};
   setProjectState({
     dirs: new Map(),
     expanded: new Set(),
-    isSiteProject: true,
+    isSiteProject,
     name: "acme",
     projectConfig,
     projectRoot: "/acme",
@@ -835,142 +838,48 @@ function pageTab(documentPath: string): Tab {
   });
 }
 
-describe("openInBrowserTarget", () => {
-  /* These asserted the compiler's OUTPUT PATH — `/dist/blog/hello/index.html` — and passed against
-     a URL no reader could use. A built page's own markup is root-absolute (`/components/demo.css`,
-     a link to `/basics/counter`), so from a `/dist/…` URL the assets 404 against the server root
-     and the first link leaves the site: measured on the running dev server as page 200, CSS 404,
-     link 404. The answer is the page's ROUTE now — the one it will have when published, and the
-     one its own links already point at. The ORIGIN is the backend's to report, because the built
-     site is served on a port of its own. */
-  test("a page resolves to the route it will be published at", () => {
-    openSiteProject();
-    expect(toolbar.openInBrowserTarget(pageTab("pages/blog/hello.md"))).toEqual({
-      path: "/blog/hello/",
+describe("Open in Browser on the bar", () => {
+  function barContext(isSite: boolean) {
+    ctx = makeContext({
+      document: { open: true },
+      project: { isSite, open: true },
     });
+  }
+
+  test("a document that is no page draws Open in Browser disabled, with its reason", async () => {
+    openSiteProject();
+    registerPartialPlatform({ previewSite: () => Promise.reject(new Error("unused")) });
+    pageTab("data/facts.json");
+    barContext(true);
+    installRegistry(openInBrowserBlocked);
+    await mountBar();
+    const button = control(btn("Open in Browser"));
+    expect(button.disabled).toBe(true);
+    expect(hintOf(button)).toBe(
+      "Open in Browser — requires a page, a component or a layout, which data/facts.json is none of",
+    );
   });
 
-  test("the root page is the site root", () => {
-    openSiteProject();
-    expect(toolbar.openInBrowserTarget(pageTab("./pages/index.md"))).toEqual({ path: "/" });
+  test("a project that builds no site still draws Open in Browser, disabled", async () => {
+    openSiteProject(undefined, false);
+    registerPartialPlatform({ previewSite: () => Promise.reject(new Error("unused")) });
+    pageTab("pages/index.md");
+    barContext(false);
+    installRegistry(openInBrowserBlocked);
+    await mountBar();
+    const button = control(btn("Open in Browser"));
+    expect(button.disabled).toBe(true);
+    expect(hintOf(button)).toMatch(/requires a site project$/);
   });
 
-  test("trailingSlash: never drops the slash, as the published URL does", () => {
-    openSiteProject("never");
-    expect(toolbar.openInBrowserTarget(pageTab("pages/about.json"))).toEqual({ path: "/about" });
-  });
-
-  test("a dynamic route waits for its params, then resolves the chosen page", () => {
+  test("a page on a previewing backend draws it enabled", async () => {
     openSiteProject();
-    const tab = pageTab("pages/blog/[slug].json");
-    expect(toolbar.openInBrowserTarget(tab)).toEqual({
-      reason: "Pick a value for :slug to open one of this route's pages.",
-    });
-    tab.session.ui.previewParams = { slug: "getting started" };
-    expect(toolbar.openInBrowserTarget(tab)).toEqual({ path: "/blog/getting%20started/" });
-  });
-
-  test("every refusal is a sentence, not an absence", () => {
-    expect(toolbar.openInBrowserTarget(null)).toEqual({
-      reason: "Open a page to view it in a browser.",
-    });
-    const tab = pageTab("pages/index.md");
-    expect(toolbar.openInBrowserTarget(tab)).toEqual({
-      reason: "This project does not build a site.",
-    });
-    openSiteProject();
-    expect(toolbar.openInBrowserTarget(pageTab("data/facts.json"))).toEqual({
-      reason:
-        "Only pages, components and layouts open in a browser — data/facts.json is none of them.",
-    });
-    expect(toolbar.openInBrowserTarget(pageTab("pages/docs/[...rest].json"))).toEqual({
-      reason: "Catch-all routes match many pages — open a generated one instead.",
-    });
-  });
-});
-
-describe("openInBrowserTarget — a component or a layout on its own", () => {
-  test("a component resolves to its harness address, with no query when it has no test values", () => {
-    openSiteProject();
-    expect(toolbar.openInBrowserTarget(pageTab("./components/site-card.json"))).toEqual({
-      harness: { documentPath: "components/site-card.json", dropped: false, kind: "component" },
-      path: "/__jx_live__/harness/components/site-card.json",
-    });
-  });
-
-  test("its test values (the state values set on its props) travel in the address, as JSON", () => {
-    openSiteProject();
-    const tab = pageTab("components/site-card.json");
-    tab.session.ui.stateValues = { count: 3, heading: "Hi & <bye>" };
-    const target = toolbar.openInBrowserTarget(tab);
-    if (!("path" in target)) {
-      throw new Error("a component must resolve to an address");
-    }
-    const url = new URL(target.path, SITE_ORIGIN);
-    expect(url.pathname).toBe("/__jx_live__/harness/components/site-card.json");
-    expect(JSON.parse(url.searchParams.get("props")!)).toEqual({
-      count: 3,
-      heading: "Hi & <bye>",
-    });
-  });
-
-  test("an empty set of test values adds no query, and a value set on no prop is left out", () => {
-    openSiteProject();
-    const tab = pageTab("components/site-card.json");
-    tab.session.ui.stateValues = {};
-    expect(toolbar.openInBrowserTarget(tab)).toMatchObject({
-      path: "/__jx_live__/harness/components/site-card.json",
-    });
-    // A value left behind by an entry since deleted names no prop, so it goes nowhere.
-    tab.session.ui.stateValues = { gone: 1 };
-    expect(toolbar.openInBrowserTarget(tab)).toMatchObject({
-      path: "/__jx_live__/harness/components/site-card.json",
-    });
-  });
-
-  test("a value left on a prop that became a request or a server entry is not sent, as the canvas does not draw it", () => {
-    openSiteProject();
-    const tab = pageTab("components/site-card.json");
-    tab.doc.document.state = {
-      items: { $src: "/api/items.json", default: [] },
-      live: { default: "", timing: "server", type: "string" },
-      plain: { default: "", type: "string" },
-    };
-    // Each was set while its entry was plain; the first two were then turned into something else.
-    tab.session.ui.stateValues = { items: [1], live: "set", plain: "set" };
-    const target = toolbar.openInBrowserTarget(tab);
-    if (!("path" in target)) {
-      throw new Error("a component must resolve to an address");
-    }
-    const url = new URL(target.path, SITE_ORIGIN);
-    expect(JSON.parse(url.searchParams.get("props")!)).toEqual({ plain: "set" });
-  });
-
-  test("a path segment is encoded, so a file name cannot become a query or a fragment", () => {
-    openSiteProject();
-    expect(toolbar.openInBrowserTarget(pageTab("components/ui/a b?#.json"))).toMatchObject({
-      path: "/__jx_live__/harness/components/ui/a%20b%3F%23.json",
-    });
-  });
-
-  test("values too large for an address are left out, and the target says so", () => {
-    openSiteProject();
-    const tab = pageTab("components/site-card.json");
-    tab.session.ui.stateValues = { heading: "x".repeat(9000) };
-    expect(toolbar.openInBrowserTarget(tab)).toEqual({
-      harness: { documentPath: "components/site-card.json", dropped: true, kind: "component" },
-      path: "/__jx_live__/harness/components/site-card.json",
-    });
-  });
-
-  test("a layout resolves to its harness address and never carries test values", () => {
-    openSiteProject();
-    const tab = pageTab("layouts/base.json");
-    tab.session.ui.stateValues = { heading: "ignored" };
-    expect(toolbar.openInBrowserTarget(tab)).toEqual({
-      harness: { documentPath: "layouts/base.json", dropped: false, kind: "layout" },
-      path: "/__jx_live__/harness/layouts/base.json",
-    });
+    registerPartialPlatform({ previewSite: () => Promise.reject(new Error("unused")) });
+    pageTab("pages/index.md");
+    barContext(true);
+    installRegistry(openInBrowserBlocked);
+    await mountBar();
+    expect(control(btn("Open in Browser")).disabled).toBe(false);
   });
 });
 
@@ -1092,7 +1001,9 @@ describe("runOpenInBrowser — a component or a layout on its own", () => {
     const opened = await run();
     expect(opened).toEqual([]);
     expect(built).toBe(0);
-    expect(notified.mock.calls.at(-1)![0]).toContain("cannot run a component on its own");
+    expect(notified.mock.calls.at(-1)![0]).toContain(
+      "a backend that can run a component on its own",
+    );
   });
 });
 
@@ -1313,7 +1224,7 @@ describe("runOpenInBrowser", () => {
     closeAllTabs();
     void toolbar.runOpenInBrowser();
     expect(notified).toHaveBeenCalledTimes(1);
-    expect(notified.mock.calls[0]![0]).toContain("Open a page to view it");
+    expect(notified.mock.calls[0]![0]).toMatch(/^Open in Browser requires /);
   });
 
   /* The other half of "as if published": what a reader opens is what the AUTHOR is looking at.
@@ -1385,7 +1296,7 @@ describe("runOpenInBrowser", () => {
     setPreviewNavigateHandler((url) => opened.push(url));
     await toolbar.runOpenInBrowser();
     expect(opened).toEqual([]);
-    expect(notified.mock.calls.at(-1)![0]).toContain("cannot preview the site");
+    expect(notified.mock.calls.at(-1)![0]).toContain("a backend that can preview the site");
     setPreviewNavigateHandler(null);
   });
 

@@ -161,8 +161,8 @@ function valueAt(document: JsonValue, pointer: string): JsonValue | undefined {
  * `extensions "@jxsuite/parser"` reads as a string, so the schema's "must be array" is true and of
  * no help. Coercing from the schema instead would make the reader need the schema.
  *
- * @param errors Ajv's errors.
- * @param project What the file read to.
+ * @param errors - Ajv's errors.
+ * @param project - What the file read to.
  */
 export function explainJxnLists(errors: unknown[], project: JsonValue): unknown[] {
   return errors.map((error) => {

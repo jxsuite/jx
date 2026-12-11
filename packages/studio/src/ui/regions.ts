@@ -372,7 +372,7 @@ export const NAVIGATOR_STATEMENTS_REGION = "navigator/statements";
  * The Navigator's stays a constant because its host has ONE slot (`expandedSignal`), and deriving
  * an id there would be inventing a distinction the surface does not have.
  *
- * @param {string} eventKey The handler's property key — `onClick`, `onInput`.
+ * @param {string} eventKey - The handler's property key — `onClick`, `onInput`.
  * @returns {string}
  */
 export function inspectorStatementsRegion(eventKey: string): string {

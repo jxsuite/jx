@@ -273,8 +273,8 @@ export interface BlockBarSurface {
 /**
  * Mount the bar into the layer slot the flow owns.
  *
- * @param host The `popover` layer slot; the document clears it, so nothing else may draw there.
- * @param actions What each control does.
+ * @param host - The `popover` layer slot; the document clears it, so nothing else may draw there.
+ * @param actions - What each control does.
  */
 export function mountBlockActionBar(host: HTMLElement, actions: BlockBarActions): BlockBarSurface {
   const buttons = new Map<string, HTMLElement>();

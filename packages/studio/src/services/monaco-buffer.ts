@@ -206,7 +206,7 @@ export const BUFFER_COMMIT = "commit";
  * Asked of the thenable shape, not of `instanceof Promise`, because that is what `await` itself
  * asks: whatever the armed work handed back is waited on exactly when `await` would wait on it.
  *
- * @param {void | Promise<void>} result What an armed run (or a flush of one) returned.
+ * @param {void | Promise<void>} result - What an armed run (or a flush of one) returned.
  * @returns {boolean}
  */
 function isPending(result: void | Promise<void>): result is Promise<void> {
@@ -219,7 +219,7 @@ function isPending(result: void | Promise<void>): result is Promise<void> {
  * Called once per mount, right after the editor is created, so that the very first keystroke arms
  * its commit through a canceller the teardown can already see.
  *
- * @param {MonacoBuffer} buffer The freshly created editor.
+ * @param {MonacoBuffer} buffer - The freshly created editor.
  * @returns {BufferWrites}
  */
 export function bufferWrites(buffer: MonacoBuffer): BufferWrites {
@@ -338,7 +338,7 @@ const SURFACE: Record<BufferSurface, { holds: string; reached: string; source: s
  *
  * @param {MonacoBuffer} buffer
  * @param {BufferSurface} surface
- * @param {{ error: unknown } | null} failure What the commit threw, BOXED — a commit is free to
+ * @param {{ error: unknown } | null} failure - What the commit threw, BOXED — a commit is free to
  *   throw `undefined`, and "did it throw" must not become "was what it threw interesting".
  * @returns {boolean} True when there was nothing to lose.
  */
@@ -423,7 +423,7 @@ function describeCommitFailure(cause: unknown): string {
  * `false` therefore always means the loss is certain and has been announced.
  *
  * @param {MonacoBuffer | null | undefined} buffer
- * @param {BufferSurface} surface Which editor is being destroyed — names the toast.
+ * @param {BufferSurface} surface - Which editor is being destroyed — names the toast.
  * @returns {boolean} True when the teardown carried everything the author typed, or there was
  *   nothing of theirs to carry. False when it destroyed the author's text, which is reported.
  */
@@ -496,8 +496,8 @@ export function bufferIsLive(buffer: MonacoBuffer | null | undefined): boolean {
  * Whether this write must be dropped — the buffer moved on, or was never this write's to make. The
  * five clauses are stated in this module's header.
  *
- * @param {MonacoBuffer} buffer The editor about to be written into.
- * @param {string} [expected] What the caller read out of the buffer before its `await`, when it
+ * @param {MonacoBuffer} buffer - The editor about to be written into.
+ * @param {string} [expected] - What the caller read out of the buffer before its `await`, when it
  *   made one. Omitted by callers that computed their value from the DOCUMENT rather than from the
  *   buffer, for which clauses 1–3 and 5 are the whole question.
  * @returns {boolean} True when the write must be dropped.

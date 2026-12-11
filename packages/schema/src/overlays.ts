@@ -177,7 +177,7 @@ const INVOKER_ATTRS = ["popovertarget", "popovertargetaction", "command", "comma
  * evidence available from the document alone, and is what a forwarding element must do to receive
  * them at all.
  *
- * @param definitions The element documents in scope.
+ * @param definitions - The element documents in scope.
  * @returns {OverlayScope} The two tag sets, ready to pass to any rule here.
  */
 export function overlayScopeFor(definitions: Iterable<JxElement | null>): OverlayScope {
@@ -253,7 +253,7 @@ export interface Visit {
  * reach of `a11y-report.ts`'s own walk. The path segments are the ones the studio's mutators
  * address a node by, so a repair can be applied without a second search.
  *
- * @param root The document or subtree to walk.
+ * @param root - The document or subtree to walk.
  * @yields {Visit} Each element, its path, and the popover it is inside (if any).
  */
 export function* walk(
@@ -295,7 +295,7 @@ export function* walk(
  * refuses what it cannot — which is also why {@link findPopoverDefects}'s `target-missing` rule only
  * fires in a document that declares at least one popover of its own.
  *
- * @param doc The document to scan.
+ * @param doc - The document to scan.
  * @returns The ids, in document order, without duplicates.
  */
 export function popoverIdsIn(doc: JxElement, scope?: OverlayScope): string[] {
@@ -320,7 +320,7 @@ export function popoverIdsIn(doc: JxElement, scope?: OverlayScope): string[] {
  * screenshot step — and gating on the selection would refuse those before they were read. The
  * specific refusal ("that path is not a popover") belongs to the run, where the argument exists.
  *
- * @param doc The document to scan.
+ * @param doc - The document to scan.
  * @returns True when at least one node declares `popover`.
  */
 export function documentHasPopover(doc: JxElement, scope?: OverlayScope): boolean {
@@ -506,7 +506,7 @@ export const OVERLAY_DOCS = "See docs/framework/concepts/overlays.";
  * One walk. The popover ids are collected on the way, so an invoker naming an id that appears later
  * in the tree still resolves — the rules are about the document, not about reading order.
  *
- * @param doc The document to check.
+ * @param doc - The document to check.
  * @returns The defects, most structural first within each node.
  */
 export function findPopoverDefects(doc: JxElement, scope?: OverlayScope): PopoverDefect[] {
@@ -803,7 +803,7 @@ export interface PopoverDisplayRepair {
  * one is deleted and the existing open value kept: the open state is the author's intent and the
  * base rule is the accident.
  *
- * @param style The popover's own style object.
+ * @param style - The popover's own style object.
  * @returns The properties to remove from the base rule, and the value to write into
  *   `:popover-open`.
  */

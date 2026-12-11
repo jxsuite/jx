@@ -63,7 +63,7 @@ function isGrant(value: unknown): value is Grant {
  * A missing or unreadable file is no grants at all, and a write that fails is reported and dropped:
  * losing a bookmark costs the user one more folder prompt, and must never stop the app.
  *
- * @param file The JSON file.
+ * @param file - The JSON file.
  */
 export function fileGrantStore(file: string): GrantStore {
   return {
@@ -92,9 +92,9 @@ export function fileGrantStore(file: string): GrantStore {
 /**
  * Open the grants a store holds.
  *
- * @param store Where grants are kept.
- * @param startAccessing Electron's `app.startAccessingSecurityScopedResource`: it takes a bookmark
- *   and returns the function that gives the access back.
+ * @param store - Where grants are kept.
+ * @param startAccessing - Electron's `app.startAccessingSecurityScopedResource`: it takes a
+ *   bookmark and returns the function that gives the access back.
  */
 export function openFolderGrants(
   store: GrantStore,

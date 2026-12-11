@@ -29,7 +29,7 @@ function ownedDirectory(): string {
 /**
  * Bundle `app-main.ts` and `preload.ts`: the multi-window application.
  *
- * @param outDir Where to write them; by default a directory of this process's own.
+ * @param outDir - Where to write them; by default a directory of this process's own.
  * @throws {AggregateError} With the bundler's own messages when the build fails.
  */
 export async function bundleElectronApp(outDir = ownedDirectory()): Promise<ShellBundle> {

@@ -130,9 +130,10 @@ function derive(view: PackagesView): PackagesDerived {
  * is what keeps a `bun` run from rebuilding the table under the reader — and what keeps the add
  * field's caret where it is while they type into it.
  *
- * @param {HTMLElement} host The section container the registry handed the renderer.
- * @param {PackagesView} view What to show.
- * @param {PackagesActions} actions What the reader may do — read once, when the surface is mounted.
+ * @param {HTMLElement} host - The section container the registry handed the renderer.
+ * @param {PackagesView} view - What to show.
+ * @param {PackagesActions} actions - What the reader may do — read once, when the surface is
+ *   mounted.
  */
 export function renderPackagesSurface(
   host: HTMLElement,

@@ -155,16 +155,24 @@ Every page gets `$page.pagination`, ready for a pager:
 | `last`      | The last page's URL                                            |
 | `pages`     | Every page as `{ number, url, current }`, for a numbered pager |
 
-A previous and next pager binds the URLs, and a numbered one maps `pages`:
+A previous and next pager binds the URLs, and a numbered one maps `pages`. A template string in a property yields text, so `"hidden": "${!…}"` would hide the link on every page. The link reads a boolean `state` entry instead: an expression object applies `!` to the `next` URL, and `hidden` binds to that entry by pointer:
 
 ```json
 {
+  "state": {
+    "hideNext": {
+      "$expression": {
+        "operator": "!",
+        "target": { "$ref": "#/state/$page/pagination/next" }
+      }
+    }
+  },
   "tagName": "nav",
   "children": [
     {
       "tagName": "a",
       "attributes": { "href": "${state.$page.pagination.next ?? ''}" },
-      "hidden": "${!state.$page.pagination.next}",
+      "hidden": { "$ref": "#/state/hideNext" },
       "textContent": "Older posts"
     },
     {

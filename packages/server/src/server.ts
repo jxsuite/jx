@@ -320,8 +320,13 @@ export async function createDevServer(options: {
         }
       }
 
-      // $prototype + $src proxy
-      if (path === "/__jx_resolve__" && req.method === "POST") {
+      /* $prototype + $src proxy. The runtime's door is `/__jx_resolve__`; `/__studio/resolve` is the
+         same pipeline at the protocol's path (`STUDIO_ROUTES.resolveClass`), which a session
+         gateway serves under its own base as `/resolve`. Both are privileged above. */
+      if (
+        (path === "/__jx_resolve__" || (enableStudio && path === "/__studio/resolve")) &&
+        req.method === "POST"
+      ) {
         return handleResolve(req, absRoot, activeProjectRoot);
       }
 

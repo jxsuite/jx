@@ -39,7 +39,7 @@ function innerOf(host: HTMLElement): HTMLDialogElement | null {
  * so it never reaches a nested dialog's slot. `open` counts as modal because the kit opens a dialog
  * only through `showModal()`.
  *
- * @param node The control the popover is opened from.
+ * @param node - The control the popover is opened from.
  */
 export function overlaySlotFor(node: Element | null | undefined): HTMLElement | null {
   let host = node?.closest<HTMLElement>("jx-dialog") ?? null;
@@ -76,7 +76,7 @@ function syntheticToggle(dialog: HTMLDialogElement, newState: "open" | "closed")
  * Open the dialog modally. The host's door in: Studio's dialog surface calls it once the element is
  * ready, and a `--show` invoker command reaches it through {@link onCommand}.
  *
- * @param host The `jx-dialog` element.
+ * @param host - The `jx-dialog` element.
  */
 export function showModal(host: HTMLElement): void {
   const dialog = innerOf(host);
@@ -90,8 +90,8 @@ export function showModal(host: HTMLElement): void {
 /**
  * Close the dialog, with an optional return value the platform records on the native element.
  *
- * @param host The `jx-dialog` element.
- * @param returnValue What closed it, for `dialog.returnValue`.
+ * @param host - The `jx-dialog` element.
+ * @param returnValue - What closed it, for `dialog.returnValue`.
  */
 export function close(host: HTMLElement, returnValue?: string): void {
   const dialog = innerOf(host);

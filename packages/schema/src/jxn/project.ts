@@ -106,8 +106,8 @@ function readProject(reader: Reader): ProjectConfig {
 /**
  * Read a `project.jxn` file.
  *
- * @param text The file.
- * @param path Its path, when an error should name it.
+ * @param text - The file.
+ * @param path - Its path, when an error should name it.
  * @returns The same `ProjectConfig` its `project.json` spelling reads to.
  * @throws {JxnError} When it is not one, naming the line and column where it can.
  */
@@ -122,7 +122,7 @@ export function parseProject(text: string, path?: string): ProjectConfig {
 /**
  * Read a `project.jxn` file, and where in the file each part of it came from.
  *
- * @param text The file.
+ * @param text - The file.
  * @throws {JxnError} When it is not one.
  */
 export function parseProjectWithSpans(text: string) {
@@ -207,8 +207,8 @@ function readForReconcile(text: string): JxnReading {
 /**
  * Write a project's configuration as a `project.jxn` file.
  *
- * @param config The configuration.
- * @param previous The file it is replacing. Everything that still means the same keeps its exact
+ * @param config - The configuration.
+ * @param previous - The file it is replacing. Everything that still means the same keeps its exact
  *   text, comments and blank lines included. Without one, the whole file is canonical.
  * @throws {JxnError} When it holds what Jx Notation cannot spell, naming the JSON Pointer.
  */

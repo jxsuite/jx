@@ -10,7 +10,7 @@
  * The engine hands back a HOST ELEMENT rather than a template, so each form is placed in an
  * ATTACHED container of its own and the standing mount is what a repaint updates.
  */
-import { flush, installMockPlatform, pause, pointer } from "./harness";
+import { flush, installMockPlatform, pause, pointer, resetWorkspaceWithTab } from "./harness";
 import { printedOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { initLayers } from "../src/ui/layers";
@@ -554,6 +554,27 @@ describe("binding a config field", () => {
     expect(free.value).toBe("#/$params/sku");
     commit(free, "#/state/query/id");
     expect(m.patches).toEqual([{ id: { $ref: "#/state/query/id" } }]);
+  });
+
+  test("a signal named a/b is offered escaped, and the scope adds the paths below an entry", async () => {
+    const m = await mountForm(
+      schema,
+      { id: { $ref: "#/state/query/id" } },
+      { context: sourced({ signals: ["a/b", "query"] }) },
+    );
+    expect(options(control(m, "id", "pointer-pick"))).toEqual([
+      "#/state/a~1b",
+      "#/state/query",
+      "#/$params/sku",
+    ]);
+    const tab = resetWorkspaceWithTab({ tagName: "div" });
+    tab.session.canvas.scope = { query: { id: 1 } };
+    const again = await mountForm(
+      schema,
+      { id: { $ref: "#/state/query/id" } },
+      { context: sourced({ signals: ["a/b", "query"] }) },
+    );
+    expect(options(control(again, "id", "pointer-pick"))).toContain("#/state/query/id");
   });
 
   test("an enum field is never offered Mixed text, because its schema forbids one", async () => {

@@ -43,9 +43,9 @@ interface WritingBannerScope extends WritingBannerView, WritingBannerActions {}
 /**
  * Mount the banner into `host`, the empty node the canvas stage drew for it.
  *
- * @param host The stage's `writing-banner` host.
- * @param view What it says.
- * @param actions What its button does.
+ * @param host - The stage's `writing-banner` host.
+ * @param view - What it says.
+ * @param actions - What its button does.
  */
 export function mountWritingBannerSurface(
   host: HTMLElement,

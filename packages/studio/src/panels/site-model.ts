@@ -21,12 +21,17 @@
  * the Arabic Home, so it is labelled "Home (ar)", not "Ar": the name comes from the route with the
  * locale segment taken out, and the locale is marked after it.
  *
+ * **The working language narrows the Pages section** (`specs/studio.md` §20.6): another language's
+ * page is left out, and a collection's count is of its entries in that language
+ * ({@link pagesInLanguage}, {@link entryCountsIn}).
+ *
  * @docs studio/interface
  */
 
 import { isNativeDocumentPath } from "@jxsuite/schema/jxn";
 import { compareRoutes, fileToRoute, isRoutedPageFile } from "@jxsuite/site/routes";
-import { localeOfPath, translationKeyOfPath } from "@jxsuite/schema/locale";
+import { localeOfPath, servedLocaleOfPath, translationKeyOfPath } from "@jxsuite/schema/locale";
+import { inWorkingLanguage } from "../i18n/working-language";
 import type { FileRoute } from "@jxsuite/site/routes";
 import type { ResolvedI18n } from "@jxsuite/schema/locale";
 
@@ -162,9 +167,9 @@ export function localeMarked(label: string, path: string, i18n: ResolvedI18n | n
  * ({@link localeMarked}): `pages/ar/index.json` is "Home (ar)" and `pages/fr-ca/a-propos.json` is
  * "A propos (fr-CA)", where the route alone named them "Ar" and "Fr ca"'s page.
  *
- * @param route The page's route, `fileToRoute(path)`.
- * @param path The page file.
- * @param i18n The project's resolved `i18n`, or null for a project with one language.
+ * @param route - The page's route, `fileToRoute(path)`.
+ * @param path - The page file.
+ * @param i18n - The project's resolved `i18n`, or null for a project with one language.
  */
 export function pageLabel(
   route: FileRoute,
@@ -247,11 +252,11 @@ interface RoutedPage {
  * A file whose format is not loaded ({@link isUnresolvedPageFile}) is listed in route order as an
  * `unresolved` row, never nested: its `$paths` could not be read without the format.
  *
- * @param pages Every file under `pages/`, routed or not.
- * @param collections Declared collection names, mapped to their entry counts (`null` while
+ * @param pages - Every file under `pages/`, routed or not.
+ * @param collections - Declared collection names, mapped to their entry counts (`null` while
  *   unknown).
- * @param activePath The focused document's path, which marks its row selected.
- * @param routing What the router knows besides the paths: the extensions the build routes (a file
+ * @param activePath - The focused document's path, which marks its row selected.
+ * @param routing - What the router knows besides the paths: the extensions the build routes (a file
  *   without one, `index.json.bak`, is not a page; omitted, the extension is not judged) and the
  *   project's `i18n`, which marks a page in a locale folder with its language.
  */
@@ -330,6 +335,44 @@ export function pageRows(
     }
   }
   return rows;
+}
+
+/**
+ * The pages the working language lists: each page served in it, and each page served in none.
+ *
+ * Judged by the locale a page is SERVED as (`servedLocaleOfPath`), the rule the Content home's
+ * Pages use and the one that marks "Home (ar)", widened by `routing`: under `prefix-except-default`
+ * an unprefixed page is the default language's, so working in English keeps `pages/index.json` and
+ * working in Arabic leaves it out. A page served in no language (one outside the locale tree under
+ * `prefix-always`) serves every language, and stays.
+ *
+ * @param working - The working language, `""` for every one, which keeps every page.
+ */
+export function pagesInLanguage(
+  pages: readonly SitePageFact[],
+  i18n: ResolvedI18n | null,
+  working: string,
+): SitePageFact[] {
+  return pages.filter((page) => inWorkingLanguage(servedLocaleOfPath(page.path, i18n), working));
+}
+
+/**
+ * Each collection's entry count under the working language, from the language of each entry: an
+ * entry in no language counts in every one, as it is listed in every one. A collection whose
+ * listing has not landed stays `null`, which reads as "still counting".
+ */
+export function entryCountsIn(
+  collections: ReadonlyMap<string, readonly (string | null)[] | null>,
+  working: string,
+): Map<string, number | null> {
+  return new Map(
+    [...collections].map(([name, locales]) => [
+      name,
+      locales === null
+        ? null
+        : locales.filter((locale) => inWorkingLanguage(locale, working)).length,
+    ]),
+  );
 }
 
 /** "12 entries", "1 entry", or "" while the count is still being read. */

@@ -1,0 +1,301 @@
+{
+  "$schema": "../document.schema.json",
+  "$id": "FetchDemo",
+  "$script": {
+    "client": "export function filteredPosts(state) {\n  const posts = state.allPosts || [];\n  const term = (state.searchTerm || \"\").toLowerCase();\n  const userId = state.selectedUserId ? Number(state.selectedUserId) : null;\n\n  return posts.filter((p) => {\n    if (userId && p.userId !== userId) {\n      return false;\n    }\n    if (term && !p.title.toLowerCase().includes(term) && !p.body.toLowerCase().includes(term)) {\n      return false;\n    }\n    return true;\n  });\n}\n\nexport function paginatedPosts(state) {\n  const filtered = state.filteredPosts || [];\n  const page = state.currentPage || 1;\n  const perPage = state.perPage || 10;\n  const start = (page - 1) * perPage;\n  return filtered.slice(start, start + perPage);\n}\n\nexport function statsText(state) {\n  const total = (state.allPosts || []).length;\n  const filtered = (state.filteredPosts || []).length;\n  if (filtered === total) {\n    return `${total} posts`;\n  }\n  return `${filtered} of ${total} posts`;\n}\n"
+  },
+
+  "state": {
+    "searchTerm": { "type": "string", "default": "" },
+    "selectedUserId": { "type": "string", "default": "" },
+    "currentPage": { "type": "integer", "default": 1 },
+    "perPage": { "type": "integer", "default": 10 },
+
+    "allPosts": {
+      "$prototype": "Request",
+      "url": "https://jsonplaceholder.typicode.com/posts",
+      "timing": "client",
+      "description": "All posts — fetched once on mount"
+    },
+    "allUsers": {
+      "$prototype": "Request",
+      "url": "https://jsonplaceholder.typicode.com/users",
+      "timing": "client",
+      "description": "All users — fetched once, used for author names"
+    },
+
+    "userOptions": {
+      "$prototype": "Function",
+      "body": "const u = state.allUsers || []; return [{ id: '', name: 'All authors' }, ...u];",
+      "description": "Options for the author filter select"
+    },
+    "filteredPosts": {
+      "$prototype": "Function",
+      "$src": "#client",
+      "description": "Posts filtered by searchTerm + selectedUserId"
+    },
+    "paginatedPosts": {
+      "$prototype": "Function",
+      "$src": "#client",
+      "description": "Current page slice of filteredPosts"
+    },
+    "totalPages": {
+      "$prototype": "Function",
+      "body": "const f = state.filteredPosts || []; return Math.max(1, Math.ceil(f.length / state.perPage));"
+    },
+    "statsText": {
+      "$prototype": "Function",
+      "$src": "#client"
+    },
+
+    "onSearch": {
+      "$prototype": "Function",
+      "parameters": ["event"],
+      "body": "state.searchTerm = event.target.value; state.currentPage = 1;"
+    },
+    "onUserFilter": {
+      "$prototype": "Function",
+      "parameters": ["event"],
+      "body": "state.selectedUserId = event.target.value; state.currentPage = 1;"
+    },
+    "prevPage": {
+      "$prototype": "Function",
+      "body": "if (state.currentPage > 1) state.currentPage--;"
+    },
+    "nextPage": {
+      "$prototype": "Function",
+      "body": "if (state.currentPage < state.totalPages) state.currentPage++;"
+    },
+    "clearSearch": {
+      "$prototype": "Function",
+      "body": "state.searchTerm = ''; state.selectedUserId = ''; state.currentPage = 1;"
+    }
+  },
+
+  "tagName": "fetch-demo",
+  "style": {
+    "display": "block",
+    "fontFamily": "system-ui, sans-serif",
+    "background": "#f8f9fa",
+    "minHeight": "100vh",
+    "padding": "2em",
+    "margin": "0",
+    "boxSizing": "border-box"
+  },
+
+  "children": [
+    {
+      "tagName": "h2",
+      "textContent": "Declarative Fetch",
+      "style": { "margin": "0 0 0.25em", "color": "#333" }
+    },
+    {
+      "tagName": "p",
+      "textContent": "allPosts and allUsers are Request prototypes — they auto-fetch on mount. filteredPosts and paginatedPosts are computed signals that update reactively as you type or filter.",
+      "style": {
+        "color": "#6c757d",
+        "margin": "0 0 1.5em",
+        "fontSize": "0.9em",
+        "maxWidth": "640px"
+      }
+    },
+
+    {
+      "tagName": "div",
+      "style": {
+        "maxWidth": "640px",
+        "display": "flex",
+        "gap": "0.5em",
+        "marginBottom": "0.5em"
+      },
+      "children": [
+        {
+          "tagName": "input",
+          "value": "${state.searchTerm}",
+          "attributes": { "type": "text", "placeholder": "Search titles and content\u2026" },
+          "oninput": { "$ref": "#/state/onSearch" },
+          "style": {
+            "flex": "1",
+            "padding": "0.5em 0.75em",
+            "border": "1px solid #ced4da",
+            "borderRadius": "4px",
+            "fontSize": "0.9em",
+            "outline": "none",
+            ":focus": { "borderColor": "#007bff", "boxShadow": "0 0 0 2px rgba(0,123,255,0.15)" }
+          }
+        },
+        {
+          "tagName": "select",
+          "attributes": { "aria-label": "Filter by user" },
+          "value": "${state.selectedUserId}",
+          "onchange": { "$ref": "#/state/onUserFilter" },
+          "style": {
+            "padding": "0.5em 0.5em",
+            "border": "1px solid #ced4da",
+            "borderRadius": "4px",
+            "fontSize": "0.9em",
+            "backgroundColor": "white",
+            "cursor": "pointer"
+          },
+          "children": [
+            {
+              "$prototype": "Array",
+              "items": { "$ref": "#/state/userOptions" },
+              "map": {
+                "tagName": "option",
+                "textContent": "${$map.item.name}",
+                "attributes": { "value": "${$map.item.id}" }
+              }
+            }
+          ]
+        },
+        {
+          "tagName": "button",
+          "textContent": "Clear",
+          "onclick": { "$ref": "#/state/clearSearch" },
+          "style": {
+            "padding": "0.5em 0.9em",
+            "border": "1px solid #ced4da",
+            "borderRadius": "4px",
+            "backgroundColor": "white",
+            "cursor": "pointer",
+            "fontSize": "0.9em",
+            ":hover": { "backgroundColor": "#f8f9fa", "borderColor": "#adb5bd" }
+          }
+        }
+      ]
+    },
+
+    {
+      "tagName": "div",
+      "textContent": { "$ref": "#/state/statsText" },
+      "style": {
+        "maxWidth": "640px",
+        "fontSize": "0.8em",
+        "color": "#6c757d",
+        "marginBottom": "1em"
+      }
+    },
+
+    {
+      "tagName": "div",
+      "style": { "maxWidth": "640px", "marginBottom": "1em" },
+      "children": [
+        {
+          "$prototype": "Array",
+          "items": { "$ref": "#/state/paginatedPosts" },
+          "map": {
+            "tagName": "div",
+            "style": {
+              "backgroundColor": "white",
+              "border": "1px solid #dee2e6",
+              "borderRadius": "6px",
+              "padding": "0.875em 1.125em",
+              "marginBottom": "0.625em"
+            },
+            "children": [
+              {
+                "tagName": "div",
+                "style": {
+                  "display": "flex",
+                  "justifyContent": "space-between",
+                  "alignItems": "baseline",
+                  "gap": "0.5em",
+                  "marginBottom": "0.4em"
+                },
+                "children": [
+                  {
+                    "tagName": "h3",
+                    "textContent": "${$map.item.title}",
+                    "style": {
+                      "margin": "0",
+                      "fontSize": "0.9375em",
+                      "color": "#212529",
+                      "fontWeight": "600",
+                      "textTransform": "capitalize"
+                    }
+                  },
+                  {
+                    "tagName": "span",
+                    "textContent": "#${$map.item.id}",
+                    "style": {
+                      "fontSize": "0.75em",
+                      "color": "#adb5bd",
+                      "flexShrink": "0"
+                    }
+                  }
+                ]
+              },
+              {
+                "tagName": "p",
+                "textContent": "${($map.item.body||'').slice(0,120)}\u2026",
+                "style": {
+                  "margin": "0 0 0.5em",
+                  "fontSize": "0.8375em",
+                  "color": "#6c757d",
+                  "lineHeight": "1.5"
+                }
+              },
+              {
+                "tagName": "span",
+                "textContent": "${((state.allUsers||[]).find(u=>u.id===$map.item.userId)||{name:'User '+$map.item.userId}).name}",
+                "style": {
+                  "fontSize": "0.775em",
+                  "color": "#007bff",
+                  "fontWeight": "500"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "tagName": "div",
+      "style": {
+        "maxWidth": "640px",
+        "display": "${state.totalPages > 1 ? 'flex' : 'none'}",
+        "alignItems": "center",
+        "justifyContent": "center",
+        "gap": "0.75em"
+      },
+      "children": [
+        {
+          "tagName": "button",
+          "textContent": "\u2190 Prev",
+          "onclick": { "$ref": "#/state/prevPage" },
+          "style": {
+            "padding": "0.4em 0.9em",
+            "border": "1px solid #ced4da",
+            "borderRadius": "4px",
+            "backgroundColor": "white",
+            "fontSize": "0.875em",
+            "opacity": "${state.currentPage <= 1 ? '0.4' : '1'}",
+            "cursor": "${state.currentPage <= 1 ? 'default' : 'pointer'}"
+          }
+        },
+        {
+          "tagName": "span",
+          "textContent": "Page ${state.currentPage} of ${state.totalPages}",
+          "style": { "fontSize": "0.875em", "color": "#6c757d" }
+        },
+        {
+          "tagName": "button",
+          "textContent": "Next \u2192",
+          "onclick": { "$ref": "#/state/nextPage" },
+          "style": {
+            "padding": "0.4em 0.9em",
+            "border": "none",
+            "borderRadius": "4px",
+            "backgroundColor": "#007bff",
+            "color": "white",
+            "fontSize": "0.875em",
+            "opacity": "${state.currentPage >= state.totalPages ? '0.4' : '1'}",
+            "cursor": "${state.currentPage >= state.totalPages ? 'default' : 'pointer'}"
+          }
+        }
+      ]
+    }
+  ]
+}

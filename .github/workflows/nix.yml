@@ -199,7 +199,7 @@ jobs:
       # build-time only — a consumer whose `$out` substitutes never realises them — so publishing
       # them would spend a 5 GB public budget on bytes no user downloads. The explicit push below
       # sends exactly the runtime closure instead.
-      - uses: cachix/cachix-action@v17
+      - uses: cachix/cachix-action@v18
         with:
           name: jxsuite
           skipPush: true

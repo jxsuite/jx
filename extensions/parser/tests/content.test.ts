@@ -385,6 +385,85 @@ describe("ContentCollection", () => {
     const resolved = await collection.resolve();
     expect(resolved.map((e) => e.id)).toEqual(["alpha"]);
   });
+
+  /*
+   * A `{locale}` type holds every language at once (site-architecture.md §13.3), so a listing that
+   * does not say which one draws each video once per translation on a page that is in one.
+   */
+  describe("on a localized collection", () => {
+    const localized: ContentLoaderEntry[] = [
+      { ...makeEntry("intro", { title: "Intro", views: 5 }), _meta: { locale: "en" } },
+      { ...makeEntry("intro", { title: "Introducción", views: 1 }), _meta: { locale: "es" } },
+      { ...makeEntry("deep", { title: "A fondo", views: 9 }), _meta: { locale: "es" } },
+      { ...makeEntry("solo", { title: "Solo", views: 10 }), _meta: { locale: "en" } },
+      { ...makeEntry("short", { title: "Corto", views: 3 }), _meta: { locale: "es" } },
+    ];
+    const project = { content: new Map([["videos", localized]]) };
+    const titles = (entries: ContentLoaderEntry[]) => entries.map((e) => e.data.title);
+
+    test("lists only the route's own language", async () => {
+      const es = await new ContentCollection({
+        _document: { route: { locale: "es" } },
+        _project: project,
+        contentType: "videos",
+      }).resolve();
+      expect(titles(es)).toEqual(["Introducción", "A fondo", "Corto"]);
+    });
+
+    test("a route with no locale lists every language", async () => {
+      const all = await new ContentCollection({
+        _project: project,
+        contentType: "videos",
+      }).resolve();
+      expect(all).toHaveLength(5);
+    });
+
+    test("an unlocalized collection is untouched by the route's language", async () => {
+      const plain = await new ContentCollection({
+        _document: { route: { locale: "es" } },
+        _project: makeProject(),
+        contentType: "posts",
+      }).resolve();
+      expect(plain).toHaveLength(3);
+    });
+
+    /* Scoping comes first. Every other order answers differently: unscoped is Intro|Corto, scoping
+       after the limit leaves Corto alone, and no filter would keep A fondo (9) at the top. */
+    test("filters, sorts and limits the scoped entries", async () => {
+      const top = await new ContentCollection({
+        _document: { route: { locale: "es" } },
+        _project: project,
+        contentType: "videos",
+        filter: [{ field: "views", op: "<=", value: 5 }],
+        limit: 2,
+        sort: { field: "views", order: "desc" },
+      }).resolve();
+      expect(titles(top)).toEqual(["Corto", "Introducción"]);
+    });
+
+    // Whether a list is localized is a fact about each type: the unlocalized one keeps every entry.
+    test("scopes each type of a combined list on its own", async () => {
+      const mixed = {
+        content: new Map([
+          ["videos", localized],
+          ["posts", posts],
+        ]),
+      };
+      const listed = await new ContentCollection({
+        _document: { route: { locale: "es" } },
+        _project: mixed,
+        contentType: ["videos", "posts"],
+      }).resolve();
+      expect(titles(listed)).toEqual([
+        "Introducción",
+        "A fondo",
+        "Corto",
+        "Alpha",
+        "Beta",
+        "Gamma",
+      ]);
+    });
+  });
 });
 
 // ─── fieldValue ───────────────────────────────────────────────────────────────

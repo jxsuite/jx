@@ -1,6 +1,7 @@
 /**
  * The Locales settings section's specimen: the locales a project is written in with the default and
- * the routing, the locale that was refused, and the empty project (studio.md §4.6).
+ * the routing, the locale that was refused, the empty project, and a project publishing each locale
+ * at its own origin with one still missing (studio.md §4.6).
  */
 import { reactive } from "../reactivity";
 import { defineSpecimen } from "./specimen";
@@ -12,6 +13,8 @@ function section(
   pending: string,
   refusal: string,
   error: string,
+  problems = "",
+  routing = "prefix",
 ): LocalesScope {
   const scope: LocalesScope = reactive<LocalesScope>({
     add: () => {
@@ -29,18 +32,27 @@ function section(
     },
     error,
     hasError: error !== "",
+    hasProblems: problems !== "",
     invalid: refusal !== "",
     listState: locales.length === 0 ? "empty" : "listed",
     localeOptions: locales.map((locale) => ({ label: locale.label, value: locale.tag })),
     locales,
     noLocales: locales.length === 0,
+    originRouting: routing === "origin",
     pending,
+    problems,
     refusal,
     remove: () => null,
-    routing: "prefix",
+    setOrigin: (tag, value) => {
+      scope.locales = scope.locales.map((row) =>
+        row.tag === tag ? { ...row, origin: value } : row,
+      );
+    },
+    routing,
     routings: [
       { label: "Locale prefix (/fr/about)", value: "prefix" },
       { label: "Default has no prefix (/about, /fr/about)", value: "default-unprefixed" },
+      { label: "Each locale at its own origin", value: "origin" },
     ],
   });
   return scope;
@@ -58,12 +70,13 @@ export const specimen = defineSpecimen<LocalesScope>({
     fire(root.querySelector('[part="remove"]'), new Event("click", { bubbles: true }));
     fire(root.querySelector('[part="default"]'), new Event("change", { bubbles: true }));
     fire(root.querySelector('[part="routing"]'), new Event("change", { bubbles: true }));
+    fire(root.querySelector('[part="origin"]'), new Event("change", { bubbles: true }));
   },
   scope: () =>
     section(
       [
-        { label: "English", tag: "en" },
-        { label: "French", tag: "fr" },
+        { label: "English", origin: "", tag: "en" },
+        { label: "French", origin: "", tag: "fr" },
       ],
       "de",
       "",
@@ -72,11 +85,23 @@ export const specimen = defineSpecimen<LocalesScope>({
   variants: {
     failed: () =>
       section(
-        [{ label: "English", tag: "en" }],
+        [{ label: "English", origin: "", tag: "en" }],
         "english",
         "english is not a language tag.",
         "project.json could not be written: the file is read-only",
       ),
     none: () => section([], "", "", ""),
+    origins: () =>
+      section(
+        [
+          { label: "English", origin: "https://example.com", tag: "en" },
+          { label: "Arabic", origin: "", tag: "ar" },
+        ],
+        "",
+        "",
+        "",
+        'i18n.origins.ar: the locale "ar" has no origin to be published on.',
+        "origin",
+      ),
   },
 });

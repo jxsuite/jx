@@ -46,6 +46,7 @@ const GRID_VIEW: GridPanelView = {
   canInsert: false,
   countLabel: "0 rows",
   countState: "total",
+  editDisabled: false,
   error: "",
   filter: "",
   groupNote: "",

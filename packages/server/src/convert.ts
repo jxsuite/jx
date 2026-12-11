@@ -169,9 +169,9 @@ async function converted(root: string, path: string, to: ConvertTarget): Promise
 /**
  * Convert documents in a project.
  *
- * @param root The project root.
- * @param paths Files and directories, relative to the root.
- * @param options What was asked.
+ * @param root - The project root.
+ * @param paths - Files and directories, relative to the root.
+ * @param options - What was asked.
  */
 export async function convertDocuments(
   root: string,
@@ -225,7 +225,7 @@ export interface ConvertArgs extends ConvertOptions {
 /**
  * Read `jx convert`'s arguments.
  *
- * @param argv The arguments after the command.
+ * @param argv - The arguments after the command.
  * @returns What was asked, or null when it does not say.
  */
 export function parseConvertArgs(argv: readonly string[]): ConvertArgs | null {
@@ -262,8 +262,8 @@ export function parseConvertArgs(argv: readonly string[]): ConvertArgs | null {
 /**
  * Run `jx convert`.
  *
- * @param argv The arguments after the command.
- * @param print Where the report goes.
+ * @param argv - The arguments after the command.
+ * @param print - Where the report goes.
  * @returns The exit code: 1 when anything was left unconverted.
  */
 export async function runConvert(

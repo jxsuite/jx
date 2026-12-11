@@ -28,8 +28,8 @@ afterEach(() => {
  * A mounted `jx-checkbox`, with attributes written before it connects and any markup slotted the
  * way a consumer writes it.
  *
- * @param {Record<string, string>} [attrs] Attributes to set before connecting
- * @param {string} [markup] Light-DOM children, slotted as the visible label
+ * @param {Record<string, string>} [attrs] - Attributes to set before connecting
+ * @param {string} [markup] - Light-DOM children, slotted as the visible label
  * @returns {Promise<JxCheckbox>} The connected element, after its first render
  */
 /** A fresh, unattached `jx-checkbox`, typed with the state its document declares. */

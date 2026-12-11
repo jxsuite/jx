@@ -231,9 +231,9 @@ export async function readStringStore(file: string): Promise<Record<string, stri
 /**
  * Read any JSON store, tolerating a missing or corrupt file.
  *
- * @param file Absolute path.
- * @param fallback Returned when the file is absent, unreadable, or fails `accept`.
- * @param accept Narrows the parsed value; anything it rejects yields `fallback`.
+ * @param file - Absolute path.
+ * @param fallback - Returned when the file is absent, unreadable, or fails `accept`.
+ * @param accept - Narrows the parsed value; anything it rejects yields `fallback`.
  */
 export async function readJsonStore<T>(
   file: string,
