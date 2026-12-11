@@ -1004,7 +1004,7 @@
                               "attributes": {
                                 "part": "browse"
                               },
-                              "$description": "Browse opens a kit menu of the project's media, and it has to be a kit one: a modal `<dialog>` is in the top layer, so an overlay drawn into a layer div — which is what `ui/media-picker.ts`'s Spectrum popover is — paints underneath the dialog that opened it and is inert besides. `specs/ui.md` §7 is the rule this follows.",
+                              "$description": "Browse opens the media browser, a kit popover, and it is mounted inside this dialog's overlay slot because a modal `<dialog>` makes everything outside its own subtree inert, which neither the top layer nor a popover's source changes (`specs/ui.md` §6).",
                               "$props": {
                                 "icon": "image",
                                 "label": "Browse media",

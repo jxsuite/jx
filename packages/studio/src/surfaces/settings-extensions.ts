@@ -136,9 +136,9 @@ function project(scope: ExtensionsScope, view: ExtensionsView): void {
  * The container is cleared first: a settings section is handed the pane's content area, and
  * whatever the last section drew into it is not this one's to keep.
  *
- * @param {HTMLElement} container The section body the registry handed the renderer.
- * @param {ExtensionsView} view What to show.
- * @param {ExtensionsActions} actions What the reader may do — read once, when the surface mounts.
+ * @param {HTMLElement} container - The section body the registry handed the renderer.
+ * @param {ExtensionsView} view - What to show.
+ * @param {ExtensionsActions} actions - What the reader may do — read once, when the surface mounts.
  * @returns {ExtensionsSurfaceHandle}
  */
 export function mountExtensionsSurface(

@@ -66,9 +66,9 @@ function region(politeness: Politeness): HTMLElement | null {
 /**
  * Say something out loud.
  *
- * @param {string} message What to announce. Empty strings are ignored — a live region that receives
- *   one announces nothing, so posting it only hides a caller's bug.
- * @param {Politeness} [politeness] Defaults to `polite`.
+ * @param {string} message - What to announce. Empty strings are ignored — a live region that
+ *   receives one announces nothing, so posting it only hides a caller's bug.
+ * @param {Politeness} [politeness] - Defaults to `polite`.
  */
 export function announce(message: string, politeness: Politeness = "polite"): void {
   if (message === "") {

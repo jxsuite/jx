@@ -223,7 +223,7 @@ export async function writeAssetManifest(
  * first build (`forgetReleasePreload` in scripts/build-config.ts). A checkout the watcher has run
  * on therefore reads as "no hints", the same as one never built.
  *
- * @param root Package root to read from — an installed copy, or a `--link` checkout.
+ * @param root - Package root to read from — an installed copy, or a `--link` checkout.
  * @returns Package-relative module paths, in the order the manifest lists them.
  */
 export async function studioPreload(root: string = STUDIO_PACKAGE_DIR): Promise<string[]> {

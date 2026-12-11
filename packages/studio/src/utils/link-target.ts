@@ -38,7 +38,7 @@ const ABSOLUTE_SCHEME = /^([a-z][a-z\d+.-]*:)?\/\//i;
  * `/…` → `{ kind: "internal", value: path }` 6. anything else → `{ kind: "external", value: href
  * }`
  *
- * @param href The raw attribute value (may be empty)
+ * @param href - The raw attribute value (may be empty)
  */
 export function classifyHref(href = ""): LinkTarget {
   const value = href;
@@ -67,8 +67,8 @@ export function classifyHref(href = ""): LinkTarget {
  * {@link classifyHref}. An empty (or whitespace-only) value yields `""` for every kind so callers
  * can treat "cleared" uniformly. Round-trips with `classifyHref` for every kind.
  *
- * @param kind The target kind
- * @param value The bare value for that kind (address/number/fragment/path/href)
+ * @param kind - The target kind
+ * @param value - The bare value for that kind (address/number/fragment/path/href)
  */
 export function composeHref(kind: LinkKind, value: string): string {
   const bare = value.trim();

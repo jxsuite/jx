@@ -36,8 +36,8 @@ export const COMPONENTS_GROUP = "Components";
  * back only the import and left a document using a component it no longer imported, which saves as
  * an instance the page cannot resolve.
  *
- * @param tab The document the node was inserted into, inside a `transactDoc`.
- * @param tagName The inserted node's tag.
+ * @param tab - The document the node was inserted into, inside a `transactDoc`.
+ * @param tagName - The inserted node's tag.
  */
 export function mutateImportComponent(tab: Tab, tagName: JxMutableNode["tagName"]): void {
   const after = elementsImporting(tab, tagName);

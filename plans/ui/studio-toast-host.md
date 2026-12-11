@@ -31,7 +31,7 @@ The `jx-toast-host` row (line 213) lists "the hand-drawn stack in `surfaces/toas
 - **Correction to the stub:** `#layer-toast` in `shell/tree.ts` (`overlayLayers()`) also carries `role="status" aria-live="polite"`, pinned by `tests/shell-tree.test.ts` ("the toast host is a live region before any toast is raised") and `tests/toast-host.test.ts`. So every toast is announced twice today, once by `announce()` and again by the layer, and the layer's implicit `aria-atomic="true"` re-reads the whole stack. That breaks studio-ui-guidelines.md §13.3 rule 3 ("Nothing is announced twice").
 - The hand-drawn stack does not pause on hover or focus and has no key into it. Both are new to Studio once the kit's elements draw it.
 
-**Found while detailing (the key).** Nothing in Studio's registry binds F8. Monaco's `gotoError` binds it inside the code editor and stops propagation there (`services/monaco-setup.ts`; `StandaloneKeybindingService` calls `stopPropagation` on a handled key). Two facts limit the element's own document-level `hotkey`. First, the canvas iframe forwards only chords the keymap claims (`canvas/iframe-keys.ts`), so F8 pressed with focus in the canvas never reaches the shell document. Second, `dispatchKey` (`editor/shortcuts.ts`) resolves every keydown on `document` against `keyScopeStack(ctx)`. `shell.focusRegion` stays `"pane"` after a focus move it did not make, so a key pressed on a toast's button resolves against the canvas stack. Enter there runs `selection.insertSibling` (canvas scope) and its `preventDefault` cancels the button's own activation, and Escape also runs `selection.selectParent`. `plan:studio/canvas-block-keyboard-access` found the same hazard for the block action bar.
+**Found while detailing (the key).** Nothing in Studio's registry binds F8. Monaco's `gotoError` binds it inside the code editor and stops propagation there (`services/monaco-setup.ts`; `StandaloneKeybindingService` calls `stopPropagation` on a handled key). Two facts limit the element's own document-level `hotkey`. First, the canvas iframe forwards only chords the keymap claims (`canvas/iframe-keys.ts`), so F8 pressed with focus in the canvas never reaches the shell document. Second, `dispatchKey` (`editor/shortcuts.ts`) resolves every keydown on `document` against `keyScopeStack(ctx)`. `shell.focusRegion` stays `"pane"` after a focus move it did not make, so a key pressed on a toast's button resolves against the canvas stack. Enter there runs `selection.insertSibling` (canvas scope) and its `preventDefault` cancels the button's own activation, and Escape also runs `selection.selectParent`. The block action bar met the same hazard, and studio.md §8.2.8 records its fix.
 
 ## Outcome
 
@@ -90,8 +90,8 @@ Paths under `packages/studio/src/` unless stated. Code comments cite qualified s
 - `layers.ts` exports `focusToastStack()` and `inToastLayer()`. `overlayIdleBlockers()`, `toastsAreHeld()` and `TOAST_ENTER_MS` keep their meaning.
 - A key pressed inside the toast layer reaches only `global`-scoped records.
 - `#layer-toast` is not a live region. A new toast surface must not add one, because `notify()` is the one voice.
-- Under the recommendation, F8 is the registry's `view.focusNotifications`, so the Keyboard sheet (studio.md §15) and `plan:studio/keyboard-shortcut-tables` see it as an ordinary record, and `plan:studio/canvas-block-keyboard-access` must not bind F8.
-- `plan:studio/grid-save-activity` is independent. It changes the Activity quiescence source, and this plan changes only the overlay one.
+- Under the recommendation, F8 is the registry's `view.focusNotifications`, so the Keyboard sheet (studio.md §15) and `plan:studio/keyboard-shortcut-tables` see it as an ordinary record, and Focus Block Actions (studio.md §8.2.8) holds Alt+F10, not F8.
+- The Activity quiescence source (studio.md §13.5) is independent of this plan. A grid save changes it (studio.md §16.4), and this plan changes only the overlay one.
 
 ## Tests
 
@@ -137,7 +137,7 @@ All in `packages/studio`: `bun test --isolate --coverage` from `packages/studio`
 2. **§5.2 "A toast carries no live region" paragraph.** Replace "and Studio's `surfaces/toasts.json` sits inside a host that already speaks" with "and Studio's stack is a host with `live="off"` inside an application that already speaks".
 3. **`jx-popover` row, Owns cell (line 209).** Replace "placed by measured viewport coordinates" with "placed against its source by `position-area` (`placement`) when shown from one, and by measured viewport coordinates otherwise".
 4. **§5 marker (line 144).** Drop "Studio's adoption of the toast stack (§5.2), " from the list of what remains. ui.md §5.5's clause has already gone from the same list, so rebase onto the text found and keeps the grammar.
-5. **§10 marker.** "(§5.1, §5.2, §6)" loses `§5.2`, keeping whatever other entries are still open at that point; if §5.2 was the last, the sentence goes. ui.md §5.1 has already dropped its entry, and `plan:ui/overlay-transitions-and-slot` drops its own.
+5. **§10 marker.** "(§5.2)" loses `§5.2`, keeping whatever other entries are still open at that point; if §5.2 was the last, the sentence goes. ui.md §5.1 and §6 have already dropped their entries.
 6. **§2 marker.** Nothing to do: §2 is Implemented and its marker names no toast stack; §5.2 carries it.
 
 **Fragment:** `bun run spec:change ui.md minor -m "Studio's notification stack is a jx-toast-host of jx-toast elements, silent because notify() announces every record, with each toast's clock and close replacing the shell's own timers; the jx-popover row says a panel shown from a source is anchored to it, with measured coordinates as the fallback"`.

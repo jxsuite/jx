@@ -232,9 +232,10 @@ function derive(view: CssVarsView): CssVarsView & CssVarsFlags {
  * runtime already has — and it is what puts the add-an-override picker back on its placeholder
  * after a pick, and what would snap a refused value back into its field.
  *
- * @param {HTMLElement} host The section container the registry handed the renderer.
- * @param {CssVarsView} view What to show.
- * @param {CssVarsActions} actions What the reader may do — read once, when the surface is mounted.
+ * @param {HTMLElement} host - The section container the registry handed the renderer.
+ * @param {CssVarsView} view - What to show.
+ * @param {CssVarsActions} actions - What the reader may do — read once, when the surface is
+ *   mounted.
  */
 export function renderCssVarsSurface(
   host: HTMLElement,
@@ -269,8 +270,8 @@ export function renderCssVarsSurface(
  * searches the mounted root as it stands then, so a section redrawn since the call is the one
  * searched. A host with no surface, or a name with no row, moves nothing.
  *
- * @param {HTMLElement} host The section container the editor was rendered into.
- * @param {string} name A custom property, `--accent`.
+ * @param {HTMLElement} host - The section container the editor was rendered into.
+ * @param {string} name - A custom property, `--accent`.
  */
 export function revealCssVarsToken(host: HTMLElement, name: string): void {
   const record = mounts.get(host);
@@ -308,9 +309,9 @@ export function revealCssVarsToken(host: HTMLElement, name: string): void {
  * reason {@link revealCssVarsToken} does. A host with no surface, or a group the section does not
  * draw (an empty Other), moves nothing.
  *
- * @param {HTMLElement} host The section container the editor was rendered into.
- * @param {string} group A token group id: `color`, `font`, `size` or `other`.
- * @param {boolean} add Whether to focus the group's Add row.
+ * @param {HTMLElement} host - The section container the editor was rendered into.
+ * @param {string} group - A token group id: `color`, `font`, `size` or `other`.
+ * @param {boolean} add - Whether to focus the group's Add row.
  */
 export function revealCssVarsGroup(host: HTMLElement, group: string, add: boolean): void {
   const record = mounts.get(host);

@@ -195,7 +195,7 @@ export interface CommandButtonOptions {
  *
  * @param {string} id
  * @param {CommandButtonOptions} [opts]
- * @param {CommandRegistry | null} [registry] The registry to ask; the active one by default.
+ * @param {CommandRegistry | null} [registry] - The registry to ask; the active one by default.
  * @returns {ChatCommandView | null}
  */
 export function projectCommand(

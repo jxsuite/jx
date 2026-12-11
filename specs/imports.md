@@ -1,8 +1,8 @@
 # Imports
 
-**Version:** 0.1.14-draft\
+**Version:** 0.1.19-draft\
 **Status:** Partial\
-**Updated:** 2026-11-13\
+**Updated:** 2026-12-04\
 **License:** MIT
 
 ---
@@ -220,6 +220,11 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.1.19-draft** (2026-12-04) — §4.2: GET /__studio/packages lists every dependency and devDependency package.json declares, installed or not, as name, version and dev, with no manifest fields, as the desktop and cloud backends already do, and refuses a dir outside the server root and the active project.
+- **0.1.18-draft** (2026-12-04) — The dev server and the desktop app discover Custom Elements Manifest components through one shared scan, and a cloud session lists project components only.
+- **0.1.17-draft** (2026-12-04) — §5 and §5.1: the Packages panel is specified in its project and document moods, and placing a component from the Insert panel, by drop or by click, imports it in the same undo step.
+- **0.1.16-draft** (2026-12-04) — §7 cites the Custom Elements Manifest as a Subset bound to §2, and §2 links the manifest's schema rather than an analyzer's documentation.
+- **0.1.15-draft** (2026-12-04) — §1.2: format classes come from the extensions a project enables, and an imports entry registers no format; the §1.1 example maps only .class.json paths.
 - **0.1.14-draft** (2026-11-13) — A site build compiles every component a page, layout or project declares by reference, wherever the file lives, fails on a reference it cannot compile, and bundles bare specifiers from every layout.
 - **0.1.13-draft** (2026-10-29) — Desktop source paths follow the reorganization by process: src/main, src/preload, src/backend, src/webview and src/shared.
 - **0.1.12-draft** (2026-10-17) — GET /__studio/components entries carry uses, the custom-element tags a component renders, which the canvas follows transitively (§1.4, §4.1).

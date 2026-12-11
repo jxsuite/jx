@@ -422,6 +422,38 @@ describe("the add picker", () => {
       setExtensions([]);
     }
   });
+  test("an extension class a project import shadows is listed only under Project imports", async () => {
+    setExtensions([
+      {
+        classes: [
+          { name: "Session", path: "/ext/Session.class.json", state: true },
+          { name: "AuthActions", path: "/ext/AuthActions.class.json", state: true },
+        ],
+        contributions: [],
+        name: "@jxsuite/auth",
+        specifier: "@jxsuite/auth",
+      },
+    ]);
+    try {
+      resetStudioState({ projectConfig: { imports: { Session: "./local/session.class.json" } } });
+      const { panel } = await drawSignals({});
+      expect(addGroups(panel).get("Extensions")).toEqual(["ext:AuthActions"]);
+      expect(addGroups(panel).get("Project imports")).toEqual(["import:Session"]);
+
+      resetStudioState({
+        projectConfig: {
+          imports: {
+            AuthActions: "./local/actions.class.json",
+            Session: "./local/session.class.json",
+          },
+        },
+      });
+      const redrawn = await drawSignals({});
+      expect(addGroups(redrawn.panel).get("Extensions")).toBeUndefined();
+    } finally {
+      setExtensions([]);
+    }
+  });
 });
 
 // ─── State entry editor ───────────────────────────────────────────────────────
@@ -800,10 +832,34 @@ describe("the data-source editors", () => {
     const editor = await openEntry(panel, "$req");
     await commitText(control(editor, "URL", "text"), "/api/posts");
     await pick(control(editorFor(panel, "$req"), "Method", "select"), "POST");
-    await pick(control(editorFor(panel, "$req"), "Timing", "select"), "server");
+    await pick(control(editorFor(panel, "$req"), "Timing", "select"), "compiler");
     expect(docState().$req!.url).toBe("/api/posts");
     expect(docState().$req!.method).toBe("POST");
-    expect(docState().$req!.timing).toBe("server");
+    expect(docState().$req!.timing).toBe("compiler");
+  });
+
+  test("a Request's Timing offers client, compiler and server, and keeps a stored value it does not offer", async () => {
+    const { panel } = await drawSignals({
+      $req: { $prototype: "Request", method: "GET", timing: "legacy", url: "" },
+      $fresh: { $prototype: "Request", method: "GET", url: "" },
+    });
+    const editor = await openEntry(panel, "$req");
+    const select = nativeSelect(control(editor, "Timing", "select"));
+    expect(Array.from(select.options, (option) => option.value)).toEqual([
+      "client",
+      "compiler",
+      "server",
+      "legacy",
+    ]);
+    expect(select.value).toBe("legacy");
+    const fresh = await openEntry(panel, "$fresh");
+    const offered = nativeSelect(control(fresh, "Timing", "select"));
+    expect(Array.from(offered.options, (option) => option.value)).toEqual([
+      "client",
+      "compiler",
+      "server",
+    ]);
+    expect(offered.value).toBe("client");
   });
 
   test("LocalStorage: key commits; the default parses JSON or keeps the raw string", async () => {

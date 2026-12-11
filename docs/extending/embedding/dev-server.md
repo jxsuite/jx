@@ -29,7 +29,7 @@ code:
 `createDevServer()` stands up a single `Bun.serve` fetch handler that checks routes in a fixed order; the first claimant wins, and anything unclaimed falls through to static file serving:
 
 1. `/__reload`: the SSE live-reload endpoint (skipped when `watch: false`).
-2. `POST /__jx_resolve__`: the `$prototype`/`$src` resolution proxy.
+2. `POST /__jx_resolve__`: the `$prototype`/`$src` resolution proxy. With the Studio API on, `POST /__studio/resolve` is the same proxy at the protocol's path, which Studio's `resolveClass` reaches.
 3. `POST /__jx_server__`: the `timing: "server"` function proxy.
 4. `/_jx/*`: extension server mounts.
 5. `/__studio/*` is the Studio API (skipped when `studio: false`): the collab WebSocket upgrade, the project state stream, `activate`, then the AI, site-import, and code sub-APIs, then `handleStudioApi` for everything else.
@@ -39,6 +39,8 @@ code:
 Ordering is load-bearing: the privileged endpoints must be claimed before the static fallback can ever see their paths, and `middleware` deliberately sits after the protocol routes so an embedder cannot accidentally shadow them.
 
 `jx dev` on a site project passes a `middleware` (step 6) that answers `POST /_jx/server/<export>` for the server functions its last build collected, then serves the built pages from `dist/`. A built page calls that route, as it does the deployed worker, and the middleware stands in for it. It is exported as `createServerFunctionMiddleware` for embedders that host a built site.
+
+Both `jx dev` and the `/__studio/build` preview build with `localeRoots: false`. A site whose languages are published at [origins of their own](/docs/framework/site/i18n#one-origin-per-language) is then built as one prefixed tree, `/es/about/` beside `/en/about/`, because the preview is served from a single origin; `jx build` writes one site root per language.
 
 ## The Studio API mount and activation
 

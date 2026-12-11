@@ -5,7 +5,7 @@ import type { AuthorizedRoot } from "../src/backend/roots";
  * Mark a folder as one the user has answered for. A test may; the application's only source is the
  * hub's gate.
  *
- * @param root The folder.
+ * @param root - The folder.
  */
 export function authorized(root: string): AuthorizedRoot;
 export function authorized(root: string | null): AuthorizedRoot | null;

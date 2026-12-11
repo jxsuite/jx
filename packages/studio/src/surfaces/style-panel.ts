@@ -349,10 +349,10 @@ function project(scope: StylePanelScope, view: StylePanelView): void {
  * The host is CLEARED first: a document owns the node it is given, and whatever the dock painted
  * there belongs to a state this tab is no longer in.
  *
- * @param {HTMLElement} host The Inspector's Style tab body.
- * @param {StylePanelView} view What the tab says to begin with.
- * @param {StylePanelActions} actions What each control does. Read once, when the scope is made.
- * @param {StyleHostSink} hosts Where the announced Target Line host is handed to.
+ * @param {HTMLElement} host - The Inspector's Style tab body.
+ * @param {StylePanelView} view - What the tab says to begin with.
+ * @param {StylePanelActions} actions - What each control does. Read once, when the scope is made.
+ * @param {StyleHostSink} hosts - Where the announced Target Line host is handed to.
  * @returns {StylePanelSurface}
  */
 export function mountStylePanelSurface(

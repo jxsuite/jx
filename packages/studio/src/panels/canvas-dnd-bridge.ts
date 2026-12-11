@@ -125,7 +125,7 @@ function dragSrcOf(data: ElementDragPayload["data"]): DragSrcKind | null {
  * tag happened to sit at that index there — `<section>` for an `<img>`, `node` when the path did
  * not exist. Cosmetic, and visible for the whole length of every drag.
  *
- * @param {Tab | null} tab The document the source path is addressed in.
+ * @param {Tab | null} tab - The document the source path is addressed in.
  * @param {DragSrcKind} src
  * @param {ElementDragPayload["data"]} data
  * @returns {string}

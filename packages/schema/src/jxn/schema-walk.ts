@@ -48,7 +48,7 @@ function resolve(root: JsonObject, ref: string): JsonObject | null {
  * Every schema that says something of the value this one describes: itself, what it refers to, and
  * the members of its `allOf`, `anyOf`, `oneOf`, `then` and `else`, each read the same way.
  *
- * @param rooted The schema.
+ * @param rooted - The schema.
  * @returns Each once, the schema itself first. A schema that refers to itself ends there.
  */
 export function leavesOf(rooted: RootedSchema): JsonObject[] {
@@ -89,7 +89,7 @@ function joined(root: JsonObject, schemas: JsonObject[]): RootedSchema | null {
 /**
  * The members an object of this schema is declared to have.
  *
- * @param rooted The schema.
+ * @param rooted - The schema.
  * @returns Each name once with its schema, in the order the schema declares them.
  */
 export function namesOf(rooted: RootedSchema): Map<string, RootedSchema> {
@@ -134,8 +134,8 @@ function matches(pattern: string, key: string): boolean {
 /**
  * The schema of one member of an object of this schema.
  *
- * @param rooted The object's schema.
- * @param key The member's name.
+ * @param rooted - The object's schema.
+ * @param key - The member's name.
  * @returns Its entry in `properties` wherever one is declared, and otherwise every
  *   `patternProperties` entry the name matches together with `additionalProperties`. Null where the
  *   schema says nothing of it.
@@ -155,7 +155,7 @@ export function memberOf(rooted: RootedSchema, key: string): RootedSchema | null
 /**
  * The schema of an item of a list of this schema.
  *
- * @param rooted The list's schema.
+ * @param rooted - The list's schema.
  * @returns Its `items`, or null where the schema is of no list.
  */
 export function itemsOf(rooted: RootedSchema): RootedSchema | null {
@@ -173,7 +173,7 @@ function hasType(leaf: JsonObject, type: string): boolean {
 /**
  * The values this schema names.
  *
- * @param rooted The schema.
+ * @param rooted - The schema.
  * @returns Its `const`, its `enum`, both booleans where it is any boolean, and its `examples`, each
  *   once. Only what one token can hold: an object or a list among them is left out.
  */
@@ -208,7 +208,7 @@ export function valuesOf(rooted: RootedSchema): JsonPrimitive[] {
 /**
  * What this schema says it is for.
  *
- * @param rooted The schema.
+ * @param rooted - The schema.
  * @returns The first `description` among the schemas it is made of, or null.
  */
 export function descriptionOf(rooted: RootedSchema): string | null {

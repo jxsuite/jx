@@ -103,7 +103,7 @@ describe("the strip follows the workspace", () => {
     open(workspaceHomeTabId("media"), null, "media-home");
     shell.workspace = "media";
     await flush();
-    // Out of the grid (`tabs-hidden`), so not repainted: it still says what Design had.
+    // Out of the grid (`data-tabs-hidden`), so not repainted: it still says what Design had.
     expect(labels()).toEqual(["/"]);
     open("pages/about.json");
     shell.workspace = "design";

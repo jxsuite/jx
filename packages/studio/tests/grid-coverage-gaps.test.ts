@@ -44,9 +44,6 @@ interface DialogAnswers {
   prompt: string | null;
 }
 const dialogAnswers: DialogAnswers = { confirm: true, prompt: null };
-void mock.module("../src/ui/progress-modal.js", () => ({
-  showProgressModal: () => ({ done: () => {}, fail: () => {}, setStatus: () => {} }),
-}));
 void mock.module("../src/services/notify.js", () => notifyModule(() => {}));
 
 const { closeAllTabs, openTab } = await import("../src/workspace/workspace");

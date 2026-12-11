@@ -190,7 +190,7 @@ let asked: string[] = [];
  * mirrors that: the key is the path the caller asks about, and the value is every reference the
  * engine would have matched to it, however it was written.
  *
- * @param hits — queried path → the files whose refs resolve to it, each with the string the author
+ * @param hits - Queried path → the files whose refs resolve to it, each with the string the author
  *   actually wrote.
  */
 function installIndex(hits: Record<string, { file: string; ref: string }[]>): void {

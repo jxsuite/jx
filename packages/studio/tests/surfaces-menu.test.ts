@@ -9,7 +9,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { identities } from "@jxsuite/test-support/inspect-dom";
 
 import { flush, stubRect } from "./harness";
-import { initLayers } from "../src/ui/layers";
+import { clearLayerSlot, getLayerSlot, initLayers } from "../src/ui/layers";
 import type { MenuHandle } from "../src/surfaces/menu";
 
 for (const id of ["layer-popover", "layer-modal", "layer-dialog"]) {
@@ -87,6 +87,64 @@ describe("openMenu", () => {
     expect(rows[2]!.getAttribute("title")).toBe("a selection");
     expect(rows[2]!.querySelector('[slot="description"]')!.textContent).toBe("Needs a selection");
     expect(ran).toEqual([]);
+  });
+
+  /** A kit-shaped open dialog holding an opener, with its overlay slot. */
+  function dialogFixture() {
+    const host = document.createElement("jx-dialog");
+    const inner = document.createElement("dialog");
+    inner.setAttribute("part", "dialog");
+    inner.setAttribute("open", "");
+    const opener = document.createElement("button");
+    const overlay = document.createElement("div");
+    overlay.setAttribute("part", "overlay-slot");
+    inner.append(opener, overlay);
+    host.append(inner);
+    document.body.append(host);
+    return { host, inner, opener, overlay };
+  }
+
+  test("a menu opened from a control inside an open jx-dialog mounts in that dialog's overlay slot", async () => {
+    const { host, opener, overlay } = dialogFixture();
+    open = openMenu({
+      label: "Things",
+      opener,
+      origin: { x: 0, y: 0 },
+      region: "routed",
+      rows: ROWS,
+    });
+    expect(open.host.parentElement).toBe(overlay);
+    expect(open.host.dataset.jxRegion).toBe("overlay.menu:routed");
+    await open.ready;
+    expect(menuIn(open.host)).not.toBeNull();
+    open.close();
+    host.remove();
+  });
+
+  test("a menu routed into a dialog closes with it", async () => {
+    const { host, inner, opener } = dialogFixture();
+    let closed = 0;
+    open = openMenu({
+      label: "Things",
+      onClosed: () => {
+        closed += 1;
+      },
+      opener,
+      origin: { x: 0, y: 0 },
+      region: "routed",
+      rows: ROWS,
+    });
+    await open.ready;
+    await flush();
+    inner.removeAttribute("open");
+    inner.dispatchEvent(new Event("close"));
+    host.remove();
+    await flush();
+    expect(closed).toBe(1);
+    const next = getLayerSlot("popover", "routed");
+    expect(next.isConnected).toBe(true);
+    expect(next.parentElement?.id).toBe("layer-popover");
+    clearLayerSlot("popover", "routed");
   });
 
   test("a radio row is a menuitemradio at either level, and a checked row without radio stays a checkbox", async () => {

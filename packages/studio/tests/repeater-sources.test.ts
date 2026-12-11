@@ -8,6 +8,7 @@ import {
   bakeRepeaterSources,
   extensionClassKeys,
   invalidateRepeaterSources,
+  refBoundKeys,
   repeaterSourceKeys,
 } from "../src/canvas/repeater-sources";
 import type { JsonObject, JsonValue, JxMutableNode } from "@jxsuite/schema/types";
@@ -121,7 +122,7 @@ describe("extensionClassKeys", () => {
 describe("bakeRepeaterSources", () => {
   test("replaces each entry with what the backend resolved, as a rebuild", async () => {
     const baked = await bakeRepeaterSources(PAGE, ["shows"], "http://x/pages/a.json");
-    expect(baked.state?.shows).toEqual([{ id: "first" }]);
+    expect(baked.renderDoc.state?.shows).toEqual([{ id: "first" }]);
     expect(PAGE.state?.shows).toBe(SHOWS);
     expect(asked.at(-1)).toMatchObject({ $base: "http://x/pages/a.json", contentType: "shows" });
   });
@@ -129,7 +130,7 @@ describe("bakeRepeaterSources", () => {
   test("fills a bare extension class's $src from the registry", async () => {
     const classes = { ContentEntry: "/ext/ContentEntry.class.json" };
     const baked = await bakeRepeaterSources(PAGE, ["nav"], undefined, classes);
-    expect(baked.state?.nav).toEqual([{ id: "first" }]);
+    expect(baked.renderDoc.state?.nav).toEqual([{ id: "first" }]);
     expect(asked.at(-1)).toMatchObject({ $src: "/ext/ContentEntry.class.json", id: "nav" });
   });
 
@@ -149,7 +150,7 @@ describe("bakeRepeaterSources", () => {
       tagName: "main",
     };
     const baked = await bakeRepeaterSources(doc, ["shows"]);
-    expect(baked.state?.shows).toEqual(doc.state?.shows);
+    expect(baked.renderDoc.state?.shows).toEqual(doc.state?.shows);
     await bakeRepeaterSources(doc, ["shows"]);
     expect(asked).toHaveLength(2);
     expect(warn).toHaveBeenCalled();
@@ -169,29 +170,110 @@ describe("bakeRepeaterSources", () => {
     });
     // The first render waits its time out, and draws the entry as written.
     const first = await bakeRepeaterSources(PAGE, ["shows"], undefined, {}, 5);
-    expect(first.state?.shows).toBe(SHOWS);
+    expect(first.renderDoc.state?.shows).toBe(SHOWS);
     expect(String(warn.mock.calls.at(-1)?.[1])).toContain("no answer from the backend");
     // The next one does not wait at all, though its own bound is far off, and asks nothing again.
     const second = await bakeRepeaterSources(PAGE, ["shows"], undefined, {}, 60_000);
-    expect(second.state?.shows).toBe(SHOWS);
+    expect(second.renderDoc.state?.shows).toBe(SHOWS);
     expect(asked).toHaveLength(1);
     // Once the backend has answered, the render after it has the rows.
     answer([{ id: "late" }]);
     await Promise.resolve();
     await Promise.resolve();
     const third = await bakeRepeaterSources(PAGE, ["shows"], undefined, {}, 60_000);
-    expect(third.state?.shows).toEqual([{ id: "late" }]);
+    expect(third.renderDoc.state?.shows).toEqual([{ id: "late" }]);
     expect(asked).toHaveLength(1);
     warn.mockRestore();
   });
 
   test("nothing to resolve, or no way to, hands the document back", async () => {
-    expect(await bakeRepeaterSources(PAGE, [])).toBe(PAGE);
-    expect(await bakeRepeaterSources({ tagName: "p" }, ["shows"])).toEqual({ tagName: "p" });
+    const empty = await bakeRepeaterSources(PAGE, []);
+    expect(empty.renderDoc).toBe(PAGE);
+    const stateless = await bakeRepeaterSources({ tagName: "p" }, ["shows"]);
+    expect(stateless.renderDoc).toEqual({ tagName: "p" });
     // A key whose entry is not a static class entry is skipped.
     const skipped = await bakeRepeaterSources(PAGE, ["literal"]);
-    expect(skipped.state?.literal).toEqual([1, 2]);
+    expect(skipped.renderDoc.state?.literal).toEqual([1, 2]);
     installMockPlatform({});
-    expect(await bakeRepeaterSources(PAGE, ["shows"])).toBe(PAGE);
+    const unresolvable = await bakeRepeaterSources(PAGE, ["shows"]);
+    expect(unresolvable.renderDoc).toBe(PAGE);
+  });
+});
+
+describe("bakeRepeaterSources: what it left as written", () => {
+  test("names the keys it left as written: refused, not answered in time, or no resolver", async () => {
+    const warn = spyOn(console, "warn").mockImplementation(() => null);
+    const doc: JxMutableNode = {
+      state: {
+        // The default mock refuses `contentType: "broken"` and answers the rest.
+        broken: { ...SHOWS, contentType: "broken" },
+        literal: [1, 2],
+        shows: SHOWS,
+      },
+      tagName: "main",
+    };
+    const refused = await bakeRepeaterSources(doc, ["shows", "broken", "literal"]);
+    expect(refused.unresolved).toEqual(["broken"]);
+    expect(refused.renderDoc.state?.shows).toEqual([{ id: "first" }]);
+    expect(refused.renderDoc.state?.broken).toBe(doc.state?.broken);
+
+    // An answer that does not come in time is unresolved for that render and the next.
+    installMockPlatform({ resolveClass: () => new Promise<JsonValue>(() => {}) });
+    invalidateRepeaterSources();
+    const late = await bakeRepeaterSources(doc, ["shows"], undefined, {}, 5);
+    expect(late.unresolved).toEqual(["shows"]);
+    const still = await bakeRepeaterSources(doc, ["shows"], undefined, {}, 60_000);
+    expect(still.unresolved).toEqual(["shows"]);
+
+    // No resolver at all: every static class entry asked for, and nothing else.
+    installMockPlatform({});
+    const none = await bakeRepeaterSources(doc, ["shows", "broken", "literal"]);
+    expect(none.unresolved).toEqual(["shows", "broken"]);
+    expect(none.renderDoc).toBe(doc);
+    const bare = await bakeRepeaterSources({ tagName: "p" }, ["shows"]);
+    expect(bare.unresolved).toEqual([]);
+    warn.mockRestore();
+  });
+});
+
+describe("a query that reads the page", () => {
+  const doc: JxMutableNode = {
+    state: {
+      entry: { data: { style: "workshop" }, id: "mini" },
+      prices: {
+        ...SHOWS,
+        filter: [{ field: "model", op: "==", value: { $ref: "#/$params/slug" } }],
+      },
+      related: {
+        ...SHOWS,
+        contentType: "models",
+        filter: [
+          { field: "style", op: "==", value: { $ref: "#/state/entry/data/style" } },
+          { field: "id", op: "!=", value: { $ref: "#/$params/other" } },
+          { field: "size", op: "==", value: { $ref: "#/state/entry/data/missing" } },
+        ],
+      },
+      shows: SHOWS,
+    },
+    tagName: "main",
+  };
+
+  test("is named, whether it reads the route or another entry", () => {
+    expect(refBoundKeys(doc)).toEqual(["prices", "related"]);
+  });
+
+  test("is asked with its references followed, after what it reads", async () => {
+    await bakeRepeaterSources(doc, ["related", "prices"], undefined, {}, undefined, {
+      slug: "mini",
+    });
+    expect(asked.map((body) => body.filter)).toEqual([
+      [{ field: "model", op: "==", value: "mini" }],
+      [
+        { field: "style", op: "==", value: "workshop" },
+        // A parameter nobody chose is left as written; a pointer that finds nothing is null.
+        { field: "id", op: "!=", value: { $ref: "#/$params/other" } },
+        { field: "size", op: "==", value: null },
+      ],
+    ]);
   });
 });
