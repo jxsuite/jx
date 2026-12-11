@@ -960,10 +960,19 @@ function dataFields(S: SignalsPanelState, name: string, def: SignalDef): SignalF
   const proto = def.$prototype;
 
   if (proto === "Request") {
-    /* A `$ref` url is shown as its pointer elsewhere and edited in Code view, so no text field
-       offers it as a string that would replace the binding. */
+    /* A `$ref` url is shown as its pointer and edited in Code view, so no text field offers it as a
+       string that would replace the binding. */
     const urlField = isRef(def.url)
-      ? []
+      ? [
+          field({
+            key: "url",
+            kind: "note",
+            label: "URL",
+            prop: "url",
+            signal: name,
+            value: requestUrlText(def.url),
+          }),
+        ]
       : [textField(name, "url", "URL", def.url || "", (v) => patch({ url: v }))];
     return [
       ...urlField,

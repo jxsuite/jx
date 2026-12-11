@@ -858,6 +858,7 @@ describe("the data-source editors", () => {
     });
     const editor = await openEntry(panel, "$req");
     expect(() => control(editor, "URL", "text")).toThrow();
+    expect(fieldRow(editor, "url").textContent).toContain("#/state/e");
     await pick(control(editor, "Method", "select"), "POST");
     await pick(control(editorFor(panel, "$req"), "Timing", "select"), "server");
     expect(docState().$req!.method).toBe("POST");
