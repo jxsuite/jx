@@ -4214,6 +4214,24 @@ export function postOpenSlash(): void {
 }
 
 /**
+ * Hand the keyboard back to a canvas frame: focus it and ask it to resume the caret it parked at
+ * blur in the block at `path` (studio.md §8.2.8). The frame decides what that means, because
+ * offsets live there and the parent never reads the frame's DOM. False when `frame` is no live,
+ * ready canvas frame, so the caller can fall back to plain focus.
+ */
+export function resumeCanvasCaret(frame: Element, path: JxPath | null): boolean {
+  for (const host of liveHosts) {
+    if (host.iframe === frame && host.ready && host.iframe.isConnected) {
+      // A parent-realm call, so it needs no activation inside the cross-origin frame.
+      host.iframe.focus();
+      host.channel.post({ kind: "resumeCaret", path: path ? [...path] : null });
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Ask the active edit host's iframe to commit-and-end its inline-edit session (no-op when none).
  * The parent calls this when intent leaves the edit surface in the PARENT realm — a tab switch, a
  * chrome click outside the edit toolbars — which the iframe cannot observe itself. The resulting

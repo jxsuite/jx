@@ -14,7 +14,7 @@ import {
   setSlashController,
   stopEditing,
 } from "../src/editor/inline-edit";
-import { caretInto } from "./harness";
+import { caretInto, selectAcross } from "./harness";
 import { stubAriaLabel } from "./aria-reflection";
 import type { SlashCommand } from "../src/editor/inline-edit";
 import { serializeJxPath } from "../src/canvas/path-mapping";
@@ -1495,5 +1495,112 @@ describe("entry-field inline editing", () => {
     clickInto(h1);
     expect(posts.filter((m) => m.kind === "editStart")).toEqual([]);
     stop();
+  });
+});
+
+describe("resumeCaret", () => {
+  /** A container of two paragraphs, `A` at ["children", 0] and `B` at ["children", 1]. */
+  function twoBlocks() {
+    const container = document.createElement("div");
+    const [a, b] = ["Alpha", "Bravo"].map((text, i) => {
+      const el = document.createElement("p");
+      el.dataset.jxPath = serializeJxPath(["children", i]);
+      el.textContent = text;
+      container.append(el);
+      return el;
+    });
+    document.body.append(container);
+    return { a: a!, b: b!, container };
+  }
+
+  /** Put the caret in `el` at `offset`, then lose focus the way the bar's focus does. */
+  function parkCaret(el: HTMLElement, offset: number) {
+    caretInto(el, offset);
+    document.dispatchEvent(new Event("blur"));
+  }
+
+  const caretOffset = () => window.getSelection()!.focusOffset;
+
+  test("restores the caret parked at blur in the block it left", () => {
+    const { channel, deliver } = fakeChannel();
+    const { a, container } = twoBlocks();
+    boot(channel, container);
+    parkCaret(a, 3);
+    window.getSelection()!.removeAllRanges();
+    deliver({ kind: "resumeCaret", path: ["children", 0] });
+    expect(window.getSelection()!.focusNode).toBe(a.firstChild);
+    expect(caretOffset()).toBe(3);
+  });
+
+  test("carries the offsets to the selected block when its text is the text the caret left", () => {
+    const { channel, deliver } = fakeChannel();
+    const { a, b, container } = twoBlocks();
+    boot(channel, container);
+    parkCaret(a, 2);
+    // Move Down: the same paragraph is now second in the document.
+    container.append(a);
+    a.dataset.jxPath = serializeJxPath(["children", 1]);
+    b.dataset.jxPath = serializeJxPath(["children", 0]);
+    window.getSelection()!.removeAllRanges();
+    deliver({ kind: "resumeCaret", path: ["children", 1] });
+    expect(window.getSelection()!.focusNode).toBe(a.firstChild);
+    expect(caretOffset()).toBe(2);
+  });
+
+  test("lands at the start of a selected block whose text differs", () => {
+    const { channel, deliver } = fakeChannel();
+    const { a, b, container } = twoBlocks();
+    boot(channel, container);
+    parkCaret(a, 3);
+    window.getSelection()!.removeAllRanges();
+    deliver({ kind: "resumeCaret", path: ["children", 1] });
+    expect(window.getSelection()!.focusNode).toBe(b.firstChild);
+    expect(caretOffset()).toBe(0);
+  });
+
+  test("lands at the start when nothing was parked", () => {
+    const { channel, deliver } = fakeChannel();
+    const { b, container } = twoBlocks();
+    boot(channel, container);
+    deliver({ kind: "resumeCaret", path: ["children", 1] });
+    expect(window.getSelection()!.focusNode).toBe(b.firstChild);
+    expect(caretOffset()).toBe(0);
+  });
+
+  test("a range across blocks is restored as it was", () => {
+    const { channel, deliver } = fakeChannel();
+    const { a, b, container } = twoBlocks();
+    boot(channel, container);
+    caretInto(a, 1);
+    selectAcross(a.firstChild!, 1, b.firstChild!, 2);
+    document.dispatchEvent(new Event("blur"));
+    window.getSelection()!.removeAllRanges();
+    deliver({ kind: "resumeCaret", path: ["children", 0] });
+    expect(window.getSelection()!.anchorNode).toBe(a.firstChild);
+    expect(window.getSelection()!.focusNode).toBe(b.firstChild);
+  });
+
+  test("ends the session and leaves no caret when the selected node cannot hold one", () => {
+    const { channel, deliver, posts } = fakeChannel();
+    const { a, container } = twoBlocks();
+    boot(channel, container);
+    clickInto(a);
+    expect(isEditing()).toBe(true);
+    deliver({ kind: "resumeCaret", path: ["children"] });
+    expect(window.getSelection()!.rangeCount).toBe(0);
+    expect(isEditing()).toBe(false);
+    expect(posts.some((p) => p.kind === "editEnd")).toBe(true);
+    // No selection at all is the same state.
+    deliver({ kind: "resumeCaret", path: null });
+    expect(window.getSelection()!.rangeCount).toBe(0);
+  });
+
+  test("does nothing outside design and edit", () => {
+    const { channel, deliver } = fakeChannel();
+    const { a, container } = twoBlocks();
+    boot(channel, container, { getMode: () => "stylebook" });
+    caretInto(a, 1);
+    deliver({ kind: "resumeCaret", path: null });
+    expect(window.getSelection()!.rangeCount).toBe(1);
   });
 });

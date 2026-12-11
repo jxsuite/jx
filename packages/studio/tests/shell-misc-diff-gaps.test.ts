@@ -436,6 +436,7 @@ describe("the bootstrap's saveDocument hook", () => {
       dismissBlockActionBar: mock(() => {}),
       dismissLinkPopover: mock(() => {}),
       initBlockActionBar: mock(() => {}),
+      blockBarCommands: mock(() => []),
       formatCommands: mock(() => []),
       isEditChromeTarget: mock(() => false),
       registerSelectionCommands: mock(() => {}),

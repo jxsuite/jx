@@ -48,42 +48,42 @@ A use is a string value that `templateExpressions` (`packages/schema/src/guards.
 
 By position and package (each row sums to its total):
 
-| Package | Documents | State entry | Attribute | Property | Child | $props | Text | Total |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `examples` | 8 | 2 | 5 | 17 | 1 | 0 | 11 | 36 |
-| `sites` | 24 | 2 | 25 | 30 | 1 | 0 | 64 | 122 |
-| `packages/ui` | 60 | 27 | 342 | 21 | 0 | 17 | 46 | 453 |
-| `packages/studio` | 101 | 4 | 757 | 14 | 0 | 80 | 699 | 1,554 |
-| others (`packages/starters`, `scripts`, `packages/desktop`) | 216 | 0 | 188 | 396 | 3 | 127 | 721 | 1,435 |
-| **Total** | **409** | **35** | **1,317** | **478** | **5** | **224** | **1,541** | **3,600** |
+| Package                                                     | Documents | State entry | Attribute | Property | Child |  $props |      Text |     Total |
+| ----------------------------------------------------------- | --------: | ----------: | --------: | -------: | ----: | ------: | --------: | --------: |
+| `examples`                                                  |         8 |           2 |         5 |       17 |     1 |       0 |        11 |        36 |
+| `sites`                                                     |        24 |           2 |        25 |       30 |     1 |       0 |        64 |       122 |
+| `packages/ui`                                               |        60 |          27 |       342 |       21 |     0 |      17 |        46 |       453 |
+| `packages/studio`                                           |       101 |           4 |       757 |       14 |     0 |      80 |       699 |     1,554 |
+| others (`packages/starters`, `scripts`, `packages/desktop`) |       216 |           0 |       188 |      396 |     3 |     127 |       721 |     1,435 |
+| **Total**                                                   |   **409** |      **35** | **1,317** |  **478** | **5** | **224** | **1,541** | **3,600** |
 
 By key, `title` and `description` apart, and `$`-prefixed keys apart:
 
-| Package | `title` | `description` | `$`-prefixed | Other | Total |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `examples` | 0 | 0 | 0 | 36 | 36 |
-| `sites` | 0 | 0 | 0 | 122 | 122 |
-| `packages/ui` | 4 | 1 | 0 | 448 | 453 |
-| `packages/studio` | 107 | 2 | 0 | 1,445 | 1,554 |
-| others | 10 | 9 | 0 | 1,416 | 1,435 |
-| **Total** | **121** | **12** | **0** | **3,467** | **3,600** |
+| Package           | `title` | `description` | `$`-prefixed |     Other |     Total |
+| ----------------- | ------: | ------------: | -----------: | --------: | --------: |
+| `examples`        |       0 |             0 |            0 |        36 |        36 |
+| `sites`           |       0 |             0 |            0 |       122 |       122 |
+| `packages/ui`     |       4 |             1 |            0 |       448 |       453 |
+| `packages/studio` |     107 |             2 |            0 |     1,445 |     1,554 |
+| others            |      10 |             9 |            0 |     1,416 |     1,435 |
+| **Total**         | **121** |        **12** |        **0** | **3,467** | **3,600** |
 
 The property names with the most uses, with their positions:
 
-| Name | Uses | Documents | Positions |
-| --- | ---: | ---: | --- |
-| `textContent` | 1,531 | 341 | text 1,529, state entry 2 |
-| `display` | 181 | 89 | property 181 |
-| `title` | 121 | 57 | attribute 111, `$props` 10 |
-| `href` | 97 | 70 | attribute 97 |
-| `value` | 88 | 38 | `$props` 55, attribute 32, property 1 |
-| `label` | 74 | 30 | `$props` 57, attribute 17 |
-| `src` | 72 | 54 | attribute 72 |
-| `color` | 70 | 26 | property 69, `$props` 1 |
-| `aria-label` | 60 | 47 | attribute 60 |
-| `hidden` | 45 | 12 | attribute 45 |
-| `alt` | 43 | 36 | attribute 43 |
-| `backgroundColor` | 42 | 19 | property 42 |
+| Name              |  Uses | Documents | Positions                             |
+| ----------------- | ----: | --------: | ------------------------------------- |
+| `textContent`     | 1,531 |       341 | text 1,529, state entry 2             |
+| `display`         |   181 |        89 | property 181                          |
+| `title`           |   121 |        57 | attribute 111, `$props` 10            |
+| `href`            |    97 |        70 | attribute 97                          |
+| `value`           |    88 |        38 | `$props` 55, attribute 32, property 1 |
+| `label`           |    74 |        30 | `$props` 57, attribute 17             |
+| `src`             |    72 |        54 | attribute 72                          |
+| `color`           |    70 |        26 | property 69, `$props` 1               |
+| `aria-label`      |    60 |        47 | attribute 60                          |
+| `hidden`          |    45 |        12 | attribute 45                          |
+| `alt`             |    43 |        36 | attribute 43                          |
+| `backgroundColor` |    42 |        19 | property 42                           |
 
 The whole-value count is 3,600 uses in 409 documents: 2,180 uses in 201 `.json` documents and 1,420 uses in 208 `.jxn` documents, all of them in `packages/starters`. Text positions hold 1,541 uses, so 2,059 sit in the other positions. No `$`-prefixed key holds a whole-value template.
 

@@ -775,8 +775,9 @@ export function syncEditableRoot(container: HTMLElement, mode: CanvasMode): void
    * canvas is inside a cross-origin iframe, so a reader traversing in has no surrounding context to
    * infer it from.
    *
-   * Scoped deliberately: this describes the editing REGION. Per-block landmarks and a
-   * keyboard-reachable block action bar are still missing (see specs/studio.md §4.4).
+   * Scoped deliberately: this names the editing REGION, and no block gains a role here. A block's
+   * role is the author's own content, and blocks are navigated by structure through the Outline and
+   * the selection keys (studio.md §8.2.8).
    */
   container.setAttribute("role", "textbox");
   container.setAttribute("aria-multiline", "true");

@@ -25,6 +25,8 @@ let frameUp = true;
 let held: (() => void)[] | null = null;
 
 void mock.module("../src/canvas/iframe-host", () => ({
+  commitActiveEditSession: () => {},
+  resumeCanvasCaret: () => false,
   flushCanvasEdits: () => Promise.resolve(),
   getEditBarAnchorRect: () => null,
   getEditSnapshot: () => ({ editing: false, editingProp: null, snapshot: null }),
