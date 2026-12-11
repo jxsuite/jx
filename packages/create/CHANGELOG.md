@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.8.13](https://github.com/jxsuite/jx/compare/create-v1.8.12...create-v1.8.13) (2026-12-11)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.5.0
+    * @jxsuite/starters bumped to 5.5.0
+
 ## [1.8.12](https://github.com/jxsuite/jx/compare/create-v1.8.11...create-v1.8.12) (2026-12-11)
 
 

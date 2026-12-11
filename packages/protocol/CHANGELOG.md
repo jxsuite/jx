@@ -1,5 +1,19 @@
 # Changelog
 
+## [7.3.0](https://github.com/jxsuite/jx/compare/protocol-v7.2.0...protocol-v7.3.0) (2026-12-11)
+
+
+### Features
+
+* **server:** serve each activated project's canvas and static files from its own origin ([#817](https://github.com/jxsuite/jx/issues/817)) ([8c0abf6](https://github.com/jxsuite/jx/commit/8c0abf6e17c210aa8062b27e9aac345049b917c7))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.5.0
+
 ## [7.2.0](https://github.com/jxsuite/jx/compare/protocol-v7.1.2...protocol-v7.2.0) (2026-12-11)
 
 

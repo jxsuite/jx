@@ -1,5 +1,34 @@
 # Changelog
 
+## [9.8.0](https://github.com/jxsuite/jx/compare/server-v9.7.0...server-v9.8.0) (2026-12-11)
+
+
+### Features
+
+* **server:** serve each activated project's canvas and static files from its own origin ([#817](https://github.com/jxsuite/jx/issues/817)) ([8c0abf6](https://github.com/jxsuite/jx/commit/8c0abf6e17c210aa8062b27e9aac345049b917c7))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 0.45.8
+    * @jxsuite/catalog bumped to 0.1.25
+    * @jxsuite/collab bumped to 0.14.3
+    * @jxsuite/compiler bumped to 11.5.0
+    * @jxsuite/create bumped to 1.8.13
+    * @jxsuite/erase bumped to 0.3.11
+    * @jxsuite/import bumped to 0.44.16
+    * @jxsuite/protocol bumped to 7.3.0
+    * @jxsuite/runtime bumped to 9.3.0
+    * @jxsuite/schema bumped to 8.5.0
+    * @jxsuite/site bumped to 4.4.0
+    * @jxsuite/starters bumped to 5.5.0
+  * devDependencies
+    * @jxsuite/auth bumped to 0.9.3
+    * @jxsuite/connector bumped to 0.9.3
+    * @jxsuite/parser bumped to 5.4.1
+
 ## [9.7.0](https://github.com/jxsuite/jx/compare/server-v9.6.0...server-v9.7.0) (2026-12-11)
 
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.4.1](https://github.com/jxsuite/jx/compare/parser-v5.4.0...parser-v5.4.1) (2026-12-11)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/markup bumped to 1.2.1
+    * @jxsuite/schema bumped to 8.5.0
+  * devDependencies
+    * @jxsuite/runtime bumped to 9.3.0
+
 ## [5.4.0](https://github.com/jxsuite/jx/compare/parser-v5.3.1...parser-v5.4.0) (2026-12-11)
 
 

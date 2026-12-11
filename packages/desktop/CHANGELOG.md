@@ -1,5 +1,23 @@
 # Changelog
 
+## [10.3.1](https://github.com/jxsuite/jx/compare/desktop-v10.3.0...desktop-v10.3.1) (2026-12-11)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 11.5.0
+    * @jxsuite/create bumped to 1.8.13
+    * @jxsuite/protocol bumped to 7.3.0
+    * @jxsuite/schema bumped to 8.5.0
+    * @jxsuite/server bumped to 9.8.0
+    * @jxsuite/starters bumped to 5.5.0
+    * @jxsuite/studio bumped to 14.4.0
+  * devDependencies
+    * @jxsuite/server bumped to 9.8.0
+    * @jxsuite/ui bumped to 0.20.0
+
 ## [10.3.0](https://github.com/jxsuite/jx/compare/desktop-v10.2.0...desktop-v10.3.0) (2026-12-11)
 
 

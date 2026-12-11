@@ -1,5 +1,21 @@
 # Changelog
 
+## [9.3.0](https://github.com/jxsuite/jx/compare/runtime-v9.2.1...runtime-v9.3.0) (2026-12-11)
+
+
+### Features
+
+* **compiler:** report each reactive style declaration a built page lacks ([#837](https://github.com/jxsuite/jx/issues/837)) ([41820c9](https://github.com/jxsuite/jx/commit/41820c98154a2424c98e2fa20c2b87e2abcf260a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.5.0
+  * devDependencies
+    * @jxsuite/erase bumped to 0.3.11
+
 ## [9.2.1](https://github.com/jxsuite/jx/compare/runtime-v9.2.0...runtime-v9.2.1) (2026-12-11)
 
 
