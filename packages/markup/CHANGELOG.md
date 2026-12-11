@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.2.0](https://github.com/jxsuite/jx/compare/markup-v1.1.0...markup-v1.2.0) (2026-12-11)
+
+
+### Features
+
+* **studio:** keep script elements when pasting HTML source ([#919](https://github.com/jxsuite/jx/issues/919)) ([8e34e5f](https://github.com/jxsuite/jx/commit/8e34e5f53d33bfa35779f92e872a9a159f81dcbb))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.4.1
+
 ## [1.1.0](https://github.com/jxsuite/jx/compare/markup-v1.0.17...markup-v1.1.0) (2026-12-10)
 
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## [4.3.1](https://github.com/jxsuite/jx/compare/site-v4.3.0...site-v4.3.1) (2026-12-11)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 9.2.1
+    * @jxsuite/schema bumped to 8.4.1
+
 ## [4.3.0](https://github.com/jxsuite/jx/compare/site-v4.2.0...site-v4.3.0) (2026-12-10)
 
 

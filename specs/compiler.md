@@ -2,9 +2,9 @@
 
 ## Static HTML Compiler, Custom Element Emitter, and Island Detector
 
-**Version:** 0.8.16\
+**Version:** 0.8.17\
 **Status:** Implemented\
-**Updated:** 2026-12-04\
+**Updated:** 2026-12-11\
 **License:** MIT
 
 ---
@@ -988,6 +988,7 @@ An earlier revision of this table claimed ~7 kB and ~3 kB (~10 kB total); those 
 
 ## Changelog
 
+- **0.8.17** (2026-12-11) — §8.1: script and style textContent is written unescaped, with a closing sequence defused.
 - **0.8.16** (2026-12-04) — §8.1 the children of a page-level component instance are compiled by the page's target in the page's scope.
 - **0.8.15** (2026-12-04) — The element and client targets render an external $switch case as its compiled element, loaded on first activation, instead of skipping it.
 - **0.8.14** (2026-12-04) — §11: the static-scope helper's heading names its optional options parameter, which now also carries the document's function roles.
@@ -1087,4 +1088,4 @@ An earlier revision of this table claimed ~7 kB and ~3 kB (~10 kB total); those 
 
 ---
 
-_`@jxsuite/compiler` Specification v0.8.16_
+_`@jxsuite/compiler` Specification v0.8.17_

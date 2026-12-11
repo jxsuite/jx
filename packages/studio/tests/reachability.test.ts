@@ -383,7 +383,6 @@ const KNOWN_UNREACHABLE = {
       "inverse. Every mutation currently produces an invertible patch, so nothing has had to say " +
       "otherwise — the day one cannot, undo does the wrong thing silently without this call",
   },
-  "tabs/project-config.ts": { resetProjectConfigDocument: TEST_RESET },
   "tabs/selection.ts": {
     selectionsEqual:
       "order-sensitive selection equality. The reactive selection is replaced wholesale and " +

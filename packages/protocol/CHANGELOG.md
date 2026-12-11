@@ -1,5 +1,19 @@
 # Changelog
 
+## [7.2.0](https://github.com/jxsuite/jx/compare/protocol-v7.1.2...protocol-v7.2.0) (2026-12-11)
+
+
+### Features
+
+* **studio:** pull updates from the header and Publish, and merge diverged branches ([#928](https://github.com/jxsuite/jx/issues/928)) ([0a72d05](https://github.com/jxsuite/jx/commit/0a72d0567a3cb39f9bb7be68aa2701b13a28f560))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.4.1
+
 ## [7.1.2](https://github.com/jxsuite/jx/compare/protocol-v7.1.1...protocol-v7.1.2) (2026-12-10)
 
 

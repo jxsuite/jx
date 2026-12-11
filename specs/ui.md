@@ -2,9 +2,9 @@
 
 ## Interface Elements Authored as Jx Documents
 
-**Version:** 0.1.84-draft\
+**Version:** 0.1.85-draft\
 **Status:** Partial\
-**Updated:** 2026-12-10\
+**Updated:** 2026-12-11\
 **License:** MIT\
 **Applies to:** `packages/ui/`, `packages/studio/src/surfaces/`
 
@@ -514,6 +514,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.1.85-draft** (2026-12-11) — §6 is implemented: jx-menu at every level and jx-dialog with its backdrop fade in and out through starting-style and allow-discrete transitions on display and overlay; a popover opened from a control inside an open jx-dialog renders in its overlay slot, found by overlaySlotFor and used by Studio's getLayerSlot, openMenu and openPopoverSurface; the text names the --show and --close commands jx-dialog answers.
 - **0.1.84-draft** (2026-12-10) — §3.1 is implemented on the surface side: Studio's dock handles and Insert palette cards are addressed by part, a box a host adopts by id is addressed by that id, a state a host writes onto a surface node is an attribute, a surface style selects a class only on third-party or island markup, and check-surface-purity refuses any other class in a surface.
 - **0.1.83-draft** (2026-12-04) — §4.1 every theme colour resolves to a ramp step: the neutral ramp gains a white end, the syntax colours gain violet and indigo steps, and jx-spinner's colour hooks are named as the element's own rather than theme tokens.
 - **0.1.82-draft** (2026-12-04) — §5.1 jx-menu-item takes radio, so a one-of-N row is a menuitemradio, and a checked row draws its tick; jx-menu-group is Future until a menu needs a heading.
@@ -602,4 +603,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx UI Kit Specification v0.1.84-draft_
+_Jx UI Kit Specification v0.1.85-draft_
