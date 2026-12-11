@@ -1863,8 +1863,8 @@ function baselineProblem(test: string): string | null {
  * number is the output of a walk, it goes stale the moment the diff moves, and the command that
  * produces it is in this file's header for a reader who wants to re-run it.
  *
- * @param {number} rows Rows actually executed this run.
- * @param {number} excluded Rows carried but not executed.
+ * @param {number} rows - Rows actually executed this run.
+ * @param {number} excluded - Rows carried but not executed.
  */
 function printBoundary(rows: number, excluded: number): void {
   const files = new Set(MUTANTS.map((mutant) => mutant.file));

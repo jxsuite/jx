@@ -711,9 +711,9 @@ export function renderCssVarsEditor(container: HTMLElement): void {
  * row it draws is.
  *
  * @param {HTMLElement} container
- * @param {string | null} name A custom property, `--accent`, or `null` to mark none
- * @param {{ reveal?: boolean }} [options] `reveal: false` marks the row without moving the keyboard
- *   or the scroll position
+ * @param {string | null} name - A custom property, `--accent`, or `null` to mark none
+ * @param {{ reveal?: boolean }} [options] - `reveal: false` marks the row without moving the
+ *   keyboard or the scroll position
  */
 export function focusCssVar(
   container: HTMLElement,
@@ -735,7 +735,7 @@ export function focusCssVar(
  *
  * @param {HTMLElement} container
  * @param {TokenGroupId} group
- * @param {{ add?: boolean }} [options] `add: true` focuses the Add row's name field
+ * @param {{ add?: boolean }} [options] - `add: true` focuses the Add row's name field
  */
 export function focusCssVarGroup(
   container: HTMLElement,

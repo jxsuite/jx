@@ -57,6 +57,7 @@ void mock.module("../src/platform.js", () => ({
 }));
 
 void mock.module("../src/publish/source-control.js", () => ({
+  armRemoteWatch: () => {},
   cleanupSourceControl: () => {},
   cloneRepository: async () => {},
   platformSupportsClone: () => false,

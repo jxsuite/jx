@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/protocol",
-  "version": "7.0.0",
+  "version": "7.2.0",
   "description": "The Studio Backend Protocol — wire types and the canonical route table every Jx Studio backend implements",
   "license": "MIT",
   "repository": {
@@ -14,6 +14,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./git-pull": "./src/git-pull.ts",
     "./git-scope": "./src/git-scope.ts",
     "./preview-harness": "./src/preview-harness.ts",
     "./problem": "./src/problem.ts",

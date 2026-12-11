@@ -29,7 +29,7 @@ import {
 import { convertTargetExtensions, convertTargets } from "./format-choices";
 import { parseJsonDocument, serializeJson } from "@jxsuite/schema/json-layout";
 import type { JsonLayout } from "@jxsuite/schema/json-layout";
-import { isString } from "@jxsuite/schema/guards";
+import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonValue, JxMutableNode } from "@jxsuite/schema/types";
 import type { CommandArgValues } from "../commands/command-args";
 import type { FormatFrontmatter } from "./format-host";
@@ -166,6 +166,67 @@ async function readsBackIdentically(targetPath: string, text: string): Promise<b
   }
 }
 
+/** Whether a member holds nothing: the leftovers an empty element may still carry. */
+function isEmptyValue(value: JsonValue): boolean {
+  return (
+    value === "" ||
+    (Array.isArray(value) && value.length === 0) ||
+    (isJsonObject(value) && Object.keys(value).length === 0)
+  );
+}
+
+/** The tag of a node that is an EMPTY namespaced element, such as Word's `<o:p></o:p>`, or null. */
+function emptyNamespacedTag(node: JsonValue): string | null {
+  if (!isJsonObject(node) || !isString(node.tagName) || !node.tagName.includes(":")) {
+    return null;
+  }
+  const empty = Object.entries(node).every(
+    ([key, value]) => key === "tagName" || isEmptyValue(value),
+  );
+  return empty ? node.tagName : null;
+}
+
+/**
+ * Remove the empty namespaced elements a paste from Word leaves behind, in place.
+ *
+ * The document schema refuses a `:` in a tag name, so a file holding one can be neither converted
+ * nor validated. An empty one renders nothing, so removing it loses nothing; one with content is
+ * left alone, and the schema check reports the file.
+ *
+ * @param node - Any part of a document.
+ * @param removed - Collects the tags removed, one entry per element.
+ */
+function dropEmptyNamespaced(node: JsonValue, removed: string[]): void {
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      dropEmptyNamespaced(item, removed);
+    }
+    return;
+  }
+  if (!isJsonObject(node)) {
+    return;
+  }
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "children" && Array.isArray(value)) {
+      const kept = value.filter((child) => {
+        const tag = emptyNamespacedTag(child);
+        if (tag !== null) {
+          removed.push(tag);
+        }
+        return tag === null;
+      });
+      if (kept.length === 0 && value.length > 0) {
+        delete node[key];
+      } else {
+        node[key] = kept;
+        dropEmptyNamespaced(kept, removed);
+      }
+    } else {
+      dropEmptyNamespaced(value ?? null, removed);
+    }
+  }
+}
+
 /**
  * Everything the reader must be told, resolved BEFORE the dialog opens.
  *
@@ -193,6 +254,19 @@ export async function buildPlan(
   let text: string;
   try {
     const { document, frontmatter } = await readDocument(path, source);
+    if (targetExt === ".json" || targetExt === ".jxn") {
+      const removed: string[] = [];
+      /* SAFETY: a parsed document is JSON data throughout, but for leaves such as a frontmatter
+         Date, which the walk's own guards pass over. */
+      dropEmptyNamespaced(document as JsonValue, removed);
+      if (removed.length > 0) {
+        const tags = [...new Set(removed)].map((tag) => `<${tag}>`).join(", ");
+        lines.push(
+          `${removed.length} empty ${tags} element${removed.length === 1 ? " is" : "s are"} ` +
+            "removed: a Jx document cannot hold a namespaced tag.",
+        );
+      }
+    }
     text = await writeDocument(targetExt, document, frontmatter);
   } catch (error) {
     const { errorMessage } = await import("@jxsuite/schema/parse");
@@ -385,9 +459,12 @@ export async function applyConversion(
   const { settleRename } = await import("../files/files");
   markLocalMutation(plan.targetPath);
   markLocalWrite(path, plan.text);
+  const { writeOverRead } = await import("../files/based-writes");
+  const rejoin = await leaveRooms(path);
   try {
-    await platform.writeFile(path, plan.text);
+    await writeOverRead(path, original, plan.text);
   } catch (error) {
+    rejoin();
     return {
       detail: errorMessage(error),
       message: `Could not write the converted ${path}.`,
@@ -403,18 +480,44 @@ export async function applyConversion(
        left with target-format bytes sitting at the source extension, which nothing can open. */
     try {
       markLocalWrite(path, original);
-      await platform.writeFile(path, original);
+      await writeOverRead(path, plan.text, original);
     } catch {
       // Reported below either way, and the original text is still in the failure's own detail.
     }
+    rejoin();
     return { detail: errorMessage(error), message: `Could not convert ${path}.`, ok: false };
   }
 
   if (tabOpen) {
     await rebuildTab(path, plan.targetPath, plan.text);
+  } else {
+    rejoin();
   }
   await settleRename(path, plan.targetPath, report);
   return { ok: true, report };
+}
+
+/**
+ * Take the clean tabs on `path` out of their co-editing rooms before the file is rewritten under
+ * them.
+ *
+ * @returns What puts them back, for a run that leaves those tabs standing.
+ */
+async function leaveRooms(path: string): Promise<() => void> {
+  const { workspace } = await import("../workspace/workspace");
+  const { leaveCollab, rekeyCollab } = await import("../collab/collab-session");
+  const left = [...workspace.tabs.values()].filter(
+    (tab) => tab.documentPath === path && !tab.doc.dirty,
+  );
+  for (const tab of left) {
+    leaveCollab(tab);
+  }
+  return () => {
+    for (const tab of left) {
+      // A rename may already have moved this tab, and the room it joins is the one it names now.
+      rekeyCollab(tab);
+    }
+  };
 }
 
 /**

@@ -63,9 +63,9 @@ function placedBefore(unit: VirtualUnit, offset: number): JxnSpan | null {
 /**
  * The errors a worker reported for one module of a file, as places in the file.
  *
- * @param unit The module the worker read.
- * @param diagnostics What it said of that module.
- * @param syntax Whether these are syntax errors. One is the author's wherever the compiler places
+ * @param unit - The module the worker read.
+ * @param diagnostics - What it said of that module.
+ * @param syntax - Whether these are syntax errors. One is the author's wherever the compiler places
  *   it, so it is drawn at the end of the code before it where it stands in the module's own text. A
  *   type error there is about text the author did not write, and is left out.
  * @returns Each error the author can act on. An unresolvable module is left out: the worker holds
@@ -122,7 +122,7 @@ const byStart = (one: SourceFinding, other: SourceFinding): number => one.start 
 /**
  * Check the Code view of one `.jxn` file as it is typed.
  *
- * @param init The editor, the file's name and tab, and the test of whether an answer is still
+ * @param init - The editor, the file's name and tab, and the test of whether an answer is still
  *   wanted.
  * @returns A handle whose `run` draws findings as markers on the editor and files each type error
  *   as a Problem (`studio.md` §16.6), replacing every Type check Problem of its tab.

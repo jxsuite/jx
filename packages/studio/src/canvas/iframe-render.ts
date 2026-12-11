@@ -30,6 +30,7 @@ import {
   setProjectFormulas,
   setRootMedia,
   setRemoteLookupHandler,
+  setResolveLocale,
   setSkipAutoRequests,
   setSkipServerFunctions,
   setStampPropBindings,
@@ -282,6 +283,17 @@ ${MISSING_IMAGE_SELECTOR} {
 }
 [data-jx-entry-field] {
   cursor: text;
+}
+[data-jx-entry-field]:hover {
+  outline: 1px dashed color-mix(in srgb, #808080 40%, transparent);
+  outline-offset: 1px;
+}
+[data-jx-entry-media] img, img[data-jx-entry-media] {
+  cursor: pointer;
+}
+[data-jx-entry-media] img:hover, img[data-jx-entry-media]:hover {
+  outline: 2px dashed var(--jx-canvas-binding, #7c3aed);
+  outline-offset: -2px;
 }
 data[data-jx-tag]:empty::before {
   content: attr(data-jx-tag-label);
@@ -774,8 +786,9 @@ export function syncEditableRoot(container: HTMLElement, mode: CanvasMode): void
    * canvas is inside a cross-origin iframe, so a reader traversing in has no surrounding context to
    * infer it from.
    *
-   * Scoped deliberately: this describes the editing REGION. Per-block landmarks and a
-   * keyboard-reachable block action bar are still missing (see specs/studio.md §4.4).
+   * Scoped deliberately: this names the editing REGION, and no block gains a role here. A block's
+   * role is the author's own content, and blocks are navigated by structure through the Outline and
+   * the selection keys (studio.md §8.2.8).
    */
   container.setAttribute("role", "textbox");
   container.setAttribute("aria-multiline", "true");
@@ -788,8 +801,9 @@ export const STYLEBOOK_STYLE_ID = "jx-canvas-stylebook-css";
 /**
  * Card/section chrome for the stylebook specimen document, ported from the parent editor stylesheet
  * with self-contained fallback values (the parent theme vars don't exist in the iframe).
- * Deliberately OMITS the parent's `.element-card-preview { pointer-events: none }` — the iframe
- * owns hit-testing and needs real hits on the specimens.
+ * Deliberately OMITS the Insert palette's `pointer-events: none` on `[part="element-card-preview"]`
+ * (`surfaces/panel-elements.json`) — the iframe owns hit-testing and needs real hits on the
+ * specimens.
  */
 export const STYLEBOOK_CSS = `
 .sb-root {
@@ -1052,8 +1066,8 @@ const NOT_HELD = ":not([data-jx-overlay-held])";
  * A path naming a node that is not a de-popovered panel opens nothing rather than throwing — the
  * frame's copy of a value the host may have computed against a document it has since changed.
  *
- * @param root The render container (`#jx-canvas-root`).
- * @param path Serialized document path of the popover to open, or null to close them all.
+ * @param root - The render container (`#jx-canvas-root`).
+ * @param path - Serialized document path of the popover to open, or null to close them all.
  * @docs studio/interface/canvas
  */
 export function applyCanvasPopoverOpen(root: ParentNode, path: string | null): void {
@@ -1073,8 +1087,8 @@ export function applyCanvasPopoverOpen(root: ParentNode, path: string | null): v
  * Mark the one `<dialog>` the canvas draws open — the dialog twin of
  * {@link applyCanvasPopoverOpen}.
  *
- * @param root The render container (`#jx-canvas-root`).
- * @param path Serialized document path of the dialog to open, or null to close them all.
+ * @param root - The render container (`#jx-canvas-root`).
+ * @param path - Serialized document path of the dialog to open, or null to close them all.
  * @docs studio/interface/canvas
  */
 /*
@@ -1458,6 +1472,11 @@ export interface RenderDocumentOptions {
    * and which of its variants. Absent or null for every other document.
    */
   specimen?: { name: string; variant: string | null } | null;
+  /**
+   * The working language the runtime sends as `$locale` with each class it resolves (studio.md
+   * §20.6), or absent/null for none.
+   */
+  workingLocale?: string | null;
 }
 
 /**
@@ -1505,6 +1524,9 @@ export async function prepareResolvedDocument(
   setSkipServerFunctions(!runsRemote);
   setDocumentParser(parseDocumentText);
   setSkipAutoRequests(!runsRemote);
+  /* Set every render, to null too, for the resolver's reason: realm-wide, so a previous render's
+     language would otherwise scope this one's collections. */
+  setResolveLocale(opts.workingLocale ?? null);
   // Transpose viewport units (vh/vw/…) → container units (cqh/cqw/…) so they resolve against the
   // Canvas's fixed-size query container (canvas.html) instead of the iframe element. That decouples
   // Them from the iframe height, letting the host size the iframe to its content without `100vh`

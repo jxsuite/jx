@@ -15,6 +15,7 @@
  * @docs studio/interface/canvas
  */
 
+import { stateRef } from "../ui/state-pointer";
 import { isJsonObject, isRef } from "@jxsuite/schema/guards";
 
 import type { JxDocumentValue, JxMutableNode, JxStateDefinition } from "@jxsuite/schema/types";
@@ -91,7 +92,7 @@ export function withSwitchCases(doc: JxMutableNode, chosen: SwitchCases): Switch
         return held;
       }
       state[stateKey] = { default: name };
-      return { ...held, $switch: { $ref: `#/state/${stateKey}` } };
+      return { ...held, $switch: { $ref: stateRef(stateKey) } };
     });
   }
   /* SAFETY: `rebuiltAt` answers an object for an object, and `doc` is one. */

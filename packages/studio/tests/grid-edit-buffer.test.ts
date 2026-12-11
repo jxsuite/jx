@@ -323,3 +323,40 @@ describe("staleness, discard, reset", () => {
     expect(buffer.rowState("r1")).toBe("clean");
   });
 });
+
+describe("locked buffer", () => {
+  test("a locked buffer refuses cell edits, deletes, discards and history, and still takes an insert and a commit result", () => {
+    const { buffer } = makeBuffer({ a: { title: "One" }, b: { title: "Two" } });
+    buffer.setCell("a", "title", "X");
+    buffer.undo();
+    expect(buffer.canRedo()).toBeTrue();
+    buffer.setCell("a", "title", "X");
+    buffer.setLocked(true);
+    expect(buffer.isLocked()).toBeTrue();
+
+    buffer.setCell("b", "title", "Y");
+    buffer.deleteRow("b");
+    buffer.discardRow("a");
+    expect(buffer.cellState("b", "title")).toBe("clean");
+    expect(buffer.rowState("b")).toBe("clean");
+    expect(buffer.effectiveValue("a", "title")).toBe("X");
+    expect(buffer.canUndo()).toBeFalse();
+    expect(buffer.canRedo()).toBeFalse();
+    expect(buffer.undo()).toBeFalse();
+    expect(buffer.redo()).toBeFalse();
+
+    const tempKey = buffer.insertRow({ title: "N" });
+    expect(buffer.isInsertKey(tempKey)).toBeTrue();
+    buffer.applyCommitResult({
+      cells: [{ field: "title", ok: true, rowKey: "a" }],
+      deletes: [],
+      inserts: [],
+    });
+    expect(buffer.cellState("a", "title")).toBe("clean");
+
+    buffer.setLocked(false);
+    expect(buffer.canUndo()).toBeTrue();
+    buffer.setCell("b", "title", "Y");
+    expect(buffer.cellState("b", "title")).toBe("dirty");
+  });
+});

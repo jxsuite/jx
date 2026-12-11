@@ -1,0 +1,70 @@
+{
+  "$schema": "../document.schema.json",
+  "$id": "TaskItem",
+  "tagName": "task-item",
+
+  "state": {
+    "task": {},
+    "tasks": [],
+
+    "toggleDone": {
+      "$prototype": "Function",
+      "body": "const t = state.task; const idx = state.tasks.findIndex(x => x.id === t.id); if (idx >= 0) state.tasks[idx] = { ...t, done: !t.done }"
+    },
+
+    "removeTask": {
+      "$prototype": "Function",
+      "body": "const t = state.task; const idx = state.tasks.findIndex(x => x.id === t.id); if (idx >= 0) state.tasks.splice(idx, 1)"
+    }
+  },
+
+  "style": {
+    "display": "flex",
+    "alignItems": "center",
+    "gap": "0.75em",
+    "padding": "0.75em 1em",
+    "borderBottom": "1px solid #eee",
+    ":last-child": { "borderBottom": "none" }
+  },
+
+  "children": [
+    {
+      "tagName": "input",
+      "attributes": {
+        "type": "checkbox",
+        "aria-label": "Done",
+        "checked": "${state.task.done ? '' : undefined}"
+      },
+      "onclick": { "$ref": "#/state/toggleDone" },
+      "style": {
+        "cursor": "pointer",
+        "width": "18px",
+        "height": "18px"
+      }
+    },
+    {
+      "tagName": "span",
+      "textContent": "${state.task.text}",
+      "style": {
+        "flex": "1",
+        "textDecoration": "${state.task.done ? 'line-through' : 'none'}",
+        "color": "${state.task.done ? '#999' : '#333'}"
+      }
+    },
+    {
+      "tagName": "button",
+      "textContent": "\u00d7",
+      "onclick": { "$ref": "#/state/removeTask" },
+      "style": {
+        "border": "none",
+        "background": "none",
+        "color": "#dc3545",
+        "fontSize": "1.25em",
+        "cursor": "pointer",
+        "padding": "0 0.25em",
+        "lineHeight": "1",
+        ":hover": { "color": "#a71d2a" }
+      }
+    }
+  ]
+}

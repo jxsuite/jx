@@ -26,8 +26,8 @@ import type { Tab } from "../tabs/tab";
  * Walks prefixes of the path rather than the tree, exactly as `ancestorPopoverPath` does, so a
  * `map` or `cases` hop needs no special case.
  *
- * @param doc The document the path addresses.
- * @param path The selected node's path.
+ * @param doc - The document the path addresses.
+ * @param path - The selected node's path.
  * @returns The dialog's path, or null.
  */
 export function ancestorDialogPath(
@@ -55,8 +55,8 @@ export function ancestorDialogPath(
  * refused rather than silently opening nothing. With no argument the answer is the dialog the
  * SELECTION is at or inside.
  *
- * @param tab The tab whose document is consulted.
- * @param explicit A path the caller named, if any.
+ * @param tab - The tab whose document is consulted.
+ * @param explicit - A path the caller named, if any.
  * @returns The dialog's path, or null.
  */
 export function dialogPathFor(tab: Tab, explicit?: JxPath): JxPath | null {

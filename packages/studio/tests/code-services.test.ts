@@ -9,7 +9,10 @@ import {
   codeService,
   locateDocument,
   fetchPluginSchema,
+  PLUGIN_SCHEMA_RETRY_MS,
+  forgetPluginSchema,
   pluginSchemaCache,
+  pluginSchemaFailed,
   setLintMarkers,
   getFunctionArgs,
 } from "../src/services/code-services";
@@ -170,15 +173,36 @@ describe("fetchPluginSchema", () => {
     expect(mockFn).not.toHaveBeenCalled();
   });
 
-  test("caches null on error", async () => {
+  test("a failure answers null but is not cached: it is remembered for a while, then asked again", async () => {
+    let fail = true;
     const mockFn = mock<StudioPlatform["fetchPluginSchema"]>(async () => {
-      throw new Error("network");
+      if (fail) {
+        throw new Error("network");
+      }
+      return { properties: {} };
     });
     installMockPlatform({ fetchPluginSchema: mockFn });
     const def = { $prototype: "Err", $src: "./err.js" };
     const result = await fetchPluginSchema(def, {});
     expect(result).toBeNull();
-    expect(pluginSchemaCache.get("./err.js::Err")).toBeNull();
+    // Not the backend saying the class has no form, so not cached as that.
+    expect(pluginSchemaCache.has("./err.js::Err")).toBe(false);
+    expect(pluginSchemaFailed("./err.js::Err")).toBe(true);
+    expect(pluginSchemaFailed("./err.js::Err", Date.now() + PLUGIN_SCHEMA_RETRY_MS)).toBe(false);
+    // The next ask reaches the backend, and an answer clears the failure.
+    fail = false;
+    expect(await fetchPluginSchema(def, {})).toEqual({ properties: {} });
+    expect(mockFn).toHaveBeenCalledTimes(2);
+    expect(pluginSchemaFailed("./err.js::Err")).toBe(false);
+    // So does forgetting the pair, which drops its answer too.
+    fail = true;
+    pluginSchemaCache.clear();
+    await fetchPluginSchema(def, {});
+    expect(pluginSchemaFailed("./err.js::Err")).toBe(true);
+    pluginSchemaCache.set("./err.js::Err", null);
+    forgetPluginSchema("./err.js::Err");
+    expect(pluginSchemaFailed("./err.js::Err")).toBe(false);
+    expect(pluginSchemaCache.has("./err.js::Err")).toBe(false);
   });
 });
 

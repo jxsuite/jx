@@ -64,7 +64,7 @@ export function applyEditWidth(surface: CanvasSurface, column: HTMLElement, widt
   const rendered = rectOf(column).width || width;
   setEditWidth(surface.paneId, tab, rendered);
   column.dataset.editWidth = `${Math.round(rendered)}px`;
-  column.classList.add("is-resizing");
+  column.dataset.resizing = "";
 }
 
 /**
@@ -121,7 +121,7 @@ export function editWidthTarget(
          readout closes, and one `applyEditZoom` re-anchors the block action bar over the column's
          final width. That call is withheld during the drag (see {@link applyEditWidth}), so this is
          the one place per gesture the overlays are rebuilt. */
-      column.classList.remove("is-resizing");
+      delete column.dataset.resizing;
       applyEditZoom(surface);
     },
     snap: (value, modifiers) => {

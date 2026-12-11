@@ -29,8 +29,8 @@ import type { Tab } from "../tabs/tab";
  * index into a repeater's `items`) simply is not a popover, so nothing here has to enumerate the
  * segment vocabulary — which is what keeps it correct across `map` and `cases` hops for free.
  *
- * @param doc The document the path addresses.
- * @param path The selected node's path.
+ * @param doc - The document the path addresses.
+ * @param path - The selected node's path.
  * @returns The popover's path, or null.
  */
 /**
@@ -68,8 +68,8 @@ export function ancestorPopoverPath(
  * Takes the tab rather than reading the active one, so the command's `pane` argument decides which
  * document is consulted: a split view can have a different popover open in each pane's tab.
  *
- * @param tab The tab to resolve against.
- * @param explicit A path supplied by the caller, if any.
+ * @param tab - The tab to resolve against.
+ * @param explicit - A path supplied by the caller, if any.
  * @returns The popover's path, or null.
  */
 export function popoverPathFor(tab: Tab, explicit?: JxPath): JxPath | null {

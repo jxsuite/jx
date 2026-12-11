@@ -183,7 +183,7 @@ function isTagPath(selector: string) {
  * `:hover .icon` is `[":hover", ".icon"]` and `table & > tr` is `["table", "& > tr"]`. With no
  * declared prefix a tag path still splits on its spaces and anything else is one key.
  *
- * @param {JxStyle} style — the block at the media context, never the root when a media is edited.
+ * @param {JxStyle} style - The block at the media context, never the root when a media is edited.
  * @param {string} selector
  * @returns {string[]}
  */
@@ -210,7 +210,7 @@ function selectorPath(style: JxStyle, selector: string): string[] {
  * donor — invisible for as long as there was only one resolution.
  *
  * @param {JxStyle} style
- * @param {string[] | null} path — from {@link selectorPath}, or null for the flat block.
+ * @param {string[] | null} path - From {@link selectorPath}, or null for the flat block.
  * @param {string | null} editMedia
  * @returns {JxStyle}
  */
@@ -439,7 +439,7 @@ function resolveScope(tab: Tab, stylebookPath: string | null): TargetScope {
  * of every rendering.
  *
  * @param {string} label
- * @param {string | null} tagName — null for a root-style edit, which has no tag to count.
+ * @param {string | null} tagName - Null for a root-style edit, which has no tag to count.
  * @returns {TargetScope}
  */
 function projectScope(label: string, tagName: string | null): TargetScope {
@@ -643,7 +643,7 @@ function provenanceOf(prop: string, ctx: ProvenanceCtx): FieldProvenance {
  *
  * @param {string} shortProp
  * @param {ProvenanceCtx} ctx
- * @param {(() => void) | undefined} [clearAll] — clears the shorthand AND its longhands, which is
+ * @param {(() => void) | undefined} [clearAll] - Clears the shorthand AND its longhands, which is
  *   the only clear this row has ever meant; omitted where there is nothing to clear.
  * @returns {FieldProvenance}
  */
@@ -681,7 +681,7 @@ function shorthandProvenance(
  *
  * @param {string} name
  * @param {string} shortProp
- * @param {boolean} hasValue — set here, or filled in by the shorthand above.
+ * @param {boolean} hasValue - Set here, or filled in by the shorthand above.
  * @param {ProvenanceCtx} ctx
  * @param {() => void} clearChild
  * @returns {FieldProvenance}
@@ -1571,7 +1571,7 @@ function openNestedRule(ctx: EditorCtx, rule: string): void {
  *
  * @param {Tab} tab
  * @param {JxMutableNode} node
- * @param {{ effectiveStyle?: JxStyle; stylebookSelector?: string | null }} opts — `effectiveStyle`
+ * @param {{ effectiveStyle?: JxStyle; stylebookSelector?: string | null }} opts - `effectiveStyle`
  *   is the site-merged style Stylebook edits against; `stylebookSelector` is the tag catalogue
  *   entry being styled, which is what makes the edit tag-wide rather than element-wide and
  *   therefore what the scope chip reports.
@@ -2324,8 +2324,8 @@ function rememberButtons(view: StylePanelView): void {
  *
  * `null` takes the tab down: the dock unmounted, or a test is starting clean.
  *
- * @param {HTMLElement | null} el The Inspector's Style tab body.
- * @param {StyleHostDeps} [ctx] What the tab cannot read for itself.
+ * @param {HTMLElement | null} el - The Inspector's Style tab body.
+ * @param {StyleHostDeps} [ctx] - What the tab cannot read for itself.
  */
 export function bindStyleHost(el: HTMLElement | null, ctx?: StyleHostDeps): void {
   closeRowMenu();

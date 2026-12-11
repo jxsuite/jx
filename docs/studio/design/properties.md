@@ -6,6 +6,7 @@ code:
   - packages/studio/src/panels/provenance.ts
   - packages/studio/src/utils/prop-source.ts
   - packages/studio/src/ui/dynamic-slot.ts
+  - packages/studio/src/ui/state-pointer.ts
   - packages/studio/src/ui/value-source.ts
 ---
 
@@ -33,7 +34,7 @@ Every row's label carries a **provenance chip** that answers one question before
 - **Set here**: an accent dot. This element carries the value itself; click the dot to clear it.
 - **Inherited**: amber, and it names its donor. A component prop left alone on the instance reads _from the component default_, and clicking it opens the component that defines it.
 - **Default**: nothing at all. An unset row with nothing behind it draws no chip, because a badge on every empty row is noise.
-- **Bound**: violet, naming the signal or formula the value comes from. Click it to open that entry in the [Data panel](/docs/studio/logic/data), with its row already expanded. A binding whose entry this page no longer defines still names it, but does not offer the jump.
+- **Bound**: violet, naming the signal, the value inside it such as `nav › data › sections`, or the formula the value comes from. Click it to open that entry in the [Data panel](/docs/studio/logic/data), with its row already expanded. A binding whose entry this page no longer defines still names it, but does not offer the jump.
 
 Section headings carry a dot of their own when anything inside them is set, so a collapsed section still tells you whether it has something to say.
 
@@ -58,13 +59,13 @@ Anything not covered lives in the **Custom** section: click **+ Add attribute** 
 Beside the label of every bindable row sits a **value source** chip naming, in plain words, how that value is produced. Click it and a picker opens listing the sources this row accepts, all at once, so any one of them is a single action away. Across Studio the whole vocabulary is four names:
 
 - **Fixed value**: a value you type here, the same every time.
-- **From data…**: the current value of a signal, picked from a list.
+- **From data…**: the current value of a signal, or of a value inside it, picked from a list.
 - **Mixed text**: your words with placeholders that fill in from your data. The row shows each placeholder as a tag with its name and current value. Click one to change what it reads, its format or its fallback, or click **Edit as text** to type around them. See **[Dynamic tags](/docs/studio/editing/dynamic-tags)**.
 - **Formula**: computed from other values, built up operator by operator.
 
 Those four names are the same everywhere a value can be produced from something else: the Content tab, the [Style tab](/docs/studio/design/style-inspector), the [Logic tab](/docs/studio/logic/events) and the operands inside a formula all say them the same way. Which of them a given row offers follows what the document format accepts in that position: an attribute, a component setting or the text content take **Fixed value**, **From data…** or **Mixed text**. A row with only one possible source shows its name and nothing to click.
 
-Studio remembers what you had at each source for the rest of the session, so switching away and back restores your value rather than resetting it, and typing a `${` into a fixed value doesn't swap the widget out from under your cursor. **From data…** is dropped from the picker when the document has nothing to point at yet; the signals it offers come from the document's state, so declare them first in the **[Data panel](/docs/studio/logic/data)**. Inside a **[repeating list](/docs/studio/design/repeaters)** it also offers the current item and its fields.
+Studio remembers what you had at each source for the rest of the session, so switching away and back restores your value rather than resetting it, and typing a `${` into a fixed value doesn't swap the widget out from under your cursor. **From data…** is dropped from the picker when the document has nothing to point at yet; the signals it offers come from the document's state, so declare them first in the **[Data panel](/docs/studio/logic/data)**. Once the canvas has rendered, the list also offers the values inside each signal, labelled by their path, and a name containing a slash is written for you in the form the document needs. Inside a **[repeating list](/docs/studio/design/repeaters)** it also offers the current item and its fields.
 
 ## Component settings
 

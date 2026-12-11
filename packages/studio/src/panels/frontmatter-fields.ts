@@ -68,7 +68,7 @@ export interface FmFieldSet {
  *
  * @param {Tab} tab
  * @param {ProjectConfig | null | undefined} projectConfig
- * @param {ReadonlySet<string>} reserved — keys managed by dedicated controls elsewhere
+ * @param {ReadonlySet<string>} reserved - Keys managed by dedicated controls elsewhere
  * @returns {FmFieldSet}
  */
 export function collectFmFields(
@@ -193,12 +193,12 @@ function blankRow(label: string): FmRowView {
 /**
  * One schema-driven frontmatter field, as the row that draws it and the read that commits it.
  *
- * @param {string} field The frontmatter key.
- * @param {FmSchemaEntry} entry Its schema, or the type inferred from the value it already holds.
- * @param {JsonValue | undefined} value What the document says today.
- * @param {Set<string>} requiredFields The collection's required keys, for the label's marker.
- * @param {{ rerender: () => void }} opts How a surface is repainted when a referenced collection's
- *   entry ids land — the one asynchronous read a row can start.
+ * @param {string} field - The frontmatter key.
+ * @param {FmSchemaEntry} entry - Its schema, or the type inferred from the value it already holds.
+ * @param {JsonValue | undefined} value - What the document says today.
+ * @param {Set<string>} requiredFields - The collection's required keys, for the label's marker.
+ * @param {{ rerender: () => void }} opts - How a surface is repainted when a referenced
+ *   collection's entry ids land — the one asynchronous read a row can start.
  * @returns {FmRowProjection}
  */
 export function projectFmField(

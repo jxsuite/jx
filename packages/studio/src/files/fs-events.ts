@@ -256,6 +256,14 @@ export interface FsSyncContext {
    */
   invalidateDerivedCaches?: (paths?: readonly string[], structural?: boolean) => void;
   /**
+   * The raw watcher batch, echoes included, handed over before anything filters it and whether or
+   * not the project-state subscription is live. A cache keyed on what a file CONTAINS (the Search
+   * index) must hear every write, Studio's own saves, renames and deletes included, and
+   * `invalidateDerivedCaches` carries only paths and a structural flag, and is dropped while the
+   * subscription is serving.
+   */
+  onFileEvents?: (events: readonly FsEvent[]) => void;
+  /**
    * The working tree moved: re-read git status. Called for every watcher batch, Studio's own echoes
    * included (a write Studio made changes the status as much as anyone else's), and for the host's
    * `gitChanged`. The callee debounces; this module only reports. Injected for the reason
@@ -562,6 +570,7 @@ export function startFsSync(ctx: FsSyncContext): () => void {
       ctx.noteRepositoryChange?.();
       return;
     }
+    ctx.onFileEvents?.(events);
     /* Without a served subscription, the watcher's batch is the only account of the file set: every
        cache keyed on "what files exist" is dropped here, in one place, because they answer one
        event, and Studio's own write changes what the project contains exactly as much as anyone

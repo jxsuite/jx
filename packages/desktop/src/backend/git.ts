@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { pullBranch } from "@jxsuite/protocol/git-pull";
 import { projectCommitArgs, projectRelativePath, readGitPrefix } from "@jxsuite/protocol/git-scope";
 import type {
   GitBranchesResult,
@@ -136,8 +137,8 @@ function httpsOnlyMessage(url: string): string {
 /**
  * Build git operations bound to one project session (its projectRoot is the git cwd).
  *
- * @param session The project session whose root is the git cwd.
- * @param options What the build allows; `httpsOnly` defaults to the sandboxed build's flag.
+ * @param session - The project session whose root is the git cwd.
+ * @param options - What the build allows; `httpsOnly` defaults to the sandboxed build's flag.
  */
 export function createGitOps(
   session: { readonly projectRoot: string | null },
@@ -331,7 +332,7 @@ export function createGitOps(
 
   async function gitPull(): Promise<void> {
     await requireHttpsRemote();
-    await repoGit("pull");
+    await pullBranch((args) => repoGit(...args));
   }
 
   async function gitFetch(): Promise<void> {

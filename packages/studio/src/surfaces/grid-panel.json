@@ -324,7 +324,10 @@
                         "size": "sm",
                         "quiet": true,
                         "label": "Add Row",
-                        "hint": "Add a row (saved on Save)"
+                        "hint": "Add a row (saved on Save)",
+                        "disabled": {
+                          "$ref": "#/state/editDisabled"
+                        }
                       },
                       "onclick": {
                         "$prototype": "Function",
@@ -369,7 +372,10 @@
                         "size": "sm",
                         "quiet": true,
                         "label": "Delete Rows",
-                        "hint": "Mark selected rows for deletion"
+                        "hint": "Mark selected rows for deletion",
+                        "disabled": {
+                          "$ref": "#/state/editDisabled"
+                        }
                       },
                       "onclick": {
                         "$prototype": "Function",
@@ -401,7 +407,10 @@
                     "size": "sm",
                     "quiet": true,
                     "label": "Fill Down",
-                    "hint": "Fill the selected range down from its first row (Ctrl/Cmd-D)"
+                    "hint": "Fill the selected range down from its first row (Ctrl/Cmd-D)",
+                    "disabled": {
+                      "$ref": "#/state/editDisabled"
+                    }
                   },
                   "onclick": {
                     "$prototype": "Function",
@@ -431,7 +440,10 @@
                     "size": "sm",
                     "quiet": true,
                     "label": "Replace",
-                    "hint": "Find & replace across text cells"
+                    "hint": "Find & replace across text cells",
+                    "disabled": {
+                      "$ref": "#/state/editDisabled"
+                    }
                   },
                   "onclick": {
                     "$prototype": "Function",

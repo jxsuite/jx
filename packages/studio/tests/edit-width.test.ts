@@ -227,7 +227,7 @@ describe("applyEditWidth", () => {
     const column = standUpColumn(1400);
     applyEditWidth(surface, column, 700);
     expect(column.style.maxWidth).toBe("700px");
-    expect(column.classList.contains("is-resizing")).toBe(true);
+    expect(column.dataset.resizing !== undefined).toBe(true);
     expect(tab.session.ui.activeMedia).toBe("--md");
     expect(column.dataset.editWidth).toBe("700px");
   });
@@ -325,9 +325,9 @@ describe("editWidthTarget", () => {
     openTabWithMedia();
     const column = standUpColumn(1400);
     applyEditWidth(surface, column, 700);
-    expect(column.classList.contains("is-resizing")).toBe(true);
+    expect(column.dataset.resizing !== undefined).toBe(true);
     editWidthTarget(surface, column, 1).settle();
-    expect(column.classList.contains("is-resizing")).toBe(false);
+    expect(column.dataset.resizing !== undefined).toBe(false);
   });
 });
 
@@ -396,7 +396,7 @@ describe("mountEditWidthHandle", () => {
     expect(column.style.maxWidth).toBe("880px");
     expect(tab.session.ui.activeMedia).toBe("--lg");
     // The readout closed on the commit.
-    expect(column.classList.contains("is-resizing")).toBe(false);
+    expect(column.dataset.resizing !== undefined).toBe(false);
   });
 
   test("the start handle grows the column when it is dragged LEFT", () => {

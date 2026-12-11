@@ -11,19 +11,19 @@ import type { JsonValue } from "@jxsuite/schema/types";
 
 const TMP = resolve(import.meta.dir, "__test-spliced-content__");
 
-/** @param {string} path @param {string} text */
+/** @param {string} path - @param {string} text */
 function write(path: string, text: string) {
   const full = resolve(TMP, path);
   mkdirSync(resolve(full, ".."), { recursive: true });
   writeFileSync(full, text, "utf8");
 }
 
-/** @param {string} path @param {JsonValue} obj */
+/** @param {string} path - @param {JsonValue} obj */
 function writeJSON(path: string, obj: JsonValue) {
   write(path, JSON.stringify(obj, null, 2));
 }
 
-/** @param {string} page @returns {string} The built page's HTML */
+/** @param {string} page - @returns {string} The built page's HTML */
 function html(page: string): string {
   return readFileSync(resolve(TMP, "dist", page, "index.html"), "utf8");
 }
