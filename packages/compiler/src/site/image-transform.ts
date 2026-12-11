@@ -90,7 +90,7 @@ let dimensionsWarned = false;
  * @param {ImageMetaCache} metaCache
  * @returns {Promise<{ width: number | null; height: number | null; hash: string }>}
  */
-async function resolveCfMeta(absoluteSrc: string, metaCache: ImageMetaCache) {
+export async function resolveCfMeta(absoluteSrc: string, metaCache: ImageMetaCache) {
   let meta = metaCache.get(absoluteSrc);
   if (!meta) {
     const hash = contentHash(absoluteSrc);
@@ -167,7 +167,7 @@ function srcsetSafe(src: string) {
  * @param {CacheManifest} cache
  * @returns {Promise<ImageManifest>}
  */
-async function resolveManifest(
+export async function resolveManifest(
   absoluteSrc: string,
   src: string,
   config: ImageConfig,

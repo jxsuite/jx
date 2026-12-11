@@ -1174,12 +1174,20 @@ The `type` is the format's media type without its parameters, and the `href` is 
 
 A link preview is drawn before the image has been fetched, so Open Graph's `og:image:width` and `og:image:height` let a consumer reserve the card's box without downloading the picture. They are a fact about the file, not a decision, so the build states them instead of leaving a page to type them twice and let them drift when the image is replaced.
 
-After the head is merged, the build looks at the last `<meta property="og:image">`. When the head holds neither `og:image:width` nor `og:image:height` and the image is one the build can open, it writes both after `og:image`, as the size a viewer sees (an EXIF orientation that turns the image on its side has already exchanged the two).
+After the head is merged, the build looks at `<meta property="og:image">`. When the head holds neither `og:image:width` nor `og:image:height` and the image is one the build can open, it writes both after `og:image`, as the size a viewer sees (an EXIF orientation that turns the image on its side has already exchanged the two).
 
 - **Local only.** The image is read when its content is a site-absolute path (`/og/card.png`), or an absolute URL under the project's own `url` (`${state.$site.url}/og/card.png`, with that `url`'s path removed), and the file exists under `public/` or an extension's asset mount (extensions.md §8.5). A query or fragment is dropped and a percent-encoded path is decoded. A remote image, a scheme-relative URL, a `data:` URI, a path that climbs out of `public/` and a file that does not exist state no size, because a wrong size is worse than none.
 - **Formats.** PNG, JPEG, WebP, TIFF and BMP through the compiler's native core (§9.2), and GIF from its 10-byte header. A file whose header cannot be read (an SVG, an unknown format, no native addon for the platform) states no size and does not fail the build.
-- **The author's wins.** A head, from any of the three levels (§8.3), that already carries `og:image:width` or `og:image:height` is left exactly as written, so a card whose image is served from elsewhere declares its own.
+- **The author's wins.** A head, from any of the three levels (§8.3), that already carries `og:image:width` or `og:image:height` is left exactly as written, so a card whose image is served from elsewhere declares its own. The one exception is an image the build replaces with a resized derivative, below.
 - **No new key.** Nothing in `project.json` or a page's frontmatter names a social image: `og:image` is a `$head` entry, and a layout that wants one default with a per-page override declares it as a `timing: "compiler"` state entry and templates it (§8.2).
+
+A camera original is also larger than some consumers will fetch (Facebook documents an 8 MB limit), so with `images.optimize` on (§9.2) the build publishes a **resized derivative** of a local social image and rewrites the meta to name it. This applies to `og:image`, `og:image:url`, `og:image:secure_url`, `twitter:image` and `twitter:image:src`.
+
+- **When.** The file is local, by the rule above, and either wider than `images.socialWidth` (default 1200 pixels) or not a JPEG or PNG. A JPEG or PNG no wider than the cap is published as written, as is a remote image, a GIF, an SVG and a file whose header cannot be read. `socialWidth: 0` leaves every social image as written.
+- **What.** One copy, no wider than the cap and never upscaled, in JPEG, or PNG where the source has transparency, at `quality.jpeg`. AVIF is never written, and `images.formats` and `images.widths` do not apply, because a crawler negotiates nothing. It is a variant like any other: cached (§9.2.5) and copied to `dist/images/_optimized/`. An AVIF source is published as written, since the native core cannot decode it.
+- **URL.** Absolute under the project's `url` (a locale's origin under `origin` routing). With no `url`, the path stays root-relative.
+- **Size and type.** `og:image:width` and `og:image:height` state the derivative's size and `og:image:type`, where the head has one, its type. Values the author wrote described the file that is no longer named, so they are replaced.
+- **Cloudflare.** Under `images.service: "cloudflare"` (§9.2.6) the meta names a transform URL, `/cdn-cgi/image/width=1200,quality=80,fit=scale-down/…`, which keeps a JPEG or PNG in its own format and adds `format=jpeg` for any other source, AVIF included. Like the other transform URLs, it resolves only on a zone with Image Transformations enabled.
 
 The alternative text is not derived, because it describes the picture and only its author can. It is two more `$head` entries, templated from a state entry the same way, so a page overrides only what it needs:
 
@@ -1318,7 +1326,8 @@ Image optimization is configured in `project.json` under the `images` key. All p
     "sizes": "(max-width: 768px) 100vw, 50vw",
     "lazyLoad": true,
     "picture": true,
-    "service": "build"
+    "service": "build",
+    "socialWidth": 1200
   }
 }
 ```
@@ -1334,6 +1343,7 @@ Image optimization is configured in `project.json` under the `images` key. All p
 | `picture`       | `boolean`  | `true`                             | Wrap a multi-format image in a `<picture>`, one `<source>` per format (§9.2.2)                                                               |
 | `service`       | `string`   | `"build"`                          | `"build"` = encoded at build time; `"cloudflare"` = `/cdn-cgi/image` transform URLs served by Cloudflare (§9.2.6)                            |
 | `remoteDomains` | `string[]` | `[]`                               | Hostnames whose remote (https) images get transform srcsets — `"cloudflare"` service only (see §9.2.6)                                       |
+| `socialWidth`   | `integer`  | `1200`                             | Widest a local `og:image` or `twitter:image` is published at; `0` leaves social images as written (§8.4.4)                                   |
 
 **One build can leave images alone without the project saying so.** `jx build --no-optimize-images`, `JX_IMAGES_OPTIMIZE` set to `false`, `0`, `no` or `off` in the build's environment, and `buildSite`'s `optimizeImages: false` each build as if `optimize` were `false`: no variant is encoded, the native core is never loaded, and every `<img>` keeps its source, while `lazyLoad` and the focal point apply as they do in any project with `optimize: false`. It is for a build nobody measures, a preview deployment above all, where encoding is most of the build's time. The switch only turns off: any other value of the variable, and its absence, leave the project's own `optimize` in charge, so it cannot turn on what a project turned off. The build says so in one line when it applies.
 
