@@ -180,8 +180,8 @@ function isInvokerAction(value: string): value is InvokerAction {
  * That is what makes this safe to post unconditionally: a trigger whose target is a component's own
  * internal popover resolves to no addressable node, and nothing is posted.
  *
- * @param target The click's `e.target`.
- * @param channel The frame's channel.
+ * @param target - The click's `e.target`.
+ * @param channel - The frame's channel.
  */
 function postPopoverInvoke(
   target: EventTarget | null,
@@ -219,8 +219,8 @@ function postPopoverInvoke(
  * command exactly as `popovertarget` is answered, for a dialog command through
  * `canvas.setDialogOpen`. A custom `--command` is reported too, and the host ignores it.
  *
- * @param target The click's `e.target`.
- * @param channel The frame's channel.
+ * @param target - The click's `e.target`.
+ * @param channel - The frame's channel.
  */
 function postCommandInvoke(
   target: EventTarget | null,

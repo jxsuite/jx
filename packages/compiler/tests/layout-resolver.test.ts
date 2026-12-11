@@ -15,7 +15,7 @@ function cleanup() {
   rmSync(FIXTURES, { force: true, recursive: true });
 }
 
-/** @param {string} name @param {JsonObject} content */
+/** @param {string} name - @param {JsonObject} content */
 function writeLayout(name: string, content: JsonObject) {
   writeFileSync(join(FIXTURES, "layouts", name), JSON.stringify(content), "utf8");
 }

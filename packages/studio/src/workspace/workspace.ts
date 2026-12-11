@@ -386,7 +386,7 @@ export function focusOtherPane() {
  * the tab it is carrying — the gesture points at a chip, not at whatever the keyboard is in — and
  * `⌘\` and `pane.splitRight` call it bare, which is the focused tab as it has always been.
  *
- * @param {string} [tabId] The tab to move; defaults to the focused pane's active tab.
+ * @param {string} [tabId] - The tab to move; defaults to the focused pane's active tab.
  * @returns {Pane | null} The pane the tab landed in, or null when the split was refused
  */
 export function splitRight(tabId?: string): Pane | null {
@@ -439,7 +439,7 @@ export function splitRight(tabId?: string): Pane | null {
  * closed: the state is unreachable, and {@link addPane} would not mint the duplicate even if it
  * were. {@link MAX_PANES} is therefore satisfied by construction — there are two ids in play.
  *
- * @param {string} paneId The pane to answer "beside" for.
+ * @param {string} paneId - The pane to answer "beside" for.
  * @returns {Pane}
  * @docs studio/interface/tabs
  */
@@ -481,7 +481,7 @@ export function paneBeside(paneId: string): Pane {
  * `activeTabId` — promotes whichever document is on top, which after `⌘\` is the page, not the
  * layout the author was keeping. A gesture that empties a derivation of its meaning ends it.
  *
- * @param {string} paneId The pane the receiving pane sits beside.
+ * @param {string} paneId - The pane the receiving pane sits beside.
  * @returns {Pane}
  */
 export function receivingPane(paneId: string): Pane {
@@ -546,7 +546,7 @@ function addPane(paneId: string): Pane {
  * Both callers happened to guard; the function did not. It does now, and the helper is gone,
  * because the rule wanted one home rather than two.
  *
- * @param {string} paneId The pane to collapse. `PRIMARY_PANE` collapses the other one.
+ * @param {string} paneId - The pane to collapse. `PRIMARY_PANE` collapses the other one.
  */
 export function closePane(paneId: string) {
   if (workspace.panes.length < 2) {
@@ -892,7 +892,7 @@ export function clearPaneActiveTab(paneId: string) {
  * default is still to move the focus, so no existing caller changes behaviour.
  *
  * @param {string} tabId
- * @param {{ cycling?: boolean; focus?: boolean }} [opts] — `cycling` suppresses MRU promotion (see
+ * @param {{ cycling?: boolean; focus?: boolean }} [opts] - `cycling` suppresses MRU promotion (see
  *   {@link cycleTab}); `focus: false` leaves the keyboard in the pane it is in.
  */
 function setActiveTab(tabId: string, opts: { cycling?: boolean; focus?: boolean } = {}) {
@@ -1118,7 +1118,7 @@ export function setTabPinned(tabId: string, pinned: boolean) {
  * so a drag can never interleave a pinned tab with an unpinned one.
  *
  * @param {string} tabId
- * @param {number} toIndex — the index in the pane's order the tab should end up at
+ * @param {number} toIndex - The index in the pane's order the tab should end up at
  */
 export function moveTab(tabId: string, toIndex: number) {
   const tab = workspace.tabs.get(tabId);
@@ -1276,7 +1276,7 @@ export function takeClosedTabPath(): string | undefined {
 /**
  * Walk the MRU list by `step` and activate what it lands on, without reordering it.
  *
- * @param {number} step — +1 for `⌃Tab`, -1 for `⌃⇧Tab`
+ * @param {number} step - +1 for `⌃Tab`, -1 for `⌃⇧Tab`
  * @returns {string | undefined} The id activated, or undefined with fewer than two tabs
  */
 export function cycleTab(step: number): string | undefined {

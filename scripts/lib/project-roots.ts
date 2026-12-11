@@ -9,7 +9,7 @@ import { hasProjectFile } from "../../packages/schema/src/project-file-node.ts";
 /**
  * The folders directly inside `directory` that hold a project.
  *
- * @param directory The folder to look in; one that is not there holds none.
+ * @param directory - The folder to look in; one that is not there holds none.
  */
 export function projectRootsIn(directory: string): string[] {
   if (!existsSync(directory)) {

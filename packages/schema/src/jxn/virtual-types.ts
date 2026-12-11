@@ -146,12 +146,12 @@ function stateLines(site: Site, index: string, defs: boolean): string[] {
 /**
  * Wrap one body for a checker.
  *
- * @param doc The document the body is in.
- * @param target Which body: a root `state` entry, or an inline handler on an element.
- * @param body The body's text, which need not be the text the document holds yet (an editor's
+ * @param doc - The document the body is in.
+ * @param target - Which body: a root `state` entry, or an inline handler on an element.
+ * @param body - The body's text, which need not be the text the document holds yet (an editor's
  *   buffer is checked as typed).
- * @param outside What the document's project gives it, which makes `State` open. Nothing, when the
- *   reader knows of no project.
+ * @param outside - What the document's project gives it, which makes `State` open. Nothing, when
+ *   the reader knows of no project.
  * @returns The file to check, and where the body sits in it.
  */
 export function generateBodyTypes(
@@ -196,8 +196,8 @@ export function generateBodyTypes(
  * Where a position in {@link VirtualBody.text} is in the body, or null when it is outside it (the
  * wrapper, which the author did not write).
  *
- * @param unit The wrapped body.
- * @param offset An offset in `unit.text`.
+ * @param unit - The wrapped body.
+ * @param offset - An offset in `unit.text`.
  * @returns An offset in the body, or null.
  */
 export function bodyOffsetOf(unit: VirtualBody, offset: number): number | null {

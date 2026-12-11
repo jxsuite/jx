@@ -82,7 +82,8 @@ import { collectionOfPath } from "../content/entry-model";
 import { confirmFileDelete, parseSourceForPath, renamePromptMessage } from "./file-ops";
 import { parseJsonDocument } from "@jxsuite/schema/json-layout";
 import { normalizeDocument } from "../tabs/bare-repeaters";
-import { isProjectConfigPath } from "../tabs/tab";
+import { isProjectConfigPath, projectConfigPath } from "../tabs/tab";
+import { reloadProjectConfig } from "../tabs/project-config";
 // The pure half of the differ: order-insensitive equality with no Yjs behind it.
 import { deepEqual } from "@jxsuite/collab/diff-core";
 import type { JsonLayout } from "@jxsuite/schema/json-layout";
@@ -202,7 +203,7 @@ export async function loadProjectDirectories(): Promise<void> {
  * walks only what the list names. Resolves `true` when the list was re-read, so the caller knows a
  * repaint is due; `false` (and no listing at all) when every written path was already covered.
  *
- * @param paths Project-relative paths just written.
+ * @param paths - Project-relative paths just written.
  */
 export async function refreshProjectDirectoriesFor(paths: readonly string[]): Promise<boolean> {
   const known = new Set(projectState?.projectDirs);
@@ -308,11 +309,11 @@ export function followOpenDocuments(): void {
  * the window on the project it already had, and the caller announces the outcome — "Opening the
  * project…" over a dialog the user just dismissed is a report of something that did not happen.
  *
- * @param ctx.renderLeftPanel Repaint the Navigator.
- * @param ctx.resetProjectCaches Drop the caches panels above this module keep for the project being
- *   left (the Site panel's index, the media listing). Injected for the reason `fs-events.ts` takes
- *   `invalidateDerivedCaches`: those panels import from the file layer, so reaching up is a cycle,
- *   and `studio.ts`'s `openRecentProject` runs the same reset.
+ * @param ctx.renderLeftPanel - Repaint the Navigator.
+ * @param ctx.resetProjectCaches - Drop the caches panels above this module keep for the project
+ *   being left (the Site panel's index, the media listing). Injected for the reason `fs-events.ts`
+ *   takes `invalidateDerivedCaches`: those panels import from the file layer, so reaching up is a
+ *   cycle, and `studio.ts`'s `openRecentProject` runs the same reset.
  * @returns {Promise<boolean>} Whether the window changed project.
  */
 export async function openProject({
@@ -415,7 +416,7 @@ export async function openProject({
  * Never re-initialises, and never runs on repository-backed platforms (`createDestination: "repo"`
  * — a cloud project _is_ a GitHub repository, and its `gitInit` is a no-op by design).
  *
- * @param {string} root Absolute root of the project just created.
+ * @param {string} root - Absolute root of the project just created.
  * @returns {Promise<boolean>} Whether a repository was initialised.
  */
 export async function initProjectRepo(root: string): Promise<boolean> {
@@ -1113,8 +1114,8 @@ function moveFileCaret(from: string, key: string): void {
  * land somewhere the reader was not told about — and skipping the "Loading…" placeholders, which
  * are not tree items and which the arrows already step over.
  *
- * @param {string} from The row the caret is on
- * @param {string} char The character typed, lowercased
+ * @param {string} from - The row the caret is on
+ * @param {string} char - The character typed, lowercased
  */
 function typeaheadFileCaret(from: string, char: string): void {
   const start = fileIndexOfPath(from);
@@ -1585,7 +1586,7 @@ async function moveFileEntry(oldPath: string, newPath: string, renderLeftPanel: 
   }
 }
 
-/** @param {string} path @returns {string} */
+/** @param {string} path - @returns {string} */
 function parentDir(path: string) {
   const normalized = path.replaceAll("\\", "/");
   const lastSlash = normalized.lastIndexOf("/");
@@ -1980,9 +1981,9 @@ export async function listTakenNames(dir: string): Promise<Set<string>> {
  * a toast, and a failure is a Problem carrying the path, since the thing the author must do next is
  * about that path. It does NOT open the file: what a new file opens in is the caller's to say.
  *
- * @param path Project-relative path of the file to create.
- * @param content Its first bytes.
- * @param opts `dir` is re-listed afterwards (defaults to the path's parent); `source` names the
+ * @param path - Project-relative path of the file to create.
+ * @param content - Its first bytes.
+ * @param opts - `dir` is re-listed afterwards (defaults to the path's parent); `source` names the
  *   flow in the Problem; `quiet` skips the success toast for a write that is one step of a larger
  *   creation that reports once for all of them.
  * @returns The path, or `null` when the write failed.
@@ -2095,9 +2096,9 @@ export function defaultExtensionIn(dirPath: string): string {
  * is typed rather than after it is confirmed — the refactor pass is about to rewrite every one of
  * those references, and silently doing that much work was the previous behaviour.
  *
- * @param currentName The entry's name, which the field opens on.
- * @param path The entry being renamed.
- * @param taken The names in its folder, which the field refuses.
+ * @param currentName - The entry's name, which the field opens on.
+ * @param path - The entry being renamed.
+ * @param taken - The names in its folder, which the field refuses.
  * @returns The new name, or `null` when the dialog was dismissed.
  */
 async function showRenameFileDialog(
@@ -2147,9 +2148,9 @@ export function renameStatus(newName: string, report: RenameResult): string {
  * not less. A format CONVERSION makes the strongest promise of the three, and shares this for that
  * reason: it is a rename whose dialog also states what the file is becoming.
  *
- * @param {string} headline — what happened, as the success case would have put it.
+ * @param {string} headline - What happened, as the success case would have put it.
  * @param {RenameResult} report
- * @param {string} path — the moved file, so Problems can click through.
+ * @param {string} path - The moved file, so Problems can click through.
  */
 export function notifyMoveOutcome(headline: string, report: RenameResult, path: string): void {
   const stuck = report.errors ?? [];
@@ -2168,7 +2169,8 @@ export function notifyMoveOutcome(headline: string, report: RenameResult, path: 
 /** Reload any open tabs whose references the refactor rewrote (so the editor shows new paths). */
 function reloadRewrittenTabs(report: RenameResult, skipPath: string): void {
   for (const f of report.references?.files ?? []) {
-    if (f.path !== skipPath && workspace.tabs.has(f.path)) {
+    // The project file is re-read into the configuration document, open or not.
+    if (f.path !== skipPath && !isProjectConfigPath(f.path) && workspace.tabs.has(f.path)) {
       void reloadFileInTab(f.path);
     }
   }
@@ -2211,6 +2213,10 @@ export async function settleRename(from: string, to: string, report: RenameResul
     state.selectedPath = to + state.selectedPath.slice(from.length);
   }
   reloadRewrittenTabs(report, to);
+  const configPath = projectConfigPath();
+  if ((report.references?.files ?? []).some((f) => f.path === configPath)) {
+    await reloadProjectConfig();
+  }
 }
 
 /**
@@ -2266,8 +2272,8 @@ function rekeyTabs(from: string, to: string): void {
  * entry, so a failed listing says nothing about what a rename would overwrite, and it makes the
  * rename refuse rather than guess.
  *
- * @param path The entry about to be renamed.
- * @param source Names the flow in the Problem.
+ * @param path - The entry about to be renamed.
+ * @param source - Names the flow in the Problem.
  * @returns The names, or `null` when the folder could not be read; the reason has been reported.
  */
 export async function listRenameSiblings(

@@ -91,7 +91,7 @@ export const DECLARED_DOCK_TABS: readonly DockDeclaration[] = [
  * three CI checks load it in a bare Bun process — `panel-registry.ts` reaches the DOM, the shell
  * record and the workspace. `scripts/check-chrome-budget.ts` is the one place that joins them.
  *
- * @param rails `railDeclarations()`, or `[]` where no registry has been populated.
+ * @param rails - `railDeclarations()`, or `[]` where no registry has been populated.
  */
 export function dockTabs(rails: readonly DockDeclaration[] = []): DockDeclaration[] {
   return [...DECLARED_DOCK_TABS, ...rails];
@@ -122,8 +122,8 @@ export function primaryCommandIds(commands: readonly BudgetableRecord[]): string
 /**
  * Check both caps.
  *
- * @param input.commands Every registered command record.
- * @param input.docks The shell's tabbed regions. Defaults to {@link dockTabs} with no rails.
+ * @param input.commands - Every registered command record.
+ * @param input.docks - The shell's tabbed regions. Defaults to {@link dockTabs} with no rails.
  */
 export function checkChromeBudget(input: {
   commands: readonly BudgetableRecord[];

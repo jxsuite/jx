@@ -517,3 +517,13 @@ describe("handleSlashTrigger", () => {
     expect(opens).toEqual([""]);
   });
 });
+
+describe("edit.pastePlain", () => {
+  test("is the Mod+Shift+V chord, and its run reads the clipboard as plain text", () => {
+    const record = canvasRecord("edit.pastePlain");
+    expect(record.keybinding).toBe("mod+shift+v");
+    pasteNode.mockClear();
+    runRecord(record);
+    expect(pasteNode).toHaveBeenCalledWith("plain");
+  });
+});

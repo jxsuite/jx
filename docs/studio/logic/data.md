@@ -57,7 +57,7 @@ A file with nothing declared yet says so and offers **Add a value**, which creat
    - **Computed**: a value derived from other entries, recalculated automatically.
    - **Fetch from a URL**, **LocalStorage**, **SessionStorage**, **IndexedDB**, **Cookie**, **Set**, **Map**, **FormData**: the built-in data sources, covered in **[Data sources](/docs/studio/logic/data-sources)**.
    - **From a module…**: a data source provided by a JavaScript module you point at.
-   - Any sources your project imports or its extensions provide (for example **ContentCollection**) appear next.
+   - Any sources your project imports or its extensions provide (for example **ContentCollection**) appear next. An extension's class is left out when your project or this page imports a class of the same name, because the name resolves to the import.
    - **Expression**: a named formula, covered in **[Formulas and expressions](/docs/studio/logic/formulas)**.
    - **Function**: a reusable piece of behavior, covered in **[Statements](/docs/studio/logic/statements)** and **[Code editing](/docs/studio/logic/code)**.
 3. The new entry appears with a placeholder name and its row open, so rename it first.

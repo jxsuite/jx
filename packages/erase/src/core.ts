@@ -108,7 +108,7 @@ let loadStripper: (() => Stripper) | null = null;
  * TypeScript's parser, and having it loaded made every later compile in the process slower, whether
  * or not a body needed it.
  *
- * @param load Returns the stripper, once.
+ * @param load - Returns the stripper, once.
  */
 export function setStripperLoader(load: () => Stripper): void {
   loadStripper = load;
@@ -129,9 +129,9 @@ function strip(text: string, onError: (node: { pos: number }) => void): string {
 /**
  * Text with its types removed, and a problem for each thing in it that cannot be.
  *
- * @param text The text as authored.
- * @param subject What the text is, to start the sentence that says what it may use.
- * @param problems Collects what could not be removed.
+ * @param text - The text as authored.
+ * @param subject - What the text is, to start the sentence that says what it may use.
+ * @param problems - Collects what could not be removed.
  */
 function stripped(text: string, subject: string, problems: EraseProblem[]): string {
   return strip(text, (node) => {
@@ -164,7 +164,7 @@ function couldBeTypeScript(text: string): boolean {
  *
  * Erasing twice changes nothing, so a document that crosses two hosts is safe.
  *
- * @param text The body as authored.
+ * @param text - The body as authored.
  */
 export function eraseBody(text: string): ErasedBody {
   const known = cache.get(text);
@@ -220,7 +220,7 @@ const modules = new Map<string, ErasedBody>();
  * As with Node's own type stripping, an import is kept as written: a name imported only for its
  * type has to say `import type`, or the module it names is asked for an export it does not have.
  *
- * @param text The module as authored.
+ * @param text - The module as authored.
  */
 export function eraseModule(text: string): ErasedBody {
   const known = modules.get(text);
@@ -335,9 +335,9 @@ function walk(value: JsonValue, site: BodySite, warnings: EraseWarning[]): JsonV
  * inline handler, `$map`, `cases`, a class member), as JavaScript. Any other `body` is left alone,
  * because one may be data (a `Request`'s payload, a component's own state).
  *
- * @param document The document as read.
- * @param path Its path, which names it in an error.
- * @param warnings Collects what erasing found that did not stop it.
+ * @param document - The document as read.
+ * @param path - Its path, which names it in an error.
+ * @param warnings - Collects what erasing found that did not stop it.
  * @throws {EraseError} When a body uses TypeScript that cannot be erased.
  */
 export function eraseDocument<T extends JsonValue | JxDocument | JxClassDef>(
@@ -355,9 +355,9 @@ export function eraseDocument<T extends JsonValue | JxDocument | JxClassDef>(
  * An erased copy of a class definition: its constructor's, methods' and accessors' bodies. The same
  * walk as {@link eraseDocument}, because a member is a `Function` entry by the same rule.
  *
- * @param definition The class definition as read.
- * @param path Its path, which names it in an error.
- * @param warnings Collects what erasing found that did not stop it.
+ * @param definition - The class definition as read.
+ * @param path - Its path, which names it in an error.
+ * @param warnings - Collects what erasing found that did not stop it.
  * @throws {EraseError} When a body uses TypeScript that cannot be erased.
  */
 export function eraseClass<T extends JsonValue | JxDocument | JxClassDef>(

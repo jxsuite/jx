@@ -21,7 +21,7 @@ export type RecordedSocket = Pick<WsCollabConnectionOptions, "protocols" | "url"
  * Install a recording WebSocket, ask the platform for a collab handle, and return what it built.
  *
  * @param {() => Pick<StudioPlatform, "collab">} makePlatform
- * @param {number} opens How many `collab()` calls to make (2 proves the socket is multiplexed).
+ * @param {number} opens - How many `collab()` calls to make (2 proves the socket is multiplexed).
  * @returns {Promise<RecordedSocket[]>}
  */
 export async function recordCollabSockets(

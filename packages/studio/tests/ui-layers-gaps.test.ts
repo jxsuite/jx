@@ -466,3 +466,77 @@ describe("layers after init", () => {
    * body's without anything having to stand aside for it.
    */
 });
+
+describe("getLayerSlot routing into an open dialog", () => {
+  /** A `jx-dialog` as the kit renders it, with a control in its body and an overlay slot. */
+  function fixture(open: boolean) {
+    const host = document.createElement("jx-dialog");
+    const inner = document.createElement("dialog");
+    inner.setAttribute("part", "dialog");
+    if (open) {
+      inner.setAttribute("open", "");
+    }
+    const opener = document.createElement("button");
+    const overlay = document.createElement("div");
+    overlay.setAttribute("part", "overlay-slot");
+    inner.append(opener, overlay);
+    host.append(inner);
+    document.body.append(host);
+    return { host, opener, overlay };
+  }
+
+  beforeAll(() => {
+    mountOverlayLayers(document.body);
+    initLayers();
+  });
+
+  test("getLayerSlot routes a popover slot into the opener's open dialog, and no other layer", () => {
+    const { host, opener, overlay } = fixture(true);
+    const slot = getLayerSlot("popover", "routed", { opener });
+    expect(slot.parentElement).toBe(overlay);
+    expect(slot.dataset["jxRegion"]).toContain(":routed");
+    clearLayerSlot("popover", "routed");
+
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    expect(getLayerSlot("popover", "outside", { opener: outside }).parentElement).toBe(
+      layer("popover"),
+    );
+    clearLayerSlot("popover", "outside");
+
+    // Only the popover layer routes.
+    const dialogSlot = getLayerSlot("dialog", "ignored", { opener });
+    expect(dialogSlot.parentElement).toBe(layer("dialog"));
+    clearLayerSlot("dialog", "ignored");
+    host.remove();
+    outside.remove();
+  });
+
+  test("a closed dialog does not claim the slot", () => {
+    const { host, opener } = fixture(false);
+    const slot = getLayerSlot("popover", "closed-dialog", { opener });
+    expect(slot.parentElement).toBe(layer("popover"));
+    clearLayerSlot("popover", "closed-dialog");
+    host.remove();
+  });
+
+  test("a cached slot that left the document is replaced, and a connected one moves to the container asked for", () => {
+    const { host, opener, overlay } = fixture(true);
+    const first = getLayerSlot("popover", "moving", { opener });
+    expect(first.parentElement).toBe(overlay);
+    // The dialog leaves the document with the slot inside it: `parentElement` is still set.
+    host.remove();
+    expect(first.parentElement).toBe(overlay);
+    const second = getLayerSlot("popover", "moving");
+    expect(second).not.toBe(first);
+    expect(second.parentElement).toBe(layer("popover"));
+
+    // A connected slot moves into the dialog when the next open is from inside one.
+    const again = fixture(true);
+    const moved = getLayerSlot("popover", "moving", { opener: again.opener });
+    expect(moved).toBe(second);
+    expect(moved.parentElement).toBe(again.overlay);
+    clearLayerSlot("popover", "moving");
+    again.host.remove();
+  });
+});

@@ -19,8 +19,8 @@ export class JxnError extends Error {
   readonly reason: string;
 
   /**
-   * @param message What is wrong.
-   * @param where Where, when known.
+   * @param message - What is wrong.
+   * @param where - Where, when known.
    */
   constructor(
     message: string,
@@ -37,7 +37,7 @@ export class JxnError extends Error {
   /**
    * The same error, naming the file it is in.
    *
-   * @param file The file's path.
+   * @param file - The file's path.
    */
   inFile(file: string): JxnError {
     const where =
@@ -51,8 +51,8 @@ export class JxnError extends Error {
 /**
  * The line and column of an offset.
  *
- * @param text The file.
- * @param offset The offset.
+ * @param text - The file.
+ * @param offset - The offset.
  */
 export function locate(text: string, offset: number) {
   const before = text.slice(0, offset);

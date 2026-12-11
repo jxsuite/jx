@@ -687,7 +687,7 @@ export function npDismiss(): void {
  * reconciler builds — `part="stage"`, stamped, registered — and nothing else.
  *
  * @param {string} [paneId]
- * @param {ParentNode} [parent] Where to attach. Defaults to `document.body`.
+ * @param {ParentNode} [parent] - Where to attach. Defaults to `document.body`.
  * @returns {CanvasSurface}
  */
 export function standUpPaneGrid(paneId = "primary", parent: ParentNode = document.body) {

@@ -19,7 +19,7 @@ export const JXN_LANGUAGE_ID = "jxn";
 /**
  * Whether a path names a `.jxn` file.
  *
- * @param path A file path, in either separator.
+ * @param path - A file path, in either separator.
  */
 export function isJxnPath(path: string): boolean {
   return path.toLowerCase().endsWith(".jxn");
@@ -28,7 +28,7 @@ export function isJxnPath(path: string): boolean {
 /**
  * Whether a path names a document format that needs no extension to read.
  *
- * @param path A file path, in either separator.
+ * @param path - A file path, in either separator.
  */
 export function isNativeDocumentPath(path: string): boolean {
   return path.endsWith(".json") || isJxnPath(path);
@@ -37,8 +37,8 @@ export function isNativeDocumentPath(path: string): boolean {
 /**
  * Read a native document file.
  *
- * @param text The file.
- * @param path Its path, which decides the format and names it in any error.
+ * @param text - The file.
+ * @param path - Its path, which decides the format and names it in any error.
  * @throws {Error} When it does not read: a `JxnError`, with a line and column, for a `.jxn` file.
  */
 export function parseNativeDocument(text: string, path: string): JxDocument {

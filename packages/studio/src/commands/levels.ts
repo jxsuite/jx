@@ -122,8 +122,8 @@ export interface PlacementRule {
  */
 export const PLACEMENT_MATRIX: Readonly<Record<Placement, PlacementRule>> = {
   "commandbar/primary": {
-    admits: ["application", "document"],
-    note: "document only for Save / Undo / Redo / Open in Browser, by frequency; ≤5 total",
+    admits: ["application", "project", "document"],
+    note: "document only for Save / Undo / Redo / Open in Browser, by frequency; project only for Pull Updates, drawn while behind; ≤5 total",
   },
   "commandbar/overflow": {
     admits: ["application", "project", "document"],

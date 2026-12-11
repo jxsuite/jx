@@ -20,6 +20,7 @@
  * @docs studio/interface/canvas
  */
 
+import { parseStateRef, STATE_POINTER } from "../ui/state-pointer";
 import {
   isJsonObject,
   isNodeObject,
@@ -28,6 +29,7 @@ import {
   templateExpressions,
 } from "@jxsuite/schema/guards";
 import { getPlatform } from "../platform";
+import { withWorkingLanguage } from "../i18n/working-language";
 import { REMOTE_TIMEOUT_MS } from "./iframe-protocol";
 import type {
   JsonObject,
@@ -47,6 +49,8 @@ interface Lookup {
   settled: boolean;
   /** Whether a render gave up waiting for it once, so no later render waits for it again. */
   late: boolean;
+  /** Whether the backend refused it (an error or a failed response), as opposed to answering. */
+  failed: boolean;
 }
 
 /** What a wait answers with when the time runs out first. */
@@ -75,11 +79,7 @@ export function invalidateRepeaterSources(): void {
 
 /** The top-level state key a `#/state/<key>/…` pointer reads, or null for any other pointer. */
 function stateKeyOf(ref: string): string | null {
-  if (!ref.startsWith("#/state/")) {
-    return null;
-  }
-  const [key] = ref.slice("#/state/".length).split("/");
-  return key ? key.replaceAll("~1", "/").replaceAll("~0", "~") : null;
+  return parseStateRef(ref)?.name ?? null;
 }
 
 /** Whether a configuration value holds a `${…}` template anywhere inside it. */
@@ -110,6 +110,76 @@ function classSourceOf(entry: JsonObject, classes: ClassPaths): string | null {
 }
 
 /** Whether a state entry is a class-backed source the backend can resolve once, for good. */
+/** A `{ "$ref" }` into the route or into state: what only the host that resolves the page knows. */
+const PAGE_REF_RE = /^#\/(?:\$params|state)\//u;
+
+/** Whether a class entry's query reads the route or another entry. */
+function readsPage(
+  entry: JsonValue | JxStateDefinition | undefined,
+  prefix = PAGE_REF_RE,
+): boolean {
+  if (Array.isArray(entry)) {
+    return entry.some((member) => readsPage(member, prefix));
+  }
+  if (!isJsonObject(entry)) {
+    return false;
+  }
+  return isString(entry.$ref)
+    ? prefix.test(entry.$ref)
+    : Object.values(entry).some((member) => readsPage(member, prefix));
+}
+
+/** Whether a class entry's query reads a value of another entry (`#/state/…`). */
+export function readsState(entry: JsonValue | JxStateDefinition | undefined): boolean {
+  return readsPage(entry, /^#\/state\//u);
+}
+
+/** The class entries of `doc` whose query reads the route or another entry. */
+export function refBoundKeys(doc: JxMutableNode): string[] {
+  return Object.entries(doc.state ?? {})
+    .filter(([, entry]) => isJsonObject(entry) && isString(entry.$prototype) && readsPage(entry))
+    .map(([key]) => key);
+}
+
+/**
+ * A query with its references to the page followed, as the build follows them (site-architecture.md
+ * §6.4): the host that resolves a class is handed the entry alone, so it has neither the route nor
+ * the page's state. A parameter nobody chose is left as written; a state pointer that finds nothing
+ * is `null`.
+ */
+function followPageRefs(
+  value: JsonValue,
+  state: Record<string, JxStateDefinition>,
+  params: Record<string, string>,
+): JsonValue {
+  if (Array.isArray(value)) {
+    return value.map((member) => followPageRefs(member, state, params));
+  }
+  if (!isJsonObject(value)) {
+    return value;
+  }
+  const { $ref } = value;
+  if (isString($ref) && $ref.startsWith("#/$params/")) {
+    return params[$ref.slice("#/$params/".length)] ?? value;
+  }
+  if (isString($ref) && $ref.startsWith(STATE_POINTER)) {
+    /* SAFETY: the render document's state is JSON by construction, and is only read here. */
+    let current = state as JsonValue | undefined;
+    for (const token of $ref.slice(STATE_POINTER.length).split("/")) {
+      const key = token.replaceAll("~1", "/").replaceAll("~0", "~");
+      current =
+        (isJsonObject(current) || Array.isArray(current)) && Object.hasOwn(current, key)
+          ? /* SAFETY: an array's indices are its keys, so one record type reads both. */
+            (current as JsonObject)[key]
+          : undefined;
+    }
+    return current ?? null;
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, member]) => [key, followPageRefs(member, state, params)]),
+  );
+}
+
 function isStaticClassEntry(
   entry: JxStateDefinition | undefined,
   classes: ClassPaths = {},
@@ -210,16 +280,34 @@ function unresolved(key: string, error: Error | string): Resolved {
   return null;
 }
 
+/** What a bake made of a render document. */
+export interface BakedSources {
+  /** The render document with each entry the backend resolved replaced by its value. */
+  renderDoc: JxMutableNode;
+  /**
+   * The keys this render draws as written because the backend did not resolve them: the host has no
+   * backend to ask (`resolveClass` absent), or the backend refused the entry (an error, a failed
+   * response, a class it does not serve), or it has not answered in time. Each list that reads one
+   * draws its template row, and the canvas says so once for the tab (studio.md §4.5).
+   */
+  unresolved: string[];
+}
+
 /**
  * `renderDoc` with each of `keys` replaced by its resolved value, or `renderDoc` itself when there
- * is nothing to resolve. A rebuild, never a write: the render document shares its `state` with the
- * tab's source document. An entry the backend cannot resolve is left as written, and the runtime's
- * own resolution remains the fallback.
+ * is nothing to resolve, and which of `keys` it left as written. A rebuild, never a write: the
+ * render document shares its `state` with the tab's source document. An entry the backend cannot
+ * resolve is left as written, and the runtime's own resolution remains the fallback.
  *
  * **The render is held for a bounded time.** A backend that never answers would otherwise hold the
  * first render for good, with nothing drawn to say why. An entry not resolved within `timeoutMs`
  * (the 30 seconds a frame gives a lookup of its own) is left as written and said in the console,
  * and no later render waits for that lookup again: it is used from the render after it answers.
+ *
+ * Which entries went unresolved is read off the bake itself, not off whether the host has a
+ * resolver: a host that has one can still fail an entry (a platform that predates the route, a
+ * project-local class the backend will not run, a lookup that does not answer in time), and the
+ * list that reads it then draws its template row just as it would on a host with none.
  */
 export async function bakeRepeaterSources(
   renderDoc: JxMutableNode,
@@ -227,60 +315,91 @@ export async function bakeRepeaterSources(
   docBase?: string,
   classes: ClassPaths = {},
   timeoutMs: number = REMOTE_TIMEOUT_MS,
-): Promise<JxMutableNode> {
+  params: Record<string, string> = {},
+): Promise<BakedSources> {
   const platform = getPlatform();
   const { resolveClass } = platform;
   const source = renderDoc.state;
-  if (keys.length === 0 || !resolveClass || !source) {
-    return renderDoc;
+  if (keys.length === 0 || !source) {
+    return { renderDoc, unresolved: [] };
+  }
+  if (!resolveClass) {
+    return {
+      renderDoc,
+      unresolved: keys.filter((key) => isStaticClassEntry(source[key], classes)),
+    };
   }
   const state = { ...source };
-  await Promise.all(
-    keys.map(async (key) => {
-      const entry = state[key];
-      if (!isStaticClassEntry(entry, classes)) {
-        return;
-      }
-      const body: JsonObject = { ...entry, $src: classSourceOf(entry, classes) };
-      if (docBase) {
-        body.$base = docBase;
-      }
-      const id = JSON.stringify(body);
-      let lookup = _cache.get(id);
-      if (!lookup) {
-        const asked: Lookup = {
-          answer: resolveClass.call(platform, body).then(
-            (value): Resolved => value ?? null,
-            (error: Error | string) => {
-              _cache.delete(id);
-              return unresolved(key, error);
-            },
-          ),
-          late: false,
-          settled: false,
-        };
-        void asked.answer.then(() => {
-          asked.settled = true;
-        });
-        lookup = asked;
-        _cache.set(id, lookup);
-      }
-      // Given up on once and still out: this render does not wait for it either.
-      if (lookup.late && !lookup.settled) {
-        return;
-      }
-      const value = await within(lookup.answer, timeoutMs);
-      if (value === TIMED_OUT) {
-        lookup.late = true;
-        unresolved(key, `no answer from the backend in ${Math.round(timeoutMs / 1000)} seconds`);
-        return;
-      }
-      if (value !== null) {
-        /* SAFETY: the backend answers with the class's resolved JSON value (no `$prototype`), which
+  const unresolvedKeys: string[] = [];
+  const bake = async (key: string) => {
+    const written = state[key];
+    if (!isStaticClassEntry(written, classes)) {
+      return;
+    }
+    /* SAFETY: following references rebuilds the entry key for key, so it is still an object. */
+    const entry = followPageRefs(written, state, params) as JsonObject;
+    /* In the working language (studio.md §20.6), which is also what keys the cache: a list
+         resolved in English is not the Spanish one, so a changed language asks again. */
+    const body: JsonObject = withWorkingLanguage({
+      ...entry,
+      $src: classSourceOf(entry, classes),
+    });
+    if (docBase) {
+      body.$base = docBase;
+    }
+    const id = JSON.stringify(body);
+    let lookup = _cache.get(id);
+    if (!lookup) {
+      const asked: Lookup = {
+        answer: resolveClass.call(platform, body).then(
+          (value): Resolved => value ?? null,
+          (error: Error | string) => {
+            asked.failed = true;
+            _cache.delete(id);
+            return unresolved(key, error);
+          },
+        ),
+        failed: false,
+        late: false,
+        settled: false,
+      };
+      void asked.answer.then(() => {
+        asked.settled = true;
+      });
+      lookup = asked;
+      _cache.set(id, lookup);
+    }
+    // Given up on once and still out: this render does not wait for it either.
+    if (lookup.late && !lookup.settled) {
+      unresolvedKeys.push(key);
+      return;
+    }
+    const value = await within(lookup.answer, timeoutMs);
+    if (value === TIMED_OUT) {
+      lookup.late = true;
+      unresolvedKeys.push(key);
+      unresolved(key, `no answer from the backend in ${Math.round(timeoutMs / 1000)} seconds`);
+      return;
+    }
+    if (lookup.failed) {
+      unresolvedKeys.push(key);
+      return;
+    }
+    if (value !== null) {
+      /* SAFETY: the backend answers with the class's resolved JSON value (no `$prototype`), which
            the runtime reads as a naked-value state entry, so it is a JxStateDefinition. */
-        state[key] = value as JxStateDefinition;
-      }
-    }),
-  );
-  return { ...renderDoc, state };
+      state[key] = value as JxStateDefinition;
+    }
+  };
+  /* An entry that reads another one waits for it, and those are taken in declaration order, which
+     is the order the build resolves them in. The rest are asked together. */
+  const reading = new Set(keys.filter((key) => readsState(source[key])));
+  const independent = keys.filter((key) => !reading.has(key));
+  await Promise.all(independent.map((key) => bake(key)));
+  for (const key of Object.keys(source)) {
+    if (reading.has(key)) {
+      await bake(key);
+    }
+  }
+  return { renderDoc: { ...renderDoc, state }, unresolved: unresolvedKeys };
 }

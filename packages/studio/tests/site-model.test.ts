@@ -5,6 +5,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   entryCountLabel,
+  entryCountsIn,
   filterNeedle,
   filterPageRows,
   humanize,
@@ -13,6 +14,7 @@ import {
   matchesFilter,
   pageLabel,
   pageRows,
+  pagesInLanguage,
   singularLabel,
   templateRows,
 } from "../src/panels/site-model";
@@ -263,5 +265,52 @@ describe("the filter narrows every section by name, route or path", () => {
     ]);
     expect(templateRows(["layouts/base.json"], null, "post")).toEqual([]);
     expect(templateRows(["layouts/base.json"], null, "")[0]?.detail).toBe("");
+  });
+});
+
+describe("the working language (studio.md §20.6)", () => {
+  const paths = (pages: readonly SitePageFact[]) => pages.map((each) => each.path);
+  const pages = [
+    page("pages/index.json"),
+    page("pages/ar/index.json"),
+    page("pages/es/videos/[slug].json", "videos"),
+    page("pages/videos/[slug].json", "videos"),
+  ];
+
+  test("keeps each page served in it, the default's unprefixed pages included", () => {
+    const { i18n } = resolveI18n({ i18n: { defaultLocale: "en", locales: ["en", "es", "ar"] } });
+    expect(paths(pagesInLanguage(pages, i18n, "en"))).toEqual([
+      "pages/index.json",
+      "pages/videos/[slug].json",
+    ]);
+    expect(paths(pagesInLanguage(pages, i18n, "ar"))).toEqual(["pages/ar/index.json"]);
+    expect(pagesInLanguage(pages, i18n, "")).toEqual(pages);
+  });
+
+  test("under prefix-always, a page outside every locale folder serves every language", () => {
+    const { i18n } = resolveI18n({
+      i18n: { defaultLocale: "en", locales: ["en", "es", "ar"], routing: "prefix-always" },
+    });
+    expect(paths(pagesInLanguage(pages, i18n, "es"))).toEqual([
+      "pages/index.json",
+      "pages/es/videos/[slug].json",
+      "pages/videos/[slug].json",
+    ]);
+  });
+
+  test("counts a collection's entries in it, an entry in none in every one", () => {
+    const counts = entryCountsIn(
+      new Map<string, readonly (string | null)[] | null>([
+        ["videos", ["en", "es", "es", "bn"]],
+        ["tags", [null, null]],
+        ["loading", null],
+      ]),
+      "es",
+    );
+    expect([...counts]).toEqual([
+      ["videos", 2],
+      ["tags", 2],
+      ["loading", null],
+    ]);
   });
 });

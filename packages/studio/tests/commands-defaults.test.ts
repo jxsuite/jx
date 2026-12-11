@@ -16,7 +16,7 @@ import {
 import type { CommandDeps, DockId, PaletteMode, RailPanel } from "../src/commands/defaults";
 import { appCommandSet } from "../src/commands/app-commands";
 import { navigatorPanelSet, panelFocusRoster } from "../src/panels/navigator-panels";
-import { createCommandRegistry } from "../src/commands/registry";
+import { CommandUnavailableError, createCommandRegistry } from "../src/commands/registry";
 import { checkPlacements } from "../src/commands/levels";
 import { checkChromeBudget } from "../src/commands/budget";
 import { CAPABILITIES, emptyContext, makeContext } from "../src/commands/context";
@@ -53,20 +53,28 @@ void mock.module("../src/editor/convert-to-repeater", () => ({ convertToRepeater
 /**
  * A stand-in rail, so the ⌘1–8 generator is testable without the panel registry.
  *
- * Four shapes in one list: two ordinary rail panels, one that holds a rail slot but is not built
- * yet (`when: () => false`), and one that is reachable by name with no rail button at all.
+ * Four shapes in one list: two ordinary rail panels, one that holds a rail slot but is hidden in
+ * this context (`when: () => false`), and one that is reachable by name with no rail button at
+ * all.
  */
 const RAIL_PANELS: readonly RailPanel[] = [
   { id: "files", title: "Files" },
   { id: "layers", title: "Outline" },
-  { id: "search", title: "Search", when: () => false },
+  { id: "hidden", title: "Hidden", when: () => false },
   { id: "insert", title: "Insert", rail: false },
 ];
 
 /** Deps that record what a `run` asked for, so a command's body is observable. */
 function recordingDeps() {
   const calls: string[] = [];
+  /** What `openInBrowserBlocked` answers; a test sets it to put Open in Browser in either state. */
+  let blocked: string | null = null;
+  /** Block with a phrase, or clear the block by giving none. */
+  const block = (phrase: string | null = null) => {
+    blocked = phrase;
+  };
   const deps: CommandDeps = {
+    openInBrowserBlocked: () => blocked,
     buildSite: () => {
       calls.push("buildSite");
     },
@@ -120,7 +128,7 @@ function recordingDeps() {
       calls.push(`cycleRegion:${direction}`);
     },
   };
-  return { calls, deps };
+  return { block, calls, deps };
 }
 
 /** A context in which every default command is both visible and enabled. */
@@ -412,19 +420,43 @@ describe("gating", () => {
     expect(withDialog.visible().map((c) => c.id)).toContain("project.open");
   });
 
-  test("Open in Browser hides on a non-site project and disables without a document", () => {
+  test("Open in Browser shows whenever a project is open, and one function is its gate and its sentence", async () => {
+    const { block, calls, deps } = recordingDeps();
     const registry = createCommandRegistry({
-      getContext: () => makeContext({ project: { open: true, isSite: true } }),
+      getContext: () => makeContext({ project: { open: true, isSite: false } }),
       mac: true,
     });
-    registry.registerAll(defaultCommandSet());
+    registry.registerAll(defaultCommands(deps));
     expect(registry.isVisible("view.openInBrowser")).toBe(true);
+
+    block("a site project");
     expect(registry.isEnabled("view.openInBrowser")).toBe(false);
-    /* Nothing is built on the way here any more, so what it waits for is a document with a
-       route rather than an output file. */
-    expect(registry.disabledReason("view.openInBrowser")).toBe(
-      "a page, component or layout to preview",
+    expect(registry.disabledReason("view.openInBrowser")).toBe("a site project");
+    let refusal: unknown;
+    try {
+      await registry.run("view.openInBrowser");
+    } catch (error) {
+      refusal = error;
+    }
+    expect(refusal).toBeInstanceOf(CommandUnavailableError);
+    expect(refusal instanceof CommandUnavailableError ? refusal.requires : null).toBe(
+      "a site project",
     );
+    expect(calls).not.toContain("openInBrowser");
+
+    block();
+    expect(registry.isEnabled("view.openInBrowser")).toBe(true);
+    await registry.run("view.openInBrowser");
+    expect(calls).toContain("openInBrowser");
+
+    const hidden = createCommandRegistry({ getContext: emptyContext, mac: true });
+    hidden.registerAll(defaultCommands(recordingDeps().deps));
+    expect(hidden.isVisible("view.openInBrowser")).toBe(false);
+  });
+
+  test("with no state the record's requires is the reference sentence", () => {
+    const record = defaultCommandSet().find((command) => command.id === "view.openInBrowser");
+    expect(record?.requires).toBe("a page, component or layout to preview");
   });
 
   test("Undo is visible but disabled on an open document with no history", () => {
@@ -459,7 +491,7 @@ describe("the implementations", () => {
     const registry = createCommandRegistry({ getContext: everythingContext, mac: true });
     registry.registerAll(defaultCommands(deps));
     for (const command of registry.list()) {
-      // `panel.focus.search` stands for a declared-but-unbuilt surface: its own `when` refuses it,
+      // `panel.focus.hidden` stands for a panel its own `when` refuses in this context,
       // Which is the composition this loop should skip rather than assert against.
       if (registry.isEnabled(command.id)) {
         void registry.run(command.id);
@@ -559,9 +591,9 @@ describe("the direct keys (§5.1, §6)", () => {
     }
   });
 
-  test("a declared-but-unbuilt panel has no live command", () => {
+  test("a panel its `when` hides has no live command", () => {
     const registry = registryWithRail();
-    expect(registry.isVisible("panel.focus.search")).toBe(false);
+    expect(registry.isVisible("panel.focus.hidden")).toBe(false);
     expect(registry.isVisible("panel.focus.files")).toBe(true);
   });
 

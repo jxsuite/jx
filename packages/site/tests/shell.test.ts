@@ -90,6 +90,19 @@ describe("pageShell", () => {
     expect(html.indexOf("setResolveToken(")).toBeLessThan(html.indexOf("await Jx("));
   });
 
+  test("a localized page sets its locale for the resolve proxy before the render", () => {
+    const html = pageShell({ ...page(), locale: "es" }, { ...BASIC, resolveToken: "tok" });
+    expect(html).toContain("import { Jx, setResolveToken, setResolveLocale }");
+    expect(html).toContain('setResolveLocale("es");');
+    expect(html.indexOf("setResolveLocale(")).toBeLessThan(html.indexOf("await Jx("));
+  });
+
+  // With no resolver there is no proxy to post a locale to; with no locale there is nothing to set.
+  test("no locale setter without a resolver, or without a locale", () => {
+    expect(pageShell({ ...page(), locale: "es" }, BASIC)).not.toContain("setResolveLocale");
+    expect(pageShell(page(), { ...BASIC, resolveToken: "tok" })).not.toContain("setResolveLocale");
+  });
+
   test("no eraser loader unless the host serves an eraser", () => {
     expect(pageShell(page(), BASIC)).not.toContain("setBodyEraserLoader");
   });
