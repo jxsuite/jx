@@ -584,6 +584,16 @@ function boundText(el: JxElement): boolean {
   return isNonNullObject(el.textContent);
 }
 
+/**
+ * Elements whose content HTML reads as raw text. Their code is not Markdown, so a directive body
+ * would escape it and read it back as a paragraph: it stays a `textContent` attribute instead.
+ */
+const RAW_TEXT_ELEMENTS = new Set(["script", "style"]);
+
+function isRawText(el: JxElement): boolean {
+  return isString(el.tagName) && RAW_TEXT_ELEMENTS.has(el.tagName);
+}
+
 /** An element's static text (a string or number `textContent`), or `undefined`. */
 function staticText(el: JxElement): string | undefined {
   return isString(el.textContent) || isNumber(el.textContent) ? String(el.textContent) : undefined;
@@ -1410,7 +1420,7 @@ function collectDirectiveAttrs(el: JxElement) {
   const propsObj: DirectiveProps = {};
 
   for (const [key, value] of Object.entries(el)) {
-    if (key === "textContent" && boundText(el)) {
+    if (key === "textContent" && (boundText(el) || isRawText(el))) {
       propsObj.textContent = value;
       continue;
     }
@@ -1456,7 +1466,7 @@ function convertToDirective(
     return partToDirective(el, allowlist);
   }
   const attrs = collectDirectiveAttrs(el);
-  const text = staticText(el);
+  const text = isRawText(el) ? undefined : staticText(el);
 
   if (!isBlock) {
     return {

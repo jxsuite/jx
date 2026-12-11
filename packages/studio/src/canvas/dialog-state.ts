@@ -36,8 +36,8 @@ function samePath(a: JxPath | null, b: JxPath | null): boolean {
  * The single writer. `canvas.setDialogOpen`, the reveal rule and an invoker's click in the canvas
  * all land here, so the model and the frames cannot disagree about which dialog is open.
  *
- * @param tab The tab whose dialog state is written.
- * @param path The dialog to open, or null to close.
+ * @param tab - The tab whose dialog state is written.
+ * @param path - The dialog to open, or null to close.
  */
 export function setOpenDialog(tab: Tab, path: JxPath | null): void {
   updateSession(tab, { ui: { openDialog: path } });

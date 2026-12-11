@@ -149,7 +149,7 @@ export function toggleSelected(selection: readonly JxPath[], path: JxPath): JxPa
  * The returned list starts at the anchor end, so the anchor stays `selection[0]` and the target
  * becomes the primary — a further shift-click re-extends from the same anchor.
  *
- * @param {readonly JxPath[]} rows Visible rows in display order.
+ * @param {readonly JxPath[]} rows - Visible rows in display order.
  * @param {JxPath | null} anchor
  * @param {JxPath} target
  * @returns {JxPath[]}
@@ -237,8 +237,8 @@ export interface UnifiedValue<T> {
  * Comparison is by JSON shape rather than reference: two nodes that both carry `{ $ref: "#/state/x"
  * }` hold equal values written at different times.
  *
- * @template T
- * @param {readonly T[]} values One per selected node, in selection order.
+ * @template T The value one selected node holds for the property being compared.
+ * @param {readonly T[]} values - One per selected node, in selection order.
  * @returns {UnifiedValue<T>}
  */
 export function unifyValues<T>(values: readonly T[]): UnifiedValue<T> {

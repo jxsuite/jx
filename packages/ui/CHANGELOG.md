@@ -1,5 +1,70 @@
 # Changelog
 
+## [0.19.0](https://github.com/jxsuite/jx/compare/ui-v0.18.0...ui-v0.19.0) (2026-12-11)
+
+
+### Features
+
+* **ui:** fade every kit overlay and route popovers into an open dialog's slot ([#874](https://github.com/jxsuite/jx/issues/874)) ([9477d44](https://github.com/jxsuite/jx/commit/9477d440361e70d4777f338f05bb02e44d399a7b))
+
+
+### Bug Fixes
+
+* **compiler:** publish a resized og:image instead of the full-size original ([#927](https://github.com/jxsuite/jx/issues/927)) ([de79934](https://github.com/jxsuite/jx/commit/de7993411b65b6eabf45b972dc7dd38764def00a))
+* **ui:** keep a pick in jx-select when the engine mirrors the row ([#925](https://github.com/jxsuite/jx/issues/925)) ([3794236](https://github.com/jxsuite/jx/commit/37942360fca42c8fa87d2f2ed92cc699afe7c23c))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 9.2.1
+    * @jxsuite/schema bumped to 8.4.1
+
+## [0.18.0](https://github.com/jxsuite/jx/compare/ui-v0.17.0...ui-v0.18.0) (2026-12-10)
+
+
+### Features
+
+* **i18n:** publish each language on its own origin ([#905](https://github.com/jxsuite/jx/issues/905)) ([a2c98f0](https://github.com/jxsuite/jx/commit/a2c98f03250a7fc211cbf1653f57de7a6045b4de))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 9.2.0
+    * @jxsuite/schema bumped to 8.4.0
+
+## [0.17.0](https://github.com/jxsuite/jx/compare/ui-v0.16.1...ui-v0.17.0) (2026-12-04)
+
+
+### Features
+
+* **schema:** a state entry's $type is the type the checker reads ([#828](https://github.com/jxsuite/jx/issues/828)) ([056ec1d](https://github.com/jxsuite/jx/commit/056ec1d696942ec0a845c3acc61c2c8efff5a573))
+* **schema:** declare FormData fields and Blob parts and type per prototype ([#815](https://github.com/jxsuite/jx/issues/815)) ([72942bd](https://github.com/jxsuite/jx/commit/72942bd2283cfcfc879d73eb5fd4756608d146e1))
+* **schema:** one predicate decides a pure type definition in both tiers ([#792](https://github.com/jxsuite/jx/issues/792)) ([e18d32d](https://github.com/jxsuite/jx/commit/e18d32d2f40fa978fed1809b2c2c4454c4d38ea0))
+* **schema:** refuse relationship pointers into non-referenceable sections ([#808](https://github.com/jxsuite/jx/issues/808)) ([c7df40e](https://github.com/jxsuite/jx/commit/c7df40e243ae01060d20c39de6e83aacb2962881))
+* **schema:** refuse unknown operators, nested mutation and misplaced event refs at build ([#831](https://github.com/jxsuite/jx/issues/831)) ([1c11b09](https://github.com/jxsuite/jx/commit/1c11b09d9af338fb0899b7a6ac19a1f69966d8d0))
+* **server:** send a registered format's declared media type from every server ([#812](https://github.com/jxsuite/jx/issues/812)) ([91b934c](https://github.com/jxsuite/jx/commit/91b934c7c99333fcb4438b8a017ddb0f10311a86))
+* **studio:** draw the glyph a format class declares in the file tree and palette ([#813](https://github.com/jxsuite/jx/issues/813)) ([47e877f](https://github.com/jxsuite/jx/commit/47e877f8b2412d6b6886a5a2e872cc3dc30259dd))
+* **ui:** menuitemradio rows on jx-menu-item and a tick on every checked row ([#867](https://github.com/jxsuite/jx/issues/867)) ([b4db6c5](https://github.com/jxsuite/jx/commit/b4db6c5ba9a81b85f43baf4fae82bd1142d86eb6))
+* **ui:** resolve every theme colour to a ramp step and gate it ([#868](https://github.com/jxsuite/jx/issues/868)) ([4ec0b71](https://github.com/jxsuite/jx/commit/4ec0b71842cbaf4845a58386b87240859426d172))
+* **ui:** state the element contract the kit holds and gate every clause ([#866](https://github.com/jxsuite/jx/issues/866)) ([84ca009](https://github.com/jxsuite/jx/commit/84ca0096d1bb3722b6e27ce0a0f6d683bd4a8c87))
+
+
+### Bug Fixes
+
+* **compiler:** require server.module at build preflight, before dist/ is cleaned ([#807](https://github.com/jxsuite/jx/issues/807)) ([ed3625e](https://github.com/jxsuite/jx/commit/ed3625ef99260f70c3244ae98a02be94b72b04f4))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 9.1.0
+    * @jxsuite/schema bumped to 8.3.0
+
 ## [0.16.1](https://github.com/jxsuite/jx/compare/ui-v0.16.0...ui-v0.16.1) (2026-11-23)
 
 

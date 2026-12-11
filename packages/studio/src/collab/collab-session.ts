@@ -913,7 +913,7 @@ export function ensureCollab(tab: Tab): void {
  * other value. Calling it twice with the same value does nothing, which is the property the
  * `app-commands` pairing test checks for.
  *
- * @param {Tab} tab @param {boolean} enabled
+ * @param {Tab} tab - @param {boolean} enabled
  */
 export function setCollabEnabled(tab: Tab, enabled: boolean): void {
   const runtime = runtimeFor(tab);
@@ -933,6 +933,15 @@ export function setCollabEnabled(tab: Tab, enabled: boolean): void {
 /** True while the user has not opted this tab out of collaboration. */
 export function isCollabEnabled(tab: Tab): boolean {
   return runtimeOf(tab)?.optedOut.value !== true;
+}
+
+/**
+ * Take a tab out of its room before Studio rewrites its file on the way to another path. The server
+ * answers such a write with a reset, and the reset's re-read of the OLD path would find the new
+ * format's bytes there. {@link rekeyCollab} joins again.
+ */
+export function leaveCollab(tab: Tab): void {
+  detachSession(tab);
 }
 
 /** Re-key after a file rename: tear down and re-attach against the new path. */

@@ -32,6 +32,7 @@ import { join, resolve } from "node:path";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 
 import { serveContained } from "./net-guard.ts";
+import { withProjectMediaType } from "./resolve.ts";
 import { parseProjectSource } from "@jxsuite/schema/project-file";
 import { isSameStamp, projectFileStamp } from "@jxsuite/schema/project-file/node";
 
@@ -97,7 +98,8 @@ export async function serveSiteOutput(
 
   // A file (an asset, or a page under `trailingSlash: "never"`).
   if (existsSync(direct) && statSync(direct).isFile()) {
-    return serveContained(direct, outDir);
+    const res = await serveContained(direct, outDir);
+    return res && withProjectMediaType(res, projectRoot, direct);
   }
   // A route: its directory's index.html, with or without the trailing slash the reader typed.
   const asIndex = join(direct, "index.html");

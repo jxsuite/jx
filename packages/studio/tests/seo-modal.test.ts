@@ -333,7 +333,7 @@ describe("the favicon row", () => {
     click(row("og:image").querySelector('[part="browse"]')!);
     await flush(8);
     const item = document.querySelector<HTMLElement>(
-      '#layer-popover jx-popover[part="media-browser"] [part="row"]',
+      'jx-dialog[part="seo"] [part="overlay-slot"] jx-popover[part="media-browser"] [part="row"]',
     );
     expect(item?.dataset.path).toBe("/hero.jpg");
     click(item!);

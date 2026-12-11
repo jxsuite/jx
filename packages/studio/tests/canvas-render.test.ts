@@ -320,6 +320,7 @@ void mock.module("../src/canvas/canvas-live-render.js", () => ({
 }));
 
 void mock.module("../src/canvas/iframe-host.js", () => ({
+  resumeCanvasCaret: () => false,
   requestTemplateEval: () => Promise.resolve(null),
   flushCanvasEdits: () => Promise.resolve(),
   commitActiveEditSession: () => {},
@@ -528,6 +529,27 @@ function setupShell() {
 /** The primary pane's stage — what `#canvas-wrap` used to be, resolved through its surface. */
 function stageEl(): HTMLElement {
   return surfaceForPane("primary").wrap;
+}
+
+/**
+ * Wait until `part` is mounted in the primary stage, on the same deadline {@link waitForEditors}
+ * uses: a surface that mounts behind a dynamic import is drawn when the import lands, not when a
+ * fixed number of timer turns has passed.
+ *
+ * @param {string} part - The `part` attribute of the node the mount draws.
+ */
+async function waitForStagePart(part: string): Promise<Element> {
+  const deadline = performance.now() + 10_000;
+  for (;;) {
+    const found = stageEl().querySelector(`[part="${part}"]`);
+    if (found !== null) {
+      return found;
+    }
+    if (performance.now() > deadline) {
+      throw new Error(`waitForStagePart(${part}): nothing mounted in the stage`);
+    }
+    await flush(1);
+  }
 }
 
 /** The first match for `selector` under `root` (the primary stage), which must have been drawn. */
@@ -1934,15 +1956,14 @@ describe("image mode", () => {
     tab.capabilities.modes = ["media", "image"];
     setMode("image");
     renderCanvas();
-    await flush(6);
-
-    const editor = stageEl().querySelector('[part="editor"]');
-    expect(editor).not.toBeNull();
+    /* The editor mounts behind a dynamic import, so how many timer turns it takes is a property of
+       the machine. Wait for the node itself, as `waitForEditors` does for the source editor. */
+    const editor = await waitForStagePart("editor");
     expect(canvasPanels.length).toBe(0);
 
     renderCanvas();
     await flush(4);
-    expect(stageEl().querySelector('[part="editor"]')).toBe(editor!);
+    expect(stageEl().querySelector('[part="editor"]')).toBe(editor);
 
     setMode("media");
     renderCanvas();

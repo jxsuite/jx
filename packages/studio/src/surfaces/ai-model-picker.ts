@@ -91,8 +91,8 @@ function derive(view: ModelPickerView): ModelPickerView & ModelPickerFlags {
  * There is no teardown, deliberately: a controller lives as long as the surface that made it, and
  * the host it owns is the thing lit takes in and out of the page.
  *
- * @param {ModelPickerView} view What the picker offers to begin with.
- * @param {ModelPickerActions} actions What a pick and a retry do.
+ * @param {ModelPickerView} view - What the picker offers to begin with.
+ * @param {ModelPickerActions} actions - What a pick and a retry do.
  * @returns {ModelPickerSurface}
  */
 export function createModelPickerSurface(

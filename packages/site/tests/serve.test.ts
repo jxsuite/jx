@@ -110,6 +110,22 @@ describe("serveSite", () => {
     expect(await res.text()).toContain("Layout not found: ./layouts/gone.json");
   });
 
+  test("a host's mediaType answer types a file ahead of the table", async () => {
+    const res = await serve({ "public/a.png": "x" }, "/a.png", {
+      ...SHELL,
+      mediaType: () => Promise.resolve("image/x-special"),
+    });
+    expect(res.headers.get("Content-Type")).toBe("image/x-special");
+  });
+
+  test("a host answering null keeps the table's type", async () => {
+    const res = await serve({ "public/a.png": "x" }, "/a.png", {
+      ...SHELL,
+      mediaType: () => Promise.resolve(null),
+    });
+    expect(res.headers.get("Content-Type")).toBe("image/png");
+  });
+
   test("the host's fallback runs after routes and before the 404", async () => {
     const seen: string[] = [];
     const res = await serve({ "pages/index.json": PAGE }, "/node_modules/x/index.js", {

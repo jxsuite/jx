@@ -52,7 +52,7 @@ const LIST = "jx-listbox";
  * consumer added for its headings, so this walks descendants and keeps the ones whose nearest
  * listbox is this one — the same shape `rowsOf` has in the menu behaviour.
  *
- * @param host The `jx-listbox` element.
+ * @param host - The `jx-listbox` element.
  * @returns Its own rows.
  */
 export function optionsOf(host: HTMLElement): OptionElement[] {
@@ -63,8 +63,8 @@ export function optionsOf(host: HTMLElement): OptionElement[] {
  * Bring every row's `selected` into agreement with the active id, and scroll the newly active one
  * back into view.
  *
- * @param host The `jx-listbox` element.
- * @param active The id of the row the caret is on; `""` for none.
+ * @param host - The `jx-listbox` element.
+ * @param active - The id of the row the caret is on; `""` for none.
  * @returns The row that is now active, or null when nothing is.
  */
 export function syncListbox(host: HTMLElement, active: string): OptionElement | null {
@@ -102,8 +102,8 @@ export function syncListbox(host: HTMLElement, active: string): OptionElement | 
  * initialises an element once, so a sidecar that disconnected on removal could never install
  * another, and an ordinary re-parent would leave the element rendering, reactive and deaf.
  *
- * @param state The element's reactive scope.
- * @param host The `jx-listbox` element.
+ * @param state - The element's reactive scope.
+ * @param host - The `jx-listbox` element.
  */
 export function mountListbox(state: ListboxState, host: HTMLElement): void {
   syncListbox(host, String(state.active ?? ""));

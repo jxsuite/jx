@@ -23,6 +23,7 @@ import { initShellRefs, registerRenderer, setProjectState } from "../src/store";
 import { activeCanvasSurface, surfaceForPane } from "../src/canvas/canvas-surface";
 import { canvasPerf, resetCanvasPerf } from "../src/canvas/canvas-perf";
 import { clearDragGhost, setDragGhost } from "../src/panels/drag-ghost";
+import { isPanHeld, publishStageContext, setPanHeld } from "../src/canvas/stage-pan";
 import type {
   DropPreview,
   FileDropHit,
@@ -109,7 +110,7 @@ function postsOfKind<K extends ParentToIframe["kind"]>(
 /**
  * A stage panel carrying only the members these tests give it.
  *
- * @param fields The panel's artboard canvas, plus its media name and ready flag when a test needs
+ * @param fields - The panel's artboard canvas, plus its media name and ready flag when a test needs
  *   them.
  */
 function stagePanel(fields: {
@@ -241,7 +242,7 @@ const {
   setToolbarRefresh,
 } = await import("../src/canvas/iframe-host");
 const { flushCanvasEdits } = await import("../src/canvas/iframe-host");
-const { needsRefusalRedraw, needsReleaseReconcile, setEntryFieldWriter } =
+const { needsRefusalRedraw, needsReleaseReconcile, setEntryFieldWriter, setEntryImagePicker } =
   await import("../src/canvas/iframe-host");
 const { commitEntryTextField } = await import("../src/content/entry-fields");
 
@@ -573,6 +574,38 @@ describe("mountIframeCanvas", () => {
         locale: { dir: "rtl", locale: "ar" },
       });
     } finally {
+      setProjectState(null);
+    }
+  });
+
+  /* The frame's own class resolves carry the working language (studio.md §20.6), so the render
+     that a change of it causes is the one that tells the frame. */
+  test("the render message carries the working language, and null under All languages", async () => {
+    resetWorkspaceWithTab();
+    setProjectState({
+      dirs: new Map(),
+      expanded: new Set(),
+      isSiteProject: true,
+      name: "site",
+      projectConfig: { i18n: { defaultLocale: "en", locales: ["en", "es"] }, name: "site" },
+      projectRoot: "",
+      searchQuery: "",
+      selectedPath: null,
+    });
+    const { setWorkingLanguage } = await import("../src/i18n/working-language");
+    try {
+      const canvasEl = document.createElement("div");
+      document.body.append(canvasEl);
+      setWorkingLanguage("es");
+      await mountIframeCanvas(1, { tagName: "div" }, canvasEl);
+      channels[0]!.deliver({ kind: "ready" });
+      expect(channels[0]!.posts[0]).toMatchObject({ kind: "render", workingLocale: "es" });
+
+      setWorkingLanguage("");
+      await mountIframeCanvas(2, { tagName: "div" }, canvasEl);
+      expect(channels[0]!.posts.at(-1)).toMatchObject({ kind: "render", workingLocale: null });
+    } finally {
+      setWorkingLanguage("");
       setProjectState(null);
     }
   });
@@ -1990,7 +2023,7 @@ describe("a host that cannot resolve the project's collections", () => {
     await mountIframeCanvas(3, { tagName: "main" }, canvasEl);
     const said = toasts.filter((toast) => toast.key === "canvas.sources-unresolved");
     expect(said).toHaveLength(1);
-    expect(said[0]!.message).toBe("This host cannot read the project's collections.");
+    expect(said[0]!.message).toBe("Some of the project's collections could not be read here.");
 
     // A host that resolves them all says nothing.
     toasts.length = 0;
@@ -2318,6 +2351,8 @@ describe("iframe canvas inline-edit bridge", () => {
     expect(render!.editableTags!.a).toBe(false);
     // Tags markdown never mentions are left to the studio's own metadata.
     expect(render!.editableTags!.figcaption).toBeUndefined();
+    // The same format names the inline tags a paste keeps inside a paragraph, in its own order.
+    expect(render!.inlineTags).toEqual(["em", "strong", "del", "code", "a", "img", "br"]);
     setFormats([]);
   });
 
@@ -2329,6 +2364,7 @@ describe("iframe canvas inline-edit bridge", () => {
     const render = channels[0]!.posts.find(ofKind("render"));
     expect(render).toBeDefined();
     expect(render!.editableTags).toBeUndefined();
+    expect(render!.inlineTags).toBeUndefined();
   });
 
   test("flushCanvasEdits asks the frame to commit, and resolves on its acknowledgement", async () => {
@@ -2568,6 +2604,15 @@ describe("iframe canvas inline-edit bridge", () => {
     setEntryFieldWriter(commitEntryTextField);
     channels[0]!.deliver({ field: "title", kind: "editCommitField", value: "Spring planting" });
     expect(activeTab.value!.doc.document.title).toBe("Spring planting");
+  });
+
+  test("editPickEntryImage asks the registered picker for the field, in the host's tab", async () => {
+    resetWorkspaceWithTab({ children: [], tagName: "div" });
+    await mountReady();
+    const asked: [string, string][] = [];
+    setEntryImagePicker((tab, field) => asked.push([tab.id, field]));
+    channels[0]!.deliver({ field: "image", kind: "editPickEntryImage" });
+    expect(asked).toEqual([[activeTab.value!.id, "image"]]);
   });
 
   test("an in-place prop commit is echo-suppressed — the caret must survive it", async () => {
@@ -4397,6 +4442,47 @@ describe("iframe canvas host viewport plumbing", () => {
     canvasEl.style.transform = "";
     channels[0]!.deliver({ fragment: false, height: 900, kind: "contentHeight" });
     expect(viewport.style.height).toBe("");
+  });
+
+  test("panKey arms and releases the stage pan", async () => {
+    await mountReady();
+    const { wrap } = surfaceForPane(PRIMARY_PANE);
+    const panzoom = document.createElement("div");
+    wrap.append(panzoom);
+    surfaceForPane(PRIMARY_PANE).panzoomWrap = panzoom;
+    channels[0]!.deliver({ held: true, kind: "panKey" });
+    expect(isPanHeld()).toBe(true);
+    expect(wrap.dataset.jxPanArmed).toBe("");
+    channels[0]!.deliver({ held: false, kind: "panKey" });
+    expect(isPanHeld()).toBe(false);
+    expect(wrap.dataset.jxPanArmed).toBeUndefined();
+    setPanHeld(false);
+  });
+
+  test("forwardPan pans the frame's own stage, and is refused on a stage without a pan surface", async () => {
+    await mountReady();
+    const surface = surfaceForPane(PRIMARY_PANE);
+    const setPan = mock(() => {});
+    const applyTransform = mock(() => {});
+    publishStageContext(() => ({ applyTransform, canvasMode: "design", panX: 3, panY: 4, setPan }));
+    const panzoom = surface.panzoomWrap ?? document.createElement("div");
+    const had = surface.panzoomWrap;
+
+    surface.panzoomWrap = null;
+    channels[0]!.deliver({ dx: 5, dy: 6, kind: "forwardPan", phase: "start" });
+    channels[0]!.deliver({ dx: 5, dy: 6, kind: "forwardPan", phase: "move" });
+    expect(setPan).not.toHaveBeenCalled();
+    expect(surface.wrap.dataset.jxPanning).toBeUndefined();
+
+    surface.panzoomWrap = panzoom;
+    channels[0]!.deliver({ dx: 0, dy: 0, kind: "forwardPan", phase: "start" });
+    expect(surface.wrap.dataset.jxPanning).toBe("");
+    channels[0]!.deliver({ dx: 5, dy: 6, kind: "forwardPan", phase: "move" });
+    expect(setPan).toHaveBeenCalledWith(8, 10);
+    expect(applyTransform).toHaveBeenCalled();
+    channels[0]!.deliver({ dx: 0, dy: 0, kind: "forwardPan", phase: "end" });
+    expect(surface.wrap.dataset.jxPanning).toBeUndefined();
+    surface.panzoomWrap = had;
   });
 
   test("forwardWheel re-dispatches a wheel on wrap with the deltas and mapped cursor", async () => {

@@ -8,18 +8,27 @@
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { AssetMount } from "@jxsuite/schema/asset-paths";
 import type { JsonValue, JxHeadEntry } from "@jxsuite/schema/types";
-import { fakeSource, imageMetadata, installFakeBinding, resetFakeSource } from "./_fake-binding";
+import type { ImageConfig } from "../src/site/image-optimizer.ts";
+import {
+  fakeSource,
+  imageMetadata,
+  installFakeBinding,
+  processImage,
+  resetFakeSource,
+} from "./_fake-binding";
 
 // The native addon is replaced by a double, as in the image suites: what is proven is what the
 // Compiler asks of it and what it does with the answer.
 installFakeBinding();
 
-const { withSocialImageSize } = await import("../src/site/social-image.ts");
+const { withSocialImage } = await import("../src/site/social-image.ts");
 const { buildSite } = await import("../src/site/site-build.ts");
+const { _testResetNpmCacheBase, _testSetNpmCacheBase, usedVariantPaths } =
+  await import("../src/site/image-cache.ts");
 
 const TMP = resolve(import.meta.dir, "__test-social-image__");
 
@@ -44,14 +53,14 @@ function put(path: string, bytes: Buffer | string = "img") {
   writeFileSync(resolve(TMP, path), bytes);
 }
 
-const ctx = (extra: Partial<Parameters<typeof withSocialImageSize>[1]> = {}) => ({
+const ctx = (extra: Partial<Parameters<typeof withSocialImage>[1]> = {}) => ({
   mounts: [],
   projectRoot: TMP,
   siteUrl: "https://example.com",
   ...extra,
 });
 
-describe("withSocialImageSize", () => {
+describe("withSocialImage", () => {
   beforeEach(() => {
     rmSync(TMP, { force: true, recursive: true });
     mkdirSync(TMP, { recursive: true });
@@ -65,7 +74,7 @@ describe("withSocialImageSize", () => {
     fakeSource.width = 1200;
     fakeSource.height = 630;
     const head = [{ tagName: "title" }, og("/og/card.png"), { tagName: "link" }];
-    const out = await withSocialImageSize(head, ctx());
+    const out = await withSocialImage(head, ctx());
     expect(out.map((e) => e.attributes?.property ?? e.tagName)).toEqual([
       "title",
       "og:image",
@@ -79,7 +88,7 @@ describe("withSocialImageSize", () => {
 
   test("reads an absolute URL under the project's own url, keeping its path and dropping the query", async () => {
     put("public/og/my card.png");
-    const out = await withSocialImageSize(
+    const out = await withSocialImage(
       [og("https://example.com/site/og/my%20card.png?v=2#x")],
       ctx({ siteUrl: "https://example.com/site/" }),
     );
@@ -90,13 +99,13 @@ describe("withSocialImageSize", () => {
   test("reads an image served from an asset mount", async () => {
     put("elsewhere/hero.png");
     const mounts: AssetMount[] = [{ dir: resolve(TMP, "elsewhere"), urlPrefix: "/media" }];
-    const out = await withSocialImageSize([og("/media/hero.png")], ctx({ mounts }));
+    const out = await withSocialImage([og("/media/hero.png")], ctx({ mounts }));
     expect(property(out, "og:image:width")).toBe("800");
   });
 
   test("reads a GIF from its header, which the native core does not decode", async () => {
     put("public/card.gif", gif(300, 250));
-    const out = await withSocialImageSize([og("/card.gif")], ctx());
+    const out = await withSocialImage([og("/card.gif")], ctx());
     expect(property(out, "og:image:width")).toBe("300");
     expect(property(out, "og:image:height")).toBe("250");
     expect(imageMetadata).not.toHaveBeenCalled();
@@ -109,7 +118,7 @@ describe("withSocialImageSize", () => {
     imageMetadata.mockRejectedValue(new Error("not an image"));
     for (const name of ["zero", "short", "fake"]) {
       const head = [og(`/${name}.gif`)];
-      expect(await withSocialImageSize(head, ctx())).toBe(head);
+      expect(await withSocialImage(head, ctx())).toBe(head);
     }
     imageMetadata.mockImplementation(async () => ({ ...fakeSource }));
   });
@@ -121,14 +130,14 @@ describe("withSocialImageSize", () => {
         og("/card.png"),
         { attributes: { content: "1", property: tag }, tagName: "meta" },
       ];
-      expect(await withSocialImageSize(head, ctx())).toBe(head);
+      expect(await withSocialImage(head, ctx())).toBe(head);
     }
   });
 
   test("leaves the head alone for every image the build cannot or should not read", async () => {
     put("public/card.png");
     const none: JxHeadEntry[] = [{ tagName: "title" }];
-    expect(await withSocialImageSize(none, ctx())).toBe(none);
+    expect(await withSocialImage(none, ctx())).toBe(none);
     for (const content of [
       "https://cdn.example.net/card.png", // Remote
       "//cdn.example.net/card.png", // Scheme-relative
@@ -141,49 +150,220 @@ describe("withSocialImageSize", () => {
       "https://example.com", // The origin, with no path
     ]) {
       const head = [og(content)];
-      expect(await withSocialImageSize(head, ctx())).toBe(head);
+      expect(await withSocialImage(head, ctx())).toBe(head);
     }
     // An entry whose content is not a string, as authored JSON can hold one.
     const odd = [{ attributes: { property: "og:image" }, tagName: "meta" }];
-    expect(await withSocialImageSize(odd, ctx())).toBe(odd);
+    expect(await withSocialImage(odd, ctx())).toBe(odd);
     // No `url`: an absolute address names no file of ours.
     const abs = [og("https://example.com/card.png")];
-    expect(await withSocialImageSize(abs, ctx({ siteUrl: undefined }))).toBe(abs);
+    expect(await withSocialImage(abs, ctx({ siteUrl: undefined }))).toBe(abs);
   });
 
   test("a file whose header the compiler cannot read, or reads as empty, states no size", async () => {
     put("public/vector.svg", "<svg/>");
     imageMetadata.mockRejectedValueOnce(new Error("unsupported"));
     const head = [og("/vector.svg")];
-    expect(await withSocialImageSize(head, ctx())).toBe(head);
+    expect(await withSocialImage(head, ctx())).toBe(head);
     put("public/empty.png");
     fakeSource.width = 0;
     const empty = [og("/empty.png")];
-    expect(await withSocialImageSize(empty, ctx())).toBe(empty);
+    expect(await withSocialImage(empty, ctx())).toBe(empty);
   });
 
   test("measures a file once until it changes", async () => {
     put("public/once.png", "a");
-    await withSocialImageSize([og("/once.png")], ctx());
-    await withSocialImageSize([og("/once.png")], ctx());
+    await withSocialImage([og("/once.png")], ctx());
+    await withSocialImage([og("/once.png")], ctx());
     expect(imageMetadata).toHaveBeenCalledTimes(1);
     put("public/once.png", "bb");
     utimesSync(resolve(TMP, "public/once.png"), new Date(), new Date(Date.now() + 5000));
     fakeSource.width = 640;
-    const out = await withSocialImageSize([og("/once.png")], ctx());
+    const out = await withSocialImage([og("/once.png")], ctx());
     expect(imageMetadata).toHaveBeenCalledTimes(2);
     expect(property(out, "og:image:width")).toBe("640");
   });
 
   test("the last og:image is the one measured", async () => {
     put("public/second.png");
-    const out = await withSocialImageSize([og("/first.png"), og("/second.png")], ctx());
+    const out = await withSocialImage([og("/first.png"), og("/second.png")], ctx());
     expect(out.map((e) => e.attributes?.property)).toEqual([
       "og:image",
       "og:image",
       "og:image:width",
       "og:image:height",
     ]);
+  });
+});
+
+describe("a social image too large for crawlers", () => {
+  const cache = () => ({ entries: {}, touched: new Set<string>(), version: 1 });
+  const pipeline = (config: Partial<ImageConfig> = {}) => ({
+    cache: cache(),
+    config: {
+      formats: ["avif", "jpeg"],
+      lazyLoad: true,
+      optimize: true,
+      quality: {},
+      socialWidth: 1200,
+      widths: [320, 1920],
+      ...config,
+    },
+  });
+  const meta = (name: string, content: string): JxHeadEntry => ({
+    attributes: { content, property: name },
+    tagName: "meta",
+  });
+  const twitter = (content: string): JxHeadEntry => ({
+    attributes: { content, name: "twitter:image" },
+    tagName: "meta",
+  });
+  const content = (head: JxHeadEntry[], name: string) =>
+    head.find((e) => (e.attributes?.property ?? e.attributes?.name) === name)?.attributes?.content;
+  const VARIANT = /^https:\/\/example\.com\/images\/_optimized\/photo-1200-[0-9a-f]{8}\.jpeg$/;
+
+  beforeAll(() => _testSetNpmCacheBase(null));
+  afterAll(() => _testResetNpmCacheBase());
+  beforeEach(() => {
+    rmSync(TMP, { force: true, recursive: true });
+    mkdirSync(TMP, { recursive: true });
+    resetFakeSource();
+    fakeSource.width = 5472;
+    fakeSource.height = 3648;
+    processImage.mockClear();
+    put("public/photo.jpg", "camera original");
+  });
+
+  test("is replaced by a resized JPEG, with that copy's size", async () => {
+    const images = pipeline();
+    const out = await withSocialImage(
+      [og("https://example.com/photo.jpg"), twitter("/photo.jpg")],
+      ctx({ images }),
+    );
+    expect(content(out, "og:image")).toMatch(VARIANT);
+    expect(content(out, "twitter:image")).toBe(content(out, "og:image")!);
+    expect(content(out, "og:image:width")).toBe("1200");
+    expect(content(out, "og:image:height")).toBe("800");
+    // One file, encoded once at the cap, and marked for the build to copy.
+    expect(processImage).toHaveBeenCalledTimes(1);
+    expect(processImage.mock.calls[0]![0]).toMatchObject({ formats: ["jpeg"], widths: [1200] });
+    expect(usedVariantPaths(images.cache)).toHaveLength(1);
+  });
+
+  test("replaces the size and type the author gave the original", async () => {
+    const head = [
+      meta("og:image", "/photo.jpg"),
+      meta("og:image:width", "5472"),
+      meta("og:image:height", "3648"),
+      meta("og:image:type", "image/webp"),
+      meta("og:image:secure_url", "https://example.com/photo.jpg"),
+    ];
+    const out = await withSocialImage(head, ctx({ images: pipeline() }));
+    expect(out.map((e) => e.attributes?.property)).toEqual([
+      "og:image",
+      "og:image:width",
+      "og:image:height",
+      "og:image:type",
+      "og:image:secure_url",
+    ]);
+    expect(content(out, "og:image:width")).toBe("1200");
+    expect(content(out, "og:image:type")).toBe("image/jpeg");
+    expect(content(out, "og:image:secure_url")).toBe(content(out, "og:image")!);
+    // The entries given are shared by other pages and are not written to.
+    expect(head[0]!.attributes?.content).toBe("/photo.jpg");
+  });
+
+  test("stays root-relative when the project has no url", async () => {
+    const out = await withSocialImage(
+      [twitter("/photo.jpg")],
+      ctx({ images: pipeline(), siteUrl: undefined }),
+    );
+    expect(content(out, "twitter:image")).toStartWith("/images/_optimized/photo-1200-");
+    expect(out).toHaveLength(1);
+  });
+
+  test("converts a format crawlers do not read, even within the cap", async () => {
+    fakeSource.width = 800;
+    fakeSource.height = 600;
+    put("public/card.webp");
+    const out = await withSocialImage([og("/card.webp")], ctx({ images: pipeline() }));
+    expect(content(out, "og:image")).toContain("/images/_optimized/card-800-");
+    expect(content(out, "og:image:height")).toBe("600");
+  });
+
+  test("is left as written within the cap, when turned off, or when it is not ours", async () => {
+    put("public/anim.gif", gif(4000, 2000));
+    put("public/photo.avif");
+    for (const [path, images] of [
+      ["/photo.jpg", pipeline({ socialWidth: 0 })],
+      ["/photo.jpg", pipeline({ optimize: false })],
+      ["/photo.jpg", pipeline({ socialWidth: 6000 })],
+      ["/anim.gif", pipeline()],
+      ["/photo.avif", pipeline()],
+      ["https://cdn.example.net/photo.jpg", pipeline()],
+    ] as const) {
+      const out = await withSocialImage([og(path)], ctx({ images }));
+      expect(content(out, "og:image")).toBe(path);
+    }
+    expect(processImage).not.toHaveBeenCalled();
+  });
+
+  test("keeps the original when the encoder writes no variant", async () => {
+    processImage.mockImplementationOnce(async () => ({
+      original: { ...fakeSource },
+      variants: [],
+    }));
+    const out = await withSocialImage([og("/photo.jpg")], ctx({ images: pipeline() }));
+    expect(content(out, "og:image")).toBe("/photo.jpg");
+  });
+
+  test("is a transform URL under the Cloudflare service", async () => {
+    put("public/a card.png");
+    put("public/photo.avif");
+    const images = { ...pipeline({ service: "cloudflare" }), cache: null };
+    const out = await withSocialImage(
+      [og("https://example.com/blog/a%20card.png"), twitter("/photo.avif")],
+      ctx({ images, siteUrl: "https://example.com/blog/" }),
+    );
+    expect(content(out, "og:image")).toMatch(
+      /^https:\/\/example\.com\/cdn-cgi\/image\/width=1200,quality=80,fit=scale-down\/blog\/a%20card\.png\?v=[0-9a-f]{8}$/,
+    );
+    expect(content(out, "twitter:image")).toContain(
+      "/cdn-cgi/image/width=1200,quality=80,fit=scale-down,format=jpeg/blog/photo.avif?v=",
+    );
+    expect(processImage).not.toHaveBeenCalled();
+
+    const bare = await withSocialImage([og("/photo.jpg")], ctx({ images, siteUrl: undefined }));
+    expect(content(bare, "og:image")).toStartWith("/cdn-cgi/image/width=1200,");
+  });
+
+  test("is published by a build, and copied into dist", async () => {
+    writeJSON("project.json", {
+      build: { outDir: "./dist" },
+      images: { socialWidth: 1000 },
+      name: "Probe",
+      url: "https://example.com",
+    });
+    writeJSON("pages/index.json", {
+      $head: [
+        {
+          attributes: { content: "https://example.com/photo.jpg", property: "og:image" },
+          tagName: "meta",
+        },
+      ],
+      children: [{ children: ["Home"], tagName: "h1" }],
+      title: "Home",
+    });
+    await buildSite(TMP, { verbose: false });
+    const html = read("dist/index.html");
+    const file =
+      /content="https:\/\/example\.com\/(images\/_optimized\/photo-1000-\w+\.jpeg)"/.exec(
+        html,
+      )?.[1];
+    expect(file).toBeDefined();
+    expect(existsSync(resolve(TMP, "dist", file!))).toBeTrue();
+    expect(html).toContain('<meta content="1000" property="og:image:width">');
+    expect(html).toContain('<meta content="667" property="og:image:height">');
   });
 });
 

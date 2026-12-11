@@ -655,8 +655,8 @@ function expandOutlineRow(key: string, expanded: boolean): void {
  * the one step that silently does not — which is also what puts the tab stop on the revealed row,
  * rather than leaving the reader FOCUSED on one row while Tab comes back to another.
  *
- * @param {string} from The row the caret is on
- * @param {string} keyName The key the element could not perform
+ * @param {string} from - The row the caret is on
+ * @param {string} keyName - The key the element could not perform
  */
 function moveOutlineCaret(from: string, keyName: string): void {
   const index = outlineIndexOfKey(from);
@@ -750,8 +750,8 @@ function outlineRowLabel(row: OutlineRow): string {
  * paint: this runs once per key rather than once per frame, and {@link outlineRowView} is still
  * called for the window alone.
  *
- * @param {string} from The row the caret is on
- * @param {string} char The character typed, lowercased
+ * @param {string} from - The row the caret is on
+ * @param {string} char - The character typed, lowercased
  */
 function typeaheadOutlineCaret(from: string, char: string): void {
   const start = outlineIndexOfKey(from);
@@ -858,7 +858,7 @@ function editCancel(): void {
  * (`panels/outline-expansion.ts`); the content mode's hidden root is the one row that is open
  * whatever the record says, because there is no row to open it by.
  *
- * @param {JxMutableNode} doc @param {string} mode @param {Record<string, boolean>} open
+ * @param {JxMutableNode} doc - @param {string} mode @param {Record<string, boolean>} open
  */
 function buildOutlineRows(
   doc: JxMutableNode,

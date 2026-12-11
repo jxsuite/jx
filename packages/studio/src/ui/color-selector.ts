@@ -56,7 +56,7 @@ export interface ColorTokenView {
  * "Primary Blue". A token named `--color` alone has nothing left after the prefix, and falls back
  * to its own name rather than announcing itself as the empty string.
  *
- * @param {string} name The custom property's name, with its leading dashes.
+ * @param {string} name - The custom property's name, with its leading dashes.
  * @returns {string}
  */
 function varToLabel(name: string): string {
@@ -100,7 +100,7 @@ export function colorTokens(): ColorTokenView[] {
  * Empty for a literal, which draws itself, and for a reference the style cannot resolve — a token a
  * stylesheet defines, or an alias loop — where the field's own fallback is the right one.
  *
- * @param {string} value The row's value as the field holds it.
+ * @param {string} value - The row's value as the field holds it.
  * @returns {string} The colour to draw, or the empty string.
  */
 export function resolvedColor(value: string): string {

@@ -80,9 +80,9 @@ function announce(host: HTMLElement): void {
  * Step the control by `n` steps — negative steps down — through the control's own API, then mirror
  * and announce.
  *
- * @param state The element's reactive scope.
- * @param event The event whose `currentTarget` sits inside the field.
- * @param n How many steps, signed.
+ * @param state - The element's reactive scope.
+ * @param event - The event whose `currentTarget` sits inside the field.
+ * @param n - How many steps, signed.
  */
 export function stepBy(state: NumberFieldState, event: Event, n: number): void {
   const host = hostOf(event);
@@ -113,8 +113,8 @@ export function stepBy(state: NumberFieldState, event: Event, n: number): void {
  * A plain Arrow is left alone — the platform already steps by one, clamps and snaps. The shifted
  * pair is cancelled so the platform's own single step does not run on top of the ten.
  *
- * @param state The element's reactive scope.
- * @param event The keyboard event.
+ * @param state - The element's reactive scope.
+ * @param event - The keyboard event.
  */
 export function onNumberKeydown(state: NumberFieldState, event: KeyboardEvent): void {
   if (!event.shiftKey) {
@@ -148,8 +148,8 @@ export function onStepDown(state: NumberFieldState, event: Event): void {
  * because a `change` can arrive without one: a host that writes the control's value itself gets no
  * `input` from the platform either.
  *
- * @param state The element's reactive scope.
- * @param event The native change event.
+ * @param state - The element's reactive scope.
+ * @param event - The native change event.
  */
 export function onNumberChange(state: NumberFieldState, event: Event): void {
   const host = hostOf(event);

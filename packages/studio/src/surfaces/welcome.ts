@@ -86,7 +86,7 @@ function ancestorLabel(root: string, depth: number): string {
  * a display name. One folder deep is enough for almost every list; same-named projects under the
  * same parent fall back to their whole home-shortened root, which is unique because roots are.
  *
- * @param entries Projects to label, in any order.
+ * @param entries - Projects to label, in any order.
  * @returns Root → location label, one entry per distinct root.
  */
 export function recentLocations(
@@ -130,8 +130,8 @@ const DAY = 24 * HOUR;
  * "When you last opened it", in the coarse units a project list is read in. Deliberately vague past
  * a week — the exact timestamp is in the row's tooltip.
  *
- * @param timestamp Epoch milliseconds.
- * @param at Epoch milliseconds to measure against. Defaults to the {@link now} seam, so a pinned
+ * @param timestamp - Epoch milliseconds.
+ * @param at - Epoch milliseconds to measure against. Defaults to the {@link now} seam, so a pinned
  *   clock makes "last opened" answer the same on every read.
  */
 export function lastOpenedLabel(timestamp: number, at: number = now()): string {

@@ -48,6 +48,8 @@ const actions: LogicActions = {
   renameCase: noop,
   runEmptyAction: noop,
   setBodyMode: noop,
+  editCode: noop,
+  editField: noop,
   setCode: noop,
   setField: noop,
   setHandlerRef: noop,

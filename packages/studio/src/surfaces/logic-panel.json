@@ -444,6 +444,25 @@
                                             {
                                               "operator": "call",
                                               "target": {
+                                                "$ref": "#/state/editField"
+                                              },
+                                              "value": [
+                                                {
+                                                  "$ref": "$map/item/key"
+                                                },
+                                                {
+                                                  "$ref": "event#/target/value"
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        "onchange": {
+                                          "$prototype": "Function",
+                                          "body": [
+                                            {
+                                              "operator": "call",
+                                              "target": {
                                                 "$ref": "#/state/setField"
                                               },
                                               "value": [
@@ -743,6 +762,25 @@
                                           }
                                         },
                                         "oninput": {
+                                          "$prototype": "Function",
+                                          "body": [
+                                            {
+                                              "operator": "call",
+                                              "target": {
+                                                "$ref": "#/state/editField"
+                                              },
+                                              "value": [
+                                                {
+                                                  "$ref": "$map/item/key"
+                                                },
+                                                {
+                                                  "$ref": "event#/target/value"
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        "onchange": {
                                           "$prototype": "Function",
                                           "body": [
                                             {
@@ -1445,6 +1483,25 @@
                                               }
                                             },
                                             "oninput": {
+                                              "$prototype": "Function",
+                                              "body": [
+                                                {
+                                                  "operator": "call",
+                                                  "target": {
+                                                    "$ref": "#/state/editCode"
+                                                  },
+                                                  "value": [
+                                                    {
+                                                      "$ref": "$map/item/key"
+                                                    },
+                                                    {
+                                                      "$ref": "event#/target/value"
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            "onchange": {
                                               "$prototype": "Function",
                                               "body": [
                                                 {

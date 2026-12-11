@@ -24,7 +24,7 @@ import { activeTab } from "../src/workspace/workspace";
 import { resetSlotModeMemory } from "../src/ui/dynamic-slot";
 import { resetSchemaForms } from "../src/ui/schema-form";
 import { initLayers } from "../src/ui/layers";
-import { pluginSchemaCache } from "../src/services/code-services";
+import { forgetPluginSchema, pluginSchemaCache } from "../src/services/code-services";
 import type { PluginSchema } from "../src/services/code-services";
 import { isBoolean, isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
@@ -213,6 +213,7 @@ beforeEach(() => {
   resetStudioState();
   installMockPlatform();
   pluginSchemaCache.clear();
+  forgetPluginSchema(KEY);
   resetSlotModeMemory();
   resetSchemaForms();
 });
@@ -568,7 +569,7 @@ describe("array-of-objects fields", () => {
       container = await mountSchema(columnsSchema, { columns: plainColumns });
     };
 
-    inputValue(nth(row(), '[part="cell-text"]'), "renamed");
+    commitValue(nth(row(), '[part="cell-text"]'), "renamed");
     expect(column(0).label).toBe("renamed");
 
     await remount();
@@ -858,15 +859,18 @@ describe("an external prototype's own rows", () => {
     expect(el.querySelector('[data-prop="color"] [part="text"]')).not.toBeNull();
   });
 
-  test("a cached null schema draws no config section at all", async () => {
+  test("a cached null schema draws no config section, and says the class has none", async () => {
     pluginSchemaCache.set(KEY, null);
     const el = await mountExternal({ $prototype: "Widget", $src: SRC });
     expect(el.textContent).not.toContain("Loading schema");
     expect(el.querySelector('[part="slot-host"][data-slot="schema"]')).toBeNull();
-    // Name, Source and Kind — the entry's own three rows, and nothing under them.
+    // Name, Source and Kind — the entry's own three rows, and nothing under them but the hint.
     expect(
       [...el.querySelectorAll<HTMLElement>('[part="field"]')].map((f) => f.dataset["prop"]),
     ).toEqual(["Name", "Source", "Kind"]);
+    expect(el.querySelector('[part="hint"]')?.textContent).toContain(
+      "No settings form for this class.",
+    );
   });
 
   test("an unanswered schema says it is loading, and asks for it exactly once", async () => {
@@ -901,14 +905,53 @@ describe("an external prototype's own rows", () => {
     expect(pluginEditor().querySelector('[data-prop="size"] [part="number"]')).not.toBeNull();
   });
 
-  test("a fetch resolving to null leaves the entry without a schema section", async () => {
+  test("a fetch resolving to null repaints on its own and clears the loading hint", async () => {
+    /* No `redraw()` here, on purpose: this test used to call one, and that is what hid the bug.
+       The panel repainted only for a truthy schema, so a `null` answer (every class on a host
+       that describes none) left "Loading schema…" until something unrelated drew the panel. */
+    // Held until the hint is seen, so the repaint under test is the answer's and nothing else's.
+    let answer: (schema: JsonValue) => void = () => {};
+    installMockPlatform({
+      fetchPluginSchema: () =>
+        new Promise<JsonValue>((resolve) => {
+          answer = resolve;
+        }),
+    });
     const el = await mountExternal({ $prototype: "Widget", $src: SRC });
     expect(el.querySelector('[part="hint"]')?.textContent).toContain("Loading schema…");
+    expect(repaints.repaints).toBe(0);
+    answer(null);
     await flush();
     expect(pluginSchemaCache.get(KEY)).toBeNull();
+    await settle();
+    expect(repaints.repaints).toBeGreaterThan(0);
+    const editor = pluginEditor();
+    expect(editor.textContent).not.toContain("Loading schema");
+    expect(editor.textContent).toContain("No settings form for this class.");
+    expect(editor.querySelector('[part="slot-host"][data-slot="schema"]')).toBeNull();
+  });
+
+  test("a failed fetch says the form could not be loaded, not that there is none, and does not loop", async () => {
+    let asked = 0;
+    installMockPlatform({
+      fetchPluginSchema: () => {
+        asked += 1;
+        return Promise.reject(new Error("session starting"));
+      },
+    });
+    await mountExternal({ $prototype: "Widget", $src: SRC });
+    await flush();
+    await settle();
+    // The failure repainted the panel on its own, and is not cached as the class having no form.
+    expect(pluginSchemaCache.has(KEY)).toBe(false);
+    const editor = pluginEditor();
+    expect(editor.textContent).toContain("Could not load the settings form.");
+    expect(editor.textContent).not.toContain("No settings form for this class.");
+    expect(editor.textContent).not.toContain("Loading schema");
+    // That repaint, and the next, do not ask again inside the retry window.
     redraw();
     await settle();
-    expect(pluginEditor().textContent).not.toContain("Loading schema");
+    expect(asked).toBe(1);
   });
 
   test("a prototype with nowhere to resolve from gets the plain rows and no schema", async () => {

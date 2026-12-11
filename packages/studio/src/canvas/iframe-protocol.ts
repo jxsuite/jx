@@ -34,6 +34,12 @@ export const CANVAS_MODES = ["design", "edit", "stylebook", "git-diff"] as const
  */
 export type CanvasMode = (typeof CANVAS_MODES)[number];
 
+/**
+ * The frame modes rendered on the pan/zoom surface (studio.md §4.3): the stages Space arms and a
+ * middle-button drag pans. The one list, shared by the frame bundle and the host.
+ */
+export const PAN_MODES: ReadonlySet<string> = new Set(["design", "stylebook", "git-diff"]);
+
 export function isCanvasMode(value: unknown): value is CanvasMode {
   return typeof value === "string" && CANVAS_MODES.some((mode) => mode === value);
 }
@@ -115,6 +121,11 @@ export type ParentToIframe =
        * fall back to the studio's own element metadata. See `formatEditableVerdicts`.
        */
       editableTags?: Record<string, boolean>;
+      /**
+       * The inline elements a paragraph of the document may hold, from its format's
+       * `$studio.elements.inline`, or absent for a native document. A rich paste keeps only these.
+       */
+      inlineTags?: string[];
       mode: CanvasMode;
       docBase: string;
       /**
@@ -223,6 +234,15 @@ export type ParentToIframe =
        * `lang` and `dir`.
        */
       locale?: WireLocale | null;
+      /**
+       * The author's working language (studio.md §20.6), which the frame's runtime sends as
+       * `$locale` with every class it resolves through the dev proxy (`setResolveLocale`,
+       * embedding.md §5.2). Not `locale` above: that is how one document is DRAWN, per tab, and
+       * this is which language's data a document with none of its own reads, one choice for the
+       * window. Absent or null sends none, which is All languages, a project in one language, and a
+       * frame that predates the field.
+       */
+      workingLocale?: string | null;
       /** The dialog to draw open after this render, for the same reason. */
       dialogOpen?: (string | number)[] | null;
       gen: number;
@@ -322,6 +342,11 @@ export type ParentToIframe =
    * it, which is the same refusal the record's `requires` sentence states.
    */
   | { kind: "openSlash" }
+  /**
+   * Focus came back from the parent's block action bar: restore the caret parked at blur in the
+   * block at `path`, or place one (studio.md §8.2.8). A null `path` means nothing is selected.
+   */
+  | { kind: "resumeCaret"; path: (string | number)[] | null }
   /**
    * The chord table, so the frame forwards exactly what the host's registry binds.
    *
@@ -896,6 +921,10 @@ export type IframeToParent =
   | { kind: "patchError"; gen: number; message: string }
   // A global-shortcut keystroke captured inside the iframe, for the parent to re-dispatch.
   | { kind: "forwardKey"; event: SerializedKey }
+  // Space was pressed or released for a pan with this frame focused (studio.md §4.3).
+  | { kind: "panKey"; held: boolean }
+  // A middle-button drag that started in this frame, in screen-space CSS px (studio.md §4.3).
+  | { kind: "forwardPan"; phase: "start" | "move" | "end"; dx: number; dy: number }
   // A wheel event over the canvas iframe, for the parent's zoom/pan handler. The iframe is sized to
   // Its content (never scrolls itself) and a cross-origin OOPIF doesn't bubble wheel to the parent, so
   // It forwards the deltas + modifiers + its own cursor (iframe-viewport coords) for the host to map.
@@ -968,6 +997,8 @@ export type IframeToParent =
   // Typed one of the page's whole-field nodes; the parent writes `value` to the entry's `field`.
   // Sent on release only, never on the idle tick: a field write redraws the page around the caret.
   | { kind: "editCommitField"; field: string; value: string }
+  /** A picture drawn from a field of the entry was pressed (studio.md §22.5): choose another. */
+  | { kind: "editPickEntryImage"; field: string }
   // Enter split a paragraph: keep `before` in the node, insert a new one with `after`.
   | {
       kind: "editSplit";

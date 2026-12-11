@@ -2,9 +2,9 @@
 
 ## Real-Time Co-Editing for Jx Projects
 
-**Version:** 0.2.16\
+**Version:** 0.2.21\
 **Status:** Implemented\
-**Updated:** 2026-11-30\
+**Updated:** 2026-12-04\
 **License:** MIT
 
 ---
@@ -268,6 +268,11 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.2.21** (2026-12-04) — §5: every open declares the shared-document version, the room host refuses an open at another version before opened and re-creates a room nobody holds, Studio leaves a joined room recorded at another version before writing, a breaking document-format change is a version bump, and every refusal reaches the author as the failed state with its reason.
+- **0.2.20** (2026-12-04) — The room host, persistence, frames, control messages, awareness state and source-canonical lock are specified in new sections 1.1, 1.2, 2.2, 2.3, 2.4 and 3.2: a flush answers once, in order, and a failed or unconfirmed save says so, a read-only or unopened flush is refused, a save under the source lock flushes the text as it is, the dev server writes only on a flush, the structure mirror is elected among the room's writers, presence lists the rooms a client holds, and presence per document is Future.
+- **0.2.19** (2026-12-04) — §4: an attach that could not open is failed with its reason and one notification, a backend with collaboration switched off, a dev server without the endpoint and a path no room serves are unavailable, an attach waits for a superseded one instead of being lost, Share retries a failed attach, and the session lifecycle is specified.
+- **0.2.18** (2026-12-04) — §3.1: every write to the shared document keeps the table's granularity, the root and whole-document writes included, children merge element by element and per character instead of being replaced, a function's body is a Y.Text, key order is canonical and stored nowhere (a style block reads shorthands before longhands then by name with nested blocks after, `@--` breakpoint blocks in the document's $media order, state and function entries read ascending, $media keeps its source order, and a longhand written before its shorthand reads after it), a moved, wrapped or unpaired element is the stated exception, §3.1 is Implemented, and §6 adds RFC 7493 and CSS Cascade 4 rows.
+- **0.2.17** (2026-12-04) — §1 names the two backends that serve the collab route, the dev server and the cloud gateway, and says the desktop app offers no co-editing; §2 says a backend declines permessage-deflate rather than the client never offering it, and a dev server test pins the declined offer.
 - **0.2.16** (2026-11-30) — Every section is Implemented: the epoch invariant holds across reconnects, empty-room teardown and host restarts, and the spec graduates out of draft.
 - **0.2.15-draft** (2026-11-23) — §2 names the cloud session as a host that keys every room by its document (by its path while the host has not indexed it) and answers a refused save with doc-conflict.
 - **0.2.14-draft** (2026-11-23) — A room whose file changes under unsaved edits keeps them and reports doc-conflict; flush takes a baseHash and revert discards the room.
@@ -290,4 +295,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx `@jxsuite/collab` Specification v0.2.16_
+_Jx `@jxsuite/collab` Specification v0.2.21_

@@ -9,6 +9,8 @@ describe("the dialog reveal rule", () => {
   async function loadWithDoubles() {
     const posted: { path: JxPath | null }[] = [];
     void mock.module("../src/canvas/iframe-host", () => ({
+      commitActiveEditSession: () => {},
+      resumeCanvasCaret: () => false,
       postDialogOpen: (_tab: Tab, path: JxPath | null) => {
         posted.push({ path });
       },

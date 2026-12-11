@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.1.24](https://github.com/jxsuite/jx/compare/catalog-v0.1.23...catalog-v0.1.24) (2026-12-11)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 7.2.0
+
+## [0.1.23](https://github.com/jxsuite/jx/compare/catalog-v0.1.22...catalog-v0.1.23) (2026-12-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 7.1.2
+
+## [0.1.22](https://github.com/jxsuite/jx/compare/catalog-v0.1.21...catalog-v0.1.22) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 7.1.1
+
+## [0.1.21](https://github.com/jxsuite/jx/compare/catalog-v0.1.20...catalog-v0.1.21) (2026-12-04)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 7.1.0
+
 ## [0.1.20](https://github.com/jxsuite/jx/compare/catalog-v0.1.19...catalog-v0.1.20) (2026-11-23)
 
 

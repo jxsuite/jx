@@ -54,8 +54,14 @@ export interface MediaTileRow {
   /** The roving tab stop: `"0"` on exactly one tile, `"-1"` on every other. */
   tabindex: "0" | "-1";
   /** `pending` until the tile has scrolled into view, then `image`; a file with no picture: `glyph`. */
-  thumbState: "image" | "pending" | "glyph";
+  thumbState: "image" | "pending" | "font" | "glyph";
   thumbSrc: string;
+  /** The tooltip: the file's name, after its title where `name` is one. */
+  hint: string;
+  /** A font tile's face, the property naming its family, and the letters set in it. */
+  fontFace: string;
+  fontFamily: string;
+  fontSample: string;
   glyph: string;
 }
 
@@ -101,12 +107,16 @@ export interface MediaLibraryView {
    * hold.
    */
   previewKind: "image" | "video" | "audio" | "font" | "glyph";
+  /** The selected font's name on disk, when `detailName` is its title; else `""`. */
+  detailFile: string;
   previewSrc: string;
   previewGlyph: string;
   /** A font's scoped `@font-face`, the declaration naming its family, and the pangram; else `""`. */
   previewFontFace: string;
   previewSpecimenFamily: string;
   previewSpecimen: string;
+  /** The couple of letters the preview sets large. */
+  previewSample: string;
   /** The Replace input's `accept`: the selected file's own format only. */
   replaceAccept: string;
   /**
@@ -231,7 +241,9 @@ export function emptyMediaLibraryView(): MediaLibraryView {
     mode: "manage",
     previewFontFace: "",
     previewGlyph: "",
+    detailFile: "",
     previewKind: "glyph",
+    previewSample: "",
     previewSpecimen: "",
     previewSpecimenFamily: "",
     previewSrc: "",

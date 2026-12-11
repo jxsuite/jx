@@ -72,8 +72,8 @@ interface StylebookChromeScope extends StylebookChromeView, StylebookChromeActio
  * leaving Project Styles is a `remove()` of that node, which leaves the document inside it intact
  * and ready to be inserted again.
  *
- * @param {StylebookChromeView} view What the bar says to begin with.
- * @param {StylebookChromeActions} actions What the two controls do.
+ * @param {StylebookChromeView} view - What the bar says to begin with.
+ * @param {StylebookChromeActions} actions - What the two controls do.
  * @returns {StylebookChromeSurface}
  */
 export function createStylebookChromeSurface(

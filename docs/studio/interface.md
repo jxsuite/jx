@@ -3,6 +3,7 @@ title: "The workspace"
 description: "Every region of the Jx Studio window: the Command Bar, the Navigator, the pane grid, the jump bar, the Inspector, the Bottom dock, and the status bar."
 spec:
   - studio.md#3.1
+  - studio.md#5.8
   - studio.md#8.4
   - studio.md#9.1.1
   - studio.md#9.1.4
@@ -12,8 +13,11 @@ spec:
 code:
   - packages/studio/src/surfaces/commandbar.json
   - packages/studio/src/surfaces/commandbar.ts
+  - packages/studio/src/preview/browser-target.ts
   - packages/studio/src/preview/preview-overlay.ts
   - packages/studio/src/surfaces/rail.ts
+  - packages/studio/src/panels/search-panel.ts
+  - packages/studio/src/services/project-search.ts
   - packages/studio/src/workspace/workspace-ids.ts
   - packages/studio/src/workspace/tab-workspace.ts
   - packages/studio/src/workspace/workspace-switch.ts
@@ -68,8 +72,9 @@ From left to right:
 
 - The **Studio menu** (the ≡ button at the left edge) holds the commands that don't need a permanent button, each with its own keyboard shortcut printed beside it: **Open Project…**, **Open Recent…**, **New Project…**, **Preferences…**, **Zen Mode**, and the rest.
 - The **workspace tabs** (**Design · Content · Media · Styles · Publish**, :kbd[⌘1] to :kbd[⌘5]) switch what you are working on. See [Workspaces](#workspaces). The **Publish** tab counts the changes you have not published yet, and the small arrow beside it opens **Quick publish**. See [Publish](/docs/studio/publish).
+- **Working in**, on a project in more than one language, picks the one language you are working in: the Site panel, the Content workspace and **Add new** then show and start only that language's pages and entries. **All languages** shows everything. See [Work in one language](/docs/studio/interface/languages#work-in-one-language).
 - The **Command Center pill** sits in the middle: `◈ project › document › selection`, with :kbd[⌘K] at its right end. It names the project you're in, the document you're editing and the element you have selected, and each segment is a button that opens the palette already scoped to that level. Click the pill's empty space to open the palette with nothing pre-picked. The pill is where you go to _search_ for a place; the [jump bar](#the-jump-bar) in the status bar is where you _step_ to one.
-- The **verb cluster** on the right holds the four actions worth a permanent button: **Save**, **Open in Browser**, **Undo** and **Redo**. A grayed-out one tells you in its tooltip what it is waiting for: **Save** stays grayed out until the document has unsaved changes, and lights up with the first keystroke.
+- The **verb cluster** on the right holds the four actions worth a permanent button: **Save**, **Open in Browser**, **Undo** and **Redo**. When your project's repository has commits you don't, a filled **Pull Updates** button joins them beside **Save** (see [Stay in sync](/docs/studio/publish/source-control#stay-in-sync)). A grayed-out one tells you in its tooltip what it is waiting for: **Save** stays grayed out until the document has unsaved changes, and lights up with the first keystroke.
 - The **Settings** gear opens a menu rather than a panel. See [The Settings menu](#the-settings-menu).
 - **Dock toggles** for the Navigator (:kbd[⌘B]), the Inspector (:kbd[⌘⌥B]) and the Bottom dock (:kbd[⌘J]).
 
@@ -83,7 +88,7 @@ Press it again and you get **the same tab**, moved to whatever page you're on no
 
 It works on more than pages. With a component or a layout open, it runs that file on its own: a component with the test values you've set, a layout around placeholder content. See [Run a component in your browser](/docs/studio/design/components#run-a-component-in-your-browser).
 
-It is always there. When it can't open the file you're on, it tells you why: a data file is not a page, a component or a layout, a `[slug]` route needs a value picked in the pane context bar's **resolving with** popover first, and a project that doesn't build a site has nothing to serve.
+It is always there while a project is open. When it can't open the file you're on it's greyed out and its tooltip says why: a data file is not a page, a component or a layout, a `[slug]` route needs a value picked in the pane context bar's **resolving with** popover first, a project that doesn't build a site has nothing to serve, and some hosts can't serve a preview at all. Pressing :kbd[⇧⌘O] then does nothing, and the command palette shows the same reason under the greyed row.
 
 **Build Site** is the other half, and it answers a different question: not "what does this page look like?" but "does my site build?" It's in the Studio menu and the Command Center. It runs the real compiler (bundling, image variants, the sitemap and the rest) and reports what it produced. That's the one to reach for before you publish; Open in Browser is the one for everything else. It builds what you would publish, so [held entries](/docs/framework/site/content-collections#holding-entries-back) are left out, and **Open in Browser** still shows them. It does not clear the output folder first, so a page an earlier build wrote stays until the next `jx build`.
 
@@ -101,7 +106,7 @@ Switching to a workspace takes you back to the tab you were last in there. When 
 
 Opening a document switches to its workspace for you, so opening a page from the Content workspace lands you in Design, and opening an entry lands you in Content. The same goes for a second pane: it only ever shows a tab of the workspace you are in, and **Compare With…** on a document from another workspace switches you to that workspace to show it.
 
-Each workspace sets up the window for its kind of work every time you enter it: Design opens the Navigator and the Inspector, Styles opens the Styles panel, and the Inspector on its Style tab while you are in the Elements view (the Variables view is edited in place, so it gets the full width), and Media, Publish and Project settings give the whole width to their own page. Content opens the Navigator on its Collections panel and gives the rest of the width to the Content home, and opens the Inspector only while you write an entry on the canvas. The dock toggles work in every workspace until you leave it, and Design comes back on the Navigator panel you left it on. The workspace you were in is remembered per project, so a project reopens where you left it.
+Each workspace sets up the window for its kind of work every time you enter it: Design opens the Navigator and the Inspector, Styles opens the Styles panel, and the Inspector on its Style tab while you are in the Elements view (the Variables view is edited in place, so it gets the full width), and Media, Publish and Project settings give the whole width to their own page. Content opens the Navigator on its Collections panel and gives the rest of the width to the Content home, and opens the Inspector only while you write an entry on the canvas. The dock toggles work in every workspace, and a dock a workspace hides comes back at the width you left it and in the state you left it, because a workspace never changes your own collapse choices. Design comes back on the Navigator panel you left it on. The workspace you were in is remembered per project, so a project reopens where you left it.
 
 **Project settings** is a workspace too, but it has no tab in the Command Bar and no :kbd[⌘] digit: open it from the **Settings** menu, with :kbd[⌘⇧,], or from any link that names one of its sections. It takes the whole window, and **Back to** the workspace you came from, at its top left, returns you there. See [Project settings](/docs/studio/projects/settings).
 
@@ -132,14 +137,20 @@ With the switch off, both are still one palette row away: **Show Files** and **S
 
 Source control is not a Navigator panel: it is the **Publish** workspace, whose tab in the Command Bar counts your changes. See [Publish](/docs/studio/publish).
 
+### Search
+
+**Search** finds words across the project. It has no rail button; open it from the palette with **Show Search**. Type in its field and it lists every page, layout, component and content file that holds your words, including edits you have not saved yet. Matches are grouped by file: the text on the page, attribute values such as link targets and alt text, the values you give a component, element names, and a page's title and frontmatter. The match is a plain, case-insensitive piece of text, so `pricing` finds `Pricing`, and an expression such as `${state.date}` is not searched, though the words around it are.
+
+Click a match to open its file as a preview tab and select the element that holds it. A page title or frontmatter match opens the file and selects nothing. At most 500 matches are listed, and the summary says how many more there were. If a folder or a file could not be read, the summary names it, so "nothing matched" never hides "some files were not searched". Quick Access matches file names; Search looks inside them.
+
 ### The Site panel
 
 The Site panel lists your project the way you think about it: pages by address, then the parts pages are made of. A filter at the top narrows all four sections at once, and a section with nothing left in it keeps its heading and says so, so you can always tell the filter is what emptied it. The **+** beside the filter opens the **New** menu for a page, template, component or collection entry.
 
-- **Pages** are listed by the address a visitor types, in the order the site resolves them: the home page first, then the other fixed addresses, then the ones with a value in them (`/blog/:slug`). A page that gives every entry of a collection its own address sits under a row naming that collection and how many entries it has, labelled for what it is, such as **Post page**. On a multilingual site a page in a language folder is named for its address without the folder and marked with its language, so the Arabic home page reads **Home (ar)**. Only files your site actually publishes are listed: a backup such as `index.json.bak` beside a page is not one. A Markdown page (`.md`) whose format is not loaded yet, because the project's packages are still installing or the install failed, is still listed, with **needs extension** where its address would be; once the format loads the row becomes an ordinary page by itself. Click a page to open it.
+- **Pages** are listed by the address a visitor types, in the order the site resolves them: the home page first, then the other fixed addresses, then the ones with a value in them (`/blog/:slug`). A page that gives every entry of a collection its own address sits under a row naming that collection and how many entries it has, labelled for what it is, such as **Post page**. On a multilingual site a page in a language folder is named for its address without the folder and marked with its language, so the Arabic home page reads **Home (ar)**. While you [work in one language](/docs/studio/interface/languages#work-in-one-language), only that language's pages are listed, a collection's row counts only its entries in that language, and an empty list names the language: _No pages in বাংলা yet_. Only files your site actually publishes are listed: a backup such as `index.json.bak` beside a page is not one. A Markdown page (`.md`) whose format is not loaded yet, because the project's packages are still installing or the install failed, is still listed, with **needs extension** where its address would be; once the format loads the row becomes an ordinary page by itself. Click a page to open it.
 - **Templates** are your layouts, with your default layout marked as such. Click one to open it.
 - **Components** are cards that show each of your components rendered live on a small page, followed by the components your installed packages provide. A preview is only a picture: its links and buttons do nothing, and it is drawn in a separate preview frame and kept apart from Studio's own page, so nothing inside it can clash with Studio. Your components' code runs in that frame, and what Studio shows is a copy of the result with its scripts, embedded frames and event handlers taken out. A preview also stays inside its card: an element your component pins to the page with `position: fixed`, such as a sticky site header, is drawn at the top of the card rather than across Studio's window. It is drawn with your site's styles (the `style` block and the stylesheets your **Head** settings link, though not your web fonts) and with sample content: the first example each prop declares in the component's definition. Give a prop an `examples` value to control what its card shows. A card is drawn again when you save its component or the file changes outside Studio, with no reload, and a preview that could not be drawn (for example while the project's packages were installing) is tried again a few times as the panel updates. A card is named in words (`site-card` reads Site card); the filter still matches the tag. Click one of your cards to open the component, or drag any card onto the canvas to place one; it is imported into the page as it lands, along with its package. Clicking a package's card opens the **Packages** panel.
-- **Media** shows a strip of the first eight images and files in your `public/` folder and in every collection's `images/` folder, so the panel stays short however much media the project holds. **Show all N in Media** under the strip, and **Open Media** beside the heading, switch to the Media workspace, where every file is. Drag a thumbnail onto the canvas to place an image (or a link, for a file) that points at it; the new element is selected, so the Inspector is ready for its alt text. Clicking one opens it in the **Media** workspace, as its tooltip says; :kbd[⌘1] brings you back to Design.
+- **Media** shows a strip of the first eight images and files in your `public/` folder and in every collection's `images/` folder, so the panel stays short however much media the project holds. Fonts are left out of the strip; find them in the Media workspace. **Show all N in Media** under the strip, and **Open Media** beside the heading, switch to the Media workspace, where every file is. Drag a thumbnail onto the canvas to place an image (or a link, for a file) that points at it; the new element is selected, so the Inspector is ready for its alt text. Clicking one opens it in the **Media** workspace, as its tooltip says; :kbd[⌘1] brings you back to Design.
 
 The row of the document you have open is highlighted, and the panel keeps up as files are added, renamed and removed, whether by Studio or by another program.
 
@@ -259,7 +270,7 @@ The dock on the right inspects what you are working on, in three tabs:
 Every tab renders under a header naming the tab and what it is pointed at: the selected element, or the open document when nothing is selected. The Page tab always names the document, because that is what it edits. Closing the Assistant brings back Element if something is selected, and Page if not. Resize the dock by dragging its inner edge, or collapse it with :kbd[⌘⌥B].
 
 :::doc-note
-Studio remembers your layout: dock widths and which docks are collapsed carry over to your next session, per project.
+Studio remembers your docks: their widths and which ones are collapsed carry over to your next session, whichever project you open. Each workspace still chooses which docks it shows.
 :::
 
 ## Bottom dock

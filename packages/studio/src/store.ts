@@ -116,7 +116,7 @@ const _styleDebounceTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 /**
  * @param {string} prop
- * @param {number | undefined} ms Debounce delay; `undefined` takes the standard input debounce.
+ * @param {number | undefined} ms - Debounce delay; `undefined` takes the standard input debounce.
  * @param {(...args: unknown[]) => void} fn
  */
 export function debouncedStyleCommit<A extends unknown[]>(
@@ -248,8 +248,8 @@ export function renderOnly(...names: string[]) {
 /**
  * Dispatch a session-only state update (selection, hover, ui) into `tab`.
  *
- * @param {Tab | null} tab — the tab this update is about. `null` is a no-op.
- * @param {object} patch — partial session object, e.g. { ui: { zoom: 2 } }
+ * @param {Tab | null} tab - The tab this update is about. `null` is a no-op.
+ * @param {object} patch - Partial session object, e.g. { ui: { zoom: 2 } }
  */
 export function updateSession(
   tab: Tab | null,
@@ -284,7 +284,7 @@ export function updateSession(
 /**
  * Update a single UI field on `tab`.
  *
- * @param {Tab | null} tab — the tab this field belongs to. `null` is a no-op.
+ * @param {Tab | null} tab - The tab this field belongs to. `null` is a no-op.
  * @param {K} field
  * @param {TabUi[K]} value
  */
@@ -297,7 +297,7 @@ export function updateUi<K extends keyof TabUi>(tab: Tab | null, field: K, value
 /**
  * Update `tab`'s canvas async state (status, scope, error).
  *
- * @param {Tab | null} tab — the tab whose stage produced this state. `null` is a no-op.
+ * @param {Tab | null} tab - The tab whose stage produced this state. `null` is a no-op.
  * @param {Partial<Tab["session"]["canvas"]>} patch
  */
 export function updateCanvas(tab: Tab | null, patch: Partial<Tab["session"]["canvas"]>) {

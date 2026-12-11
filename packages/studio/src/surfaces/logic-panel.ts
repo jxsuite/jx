@@ -208,6 +208,8 @@ export interface LogicView {
 export interface LogicActions {
   /** Open the Value Source ladder for a bindable row, anchored on the chip that asked. */
   pickSource: (key: string, anchor: HTMLElement) => void;
+  /** A keystroke in a text field: written once typing pauses (`studio-ui-guidelines.md` §4.4). */
+  editField: (key: string, value: string) => void;
   setField: (key: string, value: string) => void;
   clearField: (key: string) => void;
   editTemplate: () => void;
@@ -221,6 +223,8 @@ export interface LogicActions {
   pickHandler: (key: string, anchor: HTMLElement) => void;
   clearEvent: (key: string) => void;
   setBodyMode: (key: string, mode: string) => void;
+  /** A keystroke in a handler body: written once typing pauses, at the code delay. */
+  editCode: (key: string, value: string) => void;
   setCode: (key: string, value: string) => void;
   setHandlerRef: (key: string, value: string) => void;
   openEditor: (key: string) => void;
@@ -323,10 +327,10 @@ function itemKey(state: JxScope | undefined): string {
  * The host is CLEARED first: this document is the whole of what the tab shows, and whatever was in
  * the container belongs to a render that is over.
  *
- * @param {HTMLElement} host The Inspector's `events` tab container.
- * @param {LogicView} view The first projection.
- * @param {LogicActions} actions What a control does; read once, when the surface is mounted.
- * @param {LogicIslands} islands Where the expression editors and statement editors land.
+ * @param {HTMLElement} host - The Inspector's `events` tab container.
+ * @param {LogicView} view - The first projection.
+ * @param {LogicActions} actions - What a control does; read once, when the surface is mounted.
+ * @param {LogicIslands} islands - Where the expression editors and statement editors land.
  * @returns {LogicSurface}
  */
 export function mountLogicSurface(

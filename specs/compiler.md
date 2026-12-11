@@ -2,9 +2,9 @@
 
 ## Static HTML Compiler, Custom Element Emitter, and Island Detector
 
-**Version:** 0.8.8\
+**Version:** 0.8.17\
 **Status:** Implemented\
-**Updated:** 2026-11-17\
+**Updated:** 2026-12-11\
 **License:** MIT
 
 ---
@@ -786,6 +786,8 @@ Until 0.4.4 the definition walk had no registry. A nested instance went through 
 
 **A definition that names itself is a build error, not a stack overflow.** The expansion path is tracked per instance — tag, resolved props and observed attributes (spec.md §16.9) — and meeting a frame already on the path is the instance rendering itself with the same props, the one shape that can never terminate. The route fails with a diagnostic naming the chain (`a-loop → b-loop → a-loop`) and the other routes still build. A self-reference whose props change at every level is data-driven recursion — a tree node rendering its children until a `$switch` on its depth says stop — and is allowed, bounded by a depth cap of 32 levels; exceeding it is the same kind of error, with the same chain.
 
+**Raw text elements.** HTML reads no character reference inside `<script>` or `<style>`, so the static emitters write their `textContent` unescaped (`escapeTextContent` in `packages/compiler/src/shared.ts`). A sequence that would end the element early is defused with a backslash: `</script` becomes `<\/script`, `<!--` becomes `<\!--` in a script that also holds `<script`, and `</style` becomes `<\/style`.
+
 ### 8.2 CSS Extraction
 
 All static `style` definitions are extracted into a single `<style>` block in `<head>`.
@@ -986,6 +988,15 @@ An earlier revision of this table claimed ~7 kB and ~3 kB (~10 kB total); those 
 
 ## Changelog
 
+- **0.8.17** (2026-12-11) — §8.1: script and style textContent is written unescaped, with a closing sequence defused.
+- **0.8.16** (2026-12-04) — §8.1 the children of a page-level component instance are compiled by the page's target in the page's scope.
+- **0.8.15** (2026-12-04) — The element and client targets render an external $switch case as its compiled element, loaded on first activation, instead of skipping it.
+- **0.8.14** (2026-12-04) — §11: the static-scope helper's heading names its optional options parameter, which now also carries the document's function roles.
+- **0.8.13** (2026-12-04) — §11 lists formulaGuardSource, the call-depth bound a generated module inlines around its named formulas.
+- **0.8.12** (2026-12-04) — A component instance on a built page resolves its bound props at build time, and a prop that reads changing state is written onto the element by the page module on every change.
+- **0.8.11** (2026-12-04) — An element's Request fetch applies debounce and is aborted when its effect re-runs or is stopped on disconnect.
+- **0.8.10** (2026-12-04) — §11 names isPureTypeDef, the one pure type definition predicate both tiers share, in place of isSchemaOnly.
+- **0.8.9** (2026-12-04) — A dynamic page compiles a $switch inside a mapped row or inside another switch case, as the element target already did.
 - **0.8.8** (2026-11-17) — §8.1: an emitter writes a newline and indent between siblings only where one is block-level and neither is text, so a link followed by a period no longer builds as "link .".
 - **0.8.7** (2026-11-17) — §6.3: a cloudflare-pages site whose root negotiates a locale gets a worker, and compileSiteServer registers the negotiation middleware at the deployment base whenever the site declares more than one locale or prefix-always.
 - **0.8.6** (2026-11-15) — A form-associated definition compiles to a form-associated class that inlines the runtime's form-association rule (4.10).
@@ -1077,4 +1088,4 @@ An earlier revision of this table claimed ~7 kB and ~3 kB (~10 kB total); those 
 
 ---
 
-_`@jxsuite/compiler` Specification v0.8.8_
+_`@jxsuite/compiler` Specification v0.8.17_
