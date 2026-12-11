@@ -318,6 +318,8 @@ export interface ShellGit {
   branches: GitBranchesResult | null;
   commitMessage: string;
   loading: boolean;
+  /** A pull is running: the Command Bar's button spins, and a second one is refused. */
+  pulling: boolean;
   error: string | null;
   diffState: GitDiffState | null;
   /**
@@ -714,6 +716,7 @@ function freshGit(): ShellGit {
     lastUpdated: null,
     loading: false,
     logEntries: null,
+    pulling: false,
     rev: 0,
     status: null,
   };

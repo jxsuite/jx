@@ -1,8 +1,8 @@
 # Jx Studio UI/UX Interface Guidelines
 
-**Version:** 0.9.16-draft\
+**Version:** 0.9.18-draft\
 **Status:** Partial\
-**Updated:** 2026-12-10\
+**Updated:** 2026-12-11\
 **Applies to:** `packages/studio/`
 
 ---
@@ -868,7 +868,7 @@ Every capability Studio has is a **command record** (`specs/studio.md` §13). Th
 
 | Placement             | Admits levels                             | Why                                                                                                                                                           |
 | --------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `commandbar/primary`  | application, document                     | document only for Save / Undo / Redo / Open in Browser, by frequency; ≤5 total                                                                                |
+| `commandbar/primary`  | application, project, document            | document only for Save / Undo / Redo / Open in Browser, by frequency; project only for Pull Updates, drawn while behind; ≤5 total                             |
 | `commandbar/overflow` | application, project, document            | never selection — the Command Bar is not a selection surface                                                                                                  |
 | `statusbar/project`   | project                                   | the status bar's left field                                                                                                                                   |
 | `statusbar/document`  | document                                  | the status bar's centre field                                                                                                                                 |
@@ -1069,6 +1069,8 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.9.18-draft** (2026-12-11) — §12.1: commandbar/primary admits project, for Pull Updates.
+- **0.9.17-draft** (2026-12-11) — §8.7 a popover opened from a control inside an open jx-dialog renders in that dialog's overlay slot rather than the popover layer.
 - **0.9.16-draft** (2026-12-10) — §3.1: the rail, the tab strips and a side dock a workspace hides are #app attributes (data-rail-hidden, data-tabs-hidden, data-nav-hidden, data-insp-hidden), not classes; the dock record is still left alone.
 - **0.9.15-draft** (2026-12-10) — §9.4 names check-surface-purity as the gate that refuses a class in a surface document outside a platform contract.
 - **0.9.14-draft** (2026-12-10) — §3.1 the Command Bar carries the working language after the workspace switcher on a multilingual project.

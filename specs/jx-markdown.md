@@ -1,8 +1,8 @@
 # Jx Markdown Specification
 
-**Version:** 0.1.16-draft\
+**Version:** 0.1.17-draft\
 **Status:** Partial\
-**Updated:** 2026-12-04\
+**Updated:** 2026-12-11\
 **License:** MIT
 
 ---
@@ -500,6 +500,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.1.17-draft** (2026-12-11) — §6.6: script and style code serializes as a textContent attribute and round-trips unchanged.
 - **0.1.16-draft** (2026-12-04) — A repeater round-trips whatever its map template is and wherever it sits: list items and table parts are written as directives, a leaf directive's label is its inline content, a list or table holding a repeater is written as directives, a bound textContent is written as a dot-path attribute, and the worked example parses as shown.
 - **0.1.15-draft** (2026-12-04) — §9: reference-style links and images resolve against their definitions, GFM footnotes, task-list checkboxes and table column alignment map to Jx elements, the Markdown between a raw-HTML start tag and its end tag nests inside that element, a tight list's items hold their text directly, and §10 names the raw-HTML content with no Jx node.
 - **0.1.14-draft** (2026-12-04) — §7.3: placeholder, selection, before and after are pseudo-elements restored with two colons, and style keys are restored at every depth wherever they name a block, so a custom property keeps its name.
