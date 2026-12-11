@@ -35,7 +35,8 @@ import { mountSchemaBuilderSurface } from "../surfaces/schema-builder";
 import { mountReferenceFieldSurface } from "../surfaces/reference-field";
 import { mountSecretFieldSurface } from "../surfaces/secret-field";
 import { mountMediaPicker, unmountMediaPicker } from "./media-picker";
-import { camelToLabel, toCamelCase } from "../utils/studio-utils";
+import { toCamelCase } from "../utils/studio-utils";
+import { propLabel } from "../utils/labels";
 
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 import type { NestedFieldDraft, SchemaProperty } from "../settings/schema-field-ui";
@@ -260,7 +261,7 @@ function fieldView(
     format: detectFieldFormat(schema),
     hasFormat: takesFormat(type),
     key,
-    label: camelToLabel(key),
+    label: propLabel(schema, key),
     name: shown(ui, nameId(key), key),
     refTarget: schema.$ref ? schema.$ref.replace(/^#\/[^/]+\//, "") : "",
     required: shown(ui, requiredId(key), required),

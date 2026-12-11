@@ -43,7 +43,7 @@
 import { isBoolean, isJsonObject, isString } from "@jxsuite/schema/guards";
 import { projectState } from "../store";
 import { commitProjectConfig } from "../tabs/project-config";
-import { camelToLabel } from "../utils/studio-utils";
+import { propLabel } from "../utils/labels";
 import {
   BLANK_FIELD,
   FIELD_TYPES,
@@ -292,7 +292,7 @@ function fieldView(
     format: detectFieldFormat(schema),
     hasFormat: takesFormat(type),
     key,
-    label: camelToLabel(key),
+    label: propLabel(schema, key),
     name: shownText(ui, nameId(key), key),
     refTarget: schema.$ref ? schema.$ref.replace(/^#\/[^/]+\//, "") : "",
     required: shownFlag(ui, requiredId(key), required),

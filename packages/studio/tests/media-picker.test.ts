@@ -393,7 +393,7 @@ describe("the media field", () => {
 
   test("the field takes the edited prop as its accessible name", async () => {
     const host = await mountField("/logo.png");
-    expect(fieldInput(host).getAttribute("aria-label")).toBe("src");
+    expect(fieldInput(host).getAttribute("aria-label")).toBe("Src");
   });
 
   test("typing into the field commits the value once typing pauses", async () => {
@@ -424,6 +424,15 @@ describe("the media field", () => {
     expect(rows()).toHaveLength(3);
   });
 
+  test("a camelCase prop reads as a label in the accessible name", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    hosts.push(host);
+    mountMediaPicker(host, "heroImage", "/logo.png", () => {});
+    await flush();
+    expect(fieldInput(host).getAttribute("aria-label")).toBe("Hero Image");
+  });
+
   test("a repaint updates the mounted field rather than mounting a second one", async () => {
     const host = document.createElement("div");
     document.body.append(host);
@@ -433,7 +442,7 @@ describe("the media field", () => {
     mountMediaPicker(host, "poster", "/clip.mp4", () => {});
     await flush();
     expect(host.querySelectorAll('[part="media-field"]')).toHaveLength(1);
-    expect(fieldInput(host).getAttribute("aria-label")).toBe("poster");
+    expect(fieldInput(host).getAttribute("aria-label")).toBe("Poster");
     expect(fieldInput(host).value).toBe("/clip.mp4");
     // The value moved with the repaint, so the thumbnail went with it.
     expect(thumb(host)).toBeNull();

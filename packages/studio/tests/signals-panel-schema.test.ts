@@ -1,6 +1,6 @@
 /**
  * The Data panel's plugin config form: the schema-driven fields an external `$prototype` gets, and
- * the Source/Kind/Export rows above them.
+ * the Source/Prototype/Export rows above them.
  *
  * The panel is a document (`src/surfaces/panel-signals.json`) and the form is a document of its own
  * (`src/ui/schema-form.ts`), so the two meet at an ISLAND: the panel draws an empty
@@ -783,7 +783,7 @@ describe("binding a config field", () => {
   });
 });
 
-// ─── The Source / Kind / Export rows and the schema cache ────────────────────
+// ─── The Source / Prototype / Export rows and the schema cache ────────────────────
 
 /**
  * Open a document whose one entry is `def`, and hand back its editor.
@@ -811,15 +811,15 @@ function pluginEditor(): HTMLElement {
 }
 
 describe("an external prototype's own rows", () => {
-  test("shows Source and Kind when the prototype is not a project import", async () => {
+  test("shows Source and Prototype when the prototype is not a project import", async () => {
     pluginSchemaCache.set(KEY, null);
     const el = await mountExternal({ $prototype: "Widget", $src: SRC });
     expect(el.querySelector('[data-prop="Source"]')).not.toBeNull();
-    expect(el.querySelector('[data-prop="Kind"]')).not.toBeNull();
+    expect(el.querySelector('[data-prop="Prototype"]')).not.toBeNull();
     expect(el.querySelector('[data-prop="Export"]')).toBeNull();
   });
 
-  test("Source and Kind commits update the entry and invalidate the schema cache", async () => {
+  test("Source and Prototype commits update the entry and invalidate the schema cache", async () => {
     pluginSchemaCache.set(KEY, null);
     pluginSchemaCache.set("./new.js::Widget", { properties: {} });
     const el = await mountExternal({ $prototype: "Widget", $src: SRC });
@@ -829,7 +829,7 @@ describe("an external prototype's own rows", () => {
 
     pluginSchemaCache.set("./new.js::Gadget", { properties: {} });
     await settle();
-    commitValue(fieldEl(pluginEditor(), "Kind", '[part="text"]'), "Gadget");
+    commitValue(fieldEl(pluginEditor(), "Prototype", '[part="text"]'), "Gadget");
     expect(pluginDef().$prototype).toBe("Gadget");
     expect(pluginSchemaCache.has("./new.js::Gadget")).toBe(false);
   });
@@ -841,7 +841,7 @@ describe("an external prototype's own rows", () => {
     expect(pluginDef().$export).toBe("build");
   });
 
-  test("an imported prototype names itself instead of offering Source and Kind", async () => {
+  test("an imported prototype names itself instead of offering Source and Prototype", async () => {
     resetStudioState({ projectConfig: { imports: { Widget: "./plugins/widget.js" } } });
     pluginSchemaCache.set("./plugins/widget.js::Widget", null);
     const el = await mountExternal({ $prototype: "Widget" });
@@ -864,10 +864,10 @@ describe("an external prototype's own rows", () => {
     const el = await mountExternal({ $prototype: "Widget", $src: SRC });
     expect(el.textContent).not.toContain("Loading schema");
     expect(el.querySelector('[part="slot-host"][data-slot="schema"]')).toBeNull();
-    // Name, Source and Kind — the entry's own three rows, and nothing under them but the hint.
+    // Name, Source and Prototype — the entry's own three rows, and nothing under them but the hint.
     expect(
       [...el.querySelectorAll<HTMLElement>('[part="field"]')].map((f) => f.dataset["prop"]),
-    ).toEqual(["Name", "Source", "Kind"]);
+    ).toEqual(["Name", "Source", "Prototype"]);
     expect(el.querySelector('[part="hint"]')?.textContent).toContain(
       "No settings form for this class.",
     );

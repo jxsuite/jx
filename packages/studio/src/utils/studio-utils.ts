@@ -9,35 +9,10 @@ import { defaultContentFormat } from "../format/format-host";
 import type { JsonValue, ProjectConfig } from "@jxsuite/schema/types";
 import type { CssFontPreset } from "../panels/style-utils";
 
-/**
- * Convert camelCase property name to "Title Case" label (e.g. "backgroundColor" → "Background
- * Color")
- *
- * @param {string} prop
- * @returns {string}
- */
-export function camelToLabel(prop: string) {
-  return prop.replaceAll(/([A-Z])/g, " $1").replace(/^./, (c: string) => c.toUpperCase());
-}
-
 export function toCamelCase(str: string): string {
   return str
     .replaceAll(/[^a-zA-Z0-9]+(.)?/g, (_, c: string | undefined) => (c ? c.toUpperCase() : ""))
     .replace(/^[A-Z]/, (c) => c.toLowerCase());
-}
-
-/**
- * Convert a kebab-case CSS value to Title Case for picker display (e.g. "border-box" → "Border
- * Box")
- *
- * @param {string} val
- * @returns {string}
- */
-export function kebabToLabel(val: string) {
-  return val.replaceAll(
-    /(^|-)(\w)/g,
-    (_: string, sep: string, c: string) => (sep ? " " : "") + c.toUpperCase(),
-  );
 }
 
 /**
@@ -55,37 +30,6 @@ export interface FieldControlMeta {
   readonly enum?: readonly JsonValue[] | undefined;
   readonly examples?: readonly JsonValue[] | undefined;
   readonly presets?: readonly (CssFontPreset | JsonValue)[] | undefined;
-}
-
-/**
- * Get display label from metadata entry or prop name
- *
- * @param {FieldControlMeta | null | undefined} entry
- * @param {string} prop
- * @returns {string}
- */
-export function propLabel(entry: FieldControlMeta | null | undefined, prop: string) {
-  return entry?.$label || camelToLabel(prop);
-}
-
-/**
- * Label for HTML attributes — handles kebab-case (aria-label → "Aria Label")
- *
- * @param {FieldControlMeta | null | undefined} entry
- * @param {string} attr
- * @returns {string}
- */
-export function attrLabel(entry: FieldControlMeta | null | undefined, attr: string) {
-  if (entry?.$label) {
-    return entry.$label;
-  }
-  if (attr.includes("-")) {
-    return attr.replaceAll(
-      /(^|-)(\w)/g,
-      (_: string, sep: string, c: string) => (sep ? " " : "") + c.toUpperCase(),
-    );
-  }
-  return camelToLabel(attr);
 }
 
 /**

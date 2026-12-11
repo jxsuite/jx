@@ -139,7 +139,7 @@ describe("the Deploy section", () => {
     const { container } = await setup({}, renderDeploySection);
     const labelledby = picker(container).getAttribute("aria-labelledby");
     expect(labelledby).toBeTruthy();
-    expect(container.querySelector(`#${labelledby!}`)?.textContent).toBe("Build adapter");
+    expect(container.querySelector(`#${labelledby!}`)?.textContent).toBe("Build Adapter");
   });
 
   test("changing it merges into build config and persists", async () => {
