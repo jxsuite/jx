@@ -9,7 +9,11 @@
  * Cloud omissions (Studio degrades per @jxsuite/protocol's route table): pickDirectory, package
  * install and the install-on-open check (a cloud session has no `node_modules`; add, remove and
  * set-versions update `package.json` and `package-lock.json` through the session's package
- * service), multi-window, gitClone, resolveClass, component discovery, code services.
+ * service), newWindow and pickProject, gitClone, npm component discovery (imports.md §2), code
+ * services. Component discovery is not omitted: `discoverComponents` walks the session's tree for
+ * the project's JSON components (desktop.md §10.2). Class resolution is not omitted either:
+ * `resolveClass` and `fetchPluginSchema` ask the session's `/resolve` and `/plugin-schema` routes,
+ * which resolve the classes the platform bundles over the session's own tree (desktop.md §10.1).
  */
 
 import { negotiateCollab } from "@jxsuite/collab/negotiate";
@@ -21,6 +25,7 @@ import { isBoolean, isJsonObject, isNonNullObject, isString } from "@jxsuite/sch
 import type { JsonObject, JsonValue, JxMutableNode, ProjectConfig } from "@jxsuite/schema/types";
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
 import { isJxnPath, isNativeDocumentPath, parseJxn } from "@jxsuite/schema/jxn";
+import { parseJxDocument } from "@jxsuite/schema/parse";
 import { streamImport } from "../services/import-client";
 import type {
   AccountEntry,
@@ -1428,6 +1433,9 @@ export function createCloudPlatform(project: CloudProject | null): StudioPlatfor
      * Bounded rather than unbounded: the walk skips the directories a scan has no business in and
      * stops at a depth and a file count, because this runs against a remote session over HTTP and a
      * pathological tree must not turn opening a project into thousands of requests.
+     *
+     * Dependency components are not discovered (imports.md §2): the session's repository has no
+     * installed dependencies to read a manifest from, and its canvas cannot load their modules.
      */
     async discoverComponents() {
       const SKIP = new Set(["node_modules", "dist", ".git", ".claude", ".obsidian", "build"]);
@@ -1463,7 +1471,7 @@ export function createCloudPlatform(project: CloudProject | null): StudioPlatfor
         jsonPaths.map(async (path) => {
           try {
             const text = await platform.readFile(path);
-            const document = isJxnPath(path) ? parseJxn(text) : parseJson(text);
+            const document = isJxnPath(path) ? parseJxn(text) : parseJxDocument(text, path);
             return componentMetaFrom(isJsonObject(document) ? document : null, path);
           } catch {
             return null; // Not JSON, not readable, or not a component — all the same answer here.
@@ -1480,9 +1488,70 @@ export function createCloudPlatform(project: CloudProject | null): StudioPlatfor
       return null;
     },
 
-    async fetchPluginSchema() {
-      return null;
+    /**
+     * A class's `$studio` settings schema, from the session's `GET /plugin-schema` — the dev
+     * server's `/__studio/plugin-schema` under this session's base path, with the same query
+     * (`src`, and `prototype` and `base` when known) and the same `{ schema }` answer.
+     *
+     * This answered `null` without asking, and the Data panel then sat on "Loading schema…" for a
+     * `ContentCollection` entry: nothing in a cloud session could describe a class, so its config
+     * form never appeared. The session can, for the classes its Worker bundles, because describing
+     * one is reading its `.class.json` and not executing it.
+     *
+     * Only a definitive answer is `null`: a 200 whose `schema` is null (the class has no form), a
+     * 404 or 405 (a platform that predates the route), and a cloud Studio with no project open (no
+     * session to ask). `code-services` caches that `null` for the session, and the Data panel then
+     * says the class has no settings form. Anything else is transient (a 5xx while the session's
+     * Durable Object starts, a 401 from an expired session, a dropped connection) and throws, which
+     * `code-services` does not cache: the panel says the form could not be loaded, and asks again
+     * later rather than telling the user for the rest of the session that the class has none.
+     */
+    async fetchPluginSchema(src: string, prototype?: string, documentUrl?: string) {
+      if (!project) {
+        return null;
+      }
+      const params = new URLSearchParams({ src });
+      if (prototype) {
+        params.set("prototype", prototype);
+      }
+      if (documentUrl) {
+        params.set("base", documentUrl);
+      }
+      const res = await api(`/plugin-schema?${params}`);
+      if (res.status === 404 || res.status === 405) {
+        return null;
+      }
+      const body = await okJson<JsonValue>(res, `Class schema lookup failed: ${res.status}`);
+      // A 200 whose body carries no `schema` is not this route answering, and is the same verdict.
+      return isJsonObject(body) ? (body["schema"] ?? null) : null;
     },
+
+    /**
+     * Resolve a class-prototype config on the session — the dev server's `POST /__jx_resolve__`
+     * pipeline, served under this session's base path as `POST /resolve`, with the same body (the
+     * entry's members, `$src`, `$base` when the caller knows the document's URL, and `$locale`
+     * while a working language is chosen, studio.md §20.6) and the same answer: the class's
+     * resolved JSON value.
+     *
+     * Without it the canvas could not bake the collections a repeater reads before its first render
+     * (`canvas/repeater-sources.ts`), so the frame fell back to its own `/__jx_resolve__`, which a
+     * cloud origin does not serve, and a `ContentCollection` drew as `null`. It also backs the
+     * route-param picker (`page-params.ts`).
+     *
+     * Throws on a failed answer, as the dev server adapter does, carrying the status and the
+     * backend's own sentence (`platformError`): every caller catches and leaves the entry as
+     * written, and a platform that predates the route answers 404 or 405 here, which is exactly
+     * that.
+     */
+    async resolveClass(body: JsonObject) {
+      const res = await postJson("/resolve", body);
+      return okJson<JsonValue>(res, `Class resolution failed: ${res.status}`);
+    },
+
+    /* A class resolves here, but a `timing: "server"` function does not run: the session executes
+       no project JS, and the canvas's `/__jx_server__` reaches nothing on this origin. Said
+       explicitly, because the canvas reads "this host can run one" from `resolveClass` alone. */
+    serverFunctions: false,
 
     // ─── Packages (the session's lockfile service; nothing installs) ───
 
@@ -1527,6 +1596,13 @@ export function createCloudPlatform(project: CloudProject | null): StudioPlatfor
     async packageVersions() {
       const res = await api("/packages/versions");
       return res.ok ? readJson<PackageVersionInfo[]>(res) : [];
+    },
+
+    /* The package service is a container the platform starts on demand; a cold one adds its
+       start-up to the first operation. The platform answers 202 without waiting for it, and a
+       failure costs only the head start, so nothing here is awaited or reported. */
+    warmPackages() {
+      api("/packages/warm", { method: "POST" }).catch(() => {});
     },
 
     async listPackages(): Promise<PackageInfo[]> {

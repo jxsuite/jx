@@ -9,7 +9,8 @@
 
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
-import { errorMessage } from "@jxsuite/schema/parse";
+import { discoverNpmComponents } from "@jxsuite/schema/npm-components";
+import { errorMessage, parseClassDef, parseJxDocument } from "@jxsuite/schema/parse";
 import { mkdir, readFile, readdir, rename, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -37,6 +38,7 @@ import { isConditionalFileRequest } from "./project-events.ts";
 import type { ProjectEventsService } from "./project-events.ts";
 import {
   addPackage,
+  declaredPackages,
   dependenciesNeedInstall,
   installDependencies,
   packageVersions,
@@ -46,6 +48,7 @@ import {
 import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
 import type { FormatRegistry } from "@jxsuite/schema/format-registry";
 import type { ClassJsonDef } from "./types.ts";
+import { extractStudioSchema } from "./class-schema.ts";
 import type { DesignOptions, ProjectOptions } from "@jxsuite/create/generate";
 import type { JsonObject, JsonPrimitive, JsonValue, ProjectConfig } from "@jxsuite/schema/types";
 import { isFunction, isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
@@ -85,33 +88,6 @@ interface PackageJson {
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   customElements?: string;
-}
-
-/** A custom-element-manifest declaration (subset consumed here). */
-interface CemDeclaration {
-  customElement?: boolean;
-  tagName?: string;
-  description?: string;
-  cssProperties?: JsonValue[];
-  events?: JsonValue[];
-  slots?: JsonValue[];
-  /** Relayed verbatim once filtered on `kind` and `privacy`. */
-  members?: JsonObject[];
-  attributes?: {
-    name?: string;
-    default?: JsonValue;
-    description?: string;
-    type?: { text?: string };
-  }[];
-}
-
-interface CemModule {
-  path?: string;
-  declarations?: CemDeclaration[];
-}
-
-interface Cem {
-  modules?: CemModule[];
 }
 
 // ─── Extension registry (per project root, invalidated on a project file change) ──
@@ -176,6 +152,22 @@ export function assertAccessible(filePath: string, root: string, activeProjectRo
     return;
   }
   throw new Error("Path outside project root");
+}
+
+/**
+ * Resolve the project directory a `/__studio/packages*` route works in: `dir` (resolved against the
+ * server root), else the active project, else the server root, refused when it lies outside both
+ * (server.md §4.2). Throws before any `bun` is spawned.
+ */
+function packageDir(
+  dir: string | null | undefined,
+  root: string,
+  activeProjectRoot: string | null,
+): string {
+  const chosen = dir || activeProjectRoot || root;
+  const abs = isAbsolute(chosen) ? chosen : resolve(root, chosen);
+  assertAccessible(abs, root, activeProjectRoot);
+  return abs;
 }
 
 /**
@@ -829,8 +821,8 @@ export async function handleStudioApi(
         try {
           let content: JsonValue;
           if (match.endsWith(".json")) {
-            // SAFETY: JSON.parse without a reviver only ever produces JSON values.
-            content = JSON.parse(await readFile(fp, "utf8")) as JsonValue;
+            // SAFETY: a parsed document is a JSON object, which is a JsonValue.
+            content = parseJxDocument(await readFile(fp, "utf8"), fwd(match)) as JsonObject;
           } else {
             const entry = registry.byExtension(extname(match), "parse");
             if (!entry) {
@@ -854,84 +846,9 @@ export async function handleStudioApi(
         } catch {} // Skip non-JSON or parse errors
       }
 
-      // Discover CEM-bearing npm packages
-      try {
-        const projectPkgPath = resolve(scanRoot, "package.json");
-        if (existsSync(projectPkgPath)) {
-          /* SAFETY: only the keys of the dependency maps are used, each as a package name that must
-             resolve to node_modules/<name>/package.json before anything else is read, so a name
-             that does not is skipped; a throw skips this whole scan. */
-          const pkg = JSON.parse(await readFile(projectPkgPath, "utf8")) as PackageJson;
-          const deps = { ...pkg.dependencies, ...pkg.devDependencies };
-          for (const name of Object.keys(deps)) {
-            try {
-              const depPkgPath = resolve(
-                scanRoot,
-                "node_modules",
-                ...name.split("/"),
-                "package.json",
-              );
-              // Fall back to root node_modules for hoisted packages
-              const fallbackPath = resolve(
-                root,
-                "node_modules",
-                ...name.split("/"),
-                "package.json",
-              );
-              const actualPath = existsSync(depPkgPath)
-                ? depPkgPath
-                : existsSync(fallbackPath)
-                  ? fallbackPath
-                  : null;
-              if (!actualPath) {
-                continue;
-              }
-              /* SAFETY: `customElements` is the one member read; npm defines it as the manifest
-                 path, and a non-string value makes resolve() throw into this package's catch. */
-              const depPkg = JSON.parse(await readFile(actualPath, "utf8")) as PackageJson;
-              if (!depPkg.customElements) {
-                continue;
-              }
-              const cemPath = resolve(dirname(actualPath), depPkg.customElements);
-              if (!existsSync(cemPath)) {
-                continue;
-              }
-              /* SAFETY: the package names this file as its custom-elements manifest, and every
-                 member read below has a fallback; a manifest of another shape either throws into
-                 this package's catch or contributes no declarations. */
-              const cem = JSON.parse(await readFile(cemPath, "utf8")) as Cem;
-              for (const mod of cem.modules || []) {
-                for (const decl of mod.declarations || []) {
-                  if (decl.customElement && decl.tagName) {
-                    components.push({
-                      $id: null,
-                      cssProperties: decl.cssProperties || [],
-                      description: decl.description || null,
-                      events: decl.events || [],
-                      hasElements: false,
-                      members: (decl.members || []).filter(
-                        (m) => m.kind === "field" && m.privacy !== "private",
-                      ),
-                      modulePath: mod.path,
-                      package: name,
-                      path: null,
-                      props: (decl.attributes || []).map((a) => ({
-                        default: a.default,
-                        description: a.description || null,
-                        name: a.name,
-                        type: a.type?.text,
-                      })),
-                      slots: decl.slots || [],
-                      source: "npm",
-                      tagName: decl.tagName,
-                    });
-                  }
-                }
-              }
-            } catch {} // Skip packages without valid CEM
-          }
-        }
-      } catch {} // Skip if no project package.json
+      /* Dependencies' custom elements: the scan shared with the desktop session. `roots` falls back
+         to the server root for a hoisted install, as this route always has. */
+      components.push(...(await discoverNpmComponents(scanRoot, { roots: [scanRoot, root] })));
 
       return Response.json(components);
     } catch (error) {
@@ -965,7 +882,9 @@ export async function handleStudioApi(
       const { buildSite } = await import("@jxsuite/compiler/site");
       // `clean: false` — this runs on the way to opening a page, and wiping the output directory
       // First would mean every asset 404s for as long as the build takes.
-      const result = await buildSite(dir, { clean: false, verbose: false });
+      // The preview is served from one origin, so an `origin`-routed site is built as one prefixed
+      // Tree rather than one root per locale (site-architecture.md §13.8).
+      const result = await buildSite(dir, { clean: false, localeRoots: false, verbose: false });
       const preview = await startSitePreview(dir);
       const built = { errors: result.errors, files: result.files, routes: result.routes };
       // `url` follows the build fields, and only when a preview origin exists.
@@ -1066,10 +985,14 @@ export async function handleStudioApi(
 
   // ─── Package management ──────────────────────────────────────────────────────
 
-  // List CEM-bearing npm packages
+  // The dependencies package.json declares, installed or not (imports.md §4.2)
   if (path === "/__studio/packages" && req.method === "GET") {
-    const dir = url.searchParams.get("dir") || activeProjectRoot || root;
-    const scanRoot = isAbsolute(dir) ? dir : resolve(root, dir);
+    let scanRoot: string;
+    try {
+      scanRoot = packageDir(url.searchParams.get("dir"), root, activeProjectRoot);
+    } catch (error) {
+      return problem("invalidRequest", errorMessage(error));
+    }
     try {
       const pkgPath = resolve(scanRoot, "package.json");
       if (!existsSync(pkgPath)) {
@@ -1078,39 +1001,7 @@ export async function handleStudioApi(
       /* SAFETY: npm and bun write `dependencies` / `devDependencies` as name-to-range string maps,
          which is all this route reads; a package.json that is not JSON throws into the catch. */
       const pkg = JSON.parse(await readFile(pkgPath, "utf8")) as PackageJson;
-      const deps = { ...pkg.dependencies, ...pkg.devDependencies };
-      const packages: {
-        name: string;
-        version: string;
-        dev: boolean;
-        hasCem: boolean;
-        customElementsPath: string | null;
-      }[] = [];
-      for (const [name, version] of Object.entries(deps)) {
-        const depPkgPath = resolve(scanRoot, "node_modules", ...name.split("/"), "package.json");
-        const fallbackPath = resolve(root, "node_modules", ...name.split("/"), "package.json");
-        const actualPath = existsSync(depPkgPath)
-          ? depPkgPath
-          : existsSync(fallbackPath)
-            ? fallbackPath
-            : null;
-        if (!actualPath) {
-          continue;
-        }
-        try {
-          /* SAFETY: `customElements` is the one member read, and it is relayed verbatim or tested
-             for truthiness; malformed JSON skips the package in the catch. */
-          const depPkg = JSON.parse(await readFile(actualPath, "utf8")) as PackageJson;
-          packages.push({
-            customElementsPath: depPkg.customElements || null,
-            dev: pkg.dependencies?.[name] === undefined,
-            hasCem: Boolean(depPkg.customElements),
-            name,
-            version,
-          });
-        } catch {}
-      }
-      return Response.json(packages);
+      return Response.json(declaredPackages(pkg));
     } catch (error) {
       return problem("internalError", errorMessage(error));
     }
@@ -1158,15 +1049,19 @@ export async function handleStudioApi(
   if (path === "/__studio/packages/add" && req.method === "POST") {
     try {
       /* SAFETY: `name` is re-checked with isString below; `dir` is only path-resolved and `dev`
-         only tested for truthiness, and a wrongly typed `dir` throws in isAbsolute inside this try
-         and answers 500. */
+         only tested for truthiness, and a wrongly typed `dir` throws in packageDir and answers an
+         invalidRequest problem. */
       const body = (await req.json()) as { name?: string; dir?: string; dev?: boolean };
       const { name } = body;
       if (!name || !isString(name)) {
         return problem("invalidRequest", "Missing name");
       }
-      const dir = body.dir || activeProjectRoot;
-      const cwd = dir ? (isAbsolute(dir) ? dir : resolve(root, dir)) : root;
+      let cwd: string;
+      try {
+        cwd = packageDir(body.dir, root, activeProjectRoot);
+      } catch (error) {
+        return problem("invalidRequest", errorMessage(error));
+      }
       const result = await addPackage(cwd, name, body.dev === true);
       if (!result.ok) {
         return problem("internalError", result.log ?? "Adding the package failed");
@@ -1181,14 +1076,18 @@ export async function handleStudioApi(
   if (path === "/__studio/packages/remove" && req.method === "POST") {
     try {
       /* SAFETY: `name` is re-checked with isString below; a wrongly typed `dir` throws in
-         isAbsolute inside this try and answers 500. */
+         packageDir and answers an invalidRequest problem. */
       const body = (await req.json()) as { name?: string; dir?: string };
       const { name } = body;
       if (!name || !isString(name)) {
         return problem("invalidRequest", "Missing name");
       }
-      const dir = body.dir || activeProjectRoot;
-      const cwd = dir ? (isAbsolute(dir) ? dir : resolve(root, dir)) : root;
+      let cwd: string;
+      try {
+        cwd = packageDir(body.dir, root, activeProjectRoot);
+      } catch (error) {
+        return problem("invalidRequest", errorMessage(error));
+      }
       const result = await removePackage(cwd, name);
       if (!result.ok) {
         return problem("internalError", result.log ?? "Removing the package failed");
@@ -1203,10 +1102,14 @@ export async function handleStudioApi(
   if (path === "/__studio/packages/install" && req.method === "POST") {
     try {
       /* SAFETY: `dir` is the only member read and is only path-resolved; a wrongly typed `dir`
-         throws in isAbsolute inside this try and answers 500. */
+         throws in packageDir and answers an invalidRequest problem. */
       const body = (await req.json().catch(() => ({}))) as { dir?: string };
-      const dir = body.dir || activeProjectRoot || root;
-      const scanRoot = isAbsolute(dir) ? dir : resolve(root, dir);
+      let scanRoot: string;
+      try {
+        scanRoot = packageDir(body.dir, root, activeProjectRoot);
+      } catch (error) {
+        return problem("invalidRequest", errorMessage(error));
+      }
       return Response.json(await installDependencies(scanRoot));
     } catch (error) {
       return problem("internalError", errorMessage(error));
@@ -1215,16 +1118,23 @@ export async function handleStudioApi(
 
   // Whether dependencies need installing (node_modules missing)
   if (path === "/__studio/packages/needs-install" && req.method === "GET") {
-    const dir = url.searchParams.get("dir") || activeProjectRoot || root;
-    const scanRoot = isAbsolute(dir) ? dir : resolve(root, dir);
-    return Response.json({ needsInstall: dependenciesNeedInstall(scanRoot) });
+    try {
+      const scanRoot = packageDir(url.searchParams.get("dir"), root, activeProjectRoot);
+      return Response.json({ needsInstall: dependenciesNeedInstall(scanRoot) });
+    } catch (error) {
+      return problem("invalidRequest", errorMessage(error));
+    }
   }
 
   // The newest published version of each dependency (whether or not it is behind)
   if (path === "/__studio/packages/versions" && req.method === "GET") {
     try {
-      const dir = url.searchParams.get("dir") || activeProjectRoot || root;
-      const scanRoot = isAbsolute(dir) ? dir : resolve(root, dir);
+      let scanRoot: string;
+      try {
+        scanRoot = packageDir(url.searchParams.get("dir"), root, activeProjectRoot);
+      } catch (error) {
+        return problem("invalidRequest", errorMessage(error));
+      }
       return Response.json(await packageVersions(scanRoot));
     } catch (error) {
       return problem("internalError", errorMessage(error));
@@ -1236,7 +1146,7 @@ export async function handleStudioApi(
     try {
       /* SAFETY: `updates` is checked to be an array below and each entry is Studio's own
          `{ name, version, dev }` triple from the versions panel; a wrongly typed `dir` throws in
-         isAbsolute inside this try and answers 500. */
+         packageDir and answers an invalidRequest problem. */
       const body = (await req.json()) as {
         dir?: string;
         updates?: { name: string; version: string; dev?: boolean }[];
@@ -1244,8 +1154,12 @@ export async function handleStudioApi(
       if (!Array.isArray(body.updates)) {
         return problem("invalidRequest", "Missing updates");
       }
-      const dir = body.dir || activeProjectRoot || root;
-      const scanRoot = isAbsolute(dir) ? dir : resolve(root, dir);
+      let scanRoot: string;
+      try {
+        scanRoot = packageDir(body.dir, root, activeProjectRoot);
+      } catch (error) {
+        return problem("invalidRequest", errorMessage(error));
+      }
       return Response.json(await setPackageVersions(scanRoot, body.updates));
     } catch (error) {
       return problem("internalError", errorMessage(error));
@@ -1610,7 +1524,10 @@ export async function handleStudioApi(
       const registry = await getFormatRegistry(projectRoot);
       const entry = registry.byName(format);
       if (!entry) {
-        return problem("notFound", `Format "${format}" is not an imported format class`);
+        return problem(
+          "notFound",
+          `Format "${format}" is not a registered format class. Enable an extension providing it in project.json "extensions", e.g. "@jxsuite/parser".`,
+        );
       }
       const result =
         action === "parse"
@@ -1730,8 +1647,9 @@ export async function handleStudioApi(
       try {
         const content = readFileSync(moduleAbsPath, "utf8");
         /* SAFETY: every ClassJsonDef member is optional and extractStudioSchema guards or relays
-           each one it reads; a non-object file throws into the catch below or yields no members. */
-        const classDef = JSON.parse(content) as ClassJsonDef;
+           each one it reads; a non-object file or one that fails the parse boundary throws into the
+           catch below. */
+        const classDef = parseClassDef(content, moduleAbsPath) as ClassJsonDef;
         return Response.json({
           schema: extractStudioSchema(classDef, moduleAbsPath),
         });
@@ -1751,7 +1669,7 @@ export async function handleStudioApi(
         const content = readFileSync(classJsonPath, "utf8");
         /* SAFETY: every ClassJsonDef member is optional and extractStudioSchema guards or relays
            each one it reads; a malformed file throws and falls through to the module import. */
-        const classDef = JSON.parse(content) as ClassJsonDef;
+        const classDef = parseClassDef(content, classJsonPath) as ClassJsonDef;
         return Response.json({
           schema: extractStudioSchema(classDef, classJsonPath),
         });
@@ -2151,148 +2069,4 @@ export async function handleStudioApi(
   }
 
   return null;
-}
-
-/** The flat form-rendering schema the studio's renderSchemaFields() consumes. */
-interface StudioSchema {
-  description: string | undefined;
-  properties: Record<string, JsonObject>;
-  required: string[];
-  returns?: JsonValue;
-  format?: JsonValue;
-  $studio?: JsonValue;
-  capabilities?: Record<string, { identifier: string; timing: string[] }>;
-}
-
-/**
- * Extract a studio-friendly schema from a .class.json definition. Transforms $defs.parameters and
- * $defs.fields into the flat { description, properties, required } shape that renderSchemaFields()
- * in the studio already consumes.
- *
- * @param {ClassJsonDef} classDef
- * @param {string} classJsonPath
- */
-function extractStudioSchema(classDef: ClassJsonDef, classJsonPath: string): StudioSchema {
-  // If extends.$ref points to a parent, recursively merge
-  let parentSchema = null;
-  // `?.$ref` is undefined for a non-object `extends`, so a primitive never reaches resolve().
-  if (classDef.extends?.$ref) {
-    try {
-      const parentPath = resolve(dirname(classJsonPath), classDef.extends.$ref);
-      const parentContent = readFileSync(parentPath, "utf8");
-      /* SAFETY: every ClassJsonDef member is optional and each one read here is either guarded
-         (isNonNullObject on `type`, truthiness elsewhere) or relayed verbatim; a non-object file
-         throws into the catch below or yields no members. */
-      const parentDef = JSON.parse(parentContent) as ClassJsonDef;
-      parentSchema = extractStudioSchema(parentDef, parentPath);
-    } catch {
-      // Parent not found — proceed without inheritance
-    }
-  }
-
-  const params = classDef.$defs?.parameters ?? {};
-  const fields = classDef.$defs?.fields ?? {};
-  const properties: Record<string, JsonObject> = {};
-  const required: string[] = [];
-
-  // Start with parent properties (child overrides)
-  if (parentSchema?.properties) {
-    Object.assign(properties, parentSchema.properties);
-  }
-  if (parentSchema?.required) {
-    required.push(...parentSchema.required);
-  }
-
-  // Build properties from parameters (constructor config surface)
-  for (const [key, param] of Object.entries(params)) {
-    const id = param.identifier ?? key;
-    const prop: JsonObject = {};
-    if (isNonNullObject(param.type)) {
-      Object.assign(prop, param.type);
-    }
-    if (param.description) {
-      prop.description = param.description;
-    }
-    if (param.examples) {
-      prop.examples = param.examples;
-    }
-    if (param.format) {
-      prop.format = param.format;
-    }
-    properties[id] = prop;
-  }
-
-  // Build properties from fields (config-visible ones only)
-  for (const [key, field] of Object.entries(fields)) {
-    if (field.role !== "field") {
-      continue;
-    }
-    if (field.access === "private") {
-      continue;
-    }
-    const id = field.identifier ?? key;
-    const prop: JsonObject = {};
-    if (isNonNullObject(field.type)) {
-      Object.assign(prop, field.type);
-    }
-    if (field.description) {
-      prop.description = field.description;
-    }
-    if (field.default !== undefined) {
-      prop.default = field.default;
-    }
-    if (field.initializer !== undefined && prop.default === undefined) {
-      prop.default = field.initializer;
-    }
-    if (field.examples) {
-      prop.examples = field.examples;
-    }
-    properties[id] = prop;
-  }
-
-  // Determine required from constructor parameters that have no default
-  const ctorParams = classDef.$defs?.constructor?.parameters ?? [];
-  const requiredSet = new Set<string>(required);
-  for (const p of ctorParams) {
-    const name = p.$ref ? p.$ref.split("/").pop() : (p.identifier ?? p.name);
-    if (name && properties[name] && properties[name].default === undefined) {
-      requiredSet.add(name);
-    }
-  }
-
-  const resolveMethod = classDef.$defs?.methods?.resolve;
-
-  // Surface format-extension metadata: the format block, studio hints, and a
-  // Capability summary ({ parse: { timing }, serialize: { timing }, ... }).
-  const capabilityRoles = new Set(["parse", "serialize", "discover", "load"]);
-  const capabilities: Record<string, { identifier: string; timing: string[] }> = {};
-  const methods = classDef.$defs?.methods ?? {};
-  for (const [key, method] of Object.entries(methods)) {
-    if (method.role && capabilityRoles.has(method.role)) {
-      capabilities[method.role] = {
-        identifier: method.identifier ?? key,
-        timing: method.timing ?? ["compiler", "server"],
-      };
-    }
-  }
-
-  // Optional members are added in this order, which is the key order the studio receives.
-  const schema: StudioSchema = {
-    description: classDef.description ?? classDef.title,
-    properties,
-    required: [...requiredSet],
-  };
-  if (resolveMethod?.returns) {
-    schema.returns = resolveMethod.returns;
-  }
-  if (classDef.format) {
-    schema.format = classDef.format;
-  }
-  if (classDef.$studio) {
-    schema.$studio = classDef.$studio;
-  }
-  if (Object.keys(capabilities).length > 0) {
-    schema.capabilities = capabilities;
-  }
-  return schema;
 }

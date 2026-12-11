@@ -84,9 +84,9 @@ interface JumpBarScope extends JumpBarActions {
  * The host is CLEARED first: the slot is the bar's own, and whatever was in it belongs to a mount
  * this bar is no longer drawing.
  *
- * @param {HTMLElement} host The status bar's slot for the bar.
- * @param {string} region The `data-jx-region` the bar stamps on itself — `statusbar/document`.
- * @param {JumpBarActions} actions What a press does. Read once, when the scope is made.
+ * @param {HTMLElement} host - The status bar's slot for the bar.
+ * @param {string} region - The `data-jx-region` the bar stamps on itself — `statusbar/document`.
+ * @param {JumpBarActions} actions - What a press does. Read once, when the scope is made.
  * @returns {JumpBarSurface}
  */
 export function mountJumpBarSurface(

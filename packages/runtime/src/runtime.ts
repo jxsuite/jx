@@ -94,6 +94,7 @@ import {
 } from "@jxsuite/schema/function-role";
 import type { FunctionRole } from "@jxsuite/schema/function-role";
 import { formatSrcset, parseSrcset } from "@jxsuite/schema/asset-paths";
+import { parseClassDef, parseJxDocument } from "@jxsuite/schema/parse";
 import { runStatements } from "./statements.ts";
 import { canLoadModules, compileBody, moduleLoaderFor, prepareBodies } from "./body-eraser.ts";
 import {
@@ -151,7 +152,7 @@ export type {
  *   const state = await Jx("./counter.json", document.getElementById("app"));
  *
  * @param {string | JxDocument} source - Path to .json file, URL, or raw document object
- * @param {HTMLElement} [target] Default is `document.body`
+ * @param {HTMLElement} [target] - Default is `document.body`
  * @param {JxRenderOptions} [options]
  * @returns {Promise<JxScope>} Resolves with the live component scope (state reactive
  * proxy)
@@ -404,7 +405,7 @@ export function preloadDocument(url: string, doc: JxDocument): void {
  * EVIDENCE about is one we proceed with rather than guess. Every real `Response` has headers; a
  * host's or a test's `fetch` stand-in may not, which is what the parameter type admits.
  *
- * @param res The response, or a stand-in for one
+ * @param res - The response, or a stand-in for one
  * @returns {string}
  */
 function responseContentType(res: Partial<Pick<Response, "headers">>): string {
@@ -458,10 +459,11 @@ export async function resolve(source: string | JxDocument, ctx?: JxContext): Pro
       }
       return _documentParser(await res.text(), source);
     }
-    /* SAFETY: trust boundary. `resolve` fetches only URLs that name a Jx document (a `Jx()` source,
-       an `$elements` entry, a `$switch` case), and the host answered 2xx with a non-HTML body, so
-       the JSON is that document; the runtime does not schema-validate documents by design. */
-    return (await res.json()) as JxDocument;
+    /* `resolve` fetches only URLs that name a Jx document (a `Jx()` source, an `$elements` entry, a
+       `$switch` case), and the host answered 2xx with a non-HTML body, so the text is that document.
+       It crosses the parse boundary (schema.md §3.4, §3.5) like every reader of one; the runtime
+       does not schema-validate documents by design. */
+    return parseJxDocument(await res.text(), source);
   });
   // A body that needs the eraser has it before anything compiles, which happens synchronously.
   const p = fetched.then(async (read) => {
@@ -517,7 +519,7 @@ let _documentParser: ((text: string, source: string) => JxDocument | Promise<JxD
  * A compiled site never needs this, and a `$ref` from a Jx site origin does not: both get JSON.
  * Studio's canvas does, because an editing server answers a file as it is.
  *
- * @param parser `parseJxn` from `@jxsuite/schema/jxn`, or a function that loads it first, or null
+ * @param parser - `parseJxn` from `@jxsuite/schema/jxn`, or a function that loads it first, or null
  *   to take it away again.
  */
 export function setDocumentParser(
@@ -618,6 +620,21 @@ export function setRemoteLookupHandler(handler: RemoteLookupHandler | null): voi
 let _resolveToken: string | null = null;
 export function setResolveToken(token: string | null) {
   _resolveToken = token || null;
+}
+
+/*
+ * The language the dev proxy resolves classes for (server.md §3.2, `$locale`).
+ *
+ * A resolver reads a document's language off the path of its `$base`, but a host that renders a
+ * composed route at its origin root (the live preview) has one `$base` for every route, and that
+ * path names no language. Without this, a `{locale}` content collection on `/es/videos` would list
+ * every language there while the build lists only Spanish. The host sets the language before the
+ * render: the live preview its route's locale, Studio's canvas the author's working language
+ * (studio.md §20.6). Unset, the proxy body carries no `$locale` and the resolver has only the path.
+ */
+let _resolveLocale: string | null = null;
+export function setResolveLocale(locale: string | null) {
+  _resolveLocale = locale || null;
 }
 /** Append the dev-proxy auth token to a privileged resolve path when one is configured. */
 function resolveProxyPath(path: string): string {
@@ -1084,9 +1101,9 @@ function boundPropKey(
  * Build the reactive scope (state) from the document using the five-shape detection algorithm.
  *
  * @param {JxDocument} source - The document
- * @param {JxScope} [parentScope] Default is `{}`
- * @param {string} [base] Base URL for resolving $src imports. Default is `location.href`
- * @param {JxContext} [ctx] The mount context; absent on the legacy direct path
+ * @param {JxScope} [parentScope] - Default is `{}`
+ * @param {string} [base] - Base URL for resolving $src imports. Default is `location.href`
+ * @param {JxContext} [ctx] - The mount context; absent on the legacy direct path
  * @returns {Promise<JxScope>} Reactive proxy (state)
  */
 export async function buildScope(
@@ -1235,9 +1252,8 @@ export async function buildScope(
       } else {
         /* The event is optional in fact: a `call` operator or a host invokes a handler with the
            scope alone, and the body then runs with no event rather than an undefined one. */
-        const handler = (s: JxScope, event?: Event | null): void => {
-          void runStatements(body, s, event ?? null, { target: dispatchRoot });
-        };
+        const handler = (s?: JxScope, event?: Event | null): Promise<void> =>
+          runStatements(body, s ?? state, event ?? null, { target: dispatchRoot });
         state[key] = handler;
       }
     } else if (isFunctionDef(def)) {
@@ -2630,7 +2646,7 @@ function applyProperties(el: HTMLElement, def: JxElement, state: JxScope) {
  * value that is none of those, which the caller then writes as a plain property.
  *
  * @param {HTMLElement} el
- * @param {string} key The `on`-prefixed key
+ * @param {string} key - The `on`-prefixed key
  * @param {JxDocumentValue | undefined} val
  * @param {JxScope} state
  * @returns {boolean} Whether a listener was attached
@@ -3323,8 +3339,8 @@ const callSiteStyles = new WeakMap<HTMLElement, JxStyle>();
  * must not delete the definition's `&:hover`, only the declarations it repeats inside it. A scalar
  * always replaces, which is what "the call site wins" means.
  *
- * @param base The definition's style.
- * @param over The usage site's, if any.
+ * @param base - The definition's style.
+ * @param over - The usage site's, if any.
  * @returns {JxStyle} A new object; neither argument is mutated.
  */
 function mergeStyle(base: JxStyle, over: JxStyle | undefined): JxStyle {
@@ -3359,9 +3375,9 @@ function mergeStyle(base: JxStyle, over: JxStyle | undefined): JxStyle {
  *
  * @param {HTMLElement} el
  * @param {JxStyle} styleDef
- * @param {Record<string, string>} [mediaQueries] Named breakpoints from root $media. Default is
+ * @param {Record<string, string>} [mediaQueries] - Named breakpoints from root $media. Default is
  *   `{}`
- * @param {JxScope} [state] Component scope for template string evaluation. Default is `{}`
+ * @param {JxScope} [state] - Component scope for template string evaluation. Default is `{}`
  * @docs framework/concepts/styling
  */
 export function applyStyle(
@@ -3585,14 +3601,14 @@ function applyStyleInto(
   onScopeDispose(() => releaseStyleEntry(el, entries, entry), true);
 }
 
-/*
+/**
  * HTML carries a boolean two incompatible ways, and writing one as the other inverts it in silence.
  *
- * A *boolean attribute* — `open`, `disabled`, `hidden`, `required` — is read by PRESENCE. Any value
+ * A _boolean attribute_ — `open`, `disabled`, `hidden`, `required` — is read by PRESENCE. Any value
  * at all counts as true, `"false"` included, so `<details open="false">` is an OPEN `<details>`.
  * The value must never be written; absence is the only way to say false.
  *
- * An *enumerated* attribute carries the word in its own text and reads an empty value as unset, so
+ * An _enumerated_ attribute carries the word in its own text and reads an empty value as unset, so
  * the presence form is the broken one here: bare `aria-hidden` is NOT hidden, and a dropped
  * `contenteditable` means "inherit from the parent" rather than `false`. Every `aria-*` is in this
  * family — ARIA has no presence attributes at all — along with the three HTML attributes below.
@@ -3607,7 +3623,7 @@ function applyStyleInto(
  * it as `invalid-mode`, and the house spelling is `"auto"`.
  *
  * That also corrects the paragraph above for this one attribute: a presence attribute counts any
- * value as true, but `popover="false"` is a *manual* popover rather than a true-ish one, because it
+ * value as true, but `popover="false"` is a _manual_ popover rather than a true-ish one, because it
  * is enumerated even though it is emitted through the presence branch.
  *
  * @docs framework/concepts/elements
@@ -3946,9 +3962,9 @@ const listRows = new WeakMap<Node, MappedRow>();
  * {@link renderMappedArrayInto} gives. `stop` is what ends the new node's effects when the row is
  * dropped or the list is torn down; the host created them, so only it can say how.
  *
- * @param current A node the list drew as a row's root.
- * @param next The node to stand there instead, rendered by the host.
- * @param [stop] Called once when the row is removed.
+ * @param current - A node the list drew as a row's root.
+ * @param next - The node to stand there instead, rendered by the host.
+ * @param [stop] - Called once when the row is removed.
  */
 export function replaceListRow(
   current: Node,
@@ -3978,9 +3994,9 @@ export function replaceListRow(
  * (`__jxListItems`, from `listHelperSource` in `@jxsuite/compiler`) that a drift test holds to
  * this.
  *
- * @param items What `items` resolved to
- * @param filter What `filter` resolved to: called as `Array.prototype.filter` calls a predicate
- * @param sort What `sort` resolved to: called as `Array.prototype.toSorted` calls a comparator
+ * @param items - What `items` resolved to
+ * @param filter - What `filter` resolved to: called as `Array.prototype.filter` calls a predicate
+ * @param sort - What `sort` resolved to: called as `Array.prototype.toSorted` calls a comparator
  * @docs framework/concepts/lists
  */
 export function mappedListItems(
@@ -4013,9 +4029,9 @@ export function mappedListItems(
  * The one key rule. The interpreter calls it; the compiled targets inline a copy (`__jxRowKeys`,
  * from `listHelperSource` in `@jxsuite/compiler`) that a drift test holds to this.
  *
- * @param pointer The `key` pointer as written, in either spelling, or null for an unkeyed list
- * @param list The rows' items, already filtered and sorted
- * @param warnOnce Receives each diagnostic; the caller decides how often to print one
+ * @param pointer - The `key` pointer as written, in either spelling, or null for an unkeyed list
+ * @param list - The rows' items, already filtered and sorted
+ * @param warnOnce - Receives each diagnostic; the caller decides how often to print one
  * @docs framework/concepts/lists
  */
 export function mappedRowKeys(
@@ -4076,8 +4092,8 @@ function mappedRowKey(
  * schema already held to the tag-name pattern — the property that lets the compiler enumerate the
  * candidates and lets `createElement` be called without a second thought here.
  *
- * @param {TagNameSlot} tagName The element's declared tag.
- * @param {JxScope} scope The state the discriminant reads.
+ * @param {TagNameSlot} tagName - The element's declared tag.
+ * @param {JxScope} scope - The state the discriminant reads.
  * @returns {string} A literal tag name; `"div"` when nothing is declared.
  */
 export function resolveTagName(tagName: TagNameSlot, scope: JxScope): string {
@@ -4682,10 +4698,11 @@ async function resolveClassJson(def: JxPrototypeDef, state: JxScope, key: string
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
-    /* SAFETY: trust boundary. Only a `$src` ending in `.class.json` reaches this fetch
-       (`resolveExternalPrototype` refuses anything else), and a 2xx answer for one is a class
-       definition document; the runtime does not schema-validate documents by design. */
-    classDef = (await res.json()) as JxClassDef;
+    /* Only a `$src` ending in `.class.json` reaches this fetch (`resolveExternalPrototype` refuses
+       anything else), and a 2xx answer for one is a class definition document. It crosses the parse
+       boundary (schema.md §3.4, §3.5), and a refusal falls back to the dev proxy as a failed fetch
+       does; the runtime does not schema-validate documents by design. */
+    classDef = parseClassDef(await res.text(), url);
   } catch {
     // Fall back to dev proxy (server will handle .class.json resolution)
     return resolveViaDevProxy(def, state, key, base);
@@ -4737,7 +4754,7 @@ async function resolveClassJson(def: JxPrototypeDef, state: JxScope, key: string
  * Whether a class document's `$defs.constructor` is its own constructor definition, rather than the
  * `Object.prototype.constructor` function every object parsed from JSON inherits.
  *
- * @param rawCtor What `$defs.constructor` reads as
+ * @param rawCtor - What `$defs.constructor` reads as
  */
 function isCtorDef(
   rawCtor: NonNullable<JxClassDef["$defs"]>["constructor"],
@@ -4867,15 +4884,19 @@ async function resolveViaDevProxy(def: JxPrototypeDef, state: JxScope, key: stri
   const hasTemplates = Object.values(config).some((v) => isTemplateString(v));
 
   /** @param {JxScope} resolvedConfig */
-  const doResolve = (resolvedConfig: JxScope) =>
-    fetch(resolveProxyPath("/__jx_resolve__"), {
-      body: JSON.stringify({
-        $base: base,
-        $export: def.$export,
-        $prototype: def.$prototype,
-        $src: def.$src,
-        ...resolvedConfig,
-      }),
+  const doResolve = (resolvedConfig: JxScope) => {
+    const body: JxScope = {
+      $base: base,
+      $export: def.$export,
+      $prototype: def.$prototype,
+      $src: def.$src,
+      ...resolvedConfig,
+    };
+    if (_resolveLocale !== null) {
+      body.$locale = _resolveLocale;
+    }
+    return fetch(resolveProxyPath("/__jx_resolve__"), {
+      body: JSON.stringify(body),
       headers: { "Content-Type": "application/json" },
       method: "POST",
     }).then((r): Promise<JsonValue> => {
@@ -4885,6 +4906,7 @@ async function resolveViaDevProxy(def: JxPrototypeDef, state: JxScope, key: stri
       // The dev proxy answers with the resolved value serialized as JSON.
       return r.json();
     });
+  };
 
   // Always wrap in ref for reactivity
   const s: Ref<JxScopeValue> = ref(null);
@@ -5222,7 +5244,7 @@ export function isSignal(v: unknown): v is Ref<unknown> {
  * Exported for the compiler, which inlines the rule into generated modules and calls it for the
  * prerender; `observed-attr-agreement.test.ts` there proves the copy agrees.
  *
- * @param defaults The declared defaults by state key; a key absent from it has none, and a key
+ * @param defaults - The declared defaults by state key; a key absent from it has none, and a key
  *   present with `undefined` is computed.
  */
 export function absorbAttribute(
@@ -5270,8 +5292,8 @@ const _derivedKeys = new WeakMap<JxElement, ReadonlySet<string>>();
  * Exported for the compiler, whose element module installs the same accessors from the same
  * verdict.
  *
- * @param def The element definition
- * @param knownRoles The verdicts for `def` the caller already computed from this same document;
+ * @param def - The element definition
+ * @param knownRoles - The verdicts for `def` the caller already computed from this same document;
  *   passed, the usage walk is not run a second time
  * @returns {ReadonlySet<string>}
  */
@@ -5306,7 +5328,7 @@ export function derivedStateKeys(
  *
  * Exported for the compiler, which writes the verdict into a generated module as a literal.
  *
- * @param def The element definition
+ * @param def - The element definition
  * @returns {FormStateKeys}
  */
 export function formStateKeys(def: JxElement): FormStateKeys {
@@ -5377,7 +5399,7 @@ function resolveFormValue(declared: JxDocumentValue, state: JxScope): JxScopeVal
  * Exported for the compiler, which serializes the observed keys' defaults into generated modules;
  * `observed-attr-agreement.test.ts` there proves the emitted map equals this function's output.
  *
- * @param def The element definition
+ * @param def - The element definition
  * @returns {Map<string, JxScopeValue>} Key → default
  */
 export function declaredDefaults(def: JxElement): Map<string, JxScopeValue> {

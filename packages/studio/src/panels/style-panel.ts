@@ -21,8 +21,8 @@
  *
  * Three consequences of the conversion are worth knowing before editing it.
  *
- * **The tab keeps ITSELF up to date, and must never go back through the scheduler.**
- * `panels/panel-scheduler.ts`'s focus guard exists because a lit repaint of the whole dock could
+ * **The tab keeps ITSELF up to date, and there is no scheduler to go back through.** The deleted
+ * `panels/panel-scheduler.ts`'s focus guard existed because a lit repaint of the whole dock could
  * take the field a reader is typing into; {@link mountStyleTab} owns an `effect()` instead, so a
  * commit, a breakpoint change and a settled usage query each reach the document as one write per
  * bound property, and an equal write is skipped. `renderOnly("rightPanel")` is gone from this file
@@ -55,6 +55,7 @@ import {
   isString,
 } from "@jxsuite/schema/guards";
 import { isProjectFileName } from "@jxsuite/schema/project-file";
+import { camelToKebab } from "@jxsuite/runtime/css";
 import { effect, effectScope, reactive } from "../reactivity";
 import {
   cancelStyleDebounce,
@@ -66,7 +67,6 @@ import {
 import { activeTab } from "../workspace/workspace";
 import { primarySelection, unifyValues } from "../tabs/selection";
 import { shell } from "../shell";
-import { activeRegistry } from "../commands/active-registry";
 import { selectorsForNode } from "../utils/element-selectors";
 import { selectStylebookTag } from "./stylebook-panel";
 import {
@@ -89,6 +89,7 @@ import { stringArg } from "../commands/command-args";
 import type { CommandArgValues, PropertySchema } from "../commands/command-args";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import { showPromptDialog } from "../ui/layers";
+import { INPUT_DEBOUNCE } from "../ui/timing";
 import { parseMediaEntries, schemeOfQuery } from "../utils/canvas-media";
 import { getEffectiveMedia, getEffectiveStyle } from "../site-context";
 import { computeInheritedSources } from "../utils/inherited-style";
@@ -161,14 +162,10 @@ import type { JxMutableNode, JxStyle } from "@jxsuite/schema/types";
 /** The chip a row wears when its caller has nothing more specific to say. */
 const DEFAULT_PROVENANCE: FieldProvenance = { state: "default" };
 
-/**
- * One write to one compound coordinate. A value is a declaration, `undefined` to delete it, or —
- * from Relative Styling's add-a-rule, and nowhere else — the empty block `{}` a new nested rule
- * starts as.
- */
-type StyleMutateFn = (t: Tab, prop: string, val?: string | JxStyle | undefined) => void;
+/** One write to one compound coordinate: a declaration, or `undefined` to delete it. */
+type StyleMutateFn = (t: Tab, prop: string, val?: string | undefined) => void;
 
-/** The `mutateUpdate*Style` writer for one coordinate, at the `string` type they declare. */
+/** The `mutateUpdate*Style` writer for one coordinate. */
 type StyleWriteFn = (t: Tab, prop: string, value: string | undefined) => void;
 
 /**
@@ -183,21 +180,30 @@ function isTagPath(selector: string) {
 }
 
 /**
- * Resolve a style object by traversing a nested tag path. e.g., "table th" → style["table"]["th"]
+ * The key path a compound selector addresses inside `style`, resolved through the rules the style
+ * declares rather than through the spelling of the selector (studio.md §6.2).
  *
- * @param {JxStyle} style
- * @param {string} tagPath
- * @returns {JxStyle}
+ * The whole selector wins when it is itself a declared block or has no space. Otherwise the longest
+ * space-bounded prefix that is a declared nested block opens, and the rest resolves inside it, so
+ * `:hover .icon` is `[":hover", ".icon"]` and `table & > tr` is `["table", "& > tr"]`. With no
+ * declared prefix a tag path still splits on its spaces and anything else is one key.
+ *
+ * @param {JxStyle} style - The block at the media context, never the root when a media is edited.
+ * @param {string} selector
+ * @returns {string[]}
  */
-function resolveNestedTagStyle(style: JxStyle, tagPath: string): JxStyle {
-  let obj: JxStyle | undefined = style;
-  for (const part of tagPath.split(" ")) {
-    obj = getNestedStyle(obj, part);
-    if (!obj) {
-      return {};
+function selectorPath(style: JxStyle, selector: string): string[] {
+  if (!selector.includes(" ") || getNestedStyle(style, selector)) {
+    return [selector];
+  }
+  const words = selector.split(" ");
+  for (let i = words.length - 1; i >= 1; i -= 1) {
+    const block = getNestedStyle(style, words.slice(0, i).join(" "));
+    if (block) {
+      return [words.slice(0, i).join(" "), ...selectorPath(block, words.slice(i).join(" "))];
     }
   }
-  return obj;
+  return isTagPath(selector) ? words : [selector];
 }
 
 /**
@@ -209,20 +215,26 @@ function resolveNestedTagStyle(style: JxStyle, tagPath: string): JxStyle {
  * donor — invisible for as long as there was only one resolution.
  *
  * @param {JxStyle} style
- * @param {string | null} activeSelector
+ * @param {string[] | null} path - From {@link selectorPath}, or null for the flat block.
  * @param {string | null} editMedia
  * @returns {JxStyle}
  */
 function resolveContextStyle(
   style: JxStyle,
-  activeSelector: string | null,
+  path: string[] | null,
   editMedia: string | null,
 ): JxStyle {
   const base = editMedia ? (getNestedStyle(style, `@${editMedia}`) ?? {}) : style;
-  if (activeSelector) {
-    return isTagPath(activeSelector)
-      ? resolveNestedTagStyle(base, activeSelector)
-      : (getNestedStyle(base, activeSelector) ?? {});
+  if (path) {
+    let obj: JxStyle = base;
+    for (const key of path) {
+      const next = getNestedStyle(obj, key);
+      if (!next) {
+        return {};
+      }
+      obj = next;
+    }
+    return obj;
   }
   const flat: JxStyle = {};
   for (const [p, v] of Object.entries(base)) {
@@ -240,35 +252,31 @@ function resolveContextStyle(
  * could easily read one coordinate and write another.
  *
  * @param {JxPath} sel
- * @param {string | null} activeSelector
+ * @param {string[] | null} path
  * @param {string | null} editMedia
  * @returns {StyleMutateFn}
  */
 function contextMutate(
   sel: JxPath,
-  activeSelector: string | null,
+  path: string[] | null,
   editMedia: string | null,
 ): StyleMutateFn {
   let write: StyleWriteFn;
-  if (activeSelector && isTagPath(activeSelector)) {
-    const stylePath = activeSelector.split(" ");
+  const [only] = path ?? [];
+  if (path && (path.length > 1 || (only !== undefined && isTagPath(only)))) {
     write = editMedia
-      ? (t, prop, val) => mutateUpdateMediaNestedStylePath(t, sel, editMedia, stylePath, prop, val)
-      : (t, prop, val) => mutateUpdateNestedStylePath(t, sel, stylePath, prop, val);
-  } else if (activeSelector) {
+      ? (t, prop, val) => mutateUpdateMediaNestedStylePath(t, sel, editMedia, path, prop, val)
+      : (t, prop, val) => mutateUpdateNestedStylePath(t, sel, path, prop, val);
+  } else if (only !== undefined) {
     write = editMedia
-      ? (t, prop, val) => mutateUpdateMediaNestedStyle(t, sel, editMedia, activeSelector, prop, val)
-      : (t, prop, val) => mutateUpdateNestedStyle(t, sel, activeSelector, prop, val);
+      ? (t, prop, val) => mutateUpdateMediaNestedStyle(t, sel, editMedia, only, prop, val)
+      : (t, prop, val) => mutateUpdateNestedStyle(t, sel, only, prop, val);
   } else {
     write = editMedia
       ? (t, prop, val) => mutateUpdateMediaStyle(t, sel, editMedia, prop, val)
       : (t, prop, val) => mutateUpdateStyle(t, sel, prop, val);
   }
-  /* SAFETY: the one non-string value a commit carries is the empty block `{}` Relative Styling
-     seeds a new nested rule with (see StyleMutateFn). Every `mutateUpdate*Style` writer stores the
-     value it is given as-is, deleting only on `undefined` or `""`, so the block lands as the rule's
-     body; their `string` parameter is narrower than what they store. */
-  return (t, prop, val) => write(t, prop, val as string | undefined);
+  return write;
 }
 
 /**
@@ -283,23 +291,23 @@ function contextMutate(
  *
  * @param {Tab} tab
  * @param {readonly JxPath[]} targets
- * @param {string | null} activeSelector
+ * @param {string[] | null} path
  * @param {string | null} editMedia
  * @returns {Set<string>}
  */
 function mixedStyleProps(
   tab: Tab,
   targets: readonly JxPath[],
-  activeSelector: string | null,
+  path: string[] | null,
   editMedia: string | null,
 ): Set<string> {
   const mixed = new Set<string>();
   if (targets.length < 2) {
     return mixed;
   }
-  const blocks = targets.map((path) => {
-    const node = getNodeAtPath(tab.doc.document, path);
-    return resolveContextStyle(node?.style ?? {}, activeSelector, editMedia);
+  const blocks = targets.map((target) => {
+    const node = getNodeAtPath(tab.doc.document, target);
+    return resolveContextStyle(node?.style ?? {}, path, editMedia);
   });
   const props = new Set<string>();
   for (const block of blocks) {
@@ -346,7 +354,7 @@ export function resetAffectedDisclosure(): void {
  * "Manage contexts…" footer runs.
  */
 function runCommand(id: string, args?: CommandArgValues): void {
-  void activeRegistry()?.run(id, args);
+  void runActiveReported(id, args, "Style");
 }
 
 /**
@@ -383,6 +391,22 @@ function isProjectStylesheet(path: string): boolean {
 }
 
 /**
+ * The tag a Stylebook part names, inside the ones before it: `li> in <ul` for `ul li`, so the chip
+ * reads `all <li> in <ul>`. A path whose run of tags stops early (`h1 :hover`) names a state or a
+ * class, not a part, and keeps the first tag.
+ *
+ * @param {string} path
+ * @returns {string}
+ */
+function partScopeLabel(path: string): string {
+  const segments = path.split(" ");
+  const tags = segments.filter((_, i) => segments.slice(0, i + 1).every((seg) => isTagPath(seg)));
+  const last = tags.length === segments.length ? tags.at(-1) : tags[0];
+  const rest = tags.length === segments.length ? tags.slice(0, -1) : [];
+  return rest.length === 0 ? last! : `${last}> in <${rest.join(" ")}`;
+}
+
+/**
  * How wide an edit here reaches, and — for the project case — how wide, in numbers.
  *
  * Three kinds, in the order a user meets them:
@@ -397,7 +421,8 @@ function isProjectStylesheet(path: string): boolean {
  * in Stylebook leaves the tab editing project.json's own root style — `:root` and `body` on every
  * route — and there is no element anywhere for "this element" to have meant.
  */
-function resolveScope(tab: Tab, stylebookTag: string | null): TargetScope {
+function resolveScope(tab: Tab, stylebookPath: string | null): TargetScope {
+  const stylebookTag = stylebookTagOf(stylebookPath);
   const path = tab.documentPath ?? "";
   const isProjectStyle = isProjectStylesheet(path);
   if (!stylebookTag) {
@@ -406,7 +431,7 @@ function resolveScope(tab: Tab, stylebookTag: string | null): TargetScope {
       : { kind: "element", label: "this element" };
   }
   const shared = isProjectStyle || /^\.?\/?layouts\//.test(path);
-  const label = `all <${stylebookTag}> in this ${shared ? "project" : "document"}`;
+  const label = `all <${partScopeLabel(stylebookPath!)}> in this ${shared ? "project" : "document"}`;
   return shared ? projectScope(label, stylebookTag) : { kind: "document", label };
 }
 
@@ -419,7 +444,7 @@ function resolveScope(tab: Tab, stylebookTag: string | null): TargetScope {
  * of every rendering.
  *
  * @param {string} label
- * @param {string | null} tagName — null for a root-style edit, which has no tag to count.
+ * @param {string | null} tagName - Null for a root-style edit, which has no tag to count.
  * @returns {TargetScope}
  */
 function projectScope(label: string, tagName: string | null): TargetScope {
@@ -623,7 +648,7 @@ function provenanceOf(prop: string, ctx: ProvenanceCtx): FieldProvenance {
  *
  * @param {string} shortProp
  * @param {ProvenanceCtx} ctx
- * @param {(() => void) | undefined} [clearAll] — clears the shorthand AND its longhands, which is
+ * @param {(() => void) | undefined} [clearAll] - Clears the shorthand AND its longhands, which is
  *   the only clear this row has ever meant; omitted where there is nothing to clear.
  * @returns {FieldProvenance}
  */
@@ -661,7 +686,7 @@ function shorthandProvenance(
  *
  * @param {string} name
  * @param {string} shortProp
- * @param {boolean} hasValue — set here, or filled in by the shorthand above.
+ * @param {boolean} hasValue - Set here, or filled in by the shorthand above.
  * @param {ProvenanceCtx} ctx
  * @param {() => void} clearChild
  * @returns {FieldProvenance}
@@ -1017,6 +1042,10 @@ interface EditorCtx {
   /** The block at the edited coordinate, as the rows display it. */
   activeStyle: JxStyle;
   activeSelector: string | null;
+  /** The key path `activeSelector` addresses at this media context, from {@link selectorPath}. */
+  selectorPath: string[] | null;
+  /** Whether this is Project Styles, where a selector is a Stylebook tag path. */
+  stylebook: boolean;
   editMedia: string | null;
   inheritedStyle: Record<string, string | number>;
   provCtx: ProvenanceCtx;
@@ -1024,7 +1053,7 @@ interface EditorCtx {
   /** One write, fanned across every selected element, inside the caller's transaction. */
   mutate: StyleMutateFn;
   /** The same write in a transaction of its own. */
-  commit: (prop: string, value?: string | JxStyle | undefined) => void;
+  commit: (prop: string, value?: string | undefined) => void;
   /** The key prefix a row's identity is built from — the coordinate, spelled once. */
   coord: string;
   targets: readonly JxPath[];
@@ -1151,7 +1180,7 @@ function fieldRow(
       row.choicesLabel = currentUnit || units[0] || "";
       row.choicesHint = `Unit for ${row.label.toLowerCase()}`;
       actions.choices = [
-        ...units.map((u) => ({ checked: u === currentUnit, label: u, value: u })),
+        ...units.map((u) => ({ checked: match !== null && u === currentUnit, label: u, value: u })),
         ...keywords.map((kw, index) => {
           const choice: StyleChoice = { checked: kw === value, label: kw, value: kw };
           // The rule between the units and the keywords, drawn only when there are units above.
@@ -1494,11 +1523,57 @@ function buildView(canvasMode: () => string): StylePanelView {
 }
 
 /**
+ * Point the active tab's style editor at a selector: the one write the Target Line's selector menu
+ * and Relative Styling's drill share, so either entry point puts the canvas in the same state.
+ *
+ * @param {string | null} value
+ */
+function pointStyleSelector(value: string | null): void {
+  const current = activeTab.value;
+  if (!current) {
+    return;
+  }
+  current.session.ui.activeSelector = value;
+  /* §6.2's own rule: a control that selects a rendering context has to change the rendering,
+     or it is a control over a label. `:hover` gets away with not doing this because you can
+     hover the element; `:popover-open` cannot, because a closed popover is not on the screen
+     to be put into that state by hand. This is the ONE state the canvas simulates — extending
+     it to `:hover` and `:focus` is a larger decision and is deliberately not taken here. */
+  if (value?.startsWith(":popover-open")) {
+    runCommand("canvas.setPopoverOpen", { open: true });
+  }
+  // The dialog's open states, by the same rule, when the selection is in a dialog to open.
+  if (
+    (value?.startsWith("[open]") || value?.startsWith(":modal")) &&
+    dialogPathFor(current) !== null
+  ) {
+    runCommand("canvas.setDialogOpen", { open: true });
+  }
+}
+
+/**
+ * Open a Relative Styling rule: the compound of the active selector and the rule. Project Styles
+ * selects the tag path as a Layers row does (§7.3); anywhere else the element stays selected and
+ * the tab points at the rule (§6.2).
+ *
+ * @param {EditorCtx} ctx
+ * @param {string} rule
+ */
+function openNestedRule(ctx: EditorCtx, rule: string): void {
+  const compound = ctx.activeSelector ? `${ctx.activeSelector} ${rule}` : rule;
+  if (ctx.stylebook) {
+    selectStylebookTag(compound, undefined, { panCanvas: true });
+  } else {
+    pointStyleSelector(compound);
+  }
+}
+
+/**
  * Resolve the coordinate, then project every section under it.
  *
  * @param {Tab} tab
  * @param {JxMutableNode} node
- * @param {{ effectiveStyle?: JxStyle; stylebookSelector?: string | null }} opts — `effectiveStyle`
+ * @param {{ effectiveStyle?: JxStyle; stylebookSelector?: string | null }} opts - `effectiveStyle`
  *   is the site-merged style Stylebook edits against; `stylebookSelector` is the tag catalogue
  *   entry being styled, which is what makes the edit tag-wide rather than element-wide and
  *   therefore what the scope chip reports.
@@ -1554,7 +1629,9 @@ function buildEditor(
     stylebookSelector && isTagPath(stylebookSelector) ? stylebookSelector : null;
   const stylebookLeaf = stylebookPath?.split(" ").at(-1) ?? null;
   const stylebookDeclared = stylebookPath
-    ? Object.keys(resolveNestedTagStyle(style, stylebookPath)).filter((k) => isNestedSelector(k))
+    ? Object.keys(resolveContextStyle(style, selectorPath(style, stylebookPath), null)).filter(
+        (k) => isNestedSelector(k),
+      )
     : [];
   const selectorOptions = stylebookPath
     ? [
@@ -1585,29 +1662,7 @@ function buildEditor(
       declared: stylebookPath
         ? new Set(stylebookDeclared.map((state) => `${stylebookPath} ${state}`))
         : declaredSelectors,
-      onSelect: (value) => {
-        const current = activeTab.value;
-        if (!current) {
-          return;
-        }
-        // Clearing the state in Project Styles returns to the tag, never to the document root.
-        current.session.ui.activeSelector = value ?? stylebookPath;
-        /* §6.2's own rule: a control that selects a rendering context has to change the rendering,
-           or it is a control over a label. `:hover` gets away with not doing this because you can
-           hover the element; `:popover-open` cannot, because a closed popover is not on the screen
-           to be put into that state by hand. This is the ONE state the canvas simulates — extending
-           it to `:hover` and `:focus` is a larger decision and is deliberately not taken here. */
-        if (value?.startsWith(":popover-open")) {
-          runCommand("canvas.setPopoverOpen", { open: true });
-        }
-        // The dialog's open states, by the same rule, when the selection is in a dialog to open.
-        if (
-          (value?.startsWith("[open]") || value?.startsWith(":modal")) &&
-          dialogPathFor(current) !== null
-        ) {
-          runCommand("canvas.setDialogOpen", { open: true });
-        }
-      },
+      onSelect: (value) => pointStyleSelector(value ?? stylebookPath),
       onAddCustom: () => {
         // One flow, through `ui/layers.ts` — the imperative `<input>` this replaces was appended to
         // A bar lit-html owns, bypassing both the renderer and the overlay stack (§6.2, "Nested
@@ -1627,19 +1682,18 @@ function buildEditor(
         });
       },
     },
-    scope: resolveScope(tab, stylebookTag),
+    scope: resolveScope(tab, stylebookSelector),
   });
 
   // ── Determine the active style object ──────────────────────────────────────
-  const activeStyle = resolveContextStyle(style, activeSelector, editMedia);
+  const path = activeSelector ? selectorPath(contextStyle, activeSelector) : null;
+  const activeStyle = resolveContextStyle(style, path, editMedia);
   // The SAME coordinate, resolved against the document's own style. In Stylebook `style` is the
   // Site-merged effective style, so a property present here and absent there arrived from the
   // Project's tokens — a donor the panel can now name instead of drawing it as a local override
   // Whose "clear" would silently do nothing.
   const ownStyle =
-    style === ownRootStyle
-      ? activeStyle
-      : resolveContextStyle(ownRootStyle, activeSelector, editMedia);
+    style === ownRootStyle ? activeStyle : resolveContextStyle(ownRootStyle, path, editMedia);
   // ── The selection, and what it means to commit to it (§6.7) ────────────────
   // Every selected element gets the same write, inside ONE `transactDoc` — so setting padding on
   // Six cards is one decision and one undo step. With one element selected this loop runs once
@@ -1655,10 +1709,10 @@ function buildEditor(
    */
   const mutateTargets: StyleMutateFn = (t, prop, val) => {
     for (const target of targets) {
-      contextMutate(target, activeSelector, editMedia)(t, prop, val);
+      contextMutate(target, path, editMedia)(t, prop, val);
     }
   };
-  const commitStyle = (prop: string, val?: string | JxStyle | undefined) =>
+  const commitStyle = (prop: string, val?: string | undefined) =>
     transactDoc(activeTab.value, (t) => mutateTargets(t, prop, val));
 
   // ── Compute inherited style, and NAME THE DONOR ────────────────────────────
@@ -1700,7 +1754,7 @@ function buildEditor(
   for (const [p, info] of Object.entries(inheritedInfo)) {
     inheritedStyle[p] = info.value;
   }
-  const mixedProps = mixedStyleProps(tab, targets, activeSelector, editMedia);
+  const mixedProps = mixedStyleProps(tab, targets, path, editMedia);
   const provCtx: ProvenanceCtx = {
     own: ownStyle,
     active: activeStyle,
@@ -1730,6 +1784,8 @@ function buildEditor(
     inheritedStyle,
     mutate: mutateTargets,
     provCtx,
+    selectorPath: path,
+    stylebook: stylebookSelector !== null,
     tab,
     targets,
     templateSignals,
@@ -1836,8 +1892,8 @@ function sectionRows(ctx: EditorCtx, entries: CssPropertyItem[], grid: boolean):
       continue;
     }
     if (ctx.filter) {
-      const label = propLabel(entry, prop).toLowerCase();
-      if (!prop.includes(ctx.filter) && !label.includes(ctx.filter)) {
+      const names = [prop.toLowerCase(), camelToKebab(prop), propLabel(entry, prop).toLowerCase()];
+      if (!names.some((n) => n.includes(ctx.filter))) {
         continue;
       }
     }
@@ -1931,10 +1987,7 @@ function nestedSection(ctx: EditorCtx): StyleSectionView[] {
     row.removeLabel = `Remove ${rule}`;
     _rows.set(key, {
       chip: () => ctx.commit(rule),
-      open: () => {
-        const compound = ctx.activeSelector ? `${ctx.activeSelector} ${rule}` : rule;
-        selectStylebookTag(compound, undefined, { panCanvas: true });
-      },
+      open: () => openNestedRule(ctx, rule),
     });
     section.rows.push(row);
   }
@@ -1951,14 +2004,17 @@ function nestedSection(ctx: EditorCtx): StyleSectionView[] {
       validate: (v) => (v.trim() ? "" : "Enter a selector."),
     }).then((name) => {
       if (name) {
-        ctx.commit(name, {});
+        openNestedRule(ctx, name.trim());
       }
     });
   };
   return [section];
 }
 
-/** Custom — every declaration css-meta does not know about, plus the field that adds one. */
+/**
+ * Custom: css-meta's catch-all `other` section, every declaration `$defs` does not describe, plus
+ * the field that adds one (studio.md §6.2).
+ */
 function customSection(ctx: EditorCtx): StyleSectionView[] {
   const otherProps: string[] = [];
   for (const prop of Object.keys(ctx.activeStyle)) {
@@ -1971,12 +2027,18 @@ function customSection(ctx: EditorCtx): StyleSectionView[] {
     }
   }
   const open = ctx.tab.session.ui.styleSections.other ?? otherProps.length > 0;
-  const section = sectionShell("other", "Custom", open, countProvenance([]), {
-    canClear: false,
-    clearTitle: "",
-    layout: "",
-    onClear: () => {},
-  });
+  const section = sectionShell(
+    "other",
+    cssMeta.$sections.find((sec) => sec.key === "other")!.label,
+    open,
+    countProvenance([]),
+    {
+      canClear: false,
+      clearTitle: "",
+      layout: "",
+      onClear: () => {},
+    },
+  );
   if (!open) {
     return [section];
   }
@@ -1984,7 +2046,7 @@ function customSection(ctx: EditorCtx): StyleSectionView[] {
   /** One target's OWN block at this coordinate — what a write that preserves values reads first. */
   const targetStyleOf = (t: Tab, target: JxPath): JxStyle => {
     const targetNode = getNodeAtPath(t.doc.document, target);
-    return resolveContextStyle(targetNode?.style ?? {}, ctx.activeSelector, ctx.editMedia);
+    return resolveContextStyle(targetNode?.style ?? {}, ctx.selectorPath, ctx.editMedia);
   };
   for (const prop of otherProps) {
     const key = `${ctx.coord}|custom|${prop}`;
@@ -1996,6 +2058,7 @@ function customSection(ctx: EditorCtx): StyleSectionView[] {
     row.removeLabel = `Remove ${prop}`;
     _rows.set(key, {
       chip: () => ctx.commit(prop),
+      commit: (value) => ctx.commit(prop, value),
       debounceId: `custom:${key}`,
       edit: (value) => ctx.commit(prop, value),
       rename: (raw) => {
@@ -2014,7 +2077,7 @@ function customSection(ctx: EditorCtx): StyleSectionView[] {
             if (current === undefined) {
               continue;
             }
-            const write = contextMutate(target, ctx.activeSelector, ctx.editMedia);
+            const write = contextMutate(target, ctx.selectorPath, ctx.editMedia);
             write(t, prop);
             write(t, newProp, String(current));
           }
@@ -2094,6 +2157,7 @@ function openRowMenu(
       };
       if (choice.checked !== undefined) {
         row.checked = choice.checked ? "true" : "false";
+        row.radio = true;
       }
       return row;
     }),
@@ -2147,7 +2211,7 @@ const ACTIONS: StylePanelActions = {
       return;
     }
     if (actions.debounceId) {
-      debouncedStyleCommit(actions.debounceId, 400, actions.edit)(value);
+      debouncedStyleCommit(actions.debounceId, INPUT_DEBOUNCE, actions.edit)(value);
       return;
     }
     actions.edit(value);
@@ -2205,7 +2269,7 @@ const ACTIONS: StylePanelActions = {
       tab.session.ui.styleFilter = value;
     }
   },
-  toggleSection: (key, open) => {
+  setSection: (key, open) => {
     const tab = activeTab.value;
     if (!tab) {
       return;
@@ -2256,15 +2320,14 @@ function rememberButtons(view: StylePanelView): void {
  *
  * The document is mounted once and then only ASSIGNED to: its own `effect()` re-projects whenever
  * anything the projection read moves, and the surface writes one property per binding with an equal
- * write skipped. It must NOT be routed through `panels/panel-scheduler.ts` — that scheduler defers
- * a repaint while a field in the dock has focus, because a lit render of the whole panel replaces
- * the node the reader is typing into, and here the deferral would buy nothing and make the canvas
- * lag the keystroke.
+ * write skipped. The deleted `panels/panel-scheduler.ts` deferred a repaint while a field in the
+ * dock had focus, because a lit render of the whole panel replaced the node the reader was typing
+ * into; here that deferral would only have made the canvas lag the keystroke (§16.5).
  *
  * `null` takes the tab down: the dock unmounted, or a test is starting clean.
  *
- * @param {HTMLElement | null} el The Inspector's Style tab body.
- * @param {StyleHostDeps} [ctx] What the tab cannot read for itself.
+ * @param {HTMLElement | null} el - The Inspector's Style tab body.
+ * @param {StyleHostDeps} [ctx] - What the tab cannot read for itself.
  */
 export function bindStyleHost(el: HTMLElement | null, ctx?: StyleHostDeps): void {
   closeRowMenu();

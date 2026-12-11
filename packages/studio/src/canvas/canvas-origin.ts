@@ -104,7 +104,7 @@ export function documentBase(projectRoot?: string): string {
  * chrome). Already-absolute inputs (data:/blob:/http/views://) are returned untouched, so it is
  * safe for user-typed media values too.
  *
- * @param {string} path — a project asset path (relative, e.g. "/public/logo.png" or "logo.png") or
+ * @param {string} path - A project asset path (relative, e.g. "/public/logo.png" or "logo.png") or
  *   an already-absolute URL.
  * @returns {string} The loopback-absolute src when a cross-origin loopback is active, else `path`.
  */

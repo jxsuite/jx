@@ -34,7 +34,7 @@ export function normalizeRoot(root: string): string {
 /**
  * A root as the filesystem has it: absolute, with symlinks resolved, and its case kept.
  *
- * @param root The root.
+ * @param root - The root.
  */
 export function realRoot(root: string): string {
   const absolute = resolve(root);

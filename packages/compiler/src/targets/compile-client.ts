@@ -25,6 +25,7 @@ import {
   ATTR_HELPER,
   refuseBodyWithSrc,
   attrHelperSource,
+  caseLoaderSource,
   formulaGuardSource,
   hasCallableEntries,
   cookieHelperSource,
@@ -33,6 +34,7 @@ import {
   emitExternalClassResolution,
   externalClassHelperSource,
   isClientExternalClass,
+  refuseBuiltInCompilerTiming,
   booleanAttrValue,
   DEFAULT_LIT_HTML_SRC,
   DEFAULT_REACTIVITY_SRC,
@@ -48,6 +50,7 @@ import {
   emitRequestFetch,
   emitServerCall,
   escapeHtml,
+  escapeTextContent,
   isMutating,
   isRefObject,
   isPureTypeDef,
@@ -65,6 +68,8 @@ import {
   LIT_PART_GUARD,
   PREFORMATTED_TAGS,
   pureSchemeOf,
+  fillSlotted,
+  slottedChildren,
   isExpandedInstance,
   isLiteralNode,
   renderStaticNode,
@@ -158,7 +163,50 @@ interface HandlerDef {
   /** The parameters the body is built with: `state` first, then the event under some name. */
   args: string[];
   body?: string | undefined;
+  /** A structured body (spec §20.2): emitted as an `async` function so a `call` can suspend it. */
+  async?: boolean;
 }
+
+/** What {@link compileClient} reads. */
+export interface CompileClientOptions {
+  title?: string;
+  reactivitySrc?: string;
+  litHtmlSrc?: string;
+  /** The build's whole import map, written in place of the two sources above (compiler.md §12). */
+  runtimeImports?: Record<string, string> | undefined;
+  modulePath?: string;
+  projectStyle?: JxStyle | null;
+  prePaintScheme?: boolean;
+  rewriteSrc?: (specifier: string) => string;
+  /**
+   * The route prefix a `timing: "server"` entry posts to, deployment base included
+   * (`serverRoutePrefix`). The call is written into the module, and no later pass rewrites a
+   * module, so the base has to be known when it is compiled.
+   */
+  serverBaseUrl?: string;
+  /**
+   * The URL a `timing: "client"` external class's module is served at (compiler.md §3, §12). Only a
+   * site build has one; without it such an entry is a compile error.
+   */
+  resolveClass?: (def: JxPrototypeDef) => string;
+  /**
+   * Generated case tag to the module specifier (relative to this page module) that defines it. A
+   * `$switch` case lowered to one of these tags loads its module the first time its key is active
+   * (spec.md §14.1). Only a site build has any.
+   */
+  caseModules?: ReadonlyMap<string, string>;
+}
+
+/**
+ * The external-case state of the compilation in progress. The emitters are synchronous and reach a
+ * `$switch` through helpers that take no options, so it is held here, set on entry and restored in
+ * `finally`.
+ */
+let caseState: {
+  modules: ReadonlyMap<string, string>;
+  needsLoader: boolean;
+  warned: Set<string>;
+} | null = null;
 
 /**
  * Compile a Jx document to pre-rendered HTML + reactive JS module.
@@ -174,31 +222,17 @@ interface HandlerDef {
  * }} opts
  * @returns {{ html: string; files: { path: string; content: string }[] }}
  */
-export function compileClient(
-  raw: JxDocument,
-  opts: {
-    title?: string;
-    reactivitySrc?: string;
-    litHtmlSrc?: string;
-    /** The build's whole import map, written in place of the two sources above (compiler.md §12). */
-    runtimeImports?: Record<string, string> | undefined;
-    modulePath?: string;
-    projectStyle?: JxStyle | null;
-    prePaintScheme?: boolean;
-    rewriteSrc?: (specifier: string) => string;
-    /**
-     * The route prefix a `timing: "server"` entry posts to, deployment base included
-     * (`serverRoutePrefix`). The call is written into the module, and no later pass rewrites a
-     * module, so the base has to be known when it is compiled.
-     */
-    serverBaseUrl?: string;
-    /**
-     * The URL a `timing: "client"` external class's module is served at (compiler.md §3, §12). Only
-     * a site build has one; without it such an entry is a compile error.
-     */
-    resolveClass?: (def: JxPrototypeDef) => string;
-  },
-) {
+export function compileClient(raw: JxDocument, opts: CompileClientOptions = {}) {
+  const previous = caseState;
+  caseState = { modules: opts.caseModules ?? new Map(), needsLoader: false, warned: new Set() };
+  try {
+    return compileClientDocument(raw, opts);
+  } finally {
+    caseState = previous;
+  }
+}
+
+function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
   const {
     title = "Jx App",
     reactivitySrc = DEFAULT_REACTIVITY_SRC,
@@ -289,7 +323,7 @@ export function compileClient(
           initBlocks.push(`state[${JSON.stringify(key)}] = ${emitStatementsFn(def, compiled)};`);
         } else {
           const compiled = compileStatements(body, { eventParam: "e", statePrefix: "state" });
-          onEntries.push([key, { args: ["state", "e"], body: compiled }]);
+          onEntries.push([key, { args: ["state", "e"], async: true, body: compiled }]);
         }
       } else if (def.$src) {
         if (roles.get(key) === "computed") {
@@ -325,6 +359,7 @@ export function compileClient(
     }
 
     if (isPrototypeDef(def)) {
+      refuseBuiltInCompilerTiming(key, def);
       // $prototype: "LocalStorage" / "SessionStorage"
       if (def.$prototype === "LocalStorage" || def.$prototype === "SessionStorage") {
         const storeName = def.$prototype === "LocalStorage" ? "localStorage" : "sessionStorage";
@@ -397,7 +432,7 @@ export function compileClient(
     const target = `state[${JSON.stringify(key)}] =`;
     if (propRefKeys.has(key) && !initBlocks.some((block) => block.startsWith(target))) {
       initBlocks.push(
-        `${target} (state, e) => { const fn = (${def.args.join(", ")}) => { ${def.body ?? ""}\n}; return fn(state, e); };`,
+        `${target} (state, e) => { const fn = ${def.async ? "async " : ""}(${def.args.join(", ")}) => { ${def.body ?? ""}\n}; return fn(state, e); };`,
       );
     }
   }
@@ -565,6 +600,7 @@ function buildClientNode(
         Array.isArray(body)
           ? {
               args: ["state", "e"],
+              async: true,
               body: compileStatements(body, { eventParam: "e", statePrefix: "state" }),
             }
           : {
@@ -732,10 +768,10 @@ function buildClientNode(
   const contentText = contentPropertyText(source, tag, nextContext.scope);
   if (source.textContent !== undefined && !needsBind) {
     const value = resolveStaticValue(source.textContent, nextContext.scope);
-    inner = value == null ? "" : escapeHtml(String(value));
+    inner = value == null ? "" : escapeTextContent(tag, String(value));
   } else if (source.textContent !== undefined && needsBind) {
     const value = resolveStaticValue(source.textContent, nextContext.scope);
-    inner = value == null ? "" : escapeHtml(String(value));
+    inner = value == null ? "" : escapeTextContent(tag, String(value));
   } else if (source.innerHTML) {
     // ResolveStaticValue may return null if innerHTML contains `${` from rendered content
     // (e.g., code examples) that isn't an actual template expression. Fall back to raw value.
@@ -744,6 +780,16 @@ function buildClientNode(
       ? source.innerHTML
       : resolveStaticValue(source.innerHTML, nextContext.scope);
     inner = resolved == null ? source.innerHTML : String(resolved);
+    /* The children written inside a page-level instance are compiled here, in the page's scope, so
+       their bindings join the page's table (spec.md §15.2). */
+    const slotted = slottedChildren(source);
+    if (slotted) {
+      /* SAFETY: a slotted child is one the instance was written with, which `buildClientNode` reads
+         as it reads any child; a repeater among them is the same pseudo-element the tree holds. */
+      inner = fillSlotted(inner, slotted, (c) =>
+        buildClientNode(c as JxMutableNode, nextContext, bindings, handlers, counter),
+      );
+    }
   } else if (contentText !== undefined) {
     inner = contentText;
   } else if (isMappedArray(source.children)) {
@@ -826,14 +872,45 @@ function emitSwitchLookup(
   discriminant: string,
   preformatted: boolean,
 ): string {
+  const templates: string[] = [];
+  const modules: string[] = [];
   // Parsed JSON, so a case slot can hold `null` or a bare value the declared type leaves out.
-  const caseEntries = Object.entries<JxMutableNode | JsonPrimitive>(node.cases ?? {})
-    // An external `$ref` case cannot be fetched at compile time, exactly as in the static target.
-    .filter(([, caseDef]) => caseDef && !isRefObject(caseDef))
-    .map(
-      ([key, caseDef]) => `${JSON.stringify(key)}: html\`${emitChildLit(caseDef, preformatted)}\``,
+  for (const [key, caseDef] of Object.entries<JxMutableNode | JsonPrimitive>(node.cases ?? {})) {
+    if (!caseDef) {
+      continue;
+    }
+    if (isRefObject(caseDef)) {
+      // Only a site build compiles an external case, by lowering it to a registered tag first.
+      warnExternalCase(key, caseDef.$ref);
+      continue;
+    }
+    templates.push(`${JSON.stringify(key)}: html\`${emitChildLit(caseDef, preformatted)}\``);
+    const specifier =
+      isNonNullObject(caseDef) && isString(caseDef.tagName)
+        ? caseState?.modules.get(caseDef.tagName)
+        : undefined;
+    if (specifier !== undefined) {
+      modules.push(`${JSON.stringify(key)}: ${JSON.stringify(specifier)}`);
+    }
+  }
+  const lookup = `({${templates.join(", ")}})`;
+  if (modules.length > 0 && caseState) {
+    caseState.needsLoader = true;
+    return `_jxSwitch(${lookup}, {${modules.join(", ")}}, String(${discriminant})) ?? html\`\``;
+  }
+  return `${lookup}[String(${discriminant})] ?? html\`\``;
+}
+
+/** Warn, once per compilation, that an external case reached a target outside a site build. */
+function warnExternalCase(key: string, ref: string): void {
+  const id = `${key}\u0000${ref}`;
+  if (caseState && !caseState.warned.has(id)) {
+    caseState.warned.add(id);
+    console.warn(
+      `Jx $switch: case "${key}" (${ref}) is an external document, which only a site build ` +
+        `compiles; it renders an empty container.`,
     );
-  return `({${caseEntries.join(", ")}})[String(${discriminant})] ?? html\`\``;
+  }
 }
 
 // ─── Lit-html map template generation ─────────────────────────────────────────
@@ -972,7 +1049,7 @@ function emitLitMapTemplate(def: JxMutableNode | null | undefined, preformatted 
       attrs += ` @${eventName}=\${(e) => { state.$map = { item, index }; on.${key}(e); }}`;
     } else if (hasStructuredBody(val)) {
       const compiled = compileStatements(val.body, { eventParam: "e", statePrefix: "state" });
-      attrs += ` @${eventName}=\${(e) => { state.$map = { item, index }; ${compiled} }}`;
+      attrs += ` @${eventName}=\${async (e) => { state.$map = { item, index }; ${compiled} }}`;
     } else if (isFunctionDef(val)) {
       /*
        * SAFETY: hasStructuredBody above took every statement-array body, so `body` is source text
@@ -1184,7 +1261,7 @@ function mapRefsToLit(str: string) {
  * `$map.item` becomes the callback's `item`, and a `state.$map.item` the author wrote is left to
  * read the published context, rather than losing its `$map.` to `state.item`.
  *
- * @param body The handler body source.
+ * @param body - The handler body source.
  */
 function bareMapRefsToLit(body: string): string {
   return body.replaceAll(/(?<![\w$.])\$map\./gu, "");
@@ -1197,7 +1274,7 @@ function bareMapRefsToLit(body: string): string {
  * @param {[string, string][]} computedEntries
  * @param {[string, string][]} bindEntries
  * @param {[string, any][]} onEntries
- * @param {Set<string>} stateCallables Keys of callable string-body entries, assigned to `state`
+ * @param {Set<string>} stateCallables - Keys of callable string-body entries, assigned to `state`
  *   before the init blocks; their `on` entry delegates to that function.
  * @param {string[]} initBlocks
  * @param {string[]} serverCalls
@@ -1259,6 +1336,9 @@ function emitClientModule(
   /* The boolean-attribute rule, inlined because this module loads with `@vue/reactivity` and
      nothing else — see `attrHelperSource`. The hydration script below is its only caller. */
   lines.push(...src.imports, ...clientClasses.imports, ...src.loaders, "", attrHelperSource());
+  if (caseState?.needsLoader) {
+    lines.push(caseLoaderSource());
+  }
   if (counter.needsFormulaGuard) {
     lines.push(formulaGuardSource());
   }
@@ -1349,7 +1429,7 @@ function emitClientModule(
       }
       // Every entry's list starts with `state`, and the event is the one argument after it.
       lines.push(
-        `  ${objectKey(key)}: (e) => { const fn = (${def.args.join(", ")}) => { ${def.body}\n}; fn(state, e); },`,
+        `  ${objectKey(key)}: (e) => { const fn = ${def.async ? "async " : ""}(${def.args.join(", ")}) => { ${def.body}\n}; fn(state, e); },`,
       );
     }
     lines.push("};");

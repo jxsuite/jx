@@ -6,6 +6,7 @@ spec:
   - studio.md#9.4
   - studio.md#17
   - studio.md#22.9
+  - studio.md#20.5
 code:
   - packages/studio/src/tabs/project-config.ts
   - packages/studio/src/settings/settings-document.ts
@@ -78,7 +79,7 @@ There is no Save or Apply button, because there is nothing to confirm: every sec
 
 - **A failed write is visible.** If the file cannot be written (a read-only project, a full disk, a backend that has gone away), the change is not quietly dropped. Studio raises a problem naming the file in the [Problems list](/docs/studio/interface/problems-and-progress).
 - **An edit that changes nothing writes nothing.** Re-committing a field's existing value leaves the file untouched, so your project's diff only ever shows what you actually changed.
-- **An edit that changes one field changes one line.** The file is written back in the layout it was read in, the same way [every document is saved](/docs/studio/interface/tabs#studio-saves-only-when-you-do), so a `project.json` your formatter keeps tidy stays tidy through a settings change, and a `project.jxn` keeps every comment. When the [assistant](/docs/studio/ai/chat) rewrites the project file, the layout it wrote is the one the next settings change keeps.
+- **An edit that changes one field changes one line.** The file is written back in the layout it was read in, the same way [every document is saved](/docs/studio/interface/tabs#studio-saves-only-when-you-do), so a `project.json` your formatter keeps tidy stays tidy through a settings change, and a `project.jxn` keeps every comment. When the [assistant](/docs/studio/ai/chat) rewrites the project file, the layout it wrote is the one the next settings change keeps. Its rewrite is not an undo step: the tab's history starts again from what it wrote.
 - **A section that cannot be shown says so.** If a section fails to load, Project settings says which one and why in the space the section would have used, rather than showing an empty column.
 
 :::doc-tip
@@ -104,6 +105,8 @@ The languages this site is published in. Add a [BCP 47](https://www.rfc-editor.o
 
 Tags are checked as you type by the same parser the build uses, so a tag this field accepts is one that builds: `en_US` is refused here rather than discovered later. Declaring a second language is what turns on every other language surface in Studio. See **[Languages](/docs/studio/interface/languages)**.
 
+**URL Routing** has a third choice, **Publish each locale at its own origin**, for a site whose languages each live on a domain of their own (`example.com`, `es.example.com`). Each language's row then gets an **Origin** field; type the origin and press Enter or leave the field to save it. Clearing a field removes that origin, and removing a language removes its origin with it. Switching to another routing choice takes the origins out of your project file, because the build refuses them under any other choice; switch back before you leave Settings and they come back. Choosing this routing doesn't move any pages: every language's pages, your default language's included, have to be in their own folder (`pages/en/`, `pages/es/`), and the build names each page still sitting directly in `pages/` as an error. Anything the build would refuse, such as a language with no origin, an origin with a path, or two languages on one origin, is said under the picker in the build's own words. See [one origin per language](/docs/framework/site/i18n#one-origin-per-language).
+
 ## Document format
 
 Which notation new pages, templates and components are written in: **Jx Notation** (`.jxn`) or **JSON** (`.json`). A project that has never chosen uses Jx Notation. The choice is saved as `defaults.format` in the project file and changes only what you create from now on. Both notations are read everywhere, so a project can hold a mixture.
@@ -124,7 +127,7 @@ Extensions add what Jx does not do on its own: content collections, site search,
 
 - **Available** lists what your setup can run. Turning one on installs its package first if you do not have it, then enables it. The row says so before you click.
 - **Installed** lists extensions already among your project's dependencies, including any third-party ones.
-- **Named in the project file** lists anything your configuration asks for that Studio could not describe. You can still turn those off, which is what you usually want.
+- **Named in project.json** lists anything your configuration enables that is not offered above, such as an extension in a folder of your own project. You can still turn those off, which is what you usually want.
 
 Each row names the settings sections the extension owns. Those sections appear under **Integrations** as soon as the change is saved, so a section an extension contributes shows up without reloading Studio, and disappears again when you turn it off.
 

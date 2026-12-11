@@ -9,12 +9,14 @@
  *    compile those documents;
  * 2. `project.json` against the generated entry schema (validateProjectFile), and every
  *    `#/$defs/<Name>` type reference in its own `$defs` against those definitions alone
- *    (site-architecture.md §3.1), and its `state` for a named formula that reaches itself;
+ *    (site-architecture.md §3.1), and its `state` for a named formula that reaches itself, and
+ *    against the expression rules (spec.md §19.3 to §19.5);
  * 3. Every document under `components/`, `pages/`, and `layouts/` against the bundled document schema
  *    (core + extension `$paths` union — the same schema the studio consumes), and every type
  *    reference a well-formed one carries against its own `$defs` and then the project's
  *    (site-architecture.md §3.1), and that no named formula reaches itself through `call` (spec.md
- *    §19.4c), a page judged together with `project.json`'s `state` as the build merges them;
+ *    §19.4c), a page judged together with `project.json`'s `state` as the build merges them, and
+ *    that none breaks an expression rule (spec.md §19.3 to §19.5);
  * 4. Every project-local `*.class.json` against the generated class schema;
  * 5. Every enabled extension's schema fragments compile standalone against the shipped default union
  *    resources.
@@ -24,7 +26,7 @@
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { isJxnPath, isNativeDocumentPath, lintJxn, parseJxn } from "@jxsuite/schema/jxn";
-import { errorMessage } from "@jxsuite/schema/parse";
+import { errorMessage, parseClassDef, parseJson, parseJxDocument } from "@jxsuite/schema/parse";
 import { findCallCycles } from "@jxsuite/runtime/expression";
 import { callCycleMessage } from "../shared.ts";
 import { eraseDocument } from "@jxsuite/erase";
@@ -40,6 +42,9 @@ import {
 import { validateProjectFile } from "@jxsuite/schema/validate-project";
 import { findA11yDefects } from "@jxsuite/schema/a11y";
 import { findDialogDefects } from "@jxsuite/schema/dialogs";
+import { findTagExpressionDefects } from "@jxsuite/schema/tag-expressions";
+import { findExpressionDefects } from "@jxsuite/schema/expressions";
+import type { ExpressionSource } from "@jxsuite/schema/expressions";
 import { findScriptAdvice } from "@jxsuite/schema/document-scripts";
 import { findPopoverDefects, overlayScopeFor } from "@jxsuite/schema/overlays";
 import type { OverlayScope } from "@jxsuite/schema/overlays";
@@ -87,11 +92,19 @@ export interface ProjectTreeLintFinding {
   /** The node's path inside the document. */
   path: (string | number)[];
   /**
-   * Which lint: `popover`, `dialog`, `accessibility`, `notation` for a `.jxn` file's text,
-   * `function-body` for a body whose meaning reading it as TypeScript changes (`spec.md` §23.1), or
-   * `module` for advice about how a document names its modules (`spec.md` §23.2).
+   * Which lint: `popover`, `dialog`, `accessibility`, `expression` for a chosen tag the document
+   * writes (`spec.md` §19.6), `notation` for a `.jxn` file's text, `function-body` for a body whose
+   * meaning reading it as TypeScript changes (`spec.md` §23.1), or `module` for advice about how a
+   * document names its modules (`spec.md` §23.2).
    */
-  source: "popover" | "dialog" | "accessibility" | "notation" | "function-body" | "module";
+  source:
+    | "popover"
+    | "dialog"
+    | "accessibility"
+    | "expression"
+    | "notation"
+    | "function-body"
+    | "module";
   rule: string;
   message: string;
   detail: string;
@@ -228,6 +241,17 @@ export async function validateProjectTree(
 
   const projectFile = readProjectFile(root);
   const projectState = projectFile?.state ?? {};
+  if (projectFile !== undefined) {
+    const projectRules = expressionErrors(projectFile);
+    if (projectRules.length > 0) {
+      const reported = issues.find((issue) => issue.file === projectResult.file);
+      if (reported === undefined) {
+        issues.push({ errors: projectRules, file: projectResult.file });
+      } else {
+        reported.errors.unshift(...projectRules);
+      }
+    }
+  }
   const projectCycles = findCallCycles(projectState).map((cycle) => ({
     instancePath: `/state/${cycle[0]}`,
     message: callCycleMessage(cycle),
@@ -257,7 +281,14 @@ export async function validateProjectTree(
          * reads `tagName` through isString (a primitive or array has none, so it is skipped), and
          * reads `observedAttributes` through Array.isArray.
          */
-        return [JSON.parse(readFileSync(file, "utf8")) as JxElement];
+        return [
+          // SAFETY: a class definition is an object, and the scope reads it as the element it renders.
+          parseJson(
+            readFileSync(file, "utf8"),
+            relative(root, file),
+            "class definition",
+          ) as JxElement,
+        ];
       } catch {
         // A malformed definition is reported by the class-schema pass below, not here.
         return [];
@@ -283,7 +314,11 @@ export async function validateProjectTree(
         issues.push(bodies.failure);
         continue;
       }
+      const rules = expressionErrors(doc);
       if (validateDoc(doc)) {
+        if (rules.length > 0) {
+          issues.push({ errors: rules, file: relative(root, file) });
+        }
         /*
          * Only a well-formed document is judged; a schema error is the report for the rest.
          * SAFETY: validateDoc just accepted `doc` against the bundled document schema, which is
@@ -312,7 +347,10 @@ export async function validateProjectTree(
           });
         }
       } else {
-        issues.push({ errors: validateDoc.errors ?? [], file: relative(root, file) });
+        issues.push({
+          errors: [...rules, ...(validateDoc.errors ?? [])],
+          file: relative(root, file),
+        });
       }
     }
   }
@@ -323,7 +361,14 @@ export async function validateProjectTree(
   const validateClass = classAjv.compile(generateClassSchema());
   for (const file of walkClassFiles(root)) {
     checked += 1;
-    const doc = readJson(file);
+    let doc: JsonValue;
+    try {
+      // SAFETY: a parsed class definition is a JSON object, which is a JsonValue.
+      doc = parseClassDef(readFileSync(file, "utf8"), relative(root, file)) as JsonObject;
+    } catch (error) {
+      issues.push({ errors: [{ message: errorMessage(error) }], file: relative(root, file) });
+      continue;
+    }
     const bodies = checkBodies(doc, relative(root, file));
     lint.push(...bodies.warnings);
     if (bodies.failure !== null) {
@@ -363,6 +408,14 @@ export async function validateProjectTree(
 
   const fatalLint = options.strict === true && lint.some((finding) => finding.severity === "error");
   return { checked, issues, lint, valid: issues.length === 0 && !fatalLint };
+}
+
+/** The expression-rule findings of a document as issue errors (spec.md §19.3 to §19.5). */
+function expressionErrors(doc: ExpressionSource): { instancePath: string; message: string }[] {
+  return findExpressionDefects(doc).map(({ message, pointer }) => ({
+    instancePath: pointer,
+    message,
+  }));
 }
 
 /**
@@ -429,7 +482,20 @@ interface ReadDocumentFile {
  */
 function readDocumentFile(file: string, name: string): ReadDocumentFile {
   if (!isJxnPath(file)) {
-    return { document: readJson(file), failure: null, warnings: [] };
+    try {
+      return {
+        // SAFETY: `parseJxDocument` answers a JSON object, which is a JsonValue.
+        document: parseJxDocument(readFileSync(file, "utf8"), name) as JsonObject,
+        failure: null,
+        warnings: [],
+      };
+    } catch (error) {
+      return {
+        document: null,
+        failure: { errors: [{ message: errorMessage(error) }], file: name },
+        warnings: [],
+      };
+    }
   }
   const text = readFileSync(file, "utf8");
   const warnings = lintJxn(text).map((warning): ProjectTreeLintFinding => ({
@@ -507,6 +573,9 @@ function lintDocument(doc: JxElement, file: string, scope: OverlayScope): Projec
   }
   for (const defect of findA11yDefects(doc)) {
     findings.push({ ...pick(defect), criterion: defect.criterion, file, source: "accessibility" });
+  }
+  for (const defect of findTagExpressionDefects(doc)) {
+    findings.push({ ...pick(defect), file, source: "expression" });
   }
   for (const advice of findScriptAdvice(doc)) {
     findings.push({ ...pick({ ...advice, severity: "info" }), file, source: "module" });

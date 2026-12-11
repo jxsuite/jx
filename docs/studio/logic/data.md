@@ -33,7 +33,7 @@ Every entry belongs to the open file, so each page or component carries its own 
 
 ## Read the list
 
-Entries are grouped into collapsible sections with counts: **State**, **Computed**, **Data**, **Expressions**, **Functions**. Only sections with entries appear, and each row shows:
+Entries are grouped into collapsible sections with counts: **State**, **Computed**, **Data**, **Expressions**, **Functions**. A section you collapse stays collapsed, and each open document remembers its own. Only sections with entries appear, and each row shows:
 
 - A colored badge for the kind of entry (**S** state, **C** computed, **E** expression, **F** function; data sources show their kind's initial).
 - The entry's name.
@@ -57,7 +57,7 @@ A file with nothing declared yet says so and offers **Add a value**, which creat
    - **Computed**: a value derived from other entries, recalculated automatically.
    - **Fetch from a URL**, **LocalStorage**, **SessionStorage**, **IndexedDB**, **Cookie**, **Set**, **Map**, **FormData**: the built-in data sources, covered in **[Data sources](/docs/studio/logic/data-sources)**.
    - **From a module…**: a data source provided by a JavaScript module you point at.
-   - Any sources your project imports or its extensions provide (for example **ContentCollection**) appear next.
+   - Any sources your project imports or its extensions provide (for example **ContentCollection**) appear next. An extension's class is left out when your project or this page imports a class of the same name, because the name resolves to the import.
    - **Expression**: a named formula, covered in **[Formulas and expressions](/docs/studio/logic/formulas)**.
    - **Function**: a reusable piece of behavior, covered in **[Statements](/docs/studio/logic/statements)** and **[Code editing](/docs/studio/logic/code)**.
 3. The new entry appears with a placeholder name and its row open, so rename it first.
@@ -95,7 +95,7 @@ A function the document's own script exports shows **Script** with an **Open in 
 
 When the open file is a component, its plain state entries double as the component's options, the values a page can set when it uses the component. Component files add a few fields:
 
-- On plain values: **Attribute** (the HTML attribute that sets this value), **Reflects**, and **Deprecated**. Every entry that names an attribute is listed back on the Logic tab's **Observed Attributes** section when the component's root is selected. That section is the read-out; this panel is where you declare it.
+- On plain values: **Observed as** (a checkbox that lets a page set this value from an HTML attribute, named after the value, so `userName` answers to `user-name`), **Reflects** (once it is observed), and **Deprecated**. The Logic tab's **Observed Attributes** section on the component's root edits the same list. A value whose name has no attribute spelling, such as one starting with `$`, has no checkbox.
 - On functions: an **Emits** list declaring the events the component can send, each with a name, type, and description. Declared events show up in the Inspector's **[Logic tab](/docs/studio/logic/events)** wherever the component is used.
 
 An entry's **Default** is what an instance falls back to, and it is what the instance's provenance chip names: a setting left alone on the instance reads _from the component default_, and clicking that chip opens the component file this panel belongs to. See **[Working with components](/docs/studio/design/components)**.

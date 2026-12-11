@@ -121,7 +121,7 @@ export async function componentPreview(component: ComponentEntry): Promise<Realm
       snapshot: { html: markupOf(component.tagName, attributes), sheet: null },
     };
   }
-  if (component.source === "npm" || path === undefined || !isNativeDocumentPath(path)) {
+  if (component.source === "npm" || !path || !isNativeDocumentPath(path)) {
     return previewRealm().ask({ attributes, kind: "package", tag: component.tagName });
   }
   const definition = await readDefinition(path);

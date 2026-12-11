@@ -138,7 +138,7 @@ export function componentTagOf(doc: JxDocument | null | undefined, path: string)
 /**
  * Build the lane.
  *
- * @param deps The shell's workspace record and the canvas, preview and registry hooks.
+ * @param deps - The shell's workspace record and the canvas, preview and registry hooks.
  */
 export function createLiveComponentLane(deps: LiveComponentDeps): LiveComponentLane {
   /** Post one definition to the frames and evict its preview. Null for a file this lane skips. */

@@ -68,7 +68,7 @@ const erased = new Map<string, string>();
 /**
  * Install (or with `null`, remove) the function that erases TypeScript from a body.
  *
- * @param fn `eraseBody` from `@jxsuite/erase/browser`.
+ * @param fn - `eraseBody` from `@jxsuite/erase/browser`.
  */
 export function setBodyEraser(fn: BodyEraser | null): void {
   eraser = fn;
@@ -84,7 +84,7 @@ export function setBodyEraser(fn: BodyEraser | null): void {
  * `.ts` file a `$src` names, or a document's own client script (`spec.md` §23.2). A host that sets
  * {@link setBodyEraserLoader} needs no call to this: the loader it fetches brings one.
  *
- * @param fn `loadModule` from `@jxsuite/erase/browser`.
+ * @param fn - `loadModule` from `@jxsuite/erase/browser`.
  */
 export function setModuleLoader(fn: ModuleLoader | null): void {
   moduleLoader = fn;
@@ -130,7 +130,7 @@ export async function moduleLoaderFor(): Promise<ModuleLoader | null> {
  * Say how to fetch the eraser when a document needs it, so a page with no typed body downloads
  * nothing. The runtime installs what the promise gives.
  *
- * @param load Typically `() => import("/path/to/erase.js")`, or null to take it away.
+ * @param load - Typically `() => import("/path/to/erase.js")`, or null to take it away.
  */
 export function setBodyEraserLoader(load: BodyEraserLoader | null): void {
   loader = load;
@@ -157,7 +157,7 @@ const GENERIC_CALL = /<[^<>]*>\s*[(`]/u;
  * Whether a body needs the eraser before it can run as meant: it does not compile as JavaScript, or
  * it holds what TypeScript reads as a generic call.
  *
- * @param text The body as authored.
+ * @param text - The body as authored.
  */
 export function bodyNeedsEraser(text: string): boolean {
   return GENERIC_CALL.test(text) || !compiles(text);
@@ -166,7 +166,7 @@ export function bodyNeedsEraser(text: string): boolean {
 /**
  * Every function entry's string body in a tree, accessor halves and `string[]` lines included.
  *
- * @param value A document, a class definition, or a part of one.
+ * @param value - A document, a class definition, or a part of one.
  * @yields {string} Each body's text.
  */
 function* bodiesOf(value: JsonValue): Generator<string> {
@@ -203,7 +203,7 @@ function* bodiesOf(value: JsonValue): Generator<string> {
  * Load the eraser first when anything in a document needs it. Called where the runtime already
  * waits (a fetched document, a fetched class), so nothing that compiles later has to.
  *
- * @param doc A document or class definition.
+ * @param doc - A document or class definition.
  */
 export async function prepareBodies(doc: JsonValue | JxDocument | JxClassDef): Promise<void> {
   const load = loader;
@@ -239,9 +239,9 @@ function javaScriptOf(body: string, where: string): string {
 /**
  * Compile a function body, erasing its TypeScript first when an eraser is installed.
  *
- * @param params The parameter names.
- * @param body The body as authored.
- * @param where Names the body in an error, as `'save'` or `the constructor of Counter`.
+ * @param params - The parameter names.
+ * @param body - The body as authored.
+ * @param where - Names the body in an error, as `'save'` or `the constructor of Counter`.
  * @throws {SyntaxError} When the body does not compile, naming it, and the call that installs an
  *   eraser when none is.
  */

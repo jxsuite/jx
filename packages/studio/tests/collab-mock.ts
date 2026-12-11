@@ -44,7 +44,7 @@ interface Connection {
   doc: Y.Doc;
   awareness: Awareness;
   statusCbs: Set<(status: CollabStatus) => void>;
-  resetCbs: Set<() => void>;
+  resetCbs: Set<(cause?: "away") => void>;
   dirtyCbs: Set<(dirty: boolean) => void>;
   conflictCbs: Set<(conflict: CollabConflict) => void>;
   dirty: boolean;
@@ -63,8 +63,11 @@ export interface MockCollabHub {
   capability: (docPath: string) => Promise<CollabHandle | null>;
   /** The hub-side authoritative doc for a path (created on first open). */
   serverDoc: (path: string) => Y.Doc;
-  /** Fire a doc-reset for every live handle on this path (fresh server doc next open). */
-  reset: (path: string) => void;
+  /**
+   * Fire a doc-reset for every live handle on this path (fresh server doc next open). `"away"` is
+   * the cause a reconnect that found the history replaced reports.
+   */
+  reset: (path: string, cause?: "away") => void;
   /** Push a connection status to every live handle on this path. */
   setStatus: (path: string, status: CollabStatus) => void;
   /** Broadcast a room-level dirty state to every live handle on this path (simulates the server). */
@@ -255,13 +258,13 @@ export function createMockCollabHub(
     return Promise.resolve(handle);
   };
 
-  function reset(path: string): void {
+  function reset(path: string, cause?: "away"): void {
     servers.delete(path);
     // Detached copy: reset callbacks detach sessions, mutating the set mid-walk.
     const live = [...connsFor(path)];
     for (const conn of live) {
       for (const cb of conn.resetCbs) {
-        cb();
+        cb(cause);
       }
     }
   }
@@ -325,8 +328,8 @@ export async function settleCollab(rounds = 6): Promise<void> {
  * Use {@link settleCollab} for the opposite claim — you cannot wait for an absence, and a fixed
  * settle is the right tool for "give it every chance, then prove nothing happened".
  *
- * @param {() => boolean} ready The state being waited for.
- * @param {number} [rounds] How many turns to allow. Generous on purpose: the cost of a high bound
+ * @param {() => boolean} ready - The state being waited for.
+ * @param {number} [rounds] - How many turns to allow. Generous on purpose: the cost of a high bound
  *   is nothing when the predicate holds, and the cost of a low one is a test that fails on a loaded
  *   machine.
  */

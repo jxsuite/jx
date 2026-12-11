@@ -1,10 +1,11 @@
 ---
 title: "Logic tab"
-description: "The Inspector's Logic tab: bind events to functions, formulas or inline handlers, wire a repeating list or a condition, and read a component's contract."
+description: "The Inspector's Logic tab: bind events to functions, formulas or inline handlers, wire a repeating list or a condition, and edit a component's contract."
 code:
   - packages/studio/src/panels/events-panel.ts
   - packages/studio/src/surfaces/logic-panel.ts
   - packages/studio/src/panels/provenance.ts
+  - packages/studio/src/services/component-contract.ts
 ---
 
 # Logic tab
@@ -30,7 +31,7 @@ A repeating list is not an element, so it gets no Events section: there is nothi
 
 A condition node swaps what renders in one spot based on a value: a wizard step, a loading/ready/error switch, a client-side view. The section has two parts:
 
-- **Expression**: the value being switched on. Its **value source** chip offers **From data…** (a signal) or **Mixed text**; a condition is inherently dynamic, so there is no fixed-value rung to drop to.
+- **Expression**: the value being switched on. Its **value source** chip offers **From data…** (a signal, or a value inside one) or **Mixed text**; a condition is inherently dynamic, so there is no fixed-value rung to drop to.
 - **Cases**: one row per case. Edit a case's key in place to rename it, click **→** to select that case and edit what it renders, or click the trash button to remove it. **Add case** adds another.
 
 :::doc-note
@@ -53,7 +54,7 @@ Click **Add Event**. Studio creates a binding on the first free event name and p
 
 **Formula: an inline formula.** The event runs a single formula, edited right in the tab with live value badges, which suits one-step reactions like `$count += 1` or `$menuOpen = true`. Inside a repeater template its operands can read the current item's fields from the **List item** group, and it previews against the first item, so the badges show real values. The **open below** icon moves it into the **[formula workspace](/docs/studio/logic/formula-workspace)** in the Bottom dock, where the page keeps rendering behind it.
 
-**Inline function: a handler written on the element itself.** A **Statements** / **Code** toggle picks how you write it: as visual **[statement](/docs/studio/logic/statements)** cards, or as JavaScript in a small text field with an **Open in editor** button for the real **[code editor](/docs/studio/logic/code)**.
+**Inline function: a handler written on the element itself.** A **Statements** / **Code** toggle picks how you write it: as visual **[statement](/docs/studio/logic/statements)** cards, or as JavaScript in a small text field with an **Open in editor** button for the real **[code editor](/docs/studio/logic/code)**. What you type in the text field reaches the page when you pause and again when you leave the field, not once per character.
 
 The chip opens the same rung picker every other bindable value in Studio uses, so the four words mean the same thing here as they do on a property row. Switching rungs replaces the binding with a fresh start on the new one, and switching back restores the body you left; undo restores the previous one either way.
 
@@ -80,13 +81,11 @@ Select more than one element and wiring splits in two. Shift-click for a range a
 
 ## A component's outward contract
 
-On the root of a component file, three read-only sections state what a page may reach from outside:
+On the root of a component file, three sections state what a page may reach from outside:
 
-- **Observed Attributes**: every state entry that declares an `attribute`, the entry it feeds, its type, and a **reflects** tag where it reflects back. With none declared, the section explains how to add one.
-- **CSS Properties**: the `--custom-properties` set on the component's root, which a page may override.
-- **CSS Parts**: the `part` names a page may style inside the component's shadow tree.
-
-All three are declared elsewhere, in the **[Data panel](/docs/studio/logic/data)** and in the component's own styles; this tab is where you read them back.
+- **Observed Attributes**: the attributes a page can set this component with in HTML. Each row names the attribute, the value it sets, and how its text is read: as text, as a number, or as a switch that is on while the attribute is present. **Add attribute** lists the values an attribute can set, under the name each answers to (`userName` answers to `user-name`), and **Other name…** takes any lowercase name. The trash button stops observing one. A row with a warning is either an attribute that sets nothing this component can take, which you remove with its trash button, or a value that names an attribute the component does not observe, whose button fixes it.
+- **CSS Properties**: the `--custom-properties` on the component's root style, which a page may override. Add, rename and remove them in the Style tab's **Custom** section; each row opens it there.
+- **CSS Parts**: the `part` names a page may style with `::part()`. Parts exist only inside a shadow root, so the section appears only for a component that renders into one, by its own **$shadow** setting or the project default. Give an element a part with its `part` attribute on the Content tab; each row selects the element that carries it.
 
 :::doc-note
 A binding is stored on the element itself, as an `onclick` (etc.) key in the file's JSON: a `$ref` to a function, an `$expression`, or an inline function definition. The handler model is documented in **[Reactivity](/docs/framework/concepts/reactivity)**.

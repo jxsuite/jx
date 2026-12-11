@@ -148,7 +148,19 @@ A link preview is drawn before the image arrives, so `og:image:width` and `og:im
 <meta content="630" property="og:image:height" />
 ```
 
-The image counts when its content is a site-absolute path such as `/og/default.png`, or an absolute URL that starts with your project's `url`, and the file sits in `public/` or an [asset mount](/docs/extending/extensions/capabilities). A remote image, a `data:` URI, a missing file and a format whose header cannot be read (an SVG, say) get no size, because a wrong size is worse than none. PNG, JPEG, WebP, TIFF, BMP and GIF are read. If your head already has `og:image:width` or `og:image:height`, at any level, the build leaves it exactly as you wrote it.
+The image counts when its content is a site-absolute path such as `/og/default.png`, or an absolute URL that starts with your project's `url`, and the file sits in `public/` or an [asset mount](/docs/extending/extensions/capabilities). A remote image, a `data:` URI, a missing file and a format whose header cannot be read (an SVG, say) get no size, because a wrong size is worse than none. PNG, JPEG, WebP, TIFF, BMP and GIF are read. If your head already has `og:image:width` or `og:image:height`, at any level, the build leaves it exactly as you wrote it, unless it resizes the image (below).
+
+### Large social images are resized
+
+A photo straight from a camera is bigger than some link previews will download, which can leave a shared link with no picture. So when [image optimization](/docs/framework/site/images) is on, a local `og:image` or `twitter:image` that is wider than 1200 pixels, or isn't a JPEG or PNG, is published as a resized copy. The build points the tag at the copy's full URL and states the copy's size, replacing any size you wrote for the original. The copy is a JPEG, or a PNG if the picture has transparency.
+
+Change the cap with `images.socialWidth`, or set it to `0` to publish social images exactly as you wrote them:
+
+```json
+{ "images": { "socialWidth": 1920 } }
+```
+
+Remote images, GIFs, SVGs and AVIF files are left as they are. With the [Cloudflare image service](/docs/framework/site/images#the-cloudflare-service) the tag points at a Cloudflare transform URL, which also converts AVIF.
 
 The alt text is yours to write, since it describes the picture and only you know what it shows. A layout that gives every page a default card, and lets a page replace it, templates both from state:
 
@@ -229,6 +241,8 @@ A `<script type="application/ld+json">` entry takes an **object** as its `textCo
 ```
 
 Template strings resolve inside the object, at any depth, so the block can reference the page it describes. Jx emits the JSON-LD as written and does not process it: no context expansion, no validation against schema.org.
+
+In Studio, the **Structured data** group of Search appearance writes this entry for you; see [Frontmatter and page metadata](/docs/studio/editing/frontmatter#structured-data).
 
 ## Sitemap
 

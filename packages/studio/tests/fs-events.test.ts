@@ -384,6 +384,30 @@ describe("startFsSync", () => {
     stop();
   });
 
+  test("the raw batch reaches `onFileEvents`, echoes of Studio's own writes included", () => {
+    let handler: (events: FsEvent[]) => void = () => {};
+    installMockPlatform({
+      subscribeFileEvents: (h) => {
+        handler = h;
+        return () => {};
+      },
+    });
+    resetStudioState({ dirs: new Map(), expanded: new Set() });
+    const batches: (readonly FsEvent[])[] = [];
+    const stop = startFsSync({
+      onFileEvents: (events) => batches.push(events),
+      renderLeftPanel: () => {},
+    });
+    markLocalMutation("pages/mine.json");
+    const echo: FsEvent[] = [{ isDir: false, path: "pages/mine.json", type: "change" }];
+    handler(echo);
+    handler([{ isDir: true, path: "pages/blog", type: "addDir" }]);
+    // An empty batch is a repository move with no file event: nothing for a content cache.
+    handler([]);
+    expect(batches).toEqual([echo, [{ isDir: true, path: "pages/blog", type: "addDir" }]]);
+    stop();
+  });
+
   test("a flush with no project open draws nothing", async () => {
     let handler: (events: FsEvent[]) => void = () => {};
     installMockPlatform({

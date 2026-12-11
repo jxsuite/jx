@@ -2,9 +2,9 @@
 
 ## References Between Named Entries Across Extension Sections
 
-**Version:** 0.1.5-draft\
+**Version:** 0.1.8-draft\
 **Status:** Partial\
-**Updated:** 2026-09-29\
+**Updated:** 2026-12-04\
 **License:** MIT
 
 Companion to [extensions.md](./extensions.md) §5/§9. Defines the standard field types for relationships between data — content entries, dynamic table rows, and any future `referenceable` section — so a comment can belong to a product, an author to a post, an order line to a product row.
@@ -28,7 +28,7 @@ A reference names its target with a unified pointer over any section whose ownin
 
 Cardinality is expressed JSON-Schema-natively: a bare `$ref` is to-one; an array of refs is to-many. There is no separate relationship DSL.
 
-The core schema publishes the shape as `$defs.RelationshipRef` (`@jxsuite/schema/schemas/project.core.schema.json`) and includes it in the default field-union resource (`https://jxsuite.com/schema/project/fields/v2`); the generated per-project entry schema re-embeds that resource with the effective union — which is how relationship fields become valid everywhere field schemas recurse (content frontmatter schemas, table column schemas) without any fragment knowing the full union (extensions.md §5.3).
+The core schema publishes the shape as `$defs.RelationshipRef` (`@jxsuite/schema/schemas/project.core.schema.json`) and includes it in the default field-union resource (`https://jxsuite.com/schema/project/fields/v2`); the generated per-project entry schema re-embeds that resource with the effective union — which is how relationship fields become valid everywhere field schemas recurse (content frontmatter schemas, table column schemas) without any fragment knowing the full union (extensions.md §5.3). In that entry schema a field's `$ref` must point into a referenceable section the project enables (extensions.md §9), whichever member of the union the field matches, so `jx validate` and editors report a pointer into any other section.
 
 **Stored values** are entry identifiers: the target section's entry `id` (string) for to-one, an array of ids for to-many. An integer-id table's `id` is written as its decimal string (`"1"`); the column that stores it is typed to match (§2).
 
@@ -36,18 +36,20 @@ The core schema publishes the shape as `$defs.RelationshipRef` (`@jxsuite/schema
 
 ## 2. Semantics matrix
 
-> **Status: Partial.** content → content ships as `resolveContentTypeRefs` (`extensions/parser/src/content-loader.ts`) inside `Content.projectData`. table → table ships in the connector: a to-one `<field>_id` column is typed like its target's `id` and carries a foreign key (`planTable` in `extensions/connector/src/columns.ts`, `syncTables` in `extensions/connector/src/ddl.ts`), and the `/_jx/data` mount expands `?include=` for same-connection to-one refs and junction to-manys (`expandIncludes` in `extensions/connector/src/worker.ts`, by a second `SELECT … WHERE id IN` rather than a join). Not built: `TableQuery` and `TableEntry` resolved under node (`queryTable` and `getEntry` in `extensions/connector/src/table-node.ts`) ignore `include` altogether; `expandIncludes` skips content refs, so table → content `?include=` resolves nothing; and `refTargetName` reads only `#/content/` pointers, so a `#/data/...` ref in a content schema is ignored without a warning.
+> **Status: Implemented.** content → content is `resolveContentTypeRefs` (`extensions/parser/src/content-loader.ts`) inside `Content.projectData`, which also warns on a content schema pointer into any other section. table → table ships in the connector: a to-one `<field>_id` column is typed like its target's `id` and carries a foreign key (`planTable` in `extensions/connector/src/columns.ts`, `syncTables` in `extensions/connector/src/ddl.ts`). `?include=` is expanded by one function, `expandIncludes` (`extensions/connector/src/include.ts`), for the `/_jx/data` routes and for `TableQuery` and `TableEntry` resolved under node (`extensions/connector/src/table-node.ts`), by a second `SELECT … WHERE id IN` rather than a join. Its content lookups read the reference view (`packages/schema/src/reference-view.ts`) that the dev server (`packages/server/src/jx-mounts.ts`) and the site build (`packages/compiler/src/site/site-build.ts`) hand the data mount, and that the node path builds from `_project`.
 
 Resolution behavior depends on the domains on each side. "content" means a file-based section loaded at build/dev time (parser); "table" means a connection-backed section served at request time (connector).
 
-| From → To         | Storage                                                                        | Resolution                                                                                                                                                                                                                                 |
-| ----------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| content → content | id string / id array in frontmatter                                            | Load-time substitution inside the parser's `projectData`: the id (or each array element) is replaced with the referenced entry object. Applies identically at build, dev serve, and studio preview.                                        |
-| table → content   | FK column stores the content entry id (`text`; no DB-level FK)                 | Request-time: data routes accept `?include=<field,...>`; the mount resolves the entry from `_project.content`. v1 supports `include` for to-one only.                                                                                      |
-| table → table     | FK column `<field>_id`, typed like the target's id; a real foreign key (below) | Request-time: `?include=` expands to-one via a join. To-many uses a junction table (§3).                                                                                                                                                   |
-| content → table   | —                                                                              | **Disallowed statically.** Content is loaded at build time; table rows are live. Parser validation warns on `#/data/...` refs in content schemas. Model the association from the table side, or query dynamically with `TableQuery` state. |
+| From → To         | Storage                                                                        | Resolution                                                                                                                                                                                                                                                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| content → content | id string / id array in frontmatter                                            | Load-time substitution inside the parser's `projectData`: the id (or each array element) is replaced with the referenced entry object. Applies identically at build, dev serve, and studio preview.                                                                                                                                                       |
+| table → content   | FK column stores the content entry id (`text`; no DB-level FK)                 | Request-time: data routes accept `?include=<field,...>`; the mount resolves the entry from the reference view its host builds from `_project.content`. v1 supports `include` for to-one only; a to-many content field keeps its id array.                                                                                                                 |
+| table → table     | FK column `<field>_id`, typed like the target's id; a real foreign key (below) | Request-time, for a target on the same connection: `?include=` expands to-one by a second query on the referenced ids, and to-many uses a junction table (§3). A target on another connection is stored as an id and not expanded (below).                                                                                                                |
+| content → table   | —                                                                              | **Disallowed statically.** Content is loaded at build time; table rows are live. The parser warns on a content schema field whose pointer names any section other than `content`, naming the content type, field and pointer, and leaves the stored value as is. Model the association from the table side, or query dynamically with `TableQuery` state. |
 
 A to-one reference into a table on the same connection is stored in a `<field>_id` column typed like the target's `id` (`text` for `uuid`, `integer` for `integer`) and declared `REFERENCES <target> (id) ON DELETE SET NULL`, on `CREATE TABLE` and on the additive `ADD COLUMN` alike, so deleting the target row clears the reference. D1 and Postgres enforce the key, and so does the local SQLite stand-in, which opens every database with foreign keys on; a write naming a missing row is refused. Additive sync never alters an existing column: a reference column whose type or key differs from this is reported as drift and still resolves on `?include=`. A reference into a table on another connection has no key and no join to use: it is stored like a content id and is not expanded, and a to-many into one is a JSON id list rather than a junction (§3).
+
+`include` reads the same on every path: the data routes and a `TableQuery` or `TableEntry` resolved under node (a compiler-timing bake, the dev server's resolve proxy) return the same rows. A table → content target is `{ id, data }`: the entry's frontmatter without its body, its own references left as ids, and for a localized collection the default locale's translation. The host hands the data mount the entries of every content type its section points at, as the `references` mount option (extensions.md §11): the site build inlines them into the generated worker, and the dev server builds them from the project context its resolve proxy loads.
 
 ---
 
@@ -94,6 +96,9 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.1.8-draft** (2026-12-04) — §2: include resolves a table's content references from a reference view the host hands the data mount, TableQuery and TableEntry expand include under node as the data routes do, and the parser warns on a content schema pointer outside the content section.
+- **0.1.7-draft** (2026-12-04) — §1: the generated entry schema accepts a relationship pointer only into a referenceable section the project enables.
+- **0.1.6-draft** (2026-12-04) — Table to table: a to-one reference column is typed like its target's id and carries a foreign key that clears on delete, enforced on every shipped dialect, so an include onto an integer-id table resolves; existing columns are reported as drift, never altered, and a reference into another connection's table is stored without a key, a join or a junction.
 - **0.1.5-draft** (2026-09-29) — Census against the code: §2, §4 and §5 gained Partial markers for to-one includes onto integer-id tables, includes on the node path, table-to-content includes, foreign-key constraints, the content-to-table warning, reference value and write-time existence checks, and the Studio pickers' content-only, to-one scope.
 - **0.1.4-draft** (2026-08-15) — Add §6 Standards Alignment: JSON Schema 2020-12 for cardinality, and the JSON Pointer shape the reference form borrows.
 - **0.1.3-draft** (2026-07-22) — Proper spec versioning (`05c12d47`).
@@ -103,4 +108,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx Relationships Specification v0.1.5-draft_
+_Jx Relationships Specification v0.1.8-draft_

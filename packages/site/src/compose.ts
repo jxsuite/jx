@@ -39,12 +39,18 @@ import { LayoutCycleError, readPageFacts, resolveLayout } from "./layout.ts";
 import { mergeHead } from "./head-merger.ts";
 import type { HeadMergeContext } from "./head-merger.ts";
 import { injectContext } from "./context.ts";
+import { pageIndex, translationsFor } from "./page-index.ts";
 import { resolveShadowMode } from "@jxsuite/runtime/css";
 import type { ShadowMode } from "@jxsuite/runtime/css";
 import { inheritableFormulas } from "@jxsuite/runtime/expression";
 import { qualifyScripts } from "@jxsuite/schema/document-scripts";
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
-import { localeDirection, localeOfRoute, resolveI18n } from "@jxsuite/schema/locale";
+import {
+  localeDirection,
+  localeOfRoute,
+  resolveI18n,
+  singleOriginI18n,
+} from "@jxsuite/schema/locale";
 import { isNativeDocumentPath, parseNativeDocument } from "@jxsuite/schema/jxn";
 import type {
   JxDocument,
@@ -73,6 +79,13 @@ export interface ComposedPage {
    * a mode, which reads as light here as it does in a build.
    */
   shadow?: ShadowMode;
+  /**
+   * The locale the route serves, as a build gives it to `_document.route.locale`: absent in a
+   * project with no `i18n`. Not `lang`, which a page's `$lang` or `defaults.lang` can override and
+   * which need not be a declared locale. The shell hands it to the runtime's resolve proxy, whose
+   * `$base` at the origin root names no language (server.md §3.2).
+   */
+  locale?: string;
 }
 
 /**
@@ -158,7 +171,7 @@ export async function readProjectConfig(io: SiteIO): Promise<ProjectConfig> {
        runs and a live preview of a half-edited config must not refuse over. */
     return parseProjectSource(only.text, only.name);
   } catch {
-    /* A project whose config does not parse still has pages, and refusing to render any of them
+    /* A project whose config does not parse, or is not I-JSON (schema.md §3.4), still has pages, and refusing to render any of them
        would hide the one error the author can act on behind a blank origin. */
     return {};
   }
@@ -389,13 +402,26 @@ export async function composePage(
     merged.$elements = elements;
   }
 
-  const { i18n } = resolveI18n(config);
+  /* A live page is served from one origin, so `origin` routing is read as the prefixed tree it is
+     underneath (site-architecture.md §13.8): publishing onto origins is the build's concern. */
+  const i18n = singleOriginI18n(resolveI18n(config).i18n);
   const siteRoute = {
     _pathParams: pathParams(route, pageDoc, params),
     sourcePath: route.sourcePath,
     urlPattern: url,
   };
-  injectContext(merged, config, siteRoute, null, i18n, [], facts);
+  /* The page's translation set, from the project's pages (`page-index.ts`): the same `$page.alternates`
+     a built page gets, so the live preview and Studio's canvas answer with one derivation. */
+  const translations =
+    i18n === null
+      ? []
+      : translationsFor(
+          await pageIndex(io),
+          { sourcePath: route.sourcePath, urlPattern: url },
+          params,
+          i18n,
+        );
+  injectContext(merged, config, siteRoute, null, i18n, translations, facts);
 
   /* After `injectContext`, because that is what merges the PROJECT's `$elements` in — discovering
      before it would re-declare every component the project already names for every page. */
@@ -408,7 +434,8 @@ export async function composePage(
   const pageHead = [...(facts.head ?? [])];
   const layoutHead = merged.$head ?? [];
   const siteHead = config.$head ?? [];
-  const lang = facts.lang ?? localeOfRoute(url, i18n) ?? config.defaults?.lang ?? "en";
+  const locale = localeOfRoute(url, i18n);
+  const lang = facts.lang ?? locale ?? config.defaults?.lang ?? "en";
 
   const headContext: HeadMergeContext = { lang };
   if (facts.title !== undefined) {
@@ -439,6 +466,9 @@ export async function composePage(
   const formulas = inheritableFormulas(config.state);
   if (Object.keys(formulas).length > 0) {
     composed.formulas = formulas;
+  }
+  if (locale !== null) {
+    composed.locale = locale;
   }
   const shadow = resolveShadowMode(null, config.defaults);
   if (shadow !== null) {

@@ -9,6 +9,7 @@
 import { flush, resetWorkspaceWithTab } from "./harness";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { isNodeObject } from "@jxsuite/schema/guards";
+import { undo } from "../src/tabs/transact";
 import type { JxMutableNode, JxPath } from "@jxsuite/schema/types";
 import type { ComponentEntry } from "../src/files/components";
 
@@ -589,12 +590,12 @@ describe("registerLayersDnD — monitor", () => {
 
 describe("registerComponentsDnD", () => {
   function componentsDom(tags: string[]) {
-    leftPanel.innerHTML = `<div class="components-section">${tags
-      .map((t) => `<div data-component-tag="${t}"><div class="element-card-preview"></div></div>`)
+    leftPanel.innerHTML = `<div part="components-section">${tags
+      .map((t) => `<div data-component-tag="${t}"><div part="element-card-preview"></div></div>`)
       .join("")}</div>`;
   }
 
-  test("no .components-section is a no-op", async () => {
+  test("no components-section part is a no-op", async () => {
     leftPanel.innerHTML = "";
     dnd.registerComponentsDnD();
     await raf();
@@ -616,7 +617,7 @@ describe("registerComponentsDnD", () => {
     expect(draggables).toHaveLength(1);
     expect(previewRenders).toBe(1);
     const preview = leftPanel.querySelector(
-      "[data-component-tag='my-card'] .element-card-preview",
+      '[data-component-tag="my-card"] [part="element-card-preview"]',
     )!;
     // Drawn by the preview realm and shown in the box's own shadow root, never defined here.
     expect(previewRootOf(preview)?.querySelector("my-card")?.textContent).toBe("preview");
@@ -644,7 +645,9 @@ describe("registerComponentsDnD", () => {
       realmDraws = true;
     }
     expect(previewRenders).toBe(1);
-    const preview = leftPanel.querySelector("[data-component-tag='my-card'] .element-card-preview");
+    const preview = leftPanel.querySelector(
+      '[data-component-tag="my-card"] [part="element-card-preview"]',
+    );
     expect(preview?.shadowRoot ?? null).toBeNull();
     dnd.registerComponentsDnD();
     await raf();
@@ -657,7 +660,7 @@ describe("registerComponentsDnD", () => {
     componentsDom(["my-card"]);
     const empty = document.createElement("div");
     empty.dataset.componentTag = "";
-    leftPanel.querySelector(".components-section")!.append(empty);
+    leftPanel.querySelector('[part="components-section"]')!.append(empty);
     componentRegistry.push({ tagName: "my-card" });
     const pass = async () => {
       dnd.registerComponentsDnD();
@@ -666,7 +669,7 @@ describe("registerComponentsDnD", () => {
     };
     const shown = () =>
       previewRootOf(
-        leftPanel.querySelector("[data-component-tag='my-card'] .element-card-preview") ??
+        leftPanel.querySelector('[data-component-tag="my-card"] [part="element-card-preview"]') ??
           document.createElement("div"),
       )?.textContent;
     // While the answer is pending a pass asks nothing more.
@@ -720,7 +723,9 @@ describe("registerComponentsDnD", () => {
     open(null);
     await flush();
     answerText = "preview";
-    const preview = leftPanel.querySelector("[data-component-tag='my-card'] .element-card-preview");
+    const preview = leftPanel.querySelector(
+      '[data-component-tag="my-card"] [part="element-card-preview"]',
+    );
     expect((preview ? previewRootOf(preview) : null)?.textContent).toBe("new");
   });
 });
@@ -739,16 +744,16 @@ describe("registerElementsDnD", () => {
 
   test("fills previews (span for unsafe tags) and serves default definitions", async () => {
     leftPanel.innerHTML = `<div part="content">
-      <div data-block-tag="p"><div class="element-card-preview"></div></div>
-      <div data-block-tag="script"><div class="element-card-preview"></div></div>
-      <div data-block-tag="h1"><div class="element-card-preview"><span>keep</span></div></div>
+      <div data-block-tag="p"><div part="element-card-preview"></div></div>
+      <div data-block-tag="script"><div part="element-card-preview"></div></div>
+      <div data-block-tag="h1"><div part="element-card-preview"><span>keep</span></div></div>
     </div>`;
     dnd.registerElementsDnD();
     await raf();
     await flush();
 
     expect(draggables).toHaveLength(3);
-    const previews = leftPanel.querySelectorAll(".element-card-preview");
+    const previews = leftPanel.querySelectorAll('[part="element-card-preview"]');
     expect(previews[0]!.firstElementChild?.tagName.toLowerCase()).toBe("p");
     expect(previews[0]!.textContent).toBe("Paragraph"); // The card's own name, from the locale catalog
     expect(previews[1]!.firstElementChild?.tagName.toLowerCase()).toBe("span"); // Unsafe tag
@@ -809,6 +814,54 @@ describe("applyDropInstruction — uncovered branches", () => {
     expect(tab.doc.document.$elements).toEqual(["@acme/ui/button.js"]);
   });
 
+  test("a component drop and its import are one undo step", () => {
+    const tab = resetWorkspaceWithTab(makeDoc(), { documentPath: "pages/index.json" });
+    componentRegistry.push({ path: "components/card.json", tagName: "my-card" });
+    const before = JSON.stringify(tab.doc.document);
+    dnd.applyDropInstruction(
+      activeTab.value,
+      { type: "make-child" },
+      { fragment: { tagName: "my-card" }, type: "block" },
+      ["children", 0],
+    );
+    expect(tab.doc.document.$elements).toEqual([{ $ref: "../components/card.json" }]);
+    undo(tab);
+    expect(JSON.stringify(tab.doc.document)).toBe(before);
+    expect(tab.doc.document.$elements).toBeUndefined();
+  });
+
+  test("a drop onto a page whose whole-package entry imports the component writes nothing", () => {
+    const doc = makeDoc();
+    doc.$elements = ["@acme/ui"];
+    const tab = resetWorkspaceWithTab(doc);
+    componentRegistry.push({
+      modulePath: "button.js",
+      package: "@acme/ui",
+      source: "npm",
+      tagName: "x-button",
+    });
+    dnd.applyDropInstruction(
+      activeTab.value,
+      { type: "make-child" },
+      { fragment: { tagName: "x-button" }, type: "block" },
+      ["children", 0],
+    );
+    expect(tab.doc.document.$elements).toEqual(["@acme/ui"]);
+  });
+
+  test("an unknown instruction places and imports no component", () => {
+    const tab = resetWorkspaceWithTab(makeDoc());
+    componentRegistry.push({ path: "components/card.json", tagName: "my-card" });
+    const before = JSON.stringify(tab.doc.document);
+    dnd.applyDropInstruction(
+      activeTab.value,
+      { type: "mystery" },
+      { fragment: { tagName: "my-card" }, type: "block" },
+      ["children", 2],
+    );
+    expect(JSON.stringify(tab.doc.document)).toBe(before);
+  });
+
   test("npm component without modulePath imports the bare package", () => {
     const tab = resetWorkspaceWithTab(makeDoc());
     componentRegistry.push({ package: "@acme/ui", source: "npm", tagName: "x-chip" });
@@ -859,6 +912,20 @@ describe("applyDropInstruction — uncovered branches", () => {
       ["children", 0],
     );
     expect(tab.doc.document.$elements).toEqual([{ $ref: "../components/card.json" }]);
+  });
+
+  test("a local component imported under another spelling is not imported again", () => {
+    const doc = makeDoc();
+    doc.$elements = [{ $ref: "./parts/../../components/card.json" }];
+    const tab = resetWorkspaceWithTab(doc, { documentPath: "pages/index.json" });
+    componentRegistry.push({ path: "components/card.json", tagName: "my-card" });
+    dnd.applyDropInstruction(
+      activeTab.value,
+      { type: "make-child" },
+      { fragment: { tagName: "my-card" }, type: "block" },
+      ["children", 0],
+    );
+    expect(tab.doc.document.$elements).toEqual([{ $ref: "./parts/../../components/card.json" }]);
   });
 
   test("…but a DIFFERENT file with the same name is a different component", () => {

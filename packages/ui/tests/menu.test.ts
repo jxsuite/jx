@@ -2,9 +2,11 @@ import "./with-dom.ts";
 
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 
-import { documentStyleText, mount } from "@jxsuite/runtime";
+import { documentStyleText, mount, setCanvasDelinkPopovers } from "@jxsuite/runtime";
+import { getNestedStyle } from "@jxsuite/schema/guards";
 import type { JxDocument, JxElement } from "@jxsuite/schema/types";
 
+import { documents } from "../src/documents.ts";
 import { registerUi } from "../src/index.ts";
 import { withAnchorSupport } from "../src/testing/anchor-support.ts";
 import {
@@ -46,6 +48,7 @@ interface RowSpec {
   destructive?: boolean;
   requires?: string;
   checked?: string;
+  radio?: boolean;
   chord?: string;
   submenu?: JxElement[];
 }
@@ -71,6 +74,7 @@ function row(value: string, title: string, spec: RowSpec = {}): JxElement {
       destructive: spec.destructive ?? false,
       requires: spec.requires ?? "",
       checked: spec.checked ?? "",
+      radio: spec.radio ?? false,
       haspopup: Boolean(spec.submenu),
     },
     children,
@@ -98,12 +102,33 @@ const DOC: JxDocument = {
   ],
 };
 
+const RADIO_DOC: JxDocument = {
+  tagName: "div",
+  children: [
+    {
+      tagName: "jx-menu",
+      id: "m",
+      $props: { label: "Mode", x: 10, y: 20 },
+      children: [
+        row("a", "Alpha", { radio: true, checked: "true" }),
+        row("b", "Beta", { radio: true, checked: "false" }),
+        row("c", "Gamma", { radio: true, checked: "" }),
+        { tagName: "hr" },
+        row("grid", "Show grid", { checked: "true" }),
+        row("plain", "Plain"),
+      ],
+    },
+  ],
+};
+
 let dispose: (() => void) | null = null;
 
-async function open(): Promise<{ menu: MenuEl; rows: RowEl[]; selected: string[] }> {
+async function open(
+  doc: JxDocument = DOC,
+): Promise<{ menu: MenuEl; rows: RowEl[]; selected: string[] }> {
   const host = document.createElement("div");
   document.body.append(host);
-  ({ dispose } = await mount(DOC, host));
+  ({ dispose } = await mount(doc, host));
   await flush();
   /* SAFETY: DOC renders exactly one root jx-menu (its submenu comes later in document order), which
      registerUi() in beforeAll defined, and jx-menu.json declares every prop MenuEl names. */
@@ -201,6 +226,9 @@ describe("jx-menu", () => {
     expect(grid!.getAttribute("role")).toBe("menuitemcheckbox");
     expect(grid!.getAttribute("aria-checked")).toBe("true");
 
+    expect(copy!.querySelector("[part='check']")!.hasAttribute("hidden")).toBe(true);
+    expect(grid!.querySelector("[part='check']")!.hasAttribute("hidden")).toBe(false);
+
     expect(settings!.getAttribute("aria-haspopup")).toBe("menu");
     expect(settings!.getAttribute("aria-expanded")).toBe("false");
     expect(settings!.querySelector("[part='chevron']")!.hasAttribute("hidden")).toBe(false);
@@ -208,6 +236,51 @@ describe("jx-menu", () => {
 
     expect(del!.getAttribute("style")).toContain("var(--jx-danger)");
     expect(copy!.getAttribute("style")).toContain("inherit");
+  });
+
+  test("a radio row is a menuitemradio that always states aria-checked", async () => {
+    const { rows } = await open(RADIO_DOC);
+    const [a, b, c, grid, plain] = rows;
+    expect(rows.slice(0, 3).map((r) => r.getAttribute("role"))).toEqual([
+      "menuitemradio",
+      "menuitemradio",
+      "menuitemradio",
+    ]);
+    expect(rows.slice(0, 3).map((r) => r.getAttribute("aria-checked"))).toEqual([
+      "true",
+      "false",
+      "false",
+    ]);
+    expect(a).toBeDefined();
+    expect(b).toBeDefined();
+    expect(c).toBeDefined();
+    expect(grid!.getAttribute("role")).toBe("menuitemcheckbox");
+    expect(plain!.getAttribute("role")).toBe("menuitem");
+    expect(plain!.hasAttribute("aria-checked")).toBe(false);
+  });
+
+  test("a checked row draws its tick and every other row hides it", async () => {
+    const { rows } = await open(RADIO_DOC);
+    expect(rows.map((r) => r.querySelector("[part='check']")!.hasAttribute("hidden"))).toEqual([
+      false,
+      true,
+      true,
+      false,
+      true,
+    ]);
+  });
+
+  test("Enter and Space select a radio row, and the row leaves checked to the host", async () => {
+    const { menu, rows, selected } = await open(RADIO_DOC);
+    key(menu, "Enter");
+    key(menu, "ArrowDown");
+    key(menu, " ");
+    expect(selected).toEqual(["a", "b"]);
+    expect(rows.slice(0, 3).map((r) => r.getAttribute("aria-checked"))).toEqual([
+      "true",
+      "false",
+      "false",
+    ]);
   });
 
   test("requires is the disabled reason and nothing else: an ENABLED row draws it nowhere", async () => {
@@ -781,5 +854,52 @@ describe("jx-menu", () => {
     await flush();
     expect(menu.open).toBe(false);
     button.remove();
+  });
+});
+
+describe("jx-menu fade", () => {
+  /** The rules of one element's own sheet, by selector. */
+  const rulesOf = (el: HTMLElement) => {
+    const handle = el.dataset["jx"];
+    const out: { selector: string; block: string }[] = [];
+    for (const line of documentStyleText().split("\n")) {
+      const match = /^(.*?) \{ (.*) \}$/.exec(line);
+      if (match && handle !== undefined && line.includes(`[data-jx="${handle}"]`)) {
+        out.push({
+          block: match[2]!,
+          selector: match[1]!.replaceAll(/\[data-jx="[^"]+"\]/g, "&"),
+        });
+      }
+    }
+    return out;
+  };
+
+  test("fades in and out like a panel: display and overlay transition together under allow-discrete, and @starting-style holds opacity only", () => {
+    const { style } = documents["jx-menu"];
+    const transition = String(style?.["transition"]);
+    for (const property of ["display", "overlay"]) {
+      const clause = transition.split(",").find((part) => part.trim().startsWith(property));
+      expect(clause, property).toContain("allow-discrete");
+    }
+    expect(style?.["opacity"]).toBe("0");
+    expect(getNestedStyle(style, ":popover-open")?.["opacity"]).toBe("1");
+    const starting = getNestedStyle(style, "@starting-style");
+    expect(starting).toBeDefined();
+    expect(starting !== undefined && "display" in starting).toBe(false);
+    expect(JSON.stringify(starting)).toContain("opacity");
+  });
+
+  test("keeps the open rule's opacity with the attribute on the Studio canvas", async () => {
+    setCanvasDelinkPopovers(true);
+    try {
+      const el = document.createElement("jx-menu");
+      el.dataset["jxPath"] = "/children/0";
+      document.body.append(el);
+      await flush();
+      const shown = rulesOf(el).find((rule) => rule.selector === "&[data-jx-popover-open]");
+      expect(shown?.block).toContain("opacity: 1");
+    } finally {
+      setCanvasDelinkPopovers(false);
+    }
   });
 });

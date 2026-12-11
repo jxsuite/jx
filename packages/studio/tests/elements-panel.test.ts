@@ -6,17 +6,19 @@
  *
  * Everything is addressed by `part` and by `data-section` / `data-block-tag` /
  * `data-component-tag`, because the panel is a document now: `renderElementsTemplate` is gone, the
- * accordion is the kit's and the filter field is a `jx-textfield`. Three class names survive and
- * are asserted here on purpose — `.element-card`, `.element-card-preview` and `.components-section`
- * are what `panels/dnd.ts` addresses by selector to hang a drag on a card and fill its preview, so
- * a conversion that quietly dropped them would take drag-and-drop with it and no other test would
- * notice.
+ * accordion is the kit's and the filter field is a `jx-textfield`. `panels/dnd.ts` addresses the
+ * card parts (`components-section`, `element-card-preview`) to hang a drag on a card and fill its
+ * preview, so a conversion that quietly dropped them would take drag-and-drop with it and no other
+ * test would notice.
  *
  * The mount is asynchronous — the kit has to be defined before a document can render — so every
  * setup awaits it.
  */
 import { flush, installMockPlatform, resetStudioState, resetWorkspaceWithTab } from "./harness";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { undo } from "../src/tabs/transact";
 import { mountElementsPanel } from "../src/panels/elements-panel";
 import { mountElementsSurface } from "../src/surfaces/panel-elements";
 import { loadComponentRegistry } from "../src/files/components";
@@ -280,7 +282,7 @@ describe("Insert panel — categories and filter", () => {
   test("sections follow the order the element data declares, not the alphabet", async () => {
     await renderElements();
     expect(sectionNames()).toEqual(["text", "media", "inline"]);
-    expect(dataValues(".element-card[data-block-tag]", "blockTag")).toEqual([
+    expect(dataValues('[part="element-card"][data-block-tag]', "blockTag")).toEqual([
       "h1",
       "p",
       "img",
@@ -300,9 +302,20 @@ describe("Insert panel — categories and filter", () => {
 
   test("an element card's preview is left empty for dnd.ts to fill", async () => {
     await renderElements();
-    const preview = host.querySelector('[data-block-tag="p"] .element-card-preview');
+    const preview = host.querySelector('[data-block-tag="p"] [part="element-card-preview"]');
     expect(preview).not.toBeNull();
     expect(preview!.firstChild).toBeNull();
+  });
+
+  test("the palette writes no class, and its cards are styled by the document", async () => {
+    await renderElements();
+    expect(host.querySelector('[part="palette"]')).not.toBeNull();
+    expect(host.querySelectorAll('[part="palette"][class], [part="palette"] [class]').length).toBe(
+      0,
+    );
+    const panels = readFileSync(join(import.meta.dir, "../styles/panels.css"), "utf8");
+    expect(panels).not.toContain("element-card");
+    expect(panels).not.toContain("components-section");
   });
 
   test("the committed element data is drawn whole, in its order, with Advanced last and each tag once", async () => {
@@ -312,14 +325,14 @@ describe("Insert panel — categories and filter", () => {
     expect(sectionNames()).toEqual(keys);
     expect(keys.at(-1)).toBe("advanced");
     expect(keys.slice(0, 4)).toEqual(["text", "lists", "media", "layout"]);
-    const tags = dataValues(".element-card[data-block-tag]", "blockTag");
+    const tags = dataValues('[part="element-card"][data-block-tag]', "blockTag");
     expect(new Set(tags).size).toBe(tags.length);
     expect(tags.length).toBe(Object.values(webdata.elements).flat().length);
   });
 
   test("no document-level or head-only element is offered", async () => {
     await renderElements(webdata);
-    const tags = dataValues(".element-card[data-block-tag]", "blockTag");
+    const tags = dataValues('[part="element-card"][data-block-tag]', "blockTag");
     for (const tag of [
       "html",
       "head",
@@ -339,15 +352,15 @@ describe("Insert panel — categories and filter", () => {
     view.elementsFilter = "h1";
     await renderElements();
     expect(sectionNames()).toEqual(["text"]);
-    expect(host.querySelectorAll(".element-card[data-block-tag]").length).toBe(1);
+    expect(host.querySelectorAll('[part="element-card"][data-block-tag]').length).toBe(1);
   });
 
   test("the filter matches a card's name as well as its tag", async () => {
     await renderElements();
     await typeFilter("image");
-    expect(dataValues(".element-card[data-block-tag]", "blockTag")).toEqual(["img"]);
+    expect(dataValues('[part="element-card"][data-block-tag]', "blockTag")).toEqual(["img"]);
     await typeFilter("para");
-    expect(dataValues(".element-card[data-block-tag]", "blockTag")).toEqual(["p"]);
+    expect(dataValues('[part="element-card"][data-block-tag]', "blockTag")).toEqual(["p"]);
   });
 
   test("typing in the filter narrows the palette without a repaint", async () => {
@@ -404,6 +417,7 @@ describe("Insert panel — element insertion", () => {
     const children = childrenOf(activeTab.value?.doc.document);
     expect(children.length).toBe(1);
     expect(children[0]).toEqual({ tagName: "h1", textContent: "New h1" });
+    expect(activeTab.value?.doc.document.$elements).toBeUndefined();
   });
 
   test("inserts into the selected parent node", async () => {
@@ -431,7 +445,7 @@ describe("Insert panel — components", () => {
   const projectComp: ComponentEntry = {
     path: "components/my-card.json",
     props: [{ name: "title" }],
-    source: "project",
+    source: "jx",
     tagName: "my-card",
   };
   const npmModuleComp: ComponentEntry = {
@@ -469,7 +483,7 @@ describe("Insert panel — components", () => {
     expect(componentTags()).toEqual(["my-card"]);
     // The components are the Components tab's alone, and dnd.ts finds their rows by this container.
     expect(
-      tabPanel("components").querySelector(".components-section [data-component-tag]"),
+      tabPanel("components").querySelector('[part="components-section"] [data-component-tag]'),
     ).not.toBeNull();
     expect(tabPanel("elements").querySelector("[data-component-tag]")).toBeNull();
     expect(sectionNames()).not.toContain("components");
@@ -547,6 +561,16 @@ describe("Insert panel — components", () => {
     expect(activeTab.value?.doc.document.$elements).toHaveLength(1);
   });
 
+  test("one undo removes a clicked component and its import", async () => {
+    await seedRegistry([projectComp]);
+    resetWorkspaceWithTab({ children: [], tagName: "div" }, { documentPath: "pages/index.json" });
+    await renderElements();
+    hostElement('[data-component-tag="my-card"]').click();
+    undo(activeTab.value!);
+    expect(childrenOf(activeTab.value?.doc.document)).toHaveLength(0);
+    expect(activeTab.value?.doc.document.$elements).toBeUndefined();
+  });
+
   test("an HTML element click imports nothing", async () => {
     await seedRegistry([projectComp]);
     resetWorkspaceWithTab({ children: [], tagName: "div" }, { documentPath: "pages/index.json" });
@@ -572,7 +596,7 @@ describe("Insert panel — empty states", () => {
 
   test("a tab the filter empties offers the other tab's matches, and the offer switches tabs", async () => {
     await seedRegistry([
-      { path: "components/my-card.json", props: [], source: "project", tagName: "my-card" },
+      { path: "components/my-card.json", props: [], source: "jx", tagName: "my-card" },
     ]);
     await renderElements();
     await typeFilter("card");

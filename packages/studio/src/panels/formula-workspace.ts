@@ -131,7 +131,7 @@ const NO_PREVIEW = "Preview unavailable — the canvas has not posted a data sna
  * render pipeline by branch order, the pane context bar by an `||` — which is two definition sites
  * for a rule neither of them stated.
  *
- * @param {Tab | null} [tab] The tab to read; defaults to the focused one.
+ * @param {Tab | null} [tab] - The tab to read; defaults to the focused one.
  * @returns {LogicTarget | null}
  */
 export function logicTarget(tab: Tab | null = activeTab.value): LogicTarget | null {
@@ -179,7 +179,7 @@ export function revealLogicPanel(): void {
  * a gesture cannot cover a target that appears without one. So the gesture says so explicitly, and
  * this is what makes a call to it a gesture.
  *
- * @param {LogicTarget} target The surface to show and what it should be pointed at.
+ * @param {LogicTarget} target - The surface to show and what it should be pointed at.
  */
 export function openLogicTarget(target: LogicTarget): void {
   updateUi(
@@ -554,6 +554,7 @@ function paintEditor(): void {
     depth: 1,
     extraRefs: held.extraRefs,
     onInsertDef: insertDef,
+    operand: held.selectedPath.length > 0,
     path: held.selectedPath,
     preview: held.preview,
     stateDefs: Object.keys(held.stateEntries),
@@ -718,7 +719,7 @@ function mountStanding(host: HTMLElement): void {
  * The mount does NOT clear the host. `render` returns `nothing`, so what is in there is lit's own
  * comment markers, and taking them away would break the dock's next paint of another tab.
  *
- * @param {HTMLElement} host The dock body (or, collapsed, the dock host itself).
+ * @param {HTMLElement} host - The dock body (or, collapsed, the dock host itself).
  */
 export function syncLogicPanel(host: HTMLElement): void {
   if (host.getAttribute(REGION_ATTR) === bottomPanelRegion("logic")) {

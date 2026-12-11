@@ -132,8 +132,8 @@ function standingIn(container: HTMLElement): boolean {
 /**
  * Draw the feed into `container`, or leave the one already there alone.
  *
- * @param {HTMLElement} container The element the panel's template paints for it
- * @param {ActivitySurfaceDeps} deps The panel's projection and its three callbacks
+ * @param {HTMLElement} container - The element the panel's template paints for it
+ * @param {ActivitySurfaceDeps} deps - The panel's projection and its three callbacks
  */
 export function mountActivitySurface(container: HTMLElement, deps: ActivitySurfaceDeps): void {
   if (standingIn(container)) {

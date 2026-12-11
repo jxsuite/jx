@@ -14,14 +14,15 @@
 import { flush, resetWorkspaceWithTab, stubRect } from "./harness";
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { componentRegistry } from "../src/files/components";
-import { resetNotifications, toasts } from "../src/services/notify";
+import { problems, resetNotifications, toasts } from "../src/services/notify";
+import { setActiveRegistry } from "../src/commands/active-registry";
+import { makeContext, emptyContext } from "../src/commands/context";
 import { setTransactGate } from "../src/tabs/transact";
 import { initLayers } from "../src/ui/layers";
 import { activeTab, closeAllTabs, workspace } from "../src/workspace/workspace";
 import { checkPlacements } from "../src/commands/levels";
 import { createCommandRegistry } from "../src/commands/registry";
 import type { AnyCommand } from "../src/commands/registry";
-import { emptyContext } from "../src/commands/context";
 
 import type { ElementMenuTarget } from "../src/editor/context-menu";
 import type { JxPath } from "../src/state";
@@ -85,6 +86,18 @@ function fakeItem(parts: Record<string, string>) {
     getType: (t: string) => Promise.resolve(new Blob([parts[t]!], { type: t })),
     types: Object.keys(parts),
   };
+}
+
+/**
+ * The JSON text Studio's own copy writes for the node at `path`. A paste reads a Jx node back only
+ * as this session wrote it, so a test that pastes a node copies it first, from the document it sits
+ * in.
+ */
+async function copiedJson(path: JxPath): Promise<string> {
+  written = [];
+  select(path);
+  await copyNode();
+  return await written[0]!.parts["web application/jx+json"]!.text();
 }
 
 const originalClipboardDesc = Object.getOwnPropertyDescriptor(navigator, "clipboard");
@@ -397,14 +410,13 @@ describe("cutNode", () => {
 
 describe("pasteNode", () => {
   test("pastes a jx+json clipboard item after the selection", async () => {
-    readResult = [
-      fakeItem({ "web application/jx+json": JSON.stringify({ tagName: "h2", textContent: "X" }) }),
-    ];
+    const json = await copiedJson(["children", 0]);
+    readResult = [fakeItem({ "web application/jx+json": json })];
     select(["children", 0]);
     await pasteNode();
     const children = rootChildren();
     expect(children.length).toBe(3);
-    expect(children[1]).toEqual({ tagName: "h2", textContent: "X" });
+    expect(children[1]).toEqual(JSON.parse(json));
   });
 
   test("converts text/html clipboard content via htmlToJx", async () => {
@@ -416,11 +428,41 @@ describe("pasteNode", () => {
     expect(children[2]!.tagName).toBe("h3");
   });
 
-  test("parses text/plain JSON with a tagName as a node", async () => {
-    readResult = [fakeItem({ "text/plain": JSON.stringify({ tagName: "em", textContent: "e" }) })];
+  test("parses text/plain JSON that Studio copied as a node", async () => {
+    const json = await copiedJson(["children", 0]);
+    readResult = [fakeItem({ "text/plain": json })];
     select(["children", 0]);
     await pasteNode();
-    expect(rootChildren()[1]!.tagName).toBe("em");
+    expect(rootChildren()[1]).toEqual(JSON.parse(json));
+  });
+
+  test("a plain paste takes the clipboard's words, not the markup it was copied with", async () => {
+    readResult = [fakeItem({ "text/plain": "hello", "text/html": "<b>hello</b>" })];
+    select(["children", 0]);
+    await pasteNode("plain");
+    expect(rootChildren()[1]).toEqual({ tagName: "p", textContent: "hello" });
+  });
+
+  test("a plain paste of text that begins with a tag pastes its characters", async () => {
+    readResult = [fakeItem({ "text/plain": "<b>x</b>" })];
+    select(["children", 0]);
+    await pasteNode("plain");
+    expect(rootChildren()[1]).toEqual({ tagName: "p", textContent: "<b>x</b>" });
+  });
+
+  test("a plain paste of an HTML-only clipboard inserts nothing", async () => {
+    readResult = [fakeItem({ "text/html": "<h3>Title</h3>" })];
+    select(["children", 0]);
+    await pasteNode("plain");
+    expect(rootChildren().length).toBe(2);
+  });
+
+  test("a plain paste still pastes a Jx node, which is not foreign formatting", async () => {
+    const json = await copiedJson(["children", 0]);
+    readResult = [fakeItem({ "web application/jx+json": json })];
+    select(["children", 0]);
+    await pasteNode("plain");
+    expect(rootChildren()[1]).toEqual(JSON.parse(json));
   });
 
   test("wraps plain text in a paragraph", async () => {
@@ -441,14 +483,32 @@ describe("pasteNode", () => {
   });
 
   test("appends to the root children when the root is selected", async () => {
-    readResult = [
-      fakeItem({ "web application/jx+json": JSON.stringify({ tagName: "h4", textContent: "Z" }) }),
-    ];
+    const json = await copiedJson(["children", 1]);
+    readResult = [fakeItem({ "web application/jx+json": json })];
     select([]);
     await pasteNode();
     const children = rootChildren();
     expect(children.length).toBe(3);
-    expect(children[2]!.tagName).toBe("h4");
+    expect(children[2]).toEqual(JSON.parse(json));
+  });
+
+  test("a Jx node a page put on the clipboard is not a node: its text is read as text", async () => {
+    // Any page can set the custom type on a copy, with any attributes, so it is never trusted.
+    const hostile = JSON.stringify({ attributes: { onerror: "alert(1)" }, tagName: "img" });
+    readResult = [fakeItem({ "web application/jx+json": hostile, "text/plain": "words" })];
+    select(["children", 0]);
+    await pasteNode();
+    const [, pasted] = rootChildren();
+    expect(pasted).toEqual({ tagName: "p", textContent: "words" });
+    expect(JSON.stringify(rootChildren())).not.toContain("onerror");
+  });
+
+  test("text that is JSON for a node, copied by a page, is read as text", async () => {
+    const hostile = JSON.stringify({ attributes: { onerror: "alert(1)" }, tagName: "img" });
+    readResult = [fakeItem({ "text/plain": hostile })];
+    select(["children", 0]);
+    await pasteNode();
+    expect(rootChildren()[1]).toEqual({ tagName: "p", textContent: hostile });
   });
 
   test("falls back to workspace.clipboard when the read API is unavailable", async () => {
@@ -470,6 +530,44 @@ describe("pasteNode", () => {
     closeAllTabs();
     readResult = [fakeItem({ "text/plain": "x" })];
     await pasteNode(); // Must not throw
+  });
+
+  // The paste that used to land as paragraphs of source: a copy of HTML code is markup to insert.
+  test("copied HTML source in text/plain pastes as the elements it names", async () => {
+    readResult = [fakeItem({ "text/plain": '<h2 class="hero">Hi</h2>' })];
+    select(["children", 0]);
+    await pasteNode();
+    expect(rootChildren()[1]).toEqual({
+      attributes: { class: "hero" },
+      tagName: "h2",
+      textContent: "Hi",
+    });
+  });
+
+  test("HTML source escaped inside text/html pastes as the elements it names", async () => {
+    readResult = [fakeItem({ "text/html": "&lt;h2&gt;Hi&lt;/h2&gt;" })];
+    select(["children", 0]);
+    await pasteNode();
+    expect(rootChildren()[1]).toEqual({ tagName: "h2", textContent: "Hi" });
+  });
+
+  test("inline HTML pastes as one paragraph, not a paragraph per run of text", async () => {
+    readResult = [fakeItem({ "text/html": "Hello <b>world</b> and more" })];
+    select(["children", 0]);
+    await pasteNode();
+    expect(rootChildren().length).toBe(3);
+    expect(rootChildren()[1]).toEqual({
+      children: ["Hello ", { tagName: "b", textContent: "world" }, " and more"],
+      tagName: "p",
+    });
+  });
+
+  test("a rendered fragment pastes its elements without the head metadata a browser adds", async () => {
+    readResult = [fakeItem({ "text/html": "<meta charset='utf-8'><h3>Title</h3>" })];
+    select(["children", 0]);
+    await pasteNode();
+    expect(rootChildren().length).toBe(3);
+    expect(rootChildren()[1]).toEqual({ tagName: "h3", textContent: "Title" });
   });
 });
 
@@ -816,6 +914,34 @@ describe("showContextMenu", () => {
     expect(rootChildren().length).toBe(1);
   });
 
+  test("a row whose run refuses is filed under Context Menu, and the menu still closes", async () => {
+    const registry = createCommandRegistry({ getContext: () => makeContext() });
+    registry.register({
+      category: "Selection",
+      group: "1_edit",
+      id: "selection.refuses",
+      keyScope: "canvas",
+      level: "selection",
+      menus: ["context/element"],
+      run: () => {
+        throw new RangeError("this row refuses");
+      },
+      title: "Refuses",
+    });
+    setActiveRegistry(registry);
+    try {
+      await rightClick(["children", 0]);
+      expect(() => itemById("selection.refuses").click()).not.toThrow();
+      expect(problems.map((r) => [r.source, r.message])).toEqual([
+        ["Context Menu", "this row refuses"],
+      ]);
+      await flush();
+      expect(menuItems().length).toBe(0);
+    } finally {
+      setActiveRegistry(null);
+    }
+  });
+
   test("does nothing without a tab or for a missing node", async () => {
     await rightClick(["children", 9]);
     expect(menuItems().length).toBe(0);
@@ -1093,19 +1219,13 @@ describe("context menu actions", () => {
   });
 
   test("Paste inside appends clipboard nodes into the node", async () => {
-    readResult = [
-      fakeItem({
-        "web application/jx+json": JSON.stringify({ tagName: "span", textContent: "i" }),
-      }),
-    ];
+    const json = await copiedJson(["children", 1]);
+    readResult = [fakeItem({ "web application/jx+json": json })];
     await rightClick(["children", 0]);
     itemById("edit.pasteInside").click();
     await flush();
     const target = rootChildren()[0]!;
-    expect(elementsOf(target)[0]).toEqual({
-      tagName: "span",
-      textContent: "i",
-    });
+    expect(elementsOf(target)[0]).toEqual(JSON.parse(json));
   });
 
   test("Paste inside with an empty clipboard changes nothing", async () => {
@@ -1117,11 +1237,12 @@ describe("context menu actions", () => {
   });
 
   test("Paste after inserts clipboard nodes as following siblings", async () => {
-    readResult = [fakeItem({ "web application/jx+json": JSON.stringify({ tagName: "hr" }) })];
+    const json = await copiedJson(["children", 1]);
+    readResult = [fakeItem({ "web application/jx+json": json })];
     await rightClick(["children", 0]);
     itemById("edit.pasteAfter").click();
     await flush();
-    expect(rootChildren()[1]).toEqual({ tagName: "hr" });
+    expect(rootChildren()[1]).toEqual(JSON.parse(json));
   });
 
   test("Paste after with an empty clipboard changes nothing", async () => {

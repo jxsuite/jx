@@ -109,9 +109,9 @@ const BOARD_FIELD_MAX_GROUPS = 12;
  * groups the entries (every value unique, or every value the same), so the Board falls back to
  * folders.
  *
- * @param fields The listed fields, in order ({@link entryFieldColumns}).
- * @param enums Each field's declared `enum`, where it has one.
- * @param facts What each entry says, as read so far.
+ * @param fields - The listed fields, in order ({@link entryFieldColumns}).
+ * @param enums - Each field's declared `enum`, where it has one.
+ * @param facts - What each entry says, as read so far.
  */
 export function boardFieldOf(
   fields: readonly EntryFieldColumn[],
@@ -276,10 +276,10 @@ export function cellTextOf(value: GridCellValue | undefined): string {
  * does. Getting that from the caller rather than from the file is what keeps a row cheap. An image
  * is drawn as itself; every other file in a collection is a document the runtime can render.
  *
- * @param file The scanned file.
- * @param columns The Table's columns, from the grid source. Empty for a layout with no cells.
- * @param live Whether a previewable document may claim the `doc` island.
- * @param entry What the file says about itself, when it is a collection entry that has been read.
+ * @param file - The scanned file.
+ * @param columns - The Table's columns, from the grid source. Empty for a layout with no cells.
+ * @param live - Whether a previewable document may claim the `doc` island.
+ * @param entry - What the file says about itself, when it is a collection entry that has been read.
  */
 export function libraryRow(
   file: LibraryFile,
@@ -355,8 +355,8 @@ export interface CalendarView {
  * last save, and placing a post on it asserts a publication date it does not have. Its undated
  * entries are listed under "No date", naming the field they lack.
  *
- * @param factsOf What each entry says about itself; its `date` wins over the file's.
- * @param dateTitle The heading of the collection's declared date field, or null when it has none.
+ * @param factsOf - What each entry says about itself; its `date` wins over the file's.
+ * @param dateTitle - The heading of the collection's declared date field, or null when it has none.
  * @returns The day sections, and the sentence naming the older days it did not draw.
  */
 export function calendarView(
@@ -469,10 +469,10 @@ function groupByField(
  * `course`), else one per folder present; each capped and each stating its own total. A flat
  * collection grouped by folder is one column, which says nothing, so a field is preferred to it.
  *
- * @param factsOf What each entry says about itself.
- * @param field The field to group by when the entries have no status.
- * @param chosen Whether `field` was chosen in the collection's saved view, which then outranks the
- *   status: a reader who grouped by Tag asked for tags, not for the draft workflow.
+ * @param factsOf - What each entry says about itself.
+ * @param field - The field to group by when the entries have no status.
+ * @param chosen - Whether `field` was chosen in the collection's saved view, which then outranks
+ *   the status: a reader who grouped by Tag asked for tags, not for the draft workflow.
  */
 export function boardView(
   files: readonly LibraryFile[],

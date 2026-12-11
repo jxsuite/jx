@@ -131,7 +131,7 @@ export const studioReleaseDefine = {
  * not used" for each. The watcher computes no closure, so it writes no field, which is exactly what
  * {@link writeAssetManifest} does when it is handed none.
  *
- * @param root The studio package root; a test passes a temp tree.
+ * @param root - The studio package root; a test passes a temp tree.
  */
 export async function forgetReleasePreload(root: string = STUDIO_DIR): Promise<void> {
   await writeAssetManifest(root);

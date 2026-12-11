@@ -69,7 +69,7 @@
     "open": {
       "type": "boolean",
       "default": false,
-      "description": "Whether the dialog is showing. Read-only state, mirrored from the platform: open it with showModal(host) from the behaviours module, or with a --show invoker command aimed at the element."
+      "description": "Whether the dialog is showing. Read-only state, mirrored from the platform: open it with showModal(host) from the behaviours module, or with a --show invoker command aimed at the element. Entry and exit fade the dialog and its backdrop; reduced motion zeroes both."
     },
     "hasHeadline": {
       "$expression": {
@@ -173,6 +173,12 @@
       "$prototype": "Function",
       "$src": "jx-ui:/behaviors/dialog.ts",
       "$export": "onCancelClick",
+      "emits": [
+        {
+          "name": "cancel",
+          "description": "The reader declined: Escape, a dismissal, or the cancel button."
+        }
+      ],
       "description": "The cancel button: dispatches cancel and closes the dialog."
     },
     "onMount": {
@@ -181,6 +187,12 @@
         {
           "dispatchEvent": "jx-ready",
           "bubbles": true
+        }
+      ],
+      "emits": [
+        {
+          "name": "jx-ready",
+          "description": "The element has rendered and carries its native dialog, so a host may open it."
         }
       ],
       "description": "Announces that the element has rendered and carries its native dialog, so a host may open it."
@@ -215,8 +227,12 @@
       "lineHeight": "var(--jx-leading-md)",
       "overflow": "auto",
       "overscrollBehavior": "contain",
+      "opacity": "0",
+      "transition": "opacity var(--jx-dur-1) var(--jx-ease-in), display var(--jx-dur-1) allow-discrete, overlay var(--jx-dur-1) allow-discrete",
       "&::backdrop": {
-        "background": "rgba(0, 0, 0, 0.4)"
+        "background": "rgba(0, 0, 0, 0.4)",
+        "opacity": "0",
+        "transition": "opacity var(--jx-dur-1) var(--jx-ease-in), display var(--jx-dur-1) allow-discrete, overlay var(--jx-dur-1) allow-discrete"
       },
       ":focus-visible": {
         "outline": "var(--jx-focus-ring)"
@@ -226,7 +242,21 @@
       "$description": "Open, the box is a column whose BODY scrolls, never the box itself. A dialog that scrolled as one carried its own scrollbar beside any list the body scrolled for itself, and took the headline and the answers off screen exactly when the content was long enough to need them. Keyed on [open] because a closed <dialog> is hidden by the user agent's display: none, which an unconditional display here would override.",
       "display": "flex",
       "flexDirection": "column",
-      "overflow": "hidden"
+      "overflow": "hidden",
+      "opacity": "1",
+      "transition": "opacity var(--jx-dur-2) var(--jx-ease-out), display var(--jx-dur-2) allow-discrete, overlay var(--jx-dur-2) allow-discrete"
+    },
+    "& > [part=\"dialog\"][open]::backdrop": {
+      "opacity": "1",
+      "transition": "opacity var(--jx-dur-2) var(--jx-ease-out), display var(--jx-dur-2) allow-discrete, overlay var(--jx-dur-2) allow-discrete"
+    },
+    "@starting-style": {
+      "& > [part=\"dialog\"][open]": {
+        "opacity": "0"
+      },
+      "& > [part=\"dialog\"][open]::backdrop": {
+        "opacity": "0"
+      }
     },
     "& > [part=\"dialog\"] > [part=\"header\"], & > [part=\"dialog\"] > [part=\"footer\"]": {
       "flex": "none"

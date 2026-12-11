@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { layoutChain, resolveLayout } from "../src/site/layout-resolver";
+import { layoutChain, nodeLayoutLoader, resolveLayout } from "../src/site/layout-resolver";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isString } from "@jxsuite/schema/guards";
@@ -15,7 +15,7 @@ function cleanup() {
   rmSync(FIXTURES, { force: true, recursive: true });
 }
 
-/** @param {string} name @param {JsonObject} content */
+/** @param {string} name - @param {JsonObject} content */
 function writeLayout(name: string, content: JsonObject) {
   writeFileSync(join(FIXTURES, "layouts", name), JSON.stringify(content), "utf8");
 }
@@ -415,4 +415,22 @@ process.on("exit", () => {
   try {
     cleanup();
   } catch {}
+});
+
+describe("nodeLayoutLoader — transform", () => {
+  test("applies its transform with the layout's absolute path", () => {
+    setup();
+    try {
+      writeLayout("t.json", { children: [{ tagName: "slot" }], tagName: "div" });
+      const seen: string[] = [];
+      const load = nodeLayoutLoader(FIXTURES, (doc, path) => {
+        seen.push(path);
+        return { ...doc, $id: "Transformed" };
+      });
+      expect(load("./layouts/t.json").$id).toBe("Transformed");
+      expect(seen).toEqual([join(FIXTURES, "layouts", "t.json")]);
+    } finally {
+      cleanup();
+    }
+  });
 });

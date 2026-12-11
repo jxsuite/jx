@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/site",
-  "version": "4.1.2",
+  "version": "4.3.0",
   "description": "What a Jx project's page at a route consists of — routing, layout, context, head and the document that boots it",
   "license": "MIT",
   "repository": {
@@ -17,6 +17,7 @@
     "./context": "./src/context.ts",
     "./head-merger": "./src/head-merger.ts",
     "./layout": "./src/layout.ts",
+    "./page-index": "./src/page-index.ts",
     "./pagination": "./src/pagination.ts",
     "./paths": "./src/paths.ts",
     "./routes": "./src/routes.ts",

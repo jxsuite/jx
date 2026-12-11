@@ -114,7 +114,7 @@ function liveDefs(): Record<string, JsonValue> {
 /**
  * Parse `project.json` text this suite controls.
  *
- * @param text A committed `project.json`, or a JSON object literal written in this file.
+ * @param text - A committed `project.json`, or a JSON object literal written in this file.
  */
 function parseConfig(text: string): ProjectConfig {
   /* SAFETY: a committed project.json is held to project.schema.json by `bun run
@@ -624,6 +624,17 @@ describe("adoptProjectConfig", () => {
       description: "By the assistant",
       name: "Renamed",
     });
+  });
+
+  test("adoption re-bases the configuration tab's history", async () => {
+    const cfg = { name: "Site" };
+    setup(structuredClone(cfg), { onDisk: serializeProjectConfig(cfg) });
+    await updateSiteConfig({ name: "Edited" });
+    const tab = projectConfigDocument();
+    expect(canUndo(tab)).toBe(true);
+    await adopt({ name: "Assistant Site" });
+    expect(canUndo(tab)).toBe(false);
+    expect(tab.history.snapshots).toHaveLength(1);
   });
 
   test("the next no-op commit knows the file already says it", async () => {

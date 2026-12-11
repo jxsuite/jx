@@ -20,6 +20,7 @@
         "disabled": false,
         "destructive": false,
         "checked": "",
+        "radio": false,
         "haspopup": false,
         "enabled": true,
         "noChord": true,
@@ -33,6 +34,7 @@
         "disabled": false,
         "destructive": false,
         "checked": "",
+        "radio": false,
         "haspopup": false,
         "enabled": true,
         "noChord": false,
@@ -46,6 +48,7 @@
         "disabled": true,
         "destructive": false,
         "checked": "",
+        "radio": false,
         "haspopup": false,
         "enabled": false,
         "noChord": false,
@@ -59,6 +62,7 @@
         "disabled": false,
         "destructive": false,
         "checked": "true",
+        "radio": false,
         "haspopup": false,
         "enabled": true,
         "noChord": true,
@@ -72,6 +76,7 @@
         "disabled": false,
         "destructive": false,
         "checked": "false",
+        "radio": false,
         "haspopup": false,
         "enabled": true,
         "noChord": true,
@@ -85,6 +90,7 @@
         "disabled": false,
         "destructive": false,
         "checked": "",
+        "radio": false,
         "haspopup": true,
         "enabled": true,
         "noChord": true,
@@ -98,9 +104,38 @@
         "disabled": false,
         "destructive": true,
         "checked": "",
+        "radio": false,
         "haspopup": false,
         "enabled": true,
         "noChord": false,
+        "noPopup": true
+      },
+      {
+        "id": "radio-chosen",
+        "title": "Radio, chosen",
+        "chord": "",
+        "requires": "",
+        "disabled": false,
+        "destructive": false,
+        "checked": "true",
+        "radio": true,
+        "haspopup": false,
+        "enabled": true,
+        "noChord": true,
+        "noPopup": true
+      },
+      {
+        "id": "radio",
+        "title": "Radio",
+        "chord": "",
+        "requires": "",
+        "disabled": false,
+        "destructive": false,
+        "checked": "false",
+        "radio": true,
+        "haspopup": false,
+        "enabled": true,
+        "noChord": true,
         "noPopup": true
       }
     ]
@@ -176,6 +211,9 @@
               },
               "checked": {
                 "$ref": "$map/item/checked"
+              },
+              "radio": {
+                "$ref": "$map/item/radio"
               }
             },
             "children": [

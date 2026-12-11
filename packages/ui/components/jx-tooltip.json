@@ -95,6 +95,12 @@
           "bubbles": true
         }
       ],
+      "emits": [
+        {
+          "name": "jx-ready",
+          "description": "The element has rendered and carries its popover attribute, so a host may show it."
+        }
+      ],
       "description": "Announces that the element has rendered and carries its popover attribute, so a host may show it — and gives the element its own first sight of itself, which is how onReady reaches the control that for names."
     }
   },

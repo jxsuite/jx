@@ -4,6 +4,7 @@ description: "Every key in a Jx site's project file, project.jxn or project.json
 spec:
   - site-architecture.md#3
   - site-architecture.md#10
+  - schema.md#3.2
 code:
   - packages/site/src/context.ts
   - packages/compiler/src/site/context-injection.ts
@@ -55,23 +56,28 @@ A project has one project file. Projects created before `project.jxn` became the
 
 ## Key reference
 
-| Key          | Type     | Purpose                                                                                 |
-| ------------ | -------- | --------------------------------------------------------------------------------------- |
-| `name`       | `string` | Site name, the default `<title>` and `$site.name`                                       |
-| `url`        | `string` | Production URL, used for canonical URLs and the sitemap                                 |
-| `defaults`   | `object` | `layout`, `lang`, and `charset` applied to every page                                   |
-| `$head`      | `array`  | Global `<head>` entries injected into every page                                        |
-| `$media`     | `object` | Named breakpoints available in every style object                                       |
-| `style`      | `object` | Design tokens (`--` keys) and global element rules                                      |
-| `state`      | `object` | Site-wide state, merged read-only into every page                                       |
-| `$defs`      | `object` | Shared JSON Schema type definitions for the whole project                               |
-| `content`    | `object` | Content types; see [Content collections](/docs/framework/site/content-collections)      |
-| `imports`    | `object` | `$prototype` name → class path, cascaded to all pages                                   |
-| `extensions` | `array`  | Extension packages providing formats, sections, and classes                             |
-| `redirects`  | `object` | Source path → destination; see [Redirects](/docs/framework/site/redirects)              |
-| `copy`       | `object` | Extra source → destination file mappings copied into the build output                   |
-| `build`      | `object` | `outDir`, `trailingSlash`, `adapter`; see [Deployment](/docs/framework/site/deployment) |
-| `images`     | `object` | Image optimization settings; see [Images](/docs/framework/site/images)                  |
+| Key             | Type                  | Purpose                                                                                                                        |
+| --------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `$schema`       | `string`              | Path to the generated `project.schema.json` that editors validate against; `jx schema` writes it                               |
+| `name`          | `string`              | Site name, the default `<title>` and `$site.name`                                                                              |
+| `url`           | `string`              | Production URL, used for canonical URLs and the sitemap                                                                        |
+| `defaults`      | `object`              | `layout`, `lang`, `charset`, `dir`, `shadow`, and `format` (the notation Studio writes new documents in) applied to every page |
+| `$head`         | `array`               | Global `<head>` entries injected into every page                                                                               |
+| `$elements`     | `array`               | Custom elements available to every page: `$ref` objects or npm specifiers                                                      |
+| `$media`        | `object`              | Named breakpoints available in every style object                                                                              |
+| `style`         | `object`              | Design tokens (`--` keys) and global element rules                                                                             |
+| `state`         | `object`              | Site-wide state, merged read-only into every page                                                                              |
+| `$defs`         | `object`              | Shared JSON Schema type definitions for the whole project                                                                      |
+| `imports`       | `object`              | `$prototype` name → class path, cascaded to all pages                                                                          |
+| `extensions`    | `array`               | Extension packages providing formats, sections, and classes                                                                    |
+| `redirects`     | `object`              | Source path → destination; see [Redirects](/docs/framework/site/redirects)                                                     |
+| `i18n`          | `object`              | `defaultLocale`, `locales`, `routing`, `origins`; see [Locales and languages](/docs/framework/site/i18n)                       |
+| `copy`          | `object`              | Extra source → destination file mappings copied into the build output                                                          |
+| `build`         | `object`              | `outDir`, `trailingSlash`, `adapter`, `sitemap`, `headers`, `deploy`; see [Deployment](/docs/framework/site/deployment)        |
+| `images`        | `object`              | Image optimization settings; see [Images](/docs/framework/site/images)                                                         |
+| `manifest`      | `object`              | Web App Manifest; see [Manifest and security.txt](/docs/framework/site/deployment#manifest-and-securitytxt)                    |
+| `securityTxt`   | `object`              | `.well-known/security.txt`; same link                                                                                          |
+| `serviceWorker` | `boolean` or `object` | Optional service worker; see [Service worker](/docs/framework/site/deployment#service-worker)                                  |
 
 Enabled extensions add sections of their own alongside these. The first-party ones:
 
@@ -81,6 +87,8 @@ Enabled extensions add sections of their own alongside these. The first-party on
 | `data`        | `object` | `@jxsuite/connector` | Dynamic tables served over `/_jx/data`; see [Data tables](/docs/studio/data/tables)       |
 | `auth`        | `object` | `@jxsuite/auth`      | Visitor accounts and sessions; see [Auth and secrets](/docs/studio/data/auth-and-secrets) |
 | `search`      | `object` | `@jxsuite/search`    | Build-time search index; see [Search](/docs/framework/site/search)                        |
+| `content`     | `object` | `@jxsuite/parser`    | Content collections; see [Content collections](/docs/framework/site/content-collections)  |
+| `feed`        | `object` | `@jxsuite/feed`      | Atom and JSON Feed from a collection; see [Feeds](/docs/framework/site/feeds)             |
 
 ## Identity and defaults
 

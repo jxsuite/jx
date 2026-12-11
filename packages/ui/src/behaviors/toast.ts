@@ -104,7 +104,7 @@ function ownerOf(event: Event): HTMLElement | null {
  * you do not ask where the pointer or the focus WENT. Without this, a reader tabbing along a
  * toast's own controls restarts the clock they are standing on at every step.
  *
- * @param event A `focusout` or `pointerout`, whose `relatedTarget` says where it went.
+ * @param event - A `focusout` or `pointerout`, whose `relatedTarget` says where it went.
  * @returns True when the destination is still inside the element the listener is bound to.
  */
 export function staysInside(event: Event): boolean {
@@ -146,8 +146,8 @@ function schedule(state: ToastState): void {
  * Closing a closed toast says nothing, so a dismiss that races the clock is one event rather than
  * two.
  *
- * @param host The `jx-toast` element.
- * @param reason Why it closed.
+ * @param host - The `jx-toast` element.
+ * @param reason - Why it closed.
  */
 export function closeToast(host: ToastElement, reason: ToastCloseReason): void {
   if (host.open !== true) {
@@ -165,8 +165,8 @@ export function closeToast(host: ToastElement, reason: ToastCloseReason): void {
  * `jx-color-field` uses for `data-value`, and for the same reason: a sidecar cannot watch reactive
  * state, but it can watch the attribute that state writes.
  *
- * @param state The toast's reactive state.
- * @param host The element itself.
+ * @param state - The toast's reactive state.
+ * @param host - The element itself.
  */
 export function onToastMount(state: ToastState, host: HTMLElement): void {
   hosts.set(state, host);
@@ -194,7 +194,7 @@ export function onToastMount(state: ToastState, host: HTMLElement): void {
  * toast the host had already taken away and put back, dispatching `close` for a toast the reader
  * never saw expire.
  *
- * @param state The toast's reactive state.
+ * @param state - The toast's reactive state.
  */
 export function onToastUnmount(state: ToastState): void {
   park(clockOf(state));
@@ -203,8 +203,8 @@ export function onToastUnmount(state: ToastState): void {
 /**
  * Suspend the clock: the pointer arrived, focus arrived, or the stack asked.
  *
- * @param state The toast's reactive state.
- * @param event The `pointerenter`, `focusin` or `jx-toast-pause` that asked.
+ * @param state - The toast's reactive state.
+ * @param event - The `pointerenter`, `focusin` or `jx-toast-pause` that asked.
  */
 export function onToastHold(state: ToastState, event: Event): void {
   const clock = clockOf(state);
@@ -219,8 +219,8 @@ export function onToastHold(state: ToastState, event: Event): void {
 /**
  * Let the clock run again, if nothing else is holding it.
  *
- * @param state The toast's reactive state.
- * @param event The `pointerleave`, `focusout` or `jx-toast-resume` that released it.
+ * @param state - The toast's reactive state.
+ * @param event - The `pointerleave`, `focusout` or `jx-toast-resume` that released it.
  */
 export function onToastRelease(state: ToastState, event: Event): void {
   if (staysInside(event)) {
@@ -233,8 +233,8 @@ export function onToastRelease(state: ToastState, event: Event): void {
 /**
  * The dismiss button.
  *
- * @param state The toast's reactive state.
- * @param event The button's click.
+ * @param state - The toast's reactive state.
+ * @param event - The button's click.
  */
 export function onToastDismiss(_state: ToastState, event: Event): void {
   const host = ownerOf(event);
@@ -251,8 +251,8 @@ export function onToastDismiss(_state: ToastState, event: Event): void {
  * retirement — an answer that has been given is not still being asked, and a toast that stayed
  * after its one recovery control was used would be a second thing to dismiss.
  *
- * @param state The toast's reactive state.
- * @param event The click, from inside the `action` slot.
+ * @param state - The toast's reactive state.
+ * @param event - The click, from inside the `action` slot.
  */
 export function onToastAction(_state: ToastState, event: Event): void {
   const host = ownerOf(event);

@@ -10,7 +10,7 @@
     "hidden": "${state.empty ? '' : null}"
   },
   "style": {
-    "$description": "A field of the status bar, so it takes the bar's own row, font and colour rather than drawing a band of its own. It scrolls rather than wraps, because a deep selection must not grow the status bar a second line.",
+    "$description": "A field of the status bar, so it takes the bar's own row, font and colour rather than drawing a band of its own. It scrolls rather than wraps, because a deep selection must not grow the status bar a second line. The address reads at the type scale's breadcrumb step, `--jx-text-sm` (studio-ui-guidelines.md §2.2), which is the 11px `#statusbar` already sets, so the declaration names the step and changes nothing on screen.",
     "display": "flex",
     "alignItems": "center",
     "gap": "1px",
@@ -22,6 +22,7 @@
     "scrollbarWidth": "none",
     "whiteSpace": "nowrap",
     "boxSizing": "border-box",
+    "fontSize": "var(--jx-text-sm)",
     "&[hidden]": {
       "display": "none"
     },
@@ -207,10 +208,17 @@
                   "part": "alternatives",
                   "type": "button",
                   "aria-haspopup": "menu",
-                  "aria-label": "${$map.item.altsLabel}",
                   "title": "${$map.item.altsLabel}"
                 },
-                "textContent": "⌃",
+                "children": [
+                  {
+                    "tagName": "span",
+                    "attributes": {
+                      "aria-hidden": "true"
+                    },
+                    "textContent": "⌃"
+                  }
+                ],
                 "onclick": {
                   "$prototype": "Function",
                   "body": [

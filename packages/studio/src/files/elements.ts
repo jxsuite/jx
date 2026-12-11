@@ -68,9 +68,10 @@ export function elementsEntryFor(
  * ONE rule, and it is the union of what the three call sites each knew separately:
  *
  * - An npm component matches its cherry-picked specifier **or** a legacy whole-package entry;
- * - A local component matches a `$ref` that resolves to the same file, compared on the resolved path
- *   rather than on its last segment — `endsWith("card.json")` called two different cards the same
- *   component, and the drop that trusted it produced an unresolvable element.
+ * - A local component matches a `$ref` that resolves to the same file: both sides are resolved to a
+ *   project path, rather than compared on their last segment — `endsWith("card.json")` called two
+ *   different cards the same component, and the drop that trusted it produced an unresolvable
+ *   element.
  */
 export function hasElement(
   elements: readonly ElementsEntry[],
@@ -86,16 +87,41 @@ export function hasElement(
   if (!comp.path) {
     return false;
   }
-  const wanted = normalizeRef(computeRelativePath(fromPath, comp.path));
-  return elements.some((entry) => {
-    const ref = refOf(entry);
-    return ref !== null && normalizeRef(ref) === wanted;
-  });
+  const wanted = projectPathOf(comp.path, null);
+  return (
+    wanted !== null &&
+    elements.some((entry) => {
+      const ref = refOf(entry);
+      return ref !== null && projectPathOf(ref, fromPath) === wanted;
+    })
+  );
 }
 
-/** A `$ref` reduced to a comparable form: `./a/b.json`, `a/b.json` and `././a/b.json` are one file. */
-function normalizeRef(ref: string): string {
-  return ref.replace(/^(?:\.\/)+/, "");
+/**
+ * The project path a `$ref` names when read from the document at `fromPath` (project-relative,
+ * `null` meaning the project root), or `null` when it names no file in the project: it climbs above
+ * the root, starts with `/`, carries a URL scheme, or resolves to the root itself.
+ */
+function projectPathOf(ref: string, fromPath: string | null): string | null {
+  const spelled = ref.replaceAll("\\", "/");
+  if (spelled.startsWith("/") || /^[a-z][a-z\d+.-]*:/i.test(spelled)) {
+    return null;
+  }
+  const parts = (fromPath ?? "").replaceAll("\\", "/").split("/").filter(Boolean).slice(0, -1);
+  for (const segment of spelled.split("/")) {
+    if (segment === "" || segment === ".") {
+      continue;
+    }
+    if (segment === "..") {
+      if (parts.length === 0) {
+        return null;
+      }
+      parts.pop();
+    } else {
+      parts.push(segment);
+    }
+  }
+  return parts.length > 0 ? parts.join("/") : null;
 }
 
 /**
@@ -137,10 +163,13 @@ export function disableElement(
   if (!comp.path) {
     return [...elements];
   }
-  const wanted = normalizeRef(computeRelativePath(fromPath, comp.path));
+  const wanted = projectPathOf(comp.path, null);
+  if (wanted === null) {
+    return [...elements];
+  }
   return elements.filter((entry) => {
     const ref = refOf(entry);
-    return ref === null || normalizeRef(ref) !== wanted;
+    return ref === null || projectPathOf(ref, fromPath) !== wanted;
   });
 }
 
@@ -154,11 +183,22 @@ export function removePackageElements(
   );
 }
 
-/** Remove the entry naming `ref` exactly — the Packages panel's per-row × on a local import. */
-export function removeElementRef(elements: readonly ElementsEntry[], ref: string): ElementsEntry[] {
-  const wanted = normalizeRef(ref);
+/**
+ * Remove every entry naming the same file as `ref`, read from the document at `fromPath` — the
+ * Packages panel's per-row × on a local import. A ref that names no project file is removed by its
+ * exact spelling only.
+ */
+export function removeElementRef(
+  elements: readonly ElementsEntry[],
+  ref: string,
+  fromPath: string | null,
+): ElementsEntry[] {
+  const wanted = projectPathOf(ref, fromPath);
   return elements.filter((entry) => {
     const found = refOf(entry);
-    return found === null || normalizeRef(found) !== wanted;
+    if (found === null) {
+      return true;
+    }
+    return wanted === null ? found !== ref : projectPathOf(found, fromPath) !== wanted;
   });
 }

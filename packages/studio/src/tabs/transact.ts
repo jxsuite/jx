@@ -36,12 +36,15 @@ import type {
   JxStyle,
 } from "@jxsuite/schema/types";
 import {
+  attributeStateKey,
   ensureNestedStyle,
   getNestedStyle,
   isEventBinding,
+  isExpandedSignal,
   isNonNullObject,
   isRef,
   isTemplateString,
+  observedAttributeFor,
 } from "@jxsuite/schema/guards";
 import { PAYLOAD_ATTRIBUTE, payloadOf, propSources, shorthandCarries } from "../utils/prop-source";
 import type { PropSource } from "../utils/prop-source";
@@ -174,8 +177,38 @@ function rollbackFailedTransaction(
 }
 
 /**
+ * Whether a recorded transaction changed anything history could show. A record that holds no op at
+ * all is an unrecorded write, which may have changed anything, so it keeps its checkpoint entry
+ * (studio-ui-guidelines.md §9.2). Otherwise it is a change unless every document pair is a
+ * `set-key` whose forward and inverse values serialize alike and every frontmatter op wrote back
+ * what it found. `JSON.stringify` and not a deep equality: a write that only reorders an object's
+ * keys is a change, because replay reproduces the order and the save writes it.
+ */
+function recordChanged(record: TransactionRecord): boolean {
+  if (record.docOps.length === 0 && record.fmOps.length === 0) {
+    return true;
+  }
+  if (!record.invertible) {
+    return true;
+  }
+  for (const pair of record.docOps) {
+    if (
+      pair.forward.op !== "set-key" ||
+      pair.inverse.op !== "set-key" ||
+      JSON.stringify(pair.forward.value) !== JSON.stringify(pair.inverse.value)
+    ) {
+      return true;
+    }
+  }
+  return record.fmOps.some((op) => JSON.stringify(op.before) !== JSON.stringify(op.after));
+}
+
+/**
  * Apply a document mutation transactionally: push to history and mark dirty. The mutationFn
- * receives the tab and should mutate tab.doc.document in place.
+ * receives the tab and should mutate tab.doc.document in place. A tab's document is written only
+ * inside a transaction (studio-ui-guidelines.md §9.1); the one exception is a reload, which
+ * {@link reloadDocument} states. A transaction whose ops wrote back what they found pushes no entry
+ * (studio-ui-guidelines.md §9.2), though it still marks the tab dirty.
  *
  * **All of it or none of it.** A mutationFn that throws part-way — a batch whose third splice hits
  * a coordinate that is not one — used to leave the earlier splices standing in the live reactive
@@ -282,7 +315,7 @@ export function transactDoc(
     }
   }
 
-  if (!skipHistory) {
+  if (!skipHistory && recordChanged(record)) {
     const lane = writer ? laneOwnedBy(writer) : null;
     if (lane) {
       joinSegment(lane, tab, record, selectionBefore);
@@ -304,7 +337,7 @@ export function transactDoc(
  * store a snapshot, which always keeps every state recoverable.
  *
  * @param {Tab} tab
- * @param {JxMutableNode} raw Post-mutation raw document
+ * @param {JxMutableNode} raw - Post-mutation raw document
  * @param {TransactionRecord} record
  * @param {JxPath[]} selectionBefore
  */
@@ -491,7 +524,15 @@ function applySelectionEffect(tab: Tab, effect: SelectionEffect) {
 // ─── Document-op application ─────────────────────────────────────────────────
 
 /** Document-level keys whose changes require a full scope/panel rebuild on the canvas. */
-const DOC_META_KEYS = new Set(["state", "$media", "$head", "$elements", "imports", "$layout"]);
+const DOC_META_KEYS = new Set([
+  "state",
+  "$media",
+  "$head",
+  "$elements",
+  "imports",
+  "$layout",
+  "observedAttributes",
+]);
 
 /**
  * Apply a doc op to the live document AND record the matching canvas patch op, so undo/redo
@@ -769,6 +810,41 @@ function closeSegment(tab: Tab, segment: Segment): void {
     segment.lane.receipts.push({ entry, tab, turnId });
   }
   _batchEndNotifier?.(tab);
+}
+
+/**
+ * Start the tab's history again from its document as it stands: one checkpoint, nothing to undo.
+ * Any segment an assistant lane has open on the tab is dropped, so the lane pushes only what it
+ * writes after this (studio-ui-guidelines.md §9.2).
+ */
+export function rebaseHistory(tab: Tab): void {
+  _segments.delete(tab);
+  tab.history.snapshots = [
+    {
+      document: jsonClone(toRaw(tab.doc.document)),
+      selection: cloneSelection(tab.session.selection),
+    },
+  ];
+  tab.history.index = 0;
+}
+
+/**
+ * Replace a tab's document with what its file says and re-base the history on it. A reload is not
+ * an edit (studio-ui-guidelines.md §9.1): no gate, no entry, no observer, and the tab ends clean.
+ * The entries before it describe a tree that is gone, so they are dropped rather than left to write
+ * into the new one.
+ */
+export function reloadDocument(
+  tab: Tab,
+  document: JxMutableNode,
+  frontmatter?: Tab["doc"]["content"]["frontmatter"],
+): void {
+  tab.doc.document = document;
+  if (frontmatter) {
+    tab.doc.content.frontmatter = frontmatter;
+  }
+  tab.doc.dirty = false;
+  rebaseHistory(tab);
 }
 
 // ─── Undo / Redo ─────────────────────────────────────────────────────────────
@@ -1236,7 +1312,7 @@ export function mutateUpdateStyle(
  * @param {Tab} tab
  * @param {JxPath} path
  * @param {string} attr
- * @param {JxAttributeValue | undefined} value — a literal, `$ref` binding, or `${}` template.
+ * @param {JxAttributeValue | undefined} value - A literal, `$ref` binding, or `${}` template.
  */
 export function mutateUpdateAttribute(
   tab: Tab,
@@ -1548,6 +1624,7 @@ export function mutateRemoveDef(tab: Tab, name: string) {
     }
     recordDocOp(setKeyPair([], "state", before, cloneValue(doc.state)));
     recordPatch({ key: "state", op: "doc-meta" });
+    retargetObserved(tab, name, null);
   }
 }
 
@@ -1601,8 +1678,118 @@ export function mutateRenameDef(tab: Tab, oldName: string, newName: string) {
   const before = cloneValue(doc.state);
   doc.state[newName] = doc.state[oldName];
   delete doc.state[oldName];
+  const moved = doc.state[newName];
+  if (isNonNullObject(moved) && !Array.isArray(moved) && "attribute" in moved) {
+    // The entry's own attribute annotation follows its key's spelling, or goes with its reflects.
+    const spelling = observedAttributeFor(newName);
+    if (spelling === null) {
+      delete moved.attribute;
+      delete moved.reflects;
+    } else {
+      moved.attribute = spelling;
+    }
+  }
   recordDocOp(setKeyPair([], "state", before, cloneValue(doc.state)));
   recordPatch({ key: "state", op: "doc-meta" });
+  retargetObserved(tab, oldName, newName);
+}
+
+/**
+ * Write the root `observedAttributes` list; an empty list deletes the key.
+ *
+ * @param {Tab} tab
+ * @param {string[]} names
+ */
+export function mutateSetObservedAttributes(tab: Tab, names: string[]) {
+  const doc = tab.doc.document;
+  const before = cloneValue(doc.observedAttributes);
+  if (names.length === 0) {
+    delete doc.observedAttributes;
+  } else {
+    doc.observedAttributes = [...names];
+  }
+  recordDocOp(setKeyPair([], "observedAttributes", before, cloneValue(doc.observedAttributes)));
+  recordPatch({ key: "observedAttributes", op: "doc-meta" });
+}
+
+/**
+ * Carry the observed names that write `oldKey` to `newKey`'s spelling, or drop them when `newKey`
+ * is `null` or has none. No list, no op.
+ *
+ * @param {Tab} tab
+ * @param {string} oldKey
+ * @param {string | null} newKey
+ */
+function retargetObserved(tab: Tab, oldKey: string, newKey: string | null) {
+  const list = tab.doc.document.observedAttributes;
+  if (!Array.isArray(list) || !list.some((name) => attributeStateKey(name) === oldKey)) {
+    return;
+  }
+  const spelling = newKey === null ? null : observedAttributeFor(newKey);
+  const next: string[] = [];
+  for (const name of list) {
+    const carried = attributeStateKey(name) === oldKey ? spelling : name;
+    if (carried !== null && !next.includes(carried)) {
+      next.push(carried);
+    }
+  }
+  mutateSetObservedAttributes(tab, next);
+}
+
+/**
+ * Observe an attribute: append it to the root list and, on a typed entry, write the same name as
+ * the entry's `attribute`. Any other entry gets only the list write, so no write leaves a document
+ * the schema rejects.
+ *
+ * @param {Tab} tab
+ * @param {string} name
+ */
+export function mutateObserveAttribute(tab: Tab, name: string) {
+  const list = tab.doc.document.observedAttributes ?? [];
+  if (!list.includes(name)) {
+    mutateSetObservedAttributes(tab, [...list, name]);
+  }
+  const key = attributeStateKey(name);
+  if (isExpandedSignal(tab.doc.document.state?.[key])) {
+    mutateUpdateDef(tab, key, { attribute: name });
+  }
+}
+
+/**
+ * Stop observing an attribute: drop it from the root list; the entry that names it loses
+ * `attribute` and `reflects`.
+ *
+ * @param {Tab} tab
+ * @param {string} name
+ */
+export function mutateUnobserveAttribute(tab: Tab, name: string) {
+  const doc = tab.doc.document;
+  mutateSetObservedAttributes(
+    tab,
+    (doc.observedAttributes ?? []).filter((n) => n !== name),
+  );
+  for (const [key, entry] of Object.entries(doc.state ?? {})) {
+    if (isNonNullObject(entry) && !Array.isArray(entry) && entry.attribute === name) {
+      mutateUpdateDef(tab, key, { attribute: undefined, reflects: undefined });
+    }
+  }
+}
+
+/**
+ * Repair an entry whose `attribute` no observed name writes: observe it under its own spelling, or
+ * clear `attribute` and `reflects` when the key has none.
+ *
+ * @param {Tab} tab
+ * @param {string} key
+ */
+export function mutateRepairAttribute(tab: Tab, key: string) {
+  const spelling = observedAttributeFor(key);
+  if (spelling === null) {
+    mutateUpdateDef(tab, key, { attribute: undefined, reflects: undefined });
+    return;
+  }
+  mutateUpdateDef(tab, key, { attribute: spelling });
+  mutateObserveAttribute(tab, spelling);
 }
 
 /**
@@ -1833,7 +2020,7 @@ export function mutateRenameSwitchCase(tab: Tab, path: JxPath, oldName: string, 
 // ─── Frontmatter ─────────────────────────────────────────────────────────────
 
 /**
- * Update a frontmatter field on a tab. Does not push document history.
+ * Update a frontmatter field on a tab. Records a frontmatter op; call it inside a transaction.
  *
  * @param {Tab} tab
  * @param {string} field
@@ -1863,5 +2050,49 @@ function applyFmState(tab: Tab, field: string, value: JxDocumentValue | undefine
     delete tab.doc.content.frontmatter[field];
   } else {
     tab.doc.content.frontmatter[field] = value;
+  }
+}
+
+/**
+ * Replace the whole document, and its frontmatter when given, with a parsed copy, so the Code
+ * view's commit is one entry like any other. One root `set-key` pair is recorded per key, ordered
+ * so that redo rebuilds `next`'s key order and undo rebuilds the old one; frontmatter values are
+ * written verbatim (a source round trip can put `""` and `null` there). Records no patch op, so the
+ * canvas takes the full render. Call it inside a transaction (studio-ui-guidelines.md §9.1).
+ */
+export function mutateReplaceDocument(
+  tab: Tab,
+  next: JxMutableNode,
+  frontmatter?: Tab["doc"]["content"]["frontmatter"],
+) {
+  const doc = tab.doc.document;
+  for (const [key, old] of Object.entries(doc).toReversed()) {
+    const before = cloneValue(old);
+    Reflect.deleteProperty(doc, key);
+    recordDocOp({
+      forward: { key, op: "set-key", path: [] },
+      inverse: { key, op: "set-key", path: [], value: before },
+    });
+  }
+  for (const [key, value] of Object.entries(next)) {
+    Object.assign(doc, { [key]: value });
+    recordDocOp({
+      forward: { key, op: "set-key", path: [], value: cloneValue(value) },
+      inverse: { key, op: "set-key", path: [] },
+    });
+  }
+  if (!frontmatter) {
+    return;
+  }
+  const fm = tab.doc.content.frontmatter;
+  for (const [field, old] of Object.entries(fm).toReversed()) {
+    const before = cloneValue(old);
+    delete fm[field];
+    recordFmOp({ before, field });
+  }
+  for (const [field, value] of Object.entries(frontmatter)) {
+    const after = cloneValue(value);
+    fm[field] = after;
+    recordFmOp({ after, field });
   }
 }

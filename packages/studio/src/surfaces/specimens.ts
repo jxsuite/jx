@@ -33,6 +33,10 @@ const TABLE = {
   },
   menu: { load: () => import("./menu.specimen"), variants: ["empty"] },
   "panel-data": { load: () => import("./panel-data.specimen"), variants: ["empty"] },
+  "panel-search": {
+    load: () => import("./panel-search.specimen"),
+    variants: ["idle", "noProject", "reading"],
+  },
   "progress-modal": {
     load: () => import("./progress-modal.specimen"),
     variants: ["cannot-stop"],
@@ -51,6 +55,54 @@ const TABLE = {
     width: 1200,
   },
   "style-panel": { load: () => import("./style-panel.specimen"), variants: ["empty"] },
+  "settings-contexts": {
+    load: () => import("./settings-contexts.specimen"),
+    variants: ["empty"],
+  },
+  "settings-contributed": {
+    load: () => import("./settings-contributed.specimen"),
+    variants: ["closed", "form"],
+  },
+  "settings-css-vars": {
+    load: () => import("./settings-css-vars.specimen"),
+    variants: ["failed", "none"],
+  },
+  "settings-defs": {
+    load: () => import("./settings-defs.specimen"),
+    variants: ["closed", "empty"],
+  },
+  "settings-extensions": {
+    load: () => import("./settings-extensions.specimen"),
+    variants: ["empty"],
+  },
+  "settings-head": {
+    load: () => import("./settings-head.specimen"),
+    variants: ["empty"],
+  },
+  "settings-locales": {
+    load: () => import("./settings-locales.specimen"),
+    variants: ["failed", "none", "origins"],
+  },
+  "settings-overview": {
+    load: () => import("./settings-overview.specimen"),
+    variants: ["failed"],
+  },
+  "settings-packages": {
+    load: () => import("./settings-packages.specimen"),
+    variants: ["empty", "loading"],
+  },
+  "settings-pane": {
+    load: () => import("./settings-pane.specimen"),
+    variants: ["failed", "none"],
+  },
+  "settings-rawjson": {
+    load: () => import("./settings-rawjson.specimen"),
+    variants: [],
+  },
+  "styles-variables": {
+    load: () => import("./styles-variables.specimen"),
+    variants: [],
+  },
 } satisfies Readonly<Record<string, SpecimenEntry>>;
 
 /** Surface name to specimen. The name is the surface file's, without `.json`. */

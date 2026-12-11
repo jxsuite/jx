@@ -17,6 +17,7 @@
  */
 import { flush, installMockPlatform, resetStudioState, resetWorkspaceWithTab } from "./harness";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { setWorkingLanguage, workingLanguage } from "../src/i18n/working-language";
 import type { ParamLabels } from "../src/page-params";
 import type { Tab } from "../src/tabs/tab";
 
@@ -36,6 +37,9 @@ const realParams = await import("../src/page-params");
 /** What the mocked loader says each value is called; empty unless a test names some. */
 let labels: ParamLabels = {};
 
+/** The `[sku]` candidates per working language, for the suite that moves it; null elsewhere. */
+let skuByLanguage: Record<string, string[]> | null = null;
+
 void mock.module("../src/page-params", () => ({
   ...realParams,
   loadParamLabels: () => Promise.resolve(labels),
@@ -43,6 +47,9 @@ void mock.module("../src/page-params", () => ({
     loadCalls.push(String(documentPath));
     if (loadCalls.length > CAP) {
       return new Promise(() => {});
+    }
+    if (skuByLanguage && String(documentPath).includes("[sku]")) {
+      return Promise.resolve({ sku: skuByLanguage[workingLanguage()] ?? [] });
     }
     return Promise.resolve(
       String(documentPath).includes("[sku]") ? { sku: ["alpha", "beta"] } : { id: ["1", "2"] },
@@ -89,6 +96,7 @@ function pickers(host: HTMLElement): { label: string; items: string[] }[] {
 
 beforeEach(() => {
   labels = {};
+  skuByLanguage = null;
   loadCalls.length = 0;
   closeAllTabs();
   resetStudioState({ isSiteProject: true });
@@ -220,5 +228,59 @@ describe("two panes on dynamic routes", () => {
     // And the primary really is the pane that drew it.
     expect(paneContext.attachPaneChromeHost).toBeInstanceOf(Function);
     expect(PRIMARY_PANE).toBe("primary");
+  });
+});
+
+/* The candidates are the collection's entries in the working language (studio.md §20.6), so the
+   value chosen in one language can name no entry in the next: kept, the canvas draws an empty page
+   under a picker showing a value it does not offer. */
+describe("a changed working language", () => {
+  async function soloSkuPage(): Promise<Tab> {
+    resetStudioState({
+      isSiteProject: true,
+      projectConfig: { i18n: { defaultLocale: "en", locales: ["en", "es", "bn"] } },
+    });
+    skuByLanguage = { bn: ["bn-1", "bn-2"], en: [], es: ["es-1", "es-2"] };
+    setWorkingLanguage("es");
+    resetWorkspaceWithTab(
+      { children: [], tagName: "div" },
+      { documentPath: "pages/products/[sku].json", id: "solo" },
+    );
+    paneContext.mount(primaryHost, makeCtx());
+    await flush(8);
+    return workspace.tabs.get("solo")!;
+  }
+
+  afterEach(() => {
+    setWorkingLanguage("");
+  });
+
+  test("moves a chosen value the new list does not hold to its first entry", async () => {
+    const tab = await soloSkuPage();
+    tab.session.ui.previewParams = { sku: "es-2" };
+    setWorkingLanguage("bn");
+    paneContext.render();
+    await flush(8);
+    expect(pickers(primaryHost)).toEqual([{ items: ["bn-1", "bn-2"], label: "sku" }]);
+    expect(tab.session.ui.previewParams).toEqual({ sku: "bn-1" });
+  });
+
+  test("keeps a chosen value the new list still holds", async () => {
+    const tab = await soloSkuPage();
+    skuByLanguage = { bn: ["es-2", "bn-1"], en: [], es: ["es-1", "es-2"] };
+    tab.session.ui.previewParams = { sku: "es-2" };
+    setWorkingLanguage("bn");
+    paneContext.render();
+    await flush(8);
+    expect(tab.session.ui.previewParams).toEqual({ sku: "es-2" });
+  });
+
+  test("leaves the value alone when the new language has no entries", async () => {
+    const tab = await soloSkuPage();
+    tab.session.ui.previewParams = { sku: "es-2" };
+    setWorkingLanguage("en");
+    paneContext.render();
+    await flush(8);
+    expect(tab.session.ui.previewParams).toEqual({ sku: "es-2" });
   });
 });

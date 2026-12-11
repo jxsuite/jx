@@ -15,7 +15,7 @@ import { resolve } from "node:path";
 import { buildSite } from "../src/site/site-build";
 import type { JsonValue } from "@jxsuite/schema/types";
 
-/** @param {string} root @param {string} path @param {JsonValue} obj */
+/** @param {string} root - @param {string} path @param {JsonValue} obj */
 function writeJSON(root: string, path: string, obj: JsonValue) {
   const full = resolve(root, path);
   mkdirSync(resolve(full, ".."), { recursive: true });
@@ -436,5 +436,117 @@ describe("buildSite — a component that renders itself", () => {
   it("still builds the routes that do not use it", () => {
     expect(existsSync(resolve(TMP, "dist/index.html"))).toBe(false);
     expect(bodyOf(TMP, "plain/index.html")).toContain("<p>no components here</p>");
+  });
+});
+
+// ── Slot content keeps the page's scope (spec.md §15.2) ───────────────────────
+
+describe("slot content keeps the page's scope (spec.md §15.2)", () => {
+  const TMP = resolve(import.meta.dir, "__test-site-slot-scope__");
+  const read = (path: string) => readFileSync(resolve(TMP, "dist", path), "utf8");
+  const state = {
+    arr: { default: ["a", "b"] },
+    inc: { $prototype: "Function", body: "state.n++" },
+    n: 1,
+  };
+  const span = { attributes: { id: "s" }, tagName: "span", textContent: "${state.n}" };
+  const page = (children: JsonValue[], extra: Record<string, JsonValue> = {}) => ({
+    $elements: [{ $ref: "../components/my-box.json" }, { $ref: "../components/my-count.json" }],
+    $layout: false,
+    children: [{ onclick: { $ref: "#/state/inc" }, tagName: "button" }, ...children],
+    state,
+    tagName: "div",
+    title: "slot",
+    ...extra,
+  });
+
+  beforeAll(async () => {
+    rmSync(TMP, { force: true, recursive: true });
+    writeJSON(TMP, "project.json", { build: { outDir: "./dist" }, name: "slot-scope" });
+    writeJSON(TMP, "components/my-box.json", {
+      children: [{ children: [{ tagName: "slot" }], tagName: "section" }],
+      tagName: "my-box",
+    });
+    writeJSON(TMP, "components/my-shadow-box.json", {
+      $shadow: "open",
+      children: [{ tagName: "slot" }],
+      tagName: "my-shadow-box",
+    });
+    writeJSON(TMP, "components/my-count.json", {
+      children: [{ tagName: "p", textContent: "${state.count}" }],
+      state: { count: { default: 0 } },
+      tagName: "my-count",
+    });
+    writeJSON(TMP, "pages/index.json", page([{ children: [span], tagName: "my-box" }]));
+    writeJSON(
+      TMP,
+      "pages/shadow.json",
+      page([{ children: [span], tagName: "my-shadow-box" }], {
+        $elements: [{ $ref: "../components/my-shadow-box.json" }],
+      }),
+    );
+    writeJSON(
+      TMP,
+      "pages/prop.json",
+      page([
+        {
+          children: [{ $props: { count: { $ref: "#/state/n" } }, tagName: "my-count" }],
+          tagName: "my-box",
+        },
+      ]),
+    );
+    writeJSON(
+      TMP,
+      "pages/retained.json",
+      page([
+        {
+          children: [
+            {
+              children: {
+                $prototype: "Array",
+                items: { $ref: "#/state/arr" },
+                map: { tagName: "i", textContent: "${$map.item}" },
+              },
+              tagName: "div",
+            },
+          ],
+          tagName: "my-box",
+        },
+      ]),
+    );
+    await buildSite(TMP, { verbose: false });
+  });
+
+  afterAll(() => {
+    rmSync(TMP, { force: true, recursive: true });
+  });
+
+  it("a binding in slot content prerenders the page value and is bound", () => {
+    const html = read("index.html");
+    expect(html).toMatch(/<span id="s" data-bind :text-content="(_\w+)">1<\/span>/);
+    expect(html).not.toContain("jx-slotted");
+    const key = /:text-content="(_\w+)"/.exec(html)![1]!;
+    expect(read("app.js")).toContain(`${key}:`);
+  });
+
+  it("a fully static definition's slot content is bound too", () => {
+    const html = read("index.html");
+    expect(html).toContain("data-jx-static");
+    expect(html).toContain(":text-content");
+  });
+
+  it("a shadow component's light children are bound", () => {
+    const html = read("shadow/index.html");
+    expect(html).toContain("</template>");
+    expect(html).toMatch(/<\/template><span id="s" data-bind :text-content="_\w+">1<\/span>/);
+  });
+
+  it("an instance in slot content receives its live prop", () => {
+    const html = read("prop/index.html");
+    expect(html).toMatch(/<my-count[^>]*:prop\._p0="/);
+  });
+
+  it("state read only in slot content is retained", () => {
+    expect(read("retained/app.js")).toContain("arr");
   });
 });

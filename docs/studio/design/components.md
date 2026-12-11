@@ -12,7 +12,6 @@ code:
   - packages/studio/src/editor/insert-component.ts
   - packages/studio/src/utils/prop-choices.ts
   - packages/studio/src/panels/site-panel.ts
-  - packages/studio/src/surfaces/commandbar.ts
   - packages/server/src/preview-harness.ts
   - packages/studio/src/services/live-components.ts
 ---

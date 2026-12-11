@@ -9,6 +9,7 @@ import {
   createCollectionSource,
   createPagesSource,
   listCollectionEntryIds,
+  listCollectionEntryLocales,
   PATH_FIELD,
 } from "../src/grid/sources/content-source";
 import { setIncludeHeld } from "../src/content/hold-state";
@@ -119,6 +120,9 @@ describe("collection resolution", () => {
     // The blank row is no record; a row with no id cell is named by its place, as the loader names it.
     expect(await listCollectionEntryIds("projects")).toEqual(["a-one", "1"]);
     expect(await listCollectionEntryIds("gone")).toEqual([]);
+    // A record is a row of one file, in no language folder: listed under every language.
+    expect(await listCollectionEntryLocales("projects")).toEqual([null, null]);
+    expect(await listCollectionEntryLocales("missing")).toEqual([]);
     expect(state.calls.filter(([method]) => method === "listDirectory")).toEqual([]);
   });
 
@@ -146,6 +150,8 @@ describe("collection resolution", () => {
       "content/ex/fr-CA",
     ]);
     expect(await listCollectionEntryIds("ex")).toEqual(["b", "a", "c"]);
+    // Each entry's language, in the same order, for the Site panel's working-language count.
+    expect(await listCollectionEntryLocales("ex")).toEqual(["ar", "en", "fr-CA"]);
     const { total } = await createCollectionSource("ex").rows();
     expect(total).toBe(3);
   });

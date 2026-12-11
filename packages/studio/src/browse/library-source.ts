@@ -98,8 +98,8 @@ export function fieldTitle(name: string): string {
  * ones the Table already names some other way (the title, the date, the hold switch) and the ones
  * whose value is not text to read in a row (an image, a body, an object).
  *
- * @param schema The collection's schema.
- * @param skip Field names drawn already: the title field and the date field.
+ * @param schema - The collection's schema.
+ * @param skip - Field names drawn already: the title field and the date field.
  */
 export function entryFieldColumns(
   schema: ContentTypeSchema | null | undefined,
@@ -337,8 +337,8 @@ export interface LibrarySource extends GridSource {
 /**
  * Build the scan's source. The scan is lazy: nothing is read until the first `rows()`.
  *
- * @param {() => readonly string[]} [dirs] Project directories to scan, injectable for tests and for
- *   the perf measurement; defaults to the open project's own list.
+ * @param {() => readonly string[]} [dirs] - Project directories to scan, injectable for tests and
+ *   for the perf measurement; defaults to the open project's own list.
  */
 export function createLibrarySource(dirs?: () => readonly string[]): LibrarySource {
   let scan: LibraryScan | null = null;

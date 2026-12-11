@@ -3,7 +3,9 @@ title: "The Jx UI kit"
 description: "Register the interface elements Jx Studio is built from, use its theme tokens and Phosphor icons in a site, and open the kit as a project."
 spec:
   - ui.md#1 # what the kit is
+  - ui.md#2 # principles: light DOM, one cascade
   - ui.md#3.1 # element, part, surface
+  - ui.md#3.2 # the element contract
   - ui.md#4 # theme and tokens
   - ui.md#5 # the element catalogue
   - ui.md#5.2 # overlays
@@ -12,11 +14,13 @@ spec:
   - ui.md#5.4 # containers
   - ui.md#5.5 # builder: trees, toolbars, splitters
   - ui.md#5.6 # colour
+  - ui.md#6 # the overlay model
   - ui.md#8 # icons
   - ui.md#9 # build and distribution
   - ui.md#10 # the canvas frame's kit
   - studio.md#4.6 # surface specimens
 code:
+  - packages/ui/project.json
   - packages/ui/src/index.ts
   - scripts/build-ui-dist.ts
   - packages/ui/src/theme.ts
@@ -96,7 +100,7 @@ The theme is one stylesheet of custom properties on `:root`, inside the cascade 
 }
 ```
 
-Every colour token is a `light-dark()` pair, so the theme follows the operating system. Set `data-theme="light"` or `data-theme="dark"` on the root element to force one. The two shadow tokens, `--jx-shadow-popover` and `--jx-shadow-dialog`, follow the scheme the same way.
+Each colour token that differs between light and dark is a `light-dark()` pair, so the theme follows the operating system. Set `data-theme="light"` or `data-theme="dark"` on the root element to force one. Every colour token is built from the kit's ramp (`--jx-gray-0` to `--jx-gray-975`, and the blue, red, green, amber, violet and indigo steps), so a ramp step you redeclare on `:root` reaches every token drawn from it. The two shadow tokens, `--jx-shadow-popover` and `--jx-shadow-dialog`, follow the scheme the same way.
 
 Add `<meta name="color-scheme" content="light dark">` to your page's head, or name the one scheme you force. The browser reads it before any stylesheet loads, so a dark page does not flash white and the scrollbars and native controls match from the first frame.
 
@@ -122,9 +126,19 @@ The kit ships no CSS class. Every node inside an element carries a `part`, and t
 }
 ```
 
-A `style` object written where the element is used merges with the element's own and wins, so one instance can be drawn differently without a rule reaching into the kit. A rule on an ancestor works the same way: `"& jx-button > [part=\"control\"]"`. Each section below names an element's parts. A part whose name ends in `-slot` is the box around something that may not be there: a named slot, or a branch the element draws only in some states. It is what the element asks `:empty` of, since a slot itself leaves no node.
+A `style` object written where the element is used merges with the element's own and wins, so one instance can be drawn differently without a rule reaching into the kit. A rule on an ancestor, such as `"& jx-button > [part=\"control\"]"`, reaches the part as well, but as an ordinary rule rather than a merge. Each section below names an element's parts. A part whose name ends in `-slot` is the box around something that may not be there: a named slot, or a branch the element draws only in some states. It is what the element asks `:empty` of, since a slot itself leaves no node.
+
+There is no cascade layer between your rules and an element's. The element's rules are keyed on its `data-jx` attribute, which makes each one an attribute heavier than what it selects, and they are adopted after your page's stylesheets. A rule of yours therefore wins by being heavier. In a linked stylesheet, `jx-button > [part="control"]` loses to the button's own rule, and a rule that changes the look in a variant or a state the element styles, such as `[data-variant="accent"]` or `:hover`, has to outweigh that rule as well. Only the theme sits in a layer, which is why a token you set always wins.
 
 A rule on an ancestor reaches every matching part inside it, in every element. A text field, select or combobox always carries an empty `error` paragraph, so that the first refusal is announced when it arrives. A rule such as `& [part="error"]` that you meant for your own banner therefore lands on those paragraphs too: the fields keep the empty one from drawing, but once a field has a refusal to show, your rule restyles it. Name your own nodes something the kit does not use, such as `failure`, or anchor the rule with `>`.
+
+## Names, events and slots
+
+Name an element with its `label`, `labelledby` and `describedby` props rather than `aria-label` and its siblings. The element writes the name onto the node that carries its role, which for most controls is the native control inside it, so an `aria-label` on the element itself names a box a screen reader does not announce.
+
+An event an element sends bubbles, so one listener on a container hears every element inside it. It is not composed: inside a shadow root of your own, listen inside the root and send your own event from your host.
+
+A slot name means the same thing wherever it appears: `icon` is a glyph before the words, `status` a mark that a click passes through to the item, and `actions` a control whose click stops there. Each section below lists its element's slots.
 
 ## Draw an icon
 
@@ -450,7 +464,9 @@ The header and the buttons stay put and only the body scrolls, so a long body ne
 
 **The dialog opens with its confirm button focused**, so a reader who answers the way people answer dialogs, with Enter, gets the primary action. A `destructive` dialog hands that focus to **cancel** instead, because the primary action there destroys something. Without this the browser focuses whichever button comes first in the markup, which for a Save, Discard and Cancel footer is Discard.
 
-`open` reports what the platform did, mirrored from the dialog's own `toggle`, and is not a way to open one. The parts are `dialog`, `header`, `headline`, `body` and `footer`; `confirm`, `secondary` and `cancel`, each with a `-label` part inside it and a `-slot` box around it; and `overlay-slot`, the box a popover opened from a control inside the dialog renders into, since a modal makes everything outside itself inert.
+`open` reports what the platform did, mirrored from the dialog's own `toggle`, and is not a way to open one. The parts are `dialog`, `header`, `headline`, `body` and `footer`; `confirm`, `secondary` and `cancel`, each with a `-label` part inside it and a `-slot` box around it; and `overlay-slot`, the box a popover opened from a control inside the dialog must render into, because a modal makes everything outside itself inert and the top layer does not change that. `overlaySlotFor(control)` from `@jxsuite/ui/behaviors/dialog` returns it for the open dialog around a control, or null; mount the panel there before you open it. A panel that already sits inside its control, like a combobox's list, needs nothing.
+
+The dialog and its backdrop fade in and out, and a reader who asks for reduced motion gets no fade.
 
 ## Show a menu
 
@@ -485,9 +501,9 @@ import { openAt } from "@jxsuite/ui/behaviors/popover";
 openAt(document.getElementById("actions"), triggerButton);
 ```
 
-Each row is a `jx-menu-item`, and it dispatches a bubbling `select` event whose `detail` is its `value`. Listen for it on the menu. A disabled row stays in the list and shows its `requires` text as its native `title`. That is deliberately not the tooltip a button's `hint` gets: `requires` is the reason a disabled row cannot act, a disabled row can open no tip, and an enabled row never carries one, so the title is the whole of it. Put the same sentence in the row's `description` slot as well, as Studio's menus do, so a keyboard reader hears it. Set `destructive` on a row that deletes, and `checked` to `"true"` or `"false"` on one that toggles. A row with `haspopup` takes a child menu in its `submenu` slot, which opens on hover, on ArrowRight and on the chevron; the row itself still runs its own command. A row's other slots are `icon` before the words, `description` for one secondary line and `value` for a chord at the end; its parts are `icon`, `text`, `label`, `description`, `value`, `chevron` and `chevron-icon`. The click stops at the row, because a row inside a submenu is a descendant of the row that owns it and would otherwise activate both.
+Each row is a `jx-menu-item`, and it dispatches a bubbling `select` event whose `detail` is its `value`. Listen for it on the menu. A disabled row stays in the list and shows its `requires` text as its native `title`. That is deliberately not the tooltip a button's `hint` gets: `requires` is the reason a disabled row cannot act, a disabled row can open no tip, and an enabled row never carries one, so the title is the whole of it. Put the same sentence in the row's `description` slot as well, as Studio's menus do, so a keyboard reader hears it. Set `destructive` on a row that deletes, and `checked` to `"true"` or `"false"` on one that states something on or off. Add `radio` as well when the row is one of several choices of which only one holds, such as a list of modes: the row is announced as a radio item rather than a checkbox, and you keep `checked` on exactly one row, because the row never changes it itself. A menu holds one such set. A row whose `checked` is `"true"` draws a tick after its label. A row with `haspopup` takes a child menu in its `submenu` slot, which opens on hover, on ArrowRight and on the chevron; the row itself still runs its own command. A row's other slots are `icon` before the words, `description` for one secondary line and `value` for a chord at the end; its parts are `icon`, `text`, `label`, `description`, `value`, `check`, `check-icon`, `chevron` and `chevron-icon`. The click stops at the row, because a row inside a submenu is a descendant of the row that owns it and would otherwise activate both.
 
-Arrow keys, Home, End and typing a letter move between rows. Enter and Space activate. Escape closes one level, and a click outside closes the whole stack.
+Arrow keys, Home, End and typing a letter move between rows. Enter and Space activate. Escape closes one level, and a click outside closes the whole stack. A menu fades in and out at every level, as a panel does.
 
 A menu that hangs from a button sets `placement`, a CSS `position-area` value such as `block-end span-inline-end`, and opens it from that button: the platform places the menu against it, follows it as the page scrolls, and flips it when it would run off the screen. A submenu is placed beside its row the same way without being asked, and flips to the other side when it would leave the viewport. A menu with no `placement` is placed by `x` and `y` in viewport pixels, which is what a context menu at the pointer wants, and `floor` is the lowest edge it and its submenus may reach, `0` meaning the viewport: a menu opened from a rail that abuts a status bar sets it to the rail's bottom, so a tall submenu never runs down over the bar, and a menu with a floor is always placed by its coordinates. `open` follows the platform and is not a way to show the menu. The menu has no parts: it is the panel, and its rows are its children.
 
@@ -546,7 +562,7 @@ Both wirings work on every engine. Where the browser has no interest invokers th
 
 Give it a `label` when it stands alone, and leave the label off when it sits inside a button that is already named: without one the spinner hides itself from screen readers, so the button is not announced twice. A reader who asks for reduced motion gets a slower spin rather than a stopped one, because a stopped spinner reads as a hang.
 
-It draws in the colour of the text around it, so a spinner inside a button is visible on every variant without being told. Override `--jx-spin-color` and `--jx-spin-track-color` on the element or an ancestor to change that. `size` is `sm`, `md` or `lg`, and `md` matches the kit's icon size so a spinner swapped in for a glyph does not move the row. The parts are `glyph` and `glyph-icon`.
+It draws in the colour of the text around it, so a spinner inside a button is visible on every variant without being told. Set `--jx-spin-color` and `--jx-spin-track-color` in the spinner's own `style` to change that. The spinner declares both itself, so a value set on an ancestor does not reach it. `size` is `sm`, `md` or `lg`, and `md` matches the kit's icon size so a spinner swapped in for a glyph does not move the row. The parts are `glyph` and `glyph-icon`.
 
 ## Toasts
 
@@ -976,7 +992,7 @@ A specimen is drawn in Edit and in Design, in the chrome's own type and colours.
 
 A specimen can declare **variants**, other states of the same surface: the status bar with no document open, the Style tab with nothing selected. Choose one from the **resolving with** control on the context bar, which reads `Specimen` until you do. The same choice is the `canvas.setSpecimenVariant` command.
 
-Seven surfaces have a specimen today: the status bar, the menu, the Style tab, the progress dialog, the model picker, the Deploy settings section and the Data panel's value tree. Every other surface still opens as its bare structure, with no text, until its specimen is written.
+Twenty surfaces have a specimen today: the status bar, the menu, the Style tab, the progress dialog, the model picker, the Data panel's value tree, the Variables view, and the project settings pane with each of its sections. Every other surface still opens as its bare structure, with no text, until its specimen is written.
 
 To write one, export the scope interface from the surface's adapter and type the specimen against it:
 

@@ -12,6 +12,7 @@
  *
  * @docs studio/design/repeaters
  */
+import { stateRef } from "../ui/state-pointer";
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
 import { isJsonObject, isPrototypeDef } from "@jxsuite/schema/guards";
 import { childIndex, childList, parentElementPath } from "../store";
@@ -101,13 +102,19 @@ export async function convertToRepeater() {
   });
 }
 
+/** Whether a `returnType` is an array, or a type list that includes it (`["array", "null"]`). */
+function isArrayType(returnType: { type?: string | string[] } | undefined): boolean {
+  const type = returnType?.type;
+  return Array.isArray(type) ? type.includes("array") : type === "array";
+}
+
 /**
  * Every state definition that can be the items of a repeater.
  *
  * Three of the four answers are free: a declared `type: "array"`, an array `default`, or the
- * `Array` prototype itself. The fourth costs a round trip — a plugin definition only says what it
- * returns in its schema — so it is asked for once per definition, and only for the ones the first
- * three did not already claim.
+ * `Array` prototype itself. The fourth costs a round trip — a class says so in its `resolve()`
+ * `returnType` — so it is asked for once per definition, and only for the ones the first three did
+ * not already claim.
  */
 async function arraySourceNames(defs: StateDefs): Promise<string[]> {
   const named = Object.entries(defs)
@@ -134,7 +141,7 @@ async function arraySourceNames(defs: StateDefs): Promise<string[]> {
       },
       { ...(docPath != null && { documentPath: docPath }) },
     );
-    if (schema?.returns?.type === "array") {
+    if (isArrayType(schema?.returnType)) {
       named.push(name);
     }
   }
@@ -188,13 +195,13 @@ async function promptRepeaterConfig(defs: StateDefs): Promise<RepeaterConfig | n
 
     /** The optional halves, which are the same two lines whichever source was chosen. */
     const optional = () => ({
-      ...(view.filter && { filter: { $ref: `#/state/${view.filter}` } }),
-      ...(view.sort && { sort: { $ref: `#/state/${view.sort}` } }),
+      ...(view.filter && { filter: { $ref: stateRef(view.filter) } }),
+      ...(view.sort && { sort: { $ref: stateRef(view.sort) } }),
     });
 
     const confirm = (): void => {
       if (view.source !== CREATE_NEW_SOURCE) {
-        finish({ items: { $ref: `#/state/${view.source}` }, ...optional() });
+        finish({ items: { $ref: stateRef(view.source) }, ...optional() });
         return;
       }
       const name = view.newName.trim();
@@ -211,7 +218,7 @@ async function promptRepeaterConfig(defs: StateDefs): Promise<RepeaterConfig | n
         return;
       }
       finish({
-        items: { $ref: `#/state/${name}` },
+        items: { $ref: stateRef(name) },
         ...optional(),
         newDef: { name },
       });

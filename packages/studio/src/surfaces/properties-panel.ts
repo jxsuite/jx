@@ -155,6 +155,8 @@ export interface ContentPanelView {
   layoutNote: string;
   /** Whether `pane.derive` can run from the focused pane; a chip that cannot act is not drawn. */
   layoutCanOpen: boolean;
+  /** Whether the layout card is expanded: the `__layout` Inspector section, open until closed. */
+  layoutOpen: boolean;
   sections: ContentSectionView[];
 }
 
@@ -210,6 +212,7 @@ export function emptyContentView(): ContentPanelView {
     layoutClass: "",
     layoutHasClass: false,
     layoutNote: "",
+    layoutOpen: true,
     layoutTag: "element",
     sections: [],
     view: "empty",
@@ -229,6 +232,7 @@ function project(scope: ContentPanelScope, values: ContentPanelView): void {
   scope.layoutHasClass = values.layoutHasClass;
   scope.layoutNote = values.layoutNote;
   scope.layoutCanOpen = values.layoutCanOpen;
+  scope.layoutOpen = values.layoutOpen;
   scope.sections = values.sections;
 }
 
@@ -263,10 +267,11 @@ function partOf(def: JxElement | string): string {
  * clear it — which is the difference between this seam and a Navigator panel's, where lit's comment
  * markers have to survive. `panels/right-panel.ts` hands it over once, for the life of the window.
  *
- * @param container The Inspector's `properties` tab body.
- * @param values The projection to begin with.
- * @param actions What each control does.
- * @param onControlHost Called for every lit-owned control host the document draws, as it is drawn.
+ * @param container - The Inspector's `properties` tab body.
+ * @param values - The projection to begin with.
+ * @param actions - What each control does.
+ * @param onControlHost - Called for every lit-owned control host the document draws, as it is
+ *   drawn.
  */
 export function mountContentSurface(
   container: HTMLElement,

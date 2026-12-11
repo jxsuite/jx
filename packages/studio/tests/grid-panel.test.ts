@@ -410,8 +410,14 @@ describe("renderGridMode", () => {
     controller.state.saving = true;
     await flush(2);
     expect(control(wrap, "refresh").hasAttribute("disabled")).toBeTrue();
+    for (const name of ["add-row", "delete-rows", "fill-down", "replace"]) {
+      expect(control(wrap, name).hasAttribute("disabled")).toBeTrue();
+    }
     controller.state.saving = false;
     await flush(2);
+    for (const name of ["add-row", "delete-rows", "fill-down", "replace"]) {
+      expect(control(wrap, name).hasAttribute("disabled")).toBeFalse();
+    }
 
     expect(part(wrap, "host")).toBe(host);
     expect(FakeTabulator.instances.length).toBe(engines);

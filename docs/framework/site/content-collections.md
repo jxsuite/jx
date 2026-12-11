@@ -288,6 +288,8 @@ A query can reach further than one flat type:
 
 Studio's form for a collection offers one type and the type's top-level fields; write a list of types or a dotted path in the JSON.
 
+On a multi-language site, a type whose `source` has a `{locale}` directory lists only the page's own language, before the filter, sort and limit apply. See [content in one directory per locale](/docs/framework/site/i18n#content-in-one-directory-per-locale).
+
 The result is an array of entries, rendered with a [repeater](/docs/framework/concepts/lists):
 
 ```json

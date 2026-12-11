@@ -364,6 +364,11 @@ export function isBlessedGlobal(ref: string): boolean {
   return ref.startsWith("window#/") && BLESSED_GLOBALS.has(ref.slice("window#/".length));
 }
 
+/** The refusal for an operator outside the closed set (spec §19.4), shared by both tiers. */
+function unknownOperator(operator: string): Error {
+  return new Error(`$expression: unknown operator "${operator}"`);
+}
+
 /**
  * @param {string} op
  * @returns {boolean}
@@ -515,7 +520,7 @@ let activeCalls = 0;
  * {@link CALL_DEPTH_EXCEEDED} when {@link MAX_CALL_DEPTH} invocations are already in flight, and
  * restores the count when `run` returns or throws.
  *
- * @param run The invocation's body
+ * @param run - The invocation's body
  * @returns {T} What `run` returned
  */
 export function withCallDepth<T>(run: () => T): T {
@@ -536,8 +541,8 @@ export function withCallDepth<T>(run: () => T): T {
  * left undefined. Parameters come from a document that is not schema-validated at runtime, so an
  * entry that names nothing (null, or an object without a `name`) binds nothing.
  *
- * @param parameters The declared parameters, in call order
- * @param argValues The values the call passed, in the same order
+ * @param parameters - The declared parameters, in call order
+ * @param argValues - The values the call passed, in the same order
  * @returns {Record<string, JxScopeValue>} Name to value, for the body's `$args` refs
  */
 export function bindFormulaArgs(
@@ -562,9 +567,9 @@ export function bindFormulaArgs(
  * The scope callable a named formula lowers to: positional arguments are bound onto the declared
  * parameters, and every invocation counts toward {@link MAX_CALL_DEPTH}.
  *
- * @param node The formula's expression body
- * @param parameters The declared parameters, in call order
- * @param state The scope the body reads
+ * @param node - The formula's expression body
+ * @param parameters - The declared parameters, in call order
+ * @param state - The scope the body reads
  * @returns {Function} The positional callable
  */
 export function formulaCallable(
@@ -582,7 +587,7 @@ export function formulaCallable(
  * Whether a state entry is a callable (spec §19.4c, §20.3): a named formula, or a structured body
  * with a non-empty `parameters` list.
  *
- * @param def A state entry as the document wrote it
+ * @param def - A state entry as the document wrote it
  * @returns {boolean}
  */
 export function isCallableEntry(def: JxStateDefinition): boolean {
@@ -623,7 +628,7 @@ function collectStateRefKeys(value: JsonValue | undefined, out: Set<string>): vo
  * `#/state/<key>` pointer. Each strongly connected component with a cycle yields one shortest path
  * from its first key back to itself, and the result is ordered by each path's first key.
  *
- * @param defs A scope's state entries
+ * @param defs - A scope's state entries
  * @returns {string[][]} One path per cycle, such as `["b", "a", "b"]`; empty when acyclic
  * @docs framework/concepts/expressions
  */
@@ -1018,6 +1023,43 @@ function applyCoercingOperator(operator: string, left: number, right: number): n
   }
 }
 
+/**
+ * Whether an operator is an assignment (`=`, `+=`, `-=`, `*=`, `/=`).
+ *
+ * @param {string} op
+ * @returns {boolean}
+ */
+export function isAssignmentOperator(op: string) {
+  return ASSIGNMENT_OPS.has(op);
+}
+
+/**
+ * Store an already-resolved right-hand side through an assignment node's writable target. The
+ * statement engine calls it with the settled value of an awaited `call` (spec §20.2).
+ *
+ * @param node - The assignment node (`=`, `+=`, `-=`, `*=`, `/=`)
+ * @param rhs - The resolved right-hand side
+ * @param state - The scope
+ * @param event - The event, for `event#/` targets
+ * @param iterCtx - Iteration and argument bindings
+ */
+export function applyAssignment(
+  node: JxExpressionNode,
+  rhs: JxScopeValue,
+  state: JxScope,
+  event: Event | null,
+  iterCtx?: IterCtx,
+): void {
+  // SAFETY: an assignment's target is a writable `$ref` (spec §19.3); the schema admits nothing else there.
+  const { obj, key } = resolveWritableRef((node.target as JxRef).$ref, state, event, iterCtx);
+  /* SAFETY: a compound `a op= b` is `a = a op b`, and `op` converts its own operands (see
+     applyCoercingOperator); plain `=` stores `rhs` untouched and never reads `obj[key]`. */
+  obj[key] =
+    node.operator === "="
+      ? rhs
+      : applyCoercingOperator(node.operator.slice(0, -1), obj[key] as number, rhs as number);
+}
+
 function evaluateNode(
   node: JxExpressionNode,
   state: JxScope,
@@ -1028,7 +1070,7 @@ function evaluateNode(
   const { operator, target, value, initial } = node;
 
   if (!BLESSED_OPERATORS.has(operator)) {
-    throw new Error(`$expression: unknown operator "${operator}"`);
+    throw unknownOperator(operator);
   }
 
   // ─── Unary ───
@@ -1181,14 +1223,7 @@ function evaluateNode(
   // ─── Assignment ───
   if (ASSIGNMENT_OPS.has(operator)) {
     const rhs = resolveOperand(value, state, event, iterCtx, subTrace(trace, "value"));
-    // SAFETY: an assignment's target is a writable `$ref` (spec §19.3); the schema admits nothing else there.
-    const { obj, key } = resolveWritableRef((target as JxRef).$ref, state, event, iterCtx);
-    /* SAFETY: a compound `a op= b` is `a = a op b`, and `op` converts its own operands (see
-       applyCoercingOperator); plain `=` stores `rhs` untouched and never reads `obj[key]`. */
-    obj[key] =
-      operator === "="
-        ? rhs
-        : applyCoercingOperator(operator.slice(0, -1), obj[key] as number, rhs as number);
+    applyAssignment(node, rhs, state, event, iterCtx);
     return;
   }
 
@@ -1474,6 +1509,10 @@ function compileHelperCall(path: string, args: string[], opts: CompileOpts): str
 export function compileExpression(node: JxExpressionNode, opts: CompileOpts = {}): string {
   const { operator, target, value, initial } = node;
 
+  if (!BLESSED_OPERATORS.has(operator)) {
+    throw unknownOperator(operator);
+  }
+
   // ─── Unary ───
   if (UNARY_OPS.has(operator) && !("value" in node)) {
     const operand: string = compileOperand(target, opts);
@@ -1592,7 +1631,7 @@ export function compileExpression(node: JxExpressionNode, opts: CompileOpts = {}
     }
   }
 
-  return "undefined";
+  throw new Error(`$expression: "${operator}" cannot take the operands given (spec §19.3)`);
 }
 
 // ─── Statement-Engine Surface (spec §20) ─────────────────────────────────────

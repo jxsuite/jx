@@ -61,7 +61,7 @@ import {
   resetCfConnectionCache,
   revokeAccount,
 } from "./preferences-accounts";
-import { applyKeybindingOverrides, rebindCommand, resetKeybinding } from "./preferences-keymap";
+import { followKeybindingOverrides, rebindCommand, resetKeybinding } from "./preferences-keymap";
 import { openPreferencesSurface } from "../surfaces/preferences";
 import { developerPanelsShown, setDeveloperPanelsShown } from "./developer-panels";
 
@@ -566,7 +566,8 @@ function view(): PreferencesView {
  * is what makes "Assistant: no provider connected → Preferences" land on the Assistant section from
  * inside the assistant, rather than on top of itself.
  *
- * @param section One of {@link PREFERENCES_SECTIONS}' ids. An unknown id falls back to Appearance.
+ * @param section - One of {@link PREFERENCES_SECTIONS}' ids. An unknown id falls back to
+ *   Appearance.
  */
 export function openPreferences(section?: string): Promise<null> {
   /* Opening is a fresh look, so nothing may be reported from the last one: a brokered Cloudflare
@@ -681,14 +682,16 @@ export function preferencesCommands(): AnyCommand[] {
 }
 
 /**
- * Register the preferences verb, and apply the preferences that are already stored.
+ * Register the preferences verb, apply the preferences that are already stored, and follow them.
  *
- * The keyboard layer is applied HERE rather than at the end of the bootstrap because the keymap
- * holds the layer itself: every record registered after this call — including the ones the
- * bootstrap registers below it — is indexed against the author's overrides, so a rebinding survives
- * a reload without anything having to run last.
+ * The keyboard layer is applied and followed HERE, so a rebinding made in another window, or a
+ * layer arriving with hydration, is live without a reload and repaints an open sheet. It is applied
+ * HERE rather than at the end of the bootstrap because the keymap holds the layer itself: every
+ * record registered after this call — including the ones the bootstrap registers below it — is
+ * indexed against the author's overrides, so a rebinding survives a reload without anything having
+ * to run last.
  */
-export function registerPreferencesCommands(registry: CommandRegistry): void {
+export function registerPreferencesCommands(registry: CommandRegistry): () => void {
   registry.registerAll(preferencesCommands());
-  applyKeybindingOverrides(registry);
+  return followKeybindingOverrides(registry, repaint);
 }

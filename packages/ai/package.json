@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/ai",
-  "version": "0.45.3",
+  "version": "0.45.6",
   "description": "AI infrastructure for Jx Suite — streaming LLM client abstraction, tool registry, and reactive chat state",
   "license": "MIT",
   "repository": {
@@ -41,10 +41,10 @@
   "dependencies": {
     "@jxsuite/protocol": "workspace:^",
     "@jxsuite/schema": "workspace:^",
-    "@vue/reactivity": "3.5.46"
+    "@vue/reactivity": "3.5.47"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261124.1",
+    "@cloudflare/workers-types": "^5.20261207.1",
     "@happy-dom/global-registrator": "^21.0.4",
     "ajv": "^8.20.0"
   }

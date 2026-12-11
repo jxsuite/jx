@@ -28,7 +28,7 @@ export interface ScriptHost {
 /**
  * What a render handler calls with the scripts its message carried, before it draws anything.
  *
- * @param host The realm's runtime and loader.
+ * @param host - The realm's runtime and loader.
  */
 export function scriptAdopter(
   host: ScriptHost,

@@ -182,7 +182,7 @@ function hasCloseControl(dialog: JxElement, dialogId: string | null): boolean {
 /**
  * Every dialog and invoker-command defect in a document, in document order.
  *
- * @param doc The document to check.
+ * @param doc - The document to check.
  * @returns The defects, most structural first within each node.
  */
 export function findDialogDefects(doc: JxElement, scope?: OverlayScope): DialogDefect[] {
@@ -408,7 +408,7 @@ export interface DialogDisplayRepair {
  * The style edit that repairs a `dialog-display` finding: the base `display` moves into the open
  * rule. Pure and returned as data, for the same reason `popoverDisplayRepair` is.
  *
- * @param style The dialog's own style object.
+ * @param style - The dialog's own style object.
  * @returns The properties to remove from the base rule and the value to write into `&[open]`, or
  *   null when there is nothing to move.
  */

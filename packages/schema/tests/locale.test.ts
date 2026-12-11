@@ -11,8 +11,14 @@ import {
   malformedLocaleError,
   servedLocaleOfPath,
   primaryLanguage,
+  publishedRoute,
+  publishedUrl,
   resolveI18n,
+  serializedOrigin,
+  singleOriginI18n,
+  translationKey,
   translationKeyOfPath,
+  translationSets,
   translationPathFor,
 } from "../src/locale.ts";
 import type { ProjectConfig } from "../types.ts";
@@ -479,5 +485,235 @@ describe("LANGUAGE_TAG_PATTERN", () => {
         expect({ matches: pattern.test(tag), tag }).toEqual({ matches: true, tag });
       }
     }
+  });
+});
+
+describe("translationKey", () => {
+  const { i18n } = resolveI18n(project({ defaultLocale: "en", locales: ["en", "fr-ca"] }));
+
+  test("drops the locale prefix, and keeps a route with none", () => {
+    expect(translationKey("/fr-ca/about/", i18n)).toBe("about");
+    expect(translationKey("/about/", i18n)).toBe("about");
+    expect(translationKey("/docs/guide/", i18n)).toBe("docs/guide");
+    expect(translationKey("/", i18n)).toBe("");
+  });
+
+  test("without locale config the route is its own key", () => {
+    expect(translationKey("/fr-ca/about/", null)).toBe("fr-ca/about");
+  });
+});
+
+describe("translationSets", () => {
+  const { i18n } = resolveI18n(project({ defaultLocale: "en", locales: ["en", "fr-ca", "ar"] }));
+
+  test("groups routes by key, ordered by tag, and every member points at the set", () => {
+    const { sets, conflicts } = translationSets(
+      [{ urlPattern: "/fr-ca/about/" }, { urlPattern: "/about/" }, { urlPattern: "/docs/" }],
+      i18n,
+    );
+    expect(conflicts).toEqual([]);
+    const about = sets.get("/about/") ?? [];
+    expect(about.map((member) => member.locale)).toEqual(["en", "fr-CA"]);
+    expect(sets.get("/fr-ca/about/")).toBe(about);
+    expect(sets.has("/docs/")).toBe(true);
+  });
+
+  test("a declared key joins routes whose paths differ, with slashes trimmed", () => {
+    const { sets } = translationSets(
+      [
+        { translationKey: "/about/", urlPattern: "/about/" },
+        { translationKey: "about", urlPattern: "/fr-ca/a-propos/" },
+      ],
+      i18n,
+    );
+    expect((sets.get("/about/") ?? []).map((member) => member.urlPattern)).toEqual([
+      "/about/",
+      "/fr-ca/a-propos/",
+    ]);
+  });
+
+  test("a second route in one language is a conflict, and the first keeps the set", () => {
+    const { sets, conflicts } = translationSets(
+      [{ urlPattern: "/about/" }, { urlPattern: "/en/about/" }],
+      i18n,
+    );
+    expect(conflicts).toEqual([
+      {
+        declared: false,
+        key: "about",
+        locale: "en",
+        urlPatterns: ["/about/", "/en/about/"],
+      },
+    ]);
+    expect(sets.has("/en/about/")).toBe(false);
+  });
+
+  test("a conflict is declared when either route said so with a key", () => {
+    const { conflicts } = translationSets(
+      [{ translationKey: "about", urlPattern: "/about/" }, { urlPattern: "/en/about/" }],
+      i18n,
+    );
+    expect(conflicts[0]?.declared).toBe(true);
+  });
+
+  test("without locale config there are no sets", () => {
+    expect(translationSets([{ urlPattern: "/about/" }], null).sets.size).toBe(0);
+  });
+
+  test("a route outside the locale tree under no key is left out", () => {
+    const { sets } = translationSets([{ urlPattern: "/xx/" }], i18n);
+    expect(sets.has("/xx/")).toBe(true);
+    expect(sets.get("/xx/")?.length).toBe(1);
+  });
+});
+
+describe("i18n.origins (site-architecture.md §13.8)", () => {
+  const ORIGINS = { en: "https://example.com", es: "https://es.example.com" };
+  const originProject = (origins: Record<string, string> | null, url?: string): ProjectConfig => {
+    const config = project({ defaultLocale: "en", locales: ["en", "es"], routing: "origin" });
+    if (origins !== null) {
+      config.i18n!.origins = origins;
+    }
+    if (url !== undefined) {
+      config.url = url;
+    }
+    return config;
+  };
+
+  test("resolves each locale's origin, serialized and keyed by its canonical tag", () => {
+    const { errors, i18n } = resolveI18n(
+      originProject({ EN: "https://example.com/", es: "https://es.example.com" }),
+    );
+    expect(errors).toEqual([]);
+    expect(i18n?.routing).toBe("origin");
+    expect(i18n?.origins).toEqual(ORIGINS);
+  });
+
+  test("requires the map under origin routing", () => {
+    const { errors, i18n } = resolveI18n(originProject(null));
+    expect(errors).toEqual([
+      'i18n.routing is "origin", but i18n.origins is missing. Give every locale an origin, ' +
+        'such as { "en": "https://example.com" }.',
+    ]);
+    expect(i18n?.origins).toBeUndefined();
+  });
+
+  test("refuses a key that is not a declared locale", () => {
+    const { errors } = resolveI18n(originProject({ ...ORIGINS, fr: "https://fr.example.com" }));
+    expect(errors).toEqual(['i18n.origins.fr: "fr" is not one of i18n.locales.']);
+  });
+
+  test("refuses a declared locale with no origin", () => {
+    const { errors, i18n } = resolveI18n(originProject({ en: ORIGINS.en }));
+    expect(errors).toEqual(['i18n.origins.es: the locale "es" has no origin to be published on.']);
+    expect(i18n?.origins).toBeUndefined();
+  });
+
+  test.each([
+    "https://es.example.com/es",
+    "https://es.example.com/?q=1",
+    "https://es.example.com/#top",
+    "https://user:pw@es.example.com",
+    "es.example.com",
+    "mailto:es@example.com",
+    "https://es.example.com//",
+    // Not the origin as serialized: the value would never match the URL a request carries.
+    "https://ES.example.com",
+    "https://es.example.com:443",
+  ])("refuses %p, which is not an origin, naming the key", (value) => {
+    const { errors } = resolveI18n(originProject({ en: ORIGINS.en, es: value }));
+    expect(errors).toEqual([
+      `i18n.origins.es: ${JSON.stringify(value)} is not an origin. Write a scheme and host, with ` +
+        'a port if it needs one, and no path, query or fragment: "https://example.com".',
+    ]);
+  });
+
+  test("refuses two locales on one origin", () => {
+    const { errors } = resolveI18n(originProject({ en: ORIGINS.en, es: "https://example.com/" }));
+    expect(errors).toEqual([
+      'i18n.origins.es: https://example.com is already the origin of "en". Two locales on one ' +
+        "origin would both claim its /.",
+    ]);
+  });
+
+  test("refuses a second key for a locale already given one, rather than letting it win", () => {
+    const { errors, i18n } = resolveI18n(
+      originProject({ ...ORIGINS, EN: "https://other.example.com" }),
+    );
+    expect(errors).toEqual(['i18n.origins.EN: "EN" names the same locale as "en".']);
+    expect(i18n?.origins).toBeUndefined();
+  });
+
+  test("refuses origins under any other routing mode", () => {
+    const config = project({ locales: ["en", "es"], origins: ORIGINS, routing: "prefix-always" });
+    const { errors, i18n } = resolveI18n(config);
+    expect(errors).toEqual([
+      'i18n.origins is read only when i18n.routing is "origin", and routing is "prefix-always". ' +
+        'Set routing to "origin" or remove origins.',
+    ]);
+    expect(i18n?.origins).toBeUndefined();
+  });
+
+  test("accepts a url that is the default locale's origin, and refuses any other", () => {
+    expect(resolveI18n(originProject(ORIGINS, "https://example.com/")).errors).toEqual([]);
+    expect(resolveI18n(originProject(ORIGINS, "")).errors).toEqual([]);
+    expect(resolveI18n(originProject(ORIGINS, "https://example.com/site/")).errors).toEqual([
+      'url: "https://example.com/site/" must be the default locale\'s origin, ' +
+        'https://example.com, when i18n.routing is "origin". Remove url, or set it to that origin.',
+    ]);
+  });
+
+  test("serializedOrigin answers an origin, or null for anything that is more or less", () => {
+    expect(serializedOrigin("http://localhost:8080")).toBe("http://localhost:8080");
+    expect(serializedOrigin("https://example.com/")).toBe("https://example.com");
+    expect(serializedOrigin("https://example.com/a")).toBeNull();
+    expect(serializedOrigin("not a url")).toBeNull();
+    expect(serializedOrigin(42)).toBeNull();
+  });
+
+  describe("publishing a route onto its origin", () => {
+    const { i18n } = resolveI18n(originProject(ORIGINS));
+
+    test("publishedRoute takes the prefix off and names the origin", () => {
+      expect(publishedRoute("/es/about/", i18n)).toEqual({
+        locale: "es",
+        origin: "https://es.example.com",
+        path: "/about/",
+      });
+      expect(publishedRoute("/es", i18n)?.path).toBe("/");
+      expect(publishedRoute("/ES/?q=1#x", i18n)?.path).toBe("/?q=1#x");
+      expect(publishedRoute("/es#top", i18n)?.path).toBe("/#top");
+    });
+
+    test("publishedRoute is null off the locale tree, off a site path, and under other modes", () => {
+      expect(publishedRoute("/components/x.js", i18n)).toBeNull();
+      expect(publishedRoute("https://example.com/es/", i18n)).toBeNull();
+      expect(publishedRoute("//cdn.example/es/", i18n)).toBeNull();
+      const prefixed = resolveI18n(project({ locales: ["en", "es"], routing: "prefix-always" }));
+      expect(publishedRoute("/es/about/", prefixed.i18n)).toBeNull();
+      expect(publishedRoute("/es/about/", null)).toBeNull();
+    });
+
+    test("publishedUrl keeps a page's own locale on its origin and sends the rest absolute", () => {
+      expect(publishedUrl("/es/about/", "es", i18n)).toBe("/about/");
+      expect(publishedUrl("/en/about/", "es", i18n)).toBe("https://example.com/about/");
+      expect(publishedUrl("/assets/app.js", "es", i18n)).toBe("/assets/app.js");
+    });
+
+    test("the route table is prefix-always's, so the default locale is prefixed too", () => {
+      expect(localeUrlPrefix("en", i18n)).toBe("/en");
+      expect(servedLocaleOfPath("pages/about.json", i18n)).toBeNull();
+    });
+
+    test("singleOriginI18n reads the mode as the prefixed tree one origin serves", () => {
+      expect(singleOriginI18n(i18n)).toEqual({
+        defaultLocale: "en",
+        locales: ["en", "es"],
+        routing: "prefix-always",
+      });
+      const plain = resolveI18n(project({ locales: ["en"] })).i18n;
+      expect(singleOriginI18n(plain)).toBe(plain);
+      expect(singleOriginI18n(null)).toBeNull();
+    });
   });
 });

@@ -131,7 +131,10 @@ export interface LogicBindingView {
   openTitle: string;
 }
 
-/** A read-only name and what it maps to: an observed attribute, a custom property, a part. */
+/**
+ * A name and what it maps to, with what the row can do: an observed attribute, a custom property, a
+ * part.
+ */
 export interface LogicKvView {
   key: string;
   prop: string;
@@ -142,6 +145,16 @@ export interface LogicKvView {
   value: string;
   /** `reflects`, and whatever joins it. Empty draws nothing. */
   tags: string;
+  /** `warning` where the row names something that does not work. Empty is neutral. */
+  tone: string;
+  /** Why the row is flagged. Empty draws nothing. */
+  note: string;
+  /** The fix button's label. Empty draws no button. */
+  fixLabel: string;
+  /** The open button's accessible name. Empty draws no button. */
+  openTitle: string;
+  /** The remove button's accessible name. Empty draws no button. */
+  removeTitle: string;
 }
 
 /** Everything the Logic tab shows, already decided. */
@@ -176,14 +189,18 @@ export interface LogicView {
   hasObserved: boolean;
   observedOpen: boolean;
   observedEmpty: boolean;
+  /** The Add attribute menu is open, for the opener's `aria-expanded`. */
+  observedMenuOpen: boolean;
   observed: LogicKvView[];
 
   hasCssProps: boolean;
   cssPropsOpen: boolean;
+  cssPropsEmpty: boolean;
   cssProps: LogicKvView[];
 
   hasCssParts: boolean;
   cssPartsOpen: boolean;
+  cssPartsEmpty: boolean;
   cssParts: LogicKvView[];
 }
 
@@ -191,6 +208,8 @@ export interface LogicView {
 export interface LogicActions {
   /** Open the Value Source ladder for a bindable row, anchored on the chip that asked. */
   pickSource: (key: string, anchor: HTMLElement) => void;
+  /** A keystroke in a text field: written once typing pauses (`studio-ui-guidelines.md` §4.4). */
+  editField: (key: string, value: string) => void;
   setField: (key: string, value: string) => void;
   clearField: (key: string) => void;
   editTemplate: () => void;
@@ -204,11 +223,25 @@ export interface LogicActions {
   pickHandler: (key: string, anchor: HTMLElement) => void;
   clearEvent: (key: string) => void;
   setBodyMode: (key: string, mode: string) => void;
+  /** A keystroke in a handler body: written once typing pauses, at the code delay. */
+  editCode: (key: string, value: string) => void;
   setCode: (key: string, value: string) => void;
   setHandlerRef: (key: string, value: string) => void;
   openEditor: (key: string) => void;
   addEvent: () => void;
   setSection: (id: string, open: boolean) => void;
+  /** Open the Add attribute menu, anchored on the button that asked. */
+  addObserved: (anchor: HTMLElement) => void;
+  /** Stop observing the attribute a row names. */
+  removeObserved: (key: string) => void;
+  /** Apply the fix an unlinked row offers. */
+  fixObserved: (key: string) => void;
+  /** Open the Style tab's Custom section for a custom property row. */
+  openCssProp: (key: string) => void;
+  /** Select the element that carries a part row's name, on the Content tab. */
+  openCssPart: (key: string) => void;
+  /** Open the Style tab's Custom section. */
+  openStyle: () => void;
   runEmptyAction: (id: string) => void;
 }
 
@@ -240,8 +273,10 @@ export function emptyLogicView(): LogicView {
     conditionFields: [],
     conditionOpen: true,
     cssParts: [],
+    cssPartsEmpty: false,
     cssPartsOpen: false,
     cssProps: [],
+    cssPropsEmpty: false,
     cssPropsOpen: false,
     declared: [],
     emptyActions: [],
@@ -259,6 +294,7 @@ export function emptyLogicView(): LogicView {
     hasTemplate: false,
     observed: [],
     observedEmpty: false,
+    observedMenuOpen: false,
     observedOpen: false,
     repeaterFields: [],
     repeaterOpen: true,
@@ -291,10 +327,10 @@ function itemKey(state: JxScope | undefined): string {
  * The host is CLEARED first: this document is the whole of what the tab shows, and whatever was in
  * the container belongs to a render that is over.
  *
- * @param {HTMLElement} host The Inspector's `events` tab container.
- * @param {LogicView} view The first projection.
- * @param {LogicActions} actions What a control does; read once, when the surface is mounted.
- * @param {LogicIslands} islands Where the expression editors and statement editors land.
+ * @param {HTMLElement} host - The Inspector's `events` tab container.
+ * @param {LogicView} view - The first projection.
+ * @param {LogicActions} actions - What a control does; read once, when the surface is mounted.
+ * @param {LogicIslands} islands - Where the expression editors and statement editors land.
  * @returns {LogicSurface}
  */
 export function mountLogicSurface(

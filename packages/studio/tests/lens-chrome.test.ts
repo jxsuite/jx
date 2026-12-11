@@ -20,6 +20,8 @@
 import { flush, installMockPlatform, resetStudioState, resetWorkspaceWithTab } from "./harness";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { documents } from "@jxsuite/ui/documents";
+import { REFUSAL, publishRefusing } from "./refusing-registry";
+import { problems, resetNotifications } from "../src/services/notify";
 import type { Tab } from "../src/tabs/tab";
 
 const paneContext = await import("../src/panels/pane-context");
@@ -579,6 +581,21 @@ describe("the preset menu, opened", () => {
     });
   });
 
+  test("a row's refusal is filed under Pane", async () => {
+    resetNotifications();
+    lensGrid();
+    paneContext.mount(primaryHost, makeCtx());
+    await flush(8);
+    chromePart(primaryHost, "preset")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await flush(8);
+    // The row runs through whichever registry is published when it is pressed.
+    publishRefusing("pane.derive");
+    expect(() => selectRow(rowNamed("Code"))).not.toThrow();
+    await flush(4);
+    expect(problems.map((r) => [r.source, r.message])).toEqual([["Pane", REFUSAL]]);
+    resetNotifications();
+  });
+
   test("a disabled row runs nothing — the reason is on the row, not a missing row", async () => {
     const page = lensGrid();
     page.session.ui.canvasMode = "source";
@@ -748,10 +765,10 @@ describe("the tab strip in a derived pane", () => {
     const source = await Bun.file(new URL("../styles/shell-frame.json", import.meta.url)).text();
     const frame: { style: object } = JSON.parse(source);
     const hiding = Object.keys(frame.style).filter((selector) =>
-      selector.startsWith("#app.tabs-hidden"),
+      selector.startsWith("#app[data-tabs-hidden]"),
     );
     expect(hiding).toEqual([
-      '#app.tabs-hidden #pane-grid [data-pane-id] > [part="strip"]:not(:has([part="derivation"]))',
+      '#app[data-tabs-hidden] #pane-grid [data-pane-id] > [part="strip"]:not(:has([part="derivation"]))',
     ]);
   });
 

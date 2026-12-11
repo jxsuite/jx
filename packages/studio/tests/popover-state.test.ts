@@ -168,6 +168,8 @@ describe("the reveal rule", () => {
     const revealed: JxPath[] = [];
     // `void`: mock.module returns a promise, and the type-aware lint rule wants it acknowledged.
     void mock.module("../src/canvas/iframe-host", () => ({
+      commitActiveEditSession: () => {},
+      resumeCanvasCaret: () => false,
       postDialogOpen: (_tab: Tab, path: JxPath | null) => {
         postedDialogs.push({ path });
       },

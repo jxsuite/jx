@@ -1,6 +1,13 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { afterEach, describe, test, expect, spyOn } from "bun:test";
-import { buildScope, preloadModule, resolvePrototype, setResolveToken } from "../src/runtime";
+import {
+  buildScope,
+  preloadModule,
+  resolve,
+  resolvePrototype,
+  setResolveLocale,
+  setResolveToken,
+} from "../src/runtime";
 import { reactive } from "@vue/reactivity";
 import { isFunction, isJsonObject, isNumber, isString } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue, JxDocument } from "@jxsuite/schema/types";
@@ -463,11 +470,11 @@ function installDeferredFetch() {
     fail: (status: number) => void;
   }[] = [];
   stubFetch((_url, init) => {
-    const { promise, resolve } = Promise.withResolvers<Response>();
+    const { promise, resolve: settle } = Promise.withResolvers<Response>();
     calls.push({
-      answer: (value) => resolve(Response.json(value)),
+      answer: (value) => settle(Response.json(value)),
       body: postedBody(init),
-      fail: (status) => resolve(new Response(null, { status })),
+      fail: (status) => settle(new Response(null, { status })),
     });
     return promise;
   });
@@ -1008,6 +1015,56 @@ describe("setResolveToken / resolveProxyPath", () => {
   });
 });
 
+// ─── setResolveLocale (the route locale the dev proxy posts) ──────────────────
+//
+// `_resolveLocale` is module-global too, so it is reset after every test as the token is.
+
+describe("setResolveLocale", () => {
+  afterEach(() => {
+    setResolveLocale(null);
+  });
+
+  function localeDoc(key: string): JxDocument {
+    return { state: { v: { $prototype: "Search", $src: `@fake/pkg/${key}.class.json` } } };
+  }
+
+  test("unset, the proxy body carries no $locale", async () => {
+    const posts = installFetch({ proxyValue: () => "ok" });
+    await buildScope(localeDoc("no-locale"), {}, BASE);
+    await wait(5);
+    expect(Object.hasOwn(posts[0]!.body, "$locale")).toBe(false);
+  });
+
+  test("set, the proxy body carries it as $locale beside $base", async () => {
+    setResolveLocale("es");
+    const posts = installFetch({ proxyValue: () => "ok" });
+    await buildScope(localeDoc("es-locale"), {}, BASE);
+    await wait(5);
+    expect(posts[0]!.body.$locale).toBe("es");
+    expect(posts[0]!.body.$base).toBe(BASE);
+  });
+
+  // The runtime's own value wins over an entry that happens to have a `$locale` key of its own.
+  test("overrides an entry's own $locale key", async () => {
+    setResolveLocale("es");
+    const posts = installFetch({ proxyValue: () => "ok" });
+    const doc: JxDocument = {
+      state: { v: { $locale: "fr", $prototype: "Search", $src: "@fake/pkg/own.class.json" } },
+    };
+    await buildScope(doc, {}, BASE);
+    await wait(5);
+    expect(posts[0]!.body.$locale).toBe("es");
+  });
+
+  test("an empty string reads as unset", async () => {
+    setResolveLocale("");
+    const posts = installFetch({ proxyValue: () => "ok" });
+    await buildScope(localeDoc("empty-locale"), {}, BASE);
+    await wait(5);
+    expect(Object.hasOwn(posts[0]!.body, "$locale")).toBe(false);
+  });
+});
+
 // ─── observeScope (same-instance reactive observer) ───────────────────────────
 
 describe("observeScope", () => {
@@ -1065,5 +1122,24 @@ describe("runScoped", () => {
         throw new Error("boom");
       }),
     ).toThrow("boom");
+  });
+});
+
+describe("resolve: the parse boundary", () => {
+  const json = (text: string) =>
+    Promise.resolve(new Response(text, { headers: { "Content-Type": "application/json" } }));
+
+  test("a fetched document with a repeated key rejects, naming the source", async () => {
+    stubFetch(() => json('{"tagName":"div","tagName":"p"}'));
+    // oxlint-disable-next-line typescript/await-thenable -- Bun types `.rejects.toThrow` as void, but it resolves a Promise at runtime; the await is required.
+    await expect(resolve("http://localhost/gaps-dup-doc.json")).rejects.toThrow(
+      /gaps-dup-doc\.json.*duplicate key "tagName"/,
+    );
+  });
+
+  test("a fetched document's decomposed names arrive composed", async () => {
+    stubFetch(() => json(String.raw`{"tagName":"div","state":{"e\u0301tat":1}}`));
+    const doc = await resolve("http://localhost/gaps-nfd-doc.json");
+    expect(Object.keys(doc.state ?? {})).toEqual(["\u00E9tat"]);
   });
 });

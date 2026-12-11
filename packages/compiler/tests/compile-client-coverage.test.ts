@@ -131,6 +131,59 @@ describe("compileClient — structured statement bodies (spec §20)", () => {
       tagName: "div",
     });
     expect(js).toContain("state.count += 1");
+    expect(js).toContain("const fn = async (state, e) =>");
+  });
+
+  test("a string-body handler stays synchronous", () => {
+    const js = compile({
+      children: [{ tagName: "button", textContent: "+" }],
+      state: { bump: { $prototype: "Function", body: "state.count += 1" }, count: 0 },
+      tagName: "div",
+    });
+    expect(js).not.toContain("async");
+  });
+
+  test("a structured handler in a mapped row is async", () => {
+    const js = compile({
+      children: [
+        {
+          $prototype: "Array",
+          items: { $ref: "#/state/items" },
+          map: {
+            children: [
+              {
+                onclick: {
+                  $prototype: "Function",
+                  body: [{ operator: "call", target: { $ref: "#/state/go" }, value: [] }],
+                },
+                tagName: "button",
+              },
+            ],
+            tagName: "li",
+          },
+        },
+      ],
+      state: { go: { $prototype: "Function", body: "state.n++" }, items: [1], n: 0 },
+      tagName: "div",
+    });
+    expect(js).toContain("async (e) => { state.$map = { item, index };");
+  });
+
+  test("an inline structured handler in the page is an async function", () => {
+    const js = compile({
+      children: [
+        {
+          onclick: {
+            $prototype: "Function",
+            body: [{ operator: "+=", target: { $ref: "#/state/count" }, value: 1 }],
+          },
+          tagName: "button",
+        },
+      ],
+      state: { count: 0 },
+      tagName: "div",
+    });
+    expect(js).toContain("= async (state, e) =>");
   });
 
   test("Function def with a statement-array body and parameters becomes a scope callable", () => {
@@ -150,7 +203,7 @@ describe("compileClient — structured statement bodies (spec §20)", () => {
       },
       tagName: "div",
     });
-    expect(js).toContain('state["applyStep"] = (..._a) => __jxFormula(');
+    expect(js).toContain('state["applyStep"] = async (..._a) => __jxFormula(');
     expect(js).toContain('"step": _a[0]');
     expect(js).toContain("const e = null;");
     expect(js).toContain(

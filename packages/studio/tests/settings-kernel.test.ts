@@ -416,12 +416,116 @@ describe("watchRemoteSettings", () => {
     expect(readStoredSetting(SETTINGS.aiModel)).toBe("pushed");
   });
 
-  /** A platform that cannot push leaves a second window stale, never wrong. */
-  test("is a no-op on a platform without the subscription, and with no platform", () => {
-    installMockPlatform();
-    expect(() => watchRemoteSettings()).not.toThrow();
-    clearPlatform();
-    expect(() => watchRemoteSettings()).not.toThrow();
+  /** Dispatch what a browser fires in the OTHER tab; happy-dom never fires `storage` itself. */
+  function storageEvent(init: StorageEventInit): void {
+    globalThis.dispatchEvent(new StorageEvent("storage", { storageArea: localStorage, ...init }));
+  }
+
+  const offs: (() => void)[] = [];
+  const watch = () => {
+    const off = watchRemoteSettings();
+    offs.push(off);
+    return off;
+  };
+  afterEach(() => {
+    for (const off of offs.splice(0)) {
+      off();
+    }
+  });
+
+  test("on a platform without the subscription, another tab's write is adopted and announced", async () => {
+    for (const withPlatform of [true, false]) {
+      resetSettings();
+      localStorage.clear();
+      const patches: KeyValuePatch[] = [];
+      if (withPlatform) {
+        installMockPlatform({
+          patchSettings: async (patch) => {
+            patches.push(patch);
+            return {};
+          },
+        });
+      } else {
+        clearPlatform();
+      }
+      const off = watch();
+      const seen: string[][] = [];
+      const stop = onSettingsChanged((keys) => seen.push([...keys]));
+      localStorage.setItem(MODEL, "from-a-tab");
+      storageEvent({ key: MODEL, newValue: "from-a-tab" });
+      expect(readStoredSetting(SETTINGS.aiModel)).toBe("from-a-tab");
+      expect(seen).toEqual([[MODEL]]);
+      await settingsSettled();
+      expect(patches).toEqual([]);
+      stop();
+      off();
+    }
+  });
+
+  test("a burst is adopted as storage holds it now, not as the event said", () => {
+    watch();
+    localStorage.setItem(MODEL, "second");
+    storageEvent({ key: MODEL, newValue: "first" });
+    expect(readStoredSetting(SETTINGS.aiModel)).toBe("second");
+    expect(localStorage.getItem(MODEL)).toBe("second");
+  });
+
+  test("a removal in another tab is forgotten here, and a cleared storage forgets every user setting", () => {
+    watch();
+    setSetting(SETTINGS.aiModel, "m");
+    localStorage.removeItem(MODEL);
+    storageEvent({ key: MODEL, newValue: null });
+    expect(readStoredSetting(SETTINGS.aiModel)).toBe("");
+    setSetting(SETTINGS.aiModel, "m");
+    localStorage.clear();
+    storageEvent({ key: null });
+    expect(readStoredSetting(SETTINGS.aiModel)).toBe("");
+  });
+
+  test("a key that is not a user setting, or a sessionStorage write, changes nothing", () => {
+    watch();
+    const seen: string[][] = [];
+    const stop = onSettingsChanged((keys) => seen.push([...keys]));
+    localStorage.setItem("unrelated", "x");
+    storageEvent({ key: "unrelated", newValue: "x" });
+    localStorage.setItem(MODEL, "m");
+    storageEvent({ key: MODEL, newValue: "m", storageArea: sessionStorage });
+    stop();
+    expect(seen).toEqual([]);
+    expect(readStoredSetting(SETTINGS.aiModel)).toBe("");
+  });
+
+  test("storage that cannot be read ignores the event", () => {
+    watch();
+    const seen: string[][] = [];
+    const stop = onSettingsChanged((keys) => seen.push([...keys]));
+    const event = new StorageEvent("storage", { key: MODEL, storageArea: localStorage });
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      get() {
+        throw new Error("nope");
+      },
+    });
+    expect(() => globalThis.dispatchEvent(event)).not.toThrow();
+    restoreStorage();
+    stop();
+    expect(seen).toEqual([]);
+  });
+
+  test("a platform that pushes is not also fed by storage events", () => {
+    installMockPlatform({ subscribeSettings: () => () => {} });
+    watch();
+    localStorage.setItem(MODEL, "m");
+    storageEvent({ key: MODEL, newValue: "m" });
+    expect(readStoredSetting(SETTINGS.aiModel)).toBe("");
+  });
+
+  test("the unsubscribe removes the listener", () => {
+    const off = watch();
+    off();
+    localStorage.setItem(MODEL, "m");
+    storageEvent({ key: MODEL, newValue: "m" });
+    expect(readStoredSetting(SETTINGS.aiModel)).toBe("");
   });
 });
 

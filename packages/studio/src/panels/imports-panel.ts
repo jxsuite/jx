@@ -174,14 +174,12 @@ function documentView(ctx: ImportsContext): ImportsView {
   /* The checkbox reads the STRING entries only. A `$ref` is a project component and is listed
      above; letting it answer here would tick an npm box for a file that happens to share a name. */
   const npmEntries = documentElements.filter((entry) => isString(entry));
-  const imported = new Set(refs.map((entry) => entry.ref));
   const available: SurfaceOption[] = componentRegistry
     .filter(
       (comp: ComponentEntry) =>
         comp.source !== "npm" &&
         comp.path != null &&
-        !imported.has(`./${comp.path}`) &&
-        !imported.has(comp.path),
+        !hasElement(documentElements, comp, documentPath),
     )
     .map((comp) => ({ label: `<${comp.tagName}>`, value: comp.tagName }));
 
@@ -342,14 +340,14 @@ function onPick(value: string): void {
   ctx.renderLeftPanel();
 }
 
-/** @param {string} elementRef The element reference to drop. Not `ref` — that is lit's directive. */
+/** @param {string} elementRef - The element reference to drop. Not `ref` — that is lit's directive. */
 function onRemoveRef(elementRef: string): void {
   const ctx = context();
   if (!ctx) {
     return;
   }
   ctx.applyMutation((doc: JxMutableNode) => {
-    doc.$elements = removeElementRef(doc.$elements ?? [], elementRef);
+    doc.$elements = removeElementRef(doc.$elements ?? [], elementRef, ctx.documentPath);
   });
   ctx.renderLeftPanel();
 }
@@ -398,8 +396,8 @@ const ACTIONS: ImportsActions = {
 /**
  * Draw the panel into `host`, or bring the one already there up to date.
  *
- * @param {HTMLElement} host The panel's content area.
- * @param {ImportsContext} ctx What the panel is drawn against.
+ * @param {HTMLElement} host - The panel's content area.
+ * @param {ImportsContext} ctx - What the panel is drawn against.
  */
 export function renderImportsPanel(host: HTMLElement, ctx: ImportsContext): void {
   if (host !== _host) {

@@ -1,15 +1,17 @@
 ---
 title: "Props and scope"
-description: "How state crosses component boundaries in Jx: explicit $props, signal forwarding, scope isolation, and the resolution order."
+description: "How state crosses component boundaries in Jx: explicit $props, one-way forwarding, events back to the parent, scope isolation, and the resolution order."
 spec:
   - spec.md#13
   - spec.md#15
   - spec.md#16.2
   - spec.md#16.5
+  - spec.md#20.2
 code:
   - packages/runtime/src/runtime.ts
   - packages/runtime/src/expression.ts
   - packages/compiler/src/targets/compile-element.ts
+  - packages/compiler/src/targets/compile-client.ts
   - packages/compiler/src/shared.ts
 ---
 
@@ -57,7 +59,7 @@ A bare `{ "$ref": "./card.json" }` placed directly in `children` is **not** a co
 
 ## Static and bound props
 
-A prop value is either a plain JSON value (fixed for this instance) or a `$ref` (bound to the parent's state). Functions pass the same way, so a child can trigger behavior the parent owns:
+A prop value is either a plain JSON value (fixed for this instance) or a `$ref` (bound to the parent's state). Functions pass the same way, as values:
 
 ```json
 {
@@ -72,6 +74,8 @@ A prop value is either a plain JSON value (fixed for this instance) or a `$ref` 
 
 Inside `card.json`, `title` and `count` behave like the component's own state entries, typically declared there with defaults and overridden per instance.
 
+A function prop runs with the scope of whoever calls it, so a handler the child binds to one works on the child's state. To change the parent's state, dispatch an event, as the next section shows.
+
 ## Setting props from script
 
 A component's props are also its JavaScript properties. Setting `card.count = 5` on an instance sets the component's `count`, before or after the element is on the page, and re-renders it once it is there, in Studio and in a built site alike. When one component renders another, the props it binds arrive the same way, so a change in the parent reaches the child.
@@ -84,7 +88,32 @@ A prop may share its name with a built-in element property such as `title`, `lan
 
 ## Signal forwarding
 
-When a `$props` value is a `$ref` to a reactive state entry, the child receives the **same reactive reference**, not a copy. A write in either scope triggers updates in both, so parent and child stay in sync through one shared signal. A plain value, by contrast, is just an initial setting for that instance.
+A `$ref` prop is live from parent to child. When the parent's value changes, the child receives the new value and re-renders, in Studio and in a built site alike, and a template prop behaves the same way.
+
+Nothing flows back. A child's write to a prop changes only the child's copy, and the parent's next change replaces it. Objects and arrays are shared by reference, so pushing to an array prop or setting a field of an object prop is seen by both, while assigning a whole new array in the child is not.
+
+To change the parent's state, the child dispatches an event and the parent handles it on the instance:
+
+```json
+{
+  "tagName": "my-count",
+  "$props": { "count": { "$ref": "#/state/count" } },
+  "onpicked": {
+    "$prototype": "Function",
+    "body": [
+      {
+        "operator": "=",
+        "target": { "$ref": "#/state/count" },
+        "value": { "$ref": "event#/detail" }
+      }
+    ]
+  }
+}
+```
+
+The child's handler dispatches it with `{ "dispatchEvent": "picked", "detail": { "$ref": "#/state/count" }, "bubbles": true }`, as described in [Statements](/docs/framework/concepts/statements). The parent's handler runs in the parent's scope.
+
+A plain value, by contrast, is just an initial setting for that instance.
 
 ## Scope levels
 
@@ -101,10 +130,9 @@ Globals are reachable from any component via the `window#/` and `document#/` [re
 When a name is looked up, scopes are consulted in order:
 
 1. `$map/` context, the enclosing [repeater](/docs/framework/concepts/lists) iteration
-2. Local component `state`
-3. Explicitly passed `$props`
-4. `window` globals
-5. `document` globals
+2. The component's own scope: its `state` entries and its `$props`, merged into one scope, a prop overwriting the same-named entry
+
+`window` and `document` are not part of the lookup. Reach them with the `window#/` and `document#/` schemes.
 
 ## Project formulas
 
@@ -136,7 +164,7 @@ In a built site each component's module carries the formulas that component call
 
 ## Attribute props
 
-A component that lists an entry in `observedAttributes` can also be given that prop from markup, which is how a component reached from plain HTML or from another framework gets its values:
+A component that lists an entry in `observedAttributes` can also be given that prop from markup, which is how a component reached from plain HTML or from another framework gets its values. The attribute's name is the entry's name in kebab case: `userName` is set by `user-name`, and an entry whose name has none, such as one starting with `$`, cannot be set from markup.
 
 ```json
 {
@@ -171,7 +199,7 @@ Give any prop you expect a host to clear a `default` you would be happy to see. 
 
 ## How it works
 
-Each component builds its own reactive scope from its own `state`. When the runtime renders an instance, it resolves each `$props` entry against the **parent's** scope, then layers the results onto the child's scope: plain values as initial settings, `$ref` values as live references into the parent's reactive state. Nothing else crosses over: a template string or `$ref` inside the child can only see the child's scope plus what was passed. In a project, that scope starts with the project's pure formulas, underneath the component's own entries.
+Each component builds its own reactive scope from its own `state`. When the runtime renders an instance, it resolves each `$props` entry against the **parent's** scope, then layers the results onto the child's scope: plain values as initial settings, `$ref` and template values delivered again whenever the parent's value changes. Nothing else crosses over: a template string or `$ref` inside the child can only see the child's scope plus what was passed. In a project, that scope starts with the project's pure formulas, underneath the component's own entries.
 
 ## Rules
 
@@ -180,7 +208,8 @@ Each component builds its own reactive scope from its own `state`. When the runt
 - Within a single component, all `state` entries are available to all descendant elements without passing.
 - Signal scope is bounded at the component (custom element) level, like a CSS custom property.
 - Private `#`-prefixed state entries can never be set via `$props`.
-- A `$ref` prop is live in both directions; a plain value is per-instance and static.
+- A `$ref` prop is live from parent to child only. A child's write stays in the child, except inside a shared object or array. A plain value is per-instance and static.
+- A child reaches its parent with an event, handled on the instance in the parent's scope.
 - Every external data dependency must appear in `$props`, which is what makes documents statically analyzable.
 
 ## Related

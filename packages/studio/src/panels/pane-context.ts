@@ -73,6 +73,7 @@ import { isPlainStateEntry } from "../canvas/state-values";
 import { editorKindOf, editorKindsOf, isFileTab, modeForEditorKind } from "../tabs/tab";
 import { collabState } from "../collab/collab-state";
 import { activeRegistry } from "../commands/active-registry";
+import { runActiveReported } from "../commands/run-reported";
 import {
   getEffectiveLayoutPath,
   getEffectiveLocales,
@@ -95,6 +96,7 @@ import type { JsonValue } from "../types";
 import type { EffectScope } from "@vue/reactivity";
 import type { MenuHandle, MenuRowProjection } from "../surfaces/menu";
 import { rectOf } from "../utils/geometry";
+import { workingLanguage } from "../i18n/working-language";
 import type {
   PaneContextActions,
   PaneContextChoice,
@@ -353,8 +355,8 @@ export function unmount() {
  * document-level number offsets both stages by whichever pane painted last. A host outside a cell
  * writes the root, which is what it meant when the shell had one bar.
  *
- * @param {number} height Band height in px. `0` when the pane has no chrome.
- * @param {HTMLElement | null} [host] The bar's host. Its cell takes the variable when it has one.
+ * @param {number} height - Band height in px. `0` when the pane has no chrome.
+ * @param {HTMLElement | null} [host] - The bar's host. Its cell takes the variable when it has one.
  */
 export function applyPaneContextOffset(height: number, host?: HTMLElement | null): void {
   const target = host?.closest<HTMLElement>(PANE_SELECTOR) ?? document.documentElement;
@@ -503,7 +505,7 @@ function menuRow(row: PresetRow): MenuRowProjection {
          the secondary pane's menu derived from the primary and its Unsplit closed the wrong pane,
          by keyboard only. */
       focusPane(row.pane);
-      void activeRegistry()?.run(row.command, row.args);
+      void runActiveReported(row.command, row.args, "Pane");
     },
     title: row.label,
   };
@@ -1064,7 +1066,7 @@ function runContextCommand(paneId: string, id: string, args: CommandArgValues): 
   // THIS pane, named. The bar is drawn once per pane and the side bar's controls write the side
   // Pane's tab; a verb defaulting to the focused pane would have made the side bar edit the
   // Foreground document the moment its control became a command.
-  void activeRegistry()?.run(id, { ...args, pane: paneId });
+  void runActiveReported(id, { ...args, pane: paneId }, "Context Bar");
 }
 
 /**
@@ -1128,7 +1130,7 @@ function actionsFor(paneId: string, ctx: PaneContextCtx): PaneContextActions {
       });
     },
     manageContexts: () => {
-      void activeRegistry()?.run("settings.open", { section: "contexts" });
+      void runActiveReported("settings.open", { section: "contexts" }, "Context Bar");
     },
     openPresetMenu: (anchor) => {
       openPresetMenu(paneId, anchor);
@@ -1263,7 +1265,10 @@ function paramKey(tab: Tab): string {
     document: tab.doc.document,
     frontmatter: tab.doc.content.frontmatter,
   });
-  return `${tab.documentPath ?? ""}::${JSON.stringify(pathsDef)}`;
+  /* And the working language (studio.md §20.6): the candidates are the collection's entries in it,
+     and reading it here is what repaints the bar when it moves, since `render()` runs inside the
+     mount's effect. */
+  return `${tab.documentPath ?? ""}::${JSON.stringify(pathsDef)}::${workingLanguage()}`;
 }
 
 /**
@@ -1307,6 +1312,12 @@ function paramValuesFor(tab: Tab): ParamValues | null {
 }
 
 /**
+ * Choose the first candidate for each parameter that has no value, or whose value the new list does
+ * not hold. A list is read again when its key moves, and the working language is in the key
+ * (studio.md §20.6): a Spanish slug kept after switching to Bengali names no Bengali entry, so the
+ * canvas would draw an empty page under a picker showing a value it does not offer. An empty list
+ * leaves the value alone, as there is nothing to move it to.
+ *
  * @param {Tab} tab
  * @param {ParamValues} values
  */
@@ -1314,7 +1325,8 @@ function autoSelectParams(tab: Tab, values: ParamValues) {
   const current = tab.session.ui.previewParams;
   const additions: Record<string, string> = {};
   for (const [name, list] of Object.entries(values)) {
-    if (!current[name] && list.length > 0) {
+    const chosen = current[name];
+    if ((!chosen || !list.includes(chosen)) && list.length > 0) {
       additions[name] = list[0]!;
     }
   }
