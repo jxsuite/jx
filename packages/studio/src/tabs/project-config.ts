@@ -627,6 +627,27 @@ export async function adoptProjectConfig(config: ProjectConfig, text: string): P
 }
 
 /**
+ * Read the project file again after the app's own refactor pass rewrote it.
+ *
+ * A rename repairs the references the project file holds (`defaults.layout` among them) on disk.
+ * The configuration in memory still names the old path, and the next settings commit would write it
+ * back. A tab with unsaved authoring is left alone and said so.
+ */
+export async function reloadProjectConfig(): Promise<void> {
+  const path = projectConfigPath();
+  if (openConfigTab()?.doc.dirty) {
+    notify.error(
+      `${path} was updated on disk, and its tab has unsaved changes. Revert the tab to take the ` +
+        "new references.",
+      { key: `save:${path}`, path, source: "Settings" },
+    );
+    return;
+  }
+  const text = await getPlatform().readFile(path);
+  await adoptProjectConfig(parseProjectSource(text, path), text);
+}
+
+/**
  * Why the project file must not be written now, or null when it may be.
  *
  * A folder holding both project files has no file a save could go to without leaving the other

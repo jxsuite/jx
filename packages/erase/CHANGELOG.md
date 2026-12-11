@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.10](https://github.com/jxsuite/jx/compare/erase-v0.3.9...erase-v0.3.10) (2026-12-11)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.4.1
+
 ## [0.3.9](https://github.com/jxsuite/jx/compare/erase-v0.3.8...erase-v0.3.9) (2026-12-10)
 
 
