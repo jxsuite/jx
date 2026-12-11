@@ -15,7 +15,6 @@ import {
   idleBlockers,
   probeIdle,
 } from "../src/services/idle";
-import { registerRenderer, render } from "../src/store";
 import { beginActivity, resetActivities } from "../src/panels/activity-panel";
 import { installMockPlatform } from "./harness";
 import type { IdleSource } from "../src/services/idle";
@@ -148,9 +147,8 @@ describe("probeIdle", () => {
 });
 
 describe("defaultIdleSources", () => {
-  test("names the seven subsystems and is quiet in a bare page", () => {
+  test("names the six subsystems and is quiet in a bare page", () => {
     expect(defaultIdleSources().map((s) => s.name)).toEqual([
-      "render",
       "canvas",
       "platform",
       "overlay",
@@ -177,32 +175,16 @@ describe("defaultIdleSources", () => {
     resetActivities();
   });
 
-  test("a renderer that never settles keeps the render source blocked", async () => {
-    let release = () => {};
-    const pending = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    registerRenderer("idle-test", () => pending);
-    try {
-      render();
-      expect(idleBlockers()).toContain("render: 1 renderer(s) mid-paint");
-      release();
-      await pending;
-      expect(idleBlockers()).toEqual([]);
-    } finally {
-      registerRenderer("idle-test", () => {});
-    }
-  });
-
   /*
    * There WAS a `panels` source here, and it went with `panels/panel-scheduler.ts`. It reported a
    * dock with an animation frame queued or a render withheld while a field had focus — two facts
    * about a lit dock repainting itself, and the Navigator and the Inspector are Jx documents now
    * (`surfaces/navigator-dock.json`, `surfaces/inspector-dock.json`): a projection is written
    * synchronously and a binding whose value did not move writes nothing, so there is no queued
-   * frame to be outstanding. What the source stood for — a dock mid-repaint keeps `probeIdle`
-   * waiting — is covered by `render`, which counts the renderers those docks are registered as.
-   * The list `defaultIdleSources` is asserted against above is what enforces its absence.
+   * frame to be outstanding. The `render` source that counted renderers mid-paint went with the
+   * renderer registry: every surface paints synchronously inside its own effect and none is an
+   * `async` function, so nothing is left for it to count. The list `defaultIdleSources` is asserted
+   * against above is what enforces its absence.
    */
 
   test("an unsettled platform call blocks, named by its method", async () => {

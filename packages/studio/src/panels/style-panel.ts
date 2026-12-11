@@ -25,8 +25,7 @@
  * `panels/panel-scheduler.ts`'s focus guard existed because a lit repaint of the whole dock could
  * take the field a reader is typing into; {@link mountStyleTab} owns an `effect()` instead, so a
  * commit, a breakpoint change and a settled usage query each reach the document as one write per
- * bound property, and an equal write is skipped. `renderOnly("rightPanel")` is gone from this file
- * with it.
+ * bound property, and an equal write is skipped. Nothing repaints this panel by name.
  *
  * **Two controls are lists, and the list is the KIT MENU** (`surfaces/menu.ts`,
  * `studio-ui-guidelines.md` §12.5). The unit picker and the keyword suggestions were each an

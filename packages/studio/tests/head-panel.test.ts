@@ -1861,6 +1861,38 @@ describe("layoutHeadEntries — the one layer that lives in a file", () => {
     expect(warningIds(preview)).not.toContain("description-missing");
   });
 
+  test("a surface that tracked the head runs again when the layout layer lands, with no repaint asked for", async () => {
+    const { effect } = await import("../src/reactivity");
+    const { trackLayoutHead } = await import("../src/panels/head-panel");
+    const tab = seedLayout();
+    let runs = 0;
+    const runner = effect(() => {
+      trackLayoutHead();
+      runs += 1;
+    });
+    layoutHeadEntries(tab);
+    await flush();
+    runner.effect.stop();
+    expect(runs).toBeGreaterThan(1);
+    expect(layoutHeadEntries(tab).levels).toHaveLength(1);
+  });
+
+  test("and when the picker's layout listing lands", async () => {
+    const { effect } = await import("../src/reactivity");
+    const { layoutPickerEntries, trackLayoutHead } = await import("../src/panels/head-panel");
+    seedLayout();
+    invalidateLayoutPickerCache();
+    const seen: (number | null)[] = [];
+    const runner = effect(() => {
+      trackLayoutHead();
+      seen.push(layoutPickerEntries()?.length ?? null);
+    });
+    await flush();
+    runner.effect.stop();
+    expect(seen[0]).toBeNull();
+    expect(seen.at(-1)).toBeGreaterThan(0);
+  });
+
   test("invalidateLayoutPickerCache drops the head too — one event, one answer", async () => {
     const tab = seedLayout();
     layoutHeadEntries(tab);

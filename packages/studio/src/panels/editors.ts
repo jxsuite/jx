@@ -36,7 +36,7 @@ import { MONACO_FONT_FAMILY, monacoTheme } from "../shell";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
-import { renderOnly, updateUi } from "../store";
+import { updateUi } from "../store";
 import { activeTab, tabIsLive } from "../workspace/workspace";
 import { mutateUpdateDef, mutateUpdateProperty, transactDoc } from "../tabs/transact";
 import { view } from "../view";
@@ -586,7 +586,6 @@ async function mountFunctionEditor(
       noteTyping(tab.id);
       writes.arm(BUFFER_COMMIT, 500, () => {
         editor._commitBody?.(editor.getValue());
-        renderOnly("leftPanel");
       });
     });
     return;
@@ -653,7 +652,6 @@ async function mountFunctionEditor(
 
     writes.arm(BUFFER_COMMIT, 500, () => {
       editor._commitBody?.(editor.getValue());
-      renderOnly("leftPanel");
     });
 
     writes.arm("types", 750, () => {

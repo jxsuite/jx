@@ -43,7 +43,9 @@ import {
 } from "../src/canvas/canvas-utils";
 import { createCommandRegistry } from "../src/commands/registry";
 import { makeContext } from "../src/commands/context";
-import { initShellRefs, registerRenderer } from "../src/store";
+import { initShellRefs } from "../src/store";
+import { effect } from "../src/reactivity";
+import { trackCanvasGeometry } from "../src/canvas/canvas-geometry";
 import {
   activeCanvasSurface,
   surfaceForPane,
@@ -125,8 +127,13 @@ function tabInMode(mode: string) {
   return tab;
 }
 
+/* The overlays effect reads the canvas geometry (`panels/overlays.ts`); this stands in for it, so a
+   pan or a zoom is asserted on the value that effect tracks and not on a named repaint. */
 const overlaysRenderer = mock(() => {});
-registerRenderer("overlays", overlaysRenderer);
+effect(() => {
+  trackCanvasGeometry();
+  overlaysRenderer();
+});
 
 function setupShell() {
   document.body.innerHTML = "";
@@ -615,7 +622,7 @@ describe("the declared fit is a tracked input", () => {
      read moved. The status bar's Fit select reads `getFit`, and "Fit width" on an artboard already
      that wide moves nothing else. */
   test("an effect reading getFit re-runs when the fit changes, and only then", async () => {
-    const { effect, effectScope } = await import("../src/reactivity");
+    const { effectScope } = await import("../src/reactivity");
     resetWorkspaceWithTab();
     resetFits();
     const seen: unknown[] = [];

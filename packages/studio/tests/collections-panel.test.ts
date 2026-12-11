@@ -37,7 +37,8 @@ void mock.module("../src/files/file-ops.js", () => ({
     Promise.resolve({ document: { tagName: "div" }, frontmatter: JSON.parse(source) }),
 }));
 
-const { registerRenderer, setProjectState } = await import("../src/store");
+const { setProjectState } = await import("../src/store");
+const { effect } = await import("../src/reactivity");
 const { getPanel, resetPanels } = await import("../src/panels/panel-registry");
 const { closeAllTabs, openTab } = await import("../src/workspace/workspace");
 const { createCommandRegistry } = await import("../src/commands/registry");
@@ -131,14 +132,23 @@ function project(tree: Record<string, DirEntry[]> = TREE): void {
   });
 }
 
-/** Paint the panel the way the Navigator does, and repaint whenever the flow asks it to. */
+let stopPainting: (() => void) | null = null;
+
+/**
+ * Paint the panel the way the Navigator does: inside an effect that first reads what the record
+ * declares it tracks, so state landing later repaints it with nobody asking by name.
+ */
 async function paint(): Promise<void> {
   const record = getPanel("collections")!;
   const draw = () => {
     record.afterRender!({ deps: NO_DEPS, doc: null, rerender: draw }, host);
   };
-  registerRenderer("leftPanel", draw);
-  draw();
+  stopPainting?.();
+  const runner = effect(() => {
+    record.track?.(null);
+    draw();
+  });
+  stopPainting = () => runner.effect.stop();
   await flush(10);
 }
 
@@ -154,6 +164,7 @@ beforeEach(() => {
   localStorage.clear();
   resetStudioState();
   resetPanels();
+  stopPainting?.();
   resetCollectionsPanel();
   resetContentView();
   setWorkingLanguage("");

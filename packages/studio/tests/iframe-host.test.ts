@@ -1,5 +1,5 @@
 import "./with-dom.js";
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { isString } from "@jxsuite/schema/guards";
 import type { JxMutableNode } from "@jxsuite/schema/types";
 import {
@@ -17,9 +17,9 @@ import {
   SECONDARY_PANE,
   workspace,
 } from "../src/workspace/workspace";
-import { isReactive, reactive } from "../src/reactivity";
+import { effect, isReactive, reactive } from "../src/reactivity";
 import { resetProjectShell, shell } from "../src/shell";
-import { initShellRefs, registerRenderer, setProjectState } from "../src/store";
+import { initShellRefs, setProjectState } from "../src/store";
 import { activeCanvasSurface, surfaceForPane } from "../src/canvas/canvas-surface";
 import { canvasPerf, resetCanvasPerf } from "../src/canvas/canvas-perf";
 import { clearDragGhost, setDragGhost } from "../src/panels/drag-ghost";
@@ -1782,6 +1782,33 @@ describe("iframe canvas interaction", () => {
   });
 });
 
+/**
+ * What the Data panel's record reads inside the Navigator's effect (`panels/data-explorer.ts`): the
+ * canvas's refreshing flag, data scope and binding report. Counts how often it would repaint.
+ */
+function watchDataPanelInputs() {
+  const watched = { count: 0, reset: () => {} };
+  const runner = effect(() => {
+    const canvas = activeTab.value?.session.canvas;
+    void canvas?.refreshing;
+    void canvas?.scope;
+    void canvas?.bindings;
+    watched.count += 1;
+  });
+  watched.reset = () => {
+    watched.count = 0;
+  };
+  cleanups.push(() => runner.effect.stop());
+  return watched;
+}
+
+const cleanups: (() => void)[] = [];
+afterEach(() => {
+  for (const stop of cleanups.splice(0)) {
+    stop();
+  }
+});
+
 // ─── Data-scope bridge: iframe → parent S.canvas.scope for the data-explorer ─────
 
 describe("iframe canvas dataScope bridge", () => {
@@ -1790,14 +1817,11 @@ describe("iframe canvas dataScope bridge", () => {
   });
 
   test("a non-stale dataScope adopts scope into S.canvas and re-renders the left panel", async () => {
-    let leftRenders = 0;
-    registerRenderer("leftPanel", () => {
-      leftRenders += 1;
-    });
+    const leftRenders = watchDataPanelInputs();
     await mountReady();
     // Record the DOM's gen (mirrors the real renderComplete → lastRenderedGen path).
     channels[0]!.deliver({ gen: 1, kind: "renderComplete" });
-    leftRenders = 0;
+    leftRenders.reset();
 
     channels[0]!.deliver({
       gen: 1,
@@ -1811,18 +1835,15 @@ describe("iframe canvas dataScope bridge", () => {
       title: "Home",
     });
     // The left panel (which hosts the data-explorer) re-rendered to reflect the new scope.
-    expect(leftRenders).toBe(1);
+    expect(leftRenders.count).toBe(1);
   });
 
   test("a STALE-gen dataScope is ignored (scope unchanged, no re-render)", async () => {
-    let leftRenders = 0;
-    registerRenderer("leftPanel", () => {
-      leftRenders += 1;
-    });
+    const leftRenders = watchDataPanelInputs();
     await mountReady();
     channels[0]!.deliver({ gen: 4, kind: "renderComplete" });
     activeTab.value!.session.canvas.scope = null;
-    leftRenders = 0;
+    leftRenders.reset();
 
     // Gen 3 != lastRenderedGen (4) → a snapshot from a superseded render must not clobber scope.
     channels[0]!.deliver({
@@ -1832,7 +1853,23 @@ describe("iframe canvas dataScope bridge", () => {
     });
 
     expect(activeTab.value!.session.canvas.scope).toBeNull();
-    expect(leftRenders).toBe(0);
+    expect(leftRenders.count).toBe(0);
+  });
+});
+
+describe("iframe canvas renderError bridge", () => {
+  beforeEach(() => {
+    resetWorkspaceWithTab();
+  });
+
+  test("a Refresh whose render failed stops spinning, and the panel that shows it follows", async () => {
+    const watched = watchDataPanelInputs();
+    await mountReady();
+    activeTab.value!.session.canvas.refreshing = true;
+    watched.reset();
+    channels[0]!.deliver({ gen: 1, kind: "renderError", message: "boom" });
+    expect(activeTab.value!.session.canvas.refreshing).toBe(false);
+    expect(watched.count).toBe(1);
   });
 });
 
@@ -1933,12 +1970,9 @@ describe("iframe canvas bindingStatus bridge", () => {
   });
 
   test("the frame's report is filed on the tab it rendered, and the left panel is drawn again", async () => {
-    let leftRenders = 0;
-    registerRenderer("leftPanel", () => {
-      leftRenders += 1;
-    });
+    const leftRenders = watchDataPanelInputs();
     await mountReady();
-    leftRenders = 0;
+    leftRenders.reset();
     const report = {
       bindings: [
         { path: ["children", 0], source: "${state.posts.length}", status: "pending" as const },
@@ -1947,12 +1981,12 @@ describe("iframe canvas bindingStatus bridge", () => {
     };
     channels[0]!.deliver({ gen: 1, kind: "bindingStatus", ...report });
     expect(activeTab.value!.session.canvas.bindings).toEqual(report);
-    expect(leftRenders).toBe(1);
+    expect(leftRenders.count).toBe(1);
 
     // A report from a superseded render describes a picture that is gone.
     channels[0]!.deliver({ bindings: [], entries: {}, gen: 7, kind: "bindingStatus" });
     expect(activeTab.value!.session.canvas.bindings).toEqual(report);
-    expect(leftRenders).toBe(1);
+    expect(leftRenders.count).toBe(1);
   });
 
   test("a Refresh stays out until no entry is loading, not until the first scope arrives", async () => {

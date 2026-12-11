@@ -18,7 +18,7 @@ import {
 } from "./harness";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { close } from "@jxsuite/ui/behaviors/popover";
-import { initShellRefs, registerRenderer } from "../src/store";
+import { initShellRefs } from "../src/store";
 import { clearLayerSlot, initLayers } from "../src/ui/layers";
 import { activeTab, closeAllTabs } from "../src/workspace/workspace";
 import { invalidateLayoutHeadCache } from "../src/panels/head-panel";
@@ -123,7 +123,6 @@ beforeEach(() => {
       return { path };
     },
   }));
-  registerRenderer("seoModal", () => {});
   // What the app's bootstrap injects: an upload drops the media listing every chooser reads.
   setMediaChangedHandler(() => invalidateMediaCache());
   invalidateLayoutCache();

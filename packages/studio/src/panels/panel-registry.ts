@@ -187,6 +187,13 @@ export interface PanelRecord {
    * that caused them, so adding a panel cannot forget to drain the previous one's registrations.
    */
   afterRender?: (ctx: NavigatorPanelContext, host: HTMLElement) => void;
+  /**
+   * Read, inside the Navigator's effect, the reactive state this panel's body draws but does not
+   * read during its own paint — a module cache that fills asynchronously, a revision its owner
+   * bumps. It is what makes the panel repaint because a value changed, rather than because a caller
+   * repainted it by name (studio-ui-guidelines.md §9.3). Only the panel showing is asked.
+   */
+  track?: (doc: NavigatorDocument | null) => void;
 }
 
 /**

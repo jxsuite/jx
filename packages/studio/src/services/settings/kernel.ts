@@ -26,6 +26,7 @@
  */
 
 import { getPlatform, hasPlatform } from "../../platform";
+import { createRevision } from "../../revision";
 import { notify } from "../notify";
 import { ALL_SETTINGS, USER_SETTINGS } from "./definitions";
 import type { SettingDefinition } from "./definitions";
@@ -34,6 +35,18 @@ import type { SettingsPatch } from "./write-queue";
 
 /** The synchronous source of truth. Absent key means unset — which is not the same as `""`. */
 const values = new Map<string, string>();
+
+/**
+ * Moves whenever a stored value does, so an effect that read a setting repaints when it changes —
+ * hydration landing after boot, another window's edit, or this window's Preferences. It is the
+ * reactive half of {@link onSettingsChanged}, which stays for listeners that are not surfaces.
+ */
+const revision = createRevision();
+
+/** Subscribe the running effect to every setting; a surface that gates on one calls this. */
+export function trackSettings(): number {
+  return revision.track();
+}
 
 /**
  * The cache, when this realm has one. `lib.dom` declares `localStorage` unconditionally, but a
@@ -93,11 +106,13 @@ try {
  * @returns The stored value, or "" when none is stored.
  */
 export function readStoredSetting(definition: SettingDefinition): string {
+  revision.track();
   return values.get(definition.key) ?? "";
 }
 
 /** Whether a value is stored — as distinct from stored-and-empty, or absent-with-a-default. */
 export function hasSetting(definition: SettingDefinition): boolean {
+  revision.track();
   return (values.get(definition.key) ?? "") !== "";
 }
 
@@ -121,6 +136,7 @@ export function onSettingsChanged(listener: (keys: readonly string[]) => void): 
 
 /** Announce the keys that moved. Never called with an empty list. */
 function announce(keys: readonly string[]): void {
+  revision.bump();
   for (const listener of listeners) {
     listener(keys);
   }

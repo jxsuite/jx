@@ -201,7 +201,8 @@ function functionEditorTemplate() {
   return html`<div part="code-host"></div>`;
 }
 const { loadMonaco } = await import("../src/services/monaco-lazy");
-const { initShellRefs, registerRenderer } = await import("../src/store");
+const { initShellRefs } = await import("../src/store");
+const { effect } = await import("../src/reactivity");
 const { activeCanvasSurface } = await import("../src/canvas/canvas-surface");
 /* Panels belong to a pane's stage now (`src/canvas/canvas-surface.ts`), not to the app. */
 const canvasPanels = activeCanvasSurface().panels;
@@ -251,8 +252,13 @@ async function paintLogic() {
 
 const toolbarRender = mock(() => {});
 const leftPanelRender = mock(() => {});
-registerRenderer("toolbar", toolbarRender);
-registerRenderer("leftPanel", leftPanelRender);
+/* The Navigator repaints because the document it reads was replaced (`panels/left-panel.ts` reads
+   `tab.doc.document` in its effect), so a buffered commit needs no repaint of its own. This stands in
+   for that read. */
+effect(() => {
+  void activeTab.value?.doc.document;
+  leftPanelRender();
+});
 
 const sleep = (ms: number) =>
   new Promise((resolve) => {
@@ -512,6 +518,7 @@ describe("the code surface — def target", () => {
     await flush();
     const [ed] = created;
 
+    leftPanelRender.mockClear();
     ed!.type("return 42;");
     await sleep(600);
     const greet = stateDef(activeTab.value!, "greet");
@@ -671,6 +678,7 @@ describe("the code surface, a document's own module (spec.md §23.2)", () => {
     const [ed] = created;
     expect(ed!.value).toBe("");
 
+    leftPanelRender.mockClear();
     ed!.type("export const one = 1;");
     await sleep(600);
 

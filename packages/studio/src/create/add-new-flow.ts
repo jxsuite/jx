@@ -27,7 +27,7 @@ import { errorMessage } from "@jxsuite/schema/parse";
 import { serializeJson } from "@jxsuite/schema/json-layout";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { getPlatform } from "../platform";
-import { projectState, renderOnly } from "../store";
+import { projectState } from "../store";
 import { notify } from "../services/notify";
 import { layerHost } from "../ui/layers";
 import { activeRegistry } from "../commands/active-registry";
@@ -366,7 +366,6 @@ function announce(paths: readonly string[]): void {
   void refreshProjectDirectoriesFor(paths).then((reread) => {
     if (reread) {
       invalidateLibrary();
-      renderOnly("leftPanel");
     }
   });
 }

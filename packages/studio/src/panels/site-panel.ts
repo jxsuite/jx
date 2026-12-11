@@ -42,7 +42,8 @@ import { nothing } from "lit-html";
 import { draggable } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { disableNativeDragPreview } from "@atlaskit/pragmatic-drag-and-drop/element/disable-native-drag-preview";
 import { isString } from "@jxsuite/schema/guards";
-import { projectState, renderOnly } from "../store";
+import { projectState } from "../store";
+import { createRevision } from "../revision";
 import { projectStateLive } from "../project-state/subscription";
 import { getPlatform, hasPlatform } from "../platform";
 import { activeTab } from "../workspace/workspace";
@@ -76,7 +77,7 @@ import { elementForAsset } from "../editor/file-drop-action";
 import { loadMediaRecord } from "../files/media-record";
 import { readPageFacts } from "../content/collection-pages";
 import { listCollectionEntryLocales } from "../grid/sources/content-source";
-import { projectMediaFiles } from "../ui/media-picker";
+import { projectMediaFiles, trackProjectMedia } from "../ui/media-picker";
 import { runActiveReported } from "../commands/run-reported";
 import { emptySitePanelValues, mountSitePanelSurface } from "../surfaces/site-panel";
 import { registerPanel } from "./panel-registry";
@@ -805,9 +806,16 @@ function mountInto(host: HTMLElement): void {
   });
 }
 
-/** Repaint the Navigator, which repaints this panel when it is the one showing. */
+/**
+ * Moves whenever this panel's own state does — the index, the component registry, the filter. The
+ * panel's record reads it through `track`, so the Navigator's effect repaints it when it is the one
+ * showing; nothing here repaints the Navigator by name.
+ */
+const _state = createRevision();
+
+/** Say the panel's state moved. */
 function repaint(): void {
-  renderOnly("leftPanel");
+  _state.bump();
 }
 
 /**
@@ -833,6 +841,10 @@ export function registerSitePanel(): void {
     render: () => nothing,
     afterRender: (_ctx, host) => {
       mountInto(contentArea(host));
+    },
+    track: () => {
+      _state.track();
+      trackProjectMedia();
     },
   });
 }

@@ -341,6 +341,7 @@ describe("setCollabEnabled is idempotent", () => {
 
 /** The bootstrap's save hook, typed with the stray arguments a command registry may pass it. */
 interface CapturedHooks {
+  buildSite: () => void | Promise<void>;
   saveDocument: (...args: (string | { id: string })[]) => void | Promise<void>;
 }
 
@@ -359,7 +360,7 @@ interface HookCapture {
  * ones first.
  */
 describe("the bootstrap's saveDocument hook", () => {
-  test("saves the active document, never the argument the registry happened to pass", async () => {
+  test("saves the active document, never the argument the registry happened to pass; buildSite runs the build", async () => {
     const noop = () => {
       /* Stub */
     };
@@ -421,9 +422,12 @@ describe("the bootstrap's saveDocument hook", () => {
       unmountStatusbar: mock(() => {}),
     }));
     void mock.module("../src/services/notify.ts", () => notifyModule(() => {}));
+    /* The toolbar's Build Site verb; the hooks object below reaches it through this module. */
+    const runBuildSiteSpy = mock(async () => {});
     void mock.module("../src/surfaces/commandbar.ts", () => ({
       mount: mock(() => {}),
       render: mock(() => {}),
+      runBuildSite: runBuildSiteSpy,
       unmount: mock(() => {}),
     }));
     void mock.module("../src/surfaces/welcome.ts", () => ({
@@ -530,5 +534,10 @@ describe("the bootstrap's saveDocument hook", () => {
     expect(saveFileSpy.mock.calls[0]![0]?.id).toBe("save-hook-tab");
     // And it does not forward the verdict either — the hook's contract is Promise<void>.
     expect(answer).toBeUndefined();
+
+    /* The same hooks object carries Build Site, which must reach the toolbar's build rather than a
+       copy of it. */
+    await hook!.buildSite();
+    expect(runBuildSiteSpy).toHaveBeenCalledTimes(1);
   });
 });
