@@ -1120,6 +1120,31 @@ describe("iframe canvas interaction", () => {
     expect(sel.style.height).toBe("20px");
   });
 
+  test("caretDismissed makes the caret's block the selection when it had moved elsewhere", async () => {
+    await mountReady();
+    const hit = (path: (string | number)[]) => ({
+      hit: { path, rect: { height: 1, width: 1, x: 0, y: 0 } },
+      kind: "hit" as const,
+    });
+    channels[0]!.deliver(hit(["children", 0]));
+    channels[0]!.deliver({ kind: "caretDismissed", path: ["children", 1] });
+    expect(activeTab.value?.session.selection).toEqual([["children", 1]]);
+  });
+
+  test("caretDismissed keeps a selection that already holds the block", async () => {
+    await mountReady();
+    const tab = activeTab.value!;
+    tab.session.selection = [
+      ["children", 0],
+      ["children", 1],
+    ];
+    channels[0]!.deliver({ kind: "caretDismissed", path: ["children", 1] });
+    expect(tab.session.selection).toEqual([
+      ["children", 0],
+      ["children", 1],
+    ]);
+  });
+
   /*
    * The parent's only proof that the author is back on the canvas — `studio.ts` injects the block
    * action bar's suppression release here. {@link focusHostPane} cannot serve: `focusPane` returns
@@ -5002,6 +5027,12 @@ describe("stylebook host capability", () => {
     expect(render.doc).not.toBe(render.shadowDoc);
     const iframe = canvasEl.querySelector("iframe")!;
     expect(iframe.style.width).toBe("768px");
+  });
+
+  test("caretDismissed leaves a stylebook host's document selection alone", async () => {
+    const { channel } = await mountStylebookReady(480);
+    channel.deliver({ kind: "caretDismissed", path: SPECIMEN_PATH });
+    expect(activeTab.value?.session.selection).toEqual([]);
   });
 
   test("a chip pressed in a stylebook frame is nobody's: the stylebook draws no document", async () => {

@@ -1263,9 +1263,14 @@ export function openSlashMenu(opts?: { anchored?: boolean }): void {
 /**
  * The "/" gesture, driven from the EDITING HOST.
  *
- * A slash opens the menu at the start of a block or after a space — anywhere else it is punctuation
- * ("and/or"), and a menu there would be an ambush. The character is allowed to land first, so the
- * document holds what the author typed whether or not they pick anything from the list.
+ * A slash opens the menu at the start of a block or after whitespace — anywhere else it is
+ * punctuation ("and/or"), and a menu there would be an ambush. The character is allowed to land
+ * first, so the document holds what the author typed whether or not they pick anything from the
+ * list.
+ *
+ * The whitespace test is `\s`, not a literal space: a contenteditable stores the space typed at the
+ * end of a run as a no-break space (U+00A0), so an ASCII-only check never saw the boundary a real
+ * keystroke leaves.
  */
 export function handleSlashTrigger(e: KeyboardEvent): void {
   if (e.key !== "/" || e.ctrlKey || e.metaKey || !activeEl) {
@@ -1276,7 +1281,7 @@ export function handleSlashTrigger(e: KeyboardEvent): void {
     return;
   }
   const textBefore = getTextBeforeCursor(sel.getRangeAt(0));
-  if (textBefore === "" || textBefore.endsWith(" ") || textBefore.endsWith("\n")) {
+  if (textBefore === "" || /\s$/.test(textBefore)) {
     requestAnimationFrame(() => openSlashMenu());
   }
 }

@@ -405,6 +405,17 @@ describe("slash menu", () => {
     expect(isSlashMenuOpen()).toBe(true);
   });
 
+  test("/ after the space a browser types at the end of a run opens the menu", async () => {
+    /* A contenteditable keeps the space typed at the end of text as U+00A0 until a letter follows,
+       so the boundary before the slash is a no-break space, not the ASCII one tested above. */
+    el.textContent = "word\u00A0";
+    edit();
+    caretAt(el.firstChild!, 5);
+    slashKey();
+    await flush();
+    expect(isSlashMenuOpen()).toBe(true);
+  });
+
   test("/ mid-word does not open the menu", async () => {
     edit();
     caretAt(el.firstChild!, 3);
