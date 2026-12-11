@@ -113,7 +113,7 @@ Which notation new pages, templates and components are written in: **Jx Notation
 
 Under the picker, a sentence says how the project's documents divide, such as _12 documents are JSON and 3 are Jx Notation_. When some are not in the chosen notation, a button offers to convert them: **Convert 12 documents to Jx Notation…**. This is how you upgrade a project from JSON.
 
-The conversion covers the pages, templates and components, and leaves content collection entries, class definitions and schemas alone. Before anything changes, Studio checks every file and tells you what will happen: how many will convert, any it will skip and why, and that every reference to a converted file is rewritten. The original files are not kept, so commit first and the whole conversion becomes one change you can revert.
+The conversion covers the pages, templates, components and the project file (`project.json` becomes `project.jxn`), and leaves content collection entries, class definitions and schemas alone. Empty elements left by pasting from Word, such as `<o:p></o:p>`, are removed. Before anything changes, Studio checks every file and tells you what will happen: how many will convert, any it will skip and why, and that every reference to a converted file is rewritten. The original files are not kept, so commit first and the whole conversion becomes one change you can revert.
 
 :::doc-warning
 Converting renames files. If other branches have work that is not merged yet, Studio lists them in the dialog and the button changes to **Convert anyway**. A branch that edits a page you converted will conflict when you merge it, so merge or finish those branches first. If Studio cannot tell whether other branches are merged, it warns about all of them.

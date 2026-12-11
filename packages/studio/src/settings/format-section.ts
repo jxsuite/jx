@@ -20,11 +20,12 @@ import { mountFormatSurface } from "../surfaces/settings-format";
 import type { FormatActions, FormatSurfaceHandle, FormatValues } from "../surfaces/settings-format";
 import { NATIVE_FORMATS, defaultNativeExt } from "../format/default-format";
 import type { NativeExt } from "../format/default-format";
+import type { FormatCensus } from "../format/convert-project";
 
 /** The last failed write per rendered container, as the other save-on-change sections keep it. */
 const errors = new WeakMap<HTMLElement, string>();
 /** The census last read per container, or null before the first read answers. */
-const censuses = new WeakMap<HTMLElement, { json: number; jxn: number }>();
+const censuses = new WeakMap<HTMLElement, FormatCensus>();
 const mounts = new WeakMap<HTMLElement, FormatSurfaceHandle>();
 const bound = new WeakMap<HTMLElement, FormatActions>();
 
@@ -54,15 +55,16 @@ export interface ConvertOffer {
 }
 
 /** What the button says, and whether there is anything for it to do. */
-export function convertOffer(
-  census: { json: number; jxn: number } | null,
-  target: NativeExt,
-): ConvertOffer {
+export function convertOffer(census: FormatCensus | null, target: NativeExt): ConvertOffer {
   const count = census === null ? 0 : target === ".jxn" ? census.json : census.jxn;
   const name = NATIVE_FORMATS.find((row) => row.ext === target)?.label ?? target;
+  const projectFile = census?.projectFile != null && census.projectFile !== target;
+  const documents = `${count} document${count === 1 ? "" : "s"}`;
+  const from = census?.projectFile ? `project${census.projectFile}` : "";
+  const what = !projectFile ? documents : count === 0 ? from : `${documents} and ${from}`;
   return {
-    canConvert: count > 0,
-    label: `Convert ${count} document${count === 1 ? "" : "s"} to ${name}…`,
+    canConvert: count > 0 || projectFile,
+    label: `Convert ${what} to ${name}…`,
   };
 }
 
@@ -83,8 +85,12 @@ function values(container: HTMLElement): FormatValues {
 /** Read the census and redraw. Errors leave the count unknown rather than wrong. */
 async function refreshCensus(container: HTMLElement): Promise<void> {
   try {
-    const { censusOf, scanNativeDocuments } = await import("../format/convert-project");
-    censuses.set(container, await censusOf(await scanNativeDocuments()));
+    const { censusOf, scanNativeDocuments, scanProjectFile } =
+      await import("../format/convert-project");
+    censuses.set(container, {
+      ...(await censusOf(await scanNativeDocuments())),
+      projectFile: await scanProjectFile(),
+    });
   } catch {
     censuses.delete(container);
   }
