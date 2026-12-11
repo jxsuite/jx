@@ -931,12 +931,12 @@ For custom element definitions:
 
 Six vocabularies asked "how is this value produced" in six different words — the dynamic-slot ring, the events picker, the expression operand picker, the schema-form source select. They are one vocabulary now, and the provenance chip **is** the control:
 
-| Rung            | Means                     |
-| --------------- | ------------------------- |
-| **Fixed value** | a literal                 |
-| **From data…**  | a `$ref` to a state entry |
-| **Mixed text**  | a `${…}` template         |
-| **Formula**     | an `$expression`          |
+| Rung            | Means                                                         |
+| --------------- | ------------------------------------------------------------- |
+| **Fixed value** | a literal                                                     |
+| **From data…**  | a `$ref` to a state entry, or to a path into its value (§6.8) |
+| **Mixed text**  | a `${…}` template                                             |
+| **Formula**     | an `$expression`                                              |
 
 Three rules the ladder must keep:
 
@@ -976,28 +976,28 @@ Three consequences are normative:
 
 ### 6.8 The `From data…` picker addresses only what it can list
 
-> **Status: Partial.** The picker lists the document's top-level state signals and writes `#/state/<name>` verbatim (`packages/studio/src/panels/properties-panel.ts`, `panels/events-panel.ts`, `ui/schema-form.ts`, `ui/dynamic-slot.ts`, `ui/expression-editor.ts`), so it cannot address a path into a signal's value. Nothing there calls `escapeToken`, so a signal named `a/b` is listed and written as `#/state/a/b`, which reads back as `a` then `b` and breaks rule 1 below rather than being merely unreachable; a dotted name already round-trips, so that row's ❌ is stale. Inside a repeater template it also lists the item's fields, escaped, as below (`src/editor/repeater-scope.ts`). Evidence: `packages/studio/tests/repeater-scope.test.ts`, `tests/properties-panel.test.ts`, `tests/events-panel.test.ts`.
+> **Status: Implemented.** Studio builds every `#/state/` pointer with `stateRef` and reads every one back with `parseStateRef` (`packages/studio/src/ui/state-pointer.ts`, over `@jxsuite/runtime/pointer`); the list is `stateRefOptions` in `ui/dynamic-slot.ts`. Inside a repeater template it also lists the item's fields, escaped, as below (`src/editor/repeater-scope.ts`). Evidence: `packages/studio/tests/state-pointer.test.ts`, `tests/dynamic-slot.test.ts`, `tests/repeater-scope.test.ts`, `tests/properties-panel.test.ts`, `tests/events-panel.test.ts`.
 
 An element's content row also offers `item.$children`, the Jx tree a Markdown entry's body parsed into, on an element with no children of its own. A tree of nodes cannot be text, so no other position lists it (attributes, component props, formula operands, Insert data), it is not listed for a content type whose format has no parsed body, and the pick is stored as the computed-children form rather than as a `$ref`: `"children": "${item.$children ?? []}"` (`spec.md` §8.4). The row reads a template it can name back as that field, labels itself Content rather than Text Content while it holds computed children, and shows a template it cannot name (`${state.entry.$children}`) as Mixed text, which stays computed as it is edited. The canvas draws the nodes, by §4.5's computed-list rule: unstamped, and closed to the caret, because a caret there would commit their words as the element's `textContent`.
 
-The rung writes a JSON Pointer (`spec.md` §7.1), and JSON Pointer addresses strictly more than a flat list of signals. RFC 6901 §3 excludes exactly two characters from a reference token, `/` and `~`; every other character is ordinary. Three consequences the picker does not yet cover:
+The rung writes a JSON Pointer (`spec.md` §7.1), and JSON Pointer addresses strictly more than a flat list of signals. RFC 6901 §3 excludes exactly two characters from a reference token, `/` and `~`; every other character is ordinary. The picker covers each consequence:
 
 | Pointer                     | Addresses                                | Picker |
 | --------------------------- | ---------------------------------------- | ------ |
 | `#/state/count`             | one state signal                         | ✅     |
-| `#/state/nav/data/sections` | a path into a signal's value             | ❌     |
-| `#/state/user.name`         | one signal whose name contains a dot     | ❌     |
-| `#/state/a~1b`              | one signal whose name contains a slash   | ❌     |
+| `#/state/nav/data/sections` | a path into a signal's value             | ✅     |
+| `#/state/user.name`         | one signal whose name contains a dot     | ✅     |
+| `#/state/a~1b`              | one signal whose name contains a slash   | ✅     |
 | `$map/item/data/title`      | a field of the enclosing repeater's item | ✅     |
 
-The first gap is the common one: 3 of the repository's 227 `#/state/` refs walk into a signal's value, and the docs site's own layout is one of them. The other two are legal and unused — no document here has such a key — but "unused" is not "invalid", and the picker currently makes them authorable only by editing JSON by hand.
+**Under each entry, the list walks what it resolved to.** After an entry's own row come the paths into the value the canvas resolved it to (§5.6): three levels below the entry and 30 keys per object, collected shallowest first up to 40 rows per entry and listed in tree order. An array contributes its `length` and is not descended into. A key that begins with `$` is listed like any other; `#/state/entry/$children` is how a content entry's body is repeated. Each row is labelled with its path, its segments joined by `›` with a space either side, and described by the type of what it resolved to. Before the canvas reports a scope, the list is the entries alone.
 
-Two rules for whatever closes this:
+**What a position holds is always on the list.** A pointer the walk does not reach (an index written by hand, a path past a cap, a value not resolved yet) is its own row, labelled with its path rather than the pointer text, and the keys of what it resolves to are listed after it, so a deeper path is one more pick away. The provenance chip (§6.7) and the Edit canvas's placeholder read the same path, and the chip opens the Data panel row of the entry the path starts at.
+
+Two rules the picker keeps:
 
 1.  **The picker must never write a pointer it cannot read back.** A control that can produce a ref it then renders as blank or as `[object Object]` is the failure §6.6 rule 2 already names.
-2.  **Escaping is the writer's job, not the author's.** An author who names a signal `a/b` types `a/b`; `~1` is an encoding detail of the pointer and must not surface in the UI. The encoder exists — `escapeToken` in `@jxsuite/runtime/pointer` — and is what any path-aware picker builds its segments with.
-
-Until then the gap is stated rather than hidden, because the alternative is a picker that silently implies the pointer grammar is flatter than it is.
+2.  **Escaping is the writer's job, not the author's.** An author who names a signal `a/b` types `a/b`; `~1` is an encoding detail of the pointer and must not surface in the UI. Every segment is built with `escapeToken` from `@jxsuite/runtime/pointer` and read back with `refSegments`, the tokenizer the runtime resolves the same pointer with.
 
 **Inside a repeater template the rung offers the item's fields**, wherever the item's shape can be deduced without running anything. One walk (`repeaterItemFields`) answers for every picker and for Insert data, and each field carries both spellings: the `$map/item/data/title` a `$ref` holds and the `item.data.title` a template reads. The second is what the picker, the bound chip, Insert data and the canvas glyph all show, so an author meets one name for a field rather than two grammars; `item` and `index` read the same way. A shape comes from:
 

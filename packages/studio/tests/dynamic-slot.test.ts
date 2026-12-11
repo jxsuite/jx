@@ -1,12 +1,15 @@
-import "./harness";
+import { resetWorkspaceWithTab } from "./harness";
 import { beforeEach, describe, expect, test } from "bun:test";
 import {
+  PATH_KEYS,
+  PATH_ROWS,
   effectiveSlotMode,
   resetSlotModeMemory,
   setSlotMode,
   slotCaps,
   slotMode,
   slotModeSeed,
+  stateRefOptions,
   switchSlotMode,
 } from "../src/ui/dynamic-slot";
 
@@ -152,5 +155,106 @@ describe("switchSlotMode", () => {
   test("it records the rung, so the next render honours the switch", () => {
     switchSlotMode("f|rec", "literal", "template", "hello", "${}");
     expect(effectiveSlotMode("f|rec", "hello")).toBe("template");
+  });
+});
+
+// ─── The From data… list (studio.md §6.8) ────────────────────────────────────
+
+describe("slotModeSeed escapes the name", () => {
+  test("a name with a slash seeds an escaped pointer and a quoted accessor", () => {
+    expect(slotModeSeed("ref", { stateDefs: ["a/b"] })).toEqual({
+      $ref: "#/state/a~1b",
+    });
+    expect(slotModeSeed("template", { stateDefs: ["a/b"] })).toBe('${state["a/b"]}');
+  });
+});
+
+describe("stateRefOptions", () => {
+  const values = (rows: { value: string }[]) => rows.map((r) => r.value);
+
+  test("names alone with a null scope", () => {
+    expect(stateRefOptions(["a", "b/c"], { scope: null })).toEqual([
+      { label: "a", value: "#/state/a" },
+      { label: "b/c", value: "#/state/b~1c" },
+    ]);
+  });
+
+  test("reads the active tab's scope when none is passed", () => {
+    const tab = resetWorkspaceWithTab({ tagName: "div" });
+    const before = tab.session.canvas.scope;
+    try {
+      tab.session.canvas.scope = { nav: { items: [1, 2] } };
+      expect(values(stateRefOptions(["nav"]))).toEqual([
+        "#/state/nav",
+        "#/state/nav/items",
+        "#/state/nav/items/length",
+      ]);
+      tab.session.canvas.scope = null;
+      expect(values(stateRefOptions(["nav"]))).toEqual(["#/state/nav"]);
+    } finally {
+      tab.session.canvas.scope = before;
+    }
+  });
+
+  test("walks in tree order with labels and types, listing $-keys", () => {
+    const rows = stateRefOptions(["entry", "other"], {
+      scope: {
+        entry: { $children: [1, 2, 3], data: { title: "x" } },
+        other: 1,
+      },
+    });
+    expect(rows.map((r) => [r.label, r.description])).toEqual([
+      ["entry", undefined],
+      ["entry › $children", "Array(3)"],
+      ["entry › $children › length", "number"],
+      ["entry › data", "{1}"],
+      ["entry › data › title", "string"],
+      ["other", undefined],
+    ]);
+    expect(rows[1]!.value).toBe("#/state/entry/$children");
+  });
+
+  test("an array contributes length only, and a primitive or large placeholder is a leaf", () => {
+    const rows = stateRefOptions(["a", "big"], {
+      scope: { a: [{ x: 1 }], big: { v: "[256k]" } },
+    });
+    expect(values(rows)).toEqual(["#/state/a", "#/state/a/length", "#/state/big", "#/state/big/v"]);
+  });
+
+  test("honours the depth, key and row caps and collects breadth-first", () => {
+    const deep = { l1: { l2: { l3: { l4: 1 } } } };
+    expect(values(stateRefOptions(["d"], { scope: { d: deep } }))).toEqual([
+      "#/state/d",
+      "#/state/d/l1",
+      "#/state/d/l1/l2",
+      "#/state/d/l1/l2/l3",
+    ]);
+    const wide = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`k${i}`, i]));
+    expect(stateRefOptions(["w"], { scope: { w: wide } })).toHaveLength(1 + PATH_KEYS);
+    const many = Object.fromEntries(
+      Array.from({ length: 30 }, (_, i) => [`k${i}`, { a: 1, b: 2, c: 3 }]),
+    );
+    const rows = stateRefOptions(["m"], { scope: { m: many } });
+    expect(rows).toHaveLength(1 + PATH_ROWS);
+    // Every first-level key is listed before any second-level one is cut.
+    expect(rows.filter((r) => r.label.split(" › ").length === 2)).toHaveLength(30);
+  });
+
+  test("a held pointer the walk misses is its own row, with its keys, once", () => {
+    const scope = { nav: { a: { b: { c: { d: { e: 1, f: 2 } } } } } };
+    const held = "#/state/nav/a/b/c/d";
+    const rows = stateRefOptions(["nav"], { scope, held });
+    const listed = values(rows);
+    expect(listed.filter((v) => v === held)).toHaveLength(1);
+    expect(listed).toEqual(
+      expect.arrayContaining(["#/state/nav/a/b/c/d/e", "#/state/nav/a/b/c/d/f"]),
+    );
+    expect(rows.find((r) => r.value === held)!.label).toBe("nav › a › b › c › d");
+    const again = stateRefOptions(["nav"], { scope, held: "#/state/nav/a" });
+    expect(values(again).filter((v) => v === "#/state/nav/a")).toHaveLength(1);
+    // A held name no scope holds adds nothing.
+    expect(stateRefOptions(["nav"], { scope, held: "#/state/zzz/q" })).toHaveLength(
+      stateRefOptions(["nav"], { scope }).length,
+    );
   });
 });
