@@ -18,6 +18,8 @@ type CreateRepoOptions = Parameters<typeof createGithubRepository>[0];
 
 let mockPlatform: Partial<StudioPlatform>;
 let authToken: string | null = "ghp_token";
+let pulls = 0;
+let pullFailure: Error | null = null;
 const repoCalls: CreateRepoOptions[] = [];
 
 void mock.module("../src/platform.js", () => ({
@@ -46,7 +48,12 @@ void mock.module("../src/packages/pull-package-sync.js", () => ({
   autoSyncProjectOnOpen: async () => {},
   isAutomatedPackageDiff: () => false,
   planPackageDiscard: async () => ({ automated: true, discard: [], removeUntracked: [] }),
-  pullWithPackageSync: async () => {},
+  pullWithPackageSync: async () => {
+    if (pullFailure) {
+      throw pullFailure;
+    }
+    pulls += 1;
+  },
 }));
 
 void mock.module("../src/github/github-auth.js", () => ({
@@ -102,6 +109,8 @@ beforeEach(() => {
   notifications.length = 0;
   repoCalls.length = 0;
   authToken = "ghp_token";
+  pulls = 0;
+  pullFailure = null;
   setProjectState(project("proj"));
   mockPlatform = {
     gitBranches: async () => ({ branches: ["main"], current: "main" }),
@@ -202,6 +211,21 @@ describe("running them", () => {
     expect(failure.message).toBe("Could not initialize the repository.");
     expect(failure.options.detail).toContain("permission denied");
     expect(failure.options.action).toBe("git.init");
+  });
+
+  test("Pull Updates pulls and says so", async () => {
+    await runCommand("git.pull");
+    expect(pulls).toBe(1);
+    expect(notifications.map((call) => call.message)).toContain("Pulled the latest changes.");
+  });
+
+  test("a pull that fails is a Problem naming itself as the Retry", async () => {
+    pullFailure = new Error("Pull stopped");
+    await runCommand("git.pull");
+    const failure = notifications.find((call) => call.severity === "error")!;
+    expect(failure.message).toBe("Could not pull the latest changes.");
+    expect(failure.options.detail).toContain("Pull stopped");
+    expect(failure.options.action).toBe("git.pull");
   });
 
   test("Create GitHub Repository passes the project's own name", async () => {

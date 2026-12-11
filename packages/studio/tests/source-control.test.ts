@@ -7,7 +7,7 @@
  * reasons. What the workspace DRAWS is `publish-workspace.test.ts`'s.
  */
 import "./with-dom.js";
-import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { notifyModule } from "./notify-mock";
 import type { NotifyCall } from "./notify-mock";
 import type { PromptDialogOptions } from "../src/ui/layers";
@@ -76,7 +76,7 @@ const { setProjectState } = await import("../src/state.js");
 const { resetProjectShell, shell } = await import("../src/shell.js");
 const { pinClock, unpinClock } = await import("../src/services/clock.js");
 const sc = await import("../src/publish/source-control.js");
-const { GIT_REFRESH_DEBOUNCE, REMOTE_FOCUS_THROTTLE, REMOTE_RETRY_DELAY } =
+const { GIT_REFRESH_DEBOUNCE, POLL_REMOTE, REMOTE_FOCUS_THROTTLE, REMOTE_RETRY_DELAY } =
   await import("../src/ui/timing.js");
 
 /** A tracked repository on `main`, with these changed files. */
@@ -1024,6 +1024,66 @@ describe("the background fetch", () => {
     globalThis.dispatchEvent(new Event("focus"));
     await harness.flush(4);
     expect(fetches()).toBe(2);
+  });
+
+  test("a second check while one is in flight joins it", async () => {
+    remoteAhead(0);
+    shell.git.status = repo();
+    const first = sc.checkRemote();
+    expect(sc.checkRemote()).toBe(first);
+    await first;
+    expect(fetches()).toBe(1);
+  });
+
+  test("keeps fetching on the interval, but not while the window is hidden", async () => {
+    remoteAhead(0);
+    shell.git.status = repo();
+    const interval = spyOn(globalThis, "setInterval");
+    let visibility = "visible";
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => visibility,
+    });
+    try {
+      sc.armRemoteWatch();
+      const [tick] = interval.mock.calls.find(([, delay]) => delay === POLL_REMOTE)!;
+      const run = async () => {
+        /* SAFETY: the timer was armed with a function taking nothing. */
+        (tick as () => void)();
+        await harness.flush(4);
+      };
+      await harness.flush(4);
+      await run();
+      expect(fetches()).toBe(2);
+      visibility = "hidden";
+      await run();
+      expect(fetches()).toBe(2);
+    } finally {
+      Reflect.deleteProperty(document, "visibilityState");
+      interval.mockRestore();
+      sc.cleanupSourceControl();
+    }
+  });
+
+  test("a pull waits for the fetch in flight, and a second pull is ignored", async () => {
+    const release = Promise.withResolvers<null>();
+    install({
+      gitFetch: logged("gitFetch", async () => {
+        await release.promise;
+      }),
+      gitStatus: logged("gitStatus", async () => repo()),
+    });
+    shell.git.status = repo();
+    pulls = 0;
+    const checking = sc.checkRemote();
+    const first = sc.pullRemote();
+    const second = sc.pullRemote();
+    await harness.flush(4);
+    expect(pulls).toBe(0);
+    release.resolve(null);
+    await Promise.all([checking, first, second]);
+    expect(pulls).toBe(1);
+    expect(shell.git.pulling).toBe(false);
   });
 });
 
