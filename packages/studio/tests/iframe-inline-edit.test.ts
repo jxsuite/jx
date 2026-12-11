@@ -1444,6 +1444,18 @@ describe("the slash menu", () => {
     expect(shows[0]).toEqual({ filter: "" });
   });
 
+  test('"/" after the space a browser types at the end of a run opens it — at the HOST', async () => {
+    /* The space typed after "word" is stored as U+00A0 in a contenteditable, so the boundary the
+       trigger reads is a no-break space. The keystroke still lands on the editing host. */
+    const { container, el, shows } = bootWithCaret();
+    el.textContent = "word\u00A0";
+    caretAt(el, 5);
+    slashAt(container);
+    await nextFrame();
+    expect(shows).toHaveLength(1);
+    expect(shows[0]).toEqual({ filter: "" });
+  });
+
   test('"/" mid-word is punctuation, not a menu', async () => {
     // "and/or" must not ambush the author. The engine still owns what a slash MEANS; only the
     // Listener moved.
