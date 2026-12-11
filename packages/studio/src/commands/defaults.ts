@@ -569,6 +569,7 @@ export function defaultCommands(deps: CommandDeps): AnyCommand[] {
     // ── Project ──
     {
       id: "project.open",
+      icon: "folder-open",
       title: "Open Project…",
       category: "Project",
       level: "project",

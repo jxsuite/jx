@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { notifyModule } from "./notify-mock";
 import type { NotifyCall } from "./notify-mock";
 import type { ProjectState, StudioPlatform } from "../src/types";
+import type { CommandArgValues } from "../src/commands/command-args";
 import type { createGithubRepository } from "../src/github/github-publish";
 
 /** What the panel hands `createGithubRepository`. */
@@ -21,6 +22,8 @@ let authToken: string | null = "ghp_token";
 let pulls = 0;
 let pullFailure: Error | null = null;
 const repoCalls: CreateRepoOptions[] = [];
+let promptAnswer: string | null = null;
+let logAnswer: Awaited<ReturnType<StudioPlatform["gitLog"]>> | "reject" = [];
 
 void mock.module("../src/platform.js", () => ({
   getPlatform: () => mockPlatform,
@@ -41,7 +44,7 @@ void mock.module("../src/ui/layers.js", () => ({
   },
   showConfirmDialog: async () => true,
   showDialog: async () => null,
-  showPromptDialog: async () => null,
+  showPromptDialog: async () => promptAnswer,
 }));
 
 void mock.module("../src/packages/pull-package-sync.js", () => ({
@@ -74,9 +77,10 @@ void mock.module("../src/services/notify.js", () =>
   notifyModule((call) => notifications.push(call)),
 );
 
+const { shell } = await import("../src/shell.js");
 const { setProjectState } = await import("../src/state.js");
 const { emptyContext, makeContext } = await import("../src/commands/context.js");
-const { registerSourceControlCommands, sourceControlCommands } =
+const { registerSourceControlCommands, setSourceControlDeps, sourceControlCommands } =
   await import("../src/publish/source-control.js");
 const { createCommandRegistry } = await import("../src/commands/registry.js");
 
@@ -85,10 +89,20 @@ function command(id: string) {
 }
 
 /** Run a Source Control record the way the palette does: an empty context and no arguments. */
-function runCommand(id: string): void | Promise<void> {
-  /* SAFETY: a stored record is `AnyCommand`, whose args are erased to `never`. None of the four
-     Source Control records declares `args`, so the registry hands each `run` undefined as well. */
-  return command(id).run(emptyContext(), undefined as never);
+function runCommand(id: string, args: CommandArgValues = {}): void | Promise<void> {
+  /* SAFETY: a stored record is `AnyCommand`, whose args are erased to `never`; the registry hands
+     each `run` the coerced record, which is what a test states here. */
+  return command(id).run(emptyContext(), args as never);
+}
+
+/** What a record refuses with, or `null` when it ran. */
+async function refusal(id: string, args: CommandArgValues = {}): Promise<Error | null> {
+  try {
+    await runCommand(id, args);
+  } catch (error) {
+    return error instanceof Error ? error : new Error(String(error));
+  }
+  return null;
 }
 
 /** An open, empty project named `name`. */
@@ -112,7 +126,14 @@ beforeEach(() => {
   pulls = 0;
   pullFailure = null;
   setProjectState(project("proj"));
+  logAnswer = [{ author: "a", date: "2026-01-01T00:00:00Z", hash: "abc1234", message: "m" }];
   mockPlatform = {
+    gitLog: async () => {
+      if (logAnswer === "reject") {
+        throw new Error("fatal: your current branch does not have any commits yet");
+      }
+      return logAnswer;
+    },
     gitBranches: async () => ({ branches: ["main"], current: "main" }),
     gitInit: async () => {},
     gitPush: async () => {},
@@ -128,7 +149,7 @@ beforeEach(() => {
 });
 
 describe("the records", () => {
-  test("five verbs, one category, ids in the lowercase git namespace", () => {
+  test("the family: ids, one category, one precondition across the repository writers, no aiTool", () => {
     const records = sourceControlCommands();
     expect(records.map((record) => record.id)).toEqual([
       "git.init",
@@ -136,18 +157,45 @@ describe("the records", () => {
       "git.pull",
       "git.push",
       "git.signInToGithub",
+      "git.refresh",
+      "git.fetch",
+      "git.stage",
+      "git.stageAll",
+      "git.unstage",
+      "git.unstageAll",
+      "git.discard",
+      "git.checkout",
+      "git.createBranch",
+      "git.clone",
     ]);
     expect(records.every((record) => record.category === "Source Control")).toBe(true);
     expect(records.every((record) => (record.menus ?? []).includes("palette"))).toBe(true);
+    expect(records.some((record) => record.aiTool)).toBe(false);
+    for (const id of [
+      "git.stage",
+      "git.stageAll",
+      "git.unstage",
+      "git.unstageAll",
+      "git.discard",
+    ]) {
+      expect(command(id).requires).toBe("a project tracked by git");
+    }
+    expect(command("git.discard").destructive).toBe(true);
   });
 
-  test("signing in is application-level; the other three belong to one repository", () => {
-    // The split is the credential's: a device-flow token is one per machine and is revoked in
-    // Preferences › Accounts, while a branch, a remote and a push belong to a repository.
+  test("signing in and cloning are application-level; the rest belong to one repository", () => {
+    // The split is the credential's and the folder's: a device-flow token is one per machine, a
+    // Clone needs no project, while a branch, a remote and a push belong to a repository.
     expect(command("git.signInToGithub").level).toBe("application");
-    for (const id of ["git.init", "git.createGithubRepository", "git.push"]) {
+    expect(command("git.clone").level).toBe("application");
+    for (const id of ["git.init", "git.createGithubRepository", "git.push", "git.fetch"]) {
       expect(command(id).level).toBe("project");
     }
+  });
+
+  test("Clone is gated on the gitClone capability", () => {
+    expect(command("git.clone").when!(emptyContext())).toBe(false);
+    expect(command("git.clone").when!(makeContext({ capability: { gitClone: true } }))).toBe(true);
   });
 
   test("Pull Updates is drawn only while a repository is behind its remote", () => {
@@ -167,15 +215,40 @@ describe("the records", () => {
     expect(command("git.init").requires).toContain("not already tracking");
   });
 
-  test("Push is refused without a repository", () => {
-    expect(command("git.push").enablement!(makeContext({ project: { open: true } }))).toBe(false);
-    expect(
-      command("git.push").enablement!(makeContext({ project: { isRepo: true, open: true } })),
-    ).toBe(true);
+  test("Create is refused without a repository and on one that already has a remote", () => {
+    const untracked = makeContext({ project: { open: true } });
+    const local = makeContext({ project: { isRepo: true, open: true } });
+    const hosted = makeContext({ git: { hasRemote: true }, project: { isRepo: true, open: true } });
+    const create = command("git.createGithubRepository");
+    expect([untracked, local, hosted].map((ctx) => create.enablement!(ctx))).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    expect(create.requires).toBe("a project tracked by git, with no remote yet");
+  });
+
+  test("push and fetch are refused without a remote", () => {
+    const local = makeContext({ project: { isRepo: true, open: true } });
+    const hosted = makeContext({ git: { hasRemote: true }, project: { isRepo: true, open: true } });
+    const untracked = makeContext({ git: { hasRemote: true }, project: { open: true } });
+    for (const id of ["git.push", "git.fetch"]) {
+      expect([untracked, local, hosted].map((ctx) => command(id).enablement!(ctx))).toEqual([
+        false,
+        false,
+        true,
+      ]);
+      expect(command(id).requires).toBe("a repository with a remote");
+    }
+  });
+
+  test("refresh is gated on an open project alone, because reading status is how it learns", () => {
+    expect(command("git.refresh").enablement).toBeUndefined();
+    expect(command("git.refresh").when!(emptyContext())).toBe(false);
   });
 
   test("every project-level record is hidden with no project open", () => {
-    for (const id of ["git.init", "git.createGithubRepository", "git.push"]) {
+    for (const id of ["git.init", "git.createGithubRepository", "git.push", "git.stage"]) {
       expect(command(id).when!(emptyContext())).toBe(false);
     }
   });
@@ -183,13 +256,11 @@ describe("the records", () => {
   test("registering them passes the registry's own placement and id checks", () => {
     const registry = createCommandRegistry({ getContext: emptyContext });
     registerSourceControlCommands(registry);
-    expect([...registry.list()].map((record) => record.id).toSorted()).toEqual([
-      "git.createGithubRepository",
-      "git.init",
-      "git.pull",
-      "git.push",
-      "git.signInToGithub",
-    ]);
+    expect([...registry.list()].map((record) => record.id).toSorted()).toEqual(
+      sourceControlCommands()
+        .map((record) => record.id)
+        .toSorted(),
+    );
   });
 });
 
@@ -228,13 +299,24 @@ describe("running them", () => {
     expect(failure.options.action).toBe("git.pull");
   });
 
-  test("Create GitHub Repository passes the project's own name", async () => {
+  test("Create GitHub Repository passes the project's own name once HEAD has a commit", async () => {
     await runCommand("git.createGithubRepository");
     expect(repoCalls).toEqual([{ projectName: "proj" }]);
   });
 
+  test("Create GitHub Repository refuses a repository with no commit, before anything is created", async () => {
+    logAnswer = [];
+    expect(await refusal("git.createGithubRepository")).toEqual(
+      new RangeError("Create GitHub Repository needs a commit to push: commit your changes first."),
+    );
+    expect(repoCalls).toEqual([]);
+    logAnswer = "reject";
+    expect(await refusal("git.createGithubRepository")).toBeInstanceOf(RangeError);
+    expect(repoCalls).toEqual([]);
+  });
+
   test("with no project name it still has a name to offer", async () => {
-    // An empty name is no name: the panel falls back the same way it does for a missing one.
+    // An empty name is no name: the flow falls back the same way it does for a missing one.
     setProjectState(project(""));
     await runCommand("git.createGithubRepository");
     expect(repoCalls).toEqual([{ projectName: "my-project" }]);
@@ -259,5 +341,164 @@ describe("running them", () => {
     authToken = null;
     await runCommand("git.signInToGithub");
     expect(notifications).toHaveLength(0);
+  });
+});
+
+describe("the panel verbs, as records", () => {
+  const calls: unknown[][] = [];
+
+  beforeEach(() => {
+    calls.length = 0;
+    promptAnswer = null;
+    mockPlatform = {
+      ...mockPlatform,
+      gitCheckout: async (name: string) => {
+        calls.push(["checkout", name]);
+      },
+      gitCreateBranch: async (name: string) => {
+        calls.push(["createBranch", name]);
+      },
+      gitDiscard: async (paths: string[]) => {
+        calls.push(["discard", paths]);
+      },
+      gitFetch: async () => {
+        calls.push(["fetch"]);
+      },
+      gitStage: async (paths: string[]) => {
+        calls.push(["stage", paths]);
+      },
+      gitUnstage: async (paths: string[]) => {
+        calls.push(["unstage", paths]);
+      },
+    };
+    shell.git.status = {
+      ahead: 0,
+      behind: 0,
+      branch: "main",
+      files: [
+        { path: "a.md", staged: false, status: "M" },
+        { path: "b.md", staged: true, status: "M" },
+        { path: "new.md", staged: false, status: "U" },
+      ],
+      isRepo: true,
+      remotes: ["origin"],
+    };
+    shell.git.branches = { branches: ["main", "feature"], current: "main" };
+  });
+
+  const enumOf = (id: string, key: string): readonly string[] => {
+    const { args } = command(id);
+    const property = args?.properties?.[key];
+    return property !== undefined && "enum" in property ? (property.enum ?? []) : [];
+  };
+
+  test("a row verb names only the paths it can act on", () => {
+    expect(enumOf("git.stage", "path")).toEqual(["a.md", "new.md"]);
+    expect(enumOf("git.unstage", "path")).toEqual(["b.md"]);
+    expect(enumOf("git.discard", "path")).toEqual(["a.md", "b.md"]);
+    expect(enumOf("git.checkout", "branch")).toEqual(["main", "feature"]);
+    shell.git.status = null;
+    shell.git.branches = null;
+    expect(enumOf("git.stage", "path")).toEqual([]);
+    expect(enumOf("git.checkout", "branch")).toEqual([]);
+  });
+
+  test("fetch, pull and refresh read the status afterwards", async () => {
+    let reads = 0;
+    mockPlatform.gitStatus = async () => {
+      reads += 1;
+      return shell.git.status!;
+    };
+    await runCommand("git.fetch");
+    expect(calls).toEqual([["fetch"]]);
+    expect(reads).toBeGreaterThan(0);
+    const before = reads;
+    await runCommand("git.pull");
+    await runCommand("git.refresh");
+    expect(reads).toBeGreaterThan(before);
+  });
+
+  test("Check for Updates fetches when there is a remote, and only reads the status without one", async () => {
+    await runCommand("git.refresh");
+    expect(calls).toEqual([["fetch"]]);
+    calls.length = 0;
+    shell.git.status = { ...shell.git.status!, remotes: [] };
+    await runCommand("git.refresh");
+    expect(calls).toEqual([]);
+  });
+
+  test("stage and unstage act on one path, and the All forms on every one that differs", async () => {
+    await runCommand("git.stage", { path: "a.md" });
+    await runCommand("git.unstage", { path: "b.md" });
+    expect(calls).toEqual([
+      ["stage", ["a.md"]],
+      ["unstage", ["b.md"]],
+    ]);
+    calls.length = 0;
+    const seeded = {
+      ahead: 0,
+      behind: 0,
+      branch: "main",
+      files: [
+        { path: "a.md", staged: false, status: "M" },
+        { path: "b.md", staged: true, status: "M" },
+      ],
+      isRepo: true,
+      remotes: ["origin"],
+    };
+    // Each verb re-reads the status, so the second pair needs it read back the way it started.
+    mockPlatform.gitStatus = async () => seeded;
+    shell.git.status = seeded;
+    await runCommand("git.stageAll");
+    await runCommand("git.unstageAll");
+    expect(calls).toEqual([
+      ["stage", ["a.md"]],
+      ["unstage", ["b.md"]],
+    ]);
+  });
+
+  test("the registry refuses a path that is not in the status", async () => {
+    const registry = createCommandRegistry({
+      getContext: () => makeContext({ project: { isRepo: true, open: true } }),
+    });
+    registerSourceControlCommands(registry);
+    expect(() => registry.run("git.stage", { path: "ghost.md" })).toThrow(RangeError);
+    expect(() => registry.run("git.discard", { path: "new.md" })).toThrow(RangeError);
+    expect(calls).toEqual([]);
+  });
+
+  test("discard refuses an untracked file when handed one directly, and confirms a tracked one", async () => {
+    const refused = await refusal("git.discard", { path: "new.md" });
+    expect(refused?.message).toContain("is not tracked by git");
+    await runCommand("git.discard", { path: "a.md" });
+    expect(calls).toEqual([["discard", ["a.md"]]]);
+  });
+
+  test("checkout is a no-op on the current branch", async () => {
+    await runCommand("git.checkout", { branch: "main" });
+    expect(calls).toEqual([]);
+    await runCommand("git.checkout", { branch: "feature" });
+    expect(calls).toEqual([["checkout", "feature"]]);
+  });
+
+  test("create branch prompts only without a name", async () => {
+    await runCommand("git.createBranch", { name: "topic" });
+    expect(calls).toEqual([["createBranch", "topic"]]);
+    calls.length = 0;
+    promptAnswer = "asked";
+    await runCommand("git.createBranch");
+    expect(calls).toEqual([["createBranch", "asked"]]);
+  });
+
+  test("clone runs the injected flow", () => {
+    let cloned = 0;
+    setSourceControlDeps({
+      cloneRepository: () => {
+        cloned += 1;
+      },
+    });
+    void runCommand("git.clone");
+    expect(cloned).toBe(1);
+    setSourceControlDeps({});
   });
 });

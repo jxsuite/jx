@@ -38,9 +38,9 @@ Where it's kept differs too, and the Accounts row says which: the desktop app st
 
 ## Put the project on GitHub
 
-**Create GitHub repository** is in the **Publish** workspace: in the sync bar of **Review changes** while the project has no remote, and under **Where your project is saved** in **Publish › Hosting**. It's also the **Create GitHub Repository** command in Quick Access, and the second step of the [deploy checklist](/docs/studio/publish) names it there too. It needs a project git already tracks, so on a new folder run **Initialize Repository** first.
+**Create GitHub Repository** is in the **Publish** workspace: in the sync bar of **Review changes** while the project has no remote, and under **Where your project is saved** in **Publish › Hosting**. It's also the **Create GitHub Repository** command in Quick Access, and the second step of the [deploy checklist](/docs/studio/publish) names it there too. It needs a project git already tracks and at least one commit, so on a new folder run **Initialize Repository** first and publish once before you create the repository. Until then the button is disabled, and hovering it says why.
 
-1. Click **Create GitHub repository**. Sign in first if prompted.
+1. Click **Create GitHub Repository**. Sign in first if prompted.
 2. In the dialog, confirm the **Repository name** (prefilled with your project's name) and add an optional **Description**.
 3. Choose the visibility. **Private repository** is on by default. Turn it off to make the code public.
 4. Click **Create Repository**.

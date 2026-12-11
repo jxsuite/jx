@@ -20,6 +20,8 @@
  */
 
 import { isString } from "@jxsuite/schema/guards";
+import { commandControl } from "../commands/projection";
+import type { CommandControlView } from "../commands/projection";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import publishWorkspaceDoc from "./publish-workspace.json";
@@ -139,6 +141,31 @@ export interface SetupStepState {
   label: string;
 }
 
+/** The source-control records the document draws, each projected once. */
+export interface SourceControls {
+  init: CommandControlView;
+  createRepository: CommandControlView;
+  push: CommandControlView;
+  pull: CommandControlView;
+  refresh: CommandControlView;
+  clone: CommandControlView;
+  newBranch: CommandControlView;
+}
+
+/** What the controls hold before a registry is published: nothing drawn, nothing offered. */
+export function emptySourceControls(): SourceControls {
+  const none = (id: string): CommandControlView => commandControl(null, id);
+  return {
+    clone: none("git.clone"),
+    createRepository: none("git.createGithubRepository"),
+    init: none("git.init"),
+    newBranch: none("git.createBranch"),
+    pull: none("git.pull"),
+    push: none("git.push"),
+    refresh: none("git.refresh"),
+  };
+}
+
 export interface PublishWorkspaceView {
   /** Which part this mount draws: the home, or one region of Review changes' stage. */
   layout: PublishLayout;
@@ -156,7 +183,8 @@ export interface PublishWorkspaceView {
   busy: boolean;
   hasError: boolean;
   error: string;
-  canClone: boolean;
+  /** Each source-control control, drawn from its command record (studio-ui-guidelines.md §12.5). */
+  controls: SourceControls;
   // Review changes
   syncLabel: string;
   lastUpdated: string;
@@ -165,7 +193,6 @@ export interface PublishWorkspaceView {
   incomingState: "some" | "none";
   incomingLabel: string;
   pulling: boolean;
-  pushLabel: string;
   filesState: "listed" | "empty";
   includedLabel: string;
   allIncluded: boolean;
@@ -206,7 +233,6 @@ export interface PublishWorkspaceView {
   previews: DeploymentRow[];
   // Branches
   branchSummary: string;
-  newBranchDisabled: boolean;
   hasBranchNote: boolean;
   branchNote: string;
   branchesState: "listed" | "empty";
@@ -281,7 +307,7 @@ export function emptyPublishWorkspaceView(): PublishWorkspaceView {
     branchesEmpty: "",
     branchesState: "empty",
     busy: false,
-    canClone: false,
+    controls: emptySourceControls(),
     change: { label: "", summary: "", tag: "edit", tagLabel: "", url: "" },
     checklistSteps: [],
     checklistSummary: "",
@@ -324,7 +350,6 @@ export function emptyPublishWorkspaceView(): PublishWorkspaceView {
     liveSummary: "",
     liveUrl: "",
     mood: "loading",
-    newBranchDisabled: false,
     notice: { hasImage: false, image: "", imageAlt: "", text: "" },
     panelId: "",
     previews: [],
@@ -334,7 +359,6 @@ export function emptyPublishWorkspaceView(): PublishWorkspaceView {
     incomingLabel: "",
     incomingState: "none",
     pulling: false,
-    pushLabel: "Push",
     refusal: "",
     region: "",
     remoteState: "local",

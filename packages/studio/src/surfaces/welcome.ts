@@ -21,14 +21,13 @@
 
 import { getAccountStatus, getBannerNotices, needsAppInstall } from "../account-status";
 import { runOfferedAction } from "../account/action-flow";
-import { platformSupportsAddRepo } from "../new-project/add-repo-modal";
-import { canOpenProject, getPlatform } from "../platform";
+import { activeRegistry } from "../commands/active-registry";
+import { runActiveReported } from "../commands/run-reported";
 import { getProjectList } from "../project-list";
 import { projectOpening } from "../project-opening";
 import { effect, reactive } from "../reactivity";
 import { MINUTE, now } from "../services/clock";
 import { clearRecentProjects, getRecentProjects, removeRecentProject } from "../recent-projects";
-import { platformSupportsClone } from "../publish/source-control";
 import { mountSurface, registerSurface } from "../ui/surface";
 import welcomeDoc from "./welcome.json";
 import type { SurfaceHandle } from "../ui/surface";
@@ -37,11 +36,7 @@ import type { AccountNotice, OfferedAction } from "../types";
 registerSurface("welcome", welcomeDoc);
 
 interface WelcomeCtx {
-  openProject: () => void;
   openRecentProject: (root: string) => void;
-  openNewProject: (options?: { tab?: "starter" }) => void;
-  cloneRepository: () => void;
-  addExistingRepo: () => void;
 }
 
 let _ctx: WelcomeCtx | null = null;
@@ -162,7 +157,8 @@ export function lastOpenedLabel(timestamp: number, at: number = now()): string {
 
 /** One Start-list action: a labelled, icon-led button, run through `run`. */
 interface StartAction {
-  id: "new" | "open" | "clone" | "add";
+  /** The command record the tile runs. */
+  id: string;
   title: string;
   icon: string;
 }
@@ -227,6 +223,34 @@ let _host: HTMLElement | null = null;
 let _mount: Promise<SurfaceHandle> | null = null;
 let _handle: SurfaceHandle | null = null;
 
+/** The records the Start list offers, in order. The registry decides which of them are on offer. */
+const START_COMMANDS = [
+  "project.new",
+  "project.open",
+  "git.clone",
+  "project.addRepository",
+] as const;
+
+/**
+ * The Start list, from the records themselves (`studio-ui-guidelines.md` §12.5).
+ *
+ * Read inside the projection effect, so the registry holder is tracked: the bootstrap publishes the
+ * registry after the first paint, and the list fills in when it does. With no registry there are no
+ * tiles, rather than tiles that run nothing.
+ */
+function startActions(): StartAction[] {
+  const registry = activeRegistry();
+  if (!registry) {
+    return [];
+  }
+  return START_COMMANDS.flatMap((id) => {
+    const command = registry.get(id);
+    return command && registry.isVisible(id)
+      ? [{ icon: command.icon ?? "", id, title: command.title }]
+      : [];
+  });
+}
+
 /** The pane, as the surface reads it, from the platform and the stores as they stand now. */
 function project(): Omit<WelcomeScope, "run" | "open" | "remove" | "clear" | "noticeRun"> {
   const recent = getRecentProjects();
@@ -234,20 +258,7 @@ function project(): Omit<WelcomeScope, "run" | "open" | "remove" | "clear" | "no
   const catalogue = getProjectList().filter((p) => !recent.some((r) => r.root === p.root));
   const recentLabels = recentLocations(recent);
   const catalogueLabels = recentLocations(catalogue);
-  const actions: StartAction[] = [
-    // One entry, not two: the starter gallery IS the first step of New Project now, so the
-    // Separate "Start from an Example…" button it used to hide behind is gone.
-    { icon: "plus", id: "new", title: "New Project…" },
-    ...(canOpenProject(getPlatform())
-      ? [{ icon: "folder-open", id: "open", title: "Open Project…" } as const]
-      : []),
-    ...(platformSupportsClone()
-      ? [{ icon: "download-simple", id: "clone", title: "Clone Git Repository…" } as const]
-      : []),
-    ...(platformSupportsAddRepo()
-      ? [{ icon: "cube", id: "add", title: "Add Existing Repository…" } as const]
-      : []),
-  ];
+  const actions = startActions();
   const opening = projectOpening.current;
   return {
     actions,
@@ -357,27 +368,7 @@ function state(): WelcomeScope {
       if (projectOpening.current) {
         return;
       }
-      switch (id) {
-        case "new": {
-          _ctx?.openNewProject();
-          break;
-        }
-        case "open": {
-          _ctx?.openProject();
-          break;
-        }
-        case "clone": {
-          _ctx?.cloneRepository();
-          break;
-        }
-        case "add": {
-          _ctx?.addExistingRepo();
-          break;
-        }
-        default: {
-          break;
-        }
-      }
+      void runActiveReported(id, undefined, "Welcome");
     },
   });
   return _state;

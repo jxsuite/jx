@@ -273,11 +273,11 @@ import {
 } from "./services/settings/kernel";
 import { initWelcome } from "./surfaces/welcome";
 import {
-  openAddRepoModal,
   openProjectPickerModal,
   platformUsesRepoPicker,
+  registerAddRepositoryCommands,
 } from "./new-project/add-repo-modal";
-import { openNewProjectModal, registerNewProjectCommands } from "./new-project/new-project-modal";
+import { registerNewProjectCommands } from "./new-project/new-project-modal";
 import {
   invalidatePageRouteCache,
   registerInspectorCommands,
@@ -791,23 +791,6 @@ initCanvasRender({
 });
 
 initWelcome({
-  addExistingRepo: async () => {
-    const result = await openAddRepoModal();
-    if (result) {
-      // The catalogue gained an entry; refresh it before navigating into the project.
-      void hydrateProjectList().then(() => {
-        render();
-      });
-      void openRecentProject(result.root);
-    }
-  },
-  cloneRepository: () => cloneRepository({ openRecentProject }),
-  // The wizard adopts what it creates itself now (new-project-modal.ts's finishCreated) — there is
-  // Nothing left for the welcome screen to do with the result.
-  openNewProject: (options) => {
-    void openNewProjectModal(options);
-  },
-  openProject: () => openProject(),
   openRecentProject: (root: string) => openRecentProject(root),
 });
 
@@ -1960,6 +1943,15 @@ registerMediaCommands(commandRegistry);
    a rendering context, so it lives with the other axis-3 verbs in `canvasViewCommands`. */
 registerI18nCommands(commandRegistry);
 registerNewProjectCommands(commandRegistry);
+registerAddRepositoryCommands(commandRegistry, {
+  onAdded: (root) => {
+    // The catalogue gained an entry; refresh it before navigating into the project.
+    void hydrateProjectList().then(() => {
+      render();
+    });
+    void openRecentProject(root);
+  },
+});
 registerStyleCommands(commandRegistry);
 registerSourceControlCommands(commandRegistry);
 registerPublishCommands(commandRegistry);
