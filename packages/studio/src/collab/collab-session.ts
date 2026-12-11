@@ -935,6 +935,15 @@ export function isCollabEnabled(tab: Tab): boolean {
   return runtimeOf(tab)?.optedOut.value !== true;
 }
 
+/**
+ * Take a tab out of its room before Studio rewrites its file on the way to another path. The server
+ * answers such a write with a reset, and the reset's re-read of the OLD path would find the new
+ * format's bytes there. {@link rekeyCollab} joins again.
+ */
+export function leaveCollab(tab: Tab): void {
+  detachSession(tab);
+}
+
 /** Re-key after a file rename: tear down and re-attach against the new path. */
 export function rekeyCollab(tab: Tab): void {
   const runtime = runtimeOf(tab);

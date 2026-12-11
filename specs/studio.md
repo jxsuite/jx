@@ -2,9 +2,9 @@
 
 ## Visual Builder for Jx Documents
 
-**Version:** 0.18.23-draft\
+**Version:** 0.18.33-draft\
 **Status:** Partial\
-**Updated:** 2026-12-10\
+**Updated:** 2026-12-11\
 **License:** MIT
 
 ---
@@ -552,7 +552,7 @@ Git-integrated source control providing commit, staging, branch management, and 
 
 Review changes is two columns, the changes on the left and the publish card on the right; below 760px of pane the card drops under the list.
 
-1. **Sync bar** — Refresh, the ahead/behind status with the last-updated time, then the Fetch/Pull/Push action group. With no remote it reads "Local only (no remote)" and offers **Create GitHub repository**.
+1. **Sync bar** — **Check for updates** (a fetch and a status read), the ahead/behind status with the last-updated time, then **Push**. There is no separate Fetch or Pull in the bar (see Pulling updates, below). With no remote it reads "Local only (no remote)" and offers **Create GitHub repository**.
 2. **Changes** — "N of M included" and an **Include all** checkbox, then the changed files grouped by component, each row a checkbox that includes it in the next publish (stages it) or leaves it out (unstages it), its name and folder, its status badge, **Before and after** (the comparison, §21) and **Discard**.
 3. **Recent commits** — the recent commits (short hash, message, author, how long ago), or the sentence that says what a commit is before the first one exists. They are read the first time Review changes is shown.
 4. **The publish card** — the checks, the destination, the summary that becomes the commit message, and the one primary button (§22.8).
@@ -561,6 +561,14 @@ Review changes is two columns, the changes on the left and the publish card on t
 The branch list and its verbs are Publish › Branches (Branch Management, below). There is no commit split button: committing without syncing is **Publish live** on a repository with no remote, and committing to a branch of its own is **Send for review**.
 
 The sync bar is a wrapping row (`studio-ui-guidelines.md` §4.6). Refresh and the status form one group that never splits, and the remote verbs (or Create GitHub repository) drop to a line of their own when the column is too narrow to hold them beside it; where the wrap happens is decided by the content's width (the status text, the clock format), never by a breakpoint.
+
+#### Pulling updates
+
+Fetching is not a verb the author runs. A project with a remote is fetched when it opens, every 3 minutes while it stays open and the window is visible, and when the author returns to the window (at most once a minute). A background fetch raises no busy state and reports no failure; one that fails quiets the automatic checks for 15 minutes. The status is re-read only when the ahead or behind count moved.
+
+Pulling is one command, `git.pull` (**Pull Updates**), which exists only while the branch is behind its remote. The Command Bar draws it beside **Save**, filled, with the number of commits, and spinning while it runs. The Publish workspace draws a callout with the same button above its content, on Review changes and on the other tabs. A pull that fails is reported as a notification with a Retry, because the Command Bar's button runs it from workspaces that draw no error line.
+
+**What a pull does** is the same on both git backends (`@jxsuite/protocol/git-pull`). A branch with commits on both sides is merged when neither `pull.rebase` nor `branch.<name>.rebase` states a preference, and a stated preference is followed. Git will not merge over a staged change, and Review changes stages what it shows, so staged paths leave the index for the merge and return after it. A pull that stops on a conflict is aborted, leaving the working tree as it was, and the refusal names the files (on the HTTP route, `409` with `conflicts`). A merge or conflict already underway before the pull is never aborted.
 
 #### File Rows
 
@@ -609,7 +617,7 @@ Publish › Branches lists every local branch, the current one marked with its a
 
 #### Auto-refresh
 
-Status is fetched when the Publish workspace first mounts, after every git operation, after every save, and after every batch the file watcher delivers (Studio's own writes included, since they move the status as much as an outside edit does) and every `gitChanged` the project state subscription reports, debounced so a burst is one read (`scheduleGitRefresh`, `GIT_REFRESH_DEBOUNCE`). Reads never stack and never answer out of order: each read takes a generation and only the latest writes the status, and a refresh asked for while one is in flight arms exactly one trailing read rather than being dropped, because the read in flight may predate the change. A 30-second polling interval refreshes it while the Publish workspace is showing, as a fallback for what no watcher reports (a commit made outside Studio touches only `.git`).
+Status is fetched when the Publish workspace first mounts, after every git operation, after every save, and after every batch the file watcher delivers (Studio's own writes included, since they move the status as much as an outside edit does) and every `gitChanged` the project state subscription reports, debounced so a burst is one read (`scheduleGitRefresh`, `GIT_REFRESH_DEBOUNCE`). Reads never stack and never answer out of order: each read takes a generation and only the latest writes the status, and a refresh asked for while one is in flight arms exactly one trailing read rather than being dropped, because the read in flight may predate the change. A 30-second polling interval refreshes it while the Publish workspace is showing, as a fallback for what no watcher reports (a commit made outside Studio touches only `.git`). The background fetch above is separate: it is what moves the behind count.
 
 **An open comparison follows the working tree.** A comparison is two texts read once, so nothing about it notices a save or a commit — invisible while the artboards merely drew two documents, and a lie the moment change marks are drawn on them (§21). Every refresh bumps a revision that re-issues a Diff lens's read and re-reads the comparison Review changes opened; a save does the same for the file it wrote. A file that is no longer changed loses its comparison rather than keeping a stale one, and a read that fails leaves the last clean comparison on screen rather than blanking a review in progress.
 
@@ -1361,7 +1369,7 @@ Convert offers `.jxn` for every page and component it offers a conversion for, a
 
 **Project settings has a Document format section** in the General group, after Locales. It holds the default's picker, a sentence saying how the project's documents divide (`12 documents are JSON and 3 are Jx Notation.`) and, when any document is not in the chosen notation, a button naming the count (**Convert 12 documents to Jx Notation…**).
 
-**Convert project is §8.4's conversion run over every document, with the plan made first.** The documents are the native files under `pages/`, `layouts/` and `components/`, minus anything §8.4 refuses (a collection's entries, `*.class.json`, `*.schema.json`). Before any file is touched, every one is converted in memory and held to the document schema, and a file that cannot convert is skipped with its reason while the rest go. Each move is §8.4's: the bytes are written to the old path, then the file is renamed so the refactor pass repairs every reference, and a failed rename puts the original back. The files move one at a time, because each rename's repair reads the project as the last one left it.
+**Convert project is §8.4's conversion run over every document, with the plan made first.** The documents are the native files under `pages/`, `layouts/` and `components/`, minus anything §8.4 refuses (a collection's entries, `*.class.json`, `*.schema.json`), and then the project file, which moves between `project.json` and `project.jxn` last so that it is read with every reference to a moved layout or component already repaired. A `project.jxn` with comments is not moved to JSON, which has nowhere to keep them. Empty elements with a namespaced tag, which a paste from Word leaves (`<o:p></o:p>`), are removed on the way and the dialog says so. Before any file is touched, every one is converted in memory and held to the document schema, and a file that cannot convert is skipped with its reason while the rest go. Each move is §8.4's: the bytes are written to the old path, then the file is renamed so the refactor pass repairs every reference, and a failed rename puts the original back. The files move one at a time, because each rename's repair reads the project as the last one left it, and each file is read again just before it moves, so the repairs earlier moves made in it are kept. A rename that repairs the project file also re-reads the configuration, so a later settings save does not write the old paths back. Moving or converting a component without changing its name leaves its tag as it is.
 
 **The dialog states the consequences before the button**, as §8.4's does: the count converting, the count already in the notation, the files left alone and why, that originals are not kept, that new documents are written in the target from now on, and that committing first makes the whole conversion one revertable change.
 
@@ -1369,7 +1377,7 @@ Convert offers `.jxn` for every page and component it offers a conversion for, a
 
 **Other branches are a warning, not a refusal.** A rename is a delete and an add to version control, so a branch that still edits a converted document meets a file that is gone when it merges. When the repository holds other branches with commits the current one lacks (`git branch --no-merged`, reported as `unmerged` on `GitBranchesResult`), the dialog names them (the first five and a count) and its button reads **Convert anyway**. A host that lists branches but cannot say which are merged leaves `unmerged` out, and the dialog then warns about every other branch and says it cannot tell: an unanswerable host is never reported as a clean one. No repository, or a host with no branch listing, warns of nothing.
 
-**The result is reported once.** A success names the count and the references repaired, and makes the target the project's default. A run with failures lists each in Problems, leaves the default alone, and can be run again: the files already converted are not offered a second time.
+**The result is reported once.** A success names the count and the references repaired, and makes the target the project's default; any file it left alone is listed with its reason in Problems. A run with failures lists each in Problems, leaves the default alone, and can be run again: the files already converted are not offered a second time.
 
 ---
 
@@ -2802,6 +2810,16 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.18.33-draft** (2026-12-11) — §5.5: a pull merges diverged branches unless a rebase preference is stated, and aborts on conflict, naming the files.
+- **0.18.32-draft** (2026-12-11) — §5.5: fetching happens in the background; Fetch and Pull are replaced by one Pull Updates command, drawn in the Command Bar and the Publish workspace only while behind.
+- **0.18.31-draft** (2026-12-11) — Convert project also moves the project file between project.json and project.jxn, keeps the reference repairs of earlier moves, and removes empty namespaced elements.
+- **0.18.30-draft** (2026-12-11) — An entry on the canvas is edited wherever its page draws a field (mixed text, component props, list rows, pictures), a page with no body area is still drawn, and the page's queries by route or entry are resolved (§22.5).
+- **0.18.29-draft** (2026-12-11) — §8.2.8 Focus Block Actions (Alt+F10) reaches the block action bar from a caret or a selected block, the bar owns Enter, Space and Escape, Escape returns the keyboard and the caret where they were, and blocks carry no landmark: the Outline and the selection keys navigate them. §4.5: an arrow key does not carry the caret into an echo row.
+- **0.18.28-draft** (2026-12-11) — §4.3 Space+drag pans a pan/zoom stage while no caret, modal or focused control has the key, a middle-button drag pans from over an artboard too, and neither drag pans a stage with no pan/zoom surface; §10's marker no longer lists Space+drag as missing.
+- **0.18.27-draft** (2026-12-11) — The From data picker escapes every name it writes, reads escaped and nested pointers back as paths, and lists the paths into each state entry's resolved value.
+- **0.18.26-draft** (2026-12-11) — §16.4 A grid save no longer blocks: a save still running after a moment is an Activity entry whose failure is one keyed Problem, the grid being saved refuses edits until it ends, and dependency installation is the only operation that opens the blocking modal.
+- **0.18.25-draft** (2026-12-11) — §22.6 names and previews a font from its own file in the Media library, and §5.7 leaves fonts out of the Site panel's Media strip.
+- **0.18.24-draft** (2026-12-11) — §8.2.9: a block paste of HTML source keeps its script elements, so a form or widget embed snippet pastes whole.
 - **0.18.23-draft** (2026-12-10) — A paste into a paragraph keeps the formatting the copy carries; ⌘⇧V (Ctrl+Shift+V) pastes the words alone at a caret or with a block selected (edit.pastePlain); a Jx node a page copies is not read as a node; a ${ in pasted text opens no binding, and SVG animation elements are dropped from a paste.
 - **0.18.22-draft** (2026-12-10) — §22.3: a workspace's frame hides the rail, the tab strips and a side dock by #app attributes (data-rail-hidden, data-tabs-hidden, data-nav-hidden, data-insp-hidden) in place of classes, and the dock record is still left alone.
 - **0.18.21-draft** (2026-12-10) — §8.2.9 pasting markup: a block selection's paste converts HTML source and text/html into Jx nodes (WHATWG fragment parsing via @jxsuite/markup), cleans script, head metadata and script URLs, and keeps inline runs in one paragraph.
@@ -3122,4 +3140,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/studio` Specification v0.18.23-draft_
+_`@jxsuite/studio` Specification v0.18.33-draft_

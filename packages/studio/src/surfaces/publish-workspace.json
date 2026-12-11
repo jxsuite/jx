@@ -663,6 +663,20 @@
     },
     "& [part=\"step-state\"][data-state=\"done\"]": {
       "color": "var(--success)"
+    },
+    "& [part=\"incoming\"]": {
+      "display": "flex",
+      "flexWrap": "wrap",
+      "alignItems": "center",
+      "justifyContent": "space-between",
+      "gap": "var(--jx-space-3)",
+      "padding": "var(--jx-space-3)",
+      "border": "1px solid var(--jx-accent)",
+      "borderRadius": "var(--jx-radius-md)"
+    },
+    "& [part=\"incoming-text\"]": {
+      "fontWeight": "600",
+      "flex": "1 1 auto"
     }
   },
   "$switch": {
@@ -936,8 +950,8 @@
                                 "icon": "arrows-clockwise",
                                 "size": "sm",
                                 "quiet": true,
-                                "label": "Refresh",
-                                "hint": "Refresh source control",
+                                "label": "Check for updates",
+                                "hint": "Check for updates",
                                 "disabled": {
                                   "$ref": "#/state/busy"
                                 }
@@ -1015,66 +1029,6 @@
                                     "compact": false
                                   },
                                   "children": [
-                                    {
-                                      "tagName": "jx-action-button",
-                                      "attributes": {
-                                        "part": "fetch"
-                                      },
-                                      "$props": {
-                                        "icon": "download-simple",
-                                        "size": "sm",
-                                        "quiet": true,
-                                        "label": "Fetch",
-                                        "hint": "Fetch from the remote",
-                                        "disabled": {
-                                          "$ref": "#/state/busy"
-                                        }
-                                      },
-                                      "onclick": {
-                                        "$prototype": "Function",
-                                        "body": [
-                                          {
-                                            "operator": "call",
-                                            "target": {
-                                              "$ref": "#/state/fetch"
-                                            },
-                                            "value": []
-                                          }
-                                        ]
-                                      }
-                                    },
-                                    {
-                                      "tagName": "jx-action-button",
-                                      "attributes": {
-                                        "part": "pull"
-                                      },
-                                      "$props": {
-                                        "icon": "arrow-down",
-                                        "size": "sm",
-                                        "quiet": true,
-                                        "label": {
-                                          "$ref": "#/state/pullLabel"
-                                        },
-                                        "hint": {
-                                          "$ref": "#/state/pullLabel"
-                                        },
-                                        "disabled": {
-                                          "$ref": "#/state/busy"
-                                        }
-                                      },
-                                      "onclick": {
-                                        "$prototype": "Function",
-                                        "body": [
-                                          {
-                                            "operator": "call",
-                                            "target": {
-                                              "$ref": "#/state/pull"
-                                            },
-                                            "value": []
-                                          }
-                                        ]
-                                      }
-                                    },
                                     {
                                       "tagName": "jx-action-button",
                                       "attributes": {
@@ -2565,6 +2519,65 @@
               "textContent": "${state.error}"
             }
           }
+        },
+        {
+          "tagName": "div",
+          "attributes": {
+            "part": "incoming-slot",
+            "role": "none"
+          },
+          "style": {
+            "display": "contents"
+          },
+          "$switch": {
+            "$ref": "#/state/incomingState"
+          },
+          "cases": {
+            "some": {
+              "tagName": "div",
+              "attributes": {
+                "part": "incoming",
+                "role": "status"
+              },
+              "children": [
+                {
+                  "tagName": "span",
+                  "attributes": {
+                    "part": "incoming-text"
+                  },
+                  "textContent": "${state.incomingLabel}"
+                },
+                {
+                  "tagName": "jx-button",
+                  "attributes": {
+                    "part": "pull"
+                  },
+                  "$props": {
+                    "variant": "accent",
+                    "loading": {
+                      "$ref": "#/state/pulling"
+                    },
+                    "disabled": {
+                      "$ref": "#/state/busy"
+                    }
+                  },
+                  "onclick": {
+                    "$prototype": "Function",
+                    "body": [
+                      {
+                        "operator": "call",
+                        "target": {
+                          "$ref": "#/state/pull"
+                        },
+                        "value": []
+                      }
+                    ]
+                  },
+                  "textContent": "Pull Updates"
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -2635,6 +2648,65 @@
             "part": "headline"
           },
           "textContent": "${state.headline}"
+        },
+        {
+          "tagName": "div",
+          "attributes": {
+            "part": "incoming-slot",
+            "role": "none"
+          },
+          "style": {
+            "display": "contents"
+          },
+          "$switch": {
+            "$ref": "#/state/incomingState"
+          },
+          "cases": {
+            "some": {
+              "tagName": "div",
+              "attributes": {
+                "part": "incoming",
+                "role": "status"
+              },
+              "children": [
+                {
+                  "tagName": "span",
+                  "attributes": {
+                    "part": "incoming-text"
+                  },
+                  "textContent": "${state.incomingLabel}"
+                },
+                {
+                  "tagName": "jx-button",
+                  "attributes": {
+                    "part": "pull"
+                  },
+                  "$props": {
+                    "variant": "accent",
+                    "loading": {
+                      "$ref": "#/state/pulling"
+                    },
+                    "disabled": {
+                      "$ref": "#/state/busy"
+                    }
+                  },
+                  "onclick": {
+                    "$prototype": "Function",
+                    "body": [
+                      {
+                        "operator": "call",
+                        "target": {
+                          "$ref": "#/state/pull"
+                        },
+                        "value": []
+                      }
+                    ]
+                  },
+                  "textContent": "Pull Updates"
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -3022,8 +3094,8 @@
                     "icon": "arrows-clockwise",
                     "size": "sm",
                     "quiet": true,
-                    "label": "Refresh",
-                    "hint": "Refresh source control",
+                    "label": "Check for updates",
+                    "hint": "Check for updates",
                     "disabled": {
                       "$ref": "#/state/busy"
                     }
@@ -3101,66 +3173,6 @@
                         "compact": false
                       },
                       "children": [
-                        {
-                          "tagName": "jx-action-button",
-                          "attributes": {
-                            "part": "fetch"
-                          },
-                          "$props": {
-                            "icon": "download-simple",
-                            "size": "sm",
-                            "quiet": true,
-                            "label": "Fetch",
-                            "hint": "Fetch from the remote",
-                            "disabled": {
-                              "$ref": "#/state/busy"
-                            }
-                          },
-                          "onclick": {
-                            "$prototype": "Function",
-                            "body": [
-                              {
-                                "operator": "call",
-                                "target": {
-                                  "$ref": "#/state/fetch"
-                                },
-                                "value": []
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "tagName": "jx-action-button",
-                          "attributes": {
-                            "part": "pull"
-                          },
-                          "$props": {
-                            "icon": "arrow-down",
-                            "size": "sm",
-                            "quiet": true,
-                            "label": {
-                              "$ref": "#/state/pullLabel"
-                            },
-                            "hint": {
-                              "$ref": "#/state/pullLabel"
-                            },
-                            "disabled": {
-                              "$ref": "#/state/busy"
-                            }
-                          },
-                          "onclick": {
-                            "$prototype": "Function",
-                            "body": [
-                              {
-                                "operator": "call",
-                                "target": {
-                                  "$ref": "#/state/pull"
-                                },
-                                "value": []
-                              }
-                            ]
-                          }
-                        },
                         {
                           "tagName": "jx-action-button",
                           "attributes": {

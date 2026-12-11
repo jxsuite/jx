@@ -164,6 +164,44 @@ describe("the Document format section", () => {
   });
 });
 
+describe("the project file", () => {
+  const CONFIG = '{\n  "name": "Site"\n}\n';
+
+  test("is offered on its own, converted, and what was skipped stays listed", async () => {
+    const container = await setup(
+      {},
+      {
+        "pages/c.jxn": "tagName div\n",
+        "pages/d.json": DOC,
+        "pages/d.jxn": "tagName div\n",
+        "project.json": CONFIG,
+      },
+    );
+    expect(part(container, "convert")?.textContent).toContain(
+      "Convert 1 document and project.json to Jx Notation",
+    );
+    pointer(part(container, "convert")!, "click");
+    for (let i = 0; i < 50 && !topDialog(); i += 1) {
+      await flush();
+    }
+    expect(topDialog()?.textContent).toContain("project.json becomes project.jxn");
+    await answerConfirm(true);
+    await flush(8);
+    expect(state.files.has("project.jxn")).toBe(true);
+    expect(state.files.has("project.json")).toBe(false);
+    expect(projectState?.projectConfig?.defaults?.format).toBe("jxn");
+    expect(problems.at(-1)?.message).toContain("1 left as they were");
+    expect(problems.at(-1)?.detail).toContain("pages/d.json: pages/d.jxn already exists");
+  });
+
+  test("names only itself when no document needs converting", async () => {
+    const container = await setup({}, { "project.json": CONFIG });
+    expect(part(container, "convert")?.textContent).toContain(
+      "Convert project.json to Jx Notation",
+    );
+  });
+});
+
 describe("the surface and the section's redraw", () => {
   test("a standing section is updated, not remounted, and a disposed surface is not connected", async () => {
     const container = await setup({}, { "pages/a.json": DOC });
@@ -307,6 +345,19 @@ describe("convertProject", () => {
     await setup({}, { "pages/a.json": DOC, "pages/a.jxn": "tagName div\n" });
     expect(await convertProject("jxn")).toBe(false);
     expect(toasts.at(-1)?.message).toContain("skipped");
+    expect(toasts.at(-1)?.detail).toContain("pages/a.json: ");
+  });
+
+  test("converting only the project file counts as converting, and promises no documents", async () => {
+    await setup({}, { "project.json": "{}\n" });
+    const pending = convertProject("jxn");
+    for (let i = 0; i < 50 && !topDialog(); i += 1) {
+      await flush();
+    }
+    expect(topDialog()?.textContent).not.toContain("0 documents");
+    await answerConfirm(true);
+    expect(await pending).toBe(true);
+    expect(state.files.has("project.jxn")).toBe(true);
   });
 
   test("declining moves nothing", async () => {

@@ -368,6 +368,17 @@ async function settle(turns = 6): Promise<void> {
   await flush(turns);
 }
 
+/**
+ * Flush until `done` holds, up to a bound. A font's names arrive only after its file is read and
+ * parsed, which can take more turns than `settle` flushes; the assertion that follows still has to
+ * hold once they have.
+ */
+async function settleUntil(done: () => boolean, maxTurns = 200): Promise<void> {
+  for (let turn = 0; turn < maxTurns && !done(); turn++) {
+    await flush(1);
+  }
+}
+
 /** Happy-dom's IntersectionObserver never reports; without one, every tile counts as in view. */
 const realObserver = globalThis.IntersectionObserver;
 
@@ -692,6 +703,9 @@ describe("the detail pane", () => {
     );
     await mountHome();
     const tile = tileOf("public/media/Inter.woff2");
+    await settleUntil(
+      () => tile.querySelector('[part="tile-name"]')?.textContent.trim() === "Inter · Cyrillic",
+    );
     expect(text("tile-name", tile)).toBe("Inter · Cyrillic");
     expect(tile.getAttribute("title")).toBe("Inter · Cyrillic (Inter.woff2)");
     expect(part("thumb-font", tile).querySelector("span")?.textContent).toBe("Бб");
@@ -699,7 +713,9 @@ describe("the detail pane", () => {
       'url("/media/Inter.woff2")',
     );
     pointer(tile, "click");
-    await settle();
+    await settleUntil(
+      () => stage.querySelector('[part="detail-name"]')?.textContent.trim() === "Inter · Cyrillic",
+    );
     expect(text("detail-name")).toBe("Inter · Cyrillic");
     expect(text("detail-file")).toBe("Inter.woff2");
     expect(part("preview-specimen").textContent).toContain("Съешь же ещё");
