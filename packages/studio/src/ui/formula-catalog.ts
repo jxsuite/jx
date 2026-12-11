@@ -10,6 +10,7 @@
  * token is invented).
  */
 
+import { parseStateRef, stateRef } from "./state-pointer";
 import { BLESSED_GLOBALS, BLESSED_OPERATORS, PURE_METHOD_OPS } from "@jxsuite/runtime/expression";
 import { catalog } from "@jxsuite/formulas";
 import { isJsonObject, isNamedFormulaDef, isNonNullObject, isString } from "@jxsuite/schema/guards";
@@ -506,7 +507,7 @@ export function namedFormulaEntries(
       group: "Formulas",
       insert: () => ({
         operator: "call",
-        target: { $ref: `#/state/${key}` },
+        target: { $ref: stateRef(key) },
         value: parameters.map((p) => p.default ?? null),
       }),
       kind: "formula",
@@ -549,7 +550,7 @@ export function packagedFormulaEntries(
       group: "Formulas library",
       insert: () => ({
         operator: "call",
-        target: { $ref: `#/state/${formula.name}` },
+        target: { $ref: stateRef(formula.name) },
         value: parameters.map((p) => p.default ?? null),
       }),
       kind: "formula",
@@ -582,9 +583,9 @@ export function calleeEntry(
     const name = ref.slice("window#/".length);
     return globalEntries().find((e) => e.name === name);
   }
-  if (ref.startsWith("#/state/")) {
-    const key = ref.slice("#/state/".length);
-    return namedFormulaEntries(state).find((e) => e.name === key);
+  const callee = parseStateRef(ref);
+  if (callee && callee.path.length === 0) {
+    return namedFormulaEntries(state).find((e) => e.name === callee.name);
   }
   return undefined;
 }

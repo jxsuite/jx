@@ -54,6 +54,7 @@ import { DIALOG_COMMANDS, isDialog, POPOVER_COMMANDS } from "@jxsuite/schema/dia
 import { isNodeObject } from "@jxsuite/schema/guards";
 import { isPopover } from "@jxsuite/schema/overlays";
 import { localeDirection } from "@jxsuite/schema/locale";
+import { workingLanguage } from "../i18n/working-language";
 import { getPlatform, hasPlatform } from "../platform";
 import {
   assetVersionsEpoch,
@@ -61,6 +62,7 @@ import {
   localRevisionsSnapshot,
 } from "../files/asset-versions";
 import { DEFAULT_ROW_LIMIT } from "./iframe-protocol";
+import { panStageBy, setPanHeld, setPanning } from "./stage-pan";
 import type {
   ActiveRows,
   ApplyFormatIntent,
@@ -934,9 +936,9 @@ function syncEditZoomViewportHeight(state: HostState): void {
  * measured (else a short component leaves dead space below — pages keep the floor and stay tall via
  * `#jx-canvas-root`).
  *
- * @param state The host whose iframe is sized.
- * @param height The measured content height, in CSS pixels.
- * @param fragment Whether the measured content is a component-definition fragment.
+ * @param state - The host whose iframe is sized.
+ * @param height - The measured content height, in CSS pixels.
+ * @param fragment - Whether the measured content is a component-definition fragment.
  */
 function applyFrameSizing(state: HostState, height: number, fragment: boolean): void {
   state.iframe.style.height = `${height}px`;
@@ -1333,6 +1335,14 @@ export function setEntryFieldWriter(fn: (tab: Tab, field: string, value: string)
   entryFieldWriter = fn;
 }
 
+/** The picker behind a press on an entry's picture (studio.md §22.5), injected by studio init. */
+let entryImagePicker: ((tab: Tab, field: string) => void) | null = null;
+
+/** Register what an `editPickEntryImage` message runs. */
+export function setEntryImagePicker(fn: (tab: Tab, field: string) => void): void {
+  entryImagePicker = fn;
+}
+
 /** Full-render escalation, injected by studio init (a patchError can't apply surgically). */
 let patchEscalation: ((paneId: string) => void) | null = null;
 
@@ -1355,8 +1365,8 @@ export function setIframePatchEscalation(fn: (paneId: string) => void): void {
  * Also recorded on the host, so a re-mount can seed it onto the `render` message. A render replaces
  * the DOM and would otherwise close the panel the author was editing.
  *
- * @param tab The tab whose canvas is affected.
- * @param path The popover's document path, or null to close whatever is open.
+ * @param tab - The tab whose canvas is affected.
+ * @param path - The popover's document path, or null to close whatever is open.
  */
 export function postPopoverOpen(tab: { id: string }, path: JxPath | null): void {
   for (const host of liveHosts) {
@@ -1518,13 +1528,6 @@ function withRedraw<T>(paths: (string | number)[][], fn: () => T): T {
     redrawOrigin = null;
   }
 }
-
-/**
- * Identifies the current visit to a block. Text commits sharing a run fold into ONE history entry —
- * typing commits on every pause, and without this a minute of writing would evict every structural
- * edit from the 100-entry ring and make ⌘Z walk back through the prose one pause at a time.
- */
-let editRunSeq = 0;
 
 /**
  * Apply `fn` with `host`'s echo suppression armed for `paths`.
@@ -3013,6 +3016,25 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
       redispatchKey(msg.event);
       return;
     }
+    case "panKey": {
+      // Space held or released with this frame focused: arm every pan/zoom stage (studio.md §4.3).
+      setPanHeld(msg.held);
+      return;
+    }
+    case "forwardPan": {
+      // A middle-button drag relayed from over the page, panned like a margin drag. Refused on a
+      // Stage with no pan/zoom surface, whichever build the frame is.
+      const surface = stageContaining(state.canvasEl);
+      if (!surface || surface.panzoomWrap === null) {
+        return;
+      }
+      if (msg.phase === "move") {
+        panStageBy(surface, msg.dx, msg.dy);
+      } else {
+        setPanning(surface, msg.phase === "start");
+      }
+      return;
+    }
     case "forwardWheel": {
       // Scroll, pan and zoom move the insertion point out from under a menu frozen at it.
       closeInsertMenu(state);
@@ -3037,9 +3059,6 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
         deferEnterEdit(state, msg.path, undefined, msg.prop);
       }
       propRebuildAt = null;
-      // Each visit to a block is one undoable edit. Bumping the run id here breaks the history
-      // Coalescing run, so returning to the same paragraph later is a separate ⌘Z step.
-      editRunSeq += 1;
       state.editing = true;
       state.editingProp = msg.prop ?? null;
       state.snapshot = null;
@@ -3113,6 +3132,13 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
       const tab = hostTab(state);
       if (tab) {
         entryFieldWriter?.(tab, msg.field, msg.value);
+      }
+      return;
+    }
+    case "editPickEntryImage": {
+      const tab = hostTab(state);
+      if (tab) {
+        entryImagePicker?.(tab, msg.field);
       }
       return;
     }
@@ -3573,6 +3599,9 @@ function preparePassRender(
     const renderTab = tabId ? (workspace.tabs.get(tabId) ?? null) : null;
     const formatElements = formatByName(renderTab?.doc.sourceFormat)?.studio?.elements;
     const editableTags = formatElements ? formatEditableVerdicts(formatElements) : undefined;
+    // The format's inline list, which a rich paste is filtered by. A format that declares none
+    // Holds no inline element, so a paste into it is plain.
+    const inlineTags = formatElements ? [...(formatElements.inline ?? [])] : undefined;
     const prepared: PreparedRender = {
       assets: resolved.assets,
       doc: cloneableDoc,
@@ -3597,6 +3626,9 @@ function preparePassRender(
     if (editableTags) {
       prepared.editableTags = editableTags;
     }
+    if (inlineTags) {
+      prepared.inlineTags = inlineTags;
+    }
     if (resolved.entryRoot !== null) {
       prepared.entryRoot = resolved.entryRoot;
     }
@@ -3609,11 +3641,12 @@ function preparePassRender(
     if (resolved.specimen) {
       prepared.specimen = resolved.specimen;
     }
-    /* A host with no backend to resolve a class through (the cloud) draws each list that reads a
-       collection as its template row. Said once for the tab, not once per list or per render
+    /* A collection the render could not resolve (the host has no backend to resolve a class
+       through, or its backend refused the entry or did not answer in time) draws each list that
+       reads it as its template row. Said once for the tab, not once per list or per render
        (studio.md §4.5). */
     if (resolved.unresolvedSources.length > 0 && viewTab && takeSourcesNotice(viewTab)) {
-      notify.info("This host cannot read the project's collections.", {
+      notify.info("Some of the project's collections could not be read here.", {
         detail:
           "Lists that draw a collection show their template row here. " +
           "They fill with the collection's entries on the built site.",
@@ -3694,6 +3727,10 @@ export async function mountIframeCanvas(
     kind: "render",
     // The language this artboard draws in, per tab and at post time like the scheme.
     locale: localeWireFor(viewTab),
+    /* The working language the frame's own class resolves carry (studio.md §20.6). Window-wide,
+       and read at post time: a change of it re-renders every pane (`studio.ts`), so the render it
+       causes is the one that carries it. */
+    workingLocale: workingLanguage() || null,
     // Read at POST time for the same reason `colorScheme` is: a render replaces the DOM, so a panel
     // The author opened before this pass would close under them without it.
     popoverOpen: plainCopy(viewTab?.session.ui.openPopover ?? null),
@@ -4189,6 +4226,24 @@ export function postOpenSlash(): void {
     return;
   }
   host.channel.post({ kind: "openSlash" });
+}
+
+/**
+ * Hand the keyboard back to a canvas frame: focus it and ask it to resume the caret it parked at
+ * blur in the block at `path` (studio.md §8.2.8). The frame decides what that means, because
+ * offsets live there and the parent never reads the frame's DOM. False when `frame` is no live,
+ * ready canvas frame, so the caller can fall back to plain focus.
+ */
+export function resumeCanvasCaret(frame: Element, path: JxPath | null): boolean {
+  for (const host of liveHosts) {
+    if (host.iframe === frame && host.ready && host.iframe.isConnected) {
+      // A parent-realm call, so it needs no activation inside the cross-origin frame.
+      host.iframe.focus();
+      host.channel.post({ kind: "resumeCaret", path: path ? [...path] : null });
+      return true;
+    }
+  }
+  return false;
 }
 
 /**

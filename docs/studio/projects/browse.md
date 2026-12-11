@@ -3,6 +3,7 @@ title: "The Content workspace"
 description: "Browse your pages and every content collection, see where each collection is published, and write entries on the canvas inside their template."
 spec:
   - studio.md#9.1.2
+  - studio.md#20.6
   - studio.md#22.4
   - studio.md#22.5
 code:
@@ -40,7 +41,7 @@ The panel on the left lists **Pages** first, then every collection your project 
 - A collection's **saved grid views** are listed under it. Click one to open the collection's grid with that view applied. You save a view from the grid's **View** menu; see [Data grids](/docs/studio/data/grid).
 - **+ New collection** at the foot opens **Add new** on **Collection**: a name, the fields each entry has, and whether each entry gets a page of its own. See [Content types](/docs/studio/projects/content-types).
 
-While you are writing an entry, the panel lists that collection's entries instead, each with its thumbnail (the entry's first image field), its title, its status and, in a [multilingual project](/docs/framework/site/i18n), the language it is written in. When the collection is filtered to one **Language**, the list keeps to that language. An entry's title is its `title` field, or its `name`, `label` or `heading` when the collection has no `title`, and its file name only when it has none of these. **‹ Posts** at the top takes you back to the collection, and **+ New post** at the foot adds another entry to it.
+While you are writing an entry, the panel lists that collection's entries instead, each with its thumbnail (the entry's first image field), its title, its status and, in a [multilingual project](/docs/framework/site/i18n), the language it is written in. While you work in one [working language](/docs/studio/interface/languages#work-in-one-language), the list keeps to that language, and so does every count in the panel. An entry's title is its `title` field, or its `name`, `label` or `heading` when the collection has no `title`, and its file name only when it has none of these. **‹ Posts** at the top takes you back to the collection, and **+ New post** at the foot adds another entry to it.
 
 ## One collection at a time
 
@@ -48,17 +49,17 @@ The middle of the window shows the collection you chose, under its title. The to
 
 - the **view switch**: **Table**, **Cards**, **Calendar** and **Board**;
 - **Search**, matched against each file's name and its path, so `2026` narrows to this year's posts and `hero` to a name;
-- **Language**, on a [multilingual project](/docs/framework/site/i18n) whose collection holds more than one language;
+- **Language**, on a [multilingual project](/docs/framework/site/i18n) whose collection keeps its entries by language. It is the same choice as the [working language](/docs/studio/interface/languages#work-in-one-language) in the top bar: picking one here picks it for every collection and the Site panel too;
 - **Filter**, which narrows every view to one value of what **Board** groups by: a status (a hold rule's label, or **Published**), or one value of a field, such as one category. It appears when that grouping has at least two values;
 - **Edit in grid**, which opens the collection as a [grid](/docs/studio/data/grid), one row per entry (a collection only);
 - **Fields**, which opens [Project Settings](/docs/studio/projects/settings) on this collection's fields (a collection only; pages have none);
 - **New page** or **New post** (the collection's own word for one item), which opens **Add new** on that collection.
 
-In **Table**, a collection whose entries have a picture field shows it in a **Cover** column. To delete several entries at once, press **Select** in the toolbar: each entry gains a checkbox (the header's box ticks every entry in view), and a bar at the foot of the table counts what you ticked, with **Delete** to delete them all after one confirmation and **Done** to stop selecting. Ticking a row never opens it. In **Pages**, each row says under its title what the page is: **Home page**, or for a collection's page how many pages it makes ("One page per post · 6 posts").
+In **Table**, a collection whose entries have a picture field shows it in a **Cover** column. To delete several entries at once, press **Select** in the toolbar: each entry gains a checkbox (the header's box ticks every entry in view), and a bar at the foot of the table counts what you ticked, with **Delete** to delete them all after one confirmation and **Done** to stop selecting. Ticking a row never opens it. In **Pages**, each row says under its title what the page is: **Home page**, or for a collection's page how many pages it makes ("One page per post · 6 posts"). A language's template page counts that language's entries.
 
-Each collection keeps its own view, search, filter and language. Pages in **Table** and Posts in **Cards** is a state you can leave and come back to.
+Each collection keeps its own view, search and filter; the language is the window's. Pages in **Table** and Posts in **Cards** is a state you can leave and come back to.
 
-Every control is a command too, so the toolbar is never the only way in: :kbd[⌘K] → **Content: Show Collection** shows a collection by name, and **Content: Set View**, **Content: Search Collection**, **Content: Show Language** and **Content: Rescan Files** are the rest. They are listed with everything else on **[Commands](/docs/studio/interface/commands)**.
+Every control is a command too, so the toolbar is never the only way in: :kbd[⌘K] → **Content: Show Collection** shows a collection by name, and **Content: Set View**, **Content: Search Collection** and **Content: Rescan Files** are the rest; the language is **Set Working Language**. They are listed with everything else on **[Commands](/docs/studio/interface/commands)**.
 
 :::doc-note
 A collection lists its entry files, so an entry a rule holds back sits beside a published one. The pill on its tab, the switch and the project-wide **Include Held Entries** perspective are covered in **[Content types](/docs/studio/projects/content-types#holding-entries-back)**.
@@ -74,8 +75,8 @@ Clicking a CSV record opens it in the [entry form](/docs/studio/projects/content
 
 Above a collection's list, one line says where its entries appear on your site:
 
-- **Each post has a page at `/blog/:slug` using Post**: the collection has a template page, here `pages/blog/[slug].json`, and every entry is published at that address. **Design the post page** opens the template page in the Design workspace. In a multilingual project each language usually has its own template page: filtered to one language, the line names that language's page; showing all of them, it names every language's page in turn ("Each exhibition has a page in each language at `/exhibitions/:slug (en), /fr-ca/expositions/:slug (fr-CA)`"). **Design the exhibition page** opens the page of the language you have filtered to, or the default language's. An entry is written inside the template of its own language.
-- **Entries have no page of their own**: no page in `pages/` expands over this collection. A page counts when its `$paths` names the collection (`contentType`), or when it lists its own URLs (`values`) and reads one entry of the collection by the route parameter, as a taxonomy page such as `pages/author/[slug].json` does. **Add one** writes `pages/<collection>/[slug].json`, the same page **Add new** writes when you create a collection with **Give each item its own page** on, bound to the collection's title, image and body.
+- **Each post has a page at `/blog/:slug` using Post**: the collection has a template page, here `pages/blog/[slug].json`, and every entry is published at that address. **Design the post page** opens the template page in the Design workspace. In a multilingual project each language usually has its own template page: working in one language, the line names that language's page, and never another language's in its place; showing all of them, it names every language's page in turn ("Each exhibition has a page in each language at `/exhibitions/:slug (en), /fr-ca/expositions/:slug (fr-CA)`"). **Design the exhibition page** opens the page of the language you are working in, or the default language's when you show all of them. An entry is written inside the template of its own language.
+- **Entries have no page of their own**: no page in `pages/` expands over this collection. A page counts when its `$paths` names the collection (`contentType`), or when it lists its own URLs (`values`) and reads one entry of the collection by the route parameter, as a taxonomy page such as `pages/author/[slug].json` does. **Add one** writes `pages/<collection>/[slug].json`, the same page **Add new** writes when you create a collection with **Give each item its own page** on, bound to the collection's title, image and body. Working in one language, the line says whose entries have no page ("Entries in বাংলা have no page of their own"), and **Add one** writes that language's page, `pages/bn/<collection>/[slug].json`, in that language's template when it has one.
 
 Studio reads this from your pages rather than storing it: the template page is the page whose `$paths` names the collection, so the line can never disagree with what the site build publishes.
 
@@ -118,14 +119,22 @@ Click an entry to open it. An entry with a body, such as a Markdown post, opens 
 
 The header, the footer and everything else the template draws are shown, dimmed and locked, so you write in context without being able to break the layout. The page's own design is locked too, but drawn at full strength, because it is what your post will look like. The button opens the collection's template page in the Design workspace, with the same words as the line above the collection. A collection with no page of its own names the template instead: **Edit the Base template in Design**, and the entry is written inside that template alone.
 
-**Type a field where the page shows it.** Text the page draws from one field of the entry, such as the post's title, is outlined with the field's name. Click it and type: when you click away, what you typed is saved to that field, exactly as if you had typed it in the **Entry** tab, and one :kbd[⌘Z] takes it back. Only text fields work this way. A date, a number or a list is changed in the **Entry** tab, which knows its type, and so is text that combines several fields, such as a date and a tag on one line.
+**Edit a field where the page shows it.** Wherever the template draws one of the entry's fields, you can change it there:
+
+- **Text**, such as the title, is outlined when you point at it. Click it and type, and when you click away what you typed is saved to that field, exactly as if you had typed it in the **Entry** tab. One :kbd[⌘Z] takes it back.
+- **Part of a sentence.** In "Available in 6×8 to 14×40.", only the sizes are yours to type. The words around them belong to the template.
+- **Text inside a component**, such as a section heading, works the same way. Type in the field's part of it: if you type over the template's own words, nothing is saved.
+- **A row of a list** the entry holds, such as one of a product's specifications, is edited in its row. Add and remove rows in the **Entry** tab.
+- **A picture** is replaced by clicking it, which opens the media picker.
+
+Only text is typed this way. A date or a number is changed in the **Entry** tab, which knows its type, and so is anything the template works out, such as a price with its currency sign or two fields joined into one component heading.
 
 The Inspector on the right shows the **Entry** tab while you write: the entry's **status** (a hold rule's label or **Published**, with a switch when a rule offers one), its **fields** as the collection's schema types them, the **URL** its page publishes it at, and the **file** it is stored in. The Element tab is there too, because writing still selects elements.
 
 An entry with no body (a JSON entry is nothing but its fields, and a CSV record is one row of its file) opens in the [entry form](/docs/studio/projects/content-types#edit-an-entrys-fields) instead.
 
 :::doc-note
-The page has to say where the entry's body goes, with an element that shows the entry's body (`"${state.entry.$children ?? []}"`). The page **Add new** writes for a collection with a body has one. A page that shows no body has nowhere to write one, so its entries are written inside its template alone.
+The text of an entry's body appears only where its page places it, with an element that shows the entry's body (`"${state.entry.$children ?? []}"`). The page **Add new** writes for a collection with a body has one. A page with no such element is still drawn with the entry's fields in place, but it has nowhere to write a body.
 :::
 
 ## Open, rename, duplicate, delete

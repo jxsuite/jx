@@ -2,9 +2,9 @@
 
 ## Extension Packages, Schema Composition, and the Capability Contract
 
-**Version:** 0.5.8-draft\
+**Version:** 0.5.20-draft\
 **Status:** Partial\
-**Updated:** 2026-11-17\
+**Updated:** 2026-12-04\
 **License:** MIT
 
 Supersedes v1 ("Format-Extension Classes and the Capability Contract"). The format-class contract from v1 survives unchanged (§6–§8); v2 adds the package layer around it: extension packages, manifest-driven registration, JSON-Schema composition, project sections, server mounts, and the studio settings vocabulary. The relationships vocabulary has a companion spec: [relationships.md](./relationships.md).
@@ -60,8 +60,6 @@ Rules:
 
 ## 3. Declaration model
 
-> **Status: Partial.** Declaration, project-only resolution (`createNodeFormatIO`, `packages/compiler/src/site/format-host.ts`), manifest-class visibility and the duplicate-name error ship (`buildExtensionRegistry`, `packages/schema/src/extension-registry.ts`). A project-local `imports` entry wins only where the compiler resolves a def to a `$src` (`packages/compiler/src/site/prototype-resolver.ts`): a state def whose `timing` is not `"compiler"` is lowered through `registry.byName($prototype)` before `imports` is consulted, so a project-local class named like a lowering manifest class (`TableQuery`, `Search`) is shadowed by it.
-
 A project declares its extensions in `project.json`:
 
 ```json
@@ -77,7 +75,7 @@ A project declares its extensions in `project.json`:
 
 - `extensions` entries are bare package names or relative paths (for local / unpublished extensions). Package names resolve from the **project only**: the project's own `node_modules`, through the package's exports map, and never from the host running the tool (`createNodeFormatIO`). First-party extensions get no exemption, which is the point: `@jxsuite/parser` reaches a project exactly the way a third-party extension does, so anything a first-party extension can do, a third-party one can do the same way. Projects own their extension dependencies — a scaffolded project lists `@jxsuite/parser` in its `package.json` — and a host ships none. A project whose install has not run yet resolves none of its package extensions; a host editing it lists what does resolve and says what does not (§9.2), and a build fails naming the package.
 - `imports` retains its original, reduced job ([imports.md](./imports.md)): mapping `$prototype` names to **project-local** class files. It no longer registers formats or extensions; imports-based auto-discovery is gone.
-- Name visibility: the manifest's class keys become `$prototype`-visible names. On a name collision, a project-local `imports` entry wins over a manifest class; two extensions exporting the same class name is an error the registry reports (rename via a local wrapper class to disambiguate).
+- Name visibility: the manifest's class keys become `$prototype`-visible names. On a name collision, a project-local `imports` entry wins over a manifest class, and a state entry's own `$src` wins over both (spec.md §12.5). This holds at every `timing`: a same-named manifest class's `lower` capability (§8.3) never rewrites an entry that names another class file, while an `imports` entry or `$src` naming the manifest class's own descriptor is that class. Two extensions exporting the same class name is an error the registry reports (rename via a local wrapper class to disambiguate).
 - **No implicit defaults.** A project with no `extensions` supports only `.json` documents and core state prototypes.
 
 ### 3.1 Section keys
@@ -353,7 +351,7 @@ Capability options are declared as ordinary `parameters` with JSON-Schema types.
 
 ### 8.3 `lower`
 
-`lower` lets a state class compile away: at build time, when a state entry's timing excludes the compiler, the compiler checks the class descriptor for a `lower` capability and, if present, replaces the def in place with the returned core-shape def (`Request`, `Function`, …). This is how dynamic-data queries become plain reactive fetches in compiled sites with no extension code shipped to the browser.
+`lower` lets a state class compile away: at build time, when a state entry's timing excludes the compiler, the compiler checks the class descriptor for a `lower` capability and, if present, replaces the def in place with the returned core-shape def (`Request`, `Function`, …). This is how dynamic-data queries become plain reactive fetches in compiled sites with no extension code shipped to the browser. `lower` is dispatched through the extension registry, so only a manifest class lowers, and only for an entry that resolves to it under §3's precedence: an entry whose own `$src` or `imports` entry names a different class file keeps that class and is left to its own pipeline.
 
 A lowered def may carry a `$bundle: string[]` key naming client modules it depends on (typically `npm:` specifiers, e.g. a browser client the def dynamic-imports). The compiler registers each specifier with the sidecar bundler (spec.md §5.3 "Compiled-site delivery") and strips `$bundle` from the def — it is host metadata, never part of the emitted core shape. The def obtains its bundle URL from the shared deterministic mapping (`@jxsuite/schema/asset-paths` `sidecarAssetPath`), so extension and compiler agree on the path without coordination at lower time.
 
@@ -796,6 +794,18 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.5.20-draft** (2026-12-04) — §7: every server Jx runs sends a registered format's declared mediaType, with a UTF-8 charset on text types, as the Content-Type of the extensions it claims; two classes may not declare different types for one extension; the row names the consumers that read the value, and a deployed site's files are typed by its host.
+- **0.5.19-draft** (2026-12-04) — §11: a mount whose section references file-based entries receives them as the references option, inlined by the site build and read from the loaded project context by the dev server.
+- **0.5.18-draft** (2026-12-04) — §9: the registry reports which project sections are referenceable, and the generated entry document constrains every field's relationship pointer to their keys, so jx validate and editors refuse a pointer into any other section. The project block's description is documented as carried, not drawn.
+- **0.5.17-draft** (2026-12-04) — §5.4 jx validate also judges every document's expressions against the rules of spec.md §19.3 to §19.5.
+- **0.5.16-draft** (2026-12-04) — §11: a deployable build requires server.module, the import specifier the site worker imports the mount class from, resolved from the project root; nothing falls back to $implementation, which only the dev server mount runtime reads, and the site build fails before writing any output when an active mount omits it.
+- **0.5.15-draft** (2026-12-04) — §10: the studio's file tree and palette draw the icon a format class declares; icon is a glyph name from the Jx UI kit, and a name the kit does not ship is treated as undeclared.
+- **0.5.14-draft** (2026-12-04) — §12 strikes the connector block's serve key, which no host read: a connector names no serving module, since the data section's owner mounts /_jx/data once and serves every provider through options.connectors; the local row states the dev-server stand-in rule for any provider.
+- **0.5.13-draft** (2026-12-04) — The extension catalogue drops the specifier key and lists docs, and a host whose project builds elsewhere reports installed as the package.json declaration.
+- **0.5.12-draft** (2026-12-04) — §5.4 jx validate also reports a named formula that reaches itself through call (spec.md §19.4c).
+- **0.5.11-draft** (2026-12-04) — §8.4 and §8.6: one test decides whether a section owner contributes: emit, assets, head, server-mount activation in every host and section-owner push steps all skip an absent, null or empty section, while projectData still loads any section whose key is present.
+- **0.5.10-draft** (2026-12-04) — §11.1: jx db push runs every section owner's deploySchema after the connector plan and hands it each provider's own class, so the auth extension's tables reach the declared database from the CLI; a section owner answers a push filtered to another connection without opening its database.
+- **0.5.9-draft** (2026-12-04) — §5.4 serves every core schema artifact from jxsuite.com at its $id, the project core and the default field union included, and a test holds each canonical reference a shipped schema makes to a served path; §4 lists the manifest schemas.fields key and §5.3 names it as the source of field extras.
 - **0.5.8-draft** (2026-11-17) — §8.4: emit receives buildTime, the build's RFC 3339 timestamp (SOURCE_DATE_EPOCH when set, the clock otherwise), for derived files with no date of their own.
 - **0.5.7-draft** (2026-11-13) — Mount 500s carry a fixed sentence and log their cause; sign-out answers Clear-Site-Data "cache"; email sign-up is recorded as unverified (§13).
 - **0.5.6-draft** (2026-11-13) — §13 mounts sit behind the worker's request gate, and the data mount refuses an insert or update whose body is not declared JSON.
@@ -843,4 +853,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx Extensions Specification v0.5.8-draft_
+_Jx Extensions Specification v0.5.20-draft_

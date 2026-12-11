@@ -6,6 +6,7 @@ spec:
   - studio.md#9.4
   - studio.md#17
   - studio.md#22.9
+  - studio.md#20.5
 code:
   - packages/studio/src/tabs/project-config.ts
   - packages/studio/src/settings/settings-document.ts
@@ -103,6 +104,8 @@ A value the section refuses (a blank name, an address that isn't a full URL) is 
 The languages this site is published in. Add a [BCP 47](https://www.rfc-editor.org/info/bcp47) tag (`fr-CA`, `ar`, `de`), pick which one is the default, and choose whether the default language's pages sit at the bare URL (`/about`) or under a prefix like every other (`/en/about`).
 
 Tags are checked as you type by the same parser the build uses, so a tag this field accepts is one that builds: `en_US` is refused here rather than discovered later. Declaring a second language is what turns on every other language surface in Studio. See **[Languages](/docs/studio/interface/languages)**.
+
+**URL Routing** has a third choice, **Publish each locale at its own origin**, for a site whose languages each live on a domain of their own (`example.com`, `es.example.com`). Each language's row then gets an **Origin** field; type the origin and press Enter or leave the field to save it. Clearing a field removes that origin, and removing a language removes its origin with it. Switching to another routing choice takes the origins out of your project file, because the build refuses them under any other choice; switch back before you leave Settings and they come back. Choosing this routing doesn't move any pages: every language's pages, your default language's included, have to be in their own folder (`pages/en/`, `pages/es/`), and the build names each page still sitting directly in `pages/` as an error. Anything the build would refuse, such as a language with no origin, an origin with a path, or two languages on one origin, is said under the picker in the build's own words. See [one origin per language](/docs/framework/site/i18n#one-origin-per-language).
 
 ## Document format
 

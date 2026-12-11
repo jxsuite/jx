@@ -41,6 +41,8 @@ import {
   recordImageSize,
 } from "../files/media-meta";
 import { FONT_EXTENSIONS, extensionOf, mediaKind } from "../files/media-upload";
+import { LATIN_SPECIMEN } from "../files/font-parse";
+import { loadFontInfo, peekFontInfo } from "../files/font-meta";
 import { loadMediaUsages, mediaUsageHeadline, peekMediaUsages } from "../files/media-usage";
 import { mountMediaSurface } from "../surfaces/media-pane";
 import type { MediaStage, MediaSurfaceHandle, MediaView } from "../surfaces/media-pane";
@@ -51,9 +53,6 @@ import type { CanvasSurface } from "../canvas/canvas-surface";
 
 /** The `canvasMode` the media viewer draws under. */
 export const MEDIA_MODE = "media";
-
-/** The pangram the font specimen is set in — short, and every letter of the alphabet once. */
-const SPECIMEN = "The quick brown fox jumps over the lazy dog";
 
 // ─── Mounting ────────────────────────────────────────────────────────────────
 
@@ -147,6 +146,8 @@ export interface FontSpecimen {
   /** `--jx-specimen-family: "<family>"`, the one inline declaration a specimen element carries. */
   specimenFamily: string;
   specimen: string;
+  /** The couple of letters set large: ones the file has. */
+  sample: string;
 }
 
 /**
@@ -155,9 +156,12 @@ export interface FontSpecimen {
  */
 export function specimenOf(path: string): FontSpecimen {
   const family = specimenFamily(path);
+  const info = peekFontInfo(path);
   return {
     fontFace: `@font-face { font-family: "${family}"; src: url("${previewFileSrc(path)}"); }`,
-    specimen: SPECIMEN,
+    // A subset without Latin letters would draw the pangram in a fallback face.
+    sample: info?.sample ?? "Aa",
+    specimen: info?.specimen ?? LATIN_SPECIMEN,
     specimenFamily: `--jx-specimen-family: "${family}"`,
   };
 }
@@ -231,6 +235,10 @@ export function renderMediaMode(surface: CanvasSurface, tab: Tab): void {
     }
     if (usage === null || usage.status === "pending") {
       void loadMediaUsages(path).then(redraw);
+    }
+    // Which letters a font has: the pangram is a Latin one until the file says otherwise.
+    if (kind === "font" && peekFontInfo(path) === undefined) {
+      void loadFontInfo(path).then(redraw);
     }
     /* The face is scoped to the generated family name, so two specimens open side by side cannot
        claim the same one. Written only for a font: every other stage carries an empty sheet. */

@@ -289,7 +289,7 @@ describe("the Locales section", () => {
     expect(written(state).i18n).toEqual({ defaultLocale: "fr", locales: ["en", "fr"] });
   });
 
-  test("the routing picker offers both modes and persists a choice", async () => {
+  test("the routing picker offers every mode and persists a choice", async () => {
     const { container, state } = await setup({
       i18n: { defaultLocale: "en", locales: ["en", "fr"] },
     });
@@ -299,6 +299,153 @@ describe("the Locales section", () => {
     await pick(container, "routing", "prefix-always");
     expect(config().i18n?.routing).toBe("prefix-always");
     expect(written(state).i18n?.defaultLocale).toBe("en");
+  });
+
+  /*
+   * `origin` routing (site-architecture.md §13.8): each row grows its locale's origin field, the
+   * block keeps the map through every other write, and the section says in the build's own words
+   * what the build would refuse.
+   */
+  describe("under origin routing", () => {
+    const ORIGIN_BLOCK = {
+      defaultLocale: "en",
+      locales: ["en", "es"],
+      origins: { en: "https://example.com", es: "https://es.example.com" },
+      routing: "origin" as const,
+    };
+
+    /** The native control inside one row's origin field. */
+    function originInput(container: HTMLElement, index: number): HTMLInputElement {
+      const input = container.querySelectorAll('[part="origin"] [part="input"]')[index];
+      if (!(input instanceof HTMLInputElement)) {
+        throw new TypeError(`the section drew no origin field at row ${index}`);
+      }
+      return input;
+    }
+
+    async function commitOrigin(container: HTMLElement, index: number, value: string) {
+      const input = originInput(container, index);
+      input.value = value;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await flush(4);
+    }
+
+    function problemsText(container: HTMLElement): string | undefined {
+      return container.querySelector('[part="problems"]')?.textContent.trim();
+    }
+
+    test("each row shows its locale's origin, and only under this mode", async () => {
+      const { container } = await setup({ i18n: ORIGIN_BLOCK });
+      expect(originInput(container, 0).value).toBe("https://example.com");
+      expect(originInput(container, 1).value).toBe("https://es.example.com");
+      expect(problemsText(container)).toBeUndefined();
+
+      const plain = await setup({ i18n: { locales: ["en", "es"] } });
+      expect(plain.container.querySelector('[part="origin"]')).toBeNull();
+    });
+
+    test("an origin keyed in another case shows on the row the author wrote", async () => {
+      const { container } = await setup({
+        i18n: { ...ORIGIN_BLOCK, origins: { EN: "https://example.com" } },
+      });
+      expect(originInput(container, 0).value).toBe("https://example.com");
+      expect(originInput(container, 1).value).toBe("");
+    });
+
+    test("committing an origin writes it, trimmed, beside the others", async () => {
+      const { container, state } = await setup({
+        i18n: { ...ORIGIN_BLOCK, origins: { en: "https://example.com" } },
+      });
+      expect(problemsText(container)).toBe(
+        'i18n.origins.es: the locale "es" has no origin to be published on.',
+      );
+      await commitOrigin(container, 1, "  https://es.example.com ");
+      expect(written(state).i18n).toEqual(ORIGIN_BLOCK);
+      expect(problemsText(container)).toBeUndefined();
+    });
+
+    test("clearing the last origin drops the map rather than writing it empty", async () => {
+      const { container, state } = await setup({
+        i18n: { ...ORIGIN_BLOCK, locales: ["en"], origins: { en: "https://example.com" } },
+      });
+      await commitOrigin(container, 0, "");
+      expect(written(state).i18n).toEqual({
+        defaultLocale: "en",
+        locales: ["en"],
+        routing: "origin",
+      });
+      expect(problemsText(container)).toContain("i18n.origins is missing");
+    });
+
+    test("removing a language takes its origin with it", async () => {
+      const { container, state } = await setup({ i18n: ORIGIN_BLOCK });
+      pointer(removeButton(container, "es"), "click");
+      await flush(4);
+      expect(written(state).i18n).toEqual({
+        defaultLocale: "en",
+        locales: ["en"],
+        origins: { en: "https://example.com" },
+        routing: "origin",
+      });
+    });
+
+    test("leaving the mode takes the map out of the file, so the build is not refused", async () => {
+      const { container, state } = await setup({ i18n: ORIGIN_BLOCK });
+      await pick(container, "routing", "prefix-always");
+      expect(written(state).i18n).toEqual({
+        defaultLocale: "en",
+        locales: ["en", "es"],
+        routing: "prefix-always",
+      });
+      expect(problemsText(container)).toBeUndefined();
+    });
+
+    test("returning to the mode gives the parked map back", async () => {
+      const { container, state } = await setup({ i18n: ORIGIN_BLOCK });
+      await pick(container, "routing", "prefix-always");
+      await pick(container, "routing", "origin");
+      expect(written(state).i18n).toEqual(ORIGIN_BLOCK);
+    });
+
+    test("a language removed meanwhile does not come back with its origin", async () => {
+      const { container, state } = await setup({ i18n: ORIGIN_BLOCK });
+      await pick(container, "routing", "prefix-always");
+      pointer(removeButton(container, "es"), "click");
+      await flush(4);
+      await pick(container, "routing", "origin");
+      expect(written(state).i18n).toEqual({
+        defaultLocale: "en",
+        locales: ["en"],
+        origins: { en: "https://example.com" },
+        routing: "origin",
+      });
+    });
+
+    test("nothing parked, or every parked language removed, means no map", async () => {
+      const { container, state } = await setup({ i18n: { locales: ["en"] } });
+      await pick(container, "routing", "origin");
+      expect(written(state).i18n).toEqual({ locales: ["en"], routing: "origin" });
+
+      const parked = await setup({
+        i18n: { ...ORIGIN_BLOCK, origins: { es: "https://es.example.com" } },
+      });
+      await pick(parked.container, "routing", "prefix-always");
+      pointer(removeButton(parked.container, "es"), "click");
+      await flush(4);
+      await pick(parked.container, "routing", "origin");
+      expect(written(parked.state).i18n).toEqual({
+        defaultLocale: "en",
+        locales: ["en"],
+        routing: "origin",
+      });
+    });
+
+    test("a map written by hand under another mode is still reported, not dropped", async () => {
+      const { container } = await setup({
+        i18n: { ...ORIGIN_BLOCK, routing: "prefix-always" },
+      });
+      expect(problemsText(container)).toContain("i18n.origins is read only when i18n.routing");
+    });
   });
 
   test("a rejected write is shown under the title instead of being dropped", async () => {

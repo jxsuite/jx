@@ -30,14 +30,10 @@ import {
   contentCollection,
   contentCollections,
 } from "../content/content-collections";
-import {
-  collectionCounts,
-  collectionEntryPaths,
-  collectionView,
-  shownCollectionKey,
-} from "../browse/library-pane";
+import { collectionCounts, collectionEntryPaths, shownCollectionKey } from "../browse/library-pane";
 import { localeLabel, localeOfPath, resolveI18n } from "@jxsuite/schema/locale";
 import { entryLocale } from "../content/collection-pages";
+import { inWorkingLanguage, workingLanguage } from "../i18n/working-language";
 import { onEntrySummariesRead, peekEntrySummaries } from "../content/entry-summaries";
 import { openEntry } from "../content/entry-open";
 import { workspaceHomeTabId } from "../workspace/workspace-ids";
@@ -136,14 +132,15 @@ export function collectionsPanelValues(): CollectionsPanelValues {
   const paths = collectionEntryPaths(writing);
   const summaries = counts === null ? null : peekEntrySummaries(writing, paths);
   /* A multilingual collection's entries say which language each is in, and the list keeps to the
-     language the collection's view is filtered to: three translations of one exhibition are three
-     rows, and an unlabelled list of them reads as one entry listed thrice. */
-  const filter = collectionView(writing).locale;
+     working language (§20.6): three translations of one exhibition are three rows, and an
+     unlabelled list of them reads as one entry listed thrice. */
+  const working = workingLanguage();
   const entries: CollectionEntryRow[] = (summaries ?? []).flatMap((entry) => {
-    const locale = entryLocale(entry.path) ?? "";
-    if (filter !== "" && locale !== filter) {
+    const served = entryLocale(entry.path);
+    if (!inWorkingLanguage(served, working)) {
       return [];
     }
+    const locale = served ?? "";
     return [
       {
         art: entry.thumb === "" ? "glyph" : "image",
@@ -160,12 +157,35 @@ export function collectionsPanelValues(): CollectionsPanelValues {
   return {
     ...values,
     backTitle: collection?.title ?? writing,
-    backCount: counts === null ? "" : String(paths.length),
+    // The working language's count, as the list beneath it and the collection's row both say.
+    backCount: counts === null ? "" : String(counts.get(writing) ?? 0),
     body: "entries",
     entries,
+    entriesEmpty: entriesEmptyText(
+      collection?.title.toLowerCase() ?? "entries",
+      working,
+      (summaries?.length ?? 0) - entries.length,
+    ),
     entriesState: summaries === null ? "loading" : entries.length === 0 ? "empty" : "listed",
     newLabel: `New ${collection?.item ?? "entry"}`,
   };
+}
+
+/**
+ * The sentence an empty entries list says. Under a working language it names the language and how
+ * many entries the others hold (§20.6), as the Content home's does: an entry open from the Files
+ * tree may be in another language, and "No entries yet." beside it would read as a lost
+ * collection.
+ *
+ * @param plural - The collection's entries, as its title says them: "videos".
+ * @param hidden - How many entries the working language left out.
+ */
+export function entriesEmptyText(plural: string, working: string, hidden: number): string {
+  if (working === "") {
+    return `No ${plural} yet.`;
+  }
+  const others = hidden === 0 ? "" : ` ${hidden} in other languages.`;
+  return `No ${plural} in ${localeLabel(working)} yet.${others}`;
 }
 
 // ─── Actions ─────────────────────────────────────────────────────────────────
@@ -213,7 +233,7 @@ const ACTIONS: CollectionsPanelActions = {
       "file.new",
       writing === null
         ? { kind: "entry" }
-        : { collection: writing, kind: "entry", ...newEntryLocale(writing) },
+        : { collection: writing, kind: "entry", ...newEntryLocale() },
       SOURCE,
     );
   },
@@ -227,14 +247,14 @@ const ACTIONS: CollectionsPanelActions = {
 
 /**
  * The language a new entry starts in from the entries list: the one the entry being written is in,
- * else the one the collection's view is filtered to. Nothing when neither says, which leaves the
- * dialog on the site's default.
+ * else the working language (§20.6). Nothing when neither says, which leaves the dialog on the
+ * site's default.
  */
-export function newEntryLocale(collection: string): { locale?: string } {
+export function newEntryLocale(): { locale?: string } {
   const { i18n } = resolveI18n(projectState?.projectConfig ?? {});
   const path = activeTab.value?.documentPath ?? null;
   const own = path === null ? null : localeOfPath(path, i18n);
-  const locale = own ?? collectionView(collection).locale;
+  const locale = own ?? workingLanguage();
   return locale === "" ? {} : { locale };
 }
 

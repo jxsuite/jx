@@ -71,7 +71,7 @@ A project has one project file. Projects created before `project.jxn` became the
 | `imports`       | `object`              | `$prototype` name → class path, cascaded to all pages                                                                          |
 | `extensions`    | `array`               | Extension packages providing formats, sections, and classes                                                                    |
 | `redirects`     | `object`              | Source path → destination; see [Redirects](/docs/framework/site/redirects)                                                     |
-| `i18n`          | `object`              | `defaultLocale`, `locales`, `routing`; see [Locales and languages](/docs/framework/site/i18n)                                  |
+| `i18n`          | `object`              | `defaultLocale`, `locales`, `routing`, `origins`; see [Locales and languages](/docs/framework/site/i18n)                       |
 | `copy`          | `object`              | Extra source → destination file mappings copied into the build output                                                          |
 | `build`         | `object`              | `outDir`, `trailingSlash`, `adapter`, `sitemap`, `headers`, `deploy`; see [Deployment](/docs/framework/site/deployment)        |
 | `images`        | `object`              | Image optimization settings; see [Images](/docs/framework/site/images)                                                         |

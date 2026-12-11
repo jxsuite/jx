@@ -72,6 +72,18 @@
       "gap": "var(--jx-space-6)",
       "alignItems": "flex-start"
     },
+    "& > [part=\"row\"] > [part=\"pane\"] > [part=\"pane-stage\"][data-jx-pan-armed]": {
+      "$description": "Space is held (studio.md §4.3): the pointer is a hand. `canvas/stage-pan.ts` writes the attribute on every pan/zoom stage.",
+      "cursor": "grab"
+    },
+    "& > [part=\"row\"] > [part=\"pane\"] > [part=\"pane-stage\"][data-jx-panning]": {
+      "$description": "A pan drag is in flight. Not gated on the arm, so a middle-button drag shows it too.",
+      "cursor": "grabbing"
+    },
+    "& > [part=\"row\"] > [part=\"pane\"] > [part=\"pane-stage\"][data-jx-pan-armed] *": {
+      "$description": "The one rule that reaches into the island, deliberately: while Space is held nothing inside the stage takes the pointer, the canvas frame included, so a press lands on the stage and its one pointerdown listener serves margins and artboards alike (studio.md §4.3). The attribute is written by `canvas/stage-pan.ts`. It is not extended to `[data-jx-panning]`: a drag relayed out of the frame keeps its pointer capture inside the frame, which must stay hit-testable.",
+      "pointerEvents": "none"
+    },
     "& > [part=\"row\"] > [part=\"pane\"] > [part=\"drop-zone\"]": {
       "$description": "The right-edge target that creates a second pane (§18.1). Sits ABOVE the stage (`z-index: 4` against the stage's own stacking, chrome's 2) so a drag reaches it before it reaches the cross-origin iframe underneath, which would otherwise swallow every drag event with no affordance to say so. `pointer-events: none` when unarmed — a mouse doing anything other than dragging a tab or a file must pass straight through to the stage — and `auto` only while `data-armed` is set, which `panels/pane-grid.ts`'s own arming monitor writes for the DURATION of a drag it recognises, never for a click.",
       "gridRow": "2",

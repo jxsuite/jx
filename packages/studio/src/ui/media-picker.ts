@@ -57,6 +57,7 @@ import {
   recordImageSize,
   seedMediaMeta,
 } from "../files/media-meta";
+import { invalidateFontInfo } from "../files/font-meta";
 import { mediaSiteUrl, previewFileSrc } from "../files/media-paths";
 import { notedListing } from "../files/asset-versions";
 import type { MediaFileKind } from "../files/media-upload";
@@ -290,6 +291,7 @@ export function invalidateMediaCache() {
   _mediaEpoch += 1;
   _mediaLoading = null;
   invalidateMediaMeta();
+  invalidateFontInfo();
   announce();
 }
 

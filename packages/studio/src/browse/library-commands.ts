@@ -2,8 +2,9 @@
  * The Content home's verbs (`specs/studio.md` §22.5).
  *
  * Every piece of the home's state a person can reach is reachable here: which collection it shows,
- * how that collection is arranged, what it is filtered to. The view switch, the search field and
- * the language picker are renderings of the same records, and the Collections panel's rows run
+ * how that collection is arranged, what it is filtered to. The view switch and the search field are
+ * renderings of the same records (the language picker is the working language's, run as
+ * `i18n.setWorkingLanguage`, studio.md §20.6), and the Collections panel's rows run
  * `content.showCollection` rather than writing the state themselves, so a shot or a script names
  * the collection instead of pressing a row it found by its text.
  *
@@ -21,22 +22,16 @@ import {
   optionalStringArg,
   stringProperty,
 } from "../commands/command-args";
-import { LIBRARY_LAYOUTS, LIBRARY_LAYOUT_LABELS, projectLocales } from "./library-model";
+import { LIBRARY_LAYOUTS, LIBRARY_LAYOUT_LABELS } from "./library-model";
 import { contentCollectionKeys } from "../content/content-collections";
 import {
   refreshLibrary,
   setContentCollection,
   setLibraryLayout,
-  setLibraryLocale,
   setLibrarySearch,
 } from "./library-pane";
 import type { LibraryLayout } from "./library-model";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
-
-/** Every value `content.setLocale` accepts: the project's own locales, plus "all" for none of them. */
-function localeChoices(): string[] {
-  return ["all", ...projectLocales()];
-}
 
 /**
  * Show a collection in the Content home, opening the home if it is not open.
@@ -126,31 +121,6 @@ export function contentViewCommands(): AnyCommand[] {
         setLibrarySearch(optionalStringArg("content.setSearch", args, "query") ?? "");
       },
       title: "Content: Search Collection",
-    },
-    {
-      args: argsSchema({
-        /* Derived, for the reason `content.showCollection` gives. */
-        locale: derivedEnumProperty(
-          localeChoices,
-          'Which language the Content home lists, as a BCP 47 tag the project declares. "all" ' +
-            "clears the language filter.",
-        ),
-      }),
-      category: "Project",
-      id: "content.setLocale",
-      level: "project",
-      menus: ["palette"],
-      group: "1_file",
-      requires: "a project with more than one locale",
-      // A monolingual project has no facet to set: the home draws no picker, and offering the verb
-      // Would name a value space with one member in it.
-      when: (ctx) => ctx.project.open && ctx.project.isMultilingual,
-      /* No `aiTool`: a listing filter for a person (studio-ui-guidelines.md §12.4, rule 1). */
-      run: (_ctx, args) => {
-        const choice = enumArg("content.setLocale", args, "locale", localeChoices());
-        setLibraryLocale(choice === "all" ? "" : choice);
-      },
-      title: "Content: Show Language",
     },
     {
       category: "Project",

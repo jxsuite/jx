@@ -1,13 +1,13 @@
 {
   "$schema": "https://jxsuite.com/schema/v1",
   "$id": "StudioPanelElements",
-  "$description": "The Insert panel: the palette a page is built out of. Two tabs, Elements and Components, then one filter for whichever is showing, then that tab's cards: the HTML elements in an accordion of categories, or the project's components. The adapter (`surfaces/panel-elements.ts`) is handed cards that are already filtered, already named in the reader's language and already sorted into sections that know whether they are open, so nothing here asks what an element is called, which npm components the document has enabled, or what the filter means. A card is inserted by CLICK from this document and by DRAG from `panels/dnd.ts`, which registers against the painted card — that seam is why three class names survive the conversion, and the style block says why.",
+  "$description": "The Insert panel: the palette a page is built out of. Two tabs, Elements and Components, then one filter for whichever is showing, then that tab's cards: the HTML elements in an accordion of categories, or the project's components. The adapter (`surfaces/panel-elements.ts`) is handed cards that are already filtered, already named in the reader's language and already sorted into sections that know whether they are open, so nothing here asks what an element is called, which npm components the document has enabled, or what the filter means. A card is inserted by CLICK from this document and by DRAG from `panels/dnd.ts`, which registers against the painted card. The cards are parts this document styles, and `panels/dnd.ts` finds them by those parts.",
   "tagName": "div",
   "attributes": {
     "part": "palette"
   },
   "style": {
-    "$description": "What this block does NOT contain is most of the conversion. `.elements-list` and `.elements-list sp-accordion-item` are gone rather than moved: the first removed a border Spectrum's accordion drew and the kit's does not, and the second drew the hairline between two sections and set an 11px header — `jx-accordion` draws that separator itself (`& > :not([hidden]) ~ *`) and `jx-accordion-item` owns its own summary, so transcribing either would be re-deciding something the kit has already decided. `.element-card`, `.element-card-preview` and `.element-card-label` are NOT this document's to take, and that is why they are still spelled as classes here: the same card is drawn by `panels/stylebook-doc.ts` for its specimens and re-declared inside the canvas iframe by `canvas/iframe-render.ts`, and `panels/dnd.ts` addresses `.components-section` and `.element-card-preview` BY SELECTOR to hang the drag on a row and to fill its preview with a live element. A card is a shared object with three readers; moving its look in here would fork it. An element card's preview is drawn EMPTY for the same reason: `dnd.ts` fills it with the element rendered live, and it fills only a preview it finds with no children in it. What is left below is what belongs to the palette alone.",
+    "$description": "What this block does NOT contain is most of the conversion. `.elements-list` and `.elements-list sp-accordion-item` are gone rather than moved: the first removed a border Spectrum's accordion drew and the kit's does not, and the second drew the hairline between two sections and set an 11px header — `jx-accordion` draws that separator itself (`& > :not([hidden]) ~ *`) and `jx-accordion-item` owns its own summary, so transcribing either would be re-deciding something the kit has already decided. The card parts (`components-section`, `element-card`, `element-card-preview`, `element-card-label`) are this palette's own: the stylebook draws its specimens in the canvas iframe and styles them with its own copy, so the palette's rules have one reader. An element card's preview is drawn EMPTY for the same reason: `dnd.ts` fills it with the element rendered live, and it fills only a preview it finds with no children in it. What is left below is what belongs to the palette alone.",
     "display": "flex",
     "flexDirection": "column",
     "minHeight": "0",
@@ -61,8 +61,63 @@
       "$description": "The component cards sit in one column with the inset an accordion item gives its body, since this tab has no accordion around them.",
       "padding": "0 var(--jx-space-2) var(--jx-space-2)"
     },
+    "& [part=\"element-card\"]": {
+      "cursor": "grab",
+      "display": "flex",
+      "flexDirection": "column",
+      "width": "100%",
+      "border": "1px solid var(--border)",
+      "borderRadius": "var(--radius)",
+      "overflow": "hidden",
+      "marginBottom": "6px"
+    },
+    "& [part=\"element-card\"]:hover": {
+      "borderColor": "var(--accent)"
+    },
+    "& [part=\"element-card-preview\"]": {
+      "$description": "The box `panels/dnd.ts` fills with the element rendered live. The text colour sits here, not on each child, so it reaches every specimen by inheritance and a live component's own `[data-jx]` colour still wins.",
+      "background": "white",
+      "padding": "6px 8px",
+      "minHeight": "32px",
+      "maxHeight": "120px",
+      "display": "flex",
+      "alignItems": "center",
+      "overflow": "hidden",
+      "pointerEvents": "none",
+      "color": "var(--canvas-fg-2)"
+    },
+    "& [part=\"element-card-preview\"]::part(preview)": {
+      "$description": "A component preview's render is in a shadow root inside this box's own (`browse/preview-root.ts`), and the site's own `body` rules reach the element that root is attached to as `:host`; this is the outer rule there, so the card stays on the light surface whatever the site's page background is.",
+      "background": "white",
+      "color": "var(--canvas-fg-2)"
+    },
+    "& [part=\"element-card-preview\"] > *": {
+      "maxWidth": "100%"
+    },
+    "& [part=\"element-card-preview\"] > :not([data-jx], [part])": {
+      "$description": "The specimens `dnd.ts` creates, and only those. Moving the rule from a linked sheet to this adopted one lifts its weight, so a plain `> *` would beat a live component's own `[data-jx]` rules and tie the `component-tag` colour, both of which won before. A custom element has no UA margin or padding, so leaving live components out changes nothing they draw.",
+      "color": "var(--canvas-fg-2)",
+      "margin": "0",
+      "padding": "0"
+    },
+    "& [part=\"element-card-preview\"] > hr": {
+      "width": "100%",
+      "border": "none",
+      "borderTop": "1px solid var(--canvas-muted)"
+    },
+    "& [part=\"element-card-preview\"] > :is(input, textarea, select, button, progress, meter)": {
+      "fontSize": "var(--jx-text-xs)"
+    },
+    "& [part=\"element-card-label\"]": {
+      "padding": "2px 6px",
+      "fontSize": "var(--jx-text-xs)",
+      "color": "var(--fg-dim)",
+      "background": "var(--bg-input)",
+      "textAlign": "center",
+      "fontFamily": "var(--font-mono)"
+    },
     "& [part=\"element-name\"]": {
-      "$description": "A card's caption leads with the element's name in the reader's language, in the chrome's own type. `.element-card-label` (styles/panels.css) is monospace for the tag it used to hold alone; the name is prose, so it takes the sans face back.",
+      "$description": "A card's caption leads with the element's name in the reader's language, in the chrome's own type. `element-card-label` is monospace for the tag it used to hold alone; the name is prose, so it takes the sans face back.",
       "fontFamily": "var(--jx-font-sans)",
       "fontSize": "var(--jx-text-sm)",
       "color": "var(--fg)"
@@ -354,7 +409,7 @@
                     "map": {
                       "tagName": "div",
                       "attributes": {
-                        "class": "element-card",
+                        "part": "element-card",
                         "data-block-tag": "${$map.item.tag}",
                         "title": "${$map.item.description}"
                       },
@@ -378,13 +433,13 @@
                         {
                           "tagName": "div",
                           "attributes": {
-                            "class": "element-card-preview"
+                            "part": "element-card-preview"
                           }
                         },
                         {
                           "tagName": "div",
                           "attributes": {
-                            "class": "element-card-label"
+                            "part": "element-card-label"
                           },
                           "children": [
                             {
@@ -550,7 +605,6 @@
         {
           "tagName": "div",
           "attributes": {
-            "class": "components-section",
             "part": "components-section"
           },
           "children": [
@@ -565,7 +619,7 @@
               "map": {
                 "tagName": "div",
                 "attributes": {
-                  "class": "element-card",
+                  "part": "element-card",
                   "data-component-tag": "${$map.item.tagName}",
                   "title": "${$map.item.title}"
                 },
@@ -589,7 +643,7 @@
                   {
                     "tagName": "div",
                     "attributes": {
-                      "class": "element-card-preview"
+                      "part": "element-card-preview"
                     },
                     "children": [
                       {
@@ -604,7 +658,7 @@
                   {
                     "tagName": "div",
                     "attributes": {
-                      "class": "element-card-label"
+                      "part": "element-card-label"
                     },
                     "children": [
                       {

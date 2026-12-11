@@ -13,10 +13,10 @@ import { runServerCommand } from "./server-command.ts";
 /**
  * Spawn the formatter under Bun.
  *
- * @param projectRoot Absolute project root.
- * @param argv The arguments after the command.
- * @param spawnImpl Injectable for tests.
- * @param proc Injectable for tests.
+ * @param projectRoot - Absolute project root.
+ * @param argv - The arguments after the command.
+ * @param spawnImpl - Injectable for tests.
+ * @param proc - Injectable for tests.
  * @throws {Error} When the server package is not installed.
  */
 export function runFormat(

@@ -39,6 +39,7 @@ import {
   tabOfPane,
 } from "../canvas/canvas-surface";
 import { diffShowsCode } from "../canvas/diff-view";
+import { PAN_MODES } from "../canvas/iframe-protocol";
 import { homeWorkspaceOfTabId } from "../workspace/workspace-ids";
 import { canRenderComparison } from "./git-diff-open";
 import { shell } from "../shell";
@@ -58,7 +59,6 @@ export const FIT_CHOICES: readonly { value: string; fit: FitMode; label: string 
 ];
 
 /** The modes whose stage is the panzoom surface, the only ones with a fit to state. */
-const STAGE_ZOOM_MODES = new Set(["design", "stylebook", "git-diff"]);
 
 /** A scale range, for the slider's mapping. */
 interface ZoomRange {
@@ -167,8 +167,8 @@ function hintFor(registry: CommandRegistry | null, id: string, words: string): s
  * `diff-view.ts` is not reactive, so the Visual/Code switch repaints this field itself
  * (`canvas/diff-toolbar.ts` through `setDiffChromeRepaint`).
  *
- * @param paneId The pane to describe: the focused one, for the status bar.
- * @param registry Where the hints' chords come from; `null` before the registry is composed.
+ * @param paneId - The pane to describe: the focused one, for the status bar.
+ * @param registry - Where the hints' chords come from; `null` before the registry is composed.
  */
 export function zoomProjectionFor(
   paneId: string,
@@ -181,7 +181,7 @@ export function zoomProjectionFor(
   const mode = canvasModeOfPane(paneId);
   const edit = mode === "edit";
   if (!edit) {
-    if (!STAGE_ZOOM_MODES.has(mode)) {
+    if (!PAN_MODES.has(mode)) {
       return hiddenZoomProjection();
     }
     if (

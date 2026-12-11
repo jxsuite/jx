@@ -64,7 +64,7 @@ import { coerceEntryDates, toInstant } from "./dates.ts";
 import type { ContentNodes } from "./inert.ts";
 import type { ContentLoaderEntry, ContentTypeDef } from "./types.ts";
 import { walkFiles } from "./walk.ts";
-import { entriesOf } from "./content-data.ts";
+import { entriesForLocale, entriesOf } from "./content-data.ts";
 import type { ContentSectionData } from "./content-data.ts";
 
 export type { ContentEntry, ContentLoaderEntry, TocEntry } from "./types.ts";
@@ -2254,12 +2254,7 @@ export class Content {
      * second overwrite the first. The route's own locale is the discriminator, and it is applied
      * only when the entries actually carry one: an unlocalized collection is untouched.
      */
-    const localized = entries.some((entry) => entry._meta?.locale !== undefined);
-    const wanted = ctx.locale;
-    const scoped =
-      localized && isString(wanted)
-        ? entries.filter((entry) => entry._meta?.locale === wanted)
-        : entries;
+    const scoped = entriesForLocale(entries, ctx.locale);
     if (
       pathsDef.param === undefined &&
       pathsDef.field === undefined &&

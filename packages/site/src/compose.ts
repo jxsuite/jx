@@ -45,7 +45,12 @@ import type { ShadowMode } from "@jxsuite/runtime/css";
 import { inheritableFormulas } from "@jxsuite/runtime/expression";
 import { qualifyScripts } from "@jxsuite/schema/document-scripts";
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
-import { localeDirection, localeOfRoute, resolveI18n } from "@jxsuite/schema/locale";
+import {
+  localeDirection,
+  localeOfRoute,
+  resolveI18n,
+  singleOriginI18n,
+} from "@jxsuite/schema/locale";
 import { isNativeDocumentPath, parseNativeDocument } from "@jxsuite/schema/jxn";
 import type {
   JxDocument,
@@ -74,6 +79,13 @@ export interface ComposedPage {
    * a mode, which reads as light here as it does in a build.
    */
   shadow?: ShadowMode;
+  /**
+   * The locale the route serves, as a build gives it to `_document.route.locale`: absent in a
+   * project with no `i18n`. Not `lang`, which a page's `$lang` or `defaults.lang` can override and
+   * which need not be a declared locale. The shell hands it to the runtime's resolve proxy, whose
+   * `$base` at the origin root names no language (server.md §3.2).
+   */
+  locale?: string;
 }
 
 /**
@@ -390,7 +402,9 @@ export async function composePage(
     merged.$elements = elements;
   }
 
-  const { i18n } = resolveI18n(config);
+  /* A live page is served from one origin, so `origin` routing is read as the prefixed tree it is
+     underneath (site-architecture.md §13.8): publishing onto origins is the build's concern. */
+  const i18n = singleOriginI18n(resolveI18n(config).i18n);
   const siteRoute = {
     _pathParams: pathParams(route, pageDoc, params),
     sourcePath: route.sourcePath,
@@ -420,7 +434,8 @@ export async function composePage(
   const pageHead = [...(facts.head ?? [])];
   const layoutHead = merged.$head ?? [];
   const siteHead = config.$head ?? [];
-  const lang = facts.lang ?? localeOfRoute(url, i18n) ?? config.defaults?.lang ?? "en";
+  const locale = localeOfRoute(url, i18n);
+  const lang = facts.lang ?? locale ?? config.defaults?.lang ?? "en";
 
   const headContext: HeadMergeContext = { lang };
   if (facts.title !== undefined) {
@@ -451,6 +466,9 @@ export async function composePage(
   const formulas = inheritableFormulas(config.state);
   if (Object.keys(formulas).length > 0) {
     composed.formulas = formulas;
+  }
+  if (locale !== null) {
+    composed.locale = locale;
   }
   const shadow = resolveShadowMode(null, config.defaults);
   if (shadow !== null) {

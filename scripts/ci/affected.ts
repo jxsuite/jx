@@ -145,6 +145,19 @@ const EXTRA_EDGES: ExtraEdge[] = [
     why: "The CLI suite compiles examples/ as its fixture site, and compile-element loads components out of examples/components.",
   },
   {
+    patterns: [
+      "examples/components/task-item.json",
+      "examples/components/task-manager.json",
+      "examples/components/task-stats.json",
+      "examples/components/user-card.json",
+      "examples/components/dynamic-list.json",
+      "examples/components/fetch-demo.json",
+    ],
+    seeds: ["packages/runtime"],
+    evidence: ["packages/runtime/tests/examples-pointer-parity.test.ts"],
+    why: "The pointer-parity suite mounts these components through the interpreter and compares the DOM with the pre-migration copies beside it, so a change to one must retest the runtime. Runtime is upstream of compiler, and no import records the dependency.",
+  },
+  {
     patterns: ["extensions/*/src/**", "extensions/*/schemas/**"],
     seeds: ["packages/schema"],
     evidence: [
