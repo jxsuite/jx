@@ -46,9 +46,10 @@ export interface ContextRowView {
   /**
    * This row is where the current refusal belongs.
    *
-   * One flag, not two: both fields draw invalid AND the message line exists exactly when the
-   * refusal is this row's, so a separate "has an error" discriminant would be a second spelling of
-   * the same fact for the document to disagree with.
+   * One flag, not two: both fields draw invalid AND the row's message line carries text exactly
+   * when the refusal is this row's (the line itself is always mounted), so a separate "has an
+   * error" discriminant would be a second spelling of the same fact for the document to disagree
+   * with.
    */
   invalid: boolean;
   error: string;
