@@ -332,12 +332,23 @@ describe("Review changes", () => {
   });
   test("the sync verbs run from the bar, Push as its record", async () => {
     await drawReview();
-    for (const name of ["refresh", "fetch", "pull", "push"]) {
+    expect(part("incoming-text")?.textContent).toBe("2 new updates are ready to pull");
+    expect(part("fetch")).toBeNull();
+    for (const name of ["refresh", "pull", "push"]) {
       part(name)!.click();
       await flush(2);
     }
     expect(asked()).toEqual(expect.arrayContaining(["gitStatus", "gitFetch"]));
     expect(ran.map((entry) => entry.id)).toEqual(["git.push"]);
+  });
+
+  test("with nothing to pull there is no callout and no Pull button", async () => {
+    current = repo(FILES, { behind: 0 });
+    const { refreshGitStatus } = await import("../src/publish/source-control");
+    await refreshGitStatus();
+    await drawReview();
+    expect(part("incoming")).toBeNull();
+    expect(part("pull")).toBeNull();
   });
 
   test("with no remote, Create GitHub repository runs its record", async () => {
@@ -391,10 +402,10 @@ describe("Review changes", () => {
     await refreshGitStatus();
     const view = pw.publishWorkspaceView("pane.primary/publish");
     expect(view.controls.push.label).toBe("Run git.push (1 ahead)");
-    expect(view.controls.pull.label).toBe("Pull (2 behind)");
-    expect(view.controls.pull.title).toBe("Pull");
+    expect(view.controls.pull.label).toBe("Pull Updates (2 behind)");
+    expect(view.controls.pull.title).toBe("Pull Updates");
     shell.git.loading = true;
-    expect(pw.publishWorkspaceView("pane.primary/publish").controls.fetch.disabled).toBe(true);
+    expect(pw.publishWorkspaceView("pane.primary/publish").controls.refresh.disabled).toBe(true);
     shell.git.loading = false;
   });
 

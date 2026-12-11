@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.44.15](https://github.com/jxsuite/jx/compare/import-v0.44.14...import-v0.44.15) (2026-12-11)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/markup bumped to 1.2.0
+    * @jxsuite/protocol bumped to 7.2.0
+    * @jxsuite/schema bumped to 8.4.1
+  * optionalDependencies
+    * @jxsuite/compiler bumped to 11.4.0
+
 ## [0.44.14](https://github.com/jxsuite/jx/compare/import-v0.44.13...import-v0.44.14) (2026-12-10)
 
 

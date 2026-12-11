@@ -17,6 +17,7 @@ code:
   - packages/studio/src/surfaces/diff-toolbar.ts
   - packages/studio/src/canvas/diff-view.ts
   - packages/protocol/src/git-scope.ts
+  - packages/protocol/src/git-pull.ts
 ---
 
 # Source control
@@ -79,15 +80,15 @@ If the commit fails, the summary goes back into the box, so you can fix the prob
 
 ## Stay in sync
 
-The bar at the foot of the change list shows where you stand against the repository, with a last-updated time: **Up to date**, or how many commits you are ahead or behind. Studio refreshes this automatically whenever a file in the project changes, whether you saved it in Studio or another program changed it on disk, and whenever someone else commits in the same Jx Cloud session; it checks again every 30 seconds while the Publish workspace is showing; the circular arrow at the left of the bar re-checks on demand. Three buttons act on it:
+Studio checks the repository for news by itself: when you open a project, every few minutes after that, and when you come back to the window. When there are commits to bring in, a **Pull Updates** button appears beside **Save** in the Command Bar, showing how many, and the **Publish** workspace shows the same button above its content. Click either one. When you are up to date, there is no button.
 
-- **Fetch**: check the repository for news without changing your files.
-- **Pull**: bring teammates' commits into your copy.
-- **Push**: send your local commits up. If the branch is protected on GitHub, Studio offers to push your commits to a new branch and open a pull request instead (see [When the branch is protected](/docs/studio/publish#when-the-branch-is-protected)).
+The bar at the foot of the change list shows where you stand against the repository, with a last-updated time: **Up to date**, or how many commits you are ahead or behind. Studio refreshes this automatically whenever a file in the project changes, whether you saved it in Studio or another program changed it on disk, and whenever someone else commits in the same Jx Cloud session; it checks again every 30 seconds while the Publish workspace is showing. The circular arrow at the left of the bar is **Check for updates**, which asks the repository right away without changing your files.
 
-The buttons drop to a line of their own under the status whenever the column cannot hold both on one, so the status never breaks a word at a time to make room.
+**Push** sends your local commits up. If the branch is protected on GitHub, Studio offers to push your commits to a new branch and open a pull request instead (see [When the branch is protected](/docs/studio/publish#when-the-branch-is-protected)). It drops to a line of its own under the status when the column cannot hold both on one, so the status never breaks a word at a time to make room.
 
-Studio also pulls automatically when you open a project that has a remote, so a session starts from the current state. If a pull can't merge cleanly, Studio reports the error and changes nothing. There is one exception: conflicts caused purely by Studio's own automated package updates are resolved for you (Studio discards its own machine-generated edits, pulls, and re-applies them; if _you_ edited those files it asks before discarding anything).
+Studio also pulls automatically when you open a project that has a remote, so a session starts from the current state. If you have commits of your own that haven't been pushed, pulling merges the two for you, and what you haven't committed yet stays as it was. (If you have told git to rebase on pull, Studio rebases instead.) After a merge, **Push** to send the result up.
+
+If you and a teammate changed the same lines, Studio stops the pull, leaves your files as they were, and names the ones that collide. Settle those in git or on GitHub, then pull again. Any other pull that can't go ahead is reported the same way, and changes nothing. There is one exception: conflicts caused purely by Studio's own automated package updates are resolved for you (Studio discards its own machine-generated edits, pulls, and re-applies them; if _you_ edited those files it asks before discarding anything).
 
 A project with no remote yet shows **Local only (no remote)** here, with a **Create GitHub Repository** shortcut.
 
@@ -105,21 +106,22 @@ In Jx Cloud each branch opens in a session of its own, so switching reloads Stud
 
 ## As commands
 
-Every source-control verb is a command, listed in [Quick Access](/docs/studio/interface/quick-access) under **Source Control**, and every button in Review changes and Branches is that command: it prints the command's name, and when the command is off, its tooltip says what it needs. The four that change how the project is set up:
+Every source-control verb is a command, listed in [Quick Access](/docs/studio/interface/quick-access) under **Source Control**, and every button in Review changes and Branches is that command: it prints the command's name, and when the command is off, its tooltip says what it needs. The commands that change how the project is set up, and the ones the Publish workspace draws most, are:
 
-| Command                      | What it does                                                                              |
-| ---------------------------- | ----------------------------------------------------------------------------------------- |
-| **Initialize Repository**    | starts tracking the open project with git                                                 |
-| **Create GitHub Repository** | creates a repository, sets it as the remote, and pushes; needs a commit and no remote yet |
-| **Push**                     | sends the current branch to its remote                                                    |
-| **Sign In to GitHub**        | authorizes this machine, with or without a project open                                   |
+| Command                      | What it does                                            |
+| ---------------------------- | ------------------------------------------------------- |
+| **Initialize Repository**    | starts tracking the open project with git               |
+| **Create GitHub Repository** | creates a repository, sets it as the remote, and pushes |
+| **Pull Updates**             | brings in the commits the remote has, when it has any   |
+| **Push**                     | sends the current branch to its remote                  |
+| **Sign In to GitHub**        | authorizes this machine, with or without a project open |
 
-The rest (**Fetch**, **Pull**, **Refresh**, **Stage**, **Unstage**, **Discard Changes**, **Switch Branch**, **Create Branch…** and **Clone Git Repository…**) are listed in the [command reference](/docs/studio/interface/commands). **Push**, **Fetch** and **Pull** need a remote. The assistant does not run any of them, because it cannot read your working tree.
+The rest (**Check for Updates**, **Fetch**, **Stage**, **Unstage**, **Discard Changes**, **Switch Branch**, **Create Branch…** and **Clone Git Repository…**) are listed in the [command reference](/docs/studio/interface/commands). **Push** and **Fetch** need a remote, and **Pull Updates** is listed only while the branch is behind its remote. The assistant does not run any of them, because it cannot read your working tree.
 
 Naming them gives everything else something to point at: the [deploy checklist](/docs/studio/publish) puts them on its steps, Review changes and **Publish › Hosting** draw their buttons from them, and a failed push can put **Push** itself on the Problem as a working button. **Initialize Repository** is offered only where it makes sense (on a project git isn't already tracking), and says so when it isn't.
 
 :::doc-note
-**Sign In to GitHub** belongs to the app rather than the project: a GitHub token is one per machine, and it's revoked in **Preferences › Accounts**. The other three belong to one repository.
+**Sign In to GitHub** belongs to the app rather than the project: a GitHub token is one per machine, and it's revoked in **Preferences › Accounts**. The other four belong to one repository.
 :::
 
 ## Next

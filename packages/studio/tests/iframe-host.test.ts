@@ -23,6 +23,7 @@ import { initShellRefs, registerRenderer, setProjectState } from "../src/store";
 import { activeCanvasSurface, surfaceForPane } from "../src/canvas/canvas-surface";
 import { canvasPerf, resetCanvasPerf } from "../src/canvas/canvas-perf";
 import { clearDragGhost, setDragGhost } from "../src/panels/drag-ghost";
+import { isPanHeld, publishStageContext, setPanHeld } from "../src/canvas/stage-pan";
 import type {
   DropPreview,
   FileDropHit,
@@ -241,7 +242,7 @@ const {
   setToolbarRefresh,
 } = await import("../src/canvas/iframe-host");
 const { flushCanvasEdits } = await import("../src/canvas/iframe-host");
-const { needsRefusalRedraw, needsReleaseReconcile, setEntryFieldWriter } =
+const { needsRefusalRedraw, needsReleaseReconcile, setEntryFieldWriter, setEntryImagePicker } =
   await import("../src/canvas/iframe-host");
 const { commitEntryTextField } = await import("../src/content/entry-fields");
 
@@ -2580,6 +2581,15 @@ describe("iframe canvas inline-edit bridge", () => {
     expect(activeTab.value!.doc.document.title).toBe("Spring planting");
   });
 
+  test("editPickEntryImage asks the registered picker for the field, in the host's tab", async () => {
+    resetWorkspaceWithTab({ children: [], tagName: "div" });
+    await mountReady();
+    const asked: [string, string][] = [];
+    setEntryImagePicker((tab, field) => asked.push([tab.id, field]));
+    channels[0]!.deliver({ field: "image", kind: "editPickEntryImage" });
+    expect(asked).toEqual([[activeTab.value!.id, "image"]]);
+  });
+
   test("an in-place prop commit is echo-suppressed — the caret must survive it", async () => {
     // A $props change re-renders the whole instance, which would tear out the nested editing host
     // The user is typing in. This is why the suppression exists, and the next test is why it needs
@@ -4407,6 +4417,47 @@ describe("iframe canvas host viewport plumbing", () => {
     canvasEl.style.transform = "";
     channels[0]!.deliver({ fragment: false, height: 900, kind: "contentHeight" });
     expect(viewport.style.height).toBe("");
+  });
+
+  test("panKey arms and releases the stage pan", async () => {
+    await mountReady();
+    const { wrap } = surfaceForPane(PRIMARY_PANE);
+    const panzoom = document.createElement("div");
+    wrap.append(panzoom);
+    surfaceForPane(PRIMARY_PANE).panzoomWrap = panzoom;
+    channels[0]!.deliver({ held: true, kind: "panKey" });
+    expect(isPanHeld()).toBe(true);
+    expect(wrap.dataset.jxPanArmed).toBe("");
+    channels[0]!.deliver({ held: false, kind: "panKey" });
+    expect(isPanHeld()).toBe(false);
+    expect(wrap.dataset.jxPanArmed).toBeUndefined();
+    setPanHeld(false);
+  });
+
+  test("forwardPan pans the frame's own stage, and is refused on a stage without a pan surface", async () => {
+    await mountReady();
+    const surface = surfaceForPane(PRIMARY_PANE);
+    const setPan = mock(() => {});
+    const applyTransform = mock(() => {});
+    publishStageContext(() => ({ applyTransform, canvasMode: "design", panX: 3, panY: 4, setPan }));
+    const panzoom = surface.panzoomWrap ?? document.createElement("div");
+    const had = surface.panzoomWrap;
+
+    surface.panzoomWrap = null;
+    channels[0]!.deliver({ dx: 5, dy: 6, kind: "forwardPan", phase: "start" });
+    channels[0]!.deliver({ dx: 5, dy: 6, kind: "forwardPan", phase: "move" });
+    expect(setPan).not.toHaveBeenCalled();
+    expect(surface.wrap.dataset.jxPanning).toBeUndefined();
+
+    surface.panzoomWrap = panzoom;
+    channels[0]!.deliver({ dx: 0, dy: 0, kind: "forwardPan", phase: "start" });
+    expect(surface.wrap.dataset.jxPanning).toBe("");
+    channels[0]!.deliver({ dx: 5, dy: 6, kind: "forwardPan", phase: "move" });
+    expect(setPan).toHaveBeenCalledWith(8, 10);
+    expect(applyTransform).toHaveBeenCalled();
+    channels[0]!.deliver({ dx: 0, dy: 0, kind: "forwardPan", phase: "end" });
+    expect(surface.wrap.dataset.jxPanning).toBeUndefined();
+    surface.panzoomWrap = had;
   });
 
   test("forwardWheel re-dispatches a wheel on wrap with the deltas and mapped cursor", async () => {

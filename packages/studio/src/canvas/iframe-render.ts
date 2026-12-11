@@ -284,6 +284,17 @@ ${MISSING_IMAGE_SELECTOR} {
 [data-jx-entry-field] {
   cursor: text;
 }
+[data-jx-entry-field]:hover {
+  outline: 1px dashed color-mix(in srgb, #808080 40%, transparent);
+  outline-offset: 1px;
+}
+[data-jx-entry-media] img, img[data-jx-entry-media] {
+  cursor: pointer;
+}
+[data-jx-entry-media] img:hover, img[data-jx-entry-media]:hover {
+  outline: 2px dashed var(--jx-canvas-binding, #7c3aed);
+  outline-offset: -2px;
+}
 data[data-jx-tag]:empty::before {
   content: attr(data-jx-tag-label);
   opacity: 0.45;
@@ -775,8 +786,9 @@ export function syncEditableRoot(container: HTMLElement, mode: CanvasMode): void
    * canvas is inside a cross-origin iframe, so a reader traversing in has no surrounding context to
    * infer it from.
    *
-   * Scoped deliberately: this describes the editing REGION. Per-block landmarks and a
-   * keyboard-reachable block action bar are still missing (see specs/studio.md §4.4).
+   * Scoped deliberately: this names the editing REGION, and no block gains a role here. A block's
+   * role is the author's own content, and blocks are navigated by structure through the Outline and
+   * the selection keys (studio.md §8.2.8).
    */
   container.setAttribute("role", "textbox");
   container.setAttribute("aria-multiline", "true");

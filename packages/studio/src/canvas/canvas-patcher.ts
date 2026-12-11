@@ -29,6 +29,7 @@ import { canvasModeOfPane, surfacesShowingTab } from "./canvas-surface";
 import { toRaw } from "../reactivity";
 import { postEntryStateToHosts, postPatchToHosts } from "./iframe-host";
 import { writesEntryOnCanvas } from "../content/content-collections";
+import { drawnEntryPage } from "./live-entry";
 import { canvasPerf, recordEscalation, SPAN_PATCH_BATCH, timeSpan } from "./canvas-perf";
 import { setPatchConsumer } from "../tabs/patch-ops";
 
@@ -434,6 +435,10 @@ export function classifyOps(tab: Tab, ops: JxPatchOp[]): PatchVerdict {
   if (stages) {
     return stages;
   }
+  // The entry's body is nowhere in the frame, so its paths would land on the page's own nodes.
+  if (drawnEntryPage(tab)?.body === false) {
+    return reject("entry-body-not-drawn");
+  }
   // A `set-text` on a node whose CHILDREN are replaced in the same batch is subsumed by that
   // Subtree re-render (the iframe folds every forward op into the shadow doc first, then the
   // Trailing children re-render draws the node from the final state — see iframe-patch.ts). This is
@@ -535,6 +540,11 @@ export function classifyFields(tab: Tab, fmOps: readonly JxFmOp[]): PatchVerdict
   }
   if (fmOps.some((op) => op.field === "$layout")) {
     return reject("fields-move-the-layout");
+  }
+  // A list filtered by the changed field has to be asked for again, which a redraw does.
+  const queried = drawnEntryPage(tab)?.queried;
+  if (queried && fmOps.some((op) => queried.has(op.field))) {
+    return reject("fields-filter-a-list");
   }
   return stagesVerdict(tab, reject) ?? { patchable: true, reason: "" };
 }

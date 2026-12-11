@@ -53,6 +53,8 @@ void mock.module("@atlaskit/pragmatic-drag-and-drop/element/disable-native-drag-
 const host: EditHostStub = { anchor: null, editing: false, posted: [] };
 
 void mock.module("../src/canvas/iframe-host", () => ({
+  commitActiveEditSession: () => {},
+  resumeCanvasCaret: () => false,
   requestTemplateEval: () => Promise.resolve(null),
   revealCanvasPath: () => Promise.resolve(null),
   flushCanvasEdits: () => Promise.resolve(),

@@ -26,13 +26,9 @@ import { collectUsedTags } from "@jxsuite/schema/component-meta";
 import { inheritableFormulas } from "@jxsuite/runtime/expression";
 import { injectContext } from "@jxsuite/site/context";
 import { documentUrlPattern } from "@jxsuite/site/routes";
-import {
-  ENTRY_FIELD_ATTR,
-  entryBoundFields,
-  entryRootsOf,
-  prepareForEditMode,
-} from "../utils/edit-display";
-import { liveEntryState } from "./live-entry";
+import { entryBoundFields, entryRootsOf, prepareForEditMode } from "../utils/edit-display";
+import { liveEntryState, noteEntryPage } from "./live-entry";
+import { markEntryFields, queriedFields } from "./entry-marks";
 import {
   paramBoundStateKeys,
   resolveParamBoundState,
@@ -45,7 +41,12 @@ import { writesEntryOnCanvas } from "../content/content-collections";
 import { collectionPage, entryLayoutPath, entryLocale } from "../content/collection-pages";
 import { isPagePath, pageContextFor } from "./canvas-page-context";
 import { loadExtensions } from "../format/format-host";
-import { bakeRepeaterSources, extensionClassKeys, repeaterSourceKeys } from "./repeater-sources";
+import {
+  bakeRepeaterSources,
+  extensionClassKeys,
+  refBoundKeys,
+  repeaterSourceKeys,
+} from "./repeater-sources";
 import { withStateValues } from "./state-values";
 import { repeaterSampleItems, tagTitlesOf } from "../editor/repeater-scope";
 import type { RepeaterSamples } from "../editor/repeater-scope";
@@ -58,6 +59,7 @@ import type { CanvasScripts, ScriptCollector } from "./canvas-scripts";
 import type {
   JsonValue,
   JxDocument,
+  JxDocumentValue,
   JxElement,
   JxMutableNode,
   JxPath,
@@ -84,6 +86,7 @@ import type { WireMapperCtx } from "./iframe-protocol";
  */
 function findPageContentPrefix(
   node: JxMutableNode,
+  isContent: (child: JxMutableNode) => boolean = (child) => !child.$__layout,
   path: (string | number)[] = [],
 ): { prefix: (string | number)[]; offset: number } | null {
   // Document JSON can hold a null or scalar where a node belongs; neither has page content.
@@ -92,7 +95,7 @@ function findPageContentPrefix(
   }
   if (Array.isArray(node.children)) {
     const firstPageIdx = node.children.findIndex(
-      (child) => isNonNullObject(child) && !child.$__layout,
+      (child) => isNonNullObject(child) && isContent(child),
     );
     if (firstPageIdx !== -1) {
       return { offset: firstPageIdx, prefix: [...path, "children"] };
@@ -100,7 +103,7 @@ function findPageContentPrefix(
     for (let i = 0; i < node.children.length; i++) {
       const child = node.children[i];
       if (isNonNullObject(child) && child.$__layout) {
-        const found = findPageContentPrefix(child, [...path, "children", i]);
+        const found = findPageContentPrefix(child, isContent, [...path, "children", i]);
         if (found) {
           return found;
         }
@@ -267,6 +270,10 @@ export interface EntryPage {
   root: string;
   /** The page file, project-relative. */
   file: string;
+  /** Whether the page places the entry's body, which is then the region to write in. */
+  body: boolean;
+  /** The entry fields the page's queries filter by. */
+  queried: ReadonlySet<string>;
 }
 
 /**
@@ -298,39 +305,34 @@ function entryBodyOf(
   return null;
 }
 
-/** Text that is one whole field of `root`: `${state.entry.data.title}`, and nothing around it. */
-function wholeFieldOf(text: string, root: string): string | null {
-  const match = /^\$\{\s*state\.([\w$]+)\.data\.([\w$]+)\s*\}$/u.exec(text);
-  return match?.[1] === root ? match[2]! : null;
-}
-
-/**
- * Mark every node of a collection page whose text is one whole field of the entry, so the canvas
- * lets the author type it in place and writes what they type to that field (studio.md §22.5). Text
- * that mixes fields or literals (`${state.entry.data.date} · ${state.entry.data.tag}`) has no
- * single field to write back to, and stays the Entry tab's.
- */
-function markEntryFields(node: JxMutableNode, root: string): void {
-  if (!isNonNullObject(node)) {
-    return;
-  }
-  const field = isString(node.textContent) ? wholeFieldOf(node.textContent, root) : null;
-  if (field !== null) {
-    node.attributes = { ...node.attributes, [ENTRY_FIELD_ATTR]: field };
-  }
-  if (Array.isArray(node.children)) {
-    for (const child of node.children) {
-      if (!isString(child)) {
-        markEntryFields(child, root);
-      }
-    }
-  }
-}
-
 /** Which of `roots` an entry-bound template reads (its first expression's `state.<root>`). */
 function entryRootOf(template: string, roots: ReadonlySet<string>): string | null {
   const root = /\$\{\s*state\.([\w$]+)/u.exec(template)?.[1];
   return root !== undefined && roots.has(root) ? root : null;
+}
+
+/** The state key of the page's `ContentEntry` that reads `collection`, else its first one. */
+function entryRootFor(doc: JxMutableNode, collection: string): string | null {
+  const roots = [...entryRootsOf(doc)];
+  const own = roots.find((key) => {
+    const entry = doc.state?.[key];
+    /* SAFETY: a state entry that is an object may be a class entry, whose `contentType` this reads. */
+    return isNonNullObject(entry) && (entry as { contentType?: string }).contentType === collection;
+  });
+  return own ?? roots[0] ?? null;
+}
+
+/** The fields a collection's schema declares as pictures (`format: "image"`). */
+function imageFieldsOf(collection: string): Set<string> {
+  /* SAFETY: `content` is the project's collections, each with the JSON Schema its entries answer. */
+  const content = projectState?.projectConfig?.content as
+    | Record<string, { schema?: { properties?: Record<string, { format?: string }> } }>
+    | undefined;
+  return new Set(
+    Object.entries(content?.[collection]?.schema?.properties ?? {})
+      .filter(([, property]) => property.format === "image")
+      .map(([name]) => name),
+  );
 }
 
 /**
@@ -341,41 +343,49 @@ function entryRootOf(template: string, roots: ReadonlySet<string>): string | nul
  * document: the spliced tree is the one unmarked run of nodes, which `findPageContentPrefix` finds
  * as the editable region exactly as it finds a page inside a layout.
  *
- * Null, and the entry is drawn in its layout alone as before, when the collection has no page, the
- * page cannot be read, or it draws no body (`"${state.entry.$children}"`), because a page that
- * places no body has nowhere to write one.
+ * A page that draws no body (no `"${state.entry.$children}"`) is still what its entries look like,
+ * so it is drawn all the same, with its fields to edit and no region to write in.
+ *
+ * Null, and the entry is drawn in its layout alone, when the collection has no page, the page
+ * cannot be read, or it reads no `ContentEntry`.
  *
  * @param entry - The entry's document as this render draws it (prepared, in Edit and Design)
  * @param path - The entry's file, project-relative
- * @param editable - Whether the render can be edited, so the page's whole-field text is marked as
- *   the entry's fields to type in place (Edit and Design)
+ * @param editable - Whether the render can be edited, so the places the page draws the entry's
+ *   fields are marked to be edited there (Edit and Design)
  * @param scripts - Where the page's client script is gathered
+ * @param fields - The entry's fields as they stand
  */
 export async function entryInPage(
   entry: JxMutableNode,
   path: string,
   editable = false,
   scripts: ScriptCollector | null = null,
+  fields: Readonly<Record<string, JxDocumentValue | undefined>> = {},
 ): Promise<EntryPage | null> {
   const match = collectionForFile(path);
   const page = match ? await collectionPage(match.name, entryLocale(path)) : null;
   const read = page ? await resolveLayoutDoc(page.path) : null;
-  if (!page || !read) {
+  if (!match || !page || !read) {
     return null;
   }
   const doc = scripts ? scripts.own(read, page.path.replace(/^\.\//, "")) : read;
   const found = entryBodyOf(doc, entryRootsOf(doc));
-  if (!found) {
+  const root = found?.root ?? entryRootFor(doc, match.name);
+  if (root === null) {
     return null;
   }
+  const queried = queriedFields(doc, root);
   // Marked BEFORE the entry goes in, so the page's nodes are locked and the entry's are not.
   markLayoutNodes(doc, page.path);
   if (editable) {
-    markEntryFields(doc, found.root);
+    markEntryFields(doc, { fields, imageFields: imageFieldsOf(match.name), root });
   }
-  const { children } = entry;
-  found.body.children = Array.isArray(children) ? [...children] : [];
-  return { doc, file: page.path, root: found.root };
+  if (found) {
+    const { children } = entry;
+    found.body.children = Array.isArray(children) ? [...children] : [];
+  }
+  return { body: Boolean(found), doc, file: page.path, queried, root };
 }
 
 /**
@@ -488,7 +498,13 @@ export async function resolveCanvasDocument(
        build composes them in (studio.md §22.5). */
     let pageForSlots = renderDoc;
     if (isEntry && S.documentPath) {
-      entryPage = await entryInPage(pageForSlots, S.documentPath, true, scripts);
+      entryPage = await entryInPage(
+        pageForSlots,
+        S.documentPath,
+        true,
+        scripts,
+        tab?.doc.content.frontmatter ?? {},
+      );
       pageForSlots = entryPage?.doc ?? pageForSlots;
     }
     const layoutDoc = layoutPath
@@ -515,7 +531,17 @@ export async function resolveCanvasDocument(
           S.documentPath,
         );
       }
-      const pageContent = findPageContentPrefix(merged);
+      /* A page with no body for the entry has no run of the entry's nodes to find, so the page's
+         own are what the layout is wrapped around: what holds them is the page, not site chrome. */
+      const bare = entryPage?.body === false ? entryPage.file : null;
+      const pageContent =
+        bare === null
+          ? findPageContentPrefix(merged)
+          : findPageContentPrefix(
+              merged,
+              /* SAFETY: markLayoutNodes is the only writer of `$__layout`. */
+              (child) => (child.$__layout as LayoutMarker | undefined)?.file === bare,
+            );
       pageContentPrefix = pageContent?.prefix ?? null;
       pageContentOffset = pageContent?.offset ?? 0;
     }
@@ -590,6 +616,23 @@ export async function resolveCanvasDocument(
     }
   }
 
+  /* The page's entry state is the entry being written, set before the lists are resolved, because a
+     list may be filtered by one of its fields (`#/state/entry/data/style`). */
+  let routeParams: Record<string, string> = {};
+  if (entryPage && S.documentPath) {
+    noteEntryPage(tab, entryPage);
+    /* SAFETY: `pageContextFor` wrote `$page`, whose `params` are the route's. */
+    const page = renderDoc.state?.$page as { params?: Record<string, string> } | undefined;
+    routeParams = page?.params ?? {};
+    renderDoc = {
+      ...renderDoc,
+      state: { ...renderDoc.state, [entryPage.root]: liveEntryState(tab, S.documentPath) },
+    };
+  } else {
+    noteEntryPage(tab, null);
+    routeParams = tab?.session.ui.previewParams ?? {};
+  }
+
   /* Class-backed state resolved before the render rather than by it (repeater-sources.ts), in every
      mode: an entry naming an enabled extension's class by a bare `$prototype`, as the build
      resolves it, and the collections a repeater reads, so its rows are drawn with the first render
@@ -597,13 +640,21 @@ export async function resolveCanvasDocument(
   const extensions = await loadExtensions();
   const classes = extensionClassPaths(extensions);
   const bakeKeys = extensionClassKeys(renderDoc, classes);
-  bakeKeys.push(...repeaterSourceKeys(doc));
+  // The frame cannot follow a reference to the route or to another entry, so those are baked too.
+  bakeKeys.push(...repeaterSourceKeys(doc), ...refBoundKeys(renderDoc));
   const sourceKeys = [...new Set(bakeKeys)];
   /* The keys left as written come from the bake's outcome, not from whether the host has a
      resolver: one that has one can still fail an entry (a platform that predates the route, a
      project-local class its backend will not run, a lookup that does not answer in time), and the
      list then draws its template row all the same, so it is said all the same. */
-  const baked = await bakeRepeaterSources(renderDoc, sourceKeys, docBase, classes);
+  const baked = await bakeRepeaterSources(
+    renderDoc,
+    sourceKeys,
+    docBase,
+    classes,
+    undefined,
+    routeParams,
+  );
   ({ renderDoc } = baked);
   const { unresolved: unresolvedSources } = baked;
 
@@ -676,16 +727,6 @@ export async function resolveCanvasDocument(
   // The effective-media/head getters always answer a value: the merge, or an empty one.
   renderDoc.$media = getEffectiveMedia(renderDoc.$media);
   renderDoc.$head = getEffectiveHead(renderDoc.$head);
-
-  /* The page's entry state is the entry being written, set last so nothing between here and the
-     page read (the class bake above) resolves the page's ContentEntry from disk over it. A rebuild,
-     not a write: the render doc's state is shared with documents the tab saves. */
-  if (entryPage && S.documentPath) {
-    renderDoc = {
-      ...renderDoc,
-      state: { ...renderDoc.state, [entryPage.root]: liveEntryState(tab, S.documentPath) },
-    };
-  }
 
   /* A state value set for the canvas (`canvas.setStateValue`, studio.md §4.5), last, so nothing
      above (an injected context) is drawn over the author's choice. A component's test values are

@@ -6,6 +6,7 @@ spec:
   - studio.md#4.3
   - studio.md#16.2
   - studio.md#4.4
+  - studio.md#8.2.8
   - studio.md#6.7
   - studio-ui-guidelines.md#8.1
 code:
@@ -16,6 +17,7 @@ code:
   - packages/studio/src/canvas/edit-width-drag.ts
   - packages/studio/src/surfaces/canvas-stage.ts
   - packages/studio/src/editor/shortcuts.ts
+  - packages/studio/src/canvas/stage-pan.ts
   - packages/studio/src/panels/block-action-bar.ts
   - packages/studio/src/surfaces/block-action-bar.ts
   - packages/studio/src/canvas/iframe-overlay.ts
@@ -46,9 +48,11 @@ In **Edit** the canvas is a single centered column with a handle on each side. D
 
 In **Design** and **Project Styles** the canvas is an open surface you move around:
 
-- **Pan** with the mouse wheel or trackpad. Hold :kbd[Shift] while scrolling to pan sideways, or drag with the middle mouse button.
+- **Pan** with the mouse wheel or trackpad, and hold :kbd[Shift] while scrolling to pan sideways. To drag the canvas, hold :kbd[Space] and drag with the main button (the pointer turns into a hand), or drag with the middle mouse button. Either drag works over the page as well as around it.
 - **Zoom** by holding :kbd[⌘] (macOS) or :kbd[Ctrl] (Windows/Linux) and scrolling; the canvas zooms toward your cursor, so whatever is under the pointer stays under it. :kbd[⌘=] / :kbd[Ctrl+=] zooms in, :kbd[⌘-] / :kbd[Ctrl+-] zooms out, and the **100%** button resets. The chords and the status bar's buttons zoom around the middle of the view. (:kbd[⌘0] / :kbd[Ctrl+0] is not a zoom reset: it moves the keyboard to the first pane.)
 - The **zoom controls sit at the right end of the status bar**, on the focused pane. From left to right: a **fit** picker offering **Fit page**, **Fit width**, **Actual size** and **No fit**, remembered per document; **−** and **+**; a **slider**; and the current percentage, which is also the **100%** button. Drag the slider to zoom smoothly, or press :kbd[←] and :kbd[→] on it to step; :kbd[Shift] with an arrow moves ten steps. **Double-click the slider to reset to 100%.** The slider is logarithmic, because zooming is multiplicative: it runs from 5% to 500%, with 100% about two thirds of the way along. **Fit page** here may scale a small page up to fill the view, where the automatic fit on opening never goes past 100%.
+
+:kbd[Space] pans only while nothing else is using it. With the text cursor in the page or in a field it types a space, and a focused button, tab or Outline row keeps its own :kbd[Space]. Click an empty part of the canvas first and :kbd[Space] pans from anywhere on it.
 
 The controls follow whichever pane you last clicked into, so with two panes open the readout re-points when you click the other one. They are not announced by screen readers on every change, and they are absent where there is nothing to zoom (see below).
 
@@ -103,6 +107,8 @@ A small floating toolbar appears above the selected element. It stays on the ele
 - On an element that switches between cases, a **Case** button chooses which case the canvas draws. Your page still decides for itself when it runs; this only changes what you are looking at, so you can work on a case you could otherwise not reach.
 
 The bar steps aside when you leave the canvas. Click into the Inspector, a panel or the pane's context bar and it disappears, so it is never sitting over the control you were reaching for. **Your selection stays exactly as it was**, which is what the Inspector is editing. It comes back the moment the canvas is in play again: click the element on the canvas, or select anything from the Outline, and the bar is there for it. Panning or zooming the canvas leaves it alone, and so do the bar's own pieces: its `⋮` menu, the link popover, a tag's popover and the slash menu. In Edit, the bar also hides while its element is scrolled out of view, including up under the writing banner over a collection entry, and returns when the element scrolls back. While only the top of the element has gone out of view, the bar drops below the element rather than standing above the page.
+
+**From the keyboard**, press :kbd[⌥F10] (macOS) / :kbd[Alt+F10] (Windows/Linux) to move onto the bar, whether you are typing or have an element selected. If you are typing, the block your cursor is in becomes the selection first. :kbd[←] and :kbd[→] move between its buttons, :kbd[Home] and :kbd[End] jump to either end, and :kbd[Enter] or :kbd[Space] presses one. :kbd[Esc] takes you back to where you were: the same place in your text, or the start of the element's text if a button selected a different one. The command is **Focus Block Actions**, so it is also in the command palette, and you can rebind it in **[Preferences › Keyboard](/docs/studio/interface/preferences)** if your desktop already uses the key.
 
 :::doc-tip
 The bar keeps one shape. An action that cannot apply to the current selection, like moving the first child up or deleting the document root, is shown grayed with a tooltip saying what it needs, rather than disappearing. Buttons never move under your cursor.

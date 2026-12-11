@@ -267,6 +267,7 @@ void mock.module("../src/panels/block-action-bar.ts", () => ({
   },
   // The inline-format family, composed into the app-wide registry by the bootstrap. A mock that
   // Stops at the exports one caller uses fails the boot at IMPORT time.
+  blockBarCommands: mock(() => []),
   formatCommands: mock(() => []),
   isEditChromeTarget: isEditChromeTargetMock,
   registerSelectionCommands: mock(() => {}),

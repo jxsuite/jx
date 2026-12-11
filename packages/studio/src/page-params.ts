@@ -19,6 +19,7 @@ import { documentBase } from "./canvas/canvas-origin";
 import { projectState } from "./store";
 import { isJsonObject, isRef, isString } from "@jxsuite/schema/guards";
 import { titleFieldOf } from "./content/entry-title";
+import { readsState } from "./canvas/repeater-sources";
 import type {
   JsonObject,
   JsonValue,
@@ -378,7 +379,9 @@ export function paramBoundStateKeys(state: Record<string, JxStateDefinition> | n
       isJsonObject(entry) &&
       isString(entry.$prototype) &&
       isString(entry.$src) &&
-      JSON.stringify(entry).includes('"#/$params/')
+      JSON.stringify(entry).includes('"#/$params/') &&
+      // A query that also reads another entry waits for it (canvas/repeater-sources.ts).
+      !readsState(entry)
     );
   });
 }

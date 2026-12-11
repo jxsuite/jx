@@ -146,7 +146,6 @@ export interface SourceControls {
   init: CommandControlView;
   createRepository: CommandControlView;
   push: CommandControlView;
-  fetch: CommandControlView;
   pull: CommandControlView;
   refresh: CommandControlView;
   clone: CommandControlView;
@@ -159,7 +158,6 @@ export function emptySourceControls(): SourceControls {
   return {
     clone: none("git.clone"),
     createRepository: none("git.createGithubRepository"),
-    fetch: none("git.fetch"),
     init: none("git.init"),
     newBranch: none("git.createBranch"),
     pull: none("git.pull"),
@@ -192,6 +190,9 @@ export interface PublishWorkspaceView {
   lastUpdated: string;
   hasLastUpdated: boolean;
   remoteState: "remote" | "local";
+  incomingState: "some" | "none";
+  incomingLabel: string;
+  pulling: boolean;
   filesState: "listed" | "empty";
   includedLabel: string;
   allIncluded: boolean;
@@ -261,7 +262,6 @@ export interface PublishWorkspaceView {
 export interface PublishWorkspaceActions {
   selectTab: (tab: string) => void;
   refresh: () => void;
-  fetch: () => void;
   pull: () => void;
   push: () => void;
   clone: () => void;
@@ -356,6 +356,9 @@ export function emptyPublishWorkspaceView(): PublishWorkspaceView {
     previewsState: "empty",
     primaryDisabled: true,
     primaryLabel: "",
+    incomingLabel: "",
+    incomingState: "none",
+    pulling: false,
     refusal: "",
     region: "",
     remoteState: "local",

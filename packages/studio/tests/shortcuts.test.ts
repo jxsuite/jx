@@ -21,7 +21,8 @@ import {
   stubRect,
   topDialog,
 } from "./harness";
-import { beforeAll, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
+import { afterEach, beforeAll, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
+import { setPanHeld } from "../src/canvas/stage-pan";
 import { mountShellTree } from "../src/shell/tree";
 import { notifyModule } from "./notify-mock";
 import type { CommandContext } from "../src/commands/context";
@@ -656,9 +657,24 @@ describe("a column beside the boards", () => {
 });
 
 describe("middle-mouse panning", () => {
-  function pointer(type: string, init: PointerEventInit = {}) {
+  let panzoom: HTMLElement;
+  beforeEach(() => {
+    panzoom = document.createElement("div");
+    wrapEl().append(panzoom);
+    surfaceForPane("primary").panzoomWrap = panzoom;
+  });
+  afterEach(() => {
+    setPanHeld(false);
+    // The click that follows a drag consumes the pan's mark; a test that never sent one does.
+    wrapEl().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    activeTab.value!.session.selection = [];
+    surfaceForPane("primary").panzoomWrap = null;
+    panzoom.remove();
+  });
+
+  function pointer(type: string, init: PointerEventInit = {}, target: EventTarget = wrapEl()) {
     const e = new PointerEvent(type, { bubbles: true, cancelable: true, ...init });
-    wrapEl().dispatchEvent(e);
+    target.dispatchEvent(e);
     return e;
   }
 
@@ -685,8 +701,111 @@ describe("middle-mouse panning", () => {
 
   test("edit mode disables panning", () => {
     canvasMode = "edit";
+    surfaceForPane("primary").panzoomWrap = null;
     const down = pointer("pointerdown", { button: 1, pointerId: 3 });
     expect(down.defaultPrevented).toBe(false);
+  });
+
+  test("preview scrolls its own frame rather than panning", () => {
+    canvasMode = "preview";
+    surfaceForPane("primary").panzoomWrap = null;
+    const down = pointer("pointerdown", { button: 1, pointerId: 4 });
+    expect(down.defaultPrevented).toBe(false);
+  });
+
+  test("neither button pans a stage with no pan/zoom surface", () => {
+    surfaceForPane("primary").panzoomWrap = null;
+    pressDoc(" ");
+    for (const button of [0, 1]) {
+      const down = pointer("pointerdown", { button, pointerId: 5 });
+      expect(down.defaultPrevented).toBe(false);
+      pointer("pointermove", { clientX: 5, clientY: 5, pointerId: 5 });
+    }
+    expect(setPan).not.toHaveBeenCalled();
+  });
+
+  test("a press in a column beside the boards does not pan", () => {
+    const aside = document.createElement("div");
+    aside.dataset.stageAside = "";
+    wrapEl().append(aside);
+    const down = pointer("pointerdown", { button: 1, pointerId: 6 }, aside);
+    expect(down.defaultPrevented).toBe(false);
+    aside.remove();
+  });
+
+  test("Space with nothing focused arms every pan/zoom stage, and its release disarms", () => {
+    const down = pressDoc(" ");
+    expect(down.defaultPrevented).toBe(true);
+    expect(wrapEl().dataset.jxPanArmed).toBe("");
+    document.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: " " }));
+    expect(wrapEl().dataset.jxPanArmed).toBeUndefined();
+    // Another key's release leaves the arm alone.
+    pressDoc(" ");
+    document.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: "a" }));
+    expect(wrapEl().dataset.jxPanArmed).toBe("");
+  });
+
+  test("a left-button drag pans while Space is held, as the middle button does", () => {
+    pressDoc(" ");
+    const down = pointer("pointerdown", { button: 0, clientX: 10, clientY: 10, pointerId: 7 });
+    expect(down.defaultPrevented).toBe(true);
+    pointer("pointermove", { clientX: 15, clientY: 30, pointerId: 7 });
+    expect(setPan).toHaveBeenCalledWith(5, 20);
+  });
+
+  test("a pan drag marks the stage as panning until pointerup, and pointercancel ends it too", () => {
+    for (const end of ["pointerup", "pointercancel"]) {
+      pointer("pointerdown", { button: 1, pointerId: 8 });
+      expect(wrapEl().dataset.jxPanning).toBe("");
+      pointer(end, { pointerId: 8 });
+      expect(wrapEl().dataset.jxPanning).toBeUndefined();
+    }
+  });
+
+  test("the click that ends a Space pan does not deselect, and does not reach an insertion button", () => {
+    const tab = activeTab.value!;
+    tab.session.selection = [["children", 0]];
+    const button = document.createElement("button");
+    button.style.pointerEvents = "auto";
+    panzoom.append(button);
+    const clicked = mock(() => {});
+    button.addEventListener("click", clicked);
+    pressDoc(" ");
+    pointer("pointerdown", { button: 0, clientX: 1, clientY: 1, pointerId: 9 }, button);
+    pointer("pointerup", { pointerId: 9 });
+    button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(clicked).not.toHaveBeenCalled();
+    // A click on the stage itself, which both click listeners see, deselects nothing either.
+    pointer("pointerdown", { button: 0, clientX: 1, clientY: 1, pointerId: 10 });
+    pointer("pointerup", { pointerId: 10 });
+    wrapEl().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(tab.session.selection).toEqual([["children", 0]]);
+    // The next ordinary click deselects again.
+    wrapEl().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(tab.session.selection).toEqual([]);
+  });
+
+  test("a live caret keeps Space for typing", () => {
+    caretActive = true;
+    const down = pressDoc(" ");
+    expect(down.defaultPrevented).toBe(false);
+    expect(wrapEl().dataset.jxPanArmed).toBeUndefined();
+  });
+
+  test("a focused button keeps Space", () => {
+    const btn = document.createElement("button");
+    document.body.append(btn);
+    const e = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: " " });
+    btn.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(false);
+    expect(wrapEl().dataset.jxPanArmed).toBeUndefined();
+    btn.remove();
+  });
+
+  test("window blur disarms", () => {
+    pressDoc(" ");
+    window.dispatchEvent(new Event("blur"));
+    expect(wrapEl().dataset.jxPanArmed).toBeUndefined();
   });
 });
 

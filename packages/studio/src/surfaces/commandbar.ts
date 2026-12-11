@@ -126,6 +126,10 @@ export interface PrimaryProjection {
   icon: string;
   hasIcon: boolean;
   disabled: boolean;
+  /** Pull Updates is the one filled button: it is only drawn when it is wanted. */
+  variant: "accent" | "secondary";
+  quiet: boolean;
+  loading: boolean;
 }
 
 /** One dock toggle: the record, with the dock's state beside it. */
@@ -243,6 +247,9 @@ const DOCKS = [
 
 /** The record the chevron beside the Publish tab renders. */
 const QUICK_PUBLISH = "publish.quick";
+
+/** The record drawn filled in the primary cluster, with how many commits it would bring. */
+const PULL_UPDATES = "git.pull";
 
 /** The record the working language control renders. */
 const SET_WORKING_LANGUAGE = "i18n.setWorkingLanguage";
@@ -617,14 +624,20 @@ function projectPrimary(registry: CommandRegistry | null): PrimaryProjection[] {
   return registry
     .forPlacement("commandbar/primary")
     .filter((command) => registry.isVisible(command.id))
-    .map((command) => ({
-      disabled: !registry.isEnabled(command.id),
-      hasIcon: Boolean(command.icon),
-      icon: command.icon ?? "",
-      id: command.id,
-      title: command.title,
-      tooltip: commandTooltip(registry, command.id),
-    }));
+    .map((command) => {
+      const pull = command.id === PULL_UPDATES;
+      return {
+        disabled: !registry.isEnabled(command.id),
+        hasIcon: Boolean(command.icon),
+        icon: command.icon ?? "",
+        id: command.id,
+        loading: pull && shell.git.pulling,
+        quiet: !pull,
+        title: pull ? `${command.title} (${shell.git.status?.behind ?? 0})` : command.title,
+        tooltip: commandTooltip(registry, command.id),
+        variant: pull ? ("accent" as const) : ("secondary" as const),
+      };
+    });
 }
 
 /**
@@ -874,6 +887,7 @@ export function mount(rootEl: HTMLElement, _ctx: ToolbarCtx = {}): void {
       void shell.frameHidden.right;
       void shell.docks.bottom.collapsed;
       void shell.git.status;
+      void shell.git.pulling;
       void shell.layoutSelection;
       // The pill's selection segment names a Styles specimen's tag (`selectionSegmentLabel`).
       void shell.stylebook.selection;

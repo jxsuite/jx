@@ -62,6 +62,7 @@ import {
   localRevisionsSnapshot,
 } from "../files/asset-versions";
 import { DEFAULT_ROW_LIMIT } from "./iframe-protocol";
+import { panStageBy, setPanHeld, setPanning } from "./stage-pan";
 import type {
   ActiveRows,
   ApplyFormatIntent,
@@ -1332,6 +1333,14 @@ let entryFieldWriter: ((tab: Tab, field: string, value: string) => boolean) | nu
 /** Register the write an `editCommitField` message runs. */
 export function setEntryFieldWriter(fn: (tab: Tab, field: string, value: string) => boolean): void {
   entryFieldWriter = fn;
+}
+
+/** The picker behind a press on an entry's picture (studio.md §22.5), injected by studio init. */
+let entryImagePicker: ((tab: Tab, field: string) => void) | null = null;
+
+/** Register what an `editPickEntryImage` message runs. */
+export function setEntryImagePicker(fn: (tab: Tab, field: string) => void): void {
+  entryImagePicker = fn;
 }
 
 /** Full-render escalation, injected by studio init (a patchError can't apply surgically). */
@@ -3007,6 +3016,25 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
       redispatchKey(msg.event);
       return;
     }
+    case "panKey": {
+      // Space held or released with this frame focused: arm every pan/zoom stage (studio.md §4.3).
+      setPanHeld(msg.held);
+      return;
+    }
+    case "forwardPan": {
+      // A middle-button drag relayed from over the page, panned like a margin drag. Refused on a
+      // Stage with no pan/zoom surface, whichever build the frame is.
+      const surface = stageContaining(state.canvasEl);
+      if (!surface || surface.panzoomWrap === null) {
+        return;
+      }
+      if (msg.phase === "move") {
+        panStageBy(surface, msg.dx, msg.dy);
+      } else {
+        setPanning(surface, msg.phase === "start");
+      }
+      return;
+    }
     case "forwardWheel": {
       // Scroll, pan and zoom move the insertion point out from under a menu frozen at it.
       closeInsertMenu(state);
@@ -3104,6 +3132,13 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
       const tab = hostTab(state);
       if (tab) {
         entryFieldWriter?.(tab, msg.field, msg.value);
+      }
+      return;
+    }
+    case "editPickEntryImage": {
+      const tab = hostTab(state);
+      if (tab) {
+        entryImagePicker?.(tab, msg.field);
       }
       return;
     }
@@ -4191,6 +4226,24 @@ export function postOpenSlash(): void {
     return;
   }
   host.channel.post({ kind: "openSlash" });
+}
+
+/**
+ * Hand the keyboard back to a canvas frame: focus it and ask it to resume the caret it parked at
+ * blur in the block at `path` (studio.md §8.2.8). The frame decides what that means, because
+ * offsets live there and the parent never reads the frame's DOM. False when `frame` is no live,
+ * ready canvas frame, so the caller can fall back to plain focus.
+ */
+export function resumeCanvasCaret(frame: Element, path: JxPath | null): boolean {
+  for (const host of liveHosts) {
+    if (host.iframe === frame && host.ready && host.iframe.isConnected) {
+      // A parent-realm call, so it needs no activation inside the cross-origin frame.
+      host.iframe.focus();
+      host.channel.post({ kind: "resumeCaret", path: path ? [...path] : null });
+      return true;
+    }
+  }
+  return false;
 }
 
 /**

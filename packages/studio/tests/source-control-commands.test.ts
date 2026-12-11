@@ -19,6 +19,8 @@ type CreateRepoOptions = Parameters<typeof createGithubRepository>[0];
 
 let mockPlatform: Partial<StudioPlatform>;
 let authToken: string | null = "ghp_token";
+let pulls = 0;
+let pullFailure: Error | null = null;
 const repoCalls: CreateRepoOptions[] = [];
 let promptAnswer: string | null = null;
 let logAnswer: Awaited<ReturnType<StudioPlatform["gitLog"]>> | "reject" = [];
@@ -49,7 +51,12 @@ void mock.module("../src/packages/pull-package-sync.js", () => ({
   autoSyncProjectOnOpen: async () => {},
   isAutomatedPackageDiff: () => false,
   planPackageDiscard: async () => ({ automated: true, discard: [], removeUntracked: [] }),
-  pullWithPackageSync: async () => {},
+  pullWithPackageSync: async () => {
+    if (pullFailure) {
+      throw pullFailure;
+    }
+    pulls += 1;
+  },
 }));
 
 void mock.module("../src/github/github-auth.js", () => ({
@@ -116,6 +123,8 @@ beforeEach(() => {
   notifications.length = 0;
   repoCalls.length = 0;
   authToken = "ghp_token";
+  pulls = 0;
+  pullFailure = null;
   setProjectState(project("proj"));
   logAnswer = [{ author: "a", date: "2026-01-01T00:00:00Z", hash: "abc1234", message: "m" }];
   mockPlatform = {
@@ -145,11 +154,11 @@ describe("the records", () => {
     expect(records.map((record) => record.id)).toEqual([
       "git.init",
       "git.createGithubRepository",
+      "git.pull",
       "git.push",
       "git.signInToGithub",
       "git.refresh",
       "git.fetch",
-      "git.pull",
       "git.stage",
       "git.stageAll",
       "git.unstage",
@@ -189,6 +198,15 @@ describe("the records", () => {
     expect(command("git.clone").when!(makeContext({ capability: { gitClone: true } }))).toBe(true);
   });
 
+  test("Pull Updates is drawn only while a repository is behind its remote", () => {
+    const pull = command("git.pull");
+    const tracked = { open: true, isRepo: true };
+    expect(pull.when!(makeContext({ project: tracked, git: { behind: 2 } }))).toBe(true);
+    expect(pull.when!(makeContext({ project: tracked, git: { behind: 0 } }))).toBe(false);
+    expect(pull.when!(makeContext({ project: { open: true }, git: { behind: 2 } }))).toBe(false);
+    expect(pull.menus).toContain("commandbar/primary");
+  });
+
   test("Initialize is refused on a project git already tracks", () => {
     const untracked = makeContext({ project: { open: true } });
     const tracked = makeContext({ project: { isRepo: true, open: true } });
@@ -210,11 +228,11 @@ describe("the records", () => {
     expect(create.requires).toBe("a project tracked by git, with no remote yet");
   });
 
-  test("the remote verbs are refused without a remote", () => {
+  test("push and fetch are refused without a remote", () => {
     const local = makeContext({ project: { isRepo: true, open: true } });
     const hosted = makeContext({ git: { hasRemote: true }, project: { isRepo: true, open: true } });
     const untracked = makeContext({ git: { hasRemote: true }, project: { open: true } });
-    for (const id of ["git.push", "git.fetch", "git.pull"]) {
+    for (const id of ["git.push", "git.fetch"]) {
       expect([untracked, local, hosted].map((ctx) => command(id).enablement!(ctx))).toEqual([
         false,
         false,
@@ -264,6 +282,21 @@ describe("running them", () => {
     expect(failure.message).toBe("Could not initialize the repository.");
     expect(failure.options.detail).toContain("permission denied");
     expect(failure.options.action).toBe("git.init");
+  });
+
+  test("Pull Updates pulls and says so", async () => {
+    await runCommand("git.pull");
+    expect(pulls).toBe(1);
+    expect(notifications.map((call) => call.message)).toContain("Pulled the latest changes.");
+  });
+
+  test("a pull that fails is a Problem naming itself as the Retry", async () => {
+    pullFailure = new Error("Pull stopped");
+    await runCommand("git.pull");
+    const failure = notifications.find((call) => call.severity === "error")!;
+    expect(failure.message).toBe("Could not pull the latest changes.");
+    expect(failure.options.detail).toContain("Pull stopped");
+    expect(failure.options.action).toBe("git.pull");
   });
 
   test("Create GitHub Repository passes the project's own name once HEAD has a commit", async () => {
@@ -383,6 +416,15 @@ describe("the panel verbs, as records", () => {
     await runCommand("git.pull");
     await runCommand("git.refresh");
     expect(reads).toBeGreaterThan(before);
+  });
+
+  test("Check for Updates fetches when there is a remote, and only reads the status without one", async () => {
+    await runCommand("git.refresh");
+    expect(calls).toEqual([["fetch"]]);
+    calls.length = 0;
+    shell.git.status = { ...shell.git.status!, remotes: [] };
+    await runCommand("git.refresh");
+    expect(calls).toEqual([]);
   });
 
   test("stage and unstage act on one path, and the All forms on every one that differs", async () => {

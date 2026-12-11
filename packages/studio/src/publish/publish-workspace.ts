@@ -637,6 +637,11 @@ function hostView(): Pick<PublishWorkspaceView, "hostSummary" | "hostTitle"> {
   };
 }
 
+/** The callout's sentence for `behind` commits waiting on the remote. */
+function incomingLabel(behind: number): string {
+  return behind === 1 ? "1 new update is ready to pull" : `${behind} new updates are ready to pull`;
+}
+
 /**
  * Every source-control control, projected from its record.
  *
@@ -653,7 +658,6 @@ function sourceControls(busy: boolean, status: GitStatusResult | null): SourceCo
   return {
     clone: control("git.clone"),
     createRepository: control("git.createGithubRepository"),
-    fetch: control("git.fetch"),
     init: control("git.init"),
     newBranch: control("git.createBranch"),
     pull: control("git.pull", status?.behind ? ` (${status.behind} behind)` : ""),
@@ -771,6 +775,9 @@ export function publishWorkspaceView(
     previewsState: previews.length > 0 ? "listed" : "empty",
     primaryDisabled: mood !== "repo" || blocker !== "",
     primaryLabel: publishLabel(destination),
+    incomingLabel: incomingLabel(git.status?.behind ?? 0),
+    incomingState: remote && git.status?.behind ? "some" : "none",
+    pulling: git.pulling,
     refusal,
     region,
     remoteState: remote ? "remote" : "local",
@@ -868,9 +875,6 @@ function actionsFor(paneId: string): PublishWorkspaceActions {
     },
     editSummary: (value) => {
       shell.git.commitMessage = value;
-    },
-    fetch: () => {
-      void runActiveReported("git.fetch", undefined, "Publish");
     },
     include: (path, included) => {
       void runActiveReported(included ? "git.stage" : "git.unstage", { path }, "Publish");

@@ -1,8 +1,8 @@
 # Jx Studio UI/UX Interface Guidelines
 
-**Version:** 0.9.16-draft\
+**Version:** 0.9.18-draft\
 **Status:** Partial\
-**Updated:** 2026-12-10\
+**Updated:** 2026-12-11\
 **Applies to:** `packages/studio/`
 
 ---
@@ -603,7 +603,7 @@ Fixed-position toolbar that follows the selected element:
 
 > **Status: Implemented.** The three flows — `showConfirmDialog`, `showSaveDiscardDialog` and `showPromptDialog` — are on the native substrate: one document, `src/surfaces/dialog.json`, over the kit's `jx-dialog`, mounted by `src/surfaces/dialog.ts` into the dialog layer and opened with `showModal()`, so the platform owns inertness, focus restoration and Escape, and the flows keep only their state machines (which answer resolves what, when a prompt's value is refused). A prompt's format choice is `jx-select part="choice"` (`ui.md` §5.1), and the projection it takes carries no `selected` at all: the flow names the chosen row's VALUE beside the list, once, and the element's sidecar keeps the control on it. The `selected` attribute it replaced was right up to the reader's first pick and wrong after it, because the pick sets the option's dirtiness flag and the attribute stops moving selectedness from that moment — and the `value` property binding beside it needed the caller to defer its write a microtask so the option it named would exist. Neither ordering is a caller's problem now. A choice's rows are its `options`; a `dividerBefore` on one of them still draws nothing, because a delimiter in that element belongs to a GROUP and carries a heading. **`openModal` is gone**, with `ModalOptions` and the hand-rolled Tab trap: every persistent modal is a `jx-dialog` surface document mounted into the modal layer (`surfaces/progress-modal.ts`, `surfaces/publish.ts`), so `showModal()` supplies modality, focus containment, focus restoration and Escape, and the helper was deleted when its last caller was converted rather than parked. **`showDialog` is gone**, with the slot helper under it — the `role`/`aria-modal` stamp, the accessible name scraped off a wrapper's `headline` after render, the deferred focus move, the focus restore and the Escape-to-`close` translation. Every line of that existed because a bespoke body is arbitrary markup rather than a dialog element, and the platform's `<dialog>` supplies all of it. Its last caller was Open Project's _New Window / This Window / Cancel_ question, which was never bespoke — a headline, a sentence and three answers is `surfaces/dialog.json` — so `editor/shortcuts.ts` calls `openDialogSurface` and the helper was deleted rather than parked (§12.5). A body genuinely richer than a sentence is an ISLAND: `message` still takes a lit template and the flow renders it into the document's `[part="island"]` (§9.4). **`renderPopover` is gone too**, and for the same reason `openModal` was: `surfaces/menu.ts` is the one way a popover opens, so when the tab strip's overflow list and `context/tab` menu became projections handed to it (§8.4) the helper had no caller left, and a lit popover kept alive for a menu that no longer wants one is a second answer to a settled question. Anchored panels are `getLayerSlot("popover", id)` plus a mounted document; the rAF-armed outside-click listener it carried is the platform's light dismissal now. The contract below stays as stated. `packages/studio/src/ui/layers.ts` keeps every export named below; its internals are native `<dialog>` and `popover` (`ui.md` §6). `isModalOpen()` reads `dialog[open]` in attribute form, because a test DOM never matches `:modal`.
 
-Studio renders every transient surface into one of three fixed, full-viewport hosts declared in `packages/studio/index.html` — `#layer-popover`, `#layer-modal`, `#layer-dialog` — bound once at boot by `initLayers()`. Each host is `pointer-events: none`; individual slots re-enable pointer events, so the layers never swallow canvas input.
+Studio renders every transient surface into one of three fixed, full-viewport hosts declared in `packages/studio/index.html` — `#layer-popover`, `#layer-modal`, `#layer-dialog` — bound once at boot by `initLayers()`. A popover opened from a control inside an open `jx-dialog` is the one exception: `getLayerSlot("popover", id, { opener })` and `openPopoverSurface` mount it in that dialog's `[part="overlay-slot"]`, because a modal makes everything outside its own subtree inert (`ui.md` §6). Each host is `pointer-events: none`; individual slots re-enable pointer events, so the layers never swallow canvas input.
 
 `packages/studio/src/ui/layers.ts` is the only sanctioned way to open one:
 
@@ -860,7 +860,7 @@ Every capability Studio has is a **command record** (`specs/studio.md` §13). Th
 
 | Placement             | Admits levels                             | Why                                                                                                                                                           |
 | --------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `commandbar/primary`  | application, document                     | document only for Save / Undo / Redo / Open in Browser, by frequency; ≤5 total                                                                                |
+| `commandbar/primary`  | application, project, document            | document only for Save / Undo / Redo / Open in Browser, by frequency; project only for Pull Updates, drawn while behind; ≤5 total                             |
 | `commandbar/overflow` | application, project, document            | never selection — the Command Bar is not a selection surface                                                                                                  |
 | `statusbar/project`   | project                                   | the status bar's left field                                                                                                                                   |
 | `statusbar/document`  | document                                  | the status bar's centre field                                                                                                                                 |
@@ -1061,6 +1061,8 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.9.18-draft** (2026-12-11) — §12.1: commandbar/primary admits project, for Pull Updates.
+- **0.9.17-draft** (2026-12-11) — §8.7 a popover opened from a control inside an open jx-dialog renders in that dialog's overlay slot rather than the popover layer.
 - **0.9.16-draft** (2026-12-10) — §3.1: the rail, the tab strips and a side dock a workspace hides are #app attributes (data-rail-hidden, data-tabs-hidden, data-nav-hidden, data-insp-hidden), not classes; the dock record is still left alone.
 - **0.9.15-draft** (2026-12-10) — §9.4 names check-surface-purity as the gate that refuses a class in a surface document outside a platform contract.
 - **0.9.14-draft** (2026-12-10) — §3.1 the Command Bar carries the working language after the workspace switcher on a multilingual project.

@@ -79,6 +79,8 @@ The floating toolbar above the block carries the formatting buttons (the same ba
 
 With nothing selected the format buttons are disabled, because they act on a range, and only **Link** stays clickable. Every button also has a name and a shortcut of its own: :kbd[⌘B] / :kbd[Ctrl+B] for bold, :kbd[⌘I] / :kbd[Ctrl+I] for italic, :kbd[⌘U] / :kbd[Ctrl+U] for underline, and :kbd[⌘`] / :kbd[Ctrl+`] for code. Each one is also in the command palette under **Edit**, and each can be rebound in **[Preferences › Keyboard](/docs/studio/interface/preferences)**. The button's tooltip prints whatever it is bound to on your machine, so it stays true if you change it.
 
+To reach the toolbar without the mouse, press :kbd[⌥F10] / :kbd[Alt+F10] while you type, and :kbd[Esc] to come back to the same place in your text. See [the block action bar](/docs/studio/interface/canvas#the-block-action-bar).
+
 ## Links
 
 1. Select the text to link.

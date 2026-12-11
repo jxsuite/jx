@@ -92,6 +92,7 @@ import {
   setCanvasTagClickHandler,
   setCanvasSlashHandler,
   setEntryFieldWriter,
+  setEntryImagePicker,
   setIframePatchEscalation,
   setFileDropHandler,
   setInsertZoneClickHandler,
@@ -245,6 +246,7 @@ import { defaultDef } from "./panels/shared";
 import { registerFormulaEditorCommands } from "./panels/formula-workspace";
 import { closeFunctionEditor } from "./panels/editors";
 import {
+  blockBarCommands,
   formatCommands,
   initBlockActionBar,
   isEditChromeTarget,
@@ -320,6 +322,7 @@ import { registerContentCommands } from "./content/entry-commands";
 import { registerAddNewCommands } from "./create/add-new-commands";
 import { registerMediaCommands } from "./media/media-commands";
 import { focusMediaHome, resetMediaLibrary } from "./media/media-library";
+import { pickEntryImage } from "./content/entry-image-pick";
 import { focusPublishHome, startPublishReview } from "./publish/publish-workspace";
 import { registerI18nCommands } from "./i18n/i18n-commands";
 import { convertToComponent } from "./editor/convert-to-component";
@@ -773,6 +776,7 @@ initCanvasPatcher({
 // When the iframe canvas can't apply a posted patch surgically, fall back to a full render.
 setIframePatchEscalation(scheduleCanvasRender);
 setEntryFieldWriter(commitEntryTextField);
+setEntryImagePicker(pickEntryImage);
 // One global coordinator monitor drives cross-frame palette→canvas drops (Phase 4c).
 registerCanvasDndBridge();
 initCanvasRender({
@@ -1975,6 +1979,8 @@ registerSelectionCommands(commandRegistry, { convertToComponent, navigateToCompo
    as a hand-written keydown switch rather than records, and the switch returned early whenever
    focus was inside the canvas iframe — which is the only place a canvas caret can be. */
 commandRegistry.registerAll(formatCommands());
+// Focus Block Actions: a record beside the bar it focuses, so the canvas frame forwards its chord.
+commandRegistry.registerAll(blockBarCommands());
 
 initShortcuts(commandRegistry, stageContext);
 
