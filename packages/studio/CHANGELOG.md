@@ -1,5 +1,35 @@
 # Changelog
 
+## [14.4.0](https://github.com/jxsuite/jx/compare/studio-v14.3.0...studio-v14.4.0) (2026-12-11)
+
+
+### Features
+
+* **compiler:** report each reactive style declaration a built page lacks ([#837](https://github.com/jxsuite/jx/issues/837)) ([41820c9](https://github.com/jxsuite/jx/commit/41820c98154a2424c98e2fa20c2b87e2abcf260a))
+* **server:** serve each activated project's canvas and static files from its own origin ([#817](https://github.com/jxsuite/jx/issues/817)) ([8c0abf6](https://github.com/jxsuite/jx/commit/8c0abf6e17c210aa8062b27e9aac345049b917c7))
+* **studio:** Escape dismisses the canvas caret and keeps what was typed ([#834](https://github.com/jxsuite/jx/issues/834)) ([233b85a](https://github.com/jxsuite/jx/commit/233b85a482c242edd6d9e4b2878d7b92eef5d38f))
+* **studio:** generate every key label from one abbreviation-aware helper ([#846](https://github.com/jxsuite/jx/issues/846)) ([a304c45](https://github.com/jxsuite/jx/commit/a304c45ed6dba463df94c0b4a2248af235f8daa6))
+* **studio:** name the kit's font tokens in Studio's styles and hold it with a test ([#842](https://github.com/jxsuite/jx/issues/842)) ([fb11842](https://github.com/jxsuite/jx/commit/fb118423f6c45af04f4649fc1c9f00dfce622457))
+* **studio:** page a paged route in the picker and on the canvas ([#818](https://github.com/jxsuite/jx/issues/818)) ([abca7cd](https://github.com/jxsuite/jx/commit/abca7cdf65ff27337015353bc9eaa005a0187f6e))
+* **studio:** the Content home shares its collection's saved view and reads its entries' fields ([#821](https://github.com/jxsuite/jx/issues/821)) ([630fc25](https://github.com/jxsuite/jx/commit/630fc25d544ff91ce2918a7ffc2c55bf780f5f75))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 0.45.8
+    * @jxsuite/collab bumped to 0.14.3
+    * @jxsuite/create bumped to 1.8.13
+    * @jxsuite/erase bumped to 0.3.11
+    * @jxsuite/formulas bumped to 0.0.44
+    * @jxsuite/markup bumped to 1.2.1
+    * @jxsuite/protocol bumped to 7.3.0
+    * @jxsuite/runtime bumped to 9.3.0
+    * @jxsuite/schema bumped to 8.5.0
+    * @jxsuite/site bumped to 4.4.0
+    * @jxsuite/ui bumped to 0.20.0
+
 ## [14.3.0](https://github.com/jxsuite/jx/compare/studio-v14.2.0...studio-v14.3.0) (2026-12-11)
 
 

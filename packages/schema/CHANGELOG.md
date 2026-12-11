@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.5.0](https://github.com/jxsuite/jx/compare/schema-v8.4.1...schema-v8.5.0) (2026-12-11)
+
+
+### Features
+
+* **compiler:** report each reactive style declaration a built page lacks ([#837](https://github.com/jxsuite/jx/issues/837)) ([41820c9](https://github.com/jxsuite/jx/commit/41820c98154a2424c98e2fa20c2b87e2abcf260a))
+
 ## [8.4.1](https://github.com/jxsuite/jx/compare/schema-v8.4.0...schema-v8.4.1) (2026-12-11)
 
 

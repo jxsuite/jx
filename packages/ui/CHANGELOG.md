@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.20.0](https://github.com/jxsuite/jx/compare/ui-v0.19.0...ui-v0.20.0) (2026-12-11)
+
+
+### Features
+
+* **compiler:** report each reactive style declaration a built page lacks ([#837](https://github.com/jxsuite/jx/issues/837)) ([41820c9](https://github.com/jxsuite/jx/commit/41820c98154a2424c98e2fa20c2b87e2abcf260a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 9.3.0
+    * @jxsuite/schema bumped to 8.5.0
+
 ## [0.19.0](https://github.com/jxsuite/jx/compare/ui-v0.18.0...ui-v0.19.0) (2026-12-11)
 
 

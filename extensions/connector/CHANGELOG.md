@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.3](https://github.com/jxsuite/jx/compare/connector-v0.9.2...connector-v0.9.3) (2026-12-11)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.5.0
+
 ## [0.9.2](https://github.com/jxsuite/jx/compare/connector-v0.9.1...connector-v0.9.2) (2026-12-11)
 
 
