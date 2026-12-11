@@ -17,7 +17,6 @@ import {
   drawSignals,
   editorFor,
   openEntry,
-  settle,
 } from "./signals-panel-fixture";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { activeTab, closeAllTabs } from "../src/workspace/workspace";
@@ -128,10 +127,10 @@ describe("the rename field's own name", () => {
    * The panel is a document now, so the field is `[part="field"][data-prop="Name"]` and a commit is
    * an `input` plus a `change` on the control inside it — which is what leaving the field is.
    */
-  async function openRename(): Promise<{ panel: HTMLElement; repaint: () => void }> {
+  async function openRename(): Promise<{ panel: HTMLElement }> {
     const drawn = await drawSignals({ $a: { default: 1 }, $b: { default: 2 } });
     await openEntry(drawn.panel, "$a");
-    return { panel: drawn.panel, repaint: drawn.repaint };
+    return { panel: drawn.panel };
   }
 
   /** The refusal under the Name field, if there is one. */
@@ -149,28 +148,24 @@ describe("the rename field's own name", () => {
     // The whitespace is what makes this a COMMIT at all — the field only fires when the string
     // Differs from the one it was rendered with. What the author typed still names this entry, so
     // The panel must neither rename anything nor report the entry as colliding with itself.
-    const { panel, repaint } = await openRename();
+    const { panel } = await openRename();
     await commitName(panel, "$b");
     expect(alertText(panel)).toBe('"$b" is already defined by this document.');
 
     await commitName(panel, "  $a  ");
-    // The accepted case commits nothing to the document, so the refusal is cleared in state and
-    // The panel shows it on its next paint.
-    repaint();
-    await settle();
+    // The accepted case commits nothing to the document, so the refusal is cleared in state, and
+    // The commit's own paint takes the red line off the field.
     expect(alertText(panel)).toBe("");
   });
 
   test("it leaves the document exactly as it found it — no second entry, no reorder", async () => {
-    const { panel, repaint } = await openRename();
+    const { panel } = await openRename();
     await commitName(panel, " $a ");
     const state = activeTab.value?.doc.document.state ?? {};
     expect(Object.keys(state)).toEqual(["$a", "$b"]);
     expect(state.$a).toEqual({ default: 1 });
     // And it is not refused either: an entry cannot collide with itself, which is what a fall
     // Through into the collision check would report.
-    repaint();
-    await settle();
     expect(alertText(panel)).toBe("");
   });
 });

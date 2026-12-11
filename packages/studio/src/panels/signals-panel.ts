@@ -644,10 +644,10 @@ function nameField(S: SignalsPanelState, name: string): SignalFieldView {
       write: (v: string) => {
         const next = v.trim();
         if (next === name) {
+          /* Putting the name back is not a rename, but it still ends the refusal, and the paint
+             below is what takes the red line off the field. */
           renameError = null;
-          return;
-        }
-        if (!next) {
+        } else if (!next) {
           renameError = { message: "A name is required.", name };
         } else if (S.document.state?.[next]) {
           renameError = { message: `"${next}" is already defined by this document.`, name };

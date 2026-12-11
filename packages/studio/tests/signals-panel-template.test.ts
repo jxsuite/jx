@@ -515,6 +515,22 @@ describe("the value editor", () => {
     }
   });
 
+  test("putting back the unchanged name clears the refusal on that commit", async () => {
+    // The red line goes on the commit's own paint. Nothing here re-draws the panel after the commit.
+    const { panel } = await drawSignals({ $a: { default: 1 }, $b: { default: 2 } });
+    await openEntry(panel, "$a");
+    await commitText(control(editorFor(panel, "$a"), "Name", "text"), "$b");
+    const alertOf = (): string | undefined =>
+      fieldRow(editorFor(panel, "$a"), "Name")
+        .querySelector('[part="field-error"]')
+        ?.textContent.trim();
+    expect(alertOf()).toBe('"$b" is already defined by this document.');
+
+    await commitText(control(editorFor(panel, "$a"), "Name", "text"), "  $a  ");
+    expect(docState().$a).toEqual({ default: 1 });
+    expect(alertOf()).toBe("");
+  });
+
   test("the type picker updates the entry", async () => {
     const { panel } = await drawSignals({ $sig: { default: "", type: "string" } });
     const editor = await openEntry(panel, "$sig");
