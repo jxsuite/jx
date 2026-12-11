@@ -72,8 +72,8 @@ async function sleep(ms: number): Promise<void> {
 /**
  * Push the current branch and report what Cloudflare made of it.
  *
- * @param options Poll shape, so a test does not wait 30 real seconds, and the summary of the commit
- *   being deployed, which names the branch a protected branch's refusal offers.
+ * @param options - Poll shape, so a test does not wait 30 real seconds, and the summary of the
+ *   commit being deployed, which names the branch a protected branch's refusal offers.
  * @returns Whether the push succeeded — NOT whether the build did, which is Cloudflare's to say.
  */
 export async function runDeploy(

@@ -531,6 +531,12 @@
       "url": "https://html.spec.whatwg.org/"
     },
     {
+      "id": "WHATWG URL",
+      "org": "WHATWG",
+      "title": "URL Standard",
+      "url": "https://url.spec.whatwg.org/"
+    },
+    {
       "id": "WHATWG URLPattern",
       "org": "WHATWG",
       "title": "URL Pattern Standard",

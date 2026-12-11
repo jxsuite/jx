@@ -139,8 +139,8 @@ export function mediaForWidth(
  * stays reachable rather than being traded away for the convenience.
  *
  * @param {number} width
- * @param {number[]} targets — declared breakpoint widths, plus the base width
- * @param {number} tolerance — in px, either side
+ * @param {number[]} targets - Declared breakpoint widths, plus the base width
+ * @param {number} tolerance - In px, either side
  * @returns {number}
  */
 export function snapEditWidth(width: number, targets: number[], tolerance = 8): number {

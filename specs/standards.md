@@ -2,9 +2,9 @@
 
 ## Which External Standards Jx Adopts, and How That Is Recorded
 
-**Version:** 0.1.22\
+**Version:** 0.1.23\
 **Status:** Implemented\
-**Updated:** 2026-11-28\
+**Updated:** 2026-12-04\
 **License:** MIT
 
 ---
@@ -274,6 +274,7 @@ This section is the whole declaration. Individual specifications do not repeat t
 
 ## Changelog
 
+- **0.1.23** (2026-12-04) — §5.2 and §5.3 are enforced rather than true by accident: every body's URL form is exact (WHATWG with no fragment, IANA with no trailing slash, JSON Schema as its draft meta-schema URI), Other gets a form with no port, query or fragment, an unknown org fails, a body that numbers its documents is catalogued by the number its URL names, and no two entries share a URL; a name's first word may carry a dot (Schema.org); Gitignore and IPTC Photo Metadata are filed under Other.
 - **0.1.22** (2026-11-28) — §2.1 and §2.2 admit community specifications, catalogued under Other and cited only where a spec binds itself to one; CSS Containment 3 leaves the adoption backlog for a spec.md §18 row; §3.6 and §4.1 say what the gates check; every section is implemented.
 - **0.1.21-draft** (2026-11-08) — The adoption backlog (§11) gains the WebAssembly Component Model, for a .wasm component as a $src specifier form in spec.md §12.2, and WIT, for a host API declared once and implemented by the web runtime and a native host.
 - **0.1.20-draft** (2026-10-27) — §11 MCP 2026-07-28 joins the adoption backlog, owned by ai.md.
@@ -300,4 +301,4 @@ This section is the whole declaration. Individual specifications do not repeat t
 
 ---
 
-_Jx Standards Alignment Specification v0.1.22_
+_Jx Standards Alignment Specification v0.1.23_

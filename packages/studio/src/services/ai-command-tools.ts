@@ -247,7 +247,7 @@ function definitionOf(
  * what the gate will honour — one function, not two that agree until someone edits one.
  *
  * @param {CommandRegistry} registry
- * @param {(name: string, args: ToolArguments) => Promise<ToolResult>} [execute] What each
+ * @param {(name: string, args: ToolArguments) => Promise<ToolResult>} [execute] - What each
  *   definition's `execute` calls. Defaults to a refusal, so a caller that only reads definitions
  *   cannot run one.
  * @returns {ToolDefinition[]}

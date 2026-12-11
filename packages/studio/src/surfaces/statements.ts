@@ -138,11 +138,11 @@ const mounts = new Map<HTMLElement, Mounted>();
 /**
  * Draw one statement editor into `host`, or bring the one already there up to date.
  *
- * @param {HTMLElement} host The element the panel left for this editor.
- * @param {StatementRowView[]} rows The flattened tree, in the order it is read.
- * @param {string} region The host's region id — supplied by the host, never invented here.
- * @param {StatementActions} actions What a row may do; read once, when the surface is mounted.
- * @param {StatementIslands} islands Where the operand editors land.
+ * @param {HTMLElement} host - The element the panel left for this editor.
+ * @param {StatementRowView[]} rows - The flattened tree, in the order it is read.
+ * @param {string} region - The host's region id — supplied by the host, never invented here.
+ * @param {StatementActions} actions - What a row may do; read once, when the surface is mounted.
+ * @param {StatementIslands} islands - Where the operand editors land.
  */
 export function renderStatementsSurface(
   host: HTMLElement,

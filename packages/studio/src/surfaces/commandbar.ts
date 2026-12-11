@@ -38,13 +38,13 @@ import { effect, effectScope, reactive } from "../reactivity";
 import { activeTab, workspace } from "../workspace/workspace";
 import { primarySelection } from "../tabs/selection";
 import { stylebookTarget } from "../style/stylebook-target";
-import { shell } from "../shell";
+import { isDockOpen, shell } from "../shell";
 import { openQuickSearch } from "../panels/quick-search";
 import { getPlatform, hasPlatform } from "../platform";
-import { harnessAddress } from "@jxsuite/protocol/preview-harness";
 import { openUrlExternally } from "../canvas/preview-navigate";
 import { armPreviewOverlay, flushPreviewOverlay } from "../preview/preview-overlay";
-import { documentUrlPattern, dynamicRouteParams } from "../page-params";
+import { openInBrowserTarget } from "../preview/browser-target";
+import type { BrowserTarget } from "../preview/browser-target";
 import { getNodeAtPath, nodeLabel, projectState } from "../store";
 import { activeRegistry } from "../commands/active-registry";
 import { runActiveReported, runReported } from "../commands/run-reported";
@@ -59,15 +59,21 @@ import {
   SETTINGS_MENU_PLACEMENT,
 } from "../panels/settings-menu";
 import { SWITCHER_WORKSPACES } from "../workspace/workspace-ids";
+import {
+  workingLanguage,
+  workingLanguageLabel,
+  workingLanguageOptions,
+  workingLanguageState,
+  workingLanguageValue,
+} from "../i18n/working-language";
+import type { WorkingLanguageOption } from "../i18n/working-language";
 import type { WorkspaceId } from "../workspace/workspace-ids";
 import commandbarDoc from "./commandbar.json";
 import type { PresenceProjection } from "../collab/presence-chips";
 import type { MenuHandle, MenuRowProjection } from "./menu";
 import type { SurfaceHandle } from "../ui/surface";
 import type { Tab } from "../tabs/tab";
-import { componentPropEntries } from "../component-props";
-import { isPlainStateEntry } from "../canvas/state-values";
-import type { JsonValue, SiteBuildResult, SitePreviewResult, StudioPlatform } from "../types";
+import type { SiteBuildResult, SitePreviewResult, StudioPlatform } from "../types";
 import type { CommandRegistry } from "../commands/registry";
 import type { EffectScope } from "@vue/reactivity";
 
@@ -176,6 +182,17 @@ interface CommandBarScope {
   workspaces: WorkspaceTabProjection[];
   /** The selected workspace tab's value: `shell.workspace`. */
   workspace: string;
+  /**
+   * The working language control (studio.md §20.6): drawn while `i18n.setWorkingLanguage` is, which
+   * is on a project in more than one language.
+   */
+  languageVisible: boolean;
+  languageOptions: WorkingLanguageOption[];
+  /** The select's value: a declared tag, or `all`. */
+  languageValue: string;
+  /** What the choice does, in the record's words and the language's. */
+  languageTooltip: string;
+  setLanguage: (value: string) => void;
   /** The quick-publish chevron beside the Publish tab: `publish.quick`, drawn when registered. */
   quickVisible: boolean;
   quickDisabled: boolean;
@@ -226,6 +243,9 @@ const DOCKS = [
 /** The record the chevron beside the Publish tab renders. */
 const QUICK_PUBLISH = "publish.quick";
 
+/** The record the working language control renders. */
+const SET_WORKING_LANGUAGE = "i18n.setWorkingLanguage";
+
 /** The palette mode each segment of the address opens. */
 const SEGMENT_MODES = { document: "files", project: "projects", selection: "nodes" } as const;
 
@@ -259,127 +279,10 @@ export function commandTooltip(registry: CommandRegistry, id: string): string {
 // ─── View: Open in Browser ───────────────────────────────────────────────────
 
 /**
- * Where `View: Open in Browser` would go — the site-relative PATH, not a URL — or the sentence
- * explaining why it cannot go anywhere.
- *
- * A path rather than a URL because the origin is not this command's to know: the built site is
- * served by the backend, on a port of its own, and the build call is what names it.
- */
-export type BrowserTarget =
-  | {
-      path: string;
-      /**
-       * Present when the address is a harness rather than a route: a component or a layout run on
-       * its own (§4.5). Only a backend that previews the working tree can answer one, and what the
-       * author is told names the document, because the address carries test values nobody wants
-       * read back to them.
-       */
-      harness?: { documentPath: string; kind: "component" | "layout"; dropped: boolean };
-    }
-  | { reason: string };
-
-/**
- * The harness target for a component or a layout, with a component's test values in its address.
- *
- * A component's test values are the state values set for the canvas on its props
- * (`canvas.setStateValue`): the values the canvas draws it with are the values it runs with. A
- * value set on an entry that is not a prop stays on the canvas, since the harness hands an instance
- * its props and nothing else.
- *
- * The address is `@jxsuite/protocol`'s to spell, because a backend reads what this writes. Values
- * too large for an address are left out and reported, and the component opens with its defaults,
- * which is still the component running.
- */
-function harnessTarget(tab: Tab, documentPath: string, kind: "component" | "layout") {
-  const { dropped, path } = harnessAddress(
-    documentPath,
-    kind === "component" ? componentTestValues(tab) : null,
-  );
-  return { harness: { documentPath, dropped, kind }, path };
-}
-
-/**
- * The state values set for the canvas on a component's props, or null when none is set. Only a prop
- * that is still a plain entry carries one, the rule the canvas draws by (`withStateValues`) and the
- * popover lists by: a value left on a prop since turned into a request or a server entry is drawn
- * by neither, so the harness does not run with it either.
- */
-function componentTestValues(tab: Tab): Record<string, JsonValue> | null {
-  const set = tab.session.ui.stateValues;
-  const entries = tab.doc.document.state ?? {};
-  const props = Object.fromEntries(
-    componentPropEntries(tab.doc.document).flatMap(({ name }) => {
-      const value = set[name];
-      return value === undefined || !isPlainStateEntry(entries[name])
-        ? []
-        : [[name, value] as const];
-    }),
-  );
-  return Object.keys(props).length > 0 ? props : null;
-}
-
-/**
- * Resolve the active document to the ROUTE its built page will be published at.
- *
- * The path mirrors the compiler's own `documentUrlPattern` plus the project's `trailingSlash`
- * setting, so it is the URL every link inside the built site already points at — which is exactly
- * why the reader can then browse from it.
- *
- * A component or a layout resolves to its HARNESS address instead, which a backend that previews
- * the working tree answers by running the document alone. Everything else resolves to a REASON
- * rather than to nothing: a disabled control the user can hover is discoverable, an absent one is
- * not.
- *
- * @docs studio/design/components
- */
-export function openInBrowserTarget(tab: Tab | null): BrowserTarget {
-  const documentPath = tab?.documentPath?.replace(/^\.\//, "");
-  if (!tab || !documentPath) {
-    return { reason: "Open a page to view it in a browser." };
-  }
-  if (!projectState?.isSiteProject) {
-    return { reason: "This project does not build a site." };
-  }
-  /* A component and a layout have no route, and each has an address all the same: the backend
-     runs it alone, a component with this tab's test values and a layout around placeholder
-     content. It is how a component's real handlers are run (§4.5). */
-  if (documentPath.startsWith("components/")) {
-    return harnessTarget(tab, documentPath, "component");
-  }
-  if (documentPath.startsWith("layouts/")) {
-    return harnessTarget(tab, documentPath, "layout");
-  }
-  if (!documentPath.startsWith("pages/")) {
-    return {
-      reason: `Only pages, components and layouts open in a browser — ${documentPath} is none of them.`,
-    };
-  }
-  let route = documentUrlPattern(documentPath);
-  if (route.includes("*")) {
-    return { reason: "Catch-all routes match many pages — open a generated one instead." };
-  }
-  const params = dynamicRouteParams(documentPath);
-  if (params.length > 0) {
-    const chosen: Record<string, string> = tab.session.ui.previewParams;
-    const missing = params.filter((name) => !chosen[name]);
-    if (missing.length > 0) {
-      const names = missing.map((name) => `:${name}`).join(", ");
-      return { reason: `Pick a value for ${names} to open one of this route's pages.` };
-    }
-    route = route.replaceAll(/:(\w+)/g, (_m, name: string) => encodeURIComponent(chosen[name]!));
-  }
-  /* The page's URL, not its file's path.
-     This used to answer `${origin}/dist${route}/index.html` — the compiler's OUTPUT PATH — and the
-     browser then did exactly what a built page's own markup tells it to: a stylesheet at
-     `/components/demo.css` and a link to `/basics/counter` are ROOT-absolute, so from a `/dist/…`
-     URL the first 404s against the server root and the second leaves the site. Measured before the
-     fix: the page 200, its CSS 404, its first link 404. */
-  const trailingSlash = projectState.projectConfig?.build?.trailingSlash ?? "always";
-  return { path: route === "/" ? "/" : trailingSlash === "always" ? `${route}/` : route };
-}
-
-/**
  * Run `View: Open in Browser`, reporting the blocking reason when there is one.
+ *
+ * The reason branch serves a direct caller: `registry.run` refuses first, through the same
+ * resolution, so a chord or a click never reaches it while the action is blocked.
  *
  * Exported as the implementation the bootstrap hands to the record — the ⌘⇧O chord is the record's
  * `keybinding` now, so the bespoke `document.addEventListener("keydown", …)` this file used to
@@ -387,14 +290,10 @@ export function openInBrowserTarget(tab: Tab | null): BrowserTarget {
  * deleted.
  */
 export async function runOpenInBrowser() {
-  const target = openInBrowserTarget(activeTab.value ?? null);
-  if (!("path" in target)) {
-    notify.warn(target.reason, { key: OPEN_IN_BROWSER, source: "Preview" });
-    return;
-  }
   const platform = hasPlatform() ? getPlatform() : null;
-  if (!platform?.previewSite && !platform?.buildSite) {
-    notify.warn("This backend cannot preview the site.", {
+  const target = openInBrowserTarget(activeTab.value ?? null, platform);
+  if ("reason" in target) {
+    notify.warn(`Open in Browser requires ${target.reason}.`, {
       key: OPEN_IN_BROWSER,
       source: "Preview",
     });
@@ -403,21 +302,14 @@ export async function runOpenInBrowser() {
 
   /* A LIVE preview is what this action is for, and a build is the fallback for a backend that
      cannot do one. The two answer different questions: "what does this page look like at its real
-     URL?" wants the tree as it stands, and "does my site build?" is `Build Site`. */
-  if (platform.previewSite) {
-    await runLivePreview(platform.previewSite, target);
+     URL?" wants the tree as it stands, and "does my site build?" is `Build Site`. A target that
+     resolved on a backend with neither member is impossible, and one with a harness only resolves
+     where `previewSite` exists. */
+  if (platform!.previewSite) {
+    await runLivePreview(platform!.previewSite, target);
     return;
   }
-  if (target.harness) {
-    /* A build has pages and nothing else: a component is compiled into the pages that use it and
-       a layout into the pages it wraps, so there is no built address to open for either. */
-    notify.warn(
-      `This backend cannot run a ${target.harness.kind} on its own — open a page that uses it.`,
-      { key: OPEN_IN_BROWSER, source: "Preview" },
-    );
-    return;
-  }
-  await runBuiltPreview(platform.buildSite!, target.path);
+  await runBuiltPreview(platform!.buildSite!, target.path);
 }
 
 /**
@@ -724,6 +616,16 @@ function projectWorkspaces(registry: CommandRegistry | null): WorkspaceTabProjec
   });
 }
 
+/**
+ * The working language control's tooltip: what the choice does, for the language chosen. The
+ * select's own name is "Working language"; this is the sentence that says what that means.
+ */
+export function workingLanguageTooltip(working: string): string {
+  return working === ""
+    ? "Working language: every language's pages and entries are listed"
+    : `Working language: only ${workingLanguageLabel(working)} pages and entries are listed`;
+}
+
 /** The primary verb cluster: exactly what declared `commandbar/primary`, in the registry's order. */
 function projectPrimary(registry: CommandRegistry | null): PrimaryProjection[] {
   if (!registry) {
@@ -764,7 +666,7 @@ function projectDocks(registry: CommandRegistry | null): DockProjection[] {
         icon: dock.icon,
         id: dock.id,
         mirror: dock.mirror,
-        selected: !shell.docks[dock.dock].collapsed,
+        selected: isDockOpen(dock.dock),
         title: command.title,
         tooltip: commandTooltip(registry, dock.id),
       },
@@ -890,11 +792,20 @@ function state(): CommandBarScope {
     setWorkspace: (id) => {
       void runActiveReported("view.setWorkspace", { workspace: id }, "Command Bar");
     },
+    /* By id, through the record, so the refusal of a language the project no longer declares (a
+       select left open across a Settings edit) is filed in Problems like any other. */
+    setLanguage: (value) => {
+      void runActiveReported(SET_WORKING_LANGUAGE, { locale: value }, "Command Bar");
+    },
     settingsOpen: false,
     settingsVisible: false,
     windowControl: (action) => {
       windowControls()?.[action]();
     },
+    languageOptions: [],
+    languageTooltip: "",
+    languageValue: "",
+    languageVisible: false,
     quickDisabled: true,
     quickTooltip: "",
     quickVisible: false,
@@ -927,6 +838,16 @@ function project(): void {
     scope.workspacesVisible && registry?.get(quick) !== undefined && registry.isVisible(quick);
   scope.quickDisabled = !scope.quickVisible || !registry?.isEnabled(quick);
   scope.quickTooltip = registry && scope.quickVisible ? commandTooltip(registry, quick) : "";
+  /* The working language: drawn while its record is, which is what `isMultilingual` gates, so a
+     monolingual project has no control and no language to scope to. */
+  scope.languageVisible =
+    registry?.get(SET_WORKING_LANGUAGE) !== undefined &&
+    registry.isVisible(SET_WORKING_LANGUAGE) &&
+    registry.isEnabled(SET_WORKING_LANGUAGE);
+  const working = workingLanguage();
+  scope.languageOptions = scope.languageVisible ? workingLanguageOptions() : [];
+  scope.languageValue = workingLanguageValue(working);
+  scope.languageTooltip = workingLanguageTooltip(working);
   scope.settingsVisible =
     registry !== null && registry.forPlacement(SETTINGS_MENU_PLACEMENT).length > 0;
   scope.settingsOpen = isSettingsMenuOpen();
@@ -949,8 +870,8 @@ function project(): void {
 /**
  * Mount the Command Bar.
  *
- * @param rootEl The `#toolbar` host, stamped `commandbar` by the frame (`shell/tree.ts`).
- * @param _ctx Ignored — see {@link ToolbarCtx}.
+ * @param rootEl - The `#toolbar` host, stamped `commandbar` by the frame (`shell/tree.ts`).
+ * @param _ctx - Ignored — see {@link ToolbarCtx}.
  */
 export function mount(rootEl: HTMLElement, _ctx: ToolbarCtx = {}): void {
   unmount();
@@ -966,6 +887,8 @@ export function mount(rootEl: HTMLElement, _ctx: ToolbarCtx = {}): void {
       // The boot-time restore — not just this document's handlers.
       void shell.docks.left.collapsed;
       void shell.docks.right.collapsed;
+      void shell.frameHidden.left;
+      void shell.frameHidden.right;
       void shell.docks.bottom.collapsed;
       void shell.git.status;
       void shell.layoutSelection;
@@ -974,6 +897,10 @@ export function mount(rootEl: HTMLElement, _ctx: ToolbarCtx = {}): void {
       // The workspace tabs follow the shell, so a switch made by a chord, a script or a tab's
       // Activation repaints the selected tab.
       void shell.workspace;
+      // The working language, and the project config it is read against (§20.6): a language
+      // Declared or removed in Settings shows or hides the control.
+      void workingLanguageState.stored;
+      void workspace.projectConfig;
       // The project opening is what makes the workspace tabs (and the pill's project name) live:
       // `projectState` is not reactive, and the reactive root it is opened beside is.
       void workspace.projectRoot;

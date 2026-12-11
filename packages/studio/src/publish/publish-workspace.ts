@@ -347,7 +347,7 @@ let _viewTab: { path: string; tab: Tab } | null = null;
  * routes no edits (a comparison's frames route none), and it carries the default view settings a
  * file opened fresh would have. One is kept, for the file on screen, and a new file replaces it.
  *
- * @param {string} path The compared file
+ * @param {string} path - The compared file
  */
 export function reviewViewTab(path: string): Tab {
   if (_viewTab?.path === path) {
@@ -370,7 +370,7 @@ export function reviewViewTab(path: string): Tab {
  * What the two sides of Review changes' comparison are called: what is on the site now, and what
  * publishing puts there (studio.md §22.8). A side that has no file says so.
  *
- * @param fileStatus The change's git status letter.
+ * @param fileStatus - The change's git status letter.
  */
 export function reviewSideLabels(fileStatus: string) {
   return {
@@ -646,7 +646,7 @@ function hostView(): Pick<PublishWorkspaceView, "hostSummary" | "hostTitle"> {
 /**
  * Everything the document draws, as one value, for the pane `region` names.
  *
- * @param region The pane's region (`pane.primary/publish`), which also seeds the document's ids.
+ * @param region - The pane's region (`pane.primary/publish`), which also seeds the document's ids.
  */
 export function publishWorkspaceView(
   region: string,
@@ -1047,7 +1047,7 @@ function disposeRegion(mount: RegionMount): void {
  * (the stage's layout came back) replaces the mount in the one it left.
  *
  * @param {string} paneId
- * @param {string} part The stage part, one of {@link REVIEW_REGION_PARTS}
+ * @param {string} part - The stage part, one of {@link REVIEW_REGION_PARTS}
  * @param {HTMLElement} host
  */
 export function attachReviewRegion(paneId: string, part: string, host: HTMLElement): void {

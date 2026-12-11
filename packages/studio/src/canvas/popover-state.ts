@@ -48,8 +48,8 @@ function samePath(a: JxPath | null, b: JxPath | null): boolean {
  * The single writer. `canvas.setPopoverOpen`, the reveal rule and the trigger click in the canvas
  * all land here, so the model and the frames cannot disagree about which panel is open.
  *
- * @param tab The tab whose canvas is affected.
- * @param path The popover's path, or null to close whatever is open.
+ * @param tab - The tab whose canvas is affected.
+ * @param path - The popover's path, or null to close whatever is open.
  */
 export function setOpenPopover(tab: Tab, path: JxPath | null): void {
   updateSession(tab, { ui: { openPopover: path } });
@@ -71,7 +71,7 @@ function openPopoverFor(tab: Tab, path: JxPath | null): boolean {
  *
  * Only ever OPENS — see the asymmetry argued in this file's header.
  *
- * @param tab The tab to reconcile, or null/undefined for none.
+ * @param tab - The tab to reconcile, or null/undefined for none.
  */
 export function reconcileOpenPopover(tab: Tab | null | undefined): void {
   if (tab) {
@@ -91,7 +91,7 @@ export function reconcileOpenPopover(tab: Tab | null | undefined): void {
  * that walk returned null for every non-root path: clicking an Outline row had never scrolled the
  * canvas at all.
  *
- * @param path The document path to reveal.
+ * @param path - The document path to reveal.
  */
 export function revealPathInCanvas(path: JxPath): void {
   const tab = activeTab.value;

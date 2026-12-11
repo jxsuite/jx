@@ -165,7 +165,7 @@ function untracked(fn: () => void): void {
  * Draw the Variables view into a pane's stage.
  *
  * @param {CanvasSurface} surface
- * @param {Tab} tab The `project.json` tab, in its `tokens` editor
+ * @param {Tab} tab - The `project.json` tab, in its `tokens` editor
  */
 export function renderVariablesMode(surface: CanvasSurface, tab: Tab): void {
   const { paneId, wrap } = surface;

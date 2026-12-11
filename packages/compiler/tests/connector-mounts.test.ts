@@ -412,6 +412,85 @@ describe("buildSite with the connector extension", () => {
 // ─── Generic lower capability ────────────────────────────────────────────────
 
 describe("prototype-resolver lower", () => {
+  function writeLocalTableQuery() {
+    writeFile("local/table-query.class.json", {
+      $implementation: "./table-query.js",
+      title: "TableQuery",
+    });
+    writeFile(
+      "local/table-query.js",
+      "export class TableQuery { constructor(c) { this.table = c.table; } resolve() { return { local: true, table: this.table }; } }\n",
+    );
+  }
+
+  test("a project-local imports entry named like a lowering class keeps its own class at every timing", async () => {
+    writeLocalTableQuery();
+    const doc: JxDocument = {
+      imports: { TableQuery: "./local/table-query.class.json" },
+      state: {
+        client: { $prototype: "TableQuery", table: "comments", timing: "client" },
+        compiler: { $prototype: "TableQuery", table: "comments", timing: "compiler" },
+        server: { $prototype: "TableQuery", table: "comments", timing: "server" },
+        unset: { $prototype: "TableQuery", table: "comments" },
+      },
+      tagName: "main",
+    };
+    const clientBefore = structuredClone(doc.state?.client);
+    const serverBefore = structuredClone(doc.state?.server);
+    await resolvePrototypes(doc, {}, TMP, { config: PROJECT, registry });
+    expect(doc.state?.client).toEqual(clientBefore);
+    expect(doc.state?.server).toEqual(serverBefore);
+    expect(doc.state?.compiler).toEqual({ local: true, table: "comments", timing: "compiler" });
+    expect(doc.state?.unset).toEqual({ local: true, table: "comments" });
+  });
+
+  test("an entry's own $src naming another class file is not lowered", async () => {
+    writeLocalTableQuery();
+    const doc: JxDocument = {
+      state: {
+        q: {
+          $prototype: "TableQuery",
+          $src: "./local/table-query.class.json",
+          table: "comments",
+          timing: "client",
+        },
+      },
+      tagName: "main",
+    };
+    const before = structuredClone(doc.state?.q);
+    await resolvePrototypes(doc, {}, TMP, { config: PROJECT, registry });
+    expect(doc.state?.q).toEqual(before);
+  });
+
+  test("an imports entry naming the manifest class's own descriptor still lowers", async () => {
+    const doc: JxDocument = {
+      imports: { TableQuery: "@jxsuite/connector/TableQuery.class.json" },
+      state: { q: { $prototype: "TableQuery", table: "comments", timing: "client" } },
+      tagName: "main",
+    };
+    await resolvePrototypes(doc, {}, TMP, { config: PROJECT, registry });
+    const q = resolvedEntry(doc, "q");
+    expect(q.$prototype).toBe("Request");
+    expect(q.url).toStartWith("/_jx/data/comments");
+  });
+
+  test("a declared class that does not resolve is not lowered", async () => {
+    const doc: JxDocument = {
+      state: {
+        q: {
+          $prototype: "TableQuery",
+          $src: "./local/missing.class.json",
+          table: "comments",
+          timing: "client",
+        },
+      },
+      tagName: "main",
+    };
+    const before = structuredClone(doc.state?.q);
+    await resolvePrototypes(doc, {}, TMP, { config: PROJECT, registry });
+    expect(doc.state?.q).toEqual(before);
+  });
+
   test("TableQuery lowers to a Request def; actions lower to Function defs", async () => {
     const doc: JxDocument = {
       state: {

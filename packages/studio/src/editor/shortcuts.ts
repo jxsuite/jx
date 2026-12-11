@@ -30,6 +30,7 @@
  * to the code that runs, so a chord and its behaviour cannot drift apart again.
  */
 
+import { openInBrowserBlocked } from "../preview/browser-target";
 import { isFunction, isNonNullObject } from "@jxsuite/schema/guards";
 import { childIndex, childList, getNodeAtPath, parentElementPath, projectState } from "../store";
 import { activeTab, workspace } from "../workspace/workspace";
@@ -66,6 +67,8 @@ import { isPopoverOpen, layerHost } from "../ui/layers";
 import { openDialogSurface } from "../surfaces/dialog";
 import {
   DOCK_IDS,
+  isDockOpen,
+  persistDocks,
   requireNavigatorPanelId,
   setActivityTab,
   setDockCollapsed,
@@ -413,12 +416,12 @@ const DOCK_FOR_COMMAND: Readonly<Record<Exclude<CommandDockId, "bottom">, DockId
  */
 function toggleShellDock(registry: CommandRegistry, dock: CommandDockId): void {
   if (dock === "bottom") {
-    const showing = !shell.docks.right.collapsed && inspectorTab() === "assistant";
+    const showing = isDockOpen("right") && inspectorTab() === "assistant";
     runIfPresent(registry, "view.setAssistant", { open: !showing });
     return;
   }
   const target = DOCK_FOR_COMMAND[dock];
-  setDockCollapsed(target, !shell.docks[target].collapsed);
+  setDockCollapsed(target, isDockOpen(target));
 }
 
 /**
@@ -450,8 +453,11 @@ function toggleZen(): void {
     const restore = zenRestore;
     zenRestore = null;
     for (const id of DOCK_IDS) {
-      setDockCollapsed(id, restore[id] ?? false);
+      // The record, not the dock's visibility: leaving Zen must not reveal a dock the workspace
+      // Hides, so it puts back what the author had and leaves the frame's choice alone.
+      shell.docks[id].collapsed = restore[id] ?? false;
     }
+    persistDocks();
     return;
   }
   const snapshot: Partial<Record<DockId, boolean>> = {};
@@ -582,7 +588,7 @@ function focusPanel(panelId: string): void {
      is precisely the defect this change is closing. */
   const id = requireNavigatorPanelId(panelId, "panel.focus");
   const alreadyThere =
-    shell.leftTab === id && !shell.docks.left.collapsed && shell.focusRegion === "navigator";
+    shell.leftTab === id && isDockOpen("left") && shell.focusRegion === "navigator";
   if (alreadyThere) {
     setDockCollapsed("left", true);
     focusShellRegion("pane");
@@ -632,7 +638,7 @@ const OPEN_PROJECT_REPORT: Record<Exclude<ProjectOpenOutcome, "cancelled">, stri
  * makes the pair safe: pressing Cancel fires both the answer and, as the dialog closes,
  * `onClosed`.
  *
- * @param {string} openName The project already open in this window, named in the sentence.
+ * @param {string} openName - The project already open in this window, named in the sentence.
  * @returns {Promise<ProjectOpenTarget | "cancel">}
  */
 function askWhereToOpen(openName: string): Promise<ProjectOpenTarget | "cancel"> {
@@ -729,6 +735,21 @@ export function canvasCommands(pointer: () => ShortcutPointerContext): AnyComman
         void pasteNode();
       },
       title: "Paste",
+      undo: "document",
+      when: inDocument,
+    },
+    {
+      category: "Edit",
+      group: "1_clipboard",
+      id: "edit.pastePlain",
+      keybinding: "mod+shift+v",
+      keyScope: "canvas",
+      level: "document",
+      requires: "an open document",
+      run: () => {
+        void pasteNode("plain");
+      },
+      title: "Paste as Plain Text",
       undo: "document",
       when: inDocument,
     },
@@ -912,6 +933,7 @@ export function registerStudioCommands(
       focusPanel,
       buildSite: () => hooks.buildSite(),
       openInBrowser: () => hooks.openInBrowser(),
+      openInBrowserBlocked,
       openPalette: (mode) => {
         openQuickSearch(mode);
       },
@@ -974,8 +996,8 @@ function dispatchKey(registry: CommandRegistry, event: KeyboardEvent): string | 
 /**
  * Install the canvas gestures and the keyboard dispatcher.
  *
- * @param registry The app's command registry, already populated.
- * @param getContext Live pointer/pan state, read fresh on every gesture.
+ * @param registry - The app's command registry, already populated.
+ * @param getContext - Live pointer/pan state, read fresh on every gesture.
  */
 export function initShortcuts(registry: CommandRegistry, stageContext: StageContext): void {
   // Publish the composed registry to the chrome. `studio.ts` mounts the Command Bar and the Palette
@@ -1069,8 +1091,8 @@ const SELF_SCROLLING_MODES: ReadonlySet<string> = new Set([
  * browser scroll the page natively would chain out of it into the shell.
  *
  * @param {WheelEvent} e
- * @param {HTMLElement} stage The cell the listener is on — the walk's upper bound, exclusive.
- * @param {HTMLElement | null} pageScroller The box the Edit branch scrolls itself.
+ * @param {HTMLElement} stage - The cell the listener is on — the walk's upper bound, exclusive.
+ * @param {HTMLElement | null} pageScroller - The box the Edit branch scrolls itself.
  */
 function wheelBelongsInside(
   e: WheelEvent,

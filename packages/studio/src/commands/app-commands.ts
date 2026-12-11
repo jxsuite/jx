@@ -64,6 +64,7 @@ import { redirectsCommands } from "../grid/redirects-grid";
 import { contentCommands } from "../content/entry-commands";
 import { addNewCommands } from "../create/add-new-commands";
 import { mediaCommands } from "../media/media-commands";
+import { searchCommands } from "../panels/search-panel";
 import { i18nCommands } from "../i18n/i18n-commands";
 import { newProjectCommands } from "../new-project/new-project-modal";
 import { canvasCommands } from "../editor/shortcuts";
@@ -175,6 +176,7 @@ export function appCommandSet(): AnyCommand[] {
     // The four translation verbs. `i18n.switchLocale` is deliberately not among them: it is a
     // Rendering context, defined in `canvas/canvas-utils.ts` beside the per-tab UI state it writes.
     ...i18nCommands(),
+    ...searchCommands(),
     ...sourceControlCommands(),
     ...publishCommands(),
     ...gridViewCommands(),

@@ -109,7 +109,7 @@ function postsOfKind<K extends ParentToIframe["kind"]>(
 /**
  * A stage panel carrying only the members these tests give it.
  *
- * @param fields The panel's artboard canvas, plus its media name and ready flag when a test needs
+ * @param fields - The panel's artboard canvas, plus its media name and ready flag when a test needs
  *   them.
  */
 function stagePanel(fields: {
@@ -573,6 +573,38 @@ describe("mountIframeCanvas", () => {
         locale: { dir: "rtl", locale: "ar" },
       });
     } finally {
+      setProjectState(null);
+    }
+  });
+
+  /* The frame's own class resolves carry the working language (studio.md §20.6), so the render
+     that a change of it causes is the one that tells the frame. */
+  test("the render message carries the working language, and null under All languages", async () => {
+    resetWorkspaceWithTab();
+    setProjectState({
+      dirs: new Map(),
+      expanded: new Set(),
+      isSiteProject: true,
+      name: "site",
+      projectConfig: { i18n: { defaultLocale: "en", locales: ["en", "es"] }, name: "site" },
+      projectRoot: "",
+      searchQuery: "",
+      selectedPath: null,
+    });
+    const { setWorkingLanguage } = await import("../src/i18n/working-language");
+    try {
+      const canvasEl = document.createElement("div");
+      document.body.append(canvasEl);
+      setWorkingLanguage("es");
+      await mountIframeCanvas(1, { tagName: "div" }, canvasEl);
+      channels[0]!.deliver({ kind: "ready" });
+      expect(channels[0]!.posts[0]).toMatchObject({ kind: "render", workingLocale: "es" });
+
+      setWorkingLanguage("");
+      await mountIframeCanvas(2, { tagName: "div" }, canvasEl);
+      expect(channels[0]!.posts.at(-1)).toMatchObject({ kind: "render", workingLocale: null });
+    } finally {
+      setWorkingLanguage("");
       setProjectState(null);
     }
   });
@@ -1965,7 +1997,7 @@ describe("a host that cannot resolve the project's collections", () => {
     await mountIframeCanvas(3, { tagName: "main" }, canvasEl);
     const said = toasts.filter((toast) => toast.key === "canvas.sources-unresolved");
     expect(said).toHaveLength(1);
-    expect(said[0]!.message).toBe("This host cannot read the project's collections.");
+    expect(said[0]!.message).toBe("Some of the project's collections could not be read here.");
 
     // A host that resolves them all says nothing.
     toasts.length = 0;
@@ -2293,6 +2325,8 @@ describe("iframe canvas inline-edit bridge", () => {
     expect(render!.editableTags!.a).toBe(false);
     // Tags markdown never mentions are left to the studio's own metadata.
     expect(render!.editableTags!.figcaption).toBeUndefined();
+    // The same format names the inline tags a paste keeps inside a paragraph, in its own order.
+    expect(render!.inlineTags).toEqual(["em", "strong", "del", "code", "a", "img", "br"]);
     setFormats([]);
   });
 
@@ -2304,6 +2338,7 @@ describe("iframe canvas inline-edit bridge", () => {
     const render = channels[0]!.posts.find(ofKind("render"));
     expect(render).toBeDefined();
     expect(render!.editableTags).toBeUndefined();
+    expect(render!.inlineTags).toBeUndefined();
   });
 
   test("flushCanvasEdits asks the frame to commit, and resolves on its acknowledgement", async () => {

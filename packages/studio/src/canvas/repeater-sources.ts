@@ -20,6 +20,7 @@
  * @docs studio/interface/canvas
  */
 
+import { parseStateRef } from "../ui/state-pointer";
 import {
   isJsonObject,
   isNodeObject,
@@ -28,6 +29,7 @@ import {
   templateExpressions,
 } from "@jxsuite/schema/guards";
 import { getPlatform } from "../platform";
+import { withWorkingLanguage } from "../i18n/working-language";
 import { REMOTE_TIMEOUT_MS } from "./iframe-protocol";
 import type {
   JsonObject,
@@ -47,6 +49,8 @@ interface Lookup {
   settled: boolean;
   /** Whether a render gave up waiting for it once, so no later render waits for it again. */
   late: boolean;
+  /** Whether the backend refused it (an error or a failed response), as opposed to answering. */
+  failed: boolean;
 }
 
 /** What a wait answers with when the time runs out first. */
@@ -75,11 +79,7 @@ export function invalidateRepeaterSources(): void {
 
 /** The top-level state key a `#/state/<key>/…` pointer reads, or null for any other pointer. */
 function stateKeyOf(ref: string): string | null {
-  if (!ref.startsWith("#/state/")) {
-    return null;
-  }
-  const [key] = ref.slice("#/state/".length).split("/");
-  return key ? key.replaceAll("~1", "/").replaceAll("~0", "~") : null;
+  return parseStateRef(ref)?.name ?? null;
 }
 
 /** Whether a configuration value holds a `${…}` template anywhere inside it. */
@@ -210,16 +210,34 @@ function unresolved(key: string, error: Error | string): Resolved {
   return null;
 }
 
+/** What a bake made of a render document. */
+export interface BakedSources {
+  /** The render document with each entry the backend resolved replaced by its value. */
+  renderDoc: JxMutableNode;
+  /**
+   * The keys this render draws as written because the backend did not resolve them: the host has no
+   * backend to ask (`resolveClass` absent), or the backend refused the entry (an error, a failed
+   * response, a class it does not serve), or it has not answered in time. Each list that reads one
+   * draws its template row, and the canvas says so once for the tab (studio.md §4.5).
+   */
+  unresolved: string[];
+}
+
 /**
  * `renderDoc` with each of `keys` replaced by its resolved value, or `renderDoc` itself when there
- * is nothing to resolve. A rebuild, never a write: the render document shares its `state` with the
- * tab's source document. An entry the backend cannot resolve is left as written, and the runtime's
- * own resolution remains the fallback.
+ * is nothing to resolve, and which of `keys` it left as written. A rebuild, never a write: the
+ * render document shares its `state` with the tab's source document. An entry the backend cannot
+ * resolve is left as written, and the runtime's own resolution remains the fallback.
  *
  * **The render is held for a bounded time.** A backend that never answers would otherwise hold the
  * first render for good, with nothing drawn to say why. An entry not resolved within `timeoutMs`
  * (the 30 seconds a frame gives a lookup of its own) is left as written and said in the console,
  * and no later render waits for that lookup again: it is used from the render after it answers.
+ *
+ * Which entries went unresolved is read off the bake itself, not off whether the host has a
+ * resolver: a host that has one can still fail an entry (a platform that predates the route, a
+ * project-local class the backend will not run, a lookup that does not answer in time), and the
+ * list that reads it then draws its template row just as it would on a host with none.
  */
 export async function bakeRepeaterSources(
   renderDoc: JxMutableNode,
@@ -227,21 +245,33 @@ export async function bakeRepeaterSources(
   docBase?: string,
   classes: ClassPaths = {},
   timeoutMs: number = REMOTE_TIMEOUT_MS,
-): Promise<JxMutableNode> {
+): Promise<BakedSources> {
   const platform = getPlatform();
   const { resolveClass } = platform;
   const source = renderDoc.state;
-  if (keys.length === 0 || !resolveClass || !source) {
-    return renderDoc;
+  if (keys.length === 0 || !source) {
+    return { renderDoc, unresolved: [] };
+  }
+  if (!resolveClass) {
+    return {
+      renderDoc,
+      unresolved: keys.filter((key) => isStaticClassEntry(source[key], classes)),
+    };
   }
   const state = { ...source };
+  const unresolvedKeys: string[] = [];
   await Promise.all(
     keys.map(async (key) => {
       const entry = state[key];
       if (!isStaticClassEntry(entry, classes)) {
         return;
       }
-      const body: JsonObject = { ...entry, $src: classSourceOf(entry, classes) };
+      /* In the working language (studio.md §20.6), which is also what keys the cache: a list
+         resolved in English is not the Spanish one, so a changed language asks again. */
+      const body: JsonObject = withWorkingLanguage({
+        ...entry,
+        $src: classSourceOf(entry, classes),
+      });
       if (docBase) {
         body.$base = docBase;
       }
@@ -252,10 +282,12 @@ export async function bakeRepeaterSources(
           answer: resolveClass.call(platform, body).then(
             (value): Resolved => value ?? null,
             (error: Error | string) => {
+              asked.failed = true;
               _cache.delete(id);
               return unresolved(key, error);
             },
           ),
+          failed: false,
           late: false,
           settled: false,
         };
@@ -267,12 +299,18 @@ export async function bakeRepeaterSources(
       }
       // Given up on once and still out: this render does not wait for it either.
       if (lookup.late && !lookup.settled) {
+        unresolvedKeys.push(key);
         return;
       }
       const value = await within(lookup.answer, timeoutMs);
       if (value === TIMED_OUT) {
         lookup.late = true;
+        unresolvedKeys.push(key);
         unresolved(key, `no answer from the backend in ${Math.round(timeoutMs / 1000)} seconds`);
+        return;
+      }
+      if (lookup.failed) {
+        unresolvedKeys.push(key);
         return;
       }
       if (value !== null) {
@@ -282,5 +320,5 @@ export async function bakeRepeaterSources(
       }
     }),
   );
-  return { ...renderDoc, state };
+  return { renderDoc: { ...renderDoc, state }, unresolved: unresolvedKeys };
 }

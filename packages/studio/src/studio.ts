@@ -45,7 +45,7 @@ import {
 } from "./workspace/workspace";
 import { derivationCommands, installDerivationEffects } from "./workspace/pane-derive";
 import type { DerivationDeps } from "./workspace/pane-derive";
-import { effect, effectScope } from "./reactivity";
+import { computed, effect, effectScope } from "./reactivity";
 import type { EffectScope } from "@vue/reactivity";
 
 import {
@@ -158,6 +158,7 @@ import { invalidateCollectionPages, resetCollectionPages } from "./content/colle
 import { invalidatePageSummaries } from "./content/page-summaries";
 import { invalidateEntrySummaries, noteSavedEntry } from "./content/entry-summaries";
 import { invalidateRepeaterSources } from "./canvas/repeater-sources";
+import { workingLanguageIn } from "./i18n/working-language";
 import { refreshRemoteData } from "./canvas/remote-data";
 import { commitEntryTextField, entryFields } from "./content/entry-fields";
 import { contentCacheDrops } from "./content/content-collections";
@@ -310,6 +311,8 @@ import { registerPreferencesCommands } from "./settings/preferences-dialog";
 import { registerAboutCommands } from "./about/about-modal";
 import { registerCollabCommands } from "./collab/collab-commands";
 import { registerContentViewCommands } from "./browse/library-commands";
+import { registerSearchCommands } from "./panels/search-panel";
+import { invalidateSearchIndex } from "./services/project-search";
 import { registerFileFormatCommands } from "./format/convert-file";
 import { registerPublishCommands } from "./publish/publish-commands";
 import { registerGridViewCommands } from "./grid/grid-panel";
@@ -421,7 +424,7 @@ function getCanvasMode() {
  * walks straight back out of. Both panes host every kind, so the only thing that can refuse a mode
  * is the document not declaring it — which `canvas.setMode` checks by name.
  *
- * @param {Tab | null} tab — the tab to move. `null` is a no-op.
+ * @param {Tab | null} tab - The tab to move. `null` is a no-op.
  * @param {string} mode
  */
 function setCanvasMode(tab: Tab | null, mode: string) {
@@ -812,6 +815,15 @@ initWelcome({
    because it changed hands. */
 
 /**
+ * The working language in force, as the canvas renders it: computed rather than read from the
+ * stored choice, so a render is scheduled when the language that is posted moves and not when it
+ * does not. Over `workspace.projectConfig`, the reactive config, so declaring the stored language
+ * draws the canvas in it, and a choice stored on a project in one language (where none is posted)
+ * draws nothing again.
+ */
+const effectiveWorkingLanguage = computed(() => workingLanguageIn(workspace.projectConfig));
+
+/**
  * One pane's render subscriptions.
  *
  * Effect-driven canvas rendering, split into three triggers so document changes can be
@@ -898,6 +910,10 @@ function installPaneRenderEffects(paneId: string): void {
     // Repaints the canvas with or without a document focused.
     void shell.stylebook.filter;
     void shell.stylebook.customizedOnly;
+    /* And the working language: every class the canvas resolves carries it (studio.md §20.6), so
+       a change is a render, or the artboard goes on drawing the last language's lists. The bake
+       cache is keyed by the body, `$locale` included, so nothing need be dropped for it. */
+    void effectiveWorkingLanguage.value;
     scheduleCanvasRender(paneId);
   });
   effect(() => {
@@ -1085,6 +1101,9 @@ let fsUnsub: (() => void) | null = null;
 function ensureFsSync() {
   fsUnsub?.();
   fsUnsub = startFsSync({
+    /* The Search index holds what each document SAYS rather than which files exist, so it takes
+       the raw batch (echoes included: Studio's own saves, renames and deletes change what matches). */
+    onFileEvents: invalidateSearchIndex,
     /* The four caches keyed on the project's file listing. Each one is derived — the pages tree
        behind the Link-target picker, the layouts listing plus the effective layout's `$head`, the
        `$paths` value enumerations, and the context bar's own memo of the enumerations it has
@@ -1928,6 +1947,7 @@ registerExtensionCommands(commandRegistry);
 commandRegistry.registerAll(fileTypeCommands());
 registerPreferencesCommands(commandRegistry);
 registerContentViewCommands(commandRegistry);
+registerSearchCommands(commandRegistry);
 registerFileFormatCommands(commandRegistry);
 registerContentCommands(commandRegistry);
 registerAddNewCommands(commandRegistry);

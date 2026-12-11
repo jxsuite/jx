@@ -201,7 +201,7 @@ registerSettingsSection({
  * Back from Code and the next visit both return to the view recorded here
  * (`shell.stylebook.view`).
  *
- * @param {string} mode The canvas mode `project.json` was just shown in
+ * @param {string} mode - The canvas mode `project.json` was just shown in
  */
 export function rememberStylesView(mode: string): void {
   if (mode === STYLES_VIEW_MODES.variables || mode === STYLES_VIEW_MODES.elements) {
@@ -217,7 +217,7 @@ export function rememberStylesView(mode: string): void {
  * flag. When it is already open this only switches the editor, so an author who was reading the raw
  * JSON keeps their undo stack.
  *
- * @param {string} [mode] The editor: Variables (`tokens`), Elements (`stylebook`) or Code
+ * @param {string} [mode] - The editor: Variables (`tokens`), Elements (`stylebook`) or Code
  *   (`source`). Defaults to the Styles home view the author was last in, Variables on a first
  *   visit.
  * @returns {Tab | null} The tab, or null when no project is open

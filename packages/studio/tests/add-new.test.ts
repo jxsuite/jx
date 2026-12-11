@@ -30,6 +30,7 @@ void mock.module("monaco-editor/editor", () => ({
 }));
 
 const flow = await import("../src/create/add-new-flow");
+const { setWorkingLanguage } = await import("../src/i18n/working-language");
 const { initLayers } = await import("../src/ui/layers");
 /* The module namespaces, not destructured bindings: the registry and the project state are
    `export let`s their modules reassign, and a destructured name keeps the value it was read at. */
@@ -1085,6 +1086,29 @@ describe("a multilingual site (site-architecture.md §13)", () => {
     expect(saved()).toBe("Saved as content/exhibitions/en/night-tide.json in exhibitions.");
   });
 
+  test("with no language requested, the dialog starts in the working language (studio.md §20.6)", async () => {
+    setup(FILES, I18N);
+    setWorkingLanguage("ar");
+    try {
+      await open({ collection: "exhibitions", kind: "entry" });
+      await typeName("Night Tide");
+      expect(saved()).toBe("Saved as content/exhibitions/ar/night-tide.json in exhibitions.");
+    } finally {
+      setWorkingLanguage("");
+    }
+  });
+
+  test("a creation without the dialog is placed by its own argument, never the working language", async () => {
+    setup(FILES, I18N);
+    setWorkingLanguage("ar");
+    try {
+      const result = await flow.createDirect({ kind: "page", name: "Hours" });
+      expect(result.path).toBe("pages/hours.jxn");
+    } finally {
+      setWorkingLanguage("");
+    }
+  });
+
   test("an entry of a collection that is not localized has no language to choose", async () => {
     setup(FILES, I18N);
     await open({ collection: "notes", kind: "entry" });
@@ -1113,6 +1137,29 @@ describe("a multilingual site (site-architecture.md §13)", () => {
     await confirm();
     await done;
     expect(fileJson("pages/fr-ca/hours.jxn").$layout).toBe("./layouts/fr-ca.json");
+  });
+
+  test("a collection's page in one language goes in its tree, in its template (studio.md §20.6)", async () => {
+    const framed = {
+      ...FILES,
+      "layouts/base.json": '{"tagName":"div"}',
+      "layouts/fr-ca.json": '{"tagName":"div"}',
+    };
+    setup(framed, { ...I18N, defaults: { layout: "./layouts/base.json" } });
+    expect(await flow.addCollectionPage("exhibitions", "fr-CA")).toBe(
+      "pages/fr-ca/exhibitions/[slug].jxn",
+    );
+    expect(fileJson("pages/fr-ca/exhibitions/[slug].jxn").$layout).toBe("./layouts/fr-ca.json");
+    // A language with no template of its own is drawn in the default, which the page leaves unsaid.
+    expect(await flow.addCollectionPage("exhibitions", "ar")).toBe(
+      "pages/ar/exhibitions/[slug].jxn",
+    );
+    expect(fileJson("pages/ar/exhibitions/[slug].jxn").$layout).toBeUndefined();
+    // The language's page already being there refuses, naming the language's folder.
+    expect(await flow.addCollectionPage("exhibitions", "ar")).toBeNull();
+    expect(problems.at(-1)?.message).toBe("pages/ar/exhibitions/[slug].jxn already exists.");
+    // A tag the project does not declare is no language: the page is the unprefixed one.
+    expect(await flow.addCollectionPage("exhibitions", "de")).toBe("pages/exhibitions/[slug].jxn");
   });
 
   test("a collection is localized by default, and can opt out", async () => {

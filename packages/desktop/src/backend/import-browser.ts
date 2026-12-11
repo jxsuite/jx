@@ -19,12 +19,12 @@ export const MAC_BROWSER_BUNDLES = [
 /**
  * A Chromium-family browser for the site import, or null when there is none.
  *
- * @param env The backend's environment; `CHROMIUM_BIN` wins when it resolves.
- * @param platform On macOS a browser is an app bundle rather than a `PATH` entry, so the standard
+ * @param env - The backend's environment; `CHROMIUM_BIN` wins when it resolves.
+ * @param platform - On macOS a browser is an app bundle rather than a `PATH` entry, so the standard
  *   bundles are tried last.
- * @param which `which` from `@jxsuite/schema/which`, injectable for tests. It resolves on every
+ * @param which - `which` from `@jxsuite/schema/which`, injectable for tests. It resolves on every
  *   platform, with no dependency on a POSIX `which`, which a stock Windows shell lacks.
- * @param exists `existsSync`, injectable for tests.
+ * @param exists - `existsSync`, injectable for tests.
  */
 export function findChromium(
   env: NodeJS.ProcessEnv,

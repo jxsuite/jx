@@ -10,6 +10,7 @@
  * @docs extending/extensions/project-sections
  */
 
+import { isString } from "@jxsuite/schema/guards";
 import type { ContentLoaderEntry } from "./types.ts";
 
 /**
@@ -37,4 +38,33 @@ export async function entriesOf(
   name: string,
 ): Promise<ContentLoaderEntry[] | undefined> {
   return (await data?.load?.(name)) ?? data?.get(name);
+}
+
+/**
+ * One content type's entries as a page in `locale` sees them (site-architecture.md §13.3).
+ *
+ * A `{locale}` type holds every language at once and two translations of one entry share an id, so
+ * a page that read the whole list would draw each post once per language, or answer a lookup with
+ * whichever language loaded first. Every reader that lists entries for one page (`ContentEntry`,
+ * `ContentCollection`, `$paths` expansion) scopes through this one rule, so a page cannot list
+ * Spanish posts while its own route was expanded from English ones.
+ *
+ * The rule applies only when the entries carry a locale: an unlocalized type is in no language, and
+ * filtering it by the route's would empty it. A route with no locale (a project without `i18n`, or
+ * a page outside the locale tree) sees every entry. Pass one type's entries at a time: whether a
+ * list is localized is a fact about its type, and a mixed list would read as localized and drop the
+ * unlocalized type's entries.
+ *
+ * @param {readonly ContentLoaderEntry[]} entries - One content type's entries
+ * @param {string | null | undefined} locale - The canonical locale the route serves
+ * @returns {ContentLoaderEntry[]} The entries that page sees
+ */
+export function entriesForLocale(
+  entries: readonly ContentLoaderEntry[],
+  locale: string | null | undefined,
+): ContentLoaderEntry[] {
+  const localized = entries.some((entry) => entry._meta?.locale !== undefined);
+  return localized && isString(locale)
+    ? entries.filter((entry) => entry._meta?.locale === locale)
+    : [...entries];
 }

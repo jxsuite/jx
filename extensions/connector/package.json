@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/connector",
-  "version": "0.8.16",
+  "version": "0.9.1",
   "description": "Jx database connections and dynamic data tables served over /_jx/data",
   "license": "MIT",
   "repository": {
@@ -61,12 +61,12 @@
     "kysely": "^0.29.9",
     "kysely-d1": "^0.4.0",
     "kysely-postgres-js": "^5.1.0",
-    "postgres": "^4.1.1"
+    "postgres": "^4.2.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261128.1",
+    "@cloudflare/workers-types": "^5.20261207.1",
     "ajv": "^8.20.0",
-    "hono": "^4.13.23"
+    "hono": "^5.0.0"
   },
   "jx": "./jx-extension.json"
 }

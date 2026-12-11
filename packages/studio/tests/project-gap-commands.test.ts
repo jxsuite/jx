@@ -141,7 +141,6 @@ describe("the records themselves", () => {
       "content.showCollection",
       "content.setLayout",
       "content.setSearch",
-      "content.setLocale",
       "content.refresh",
       "project.new",
     ]);

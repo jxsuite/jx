@@ -250,7 +250,7 @@ export type OpenTarget =
  * double-clicked page came to be posted as a project root. This reads at most project files, as
  * data, and imports and runs nothing, so it is safe before the user has answered for the folder.
  *
- * @param path The path, absolute or relative to this process's working directory.
+ * @param path - The path, absolute or relative to this process's working directory.
  */
 export function resolveOpenTarget(path: string): OpenTarget {
   const absolute = resolve(path);
@@ -296,7 +296,7 @@ export function resolveOpenTarget(path: string): OpenTarget {
  * naming it rather than a window. A project file is the walk's to judge, since a typo in one is
  * still its folder's project (`site-architecture.md` §2.3).
  *
- * @param path The absolute path of a file.
+ * @param path - The absolute path of a file.
  */
 export function foreignJxn(path: string): string | null {
   const name = basename(path);
@@ -529,8 +529,10 @@ export function createProjectSession(
     const root = requireRoot();
     const { buildSite: build } = await import("@jxsuite/compiler/site");
     // `clean: false` — the reader is on their way to a page, and wiping the output first would
-    // Mean every asset 404s for as long as the build takes.
-    const result = await build(root, { clean: false, verbose: false });
+    // Mean every asset 404s for as long as the build takes. The preview is served from one origin,
+    // So an `origin`-routed site is built as one prefixed tree rather than one root per locale
+    // (site-architecture.md §13.8), exactly as the server's build preview builds it.
+    const result = await build(root, { clean: false, localeRoots: false, verbose: false });
     const preview = await startSitePreview(root);
     const reply: BuildSiteResult = {
       errors: result.errors,

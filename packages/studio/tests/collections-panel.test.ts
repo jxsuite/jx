@@ -45,12 +45,14 @@ const { emptyContext } = await import("../src/commands/context");
 const { setActiveRegistry } = await import("../src/commands/active-registry");
 const { argsSchema, stringProperty } = await import("../src/commands/command-args");
 const { saveViewAs } = await import("../src/grid/grid-layout");
-const { resetContentView, setContentCollection, setLibraryLocale, invalidateLibrary } =
+const { resetContentView, setContentCollection, invalidateLibrary } =
   await import("../src/browse/library-pane");
+const { setWorkingLanguage } = await import("../src/i18n/working-language");
 const { invalidateEntrySummaries } = await import("../src/content/entry-summaries");
 const {
   collectionGridId,
   collectionsPanelValues,
+  entriesEmptyText,
   newEntryLocale,
   registerCollectionsPanel,
   resetCollectionsPanel,
@@ -154,6 +156,7 @@ beforeEach(() => {
   resetPanels();
   resetCollectionsPanel();
   resetContentView();
+  setWorkingLanguage("");
   invalidateLibrary();
   invalidateEntrySummaries();
   closeAllTabs();
@@ -325,6 +328,16 @@ describe("while an entry is being written", () => {
     await paint();
     await flush(10);
     expect(collectionsPanelValues().entriesState).toBe("empty");
+    expect(collectionsPanelValues().entriesEmpty).toBe("No posts yet.");
+    expect(texts("note")).toContain("No posts yet.");
+  });
+
+  test("an empty list names the working language, and what the other languages hold", () => {
+    expect(entriesEmptyText("videos", "", 0)).toBe("No videos yet.");
+    expect(entriesEmptyText("videos", "bn", 0)).toBe("No videos in বাংলা yet.");
+    expect(entriesEmptyText("videos", "bn", 12)).toBe(
+      "No videos in বাংলা yet. 12 in other languages.",
+    );
   });
 
   test("an entry opens where it is written; back and New run their commands", async () => {
@@ -343,7 +356,7 @@ describe("while an entry is being written", () => {
     ]);
   });
 
-  test("a new entry starts in the language being written, else the one the view shows", () => {
+  test("a new entry starts in the language being written, else the working language", () => {
     resetStudioState({
       projectConfig: {
         content: { ex: { schema: {}, source: "./content/ex/{locale}/" } },
@@ -351,15 +364,15 @@ describe("while an entry is being written", () => {
       },
     });
     // Nothing says a language: the dialog starts on the site's default.
-    expect(newEntryLocale("ex")).toEqual({});
-    setLibraryLocale("fr-CA", "ex");
-    expect(newEntryLocale("ex")).toEqual({ locale: "fr-CA" });
-    // The entry being written outranks the view's filter.
+    expect(newEntryLocale()).toEqual({});
+    setWorkingLanguage("fr-CA");
+    expect(newEntryLocale()).toEqual({ locale: "fr-CA" });
+    // The entry being written outranks the working language.
     writeEntry("content/ex/ar/clay.md");
-    expect(newEntryLocale("ex")).toEqual({ locale: "ar" });
+    expect(newEntryLocale()).toEqual({ locale: "ar" });
   });
 
-  test("a multilingual collection's entries say their language, and keep to the view's", async () => {
+  test("a multilingual collection's entries say their language, and keep to the working one", async () => {
     const dir = (name: string, path: string): DirEntry => ({ name, path, type: "directory" });
     const tree = {
       content: [dir("ex", "content/ex")],
@@ -387,7 +400,7 @@ describe("while an entry is being written", () => {
             source: "./content/ex/{locale}/",
           },
         },
-        i18n: { defaultLocale: "en", locales: ["en", "fr-CA"] },
+        i18n: { defaultLocale: "en", locales: ["en", "fr-CA", "ar"] },
       },
       projectDirs: ["content"],
       projectRoot: ".",
@@ -403,10 +416,16 @@ describe("while an entry is being written", () => {
       "en",
       "fr-CA",
     ]);
-    // Filtered to one language in the Content home, the list keeps to it.
-    setLibraryLocale("fr-CA", "ex");
+    // Under one working language, the list and the count beside the back control keep to it.
+    setWorkingLanguage("fr-CA");
     await paint();
     expect(texts("entry-title")).toEqual(["Argile"]);
+    expect(collectionsPanelValues().backCount).toBe("1");
+    // A language with none of them says so by name, and that the others hold the two.
+    setWorkingLanguage("ar");
+    await paint();
+    expect(collectionsPanelValues().entriesState).toBe("empty");
+    expect(texts("note")).toContain("No ex in العربية yet. 2 in other languages.");
   });
 
   test("a page is Design's, so a page tab lists the collections", () => {

@@ -85,7 +85,7 @@ export interface A11yFinding {
  * name no document can have — so the wording check below never once ran on a submit image.
  *
  * @param {JxElement} node
- * @param {string} tag The node's lowercased tag name.
+ * @param {string} tag - The node's lowercased tag name.
  * @returns {boolean}
  */
 function isImage(node: JxElement, tag: string): boolean {
@@ -452,7 +452,7 @@ export const A11Y_PROBLEM_SOURCE = "Accessibility";
  * kept its record id — the same shape `reportRedirectProblems` uses, for the same reason.
  *
  * @param {JxElement} doc
- * @param {string} [path] The document's path, so a Problem row can open the file it is about.
+ * @param {string} [path] - The document's path, so a Problem row can open the file it is about.
  * @returns {number} How many Problems were filed, including the unchecked-coverage ones.
  */
 export function reportA11yProblems(doc: JxElement, path?: string): number {

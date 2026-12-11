@@ -1,10 +1,18 @@
 ---
 title: "Writing and formatting"
-description: "Write directly on the page in Jx Studio's Edit mode: paragraphs, the inline formatting toolbar, links, clean pasting, and text inside components."
+description: "Write directly on the page in Jx Studio's Edit mode: paragraphs, the inline formatting toolbar, links, pasting text and HTML, and text inside components."
 spec:
   - studio.md#8.2
+  - studio.md#8.2.9
   - studio-ui-guidelines.md#8.3
 code:
+  - packages/markup/src/clipboard-to-jx.ts
+  - packages/markup/src/html-to-jx.ts
+  - packages/markup/src/paste-policy.ts
+  - packages/studio/src/editor/context-menu.ts
+  - packages/studio/src/editor/inline-edit.ts
+  - packages/studio/src/editor/paste-inline.ts
+  - packages/studio/src/canvas/iframe-host.ts
   - packages/studio/src/canvas/iframe-editable-root.ts
   - packages/studio/src/canvas/iframe-position.ts
   - packages/studio/src/canvas/iframe-chips.ts
@@ -97,7 +105,13 @@ Some bound content cannot be typed into at all, because none of its words are th
 
 ## Pasting
 
-Paste is always plain text: copy from a website or a Word document and you get the words, never the fonts, colors, or stray markup they were wrapped in. Add your own formatting after pasting.
+Pasting into a line you are typing in keeps the formatting the copy carries. Bold, italic, links and code come across as bold, italic, links and code. On a native page the styling set on those words comes too, such as a color or a font. A Markdown page keeps only what Markdown can say, so that styling is left behind. Several lines copied together become line breaks inside one paragraph, and a blank line in a code block stays blank. A link pasted inside a link you already have comes in as its words, since one link cannot sit in another. An image is left out. To paste only the words, with none of their formatting, press :kbd[⌘⇧V] (:kbd[Ctrl+Shift+V] on Windows and Linux).
+
+Pasting with a block selected, and not typing in it, inserts the clipboard as page elements instead. Copied HTML code, such as a snippet from an editor or a code block, becomes the elements it describes, so a `<div class="hero">` pastes as a div with that class. A copy from a web page keeps its structure: its headings, lists and links, and the bold or italic inside a paragraph stays bold or italic. A block pastes after the one you selected, and one paste is one undo step.
+
+Embed codes work this way. When a form or widget service gives you HTML with a `<script>` in it, copy the code, select a block and paste: the script comes in with the rest, and runs on the page. Paste only code from a source you trust. An inline script containing `${` is left out, because Jx would read that as a binding. Put such code in a file and load it with `<script src="…">`.
+
+Studio leaves out what a page should not take from a copy: stylesheets, and the scripts that ride along with a copy from a web page, removed with their contents; the page metadata a browser adds to a copy (`<meta>`, `<link>`, `<title>`, `<base>`); event handlers such as `onclick`; and links that run script, including script that an SVG animation sets. Everything else is kept as written. Pasted HTML that looks like a binding, such as `${state.count}`, stays text, because a binding is written by hand and a copy of rich content cannot add one. A `${` in pasted text stays text, whether it came as HTML or as plain words: a binding is typed, not pasted, so typing one still opens it.
 
 ## Text inside components
 

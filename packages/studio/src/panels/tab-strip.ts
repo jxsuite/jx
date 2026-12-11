@@ -315,7 +315,7 @@ function releaseHostDnD(host: HTMLElement): void {
 
 function render() {
   /* A workspace that draws no strip (Media, Styles, Publish) has its strips out of the grid
-     (`TAB_STRIP_HIDDEN_CLASS`), so painting them would be work nobody sees, and measuring a strip
+     (`TAB_STRIP_HIDDEN_ATTR`), so painting them would be work nobody sees, and measuring a strip
      that is not laid out reads zeros that flip the overflow chevron on every switch. They are left
      standing as they were and repainted on the way back: this effect tracks `shell.workspace`.
      A DERIVED pane is the exception. It follows the author into every workspace, and its row is
@@ -674,7 +674,7 @@ function project(pane: Pane): TabStripValues {
  *
  * @param {Pane} pane
  * @param {string} id
- * @param {number} index — the chip's slot in the pane's order, which is the drop target index
+ * @param {number} index - The chip's slot in the pane's order, which is the drop target index
  * @param {Map<string, string>} labels
  */
 function chipView(
@@ -910,7 +910,7 @@ function onWheel(e: WheelEvent) {
 /**
  * Tab ids whose chip is wholly or partly outside a pane strip's scroll viewport.
  *
- * @param {string} [paneId] — defaults to the focused pane
+ * @param {string} [paneId] - Defaults to the focused pane
  */
 export function hiddenTabIds(paneId: string = workspace.activePaneId): string[] {
   const pane = workspace.panes.find((candidate) => candidate.id === paneId);
@@ -960,7 +960,7 @@ export function dismissOverflowMenu() {
  *
  * @param {Pane} pane
  * @param {Map<string, string>} labels
- * @param {HTMLElement | null} anchorEl — the chevron that was pressed, as the document hands it
+ * @param {HTMLElement | null} anchorEl - The chevron that was pressed, as the document hands it
  *   over
  */
 function openOverflowMenu(pane: Pane, labels: Map<string, string>, anchorEl: HTMLElement | null) {
@@ -1536,7 +1536,7 @@ export async function requestClose(id: string) {
  * **A failed save cancels the switch.** Same reason as the single-tab close: an author who watched
  * a write fail must not then watch the document be discarded because they had asked to save it.
  *
- * @param {string} action What the confirmation is for, e.g. "Opening another project".
+ * @param {string} action - What the confirmation is for, e.g. "Opening another project".
  * @returns {Promise<boolean>} True to proceed with the destruction.
  */
 export async function confirmCloseAll(action: string): Promise<boolean> {

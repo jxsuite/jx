@@ -115,6 +115,11 @@ export type ParentToIframe =
        * fall back to the studio's own element metadata. See `formatEditableVerdicts`.
        */
       editableTags?: Record<string, boolean>;
+      /**
+       * The inline elements a paragraph of the document may hold, from its format's
+       * `$studio.elements.inline`, or absent for a native document. A rich paste keeps only these.
+       */
+      inlineTags?: string[];
       mode: CanvasMode;
       docBase: string;
       /**
@@ -223,6 +228,15 @@ export type ParentToIframe =
        * `lang` and `dir`.
        */
       locale?: WireLocale | null;
+      /**
+       * The author's working language (studio.md §20.6), which the frame's runtime sends as
+       * `$locale` with every class it resolves through the dev proxy (`setResolveLocale`,
+       * embedding.md §5.2). Not `locale` above: that is how one document is DRAWN, per tab, and
+       * this is which language's data a document with none of its own reads, one choice for the
+       * window. Absent or null sends none, which is All languages, a project in one language, and a
+       * frame that predates the field.
+       */
+      workingLocale?: string | null;
       /** The dialog to draw open after this render, for the same reason. */
       dialogOpen?: (string | number)[] | null;
       gen: number;

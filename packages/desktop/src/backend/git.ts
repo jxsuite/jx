@@ -136,8 +136,8 @@ function httpsOnlyMessage(url: string): string {
 /**
  * Build git operations bound to one project session (its projectRoot is the git cwd).
  *
- * @param session The project session whose root is the git cwd.
- * @param options What the build allows; `httpsOnly` defaults to the sandboxed build's flag.
+ * @param session - The project session whose root is the git cwd.
+ * @param options - What the build allows; `httpsOnly` defaults to the sandboxed build's flag.
  */
 export function createGitOps(
   session: { readonly projectRoot: string | null },

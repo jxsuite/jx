@@ -436,6 +436,45 @@ describe("startCanvasIframe", () => {
     }
   });
 
+  /* The working language (studio.md §20.6) reaches the frame's own dev-proxy resolves through the
+     render, and a render without it sends none: the setting is realm-wide, so the last render's
+     language must not scope the next one's collections. */
+  test("a render's working language rides every class the frame resolves", async () => {
+    const realFetch = globalThis.fetch;
+    const posted: string[] = [];
+    globalThis.fetch = fetchDouble(async (input, init) => {
+      if (String(input).includes("/__jx_resolve__")) {
+        posted.push(String(init?.body));
+        return Response.json([]);
+      }
+      return realFetch(input, init);
+    });
+    try {
+      const pair = fakeChannelPair<ParentToIframe, IframeToParent>();
+      const container = document.createElement("div");
+      teardown = startCanvasIframe({ channel: pair.iframe, container });
+      pair.flush();
+      const doc = {
+        state: { videos: { $prototype: "Catalog", $src: "some-pkg/Catalog.class.json" } },
+        tagName: "div",
+      };
+
+      pair.parent.post(renderMsg(1, doc, doc, { workingLocale: "es" }));
+      pair.flush();
+      await flush();
+      expect(posted).toHaveLength(1);
+      expect(posted[0]).toContain('"$locale":"es"');
+
+      pair.parent.post(renderMsg(2, doc));
+      pair.flush();
+      await flush();
+      expect(posted).toHaveLength(2);
+      expect(posted[1]).not.toContain("$locale");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
   test("ignores a render with a stale (lower) generation", async () => {
     const pair = fakeChannelPair<ParentToIframe, IframeToParent>();
     const acks: IframeToParent[] = [];
@@ -717,6 +756,36 @@ describe("startCanvasIframe — patch", () => {
     expect(isEditableBlock(document.createElement("figcaption"))).toBe(true);
     expect(container).toBeTruthy();
     setEditableVerdicts(null);
+  });
+
+  test("a render adopts the format's inline vocabulary for a paste into a block", async () => {
+    // A format without <strong> keeps a pasted bold as text: the block holds the format's tags.
+    const { acks, container, pair } = await bootRendered(3);
+    const { caretInto } = await import("./harness");
+    const { setInlineVocabulary } = await import("../src/editor/inline-edit");
+    document.body.append(container);
+    pair.parent.post({ ...renderMsg(4, freshH1(), freshH1()), inlineTags: ["em"] });
+    pair.flush();
+    await flush();
+    acks.length = 0;
+
+    const h1 = rendered(container, "h1");
+    caretInto(h1, 1);
+    pair.flush();
+    const paste = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(paste, "clipboardData", {
+      value: {
+        getData: (type: string) =>
+          type === "text/html" ? "<b>bold</b> <i>it</i>" : type === "text/plain" ? "bold it" : "",
+      },
+    });
+    try {
+      h1.dispatchEvent(paste);
+      expect(h1.querySelector("strong")).toBeNull();
+      expect(h1.querySelector("em")?.textContent).toBe("it");
+    } finally {
+      setInlineVocabulary(null);
+    }
   });
 
   test("a render with no format verdicts resets to the built-in vocabulary", async () => {
