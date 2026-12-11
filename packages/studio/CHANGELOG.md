@@ -1,5 +1,44 @@
 # Changelog
 
+## [14.3.0](https://github.com/jxsuite/jx/compare/studio-v14.2.0...studio-v14.3.0) (2026-12-11)
+
+
+### Features
+
+* **studio:** a grid save is an Activity entry, never a blocking modal ([#855](https://github.com/jxsuite/jx/issues/855)) ([c76dca2](https://github.com/jxsuite/jx/commit/c76dca28f0e320a5b1d35e4b54fa542d836c5e6d))
+* **studio:** convert the project file with the project, and keep repaired references ([#930](https://github.com/jxsuite/jx/issues/930)) ([1363fd8](https://github.com/jxsuite/jx/commit/1363fd89e321de12b55d64bb2f6fb43f294dde93))
+* **studio:** focus block actions from the canvas, with Escape returning the caret ([#857](https://github.com/jxsuite/jx/issues/857)) ([e3588ec](https://github.com/jxsuite/jx/commit/e3588ecc7ae82690cfaa46f9e7d5c976f7a7a9a0))
+* **studio:** name and preview fonts in Media, and leave them out of the Site panel ([#920](https://github.com/jxsuite/jx/issues/920)) ([ffad5b3](https://github.com/jxsuite/jx/commit/ffad5b3b681a138763d8a5b9282de6944958ecef))
+* **studio:** pull updates from the header and Publish, and merge diverged branches ([#928](https://github.com/jxsuite/jx/issues/928)) ([0a72d05](https://github.com/jxsuite/jx/commit/0a72d0567a3cb39f9bb7be68aa2701b13a28f560))
+* **studio:** Space+drag and a middle-button drag over an artboard pan a pan/zoom stage ([#872](https://github.com/jxsuite/jx/issues/872)) ([c0d9ce3](https://github.com/jxsuite/jx/commit/c0d9ce33fabc5557b1b187d037e728b82db193d2))
+* **studio:** the From data picker writes every pointer it offers correctly and lists paths ([#859](https://github.com/jxsuite/jx/issues/859)) ([93250dd](https://github.com/jxsuite/jx/commit/93250dd8e0b3de29e4e923002a0549da5824253a))
+* **ui:** fade every kit overlay and route popovers into an open dialog's slot ([#874](https://github.com/jxsuite/jx/issues/874)) ([9477d44](https://github.com/jxsuite/jx/commit/9477d440361e70d4777f338f05bb02e44d399a7b))
+
+
+### Bug Fixes
+
+* **compiler:** a local $src or imports entry wins over a same-named manifest class at every timing ([#809](https://github.com/jxsuite/jx/issues/809)) ([53fc62e](https://github.com/jxsuite/jx/commit/53fc62eda43eb6e805fef248ba312c5b07569804))
+* **compiler:** publish a resized og:image instead of the full-size original ([#927](https://github.com/jxsuite/jx/issues/927)) ([de79934](https://github.com/jxsuite/jx/commit/de7993411b65b6eabf45b972dc7dd38764def00a))
+* **studio:** edit an entry wherever its template draws a field ([#926](https://github.com/jxsuite/jx/issues/926)) ([ecea2a2](https://github.com/jxsuite/jx/commit/ecea2a2b4fdcef43bcfc2af237b5e2bb4a5c956d))
+* **studio:** spell state pointers through STATE_POINTER ([#929](https://github.com/jxsuite/jx/issues/929)) ([0efdc9d](https://github.com/jxsuite/jx/commit/0efdc9dd61e7a5169212cde7155d80bb5a1549d3))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 0.45.7
+    * @jxsuite/collab bumped to 0.14.2
+    * @jxsuite/create bumped to 1.8.12
+    * @jxsuite/erase bumped to 0.3.10
+    * @jxsuite/formulas bumped to 0.0.43
+    * @jxsuite/markup bumped to 1.2.0
+    * @jxsuite/protocol bumped to 7.2.0
+    * @jxsuite/runtime bumped to 9.2.1
+    * @jxsuite/schema bumped to 8.4.1
+    * @jxsuite/site bumped to 4.3.1
+    * @jxsuite/ui bumped to 0.19.0
+
 ## [14.2.0](https://github.com/jxsuite/jx/compare/studio-v14.1.1...studio-v14.2.0) (2026-12-10)
 
 

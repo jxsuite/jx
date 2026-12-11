@@ -2,9 +2,9 @@
 
 ## File-Based Routing, Content Collections, Layouts, and Static Site Generation
 
-**Version:** 0.9.31-draft\
+**Version:** 0.9.33-draft\
 **Status:** Partial\
-**Updated:** 2026-12-10\
+**Updated:** 2026-12-11\
 **License:** MIT
 
 ---
@@ -2568,6 +2568,8 @@ This spec builds on existing Jx primitives wherever possible:
 
 ## Changelog
 
+- **0.9.33-draft** (2026-12-11) — §8.4.4, §9.2.1: with images.optimize on, a local og:image or twitter:image wider than the new images.socialWidth (default 1200), or not a JPEG or PNG, is published as a resized derivative whose absolute URL and size the head states.
+- **0.9.32-draft** (2026-12-11) — §4.3 a pager hides a link through a boolean state entry that holds an expression, bound to hidden by $ref, since a template string in a property yields text.
 - **0.9.31-draft** (2026-12-10) — §8.4.3: a Markdown twin's links are published as its page's are, onto the base path and, under origin routing, onto each locale's origin; §13.8: the not-found page carries no hreflang alternates.
 - **0.9.30-draft** (2026-12-10) — §13.3: a ContentCollection listing is scoped to the route's language before its filter, sort and limit, each type of a combined list on its own, so a localized page lists its own translations and a paginate source counts pages from them alone. The resolve endpoint and the live preview give the class the same route locale, so every host lists what the build lists.
 - **0.9.29-draft** (2026-12-10) — §13.8 adds per-locale origins: i18n.routing "origin" with an i18n.origins map, validated by resolveI18n; the build publishes one deployable site root per locale with its own sitemap, robots.txt, canonical links, absolute alternates and $site.url, while jx dev, the live preview and Studio stay on one prefixed origin. §13.1, §13.2, §13.5, §13.6 and §8.4.1 name the mode, and §16 cites the WHATWG URL Standard for what an origin is. The shared pages/404.* is compiled once per locale without its own (§8.4.2 notes the exception), two keys for one locale are refused, a build without clean replaces each root's shared files and regenerates its sitemap, and url is filled from the default's origin only when the roots are built.
