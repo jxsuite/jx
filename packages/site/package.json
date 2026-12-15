@@ -13,6 +13,7 @@
   ],
   "type": "module",
   "exports": {
+    "./bake-state": "./src/bake-state.ts",
     "./compose": "./src/compose.ts",
     "./context": "./src/context.ts",
     "./head-merger": "./src/head-merger.ts",
