@@ -2,9 +2,9 @@
 
 ## Visual Builder for Jx Documents
 
-**Version:** 0.18.33-draft\
+**Version:** 0.18.35-draft\
 **Status:** Partial\
-**Updated:** 2026-12-11\
+**Updated:** 2026-12-15\
 **License:** MIT
 
 ---
@@ -2810,6 +2810,8 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.18.35-draft** (2026-12-15) — §10's marker no longer lists Escape with a caret among the gestures that do not exist yet.
+- **0.18.34-draft** (2026-12-15) — §13.5 probe.idle() no longer waits on a renderer mid-paint, since no surface repaints by name.
 - **0.18.33-draft** (2026-12-11) — §5.5: a pull merges diverged branches unless a rebase preference is stated, and aborts on conflict, naming the files.
 - **0.18.32-draft** (2026-12-11) — §5.5: fetching happens in the background; Fetch and Pull are replaced by one Pull Updates command, drawn in the Command Bar and the Publish workspace only while behind.
 - **0.18.31-draft** (2026-12-11) — Convert project also moves the project file between project.json and project.jxn, keeps the reference repairs of earlier moves, and removes empty namespaced elements.
@@ -3140,4 +3142,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/studio` Specification v0.18.33-draft_
+_`@jxsuite/studio` Specification v0.18.35-draft_

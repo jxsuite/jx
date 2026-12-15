@@ -1849,9 +1849,9 @@
     url = "https://registry.npmjs.org/braces/-/braces-3.0.3.tgz";
     hash = "sha512-yQbXgO/OSZVD2IsiLlro+7Hf6Q18EJrKSEsdoMzKePKXct3gvD8oLcOQdIzGupr5Fj+EDe8gO/lxc1BzfMpxvA==";
   };
-  "brotli@1.3.3" = fetchurl {
-    url = "https://registry.npmjs.org/brotli/-/brotli-1.3.3.tgz";
-    hash = "sha512-oTKjJdShmDuGW94SyyaoQvAjf30dZaHnjJ8uAF+u2/vGJkJbJPJAT1gDiOJP5v1Zb6f9KEyW/1HpuaWIXtGHPg==";
+  "brotli@2.2.0" = fetchurl {
+    url = "https://registry.npmjs.org/brotli/-/brotli-2.2.0.tgz";
+    hash = "sha512-rgAdFn9g2B2bY1zSaojrjamA6aa7zrt8iFfGr4rziJv6aCg2CT5beDXo15vXv+tM3qRI6kiOPfZOUtfaLCK/8w==";
   };
   "browserslist@4.29.6" = fetchurl {
     url = "https://registry.npmjs.org/browserslist/-/browserslist-4.29.6.tgz";

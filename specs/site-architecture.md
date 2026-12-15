@@ -2,9 +2,9 @@
 
 ## File-Based Routing, Content Collections, Layouts, and Static Site Generation
 
-**Version:** 0.9.33-draft\
+**Version:** 0.9.35-draft\
 **Status:** Partial\
-**Updated:** 2026-12-11\
+**Updated:** 2026-12-15\
 **License:** MIT
 
 ---
@@ -2568,6 +2568,8 @@ This spec builds on existing Jx primitives wherever possible:
 
 ## Changelog
 
+- **0.9.35-draft** (2026-12-15) — §4.3 Studio's route-parameter picker offers a paged page's numbers and its canvas renders the chosen page's slice with its pagination.
+- **0.9.34-draft** (2026-12-15) — The Content home's layout and search are facets of the collection's saved grid record, a Board groups by the saved view's grouping field, a card shows the entry's summary, and a Calendar never dates a dated collection's entry by its modification time.
 - **0.9.33-draft** (2026-12-11) — §8.4.4, §9.2.1: with images.optimize on, a local og:image or twitter:image wider than the new images.socialWidth (default 1200), or not a JPEG or PNG, is published as a resized derivative whose absolute URL and size the head states.
 - **0.9.32-draft** (2026-12-11) — §4.3 a pager hides a link through a boolean state entry that holds an expression, bound to hidden by $ref, since a template string in a property yields text.
 - **0.9.31-draft** (2026-12-10) — §8.4.3: a Markdown twin's links are published as its page's are, onto the base path and, under origin routing, onto each locale's origin; §13.8: the not-found page carries no hreflang alternates.
