@@ -1,8 +1,8 @@
 # Jx Studio UI/UX Interface Guidelines
 
-**Version:** 0.9.18-draft\
+**Version:** 0.9.22-draft\
 **Status:** Partial\
-**Updated:** 2026-12-11\
+**Updated:** 2026-12-15\
 **Applies to:** `packages/studio/`
 
 ---
@@ -1069,6 +1069,10 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.9.22-draft** (2026-12-15) — Label Conventions (§2.3) is implemented: one helper generates every label from a key, keeps abbreviations uppercase and names framework keys, schema-driven forms and content grid columns use it, and a test holds hand-written field labels to Title Case.
+- **0.9.21-draft** (2026-12-15) — §8.3 Escape at the canvas editing host commits the block's text, dismisses the caret and leaves that block selected; an open slash menu, an IME composition and a prop-bound session keep their own Escape.
+- **0.9.20-draft** (2026-12-15) — §9.3 is Implemented: store.ts keeps no renderer registry, and a surface repaints only because a value its own effect read has changed.
+- **0.9.19-draft** (2026-12-15) — Font Stacks names the kit token each surface draws instead of copying stacks, says JetBrains Mono ships and Inter is drawn where installed, gives the canvas the document's own faces, and drops the content-mode Georgia face that never shipped.
 - **0.9.18-draft** (2026-12-11) — §12.1: commandbar/primary admits project, for Pull Updates.
 - **0.9.17-draft** (2026-12-11) — §8.7 a popover opened from a control inside an open jx-dialog renders in that dialog's overlay slot rather than the popover layer.
 - **0.9.16-draft** (2026-12-10) — §3.1: the rail, the tab strips and a side dock a workspace hides are #app attributes (data-rail-hidden, data-tabs-hidden, data-nav-hidden, data-insp-hidden), not classes; the dock record is still left alone.

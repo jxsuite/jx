@@ -2,9 +2,9 @@
 
 ## Development Server with Live Reload, Proxy Resolution, and Studio API
 
-**Version:** 0.4.19\
+**Version:** 0.4.22\
 **Status:** Implemented\
-**Updated:** 2026-12-11\
+**Updated:** 2026-12-15\
 **License:** MIT
 
 ---
@@ -395,6 +395,9 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.4.22** (2026-12-15) — §3.4: a live origin with no resolver credential can bake a page's build-time class entries through @jxsuite/site's ServeOptions.resolveEntry before shelling it.
+- **0.4.21** (2026-12-15) — §4.1: the preview overlay routes name their project with ?root= and refuse a request that names no project, a project never activated, or one that is not the active project with 409 conflict; a DELETE clears only the named project's overlays.
+- **0.4.20** (2026-12-15) — A project state stream naming a project never activated is refused with 409; one naming an activated project that is not active is served.
 - **0.4.19** (2026-12-11) — §3.5: each activated project is served from an origin of its own, so two Studio tabs on one dev server no longer read each other's media; the spec is Implemented.
 - **0.4.18-draft** (2026-12-10) — §3.2: the class resolve body takes an optional $locale, the editor's working language; the route's locale is the one the $base document is served in, else $locale, and an undeclared $locale is refused with a 400. The check runs after $src resolves, as the cloud's does. The runtime's proxy posts $locale when its host sets one (setResolveLocale), and the live preview sets each composed route's locale, because its $base is the origin root and names no language.
 - **0.4.17-draft** (2026-12-08) — Packages family: an optional POST packages/warm (202 at once) lets a host whose package service starts on demand start it when the Dependencies section opens; the dev server does not serve it.
@@ -478,4 +481,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/server` Specification v0.4.19_
+_`@jxsuite/server` Specification v0.4.22_
