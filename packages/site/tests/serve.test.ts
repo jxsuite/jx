@@ -9,6 +9,7 @@ import { describe, expect, test } from "bun:test";
 import { serveSite, siteContext, siteHeaders } from "../src/serve.ts";
 import type { AssetIO, ServeOptions, SiteContext, SiteTree } from "../src/serve.ts";
 import type { SiteIO } from "../src/compose.ts";
+import type { JsonValue } from "@jxsuite/schema/types";
 
 const SHELL: ServeOptions = { shell: { base: "/", runtimeUrl: "/__jx_live__/runtime.js" } };
 const PAGE = JSON.stringify({ children: ["Hello"], tagName: "main" });
@@ -259,5 +260,89 @@ describe("a .jxn file on a site origin", () => {
     const response = await serve({ "pages/index.jxn": 'main "Hello"' }, "/");
     expect(response.status).toBe(200);
     expect(await response.text()).toContain("Hello");
+  });
+});
+
+describe("a host that resolves build-time state itself", () => {
+  const LAYOUT = JSON.stringify({
+    children: [{ children: [], tagName: "slot" }],
+    state: {
+      ui: { $prototype: "ContentEntry", contentType: "ui", id: "site", timing: "compiler" },
+    },
+    tagName: "div",
+  });
+  const PROJECT = JSON.stringify({
+    defaults: { layout: "./layouts/base.json" },
+    i18n: { defaultLocale: "en", locales: ["en", "es"], routing: "prefix" },
+  });
+  const files = {
+    "layouts/base.json": LAYOUT,
+    "pages/404.json": JSON.stringify({ tagName: "main" }),
+    "pages/es/stories/[slug].json": JSON.stringify({
+      state: { entry: { $prototype: "ContentEntry", contentType: "stories" } },
+      tagName: "main",
+    }),
+    "project.json": PROJECT,
+  };
+  /** The composed document the shell carries, as the runtime will parse it. */
+  const documentOf = async (res: Response): Promise<JsonValue> => {
+    const html = await res.text();
+    return JSON.parse(html.split('id="jx-page-document">')[1]!.split("</script>")[0]!);
+  };
+
+  test("the page is shelled with the values, for the layout's entries and the page's alike", async () => {
+    const asked: unknown[] = [];
+    const res = await serve(files, "/es/stories/hola/", {
+      ...SHELL,
+      resolveEntry: (entry, context) => {
+        asked.push([entry.contentType, context.route]);
+        return Promise.resolve({ value: { data: { kind: String(entry.contentType) } } });
+      },
+    });
+    expect(res.status).toBe(200);
+    const doc = await documentOf(res);
+    expect(doc).toHaveProperty(["state", "ui"], { data: { kind: "ui" } });
+    expect(doc).toHaveProperty(["state", "entry"], { data: { kind: "stories" } });
+    // The route a build hands the class: its parameters, its source, its URL and its language.
+    expect(asked).toContainEqual([
+      "stories",
+      {
+        _pathParams: { slug: "hola" },
+        locale: "es",
+        sourcePath: "pages/es/stories/[slug].json",
+        urlPattern: "/es/stories/hola",
+      },
+    ]);
+  });
+
+  test("an entry the host cannot resolve is named on the page, at 500", async () => {
+    const res = await serve(files, "/es/stories/hola/", {
+      ...SHELL,
+      resolveEntry: () => Promise.reject(new Error("content/ui/es/site.json is missing")),
+    });
+    expect(res.status).toBe(500);
+    const html = await res.text();
+    expect(html).toContain("This page could not be rendered");
+    expect(html).toContain('State entry "ui" ($prototype "ContentEntry"): content/ui/es/site.json');
+  });
+
+  test("the project's 404 is baked too, since it is composed through the same layout", async () => {
+    const res = await serve(files, "/nowhere", {
+      ...SHELL,
+      resolveEntry: () => Promise.resolve({ value: { data: { brand: "Acme" } } }),
+    });
+    expect(res.status).toBe(404);
+    const doc = await documentOf(res);
+    expect(doc).toHaveProperty(["state", "ui"], { data: { brand: "Acme" } });
+  });
+
+  test("with no resolver the entries reach the runtime as written, as they always have", async () => {
+    const doc = await documentOf(await serve(files, "/es/stories/hola/"));
+    expect(doc).toHaveProperty(["state", "ui"], {
+      $prototype: "ContentEntry",
+      contentType: "ui",
+      id: "site",
+      timing: "compiler",
+    });
   });
 });

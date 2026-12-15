@@ -86,6 +86,19 @@ export interface ComposedPage {
    * `$base` at the origin root names no language (server.md §3.2).
    */
   locale?: string;
+  /**
+   * The route the page was composed for, as a build gives it to a class's `_document.route`: the
+   * parameters by the names a build gives them, the page's source path and its filled URL. A host
+   * that resolves the page's build-time state on its own side (`bake-state.ts`) hands it on.
+   */
+  route: ComposedRoute;
+}
+
+/** A composed page's route, in the shape a build hands a class (`_document.route`). */
+export interface ComposedRoute {
+  _pathParams: Record<string, string>;
+  sourcePath: string;
+  urlPattern: string;
 }
 
 /**
@@ -462,7 +475,13 @@ export async function composePage(
      client module from there. The server module is the other reason: a reader is never sent one. */
   delete merged.$script;
 
-  const composed: ComposedPage = { dir: localeDirection(lang), doc: merged, head, lang };
+  const composed: ComposedPage = {
+    dir: localeDirection(lang),
+    doc: merged,
+    head,
+    lang,
+    route: siteRoute,
+  };
   const formulas = inheritableFormulas(config.state);
   if (Object.keys(formulas).length > 0) {
     composed.formulas = formulas;
