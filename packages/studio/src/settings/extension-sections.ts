@@ -23,6 +23,7 @@ import type { ExtensionContributionInfo } from "../types";
 import type { JsonSchema } from "../ui/schema-form";
 import type { ContributedSectionOptions, SettingsContribution } from "./contributed-section";
 import type { SettingsGroupId } from "./section-registry";
+import type { ContributedLayout } from "../surfaces/settings-contributed";
 
 /** The `$studio.settings` block shape consumed here (nav metadata + the renderer inputs). */
 interface StudioSettingsBlock {
@@ -31,7 +32,7 @@ interface StudioSettingsBlock {
   /** The nav group: `general`, `integrations` (the default) or `advanced`. */
   group?: string;
   order?: number;
-  layout?: "map" | "form";
+  layout?: ContributedLayout;
   /** The sentence the section body opens with, in place of its group's (extensions.md §9.1). */
   intro?: string;
   entry?: SettingsContribution["settings"]["entry"];

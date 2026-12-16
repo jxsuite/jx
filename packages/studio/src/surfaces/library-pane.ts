@@ -37,6 +37,7 @@ import libraryDoc from "./library-pane.json";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
+import type { AriaBoolean, Shown } from "../ui/surface-states";
 
 registerSurface("library-pane", libraryDoc);
 
@@ -118,9 +119,9 @@ export interface LibraryGroup {
   count: string;
   /** What this group left out, or the undated section's count. */
   note: string;
-  noteState: "hidden" | "shown";
+  noteState: Shown;
   /** `"true"` for the Calendar's undated section, which is set apart rather than parked on today. */
-  undated: "true" | "false";
+  undated: AriaBoolean;
   files: LibraryRow[];
 }
 
@@ -128,7 +129,7 @@ export interface LibraryGroup {
 export interface LibraryChip {
   key: string;
   label: string;
-  checked: "true" | "false";
+  checked: AriaBoolean;
 }
 
 /**
@@ -164,12 +165,12 @@ export interface LibraryView {
   /** The create button's label: "New post". */
   newLabel: string;
   /** Whether **New <item>** is drawn: a file-backed collection (one CSV) gains rows in its file. */
-  newState: "hidden" | "shown";
+  newState: Shown;
   /**
    * Whether **Fields** and **Edit in grid** are drawn: a declared collection has fields and a grid
    * of its own, Pages does not.
    */
-  fieldsState: "hidden" | "shown";
+  fieldsState: Shown;
   page: LibraryPageLine;
   layouts: LibraryChip[];
   /**
@@ -178,15 +179,15 @@ export interface LibraryView {
    * One locale — or none — means every file already agrees, and a permanently-selected chip is
    * chrome that says nothing.
    */
-  localeState: "hidden" | "shown";
+  localeState: Shown;
   localeOptions: SurfaceOption[];
   localeValue: string;
   /** The Filter: drawn when something groups the entries (their status, or the Board's field). */
-  filterState: "hidden" | "shown";
+  filterState: Shown;
   filterOptions: SurfaceOption[];
   filterValue: string;
   query: string;
-  bannerState: "hidden" | "shown";
+  bannerState: Shown;
   bannerText: string;
   /** The `nomatch` sentence, naming the filters that produced it. */
   emptyMessage: string;
@@ -206,16 +207,16 @@ export interface LibraryView {
   rowCount: number;
   columns: LibraryColumn[];
   /** The Table's Cover column: `shown` when the collection's entries have a picture field. */
-  coverState: "hidden" | "shown";
+  coverState: Shown;
   /**
    * **Select** in the toolbar: `shown` in the Table of a collection whose rows are files of their
    * own. It turns the checkboxes on and off, so a Table nobody is selecting in draws none.
    */
-  selectToggleState: "hidden" | "shown";
+  selectToggleState: Shown;
   /** Whether selecting is on: the toggle is pressed, and the checkboxes are drawn. */
   selecting: boolean;
   /** The Table's checkboxes: `shown` while selecting. */
-  selectState: "hidden" | "shown";
+  selectState: Shown;
   /** `tall` when a row carries a cover or a second line, so it is drawn tall enough for one. */
   rowSize: "normal" | "tall";
   /** **Delete** is pressable only with something ticked. */
@@ -226,7 +227,7 @@ export interface LibraryView {
   /** `Select every post`. */
   selectAllLabel: string;
   /** The bar over a selection: `shown` while anything is ticked. */
-  bulkState: "hidden" | "shown";
+  bulkState: Shown;
   /** `2 posts selected`. */
   bulkText: string;
   /**
@@ -234,10 +235,10 @@ export interface LibraryView {
    * one.
    */
   calendarNote: string;
-  calendarNoteState: "hidden" | "shown";
+  calendarNoteState: Shown;
   groups: LibraryGroup[];
   truncated: string;
-  truncatedState: "hidden" | "shown";
+  truncatedState: Shown;
 }
 
 /** What a control can ask the home to do. Every one of them is a decision the pane owns. */

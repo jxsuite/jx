@@ -35,6 +35,7 @@ import { buildMessageWithContext } from "./attached-context";
 import type { ContextChip } from "./attached-context";
 import type { ChatComposerChip } from "../../surfaces/ai-chat";
 import type { MenuHandle, OpenMenuOptions } from "../../surfaces/menu";
+import { shownWhen } from "../../ui/surface-states";
 
 export interface ComposerOptions {
   /** Receives the full message content (typed text + serialized context). */
@@ -286,7 +287,7 @@ export function createComposer(opts: ComposerOptions): Composer {
       draft,
       hasComposerChips: chips.length > 0,
       note,
-      noteState: note ? "shown" : "hidden",
+      noteState: shownWhen(note !== ""),
       placeholder: awaiting
         ? "Answer the assistant… (Enter to reply)"
         : "Ask the assistant… (Enter to send)",

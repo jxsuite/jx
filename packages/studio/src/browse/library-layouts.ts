@@ -31,6 +31,7 @@ import type { EntryFieldTexts } from "../content/entry-summaries";
 import type { LibraryFile, LibraryLayout } from "./library-model";
 import type { GridColumn, GridCellValue } from "../grid/grid-source";
 import type { LibraryGroup, LibraryRow } from "../surfaces/library-pane";
+import { shownWhen } from "../ui/surface-states";
 
 /** What a collection entry says about itself, once read: its title, status and date. */
 export interface EntryFacts {
@@ -494,7 +495,7 @@ export function boardView(
       files: group.files.slice(0, BOARD_COLUMN_LIMIT).map((file) => nameRow(file, factsOf(file))),
       id: group.group,
       note: hidden > 0 ? `${hidden} more — switch to Table to see them.` : "",
-      noteState: hidden > 0 ? "shown" : "hidden",
+      noteState: shownWhen(hidden > 0),
       title: group.group,
       undated: "false",
     };

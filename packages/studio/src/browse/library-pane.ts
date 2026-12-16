@@ -158,6 +158,7 @@ import type {
 import type { WindowRange } from "../ui/virtual-window";
 import type { Tab } from "../tabs/tab";
 import type { CanvasSurface } from "../canvas/canvas-surface";
+import { ariaBoolean, shownWhen } from "../ui/surface-states";
 
 // ─── View state ──────────────────────────────────────────────────────────────
 
@@ -1176,7 +1177,7 @@ async function addCollectionPageFor(name: string): Promise<void> {
 
 /** A toolbar chip, marked when it is the one in force. */
 function chip(key: string, label: string, active: boolean): LibraryChip {
-  return { checked: active ? "true" : "false", key, label };
+  return { checked: ariaBoolean(active), key, label };
 }
 
 /** The sentence a filter that matched nothing prints, naming every facet rather than one. */
@@ -1478,7 +1479,7 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
 
   return {
     allChecked: ticked.length > 0 && ticked.length === listed.size,
-    bannerState: failures.length > 0 ? "shown" : "hidden",
+    bannerState: shownWhen(failures.length > 0),
     bannerText:
       failures.length === 0
         ? ""
@@ -1486,7 +1487,7 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
             failures.length === 1 ? "directory" : "directories"
           } could not be read (${failures[0]!.dir}${failures.length > 1 ? ", …" : ""}).`,
     calendarNote: calendar.dateNote,
-    calendarNoteState: calendar.dateNote === "" ? "hidden" : "shown",
+    calendarNoteState: shownWhen(calendar.dateNote !== ""),
     columns: kind === "table" ? columns.map((c) => ({ field: c.field, title: c.title })) : [],
     emptyDetail:
       kind === "incomplete"
@@ -1506,7 +1507,7 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
         : kind === "empty"
           ? `No ${plural}${working === "" ? "" : ` in ${localeLabel(working)}`} yet.`
           : "",
-    fieldsState: collection.kind === "collection" ? "shown" : "hidden",
+    fieldsState: shownWhen(collection.kind === "collection"),
     groups: kind === "board" ? boardView(files, factsOf, boardField, boardChosen) : calendar.groups,
     layouts: LIBRARY_LAYOUTS.map((name) =>
       chip(name, LIBRARY_LAYOUT_LABELS[name], layout === name),
@@ -1522,13 +1523,13 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
             { label: `Any ${filterField.title.toLowerCase()}`, value: "all" },
             ...filterField.values.map((value) => ({ label: value, value })),
           ],
-    filterState: filterField !== null && filterField.values.length > 1 ? "shown" : "hidden",
+    filterState: shownWhen(filterField !== null && filterField.values.length > 1),
     filterValue: filterValue === "" ? "all" : filterValue,
-    localeState: localized ? "shown" : "hidden",
+    localeState: shownWhen(localized),
     localeValue: workingLanguageValue(working),
     newLabel: `New ${collection.item}`,
     // A file-backed collection's entries are rows of its file, added in the file's grid.
-    newState: collection.fileBacked ? "hidden" : "shown",
+    newState: shownWhen(!collection.fileBacked),
     /* ADDED to the grid's own padding rather than replacing it: a bare `padding-top:0px` took the
        gap under the header away, and the first row of cards sat with its top border under it. */
     pad: `padding-top:calc(var(--jx-space-4) + ${range.padTop}px);padding-bottom:calc(var(--jx-space-4) + ${range.padBottom}px)`,
@@ -1555,23 +1556,23 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
             return subtitles ? withPageSubtitle(row, subtitles) : row;
           })
         : [],
-    bulkState: selecting ? "shown" : "hidden",
+    bulkState: shownWhen(selecting),
     bulkText:
       ticked.length === 0 ? `Tick the ${plural} to delete` : `${ticked.length} ${noun} selected`,
     deleteDisabled: ticked.length === 0,
     rowCount: kind === "table" ? files.length + 1 : 0,
     rowSize: covered || subtitles !== null ? "tall" : "normal",
-    coverState: covered ? "shown" : "hidden",
+    coverState: shownWhen(covered),
     searchLabel: `Search ${plural}`,
     selectAllLabel: `Select every ${collection.item}`,
-    selectState: selecting ? "shown" : "hidden",
-    selectToggleState: selectable ? "shown" : "hidden",
+    selectState: shownWhen(selecting),
+    selectToggleState: shownWhen(selectable),
     selecting,
     someChecked: ticked.length > 0 && ticked.length < listed.size,
     subtitle: pages ? "Every URL on your site." : "",
     title: collection.title,
     truncated: calendar.truncated,
-    truncatedState: calendar.truncated === "" ? "hidden" : "shown",
+    truncatedState: shownWhen(calendar.truncated !== ""),
     view: kind,
   };
 }

@@ -4,15 +4,15 @@
  */
 import { reactive } from "../reactivity";
 import { defineSpecimen } from "./specimen";
-import type { ContextGroupView, ContextRowView, ContextsScope } from "./settings-contexts";
+import type {
+  ContextControl,
+  ContextGroupView,
+  ContextRowView,
+  ContextsScope,
+} from "./settings-contexts";
 
 /** One row; `control` is what its value cell holds. */
-function row(
-  key: string,
-  control: "query" | "scheme",
-  value: string,
-  error: string,
-): ContextRowView {
+function row(key: string, control: ContextControl, value: string, error: string): ContextRowView {
   return {
     control,
     error,

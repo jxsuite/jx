@@ -16,6 +16,7 @@ import { mountSurface, registerSurface } from "../ui/surface";
 import entryInspectorDoc from "./entry-inspector.json";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { SurfaceHandle } from "../ui/surface";
+import type { Shown } from "../ui/surface-states";
 
 registerSurface("entry-inspector", entryInspectorDoc);
 
@@ -28,7 +29,7 @@ export interface EntryInspectorView {
   /** A `hold` rule's label, "Published", or "" for a collection with no rules. */
   status: string;
   /** Whether the collection's rules offer a switch: one boolean field. */
-  holdSwitch: "hidden" | "shown";
+  holdSwitch: Shown;
   /** Whether a rule holds the entry, whichever it is. */
   held: boolean;
   /** Whether the switch is on. */

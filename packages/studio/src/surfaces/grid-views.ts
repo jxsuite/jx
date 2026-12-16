@@ -22,6 +22,7 @@ import { registerSurface } from "../ui/surface";
 import gridViewsDoc from "./grid-views.json";
 import type { OpenPopoverSurfaceOptions, PopoverSurfaceHandle } from "../ui/popover-surface";
 import type { SurfaceOption } from "../ui/surface";
+import type { Listed } from "../ui/surface-states";
 
 registerSurface("grid-views", gridViewsDoc);
 
@@ -53,7 +54,7 @@ export interface GridViewsView {
   /** Where the panel opens, in viewport pixels. */
   x: number;
   y: number;
-  viewsState: "empty" | "listed";
+  viewsState: Listed;
   views: GridSavedViewRow[];
   /** "Save view…" until one is applied, then "Save as…". */
   saveLabel: string;

@@ -21,6 +21,7 @@ import {
   getFormats,
 } from "./format-host";
 import { projectState } from "../store";
+import type { FormatDocumentKind } from "@jxsuite/schema/format-registry";
 
 /** One row of a format picker: the extension it writes, and the name the reader sees. */
 export interface FormatChoiceRow {
@@ -127,7 +128,7 @@ function nativeCounterpart(path: string): FormatChoiceRow[] {
  * @param kind - Restrict to formats declaring this document kind (the Library's New ▸ Page).
  * @returns The picker's format rows, without the caller's own sentinel rows.
  */
-export function creationFormats(kind?: "page" | "component" | "content"): FormatChoiceRow[] {
+export function creationFormats(kind?: FormatDocumentKind): FormatChoiceRow[] {
   const rows: FormatChoiceRow[] = [{ ext: ".json", label: "JSON (.json)" }];
   // Jx Notation is native, so it needs no format to write it; a collection's entries are data.
   if (kind !== "content") {

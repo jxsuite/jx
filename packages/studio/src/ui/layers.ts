@@ -24,14 +24,13 @@ import { dismiss, toasts } from "../services/notify";
 import { activeRegistry } from "../commands/active-registry";
 import { runReported } from "../commands/run-reported";
 import { effect, effectScope, reactive } from "../reactivity";
-import type { DialogSurfaceOptions } from "../surfaces/dialog";
+import type { DialogSize, DialogSurfaceOptions } from "../surfaces/dialog";
 import type { Notification, Severity } from "../services/notify";
 import type { EffectScope } from "@vue/reactivity";
 import type { SurfaceHandle, SurfaceOption } from "./surface";
 import type { TemplateResult } from "lit-html";
-
-/** The four fixed layer hosts, by name. Also the `kind` half of every overlay region id. */
-export type LayerKind = "popover" | "modal" | "dialog" | "toast";
+import type { LayerKind } from "./regions";
+import type { SelectionExtent } from "@jxsuite/ui/behaviors/textfield";
 
 /* Null until `initLayers()` runs, and still null afterwards for a page without that host element. */
 let _popoverLayer: HTMLElement | null = null;
@@ -232,6 +231,9 @@ export function showAlertDialog(
   });
 }
 
+/** The answer a Save / Discard / Cancel dialog resolves to. */
+export type SaveDiscardChoice = "save" | "discard" | "cancel";
+
 /**
  * Show a three-way Save / Discard / Cancel dialog. Resolves "save", "discard", or "cancel"
  * (dismiss/close counts as cancel).
@@ -239,7 +241,7 @@ export function showAlertDialog(
  * @param {string} headline
  * @param {string | import("lit-html").TemplateResult} message
  * @param {{ saveLabel?: string; discardLabel?: string; cancelLabel?: string }} [opts]
- * @returns {Promise<"save" | "discard" | "cancel">}
+ * @returns {Promise<SaveDiscardChoice>}
  */
 export function showSaveDiscardDialog(
   headline: string,
@@ -249,11 +251,11 @@ export function showSaveDiscardDialog(
     discardLabel?: string;
     cancelLabel?: string;
   } = {},
-): Promise<"save" | "discard" | "cancel"> {
+): Promise<SaveDiscardChoice> {
   const { saveLabel = "Save", discardLabel = "Discard", cancelLabel = "Cancel" } = opts;
   return new Promise((resolve) => {
     let settled = false;
-    const done = (value: "save" | "discard" | "cancel") => {
+    const done = (value: SaveDiscardChoice) => {
       if (settled) {
         return;
       }
@@ -341,7 +343,7 @@ export interface PromptDialogOptions {
   /** Placeholder shown while the field is empty. Read on every render, so it may follow the choice. */
   placeholder?: string | (() => string);
   /** How much of the pre-filled value to select once the field takes focus. */
-  select?: "all" | "stem" | "none";
+  select?: SelectionExtent;
   /**
    * Validate the raw field value. Return an empty string when valid, or a message to show as
    * negative help text (which also blocks confirmation). Defaults to "must not be blank".
@@ -366,7 +368,7 @@ export interface PromptDialogOptions {
   /** Monospaced, for a format whose columns line up in the file it was copied from. */
   mono?: boolean;
   /** The dialog's width — a paste box wants more than a name does. */
-  size?: "sm" | "md" | "lg";
+  size?: DialogSize;
 }
 
 /**

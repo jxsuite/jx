@@ -123,8 +123,10 @@ import type {
   JxFunctionDef,
   JxMutableNode,
   JxStateDefinition,
+  RepeaterCallbackKey,
 } from "@jxsuite/schema/types";
 import type { SurfaceAction, SurfaceOption } from "../ui/surface";
+import { ariaBoolean } from "../ui/surface-states";
 
 /**
  * The events worth SUGGESTING — not the events an element may have.
@@ -458,7 +460,7 @@ export function projectLogicPanel(): LogicView {
     view.repeaterOpen = isInspectorSectionOpen("__repeater", true);
     const commit = (name: string) => (v?: JsonValue) =>
       transactDoc(activeTab.value, (t) => mutateUpdateProperty(t, selection, name, v || undefined));
-    const optional = (name: "filter" | "sort", label: string) =>
+    const optional = (name: RepeaterCallbackKey, label: string) =>
       addField(fields, `prop|${key}|${name}`, name, {
         caps: name === "filter" ? "repeaterFilter" : "repeaterSort",
         extraSignals: null,
@@ -752,7 +754,7 @@ function bindingView(
       ? `${targets.length} selected elements bind ${evKey} differently — clearing removes it from all of them`
       : `Clear ${evKey}`,
     code: fn && !structured && isString(fn.body) ? fn.body : "",
-    codeChecked: body === "code" ? "true" : "false",
+    codeChecked: ariaBoolean(body === "code"),
     dotState: mixed ? "mixed" : "set",
     key: evKey,
     name: evKey,
@@ -770,7 +772,7 @@ function bindingView(
     source: mode,
     sourceHint: sourceHint(mode, HANDLER_MODES),
     sourceLabel: VALUE_SOURCE_LABELS[mode],
-    statementsChecked: body === "statements" ? "true" : "false",
+    statementsChecked: ariaBoolean(body === "statements"),
     tone: mixed ? "warning" : "",
   };
 }
@@ -1091,7 +1093,7 @@ function openSourceMenu(key: string, anchor: HTMLElement): void {
     opener: anchor,
     region: "value-source",
     rows: plan.offered.map((rung) => ({
-      checked: rung === plan.mode ? "true" : "false",
+      checked: ariaBoolean(rung === plan.mode),
       radio: true,
       destructive: false,
       disabled: false,
@@ -1144,7 +1146,7 @@ function openHandlerMenu(key: string, anchor: HTMLElement): void {
     opener: anchor,
     region: "value-source",
     rows: HANDLER_MODES.map((rung) => ({
-      checked: rung === plan.mode ? "true" : "false",
+      checked: ariaBoolean(rung === plan.mode),
       radio: true,
       destructive: false,
       disabled: false,
@@ -1190,7 +1192,7 @@ function openEventNameMenu(key: string, anchor: HTMLElement): void {
     region: "event-name",
     rows: [
       ...suggestions.map((name): MenuRowProjection => ({
-        checked: name === key ? "true" : "false",
+        checked: ariaBoolean(name === key),
         radio: true,
         destructive: false,
         disabled: false,

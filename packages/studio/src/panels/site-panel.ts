@@ -89,7 +89,6 @@ import {
   matchesFilter,
   pageRows,
   pagesInLanguage,
-  selectedFlag,
   templateRows,
 } from "./site-model";
 
@@ -103,6 +102,7 @@ import type {
 } from "../surfaces/site-panel";
 import type { SiteComponentRow, SiteMediaRow, SitePageFact } from "./site-model";
 import { isProjectConfigPath } from "@jxsuite/schema/project-file";
+import { ariaBoolean } from "../ui/surface-states";
 
 // ─── The project index ───────────────────────────────────────────────────────
 
@@ -381,7 +381,7 @@ function componentRows(needle: string, activePath: string | null): SiteComponent
         key: comp.tagName,
         label,
         path: path ?? "",
-        selected: selectedFlag(path !== null && path === activePath),
+        selected: ariaBoolean(path !== null && path === activePath),
         tagName: comp.tagName,
       },
     ];
@@ -421,7 +421,7 @@ function mediaRows(
             key: file.file,
             name: file.name,
             path: file.file,
-            selected: selectedFlag(file.file === activePath),
+            selected: ariaBoolean(file.file === activePath),
             src: file.isImage ? previewFileSrc(file.file) : "",
             thumb: file.isImage ? ("image" as const) : ("file" as const),
           },

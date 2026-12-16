@@ -57,6 +57,7 @@ import type {
   CollectionsPanelValues,
 } from "../surfaces/collections-panel";
 import type { Tab } from "../tabs/tab";
+import { ariaBoolean, listedWhen } from "../ui/surface-states";
 
 /** The `source` every command run from here reports under. */
 const SOURCE = "Collections";
@@ -111,7 +112,7 @@ function collectionRows(tab: Tab | null): CollectionRow[] {
     return {
       count: counts === null ? "" : String(count ?? 0),
       key: collection.key,
-      selected: collection.key === selected ? "true" : "false",
+      selected: ariaBoolean(collection.key === selected),
       title: collection.title,
       views: listSavedViews(collectionGridId(collection.key)).map((view) => ({
         key: `${collection.key}\n${view.name}`,
@@ -152,7 +153,7 @@ export function collectionsPanelValues(): CollectionsPanelValues {
         lang: locale,
         locale: locale === "" ? "" : localeLabel(locale),
         path: entry.path,
-        selected: entry.path === tab?.documentPath ? "true" : "false",
+        selected: ariaBoolean(entry.path === tab?.documentPath),
         status: entry.status,
         thumb: entry.thumb,
         title: entry.title,
@@ -171,7 +172,7 @@ export function collectionsPanelValues(): CollectionsPanelValues {
       working,
       (summaries?.length ?? 0) - entries.length,
     ),
-    entriesState: summaries === null ? "loading" : entries.length === 0 ? "empty" : "listed",
+    entriesState: summaries === null ? "loading" : listedWhen(entries.length > 0),
     newLabel: `New ${collection?.item ?? "entry"}`,
   };
 }

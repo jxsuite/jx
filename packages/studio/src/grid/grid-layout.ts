@@ -24,11 +24,12 @@
  * schemas drift).
  */
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
+import type { SortDirection } from "@jxsuite/protocol/types";
 
 /** One sort, as a saved view records it. The grid is single-key sorted; a second key is not saved. */
 export interface GridSortSpec {
   field: string;
-  dir: "asc" | "desc";
+  dir: SortDirection;
 }
 
 /**

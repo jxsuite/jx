@@ -59,6 +59,7 @@ import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 import type { ResolveContextOptions } from "../services/context-resolver";
 import type {
   ContributedActions,
+  ContributedLayout,
   ContributedSurfaceHandle,
   ContributedView,
 } from "../surfaces/settings-contributed";
@@ -74,7 +75,7 @@ export interface SettingsContribution {
   title?: string | undefined;
   /** The `$studio.settings` block from the class descriptor. */
   settings: {
-    layout?: "map" | "form" | undefined;
+    layout?: ContributedLayout | undefined;
     entry?:
       | {
           ui?: Record<string, { control?: string; enum?: unknown }> | undefined;

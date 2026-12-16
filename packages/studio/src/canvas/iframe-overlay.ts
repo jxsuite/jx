@@ -8,7 +8,7 @@
  * parity.
  */
 
-import type { SerializableRect } from "./iframe-protocol";
+import type { DropEdge, InsertButtonEdge, SerializableRect } from "./iframe-protocol";
 
 /** An overlay box position in the parent overlay layer's local coordinates. */
 export interface OverlayPlacement {
@@ -53,9 +53,6 @@ export function parentCursorToIframe(
     y: (cursor.y - iframeRect.top) / scale,
   };
 }
-
-/** The geometric side a drop indicator draws on (mirrors {@link DropPreview}'s `edge`). */
-export type DropEdge = "top" | "bottom" | "inside";
 
 /** A floating overlay layer over the iframe that draws a selection box and a hover box. */
 export interface OverlayLayer {
@@ -114,9 +111,6 @@ export interface OverlayLayer {
   /** Remove the layer from the DOM. */
   dispose: () => void;
 }
-
-/** The geometric side the insertion "+" anchors to (mirrors {@link InsertZone}'s `edge`). */
-export type InsertButtonEdge = "top" | "bottom" | "left" | "right" | "center";
 
 function place(box: HTMLElement, placement: OverlayPlacement | null): void {
   if (!placement) {

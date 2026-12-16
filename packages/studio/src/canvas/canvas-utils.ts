@@ -52,6 +52,7 @@ import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
 import { BINDING_DISPLAYS, MAX_ROW_LIMIT } from "./iframe-protocol";
 import { isPlainStateEntry } from "./state-values";
 import type { Tab } from "../tabs/tab";
+import { shownWhen } from "../ui/surface-states";
 
 /*
  * There is no `initCanvasUtils`, and no `_ctx`.
@@ -195,7 +196,7 @@ export function canvasPanelEntry(
   return {
     item: {
       fullWidth,
-      header: label ? "shown" : "hidden",
+      header: shownWhen(Boolean(label)),
       key: mediaName ?? "",
       label: label ?? "",
       mediaAttr: mediaName,

@@ -45,6 +45,7 @@ import type { DockId } from "../shell";
 import { effect } from "../reactivity";
 import { splitModifiersOf, trackOf } from "@jxsuite/ui/behaviors/split";
 import type { SplitModifiers } from "@jxsuite/ui/behaviors/split";
+import type { Axis } from "@jxsuite/ui/behaviors/color-area";
 
 /**
  * What a handle drives: a pixel-sized thing, described so {@link bindSplit} can speak to a
@@ -66,7 +67,7 @@ import type { SplitModifiers } from "@jxsuite/ui/behaviors/split";
  */
 export interface ResizeTarget {
   /** Which coordinate the drag reads. */
-  axis: "x" | "y";
+  axis: Axis;
   /** The current value. */
   read: () => number;
   /** Set it. Called on every `input`, so it must be cheap and idempotent. */
@@ -121,7 +122,7 @@ export interface ResizeTarget {
  * two activity rows, which is a useful dock, where 160px of a 24-row list is not meaningfully
  * more.
  */
-const MIN_SIZE: Readonly<Record<"x" | "y", number>> = { x: 160, y: 120 };
+const MIN_SIZE: Readonly<Record<Axis, number>> = { x: 160, y: 120 };
 
 /** The largest, as a fraction of the viewport along the dragged axis. */
 const MAX_RATIO = 0.5;
@@ -135,7 +136,7 @@ const MAX_RATIO = 0.5;
  * assistant is not here and never will be — it is an Inspector TAB, resized by resizing the
  * Inspector.
  */
-const HANDLES: { selector: string; dock: DockId; axis: "x" | "y"; grow: 1 | -1 }[] = [
+const HANDLES: { selector: string; dock: DockId; axis: Axis; grow: 1 | -1 }[] = [
   { axis: "x", dock: "left", grow: 1, selector: "#resize-left" },
   { axis: "x", dock: "right", grow: -1, selector: "#resize-right" },
   { axis: "y", dock: "bottom", grow: -1, selector: "#resize-bottom" },
@@ -265,13 +266,13 @@ export function syncSplits(): void {
 }
 
 /** The largest a dock may be dragged to along `axis`. */
-function maxDockSize(axis: "x" | "y"): number {
+function maxDockSize(axis: Axis): number {
   const viewport = axis === "x" ? window.innerWidth : window.innerHeight;
   return viewport * MAX_RATIO;
 }
 
 /** A dock, as a {@link ResizeTarget}. The three rows of {@link HANDLES}, given the shared shape. */
-function dockTarget(dock: DockId, axis: "x" | "y", grow: 1 | -1): ResizeTarget {
+function dockTarget(dock: DockId, axis: Axis, grow: 1 | -1): ResizeTarget {
   return {
     axis,
     lead: () => DOCK_LEAD[dock],

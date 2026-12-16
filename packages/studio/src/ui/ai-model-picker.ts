@@ -40,6 +40,7 @@ import { createModelPickerSurface } from "../surfaces/ai-model-picker";
 import type { AiCredentials } from "../services/ai-models";
 import type {
   ModelPickerRow,
+  ModelPickerSize,
   ModelPickerSurface,
   ModelPickerView,
   ModelPickerWidth,
@@ -88,7 +89,7 @@ export interface ModelPickerOptions {
    */
   width?: ModelPickerWidth;
   /** Control size; `"sm"` (the composer's) by default. */
-  size?: "sm" | "md";
+  size?: ModelPickerSize;
 }
 
 export interface ModelPicker {

@@ -102,7 +102,7 @@ import { openMenu } from "../surfaces/menu";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import type { CommandContext } from "../commands/context";
 import type { CommandDeps } from "../commands/defaults";
-import type { ApplyFormatIntent, RowCount } from "../canvas/iframe-protocol";
+import type { InlineFormatCommand, RowCount } from "../canvas/iframe-protocol";
 import type { ScopeRecord } from "../editor/merge-tags";
 import type { JxPath } from "../state";
 import type { JxMutableNode } from "@jxsuite/schema/types";
@@ -114,20 +114,6 @@ import type {
   BlockBarView,
 } from "../surfaces/block-action-bar";
 import type { MenuHandle, MenuRowProjection } from "../surfaces/menu";
-
-/**
- * The plain format commands — everything an action button posts except link/insertData.
- *
- * This read `Extract<ApplyFormatIntent, { command: "bold" }>["command"]`, which resolves to
- * `never`: `Extract` distributes, and the intent member whose `command` is `"bold" | "italic" | …`
- * is not assignable to `{ command: "bold" }`. Every use of the alias was therefore an unchecked
- * cast, and the compiler agreed to all of them. Subtracting the two members that carry extra fields
- * is the shape that actually names the seven.
- */
-type FormatCommand = Exclude<
-  Extract<ApplyFormatIntent, { command: string }>["command"],
-  "link" | "insertData"
->;
 
 /**
  * @type {{
@@ -346,7 +332,7 @@ function clampBarToWindow(bar: HTMLElement): void {
  */
 export function formatCommands(): AnyCommand[] {
   const record = (
-    command: FormatCommand,
+    command: InlineFormatCommand,
     title: string,
     icon: string,
     keybinding?: string,

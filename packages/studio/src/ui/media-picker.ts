@@ -70,6 +70,7 @@ import type {
 } from "../surfaces/media-browser";
 import type { MediaFieldHandle, MediaFieldView } from "../surfaces/media-field";
 import type * as MediaLibraryModule from "../media/media-library";
+import { listedWhen, shownWhen } from "./surface-states";
 
 // ─── Media file cache ────────────────────────────────────────────────────────
 
@@ -372,13 +373,13 @@ function browserView(): MediaBrowserView {
     const caption = mediaMetaSummary(peekMediaMeta(m.file));
     return {
       caption,
-      captionState: caption ? "shown" : "hidden",
+      captionState: shownWhen(caption !== ""),
       file: m.file,
       key: m.file,
       name: m.name,
       path: m.ref,
       thumbSrc: m.isImage ? previewFileSrc(m.file) : "",
-      thumbState: m.isImage ? "shown" : "hidden",
+      thumbState: shownWhen(m.isImage),
     };
   });
   return {
@@ -393,9 +394,9 @@ function browserView(): MediaBrowserView {
           : "No media in this project yet",
     filter: _browserFilter,
     moreLabel: `Show ${Math.min(filtered.length - _browserLimit, BROWSE_LIMIT)} more`,
-    moreState: filtered.length > _browserLimit ? "shown" : "hidden",
+    moreState: shownWhen(filtered.length > _browserLimit),
     rows,
-    rowsState: rows.length > 0 ? "listed" : "empty",
+    rowsState: listedWhen(rows.length > 0),
     x: _browserOrigin.x,
     y: _browserOrigin.y,
   };
@@ -576,7 +577,7 @@ function fieldView(prop: string, value: string): MediaFieldView {
   return {
     label: keyToLabel(prop),
     thumbSrc: isImage && value ? previewAssetSrc(value) : "",
-    thumbState: isImage && value ? "shown" : "hidden",
+    thumbState: shownWhen(isImage && value !== ""),
     value,
   };
 }

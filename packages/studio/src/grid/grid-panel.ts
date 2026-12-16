@@ -73,6 +73,7 @@ import type {
 } from "../surfaces/grid-panel";
 import type { GridViewsSurfaceHandle, GridViewsView } from "../surfaces/grid-views";
 import type { PopoverSurfaceHandle } from "../ui/popover-surface";
+import { ariaBoolean, listedWhen, shownWhen } from "../ui/surface-states";
 
 interface ActiveGridPanel {
   /** The pane whose stage this grid is drawn on. */
@@ -213,11 +214,11 @@ function projectPanel(controller: GridController): GridPanelView {
     error: state.error ?? "",
     filter: loadGridLayout(gridId)?.filter ?? "",
     groupNote: note,
-    groupState: note === "" ? "hidden" : "shown",
-    lossyState: rewritesFrontmatter(sourceRef) ? "shown" : "hidden",
+    groupState: shownWhen(note !== ""),
+    lossyState: shownWhen(rewritesFrontmatter(sourceRef)),
     nextDisabled: offset + limit >= state.total || state.loading,
     pageRange: pageRange(controller),
-    pagerState: controller.source.capabilities.remotePaging ? "shown" : "hidden",
+    pagerState: shownWhen(controller.source.capabilities.remotePaging),
     prevDisabled: offset === 0 || state.loading,
     refreshDisabled: state.loading || state.saving,
     saveDisabled: dirty === 0 || state.saving,
@@ -257,13 +258,13 @@ function projectViews(controller: GridController, at: { x: number; y: number }):
     sortDirDisabled: sort === null,
     sortField: sort?.field ?? "",
     views: saved.map((view) => ({
-      active: view.name === activeName ? "true" : "false",
-      current: view.name === activeName ? "true" : "false",
+      active: ariaBoolean(view.name === activeName),
+      current: ariaBoolean(view.name === activeName),
       deleteLabel: `Delete the saved view ${view.name}`,
       key: view.name,
       name: view.name,
     })),
-    viewsState: saved.length === 0 ? "empty" : "listed",
+    viewsState: listedWhen(saved.length > 0),
     x: at.x,
     y: at.y,
   };

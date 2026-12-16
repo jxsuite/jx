@@ -76,6 +76,7 @@ import type {
   JxDocument,
   JxHeadEntry,
   JxMutableNode,
+  MetaKeyAttribute,
 } from "@jxsuite/schema/types";
 import type { Tab } from "../tabs/tab";
 import type * as MediaPickerModule from "../ui/media-picker";
@@ -89,10 +90,11 @@ import type {
 } from "../surfaces/panel-page";
 import type { SurfaceOption } from "../ui/surface";
 import type { SeoWarningView } from "../surfaces/seo";
+import { listedWhen } from "../ui/surface-states";
 
 interface MetaField {
   label: string;
-  attr: "name" | "property";
+  attr: MetaKeyAttribute;
   key: string;
   multiline?: boolean;
   media?: boolean;
@@ -269,11 +271,11 @@ type HeadSlot = JxHeadEntry | null | undefined;
  * Find a `$head` meta entry by attribute match.
  *
  * @param {JxHeadEntry[]} head
- * @param {"name" | "property"} attr
+ * @param {MetaKeyAttribute} attr
  * @param {string} key
  * @returns {JxHeadEntry | undefined}
  */
-export function findMetaEntry(head: readonly HeadSlot[], attr: "name" | "property", key: string) {
+export function findMetaEntry(head: readonly HeadSlot[], attr: MetaKeyAttribute, key: string) {
   return head.find((e): e is JxHeadEntry => e?.tagName === "meta" && e.attributes?.[attr] === key);
 }
 
@@ -317,13 +319,13 @@ export function isManagedEntry(entry: HeadSlot) {
  * Upsert or remove a meta entry in `doc.$head`.
  *
  * @param {JxMutableNode} doc
- * @param {"name" | "property"} attr
+ * @param {MetaKeyAttribute} attr
  * @param {string} key
  * @param {string} content
  */
 export function upsertMeta(
   doc: JxMutableNode,
-  attr: "name" | "property",
+  attr: MetaKeyAttribute,
   key: string,
   content: string,
 ) {
@@ -485,7 +487,7 @@ const NOT_SUPPLIED: ResolvedHeadField = { donor: null, source: "none", value: ""
  */
 function metaContentIn(
   head: readonly HeadSlot[],
-  attr: "name" | "property",
+  attr: MetaKeyAttribute,
   key: string,
 ): string | null {
   let found: string | null = null;
@@ -505,13 +507,13 @@ function metaContentIn(
  * which is what the browser gets.
  *
  * @param {HeadLayers} layers
- * @param {"name" | "property"} attr
+ * @param {MetaKeyAttribute} attr
  * @param {string} key
  * @returns {ResolvedHeadField}
  */
 export function resolveMetaField(
   layers: HeadLayers,
-  attr: "name" | "property",
+  attr: MetaKeyAttribute,
   key: string,
 ): ResolvedHeadField {
   const page = metaContentIn(layers.page, attr, key);
@@ -1710,7 +1712,7 @@ function view(ctx: PagePanelContext): PagePanelView {
     addValue: _addValue,
     customCount: String(entries.length),
     customEntries: entries,
-    customState: entries.length === 0 ? "empty" : "listed",
+    customState: listedWhen(entries.length > 0),
     sections,
     tagOptions: TAG_OPTIONS,
   };
