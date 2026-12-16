@@ -848,8 +848,8 @@ const MUTANTS: Mutant[] = [
       {
         /* The bar is a Jx document, so the banner is a projected FLAG rather than a branch in a
            template — the same discriminator the lit version carried, one line further back. */
-        find: `    bannerState: !lens && readOnly ? "shown" : "hidden",`,
-        replace: `    bannerState: readOnly ? "shown" : "hidden",`,
+        find: `    bannerState: shownWhen(!lens && readOnly),`,
+        replace: `    bannerState: shownWhen(readOnly),`,
       },
     ],
     file: "src/panels/pane-context.ts",
