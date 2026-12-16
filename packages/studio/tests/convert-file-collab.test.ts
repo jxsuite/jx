@@ -3,6 +3,7 @@
  * of its room first, or the server's reset re-reads the old path while it holds the new format.
  */
 import { installMockPlatform, resetStudioState } from "./harness";
+import type { MockOutcome } from "./harness";
 import { createMockCollabHub, HELLO_DOC, settleCollab } from "./collab-mock";
 import { closeAllTabs, openTab } from "../src/workspace/workspace";
 import { configureCollabReloader, resetCollabForTests } from "../src/collab/collab-session";
@@ -14,7 +15,7 @@ const FROM = "pages/index.json";
 const TO = "pages/index.jxn";
 
 /** A co-edited tab on {@link FROM}, over a server that resets the room of a file it sees rewritten. */
-async function opened(rename: "works" | "fails", write: "works" | "fails" = "works") {
+async function opened(rename: MockOutcome, write: MockOutcome = "works") {
   const hub = createMockCollabHub();
   const reread: string[] = [];
   resetStudioState({ dirs: new Map(), projectConfig: {}, projectDirs: ["pages"] });

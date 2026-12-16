@@ -37,7 +37,7 @@ import type { IframeChannel, postMessageChannel } from "../src/canvas/iframe-cha
 import type { resolveCanvasDocument } from "../src/canvas/canvas-live-render";
 import type { CanvasSlashRequest, CanvasTagClick, HostState } from "../src/canvas/iframe-host";
 import type { CanvasPanel } from "../src/types";
-import type { Tab } from "../src/tabs/tab";
+import type { Tab, TabUi } from "../src/tabs/tab";
 import { primarySelection } from "../src/tabs/selection";
 import { setPatchConsumer } from "../src/tabs/patch-ops";
 import { refreshRemoteData, remoteSession } from "../src/canvas/remote-data";
@@ -621,7 +621,10 @@ describe("mountIframeCanvas", () => {
    */
   describe("the colour scheme a render posts is the RENDERED tab's", () => {
     /** A side tab with its own scheme, and a focused tab with a different one. */
-    async function twoSchemes(side: "light" | "dark" | "auto", focused: "light" | "dark" | "auto") {
+    async function twoSchemes(
+      side: TabUi["previewColorScheme"],
+      focused: TabUi["previewColorScheme"],
+    ) {
       resetWorkspaceWithTab();
       const { openTab } = await import("../src/workspace/workspace");
       const focusedTab = activeTab.value!;

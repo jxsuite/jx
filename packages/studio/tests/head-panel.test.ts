@@ -42,7 +42,12 @@ import { activeRegistry, setActiveRegistry } from "../src/commands/active-regist
 import type { HeadLayers, SeoPreview } from "../src/panels/head-panel";
 import type { FormatFrontmatter } from "../src/format/format-host";
 import type { DirEntry } from "../src/types";
-import type { JsonObject, JxHeadEntry, JxMutableNode } from "@jxsuite/schema/types";
+import type {
+  JsonObject,
+  JxHeadEntry,
+  JxMutableNode,
+  MetaKeyAttribute,
+} from "@jxsuite/schema/types";
 
 /** Every browse and upload the panel asked the media picker for, in order. */
 const mediaCalls: string[] = [];
@@ -1397,7 +1402,7 @@ describe("the Inspector's Page tab", () => {
  * fails if the merger's precedence, its `<title>` handling or its canonical rule ever changes.
  */
 
-const meta = (attr: "name" | "property", key: string, content: string): JxHeadEntry => ({
+const meta = (attr: MetaKeyAttribute, key: string, content: string): JxHeadEntry => ({
   attributes: { [attr]: key, content },
   tagName: "meta",
 });

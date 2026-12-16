@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { CODE_DEBOUNCE, INPUT_DEBOUNCE } from "../src/ui/timing";
 import type { MockPlatformState } from "./harness";
 import type { JxHeadEntry } from "@jxsuite/schema/types";
+import type { ValueEventType } from "@jxsuite/ui/behaviors/color-field";
 
 const { renderHeadEditor } = await import("../src/settings/head-editor");
 
@@ -105,7 +106,7 @@ function control(field_: Element): HTMLInputElement | HTMLTextAreaElement {
 }
 
 /** Type into a field and dispatch the event the browser would, past the debounce. */
-function type(field_: Element, value: string, eventName: "change" | "input" = "change"): void {
+function type(field_: Element, value: string, eventName: ValueEventType = "change"): void {
   const el = control(field_);
   el.value = value;
   withImmediateTimers(() => {
@@ -114,11 +115,7 @@ function type(field_: Element, value: string, eventName: "change" | "input" = "c
 }
 
 /** Type into a field WITHOUT letting the debounce fire — an edit still in flight. */
-function typePending(
-  field_: Element,
-  value: string,
-  eventName: "change" | "input" = "input",
-): void {
+function typePending(field_: Element, value: string, eventName: ValueEventType = "input"): void {
   const el = control(field_);
   el.value = value;
   el.dispatchEvent(new Event(eventName, { bubbles: true }));

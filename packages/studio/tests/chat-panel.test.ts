@@ -17,6 +17,7 @@ import { reactive } from "@vue/reactivity";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { initShellRefs } from "../src/store";
 import { closeAllTabs, setWorkspaceProject } from "../src/workspace/workspace";
+import type { ChatState } from "@jxsuite/ai/chat-state";
 import { setPendingAgentPrompt } from "../src/services/agent-seed";
 import { shell } from "../src/shell";
 import { inspectorTab, setInspectorTab } from "../src/panels/right-panel";
@@ -28,7 +29,7 @@ interface AssistantChatStateFixture {
   contextWarning: boolean;
   error: string | null;
   messages: { role: string; content: string }[];
-  status: "idle" | "streaming" | "error";
+  status: ChatState;
   tokenCount: number;
 }
 const initialChatState: AssistantChatStateFixture = {

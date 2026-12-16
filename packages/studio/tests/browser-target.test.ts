@@ -5,6 +5,7 @@
 import { installMockPlatform } from "./harness";
 import { beforeEach, describe, expect, test } from "bun:test";
 import type { ProjectConfig } from "@jxsuite/schema/types";
+import type { TrailingSlash } from "@jxsuite/site/routes";
 import type { StudioPlatform } from "../src/types";
 import type { Tab } from "../src/tabs/tab";
 import { openInBrowserBlocked, openInBrowserTarget } from "../src/preview/browser-target";
@@ -22,7 +23,7 @@ const previewing = () => withMembers({ previewSite: unused });
 const building = () => withMembers({ buildSite: unused });
 const neither = () => withMembers({});
 
-function openProject(isSiteProject: boolean, trailingSlash?: "always" | "never") {
+function openProject(isSiteProject: boolean, trailingSlash?: TrailingSlash) {
   const projectConfig: ProjectConfig = trailingSlash ? { build: { trailingSlash } } : {};
   setProjectState({
     dirs: new Map(),
@@ -35,7 +36,7 @@ function openProject(isSiteProject: boolean, trailingSlash?: "always" | "never")
     selectedPath: null,
   });
 }
-const openSiteProject = (trailingSlash?: "always" | "never") => openProject(true, trailingSlash);
+const openSiteProject = (trailingSlash?: TrailingSlash) => openProject(true, trailingSlash);
 
 function pageTab(documentPath: string): Tab {
   closeAllTabs();

@@ -25,6 +25,7 @@ import {
   resetStudioState,
   surfaceOf,
 } from "./harness";
+import type { DialogButton } from "./harness";
 
 import { beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { notifyModule } from "./notify-mock";
@@ -146,7 +147,7 @@ function printedBy(button: Element): string {
 }
 
 /** Answer the topmost `jx-dialog`: the confirm/cancel events both flows dispatch. */
-async function answerDialog(answer: "confirm" | "cancel", value?: string): Promise<void> {
+async function answerDialog(answer: DialogButton, value?: string): Promise<void> {
   const dialog = document.querySelector<HTMLElement>("#layer-dialog jx-dialog");
   if (!dialog) {
     throw new Error("no dialog is open");
