@@ -22,7 +22,8 @@ import type * as Electron from "electron";
 import type { BrowserWindow } from "electron";
 import { isString } from "@jxsuite/schema/guards";
 import { shellEnv } from "./command";
-import type { BackendMessage, DialogKind, ShellMessage } from "../shared/protocol";
+import type { DirEntryType } from "@jxsuite/protocol/types";
+import type { BackendMessage, ShellMessage } from "../shared/protocol";
 import { utilityBackend } from "./backend-process";
 import type { BackendProcess, SpawnBackend } from "./backend-process";
 import { fileGrantStore, openFolderGrants } from "./folder-grants";
@@ -313,7 +314,7 @@ interface Picked {
  */
 async function choosePath(
   electron: typeof Electron,
-  kind: DialogKind,
+  kind: DirEntryType,
   title: string,
   sandboxed = false,
   defaultPath?: string,
@@ -715,12 +716,12 @@ export async function startApp(
   }
 
   /** The folder a pick grants: a sandboxed build is always handed the folder itself. */
-  function folderOf(picked: Picked, kind: DialogKind): string {
+  function folderOf(picked: Picked, kind: DirEntryType): string {
     return grants || kind === "directory" ? picked.path : dirname(picked.path);
   }
 
   /** What the backend that asked is told was chosen: for a project, the project file inside. */
-  function answerPath(picked: Picked | null, kind: DialogKind): string | null {
+  function answerPath(picked: Picked | null, kind: DirEntryType): string | null {
     if (!picked) {
       return null;
     }
@@ -735,12 +736,12 @@ export async function startApp(
   }
 
   /** Whether the running backend, which started before this pick, can see the picked folder. */
-  async function needsRestart(picked: Picked, kind: DialogKind): Promise<boolean> {
+  async function needsRestart(picked: Picked, kind: DirEntryType): Promise<boolean> {
     return !grants?.covers(folderOf(picked, kind));
   }
 
   /** Open a project the user picked: at once if the backend can read it, else after a restart. */
-  async function openPicked(picked: Picked, kind: DialogKind): Promise<void> {
+  async function openPicked(picked: Picked, kind: DirEntryType): Promise<void> {
     if (grants && (await needsRestart(picked, kind))) {
       await restartBackend(picked, kind);
     } else if (kind === "file" && !grants) {
@@ -788,7 +789,7 @@ export async function startApp(
    */
   async function restartBackend(
     picked: Picked,
-    kind: DialogKind,
+    kind: DirEntryType,
     thenOpen?: string,
   ): Promise<void> {
     const folder = folderOf(picked, kind);

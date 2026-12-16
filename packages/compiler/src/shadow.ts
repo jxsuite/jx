@@ -19,9 +19,9 @@
  * @docs framework/concepts/components
  */
 
-import type { ShadowMode } from "@jxsuite/runtime/css";
+import type { ToggleState } from "@jxsuite/runtime/css";
 
-export { resolveShadowMode, type ShadowMode, type ShadowSetting } from "@jxsuite/runtime/css";
+export { resolveShadowMode, type ToggleState, type ShadowSetting } from "@jxsuite/runtime/css";
 
 /**
  * The CSS scope prefix for a component's own rules.
@@ -31,9 +31,9 @@ export { resolveShadowMode, type ShadowMode, type ShadowSetting } from "@jxsuite
  * `:host` is the standard's way to address it.
  *
  * @param {string} tagName
- * @param {ShadowMode | null} shadow
+ * @param {ToggleState | null} shadow
  * @returns {string}
  */
-export function styleScopePrefix(tagName: string, shadow: ShadowMode | null): string {
+export function styleScopePrefix(tagName: string, shadow: ToggleState | null): string {
   return shadow === null ? tagName : ":host";
 }

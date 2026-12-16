@@ -22,6 +22,7 @@
 import { problemDetails } from "@jxsuite/protocol/problems";
 import type { AiModelInfo } from "@jxsuite/protocol/types";
 import type { JsonObject } from "../core-types.ts";
+import type { ConversationRole } from "../messages/types.ts";
 import type { StreamEvent, StreamUsageEvent, WireEvent } from "../streaming-client.ts";
 import type { JSONSchema } from "../tools.ts";
 import { noBodyFrame, streamFailureFrame, upstreamErrorFrame } from "./normalize.ts";
@@ -111,7 +112,7 @@ interface ToolResultBlock {
 
 /** One message of a Messages API request. */
 interface AnthropicMessage {
-  role: "user" | "assistant";
+  role: ConversationRole;
   content: (TextBlock | ToolUseBlock | ToolResultBlock)[];
 }
 

@@ -28,6 +28,9 @@ export const HARNESS_ROUTE = "/__jx_live__/harness/";
  */
 export const HARNESS_QUERY_MAX = 8192;
 
+/** What a harness runs on its own: a component, or a layout. */
+export type HarnessKind = "component" | "layout";
+
 /** A harness address, and whether its test values had to be left out of it. */
 export interface HarnessAddress {
   /** The origin-relative address: path, then the `props` query when there is one. */

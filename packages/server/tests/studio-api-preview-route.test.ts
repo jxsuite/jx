@@ -82,12 +82,15 @@ async function callApi(body: RouteBody, root: string, activeProjectRoot: string 
   return res;
 }
 
+/** The methods the overlay route answers: write an overlay, or drop it. */
+type OverlayMethod = "POST" | "DELETE";
+
 /**
  * The overlay route, naming the project the request is for with `?root=` (`named`), or naming none
  * when `named` is `null`.
  */
 async function callOverlay(
-  method: "POST" | "DELETE",
+  method: OverlayMethod,
   body: RouteBody,
   root: string,
   activeProjectRoot: string | null,
@@ -354,7 +357,7 @@ describe("the unsaved bytes, refused", () => {
     });
     await projectEvents.activate(SITE);
     /* The request names its project with `?root=`, and `named` is that project (`null` for none). */
-    const send = async (method: "POST" | "DELETE", body: JsonObject, named: string | null) => {
+    const send = async (method: OverlayMethod, body: JsonObject, named: string | null) => {
       const url = new URL("http://localhost/__studio/preview/overlay");
       if (named !== null) {
         url.searchParams.set(PROJECT_ROOT_PARAM, named);

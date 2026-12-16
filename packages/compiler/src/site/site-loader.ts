@@ -7,7 +7,12 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { DEFAULT_CHARSET } from "@jxsuite/schema/defs";
-import type { ImageConfig, JxDocumentValue, ProjectConfig } from "@jxsuite/schema/types";
+import type {
+  ImageConfig,
+  ImageService,
+  JxDocumentValue,
+  ProjectConfig,
+} from "@jxsuite/schema/types";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { parseProjectSource } from "@jxsuite/schema/project-file";
 import { basename, resolve } from "node:path";
@@ -22,7 +27,7 @@ export interface ResolvedProjectConfig extends ProjectConfig {
   name: string;
   url: string;
   defaults: NonNullable<ProjectConfig["defaults"]>;
-  images: ImageConfig & { service: "build" | "cloudflare" };
+  images: ImageConfig & { service: ImageService };
   build: {
     adapter?: string;
     outDir: string;

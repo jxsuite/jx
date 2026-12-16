@@ -29,7 +29,8 @@ import { tablesForConnection } from "./provider-utils.ts";
 import { validateRow } from "./validate.ts";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 import type { Dialect } from "kysely";
-import type { ColumnSpec, SqlDialectKind, TablePlan } from "./columns.ts";
+import type { ColumnSpec, TablePlan } from "./columns.ts";
+import type { SqlDialect } from "@jxsuite/schema/format-registry";
 import type { ReferenceSource } from "./include.ts";
 import type { HostEnv } from "./provider-utils.ts";
 import type { DynamicDatabase, DynamicRow } from "./query.ts";
@@ -46,7 +47,7 @@ import { DEFAULT_PERMISSIONS } from "./types.ts";
 
 /** The provider surface the data mount needs (a slice of ConnectorProvider). */
 export interface DataMountProvider {
-  kind: SqlDialectKind;
+  kind: SqlDialect;
   dialect: (connection: ConnectionDef, env: HostEnv) => Dialect | Promise<Dialect>;
 }
 
@@ -71,7 +72,7 @@ export interface DataMountOptions {
 
 /** Per-isolate mount state: memoized Kysely instances and first-touch sync promises. */
 export interface DataMountState {
-  dbs: Map<string, Promise<{ db: Kysely<DynamicDatabase>; kind: SqlDialectKind }>>;
+  dbs: Map<string, Promise<{ db: Kysely<DynamicDatabase>; kind: SqlDialect }>>;
 }
 
 /** Create fresh mount state (exported for hosts that dispatch without `Data.mount`). */
@@ -158,7 +159,7 @@ export async function handleDataRequest(
   const { decision } = authorized;
 
   let db: Kysely<DynamicDatabase>;
-  let kind: SqlDialectKind;
+  let kind: SqlDialect;
   try {
     ({ db, kind } = await getDb(state, options, env, tableDef.connection));
   } catch (error) {
@@ -265,7 +266,7 @@ function getDb(
   options: DataMountOptions,
   env: HostEnv,
   connectionName: string,
-): Promise<{ db: Kysely<DynamicDatabase>; kind: SqlDialectKind }> {
+): Promise<{ db: Kysely<DynamicDatabase>; kind: SqlDialect }> {
   const memo = state.dbs.get(connectionName);
   if (memo) {
     return memo;
@@ -326,7 +327,7 @@ async function listRows(
   db: Kysely<DynamicDatabase>,
   plan: TablePlan,
   tables: Record<string, TableDef>,
-  kind: SqlDialectKind,
+  kind: SqlDialect,
   url: URL,
   decision: AuthorizeDecision,
   references?: ReferenceSource,
@@ -375,7 +376,7 @@ async function getRow(
   db: Kysely<DynamicDatabase>,
   plan: TablePlan,
   tables: Record<string, TableDef>,
-  kind: SqlDialectKind,
+  kind: SqlDialect,
   url: URL,
   decision: AuthorizeDecision,
   id: string | number,
@@ -404,7 +405,7 @@ async function insertRow(
   plan: TablePlan,
   tableDef: TableDef,
   tables: Record<string, TableDef>,
-  kind: SqlDialectKind,
+  kind: SqlDialect,
   request: Request,
   decision: AuthorizeDecision,
 ): Promise<Response> {
@@ -450,7 +451,7 @@ async function updateRow(
   plan: TablePlan,
   tableDef: TableDef,
   tables: Record<string, TableDef>,
-  kind: SqlDialectKind,
+  kind: SqlDialect,
   request: Request,
   decision: AuthorizeDecision,
   id: string | number,
@@ -514,7 +515,7 @@ async function deleteRow(
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 /** Split a validated payload into storage columns and junction (to-many table ref) values. */
-function splitRow(plan: TablePlan, kind: SqlDialectKind, value: JsonObject): SplitRow {
+function splitRow(plan: TablePlan, kind: SqlDialect, value: JsonObject): SplitRow {
   const row: JsonObject = {};
   const junctionValues: JsonObject = {};
   const junctionFields = new Set(plan.junctions.map((j) => j.field));

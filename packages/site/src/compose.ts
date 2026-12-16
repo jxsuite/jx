@@ -41,7 +41,7 @@ import type { HeadMergeContext } from "./head-merger.ts";
 import { injectContext } from "./context.ts";
 import { pageIndex, translationsFor } from "./page-index.ts";
 import { resolveShadowMode } from "@jxsuite/runtime/css";
-import type { ShadowMode } from "@jxsuite/runtime/css";
+import type { ToggleState } from "@jxsuite/runtime/css";
 import { inheritableFormulas } from "@jxsuite/runtime/expression";
 import { qualifyScripts } from "@jxsuite/schema/document-scripts";
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
@@ -58,6 +58,7 @@ import type {
   JxHeadEntry,
   JxStateDefinition,
   ProjectConfig,
+  TextDirection,
 } from "@jxsuite/schema/types";
 import { PROJECT_FILE_NAMES, parseProjectSource } from "@jxsuite/schema/project-file";
 
@@ -66,7 +67,7 @@ export interface ComposedPage {
   doc: JxDocument;
   head: JxHeadEntry[];
   lang: string;
-  dir: "ltr" | "rtl";
+  dir: TextDirection;
   /**
    * The project's pure named formulas a component inherits (spec.md §13.4), when it has any. The
    * page has them in its own `state` already; a component's document is fetched as written, so the
@@ -78,7 +79,7 @@ export interface ComposedPage {
    * render into the tree a build would give them. Absent for light DOM, and for a value that is not
    * a mode, which reads as light here as it does in a build.
    */
-  shadow?: ShadowMode;
+  shadow?: ToggleState;
   /**
    * The locale the route serves, as a build gives it to `_document.route.locale`: absent in a
    * project with no `i18n`. Not `lang`, which a page's `$lang` or `defaults.lang` can override and
