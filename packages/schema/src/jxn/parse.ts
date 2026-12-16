@@ -287,9 +287,9 @@ const SCRIPT_BLOCKS = new WeakSet<JsonObject>();
 /**
  * A `script` node of the root element: one of the document's two modules (`spec.md` §23.2).
  *
- * @param reader The read.
- * @param node The `script` node.
- * @param element The root element, which gains `$script.client` or `$script.server`.
+ * @param reader - The read.
+ * @param node - The `script` node.
+ * @param element - The root element, which gains `$script.client` or `$script.server`.
  */
 function readScript(reader: Reader, node: Node, element: JsonObject): void {
   const named: JsonObject = {};
@@ -327,10 +327,10 @@ function markItems(reader: Reader, pointer: string, node: Node): void {
 /**
  * The items of a block made of `-` nodes.
  *
- * @param reader The file being read.
- * @param kids The block.
- * @param pointer Where the list is.
- * @param before How many items the list holds ahead of the block, written on the node's own line.
+ * @param reader - The file being read.
+ * @param kids - The block.
+ * @param pointer - Where the list is.
+ * @param before - How many items the list holds ahead of the block, written on the node's own line.
  */
 function readItems(
   reader: Reader,
@@ -687,8 +687,8 @@ function readElementChild(
 /**
  * Read a file's `$head`, whose rows are elements, as a project file's are.
  *
- * @param reader The read.
- * @param node The `$head` node.
+ * @param reader - The read.
+ * @param node - The `$head` node.
  */
 export function readHead(reader: Reader, node: Node): JsonValue {
   return childrenOf(node).map((kid, index) => {
@@ -704,7 +704,7 @@ export function readHead(reader: Reader, node: Node): JsonValue {
  * before anything asks what it means (desktop.md §7.8). A file that parses here may still not be a
  * valid document; that is `parseJxn`'s answer.
  *
- * @param text The file.
+ * @param text - The file.
  * @returns The reason with its line and column, or null.
  */
 export function kdlProblem(text: string): string | null {
@@ -777,8 +777,8 @@ function readDocument(reader: Reader): JxDocument {
 /**
  * Read a `.jxn` document.
  *
- * @param text The file.
- * @param path Its path, when an error should name it.
+ * @param text - The file.
+ * @param path - Its path, when an error should name it.
  * @returns The same `JxDocument` a `.json` spelling of it would give.
  * @throws {JxnError} When it is not one, naming the line and column where it can.
  */
@@ -793,7 +793,7 @@ export function parseJxn(text: string, path?: string): JxDocument {
 /**
  * Read a `.jxn` document, and where in the file each part of it came from.
  *
- * @param text The file.
+ * @param text - The file.
  * @throws {JxnError} When it is not one.
  */
 export function parseJxnWithSpans(text: string) {
@@ -804,7 +804,7 @@ export function parseJxnWithSpans(text: string) {
 /**
  * Read a `.jxn` document, and where the single tokens a type checker reads were written.
  *
- * @param text The file.
+ * @param text - The file.
  * @throws {JxnError} When it is not one.
  */
 export function parseJxnWithTokens(text: string) {

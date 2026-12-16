@@ -29,8 +29,8 @@ function report(warnings: readonly EraseWarning[]): void {
 /**
  * A document with its function bodies as JavaScript.
  *
- * @param document The document as read.
- * @param path Where it was read from, which names it in a message.
+ * @param document - The document as read.
+ * @param path - Where it was read from, which names it in a message.
  * @throws {import("@jxsuite/erase").EraseError} When a body uses TypeScript that cannot be erased.
  */
 export function erasedDocument<T extends JsonValue | JxDocument | JxClassDef>(
@@ -46,8 +46,8 @@ export function erasedDocument<T extends JsonValue | JxDocument | JxClassDef>(
 /**
  * A class definition with its members' bodies as JavaScript.
  *
- * @param definition The class definition as read.
- * @param path Where it was read from.
+ * @param definition - The class definition as read.
+ * @param path - Where it was read from.
  */
 export function erasedClass<T extends JsonValue | JxDocument | JxClassDef>(
   definition: T,

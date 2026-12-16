@@ -92,6 +92,7 @@ import type { ScopeRecord } from "../editor/merge-tags";
 import type { DynamicTagSurface, DynamicTagView, TagFormatRow } from "../surfaces/dynamic-tag";
 import type { ViewportPoint } from "../surfaces/menu";
 import type { Tab } from "../tabs/tab";
+import { ariaBoolean } from "../ui/surface-states";
 
 /** What the frame last said about the open tag: its value, and each format drawn with it. */
 interface TagValues {
@@ -279,7 +280,7 @@ function nowOf(
 /** A format row. */
 function formatRow(id: string, label: string, sample: string, selected: string): TagFormatRow {
   return {
-    checked: id === selected ? "true" : "false",
+    checked: ariaBoolean(id === selected),
     id,
     label,
     name: sample === "" ? label : `${label}: ${sample}`,
@@ -645,7 +646,7 @@ export function renderTagPopover(): void {
  * Start the flow: watch the focused tab's open tag, and the document under it, and keep the panel
  * saying what they say.
  *
- * @param returnToCanvas Hand the keyboard back to the canvas, for a popover a chip opened.
+ * @param returnToCanvas - Hand the keyboard back to the canvas, for a popover a chip opened.
  */
 export function initDynamicTag(returnToCanvas: () => void): () => void {
   _returnToCanvas = returnToCanvas;

@@ -23,6 +23,7 @@ import { projectConfigPath } from "../tabs/tab";
 import { defaultNativeExt } from "../format/default-format";
 import { fileToRoute } from "@jxsuite/site/routes";
 import { canonicalizeLocale, translationPathFor } from "@jxsuite/schema/locale";
+import type { LocaleRouting } from "@jxsuite/schema/locale";
 import { LOCALE_PLACEHOLDER } from "@jxsuite/schema/asset-paths";
 import { isJsonObject } from "@jxsuite/schema/guards";
 import { seedEntry } from "../content/entry-model";
@@ -225,7 +226,7 @@ export interface CreationI18n {
   defaultLocale: string;
   /** Canonical tags, default first. */
   locales: readonly string[];
-  routing: "prefix-except-default" | "prefix-always";
+  routing: LocaleRouting;
 }
 
 /** A format the derivation can write a body-bearing document in. */
@@ -523,7 +524,7 @@ export function localeDirOf(
 }
 
 /** A path moved into a language's tree (`pages/x.json` → `pages/fr-ca/x.json`), or unchanged. */
-function inLocale(path: string, locale: string | null, ctx: CreationContext): string {
+export function inLocale(path: string, locale: string | null, ctx: CreationContext): string {
   const i18n = ctx.i18n ?? null;
   if (locale === null || i18n === null) {
     return path;
@@ -1055,8 +1056,8 @@ export function byDepth(dirs: readonly string[]): string[][] {
  * Whether a directory is known not to exist because its parent has been listed and does not name
  * it. A name in the listing (file or folder) is not proof of a folder, so it is listed as usual.
  *
- * @param dir Project-relative directory.
- * @param taken Lower-cased names per listed directory.
+ * @param dir - Project-relative directory.
+ * @param taken - Lower-cased names per listed directory.
  */
 export function absentByParent(
   dir: string,

@@ -1,4 +1,5 @@
 import { LANGUAGE_TAG_PATTERN } from "../src/locale.ts";
+import { staticStyleValueSchema } from "./style-object.schema";
 
 /**
  * The RFC 9110 §15.4 redirection statuses a static host can express. 303 preserves the "see other,
@@ -479,9 +480,22 @@ export const projectConfigSchema = {
           items: { pattern: LANGUAGE_TAG_PATTERN, type: "string" },
           type: "array",
         },
+        origins: {
+          additionalProperties: { type: "string" },
+          description:
+            'With routing "origin", the origin each locale is published on, keyed by its tag: ' +
+            "a scheme, a host and an optional port, with no path, query or fragment " +
+            "(WHATWG URL Standard). Every declared locale needs one and no two may share one; " +
+            "project `url`, when set, must be the default locale's. Read by no other routing mode.",
+          examples: [{ en: "https://example.com", fr: "https://fr.example.com" }],
+          type: "object",
+        },
         routing: {
-          description: "Locale routing strategy.",
-          enum: ["prefix-except-default", "prefix-always"],
+          description:
+            "Locale routing strategy. `prefix-except-default` leaves the default locale " +
+            "unprefixed, `prefix-always` prefixes every locale, and `origin` publishes each " +
+            "locale at its own origin (see `origins`), building one site root per locale.",
+          enum: ["prefix-except-default", "prefix-always", "origin"],
           type: "string",
         },
       },
@@ -556,7 +570,7 @@ export const projectConfigSchema = {
     },
     style: {
       additionalProperties: {
-        oneOf: [{ type: "string" }, { type: "number" }, { $ref: "#/$defs/StyleObject" }],
+        oneOf: [staticStyleValueSchema, { type: "number" }, { $ref: "#/$defs/StyleObject" }],
       },
       description:
         "Global CSS styles applied to the <body> element. " +

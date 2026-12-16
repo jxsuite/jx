@@ -245,6 +245,8 @@ Two places ship `@jxsuite/*` version ranges to people outside this repo, and nei
 
 Both are **generated**. `bun run templates:check` blocks in CI; `bun run templates:sync` is the fixer. Never hand-edit `template-versions.json`.
 
+Each starter also ships a generated `package-lock.json`, so a scaffolded project's first dependency edit does not resolve the whole tree. `bun run starters:lock:sync` regenerates them from the public registry; run it after a release publishes new `@jxsuite/*` versions. `bun run starters:lock:check` blocks in CI when a lockfile is missing, is not lockfileVersion 3, or no longer locks the declared dependency names. It only reports a trailing range, because the release commit moves the ranges before the versions exist on npm.
+
 Keeping them current at release time is release-please's `extra-files`, which rewrites both surfaces **inside the release commit**, so the tree that gets published already carries the right ranges. A jsonpath addressing a scoped key must use the `[?(@property === '@jxsuite/x')]` filter form. The bracket form throws when a section exists without that key, which aborts the run and produces no release PR for any package. A test pins the spelling.
 
 Left to drift, these ranges do more than annoy: a starter naming a version that was never published is one a user cannot install at all, and opening it in Studio raises a dependency-update dialog whose underlay covers the canvas, which is how that dialog ended up baked into 33 committed screenshots.

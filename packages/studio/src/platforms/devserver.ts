@@ -74,6 +74,11 @@ import type {
 import type { CfProxyEnvelope } from "./cloud";
 import type { UploadResult } from "@jxsuite/protocol";
 
+/** What `POST /__studio/activate` answers that Studio reads: the project origin's canvas document. */
+interface ActivateReply {
+  canvasUrl?: string | null;
+}
+
 /** Parse a fetch Response body as JSON, asserting the expected shape at the boundary. */
 async function readJson<T>(res: Response): Promise<T> {
   /* SAFETY: every route read here is a `/__studio/*` route of @jxsuite/server (specs/server.md §4),
@@ -134,10 +139,10 @@ const SSE_BLOCK_END = /\r\n\r\n|\n\n|\r\r/;
  * later one goes to `listener`, and the end of the stream ends the subscription. Resolves with the
  * answer; rejects when the stream ends before it.
  *
- * @param body The stream's bytes.
- * @param isCurrent Whether this is still the adapter's subscription: one a later subscribe replaced
- *   delivers nothing more and reports no end.
- * @param listener Where the later frames and the end go.
+ * @param body - The stream's bytes.
+ * @param isCurrent - Whether this is still the adapter's subscription: one a later subscribe
+ *   replaced delivers nothing more and reports no end.
+ * @param listener - Where the later frames and the end go.
  */
 function readProjectStream(
   body: ReadableStream<Uint8Array>,
@@ -238,6 +243,36 @@ interface DataRowWrite {
 export function createDevServerPlatform() {
   let _projectRoot = "";
   /**
+   * The live preview overlay route, naming the project the overlay belongs to (`?root=`): the
+   * server refuses an overlay that names none, or a project other than the active one
+   * (`project-state.md` §11.3).
+   */
+  const previewOverlayUrl = (): string => {
+    const query = new URLSearchParams();
+    query.set(PROJECT_ROOT_PARAM, _projectRoot);
+    return `/__studio/preview/overlay?${query}`;
+  };
+  /**
+   * Report an overlay the server refused. Logged rather than thrown: an overlay is a preview aid,
+   * and a throw would fail the save that publishes it. The refusal still has to be visible, because
+   * the preview then shows the saved bytes with nothing else to explain the difference.
+   */
+  const reportOverlayRefusal = async (res: Response, target: string): Promise<void> => {
+    if (res.ok) {
+      return;
+    }
+    const body = await readJson<ErrorBody>(res).catch((): ErrorBody => ({}));
+    console.error(
+      `The preview overlay for ${target} was refused: ${problemMessage(body, res.status)}`,
+    );
+  };
+  /**
+   * The canvas document on this tab's own project origin, as the server answered the last
+   * activation (specs/server.md §3.5); undefined until then, and when the server has no Studio
+   * directory to serve it from, in which case the canvas loads from the shell's own origin.
+   */
+  let _canvasUrl: string | undefined;
+  /**
    * The in-flight `activate()` for the current root, so a query whose answer depends on the
    * server's project binding can await it.
    *
@@ -306,6 +341,8 @@ export function createDevServerPlatform() {
         `Could not open ${root}: ${problemDetail(body) ?? `activation failed (${res.status})`}`,
       );
     }
+    const answer = await readJson<ActivateReply>(res).catch(() => null);
+    _canvasUrl = answer?.canvasUrl || undefined;
   }
 
   /**
@@ -488,6 +525,14 @@ export function createDevServerPlatform() {
   return {
     id: "devserver",
 
+    /**
+     * The canvas document on this tab's project origin: every authored URL the canvas loads
+     * resolves against an origin that means this project alone, whatever another tab activated.
+     */
+    get canvasUrl() {
+      return _canvasUrl;
+    },
+
     /* New projects go where the user says — the server refuses a create without a destination
        rather than defaulting to its own root, which is the jx checkout when serving this
        monorepo. */
@@ -650,8 +695,8 @@ export function createDevServerPlatform() {
     /**
      * Upload a binary file (image, video, font, etc.).
      *
-     * @param {string} path — project-relative destination path
-     * @param {File | Blob | ArrayBuffer} data — file content
+     * @param {string} path - Project-relative destination path
+     * @param {File | Blob | ArrayBuffer} data - File content
      */
     async uploadFile(path: string, data: string | File | Blob | ArrayBuffer) {
       const res = await fetch(
@@ -963,7 +1008,7 @@ export function createDevServerPlatform() {
      * Given an absolute file path, walk up to find the nearest project file's folder. Returns {
      * sitePath, projectConfig } or { sitePath: null }.
      *
-     * @param {string} filePath — absolute system path
+     * @param {string} filePath - Absolute system path
      * @throws {Error} When the folder holds both project files, which the person has to resolve.
      */
     async resolveSiteContext(filePath: string) {
@@ -998,7 +1043,7 @@ export function createDevServerPlatform() {
 
     /**
      * @param {string} query
-     * @param {string[]} [extensions] — extra extensions beyond .json (from the format registry)
+     * @param {string[]} [extensions] - Extra extensions beyond .json (from the format registry)
      */
     async searchFiles(query: string, extensions: string[] = []) {
       const exts = ["json", ...extensions.map((e: string) => e.replace(/^\./, ""))];
@@ -1206,7 +1251,7 @@ export function createDevServerPlatform() {
     /**
      * Invoke a format capability (parse/serialize) server-side.
      *
-     * @param payload — { format, action, source?, doc?, options? }
+     * @param payload - { format, action, source?, doc?, options? }
      */
     async formatAction(payload: Parameters<NonNullable<StudioPlatform["formatAction"]>>[0]) {
       const res = await fetch("/__studio/format", {
@@ -1473,20 +1518,29 @@ export function createDevServerPlatform() {
       return await readJson<SitePreviewResult>(res);
     },
 
+    /**
+     * Publish one document's unsaved bytes. Awaits the activation like every project-bound call, so
+     * an overlay published before the server is bound still names the activated project.
+     */
     async setPreviewOverlay(path: string, contents: string) {
-      await fetch("/__studio/preview/overlay", {
+      await _activation;
+      const res = await fetch(previewOverlayUrl(), {
         body: JSON.stringify({ contents, path }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
+      await reportOverlayRefusal(res, path);
     },
 
+    /** Retract one document's overlay, or every overlay of the project when no path is named. */
     async clearPreviewOverlay(path?: string) {
-      await fetch("/__studio/preview/overlay", {
+      await _activation;
+      const res = await fetch(previewOverlayUrl(), {
         body: JSON.stringify(path === undefined ? {} : { path }),
         headers: { "Content-Type": "application/json" },
         method: "DELETE",
       });
+      await reportOverlayRefusal(res, path ?? "every document");
     },
 
     /**

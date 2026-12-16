@@ -650,7 +650,7 @@ export interface FocusSite {
  * defect: it says in public "the focused pane when you do not say", and eleven of the geometry
  * verbs are written that way.
  *
- * @param {string[]} listed Absolute paths to analyse. One that does not exist has no entry.
+ * @param {string[]} listed - Absolute paths to analyse. One that does not exist has no entry.
  * @returns {Promise<Map<string, FocusSite[]>>} Absolute path → sites. Empty entries are omitted.
  */
 export async function analyzeFocusScope(listed: string[]): Promise<Map<string, FocusSite[]>> {
@@ -807,7 +807,7 @@ async function filesFor(patterns: string[]): Promise<string[]> {
  *
  * @param {string[]} patterns
  * @param {RegExp} re
- * @param {string | undefined} skip One repo-relative path to drop — {@link FOCUS_OWNER}, which is
+ * @param {string | undefined} skip - One repo-relative path to drop — {@link FOCUS_OWNER}, which is
  *   excluded by NAME rather than allow-listed for the reason rule 4 excludes it.
  */
 export async function countPerFile(

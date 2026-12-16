@@ -155,8 +155,8 @@ export function canDuplicateMedia(): boolean {
  * if so say so. Asks the PATH's own tab, as {@link openImageEditor} does: a record's context
  * describes the focused tab, which may be another file.
  *
- * @param path The file.
- * @param done How the sentence ends: "renamed", "duplicated".
+ * @param path - The file.
+ * @param done - How the sentence ends: "renamed", "duplicated".
  */
 export function mediaWriteRefused(path: string, done: string): boolean {
   const tab = workspace.tabs.get(path);

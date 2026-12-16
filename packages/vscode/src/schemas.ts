@@ -61,7 +61,7 @@ function readSchema(path: string): JsonObject | null {
 /**
  * The schemas in force for a file.
  *
- * @param file The file's path; null for a document that is not on disk, which is in no project.
+ * @param file - The file's path; null for a document that is not on disk, which is in no project.
  * @returns The nearest project root's two schemas, each replaced by the core where the root does
  *   not hold it.
  */

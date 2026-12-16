@@ -31,7 +31,7 @@ The smallest complete data prototype is an HTTP request whose URL tracks another
 
 These resolve automatically, with no imports or `$src`, and each maps to a genuine Web API:
 
-- `Request`: HTTP fetch with reactive URL parameters, debouncing, and manual mode.
+- `Request`: HTTP fetch with reactive URL parameters, debouncing, and manual mode, or one fetch during the build with `timing: "compiler"`.
 - `LocalStorage`: a persistent key-value entry that survives closing the browser.
 - `SessionStorage`: the same, scoped to the visit.
 - `Cookie`: a cookie with `maxAge`, `path`, `domain`, `secure`, and `sameSite`. Name it with the `__Host-` prefix and the rest is filled in for you: `Secure`, `Path=/`, and no `Domain`, which is what the browser requires of that name and refuses the cookie without. `SameSite: "none"` likewise implies `Secure`. There is no `expires`, because `maxAge` wins wherever both appear, and no `HttpOnly`, which a cookie written by the page could never read back. The cookie is written when the page loads, with the `default` if none is stored yet, and again on every change, in built pages as in the interpreter. A site that gates cookies on consent should not declare a `Cookie` entry before consent is given, because a visitor receives it on their first visit.

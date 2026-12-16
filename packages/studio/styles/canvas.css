@@ -51,23 +51,6 @@
   background: var(--accent, #3b82f6);
   opacity: 0.5;
 }
-/* The live width readout, shown only while a drag is in flight. `data-edit-width` is written by the
-   same bare style pass that moves the column, so the badge costs no element and no render. */
-.content-edit-column.is-resizing::after {
-  content: attr(data-edit-width);
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 3;
-  padding: 2px 8px;
-  border-radius: 10px;
-  background: var(--accent, #3b82f6);
-  color: var(--bg-panel, #fff);
-  font-size: var(--jx-text-md, 12px);
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
 /* A content PAGE fills the viewport (a document-like surface you can click into below the
    text). A component DEFINITION is a fragment — flooring its column to the viewport and letting
    the flex parent vertical-stretch it leaves dead scrollable space below a short component.
@@ -170,7 +153,9 @@
   left: -2px;
   padding: 1px 5px;
   border-radius: 3px;
-  font: 10px/1.4 sans-serif;
+  font-size: var(--jx-text-xs);
+  line-height: 1.4;
+  font-family: var(--jx-font-sans);
   color: #fff;
   white-space: nowrap;
 }
@@ -270,10 +255,11 @@
 /* The frame every out-of-canvas preview is drawn in (`src/preview-realm/host.ts`, project-state.md
    §11.2). It is machinery, not chrome: laid out at a page's width so a component draws as it would
    on one, but placed off screen, invisible, and out of the pointer's and the keyboard's way. */
+/* Hidden, but in the viewport: Chrome throttles the settle timers of a frame placed offscreen. */
 .jx-preview-realm {
   position: fixed;
   inset-block-start: 0;
-  inset-inline-start: -10000px;
+  inset-inline-start: 0;
   inline-size: 1280px;
   block-size: 800px;
   border: 0;

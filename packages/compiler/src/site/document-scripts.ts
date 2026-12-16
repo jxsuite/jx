@@ -96,9 +96,9 @@ export function scriptModuleOwner(
  * Applied wherever the build reads a document it may later merge with another, a page with its
  * layout above all, because the merged document no longer says which file an entry was written in.
  *
- * @param doc The document as read.
- * @param documentPath Absolute path it was read from.
- * @param projectRoot The project root its specifiers are relative to.
+ * @param doc - The document as read.
+ * @param documentPath - Absolute path it was read from.
+ * @param projectRoot - The project root its specifiers are relative to.
  */
 export function qualifiedDocument<T extends JxDocument>(
   doc: T,
@@ -123,8 +123,8 @@ function readNativeDocument(path: string): JxDocument {
  *
  * A document is read once however many of its modules, or importers of them, a build bundles.
  *
- * @param projectRoot The project root qualified specifiers are relative to.
- * @param read How a document is read. Defaults to the two native formats.
+ * @param projectRoot - The project root qualified specifiers are relative to.
+ * @param read - How a document is read. Defaults to the two native formats.
  */
 export function documentScripts(
   projectRoot: string,

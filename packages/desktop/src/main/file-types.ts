@@ -84,8 +84,8 @@ function iconPath(host: Pick<FileTypeHost, "dataHome">): string {
 /**
  * The desktop entry for an AppImage at `appImage`.
  *
- * @param appImage The AppImage's path.
- * @param icon The icon's path, or null for the theme's `jx-studio`.
+ * @param appImage - The AppImage's path.
+ * @param icon - The icon's path, or null for the theme's `jx-studio`.
  */
 export function appImageDesktopEntry(appImage: string, icon: string | null): string {
   return [
@@ -107,7 +107,7 @@ export function appImageDesktopEntry(appImage: string, icon: string | null): str
 /**
  * Whether `.jxn` is registered for the AppImage running now.
  *
- * @param host What to read.
+ * @param host - What to read.
  */
 export function fileTypeState(host: FileTypeHost): FileTypeState {
   const entry = host.readText(entryPath(host));
@@ -121,7 +121,7 @@ export function fileTypeState(host: FileTypeHost): FileTypeState {
 /**
  * Register `.jxn` for the current user and this AppImage.
  *
- * @param host What to write and run.
+ * @param host - What to write and run.
  * @throws {Error} When this is not an AppImage, which has nothing of its own to register.
  */
 export async function registerFileTypes(host: FileTypeHost): Promise<FileTypeReport> {
@@ -162,8 +162,8 @@ export async function registerFileTypes(host: FileTypeHost): Promise<FileTypeRep
 /**
  * The host on this machine.
  *
- * @param env The process environment, which names the AppImage and the data directory.
- * @param icon The packaged icon, when there is one.
+ * @param env - The process environment, which names the AppImage and the data directory.
+ * @param icon - The packaged icon, when there is one.
  */
 export function nodeFileTypeHost(env: NodeJS.ProcessEnv, icon: string | null): FileTypeHost {
   return {
@@ -203,8 +203,8 @@ export function nodeFileTypeHost(env: NodeJS.ProcessEnv, icon: string | null): F
  * Answer the bridge's three questions (`shared/bridge.ts`): whether this copy registers `.jxn`
  * itself, whether it has, and doing it.
  *
- * @param electron The Electron API.
- * @param host What registering reads and writes.
+ * @param electron - The Electron API.
+ * @param host - What registering reads and writes.
  */
 export function registerFileTypeActions(electron: typeof Electron, host: FileTypeHost): void {
   electron.ipcMain.on(FILE_TYPE_CHANNELS.available, (event) => {

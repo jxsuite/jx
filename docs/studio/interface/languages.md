@@ -1,9 +1,10 @@
 ---
 title: "Languages"
-description: "Work in more than one language in Studio: a translation-parity grid, a per-pane rendering language, side-by-side translations, and the Locales setting."
+description: "Work in more than one language in Studio: one working language for every list, translation parity, rendering language, and the Locales setting."
 spec:
   - studio.md#20
 code:
+  - packages/studio/src/i18n/working-language.ts
   - packages/studio/src/panels/i18n-panel.ts
   - packages/studio/src/i18n/i18n-commands.ts
   - packages/studio/src/settings/locales-section.ts
@@ -29,6 +30,26 @@ Tags are [BCP 47](https://www.rfc-editor.org/info/bcp47) and validated as you ty
 
 :::doc-tip
 :kbd[⌘K] → **Add Language** does the same write. It is the one language command available in a project that has none yet. That is exactly where you need it.
+:::
+
+## Work in one language
+
+When each language has its own team, its own pages and its own entries, you rarely want to see them all at once. The **Working in** control in the top bar, right after the workspace tabs, picks the one language you are working in:
+
+- the **Site panel** lists only that language's pages, and a collection's row counts only its entries in that language;
+- the **Content workspace** lists, searches, counts and groups only that language's pages and entries, in every collection, and its **Filter** offers only the values those entries hold; the **Collections panel** counts and lists them;
+- **Add new** starts a new page or entry in that language.
+
+Choose **All languages** to see everything again. The choice is yours and this project's: it is remembered the next time you open the project, and it doesn't change what anyone else sees.
+
+What counts as a language's page is the language it is published in. With the default language unprefixed (`/about` is English), working in English lists `pages/about.json` and working in French lists `pages/fr-ca/…`. A page or entry that belongs to no language, such as an entry of a collection you don't keep per language, is listed in every language. An empty list says which language emptied it: _No pages in বাংলা yet_, or _No videos in বাংলা yet. 12 in other languages._ A collection whose entries are published by a template page in each language names the working language's page, or says that language has none, with **Add one** to write it.
+
+It also decides which language's content the canvas draws where a document has no language of its own. A layout or a component that lists the latest videos draws the working language's videos. A page that has a language keeps it: a French page shows its French entries whatever you are working in. The entry picker on a collection's page offers the entries that page can show: a page in a language offers that language's entries, and a page in none offers the working language's. Change the working language and the canvas draws again in the new one, and if the entry you were previewing isn't in the new language, the picker moves to that language's first entry. Content cards still show every language's entries. Under **All languages** nothing is narrowed, so such a list holds every language's entries.
+
+The working language only narrows lists and that content. The **Languages** panel still shows every language side by side, the pane's rendering language is unaffected, and you can still open any file in any language.
+
+:::doc-tip
+The **Language** picker in the Content workspace's toolbar is the same choice, so picking Español there picks it everywhere. :kbd[⌘K] → **Set Working Language** does it from the keyboard.
 :::
 
 ## Languages panel: what exists, what doesn't
@@ -72,7 +93,7 @@ With no language chosen, the canvas draws in the file's own language: the langua
 
 ## Finding files by language
 
-The [Content workspace](/docs/studio/projects/browse) has a **Language** facet and column, and the Files tree tags each row with the language of the directory it sits under, in that language's own name (_français_ rather than _French_).
+The [Content workspace](/docs/studio/projects/browse) has a **Language** column while you are working in all languages, and the Files tree tags each row with the language of the directory it sits under, in that language's own name (_français_ rather than _French_).
 
 ## Commands
 
@@ -83,11 +104,12 @@ The [Content workspace](/docs/studio/projects/browse) has a **Language** facet a
 | **Open Translation**        | opens this page's file in another language                   |
 | **Create Translation**      | creates the missing file, seeded from this one, and opens it |
 | **Set Rendering Language**  | sets the language the pane's artboard renders as             |
+| **Set Working Language**    | lists only one language's pages and entries, or all of them  |
 
 ## Related
 
 - [Locales and languages](/docs/framework/site/i18n): what the framework does with all this at build time
-- [Browse the library](/docs/studio/projects/browse): the Language facet
+- [Browse the library](/docs/studio/projects/browse): the Language picker
 - [Project settings](/docs/studio/projects/settings): the rest of the project file
   - packages/studio/src/surfaces/panel-i18n.json
   - packages/studio/src/surfaces/panel-i18n.ts

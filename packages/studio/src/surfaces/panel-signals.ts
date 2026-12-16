@@ -39,6 +39,7 @@ import signalsDoc from "./panel-signals.json";
 import type { JsonObject, JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { SurfaceHandle, SurfaceOption, SurfaceOptionGroup } from "../ui/surface";
+import type { AriaBoolean, Listed } from "../ui/surface-states";
 
 registerSurface("panel-signals", signalsDoc);
 
@@ -85,7 +86,7 @@ export interface SignalSegmentView {
    * `"true"` / `"false"`: the switch is a radiogroup, and a segment is a radio only while `checked`
    * is non-empty. It also draws the segment selected, so there is no separate `selected`.
    */
-  checked: "true" | "false";
+  checked: AriaBoolean;
   signal: string;
   field: string;
 }
@@ -202,7 +203,7 @@ export interface SignalsView {
   refreshState: "none" | "idle" | "busy";
   /** Whether a refresh is in flight — the one moment a pending value pulses rather than resting. */
   refreshing: boolean;
-  listState: "listed" | "empty";
+  listState: Listed;
   emptyMessage: string;
   categories: SignalCategoryView[];
   addOptions: SurfaceOption[];
@@ -245,9 +246,9 @@ export interface SignalsActions {
 /**
  * Fill one island the document has drawn an empty host for.
  *
- * @param {HTMLElement} host The empty node the document created.
- * @param {string} signal The entry it belongs to.
- * @param {string} slot Which island it is: `expression`, `statements`, `media`, `schema`, `tree`.
+ * @param {HTMLElement} host - The empty node the document created.
+ * @param {string} signal - The entry it belongs to.
+ * @param {string} slot - Which island it is: `expression`, `statements`, `media`, `schema`, `tree`.
  */
 export type SignalIslandPainter = (host: HTMLElement, signal: string, slot: string) => void;
 
@@ -317,10 +318,10 @@ function project(scope: SignalsScope, view: SignalsView): void {
 /**
  * Mount the Data document into `container`, which is the `.panel-content` the Navigator painted.
  *
- * @param {HTMLElement} container The panel body's content node.
- * @param {SignalsView} view What to draw first.
- * @param {SignalsActions} actions What each control does.
- * @param {SignalIslandPainter} paint Fills one island — see {@link SignalIslandPainter}.
+ * @param {HTMLElement} container - The panel body's content node.
+ * @param {SignalsView} view - What to draw first.
+ * @param {SignalsActions} actions - What each control does.
+ * @param {SignalIslandPainter} paint - Fills one island — see {@link SignalIslandPainter}.
  * @returns {SignalsSurfaceHandle}
  */
 export function mountSignalsSurface(

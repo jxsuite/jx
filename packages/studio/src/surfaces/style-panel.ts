@@ -29,6 +29,7 @@ import stylePanelDoc from "./style-panel.json";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { SurfaceHandle } from "../ui/surface";
 import type { ColorTokenView } from "../ui/color-selector";
+import type { AriaBoolean, Shown } from "../ui/surface-states";
 
 registerSurface("style-panel", stylePanelDoc);
 
@@ -107,7 +108,7 @@ export interface StyleButtonView {
    * pressing Flex and set after pressing it again. `checked` draws the state without the button
    * ever writing it.
    */
-  checked: "true" | "false";
+  checked: AriaBoolean;
 }
 
 /**
@@ -197,10 +198,13 @@ export interface StyleSectionView {
   rows: StyleRowView[];
 }
 
+/** What the Style tab draws: the `empty` teaching state, or the `editor`. */
+export type StylePanelMode = "empty" | "editor";
+
 /** What the tab is showing right now. */
 export interface StylePanelView {
   /** `empty` draws a teaching state; `editor` draws the Target Line, the filter and the sections. */
-  view: "empty" | "editor";
+  view: StylePanelMode;
   emptyMessage: string;
   hasEmptyAction: boolean;
   emptyActionLabel: string;
@@ -218,8 +222,8 @@ export interface StylePanelView {
  * option takes the reader.
  */
 export interface StyleAppliesToView {
-  /** `shown` for one plain HTML element selected in Design; `none` otherwise. */
-  state: "shown" | "none";
+  /** `shown` for one plain HTML element selected in Design; `hidden` otherwise. */
+  state: Shown;
   /** The selected element's tag, `h1`: what the second option opens Project Styles on. */
   tag: string;
   /** `This <h1>`. */
@@ -234,7 +238,7 @@ export interface StyleAppliesToView {
 export const NO_APPLIES_TO: StyleAppliesToView = {
   allHint: "",
   allLabel: "",
-  state: "none",
+  state: "hidden",
   tag: "",
   thisLabel: "",
 };
@@ -252,10 +256,10 @@ export interface StyleRestyleComponent {
  * does not reach, and the way to a second kind of it, which is a component and not a variant.
  */
 export interface StyleRestyleView {
-  /** `shown` while Project Styles has an element chosen; `none` everywhere else. */
-  state: "shown" | "none";
-  /** `list` when a component restyles the element, `none` when none does. */
-  listState: "list" | "none";
+  /** `shown` while Project Styles has an element chosen; `hidden` everywhere else. */
+  state: Shown;
+  /** `shown` when a component restyles the element, `hidden` when none does. */
+  listState: Shown;
   listTitle: string;
   components: StyleRestyleComponent[];
   promptTitle: string;
@@ -265,11 +269,11 @@ export interface StyleRestyleView {
 /** The view when there is nothing to say: every field present, as the document binds them all. */
 export const NO_RESTYLE: StyleRestyleView = {
   components: [],
-  listState: "none",
+  listState: "hidden",
   listTitle: "",
   promptText: "",
   promptTitle: "",
-  state: "none",
+  state: "hidden",
 };
 
 /**
@@ -349,10 +353,10 @@ function project(scope: StylePanelScope, view: StylePanelView): void {
  * The host is CLEARED first: a document owns the node it is given, and whatever the dock painted
  * there belongs to a state this tab is no longer in.
  *
- * @param {HTMLElement} host The Inspector's Style tab body.
- * @param {StylePanelView} view What the tab says to begin with.
- * @param {StylePanelActions} actions What each control does. Read once, when the scope is made.
- * @param {StyleHostSink} hosts Where the announced Target Line host is handed to.
+ * @param {HTMLElement} host - The Inspector's Style tab body.
+ * @param {StylePanelView} view - What the tab says to begin with.
+ * @param {StylePanelActions} actions - What each control does. Read once, when the scope is made.
+ * @param {StyleHostSink} hosts - Where the announced Target Line host is handed to.
  * @returns {StylePanelSurface}
  */
 export function mountStylePanelSurface(

@@ -210,8 +210,8 @@ export interface AssetBase {
  * together and none of them breaks. `styles/` and `fonts/` are untouched in both modes, which is
  * why `tokens.css`'s `url("../fonts/…")` holds either way.
  *
- * @param base Where the tree is mounted.
- * @param packagePath A path from {@link STUDIO_ASSETS}, or a file inside one of its directories.
+ * @param base - Where the tree is mounted.
+ * @param packagePath - A path from {@link STUDIO_ASSETS}, or a file inside one of its directories.
  * @returns The url, with `base.prefix` applied.
  */
 export function assetUrl(base: AssetBase, packagePath: string): string {

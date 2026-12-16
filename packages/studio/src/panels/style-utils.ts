@@ -129,7 +129,7 @@ export function allConditionsPass(entry: Pick<CssMetaEntry, "$show">, styles: Jx
  * document now and re-projects the moment the section record moves, so closing an auto-opened
  * section re-opened it in the same frame.
  *
- * @param {JxMutableNode} node @param {Record<string, boolean>} currentSections
+ * @param {JxMutableNode} node - @param {Record<string, boolean>} currentSections
  */
 export function autoOpenSections(node: JxMutableNode, currentSections: Record<string, boolean>) {
   const style = node.style || {};

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { resolvePrototypes } from "../src/site/prototype-resolver";
+import type { BuildRequestCache } from "../src/site/build-time-request";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { JxMutableNode } from "@jxsuite/schema/types";
@@ -69,6 +70,24 @@ function cleanup() {
   rmSync(FIXTURES, { force: true, recursive: true });
 }
 
+/** A `fetch` that answers through `answer`, with the global's own `preconnect` beside it. */
+function fetchDouble(
+  answer: (input: string | URL | Request, init?: RequestInit) => Promise<Response>,
+): typeof fetch {
+  return Object.assign(answer, { preconnect: fetch.preconnect });
+}
+
+/** Swaps `globalThis.fetch` for `answer` while `run` runs, and restores the real one after. */
+async function withFetch<T>(answer: (url: string) => Response, run: () => Promise<T>): Promise<T> {
+  const real = globalThis.fetch;
+  globalThis.fetch = fetchDouble(async (input) => answer(String(input)));
+  try {
+    return await run();
+  } finally {
+    globalThis.fetch = real;
+  }
+}
+
 // ─── resolvePrototypes ─────────────────────────────────────────────────────
 
 describe("resolvePrototypes", () => {
@@ -119,12 +138,16 @@ describe("resolvePrototypes", () => {
     expect(doc.state.clientFn.$prototype).toBe("MyClass");
   });
 
-  test("skips entries with no $src and no matching import", async () => {
+  test("an unset-timing class naming no class fails", async () => {
     const doc = {
       imports: {},
       state: { data: { $prototype: "CSVLoader" } },
     };
-    await resolvePrototypes(doc, {}, "/tmp");
+    const error = await rejection(resolvePrototypes(doc, {}, "/tmp"));
+    expect(error.message).toBe(
+      'state entry "data" ($prototype "CSVLoader") names no class: give it a $src or an imports ' +
+        'entry, or enable the extension that provides "CSVLoader"',
+    );
     expect(doc.state.data.$prototype).toBe("CSVLoader");
   });
 
@@ -429,10 +452,9 @@ describe("resolvePrototypes", () => {
     }
   });
 
-  test("a compiler-timed entry naming no class fails, a compiler-timed built-in does not", async () => {
+  test("a compiler-timed entry naming no class fails", async () => {
     const doc: JxMutableNode = {
       state: {
-        feed: { $prototype: "Request", timing: "compiler", url: "/api" },
         g: { $prototype: "Greter", timing: "compiler" },
       },
     };
@@ -486,7 +508,7 @@ describe("resolvePrototypes", () => {
       const doc: JxMutableNode = {
         state: {
           count: 0,
-          kept: { $prototype: "Unmapped" },
+          kept: { $prototype: "Unmapped", timing: "client" },
           result: { $prototype: "Multiplier", $src: "./Multiplier.class.json", a: 2, b: 2 },
         },
       };
@@ -500,6 +522,169 @@ describe("resolvePrototypes", () => {
     } finally {
       cleanup();
     }
+  });
+
+  test("a compiler-timed Request becomes its fetched value, marked for the strip", async () => {
+    const doc: JxMutableNode = {
+      state: {
+        releases: { $prototype: "Request", url: "https://api.example.com/r", timing: "compiler" },
+      },
+    };
+    const replaced = await withFetch(
+      () => Response.json({ name: "v1" }),
+      () => resolvePrototypes(doc, {}, "/tmp"),
+    );
+    expect(doc.state).toEqual({ releases: { name: "v1", timing: "compiler" } });
+    expect(replaced).toEqual({ releases: { name: "v1", timing: "compiler" } });
+  });
+
+  test("a Request url reads a compiler-timed class value resolved in the same document", async () => {
+    setup();
+    try {
+      const doc: JxMutableNode = {
+        state: {
+          id: { $prototype: "Multiplier", $src: "./Multiplier.class.json", a: 2, b: 3 },
+          item: {
+            $prototype: "Request",
+            url: "https://api.example.com/item/${state.id}",
+            timing: "compiler",
+          },
+        },
+      };
+      const urls: string[] = [];
+      await withFetch(
+        (url) => {
+          urls.push(url);
+          return Response.json({ ok: true });
+        },
+        () => resolvePrototypes(doc, { sourcePath: join(FIXTURES, "page.json") }, FIXTURES),
+      );
+      expect(urls).toEqual(["https://api.example.com/item/6"]);
+      expect(doc.state?.item).toEqual({ ok: true, timing: "compiler" });
+    } finally {
+      cleanup();
+    }
+  });
+
+  test("asInitialValues writes a fetched Request as its default", async () => {
+    const doc: JxMutableNode = {
+      state: {
+        list: { $prototype: "Request", url: "https://api.example.com/x", timing: "compiler" },
+      },
+    };
+    await withFetch(
+      () => Response.json([1, 2]),
+      () => resolvePrototypes(doc, {}, "/tmp", { asInitialValues: true }),
+    );
+    expect(doc.state).toEqual({ list: { default: [1, 2] } });
+  });
+
+  test("a compiler-timed LocalStorage or Cookie fails, naming each entry", async () => {
+    const doc: JxMutableNode = {
+      state: {
+        store: { $prototype: "LocalStorage", key: "k", timing: "compiler" },
+        jar: { $prototype: "Cookie", name: "c", timing: "compiler" },
+      },
+    };
+    const error = await rejection(resolvePrototypes(doc, {}, "/tmp"));
+    expect(error.message).toStartWith("2 state entries could not be resolved: ");
+    expect(error.message).toContain(
+      '"store" ($prototype "LocalStorage"): has no build-time value; remove "timing" or use "client"',
+    );
+    expect(error.message).toContain(
+      '"jar" ($prototype "Cookie"): has no build-time value; remove "timing" or use "client"',
+    );
+  });
+
+  test("a failed build-time fetch joins the one error listing every entry", async () => {
+    setup();
+    try {
+      const doc: JxMutableNode = {
+        state: {
+          fine: { $prototype: "Multiplier", $src: "./Multiplier.class.json", a: 2, b: 3 },
+          feed: { $prototype: "Request", url: "https://api.example.com/x", timing: "compiler" },
+          bad: {
+            $prototype: "Request",
+            url: "https://api.example.com/y",
+            timing: "compiler",
+            manual: true,
+          },
+        },
+      };
+      const error = await rejection(
+        withFetch(
+          () => new Response("no", { status: 500, statusText: "Server Error" }),
+          () => resolvePrototypes(doc, { sourcePath: join(FIXTURES, "page.json") }, FIXTURES),
+        ),
+      );
+      expect(error.message).toStartWith("2 state entries could not be resolved: ");
+      expect(error.message).toContain('"feed" ($prototype "Request"): HTTP 500 Server Error');
+      expect(error.message).toContain(
+        '"bad" ($prototype "Request"): a manual Request has no build-time value',
+      );
+      // The entry that could be resolved was, before the error was thrown.
+      expect(doc.state?.fine).toBe(6);
+    } finally {
+      cleanup();
+    }
+  });
+
+  test("a Request url reading another Request fails as unresolvable", async () => {
+    const doc: JxMutableNode = {
+      state: {
+        first: { $prototype: "Request", url: "https://api.example.com/a", timing: "compiler" },
+        second: {
+          $prototype: "Request",
+          url: "https://api.example.com/${state.first}",
+          timing: "compiler",
+        },
+      },
+    };
+    const error = await rejection(
+      withFetch(
+        () => Response.json({ x: 1 }),
+        () => resolvePrototypes(doc, {}, "/tmp"),
+      ),
+    );
+    expect(error.message).toBe(
+      'state entry "second" ($prototype "Request"): Request url ' +
+        '"https://api.example.com/${state.first}" does not resolve at build time',
+    );
+  });
+
+  test("a request cache shares one fetch between documents of one build", async () => {
+    const cache: BuildRequestCache = new Map();
+    const calls: string[] = [];
+    const answer = (url: string) => {
+      calls.push(url);
+      return Response.json({ n: calls.length });
+    };
+    const first: JxMutableNode = {
+      state: { a: { $prototype: "Request", url: "https://api.example.com/x", timing: "compiler" } },
+    };
+    const second: JxMutableNode = {
+      state: { b: { $prototype: "Request", url: "https://api.example.com/x", timing: "compiler" } },
+    };
+    await withFetch(answer, async () => {
+      await resolvePrototypes(first, {}, "/tmp", { requestCache: cache });
+      await resolvePrototypes(second, {}, "/tmp", { requestCache: cache });
+    });
+    expect(calls).toEqual(["https://api.example.com/x"]);
+    expect(second.state).toEqual({ b: { n: 1, timing: "compiler" } });
+  });
+
+  test("client-timed and unset Requests are left for the targets", async () => {
+    const doc: JxMutableNode = {
+      state: {
+        live: { $prototype: "Request", url: "/api", timing: "client" },
+        unset: { $prototype: "Request", url: "/api" },
+      },
+    };
+    await resolvePrototypes(doc, {}, "/tmp");
+    expect(doc.state).toEqual({
+      live: { $prototype: "Request", url: "/api", timing: "client" },
+      unset: { $prototype: "Request", url: "/api" },
+    });
   });
 });
 

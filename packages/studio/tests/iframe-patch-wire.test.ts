@@ -28,6 +28,8 @@ let captured: { forwardOps: JxDocOp[]; tabId: string | null } | null = null;
 /** How many ready hosts the fake bridge reports having fanned the patch out to. */
 let readyHosts = 1;
 void mock.module("../src/canvas/iframe-host", () => ({
+  commitActiveEditSession: () => {},
+  resumeCanvasCaret: () => false,
   requestTemplateEval: () => Promise.resolve(null),
   revealCanvasPath: () => Promise.resolve(null),
   flushCanvasEdits: () => Promise.resolve(),

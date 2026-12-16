@@ -21,7 +21,7 @@
  */
 
 import { nothing } from "lit-html";
-import { projectState, renderOnly } from "../store";
+import { projectState } from "../store";
 import { activeTab } from "../workspace/workspace";
 import { runActiveReported } from "../commands/run-reported";
 import {
@@ -33,12 +33,13 @@ import {
 import {
   collectionCounts,
   collectionEntryPaths,
-  collectionView,
+  contentView,
   shownCollectionKey,
 } from "../browse/library-pane";
 import { localeLabel, localeOfPath, resolveI18n } from "@jxsuite/schema/locale";
 import { entryLocale } from "../content/collection-pages";
-import { onEntrySummariesRead, peekEntrySummaries } from "../content/entry-summaries";
+import { inWorkingLanguage, workingLanguage } from "../i18n/working-language";
+import { peekEntrySummaries, trackEntrySummaries } from "../content/entry-summaries";
 import { openEntry } from "../content/entry-open";
 import { workspaceHomeTabId } from "../workspace/workspace-ids";
 import { makeGridTabId, parseGridTabId } from "../grid/grid-source";
@@ -56,6 +57,7 @@ import type {
   CollectionsPanelValues,
 } from "../surfaces/collections-panel";
 import type { Tab } from "../tabs/tab";
+import { ariaBoolean, listedWhen } from "../ui/surface-states";
 
 /** The `source` every command run from here reports under. */
 const SOURCE = "Collections";
@@ -110,7 +112,7 @@ function collectionRows(tab: Tab | null): CollectionRow[] {
     return {
       count: counts === null ? "" : String(count ?? 0),
       key: collection.key,
-      selected: collection.key === selected ? "true" : "false",
+      selected: ariaBoolean(collection.key === selected),
       title: collection.title,
       views: listSavedViews(collectionGridId(collection.key)).map((view) => ({
         key: `${collection.key}\n${view.name}`,
@@ -136,21 +138,22 @@ export function collectionsPanelValues(): CollectionsPanelValues {
   const paths = collectionEntryPaths(writing);
   const summaries = counts === null ? null : peekEntrySummaries(writing, paths);
   /* A multilingual collection's entries say which language each is in, and the list keeps to the
-     language the collection's view is filtered to: three translations of one exhibition are three
-     rows, and an unlabelled list of them reads as one entry listed thrice. */
-  const filter = collectionView(writing).locale;
+     working language (§20.6): three translations of one exhibition are three rows, and an
+     unlabelled list of them reads as one entry listed thrice. */
+  const working = workingLanguage();
   const entries: CollectionEntryRow[] = (summaries ?? []).flatMap((entry) => {
-    const locale = entryLocale(entry.path) ?? "";
-    if (filter !== "" && locale !== filter) {
+    const served = entryLocale(entry.path);
+    if (!inWorkingLanguage(served, working)) {
       return [];
     }
+    const locale = served ?? "";
     return [
       {
         art: entry.thumb === "" ? "glyph" : "image",
         lang: locale,
         locale: locale === "" ? "" : localeLabel(locale),
         path: entry.path,
-        selected: entry.path === tab?.documentPath ? "true" : "false",
+        selected: ariaBoolean(entry.path === tab?.documentPath),
         status: entry.status,
         thumb: entry.thumb,
         title: entry.title,
@@ -160,12 +163,35 @@ export function collectionsPanelValues(): CollectionsPanelValues {
   return {
     ...values,
     backTitle: collection?.title ?? writing,
-    backCount: counts === null ? "" : String(paths.length),
+    // The working language's count, as the list beneath it and the collection's row both say.
+    backCount: counts === null ? "" : String(counts.get(writing) ?? 0),
     body: "entries",
     entries,
-    entriesState: summaries === null ? "loading" : entries.length === 0 ? "empty" : "listed",
+    entriesEmpty: entriesEmptyText(
+      collection?.title.toLowerCase() ?? "entries",
+      working,
+      (summaries?.length ?? 0) - entries.length,
+    ),
+    entriesState: summaries === null ? "loading" : listedWhen(entries.length > 0),
     newLabel: `New ${collection?.item ?? "entry"}`,
   };
+}
+
+/**
+ * The sentence an empty entries list says. Under a working language it names the language and how
+ * many entries the others hold (§20.6), as the Content home's does: an entry open from the Files
+ * tree may be in another language, and "No entries yet." beside it would read as a lost
+ * collection.
+ *
+ * @param plural - The collection's entries, as its title says them: "videos".
+ * @param hidden - How many entries the working language left out.
+ */
+export function entriesEmptyText(plural: string, working: string, hidden: number): string {
+  if (working === "") {
+    return `No ${plural} yet.`;
+  }
+  const others = hidden === 0 ? "" : ` ${hidden} in other languages.`;
+  return `No ${plural} in ${localeLabel(working)} yet.${others}`;
 }
 
 // ─── Actions ─────────────────────────────────────────────────────────────────
@@ -213,7 +239,7 @@ const ACTIONS: CollectionsPanelActions = {
       "file.new",
       writing === null
         ? { kind: "entry" }
-        : { collection: writing, kind: "entry", ...newEntryLocale(writing) },
+        : { collection: writing, kind: "entry", ...newEntryLocale() },
       SOURCE,
     );
   },
@@ -227,14 +253,14 @@ const ACTIONS: CollectionsPanelActions = {
 
 /**
  * The language a new entry starts in from the entries list: the one the entry being written is in,
- * else the one the collection's view is filtered to. Nothing when neither says, which leaves the
- * dialog on the site's default.
+ * else the working language (§20.6). Nothing when neither says, which leaves the dialog on the
+ * site's default.
  */
-export function newEntryLocale(collection: string): { locale?: string } {
+export function newEntryLocale(): { locale?: string } {
   const { i18n } = resolveI18n(projectState?.projectConfig ?? {});
   const path = activeTab.value?.documentPath ?? null;
   const own = path === null ? null : localeOfPath(path, i18n);
-  const locale = own ?? collectionView(collection).locale;
+  const locale = own ?? workingLanguage();
   return locale === "" ? {} : { locale };
 }
 
@@ -246,16 +272,9 @@ interface StandingPanel {
 }
 
 let _standing: StandingPanel | null = null;
-let _unlisten: (() => void) | null = null;
-
-/** Repaint the Navigator, which repaints this panel when it is the one showing. */
-function repaint(): void {
-  renderOnly("leftPanel");
-}
 
 /** Mount the surface into `host`, or bring the one already there up to date. */
 function mountInto(host: HTMLElement): void {
-  _unlisten ??= onEntrySummariesRead(repaint);
   if (_standing && (_standing.host !== host || !_standing.handle.connected())) {
     _standing.handle.dispose();
     _standing = null;
@@ -294,6 +313,13 @@ export function registerCollectionsPanel(): void {
     afterRender: (_ctx, host) => {
       mountInto(contentArea(host));
     },
+    /* What the lists draw that the paint does not read: the summaries as they land, and the scan's
+       counts and the shown collection, which the library keeps in `contentView`. */
+    track: () => {
+      trackEntrySummaries();
+      void contentView.revision;
+      void contentView.collection;
+    },
   });
 }
 
@@ -301,6 +327,4 @@ export function registerCollectionsPanel(): void {
 export function resetCollectionsPanel(): void {
   _standing?.handle.dispose();
   _standing = null;
-  _unlisten?.();
-  _unlisten = null;
 }

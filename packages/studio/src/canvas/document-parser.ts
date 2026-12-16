@@ -14,8 +14,8 @@ import type { JxDocument } from "@jxsuite/schema/types";
 /**
  * Parse a `.jxn` document's text.
  *
- * @param text The KDL source.
- * @param source Its URL, which names it in an error.
+ * @param text - The KDL source.
+ * @param source - Its URL, which names it in an error.
  */
 export async function parseDocumentText(text: string, source: string): Promise<JxDocument> {
   const { parseJxn } = await import("@jxsuite/schema/jxn");

@@ -125,8 +125,8 @@ function movedRow(value: string): (typeof MOVED)[number] | null {
 /**
  * Everything the document draws, decided here so the document decides nothing.
  *
- * @param {SettingsPaneOptions} options The host's region and Back control
- * @param {string} failure The current section's failure sentence, or the empty string
+ * @param {SettingsPaneOptions} options - The host's region and Back control
+ * @param {string} failure - The current section's failure sentence, or the empty string
  * @returns {SettingsPaneValues}
  */
 function values(options: SettingsPaneOptions, failure: string): SettingsPaneValues {
@@ -233,8 +233,9 @@ export function mountSettingsPane(
   /**
    * Update the nav, then the body.
    *
-   * @param {boolean} force Re-run the section renderer even when the section has not changed: true
-   *   for a real state change (a nav click, a section registering, an entry selected by command).
+   * @param {boolean} force - Re-run the section renderer even when the section has not changed:
+   *   true for a real state change (a nav click, a section registering, an entry selected by
+   *   command).
    */
   function draw(force: boolean): void {
     if (disposed) {

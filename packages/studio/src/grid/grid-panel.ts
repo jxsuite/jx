@@ -39,6 +39,7 @@ import { rectOf } from "../utils/geometry";
 import { activeTab, workspace } from "../workspace/workspace";
 import { createGridController, getGridController } from "./grid-controller";
 import { createCsvFileSource } from "./sources/csv-file-source";
+import { collectionInfo } from "./sources/content-source";
 import { loadedGridEngine, loadGridEngine } from "./grid-lazy";
 import { parseGridTabId } from "./grid-source";
 import { clearGridReveal, pendingGridReveal } from "./grid-reveal";
@@ -74,6 +75,7 @@ import type {
 } from "../surfaces/grid-panel";
 import type { GridViewsSurfaceHandle, GridViewsView } from "../surfaces/grid-views";
 import type { PopoverSurfaceHandle } from "../ui/popover-surface";
+import { ariaBoolean, listedWhen, shownWhen } from "../ui/surface-states";
 
 interface ActiveGridPanel {
   /** The pane whose stage this grid is drawn on. */
@@ -165,6 +167,17 @@ function viewButtonLabel(gridId: string): string {
   return activeViewModified(gridId) ? `${name} •` : name;
 }
 
+/**
+ * Whether saving this grid re-serializes frontmatter, so the toolbar says so. A JSON collection's
+ * save writes its document back in the layout it was read in, and has no frontmatter to rewrite.
+ */
+function rewritesFrontmatter(ref: ReturnType<typeof parseGridTabId>): boolean {
+  if (ref?.kind === "collection") {
+    return collectionInfo(ref.name)?.def.format !== "json";
+  }
+  return ref?.kind === "pages";
+}
+
 /** "Grouped by Status · 3 groups" — the grouping is invisible in the rows, so the toolbar says it. */
 function groupNote(controller: GridController): string {
   const field = controller.state.grouping;
@@ -199,15 +212,15 @@ function projectPanel(controller: GridController): GridPanelView {
     canInsert: controller.source.capabilities.insert === true,
     countLabel: `${state.total} row${state.total === 1 ? "" : "s"}`,
     countState: state.loading ? "loading" : state.error ? "error" : "total",
+    editDisabled: state.saving,
     error: state.error ?? "",
     filter: loadGridLayout(gridId)?.filter ?? "",
     groupNote: note,
-    groupState: note === "" ? "hidden" : "shown",
-    lossyState:
-      sourceRef?.kind === "collection" || sourceRef?.kind === "pages" ? "shown" : "hidden",
+    groupState: shownWhen(note !== ""),
+    lossyState: shownWhen(rewritesFrontmatter(sourceRef)),
     nextDisabled: offset + limit >= state.total || state.loading,
     pageRange: pageRange(controller),
-    pagerState: controller.source.capabilities.remotePaging ? "shown" : "hidden",
+    pagerState: shownWhen(controller.source.capabilities.remotePaging),
     prevDisabled: offset === 0 || state.loading,
     refreshDisabled: state.loading || state.saving,
     saveDisabled: dirty === 0 || state.saving,
@@ -266,13 +279,13 @@ function projectViews(controller: GridController, at: { x: number; y: number }):
     sortDirDisabled: sort === null,
     sortField: sort?.field ?? "",
     views: saved.map((view) => ({
-      active: view.name === activeName ? "true" : "false",
-      current: view.name === activeName ? "true" : "false",
+      active: ariaBoolean(view.name === activeName),
+      current: ariaBoolean(view.name === activeName),
       deleteLabel: `Delete the saved view ${view.name}`,
       key: view.name,
       name: view.name,
     })),
-    viewsState: saved.length === 0 ? "empty" : "listed",
+    viewsState: listedWhen(saved.length > 0),
     x: at.x,
     y: at.y,
   };
@@ -721,6 +734,7 @@ function missingView(): GridPanelView {
     canInsert: false,
     countLabel: "",
     countState: "total",
+    editDisabled: true,
     error: "",
     filter: "",
     groupNote: "",

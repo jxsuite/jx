@@ -380,9 +380,9 @@ function takeHarnessGrant(entry: Running, address: string): boolean {
  * and no key is either the opener's first fetch, which is sent on to the keyed address, or somebody
  * else's writing, which renders the component with its defaults.
  *
- * @param entry The running origin.
- * @param projectRoot The project it serves.
- * @param url The request's address. Its path is read as SENT, not decoded: the harness normalizes
+ * @param entry - The running origin.
+ * @param projectRoot - The project it serves.
+ * @param url - The request's address. Its path is read as SENT, not decoded: the harness normalizes
  *   it the way every other read on this origin does, and decoding twice would turn `%252e` into a
  *   dot.
  */

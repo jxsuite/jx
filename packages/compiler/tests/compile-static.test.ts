@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { keepSlotted } from "../src/shared";
+import { escapeTextContent, keepSlotted } from "../src/shared";
 import { compileStaticPage } from "../src/targets/compile-static";
 import type { JsonObject, JxDocument, JxElement } from "@jxsuite/schema/types";
 
@@ -309,5 +309,32 @@ describe("compileStaticPage", () => {
     const { html } = compileStaticPage(doc, opts);
     expect(html).toContain(":root");
     expect(html).toContain("--bg: #000");
+  });
+});
+
+describe("raw text elements", () => {
+  test("inline script and style code is written unescaped", () => {
+    const { html } = compileStaticPage(
+      {
+        children: [
+          { tagName: "script", textContent: 'if (a && b < 2) go("x");' },
+          { tagName: "style", textContent: "a > b { color: red }" },
+          { tagName: "p", textContent: "a && b" },
+        ],
+      },
+      { title: "Raw" },
+    );
+    expect(html).toContain('<script>if (a && b < 2) go("x");</script>');
+    expect(html).toContain("<style>a > b { color: red }</style>");
+    expect(html).toContain("<p>a &amp;&amp; b</p>");
+  });
+
+  test("code cannot end its element early", () => {
+    expect(escapeTextContent("script", 'a("</SCRIPT>")')).toBe(String.raw`a("<\/SCRIPT>")`);
+    expect(escapeTextContent("script", 'a("<!--<script>")')).toBe(String.raw`a("<\!--<script>")`);
+    expect(escapeTextContent("script", "x <!-- y")).toBe("x <!-- y");
+    expect(escapeTextContent("style", 'a::after { content: "</style>" }')).toBe(
+      String.raw`a::after { content: "<\/style>" }`,
+    );
   });
 });

@@ -24,11 +24,12 @@
  * schemas drift).
  */
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
+import type { SortDirection } from "@jxsuite/protocol/types";
 
 /** One sort, as a saved view records it. The grid is single-key sorted; a second key is not saved. */
 export interface GridSortSpec {
   field: string;
-  dir: "asc" | "desc";
+  dir: SortDirection;
 }
 
 /**
@@ -51,6 +52,14 @@ export interface GridLayout {
   groupBy?: string | null;
   /** The toolbar's text filter. */
   filter?: string;
+  /**
+   * How the Content home arranges the collection (`table`, `cards`, `calendar` or `board`).
+   *
+   * Opaque here: the grid has no layouts of its own and ignores it, and the Content home validates
+   * it on the way in (`isLibraryLayout`), so a name a later version drops reads as unset. It is a
+   * facet so one saved view of a collection holds the arrangement both surfaces show it in.
+   */
+  layout?: string;
 }
 
 /** A named snapshot of {@link GridLayout}. The name is its identity within one grid. */
@@ -65,7 +74,7 @@ interface GridLayoutRecord extends GridLayout {
 }
 
 /** The facets a view captures, in a fixed order — the comparison and the copy both walk this. */
-const FACETS = ["order", "widths", "hidden", "sort", "groupBy", "filter"] as const;
+const FACETS = ["order", "widths", "hidden", "sort", "groupBy", "filter", "layout"] as const;
 
 const STORAGE_PREFIX = "jx-grid-layout:";
 

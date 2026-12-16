@@ -29,8 +29,12 @@ import { close, showModal } from "@jxsuite/ui/behaviors/dialog";
 import { selectValue } from "@jxsuite/ui/behaviors/textfield";
 import dialogDoc from "./dialog.json";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
+import type { SelectionExtent } from "@jxsuite/ui/behaviors/textfield";
 
 registerSurface("dialog", dialogDoc);
+
+/** A dialog's width: a paste box wants more than a name does. */
+export type DialogSize = "sm" | "md" | "lg";
 
 /** What a flow hands the surface. Everything is a projection; the flow keeps the state machine. */
 export interface DialogSurfaceOptions {
@@ -41,7 +45,7 @@ export interface DialogSurfaceOptions {
   secondaryLabel?: string;
   cancelLabel: string;
   destructive?: boolean;
-  size?: "sm" | "md" | "lg";
+  size?: DialogSize;
   /** A sentence under the headline. */
   message?: string;
   /** Render a richer body into the document's island, once the element is ready. */
@@ -59,7 +63,7 @@ export interface DialogSurfaceOptions {
   field?: {
     value: string;
     placeholder: string;
-    select: "all" | "stem" | "none";
+    select: SelectionExtent;
     /** A paste box rather than a line. Enter then means a newline, not confirm. */
     multiline?: boolean;
     /** How many lines a multiline field opens at. */

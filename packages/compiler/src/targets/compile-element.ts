@@ -50,6 +50,7 @@ import {
   emitExternalClassResolution,
   externalClassHelperSource,
   isClientExternalClass,
+  refuseBuiltInCompilerTiming,
   observedAttributeNames,
   observedDefaultsSource,
   SLOT_CAPTURE_HELPER,
@@ -99,7 +100,7 @@ import {
 } from "@jxsuite/schema/guards";
 import { isNativeDocumentPath, parseNativeDocument } from "@jxsuite/schema/jxn";
 import { resolveShadowMode } from "../shadow.ts";
-import type { ShadowMode } from "../shadow.ts";
+import type { ToggleState } from "../shadow.ts";
 import type { FormatRegistry } from "@jxsuite/schema/format-registry";
 import {
   canonicalMapRef,
@@ -489,7 +490,7 @@ export function emitElementModule(
   className: string,
   elementImports: string[],
   rewriteSrc?: (specifier: string) => string,
-  shadow: ShadowMode | null = null,
+  shadow: ToggleState | null = null,
   serverBaseUrl = "/_jx/server",
   inherited: readonly string[] = [],
   resolveClass?: (def: JxPrototypeDef) => string,
@@ -537,7 +538,7 @@ function emitElementModuleText(
   className: string,
   elementImports: string[],
   rewriteSrc: ((specifier: string) => string) | undefined,
-  shadow: ShadowMode | null,
+  shadow: ToggleState | null,
   serverBaseUrl: string,
   inherited: readonly string[],
   resolveClass: ((def: JxPrototypeDef) => string) | undefined,
@@ -556,6 +557,9 @@ function emitElementModuleText(
 
   // Collect $src imports from state entries before emitting other imports
   const defs = doc.state ?? {};
+  for (const [key, def] of Object.entries(defs)) {
+    refuseBuiltInCompilerTiming(key, def);
+  }
   assertNoCallCycles(defs);
   const roles = classifyFunctionEntries(doc);
   const srcImports = emitSrcImports(collectFunctionImports(defs, roles), rewriteSrc);

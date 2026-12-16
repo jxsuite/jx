@@ -104,6 +104,39 @@ describe("validateProjectTree", () => {
     }
   });
 
+  it("a chosen tag whose discriminant a handler writes is an expression warning, and the tree stays valid under strict", async () => {
+    writeFile("pages/link.json", {
+      children: [
+        {
+          tagName: {
+            $expression: {
+              initial: "div",
+              operator: "?:",
+              target: { $ref: "#/state/href" },
+              value: "a",
+            },
+          },
+        },
+      ],
+      state: {
+        go: { $expression: { operator: "=", target: { $ref: "#/state/href" }, value: "/x" } },
+        href: "",
+      },
+      tagName: "main",
+    });
+    try {
+      const strict = await validateProjectTree(TMP, { strict: true });
+      expect(strict.valid).toBe(true);
+      expect(formatProjectTreeLint(strict)).toEqual([
+        expect.stringMatching(
+          /^pages\/link\.json: warn: .*`#\/state\/href`.* \[expression\/tag-discriminant-written\]$/,
+        ),
+      ]);
+    } finally {
+      rmSync(resolve(TMP, "pages/link.json"), { force: true });
+    }
+  });
+
   it("files dialog and invoker-command defects under the dialog source", async () => {
     /* The three lints share one finding shape, and `source` is the only field that says which one
        spoke — it is what the CLI line cites and what a reader greps for. A dialog defect filed

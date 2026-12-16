@@ -117,6 +117,33 @@ describe("syncEditableRoot accessibility", () => {
   });
 });
 
+describe("syncEditableRoot roles", () => {
+  test("no block gains a role the author did not write", async () => {
+    const container = document.createElement("div");
+    const doc: JxDocument = {
+      children: [
+        { children: ["a"], tagName: "p" },
+        { children: ["b"], tagName: "h2" },
+        { attributes: { role: "navigation" }, children: [{ tagName: "span" }], tagName: "section" },
+      ],
+      tagName: "div",
+    };
+    const handle = await renderResolvedDocument({
+      container,
+      doc,
+      docBase: "http://localhost:3000/page.json",
+      mapperCtx: ctx,
+      mode: "edit",
+    });
+    syncEditableRoot(container, "edit");
+    const roled = [...container.querySelectorAll("[role]")];
+    expect(container.getAttribute("role")).toBe("textbox");
+    expect(roled).toHaveLength(1);
+    expect(roled[0]!.tagName.toLowerCase()).toBe("section");
+    handle.dispose();
+  });
+});
+
 describe("renderResolvedDocument", () => {
   test("a Stylebook specimen's source-less image is a placeholder; a page's is left empty", async () => {
     const doc: JxDocument = {

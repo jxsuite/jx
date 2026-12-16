@@ -67,8 +67,8 @@ export async function loadGrammar(): Promise<IGrammar> {
 /**
  * Paint a file.
  *
- * @param grammar The grammar.
- * @param text The file.
+ * @param grammar - The grammar.
+ * @param text - The file.
  * @returns Each line's stretches that are not blank, in order.
  */
 export function paint(grammar: IGrammar, text: string): Painted[][] {

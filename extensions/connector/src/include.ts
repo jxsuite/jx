@@ -16,7 +16,8 @@ import { isFunction, isString } from "@jxsuite/schema/guards";
 import { fromStorage, idKey, planTable, typedId } from "./columns.ts";
 import type { ReferencedEntry, ReferenceView } from "@jxsuite/schema/reference-view";
 import type { Kysely } from "kysely";
-import type { SqlDialectKind, TablePlan } from "./columns.ts";
+import type { TablePlan } from "./columns.ts";
+import type { SqlDialect } from "@jxsuite/schema/format-registry";
 import type { DynamicDatabase, DynamicRow, SqlValue } from "./query.ts";
 import type { TableDef } from "./types.ts";
 
@@ -56,7 +57,7 @@ export async function expandIncludes(
   db: Kysely<DynamicDatabase>,
   plan: TablePlan,
   tables: Record<string, TableDef>,
-  kind: SqlDialectKind,
+  kind: SqlDialect,
   fields: string[],
   rows: DynamicRow[],
   references?: ReferenceSource,

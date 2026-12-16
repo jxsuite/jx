@@ -112,8 +112,8 @@ function derive(view: AiCredentialsView): AiCredentialsView & AiCredentialsFlags
  * There is no teardown, deliberately: a controller lives as long as the gate that made it, and the
  * host it owns is the thing lit takes in and out of the page.
  *
- * @param {AiCredentialsView} view What the form says to begin with.
- * @param {AiCredentialsActions} actions What each control does.
+ * @param {AiCredentialsView} view - What the form says to begin with.
+ * @param {AiCredentialsActions} actions - What each control does.
  * @returns {AiCredentialsSurface}
  */
 export function createAiCredentialsSurface(

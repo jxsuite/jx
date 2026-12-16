@@ -49,6 +49,8 @@ import {
 } from "./source-control";
 import type { GitFileStatus } from "../types";
 import type { PublishDestination } from "./publish-ids";
+import type { AriaBoolean } from "../ui/surface-states";
+import { ariaBoolean } from "../ui/surface-states";
 
 export { reviewBranchName } from "./protected-branch";
 
@@ -104,7 +106,7 @@ export interface DestinationChoice {
    * `"true"` for the chosen one. A string, because `jx-action-button`'s `checked` is the radio
    * segment's `"true"`/`"false"`: a boolean draws neither the selection nor the radio role.
    */
-  checked: "true" | "false";
+  checked: AriaBoolean;
   disabled: boolean;
   /** Why it is disabled, or `""`. Drawn as the card's hint. */
   reason: string;
@@ -185,7 +187,7 @@ export function destinationChoices(chosen: PublishDestination): DestinationChoic
   const refusal = reviewRefusal();
   return [
     {
-      checked: chosen === "live" ? "true" : "false",
+      checked: ariaBoolean(chosen === "live"),
       disabled: false,
       label: "Publish live",
       note: liveNote(),
@@ -193,7 +195,7 @@ export function destinationChoices(chosen: PublishDestination): DestinationChoic
       value: "live",
     },
     {
-      checked: chosen === "review" ? "true" : "false",
+      checked: ariaBoolean(chosen === "review"),
       disabled: refusal !== "",
       label: "Send for review",
       note: reviewNote(),
@@ -232,8 +234,8 @@ function filesToPublish(includeAll: boolean): GitFileStatus[] {
 /**
  * Why the primary button is disabled, or `""` when it may run. One sentence, drawn beside it.
  *
- * @param destination Where the change set would go.
- * @param includeAll Whether the caller publishes every change (the quick dialog) or only the
+ * @param destination - Where the change set would go.
+ * @param includeAll - Whether the caller publishes every change (the quick dialog) or only the
  *   included ones (Review changes).
  */
 export function publishBlocker(destination: PublishDestination, includeAll = false): string {
@@ -394,8 +396,8 @@ function restoreSummary(message: string): void {
 /**
  * Publish the change set to a destination.
  *
- * @param destination `live` or `review`; a refused review is never run.
- * @param options `includeAll` stages every change first (the quick dialog); otherwise only the
+ * @param destination - `live` or `review`; a refused review is never run.
+ * @param options - `includeAll` stages every change first (the quick dialog); otherwise only the
  *   included files are committed.
  * @returns Whether the change set reached its destination. A failure is already on screen.
  */
@@ -502,8 +504,8 @@ function namePaths(paths: readonly string[]): string {
  * that moved, and pulls that branch up to date now that the colliding changes have left it.
  * Cancelling puts the summary back, as any publish that never committed does.
  *
- * @param message The summary the refused commit was made with.
- * @param conflicts The files the remote changed that this change set changes too.
+ * @param message - The summary the refused commit was made with.
+ * @param conflicts - The files the remote changed that this change set changes too.
  * @returns Whether the change set reached the new branch.
  */
 export async function publishAsBranch(

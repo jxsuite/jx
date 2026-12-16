@@ -12,6 +12,7 @@
 import type { AssetContext } from "./asset-resolve";
 import type { JxDocOp } from "../tabs/patch-ops";
 import type { JxContentResult, SlashCommand } from "../editor/inline-edit";
+import type { ValueType } from "../editor/dynamic-tags";
 import type {
   JsonObject,
   JsonValue,
@@ -19,7 +20,9 @@ import type {
   JxMutableNode,
   JxStateDefinition,
   JxStyle,
+  TextDirection,
 } from "@jxsuite/schema/types";
+import type { ColorScheme } from "@jxsuite/runtime/css";
 
 export const CANVAS_MODES = ["design", "edit", "stylebook", "git-diff"] as const;
 
@@ -33,6 +36,12 @@ export const CANVAS_MODES = ["design", "edit", "stylebook", "git-diff"] as const
  * anyway and `isCanvasMode` answered false for a mode the frame was actively rendering.
  */
 export type CanvasMode = (typeof CANVAS_MODES)[number];
+
+/**
+ * The frame modes rendered on the pan/zoom surface (studio.md §4.3): the stages Space arms and a
+ * middle-button drag pans. The one list, shared by the frame bundle and the host.
+ */
+export const PAN_MODES: ReadonlySet<string> = new Set(["design", "stylebook", "git-diff"]);
 
 export function isCanvasMode(value: unknown): value is CanvasMode {
   return typeof value === "string" && CANVAS_MODES.some((mode) => mode === value);
@@ -95,7 +104,7 @@ export type WireDiffMarks = readonly WireDiffMark[];
 /** A language as the frame applies it: the BCP 47 tag for `lang`, and its direction for `dir`. */
 export interface WireLocale {
   locale: string;
-  dir: "ltr" | "rtl";
+  dir: TextDirection;
 }
 
 /** Messages the editor (parent) sends into the canvas iframe. */
@@ -115,6 +124,11 @@ export type ParentToIframe =
        * fall back to the studio's own element metadata. See `formatEditableVerdicts`.
        */
       editableTags?: Record<string, boolean>;
+      /**
+       * The inline elements a paragraph of the document may hold, from its format's
+       * `$studio.elements.inline`, or absent for a native document. A rich paste keeps only these.
+       */
+      inlineTags?: string[];
       mode: CanvasMode;
       docBase: string;
       /**
@@ -147,7 +161,7 @@ export type ParentToIframe =
       entryRoot?: string;
       // Forced color-scheme preview (spec.md §9.5): "light"/"dark" sets data-color-scheme on the
       // Iframe root, null clears it (auto — follow the OS).
-      colorScheme: "light" | "dark" | null;
+      colorScheme: ColorScheme | null;
       /**
        * Whether text chips draw their value or their name, carried on `render` as well as by the
        * setter below for `colorScheme`'s reason: a frame that boots, or reboots, after the choice
@@ -223,6 +237,15 @@ export type ParentToIframe =
        * `lang` and `dir`.
        */
       locale?: WireLocale | null;
+      /**
+       * The author's working language (studio.md §20.6), which the frame's runtime sends as
+       * `$locale` with every class it resolves through the dev proxy (`setResolveLocale`,
+       * embedding.md §5.2). Not `locale` above: that is how one document is DRAWN, per tab, and
+       * this is which language's data a document with none of its own reads, one choice for the
+       * window. Absent or null sends none, which is All languages, a project in one language, and a
+       * frame that predates the field.
+       */
+      workingLocale?: string | null;
       /** The dialog to draw open after this render, for the same reason. */
       dialogOpen?: (string | number)[] | null;
       gen: number;
@@ -250,7 +273,7 @@ export type ParentToIframe =
     }
   // Flip the forced color-scheme preview on the iframe root without re-rendering — a document-level
   // Idempotent attribute write, deliberately gen-less (like endEdit).
-  | { kind: "setColorScheme"; scheme: "light" | "dark" | null }
+  | { kind: "setColorScheme"; scheme: ColorScheme | null }
   /*
    * Draw every text chip as its value or as its name (`canvas.setBindingDisplay`, studio.md §6.9).
    *
@@ -308,7 +331,7 @@ export type ParentToIframe =
    * locales: both attributes come off, and the frame falls back to whatever the rendered document
    * declares.
    */
-  | { kind: "setLocale"; locale: string | null; dir: "ltr" | "rtl" }
+  | { kind: "setLocale"; locale: string | null; dir: TextDirection }
   /**
    * Open the slash menu at the caret, by name rather than by typing "/".
    *
@@ -322,6 +345,11 @@ export type ParentToIframe =
    * it, which is the same refusal the record's `requires` sentence states.
    */
   | { kind: "openSlash" }
+  /**
+   * Focus came back from the parent's block action bar: restore the caret parked at blur in the
+   * block at `path`, or place one (studio.md §8.2.8). A null `path` means nothing is selected.
+   */
+  | { kind: "resumeCaret"; path: (string | number)[] | null }
   /**
    * The chord table, so the frame forwards exactly what the host's registry binds.
    *
@@ -436,16 +464,7 @@ export type ParentToIframe =
   | {
       kind: "applyFormat";
       intent:
-        | {
-            command:
-              | "bold"
-              | "italic"
-              | "underline"
-              | "strikethrough"
-              | "subscript"
-              | "superscript"
-              | "code";
-          }
+        | { command: InlineFormatCommand }
         | { command: "link"; href: string | null } // Null/"" = remove
         | { command: "insertData"; token: string };
     }
@@ -538,6 +557,22 @@ export type DragSrcKind =
   | { type: "block"; tag?: string };
 
 /**
+ * The format commands that toggle an inline tag: every `applyFormat` intent but `link` and
+ * `insertData`.
+ */
+export type InlineFormatCommand =
+  | "bold"
+  | "italic"
+  | "underline"
+  | "strikethrough"
+  | "subscript"
+  | "superscript"
+  | "code";
+
+/** The geometric side a drop indicator draws on. */
+export type DropEdge = "top" | "bottom" | "inside";
+
+/**
  * A display-only drop preview the iframe posts on `dragOver`: where the drop indicator should draw
  * (`referenceRect`, in iframe-viewport coords) and the resolved structural placement. `edge` is the
  * geometric side (added for the indicator slice; unused in the spike). The actual drop is
@@ -548,7 +583,7 @@ export interface DropPreview {
   instruction: DropInstructionType;
   targetPath: (string | number)[];
   referenceRect: SerializableRect;
-  edge: "top" | "bottom" | "inside";
+  edge: DropEdge;
 }
 
 /**
@@ -592,7 +627,7 @@ export interface TemplateResult {
   /** The value as text: what a chip holding it would draw. Empty for nothing and for a failure. */
   text: string;
   /** What the value is, for choosing which formats suit it. */
-  type: "string" | "number" | "boolean" | "array" | "object" | "empty";
+  type: ValueType;
   /** What the expression threw, when it threw. */
   error?: string;
 }
@@ -618,6 +653,9 @@ export interface FileDropHit extends NodeHit {
 
 // ─── Cross-frame insertion affordance ("+") ─────────────────────────────────────
 
+/** The geometric side of the hovered node the insertion "+" anchors to. */
+export type InsertButtonEdge = "top" | "bottom" | "left" | "right" | "center";
+
 /**
  * One candidate insertion point the iframe computed from its own pointer hit-test (the cross-origin
  * cousin of the legacy insertion-helper). `edge` is the geometric side of the hovered node the "+"
@@ -628,7 +666,7 @@ export interface FileDropHit extends NodeHit {
  * top/bottom/left/right insert a sibling before (`index`) or after the hovered node.
  */
 export interface InsertZone {
-  edge: "top" | "bottom" | "left" | "right" | "center";
+  edge: InsertButtonEdge;
   insertParentPath: (string | number)[];
   index: number;
   rect: SerializableRect;
@@ -896,6 +934,10 @@ export type IframeToParent =
   | { kind: "patchError"; gen: number; message: string }
   // A global-shortcut keystroke captured inside the iframe, for the parent to re-dispatch.
   | { kind: "forwardKey"; event: SerializedKey }
+  // Space was pressed or released for a pan with this frame focused (studio.md §4.3).
+  | { kind: "panKey"; held: boolean }
+  // A middle-button drag that started in this frame, in screen-space CSS px (studio.md §4.3).
+  | { kind: "forwardPan"; phase: "start" | "move" | "end"; dx: number; dy: number }
   // A wheel event over the canvas iframe, for the parent's zoom/pan handler. The iframe is sized to
   // Its content (never scrolls itself) and a cross-origin OOPIF doesn't bubble wheel to the parent, so
   // It forwards the deltas + modifiers + its own cursor (iframe-viewport coords) for the host to map.
@@ -968,6 +1010,8 @@ export type IframeToParent =
   // Typed one of the page's whole-field nodes; the parent writes `value` to the entry's `field`.
   // Sent on release only, never on the idle tick: a field write redraws the page around the caret.
   | { kind: "editCommitField"; field: string; value: string }
+  /** A picture drawn from a field of the entry was pressed (studio.md §22.5): choose another. */
+  | { kind: "editPickEntryImage"; field: string }
   // Enter split a paragraph: keep `before` in the node, insert a new one with `after`.
   | {
       kind: "editSplit";
@@ -1004,6 +1048,9 @@ export type IframeToParent =
     }
   // The inline-edit session ended.
   | { kind: "editEnd" }
+  // The author dismissed the document caret with Escape. Posted after the release commit and
+  // `editEnd`; the host makes the block the selection.
+  | { kind: "caretDismissed"; path: (string | number)[] }
   // ─── Slash-menu bridge ──────────────────────────────────────────────────────
   // The engine (in the iframe) detected "/" in a live edit session; the parent shows the real
   // Host-realm menu. Re-posted with a new `filter` as the author keeps typing (the engine's

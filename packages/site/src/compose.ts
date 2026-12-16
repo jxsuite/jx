@@ -41,11 +41,16 @@ import type { HeadMergeContext } from "./head-merger.ts";
 import { injectContext } from "./context.ts";
 import { pageIndex, translationsFor } from "./page-index.ts";
 import { resolveShadowMode } from "@jxsuite/runtime/css";
-import type { ShadowMode } from "@jxsuite/runtime/css";
+import type { ToggleState } from "@jxsuite/runtime/css";
 import { inheritableFormulas } from "@jxsuite/runtime/expression";
 import { qualifyScripts } from "@jxsuite/schema/document-scripts";
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
-import { localeDirection, localeOfRoute, resolveI18n } from "@jxsuite/schema/locale";
+import {
+  localeDirection,
+  localeOfRoute,
+  resolveI18n,
+  singleOriginI18n,
+} from "@jxsuite/schema/locale";
 import { isNativeDocumentPath, parseNativeDocument } from "@jxsuite/schema/jxn";
 import type {
   JxDocument,
@@ -53,6 +58,7 @@ import type {
   JxHeadEntry,
   JxStateDefinition,
   ProjectConfig,
+  TextDirection,
 } from "@jxsuite/schema/types";
 import { PROJECT_FILE_NAMES, parseProjectSource } from "@jxsuite/schema/project-file";
 
@@ -61,7 +67,7 @@ export interface ComposedPage {
   doc: JxDocument;
   head: JxHeadEntry[];
   lang: string;
-  dir: "ltr" | "rtl";
+  dir: TextDirection;
   /**
    * The project's pure named formulas a component inherits (spec.md §13.4), when it has any. The
    * page has them in its own `state` already; a component's document is fetched as written, so the
@@ -73,7 +79,27 @@ export interface ComposedPage {
    * render into the tree a build would give them. Absent for light DOM, and for a value that is not
    * a mode, which reads as light here as it does in a build.
    */
-  shadow?: ShadowMode;
+  shadow?: ToggleState;
+  /**
+   * The locale the route serves, as a build gives it to `_document.route.locale`: absent in a
+   * project with no `i18n`. Not `lang`, which a page's `$lang` or `defaults.lang` can override and
+   * which need not be a declared locale. The shell hands it to the runtime's resolve proxy, whose
+   * `$base` at the origin root names no language (server.md §3.2).
+   */
+  locale?: string;
+  /**
+   * The route the page was composed for, as a build gives it to a class's `_document.route`: the
+   * parameters by the names a build gives them, the page's source path and its filled URL. A host
+   * that resolves the page's build-time state on its own side (`bake-state.ts`) hands it on.
+   */
+  route: ComposedRoute;
+}
+
+/** A composed page's route, in the shape a build hands a class (`_document.route`). */
+export interface ComposedRoute {
+  _pathParams: Record<string, string>;
+  sourcePath: string;
+  urlPattern: string;
 }
 
 /**
@@ -390,7 +416,9 @@ export async function composePage(
     merged.$elements = elements;
   }
 
-  const { i18n } = resolveI18n(config);
+  /* A live page is served from one origin, so `origin` routing is read as the prefixed tree it is
+     underneath (site-architecture.md §13.8): publishing onto origins is the build's concern. */
+  const i18n = singleOriginI18n(resolveI18n(config).i18n);
   const siteRoute = {
     _pathParams: pathParams(route, pageDoc, params),
     sourcePath: route.sourcePath,
@@ -420,7 +448,8 @@ export async function composePage(
   const pageHead = [...(facts.head ?? [])];
   const layoutHead = merged.$head ?? [];
   const siteHead = config.$head ?? [];
-  const lang = facts.lang ?? localeOfRoute(url, i18n) ?? config.defaults?.lang ?? "en";
+  const locale = localeOfRoute(url, i18n);
+  const lang = facts.lang ?? locale ?? config.defaults?.lang ?? "en";
 
   const headContext: HeadMergeContext = { lang };
   if (facts.title !== undefined) {
@@ -447,10 +476,19 @@ export async function composePage(
      client module from there. The server module is the other reason: a reader is never sent one. */
   delete merged.$script;
 
-  const composed: ComposedPage = { dir: localeDirection(lang), doc: merged, head, lang };
+  const composed: ComposedPage = {
+    dir: localeDirection(lang),
+    doc: merged,
+    head,
+    lang,
+    route: siteRoute,
+  };
   const formulas = inheritableFormulas(config.state);
   if (Object.keys(formulas).length > 0) {
     composed.formulas = formulas;
+  }
+  if (locale !== null) {
+    composed.locale = locale;
   }
   const shadow = resolveShadowMode(null, config.defaults);
   if (shadow !== null) {

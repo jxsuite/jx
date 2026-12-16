@@ -25,6 +25,7 @@ import {
   lookupsSettled,
   renderNode,
   runScoped,
+  setResolveLocale,
   setResolveToken,
   setSkipServerFunctions,
   setTemplateErrorHandler,
@@ -44,12 +45,13 @@ import {
   substitutePreviewParams,
 } from "../page-params";
 import { projectState } from "../store";
+import { workingLanguage } from "../i18n/working-language";
 import type { RenderSource } from "./ai-write-report";
 
 /**
  * Translate a render-time error into an actionable message the model can fix.
  *
- * @param {unknown} cause What the render threw — an Error in practice; anything else is printed
+ * @param {unknown} cause - What the render threw — an Error in practice; anything else is printed
  *   as-is.
  * @returns {string}
  */
@@ -255,6 +257,10 @@ export async function renderCheck(
     setSkipServerFunctions(true);
     // The desktop dev proxy refuses a class resolve without the token the canvas carries.
     setResolveToken(hostResolveToken());
+    /* And in the working language, as the canvas frame is told (studio.md §20.6): the check is of
+       the render the author sees, and a layout's list drawn in every language at once is not it.
+       Set on every check, as the setting is realm-wide and the language may have moved since. */
+    setResolveLocale(workingLanguage() || null);
 
     const { built, sampled } = await asBuilt(doc, source);
     const base = baseOf(source) ?? location.href;

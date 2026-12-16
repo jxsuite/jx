@@ -19,8 +19,9 @@ import { invalidateUsages, loadUsages } from "../src/services/references";
 import { projectState, setProjectState } from "../src/store";
 import type { DirEntry, FsEvent, ReferencesResult } from "../src/types";
 import type { UsageQuery } from "../src/services/references";
+import type { DirEntryType } from "@jxsuite/protocol/types";
 
-const entry = (path: string, type: "file" | "directory" = "file"): DirEntry => ({
+const entry = (path: string, type: DirEntryType = "file"): DirEntry => ({
   name: path.split("/").pop() ?? path,
   path,
   type,
@@ -381,6 +382,30 @@ describe("startFsSync", () => {
     handler([{ isDir: false, path: "components/card.json", type: "change" }]);
     await sleep(70);
     expect(renders).toHaveLength(2);
+    stop();
+  });
+
+  test("the raw batch reaches `onFileEvents`, echoes of Studio's own writes included", () => {
+    let handler: (events: FsEvent[]) => void = () => {};
+    installMockPlatform({
+      subscribeFileEvents: (h) => {
+        handler = h;
+        return () => {};
+      },
+    });
+    resetStudioState({ dirs: new Map(), expanded: new Set() });
+    const batches: (readonly FsEvent[])[] = [];
+    const stop = startFsSync({
+      onFileEvents: (events) => batches.push(events),
+      renderLeftPanel: () => {},
+    });
+    markLocalMutation("pages/mine.json");
+    const echo: FsEvent[] = [{ isDir: false, path: "pages/mine.json", type: "change" }];
+    handler(echo);
+    handler([{ isDir: true, path: "pages/blog", type: "addDir" }]);
+    // An empty batch is a repository move with no file event: nothing for a content cache.
+    handler([]);
+    expect(batches).toEqual([echo, [{ isDir: true, path: "pages/blog", type: "addDir" }]]);
     stop();
   });
 

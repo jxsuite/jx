@@ -477,7 +477,7 @@ function readTag(cursor: Cursor): DynamicTag | null {
  * `null` is not an error: it says the expression is custom code, to be shown as such and stored as
  * it stands. See the module comment for the grammar and for how white space is treated.
  *
- * @param expr The text between the braces, without them.
+ * @param expr - The text between the braces, without them.
  */
 export function parseDynamicTag(expr: string): DynamicTag | null {
   const cursor: Cursor = { at: 0, text: expr };
@@ -726,7 +726,7 @@ export type TemplateSegment =
  * `${…}` ends is {@link templateExpressions}' answer, so this agrees with the engine that evaluates
  * the template. An empty template has no segments.
  *
- * @param template The template string, without the backticks of a literal.
+ * @param template - The template string, without the backticks of a literal.
  */
 export function templateSegments(template: string): TemplateSegment[] {
   const segments: TemplateSegment[] = [];

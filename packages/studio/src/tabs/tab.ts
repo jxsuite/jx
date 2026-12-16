@@ -8,7 +8,7 @@ import type { JxPath } from "../state";
 import type { FormulaEditDef, FunctionEditDef, InlineEditDef, JsonValue } from "../types";
 import { editorKindForMode } from "../commands/context";
 import { DEFAULT_ROW_LIMIT } from "../canvas/iframe-protocol";
-import type { BindingStatus, EntryStatus } from "../canvas/iframe-protocol";
+import type { BindingDisplay, BindingStatus, EntryStatus } from "../canvas/iframe-protocol";
 import type { EditorKind } from "../commands/context";
 import type { JsonObject, JxMutableNode } from "@jxsuite/schema/types";
 import type { JxDocOp, JxFmOp } from "./patch-ops";
@@ -16,6 +16,7 @@ import type { JsonLayout } from "@jxsuite/schema/json-layout";
 import { NEW_PROJECT_FILE_NAME, isProjectConfigPath } from "@jxsuite/schema/project-file";
 import type { ProjectFileName } from "@jxsuite/schema/project-file";
 import type { BufferState } from "@jxsuite/protocol/project-state";
+import type { ScriptSide } from "@jxsuite/schema/document-scripts";
 
 /** Which file the open project is declared by: `project.jxn` or `project.json`. */
 let projectFileName: ProjectFileName = NEW_PROJECT_FILE_NAME;
@@ -45,7 +46,7 @@ export function projectConfigPath(): ProjectFileName {
 /**
  * Say which file the open project is declared by.
  *
- * @param name The file's name.
+ * @param name - The file's name.
  */
 export function setProjectConfigPath(name: ProjectFileName): void {
   projectFileName = name;
@@ -112,7 +113,7 @@ export interface TabUi {
    * (`canvas.setBindingDisplay`, studio.md §6.9). View state: it writes nothing to the document and
    * is not kept between sessions.
    */
-  bindingDisplay: "values" | "names";
+  bindingDisplay: BindingDisplay;
   /**
    * Each repeater's active row on the canvas, by the repeater's document path as `JSON.stringify`
    * writes it (`canvas.setActiveRow`, studio.md §4.5). A repeater draws every row, and the active
@@ -405,7 +406,7 @@ export interface Tab {
 }
 
 /**
- * @param {string} canvasMode — initial canvas mode (the tab's first allowed mode)
+ * @param {string} canvasMode - Initial canvas mode (the tab's first allowed mode)
  * @returns {TabUi}
  */
 function createDefaultUi(canvasMode: string): TabUi {
@@ -484,7 +485,7 @@ const RETIRED_MODES: ReadonlySet<string> = new Set(["preview"]);
  * What a document's own module is called where an editing target is named: the Logic tab's header
  * and the jump bar's address (`spec.md` §23.2).
  */
-export function scriptTargetName(side: "client" | "server"): string {
+export function scriptTargetName(side: ScriptSide): string {
   return side === "server" ? "server script" : "script";
 }
 
@@ -492,7 +493,7 @@ export function scriptTargetName(side: "client" | "server"): string {
  * The deduplication key of the Problem saying a file does not read, which the source-view commit
  * that makes it read withdraws.
  *
- * @param path The file's project-relative path.
+ * @param path - The file's project-relative path.
  */
 export function unreadProblemKey(path: string): string {
   return `unread:${path}`;

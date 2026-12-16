@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { processMarkdown } from "../src/md";
 import { serializeJxMarkdown } from "../src/serialize";
+import type { SerializeMode } from "../src/serialize";
 import { convertChildren, mdastNodeToJx, transpileJxMarkdown } from "../src/transpile";
 import { isString } from "@jxsuite/schema/guards";
 import type { JxDocument, JxElement } from "@jxsuite/schema/types";
@@ -16,7 +17,7 @@ const childrenOf = (doc: JxDocument): Node[] => {
 const body = (md: string): Node[] => childrenOf(transpileJxMarkdown(md));
 
 /** Serializing the transpiled source and transpiling it again gives the same tree. */
-function roundTrip(md: string, mode: "roundtrip" | "export" = "roundtrip") {
+function roundTrip(md: string, mode: SerializeMode = "roundtrip") {
   const doc = transpileJxMarkdown(md);
   expect(transpileJxMarkdown(serializeJxMarkdown(doc, { mode })).children).toEqual(doc.children);
 }

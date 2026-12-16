@@ -247,6 +247,9 @@
     // decode it once at its I/O boundary. `typeof x === "undefined"` existence probes are allowed
     // by the rule itself. The opt-in `canonical-class-names` is Tailwind-only and jx has none.
     // An assertion that survives carries a `// SAFETY: <invariant>` comment on its statement.
+    // `no-duplicate-types` also compares string-literal unions, structurally and repo-wide: a
+    // vocabulary such as `"shown" | "hidden"` is declared once, by the package that owns the
+    // concept, and every other site names it (studio's surface tokens are in src/ui/surface-states).
     // `no-duplicate-consts` and `no-duplicate-types` only compare files one oxlint worker saw, so
     // `bun run lint` passes `--threads 1`: across several workers a duplicate pair can go unseen.
     "deslop/no-array-filter-map": "error",
@@ -254,7 +257,9 @@
     "deslop/no-chained-type-assertions": "error",
     "deslop/no-conditional-empty-object-spread": "error",
     "deslop/no-duplicate-consts": "error",
-    "deslop/no-duplicate-types": "error",
+    // Tooling never shares a contract with the product, so scripts/ is its own pool; every
+    // package, extension and site is compared against every other.
+    "deslop/no-duplicate-types": ["error", { "independentRoots": [".", "scripts"] }],
     "deslop/no-known-value-widening": "error",
     "deslop/no-module-mocking": "error",
     "deslop/no-object-parameters": "error",

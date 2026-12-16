@@ -11,7 +11,7 @@ export interface CliArgs {
  * Parse the create-jxsuite argument list: the first non-flag token is the destination directory;
  * `--template <id>` or `--template=<id>` selects a starter template.
  *
- * @param {string[]} argv — arguments after the node/script path (i.e. process.argv.slice(2))
+ * @param {string[]} argv - Arguments after the node/script path (i.e. process.argv.slice(2))
  * @returns {CliArgs}
  */
 export function parseCliArgs(argv: string[]): CliArgs {

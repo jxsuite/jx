@@ -146,7 +146,7 @@ export async function enableExtension(specifier: string): Promise<void> {
        */
       const activity = beginActivity({
         source: "Extensions",
-        status: "Running bun…",
+        status: "Updating dependencies…",
         title: `Install ${row.name}`,
       });
       try {

@@ -27,7 +27,7 @@ import { errorMessage } from "@jxsuite/schema/parse";
 import { serializeJson } from "@jxsuite/schema/json-layout";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { getPlatform } from "../platform";
-import { projectState, renderOnly } from "../store";
+import { projectState } from "../store";
 import { notify } from "../services/notify";
 import { layerHost } from "../ui/layers";
 import { activeRegistry } from "../commands/active-registry";
@@ -63,6 +63,7 @@ import { invalidateLibrary } from "../browse/library-pane";
 import { collectionSourceDirs } from "../grid/sources/content-source";
 import { humanize } from "../panels/site-model";
 import { canonicalizeLocale, localeLabel, localeOfPath, resolveI18n } from "@jxsuite/schema/locale";
+import { workingLanguage } from "../i18n/working-language";
 import { openAddNewSurface } from "../surfaces/add-new";
 import {
   collectionPageBody,
@@ -70,6 +71,7 @@ import {
   defaultTemplateChoice,
   templateForLocale,
   deriveCreation,
+  inLocale,
   absentByParent,
   byDepth,
   directoriesToList,
@@ -109,6 +111,7 @@ import type {
 } from "../surfaces/add-new";
 import type { JsonObject, JxMutableNode } from "@jxsuite/schema/types";
 import { projectConfigPath } from "../tabs/tab";
+import { ariaBoolean } from "../ui/surface-states";
 
 /** The `source` every Problem this flow files carries. */
 const SOURCE = "Add new";
@@ -364,7 +367,6 @@ function announce(paths: readonly string[]): void {
   void refreshProjectDirectoriesFor(paths).then((reread) => {
     if (reread) {
       invalidateLibrary();
-      renderOnly("leftPanel");
     }
   });
 }
@@ -550,17 +552,28 @@ export async function createDirect(
  * shape, bound to whichever of title, image and body the collection has, in the default template).
  * The Content home's **Add one** (`specs/studio.md` §22.5).
  *
+ * With a `locale`, the page is that language's (`pages/bn/<name>/[slug].jxn`, in the language's own
+ * template when it has one), as Add new writes one per language for a localized collection: under a
+ * working language the Content home's line says that language's entries have no page, and the page
+ * that answers it is the one in that language's tree (§20.6). A tag the project does not declare is
+ * ignored, as Add new ignores it, and the page is the unprefixed one.
+ *
  * @returns The page's path, or `null` when it was refused or could not be written (said already).
  */
-export async function addCollectionPage(name: string): Promise<string | null> {
+export async function addCollectionPage(name: string, locale?: string): Promise<string | null> {
   const ctx = await readCreationContext();
   const collection = ctx.collections.find((choice) => choice.name === name);
   if (!collection) {
     notify.error(`"${name}" is not a collection this project declares.`, { source: SOURCE });
     return null;
   }
-  const dir = `pages/${slugify(name) || name}`;
-  const path = `${dir}/[slug]${defaultNativeExt()}`;
+  const language = declaredLocale(locale, ctx);
+  const path = inLocale(
+    `pages/${slugify(name) || name}/[slug]${defaultNativeExt()}`,
+    language,
+    ctx,
+  );
+  const dir = path.slice(0, path.lastIndexOf("/"));
   const taken = await listTakenNames(dir);
   // Either native spelling opens at the same route, so either one already being there refuses.
   const existing = ["[slug].json", "[slug].jxn"].find((file) => taken.has(file));
@@ -576,7 +589,8 @@ export async function addCollectionPage(name: string): Promise<string | null> {
   const doc = collectionPageBody(
     name,
     fields,
-    layoutValueFor(defaultTemplateChoice(ctx), ctx),
+    // The language's own template when it has one; the project's default otherwise, and without one.
+    layoutValueFor(templateForLocale(ctx, language), ctx),
     ctx,
   );
   try {
@@ -676,7 +690,7 @@ function card(
   reason = "",
 ): AddNewChoiceRow {
   return {
-    checked: value === chosen ? "true" : "false",
+    checked: ariaBoolean(value === chosen),
     disabled: reason !== "",
     label,
     note,
@@ -744,7 +758,7 @@ function viewOf(
   const info = KIND_INFO[state.kind];
   const kinds = CREATION_KINDS.filter((id) => id !== "entry" || ctx.collections.length > 0).map(
     (id): AddNewKindRow => ({
-      checked: id === state.kind ? "true" : "false",
+      checked: ariaBoolean(id === state.kind),
       hint: KIND_INFO[id].hint,
       icon: KIND_INFO[id].icon,
       id,
@@ -796,7 +810,7 @@ function viewOf(
     })),
     copying: state.componentStart === START_COPY,
     cta: info.cta,
-    dropActive: state.dropActive ? "true" : "false",
+    dropActive: ariaBoolean(state.dropActive),
     editingUrl: state.editingUrl,
     error: state.touched || state.kind === "media" ? (state.kind === "media" ? "" : problem) : "",
     fileSummary: state.files.length === 0 ? "" : state.files.map((file) => file.name).join(", "),
@@ -877,6 +891,23 @@ export function openAddNew(request: AddNewRequest = {}): Promise<AddNewResult | 
   return done;
 }
 
+/**
+ * The language the dialog opens on: the one the request names (the entries list's entry being
+ * written, a script), else the working language (studio.md §20.6), else the site's default.
+ *
+ * The dialog alone reads the working language. A creation made without it (`createDirect`, the
+ * assistant's `add_new`) is placed by its own `locale` argument and nothing else, because the
+ * working language is a person's view and a scripted creation cannot see what the person sees.
+ */
+function dialogLocale(request: AddNewRequest, ctx: CreationContext): string {
+  return (
+    declaredLocale(request.locale, ctx) ??
+    declaredLocale(workingLanguage(), ctx) ??
+    ctx.i18n?.defaultLocale ??
+    ""
+  );
+}
+
 /** The dialog's whole life: read the project, mount, answer events until it closes. */
 async function start(
   request: AddNewRequest,
@@ -888,8 +919,7 @@ async function start(
   const state: DialogState = {
     busy: false,
     collection: request.collection ?? ctx.collections[0]?.name ?? "",
-    // The language the request names (Content's language filter), else the site's default.
-    locale: declaredLocale(request.locale, ctx) ?? ctx.i18n?.defaultLocale ?? "",
+    locale: dialogLocale(request, ctx),
     localized: ctx.i18n !== null && ctx.i18n !== undefined,
     // Blank even with a selection: converting edits the open page, so it is chosen, never assumed.
     componentStart: "blank",
@@ -902,10 +932,7 @@ async function start(
     name: request.name ?? "",
     ownPage: true,
     // The frame of the language the page is written in: `layouts/fr-ca.json` for a French page.
-    pageStart: templateForLocale(
-      ctx,
-      declaredLocale(request.locale, ctx) ?? ctx.i18n?.defaultLocale ?? "",
-    ),
+    pageStart: templateForLocale(ctx, dialogLocale(request, ctx)),
     pageTemplate: defaultTemplateChoice(ctx),
     templateChosen: request.template !== undefined,
     touched: (request.name ?? "") !== "",

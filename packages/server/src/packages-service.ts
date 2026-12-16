@@ -9,10 +9,15 @@
  * request's files the operation deleted (`bun.lock`, on the first install), so the caller can apply
  * the whole result to its own tree as one change, or nothing when `result.ok` is false.
  *
- * The request is refused (400) for any operation but add, remove and set-versions, and any file but
- * the three below, before anything is written. It is meant to be reachable only from the host that
- * owns the working tree (a container binding, not a public route), and it reads nothing but the
- * public registry.
+ * `install` changes no dependency: it resolves what `package.json` declares into a
+ * `package-lock.json`, which is how a project that has only a `bun.lock` gets one before its first
+ * edit rather than during it (the installer does not read `bun.lock`, so that first resolve is the
+ * whole tree). Over a project that already has a `package-lock.json` it is a no-op in effect.
+ *
+ * The request is refused (400) for any operation but add, remove, set-versions and install, and any
+ * file but the three below, before anything is written. It is meant to be reachable only from the
+ * host that owns the working tree (a container binding, not a public route), and it reads nothing
+ * but the public registry.
  *
  * @docs studio/projects/dependencies
  */
@@ -22,7 +27,7 @@ import { join } from "node:path";
 import { isBoolean, isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 import type { PackageInfo, PackageOpResult } from "@jxsuite/protocol";
-import { addPackage, removePackage, setPackageVersions } from "./packages.ts";
+import { addPackage, installDependencies, removePackage, setPackageVersions } from "./packages.ts";
 import type { PackageOpOptions } from "./packages.ts";
 import { problem } from "./problem.ts";
 import { serve } from "#serve";
@@ -40,7 +45,8 @@ export type ServiceFile = (typeof SERVICE_FILES)[number];
 export type ServiceOp =
   | { op: "add"; spec: string; dev: boolean }
   | { op: "remove"; name: string }
-  | { op: "set-versions"; updates: PackageInfo[] };
+  | { op: "set-versions"; updates: PackageInfo[] }
+  | { op: "install" };
 
 /** What the service answers for an operation it ran. */
 export interface ServiceReply {
@@ -99,8 +105,11 @@ export function parseOp(body: JsonObject): ServiceOp | { error: string } {
       }
       return { op: "set-versions", updates: updates.filter((update) => update !== null) };
     }
+    case "install": {
+      return { op: "install" };
+    }
     default: {
-      return { error: "op must be add, remove or set-versions" };
+      return { error: "op must be add, remove, set-versions or install" };
     }
   }
 }
@@ -145,6 +154,8 @@ export async function runServiceOp(
       result = await addPackage(dir, op.spec, op.dev, opOptions);
     } else if (op.op === "remove") {
       result = await removePackage(dir, op.name, opOptions);
+    } else if (op.op === "install") {
+      result = await installDependencies(dir, opOptions);
     } else {
       result = await setPackageVersions(dir, op.updates, opOptions);
     }

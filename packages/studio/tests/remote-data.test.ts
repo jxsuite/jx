@@ -91,6 +91,13 @@ describe("which frame fetches", () => {
     installMockPlatform({ resolveClass: () => Promise.resolve(null) });
     expect(remoteWireFor(tab, {}, always).server).toBe(true);
   });
+
+  test("a host that resolves classes but runs no project JS says so, and runs no server function", () => {
+    // The cloud: its session resolves the classes it bundles, but nothing serves `/__jx_server__`.
+    const tab = resetWorkspaceWithTab();
+    installMockPlatform({ resolveClass: () => Promise.resolve(null), serverFunctions: false });
+    expect(remoteWireFor(tab, {}, always).server).toBe(false);
+  });
 });
 
 describe("takeSourcesNotice", () => {

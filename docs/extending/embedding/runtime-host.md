@@ -204,6 +204,8 @@ setRemoteLookupHandler((lookup, run) => {
 
 The handler is page-wide, like the two skip settings it refines, and is not asked about an entry they suppress or about a `manual` request. Pass `null` to remove it. A lookup started through `run` is yours: it carries no abort signal, so it finishes even when the binding that asked for it is gone, and you can keep its answer. To give up a promise you returned without reporting a failure, reject it with an error named `AbortError`: the entry is left as it is and nothing is logged.
 
+In development a class the browser cannot run is resolved by the dev server, through `POST /__jx_resolve__`. Two page-wide settings shape that request. `setResolveToken(token)` adds the token a loopback server requires. `setResolveLocale("es")` asks for every such class in that language: the request carries `$locale: "es"`, which a backend that scopes collections by language reads for a document whose path names none, such as a layout or a component, so its list holds Spanish entries rather than every language's. A page whose path names a language keeps its own. Pass `null` to send none, which is the default.
+
 ## Hooks for an editor
 
 A host that draws a document so people can edit it, rather than use it, can ask a few more things of a mount. Each is off unless you name it, and a mount without them renders exactly as before.

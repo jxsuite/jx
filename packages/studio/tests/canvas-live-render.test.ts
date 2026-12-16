@@ -8,7 +8,7 @@
  * canvas.
  */
 import { installMockPlatform, resetStudioState, resetWorkspaceWithTab } from "./harness";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { resolveCanvasDocument } from "../src/canvas/canvas-live-render";
 import { getNodeAtPath } from "../src/state";
 import { invalidateLayoutCache } from "../src/site-context";
@@ -249,6 +249,48 @@ describe("resolveCanvasDocument", () => {
     });
     // The tab's source document keeps its $ref (it is what gets edited and saved).
     expect(tab.doc.document.state?.product).toHaveProperty("id", { $ref: "#/$params/sku" });
+  });
+
+  test("a paged route is cut to the chosen page and $page carries the pager", async () => {
+    resetStudioState({ isSiteProject: true, projectConfig: {} });
+    const tab = resetWorkspaceWithTab(
+      {
+        $paths: { paginate: { $ref: "#/state/posts" }, pageSize: 2 },
+        children: [],
+        state: { posts: [1, 2, 3, 4, 5] },
+        tagName: "div",
+      },
+      { documentPath: "pages/blog/[page].json" },
+    );
+    tab.session.ui.previewParams = { page: "3" };
+    const { renderDoc } = await resolveCanvasDocument(tab.doc.document, tab);
+    expect(renderDoc.state?.posts).toEqual([5]);
+    expect(renderDoc.state?.$page).toMatchObject({
+      params: { page: "3" },
+      pagination: { number: 3, pageCount: 3, prev: "/blog/2", next: null },
+    });
+    // The source document still holds the whole list.
+    expect(tab.doc.document.state?.posts).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  test("a paged route with no page chosen yet is drawn as page 1, so its pager is set on the first render", async () => {
+    resetStudioState({ isSiteProject: true, projectConfig: {} });
+    const tab = resetWorkspaceWithTab(
+      {
+        $paths: { paginate: { $ref: "#/state/posts" }, pageSize: 2 },
+        children: [],
+        state: { posts: [1, 2, 3, 4, 5] },
+        tagName: "div",
+      },
+      { documentPath: "pages/blog/[page].json" },
+    );
+    expect(tab.session.ui.previewParams).toEqual({});
+    const { renderDoc } = await resolveCanvasDocument(tab.doc.document, tab);
+    expect(renderDoc.state?.posts).toEqual([1, 2]);
+    expect(renderDoc.state?.$page).toMatchObject({
+      pagination: { number: 1, pageCount: 3, prev: null, next: "/blog/2" },
+    });
+    expect(tab.doc.document.state?.posts).toEqual([1, 2, 3, 4, 5]);
   });
 
   test("substitution composes with layout wrapping", async () => {
@@ -553,6 +595,39 @@ describe("resolveCanvasDocument", () => {
     expect(local.renderDoc.state?.rows).toEqual([{ t: "first" }]);
     const plain = await resolve({ tagName: "div" }, { canvasMode: "edit" });
     expect(plain.unresolvedSources).toEqual([]);
+  });
+
+  test("a host whose backend refuses a collection names it too, beside the ones it resolved", async () => {
+    resetStudioState({ isSiteProject: true, projectConfig: {} });
+    invalidateRepeaterSources();
+    const page: JxMutableNode = {
+      children: [
+        { $prototype: "Array", items: { $ref: "#/state/rows" }, map: { tagName: "li" } },
+        { $prototype: "Array", items: { $ref: "#/state/local" }, map: { tagName: "li" } },
+      ],
+      state: {
+        // A project-local class: the cloud's backend answers 404 `class_not_resolvable` for one.
+        local: { $prototype: "Local", $src: "./local.class.json" },
+        rows: { $prototype: "ContentCollection", $src: "@x/C.class.json", contentType: "rows" },
+      },
+      tagName: "main",
+    };
+    installMockPlatform({
+      resolveClass: (body) =>
+        body.$src === "./local.class.json"
+          ? Promise.reject(new Error("class_not_resolvable"))
+          : Promise.resolve([{ t: "first" }]),
+    });
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const out = await resolve(page, { canvasMode: "edit", documentPath: "pages/index.json" });
+      expect(out.unresolvedSources).toEqual(["local"]);
+      expect(out.renderDoc.state?.rows).toEqual([{ t: "first" }]);
+      // The refused entry reaches the frame as written, and its list draws its template row.
+      expect(out.renderDoc.state?.local).toEqual(page.state?.local);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   test("a state value set for the canvas is drawn in place of the document's, which is untouched", async () => {

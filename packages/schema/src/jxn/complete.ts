@@ -560,9 +560,9 @@ class Completer {
 /**
  * What may be written at a position in a `.jxn` file.
  *
- * @param text The file as it stands. It need not parse.
- * @param offset The position, as an offset in `text`.
- * @param schemas The schemas a document and a project file are validated against. Each `$ref` in
+ * @param text - The file as it stands. It need not parse.
+ * @param offset - The position, as an offset in `text`.
+ * @param schemas - The schemas a document and a project file are validated against. Each `$ref` in
  *   one is a pointer from its own root, which is how `composeProjectSchemas` returns the pair and
  *   how `flattenSchema` leaves any other.
  * @returns The offers, and the stretch of `text` accepting one replaces. Where nothing is offered

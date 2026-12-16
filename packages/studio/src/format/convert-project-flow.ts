@@ -46,11 +46,23 @@ export function branchWarning(check: BranchCheck): string | null {
 export function planLines(plan: ProjectConversionPlan): string[] {
   const label = formatLabel(plan.target);
   const count = plan.files.length;
-  const lines = [
-    `${count} document${count === 1 ? "" : "s"} in pages/, layouts/ and components/ ` +
-      `${count === 1 ? "becomes" : "become"} ${label}. The original files are not kept, and every ` +
-      "reference to them is rewritten.",
-  ];
+  const lines =
+    count === 0
+      ? []
+      : [
+          `${count} document${count === 1 ? "" : "s"} in pages/, layouts/ and components/ ` +
+            `${count === 1 ? "becomes" : "become"} ${label}. The original files are not kept, and ` +
+            "every reference to them is rewritten.",
+        ];
+  if (plan.projectFile !== null) {
+    lines.push(`${plan.projectFile.from} becomes ${plan.projectFile.to}.`);
+  }
+  const cleaned = plan.files.flatMap((file) =>
+    file.plan.lines
+      .filter((line) => line.includes("namespaced tag"))
+      .map((line) => `${file.path}: ${line}`),
+  );
+  lines.push(...cleaned);
   if (plan.alreadyTarget > 0) {
     lines.push(
       `${plan.alreadyTarget} already ${plan.alreadyTarget === 1 ? "is" : "are"} ${label}.`,
@@ -73,7 +85,13 @@ export function planLines(plan: ProjectConversionPlan): string[] {
 
 /** The sentence a finished run reports. */
 export function resultLine(result: ProjectConversionResult, target: NativeExt): string {
-  const base = `Converted ${result.converted} document${result.converted === 1 ? "" : "s"} to ${formatLabel(target)}`;
+  const documents = `${result.converted} document${result.converted === 1 ? "" : "s"}`;
+  const what = !result.projectFileConverted
+    ? documents
+    : result.converted === 0
+      ? "the project file"
+      : `${documents} and the project file`;
+  const base = `Converted ${what} to ${formatLabel(target)}`;
   return result.refsUpdated > 0
     ? `${base}; updated ${result.refsUpdated} reference${result.refsUpdated === 1 ? "" : "s"} in ${result.filesChanged} file${result.filesChanged === 1 ? "" : "s"}`
     : base;
@@ -128,7 +146,7 @@ export async function convertProject(targetValue: string): Promise<boolean> {
     );
     return false;
   }
-  if (plan.files.length === 0) {
+  if (plan.files.length === 0 && plan.projectFile === null) {
     const skipped = plan.skipped.length;
     notify.info(
       skipped > 0
@@ -148,7 +166,7 @@ export async function convertProject(targetValue: string): Promise<boolean> {
   const { html } = await import("lit-html");
   const confirmed = await showConfirmDialog(
     "Convert project",
-    html`<span>Convert this project's documents to <strong>${label}</strong>?</span>${
+    html`<span>Convert this project to <strong>${label}</strong>?</span>${
         warning === null
           ? ""
           : html`<p class="dialog-consequence" role="alert">
@@ -180,7 +198,17 @@ export async function convertProject(targetValue: string): Promise<boolean> {
     } catch {
       // The write has filed its own Problem; the documents are converted either way.
     }
-    notify.success(resultLine(result, target), { key: "convert-project", source: "Convert" });
+    if (plan.skipped.length === 0) {
+      notify.success(resultLine(result, target), { key: "convert-project", source: "Convert" });
+    } else {
+      // Left in Problems: the dialog named only the first few, and they still need a hand.
+      notify.warn(`${resultLine(result, target)}; ${plan.skipped.length} left as they were.`, {
+        detail: plan.skipped.map((skip) => `${skip.path}: ${skip.reason}`).join("\n"),
+        key: "convert-project",
+        source: "Convert",
+        tier: "problem",
+      });
+    }
   } else {
     notify.warn(`${resultLine(result, target)}; ${result.failed.length} failed.`, {
       detail: result.failed.map((f) => `${f.path}: ${f.message} ${f.detail}`).join("\n"),
@@ -189,5 +217,5 @@ export async function convertProject(targetValue: string): Promise<boolean> {
       tier: "problem",
     });
   }
-  return result.converted > 0;
+  return result.converted > 0 || result.projectFileConverted;
 }

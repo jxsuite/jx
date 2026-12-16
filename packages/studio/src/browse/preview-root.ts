@@ -198,8 +198,8 @@ const _mounts = new WeakMap<PreviewSnapshot, Set<WeakRef<ShadowRoot>>>();
  * them, so a component's own rule wins over a site rule of equal specificity here as it does
  * there.
  *
- * @param slot The island the surface document drew empty.
- * @param snapshot The preview, from `previewFor` (`library-preview.ts`).
+ * @param slot - The island the surface document drew empty.
+ * @param snapshot - The preview, from `previewFor` (`library-preview.ts`).
  */
 export function mountPreview(slot: HTMLElement, snapshot: PreviewSnapshot): void {
   const root = previewRootOf(slot) ?? attachPreviewRoot(slot);

@@ -21,6 +21,7 @@ import type {
   ContentFieldValue,
   ContentLoaderEntry,
   ContentTypeSchema,
+  FormatTiming,
   JsonObject,
   JsonValue,
   JxDocument,
@@ -32,6 +33,8 @@ import type {
   JxStateDefinition,
   ProjectConfig,
 } from "../types";
+
+export type { FormatTiming } from "../types";
 
 export type FormatCapability = "parse" | "serialize" | "rewrite" | "discover" | "load";
 
@@ -98,8 +101,6 @@ export interface ValueEdit {
   to: string;
 }
 
-export type FormatTiming = "compiler" | "server" | "client";
-
 export type FormatDocumentKind = "page" | "component" | "content";
 
 export interface FormatBlock {
@@ -110,11 +111,14 @@ export interface FormatBlock {
   remote?: boolean;
 }
 
+/** How Studio edits a format's document: as prose content, or as a component tree. */
+export type FormatDocumentMode = "content" | "component";
+
 export interface StudioHints {
   icon?: string;
   modes?: string[];
   documentMode?: {
-    default?: "content" | "component";
+    default?: FormatDocumentMode;
     componentWhen?: { frontmatterKey?: string; matches?: string };
   };
   newFileTemplate?: string;
@@ -166,10 +170,13 @@ export interface ServerBlock {
   module?: string;
 }
 
+/** The SQL dialects a connector speaks. */
+export type SqlDialect = "sqlite" | "postgres";
+
 /** A class provides database connections iff it carries a `connector` block. */
 export interface ConnectorBlock {
   provider: string;
-  kind: "sqlite" | "postgres";
+  kind: SqlDialect;
   local?: string;
   /** Bare import specifier the generated site worker imports the provider class from (§12). */
   module?: string;

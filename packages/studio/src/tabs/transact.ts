@@ -337,7 +337,7 @@ export function transactDoc(
  * store a snapshot, which always keeps every state recoverable.
  *
  * @param {Tab} tab
- * @param {JxMutableNode} raw Post-mutation raw document
+ * @param {JxMutableNode} raw - Post-mutation raw document
  * @param {TransactionRecord} record
  * @param {JxPath[]} selectionBefore
  */
@@ -1312,7 +1312,7 @@ export function mutateUpdateStyle(
  * @param {Tab} tab
  * @param {JxPath} path
  * @param {string} attr
- * @param {JxAttributeValue | undefined} value — a literal, `$ref` binding, or `${}` template.
+ * @param {JxAttributeValue | undefined} value - A literal, `$ref` binding, or `${}` template.
  */
 export function mutateUpdateAttribute(
   tab: Tab,

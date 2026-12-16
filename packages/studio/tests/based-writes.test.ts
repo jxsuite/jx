@@ -2,10 +2,12 @@ import {
   flush,
   installMockPlatform,
   mountOverlayLayers,
+  pressDialog,
   resetStudioState,
   resetWorkspaceWithTab,
   topDialog,
 } from "./harness";
+import type { DialogButton } from "./harness";
 import {
   afterAll,
   afterEach,
@@ -32,8 +34,14 @@ import type {
 } from "@jxsuite/protocol/project-state";
 
 const { initLayers } = await import("../src/ui/layers");
-const { deletePath, plainWriteRoute, saveWithBase, StaleWriteError, writesWithBase } =
-  await import("../src/files/based-writes");
+const {
+  deletePath,
+  plainWriteRoute,
+  saveWithBase,
+  StaleWriteError,
+  writeOverRead,
+  writesWithBase,
+} = await import("../src/files/based-writes");
 const { getPlatform, routePlainWrites } = await import("../src/platform");
 const { shell } = await import("../src/shell");
 const { DISK_COMPARISON_STATUS } = await import("../src/panels/git-diff-open");
@@ -130,11 +138,11 @@ async function editedTab(path: string, text: string): Promise<Tab> {
 }
 
 /** Answer the conflict question with one of its three buttons. */
-async function answer(button: "confirm" | "secondary" | "cancel") {
+async function answer(button: DialogButton) {
   await flush();
   const dialog = topDialog();
   expect(dialog?.getAttribute("headline")).toBe("a.json Changed on Disk");
-  dialog!.dispatchEvent(new Event(button));
+  pressDialog(button);
 }
 
 beforeAll(() => {
@@ -596,5 +604,33 @@ describe("every other write names a base while the host serves the contract (pro
       { hash: "sha256-a" },
       { hash: "sha256-b" },
     ]);
+  });
+});
+
+describe("a write over bytes just read", () => {
+  test("names them, not the older hash the host last reported", async () => {
+    const served = await serve([file("a.json", "d1", "sha256-older")]);
+    await writeOverRead("a.json", "just read", "next");
+    expect(served.writes[0]).toMatchObject({
+      baseHash: await contentHash("just read"),
+      contents: "next",
+    });
+  });
+
+  test("is still refused when the file changed after the read", async () => {
+    const served = await serve([file("a.json", "d1", "sha256-a")]);
+    served.writeAnswers.push({
+      conflict: { diskHash: "sha256-theirs", docId: "d1", path: "a.json" },
+      ok: false,
+    });
+    const refused = await rejection(() => writeOverRead("a.json", "read", "mine"));
+    expect(refused).toBeInstanceOf(StaleWriteError);
+    expect(contentStore.pendingWriteAt("a.json")).toBeUndefined();
+  });
+
+  test("is a plain write on a platform without the contract", async () => {
+    const installed = installMockPlatform({});
+    await writeOverRead("a.json", "read", "next");
+    expect(installed.state.calls.map(([name]) => name)).toEqual(["writeFile"]);
   });
 });

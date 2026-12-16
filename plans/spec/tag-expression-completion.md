@@ -3,8 +3,7 @@ status: drafted
 disposition: implement
 claims:
   - spec.md#19.6
-requires:
-  - spec/tag-expression-completion-lint
+requires: []
 workspaces:
   - packages/runtime
   - packages/compiler
@@ -21,7 +20,7 @@ size: L
 
 > **Status: Partial.** All three positions ship in the interpreter, the element target and the static target. Two parts do not: `jx validate` has no lint for a tag discriminant that is also an assignment target (`packages/compiler/src/site/validate-command.ts` runs only the popover, dialog and accessibility lints), and `compile-client.ts` refuses a tag expression on a dynamic page ("A tag chosen at creation is not supported on a dynamic page yet").
 
-The lint half is `plan:spec/tag-expression-completion-lint`, an enabling plan this one requires; this plan owns the compiled half and flips the marker. Verified against the tree on 2026-09-27. The interpreter creates the element right: `resolveTagName` (`packages/runtime/src/runtime.ts:2670`) runs once when `renderNode` creates the element, untracked, and `packages/runtime/tests/tag-expression.test.ts` ("DECIDED ONCE") pins it. The census's "ships in the element target and the static target" does not hold:
+The lint half is the chosen-tag lint (landed, `packages/schema/src/tag-expressions.ts`), which landed first; this plan owns the compiled half and flips the marker. Verified against the tree on 2026-09-27. The interpreter creates the element right: `resolveTagName` (`packages/runtime/src/runtime.ts:2670`) runs once when `renderNode` creates the element, untracked, and `packages/runtime/tests/tag-expression.test.ts` ("DECIDED ONCE") pins it. The census's "ships in the element target and the static target" does not hold:
 
 1. **Client target refuses.** `buildClientNode` (`compile-client.ts:359`) throws for any chosen tag and `emitLitMapTemplate` (`:645`) throws for one in a repeater row, `$switch` case or mixed-children region. `packages/compiler/tests/tagname-expression-targets.test.ts` pins both refusals.
 2. **Element target re-reads the tag.** `emitLitNode` (`compile-element.ts:986`) emits `${<discriminant> ? html… : html…}` inside `template()`, which `effect(() => render(this.template(), this))` (`:813`) re-runs, so a write to the discriminant makes lit swap the element: the replacement §19.6's "Why once and not live" rules out. `branch-subtree-hoisting.test.ts` asserts that swap as intended ("switching the discriminant swaps the tag and keeps the subtree").
@@ -36,7 +35,7 @@ No committed document (sites, starters, examples, Studio surfaces, `packages/ui`
 
 ## Outcome
 
-- spec.md §19.6 → Implemented, together with the lint that `plan:spec/tag-expression-completion-lint` lands first. Every tier resolves a chosen tag by the interpreter's rule, once per created element: the static build at build time (a build-time row against its own item), a dynamic page at prerender and once more at hydration, and lit-rendered output on the element's first render, kept while lit keeps the element.
+- spec.md §19.6 → Implemented, together with the lint that the chosen-tag lint (landed, `packages/schema/src/tag-expressions.ts`) lands first. Every tier resolves a chosen tag by the interpreter's rule, once per created element: the static build at build time (a build-time row against its own item), a dynamic page at prerender and once more at hydration, and lit-rendered output on the element's first render, kept while lit keeps the element.
 - compiler.md: §4.8 says a chosen tag is kept (and cites §19.6, not §8.6), §11 gains `tagChoiceDirectiveSource()`, and a new §9.3 (a chosen tag on a dynamic page, Implemented).
 
 ## Decisions
@@ -133,7 +132,7 @@ Coverage: no new source file, so the manifest check is unaffected. Touched files
   - `docs/framework/build.md` (its `code:` lists `compile-client.ts` and `shared.ts`): `spec:` gains `compiler.md#9.3 # a chosen tag on a dynamic page`, and in "Dynamic pages", after "There is no client-side re-render of the initial view; the JS only maintains what changes." add "The one exception is an element whose tag is chosen by a formula: the HTML carries the tag the build's state selects, and if the state the page loads with selects another, the module moves the element's attributes and content into one with that tag before binding it."
   - No other page changes. `bun run docs:sync` also names the pages whose `code:` lists `compile-element.ts`, `shared.ts`, `site-build.ts` or `runtime.ts` (`components.md`, `elements.md`, `functions.md`, `lists.md`, `styling.md` and others). None describes tag choice or row callbacks.
 
-This plan does not graduate `spec.md`, whose other open items remain. Landing it deletes this file and `plan:spec/tag-expression-completion-lint` is already gone.
+This plan does not graduate `spec.md`, whose other open items remain. Landing it deletes this file.
 
 ## Acceptance
 

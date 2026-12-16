@@ -77,7 +77,7 @@ function ownsNode(group: HTMLElement, node: EventTarget | null): boolean {
 /**
  * The swatches of one group, in order, excluding those of any group nested inside it.
  *
- * @param group The `jx-swatch-group` element.
+ * @param group - The `jx-swatch-group` element.
  * @returns Its own swatches, in document order.
  */
 export function swatchesOf(group: HTMLElement): SwatchElement[] {
@@ -118,8 +118,8 @@ function focusControl(swatch: SwatchElement): void {
  * the module header rules out — and it would be a writer no test could ever catch failing, because
  * the first one always overwrites it a moment later.
  *
- * @param group The group whose focus is moving.
- * @param index An index into the group's ENABLED swatches; negative counts from the end.
+ * @param group - The group whose focus is moving.
+ * @param index - An index into the group's ENABLED swatches; negative counts from the end.
  * @returns The swatch that took focus, or null when the group has none that can.
  */
 export function focusSwatch(group: HTMLElement, index: number): SwatchElement | null {
@@ -142,7 +142,7 @@ export function focusSwatch(group: HTMLElement, index: number): SwatchElement | 
  * effect. The caret goes to the chosen swatch, or to the first that can be chosen when the value
  * names none, which is what the APG asks of a radio group with no selection.
  *
- * @param group The `jx-swatch-group` element.
+ * @param group - The `jx-swatch-group` element.
  */
 export function syncSwatches(group: GroupElement): void {
   const swatches = swatchesOf(group);
@@ -181,7 +181,7 @@ function watchSwatches(group: HTMLElement): void {
  * the SCOPE rather than the value, because the runtime hands a `$src` function only its declared
  * positional arguments and the element is reachable only through the scope it was learned against.
  *
- * @param scope The `jx-swatch-group` reactive scope.
+ * @param scope - The `jx-swatch-group` reactive scope.
  * @returns The current value, for the attribute that reads it.
  */
 export function applySwatchSelection(scope: SwatchGroupState): string {
@@ -200,8 +200,8 @@ export function applySwatchSelection(scope: SwatchGroupState): string {
  * giving an element its first sight of itself: a mount handler is called with the scope alone, and
  * an event handler's `currentTarget` is the host.
  *
- * @param scope The group's reactive scope.
- * @param event The element's own `jx-ready`.
+ * @param scope - The group's reactive scope.
+ * @param event - The element's own `jx-ready`.
  */
 export function onSwatchGroupMount(scope: SwatchGroupState, event: Event): void {
   const host = hostOf(event);
@@ -221,8 +221,8 @@ export function onSwatchGroupMount(scope: SwatchGroupState, event: Event): void 
  * `change` is the whole public event surface and it means THE SELECTION MOVED, so re-choosing the
  * swatch that is already chosen dispatches nothing.
  *
- * @param scope The group's reactive scope.
- * @param event The swatch's `select`.
+ * @param scope - The group's reactive scope.
+ * @param event - The swatch's `select`.
  */
 export function onSwatchGroupSelect(scope: SwatchGroupState, event: Event): void {
   const host = hostOf(event);
@@ -248,8 +248,8 @@ export function onSwatchGroupSelect(scope: SwatchGroupState, event: Event): void
  * The scope is not read: the caret is a fact about the DOM rather than about the group's value, and
  * choosing what it lands on is a click, which comes back through `select` like any other.
  *
- * @param _scope The group's reactive scope, unread.
- * @param event The keydown.
+ * @param _scope - The group's reactive scope, unread.
+ * @param event - The keydown.
  */
 export function onSwatchGroupKeydown(_scope: SwatchGroupState, event: KeyboardEvent): void {
   const host = hostOf(event);

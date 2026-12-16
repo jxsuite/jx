@@ -124,8 +124,8 @@ function wireUnconditional<P>(
 /**
  * Build the map for one window.
  *
- * @param window The window the handlers answer for.
- * @param hub The hub that owns it.
+ * @param window - The window the handlers answer for.
+ * @param hub - The hub that owns it.
  */
 export function buildWindowHandlers(window: HubWindow, hub: HubControl) {
   const { session } = window;

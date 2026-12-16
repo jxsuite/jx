@@ -30,7 +30,7 @@ function isProject(dir: string): boolean {
 /**
  * Every project under a repository root, sorted by id.
  *
- * @param root The repository root to read. It need not be this checkout: a baseline is captured
+ * @param root - The repository root to read. It need not be this checkout: a baseline is captured
  *   from another tree's projects, built by that tree's compiler.
  */
 export function corpus(root: string): Project[] {

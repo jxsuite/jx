@@ -166,7 +166,8 @@ export function createGridView(host: HTMLElement, controller: GridController): G
 
   const cellEditable = (column: GridColumn, rowKey: string) =>
     (column.editable || (column.insertOnly === true && buffer.isInsertKey(rowKey))) &&
-    buffer.rowState(rowKey) !== "pending-delete";
+    buffer.rowState(rowKey) !== "pending-delete" &&
+    !buffer.isLocked();
 
   const columnDefs: ColumnDefinition<GridCellValue>[] = columns.map((column) => {
     const baseFormatter = formatterForColumn(column, makeHost);
@@ -341,6 +342,17 @@ export function createGridView(host: HTMLElement, controller: GridController): G
       return;
     }
     const rowKey = rowKeyOf(cell.getRow());
+    if (buffer.isLocked()) {
+      // A save is in flight: put back what the buffer holds (range-clear fires this without
+      // Consulting `editable`).
+      suppress = true;
+      try {
+        cell.setValue(buffer.effectiveValue(rowKey, field), true);
+      } finally {
+        suppress = false;
+      }
+      return;
+    }
     const value = coerceCellInput(cell.getValue(), column);
     buffer.setCell(rowKey, field, value);
     // Normalize what the table shows to the typed value (e.g. pasted "42" in a number column).
@@ -387,6 +399,9 @@ export function createGridView(host: HTMLElement, controller: GridController): G
       anchor: { bottom: rect.bottom, left: rect.left },
       column,
       commit: (value) => {
+        if (buffer.isLocked()) {
+          return;
+        }
         buffer.setCell(rowKey, column.field, value);
         suppress = true;
         try {
@@ -436,6 +451,9 @@ export function createGridView(host: HTMLElement, controller: GridController): G
     },
 
     fillDown() {
+      if (buffer.isLocked()) {
+        return;
+      }
       const [range] = table.getRanges();
       if (!range) {
         return;

@@ -32,7 +32,6 @@
  *    every write goes through the transaction log.
  */
 
-import { render } from "../store";
 import { seedProjectList } from "../project-list";
 import { activeTab } from "../workspace/workspace";
 import { shell } from "../shell";
@@ -258,7 +257,6 @@ export function createSeeds(
           peers.push({ ...peer, state: peerState });
         }
         state.peers = peers;
-        render();
       },
     },
     {
@@ -293,7 +291,6 @@ export function createSeeds(
         shell.git.logEntries = log ?? null;
         shell.git.loading = false;
         shell.git.error = null;
-        render();
       },
     },
     {
@@ -301,7 +298,6 @@ export function createSeeds(
       id: "seed.projectList",
       run: (args) => {
         seedProjectList(arrayArg<ProjectListEntry>(args, "projects"));
-        render();
       },
     },
   ];

@@ -105,7 +105,7 @@ async function walk(
 /**
  * Format one `.jxn` file's text: a document or a project file.
  *
- * @param text The file.
+ * @param text - The file.
  * @returns The file formatted, and the code in it that was left as written.
  * @throws {JxnError} When the file cannot be read, or holds what Jx Notation cannot spell.
  */
@@ -181,9 +181,9 @@ async function formatFile(root: string, path: string, check: boolean): Promise<F
 /**
  * Format the `.jxn` files under some paths.
  *
- * @param root What the paths are relative to.
- * @param paths Files and directories.
- * @param check Say what would change, and write nothing.
+ * @param root - What the paths are relative to.
+ * @param paths - Files and directories.
+ * @param check - Say what would change, and write nothing.
  */
 export async function formatFiles(
   root: string,
@@ -208,7 +208,7 @@ export interface FormatArgs {
 /**
  * Read `jx format`'s arguments.
  *
- * @param argv The arguments after the command.
+ * @param argv - The arguments after the command.
  * @returns What was asked, or null when it names an option there is not.
  */
 export function parseFormatArgs(argv: readonly string[]): FormatArgs | null {
@@ -235,8 +235,8 @@ export function parseFormatArgs(argv: readonly string[]): FormatArgs | null {
 /**
  * Run `jx format`.
  *
- * @param argv The arguments after the command.
- * @param print Where the report goes.
+ * @param argv - The arguments after the command.
+ * @param print - Where the report goes.
  * @returns The exit code: 1 when a file or code in one could not be formatted, or when `--check`
  *   found a file that formatting would change.
  */

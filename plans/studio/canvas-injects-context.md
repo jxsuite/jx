@@ -39,7 +39,7 @@ size: M
 
 **Not claimed, no owner** (recorded for whoever next touches it): a format-backed page's frontmatter `$elements`, `$media`, `style` and `attributes` still never reach the canvas.
 
-This plan enables two others: `plan:imports/canvas-project-context` fills the rebaser and project config of the call added here and rebases each layout's `$elements` in its loader, and `plan:studio/site-state-in-data-panel` gets live values for the project's entries in the `dataScope` snapshot. A route property a later plan adds (`plan:site-architecture/collection-pagination`'s `pagination`) goes on `canvasPageRoute`'s result, and anything added to `injectContext` or `resolveLayout` reaches the canvas with no canvas change.
+This plan enables two others: `plan:imports/canvas-project-context` fills the rebaser and project config of the call added here and rebases each layout's `$elements` in its loader, and `plan:studio/site-state-in-data-panel` gets live values for the project's entries in the `dataScope` snapshot. A route property a later plan adds goes on `canvasPageRoute`'s result, and anything added to `injectContext` or `resolveLayout` reaches the canvas with no canvas change.
 
 ## Outcome
 

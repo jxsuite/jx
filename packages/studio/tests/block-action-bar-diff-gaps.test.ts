@@ -62,6 +62,8 @@ void mock.module("@atlaskit/pragmatic-drag-and-drop/element/adapter", () => ({
 }));
 
 void mock.module("../src/canvas/iframe-host", () => ({
+  commitActiveEditSession: () => {},
+  resumeCanvasCaret: () => false,
   requestTemplateEval: () => Promise.resolve(null),
   revealCanvasPath: () => Promise.resolve(null),
   flushCanvasEdits: () => Promise.resolve(),
@@ -77,7 +79,7 @@ const {
   dismissLinkPopover,
   initBlockActionBar,
   openLinkPopoverFromShortcut,
-  handleBlockBarEntryKey,
+  focusBlockBar,
   isEditChromeTarget,
   isLinkPopoverOpen,
   registerSelectionCommands,
@@ -393,7 +395,7 @@ describe("the ⋮ menu released by an outside click", () => {
  * honest statement is: the chord is claimed, the bar is still whole, and the keyboard does not stop
  * on a refusal.
  */
-describe("⌥↑ into a bar where nothing can act", () => {
+describe("Focus Block Actions into a bar where nothing can act", () => {
   test("claims the key, keeps every control, and lands on none of them", async () => {
     initBlockActionBar({ getCanvasMode: () => "design", navigateToComponent: () => {} });
     const registry = createCommandRegistry({
@@ -424,9 +426,7 @@ describe("⌥↑ into a bar where nothing can act", () => {
       buttons.every((b) => b.querySelector('[part="control"]')!.hasAttribute("disabled")),
     ).toBe(true);
 
-    const e = new KeyboardEvent("keydown", { altKey: true, cancelable: true, key: "ArrowUp" });
-    handleBlockBarEntryKey(e);
-    expect(e.defaultPrevented).toBe(true);
+    expect(await focusBlockBar()).toBe(false);
     expect(document.activeElement).toBe(sentinel);
 
     sentinel.remove();

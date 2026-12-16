@@ -32,13 +32,13 @@ import {
 
 const TMP = resolve(import.meta.dir, "__test-site__");
 
-/** @param {string} path @param {JsonValue} obj */
+/** @param {string} path - @param {JsonValue} obj */
 function writeJSON(path: string, obj: JsonValue) {
   mkdirSync(resolve(TMP, ...path.split("/").slice(0, -1)), { recursive: true });
   writeFileSync(resolve(TMP, path), JSON.stringify(obj, null, 2), "utf8");
 }
 
-/** @param {string} path @param {string} content */
+/** @param {string} path - @param {string} content */
 function writePlain(path: string, content: string) {
   mkdirSync(resolve(TMP, ...path.split("/").slice(0, -1)), { recursive: true });
   writeFileSync(resolve(TMP, path), content, "utf8");

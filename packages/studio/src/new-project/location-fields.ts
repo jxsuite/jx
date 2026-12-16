@@ -178,7 +178,7 @@ function repoExists(slug: string): boolean {
 /** The destination fields as the wizard's document draws them: strings, flags and rows. */
 export interface LocationView {
   /** Which shape this platform writes. The document's one discriminant here. */
-  destination: "path" | "repo";
+  destination: CreateProjectDestination["kind"];
   slugLabel: string;
   parent: string;
   parentPlaceholder: string;
@@ -203,7 +203,8 @@ export interface LocationView {
  * fact about the last `collectDestination`, and this is the projection of it, so there is exactly
  * one reader of the variable and one accessor for anyone outside.
  *
- * @param slug The shared directory/repository name, which the collision hint and the preview read.
+ * @param slug - The shared directory/repository name, which the collision hint and the preview
+ *   read.
  * @returns The destination half of the wizard's view.
  */
 export function locationView(slug: string): LocationView {
@@ -262,7 +263,7 @@ export function setLocationVisibility(value: string): void {
  * browseLocation(...)`, so a rejection escaping here would be an unhandled one: the exact "picked a
  * folder and nothing happened" this contract exists to rule out.
  *
- * @param rerender Repaint the wizard — once for the busy label, once for the answer.
+ * @param rerender - Repaint the wizard — once for the busy label, once for the answer.
  */
 export async function browseLocation(rerender: () => void): Promise<void> {
   const platform = getPlatform();

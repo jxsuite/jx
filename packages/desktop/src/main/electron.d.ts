@@ -206,7 +206,8 @@ declare module "electron" {
     /** Windows: draw every button as a button, rather than guessing some are command links. */
     noLink?: boolean;
     title: string;
-    type: "info" | "warning";
+    /** Electron's icon set for the box; the shell uses `info` and `warning`. */
+    type: "none" | "info" | "error" | "question" | "warning";
   }
 
   export interface Dialog {

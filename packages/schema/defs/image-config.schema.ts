@@ -49,6 +49,14 @@ export const imageConfigSchema = {
       type: "string",
     },
     sizes: { type: "string" },
+    socialWidth: {
+      description:
+        "The widest a local og:image or twitter:image is published at, in pixels (default 1200). " +
+        "A wider one, or one that is not a JPEG or PNG, is published as a resized JPEG (PNG where " +
+        "it has transparency). 0 leaves social images as written. Needs optimize.",
+      minimum: 0,
+      type: "integer",
+    },
     widths: { items: { type: "number" }, type: "array" },
   },
   type: "object",

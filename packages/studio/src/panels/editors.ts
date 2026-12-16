@@ -32,11 +32,11 @@
 
 import type * as monaco from "monaco-editor";
 import { loadMonaco, mountStillWanted } from "../services/monaco-lazy";
-import { monacoTheme } from "../shell";
+import { MONACO_FONT_FAMILY, monacoTheme } from "../shell";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
-import { renderOnly, updateUi } from "../store";
+import { updateUi } from "../store";
 import { activeTab, tabIsLive } from "../workspace/workspace";
 import { mutateUpdateDef, mutateUpdateProperty, transactDoc } from "../tabs/transact";
 import { view } from "../view";
@@ -205,7 +205,7 @@ export const CODE_HOST_SELECTOR = '[part="code-host"]';
  *
  * The panel's `afterRender` hook, so it runs against the DOM lit has just painted.
  *
- * @param {HTMLElement} host The panel body element the Logic tab was rendered into.
+ * @param {HTMLElement} host - The panel body element the Logic tab was rendered into.
  */
 export function syncFunctionEditor(host: HTMLElement): void {
   const tab = activeTab.value;
@@ -351,10 +351,10 @@ export function disposeFunctionEditor(): void {
  * `editing.path` names has been deleted out from under the open editor, in which case there is no
  * coordinate to write to at all.
  *
- * @param {Tab} tab The document this buffer was filled from.
- * @param {EditingTarget} editing The def or event binding inside it.
- * @param {BufferWrites} [writes] The buffer's debounce holder, when there is a buffer: a completed
- *   write is precisely what settles clause 3.
+ * @param {Tab} tab - The document this buffer was filled from.
+ * @param {EditingTarget} editing - The def or event binding inside it.
+ * @param {BufferWrites} [writes] - The buffer's debounce holder, when there is a buffer: a
+ *   completed write is precisely what settles clause 3.
  * @returns {(body: string) => boolean} True when the body reached the document.
  */
 function bodyWriter(tab: Tab, editing: EditingTarget, writes?: BufferWrites) {
@@ -521,7 +521,7 @@ async function mountFunctionEditor(
   void registerFunctionCompletions();
   const editor: FunctionEditor = monacoNs.editor.create(editorContainer, {
     automaticLayout: true,
-    fontFamily: "'JetBrains Mono', 'SF Mono', 'Fira Code', 'Consolas', monospace",
+    fontFamily: MONACO_FONT_FAMILY,
     fontSize: 12,
     language: "typescript",
     lineNumbers: "on",
@@ -586,7 +586,6 @@ async function mountFunctionEditor(
       noteTyping(tab.id);
       writes.arm(BUFFER_COMMIT, 500, () => {
         editor._commitBody?.(editor.getValue());
-        renderOnly("leftPanel");
       });
     });
     return;
@@ -653,7 +652,6 @@ async function mountFunctionEditor(
 
     writes.arm(BUFFER_COMMIT, 500, () => {
       editor._commitBody?.(editor.getValue());
-      renderOnly("leftPanel");
     });
 
     writes.arm("types", 750, () => {

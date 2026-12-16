@@ -8,7 +8,7 @@
  * that means one path or the other has to say which. Redefinition rather than assignment, because
  * the shim exposes `CSS` through a read-only accessor.
  *
- * @param answer What `CSS.supports` should say.
+ * @param answer - What `CSS.supports` should say.
  * @returns The undo, to run in `finally`.
  */
 export function withAnchorSupport(answer: boolean): () => void {

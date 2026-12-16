@@ -7,7 +7,7 @@
  * boundaries with line-wrap-aware Up/Down, Home/End, word motion, IME, and drag-selecting across
  * paragraphs. There is no "edit session" to enter and no modal state — the caret simply exists.
  *
- * This module owns three things and nothing else:
+ * This module owns four things and nothing else:
  *
  * 1. **Which block the caret is in**, derived from `selectionchange` rather than stored. Entering and
  *    leaving a block are reported to the bridge, which is where commits and the parent's
@@ -17,6 +17,9 @@
  *    {@link file://./editable-actions.ts}.
  * 3. **Caret capture/restore in model coordinates**, so a surgical patch can rewrite the DOM under a
  *    live caret without the caret jumping (see {@link file://./iframe-position.ts}).
+ * 4. **Dismissing the caret.** Escape releases the active block (committing it), clears the selection
+ *    and blurs the host, and the parent keeps the block selected (`studio-ui-guidelines.md` §8.3).
+ *    The slash menu, an IME composition and a prop-bound host each claim Escape first.
  *
  * A structural handler that is absent SUPPRESSES its action rather than falling back to the
  * browser's own restructuring — an unimplemented merge must leave the document untouched, never let
@@ -44,8 +47,8 @@ import {
   toDocPos,
   toDomPosition,
 } from "./iframe-position";
-import { keepSelectionOutOfEchoRows } from "./iframe-rows";
-import { serializeJxPath } from "./path-mapping";
+import { keepSelectionOutOfEchoRows, nearestStampedEl } from "./iframe-rows";
+import { parseJxPath, serializeJxPath } from "./path-mapping";
 import { isFunction } from "@jxsuite/schema/guards";
 import type { DocPos, DocRange, EditablePredicate } from "./iframe-position";
 import type { JxPath } from "../state";
@@ -64,6 +67,11 @@ export interface EditableRootDeps {
   onActivate: (el: HTMLElement, path: JxPath) => void;
   /** The caret left the active block (or the canvas). */
   onDeactivate: () => void;
+  /**
+   * The author dismissed the caret with Escape. Called after `onDeactivate` has released and
+   * committed the block, with that block's path.
+   */
+  onDismiss?: (path: JxPath) => void;
   /** The selection moved WITHIN the active block. */
   onSelectionChange?: () => void;
   /**
@@ -76,6 +84,8 @@ export interface EditableRootDeps {
    * (`data-jx-entry-field`, studio.md §22.5). Returns whether it was activated.
    */
   onFieldActivate?: (el: HTMLElement) => boolean;
+  /** A picture drawn from a field of the entry being written was pressed (studio.md §22.5). */
+  onMediaPick?: (field: string) => void;
   /** Split the active block at the caret. Returns whether it was handled. */
   onSplit?: () => boolean;
   /** Join the block at `at` onto the previous one. Returns whether it was handled. */
@@ -203,6 +213,14 @@ export interface EditableRootHandle {
 function hasDataset(el: Element): el is Element & HTMLOrSVGElement {
   return "dataset" in el;
 }
+
+/** The keys that move a caret from one block into the next. */
+const ARROW_KEYS: ReadonlySet<string> = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+]);
 
 /** Wire the editing host on `container`. */
 export function startEditableRoot(
@@ -357,6 +375,26 @@ export function startEditableRoot(
     return snapSelectionOutOfChips(block.el, sel);
   };
 
+  /**
+   * The block an arrow key was pressed in, and which edge that arrow heads for. Where the engine
+   * lets the caret cross a block's edge, an arrow can carry it into the next row of a repeater, an
+   * echo row, where it takes no typing (studio.md §4.5). The selection keys are the way from block
+   * to block, so a caret that lands in one is put back at the edge of the block it left.
+   */
+  let arrowFrom: { block: HTMLElement; toEnd: boolean } | null = null;
+
+  const keepArrowOutOfEchoRow = (sel: Selection): void => {
+    const from = arrowFrom;
+    const focus = sel.focusNode;
+    if (!from || !focus || !sel.isCollapsed) {
+      return;
+    }
+    const at = nearestStampedEl(focus instanceof Element ? focus : focus.parentElement);
+    if (at?.dataset.jxEchoPath !== undefined) {
+      sel.collapse(from.block, from.toEnd ? from.block.childNodes.length : 0);
+    }
+  };
+
   const syncActiveBlock = () => {
     if (!editingAllowed()) {
       deactivate();
@@ -369,6 +407,7 @@ export function startEditableRoot(
       /* A selection dragged or Shift-pressed into another row of a repeater ends at this row's
          edge (studio.md §4.5): the other rows are the same template, closed to the caret. */
       keepSelectionOutOfEchoRows(sel, container);
+      keepArrowOutOfEchoRow(sel);
     }
     const focus = sel?.focusNode ?? null;
     if (!focus) {
@@ -542,7 +581,47 @@ export function startEditableRoot(
     return true;
   };
 
+  const onKeyUp = () => {
+    arrowFrom = null;
+  };
+
+  /** Escape with a document caret live: commit, clear the caret, keep focus in the frame. */
+  const dismissCaret = (e: KeyboardEvent) => {
+    if (
+      e.defaultPrevented ||
+      e.isComposing ||
+      composing ||
+      !editingAllowed() ||
+      activeKey === null
+    ) {
+      return;
+    }
+    e.preventDefault();
+    const path = parseJxPath(activeKey);
+    deactivate();
+    doc.getSelection()?.removeAllRanges();
+    container.blur();
+    deps.onDismiss?.(path);
+  };
+
   const onKeyDown = (e: KeyboardEvent) => {
+    arrowFrom = null;
+    if (e.key === "Escape" && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      dismissCaret(e);
+      return;
+    }
+    if (
+      ARROW_KEYS.has(e.key) &&
+      !e.shiftKey &&
+      !e.altKey &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      activeEl &&
+      activeKey !== null &&
+      editingAllowed()
+    ) {
+      arrowFrom = { block: activeEl, toEnd: e.key === "ArrowDown" || e.key === "ArrowRight" };
+    }
     if (editingAllowed() && lineBoundaryInBlock(e)) {
       return;
     }
@@ -660,6 +739,17 @@ export function startEditableRoot(
     if (activeEl?.dataset.jxEntryField !== undefined && !(target && activeEl.contains(target))) {
       deactivate();
     }
+    /* An entry's picture, wherever the page draws it: a press chooses another. */
+    const picture =
+      deps.onMediaPick && target?.tagName === "IMG"
+        ? target.closest<HTMLElement>("[data-jx-entry-media]")
+        : null;
+    if (picture?.dataset.jxEntryMedia) {
+      e.preventDefault();
+      deactivate();
+      deps.onMediaPick!(picture.dataset.jxEntryMedia);
+      return;
+    }
     /* An entry's field, drawn by the locked page it is written in: its own nested editing host,
        the way a prop-bound marker inside a component is, because the page around it is frozen. */
     const field = deps.onFieldActivate ? target?.closest("[data-jx-entry-field]") : null;
@@ -772,6 +862,7 @@ export function startEditableRoot(
   container.addEventListener("beforeinput", onBeforeInput);
   container.addEventListener("input", onInput);
   container.addEventListener("keydown", onKeyDown);
+  container.addEventListener("keyup", onKeyUp);
   container.addEventListener("compositionstart", onCompositionStart);
   container.addEventListener("compositionend", onCompositionEnd);
   container.addEventListener("dragstart", onDragStart);
@@ -815,6 +906,7 @@ export function startEditableRoot(
       container.removeEventListener("beforeinput", onBeforeInput);
       container.removeEventListener("input", onInput);
       container.removeEventListener("keydown", onKeyDown);
+      container.removeEventListener("keyup", onKeyUp);
       container.removeEventListener("compositionstart", onCompositionStart);
       container.removeEventListener("compositionend", onCompositionEnd);
       container.removeEventListener("dragstart", onDragStart);

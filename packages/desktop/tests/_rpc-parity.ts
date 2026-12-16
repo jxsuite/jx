@@ -105,7 +105,7 @@ export function declaredRpcRequests(): string[] {
 /**
  * Compare a launcher's registered method names against the declared schema.
  *
- * @param registered — the launcher's handler-map keys
+ * @param registered - The launcher's handler-map keys
  */
 export function rpcParity(registered: string[]) {
   const declared = declaredRpcRequests();

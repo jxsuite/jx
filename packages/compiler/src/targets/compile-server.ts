@@ -220,7 +220,7 @@ ${uses}
 `;
 }
 
-/** @param {string} exportName @param {string} baseUrl */
+/** @param {string} exportName - @param {string} baseUrl */
 function buildRoute(exportName: string, baseUrl: string) {
   return `
 app.post('${baseUrl}/${exportName}', async (c) => {

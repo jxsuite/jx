@@ -816,3 +816,10 @@ describe("writing back", () => {
     });
   });
 });
+
+describe("refOfTag escapes through the pointer writer (§6.8)", () => {
+  test("a name with a tilde is written escaped, for state and the row alike", () => {
+    expect(refOfTag(tagOf('state["t~x"]'))).toBe("#/state/t~0x");
+    expect(refOfTag(tagOf('item["a/b"]'))).toBe("$map/item/a~1b");
+  });
+});

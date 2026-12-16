@@ -75,7 +75,7 @@ export interface UpdateEnvironment {
  * `.deb` is the package manager's). The Nix package and the snap are not AppImages, and their own
  * tools replace them.
  *
- * @param environment The facts it depends on.
+ * @param environment - The facts it depends on.
  */
 export function updatesEnabled(environment: UpdateEnvironment): boolean {
   if (!environment.packaged || environment.windowsStore || environment.macAppStore) {
@@ -93,9 +93,9 @@ export const DEFAULT_SCHEDULE: Pick<UpdateSchedule, "every" | "first"> = {
 /**
  * Start checking for updates, downloading what it finds and asking before it restarts.
  *
- * @param updater Electron-updater's `autoUpdater`.
- * @param hooks What the surrounding app lets it do.
- * @param schedule When to check.
+ * @param updater - Electron-updater's `autoUpdater`.
+ * @param hooks - What the surrounding app lets it do.
+ * @param schedule - When to check.
  */
 export function startUpdates(
   updater: AutoUpdater,

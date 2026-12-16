@@ -5,6 +5,7 @@ import {
   preloadModule,
   resolve,
   resolvePrototype,
+  setResolveLocale,
   setResolveToken,
 } from "../src/runtime";
 import { reactive } from "@vue/reactivity";
@@ -1011,6 +1012,56 @@ describe("setResolveToken / resolveProxyPath", () => {
     await buildScope(bareSpecifierDoc("empty"), {}, BASE);
     await wait(5);
     expect(posts[0]!.url).toBe("/__jx_resolve__");
+  });
+});
+
+// ─── setResolveLocale (the route locale the dev proxy posts) ──────────────────
+//
+// `_resolveLocale` is module-global too, so it is reset after every test as the token is.
+
+describe("setResolveLocale", () => {
+  afterEach(() => {
+    setResolveLocale(null);
+  });
+
+  function localeDoc(key: string): JxDocument {
+    return { state: { v: { $prototype: "Search", $src: `@fake/pkg/${key}.class.json` } } };
+  }
+
+  test("unset, the proxy body carries no $locale", async () => {
+    const posts = installFetch({ proxyValue: () => "ok" });
+    await buildScope(localeDoc("no-locale"), {}, BASE);
+    await wait(5);
+    expect(Object.hasOwn(posts[0]!.body, "$locale")).toBe(false);
+  });
+
+  test("set, the proxy body carries it as $locale beside $base", async () => {
+    setResolveLocale("es");
+    const posts = installFetch({ proxyValue: () => "ok" });
+    await buildScope(localeDoc("es-locale"), {}, BASE);
+    await wait(5);
+    expect(posts[0]!.body.$locale).toBe("es");
+    expect(posts[0]!.body.$base).toBe(BASE);
+  });
+
+  // The runtime's own value wins over an entry that happens to have a `$locale` key of its own.
+  test("overrides an entry's own $locale key", async () => {
+    setResolveLocale("es");
+    const posts = installFetch({ proxyValue: () => "ok" });
+    const doc: JxDocument = {
+      state: { v: { $locale: "fr", $prototype: "Search", $src: "@fake/pkg/own.class.json" } },
+    };
+    await buildScope(doc, {}, BASE);
+    await wait(5);
+    expect(posts[0]!.body.$locale).toBe("es");
+  });
+
+  test("an empty string reads as unset", async () => {
+    setResolveLocale("");
+    const posts = installFetch({ proxyValue: () => "ok" });
+    await buildScope(localeDoc("empty-locale"), {}, BASE);
+    await wait(5);
+    expect(Object.hasOwn(posts[0]!.body, "$locale")).toBe(false);
   });
 });
 

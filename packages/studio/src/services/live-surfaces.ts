@@ -64,8 +64,8 @@ function joined(projectRoot: string, path: string): string {
  * from any root above them. A path that is neither — including every file of every other project —
  * is null, and null is the lane doing nothing.
  *
- * @param projectRoot The open project's root, as the platform reports it.
- * @param path The saved path, relative to that root.
+ * @param projectRoot - The open project's root, as the platform reports it.
+ * @param path - The saved path, relative to that root.
  */
 export function liveSurfaceTarget(
   projectRoot: string | null | undefined,
@@ -101,8 +101,8 @@ export interface LiveSurfaceResult {
  * The URL a frame resolves a saved kit component against: the file's own URL under the project,
  * which is where the frame fetched the definition it holds and where its sibling `$ref`s live.
  *
- * @param projectRoot The open project's root.
- * @param path The saved path, relative to it.
+ * @param projectRoot - The open project's root.
+ * @param path - The saved path, relative to it.
  */
 export function canvasBaseFor(projectRoot: string, path: string): string {
   return new URL(path.replaceAll("\\", "/").replace(/^\.?\//, ""), documentBase(projectRoot)).href;
@@ -123,8 +123,8 @@ export function canvasBaseFor(projectRoot: string, path: string): string {
  * what the kit's registry keys on, and a document that disagrees with its own name is a mistake to
  * report, not one to define under either spelling.
  *
- * @param target What the saved file is.
- * @param doc The document the tab just wrote.
+ * @param target - What the saved file is.
+ * @param doc - The document the tab just wrote.
  */
 export async function applyLiveSave(
   target: LiveTarget,
@@ -215,7 +215,7 @@ export function liveSaveNotice(result: LiveSurfaceResult): LiveSaveNotice {
  * Returns the result, or null when the save was not chrome, so a caller — and a test — can tell
  * "nothing to do" from "did nothing".
  *
- * @param deps The shell's workspace record and notifier.
+ * @param deps - The shell's workspace record and notifier.
  */
 export function createLiveSurfaceSaver(
   deps: LiveSurfaceDeps,

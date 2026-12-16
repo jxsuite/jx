@@ -8,6 +8,7 @@
  */
 import { isNonNullObject } from "@jxsuite/schema/guards";
 import type { JsonSchema } from "../ui/schema-form";
+import type { SortDirection } from "@jxsuite/protocol/types";
 
 /** A single cell value. JSON-shaped so batches serialize cleanly. */
 export type GridCellValue = string | number | boolean | string[] | null | { $ref: string };
@@ -54,7 +55,7 @@ export interface GridQuery {
   offset?: number;
   limit?: number;
   orderBy?: string;
-  dir?: "asc" | "desc";
+  dir?: SortDirection;
 }
 
 export interface GridRowsResult {

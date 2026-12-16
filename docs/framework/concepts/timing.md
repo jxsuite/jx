@@ -6,6 +6,9 @@ spec:
   - spec.md#11.4
   - compiler.md#6
   - spec.md#23.2
+code:
+  - packages/compiler/src/site/prototype-resolver.ts
+  - packages/compiler/src/site/build-time-request.ts
 ---
 
 # Timing: client, server, compiler
@@ -107,6 +110,20 @@ During development the runtime never requests a server module's source: every ca
 }
 ```
 
+A `Request` can be build-time data too. With `timing: "compiler"`, the build fetches it once, bakes the response into the page and ships no fetch:
+
+```json
+{
+  "releases": {
+    "$prototype": "Request",
+    "url": "https://api.example.com/releases",
+    "timing": "compiler"
+  }
+}
+```
+
+The URL must be absolute, because there is no page address during a build, and it may use `${…}` over build-time values such as `$page.params`. If the request fails, answers with an error status, returns something other than JSON or takes longer than 30 seconds, the build stops and names the entry. No other Web-API prototype has a build-time value, so the build refuses one marked `"compiler"`. Studio's preview fetches the same entry live, in the browser.
+
 ## Leaving timing out
 
 What an entry without `timing` does depends on what it names:
@@ -135,6 +152,7 @@ An external class with `timing: "client"` is built into a module the page loads.
 - In a built site, a relative `$src` resolves against the file that declares the entry (a page, layout, component or the project file). Studio's preview still resolves a layout's or the project file's against the page it renders, so such an entry may not answer there.
 - An export name means one function across the whole site: two modules exporting the same name stop the build.
 - `timing: "compiler"` values are fixed at build time, so rebuild the site to refresh them.
+- `timing: "compiler"` works for an external class and for a `Request`; the build refuses it on any other Web-API prototype.
 
 ## Related
 

@@ -43,8 +43,8 @@ function clientScriptOf(doc: JxMutableNode): string | undefined {
  * Record what a document's client script is on disk, and say whether that is news: whether a canvas
  * that drew the document before is now drawing an older script.
  *
- * @param address The document's address ({@link scriptAddress}), or nothing for one with none.
- * @param doc The document as it was just written.
+ * @param address - The document's address ({@link scriptAddress}), or nothing for one with none.
+ * @param doc - The document as it was just written.
  */
 export function noteSavedScript(address: string | null, doc: JxMutableNode): boolean {
   if (address === null) {
@@ -66,8 +66,8 @@ export function resetSavedScripts(): void {
 /**
  * A document's address: the URL a frame would read it from, which is what its script is named by.
  *
- * @param path The document's path under the project.
- * @param base The URL project paths resolve against (`documentBase()`).
+ * @param path - The document's path under the project.
+ * @param base - The URL project paths resolve against (`documentBase()`).
  * @returns Nothing for a document with no file, which the runtime addresses itself when it is
  *   handed one as an object, and nothing where the two do not make a URL.
  */
@@ -96,9 +96,9 @@ function addressed(doc: JxMutableNode, address: string): JxMutableNode {
  * The document a frame folds patches into, which is the edited document as written. It names the
  * modules the drawn document names, because a node drawn again after a patch is read from here.
  *
- * @param doc The edited document. Not changed.
- * @param path Its path under the project, or nothing for a document with no file.
- * @param base The URL project paths resolve against (`documentBase()`).
+ * @param doc - The edited document. Not changed.
+ * @param path - Its path under the project, or nothing for a document with no file.
+ * @param base - The URL project paths resolve against (`documentBase()`).
  */
 export function ownShadow(
   doc: JxMutableNode,
@@ -114,9 +114,9 @@ export function ownShadow(
  * own script qualified the way {@link ScriptCollector.own} qualified the document they are written
  * into. A node pasted with its state arrives naming the same module the rest of the document does.
  *
- * @param ops The patch's operations. Returned as they are when nothing in them names a script.
- * @param path The edited document's path under the project, or nothing for one with no file.
- * @param base The URL project paths resolve against (`documentBase()`).
+ * @param ops - The patch's operations. Returned as they are when nothing in them names a script.
+ * @param path - The edited document's path under the project, or nothing for one with no file.
+ * @param base - The URL project paths resolve against (`documentBase()`).
  */
 export function ownPatch<T extends object>(
   ops: T[],
@@ -139,9 +139,9 @@ export interface ScriptCollector {
    * address, and `$script` gone. Its client script is kept in {@link ScriptCollector.scripts}. A
    * document with no script is returned as it is, and the one given is never changed.
    *
-   * @param doc The document, before it is merged with any other.
-   * @param path Its path under the project, or nothing for a document with no file.
-   * @param unsaved True when the document holds edits its file does not, so its script is read as
+   * @param doc - The document, before it is merged with any other.
+   * @param path - Its path under the project, or nothing for a document with no file.
+   * @param unsaved - True when the document holds edits its file does not, so its script is read as
    *   it was last saved rather than as it stands.
    */
   own: (doc: JxMutableNode, path: string | null | undefined, unsaved?: boolean) => JxMutableNode;
@@ -152,7 +152,7 @@ export interface ScriptCollector {
 /**
  * A collector for one render.
  *
- * @param base The URL project paths resolve against (`documentBase()`).
+ * @param base - The URL project paths resolve against (`documentBase()`).
  */
 export function scriptCollector(base: string): ScriptCollector {
   const scripts: CanvasScripts = {};

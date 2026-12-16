@@ -15,6 +15,7 @@ import { activeTab } from "../workspace/workspace";
 import { booleanArg, stringArg, stringProperty } from "../commands/command-args";
 import { renderDataTreeSurface } from "../surfaces/panel-data";
 import { registerPanel } from "./panel-registry";
+import { trackLivePreviews } from "../services/live-preview-revision";
 import type { PanelBody } from "./panel-registry";
 import type { DataTreeRow } from "../surfaces/panel-data";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
@@ -58,13 +59,16 @@ function limitsUi(): Record<string, number> | null {
   return ui.dataLimits;
 }
 
+/** The three limits a truncation marker can raise: list items, object keys, nesting depth. */
+type DataLimitKind = "items" | "keys" | "depth";
+
 /** The cap for one marker: the default, plus whatever the reader has asked for. */
-function capFor(path: string, kind: "items" | "keys" | "depth", base: number): number {
+function capFor(path: string, kind: DataLimitKind, base: number): number {
   return base + (limitsUi()?.[`${path}\u0000${kind}`] ?? 0);
 }
 
 /** Raise one marker's limit by a step. Exported for the tests. */
-export function raiseDataLimit(path: string, kind: "items" | "keys" | "depth"): void {
+export function raiseDataLimit(path: string, kind: DataLimitKind): void {
   const limits = limitsUi();
   if (!limits) {
     return;
@@ -82,7 +86,7 @@ export function raiseDataLimit(path: string, kind: "items" | "keys" | "depth"): 
  */
 function moreRow(
   path: string,
-  limit: "items" | "keys" | "depth",
+  limit: DataLimitKind,
   indent: string,
   text: string,
   title = `Show ${MORE_STEP} more`,
@@ -185,10 +189,10 @@ export function dataTypeLabel(value: ScopeValue): string {
  * each carry their own indent. Nothing else changed: the caps are the same caps, the text is
  * truncated at the same lengths, and a capped list still ends in a marker.
  *
- * @param {ScopeValue} value The resolved value to read.
- * @param {number} depth How deep this call already is; the indent is derived from it.
- * @param {number} [maxDepth] The default depth cap, before whatever the reader has raised.
- * @param {string} path This subtree's path, which is what a raised limit is remembered against.
+ * @param {ScopeValue} value - The resolved value to read.
+ * @param {number} depth - How deep this call already is; the indent is derived from it.
+ * @param {number} [maxDepth] - The default depth cap, before whatever the reader has raised.
+ * @param {string} path - This subtree's path, which is what a raised limit is remembered against.
  * @returns {DataTreeRow[]}
  */
 export function dataTreeRows(
@@ -258,11 +262,11 @@ export function dataTreeRows(
  * reaches here again — so `panels/signals-panel.ts` calls `disposeDetachedDataTrees()` once per
  * repaint instead of this sweeping per host.
  *
- * @param {HTMLElement} host The node the tree is drawn into.
- * @param {ScopeValue} value What the canvas resolved this entry to.
- * @param {string} path The subtree's path, which is what a raised limit is remembered against.
- * @param {() => void} rerender Repaint the panel, so that a raised limit is drawn.
- * @param {number} [maxDepth] The default depth cap, before whatever the reader has raised.
+ * @param {HTMLElement} host - The node the tree is drawn into.
+ * @param {ScopeValue} value - What the canvas resolved this entry to.
+ * @param {string} path - The subtree's path, which is what a raised limit is remembered against.
+ * @param {() => void} rerender - Repaint the panel, so that a raised limit is drawn.
+ * @param {number} [maxDepth] - The default depth cap, before whatever the reader has raised.
  */
 export function paintDataTree(
   host: HTMLElement,
@@ -433,6 +437,14 @@ export function registerDataPanel(): void {
     icon: "database",
     requiresDocument: "Open a page to give it data — values it can read, compute or fetch.",
     render: (): PanelBody => nothing,
+    // The canvas reports the data scope, each entry's status and a Refresh's end onto the tab, and a
+    // Live preview lands later still; none of them is read while the body paints.
+    track: (doc) => {
+      void doc?.canvas?.refreshing;
+      void doc?.canvas?.scope;
+      void doc?.canvas?.bindings;
+      trackLivePreviews();
+    },
     afterRender: (ctx, host) => {
       // `ctx.doc!` — `requiresDocument` means the registry renders the empty state instead of
       // Calling this, the same assertion `head-panel.ts` makes for the same reason.

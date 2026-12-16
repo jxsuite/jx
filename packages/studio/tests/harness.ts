@@ -202,6 +202,9 @@ function dirEntriesFor(files: Map<string, string>, dir: string): DirEntry[] {
   return [...seen.values()];
 }
 
+/** How a host operation a test scripts onto the mock platform turns out. */
+export type MockOutcome = "works" | "fails";
+
 /** A registered mock platform and the in-memory state behind it. */
 export interface InstalledMockPlatform {
   platform: StudioPlatform;
@@ -488,6 +491,14 @@ export function topDialog(): HTMLElement | null {
   return dialogs.at(-1) ?? null;
 }
 
+/** A `jx-dialog` button, named by the event it dispatches on the dialog element. */
+export type DialogButton = "confirm" | "secondary" | "cancel";
+
+/** Press one of the topmost dialog's buttons by dispatching the event that button fires. */
+export function pressDialog(button: DialogButton): void {
+  topDialog()?.dispatchEvent(new Event(button));
+}
+
 /** The prompt's field control — the native input the kit's field draws inside itself. */
 function promptField(dialog: HTMLElement): HTMLInputElement | null {
   return dialog.querySelector<HTMLInputElement>('jx-textfield [part="input"]');
@@ -687,7 +698,7 @@ export function npDismiss(): void {
  * reconciler builds — `part="stage"`, stamped, registered — and nothing else.
  *
  * @param {string} [paneId]
- * @param {ParentNode} [parent] Where to attach. Defaults to `document.body`.
+ * @param {ParentNode} [parent] - Where to attach. Defaults to `document.body`.
  * @returns {CanvasSurface}
  */
 export function standUpPaneGrid(paneId = "primary", parent: ParentNode = document.body) {

@@ -25,7 +25,7 @@ const ROOT = resolve(import.meta.dir, "../../..");
 /**
  * A document, from a loose literal.
  *
- * @param value The literal, which is what these tests are about, valid or not.
+ * @param value - The literal, which is what these tests are about, valid or not.
  */
 function asDoc(value: JsonValue): JxDocument {
   // SAFETY: every JxDocument member is optional, and each test here decides what it holds.

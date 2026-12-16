@@ -27,7 +27,7 @@ export type RebuiltNode = Record<string, JxDocumentValue | undefined>;
  * Whether a walker descends into `value`: any object, arrays included. A document is JSON, so every
  * own value of such an object is itself a document value.
  *
- * @param value A value read out of a document.
+ * @param value - A value read out of a document.
  */
 export function isDocumentContainer(
   value: JxDocumentValue | undefined,

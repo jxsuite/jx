@@ -32,7 +32,7 @@ const JXN_MODULE = /\.jxn(?:\?server)?$/;
 /**
  * The text of one of a document's modules.
  *
- * @param modulePath The document's absolute path, ending in `?server` for its server module.
+ * @param modulePath - The document's absolute path, ending in `?server` for its server module.
  * @throws {Error} When the document carries no module for that side.
  */
 export function documentModuleText(modulePath: string): string {

@@ -82,7 +82,7 @@ describe("registration", () => {
       registry.register(
         command({ id: "selection.duplicate", level: "selection", menus: ["commandbar/primary"] }),
       ),
-    ).toThrow(/admits only application, document/);
+    ).toThrow(/admits only application, project, document/);
     expect(registry.list()).toHaveLength(0);
   });
 

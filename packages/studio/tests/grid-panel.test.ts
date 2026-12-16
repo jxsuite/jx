@@ -25,6 +25,7 @@ import {
   resetStudioState,
   surfaceOf,
 } from "./harness";
+import type { DialogButton } from "./harness";
 
 import { beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { notifyModule } from "./notify-mock";
@@ -146,7 +147,7 @@ function printedBy(button: Element): string {
 }
 
 /** Answer the topmost `jx-dialog`: the confirm/cancel events both flows dispatch. */
-async function answerDialog(answer: "confirm" | "cancel", value?: string): Promise<void> {
+async function answerDialog(answer: DialogButton, value?: string): Promise<void> {
   const dialog = document.querySelector<HTMLElement>("#layer-dialog jx-dialog");
   if (!dialog) {
     throw new Error("no dialog is open");
@@ -410,8 +411,14 @@ describe("renderGridMode", () => {
     controller.state.saving = true;
     await flush(2);
     expect(control(wrap, "refresh").hasAttribute("disabled")).toBeTrue();
+    for (const name of ["add-row", "delete-rows", "fill-down", "replace"]) {
+      expect(control(wrap, name).hasAttribute("disabled")).toBeTrue();
+    }
     controller.state.saving = false;
     await flush(2);
+    for (const name of ["add-row", "delete-rows", "fill-down", "replace"]) {
+      expect(control(wrap, name).hasAttribute("disabled")).toBeFalse();
+    }
 
     expect(part(wrap, "host")).toBe(host);
     expect(FakeTabulator.instances.length).toBe(engines);
@@ -474,6 +481,16 @@ describe("renderGridMode", () => {
     renderGridMode(surfaceOf(wrap2), csvTab);
     await flush(3);
     expect(text(wrap2)).not.toContain("rewrites frontmatter");
+  });
+
+  test("a JSON collection's toolbar does not warn that frontmatter is rewritten", async () => {
+    resetStudioState({
+      projectConfig: {
+        content: { posts: { format: "json", schema: {}, source: "./content/posts/" } },
+      },
+    });
+    const { wrap } = await mountGrid(stubSource());
+    expect(text(wrap)).not.toContain("rewrites frontmatter");
   });
 
   test("toolbar actions drive the view: refresh, delete-selected, fill-down, filter", async () => {

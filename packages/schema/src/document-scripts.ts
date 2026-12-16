@@ -43,7 +43,7 @@ const TYPESCRIPT_PATH = /\.[cm]?ts$/iu;
  * True when a URL path names a TypeScript module: text a browser cannot import as written, which a
  * page's module loader erases first.
  *
- * @param pathname A URL's path, without its query or fragment.
+ * @param pathname - A URL's path, without its query or fragment.
  */
 export function isTypeScriptPath(pathname: string): boolean {
   return TYPESCRIPT_PATH.test(pathname);
@@ -57,7 +57,7 @@ export function isTypeScriptPath(pathname: string): boolean {
  * itself stays, however little is left in it: it is what says the document has modules of its own,
  * which is what has a host qualify the entries that name them.
  *
- * @param doc The document as read.
+ * @param doc - The document as read.
  */
 export function withoutServerScript<T extends JxDocument>(doc: T): T {
   const script = doc.$script;
@@ -93,8 +93,8 @@ function normalizedPath(path: string): string {
 /**
  * The specifier naming one of a document's modules: `jx-script:components/counter.jxn#client`.
  *
- * @param path The document's address, project-relative in a project.
- * @param side Which module.
+ * @param path - The document's address, project-relative in a project.
+ * @param side - Which module.
  */
 export function scriptSpecifier(path: string, side: ScriptSide): string {
   return `${SCRIPT_SPECIFIER_PREFIX}${normalizedPath(path)}#${side}`;
@@ -167,8 +167,8 @@ function qualifiedValue(value: JxDocumentValue, path: string): JxDocumentValue {
  * The document given is not changed, and one with no such entry is returned as it is. `$script`
  * itself is left alone: it is the text the specifier names. Qualifying twice changes nothing.
  *
- * @param doc The document as read.
- * @param path The document's address: project-relative in a project, with either separator.
+ * @param doc - The document as read.
+ * @param path - The document's address: project-relative in a project, with either separator.
  */
 export function qualifyScripts<T extends JxDocument>(doc: T, path: string): T {
   /* SAFETY: `qualifiedValue` returns its argument or a copy of it with `$src` strings replaced, so
@@ -206,7 +206,7 @@ const JSON_SRC = /\.json$/iu;
  * script can stand in for. An `npm:` package, a kit behaviour (`jx-ui:/…`), an absolute URL and a
  * `.class.json` schema have no other spelling, and `#client` is already the script.
  *
- * @param src An entry's `$src`.
+ * @param src - An entry's `$src`.
  */
 export function isRelativeScriptSrc(src: string): boolean {
   return RELATIVE_SRC.test(src) && !JSON_SRC.test(src);
@@ -269,7 +269,7 @@ function entryName(path: (string | number)[]): string {
  * `jx validate` and Studio's Problems both report from here, so the two say the same thing about
  * the same document.
  *
- * @param doc The document as written, or as qualified: both spellings of `#client` are read.
+ * @param doc - The document as written, or as qualified: both spellings of `#client` are read.
  */
 export function findScriptAdvice(doc: JxDocument | JxElement): ScriptAdvice[] {
   const entries = srcEntries(doc, [], []);
