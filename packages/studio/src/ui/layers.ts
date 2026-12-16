@@ -567,8 +567,11 @@ export function clearLayerSlot(layer: LayerKind, id: string) {
  */
 export const TOAST_ENTER_MS = 180;
 
+/** The kit's `jx-toast` variants, each an accent and a glyph. */
+type ToastVariant = "positive" | "info" | "warning" | "negative";
+
 /** Severity → the kit's `jx-toast` variant, which picks its accent and glyph. */
-const TOAST_VARIANT: Readonly<Record<Severity, "positive" | "info" | "warning" | "negative">> = {
+const TOAST_VARIANT: Readonly<Record<Severity, ToastVariant>> = {
   error: "negative",
   info: "info",
   success: "positive",
@@ -660,7 +663,7 @@ function trackSettle(record: Notification): void {
 export interface ToastProjection {
   id: string;
   /** The kit's `jx-toast` variant for the record's severity. */
-  variant: "positive" | "info" | "warning" | "negative";
+  variant: ToastVariant;
   /**
    * The rest time in ms handed to the element's clock; 0 is sticky (and every toast under
    * automation).
