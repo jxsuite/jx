@@ -752,12 +752,14 @@ describe("saved views", () => {
     expect(loadGridLayout(VIEW_GRID)?.hidden).toEqual([]);
   });
 
+  /** A Columns row's move button, by its part. */
+  type MovePart = "column-up" | "column-down";
   /** The View panel's Columns list, in the order it is drawn. */
   const listedColumns = (panel: ParentNode) =>
     [...panel.querySelectorAll<HTMLElement>('[part="column"]')].map(
       (el) => el.dataset["field"] ?? "",
     );
-  const moveButton = (panel: ParentNode, column: string, which: "column-up" | "column-down") =>
+  const moveButton = (panel: ParentNode, column: string, which: MovePart) =>
     panel.querySelector<HTMLElement>(`[part="${which}"][data-field="${column}"]`)!;
 
   test("the Columns list is drawn in the working order, hidden columns included", async () => {
@@ -772,7 +774,7 @@ describe("saved views", () => {
     const { wrap } = await mountGrid(viewSource());
     const panel = await openViews(wrap);
     const [first, , last] = listedColumns(panel);
-    const native = (column: string, which: "column-up" | "column-down") =>
+    const native = (column: string, which: MovePart) =>
       moveButton(panel, column, which).querySelector<HTMLElement>('[part="control"]')!;
     expect(native(first!, "column-up").hasAttribute("disabled")).toBeTrue();
     expect(native(first!, "column-up").getAttribute("title")).toMatch(
