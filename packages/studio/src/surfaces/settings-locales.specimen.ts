@@ -34,7 +34,7 @@ function section(
     hasError: error !== "",
     hasProblems: problems !== "",
     invalid: refusal !== "",
-    listState: locales.length === 0 ? "empty" : "listed",
+    listState: locales.length > 0 ? "listed" : "empty",
     localeOptions: locales.map((locale) => ({ label: locale.label, value: locale.tag })),
     locales,
     noLocales: locales.length === 0,

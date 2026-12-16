@@ -99,7 +99,7 @@ import type { PointerAnchor } from "../canvas/iframe-host";
 import type { Tab } from "../tabs/tab";
 import type { CommandContext } from "../commands/context";
 import type { CommandArgValues } from "../commands/command-args";
-import type { DockId as CommandDockId } from "../commands/defaults";
+import type { PanelDock } from "../commands/levels";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import type { DockId, FocusRegion } from "../shell";
 import type { JxPath } from "../state";
@@ -402,7 +402,7 @@ function zoomBy(ctx: CommandContext, factor: number, redraw: () => void): void {
  * `bottom` branch of {@link toggleShellDock}, which selects the Assistant (the Inspector's fourth
  * tab), predates that dock.
  */
-const DOCK_FOR_COMMAND: Readonly<Record<Exclude<CommandDockId, "bottom">, DockId>> = {
+const DOCK_FOR_COMMAND: Readonly<Record<Exclude<PanelDock, "bottom">, DockId>> = {
   inspector: "right",
   navigator: "left",
 };
@@ -414,7 +414,7 @@ const DOCK_FOR_COMMAND: Readonly<Record<Exclude<CommandDockId, "bottom">, DockId
  * it, and it runs through `view.setAssistant` rather than through a dock flag so the registry stays
  * the one place that behaviour is written down.
  */
-function toggleShellDock(registry: CommandRegistry, dock: CommandDockId): void {
+function toggleShellDock(registry: CommandRegistry, dock: PanelDock): void {
   if (dock === "bottom") {
     const showing = isDockOpen("right") && inspectorTab() === "assistant";
     runIfPresent(registry, "view.setAssistant", { open: !showing });

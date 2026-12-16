@@ -25,6 +25,8 @@ import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import localesDoc from "./settings-locales.json";
 import type { SurfaceHandle, SurfaceOption, TaggedLabel } from "../ui/surface";
+import type { Listed } from "../ui/surface-states";
+import { listedWhen } from "../ui/surface-states";
 
 registerSurface("settings-locales", localesDoc);
 
@@ -74,7 +76,7 @@ interface LocalesFlags {
    * none. A list that simply rendered empty says nothing, and this is the one section where "no
    * languages" is the ordinary state of a monolingual project rather than a failure.
    */
-  listState: "empty" | "listed";
+  listState: Listed;
   /** Both pickers are disabled with nothing to pick — the empty case, said to the controls. */
   noLocales: boolean;
   /** The tag field's own refusal state, beside the sentence it draws under itself. */
@@ -102,7 +104,7 @@ function derive(view: LocalesView): LocalesView & LocalesFlags {
     hasError: view.error !== "",
     hasProblems: view.problems !== "",
     invalid: view.refusal !== "",
-    listState: view.locales.length === 0 ? "empty" : "listed",
+    listState: listedWhen(view.locales.length > 0),
     noLocales: view.locales.length === 0,
     originRouting: view.routing === "origin",
   };

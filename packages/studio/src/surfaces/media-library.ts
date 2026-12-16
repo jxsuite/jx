@@ -30,6 +30,8 @@ import type { JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { SurfaceHandle } from "../ui/surface";
 import type { MediaUsageRow } from "./media-pane";
+import type { AriaBoolean, Shown } from "../ui/surface-states";
+import type { Axis } from "@jxsuite/ui/behaviors/color-area";
 
 registerSurface("media-library", mediaLibraryDoc);
 
@@ -39,7 +41,7 @@ export interface MediaFilterRow {
   label: string;
   /** The count, already a string; `""` while it is not known (Unused before its sweep). */
   count: string;
-  pressed: "true" | "false";
+  pressed: AriaBoolean;
 }
 
 /** One tile in the grid. */
@@ -50,7 +52,7 @@ export interface MediaTileRow {
   name: string;
   /** "1200 × 800 · 84 KB", or the file's kind when nothing about it is measured yet. */
   caption: string;
-  selected: "true" | "false";
+  selected: AriaBoolean;
   /** The roving tab stop: `"0"` on exactly one tile, `"-1"` on every other. */
   tabindex: "0" | "-1";
   /** `pending` until the tile has scrolled into view, then `image`; a file with no picture: `glyph`. */
@@ -72,14 +74,23 @@ export interface MediaTagChip {
   removeLabel: string;
 }
 
+/** What a library mount is for: `manage` the project's media, or `pick` one file for a field. */
+export type MediaLibraryMode = "manage" | "pick";
+
+/** What a hidden file input does: `upload` new files, or `replace` the selected one's bytes. */
+export type FileInputRole = "upload" | "replace";
+
+/** A yes/no flag the document matches on as a string. */
+export type MediaFlag = "yes" | "no";
+
 /** Everything the document draws, as one value. */
 export interface MediaLibraryView {
   region: string;
-  mode: "manage" | "pick";
-  dropActive: "true" | "false";
+  mode: MediaLibraryMode;
+  dropActive: AriaBoolean;
   filters: MediaFilterRow[];
   /** The Tags section of the filter column: `hidden` until the files have been read and carry one. */
-  tagsState: "hidden" | "shown";
+  tagsState: Shown;
   tagFilters: MediaFilterRow[];
   title: string;
   titleId: string;
@@ -123,10 +134,10 @@ export interface MediaLibraryView {
    * Whether the selected file opens in the Image editor (studio.md §9.5): withheld on exactly the
    * conditions `media.edit` gates on, so the palette and this pane cannot give two answers.
    */
-  editable: "yes" | "no";
+  editable: MediaFlag;
   /** Whether the host can copy the selected file: `media.duplicate` gates on the same capability. */
-  duplicable: "yes" | "no";
-  usageState: "hidden" | "shown";
+  duplicable: MediaFlag;
+  usageState: Shown;
   usageHeadline: string;
   usageFiles: MediaUsageRow[];
   /**
@@ -148,7 +159,7 @@ export interface MediaLibraryView {
   /** The marker's position over the picture ("37.5%"), and whether it is drawn. */
   focusLeft: string;
   focusTop: string;
-  focusSet: "yes" | "no";
+  focusSet: MediaFlag;
 }
 
 /** What a control asks the flow to do. */
@@ -191,7 +202,7 @@ export interface MediaLibraryActions {
   /** A press on the focal-point picture, at `x` of `width` across and `y` of `height` down. */
   setFocusAt: (x: number, width: number, y: number, height: number) => void;
   /** One coordinate typed as a percentage. */
-  setFocusAxis: (axis: "x" | "y", value: string) => void;
+  setFocusAxis: (axis: Axis, value: string) => void;
   /** Remove the selected file's focal point. */
   clearFocus: () => void;
   reset: () => void;
@@ -200,7 +211,7 @@ export interface MediaLibraryActions {
   /** The grid node was created. */
   gridHost: (element: HTMLElement) => void;
   /** A file input was created: the toolbar's Upload (`upload`) or the detail's Replace. */
-  inputHost: (element: HTMLInputElement, role: "upload" | "replace") => void;
+  inputHost: (element: HTMLInputElement, role: FileInputRole) => void;
 }
 
 export interface MediaLibrarySurfaceHandle {

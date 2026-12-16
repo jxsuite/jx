@@ -40,7 +40,8 @@ import type { AuthorizedRoot } from "./roots";
 import { openTrustStore } from "./trust-store";
 import type { TrustStore } from "./trust-store";
 import type { HubControl, HubWindow, OpenOutcome, WindowRow } from "./handlers";
-import type { BackendMessage, DialogKind, ShellMessage } from "../shared/protocol";
+import type { DirEntryType } from "@jxsuite/protocol/types";
+import type { BackendMessage, ShellMessage } from "../shared/protocol";
 
 /** What the hub is built from. */
 export interface WindowHubOptions {
@@ -302,7 +303,7 @@ export function createWindowHub(options: WindowHubOptions): WindowHub {
    * @param kind - Whether to pick a project file or a folder.
    * @param title - The dialog's title.
    */
-  function requestDialog(kind: DialogKind, title: string): Promise<string | null> {
+  function requestDialog(kind: DirEntryType, title: string): Promise<string | null> {
     const requestId = nextDialog;
     nextDialog += 1;
     return new Promise((resolve) => {

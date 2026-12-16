@@ -49,6 +49,8 @@ import {
 } from "./source-control";
 import type { GitFileStatus } from "../types";
 import type { PublishDestination } from "./publish-ids";
+import type { AriaBoolean } from "../ui/surface-states";
+import { ariaBoolean } from "../ui/surface-states";
 
 export { reviewBranchName } from "./protected-branch";
 
@@ -104,7 +106,7 @@ export interface DestinationChoice {
    * `"true"` for the chosen one. A string, because `jx-action-button`'s `checked` is the radio
    * segment's `"true"`/`"false"`: a boolean draws neither the selection nor the radio role.
    */
-  checked: "true" | "false";
+  checked: AriaBoolean;
   disabled: boolean;
   /** Why it is disabled, or `""`. Drawn as the card's hint. */
   reason: string;
@@ -185,7 +187,7 @@ export function destinationChoices(chosen: PublishDestination): DestinationChoic
   const refusal = reviewRefusal();
   return [
     {
-      checked: chosen === "live" ? "true" : "false",
+      checked: ariaBoolean(chosen === "live"),
       disabled: false,
       label: "Publish live",
       note: liveNote(),
@@ -193,7 +195,7 @@ export function destinationChoices(chosen: PublishDestination): DestinationChoic
       value: "live",
     },
     {
-      checked: chosen === "review" ? "true" : "false",
+      checked: ariaBoolean(chosen === "review"),
       disabled: refusal !== "",
       label: "Send for review",
       note: reviewNote(),

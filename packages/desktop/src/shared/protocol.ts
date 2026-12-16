@@ -13,9 +13,7 @@
  * @docs studio/desktop
  */
 import { isNonNullObject, isNumber, isString } from "@jxsuite/schema/guards";
-
-/** What a native picker is asked to choose. */
-export type DialogKind = "directory" | "file";
+import type { DirEntryType } from "@jxsuite/protocol/types";
 
 /** Backend → shell. */
 export type BackendMessage =
@@ -28,7 +26,7 @@ export type BackendMessage =
   /** The window now holds another project. */
   | { type: "set-title"; id: number; title: string }
   /** Ask the user for a path; answered by a {@link ShellMessage} `dialog-result` with the same id. */
-  | { type: "dialog"; kind: DialogKind; requestId: number; title: string }
+  | { type: "dialog"; kind: DirEntryType; requestId: number; title: string }
   /**
    * Ask whether to run a folder's code (specs/desktop.md §4.7); answered by a {@link ShellMessage}
    * `trust-answer` with the same id. Asked in the main process, because a Studio window is already

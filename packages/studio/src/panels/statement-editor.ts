@@ -42,6 +42,7 @@ import {
 import { isJsonObject, isNumber, isString } from "@jxsuite/schema/guards";
 import { mountExpressionEditor, mountOperandEditor } from "../ui/expression-editor";
 import { openMenu } from "../surfaces/menu";
+import { notify } from "../services/notify";
 import { disposeDetachedStatementEditors, renderStatementsSurface } from "../surfaces/statements";
 
 import type {
@@ -296,6 +297,47 @@ export function withLaneList(
   return list.map((s, i) => (i === idx ? updated : s));
 }
 
+/** What a row that is not a card says about the card-only move buttons. */
+const NO_MOVE = {
+  moveDownDisabled: true,
+  moveDownHint: "",
+  moveUpDisabled: true,
+  moveUpHint: "",
+} as const;
+
+/**
+ * The move buttons of the card at `index` of `count` in its lane: whether each can act, and the
+ * tooltip it carries. A control that cannot act is drawn disabled with its reason, never absent
+ * (studio-ui-guidelines.md §10), so the hint is the label while it can act and the reason once it
+ * cannot.
+ */
+function moveStates(
+  index: number,
+  count: number,
+): Pick<StatementRowView, "moveDownDisabled" | "moveDownHint" | "moveUpDisabled" | "moveUpHint"> {
+  const first = index === 0;
+  const last = index === count - 1;
+  return {
+    moveDownDisabled: last,
+    moveDownHint: last ? "This is the last statement in its list" : "Move statement down",
+    moveUpDisabled: first,
+    moveUpHint: first ? "This is the first statement in its list" : "Move statement up",
+  };
+}
+
+/**
+ * `list` with the statement at `from` moved to `to`. A new array; the input is never mutated, and
+ * an index outside the list leaves it as it was.
+ */
+export function reorderLane(lane: JxStatement[], from: number, to: number): JxStatement[] {
+  if (from === to || from < 0 || to < 0 || from >= lane.length || to >= lane.length) {
+    return [...lane];
+  }
+  const next = lane.filter((_, i) => i !== from);
+  next.splice(to, 0, lane[from]!);
+  return next;
+}
+
 // ─── The plan: what every key in the projection addresses ────────────────────
 
 /** One card of the projection, and everything an edit to it needs. */
@@ -421,6 +463,7 @@ export function flattenStatements(
       removable: false,
       stmt: "",
       title: "Add statement",
+      ...NO_MOVE,
     });
   }
 
@@ -444,6 +487,7 @@ export function flattenStatements(
       removable: Boolean(plan.remove),
       stmt: "",
       title: extras.title ?? `Remove ${label}`,
+      ...NO_MOVE,
     });
   }
 
@@ -461,6 +505,7 @@ export function flattenStatements(
       removable: false,
       stmt: "",
       title: label,
+      ...NO_MOVE,
     });
   }
 
@@ -626,6 +671,7 @@ export function flattenStatements(
         removable: false,
         stmt: statementKind(stmt),
         title: "Delete statement",
+        ...moveStates(index, list.length),
       });
 
       if (isIfStatement(stmt)) {
@@ -816,9 +862,7 @@ function registerStatementsDnD(
               if (insertAt === from) {
                 return;
               }
-              const nextLane = lane.filter((_, i) => i !== from);
-              nextLane.splice(insertAt, 0, lane[from]!);
-              onChange(withLaneList(statements, lanePath, nextLane));
+              onChange(withLaneList(statements, lanePath, reorderLane(lane, from, insertAt)));
             },
           }),
         ),
@@ -830,7 +874,40 @@ function registerStatementsDnD(
         cleanup();
       }
     });
+    restoreMoveFocus(root);
   });
+}
+
+/** Where focus goes once a card's move has been repainted, per editor host. */
+const pendingMoveFocus = new WeakMap<HTMLElement, { lane: string; index: number; part: string }>();
+
+/**
+ * Put focus back on the move button that was pressed, on the card that moved.
+ *
+ * Card keys are `lane#index`, so the pressed button's own node stays behind on the card that took
+ * the old slot; focus follows the statement, not the node. When the moved card has reached an end,
+ * the button that was pressed is disabled and the other one takes the focus.
+ */
+function restoreMoveFocus(root: HTMLElement): void {
+  const pending = pendingMoveFocus.get(root);
+  if (!pending) {
+    return;
+  }
+  pendingMoveFocus.delete(root);
+  const card = [...root.querySelectorAll<HTMLElement>("[data-stmt-row]")].find(
+    (row) =>
+      row.dataset.stmtLane === pending.lane && Number(row.dataset.stmtIndex) === pending.index,
+  );
+  const other = pending.part === "move-up" ? "move-down" : "move-up";
+  for (const part of [pending.part, other]) {
+    // The kit button's focusable node is the native control inside it, and that is what carries
+    // `disabled`.
+    const control = card?.querySelector<HTMLElement>(`[part="${part}"] [part="control"]`);
+    if (control && !control.hasAttribute("disabled")) {
+      control.focus();
+      return;
+    }
+  }
 }
 
 /** Where a drop would land, as data the surface's style block paints. */
@@ -915,6 +992,22 @@ export function mountStatementEditor(
             }
           },
         });
+      },
+      move: (key, step) => {
+        const card = projection.cards.get(key);
+        const to = (card?.index ?? 0) + step;
+        // The buttons at either end are drawn disabled, so this guards a stale key or a scripted call.
+        if (card && to >= 0 && to < card.list.length) {
+          pendingMoveFocus.set(host, {
+            index: to,
+            lane: key.slice(0, key.lastIndexOf("#")),
+            part: step < 0 ? "move-up" : "move-down",
+          });
+          card.commitLane(reorderLane(card.list, card.index, to));
+          notify.success(`Moved the statement ${step < 0 ? "up" : "down"}`, {
+            key: "statement-move",
+          });
+        }
       },
       remove: (key) => {
         const lane = projection.lanes.get(key);

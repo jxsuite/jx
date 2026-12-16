@@ -27,7 +27,7 @@ import { errorMessage } from "@jxsuite/schema/parse";
 import { serializeJson } from "@jxsuite/schema/json-layout";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { getPlatform } from "../platform";
-import { projectState, renderOnly } from "../store";
+import { projectState } from "../store";
 import { notify } from "../services/notify";
 import { layerHost } from "../ui/layers";
 import { activeRegistry } from "../commands/active-registry";
@@ -111,6 +111,7 @@ import type {
 } from "../surfaces/add-new";
 import type { JsonObject, JxMutableNode } from "@jxsuite/schema/types";
 import { projectConfigPath } from "../tabs/tab";
+import { ariaBoolean } from "../ui/surface-states";
 
 /** The `source` every Problem this flow files carries. */
 const SOURCE = "Add new";
@@ -366,7 +367,6 @@ function announce(paths: readonly string[]): void {
   void refreshProjectDirectoriesFor(paths).then((reread) => {
     if (reread) {
       invalidateLibrary();
-      renderOnly("leftPanel");
     }
   });
 }
@@ -690,7 +690,7 @@ function card(
   reason = "",
 ): AddNewChoiceRow {
   return {
-    checked: value === chosen ? "true" : "false",
+    checked: ariaBoolean(value === chosen),
     disabled: reason !== "",
     label,
     note,
@@ -758,7 +758,7 @@ function viewOf(
   const info = KIND_INFO[state.kind];
   const kinds = CREATION_KINDS.filter((id) => id !== "entry" || ctx.collections.length > 0).map(
     (id): AddNewKindRow => ({
-      checked: id === state.kind ? "true" : "false",
+      checked: ariaBoolean(id === state.kind),
       hint: KIND_INFO[id].hint,
       icon: KIND_INFO[id].icon,
       id,
@@ -810,7 +810,7 @@ function viewOf(
     })),
     copying: state.componentStart === START_COPY,
     cta: info.cta,
-    dropActive: state.dropActive ? "true" : "false",
+    dropActive: ariaBoolean(state.dropActive),
     editingUrl: state.editingUrl,
     error: state.touched || state.kind === "media" ? (state.kind === "media" ? "" : problem) : "",
     fileSummary: state.files.length === 0 ? "" : state.files.map((file) => file.name).join(", "),

@@ -29,6 +29,7 @@ import { whenReady } from "./dialog";
 import addNewDoc from "./add-new.json";
 import type { CreationKind } from "../create/add-new";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
+import type { AriaBoolean } from "../ui/surface-states";
 
 registerSurface("add-new", addNewDoc);
 
@@ -39,7 +40,7 @@ export interface AddNewKindRow {
   hint: string;
   icon: string;
   /** `"true"` for the chosen kind: the row is one radio of a radiogroup. */
-  checked: "true" | "false";
+  checked: AriaBoolean;
 }
 
 /** One card in a Start from / Wrap it in radiogroup. */
@@ -48,7 +49,7 @@ export interface AddNewChoiceRow {
   label: string;
   /** The muted second line: "header + footer", "mostly writing", "2 elements". */
   note: string;
-  checked: "true" | "false";
+  checked: AriaBoolean;
   /** A choice that cannot be made now stays in the group, disabled, with `reason` as its tip. */
   disabled: boolean;
   reason: string;
@@ -125,7 +126,7 @@ export interface AddNewView {
   collection: string;
 
   // ── media ─────────────────────────────────────────────────────────────────
-  dropActive: "true" | "false";
+  dropActive: AriaBoolean;
   uploadAccept: string;
   fileSummary: string;
 }

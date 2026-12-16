@@ -19,6 +19,7 @@ import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import diffToolbarDoc from "./diff-toolbar.json";
 import type { SurfaceHandle } from "../ui/surface";
+import type { AriaBoolean, Shown } from "../ui/surface-states";
 
 registerSurface("diff-toolbar", diffToolbarDoc);
 
@@ -33,18 +34,18 @@ export interface DiffToolbarView {
    */
   viewMode: "static" | "choice";
   /** `"true"` / `"false"`, because a radio's checkedness is a tri-state on the kit's button. */
-  visualChecked: "true" | "false";
-  codeChecked: "true" | "false";
+  visualChecked: AriaBoolean;
+  codeChecked: AriaBoolean;
   /** "No changes", "12 changes", "3 of 12", or what the Code half reports instead. */
   countLabel: string;
   /** Whether there is anywhere to step. With nothing to walk, the count stands alone. */
-  stepper: "hidden" | "shown";
+  stepper: Shown;
   prevDisabled: boolean;
   nextDisabled: boolean;
   /** Whether a sibling group was too large to pair up, so some changes read as add/remove. */
-  degraded: "hidden" | "shown";
+  degraded: Shown;
   /** Whether document settings moved — root keys, which have no node to tint. */
-  rootKeys: "hidden" | "shown";
+  rootKeys: Shown;
   /** "Changed: state, $media" — the tooltip on the root-key note. */
   rootKeysTitle: string;
 }

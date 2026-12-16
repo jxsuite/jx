@@ -19,17 +19,18 @@ import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import dataActionsDoc from "./data-actions.json";
 import type { SurfaceHandle } from "../ui/surface";
+import type { Shown } from "../ui/surface-states";
 
 registerSurface("data-actions", dataActionsDoc);
 
 /** Everything the row draws. */
 export interface DataActionsView {
   /** Only the connections section can test a connection; the data section has none to name. */
-  testState: "hidden" | "shown";
+  testState: Shown;
   /** "Test Connection", or "Testing…" while one is in flight. */
   testLabel: string;
   testDisabled: boolean;
-  resultState: "hidden" | "shown";
+  resultState: Shown;
   /** `"true"` or `"false"` — a word, because a document switches and styles on words. */
   resultOk: string;
   /** "main: connected", or "main: could not reach the host". */

@@ -29,17 +29,7 @@ import { isSpliceablePath } from "../tabs/selection";
 
 import type { AnyCommand } from "./registry";
 import type { CommandContext } from "./context";
-
-/**
- * Which dock {@link CommandDeps.toggleDock} addresses.
- *
- * The Command Bar draws three toggles, but only two come through this verb: the Bottom dock's is
- * `shell.ts`'s `view.toggleBottomDock`, which writes `shell.docks.bottom` directly now that the
- * dock is on the shell record. `"bottom"` survives in the union only because
- * `editor/shortcuts.ts`'s `toggleShellDock` still carries the branch that used to route ⌘J to the
- * Assistant — HANDOFF: that branch is now unreachable, and it goes with this member.
- */
-export type DockId = "navigator" | "inspector" | "bottom";
+import type { PanelDock } from "./levels";
 
 /**
  * Palette modes, echoed as a removable chip in the input.
@@ -135,7 +125,13 @@ export interface CommandDeps {
   duplicateSelection: () => void;
   deleteSelection: () => void;
   selectParent: () => void;
-  toggleDock: (dock: DockId) => void;
+  /**
+   * Flip one dock. The Command Bar draws three toggles, but only two come through this verb: the
+   * Bottom dock's is `shell.ts`'s `view.toggleBottomDock`, which writes `shell.docks.bottom`
+   * directly. `editor/shortcuts.ts`'s `toggleShellDock` still carries a `"bottom"` branch that used
+   * to route ⌘J to the Assistant — HANDOFF: that branch is now unreachable.
+   */
+  toggleDock: (dock: PanelDock) => void;
   toggleZen: () => void;
   openPalette: (mode: PaletteMode) => void;
   openProject: () => void | Promise<void>;

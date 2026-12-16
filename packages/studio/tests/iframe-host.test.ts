@@ -1,5 +1,5 @@
 import "./with-dom.js";
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { isString } from "@jxsuite/schema/guards";
 import type { JxMutableNode } from "@jxsuite/schema/types";
 import {
@@ -17,9 +17,9 @@ import {
   SECONDARY_PANE,
   workspace,
 } from "../src/workspace/workspace";
-import { isReactive, reactive } from "../src/reactivity";
+import { effect, isReactive, reactive } from "../src/reactivity";
 import { resetProjectShell, shell } from "../src/shell";
-import { initShellRefs, registerRenderer, setProjectState } from "../src/store";
+import { initShellRefs, setProjectState } from "../src/store";
 import { activeCanvasSurface, surfaceForPane } from "../src/canvas/canvas-surface";
 import { canvasPerf, resetCanvasPerf } from "../src/canvas/canvas-perf";
 import { clearDragGhost, setDragGhost } from "../src/panels/drag-ghost";
@@ -37,7 +37,7 @@ import type { IframeChannel, postMessageChannel } from "../src/canvas/iframe-cha
 import type { resolveCanvasDocument } from "../src/canvas/canvas-live-render";
 import type { CanvasSlashRequest, CanvasTagClick, HostState } from "../src/canvas/iframe-host";
 import type { CanvasPanel } from "../src/types";
-import type { Tab } from "../src/tabs/tab";
+import type { Tab, TabUi } from "../src/tabs/tab";
 import { primarySelection } from "../src/tabs/selection";
 import { setPatchConsumer } from "../src/tabs/patch-ops";
 import { refreshRemoteData, remoteSession } from "../src/canvas/remote-data";
@@ -621,7 +621,10 @@ describe("mountIframeCanvas", () => {
    */
   describe("the colour scheme a render posts is the RENDERED tab's", () => {
     /** A side tab with its own scheme, and a focused tab with a different one. */
-    async function twoSchemes(side: "light" | "dark" | "auto", focused: "light" | "dark" | "auto") {
+    async function twoSchemes(
+      side: TabUi["previewColorScheme"],
+      focused: TabUi["previewColorScheme"],
+    ) {
       resetWorkspaceWithTab();
       const { openTab } = await import("../src/workspace/workspace");
       const focusedTab = activeTab.value!;
@@ -1118,6 +1121,31 @@ describe("iframe canvas interaction", () => {
     expect(sel.style.top).toBe("5px");
     expect(sel.style.width).toBe("100px");
     expect(sel.style.height).toBe("20px");
+  });
+
+  test("caretDismissed makes the caret's block the selection when it had moved elsewhere", async () => {
+    await mountReady();
+    const hit = (path: (string | number)[]) => ({
+      hit: { path, rect: { height: 1, width: 1, x: 0, y: 0 } },
+      kind: "hit" as const,
+    });
+    channels[0]!.deliver(hit(["children", 0]));
+    channels[0]!.deliver({ kind: "caretDismissed", path: ["children", 1] });
+    expect(activeTab.value?.session.selection).toEqual([["children", 1]]);
+  });
+
+  test("caretDismissed keeps a selection that already holds the block", async () => {
+    await mountReady();
+    const tab = activeTab.value!;
+    tab.session.selection = [
+      ["children", 0],
+      ["children", 1],
+    ];
+    channels[0]!.deliver({ kind: "caretDismissed", path: ["children", 1] });
+    expect(tab.session.selection).toEqual([
+      ["children", 0],
+      ["children", 1],
+    ]);
   });
 
   /*
@@ -1782,6 +1810,33 @@ describe("iframe canvas interaction", () => {
   });
 });
 
+/**
+ * What the Data panel's record reads inside the Navigator's effect (`panels/data-explorer.ts`): the
+ * canvas's refreshing flag, data scope and binding report. Counts how often it would repaint.
+ */
+function watchDataPanelInputs() {
+  const watched = { count: 0, reset: () => {} };
+  const runner = effect(() => {
+    const canvas = activeTab.value?.session.canvas;
+    void canvas?.refreshing;
+    void canvas?.scope;
+    void canvas?.bindings;
+    watched.count += 1;
+  });
+  watched.reset = () => {
+    watched.count = 0;
+  };
+  cleanups.push(() => runner.effect.stop());
+  return watched;
+}
+
+const cleanups: (() => void)[] = [];
+afterEach(() => {
+  for (const stop of cleanups.splice(0)) {
+    stop();
+  }
+});
+
 // ─── Data-scope bridge: iframe → parent S.canvas.scope for the data-explorer ─────
 
 describe("iframe canvas dataScope bridge", () => {
@@ -1790,14 +1845,11 @@ describe("iframe canvas dataScope bridge", () => {
   });
 
   test("a non-stale dataScope adopts scope into S.canvas and re-renders the left panel", async () => {
-    let leftRenders = 0;
-    registerRenderer("leftPanel", () => {
-      leftRenders += 1;
-    });
+    const leftRenders = watchDataPanelInputs();
     await mountReady();
     // Record the DOM's gen (mirrors the real renderComplete → lastRenderedGen path).
     channels[0]!.deliver({ gen: 1, kind: "renderComplete" });
-    leftRenders = 0;
+    leftRenders.reset();
 
     channels[0]!.deliver({
       gen: 1,
@@ -1811,18 +1863,15 @@ describe("iframe canvas dataScope bridge", () => {
       title: "Home",
     });
     // The left panel (which hosts the data-explorer) re-rendered to reflect the new scope.
-    expect(leftRenders).toBe(1);
+    expect(leftRenders.count).toBe(1);
   });
 
   test("a STALE-gen dataScope is ignored (scope unchanged, no re-render)", async () => {
-    let leftRenders = 0;
-    registerRenderer("leftPanel", () => {
-      leftRenders += 1;
-    });
+    const leftRenders = watchDataPanelInputs();
     await mountReady();
     channels[0]!.deliver({ gen: 4, kind: "renderComplete" });
     activeTab.value!.session.canvas.scope = null;
-    leftRenders = 0;
+    leftRenders.reset();
 
     // Gen 3 != lastRenderedGen (4) → a snapshot from a superseded render must not clobber scope.
     channels[0]!.deliver({
@@ -1832,7 +1881,23 @@ describe("iframe canvas dataScope bridge", () => {
     });
 
     expect(activeTab.value!.session.canvas.scope).toBeNull();
-    expect(leftRenders).toBe(0);
+    expect(leftRenders.count).toBe(0);
+  });
+});
+
+describe("iframe canvas renderError bridge", () => {
+  beforeEach(() => {
+    resetWorkspaceWithTab();
+  });
+
+  test("a Refresh whose render failed stops spinning, and the panel that shows it follows", async () => {
+    const watched = watchDataPanelInputs();
+    await mountReady();
+    activeTab.value!.session.canvas.refreshing = true;
+    watched.reset();
+    channels[0]!.deliver({ gen: 1, kind: "renderError", message: "boom" });
+    expect(activeTab.value!.session.canvas.refreshing).toBe(false);
+    expect(watched.count).toBe(1);
   });
 });
 
@@ -1933,12 +1998,9 @@ describe("iframe canvas bindingStatus bridge", () => {
   });
 
   test("the frame's report is filed on the tab it rendered, and the left panel is drawn again", async () => {
-    let leftRenders = 0;
-    registerRenderer("leftPanel", () => {
-      leftRenders += 1;
-    });
+    const leftRenders = watchDataPanelInputs();
     await mountReady();
-    leftRenders = 0;
+    leftRenders.reset();
     const report = {
       bindings: [
         { path: ["children", 0], source: "${state.posts.length}", status: "pending" as const },
@@ -1947,12 +2009,12 @@ describe("iframe canvas bindingStatus bridge", () => {
     };
     channels[0]!.deliver({ gen: 1, kind: "bindingStatus", ...report });
     expect(activeTab.value!.session.canvas.bindings).toEqual(report);
-    expect(leftRenders).toBe(1);
+    expect(leftRenders.count).toBe(1);
 
     // A report from a superseded render describes a picture that is gone.
     channels[0]!.deliver({ bindings: [], entries: {}, gen: 7, kind: "bindingStatus" });
     expect(activeTab.value!.session.canvas.bindings).toEqual(report);
-    expect(leftRenders).toBe(1);
+    expect(leftRenders.count).toBe(1);
   });
 
   test("a Refresh stays out until no entry is loading, not until the first scope arrives", async () => {
@@ -4968,6 +5030,12 @@ describe("stylebook host capability", () => {
     expect(render.doc).not.toBe(render.shadowDoc);
     const iframe = canvasEl.querySelector("iframe")!;
     expect(iframe.style.width).toBe("768px");
+  });
+
+  test("caretDismissed leaves a stylebook host's document selection alone", async () => {
+    const { channel } = await mountStylebookReady(480);
+    channel.deliver({ kind: "caretDismissed", path: SPECIMEN_PATH });
+    expect(activeTab.value?.session.selection).toEqual([]);
   });
 
   test("a chip pressed in a stylebook frame is nobody's: the stylebook draws no document", async () => {

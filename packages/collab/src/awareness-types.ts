@@ -15,6 +15,12 @@ export interface CollabUser {
   color: string;
 }
 
+/**
+ * Which representation of a document is canonical, or being edited: the node tree, or its source
+ * text.
+ */
+export type CanonicalRepresentation = "structure" | "source";
+
 export interface CollabAwarenessState {
   user: CollabUser;
   /**
@@ -30,7 +36,7 @@ export interface CollabAwarenessState {
    */
   focusedPath: string | null;
   /** Which representation the client is editing (drives the Phase-B canonical lock). */
-  mode?: "structure" | "source";
+  mode?: CanonicalRepresentation;
   /**
    * The client's structural (canvas) selection in the focused document — the whole SET.
    *

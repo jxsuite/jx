@@ -243,6 +243,7 @@
       "$elements": ["input", "select", "textarea"]
     },
     "readonly": {
+      "$label": "Read Only",
       "$section": "form",
       "$order": 60,
       "type": "boolean",
@@ -285,12 +286,14 @@
       "$elements": ["input"]
     },
     "maxlength": {
+      "$label": "Max Length",
       "$section": "form",
       "$order": 130,
       "type": "string",
       "$elements": ["input", "textarea"]
     },
     "minlength": {
+      "$label": "Min Length",
       "$section": "form",
       "$order": 140,
       "type": "string",
@@ -329,12 +332,14 @@
       "$elements": ["details", "dialog"]
     },
     "colspan": {
+      "$label": "Col Span",
       "$section": "table",
       "$order": 10,
       "type": "string",
       "$elements": ["td", "th"]
     },
     "rowspan": {
+      "$label": "Row Span",
       "$section": "table",
       "$order": 20,
       "type": "string",
@@ -364,11 +369,13 @@
       "enum": ["true", "false"]
     },
     "aria-describedby": {
+      "$label": "ARIA Described By",
       "$section": "accessibility",
       "$order": 40,
       "type": "string"
     },
     "aria-labelledby": {
+      "$label": "ARIA Labelled By",
       "$section": "accessibility",
       "$order": 50,
       "type": "string"
@@ -380,6 +387,7 @@
       "enum": ["off", "polite", "assertive"]
     },
     "tabindex": {
+      "$label": "Tab Index",
       "$section": "accessibility",
       "$order": 70,
       "type": "string"
@@ -395,7 +403,7 @@
       "$section": "interactive",
       "$order": 10,
       "type": "string",
-      "$label": "Opens popover",
+      "$label": "Opens Popover",
       "$elements": ["button", "input"],
       "$input": "popover-target"
     },

@@ -37,7 +37,6 @@ import { getEffectiveLocales } from "../site-context";
 import { canonicalizeLocale, localeLabel, translationPathFor } from "@jxsuite/schema/locale";
 import { notify } from "../services/notify";
 import { persistProjectShell, setActivityTab } from "../shell";
-import { renderOnly } from "../store";
 import { ALL_LANGUAGES, setWorkingLanguage, workingLanguageChoices } from "./working-language";
 import { tabOfPane } from "../canvas/canvas-surface";
 import { activeTab } from "../workspace/workspace";
@@ -428,9 +427,9 @@ export function i18nCommands(): AnyCommand[] {
         const choice = enumArg("i18n.setWorkingLanguage", args, "locale", workingLanguageChoices());
         setWorkingLanguage(choice === ALL_LANGUAGES ? "" : choice);
         persistProjectShell();
-        /* The Content home and the Command Bar repaint from the reactive state; the Navigator's
-           panels (Site, Collections) are painted on demand. */
-        renderOnly("leftPanel");
+        /* The Content home, the Command Bar and the Navigator's panels (Site, Collections) repaint
+           from the working language's reactive state: the Navigator's effect reads it
+           (`panels/left-panel.ts`), so nothing here repaints a surface by name. */
       },
       title: "Set Working Language",
     },

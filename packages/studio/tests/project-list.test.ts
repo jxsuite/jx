@@ -76,3 +76,17 @@ describe("hydrateProjectList / getProjectList", () => {
     expect(getProjectList()).toEqual([]);
   });
 });
+
+describe("a surface follows the catalogue", () => {
+  test("an effect that read it runs again when hydration lands, with no repaint asked for", async () => {
+    const { effect } = await import("../src/reactivity");
+    installMockPlatform({ listProjects: () => Promise.resolve(ENTRIES) });
+    const seen: number[] = [];
+    const runner = effect(() => {
+      seen.push(getProjectList().length);
+    });
+    await hydrateProjectList();
+    runner.effect.stop();
+    expect(seen).toEqual([0, 2]);
+  });
+});

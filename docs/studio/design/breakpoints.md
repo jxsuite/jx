@@ -69,7 +69,7 @@ The section holds three groups, because all three are the same thing on disk and
 - **Color schemes** give you a Light/Dark picker that writes the `prefers-color-scheme` query for you, so a scheme can never be mistyped into something else.
 - **Feature queries** cover anything else a media query can ask: reduced motion, print, hover, orientation. These appear as toggles in the popover behind the sliders button at the end of the **Context** controls, rather than as canvas panels.
 
-Above them sits **Base width**, which sets how wide the Base canvas panel renders when no other context applies.
+Above them sits **Base Width**, which sets how wide the Base canvas panel renders when no other context applies.
 
 Name a context in plain language; Studio derives the stored name ("Wide screen" becomes `--wide-screen`). Every change is schema-checked and then written to the project file. If the schema refuses the value or the write fails, the reason appears under the control that caused it and the stored value stays as it was, so a refused edit never looks like the field forgetting what you typed. While the project file is open in the Styles workspace, a context change is a step in its history, so :kbd[⌘Z] there takes it back.
 
@@ -103,7 +103,7 @@ Whichever you choose, a width that isn't kept is **folded** into the kept one ne
 9 breakpoints declared, keeping 3: --520 (+600), --767 (+781, 782, 960, 1024, 1025), --1390
 ```
 
-Imports also write a **Base width**, taken from the viewport the pages were captured at. Everything is editable afterwards in Settings › Contexts like any other project's.
+Imports also write a **Base Width**, taken from the viewport the pages were captured at. Everything is editable afterwards in Settings › Contexts like any other project's.
 
 ## Next
 

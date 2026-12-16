@@ -38,6 +38,7 @@ import blockActionBarDoc from "./block-action-bar.json";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { JxElement } from "@jxsuite/schema/types";
 import { rectOf } from "../utils/geometry";
+import type { Shown } from "../ui/surface-states";
 
 registerSurface("block-action-bar", blockActionBarDoc);
 
@@ -94,7 +95,7 @@ export interface BlockBarView {
   pills: BlockBarPill[];
   hasPills: boolean;
   /** The row stepper of the repeater the selection is, or stands in (studio.md §4.5). */
-  rowState: "shown" | "hidden";
+  rowState: Shown;
   /** "Row 3 of 24". */
   rowLabel: string;
   /** The stepper's tooltip: the label, and how many rows the canvas draws. */
@@ -102,7 +103,7 @@ export interface BlockBarView {
   rowPrevDisabled: boolean;
   rowNextDisabled: boolean;
   /** The case picker of a selected `$switch`. */
-  caseState: "shown" | "hidden";
+  caseState: Shown;
   /** "Case: open". */
   caseLabel: string;
   caseHint: string;

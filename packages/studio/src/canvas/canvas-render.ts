@@ -49,7 +49,7 @@ import { clearDiffView, diffShowsCode, setDiffChangeMap, setDiffRenderable } fro
 import { canRenderComparison, comparisonSideLabels } from "../panels/git-diff-open";
 import { renderDiffToolbar, setDiffRepaint, setDiffToolbarHost } from "./diff-toolbar";
 import { attachCursorStyles } from "../collab/monaco-cursors";
-import { monacoTheme, shell } from "../shell";
+import { MONACO_FONT_FAMILY, monacoTheme, shell } from "../shell";
 import { parseSourceForPath } from "../files/file-ops";
 import { serializeDocument } from "../files/serialize-document";
 import { parseJsonDocument, serializeJson } from "@jxsuite/schema/json-layout";
@@ -718,7 +718,7 @@ async function mountDiffEditor(
     container,
     {
       automaticLayout: true,
-      fontFamily: "'JetBrains Mono', 'SF Mono', 'Fira Code', 'Consolas', monospace",
+      fontFamily: MONACO_FONT_FAMILY,
       fontSize: 12,
       minimap: { enabled: false },
       originalEditable: false,
@@ -785,10 +785,10 @@ function resetCanvasView(surface: CanvasSurface) {
  * path and the only one with no post-await guard: `renderCanvasImpl` sets `surface.prevCanvasMode`
  * BEFORE it reaches here, so a second synchronous `renderCanvas()` inside the cold load sees
  * `modeChanged === false` and a still-null `view.monacoEditor`, skips the source fast path and
- * falls through to mount again. `store.ts`'s `render()`/`renderOnly()` coalesce nothing, so two
- * mounts is a plain sequence of two renders. {@link mountStillWanted} is asked before `createModel`
- * rather than after, because the duplicate is not just a wasted editor — the second `createModel`
- * claims a URI the first already registered, which real Monaco throws on.
+ * falls through to mount again. nothing coalesces a second `renderCanvas()`, so two mounts is a
+ * plain sequence of two renders. {@link mountStillWanted} is asked before `createModel` rather than
+ * after, because the duplicate is not just a wasted editor — the second `createModel` claims a URI
+ * the first already registered, which real Monaco throws on.
  */
 async function mountSourceEditor(
   tab: Tab,
@@ -891,7 +891,7 @@ async function mountSourceEditor(
     editorContainer,
     {
       automaticLayout: true,
-      fontFamily: "'JetBrains Mono', 'SF Mono', 'Fira Code', 'Consolas', monospace",
+      fontFamily: MONACO_FONT_FAMILY,
       fontSize: 12,
       lineNumbers: "on",
       minimap: { enabled: false },

@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/site",
-  "version": "4.3.1",
+  "version": "4.4.0",
   "description": "What a Jx project's page at a route consists of — routing, layout, context, head and the document that boots it",
   "license": "MIT",
   "repository": {
@@ -13,6 +13,7 @@
   ],
   "type": "module",
   "exports": {
+    "./bake-state": "./src/bake-state.ts",
     "./compose": "./src/compose.ts",
     "./context": "./src/context.ts",
     "./head-merger": "./src/head-merger.ts",

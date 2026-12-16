@@ -19,6 +19,7 @@ import { flush, installMockPlatform, resetStudioState, resetWorkspaceWithTab } f
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { setWorkingLanguage, workingLanguage } from "../src/i18n/working-language";
 import type { ParamLabels } from "../src/page-params";
+import type { JxMutableNode } from "@jxsuite/schema/types";
 import type { Tab } from "../src/tabs/tab";
 
 /** Every `loadParamValues` call this test provoked, by document path. */
@@ -228,6 +229,45 @@ describe("two panes on dynamic routes", () => {
     // And the primary really is the pane that drew it.
     expect(paneContext.attachPaneChromeHost).toBeInstanceOf(Function);
     expect(PRIMARY_PANE).toBe("primary");
+  });
+});
+
+describe("a paged route", () => {
+  test("loads its candidates for a document with a paged, malformed or frontmatter $paths", async () => {
+    const paged = { paginate: { $ref: "#/state/posts" }, pageSize: 2 };
+    installMockPlatform({
+      canvasUrl: "http://localhost:3000/",
+      documentBaseUrl: "http://localhost:3000/",
+    });
+    const cases: [string, JxMutableNode][] = [
+      [
+        "pages/blog/[page].json",
+        { $paths: paged, children: [], state: { posts: [1, 2, 3] }, tagName: "div" },
+      ],
+      [
+        "pages/bad/[page].json",
+        { $paths: { paginate: {}, pageSize: 2 }, children: [], tagName: "div" },
+      ],
+    ];
+    for (const [path, document] of cases) {
+      resetWorkspaceWithTab(document, { documentPath: path });
+      paneContext.resetParamValues();
+      loadCalls.length = 0;
+      paneContext.mount(primaryHost, makeCtx());
+      await flush(8);
+      paneContext.unmount();
+      expect(loadCalls).toEqual([path]);
+    }
+    const tab = resetWorkspaceWithTab(
+      { children: [], tagName: "div" },
+      { documentPath: "pages/fm/[page].json" },
+    );
+    tab.doc.content.frontmatter = { $paths: paged, state: { posts: [1] } };
+    paneContext.resetParamValues();
+    loadCalls.length = 0;
+    paneContext.mount(primaryHost, makeCtx());
+    await flush(8);
+    expect(loadCalls).toEqual(["pages/fm/[page].json"]);
   });
 });
 

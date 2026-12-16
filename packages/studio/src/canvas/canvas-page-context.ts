@@ -8,19 +8,24 @@
  * `@jxsuite/site/context`'s, the one the build calls, because a host that improvised its own subset
  * would differ from the build in whichever field it forgot.
  *
- * The route is the document's own: a page's URL pattern from its file, with the route parameters
- * chosen for the preview; an entry's URL from its collection's template page in the entry's own
- * language (studio.md §22.5), with the entry filling the page's parameter.
+ * The route is the document's own: a page's route is the build's route for it with the parameters
+ * chosen for the preview (`canvasPageRoute`); an entry's URL is from its collection's template page
+ * in the entry's own language (studio.md §22.5), with the entry filling the page's parameter. An
+ * entry with no page to draw it in has no route, so it has no `$page` (§4.1).
  *
  * @docs studio/interface/canvas
  */
 
 import { injectContext } from "@jxsuite/site/context";
-import { documentUrlPattern } from "@jxsuite/site/routes";
+import { isRoutedPageFile } from "@jxsuite/site/routes";
+import { translationsFor } from "@jxsuite/site/page-index";
 import { isString } from "@jxsuite/schema/guards";
 import { resolveI18n, singleOriginI18n } from "@jxsuite/schema/locale";
+import type { ResolvedI18n, TranslationMember } from "@jxsuite/schema/locale";
 import { collectionForFile } from "../content/collection-match";
 import { collectionPage, entryLocale, entryUrl } from "../content/collection-pages";
+import { canvasPageRoute } from "../page-params";
+import { projectPageIndex } from "./page-index";
 import type { SiteRoute } from "@jxsuite/site/context";
 import type {
   JxDocument,
@@ -50,9 +55,15 @@ export interface PageContextSource {
   params?: Readonly<Record<string, string>>;
 }
 
-/** Whether a project-relative path is one of a site's pages. */
+/**
+ * Whether a project-relative path is one of a site's pages: a routed file under `pages/`, the files
+ * the build routes and wraps and injects (`isRoutedPageFile`). An `_` file there is a component.
+ */
 export function isPagePath(documentPath: string): boolean {
-  return documentPath.startsWith("pages/") || documentPath.startsWith("./pages/");
+  return (
+    (documentPath.startsWith("pages/") || documentPath.startsWith("./pages/")) &&
+    isRoutedPageFile(documentPath)
+  );
 }
 
 /** The parameters `url` fills in `pattern`, by position: `/blog/:slug` and `/blog/a` → `{slug: a}`. */
@@ -68,28 +79,53 @@ export function routeParams(pattern: string, url: string): NonNullable<SiteRoute
   return out;
 }
 
-/** The route a document is served at, as the build would serve it. */
-async function routeOf(source: PageContextSource): Promise<SiteRoute> {
+/**
+ * The route a document is drawn at, as the build would serve it, or null when it has none: an entry
+ * no collection page draws has no route. A page's route is {@link canvasPageRoute}'s.
+ */
+export async function routeOf(source: PageContextSource): Promise<SiteRoute | null> {
   const { documentPath, fields, isEntry, params } = source;
   if (!isEntry) {
-    return {
-      _pathParams: { ...params },
-      sourcePath: documentPath,
-      urlPattern: documentUrlPattern(documentPath),
-    };
+    return canvasPageRoute(documentPath, params);
   }
   const match = collectionForFile(documentPath);
   const page = match ? await collectionPage(match.name, entryLocale(documentPath)) : null;
+  if (!page) {
+    return null;
+  }
   const url = entryUrl(page, documentPath, fields);
-  if (!page || url === null) {
-    return { _pathParams: {}, sourcePath: documentPath, urlPattern: page?.pattern ?? "/" };
+  if (url === null) {
+    return { _pathParams: {}, sourcePath: page.path, urlPattern: page.pattern };
   }
   return { _pathParams: routeParams(page.pattern, url), sourcePath: page.path, urlPattern: url };
 }
 
 /**
+ * The translation set of a page's route, as `$page.alternates` lists it: the project's page index
+ * (`canvas/page-index.ts`) answers for the route's parameters. Empty without locale config.
+ *
+ * @param {SiteRoute} route - A page's route
+ * @param {ResolvedI18n | null} i18n
+ * @returns {Promise<TranslationMember[]>}
+ */
+export async function translationsForRoute(
+  route: SiteRoute,
+  i18n: ResolvedI18n | null,
+): Promise<TranslationMember[]> {
+  if (i18n === null || route.sourcePath === undefined) {
+    return [];
+  }
+  return translationsFor(
+    await projectPageIndex(),
+    { sourcePath: route.sourcePath, urlPattern: route.urlPattern },
+    route._pathParams ?? {},
+    i18n,
+  );
+}
+
+/**
  * The `$site` and `$page` for one document, injected exactly as the build injects them, or `null`
- * when there is no project configuration to inject from.
+ * when the document has no route (no project configuration, or an entry no page draws).
  */
 export async function pageContextFor(
   source: PageContextSource,
@@ -99,6 +135,9 @@ export async function pageContextFor(
     return null;
   }
   const route = await routeOf(source);
+  if (route === null) {
+    return null;
+  }
   const fieldTitle = source.fields?.title;
   const title = isString(source.title) ? source.title : isString(fieldTitle) ? fieldTitle : null;
   // A scratch document: the injection writes project state, `$media`, imports and `$elements` onto
@@ -112,14 +151,11 @@ export async function pageContextFor(
     doc.$lang = source.lang;
   }
   /* The canvas shows every locale from one origin, so `origin` routing is read as its prefixed tree
-     (site-architecture.md §13.8) and `$page.url` is the URL the canvas is browsing. */
-  const scratch = injectContext(
-    doc,
-    projectConfig,
-    route,
-    null,
-    singleOriginI18n(resolveI18n(projectConfig).i18n),
-  );
+     (site-architecture.md §13.8) and `$page.url` is the URL the canvas is browsing. The translation
+     set is read off the same tree, so `$page.alternates` and `$page.url` agree. */
+  const i18n = singleOriginI18n(resolveI18n(projectConfig).i18n);
+  const translations = source.isEntry ? [] : await translationsForRoute(route, i18n);
+  const scratch = injectContext(doc, projectConfig, route, null, i18n, translations);
   const { $page, $site } = scratch.state ?? {};
   return $page === undefined || $site === undefined ? null : { $page, $site };
 }

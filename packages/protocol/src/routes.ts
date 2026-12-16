@@ -397,7 +397,7 @@ export const STUDIO_ROUTES = {
   previewOverlay: route(
     "POST",
     "/__studio/preview/overlay",
-    "Publish (POST) or retract (DELETE) a document's unsaved bytes → 204",
+    "Publish (POST) or retract (DELETE) a document's unsaved bytes in the project named by ?root= → 204; a request that names no project, a project never activated, or one that is not the active project → 409 conflict",
     "A live preview shows the last saved state instead of the editor's.",
   ),
 

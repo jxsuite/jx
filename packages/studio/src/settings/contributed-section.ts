@@ -39,6 +39,7 @@
  *   text. It is one value now, and the field shows it.
  */
 
+import { keyToLabel } from "../utils/labels";
 import { isFunction, isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { getPlatform } from "../platform";
@@ -58,6 +59,7 @@ import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 import type { ResolveContextOptions } from "../services/context-resolver";
 import type {
   ContributedActions,
+  ContributedLayout,
   ContributedSurfaceHandle,
   ContributedView,
 } from "../surfaces/settings-contributed";
@@ -73,7 +75,7 @@ export interface SettingsContribution {
   title?: string | undefined;
   /** The `$studio.settings` block from the class descriptor. */
   settings: {
-    layout?: "map" | "form" | undefined;
+    layout?: ContributedLayout | undefined;
     entry?:
       | {
           ui?: Record<string, { control?: string; enum?: unknown }> | undefined;
@@ -463,7 +465,7 @@ export function entryWords(noun?: string): EntryWords {
 function project(record: SectionMount): ContributedView {
   const { contribution, opts } = record;
   const sectionKey = contribution.key;
-  const title = contribution.title ?? sectionKey;
+  const title = contribution.title ?? keyToLabel(sectionKey);
   const actionsState = opts.actions ? "slot" : "none";
   const editorRegion = sectionRegion(record.container, "editor");
   const words = entryWords(contribution.settings.entry?.noun);

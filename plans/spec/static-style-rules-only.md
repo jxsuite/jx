@@ -3,8 +3,7 @@ status: drafted
 disposition: implement
 claims:
   - spec.md#9.1
-requires:
-  - spec/report-dropped-reactive-styles
+requires: []
 workspaces:
   - packages/runtime
   - packages/compiler
@@ -32,11 +31,11 @@ size: M
 - **Correction: a reactive custom property is renamed and not set.** The client target kebab-cases it (`--rowFace` became `:style.--row-face` and `style="--row-face: red"`), and `el.style[name] = v` or `this.style['--k'] = …` sets no custom property at all.
 - **`buildComponentCSS` reports the wrong target for a descendant block.** It hands each top-level selector block of a definition's style to `pushStyleRules` as its own scope (`resolveSelector`), so `buildStyleRules` sees `x-card .inner` as `self`, where a whole-object walk (the runtime's, and any emitter's) sees `"& .inner"` as `descendant`.
 
-The three corrections match the defects `plan:spec/report-dropped-reactive-styles` found while detailing and routed here.
+The three corrections match the defects the §9.3 report's plan found while detailing and routed here.
 
 **The handle.** the landed style-handle assignment (`spec.md` §9.2) (landed) gives every styled element, a repeater's item template included, a class that selects it alone, read back with `styleHandleOf(node)` (the class without its dot, or `undefined`). This plan needs that: a rule reading a variable only the declaring element sets would leave every other element sharing an author's class with an unset property, and the stub's scratch case (two page-level instances sharing `className: "icon"` both render the second `mask-image`) is a handle defect. That plan declines a per-render handle because this plan carries per-instance values through the indirection (see Decisions).
 
-**Related.** §9.2 and §9.6; §9.3 (`plan:spec/report-dropped-reactive-styles`); `compiler.md` §4.3 (the binding table's style row) and §8.1 (component expansion); the landed shadow-DOM parity change (`spec.md` §16.6), which also rewrites `buildComponentCSS` and `pushStyleRules`.
+**Related.** §9.2 and §9.6; §9.3 (landed); `compiler.md` §4.3 (the binding table's style row) and §8.1 (component expansion); the landed shadow-DOM parity change (`spec.md` §16.6), which also rewrites `buildComponentCSS` and `pushStyleRules`.
 
 ## Outcome
 
@@ -56,7 +55,7 @@ The three corrections match the defects `plan:spec/report-dropped-reactive-style
 - **Decided:** a static emitter resolves each value with `resolveStaticValue`, which reads a `$ref` as well as a template, and sets nothing for `null`. The declaration then reads an unset property, as it does in the runtime before a source has a value; no `var()` fallback is added, because the runtime writes none. Because instances share a name, an instance that sets nothing inherits what an enclosing instance of the same definition set, which only a recursive definition can produce; accepted.
 - **Decided:** the client target gives an element ONE `:style="_sN"` binding, returning every `[name, value]` pair the element sets, and hydration runs `for (const [n, v] of bind[key]()) el.style.setProperty(n, v == null ? "" : String(v))` in one effect. One attribute per element, because two `:style` attributes on one tag are a duplicate the HTML parser discards. The element target calls `this.style.setProperty` in the host effect and writes `name: ${expr}` in a template's `style` attribute. A `$ref` goes through each target's existing lowering (`mapRefToClientExpr` or the `refAccessor("state", …)` read `addRefBinding` builds, `refToExpr`/`mapRefToExpr`, `refAccessor("this.state", …)`), never `state.<refToBindingKey(ref)>`, which flattens `/` into `_`.
 - **Decided:** the helpers live in `packages/compiler/src/shared.ts` beside `pushStyleRules`, because they call `resolveStaticValue` and `recordDroppedReactive`, which live there, and a separate module would import back into it.
-- **Decided:** `plan:spec/report-dropped-reactive-styles` lands first. Its integration contract is written for a later plan that makes the resolver return a value and binds new shapes, and this plan's §9.3, remedy-text and test edits are edits to what it lands. Its `origin` option on `pushStyleRules` and `collectStyles` is reused here rather than a second flag; its `null` origin loses its only caller when the landed style-handle assignment (`spec.md` §9.2) replaces the element module's stamping pass with `assignStyleHandles`, so this plan deletes that value.
+- **Decided:** the §9.3 report (`createDroppedStyleReport`, spec.md §9.3) has landed. Its integration contract is written for a later plan that makes the resolver return a value and binds new shapes, and this plan's §9.3, remedy-text and test edits are edits to what it lands. Its `origin` option on `pushStyleRules` and `collectStyles` is reused here rather than a second flag; its `null` origin loses its only caller when the landed style-handle assignment (`spec.md` §9.2) replaces the element module's stamping pass with `assignStyleHandles`, so this plan deletes that value.
 
 ## Implementation
 

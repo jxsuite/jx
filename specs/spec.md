@@ -2,9 +2,9 @@
 
 ## Declarative Document Object Model — JSON Edition
 
-**Version:** 0.10.14-draft\
+**Version:** 0.10.15-draft\
 **Status:** Partial\
-**Updated:** 2026-12-11\
+**Updated:** 2026-12-15\
 **License:** MIT
 
 ---
@@ -1046,11 +1046,11 @@ A keyframes block nested inside `@media` or `@supports` keeps that wrapper. Insi
 
 ### 9.3 Static Style Extraction
 
-> **Status: Partial.** Extraction into one head `<style>` block ships (`compileStyles`, `pushStyleRules` in `packages/compiler/src/shared.ts`). The report does not: `takeDroppedReactiveStyles` has no production caller, so no build prints what it dropped, and where a build-time scope exists the compiler inlines the resolved template instead of dropping it (§9.1). And the project schema's `StyleObject` (`staticStyleObjectSchema` in `packages/schema/src/schema.ts`) accepts any string value, so it still admits a `${…}` template the paragraph below says it cannot carry.
+> **Status: Implemented.** Extraction ships in `compileStyles` and `pushStyleRules` (`packages/compiler/src/shared.ts`). The report is `createDroppedStyleReport`, used by `buildSite` (`packages/compiler/src/site/site-build.ts`) and `runCli`. The refusal is `staticStyleObjectSchema` (`packages/schema/defs/style-object.schema.ts`).
 
 The compiler extracts all static `style` definitions into a single `<style>` block in the document `<head>`.
 
-**A reactive declaration is a runtime declaration, and a static emitter drops it.** It resolves against a live scope, which a built page has only where the runtime is present, so there is nothing for the compiler to write. That is correct, and it was silent — a document was right in the editor and simply unstyled in the built page. The compiler now reports each dropped declaration by property, source and selector. A project's own `style` block cannot carry one at all: it becomes the site stylesheet at build time, with no scope to resolve against, so the project schema does not admit a reactive value where the document schema does.
+**A reactive declaration reaches a built page only where something keeps it current.** One in an element's own base style is written onto the element: the build resolves it where a build-time scope exists, and otherwise the compiled element binds it (§9.1). Any other resolves against a live scope that no static stylesheet has, so a static emitter drops it. That covers a value inside a nested selector or at-rule block, one in content passed to a component's slot that the build cannot resolve, and any in the project's `style` block. The drop used to be silent, so a document was right in the editor and simply unstyled in the built page. `jx build` and the compiler's single-document CLI report each dropped declaration once, by property, source, selector and the style-object keys that lead to it, with the pages and components it was built into, or `project.json`. A drop is a warning, never a build failure. A value in a `@keyframes` stop is not reported, because §9.2 drops it in every tier. A project's own `style` block cannot carry a reactive value at all: it becomes the site stylesheet at build time, with no scope to resolve against, so the project schema does not admit one where the document schema does. It refuses a string containing `${` and an object carrying `$ref`, so `jx validate` and Studio report one before a build does.
 
 ### 9.4 Named Media Breakpoints (`$media`)
 
@@ -3215,6 +3215,7 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ## Changelog
 
+- **0.10.15-draft** (2026-12-15) — §9.3: jx build and the single-document compile CLI report each reactive style declaration a built page cannot carry, by property, source, selector and block path, and the project schema refuses a reactive value anywhere in the project style block.
 - **0.10.14-draft** (2026-12-11) — §5.3 marks the single-expression rule as superseded (Partial): a template string is text, and a typed property value comes from a JSON pointer binding.
 - **0.10.13-draft** (2026-12-04) — §11.3: a timing compiler Request is fetched once per build and its JSON response baked into the page, any other built-in prototype at compiler timing and an external class the build cannot locate fail the build, and every row of the timing table is Implemented; §21.2 names the build-time fetch.
 - **0.10.12-draft** (2026-12-04) — §19.6: jx validate warns, and Studio files a Problem on save, when a chosen tag reads a pointer the same document writes or a pending Request, and the marker names the compiled gaps that remain.
@@ -3405,4 +3406,4 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ---
 
-_Jx Specification v0.10.14-draft — subject to revision_
+_Jx Specification v0.10.15-draft — subject to revision_

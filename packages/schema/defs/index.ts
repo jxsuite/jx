@@ -21,7 +21,11 @@ export {
 } from "./ref-object.schema";
 
 // Style & element
-export { styleObjectSchema } from "./style-object.schema";
+export {
+  staticStyleObjectSchema,
+  staticStyleValueSchema,
+  styleObjectSchema,
+} from "./style-object.schema";
 export { arrayNamespaceSchema, childrenValueSchema } from "./children-value.schema";
 export {
   attributesObjectSchema,

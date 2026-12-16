@@ -22,6 +22,7 @@
  */
 
 import { parseStateRef, stateRef, stateRefLabel } from "../ui/state-pointer";
+import { keyToLabel } from "../utils/labels";
 import {
   displayTagName,
   isJsonObject,
@@ -71,7 +72,6 @@ import { NAVIGATOR_STATEMENTS_REGION } from "../ui/regions";
 import { livePreviewExpression } from "../services/live-preview";
 import { mountMediaPicker } from "../ui/media-picker";
 import { CODE_DEBOUNCE } from "../ui/timing";
-import { renderOnly } from "../store";
 import { mountSchemaForm } from "../ui/schema-form";
 import { resolveContextPointer } from "../services/context-resolver";
 import type { ResolveContextOptions } from "../services/context-resolver";
@@ -120,6 +120,7 @@ import type {
   SignalsView,
 } from "../surfaces/panel-signals";
 import type { SurfaceOptionGroup } from "../ui/surface";
+import { ariaBoolean, listedWhen } from "../ui/surface-states";
 
 /**
  * Whether a Data panel category is open: the tab's own record, open until the reader closes it. The
@@ -1071,11 +1072,11 @@ function externalFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
     out.push(field({ key: "prototype", kind: "hint", signal: name, value: def.$prototype || "" }));
   } else {
     out.push(
-      textField(name, "src", "Source", def.$src || "", (v) => {
+      textField(name, "src", keyToLabel("$src"), def.$src || "", (v) => {
         patch({ $src: v || undefined });
         forgetPluginSchema(`${v}::${def.$prototype}`);
       }),
-      textField(name, "kind", "Kind", def.$prototype || "", (v) => {
+      textField(name, "kind", keyToLabel("$prototype"), def.$prototype || "", (v) => {
         patch({ $prototype: v || undefined });
         forgetPluginSchema(`${def.$src}::${v}`);
       }),
@@ -1084,7 +1085,7 @@ function externalFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
   out.push(...scriptFields(name, def));
   if (def.$export) {
     out.push(
-      textField(name, "export", "Export", def.$export || "", (v) =>
+      textField(name, "export", keyToLabel("$export"), def.$export || "", (v) =>
         patch({ $export: v || undefined }),
       ),
     );
@@ -1429,8 +1430,10 @@ function functionFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
 
   if (def.$src) {
     out.push(
-      textField(name, "src", "Source", def.$src || "", (v) => patch({ $src: v || undefined })),
-      textField(name, "export", "Export", def.$export || "", (v) =>
+      textField(name, "src", keyToLabel("$src"), def.$src || "", (v) =>
+        patch({ $src: v || undefined }),
+      ),
+      textField(name, "export", keyToLabel("$export"), def.$export || "", (v) =>
         patch({ $export: v || undefined }),
       ),
       ...scriptFields(name, def),
@@ -1460,14 +1463,14 @@ function functionFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
         prop: "Body",
         segments: [
           {
-            checked: statements ? "true" : "false",
+            checked: ariaBoolean(statements),
             field: "body",
             key: "statements",
             label: "Statements",
             signal: name,
           },
           {
-            checked: statements ? "false" : "true",
+            checked: ariaBoolean(!statements),
             field: "body",
             key: "code",
             label: "Code",
@@ -1581,10 +1584,8 @@ function expressionFields(S: SignalsPanelState, name: string, def: SignalDef): S
       {
         allowEventRef: false,
         // Live-context evaluation in the canvas iframe, snapshot fallback (M6). The panel lives
-        // In the Navigator — re-render it when a fresh live result lands.
-        preview: livePreviewExpression(activeTab.value, `def:${name}`, exprNode, null, () =>
-          renderOnly("leftPanel"),
-        ),
+        // In the Navigator, whose effect tracks the live results, so a fresh one repaints it.
+        preview: livePreviewExpression(activeTab.value, `def:${name}`, exprNode, null),
         onInsertDef: (defName, vendored) =>
           transactDoc(activeTab.value, (t) =>
             /* SAFETY: the one caller is `applyCatalogPick`, vending a packaged formula's entry
@@ -2032,7 +2033,7 @@ export function signalsView(S: SignalsPanelState, ctx: SignalsPanelCtx): Signals
     emptyMessage:
       "Data lives here — values this page can read, compute or fetch, " +
       "ready to bind to any element.",
-    listState: entries.length === 0 ? "empty" : "listed",
+    listState: listedWhen(entries.length > 0),
     refreshState: ctx.refreshData && entries.length > 0 ? (refreshing ? "busy" : "idle") : "none",
     refreshing,
   };

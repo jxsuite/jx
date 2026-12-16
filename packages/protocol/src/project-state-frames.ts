@@ -707,8 +707,9 @@ export const PROJECT_CLIENT_PARAM = "clientId";
 
 /**
  * The query parameter the stream's URL names its project in, as the client activated it. The dev
- * server serves one active project to every tab, and no frame says which, so a stream naming
- * another project than the one served is refused rather than answered with that project's state.
+ * server keeps a host for each activated project, so a stream is answered with the state of the
+ * project it names, whichever project is active, and one naming a project never activated is
+ * refused rather than answered with another project's state.
  */
 export const PROJECT_ROOT_PARAM = "root";
 

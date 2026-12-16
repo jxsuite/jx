@@ -31,6 +31,7 @@ import { leftPanel, requireShellRef } from "../store";
 import { effect, effectScope } from "../reactivity";
 import { activeTab } from "../workspace/workspace";
 import { shell } from "../shell";
+import { workingLanguageState } from "../i18n/working-language";
 
 import { navigatorPanelRegion } from "../ui/regions";
 import { openPageAction } from "./empty-state";
@@ -125,6 +126,12 @@ export function mount(deps: NavigatorPanelDeps) {
         // Changes WITHIN the array, and §6.7's helpers always replace it but nothing enforces that.
         void tab.session.selection.map((path) => path.join("/")).join("|");
       }
+      // The working language the Navigator's listings narrow by (studio.md §20.6): the Site and
+      // Collections panels read it while they paint, and a change repaints the Navigator here.
+      void workingLanguageState.stored;
+      // What the panel showing draws from state that is not the document's: a listing that lands
+      // Later, the canvas's data scope, a live preview result.
+      currentPanel()?.track?.(navigatorDocument());
       render();
     });
   });
@@ -144,8 +151,8 @@ export function unmount() {
  *
  * Synchronous and idempotent. It was coalesced onto an animation frame and deferred while a text
  * input in the panel had focus; the header is a binding now and the body is the same lit render it
- * always was, so an explicit caller — `renderOnly("leftPanel")`, a tab switch — costs one paint and
- * takes nothing from the caret.
+ * always was, so an explicit caller — a tab switch — costs one paint and takes nothing from the
+ * caret.
  */
 export function render() {
   if (!_dock) {

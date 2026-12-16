@@ -48,6 +48,7 @@ import { openMenu } from "./menu";
 import targetLineDoc from "./target-line.json";
 import type { MenuHandle, MenuRowProjection } from "./menu";
 import type { SurfaceHandle } from "../ui/surface";
+import { ariaBoolean } from "../ui/surface-states";
 
 registerSurface("target-line", targetLineDoc);
 
@@ -106,13 +107,19 @@ export const BASE_SELECTOR_LABEL = "base rule";
 
 // ─── The projection ──────────────────────────────────────────────────────────
 
+/**
+ * How a word draws: a `button` when it has somewhere to go, a `readout` when it only states a
+ * value.
+ */
+export type SegmentControl = "button" | "readout";
+
 /** One word of the sentence, as the document reads it. */
 interface ProjectedSegment {
   key: string;
   label: string;
   title: string;
   /** `button` when the word has somewhere to go, `readout` when it only states a value. */
-  control: "button" | "readout";
+  control: SegmentControl;
   /** The first word draws no separator before it. */
   leading: boolean;
 }
@@ -314,7 +321,7 @@ export function openSelectorMenu(): void {
       /* What the ● in the old menu said: this element already DECLARES this rule. Where you are is
          stated once, by the trigger's own label — a row that carried both facts would be two
          answers on one line. */
-      checked: selector.declared.has(option) ? "true" : "false",
+      checked: ariaBoolean(selector.declared.has(option)),
       destructive: false,
       disabled: false,
       dividerAbove: index === 0,

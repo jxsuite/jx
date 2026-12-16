@@ -19,8 +19,9 @@ import { invalidateUsages, loadUsages } from "../src/services/references";
 import { projectState, setProjectState } from "../src/store";
 import type { DirEntry, FsEvent, ReferencesResult } from "../src/types";
 import type { UsageQuery } from "../src/services/references";
+import type { DirEntryType } from "@jxsuite/protocol/types";
 
-const entry = (path: string, type: "file" | "directory" = "file"): DirEntry => ({
+const entry = (path: string, type: DirEntryType = "file"): DirEntry => ({
   name: path.split("/").pop() ?? path,
   path,
   type,

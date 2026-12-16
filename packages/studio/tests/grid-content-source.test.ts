@@ -13,6 +13,7 @@ import {
   PATH_FIELD,
 } from "../src/grid/sources/content-source";
 import { setIncludeHeld } from "../src/content/hold-state";
+import { problems, resetNotifications } from "../src/services/notify";
 import type { StudioPlatform } from "../src/types";
 
 const HELLO_MD = `---
@@ -603,5 +604,112 @@ describe("pages source", () => {
     });
     expect(insert.inserts[0]).toEqual({ newKey: "pages/landing.md", ok: true, tempKey: "t1" });
     expect(state.files.get("pages/landing.md")).toContain("title: Landing");
+  });
+});
+
+describe("JSON collections", () => {
+  const AUTHORS = `{
+  "name": "Jane",
+  "links": ["a", "b"],
+  "$schema": "x",
+  "bio": "Writes"
+}
+`;
+
+  function jsonSetup(extra: Record<string, string> = {}) {
+    const { state } = installMockPlatform(
+      { formatAction: mockFormatAction },
+      { "content/authors/jane.json": AUTHORS, ...extra },
+    );
+    resetStudioState({
+      projectConfig: {
+        content: {
+          authors: {
+            format: "json",
+            schema: { properties: { bio: { type: "string" }, name: { type: "string" } } },
+            source: "./content/authors/",
+          },
+        },
+      },
+    });
+    return state;
+  }
+
+  test("lists its entries, and the fields are the document's own properties", async () => {
+    jsonSetup();
+    const source = createCollectionSource("authors");
+    const { rows } = await source.rows();
+    expect(rows.map((row) => row.key)).toEqual(["content/authors/jane.json"]);
+    expect(rows[0]!.cells["name"]).toBe("Jane");
+    expect(rows[0]!.cells["bio"]).toBe("Writes");
+    // A `$`-prefixed key is tooling, not a field.
+    const columns = await source.columns();
+    expect(columns.some((column) => column.field === "$schema")).toBe(false);
+    expect(source.unreadable()).toEqual([]);
+  });
+
+  test("a cell edit rewrites the file in the layout it was read in", async () => {
+    const state = jsonSetup();
+    const source = createCollectionSource("authors");
+    await source.rows();
+    const result = await source.commit({
+      cells: [
+        { baseline: "Jane", field: "name", rowKey: "content/authors/jane.json", value: "Janet" },
+        { baseline: "Writes", field: "bio", rowKey: "content/authors/jane.json", value: null },
+      ],
+      deletes: [],
+      inserts: [],
+    });
+    expect(result.cells.every((cell) => cell.ok)).toBe(true);
+    const text = state.files.get("content/authors/jane.json")!;
+    expect(text).toContain('"name": "Janet"');
+    expect(text).not.toContain("bio");
+    expect(text).toContain('"$schema": "x"');
+    expect(text.trimStart().startsWith("{")).toBe(true);
+    const { rows } = await source.rows();
+    expect(rows[0]!.cells["name"]).toBe("Janet");
+  });
+
+  test("an insert writes JSON, not the default content format", async () => {
+    const state = jsonSetup();
+    const source = createCollectionSource("authors");
+    await source.rows();
+    const result = await source.commit({
+      cells: [],
+      deletes: [],
+      inserts: [{ cells: { [PATH_FIELD]: "sam", name: "Sam" }, tempKey: "t" }],
+    });
+    expect(result.inserts[0]).toEqual({
+      newKey: "content/authors/sam.json",
+      ok: true,
+      tempKey: "t",
+    });
+    expect(JSON.parse(state.files.get("content/authors/sam.json")!)).toEqual({ name: "Sam" });
+    const { rows } = await source.rows();
+    expect(rows.map((row) => row.key)).toContain("content/authors/sam.json");
+  });
+});
+
+describe("an entry that will not read", () => {
+  test("is reported by unreadable() and raises one Problem naming it", async () => {
+    resetNotifications();
+    setup({ "content/posts/broken.json": "{ not json" });
+    resetStudioState({
+      projectConfig: {
+        content: { posts: { format: "json", schema: {}, source: "./content/posts/" } },
+      },
+    });
+    const source = createCollectionSource("posts");
+    const { rows } = await source.rows();
+    expect(rows).toEqual([]);
+    expect(source.unreadable().map((entry) => entry.path)).toEqual(["content/posts/broken.json"]);
+    const filed = problems;
+    expect(filed).toHaveLength(1);
+    expect(filed[0]!.path).toBe("content/posts/broken.json");
+    expect(filed[0]!.detail).toContain("content/posts/broken.json — ");
+    // A reload files the same Problem under the same key rather than a second row.
+    await source.refresh?.();
+    await source.rows();
+    expect(problems).toHaveLength(1);
   });
 });

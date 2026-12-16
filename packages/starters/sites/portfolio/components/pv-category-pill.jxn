@@ -1,7 +1,13 @@
 /- kdl-version 2
 
 pv-category-pill {
-    state label=""
+    state {
+        label type=string default="" {
+            examples {
+                - "Architecture"
+            }
+        }
+    }
     style {
         display inline-block
         padding "0.4rem 1rem"

@@ -17,6 +17,8 @@
  * @docs studio/interface
  */
 
+import type { FormatDocumentKind } from "@jxsuite/schema/format-registry";
+
 /**
  * The picker row meaning "I will type the whole name myself".
  *
@@ -31,7 +33,7 @@ export const OTHER_FORMAT = "__other__";
 /** How the extension of a new file is settled. */
 export type FormatChoice =
   /** Picker over every creatable format, plus Other…. The field is a NAME, taken verbatim. */
-  | { kind: "choose"; defaultExt?: string; docKind?: "page" | "component" | "content" }
+  | { kind: "choose"; defaultExt?: string; docKind?: FormatDocumentKind }
   /**
    * Picker holding ONE format, plus Other… — the collection's own extension. The field is a NAME.
    * `because` is the sentence a refusal quotes when Other… would smuggle a foreign document in.

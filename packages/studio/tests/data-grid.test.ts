@@ -5,7 +5,15 @@
  * lacks the data routes. Table editing itself is covered by the grid tests (grid-connector-source
  * and friends).
  */
-import { flush, installMockPlatform, mountOverlayLayers, resetStudioState } from "./harness";
+import {
+  flush,
+  installMockPlatform,
+  mountOverlayLayers,
+  pressDialog,
+  resetStudioState,
+  topDialog,
+} from "./harness";
+import type { DialogButton } from "./harness";
 import { afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { initLayers } from "../src/ui/layers";
 import {
@@ -35,10 +43,8 @@ beforeAll(() => {
    `surfaces/push-plan.json` inside `ui/layers.ts`'s own confirm dialog for the plan — so nothing
    here names a class. The dialog is addressed as `jx-dialog` and answered with the `confirm` /
    `cancel` events every flow over it dispatches; whether it offers an Apply at all is the
-   `confirm-label` attribute, which is absent when there is nothing to apply. */
-function pushDialog(): HTMLElement | null {
-  return [...document.querySelectorAll<HTMLElement>("#layer-dialog jx-dialog")].at(-1) ?? null;
-}
+   `confirm-label` attribute, which is absent when there is nothing to apply. The harness's
+   `topDialog` is the one that addresses it. */
 
 function part(root: ParentNode | null, name: string): HTMLElement | null {
   return root?.querySelector<HTMLElement>(`[part="${name}"]`) ?? null;
@@ -56,8 +62,8 @@ function control(root: ParentNode, name: string): HTMLElement {
   return el;
 }
 
-async function answer(kind: "confirm" | "cancel"): Promise<void> {
-  pushDialog()?.dispatchEvent(new Event(kind));
+async function answer(kind: DialogButton): Promise<void> {
+  pressDialog(kind);
   await flush(3);
 }
 
@@ -314,7 +320,7 @@ describe("push dialog", () => {
     control(host, "push").click();
     await flush(4);
 
-    const dialog = pushDialog()!;
+    const dialog = topDialog()!;
     expect(dialog).not.toBeNull();
     expect(dialog.getAttribute("headline")).toBe("Push Schema — main");
     expect(calls.pushes).toEqual([{ connection: "main", dryRun: true }]);
@@ -327,13 +333,13 @@ describe("push dialog", () => {
 
     await answer("confirm");
     expect(calls.pushes).toEqual([{ connection: "main", dryRun: true }, { connection: "main" }]);
-    expect(textOf(pushDialog(), "message")).toBe("Schema applied.");
+    expect(textOf(topDialog(), "message")).toBe("Schema applied.");
     // Applied: there is nothing left to confirm, and the way out is named Close.
-    expect(pushDialog()?.getAttribute("confirm-label")).toBeNull();
-    expect(pushDialog()?.getAttribute("cancel-label")).toBe("Close");
+    expect(topDialog()?.getAttribute("confirm-label")).toBeNull();
+    expect(topDialog()?.getAttribute("cancel-label")).toBe("Close");
 
     await answer("cancel");
-    expect(pushDialog()).toBeNull();
+    expect(topDialog()).toBeNull();
     host.remove();
   });
 
@@ -341,11 +347,11 @@ describe("push dialog", () => {
     const calls = installDataPlatform({ dryPlan: { applied: false, plan: [] } });
     await startPush(undefined, () => {});
     await flush(4);
-    expect(textOf(pushDialog(), "message")).toContain("Nothing to push");
-    expect(pushDialog()?.getAttribute("confirm-label")).toBeNull();
+    expect(textOf(topDialog(), "message")).toContain("Nothing to push");
+    expect(topDialog()?.getAttribute("confirm-label")).toBeNull();
     expect(calls.pushes).toEqual([{ dryRun: true }]);
     await answer("cancel");
-    expect(pushDialog()).toBeNull();
+    expect(topDialog()).toBeNull();
   });
 
   test("dry-run errors surface as an alert and only one dialog opens at a time", async () => {
@@ -356,8 +362,8 @@ describe("push dialog", () => {
     await startPush(undefined, () => {});
     await flush(4);
     expect(document.querySelectorAll("#layer-dialog jx-dialog")).toHaveLength(1);
-    expect(textOf(pushDialog(), "failure")).toBe("remote: unreachable");
-    expect(part(pushDialog(), "failure")?.getAttribute("role")).toBe("alert");
+    expect(textOf(topDialog(), "failure")).toBe("remote: unreachable");
+    expect(part(topDialog(), "failure")?.getAttribute("role")).toBe("alert");
     await answer("cancel");
   });
 
@@ -379,8 +385,8 @@ describe("push dialog", () => {
     });
     await flush(4);
     await answer("confirm");
-    expect(textOf(pushDialog(), "message")).toBe("Push failed.");
-    expect(textOf(pushDialog(), "failure")).toBe("permission denied");
+    expect(textOf(topDialog(), "message")).toBe("Push failed.");
+    expect(textOf(topDialog(), "failure")).toBe("permission denied");
     expect(done).toBe(1);
     await answer("cancel");
   });

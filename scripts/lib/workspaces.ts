@@ -89,6 +89,9 @@ export async function readWorkspaces(root = "."): Promise<Workspace[]> {
   return found.toSorted((a, b) => a.dir.localeCompare(b.dir));
 }
 
+/** Which dependency edges count: runtime `dependencies` only, or dev dependencies too. */
+export type DependencyEdges = "runtime" | "all";
+
 /**
  * Reverse-edge closure: given some workspaces, every workspace whose tests could observe a change
  * in them. `edges` picks which dependency kinds count — the CI gate passes "all", a publish-order
@@ -99,7 +102,7 @@ export async function readWorkspaces(root = "."): Promise<Workspace[]> {
 export function dependentClosure(
   workspaces: Workspace[],
   seedDirs: Iterable<string>,
-  edges: "runtime" | "all" = "all",
+  edges: DependencyEdges = "all",
 ): Set<string> {
   const byName = new Map(workspaces.map((w) => [w.name, w]));
   /** Package name -> dirs of the workspaces that depend on it. */
@@ -146,7 +149,7 @@ export function dependentClosure(
 export function dependencyClosure(
   workspaces: Workspace[],
   seedDirs: Iterable<string>,
-  edges: "runtime" | "all" = "runtime",
+  edges: DependencyEdges = "runtime",
 ): Set<string> {
   const byName = new Map(workspaces.map((w) => [w.name, w]));
   const byDir = new Map(workspaces.map((w) => [w.dir, w]));

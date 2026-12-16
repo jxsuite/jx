@@ -40,6 +40,7 @@ import { whenReady } from "./dialog";
 import newProjectDoc from "./new-project.json";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 import type { JxElement } from "@jxsuite/schema/types";
+import type { CreateProjectDestination } from "../types";
 
 registerSurface("new-project", newProjectDoc);
 
@@ -97,7 +98,7 @@ export interface NewProjectView {
 
   // ── destination (new-project/location-fields.ts) ──────────────────────────
   /** Which destination shape this platform writes: a path, or a repository. */
-  destination: "path" | "repo";
+  destination: CreateProjectDestination["kind"];
   parent: string;
   parentPlaceholder: string;
   /** This platform can open a native directory dialog. */
@@ -210,10 +211,13 @@ export interface NewProjectSurfaceHandle {
   close: () => void;
 }
 
+/** Which value control a breakpoint mode takes: a count, a width list, or neither. */
+export type BreakpointValueControl = "count" | "widths" | "none";
+
 /** What the document discriminates on, and the flags it reads. Derived, never handed in. */
 interface NewProjectFlags {
   /** Which value control the chosen breakpoint mode takes, or neither. */
-  breakpointValue: "count" | "widths" | "none";
+  breakpointValue: BreakpointValueControl;
   /** Both modes that match a kept width to a declared one show the rounding rule. */
   showRounding: boolean;
   /** The fidelity floor only means anything while the check that produces a score is on. */

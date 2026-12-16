@@ -38,12 +38,21 @@ export interface ErrorBody {
   detail?: SchemaJsonValue;
 }
 
+/** A sort order. */
+export type SortDirection = "asc" | "desc";
+
+/** Where a component comes from: the project itself, or an npm dependency (imports.md §2). */
+export type ComponentSource = "jx" | "npm";
+
 // ─── Filesystem ──────────────────────────────────────────────────────────────
+
+/** What a directory entry is. */
+export type DirEntryType = "file" | "directory";
 
 export interface DirEntry {
   name: string;
   path: string;
-  type: "file" | "directory";
+  type: DirEntryType;
   size?: number;
   modified?: string;
   /**
@@ -55,9 +64,12 @@ export interface DirEntry {
   version?: string;
 }
 
+/** What happened to a watched path, by chokidar's names. */
+export type FsEventType = "add" | "change" | "unlink" | "addDir" | "unlinkDir";
+
 /** A filesystem change pushed from the backend (project-relative, forward-slashed path). */
 export interface FsEvent {
-  type: "add" | "change" | "unlink" | "addDir" | "unlinkDir";
+  type: FsEventType;
   path: string;
   isDir: boolean;
 }
@@ -285,7 +297,7 @@ export interface ComponentMeta {
   /** The custom-element tags the component's own tree renders (`componentMetaFrom`'s `uses`). */
   uses?: string[];
   /** `"npm"` for a dependency's element (imports.md §2); `"jx"` or absent for a project component. */
-  source?: "jx" | "npm";
+  source?: ComponentSource;
   /** The dependency that declares the element (imports.md §2). */
   package?: string;
   /** The declaring module's path inside the package, from its manifest (imports.md §2). */
@@ -519,7 +531,7 @@ export interface DataRowsQuery {
   offset?: number;
   /** Column to order by (must exist on the table). */
   orderBy?: string;
-  dir?: "asc" | "desc";
+  dir?: SortDirection;
 }
 
 /** Column metadata from backend introspection. */
@@ -709,8 +721,11 @@ export interface ImportProgressEvent {
  */
 export type BreakpointRounding = "nearest" | "down" | "up";
 
+/** Which declared breakpoints an import keeps: all of them, an evenly spaced few, or named widths. */
+export type BreakpointMode = "all" | "limit" | "explicit";
+
 export interface ImportBreakpointPolicy {
-  mode: "all" | "limit" | "explicit";
+  mode: BreakpointMode;
   /** `limit` only — how many to keep, evenly spaced across the declared range. */
   count?: number;
   /** `explicit` only — the widths the project should have, in CSS pixels. */

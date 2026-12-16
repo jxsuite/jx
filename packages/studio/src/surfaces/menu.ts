@@ -29,6 +29,7 @@ import { whenOwnReady } from "../ui/own-ready";
 import { mountSurface, registerSurface } from "../ui/surface";
 import { rectOf } from "../utils/geometry";
 import menuDoc from "./menu.json";
+import type { AriaBoolean } from "../ui/surface-states";
 
 registerSurface("menu", menuDoc);
 
@@ -52,7 +53,7 @@ export interface MenuRowProjection {
    * `"true"` or `"false"` for a checkable row, a checkbox or, with `radio`, one of the menu's
    * exclusive choices; absent for a plain one.
    */
-  checked?: "true" | "false";
+  checked?: AriaBoolean;
   /**
    * With `checked`, the row is one of the menu's exclusive choices, a `menuitemradio` ticked while
    * checked. A menu holds one such set (ui.md §5.1).
@@ -145,7 +146,7 @@ export type ProjectedRow = Omit<
 > & {
   chord: string;
   requires: string;
-  checked: "true" | "false" | "";
+  checked: AriaBoolean | "";
   radio: boolean;
   enabled: boolean;
   noChord: boolean;
