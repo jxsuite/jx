@@ -58,11 +58,14 @@ export interface ColorAreaState {
   disabled: boolean;
 }
 
+/** One axis of a two-dimensional control or position. */
+export type Axis = "x" | "y";
+
 /** Which state key each axis writes. `x` is saturation and `y` is brightness. */
 const AXIS_KEY = { x: "saturation", y: "brightness" } as const;
 
 /** The axis a key belongs to when nothing cancels it. */
-const KEY_AXIS: ReadonlyMap<string, "x" | "y"> = new Map([
+const KEY_AXIS: ReadonlyMap<string, Axis> = new Map([
   ["ArrowDown", "y"],
   ["ArrowLeft", "x"],
   ["ArrowRight", "x"],
@@ -84,7 +87,7 @@ function trackOf(host: HTMLElement): HTMLElement | null {
 }
 
 /** The axis a node is, read off its own `part`; null for anything that is neither range. */
-function axisOf(node: EventTarget | null): "x" | "y" | null {
+function axisOf(node: EventTarget | null): Axis | null {
   if (!(node instanceof Element)) {
     return null;
   }
@@ -118,7 +121,7 @@ function announce(host: HTMLElement, ...names: string[]): void {
  * @param value - The value before snapping.
  * @returns Whether the write moved anything, so a no-op key dispatches nothing.
  */
-function writeAxis(state: ColorAreaState, axis: "x" | "y", value: number): boolean {
+function writeAxis(state: ColorAreaState, axis: Axis, value: number): boolean {
   const key = AXIS_KEY[axis];
   const next = snapToStep(value, stepOf(state), 0, 100);
   if (state[key] === next) {

@@ -99,6 +99,7 @@ import type {
   JxStyle,
 } from "@jxsuite/schema/types";
 import { bundleUrl } from "../services/bundle-base";
+import type { ColorScheme } from "@jxsuite/runtime/css";
 
 /**
  * A plain-data copy of a value bound for `postMessage`.
@@ -3863,7 +3864,7 @@ export function mountStylebookCanvas(
  * when the scheme CHANGES — so nothing repaired the pane afterwards, and any later re-render (a
  * document edit, a breakpoint change, a mode switch) silently reverted it again.
  */
-function schemeWireFor(tab: Tab | null): "light" | "dark" | null {
+function schemeWireFor(tab: Tab | null): ColorScheme | null {
   const s = tab?.session.ui.previewColorScheme;
   return s === "light" || s === "dark" ? s : null;
 }
@@ -3873,7 +3874,7 @@ function schemeWireFor(tab: Tab | null): "light" | "dark" | null {
  * scheme-aware CSS). A pure attribute write iframe-side: no render, no patch, no gen.
  */
 export function postColorSchemeToLiveHosts(
-  scheme: "light" | "dark" | null,
+  scheme: ColorScheme | null,
   root?: HTMLElement | null,
 ): void {
   for (const host of liveHosts) {

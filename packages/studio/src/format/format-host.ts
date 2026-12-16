@@ -36,13 +36,14 @@ import type {
   JxMutableNode,
   ProjectConfig,
 } from "@jxsuite/schema/types";
+import type { FormatDocumentMode } from "@jxsuite/schema/format-registry";
 
 export interface StudioFormatHints {
   /** A Jx UI kit glyph name, drawn for the format's files by {@link formatIcon}. */
   icon?: string;
   modes?: string[];
   documentMode?: {
-    default?: "content" | "component";
+    default?: FormatDocumentMode;
     componentWhen?: { frontmatterKey?: string; matches?: string };
   };
   newFileTemplate?: string;
@@ -613,7 +614,7 @@ export type FormatFrontmatter = Record<string, JxDocumentValue | undefined>;
 export interface SplitFormatDocument {
   document: JxMutableNode;
   frontmatter: FormatFrontmatter;
-  mode: "component" | "content";
+  mode: FormatDocumentMode;
 }
 
 /**

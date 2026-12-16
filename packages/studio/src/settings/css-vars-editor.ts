@@ -69,6 +69,7 @@ import type {
   TokenDetailView,
   TokenRowView,
 } from "../surfaces/settings-css-vars";
+import { ariaBoolean, shownWhen } from "../ui/surface-states";
 
 /**
  * What each group's add row hints with — an example friendly name and an example value. These are
@@ -268,7 +269,7 @@ function tokenRow(
     addLabel: `Add an override for ${token.name}`,
     addOptions: [ADD_OVERRIDE_ROW, ...addable.map((c) => ({ label: c.label, value: c.name }))],
     addPick: "",
-    addState: addable.length === 0 ? "none" : "shown",
+    addState: shownWhen(addable.length > 0),
     chipLabel: refName ?? "",
     chipState: refName === null ? "none" : isColor && resolved !== undefined ? "swatch" : "plain",
     chipSwatch: resolved === undefined ? "" : String(resolved),
@@ -277,11 +278,11 @@ function tokenRow(
         ? ""
         : `${toTokenRef(refName)} → ${resolved === undefined ? "unresolved" : String(resolved)}`,
     current: token.name === current,
-    currentFlag: token.name === current ? "true" : "false",
+    currentFlag: ariaBoolean(token.name === current),
     label: token.name,
     name: token.name,
     overrides: shown.map((context) => overrideRow(token, context, isColor, rootStyle)),
-    overrideState: shown.length === 0 && addable.length === 0 ? "none" : "shown",
+    overrideState: shownWhen(shown.length > 0 || addable.length > 0),
     previewFont: group.id === "font" ? value : "",
     previewState: group.id === "font" ? "font" : "none",
     removeLabel: `Delete ${token.name}`,
@@ -431,23 +432,18 @@ function detailOf(
   };
 }
 
-/** A radio segment's `checked`, which the kit reads as the string "true" or "false". */
-function radioChecked(on: boolean): "true" | "false" {
-  return on ? "true" : "false";
-}
-
 /** The detail when no colour is chosen: every field present, as the document binds them all. */
 const NO_DETAIL: TokenDetailView = {
   addLabel: "",
   addOptions: [],
   addPick: "",
-  addState: "none",
+  addState: "hidden",
   contrast: "",
   contrastIcon: "check",
   contrastState: "none",
   fieldLabel: "",
   name: "",
-  overrideState: "none",
+  overrideState: "hidden",
   overrides: [],
   removeLabel: "",
   resolved: "",
@@ -493,8 +489,8 @@ function view(container: HTMLElement): CssVarsView {
       nameHint: ADD_ROW_HINTS[group.id].name,
       nameLabel: `New ${group.title} name`,
       layout: group.id === "color" ? "tiles" : "rows",
-      noticeState: group.id === "color" && !hasScheme ? "shown" : "none",
-      schemeState: group.id === "color" && hasScheme ? "shown" : "none",
+      noticeState: shownWhen(group.id === "color" && !hasScheme),
+      schemeState: shownWhen(group.id === "color" && hasScheme),
       title: group.title,
       tokens: rowsOf(group, tokens),
       valueHint: ADD_ROW_HINTS[group.id].value,
@@ -504,13 +500,13 @@ function view(container: HTMLElement): CssVarsView {
   const [detail] = detailed;
   return {
     detail: detail ?? NO_DETAIL,
-    detailState: detail ? "shown" : "none",
+    detailState: shownWhen(detail !== undefined),
     error: state.error,
     groups,
     schemes: [
-      { checked: radioChecked(scheme === null), label: "Base", value: "" },
+      { checked: ariaBoolean(scheme === null), label: "Base", value: "" },
       ...schemes.map((context) => ({
-        checked: radioChecked(context === scheme),
+        checked: ariaBoolean(context === scheme),
         label: context.label,
         value: context.name,
       })),

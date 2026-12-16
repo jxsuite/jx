@@ -24,6 +24,7 @@
 
 import type { MediaFileKind } from "../files/media-upload";
 import type { FocalPoint, MediaRecord } from "@jxsuite/site/xmp-packet";
+import type { Axis } from "@jxsuite/ui/behaviors/color-area";
 
 /** One file as the library lists it. */
 export interface LibraryMediaFile {
@@ -371,7 +372,7 @@ export function focusAt(x: number, width: number, y: number, height: number): Fo
  */
 export function focusWithAxis(
   focus: FocalPoint | null,
-  axis: "x" | "y",
+  axis: Axis,
   text: string,
 ): FocalPoint | null {
   const trimmed = text.trim();

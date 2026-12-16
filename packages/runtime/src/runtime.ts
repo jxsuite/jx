@@ -37,7 +37,7 @@ import {
   resolveShadowMode,
   transposeCanvasOverlaySelector,
 } from "./css.ts";
-import type { CssBuildOptions, ShadowSetting } from "./css.ts";
+import type { CssBuildOptions, HostTree, ShadowSetting } from "./css.ts";
 import { associateForm } from "./form-association.ts";
 import type { FormAssociation, FormStateKeys } from "./form-association.ts";
 import {
@@ -3086,7 +3086,7 @@ interface ElementStyleEntry {
   /** The state its hoisted at-rules went to: the document's. Only read when `hoisted` holds one. */
   documentState: SheetState;
   /** How host keys were translated, kept so a re-apply translates them the same way. */
-  host: "light" | "shadow" | undefined;
+  host: HostTree | undefined;
   uid: string;
   /** The interning key in the shared sheet, or null when the element is on the scratch sheet. */
   interned: string | null;
@@ -3426,10 +3426,10 @@ export function reapplyStyle(
  * @param {boolean} live - Write to the scratch sheet (the Studio edit path) rather than intern
  * @param {StyleRoot} [styleRoot] - The tree the rules select in. An element is styled before it is
  *   inserted, so it cannot be asked; the default is its document
- * @param {"light" | "shadow"} [host] - Set when `el` is a component's host and `styleDef` its
- *   definition's style. `"light"` translates `:host` keys to the element's own handle. `"shadow"`
- *   makes this the element's HOST RULE SET: `:host` rules in `styleRoot`, the root it renders into,
- *   held beside (never instead of) the rules the usage site wrote in the tree around it
+ * @param {HostTree} [host] - Set when `el` is a component's host and `styleDef` its definition's
+ *   style. `"light"` translates `:host` keys to the element's own handle. `"shadow"` makes this the
+ *   element's HOST RULE SET: `:host` rules in `styleRoot`, the root it renders into, held beside
+ *   (never instead of) the rules the usage site wrote in the tree around it
  */
 function applyStyleInto(
   el: HTMLElement,
@@ -3438,7 +3438,7 @@ function applyStyleInto(
   state: JxScope,
   live: boolean,
   styleRoot?: StyleRoot,
-  host?: "light" | "shadow",
+  host?: HostTree,
 ) {
   const entries = host === "shadow" ? hostStyles : elementStyles;
   releaseStyleEntry(el, entries);
@@ -5588,7 +5588,7 @@ export type {
   CssKeyframeBlock,
   CssRule,
   CssRuleTarget,
-  ShadowMode,
+  ToggleState,
   ShadowSetting,
 } from "./css.ts";
 

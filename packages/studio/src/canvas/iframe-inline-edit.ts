@@ -50,6 +50,7 @@ import { parseJxPath, serializeJxPath } from "./path-mapping";
 import type { IframeChannel } from "./iframe-channel";
 import type {
   ApplyFormatIntent,
+  InlineFormatCommand,
   IframeToParent,
   ParentToIframe,
   SelectionSnapshot,
@@ -72,9 +73,6 @@ type EditRangeReplaceMsg = Extract<IframeToParent, { kind: "editRangeReplace" }>
 
 /** The commit a prop-bound session posts for its instance's `$props` value. */
 type EditCommitPropMsg = Extract<IframeToParent, { kind: "editCommitProp" }>;
-
-/** The toolbar commands that toggle an inline tag (every intent but `link` and `insertData`). */
-type InlineFormatCommand = Exclude<ApplyFormatIntent["command"], "link" | "insertData">;
 
 /** Toolbar command → inline tag (mirrors the parent's old `cmdToTag`, now iframe-side). */
 const CMD_TO_TAG = {

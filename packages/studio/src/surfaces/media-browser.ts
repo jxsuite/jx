@@ -31,6 +31,7 @@ import { reactive } from "../reactivity";
 import { registerSurface } from "../ui/surface";
 import mediaBrowserDoc from "./media-browser.json";
 import type { OpenPopoverSurfaceOptions, PopoverSurfaceHandle } from "../ui/popover-surface";
+import type { Listed, Shown } from "../ui/surface-states";
 
 registerSurface("media-browser", mediaBrowserDoc);
 
@@ -46,9 +47,9 @@ export interface MediaBrowserRow {
   /** The project-relative file, which is the key every measurement is stored under. */
   file: string;
   name: string;
-  thumbState: "hidden" | "shown";
+  thumbState: Shown;
   thumbSrc: string;
-  captionState: "hidden" | "shown";
+  captionState: Shown;
   /** "1200 × 800 · 84 KB", or the half of it that is known. */
   caption: string;
 }
@@ -59,11 +60,11 @@ export interface MediaBrowserView {
   x: number;
   y: number;
   filter: string;
-  rowsState: "empty" | "listed";
+  rowsState: Listed;
   rows: MediaBrowserRow[];
   /** What stands in for the list when nothing matches. */
   emptyLabel: string;
-  moreState: "hidden" | "shown";
+  moreState: Shown;
   /** "Show 10 more": a truncated list says so, and the marker raises the cap. */
   moreLabel: string;
   /** The last row: "Browse all media…", or "Browse all images…" for a field that holds a picture. */

@@ -17,6 +17,7 @@ import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import collectionsPanelDoc from "./collections-panel.json";
 import type { SurfaceHandle } from "../ui/surface";
+import type { AriaBoolean, LoadableList } from "../ui/surface-states";
 
 registerSurface("collections-panel", collectionsPanelDoc);
 
@@ -34,7 +35,7 @@ export interface CollectionRow {
   /** Its entry count, already a string ("12"), or "" while the scan runs. */
   count: string;
   /** `"true"` for the collection the Content home is showing. */
-  selected: "true" | "false";
+  selected: AriaBoolean;
   views: CollectionViewRow[];
 }
 
@@ -48,7 +49,7 @@ export interface CollectionEntryRow {
   art: "image" | "glyph";
   thumb: string;
   /** `"true"` for the entry being written. */
-  selected: "true" | "false";
+  selected: AriaBoolean;
   /** The language it is written in, by its autonym ("français"), or "" in a one-language collection. */
   locale: string;
   /** That language's tag, for the label's own `lang`; "" with no language. */
@@ -63,7 +64,7 @@ export interface CollectionsPanelValues {
   /** The collection whose entries are listed, for the back row: "Posts". */
   backTitle: string;
   backCount: string;
-  entriesState: "loading" | "empty" | "listed";
+  entriesState: LoadableList;
   /** What an empty entries list says: "No videos in বাংলা yet. 12 in other languages." */
   entriesEmpty: string;
   entries: CollectionEntryRow[];

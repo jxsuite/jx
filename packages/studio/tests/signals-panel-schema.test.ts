@@ -28,6 +28,7 @@ import { forgetPluginSchema, pluginSchemaCache } from "../src/services/code-serv
 import type { PluginSchema } from "../src/services/code-services";
 import { isBoolean, isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
+import type { ValueEventType } from "@jxsuite/ui/behaviors/color-field";
 
 for (const id of ["layer-popover", "layer-modal", "layer-dialog"]) {
   const el = document.createElement("div");
@@ -65,7 +66,7 @@ function valueOf(el: Element): string {
 }
 
 /** Type `value` into a field's native control and fire `type` the way a reader's edit does. */
-function setValue(el: Element, value: string, type: "change" | "input"): void {
+function setValue(el: Element, value: string, type: ValueEventType): void {
   const target = native(el);
   if (!hasValue(target)) {
     throw new Error(`<${target.localName}> carries no string value`);

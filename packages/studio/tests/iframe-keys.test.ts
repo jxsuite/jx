@@ -34,14 +34,14 @@ import { chordsInScopes } from "../src/commands/keymap";
 import { emptyContext } from "../src/commands/context";
 import type { ForwardTable } from "../src/canvas/iframe-keys";
 import type { IframeChannel } from "../src/canvas/iframe-channel";
-import type { IframeToParent, ParentToIframe } from "../src/canvas/iframe-protocol";
+import type { IframeToParent, ParentToIframe, SyncedChord } from "../src/canvas/iframe-protocol";
 
 function key(init: KeyboardEventInit): KeyboardEvent {
   return new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
 }
 
 /** A table with the given chords, on a non-mac platform (so `ctrl` is `mod`). */
-function table(...chords: { chord: string; scope: "caret" | "canvas" | "global" }[]): ForwardTable {
+function table(...chords: SyncedChord[]): ForwardTable {
   return { chords, mac: false };
 }
 

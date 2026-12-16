@@ -56,6 +56,7 @@ import type {
   UploadResult,
 } from "@jxsuite/protocol";
 import type { ProjectStateClient } from "@jxsuite/protocol/project-state-frames";
+import type { ScriptSide } from "@jxsuite/schema/document-scripts";
 
 export type {
   AiModelInfo,
@@ -286,6 +287,9 @@ export interface SitePreviewResult extends SiteBuildResult {
   reused?: boolean;
 }
 
+/** The URL space a canvas origin answers for media: published site URLs, or project-relative paths. */
+export type AssetSpace = "site" | "repo";
+
 /**
  * One request to a format class's capability (`POST /__studio/format`, or the desktop RPC of the
  * same name): `parse` reads `source` into a Jx document, `serialize` writes `doc` back out as text,
@@ -346,7 +350,7 @@ export interface StudioPlatform {
    * be `"repo"` space, because what decides it is what answers `GET /hero.jpg` on the document the
    * canvas is running in.
    */
-  assetSpace?: "site" | "repo";
+  assetSpace?: AssetSpace;
   /**
    * What this backend will accept as an upload, when it says.
    *
@@ -701,7 +705,7 @@ export interface StudioPlatform {
    * button over `pickDirectory`. `"repo"`: owner / repository-name / visibility fields. Every
    * backend sets one — a project is never written to a destination the user did not choose.
    */
-  createDestination: "path" | "repo";
+  createDestination: CreateProjectDestination["kind"];
   createProject: (opts: {
     name: string;
     description?: string;
@@ -997,7 +1001,7 @@ export interface FunctionEditDef {
   path?: JxPath;
   eventKey?: string;
   /** Which of the document's own modules, for `type: "script"` (`spec.md` §23.2). */
-  side?: "client" | "server";
+  side?: ScriptSide;
   key?: string;
   body?: string;
   parameters?: string[];

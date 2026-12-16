@@ -178,7 +178,7 @@ function repoExists(slug: string): boolean {
 /** The destination fields as the wizard's document draws them: strings, flags and rows. */
 export interface LocationView {
   /** Which shape this platform writes. The document's one discriminant here. */
-  destination: "path" | "repo";
+  destination: CreateProjectDestination["kind"];
   slugLabel: string;
   parent: string;
   parentPlaceholder: string;

@@ -13,13 +13,15 @@ import {
   noopCommandDeps,
   panelFocusCommands,
 } from "../src/commands/defaults";
-import type { CommandDeps, DockId, PaletteMode, RailPanel } from "../src/commands/defaults";
+import type { CommandDeps, PaletteMode, RailPanel } from "../src/commands/defaults";
 import { appCommandSet } from "../src/commands/app-commands";
 import { navigatorPanelSet, panelFocusRoster } from "../src/panels/navigator-panels";
 import { CommandUnavailableError, createCommandRegistry } from "../src/commands/registry";
 import { checkPlacements } from "../src/commands/levels";
+import type { PanelDock } from "../src/commands/levels";
 import { checkChromeBudget } from "../src/commands/budget";
 import { CAPABILITIES, emptyContext, makeContext } from "../src/commands/context";
+import type { EditorKind } from "../src/commands/context";
 
 /**
  * `selection.repeat`'s converter, doubled — the one command record in this set whose `run` reaches
@@ -102,7 +104,7 @@ function recordingDeps() {
     selectParent: () => {
       calls.push("selectParent");
     },
-    toggleDock: (dock: DockId) => {
+    toggleDock: (dock: PanelDock) => {
       calls.push(`toggleDock:${dock}`);
     },
     toggleZen: () => {
@@ -730,7 +732,7 @@ describe("canvas verbs do not reach the project configuration document", () => {
   // Object drawn as a layer tree — and a click there writes `session.selection`. Delete and
   // Duplicate would then transact against project.json and splice element nodes into the file that
   // Defines the project.
-  const gateFor = (kind: "canvas" | "config") => {
+  const gateFor = (kind: EditorKind) => {
     const registry = createCommandRegistry({
       getContext: () =>
         makeContext({

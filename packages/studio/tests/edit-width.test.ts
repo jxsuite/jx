@@ -335,10 +335,12 @@ describe("mountEditWidthHandle", () => {
   /**
    * A handle BESIDE the column, in a `display: contents` slot of the canvas — the shape
    * `surfaces/canvas-stage.json` draws, and the one that makes the canvas the track: the first
-   * ancestor of the handle that generates a box.
+   * ancestor of the handle that generates a box. `grow` is the sign `mountEditWidthHandle` is then
+   * handed: `1` for the end handle, `-1` for the start one.
    */
-  function handleBeside(column: HTMLElement, side: "start" | "end" = "end"): SplitElement {
+  function handleBeside(column: HTMLElement, grow: 1 | -1 = 1): SplitElement {
     const canvas = column.parentElement!;
+    const side = grow === 1 ? "end" : "start";
     const slot = document.createElement("div");
     slot.setAttribute("part", `handle-${side}-slot`);
     slot.style.display = "contents";
@@ -402,7 +404,7 @@ describe("mountEditWidthHandle", () => {
   test("the start handle grows the column when it is dragged LEFT", () => {
     openTabWithMedia();
     const column = standUpColumn(1400, 800);
-    const handle = handleBeside(column, "start");
+    const handle = handleBeside(column, -1);
     mountEditWidthHandle(surface, handle, column, -1);
     // The left edge is 700 − 400 = 300 along the track: a share that FALLS as the page grows.
     expect(handle.value).toBeCloseTo(300 / 1400, 6);

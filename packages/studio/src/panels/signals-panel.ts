@@ -120,6 +120,7 @@ import type {
   SignalsView,
 } from "../surfaces/panel-signals";
 import type { SurfaceOptionGroup } from "../ui/surface";
+import { ariaBoolean, listedWhen } from "../ui/surface-states";
 
 /**
  * Whether a Data panel category is open: the tab's own record, open until the reader closes it. The
@@ -1462,14 +1463,14 @@ function functionFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
         prop: "Body",
         segments: [
           {
-            checked: statements ? "true" : "false",
+            checked: ariaBoolean(statements),
             field: "body",
             key: "statements",
             label: "Statements",
             signal: name,
           },
           {
-            checked: statements ? "false" : "true",
+            checked: ariaBoolean(!statements),
             field: "body",
             key: "code",
             label: "Code",
@@ -2032,7 +2033,7 @@ export function signalsView(S: SignalsPanelState, ctx: SignalsPanelCtx): Signals
     emptyMessage:
       "Data lives here — values this page can read, compute or fetch, " +
       "ready to bind to any element.",
-    listState: entries.length === 0 ? "empty" : "listed",
+    listState: listedWhen(entries.length > 0),
     refreshState: ctx.refreshData && entries.length > 0 ? (refreshing ? "busy" : "idle") : "none",
     refreshing,
   };

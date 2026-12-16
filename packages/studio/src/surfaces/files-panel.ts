@@ -44,6 +44,7 @@ import filesPanelDoc from "./files-panel.json";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { SurfaceHandle } from "../ui/surface";
+import type { Shown } from "../ui/surface-states";
 
 registerSurface("files-panel", filesPanelDoc);
 
@@ -74,7 +75,7 @@ export interface FileRowView {
   ariaExpanded: string;
   /** The kit icon name for the row's own glyph. */
   icon: string;
-  localeState: "hidden" | "shown";
+  localeState: Shown;
   /** The declared locale's name in its own language. */
   locale: string;
 }
@@ -86,7 +87,7 @@ export interface FilesPanelValues {
    * project, the same root on one that opens from the address (`?project=`), or a tree.
    */
   view: "none" | "welcome" | "address" | "tree";
-  headerState: "hidden" | "shown";
+  headerState: Shown;
   projectName: string;
   query: string;
   /** "Show ignored files" / "Hide ignored files" — the button's name AND its tooltip. */

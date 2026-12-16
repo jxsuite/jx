@@ -12,7 +12,7 @@ import {
   createMemoryEventLog,
 } from "@jxsuite/protocol/project-state";
 import type { SubscribeRequest, WriteRequest, WriteResult } from "@jxsuite/protocol/project-state";
-import type { MockPlatformState } from "./harness";
+import type { MockOutcome, MockPlatformState } from "./harness";
 
 void mock.module("../src/services/jx-validate", () => ({
   validateDocOrNull: () => Promise.resolve([]),
@@ -32,7 +32,7 @@ const ABOUT = '{\n  "tagName": "article",\n  "textContent": "About"\n}\n';
 const SITE = '{\n  "name": "Served"\n}\n';
 
 /** A host whose index names older bytes than the disk, and which refuses any other base. */
-async function serve(files: Record<string, string>, rename: "works" | "fails") {
+async function serve(files: Record<string, string>, rename: MockOutcome) {
   const refused: string[] = [];
   let state: MockPlatformState | null = null;
   const log = createMemoryEventLog({ epoch: "e1" });

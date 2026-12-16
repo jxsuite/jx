@@ -32,8 +32,11 @@ import type { Tab } from "../tabs/tab";
 import type { JxMutableNode } from "@jxsuite/schema/types";
 import { isMediaFormat } from "../utils/studio-utils";
 
+/** The attribute that holds an element's picture: its `src`, or a `<video>`'s `poster` frame. */
+type PictureAttr = "src" | "poster";
+
 /** Where an asset's URL goes when it replaces an existing element's picture. */
-const REPLACE_ATTRS = new Map<string, "src" | "poster">([
+const REPLACE_ATTRS = new Map<string, PictureAttr>([
   ["img", "src"],
   ["source", "src"],
   // A <video>'s own `src` is the movie; dropping an image on one sets its poster frame instead.
@@ -42,7 +45,7 @@ const REPLACE_ATTRS = new Map<string, "src" | "poster">([
 
 /** What a drop resolves to once the parent has applied its semantics. */
 export type FileDropTarget =
-  | { mode: "replace-attr"; path: JxPath; attr: "src" | "poster" }
+  | { mode: "replace-attr"; path: JxPath; attr: PictureAttr }
   | { mode: "replace-prop"; path: JxPath; prop: string }
   | { mode: "insert" };
 

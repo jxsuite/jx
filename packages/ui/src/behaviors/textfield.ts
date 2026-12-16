@@ -34,6 +34,9 @@ function controlOf(host: HTMLElement): HTMLInputElement | HTMLTextAreaElement | 
   return host.querySelector<HTMLInputElement | HTMLTextAreaElement>('[part="input"]');
 }
 
+/** How much of a text field's value to select on focus: all, the filename stem, or nothing. */
+export type SelectionExtent = "all" | "stem" | "none";
+
 /**
  * Focus the field and select its value: all of it, the stem before the last dot (a filename with
  * its extension left alone), or nothing.
@@ -41,7 +44,7 @@ function controlOf(host: HTMLElement): HTMLInputElement | HTMLTextAreaElement | 
  * @param host - The `jx-textfield` element.
  * @param mode - What to select once focused.
  */
-export function selectValue(host: HTMLElement, mode: "all" | "stem" | "none" = "all"): void {
+export function selectValue(host: HTMLElement, mode: SelectionExtent = "all"): void {
   const control = controlOf(host);
   if (!control) {
     return;

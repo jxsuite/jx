@@ -97,6 +97,8 @@ import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import { attachClosestEdge } from "@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge";
 import { isTabDropSource, resolveTabDrop } from "./tab-drop";
 import type { EffectScope } from "@vue/reactivity";
+import type { AriaBoolean } from "../ui/surface-states";
+import { ariaBoolean } from "../ui/surface-states";
 
 /**
  * The primary pane's host, as handed over by the shell's bootstrap.
@@ -986,7 +988,7 @@ function openOverflowMenu(pane: Pane, labels: Map<string, string>, anchorEl: HTM
     placement: "block-end span-inline-start",
     region: "tab-overflow",
     rows: ids.map((id): MenuRowProjection => ({
-      checked: id === pane.activeTabId ? "true" : "false",
+      checked: ariaBoolean(id === pane.activeTabId),
       destructive: false,
       disabled: false,
       dividerAbove: false,
@@ -1059,14 +1061,14 @@ function tabRowFacts(tab: Tab): CommandArgValues {
  * already knows how to announce — and the five rows that carry no state stay plain `menuitem`s,
  * which `selects` on the old menu would have made impossible.
  */
-function statedChecked(args: CommandArgValues): "true" | "false" | undefined {
+function statedChecked(args: CommandArgValues): AriaBoolean | undefined {
   const entries = Object.entries(args);
   const value = entries.length === 1 ? entries[0]?.[1] : undefined;
   if (!isBoolean(value)) {
     return undefined;
   }
   // The fact is the state the row would REACH, so the state it is in now is the negation.
-  return value ? "false" : "true";
+  return ariaBoolean(!value);
 }
 
 /**

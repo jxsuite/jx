@@ -82,7 +82,7 @@ import {
 import type { TagNameSlot } from "@jxsuite/schema/guards";
 import { joinChildren } from "./child-separator.ts";
 import { resolveShadowMode, styleScopePrefix } from "./shadow.ts";
-import type { ShadowMode } from "./shadow.ts";
+import type { ToggleState } from "./shadow.ts";
 import {
   canonicalMapRef,
   escapeToken,
@@ -5022,7 +5022,7 @@ export function shadowSheetText(
  * @param {JxStyle | null} [styleDef] - The definition's own `style`
  * @param {JxElement | null} [doc] - The definition, for its children's styles
  * @param {Record<string, string>} [mediaQueries]
- * @param {ShadowMode | null} [shadow]
+ * @param {ToggleState | null} [shadow]
  * @returns {string} The sheet's text, one rule per line
  */
 export function buildComponentCSS(
@@ -5030,7 +5030,7 @@ export function buildComponentCSS(
   styleDef?: JxStyle | null | undefined,
   doc: JxElement | null = null,
   mediaQueries: Record<string, string> = {},
-  shadow: ShadowMode | null = null,
+  shadow: ToggleState | null = null,
 ) {
   const rules: string[] = [];
   const scope = styleScopePrefix(tagName, shadow);

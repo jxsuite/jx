@@ -27,6 +27,8 @@ import { mountSurface, registerSurface } from "../ui/surface";
 import defsDoc from "./settings-defs.json";
 
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
+import type { Editing } from "../ui/surface-states";
+import type { ToggleState } from "@jxsuite/runtime/css";
 
 registerSurface("settings-defs", defsDoc);
 
@@ -82,17 +84,17 @@ export interface DefsFieldView {
 export interface DefsView {
   defs: DefsEntryView[];
   /** Whether the left column is offering the new-shape button or the form. */
-  newState: "closed" | "open";
+  newState: ToggleState;
   newName: string;
   /** Whether the right column is editing a shape or saying that none is chosen. */
-  editorState: "empty" | "editing";
+  editorState: Editing;
   selected: string;
   fields: DefsFieldView[];
   typeOptions: SurfaceOption[];
   formatOptions: SurfaceOption[];
   /** The content types a reference field can point at. */
   targets: SurfaceOption[];
-  addState: "closed" | "open";
+  addState: ToggleState;
   addName: string;
   addType: string;
   addFormat: string;

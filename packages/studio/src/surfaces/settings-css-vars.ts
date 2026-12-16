@@ -34,6 +34,8 @@ import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import cssVarsDoc from "./settings-css-vars.json";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
+import type { AriaBoolean, Shown } from "../ui/surface-states";
+import type { SwatchState } from "./styles-panel";
 
 registerSurface("settings-css-vars", cssVarsDoc);
 
@@ -54,7 +56,7 @@ export interface OverrideRowView {
   /** The field's own accessible name, which the visible label cannot be: it names a whole row. */
   fieldLabel: string;
   /** Whether this row carries a colour well. */
-  swatchState: "swatch" | "none";
+  swatchState: SwatchState;
   swatchBg: string;
   swatchInput: string;
   swatchLabel: string;
@@ -69,7 +71,7 @@ export interface TokenRowView {
   label: string;
   value: string;
   removeLabel: string;
-  swatchState: "swatch" | "none";
+  swatchState: SwatchState;
   swatchBg: string;
   swatchInput: string;
   swatchLabel: string;
@@ -86,10 +88,10 @@ export interface TokenRowView {
   previewState: "none" | "font";
   previewFont: string;
   /** Whether anything at all hangs under this token — a row, a picker, or both. */
-  overrideState: "none" | "shown";
+  overrideState: Shown;
   overrides: OverrideRowView[];
   /** Whether the add-an-override picker is offered. */
-  addState: "none" | "shown";
+  addState: Shown;
   addOptions: SurfaceOption[];
   /** What the picker currently reads. Always `""` in practice — see {@link renderCssVarsSurface}. */
   addPick: string;
@@ -99,7 +101,7 @@ export interface TokenRowView {
   /** A colour tile's caption: that value as written. */
   tileValue: string;
   /** {@link TokenRowView.current} as the tile's `aria-pressed` reads it. */
-  currentFlag: "true" | "false";
+  currentFlag: AriaBoolean;
 }
 
 /**
@@ -128,9 +130,9 @@ export interface TokenDetailView {
   saved: string;
   removeLabel: string;
   /** The override block's own fields, the token row's. */
-  overrideState: "none" | "shown";
+  overrideState: Shown;
   overrides: OverrideRowView[];
-  addState: "none" | "shown";
+  addState: Shown;
   addOptions: SurfaceOption[];
   addPick: string;
   addLabel: string;
@@ -141,7 +143,7 @@ export interface SchemeOptionView {
   /** `""` for the base value, else the scheme's `$media` entry name. */
   value: string;
   label: string;
-  checked: "true" | "false";
+  checked: AriaBoolean;
 }
 
 /** One group of tokens: its heading, its rows, its add row, and what it says about contexts. */
@@ -161,18 +163,18 @@ export interface GroupView {
    * The colour group's "no scheme is declared" sentence, and the way to the level that declares
    * one.
    */
-  noticeState: "none" | "shown";
+  noticeState: Shown;
   /** `tiles` for the colour palette, `rows` for every other group. */
   layout: "tiles" | "rows";
   /** Whether the group heading carries the scheme switch (colours, with a scheme declared). */
-  schemeState: "none" | "shown";
+  schemeState: Shown;
 }
 
 /** What the section shows — the flow's projection of the project's root style block. */
 export interface CssVarsView {
   groups: GroupView[];
   /** Whether a colour is chosen to show beside the swatches. */
-  detailState: "none" | "shown";
+  detailState: Shown;
   detail: TokenDetailView;
   /** Base and every declared colour scheme, for the switch over the swatches. */
   schemes: SchemeOptionView[];

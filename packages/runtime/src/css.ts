@@ -283,8 +283,11 @@ function foldOntoHost(scope: string, key: string): string | null {
 /** `::slotted()` and `::part()` attach to a slot or a part, never to the host. */
 const SHADOW_STANDALONE = /^::(?:slotted|part)\(/u;
 
+/** Which tree a component's host styles are written into: the light DOM, or its shadow root. */
+export type HostTree = "light" | "shadow";
+
 /** One member of {@link resolveHostKey}'s key against one member of its scope. */
-function resolveHostMember(member: string, scope: string, host: "light" | "shadow"): string {
+function resolveHostMember(member: string, scope: string, host: HostTree): string {
   const leading = leadingHost(member);
   if (leading === null) {
     // `:host::slotted(x)` matches nothing: the pseudo-element attaches to a slot, not the host.
@@ -325,11 +328,11 @@ function resolveHostMember(member: string, scope: string, host: "light" | "shado
  *
  * @param {string} key - The style-object key, e.g. `":host(.wide)"`, `":hover"`, `"& .inner"`
  * @param {string} scope - The host's selector: `":host"` in a root, the tag or handle otherwise
- * @param {"light" | "shadow"} host - Which tree the rule is written into
+ * @param {HostTree} host - Which tree the rule is written into
  * @returns {string}
  * @docs framework/concepts/components
  */
-export function resolveHostKey(key: string, scope: string, host: "light" | "shadow"): string {
+export function resolveHostKey(key: string, scope: string, host: HostTree): string {
   const resolved: string[] = [];
   for (const scopePart of splitSelectorList(scope)) {
     for (const member of splitSelectorList(key)) {
@@ -606,6 +609,9 @@ export const COLOR_SCHEME_ATTR = "data-color-scheme";
  *
  * @docs framework/concepts/color-schemes
  */
+/** A forced color scheme, as `prefers-color-scheme` names it. */
+export type ColorScheme = "light" | "dark";
+
 export const COLOR_SCHEME_STORAGE_KEY = "jx-color-scheme";
 
 /**
@@ -613,10 +619,10 @@ export const COLOR_SCHEME_STORAGE_KEY = "jx-color-scheme";
  * conditions attached) return null — they are not eligible for forced-scheme dual emission.
  *
  * @param {string} query
- * @returns {"light" | "dark" | null}
+ * @returns {ColorScheme | null}
  * @docs framework/concepts/color-schemes
  */
-export function pureSchemeOf(query: string): "light" | "dark" | null {
+export function pureSchemeOf(query: string): ColorScheme | null {
   const scheme = /^\(\s*prefers-color-scheme\s*:\s*(light|dark)\s*\)$/.exec(query.trim())?.[1];
   return scheme === "light" || scheme === "dark" ? scheme : null;
 }
@@ -636,11 +642,11 @@ export interface SchemeSelectorPair {
  * order decides the cascade.
  *
  * @param {string} selector
- * @param {"light" | "dark"} scheme
+ * @param {ColorScheme} scheme
  * @returns {SchemeSelectorPair}
  * @docs framework/concepts/color-schemes
  */
-export function schemeSelectors(selector: string, scheme: "light" | "dark"): SchemeSelectorPair {
+export function schemeSelectors(selector: string, scheme: ColorScheme): SchemeSelectorPair {
   if (selector === ":root" || selector === "html") {
     return {
       auto: `${selector}:where(:not([${COLOR_SCHEME_ATTR}]))`,
@@ -766,7 +772,7 @@ export interface CssBuildOptions {
    * {@link resolveHostKey}, which translates `:host` and `:host(…)` for the tree named here. Unset,
    * a `:host` key is an ordinary compound and means nothing.
    */
-  host?: "light" | "shadow";
+  host?: HostTree;
   /**
    * Set when the rules are written INSIDE a shadow root. A block keyed by a pure color-scheme query
    * is then emitted once, under its media query alone: the forced-scheme copy and the no-scheme
@@ -1239,11 +1245,14 @@ export function buildStyleRules(style: JxStyle, options: CssBuildOptions = {}): 
   return rules;
 }
 
-/** The two modes the standard defines for a shadow root. */
-export type ShadowMode = "open" | "closed";
+/**
+ * HTML's open/closed state pair: a `toggle` event's `newState`/`oldState`, a disclosure's state,
+ * and a shadow root's `mode`.
+ */
+export type ToggleState = "open" | "closed";
 
 /** A value `$shadow` or `defaults.shadow` may carry. */
-export type ShadowSetting = ShadowMode | false;
+export type ShadowSetting = ToggleState | false;
 
 /** Whether a document value is one of the settings `$shadow` / `defaults.shadow` may carry. */
 function isShadowSetting(value: unknown): value is ShadowSetting {
@@ -1269,13 +1278,13 @@ function isShadowSetting(value: unknown): value is ShadowSetting {
  *
  * @param {JxDocument | JxElement | null | undefined} doc - The component definition
  * @param {ProjectConfig["defaults"] | undefined} defaults
- * @returns {ShadowMode | null}
+ * @returns {ToggleState | null}
  * @docs framework/concepts/components
  */
 export function resolveShadowMode(
   doc: JxDocument | JxElement | null | undefined,
   defaults?: ProjectConfig["defaults"],
-): ShadowMode | null {
+): ToggleState | null {
   const own = doc?.$shadow;
   if (isShadowSetting(own)) {
     return own === false ? null : own;

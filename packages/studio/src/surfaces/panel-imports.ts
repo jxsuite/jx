@@ -34,6 +34,8 @@ import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import importsDoc from "./panel-imports.json";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
+import type { Listed } from "../ui/surface-states";
+import { listedWhen } from "../ui/surface-states";
 
 registerSurface("panel-imports", importsDoc);
 
@@ -122,8 +124,8 @@ interface ImportsFlags {
   moduleCount: number;
   refCount: number;
   /** Which body the module list draws: its teaching sentence, or the rows. */
-  moduleState: "empty" | "listed";
-  refState: "empty" | "listed";
+  moduleState: Listed;
+  refState: Listed;
   /** Whether there is anything left to pick, which is the whole of the picker's existence. */
   hasOptions: boolean;
 }
@@ -153,10 +155,10 @@ function derive(view: ImportsView): ImportsView & ImportsFlags {
     ...view,
     hasOptions: view.pickerOptions.length > 0,
     moduleCount: view.modules.length,
-    moduleState: view.modules.length === 0 ? "empty" : "listed",
+    moduleState: listedWhen(view.modules.length > 0),
     pickerOptions: [PICK_NOTHING, ...view.pickerOptions],
     refCount: view.refs.length,
-    refState: view.refs.length === 0 ? "empty" : "listed",
+    refState: listedWhen(view.refs.length > 0),
   };
 }
 

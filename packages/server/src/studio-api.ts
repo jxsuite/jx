@@ -51,7 +51,13 @@ import type { FormatRegistry } from "@jxsuite/schema/format-registry";
 import type { ClassJsonDef } from "./types.ts";
 import { extractStudioSchema } from "./class-schema.ts";
 import type { DesignOptions, ProjectOptions } from "@jxsuite/create/generate";
-import type { JsonObject, JsonPrimitive, JsonValue, ProjectConfig } from "@jxsuite/schema/types";
+import type {
+  AdapterId,
+  JsonObject,
+  JsonPrimitive,
+  JsonValue,
+  ProjectConfig,
+} from "@jxsuite/schema/types";
 import { isFunction, isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { problem } from "./problem.ts";
 import { scanFiles } from "./fs-glob.ts";
@@ -629,7 +635,7 @@ export async function handleStudioApi(
         name?: string;
         description?: string;
         url?: string;
-        adapter?: "static" | "cloudflare-pages" | "cloudflare-workers" | "node" | "bun";
+        adapter?: AdapterId;
         directory?: string;
         destination?: { kind?: string; parent?: string };
         starter?: string;

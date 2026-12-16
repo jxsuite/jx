@@ -25,6 +25,7 @@ import { isString } from "@jxsuite/schema/guards";
 import { serializeJxn } from "@jxsuite/schema/jxn";
 import type { JsonValue, JxDocument } from "@jxsuite/schema/types";
 import { bundleEntry } from "../src/site/bundler";
+import type { BundlerName } from "../src/site/bundler-backend";
 import {
   CLIENT_MODULE_SUFFIX,
   SERVER_MODULE_SUFFIX,
@@ -69,7 +70,7 @@ function filesUnder(dir: string, base = dir): string[] {
 }
 
 /** Run `fn` with `JX_BUNDLER` set to a backend, restoring what was there. */
-async function withBackend<T>(backend: "bun" | "esbuild", fn: () => Promise<T>): Promise<T> {
+async function withBackend<T>(backend: BundlerName, fn: () => Promise<T>): Promise<T> {
   const { JX_BUNDLER: previous } = process.env;
   if (backend === "esbuild") {
     process.env.JX_BUNDLER = "esbuild";

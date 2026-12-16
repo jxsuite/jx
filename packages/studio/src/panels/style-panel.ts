@@ -152,6 +152,7 @@ import type { Tab } from "../tabs/tab";
 import type { JxPath } from "../state";
 import type { JsonValue } from "../types";
 import type { JxMutableNode, JxStyle } from "@jxsuite/schema/types";
+import { ariaBoolean, shownWhen } from "../ui/surface-states";
 
 /** The chip a row wears when its caller has nothing more specific to say. */
 const DEFAULT_PROVENANCE: FieldProvenance = { state: "default" };
@@ -1479,7 +1480,7 @@ function restyleView(stylebookSelector: string | null): StyleRestyleView {
   }));
   return {
     components,
-    listState: components.length > 0 ? "list" : "none",
+    listState: shownWhen(components.length > 0),
     listTitle: `Components that restyle their <${tag}>`,
     promptText: `Make it a component that wraps a <${tag}> and carries its own style, then reuse it from the Site panel. A rule here would change every <${tag}> on the site.`,
     promptTitle: `Need a second kind of <${tag}>?`,
@@ -2159,7 +2160,7 @@ function openRowMenu(
         title: choice.label,
       };
       if (choice.checked !== undefined) {
-        row.checked = choice.checked ? "true" : "false";
+        row.checked = ariaBoolean(choice.checked);
         row.radio = true;
       }
       return row;

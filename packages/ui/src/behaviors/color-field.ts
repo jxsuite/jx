@@ -49,6 +49,9 @@ import type { Rgb } from "../color.ts";
 import { close, openAt } from "./popover.ts";
 import type { PlacedPopover } from "./popover.ts";
 
+/** The two events a value-entry control dispatches: `input` while editing, `change` on commit. */
+export type ValueEventType = "input" | "change";
+
 /** The tag this sidecar belongs to. */
 const HOST = "jx-color-field";
 
@@ -285,7 +288,7 @@ function targetValue(event: Event): string {
  * @param event - The event from whichever control the reader touched.
  * @param name - Which of the platform's two names this is.
  */
-function route(state: ColorFieldState, event: Event, name: "input" | "change"): void {
+function route(state: ColorFieldState, event: Event, name: ValueEventType): void {
   const host = hostOf(event);
   if (!host || event.target === host) {
     /* Our own re-dispatch, arriving at the listener that made it. */
