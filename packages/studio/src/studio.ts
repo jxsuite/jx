@@ -127,6 +127,7 @@ import {
   loadProject as _loadProject,
   openProject as _openProject,
   findHomePage,
+  fileMoveDeps,
   loadDirectory,
   loadProjectDirectories,
   openFileInPane,
@@ -309,6 +310,7 @@ import { registerContentViewCommands } from "./browse/library-commands";
 import { registerSearchCommands } from "./panels/search-panel";
 import { invalidateSearchIndex } from "./services/project-search";
 import { registerFileFormatCommands } from "./format/convert-file";
+import { registerFileMoveCommands } from "./files/file-move";
 import { registerPublishCommands } from "./publish/publish-commands";
 import { registerGridViewCommands } from "./grid/grid-panel";
 import { registerRedirectsCommands } from "./grid/redirects-grid";
@@ -1920,6 +1922,7 @@ registerPreferencesCommands(commandRegistry);
 registerContentViewCommands(commandRegistry);
 registerSearchCommands(commandRegistry);
 registerFileFormatCommands(commandRegistry);
+registerFileMoveCommands(commandRegistry, fileMoveDeps());
 registerContentCommands(commandRegistry);
 registerAddNewCommands(commandRegistry);
 registerMediaCommands(commandRegistry);

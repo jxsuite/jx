@@ -78,6 +78,14 @@
           "display": "flex",
           "gap": "var(--jx-space-2)"
         },
+        "& [part=\"column-row\"]": {
+          "display": "flex",
+          "alignItems": "center",
+          "gap": "var(--jx-space-1)"
+        },
+        "& [part=\"column-row\"] > [part=\"column\"]": {
+          "flex": "1"
+        },
         "& [part=\"columns\"]": {
           "display": "flex",
           "flexDirection": "column",
@@ -267,7 +275,7 @@
             "part": "title",
             "data-title": "columns"
           },
-          "textContent": "Columns"
+          "textContent": "Columns, left to right"
         },
         {
           "tagName": "div",
@@ -284,41 +292,126 @@
                 "$ref": "$map/item/field"
               },
               "map": {
-                "$description": "One column's visibility. The title is SLOTTED rather than passed as `label`: an empty `label` removes the aria-label, so the wrapping label's own text names the box instead of naming it twice — and the reader can see which column the box is for.",
-                "tagName": "jx-checkbox",
+                "$description": "One column, in the table's own order. The row is the checkbox that shows or hides it and the two buttons that move it a place, which are SC 2.5.7's route without a drag for the header drag Tabulator offers. A button at an end is disabled with the reason in its hint, never absent (studio-ui-guidelines.md §10).",
+                "tagName": "div",
                 "attributes": {
-                  "part": "column",
-                  "data-field": "${$map.item.field}"
-                },
-                "$props": {
-                  "size": "sm",
-                  "checked": {
-                    "$ref": "$map/item/visible"
-                  }
-                },
-                "onchange": {
-                  "$prototype": "Function",
-                  "body": [
-                    {
-                      "operator": "call",
-                      "target": {
-                        "$ref": "#/state/toggleColumn"
-                      },
-                      "value": [
-                        {
-                          "$ref": "$map/item/field"
-                        },
-                        {
-                          "$ref": "event#/target/checked"
-                        }
-                      ]
-                    }
-                  ]
+                  "part": "column-row"
                 },
                 "children": [
                   {
-                    "tagName": "span",
-                    "textContent": "${$map.item.title}"
+                    "$description": "One column's visibility. The title is SLOTTED rather than passed as `label`: an empty `label` removes the aria-label, so the wrapping label's own text names the box instead of naming it twice — and the reader can see which column the box is for.",
+                    "tagName": "jx-checkbox",
+                    "attributes": {
+                      "part": "column",
+                      "data-field": "${$map.item.field}"
+                    },
+                    "$props": {
+                      "size": "sm",
+                      "checked": {
+                        "$ref": "$map/item/visible"
+                      }
+                    },
+                    "onchange": {
+                      "$prototype": "Function",
+                      "body": [
+                        {
+                          "operator": "call",
+                          "target": {
+                            "$ref": "#/state/toggleColumn"
+                          },
+                          "value": [
+                            {
+                              "$ref": "$map/item/field"
+                            },
+                            {
+                              "$ref": "event#/target/checked"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "children": [
+                      {
+                        "tagName": "span",
+                        "textContent": "${$map.item.title}"
+                      }
+                    ]
+                  },
+                  {
+                    "tagName": "jx-action-button",
+                    "attributes": {
+                      "part": "column-up",
+                      "data-field": "${$map.item.field}"
+                    },
+                    "$props": {
+                      "size": "sm",
+                      "quiet": true,
+                      "icon": "arrow-up",
+                      "label": {
+                        "$ref": "$map/item/upLabel"
+                      },
+                      "disabled": {
+                        "$ref": "$map/item/upDisabled"
+                      },
+                      "hint": {
+                        "$ref": "$map/item/upHint"
+                      }
+                    },
+                    "onclick": {
+                      "$prototype": "Function",
+                      "body": [
+                        {
+                          "operator": "call",
+                          "target": {
+                            "$ref": "#/state/moveColumn"
+                          },
+                          "value": [
+                            {
+                              "$ref": "$map/item/field"
+                            },
+                            -1
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "tagName": "jx-action-button",
+                    "attributes": {
+                      "part": "column-down",
+                      "data-field": "${$map.item.field}"
+                    },
+                    "$props": {
+                      "size": "sm",
+                      "quiet": true,
+                      "icon": "arrow-down",
+                      "label": {
+                        "$ref": "$map/item/downLabel"
+                      },
+                      "disabled": {
+                        "$ref": "$map/item/downDisabled"
+                      },
+                      "hint": {
+                        "$ref": "$map/item/downHint"
+                      }
+                    },
+                    "onclick": {
+                      "$prototype": "Function",
+                      "body": [
+                        {
+                          "operator": "call",
+                          "target": {
+                            "$ref": "#/state/moveColumn"
+                          },
+                          "value": [
+                            {
+                              "$ref": "$map/item/field"
+                            },
+                            1
+                          ]
+                        }
+                      ]
+                    }
                   }
                 ]
               }
