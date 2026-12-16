@@ -24,6 +24,7 @@ import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import jumpBarDoc from "./jump-bar.json";
 import type { SurfaceHandle } from "../ui/surface";
+import type { SegmentControl } from "./target-line";
 
 registerSurface("jump-bar", jumpBarDoc);
 
@@ -43,7 +44,7 @@ export interface ProjectedStep {
   /** The step's own context, then the command's title and chord. */
   title: string;
   /** `button` when the registry can run the step's command, `readout` when it cannot. */
-  control: "button" | "readout";
+  control: SegmentControl;
   /** A button whose command is registered but refuses right now; its reason is in the title. */
   disabled: boolean;
   /** The leaf: where you are. Marked, never un-controlled. */

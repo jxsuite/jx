@@ -31,6 +31,9 @@ export interface MarkdownFileResult {
 export type ContentEntry = MarkdownFileResult &
   Record<string, MarkdownFileResult[keyof MarkdownFileResult] | ContentFieldValue>;
 
+/** How a link that has no page is reported: a warning, a build error, or not at all. */
+export type LinkMode = "warn" | "error" | "ignore";
+
 /**
  * A content-type definition in the project.json `content` section — the parser extension owns this
  * shape (its project fragment schema is the validation source of truth).
@@ -56,7 +59,7 @@ export interface ContentTypeDef {
   /** Route template for a directory's README.md or index.md (`route` is used when absent). */
   indexRoute?: string;
   /** How a link that has no page is reported. Default `"warn"`. */
-  links?: "warn" | "error" | "ignore";
+  links?: LinkMode;
   /**
    * GitHub alert type → custom element, `true` for the built-in markup, `false` to leave it a
    * blockquote. `false` for the whole option turns callouts off, `true` is the default.

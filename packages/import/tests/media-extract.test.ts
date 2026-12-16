@@ -3,6 +3,7 @@ import type { ImportPage } from "../src/capture.ts";
 import { recordingPage } from "./memory-io.ts";
 import type { RecordingPage } from "./memory-io.ts";
 import type { CapturedStyle } from "../src/style-capture.ts";
+import type { WidthQueryType } from "../src/breakpoint-plan.ts";
 
 const captureWidths: number[] = [];
 let capturesByWidth = new Map<number, CapturedStyle[]>();
@@ -25,7 +26,7 @@ function makePage(): RecordingPage {
  * Register both in-band samples for one breakpoint with the SAME styles - a value the site
  * authored, which does not move when the viewport does inside the band.
  */
-function authored(testWidth: number, direction: "max" | "min", styles: CapturedStyle[]): void {
+function authored(testWidth: number, direction: WidthQueryType, styles: CapturedStyle[]): void {
   capturesByWidth.set(testWidth, styles);
   capturesByWidth.set(testWidth + (direction === "min" ? 40 : -40), styles);
 }

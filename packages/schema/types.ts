@@ -233,7 +233,7 @@ export interface JxFunctionDef {
   $lazy?: boolean;
   /** Legacy alias for `parameters` (bare names only). */
   arguments?: string[];
-  timing?: "compiler" | "server" | "client";
+  timing?: FormatTiming;
   debounce?: number;
   emits?: CemEvent[];
   description?: string;
@@ -257,6 +257,9 @@ export interface JxServerFnDef {
 // Relaxed types for everyday use in the runtime/compiler/studio. These add an index
 // Signature for dynamic property access while preserving the known property structure.
 
+/** The attribute a `<meta>` head entry is keyed by: `name`, or Open Graph's `property`. */
+export type MetaKeyAttribute = "name" | "property";
+
 export interface JxHeadEntry {
   tagName: string;
   attributes?: Record<string, string | boolean>;
@@ -278,7 +281,7 @@ export interface ImageConfig {
   lazyLoad?: boolean;
   /** Wrap a multi-format image in a `<picture>` with one `<source>` per format. Default true. */
   picture?: boolean;
-  service?: "build" | "cloudflare";
+  service?: ImageService;
   remoteDomains?: string[];
   /** The widest `og:image` and `twitter:image` are published at, in pixels. 0 turns it off. */
   socialWidth?: number;
@@ -379,6 +382,12 @@ export interface JxElement {
   state?: Record<string, JxStateDefinition>;
   [key: string]: JxDocumentValue | undefined;
 }
+
+/**
+ * The repeater keys that name a per-item callback: which rows to keep, and their order (spec.md
+ * §10.3).
+ */
+export type RepeaterCallbackKey = "filter" | "sort";
 
 export interface JxMappedArray {
   $prototype: "Array";
@@ -484,7 +493,7 @@ export interface JxPrototypeDef {
   body?: string | JsonObject;
   parameters?: (string | CemParameter)[];
   arguments?: string[];
-  timing?: "compiler" | "server" | "client";
+  timing?: FormatTiming;
   default?: JsonValue;
   debounce?: number;
   contentType?: string;
@@ -551,8 +560,8 @@ export interface JxClassParamDef {
 
 export interface JxClassFieldDef {
   role?: "field";
-  access?: "public" | "private" | "protected";
-  scope?: "instance" | "static";
+  access?: ClassMemberAccess;
+  scope?: ClassMemberScope;
   identifier?: string;
   type?: JsonValue;
   $prototype?: string;
@@ -575,10 +584,10 @@ export interface JxClassCtorDef {
 export interface JxClassMethodDef {
   role?: "method" | "accessor" | "parse" | "serialize" | "discover" | "load";
   $prototype?: "Function";
-  access?: "public" | "private" | "protected";
-  scope?: "instance" | "static";
+  access?: ClassMemberAccess;
+  scope?: ClassMemberScope;
   identifier?: string;
-  timing?: ("compiler" | "server" | "client")[];
+  timing?: FormatTiming[];
   parameters?: JxClassParamDef[];
   returnType?: { $ref?: string };
   body?: string | string[];
@@ -616,6 +625,33 @@ export interface JxClassDefs {
   /** Any other definitions a class document keeps beside its members. */
   [key: string]: JxDocumentValue | JxClassDefs["constructor"];
 }
+
+/** Where images are optimized: at build time, or by Cloudflare Images on request. */
+export type ImageService = "build" | "cloudflare";
+
+/** The two notations a Jx document is written in: Jx Notation, or plain JSON. */
+export type DocumentNotation = "json" | "jxn";
+
+/** When a function or format runs: at compile time, on the server, or in the browser. */
+export type FormatTiming = "compiler" | "server" | "client";
+
+/** A class member's visibility, as TypeScript spells it. */
+export type ClassMemberAccess = "public" | "private" | "protected";
+
+/** Whether a class member lives on each instance or on the class itself. */
+export type ClassMemberScope = "instance" | "static";
+
+/** Writing direction of a language tag's text. */
+export type TextDirection = "ltr" | "rtl";
+
+/**
+ * How locales appear in URLs.
+ *
+ * `origin` is the one mode that is not a prefix: each locale is published on an origin of its own
+ * (site-architecture.md §13.8). Its route table is `prefix-always`'s, so every reader that asks "is
+ * the default locale prefixed" answers it the way `prefix-always` does; only what ships differs.
+ */
+export type LocaleRouting = "prefix-except-default" | "prefix-always" | "origin";
 
 /** The adapters the compiler actually implements (site-loader VALID_ADAPTERS + "static"). */
 export type AdapterId = "static" | "cloudflare-pages" | "cloudflare-workers" | "node" | "bun";
@@ -674,7 +710,7 @@ export interface ManifestConfig {
   themeColor?: string;
   backgroundColor?: string;
   lang?: string;
-  dir?: "ltr" | "rtl" | "auto";
+  dir?: TextDirection | "auto";
   categories?: string[];
   icons?: { src: string; sizes?: string; type?: string; purpose?: string }[];
 }
@@ -803,7 +839,7 @@ export interface ProjectConfig {
   i18n?: {
     defaultLocale?: string;
     locales?: string[];
-    routing?: "prefix-except-default" | "prefix-always" | "origin";
+    routing?: LocaleRouting;
     /** With `routing: "origin"`, each locale's origin (site-architecture.md §13.8). */
     origins?: Record<string, string>;
   };
@@ -812,7 +848,7 @@ export interface ProjectConfig {
     layout?: string | null;
     lang?: string;
     /** Base direction for `<html dir>`. A page's `$dir` overrides it. */
-    dir?: "ltr" | "rtl" | "auto";
+    dir?: TextDirection | "auto";
     /**
      * Default shadow-DOM mode for components. `false` (light DOM) unless set; a component's own
      * `$shadow` overrides it in both directions.
@@ -824,7 +860,7 @@ export interface ProjectConfig {
      * as `jxn`. It decides only what Studio creates; every document is read in either notation, and
      * converting the project's existing documents is a separate act (studio.md §8.6).
      */
-    format?: "json" | "jxn";
+    format?: DocumentNotation;
     [key: string]: JxDocumentValue | undefined;
   };
   style?: JxStyle;

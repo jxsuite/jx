@@ -37,9 +37,9 @@ A hosted Studio may need something from you before it publishes. If so, the step
 Once connected, the panel offers to create a Pages project tied to your repository:
 
 1. **Account**: pick your Cloudflare account.
-2. **Pages project name**: pre-filled from your project's name; this becomes part of your free site address.
-3. **GitHub owner** and **GitHub repository**: where the project lives.
-4. **Production branch**: the branch that publishes to your live site, normally `main`.
+2. **Pages Project Name**: pre-filled from your project's name; this becomes part of your free site address.
+3. **GitHub Owner** and **GitHub Repository**: where the project lives.
+4. **Production Branch**: the branch that publishes to your live site, normally `main`.
 5. Click **Create & Connect**.
 
 Studio creates the Pages project (or reuses one with that name if it already exists) and configures it to build and publish your site on every push. If Cloudflare reports it can't see the repository, the error includes a link to install the **Cloudflare Pages** GitHub App. Install it on the repository and try again.

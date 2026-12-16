@@ -33,7 +33,7 @@ import { projectState } from "../store";
 import { shell } from "../shell";
 import { activeTab } from "../workspace/workspace";
 import { developerPanelsShown } from "../settings/developer-panels";
-import type { Level } from "../commands/levels";
+import type { Level, PanelDock } from "../commands/levels";
 import type { CommandContext } from "../commands/context";
 import type { JxMutableNode, JxStateDefinition } from "@jxsuite/schema/types";
 import type { JxPath } from "../state";
@@ -42,17 +42,6 @@ import type { nothing, TemplateResult } from "lit-html";
 import type { mountSignalsPanel } from "./signals-panel";
 import type webdataJson from "../../data/webdata.json";
 import type { DockDeclaration } from "../commands/budget";
-
-/**
- * The three docks that host panels.
- *
- * A panel's dock is where its BODY is drawn. Every rail button opens the NAVIGATOR, so a record
- * outside it is `rail: false` and is addressed by name instead — `view.setBottomTab` for the four
- * Bottom-dock tabs. The two were briefly independent, for Problems alone, and the cost was a
- * per-dock branch in three separate places plus a left-hand control that opened something along the
- * bottom. The Inspector has no records yet.
- */
-export type PanelDock = "navigator" | "inspector" | "bottom";
 
 /**
  * What a Navigator panel is handed that its own module cannot import.
@@ -187,6 +176,13 @@ export interface PanelRecord {
    * that caused them, so adding a panel cannot forget to drain the previous one's registrations.
    */
   afterRender?: (ctx: NavigatorPanelContext, host: HTMLElement) => void;
+  /**
+   * Read, inside the Navigator's effect, the reactive state this panel's body draws but does not
+   * read during its own paint — a module cache that fills asynchronously, a revision its owner
+   * bumps. It is what makes the panel repaint because a value changed, rather than because a caller
+   * repainted it by name (studio-ui-guidelines.md §9.3). Only the panel showing is asked.
+   */
+  track?: (doc: NavigatorDocument | null) => void;
 }
 
 /**

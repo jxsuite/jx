@@ -36,6 +36,7 @@ import canvasStageDoc from "./canvas-stage.json";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { SurfaceHandle } from "../ui/surface";
+import type { Shown } from "../ui/surface-states";
 
 registerSurface("canvas-stage", canvasStageDoc);
 
@@ -47,11 +48,14 @@ export interface CanvasStagePanelItem {
   mediaAttr: string | null;
   /** The breakpoint's display name and width; only drawn when `header` is `"shown"`. */
   label: string;
-  header: "hidden" | "shown";
+  header: Shown;
   fullWidth: boolean;
   /** `--panel-viewport-w` / `--panel-canvas-w`, as one inline declaration list. */
   widthVars: string;
 }
+
+/** The stage's layout: `plain` for every mode, `review` for the Publish home's comparison. */
+export type StageLayout = "plain" | "review";
 
 /** Everything the stage draws, as one value. */
 export interface CanvasStageView {
@@ -60,7 +64,7 @@ export interface CanvasStageView {
    * frames the boards between the workspace's change list and its publish column (studio.md §22.8).
    * Absent means `plain`.
    */
-  layout?: "plain" | "review";
+  layout?: StageLayout;
   /**
    * Which frame shape. `boards` covers the pan/zoom surface and Edit; `notice` is Review changes'
    * centre when its change has no comparison to draw, and is drawn only in `review`.
@@ -81,7 +85,7 @@ export interface CanvasStageView {
    */
   lead: "none" | "banner" | "entry" | "toolbar" | "chrome";
   /** Whether the column has its two width handles. */
-  handles: "hidden" | "shown";
+  handles: Shown;
   panels: CanvasStagePanelItem[];
 }
 
@@ -115,7 +119,7 @@ export interface CanvasStageHandle {
 
 /** The scope the document reads: {@link CanvasStageView} plus the one control it draws. */
 interface CanvasStageScope extends CanvasStageView {
-  layout: "plain" | "review";
+  layout: StageLayout;
   pickPanel: (key: string) => void;
 }
 

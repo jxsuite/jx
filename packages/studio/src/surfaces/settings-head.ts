@@ -35,6 +35,8 @@ import { CODE_DEBOUNCE } from "../ui/timing";
 import headDoc from "./settings-head.json";
 import type { JsonValue, JxHeadEntry, ProjectConfig } from "@jxsuite/schema/types";
 import type { SurfaceHandle, TaggedLabel } from "../ui/surface";
+import type { Listed } from "../ui/surface-states";
+import { listedWhen } from "../ui/surface-states";
 
 registerSurface("settings-head", headDoc);
 
@@ -69,7 +71,7 @@ export interface HeadScope {
    * Whether to draw the font list or the empty line, as a `$switch` discriminant. Two states, not a
    * length test: the document says "No fonts imported." rather than drawing an empty box.
    */
-  fontsState: "empty" | "listed";
+  fontsState: Listed;
   /** What is in the family field. The document reads it back, so clearing it is an assignment. */
   fontDraft: string;
   /** The four tags the section can add, each with the words on the button that adds it. */
@@ -191,7 +193,7 @@ function project(): Pick<HeadScope, "rows" | "fonts" | "fontsState"> {
       family: extractFontFamily(text(entry.attributes?.["href"])),
       id: idOf(entry),
     })),
-    fontsState: fonts.length === 0 ? "empty" : "listed",
+    fontsState: listedWhen(fonts.length > 0),
     rows: list.map((entry) => row(entry)),
   };
 }

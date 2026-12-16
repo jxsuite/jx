@@ -11,6 +11,7 @@
 
 import { isString } from "@jxsuite/schema/guards";
 import type { Dialect } from "kysely";
+import type { SqlDialect } from "@jxsuite/schema/format-registry";
 import type { HostEnv } from "@jxsuite/connector/provider-utils";
 import type { AuthRecord, ConnectionDef, SessionInfo } from "@jxsuite/connector/types";
 
@@ -191,7 +192,7 @@ export function resolveSocialProviders(section: AuthSection, env: HostEnv) {
 /** Better Auth's Kysely database config: the connection's dialect and its SQL family. */
 export interface AuthDatabaseConfig {
   dialect: Dialect;
-  type: "sqlite" | "postgres";
+  type: SqlDialect;
 }
 
 /**

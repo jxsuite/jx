@@ -30,7 +30,9 @@ import { entryBoundFields, entryRootsOf, prepareForEditMode } from "../utils/edi
 import { liveEntryState, noteEntryPage } from "./live-entry";
 import { markEntryFields, queriedFields } from "./entry-marks";
 import {
+  applyPreviewPage,
   canvasPageRoute,
+  pagePathsDef,
   paramBoundStateKeys,
   resolveParamBoundState,
   substitutePreviewParams,
@@ -663,6 +665,20 @@ export async function resolveCanvasDocument(
       renderDoc = substitutePreviewParams(renderDoc, previewParams);
       await resolveParamBoundState(renderDoc, boundKeys, docBase);
     }
+  }
+
+  /* A paged route (site-architecture.md §4.3): its list is cut to the chosen page and `$page`
+     carries the pager, after the context injection above, which writes `$page`. Before a
+     page is chosen (the first render, ahead of the picker's list) that is page 1, so a template
+     that reads `$page.pagination` finds it set rather than undefined. */
+  if (isPage && tab) {
+    await applyPreviewPage(
+      renderDoc,
+      pagePathsDef({ document: doc, frontmatter: tab.doc.content.frontmatter }),
+      tab.session.ui.previewParams,
+      S.documentPath,
+      docBase,
+    );
   }
 
   /* The page's entry state is the entry being written, set before the lists are resolved, because a

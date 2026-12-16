@@ -105,6 +105,7 @@ import type {
   ReviewNoticeView,
   SetupStepState,
 } from "../surfaces/publish-workspace";
+import { ariaBoolean, listedWhen } from "../ui/surface-states";
 
 // ─── Deployments ─────────────────────────────────────────────────────────────
 
@@ -296,7 +297,7 @@ function reviewItemRow(item: ReviewItem, selected: string | null): ReviewItemRow
     kind: item.kind,
     label: item.label,
     path: item.path,
-    selected: item.path === selected ? "true" : "false",
+    selected: ariaBoolean(item.path === selected),
     tag: item.tag,
     tagLabel: item.tagLabel,
   };
@@ -707,7 +708,7 @@ export function publishWorkspaceView(
       mood === "no-repo"
         ? "This project is not tracked by git yet."
         : "No branches yet. The first commit makes one.",
-    branchesState: branches.length > 0 ? "listed" : "empty",
+    branchesState: listedWhen(branches.length > 0),
     busy: git.loading,
     canClone: platformSupportsClone(),
     change: reviewChangeView(review.selected),
@@ -716,7 +717,7 @@ export function publishWorkspaceView(
     checks: mood === "repo" ? publishChecks().map((check) => checkRow(check)) : [],
     commitRegion: `${region}/commit`,
     commits: commits.map((entry) => commitRow(entry)),
-    commitsState: commits.length > 0 ? "listed" : "empty",
+    commitsState: listedWhen(commits.length > 0),
     deployCommands: commandRows(
       deploy ? ["publish.deploy", "publish.openDashboard"] : ["publish.setUp"],
     ),
@@ -728,7 +729,7 @@ export function publishWorkspaceView(
     domainNote: domainNote(address),
     domainState: address ? "set" : "none",
     error: git.error ?? "",
-    filesState: count > 0 ? "listed" : "empty",
+    filesState: listedWhen(count > 0),
     hasBlocker: blocker !== "",
     hasBranchNote: hosted,
     hasError: Boolean(git.error),
@@ -737,7 +738,7 @@ export function publishWorkspaceView(
     hasRefusal: refusal !== "",
     headline: headline(mood),
     history: rows.map((row) => deploymentRow(row, liveId)),
-    historyState: rows.length > 0 ? "listed" : "empty",
+    historyState: listedWhen(rows.length > 0),
     hostCommands: commandRows(
       deploy ? ["publish.setUp", "publish.openDashboard"] : ["publish.setUp"],
     ),
@@ -755,7 +756,7 @@ export function publishWorkspaceView(
     newBranchDisabled: git.loading || mood !== "repo",
     panelId: `${idBase}-body`,
     previews: previews.map((row) => deploymentRow(row, liveId)),
-    previewsState: previews.length > 0 ? "listed" : "empty",
+    previewsState: listedWhen(previews.length > 0),
     primaryDisabled: mood !== "repo" || blocker !== "",
     primaryLabel: publishLabel(destination),
     incomingLabel: incomingLabel(git.status?.behind ?? 0),

@@ -68,7 +68,7 @@ Name an arrangement and it becomes a **saved view** you can return to:
 2. Give it a name, say "Recent drafts" or "Price check". A blank name is refused in the field, and reusing a name updates that view.
 3. The name appears in the panel's **Saved views** list. Click it to apply it; the ✕ beside it deletes it, after a confirmation that says the table keeps whatever it is currently showing.
 
-A view holds all six facets at once: which columns are shown, their order, their widths, the sort, the group-by column, and the filter text.
+A view holds all seven facets at once: which columns are shown, their order, their widths, the sort, the group-by column, the filter text, and the layout the [Content workspace](/docs/studio/projects/browse) shows the collection in (Table, Cards, Calendar or Board). A collection's views are shared with the Content workspace: choosing a layout or a search there is stored in the collection's own record, and the group-by column is the field its Board groups by.
 
 The **View** button shows the applied view's name, with a dot after it (`Recent drafts •`), as soon as you change something the view doesn't hold. Saving under that same name folds the change in; applying the view again goes back to it. **Reset** puts columns, sort, grouping and filter back to how the grid comes, and keeps every named view.
 
@@ -108,6 +108,8 @@ A collection grid shows one row per entry file and one column per field of the c
 :::doc-note
 Saving a collection or pages row rewrites that file's frontmatter block from scratch, so hand-written comments and key order inside it aren't preserved. The "rewrites frontmatter" note in the grid toolbar is the reminder.
 :::
+
+A collection whose entries are JSON files (`format: "json"`) opens here too: each entry's fields are the document's own properties, and a save writes the file back in the layout it was read in, with no frontmatter to rewrite. An entry the grid cannot read is left out of the rows and named in Problems, never dropped silently.
 
 ## CSV grids
 

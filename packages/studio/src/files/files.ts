@@ -133,6 +133,7 @@ import type {
 import type { MenuHandle, MenuRowProjection } from "../surfaces/menu";
 import type { DirEntry, RenameResult } from "../types";
 import type { ListWindowWatch } from "../ui/virtual-window";
+import { shownWhen } from "../ui/surface-states";
 
 // ─── File management ──────────────────────────────────────────────────────────
 
@@ -868,7 +869,7 @@ function fileRowView(row: FileRow): FileRowView {
     kind: "item",
     level,
     locale: row.locale === undefined ? "" : localeLabel(row.locale),
-    localeState: row.locale === undefined ? "hidden" : "shown",
+    localeState: shownWhen(row.locale !== undefined),
     name: row.name,
     path: row.path,
     posInSet: String(row.posInSet),
@@ -933,7 +934,7 @@ function filesPanelValues(): FilesPanelValues {
     currentPath: caret,
     dragPath: _dragPath,
     dropPath: _dropPath,
-    headerState: state.isSiteProject ? "shown" : "hidden",
+    headerState: shownWhen(state.isSiteProject),
     ignoredIcon: showingIgnored ? "eye" : "eye-slash",
     ignoredLabel: showingIgnored ? "Hide ignored files" : "Show ignored files",
     ignoredSelected: showingIgnored,

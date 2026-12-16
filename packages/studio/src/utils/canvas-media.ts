@@ -3,6 +3,7 @@
 /** Canvas media/breakpoint utilities — pure functions extracted for testability. */
 
 import { pureSchemeOf } from "@jxsuite/runtime";
+import type { ColorScheme } from "@jxsuite/runtime/css";
 
 /**
  * True when a feature query participates in the forced-scheme contract (spec.md §9.5) — a pure
@@ -21,7 +22,7 @@ export function isSchemeQuery(query: string): boolean {
  * @param {string} query
  * @returns {"light" | "dark" | null}
  */
-export function schemeOfQuery(query: string): "light" | "dark" | null {
+export function schemeOfQuery(query: string): ColorScheme | null {
   return pureSchemeOf(query);
 }
 

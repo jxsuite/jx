@@ -589,7 +589,7 @@ function pick(defect: {
   path: (string | number)[];
   message: string;
   detail: string;
-  severity: "error" | "warn" | "info";
+  severity: ProjectTreeLintFinding["severity"];
 }): Pick<ProjectTreeLintFinding, "rule" | "path" | "message" | "detail" | "severity"> {
   return {
     detail: defect.detail,

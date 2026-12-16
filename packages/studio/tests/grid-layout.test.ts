@@ -185,3 +185,29 @@ describe("applyGridLayout hidden columns", () => {
     expect(out[0]!.width).toBe(300);
   });
 });
+
+describe("the layout facet", () => {
+  test("a view snapshots the layout facet, and a changed layout is drift", () => {
+    saveGridLayout("g1", { layout: "cards", sort: { dir: "asc", field: "title" } });
+    saveViewAs("g1", "Cards");
+    expect(listSavedViews("g1")[0]!.layout).toBe("cards");
+    expect(activeViewModified("g1")).toBe(false);
+    saveGridLayout("g1", { layout: "board" });
+    expect(activeViewModified("g1")).toBe(true);
+    expect(applySavedView("g1", "Cards")).toEqual({
+      layout: "cards",
+      sort: { dir: "asc", field: "title" },
+      widths: {},
+    });
+    expect(loadGridLayout("g1")?.layout).toBe("cards");
+  });
+
+  test("the layout is carried by the working layout and ignored by column application", () => {
+    saveGridLayout("g1", { layout: "calendar", widths: { a: 50 } });
+    const out = applyGridLayout<{ field: string; width?: number }>(
+      [{ field: "a" }],
+      loadGridLayout("g1"),
+    );
+    expect(out).toEqual([{ field: "a", width: 50 }]);
+  });
+});

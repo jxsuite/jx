@@ -18,6 +18,7 @@ import {
   serializeProjectFile,
 } from "@jxsuite/schema/project-file";
 import { projectFilePath } from "@jxsuite/schema/project-file/node";
+import type { AdapterId } from "@jxsuite/schema/types";
 
 const __dirname = import.meta.dirname;
 const TEMPLATE_DIR = join(__dirname, "template");
@@ -44,7 +45,7 @@ export interface ProjectOptions {
   name: string;
   description?: string;
   url?: string;
-  adapter?: "static" | "cloudflare-pages" | "cloudflare-workers" | "node" | "bun";
+  adapter?: AdapterId;
   /**
    * Id of a starter template to clone (from @jxsuite/starters), or "blank"/undefined for the
    * built-in minimal template.

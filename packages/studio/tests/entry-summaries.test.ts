@@ -268,6 +268,23 @@ describe("peekEntrySummaries", () => {
   /* Renaming an entry and pressing Save left the old title in the Collections panel and the Table:
      nothing told the list, and a re-read could be answered from the five-second HTTP cache. A
      save restates the entry from the fields it wrote. */
+  test("a surface that tracked the summaries runs again when a read lands and when an entry is restated", async () => {
+    const { effect } = await import("../src/reactivity");
+    const { trackEntrySummaries } = await import("../src/content/entry-summaries");
+    let runs = 0;
+    const runner = effect(() => {
+      trackEntrySummaries();
+      runs += 1;
+    });
+    peekEntrySummaries("posts", PATHS);
+    await flush(4);
+    const afterRead = runs;
+    expect(afterRead).toBe(2);
+    noteSavedEntry("content/posts/a.md", { title: "Renamed" });
+    runner.effect.stop();
+    expect(runs).toBe(3);
+  });
+
   test("a saved entry is restated from its saved fields, without reading the file back", async () => {
     peekEntrySummaries("posts", PATHS);
     await flush(4);

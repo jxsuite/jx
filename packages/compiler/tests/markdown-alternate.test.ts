@@ -12,13 +12,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildSite } from "../src/site/site-build.ts";
+import type { TrailingSlash } from "@jxsuite/site/routes";
 import type { JsonValue } from "@jxsuite/schema/types";
 import { installWorkspaceExtension } from "@jxsuite/test-support/install-extension";
 
 const roots: string[] = [];
 
 interface Options {
-  trailingSlash?: "always" | "never";
+  trailingSlash?: TrailingSlash;
   url?: string;
   extraPages?: Record<string, JsonValue>;
 }

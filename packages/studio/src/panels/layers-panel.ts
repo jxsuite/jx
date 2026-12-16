@@ -129,6 +129,7 @@ import type {
   OutlineToolView,
   OutlineValues,
 } from "../surfaces/panel-outline";
+import { ariaBoolean, shownWhen } from "../ui/surface-states";
 
 // ─── What a row says ─────────────────────────────────────────────────────────
 
@@ -1071,7 +1072,7 @@ function outlineRowView(
   const { badge, badgeKind, badgeTitle } = rowBadge(row);
   const { $title: _ignored, ...withoutTitle } = node;
   return {
-    actions: showActions ? "shown" : "hidden",
+    actions: shownWhen(showActions),
     badge,
     badgeKind,
     badgeTitle,
@@ -1087,7 +1088,7 @@ function outlineRowView(
        and write no `aria-expanded`, and what makes `ArrowRight` on a row with nothing under it do
        nothing instead of stepping onto the row below. The chevron used to be a second field saying
        the same three things. */
-    expanded: expandable ? (isOpen ? "true" : "false") : "",
+    expanded: expandable ? ariaBoolean(isOpen) : "",
     indent: `${indentWidth(depth) + INDENT_BASE}px`,
     jxPath: JSON.stringify(path),
     key,
@@ -1098,7 +1099,7 @@ function outlineRowView(
     overflow: overflow.length > 0 ? "true" : "false",
     placeholder: outlineLabel(withoutTitle) || displayTagName(node.tagName) || "div",
     posInSet: String(row.posInSet),
-    selected: selected ? "true" : "false",
+    selected: ariaBoolean(selected),
     setSize: String(row.setSize),
   };
 }

@@ -54,7 +54,7 @@
       },
       "$props": {
         "span": true,
-        "label": "Build adapter",
+        "label": "Build Adapter",
         "description": "What the site is built for. Static writes plain files; the others emit a server entry for that runtime."
       },
       "children": [

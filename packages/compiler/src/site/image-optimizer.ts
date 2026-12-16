@@ -17,6 +17,7 @@ import {
 } from "@jxsuite/compiler-binding";
 
 import type { ImageQuality } from "@jxsuite/compiler-binding";
+import type { ImageService } from "@jxsuite/schema/types";
 
 export interface ImageVariant {
   width: number; // Pixel width of the variant
@@ -51,7 +52,7 @@ export interface ImageConfig {
    * undecodable candidate rather than falling back.
    */
   picture?: boolean;
-  service?: "build" | "cloudflare";
+  service?: ImageService;
   /**
    * Hostnames whose remote (https) images are routed through the optimization pipeline. Cloudflare
    * service only — allowlisted remote sources get /cdn-cgi/image transform srcsets (the zone must

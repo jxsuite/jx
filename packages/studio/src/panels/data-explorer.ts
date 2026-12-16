@@ -15,6 +15,7 @@ import { activeTab } from "../workspace/workspace";
 import { booleanArg, stringArg, stringProperty } from "../commands/command-args";
 import { renderDataTreeSurface } from "../surfaces/panel-data";
 import { registerPanel } from "./panel-registry";
+import { trackLivePreviews } from "../services/live-preview-revision";
 import type { PanelBody } from "./panel-registry";
 import type { DataTreeRow } from "../surfaces/panel-data";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
@@ -58,13 +59,16 @@ function limitsUi(): Record<string, number> | null {
   return ui.dataLimits;
 }
 
+/** The three limits a truncation marker can raise: list items, object keys, nesting depth. */
+type DataLimitKind = "items" | "keys" | "depth";
+
 /** The cap for one marker: the default, plus whatever the reader has asked for. */
-function capFor(path: string, kind: "items" | "keys" | "depth", base: number): number {
+function capFor(path: string, kind: DataLimitKind, base: number): number {
   return base + (limitsUi()?.[`${path}\u0000${kind}`] ?? 0);
 }
 
 /** Raise one marker's limit by a step. Exported for the tests. */
-export function raiseDataLimit(path: string, kind: "items" | "keys" | "depth"): void {
+export function raiseDataLimit(path: string, kind: DataLimitKind): void {
   const limits = limitsUi();
   if (!limits) {
     return;
@@ -82,7 +86,7 @@ export function raiseDataLimit(path: string, kind: "items" | "keys" | "depth"): 
  */
 function moreRow(
   path: string,
-  limit: "items" | "keys" | "depth",
+  limit: DataLimitKind,
   indent: string,
   text: string,
   title = `Show ${MORE_STEP} more`,
@@ -433,6 +437,14 @@ export function registerDataPanel(): void {
     icon: "database",
     requiresDocument: "Open a page to give it data — values it can read, compute or fetch.",
     render: (): PanelBody => nothing,
+    // The canvas reports the data scope, each entry's status and a Refresh's end onto the tab, and a
+    // Live preview lands later still; none of them is read while the body paints.
+    track: (doc) => {
+      void doc?.canvas?.refreshing;
+      void doc?.canvas?.scope;
+      void doc?.canvas?.bindings;
+      trackLivePreviews();
+    },
     afterRender: (ctx, host) => {
       // `ctx.doc!` — `requiresDocument` means the registry renders the empty state instead of
       // Calling this, the same assertion `head-panel.ts` makes for the same reason.

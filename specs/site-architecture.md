@@ -2,9 +2,9 @@
 
 ## File-Based Routing, Content Collections, Layouts, and Static Site Generation
 
-**Version:** 0.9.33-draft\
+**Version:** 0.9.35-draft\
 **Status:** Partial\
-**Updated:** 2026-12-11\
+**Updated:** 2026-12-15\
 **License:** MIT
 
 ---
@@ -316,7 +316,7 @@ Dynamic route parameters are resolved at build time by querying content collecti
 
 ### 4.3 Dynamic Route Resolution
 
-> **Status: Partial.** The four `$paths` shapes and the extension discriminator ship in the build (`expandDynamicRoutes` in `packages/compiler/src/site/pages-discovery.ts`, the page arithmetic in `packages/site/src/pagination.ts`, `Content.resolvePaths` in `extensions/parser/src/content-loader.ts`). Studio's route-parameter picker offers no values for a `paginate` source, and its canvas renders the paged entry whole (`packages/studio/src/page-params.ts`).
+> **Status: Implemented.** The four `$paths` shapes and the extension discriminator ship (`expandDynamicRoutes` in `packages/compiler/src/site/pages-discovery.ts`, the page arithmetic in `packages/site/src/pagination.ts`, `Content.resolvePaths` in `extensions/parser/src/content-loader.ts`), and Studio's picker and canvas page a paged route (`packages/studio/src/page-params.ts`).
 
 A dynamic page must declare which paths it generates. This is done via a top-level `$paths` property:
 
@@ -379,7 +379,7 @@ The page number fills the route's one parameter that nothing else fills. A catch
 
 **A list per value of another parameter.** `each` holds another `$paths` source (any shape above but a paged one, or an extension's), and the list is paged once per value it gives, as a paged archive per tag is: `{ "each": { "contentType": "tags", "param": "tag" }, "paginate": { "$ref": "#/state/posts" }, "pageSize": 10 }` on `pages/tags/[tag]/[...page].json` gives `/tags/news`, `/tags/news/2`, … for every tag. The entry is resolved once per value, with that value among the route's parameters, so a filter reads it as `{ "$ref": "#/$params/tag" }` (§6.4). Only the paged entry is resolved there, so its filter may read route parameters but not the page's other state.
 
-A misconfigured source is a build error naming the route, and that route generates no pages while every other page builds: a `paginate` that is not `{ "$ref": "#/state/<key>" }`, a `pageSize` that is not a positive integer, an `each` that is not a `$paths` source or is itself paged, a route left with other than exactly one parameter for the page number, a key the page's `state` lacks, and an entry that does not resolve to an array. Paged routes are dated in the sitemap by their newest item (§8.4.1) and pair across locales page N with page N, by the directory rule (§13.5). Paging happens where `$paths` is expanded. A host that composes a route by matching its pattern (the live preview, `composeRoute` in `packages/site/src/compose.ts`) renders the entry whole, with no `$page.pagination`.
+A misconfigured source is a build error naming the route, and that route generates no pages while every other page builds: a `paginate` that is not `{ "$ref": "#/state/<key>" }`, a `pageSize` that is not a positive integer, an `each` that is not a `$paths` source or is itself paged, a route left with other than exactly one parameter for the page number, a key the page's `state` lacks, and an entry that does not resolve to an array. Paged routes are dated in the sitemap by their newest item (§8.4.1) and pair across locales page N with page N, by the directory rule (§13.5). Paging happens where `$paths` is expanded: the build, and Studio's canvas for the page chosen in its route-parameter picker. A host that composes a route by matching its pattern (the live preview, `composeRoute` in `packages/site/src/compose.ts`) renders the entry whole, with no `$page.pagination`.
 
 **A content type that declares a `route`** (§6.1) needs no `param` or `field`: `{ "contentType": "kb" }` is the whole `$paths`. The compiler passes the page's own URL pattern and parameter names to the extension, and each entry's route is matched against that pattern, so one `$paths` serves `pages/kb/[...path].json`, `pages/kb/[category]/[slug].json` and `pages/kb/[category].json` alike, and every page is generated at the URL its entry's links point to. A `ContentEntry` with no `id` binds to the entry whose route is the page's URL. Naming `param` or `field` keeps the shape above. The contract is in [parser.md §9.5](./parser.md).
 
@@ -906,16 +906,16 @@ Additionally, the **Browse** canvas mode provides a full-screen project file tab
 
 ### 7.2 Content Collection Browser
 
-> **Status: Partial.** The browser ships as the Content workspace's home (`studio.md` §22.5): one collection at a time, the built-in Pages or a declared collection, over a `GridSource` scan with four views and windowed, LRU-capped previews (`packages/studio/src/browse/library-pane.ts`, `library-source.ts`, `library-layouts.ts`, `library-preview.ts`). Each collection keeps its own view, search and language for the session (`contentView` in `library-pane.ts`). Cards, Calendar and Board work over the collection's files rather than its entries' own fields, and a collection's view is not saved with a grid view: `packages/studio/src/grid/grid-layout.ts` saves only columns, sort, grouping and filter per grid.
+> **Status: Partial.** The browser ships as the Content workspace's home (`studio.md` §22.5): one collection at a time, the built-in Pages or a declared collection, over a `GridSource` scan with four views and windowed, LRU-capped previews (`packages/studio/src/browse/library-pane.ts`, `library-source.ts`, `library-layouts.ts`, `library-preview.ts`). Cards, Calendar and Board read the entries' own fields (title, picture, summary, date and the grouping field), and a collection's layout and search are the `layout` and `filter` facets of the record its grid saves (`packages/studio/src/grid/grid-layout.ts`). What is still missing is the View panel in the home itself: a named view is saved and applied from the grid.
 
 The **Content home** is the collection browser, over a `GridSource`, so a collection is the same kind of thing as a data table and is windowed by the same primitive. Media is not a collection: it is browsed in the Media workspace (`studio.md` §22.6).
 
-| Layout       | Status                                                                   | Description                                                               |
-| ------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| **Table**    | **Implemented**                                                          | Name, URL (for Pages), Locale, Modified, Path. Filterable by search.      |
-| **Cards**    | **Partial** — windowed previews ship; no entry field is read into a card | Hero image, title and summary, with previews mounted only while on screen |
-| **Calendar** | **Partial** — dated by a filename prefix or mtime, never a schema date   | Date-sorted, for date-bearing collections                                 |
-| **Board**    | **Partial** — grouped by the folder an entry is in, not a chosen field   | Grouped by a chosen field                                                 |
+| Layout       | Status          | Description                                                               |
+| ------------ | --------------- | ------------------------------------------------------------------------- |
+| **Table**    | **Implemented** | Name, URL (for Pages), Locale, Modified, Path. Filterable by search.      |
+| **Cards**    | **Implemented** | Hero image, title and summary, with previews mounted only while on screen |
+| **Calendar** | **Implemented** | Date-sorted, for date-bearing collections                                 |
+| **Board**    | **Implemented** | Grouped by a chosen field                                                 |
 
 **Views are windowed, and the window is the contract.** Rendering a live runtime instance per card does not survive a real project: the measured case is 300 pages in one category, where the whole list is 300 cards and 1,830 DOM nodes against a window's 40 and 270. Previews are mounted by an `IntersectionObserver` and held in an LRU whose cap must exceed one window's worth — a cap smaller than the window thrashes against itself and re-renders continuously.
 
@@ -2568,6 +2568,8 @@ This spec builds on existing Jx primitives wherever possible:
 
 ## Changelog
 
+- **0.9.35-draft** (2026-12-15) — §4.3 Studio's route-parameter picker offers a paged page's numbers and its canvas renders the chosen page's slice with its pagination.
+- **0.9.34-draft** (2026-12-15) — The Content home's layout and search are facets of the collection's saved grid record, a Board groups by the saved view's grouping field, a card shows the entry's summary, and a Calendar never dates a dated collection's entry by its modification time.
 - **0.9.33-draft** (2026-12-11) — §8.4.4, §9.2.1: with images.optimize on, a local og:image or twitter:image wider than the new images.socialWidth (default 1200), or not a JPEG or PNG, is published as a resized derivative whose absolute URL and size the head states.
 - **0.9.32-draft** (2026-12-11) — §4.3 a pager hides a link through a boolean state entry that holds an expression, bound to hidden by $ref, since a template string in a property yields text.
 - **0.9.31-draft** (2026-12-10) — §8.4.3: a Markdown twin's links are published as its page's are, onto the base path and, under origin routing, onto each locale's origin; §13.8: the not-found page carries no hreflang alternates.

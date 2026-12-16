@@ -97,6 +97,8 @@ Beside each property's label sits a **value source** control naming how that val
 - **Fixed value**: the value you type, the same every time.
 - **Mixed text**: text with `${…}` placeholders that fill in from your signals, so a property can follow your data. See **[Logic](/docs/studio/logic)**.
 
+In your project file, which **[Project Styles](/docs/studio/design/stylebook)** opens by default, only **Fixed value** is offered. The project's styles become the site stylesheet before there is any data to read, so a placeholder there could never fill in. Project Styles opened on a component or another document offers both.
+
 Click it and a picker opens listing both, each with a line explaining it, and one click puts you on either. There is no cycle to walk through. The same control, with the same words, appears on every bindable field in the Inspector, and each field offers exactly the rungs the document format allows there, which is why fields on the **[Content](/docs/studio/design/properties)** tab also offer **From data…**. Switching back remembers what you had on the rung you left, so a detour costs you nothing.
 
 ## Several elements at once

@@ -22,11 +22,10 @@ import { isBoolean, isNumber, isString } from "@jxsuite/schema/guards";
 import { parseRelationshipPointer } from "@jxsuite/schema/reference-view";
 import type { RefTarget } from "@jxsuite/schema/reference-view";
 import type { ColumnDataType } from "kysely";
+import type { SqlDialect } from "@jxsuite/schema/format-registry";
 import type { JsonValue } from "@jxsuite/schema/types";
 import type { DynamicRow, SqlValue } from "./query.ts";
-import type { TableDef } from "./types.ts";
-
-export type SqlDialectKind = "sqlite" | "postgres";
+import type { RowIdKind, TableDef } from "./types.ts";
 
 export type { RefTarget } from "@jxsuite/schema/reference-view";
 
@@ -38,7 +37,7 @@ export function parseRefPointer(pointer: JsonValue | undefined): RefTarget | nul
 /** A table a to-one reference column can carry a foreign key to. */
 export interface ForeignKeyTarget {
   table: string;
-  idType: "uuid" | "integer";
+  idType: RowIdKind;
 }
 
 /**
@@ -76,7 +75,7 @@ export function idKey(value: SqlValue | undefined): string | null {
  * decimal string), a uuid id a non-empty string. Undefined when malformed.
  */
 export function typedId(
-  idType: "uuid" | "integer",
+  idType: RowIdKind,
   value: SqlValue | undefined,
 ): string | number | undefined {
   if (idType === "uuid") {
@@ -131,7 +130,7 @@ export interface JunctionSpec {
 /** The full physical plan for one table. */
 export interface TablePlan {
   table: string;
-  idType: "uuid" | "integer";
+  idType: RowIdKind;
   timestamps: boolean;
   columns: ColumnSpec[];
   junctions: JunctionSpec[];
@@ -139,12 +138,12 @@ export interface TablePlan {
 }
 
 /** SQL data type of a table's primary key. */
-export function idDataType(idKind: "uuid" | "integer"): ColumnDataType {
+export function idDataType(idKind: RowIdKind): ColumnDataType {
   return idKind === "uuid" ? "text" : "integer";
 }
 
 /** Map a scalar field schema type to the SQL data type for a dialect. */
-function scalarDataType(type: string | undefined, dialect: SqlDialectKind): ColumnDataType {
+function scalarDataType(type: string | undefined, dialect: SqlDialect): ColumnDataType {
   switch (type) {
     case "number": {
       return dialect === "postgres" ? "double precision" : "real";
@@ -189,14 +188,14 @@ function scalarStorage(type: string | undefined): ColumnStorage {
  * @param {string} tableName - The data-section key naming the table
  * @param {TableDef} table - The table definition
  * @param {Record<string, TableDef>} allTables - The full data section (junction id types)
- * @param {SqlDialectKind} dialect - SQL dialect family
+ * @param {SqlDialect} dialect - SQL dialect family
  * @returns {TablePlan}
  */
 export function planTable(
   tableName: string,
   table: TableDef,
   allTables: Record<string, TableDef>,
-  dialect: SqlDialectKind,
+  dialect: SqlDialect,
 ): TablePlan {
   const idType = table.id ?? "uuid";
   const columns: ColumnSpec[] = [];
@@ -292,7 +291,7 @@ export function planTable(
 }
 
 /** Generate a fresh primary key for an insert, or undefined when the database assigns one. */
-export function newRowId(idKind: "uuid" | "integer"): string | undefined {
+export function newRowId(idKind: RowIdKind): string | undefined {
   return idKind === "uuid" ? crypto.randomUUID() : undefined;
 }
 
@@ -301,13 +300,13 @@ export function newRowId(idKind: "uuid" | "integer"): string | undefined {
  *
  * @param {ColumnSpec} spec
  * @param {JsonValue | undefined} value - Already-validated payload value
- * @param {SqlDialectKind} dialect
+ * @param {SqlDialect} dialect
  * @returns {JsonValue}
  */
 export function toStorage(
   spec: ColumnSpec,
   value: JsonValue | undefined,
-  dialect: SqlDialectKind,
+  dialect: SqlDialect,
 ): JsonValue {
   if (value === null || value === undefined) {
     return null;

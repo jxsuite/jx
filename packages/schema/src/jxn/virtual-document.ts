@@ -40,6 +40,7 @@
  * @docs framework/concepts/type-checking
  */
 import { CLIENT_SCRIPT_REF, SERVER_SCRIPT_REF } from "../document-scripts";
+import type { ScriptSide } from "../document-scripts";
 import type { FunctionRole } from "../function-role";
 import {
   isBoolean,
@@ -368,7 +369,7 @@ function exportToken(reading: Reading, pointer: string): JxnSpan | undefined {
 }
 
 /** Whether the document has a module of its own on one side. */
-function hasScript(doc: JsonObject, side: "client" | "server"): boolean {
+function hasScript(doc: JsonObject, side: ScriptSide): boolean {
   return isJsonObject(doc.$script) && isString(doc.$script[side]);
 }
 

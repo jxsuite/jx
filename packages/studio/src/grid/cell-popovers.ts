@@ -18,6 +18,7 @@ import { mountMediaPicker } from "../ui/media-picker";
 import { listCollectionEntryIds } from "./sources/content-source";
 import { cellToText } from "./schema-columns";
 import type { GridCellValue, GridColumn } from "./grid-source";
+import { shownWhen } from "../ui/surface-states";
 
 /** Whether this column edits through an anchored popover instead of an in-cell editor. */
 export function hasPopoverEditor(column: GridColumn): boolean {
@@ -85,7 +86,7 @@ export async function openCellValuePopover(args: CellPopoverArgs): Promise<void>
            silently dropped by a list that has no row for it. */
         custom: listed ? "" : current,
         hint: targetType ? `Entries of “${targetType}”` : "",
-        hintState: targetType ? "shown" : "hidden",
+        hintState: shownWhen(Boolean(targetType)),
         kind: "reference",
         options: [{ label: "—", value: "" }, ...ids.map((id) => ({ label: id, value: id }))],
         title: column.title,

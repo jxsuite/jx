@@ -23,6 +23,7 @@ import type { GitDiffState } from "../types";
 import type { JxMutableNode, JxStyle, ProjectConfig } from "@jxsuite/schema/types";
 import type { FormatFrontmatter } from "../format/format-host";
 import type { ComputedRef } from "@vue/reactivity";
+import type { HarnessKind } from "@jxsuite/protocol/preview-harness";
 
 interface FileEntry {
   name: string;
@@ -114,7 +115,7 @@ export type PaneDerivation =
   | {
       kind: "companion";
       sourcePaneId: string;
-      preset: "layout" | "component";
+      preset: HarnessKind;
       /** The follow's memo: the path this derivation last resolved to. */
       resolved: string | null;
       status: DerivationStatus;

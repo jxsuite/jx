@@ -12,7 +12,7 @@ import { D1 } from "./d1.ts";
 import { Sqlite } from "./sqlite.ts";
 import { Supabase } from "./supabase.ts";
 import type { Dialect } from "kysely";
-import type { SqlDialectKind } from "./columns.ts";
+import type { SqlDialect } from "@jxsuite/schema/format-registry";
 import type { ConnectorProvider, HostEnv } from "./provider-utils.ts";
 import type { ConnectionDef } from "./types.ts";
 
@@ -50,13 +50,13 @@ export interface ConnectionsConfig {
  * @param {string} connectionName - Key of the project.json `connections` section
  * @param {ConnectionsConfig} projectConfig - The (partial) project config
  * @param {HostEnv} env - Host environment (bindings + env vars)
- * @returns {Promise<{ dialect: Dialect; type: SqlDialectKind }>}
+ * @returns {Promise<{ dialect: Dialect; type: SqlDialect }>}
  */
 export async function resolveDialect(
   connectionName: string,
   projectConfig: ConnectionsConfig,
   env: HostEnv,
-): Promise<{ dialect: Dialect; type: SqlDialectKind }> {
+): Promise<{ dialect: Dialect; type: SqlDialect }> {
   const connections = projectConfig.connections ?? {};
   const connection = connections[connectionName];
   if (!connection) {

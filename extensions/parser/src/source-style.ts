@@ -187,10 +187,13 @@ export function spliceFrontmatter(
     .replace(/\s+$/u, "");
 }
 
+/** The two characters Markdown marks emphasis and strong emphasis with. */
+export type EmphasisMarker = "*" | "_";
+
 /** The markers a Markdown body was written with, for remark-stringify's options of the same name. */
 export interface MarkdownMarkers {
-  emphasis: "*" | "_";
-  strong: "*" | "_";
+  emphasis: EmphasisMarker;
+  strong: EmphasisMarker;
   bullet: "-" | "*" | "+";
 }
 

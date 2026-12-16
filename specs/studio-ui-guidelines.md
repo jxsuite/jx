@@ -1,8 +1,8 @@
 # Jx Studio UI/UX Interface Guidelines
 
-**Version:** 0.9.18-draft\
+**Version:** 0.9.22-draft\
 **Status:** Partial\
-**Updated:** 2026-12-11\
+**Updated:** 2026-12-15\
 **Applies to:** `packages/studio/`
 
 ---
@@ -82,13 +82,21 @@ Use CSS custom properties from `:root` — never hardcode color values.
 
 ### 2.1 Font Stacks
 
-> **Status: Partial.** The chrome draws the kit's font tokens: `--jx-font-sans` is `"Inter Variable", "Inter", system-ui, …` and `--font-mono` leads with the bundled JetBrains Mono (`packages/ui/project.json`, `packages/studio/styles/tokens.json`), so the sans stack in the table is only `tokens.css`'s pre-paint fallback. No content mode and no Georgia canvas face exist: `CANVAS_MODES` is design, edit, stylebook and git-diff.
+> **Status: Implemented.** The chrome draws the kit's two font tokens, JetBrains Mono ships with Studio, and the canvas draws the document's own faces.
 
-| Context            | Font Stack                                                             |
-| ------------------ | ---------------------------------------------------------------------- |
-| UI chrome          | `-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif` |
-| Code / identifiers | `"SF Mono", "Fira Code", monospace`                                    |
-| Canvas content     | Georgia, serif (content mode only)                                     |
+The stacks are the kit's `--jx-font-sans` and `--jx-font-mono` (`ui.md` §4.3), declared once in `packages/ui/project.json`. This section says which surface draws which, and repeats neither.
+
+| Context            | Draws                                                                                                              | Face                                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| UI chrome          | `--jx-font-sans`, set on the root by `styles/tokens.json` and declared by the kit's elements on the text they draw | Inter where the machine has it installed, else the platform's system face                                                             |
+| Code / identifiers | `--font-mono`, Studio's alias of `--jx-font-mono`                                                                  | JetBrains Mono, which ships with Studio                                                                                               |
+| Canvas             | The document's own `font-family`                                                                                   | What the page declares. Studio sets none, so a page that declares none draws in the browser's default face, as it will when published |
+
+- **JetBrains Mono ships; Inter does not.** `styles/tokens.json` declares three `@font-face` weights (400, 500 and 700) over the woff2 files in `fonts/`, so a code view draws JetBrains Mono whatever the machine has installed (`font-display: swap` paints the fallback only until it loads). Inter is named first and drawn where the machine has it.
+- **Each fallback is the kit's own stack.** The `var()` fallback in the root rule's `font-family` and in `--font-mono` is the kit token's value verbatim, so whatever paints before the kit's theme is adopted (§1.1) is the face the theme will draw.
+- **Monaco is given the stack as a string.** Monaco measures glyphs from the family its options name and cannot resolve a `var()`, so every Monaco editor is created with `MONACO_FONT_FAMILY` (`src/shell.ts`), the kit's mono stack read from `@jxsuite/ui/theme`, for the reason `monacoTheme()` exists beside it.
+- **Outside a `var()` fallback, only the canvas frame spells a stack out.** The frame carries nothing of Studio's cascade, because anything declared there is a stylesheet the published page does not have, so the placeholders, badges and stylebook scaffolding Studio injects into it (`src/canvas/iframe-render.ts`) name their stacks directly. Everywhere else a family is a token: `tests/kit-tokens.test.ts` refuses a font declaration in Studio's own styles that names a family outside a `var()`, with that file and the Media view's font specimen (`src/surfaces/media-pane.json`, `src/surfaces/media-library.json`) as its only allowances.
+- **There is no content-mode face.** A format-backed document (`documentMode` `content`, `studio.md` §4.2) renders like any other, in the faces its layout and project declare.
 
 ### 2.2 Type Scale
 
@@ -106,12 +114,13 @@ In Studio, form labels draw 11px: the Inspector's style row labels (`[part="row-
 
 ### 2.3 Label Conventions
 
-> **Status: Partial.** Title Case through `camelToLabel()` ships (`packages/studio/src/utils/studio-utils.ts`). The helpers do not keep abbreviations uppercase (`camelToLabel("url")` gives "Url"), and `$prototype` is labelled "Kind", not "Prototype" (`src/panels/signals-panel.ts`).
+> **Status: Implemented.** Every label Studio generates from a key goes through `packages/studio/src/utils/labels.ts`, and a test holds every literal field label to Title Case.
 
-- **Title Case** for all form labels: "Font Family", "Default", "Description" — not "fontFamily", "default", "desc"
-- Use `camelToLabel()` from `studio-utils.js` to convert prop names automatically
-- Abbreviations stay uppercase: "URL", "CSS", "ID"
-- Framework-internal keys ($src, $prototype) are displayed as friendly names: "Source", "Prototype", "Export"
+- **Title Case** for all form labels, generated or written by hand: "Font Family", "Default", "Description", "Base Width" — not "fontFamily", "default", "desc". A label phrased as a question stays a sentence.
+- A label from a key is generated, never hand-cased: `keyToLabel()` (`src/utils/labels.ts`) splits camelCase, kebab-case and snake_case into words and capitalises each, and `propLabel()` lets metadata name the label first (a `$label` in the Inspector's `data/*-meta.json`, then a JSON Schema `title`). The Inspector's rows, the schema builder and `$defs` editor, the frontmatter fields, every schema-driven form, a settings section without a title and a content collection's grid columns use them; a sentence that names the field uses `keyToPhrase()` ("Add trusted origins").
+- Abbreviations stay uppercase: a run of capitals is one word ("imageURL" → "Image URL"), and a whole word in `LABEL_ABBREVIATIONS` is uppercased ("url" → "URL", "aria-label" → "ARIA Label", "ids" → "IDs").
+- An attribute whose name HTML runs together names its words in its `$label`: "tabindex" → "Tab Index", "maxlength" → "Max Length".
+- Framework-internal keys are displayed as friendly names from `FRAMEWORK_KEY_LABELS`: `$src` → "Source", `$prototype` → "Prototype", `$export` → "Export".
 
 ---
 
@@ -547,7 +556,7 @@ Files dragged in from the desktop are NOT pragmatic sources — they arrive as n
 
 ### 8.3 The Canvas Caret
 
-> **Status: Partial.** The single `contenteditable` root, the caret landing at the click, `contenteditable="false"` component islands, `data-jx-active-block` and `beforeinput`-only structural interception ship (`packages/studio/src/canvas/iframe-editable-root.ts`, `src/editor/inline-edit.ts`). Escape does not dismiss the document caret: the editing root has no handler and `CARET_STACK` in `src/canvas/iframe-keys.ts` does not forward it. A prop-bound session cancels on Escape instead, as `studio.md` §8.2.6 specifies and the last bullet does not carve out.
+> **Status: Implemented.** The single `contenteditable` root, the caret landing at the click, `contenteditable="false"` component islands, `data-jx-active-block` and `beforeinput`-only structural interception ship (`packages/studio/src/canvas/iframe-editable-root.ts`, `src/editor/inline-edit.ts`), and Escape at the editing host commits the caret's block, dismisses the caret and leaves that block selected (`src/canvas/iframe-inline-edit.ts` reports it, and `src/canvas/iframe-host.ts` selects it).
 
 The canvas render container is a single `contenteditable`; individual blocks are not toggled in and out of it. A caret inside a block IS the edit — there is no session to enter, and no modal state.
 
@@ -557,7 +566,7 @@ The canvas render container is a single `contenteditable`; individual blocks are
 - Component instances are `contenteditable="false"` islands the caret treats as atomic
 - The active block carries `data-jx-active-block` for affordances (the empty-block slash hint)
 - Blur does NOT end anything: the parent's toolbar takes focus on every click, and the caret must survive that
-- Escape dismisses the caret; text is committed, not discarded
+- Escape dismisses the caret and leaves its block selected, the state §8.1 calls selected without a caret; text is committed, not discarded. Three owners come first: an open slash menu, which Escape closes while the caret stays; an IME composition, whose Escape is the input method's; and a prop-bound session, where Escape is a real cancel that restores the prop's text (`studio.md` §8.2.6).
 
 ### 8.4 Menus
 
@@ -706,7 +715,7 @@ A batch of related edits is **one** entry, and a failed write leaves no entry at
 
 ### 9.3 Render Orchestration
 
-> **Status: Partial.** The surface shape below ships. What does not is the retirement of `store.ts`'s name-to-callback renderer registry, described under "There is no root render": seven renderers the bootstrap registers, and the callers that still repaint them by name after writing state no effect tracks.
+> **Status: Implemented.** Every surface is a document over reactive state, and `store.ts` keeps no renderer registry: a surface repaints because a value its own effect read has changed, and nothing repaints by name.
 
 **Every surface is `src/surfaces/*.json` — the directory is the list, and this section deliberately does not repeat it.** It named each one inline while there were eight; there are 88, and a hand-kept second copy of a list the filesystem already holds is the same defect §12 forbids for actions. What is normative is the SHAPE below, not the membership. A surface is a Jx document under `src/surfaces/`, mounted by an adapter through `mountSurface()` (`src/ui/surface.ts`, over `embedding.md` §2): the adapter builds a scope of host records — reactive state, computed projections of command records, plain functions — and the document projects them. One runtime effect per bound property replaces a repaint of the whole surface, which is also what retires `panel-scheduler.ts`'s focus guard with the last lit panel: nothing repaints a control the reader is typing into. `services/surface-registry.ts` records every mount by the elements it used and the document it came from, so a redefinition or a saved edit can re-mount exactly the roots it touches. What lit still renders is named and bounded **by a gate rather than by this sentence**: `scripts/check-lit-conventions.ts`'s `LIT_TEMPLATE_AUTHORS` carries every module that may still write a template, each with the reason it cannot be a document, and the list only ratchets down — a module that starts drawing has to argue for an entry, and one that stops must leave. It named four when this was written: Tabulator's cell editors, the Activity panel's two seam containers, the frame's overlay layer hosts, and one rich confirm body §9.4 sanctions as an island. This paragraph used to enumerate them in prose and cite a map that did not hold the list, which is how the claim went stale without anything noticing.
 
@@ -716,13 +725,12 @@ A batch of related edits is **one** entry, and a failed write leaves no entry at
 
 **A controlled input is authoritative only while the scope value moves.** A document binds a field's `value` to a scope path, and the runtime re-runs that binding only when what it reads CHANGES. An adapter that rewrites what the reader typed — consuming a prefix, normalising a value, trimming an edge — must therefore make the rewrite something the binding can see: when the raw field text and the value the adapter settled on have parted, announce the raw text on the scope first, so the projection that follows is a change rather than a no-op. `panels/quick-search.ts` does exactly that for a bare mode prefix, where the character moves into the chip and leaves the query exactly what it already was; without the bounce the field keeps the prefix the state discarded and the next keystroke is parsed as a prefixed one all over again. Writing the element's `value` directly is not the alternative — [`ui.md`](./ui.md) §2 rule 5 forbids a surface touching the DOM beyond focus, measurement and the popover and modal calls — and the bounce costs no extra paint, because the runtime skips a write equal to the live element.
 
-**There is no root render, and no central dispatcher.** The description this section used to carry — an `update()` that selectively re-renders three regions — has not matched the code for some time. What actually runs is about thirty independent pairs, each a module-scope `effectScope` holding one `effect()` that reads its own dependency list and calls one `litRender()` into its own host.
+**There is no root render, and no central dispatcher.** The description this section used to carry — an `update()` that selectively re-renders three regions — has not matched the code for some time. What actually runs is a set of independent pairs, each a module-scope `effectScope` holding one `effect()` that reads its own dependency list and writes into its own host: most mount a surface document and update its projection, and the few that still draw with lit call `litRender()` into their own host.
 
-`store.ts` additionally keeps a name-to-callback registry — `registerRenderer` / `render()` / `renderOnly(...)` — but it holds only seven entries, all registered from the bootstrap, and the bootstrap calls it "compat during migration". Every surface added since (statusbar, toolbar, activity bar, tab strip, jump bar, pane context, pane grid, bottom dock, the assistant, settings, library) is driven by its own effect alone. `render()` coalesces nothing: two calls in one tick paint twice.
+**A surface repaints only because a value its own effect read has changed.** `store.ts` exports no render function and no name-keyed registry, so no caller names a surface to repaint it. A module that loads data asynchronously (a directory listing, a media walk, a live preview, the recent-projects list, a setting) owns a reactive value its surface reads — a `shallowRef`, or a revision its owner bumps and the surface's effect tracks — and the loader's callers do nothing further. A surface that follows geometry rather than state (the block action bar over a panned or zoomed stage) subscribes to the geometry. A panel that draws something outside the document declares what its effect must read as the `track` of its record (`panels/panel-registry.ts`). Every surface added since the registry went (statusbar, toolbar, activity bar, tab strip, jump bar, pane context, pane grid, bottom dock, the assistant, settings, library) is driven by its own effect alone.
 
-Three schedulers sit between an effect and its `litRender`, and each exists for a reason worth knowing before adding a fourth:
+Two schedulers sit between an effect and its `litRender`, and each exists for a reason worth knowing before adding a third:
 
-- `panels/panel-scheduler.ts` coalesces to one animation frame **and withholds a repaint entirely while a text input inside the panel root has focus**, publishing `data-jx-stale` on the host while it does. Without it, a repaint mid-typing truncated or dropped characters.
 - `panels/overlays.ts` coalesces on a microtask.
 - `panels/ai-panel.ts` runs its own frame loop and deliberately BYPASSES the focus guard, so a streaming reply repaints while the composer is focused.
 
@@ -1061,6 +1069,10 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.9.22-draft** (2026-12-15) — Label Conventions (§2.3) is implemented: one helper generates every label from a key, keeps abbreviations uppercase and names framework keys, schema-driven forms and content grid columns use it, and a test holds hand-written field labels to Title Case.
+- **0.9.21-draft** (2026-12-15) — §8.3 Escape at the canvas editing host commits the block's text, dismisses the caret and leaves that block selected; an open slash menu, an IME composition and a prop-bound session keep their own Escape.
+- **0.9.20-draft** (2026-12-15) — §9.3 is Implemented: store.ts keeps no renderer registry, and a surface repaints only because a value its own effect read has changed.
+- **0.9.19-draft** (2026-12-15) — Font Stacks names the kit token each surface draws instead of copying stacks, says JetBrains Mono ships and Inter is drawn where installed, gives the canvas the document's own faces, and drops the content-mode Georgia face that never shipped.
 - **0.9.18-draft** (2026-12-11) — §12.1: commandbar/primary admits project, for Pull Updates.
 - **0.9.17-draft** (2026-12-11) — §8.7 a popover opened from a control inside an open jx-dialog renders in that dialog's overlay slot rather than the popover layer.
 - **0.9.16-draft** (2026-12-10) — §3.1: the rail, the tab strips and a side dock a workspace hides are #app attributes (data-rail-hidden, data-tabs-hidden, data-nav-hidden, data-insp-hidden), not classes; the dock record is still left alone.

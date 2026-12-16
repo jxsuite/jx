@@ -2,9 +2,9 @@
 
 ## Visual Builder for Jx Documents
 
-**Version:** 0.18.33-draft\
+**Version:** 0.18.35-draft\
 **Status:** Partial\
-**Updated:** 2026-12-11\
+**Updated:** 2026-12-15\
 **License:** MIT
 
 ---
@@ -1747,7 +1747,7 @@ A source too large to bake is refused before anything is decoded, with the limit
 
 ## 10. Keyboard Shortcuts
 
-> **Status: Partial.** Save, undo and redo, Open in Browser, the bridge-derived `caret.active`, the caret's format chords, ⌘K, both slash-menu doors, block delete, ⌘A over siblings and Ctrl+scroll zoom ship (`packages/studio/src/commands/defaults.ts`, `editor/shortcuts.ts`, `canvas/iframe-host.ts`). The tables diverge from the keymap: ⌘D and the zoom chords are `canvas`-scoped and so do nothing under a caret, ⌘0 is `pane.focusPrimary` while `canvas.zoomReset` has no chord, Escape on a block runs `selection.selectParent` rather than deselecting, Enter on a block inserts a sibling (`selection.insertSibling`) and is unlisted, and the Arrows row does not say that ↑ and ↓ select the previous and next sibling, ← the parent and → the first child. One row describes a gesture that does not exist yet: Escape with a caret does nothing (the caret stack does not forward it and the editing root has no handler), which is `studio-ui-guidelines.md` §8.3's gap.
+> **Status: Partial.** Save, undo and redo, Open in Browser, the bridge-derived `caret.active`, the caret's format chords, ⌘K, both slash-menu doors, block delete, ⌘A over siblings and Ctrl+scroll zoom ship (`packages/studio/src/commands/defaults.ts`, `editor/shortcuts.ts`, `canvas/iframe-host.ts`). The tables diverge from the keymap: ⌘D and the zoom chords are `canvas`-scoped and so do nothing under a caret, ⌘0 is `pane.focusPrimary` while `canvas.zoomReset` has no chord, Escape on a block runs `selection.selectParent` rather than deselecting, Enter on a block inserts a sibling (`selection.insertSibling`) and is unlisted, and the Arrows row does not say that ↑ and ↓ select the previous and next sibling, ← the parent and → the first child.
 
 **Document commands** (available wherever focus is, including with a caret in the canvas):
 
@@ -2118,7 +2118,7 @@ The first two are the same rule — **an automated run opens a project read-only
 
 That an uninvited dialog is a **blocking** defect, not a cosmetic one, is a property of the layer stack rather than a matter of taste: a dialog renders with an underlay, and an underlay swallows every pointer event across the viewport. So a dialog the script did not raise does not appear beside the subject — it silently redirects every subsequent click, caret and hover into a scrim, and the capture shows one. A run therefore **refuses to photograph a Studio that booted with a modal already open**, naming it (`scripts/screenshots/lib/shot.ts`); no shot raises a dialog before its first step, so this needs no opt-out.
 
-**"Settled" is a predicate, not a sleep** (`packages/studio/src/services/idle.ts`). `probe.idle()` resolves once every subsystem that can still be mid-flight has been quiet for two consecutive animation frames. `defaultIdleSources()` is that list, one source per subsystem, each a function its owning module already had to write: no renderer mid-paint (`store.ts`), no unacked canvas generation or patch **per host** and no outstanding font/animation/image-retry reported by the frame itself (`iframe-host.ts`, folding the `{kind: "idle"}` message the canvas posts at its own rAF-quiet), no in-flight platform call (counted once, at `getPlatform()`, so every PAL method and every adapter is covered), no overlay still inside its settling window (`layers.ts`; a resting toast is not a blocker), no operation still RUNNING in the Activity tab (`activity-panel.ts`), no grid still building or still laying out the selection range `selectableRange: 1` gives it (`grid-idle.ts`, which `grid-view.ts` registers each table with), and no preview the preview realm has not answered (`preview-realm/client.ts`, `project-state.md` §11.2). No panel repaint is on the list: the Navigator and the Inspector are mounted documents that write within the task that changed their state and skip a value that did not move, so there is no queued frame and no withheld render to wait for (§16.5). **A subsystem the predicate does not own is a subsystem automation photographs mid-flight**: a grid command resolves when the panel mounts, which is several frames before Tabulator has drawn a row, so `editor.kind` reading `grid` was never evidence that the grid was on screen. **It rejects with a `blockedBy` array naming each outstanding item**, and that rejection is the point: a sleep cannot fail, so a subsystem that is slow answers "+500 ms" and the caller proceeds against state that is still moving.
+**"Settled" is a predicate, not a sleep** (`packages/studio/src/services/idle.ts`). `probe.idle()` resolves once every subsystem that can still be mid-flight has been quiet for two consecutive animation frames. `defaultIdleSources()` is that list, one source per subsystem, each a function its owning module already had to write: no unacked canvas generation or patch **per host** and no outstanding font/animation/image-retry reported by the frame itself (`iframe-host.ts`, folding the `{kind: "idle"}` message the canvas posts at its own rAF-quiet), no in-flight platform call (counted once, at `getPlatform()`, so every PAL method and every adapter is covered), no overlay still inside its settling window (`layers.ts`; a resting toast is not a blocker), no operation still RUNNING in the Activity tab (`activity-panel.ts`), no grid still building or still laying out the selection range `selectableRange: 1` gives it (`grid-idle.ts`, which `grid-view.ts` registers each table with), and no preview the preview realm has not answered (`preview-realm/client.ts`, `project-state.md` §11.2). No panel repaint is on the list: the Navigator and the Inspector are mounted documents that write within the task that changed their state and skip a value that did not move, so there is no queued frame and no withheld render to wait for (§16.5). **A subsystem the predicate does not own is a subsystem automation photographs mid-flight**: a grid command resolves when the panel mounts, which is several frames before Tabulator has drawn a row, so `editor.kind` reading `grid` was never evidence that the grid was on screen. **It rejects with a `blockedBy` array naming each outstanding item**, and that rejection is the point: a sleep cannot fail, so a subsystem that is slow answers "+500 ms" and the caller proceeds against state that is still moving.
 
 `probe.pointAt({ path })` and `probe.revealPath(path)` answer in **top-document coordinates**: the app composes the iframe offset, the panzoom transform and the edit-zoom scale itself, because those are its own arithmetic and a caller outside the app can only guess at them.
 
@@ -2812,6 +2812,8 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.18.35-draft** (2026-12-15) — §10's marker no longer lists Escape with a caret among the gestures that do not exist yet.
+- **0.18.34-draft** (2026-12-15) — §13.5 probe.idle() no longer waits on a renderer mid-paint, since no surface repaints by name.
 - **0.18.33-draft** (2026-12-11) — §5.5: a pull merges diverged branches unless a rebase preference is stated, and aborts on conflict, naming the files.
 - **0.18.32-draft** (2026-12-11) — §5.5: fetching happens in the background; Fetch and Pull are replaced by one Pull Updates command, drawn in the Command Bar and the Publish workspace only while behind.
 - **0.18.31-draft** (2026-12-11) — Convert project also moves the project file between project.json and project.jxn, keeps the reference repairs of earlier moves, and removes empty namespaced elements.
@@ -3142,4 +3144,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/studio` Specification v0.18.33-draft_
+_`@jxsuite/studio` Specification v0.18.35-draft_

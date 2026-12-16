@@ -6,7 +6,6 @@ import {
   columnsFromSchema,
   inferColumnsFromRows,
   kindForProp,
-  titleForField,
 } from "../src/grid/schema-columns";
 import type { GridColumn } from "../src/grid/grid-source";
 
@@ -42,11 +41,22 @@ describe("kindForProp", () => {
   });
 });
 
-describe("titleForField", () => {
-  test("humanizes camelCase and snake_case", () => {
-    expect(titleForField("publishDate")).toBe("Publish Date");
-    expect(titleForField("cover_image")).toBe("Cover image");
-    expect(titleForField("title")).toBe("Title");
+describe("column titles are labels", () => {
+  test("a schema's titles come from the label helper, and a title annotation wins", () => {
+    const cols = columnsFromSchema({
+      properties: {
+        cover_image: { type: "string" },
+        userId: { type: "string" },
+        slug: { title: "Permalink", type: "string" },
+      },
+    });
+    expect(cols.map((c) => c.title)).toEqual(["Cover Image", "User ID", "Permalink"]);
+  });
+
+  test("inferred columns title the row keys", () => {
+    expect(inferColumnsFromRows([{ publishDate: "x" }]).map((c) => c.title)).toEqual([
+      "Publish Date",
+    ]);
   });
 });
 
