@@ -1,9 +1,10 @@
 /**
  * A document's own modules, as the build sees them (spec.md §23.2, compiler.md §12).
  *
- * A document carries its client and server modules as text in `$script`. To a bundler that text has
- * to be a module somewhere, because a module's relative imports are relative to where it stands. So
- * each one is given a place beside its document, in a file that is never written:
+ * A document carries its client and server modules as module scripts: `script type="module"`
+ * children of its root element, whose text is the module. To a bundler that text has to be a module
+ * somewhere, because a module's relative imports are relative to where it stands. So each one is
+ * given a place beside its document, in a file that is never written:
  *
  *     components/counter.jxn  →  components/counter.jxn.jx-client.ts
  *                                components/counter.jxn.jx-server.ts
@@ -20,7 +21,14 @@
 import { readFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { EraseError, eraseModule } from "@jxsuite/erase";
-import { parseScriptSpecifier, qualifyScripts } from "@jxsuite/schema/document-scripts";
+import {
+  assertModuleScripts,
+  moduleScriptIndex,
+  moduleScripts,
+  parseScriptSpecifier,
+  qualifyScripts,
+  withoutModuleScripts,
+} from "@jxsuite/schema/document-scripts";
 import type { ScriptSide } from "@jxsuite/schema/document-scripts";
 import { parseNativeDocument } from "@jxsuite/schema/jxn";
 import type { JxDocument } from "@jxsuite/schema/types";
@@ -90,8 +98,10 @@ export function scriptModuleOwner(
 }
 
 /**
- * A document as the build holds it: every `$src: "#client"` and `$src: "#server"` in it naming this
- * document by its project-relative path (spec.md §23.2).
+ * A document as the build holds it: every `$src` naming its own module (`#client`, `#server`,
+ * `#<id>`) naming this document by its project-relative path, and its module scripts gone, since a
+ * module script is consumed and never emitted (spec.md §23.2). The build reads each module's text
+ * from the document on disk.
  *
  * Applied wherever the build reads a document it may later merge with another, a page with its
  * layout above all, because the merged document no longer says which file an entry was written in.
@@ -99,13 +109,17 @@ export function scriptModuleOwner(
  * @param doc - The document as read.
  * @param documentPath - Absolute path it was read from.
  * @param projectRoot - The project root its specifiers are relative to.
+ * @throws {Error} When a module script stands anywhere but among the root's children, or a side has
+ *   two.
  */
 export function qualifiedDocument<T extends JxDocument>(
   doc: T,
   documentPath: string,
   projectRoot: string,
 ): T {
-  return qualifyScripts(doc, projectRelative(documentPath, projectRoot));
+  const where = projectRelative(documentPath, projectRoot);
+  assertModuleScripts(doc, where);
+  return withoutModuleScripts(qualifyScripts(doc, where));
 }
 
 /** `path` from the project root, with `/` separators whatever the platform's own. */
@@ -151,11 +165,11 @@ export function documentScripts(
         cause: error,
       });
     }
-    const text = doc.$script?.[side];
+    const text = moduleScripts(doc)[side];
     if (text === undefined) {
       throw new Error(
-        `${named(documentPath)} has no ${side} script: nothing in it is $script.${side}, ` +
-          `but something names its ${side} module`,
+        `${named(documentPath)} has no ${side} module script, but something names its ` +
+          `${side} module`,
       );
     }
     /* What a browser's module loader would refuse, a build refuses (spec.md §23.2): the bundler
@@ -163,10 +177,8 @@ export function documentScripts(
        that interprets it. A server module is held to the one rule, so a script is one language. */
     const [refused, ...rest] = eraseModule(text).problems;
     if (refused !== undefined) {
-      throw new EraseError({ path: named(documentPath), pointer: `/$script/${side}` }, [
-        refused,
-        ...rest,
-      ]);
+      const pointer = `/children/${moduleScriptIndex(doc, side)}/textContent`;
+      throw new EraseError({ path: named(documentPath), pointer }, [refused, ...rest]);
     }
     return text;
   };

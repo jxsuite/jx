@@ -98,8 +98,12 @@ import { parseClassDef, parseJxDocument } from "@jxsuite/schema/parse";
 import { runStatements } from "./statements.ts";
 import { canLoadModules, compileBody, moduleLoaderFor, prepareBodies } from "./body-eraser.ts";
 import {
+  hasModuleScripts,
+  isModuleScript,
+  isRunnableScript,
   isScriptSpecifier,
   isTypeScriptPath,
+  moduleScripts,
   parseScriptSpecifier,
   qualifyScripts,
   scriptRefSide,
@@ -1691,7 +1695,7 @@ const FETCHED_SCHEMES = new Set(["http:", "https:"]);
  * @param {string} src - The `$src`, qualified if it named its document's script
  * @param {string} [base] - The document's URL
  * @returns {string | null}
- * @throws {Error} For `#client` or `#server` in a document with no `$script`
+ * @throws {Error} For `#client` or `#server` in a document with no module script
  */
 function typeScriptSource(src: string, base?: string): string | null {
   if (isScriptSpecifier(src)) {
@@ -1700,7 +1704,7 @@ function typeScriptSource(src: string, base?: string): string | null {
   if (scriptRefSide(src) !== null) {
     throw new Error(
       `Jx: $src "${src}" names the script of the document it is written in, and that document ` +
-        `has no $script`,
+        `has no module script`,
     );
   }
   const from = base ?? location.href;
@@ -1758,21 +1762,22 @@ const _documentScripts = new Map<string, string>();
 
 /**
  * A document as the runtime uses it: every `$src` naming its own script qualified with the
- * document's address (spec.md §23.2), and its client script kept for the module loader.
+ * document's address (spec.md §23.2), and its client script kept for the module loader. The module
+ * scripts stay where they are, and {@link renderNode} draws each as nothing.
  *
  * @param {JxDocument} doc - The document as read
  * @param {string} source - Where it was read from: a URL, or a key a host serves it under
  * @returns {JxDocument}
  */
 function withOwnScripts(doc: JxDocument, source: string): JxDocument {
-  if (!doc.$script) {
+  if (!hasModuleScripts(doc)) {
     return doc;
   }
   // Its absolute URL, so one document is one module however each reference to it was spelled.
   const address = URL.canParse(source, location.href)
     ? new URL(source, location.href).href
     : source;
-  const { client } = doc.$script;
+  const { client } = moduleScripts(doc);
   const specifier = scriptSpecifier(address, "client");
   if (isString(client) && _documentScripts.get(specifier) !== client) {
     /* Read again with its script edited, which an editing host does on every change: the module
@@ -1805,7 +1810,7 @@ let _inlineCount = 0;
  * @returns {JxDocument}
  */
 function inlineDocument(doc: JxDocument, base: string): JxDocument {
-  if (!doc.$script) {
+  if (!hasModuleScripts(doc)) {
     return doc;
   }
   let own = _addressed.get(doc);
@@ -2120,7 +2125,6 @@ export const RESERVED_KEYS = new Set([
   "$prototype",
   "$src",
   "$export",
-  "$script",
   "$media",
   "$map",
   "timing",
@@ -2303,6 +2307,16 @@ export function renderNode(
       );
     }
     return textNode;
+  }
+
+  /* A module script is one of its document's own modules, which the module loader imports: it is
+     consumed and never drawn (spec.md §23.2). Appended as a `<script type="module">` it would run
+     its TypeScript as written, so it holds its place in the tree as an empty text node instead, and
+     every sibling after it keeps the path it has in the document. */
+  // Read through a widened copy: the guard's narrowing of `def` itself would leave nothing below.
+  const node: unknown = def;
+  if (isModuleScript(node)) {
+    return document.createTextNode("");
   }
 
   // Extend scope with any $-prefixed local bindings declared on this node
@@ -2633,6 +2647,12 @@ function applyProperties(el: HTMLElement, def: JxElement, state: JxScope) {
     } // Scope bindings — handled in renderNode
 
     if (key.startsWith("on") && bindHandler(el, key, val, state)) {
+      continue;
+    }
+
+    // A script that runs holds code, and code is never a template: its `${` is JavaScript's (§23.2).
+    if (key === "textContent" && isString(val) && isRunnableScript(def)) {
+      el.textContent = val;
       continue;
     }
 

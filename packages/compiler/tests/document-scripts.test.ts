@@ -23,7 +23,8 @@ import { join, relative, resolve } from "node:path";
 import { EraseError } from "@jxsuite/erase";
 import { isString } from "@jxsuite/schema/guards";
 import { serializeJxn } from "@jxsuite/schema/jxn";
-import type { JsonValue, JxDocument } from "@jxsuite/schema/types";
+import type { ScriptSide } from "@jxsuite/schema/document-scripts";
+import type { JsonValue, JxDocument, JxElement } from "@jxsuite/schema/types";
 import { bundleEntry } from "../src/site/bundler";
 import type { BundlerName } from "../src/site/bundler-backend";
 import {
@@ -36,6 +37,19 @@ import {
 } from "../src/site/document-scripts";
 import { buildSite } from "../src/site/site-build";
 import { compileElement } from "../src/targets/compile-element";
+
+/** One of a document's own modules (spec.md §23.2): a module script, the server's with timing. */
+function moduleScript(text: string, side: ScriptSide = "client"): JxElement {
+  const element: JxElement = {
+    attributes: { type: "module" },
+    tagName: "script",
+    textContent: text,
+  };
+  if (side === "server") {
+    element.timing = "server";
+  }
+  return element;
+}
 
 const ROOT = resolve(import.meta.dir, "__test-document-scripts__");
 
@@ -104,14 +118,12 @@ function writeProject(root: string): void {
   });
 
   write(root, "layouts/base.json", {
-    $script: {
-      client: `export function bump(state: { clicks: number }): void {
+    children: [
+      moduleScript(`export function bump(state: { clicks: number }): void {
   state.clicks += 1;
   console.log("LAYOUT_BUMP");
 }
-`,
-    },
-    children: [
+`),
       {
         onclick: { $ref: "#/state/layoutBump" },
         tagName: "button",
@@ -126,20 +138,22 @@ function writeProject(root: string): void {
   write(root, "pages/math.ts", `export const step = (n: number): number => n + 2;\n`);
   write(root, "pages/index.json", {
     $elements: [{ $ref: "../components/my-counter.jxn" }],
-    $script: {
-      client: `import { step } from "./math.ts";
+
+    children: [
+      moduleScript(`import { step } from "./math.ts";
 
 export function bump(state: { count: number }): void {
   state.count = step(state.count);
   console.log("PAGE_BUMP");
 }
-`,
-      server: `export async function history(args: { limit: number }, env: Record<string, string>) {
+`),
+      moduleScript(
+        `export async function history(args: { limit: number }, env: Record<string, string>) {
   return { marker: "PAGE_SERVER_ONLY", limit: args.limit, env: Object.keys(env).length };
 }
 `,
-    },
-    children: [
+        "server",
+      ),
       {
         onclick: { $ref: "#/state/bump" },
         tagName: "button",
@@ -157,20 +171,20 @@ export function bump(state: { count: number }): void {
   });
 
   write(root, "lib/shared.jxn", {
-    $script: {
-      client: `export function clamp(n: number, max: number): number {
+    children: [
+      moduleScript(`export function clamp(n: number, max: number): number {
   console.log("SHARED_CLAMP");
   return Math.min(n, max);
 }
-`,
-      server: `export const neverBundled = "SHARED_SERVER_ONLY";\n`,
-    },
+`),
+      moduleScript(`export const neverBundled = "SHARED_SERVER_ONLY";\n`, "server"),
+    ],
     tagName: "div",
   });
 
   write(root, "components/my-counter.jxn", {
-    $script: {
-      client: `import { clamp } from "../lib/shared.jxn";
+    children: [
+      moduleScript(`import { clamp } from "../lib/shared.jxn";
 
 export function bump(state: { count: number }): void {
   state.count = clamp(state.count + 10, 50);
@@ -181,13 +195,14 @@ export function later(state: { count: number }): void {
   state.count = 0;
   console.log("COMPONENT_LATER");
 }
-`,
-      server: `export async function stats() {
+`),
+      moduleScript(
+        `export async function stats() {
   return { marker: "COMPONENT_SERVER_ONLY" };
 }
 `,
-    },
-    children: [
+        "server",
+      ),
       {
         onclick: { $ref: "#/state/bump" },
         tagName: "button",
@@ -276,7 +291,7 @@ describe.each(["bun", "esbuild"] as const)("a site build under the %s backend", 
     expect(worker).toContain("COMPONENT_SERVER_ONLY");
     const leaked = filesUnder(resolve(root, "dist"))
       .filter((path) => path !== "worker.js")
-      .filter((path) => /_SERVER_ONLY|#server|\$script/.test(read(root, path)));
+      .filter((path) => /_SERVER_ONLY|#server/.test(read(root, path)));
     expect(leaked).toEqual([]);
   });
 
@@ -322,8 +337,10 @@ describe("what a build refuses", () => {
   test("two documents exporting one server name, naming both files", async () => {
     const root = resolve(ROOT, "clash");
     const serverPage = (marker: string): JxDocument => ({
-      $script: { server: `export async function history() { return "${marker}"; }\n` },
-      children: [{ tagName: "p", textContent: "${state.history}" }],
+      children: [
+        moduleScript(`export async function history() { return "${marker}"; }\n`, "server"),
+        { tagName: "p", textContent: "${state.history}" },
+      ],
       state: { history: { $export: "history", $src: "#server", timing: "server" } },
       tagName: "main",
     });
@@ -339,8 +356,10 @@ describe("what a build refuses", () => {
   test("a client function naming the server script", async () => {
     const root = resolve(ROOT, "client-names-server");
     writeSmallProject(root, {
-      $script: { server: `export function secret() { return "CLIENT_NAMED_SERVER"; }\n` },
-      children: [{ onclick: { $ref: "#/state/go" }, tagName: "button", textContent: "go" }],
+      children: [
+        moduleScript(`export function secret() { return "CLIENT_NAMED_SERVER"; }\n`, "server"),
+        { onclick: { $ref: "#/state/go" }, tagName: "button", textContent: "go" },
+      ],
       state: { go: { $export: "secret", $prototype: "Function", $src: "#server" } },
       tagName: "main",
     });
@@ -365,7 +384,7 @@ describe("what a build refuses", () => {
     const { errors } = await buildSite(root, { verbose: false });
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain('Error bundling sidecar "jx-script:pages/index.json#client"');
-    expect(errors[0]).toContain("pages/index.json has no client script");
+    expect(errors[0]).toContain("pages/index.json has no client module script");
   });
 
   test("a script reference in project.json, which has no script", async () => {
@@ -411,8 +430,10 @@ describe("what a build refuses", () => {
   test("two documents whose bundles would be one file", async () => {
     const root = resolve(ROOT, "collision");
     const page = (marker: string): JxDocument => ({
-      $script: { client: `export function go() { return "${marker}"; }\n` },
-      children: [{ onclick: { $ref: "#/state/go" }, tagName: "button", textContent: "go" }],
+      children: [
+        moduleScript(`export function go() { return "${marker}"; }\n`),
+        { onclick: { $ref: "#/state/go" }, tagName: "button", textContent: "go" },
+      ],
       state: { go: fn("go") },
       tagName: "main",
     });
@@ -431,13 +452,13 @@ describe("what a build refuses", () => {
     async (backend) => {
       const root = resolve(ROOT, `hand-import-${backend}`);
       writeSmallProject(root, {
-        $script: {
-          client: `import { secret } from "jx-script:pages/index.json#server";
+        children: [
+          moduleScript(`import { secret } from "jx-script:pages/index.json#server";
 export function go() { return secret; }
-`,
-          server: `export const secret = "HAND_IMPORTED_SERVER";\n`,
-        },
-        children: [{ onclick: { $ref: "#/state/go" }, tagName: "button", textContent: "go" }],
+`),
+          moduleScript(`export const secret = "HAND_IMPORTED_SERVER";\n`, "server"),
+          { onclick: { $ref: "#/state/go" }, tagName: "button", textContent: "go" },
+        ],
         state: { go: fn("go") },
         tagName: "main",
       });
@@ -457,23 +478,25 @@ export function go() { return secret; }
       test("in a client script, by its document and the place", async () => {
         const root = resolve(ROOT, `compiled-client-${backend}`);
         writeSmallProject(root, {
-          $script: {
-            client: `export function go(): number {
+          children: [
+            moduleScript(`export function go(): number {
   return Size.Small;
 }
 enum Size {
   Small,
 }
-`,
-          },
-          children: [{ onclick: { $ref: "#/state/go" }, tagName: "button", textContent: "go" }],
+`),
+            { onclick: { $ref: "#/state/go" }, tagName: "button", textContent: "go" },
+          ],
           state: { go: fn("go") },
           tagName: "main",
         });
 
         const { errors } = await withBackend(backend, () => buildSite(root, { verbose: false }));
         expect(errors).toHaveLength(1);
-        expect(errors[0]).toContain("pages/index.json/$script/client: `enum` is TypeScript");
+        expect(errors[0]).toContain(
+          "pages/index.json/children/0/textContent: `enum` is TypeScript",
+        );
         expect(errors[0]).toContain("(line 4, column 1)");
         expect(existsSync(resolve(root, "dist/assets/pages-index.json.js"))).toBe(false);
       });
@@ -481,50 +504,59 @@ enum Size {
       test("in a server script, which is held to the same rule", async () => {
         const root = resolve(ROOT, `compiled-server-${backend}`);
         writeSmallProject(root, {
-          $script: {
-            server: `class Store {
+          children: [
+            moduleScript(
+              `class Store {
   constructor(private limit: number) {}
 }
 export async function history() {
   return new Store(3);
 }
 `,
-          },
-          children: [{ tagName: "p", textContent: "${state.history}" }],
+              "server",
+            ),
+            { tagName: "p", textContent: "${state.history}" },
+          ],
           state: { history: { $export: "history", $src: "#server", timing: "server" } },
           tagName: "main",
         });
 
         const { errors } = await withBackend(backend, () => buildSite(root, { verbose: false }));
         expect(errors).toHaveLength(1);
-        expect(errors[0]).toContain("pages/index.json/$script/server: `private` is TypeScript");
+        expect(errors[0]).toContain(
+          "pages/index.json/children/0/textContent: `private` is TypeScript",
+        );
         expect(existsSync(resolve(root, "dist/worker.js"))).toBe(false);
       });
 
       test("in a document another script imports", async () => {
         const root = resolve(ROOT, `compiled-import-${backend}`);
         writeSmallProject(root, {
-          $script: {
-            client: `import { size } from "../lib/sizes.jxn";
+          children: [
+            moduleScript(`import { size } from "../lib/sizes.jxn";
 export function go(): number {
   return size;
 }
-`,
-          },
-          children: [{ onclick: { $ref: "#/state/go" }, tagName: "button", textContent: "go" }],
+`),
+            { onclick: { $ref: "#/state/go" }, tagName: "button", textContent: "go" },
+          ],
           state: { go: fn("go") },
           tagName: "main",
         });
         write(root, "lib/sizes.jxn", {
-          $script: {
-            client: "namespace Sizes {\n  export const small = 1;\n}\nexport const size = 1;\n",
-          },
+          children: [
+            moduleScript(
+              "namespace Sizes {\n  export const small = 1;\n}\nexport const size = 1;\n",
+            ),
+          ],
           tagName: "div",
         });
 
         const { errors } = await withBackend(backend, () => buildSite(root, { verbose: false }));
         expect(errors).toHaveLength(1);
-        expect(errors[0]).toContain("lib/sizes.jxn/$script/client: `namespace` is TypeScript");
+        expect(errors[0]).toContain(
+          "lib/sizes.jxn/children/0/textContent: `namespace` is TypeScript",
+        );
       });
     },
   );
@@ -564,11 +596,11 @@ describe("documentScripts", () => {
 
   beforeAll(() => {
     rmSync(root, { force: true, recursive: true });
-    write(root, "a.json", { $script: { client: "export const a = 1;\n" }, tagName: "div" });
+    write(root, "a.json", { children: [moduleScript("export const a = 1;\n")], tagName: "div" });
     write(root, "broken.json", "{ not json");
     write(root, "lib/dep.ts", `export const dep: string = "DEP";\n`);
     write(root, "lib/b.jxn", {
-      $script: { client: `import { dep } from "./dep.ts";\nexport const b = dep;\n` },
+      children: [moduleScript(`import { dep } from "./dep.ts";\nexport const b = dep;\n`)],
       tagName: "div",
     });
   });
@@ -587,7 +619,7 @@ describe("documentScripts", () => {
     await expect(scripts.module("./a.json")).rejects.toThrow('"./a.json" does not name a document');
     // oxlint-disable-next-line typescript/await-thenable -- rejects.toThrow resolves a Promise at runtime.
     await expect(scripts.module("jx-script:a.json#server")).rejects.toThrow(
-      "a.json has no server script",
+      "a.json has no server module script",
     );
     // oxlint-disable-next-line typescript/await-thenable -- rejects.toThrow resolves a Promise at runtime.
     await expect(scripts.module("jx-script:missing.json#client")).rejects.toThrow(
@@ -601,20 +633,20 @@ describe("documentScripts", () => {
 
   test("module() refuses a script that has to be compiled, with every place it does", async () => {
     const scripts = documentScripts(root, () => ({
-      $script: { client: "enum A {\n  One,\n}\nenum B {\n  Two,\n}\n" },
+      children: [moduleScript("enum A {\n  One,\n}\nenum B {\n  Two,\n}\n")],
     }));
     const refused = await scripts.module("jx-script:lib/x.json#client").catch((error) => error);
     expect(refused).toBeInstanceOf(EraseError);
-    expect(refused.site).toEqual({ path: "lib/x.json", pointer: "/$script/client" });
+    expect(refused.site).toEqual({ path: "lib/x.json", pointer: "/children/0/textContent" });
     expect(refused.problems).toHaveLength(2);
-    expect(refused.message).toStartWith("lib/x.json/$script/client: `enum` is TypeScript");
+    expect(refused.message).toStartWith("lib/x.json/children/0/textContent: `enum` is TypeScript");
   });
 
   test("a document is read once, with the reader a build passes", async () => {
     const reads: string[] = [];
     const scripts = documentScripts(root, (path) => {
       reads.push(path);
-      return { $script: { client: "export {};", server: "export {};" } };
+      return { children: [moduleScript("export {};"), moduleScript("export {};", "server")] };
     });
     await scripts.module("jx-script:x.md#client");
     await scripts.module("jx-script:x.md#server");
@@ -710,8 +742,10 @@ describe("compileElement and a component's own script", () => {
   beforeAll(() => {
     rmSync(root, { force: true, recursive: true });
     write(root, "components/my-el.json", {
-      $script: { client: "export function go() {}\n" },
-      children: [{ onclick: { $ref: "#/state/go" }, tagName: "button", textContent: "go" }],
+      children: [
+        moduleScript("export function go() {}\n"),
+        { onclick: { $ref: "#/state/go" }, tagName: "button", textContent: "go" },
+      ],
       state: { go: fn("go") },
       tagName: "my-el",
     });

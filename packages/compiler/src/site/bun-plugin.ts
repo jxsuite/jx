@@ -20,6 +20,7 @@
 
 import { readFileSync } from "node:fs";
 import type { BunPlugin } from "bun";
+import { moduleScripts } from "@jxsuite/schema/document-scripts";
 import type { ScriptSide } from "@jxsuite/schema/document-scripts";
 import { parseNativeDocument } from "@jxsuite/schema/jxn";
 
@@ -38,7 +39,7 @@ const JXN_MODULE = /\.jxn(?:\?server)?$/;
 export function documentModuleText(modulePath: string): string {
   const side: ScriptSide = modulePath.endsWith(SERVER_QUERY) ? "server" : "client";
   const documentPath = side === "server" ? modulePath.slice(0, -SERVER_QUERY.length) : modulePath;
-  const text = parseNativeDocument(readFileSync(documentPath, "utf8"), documentPath).$script?.[
+  const text = moduleScripts(parseNativeDocument(readFileSync(documentPath, "utf8"), documentPath))[
     side
   ];
   if (text === undefined) {

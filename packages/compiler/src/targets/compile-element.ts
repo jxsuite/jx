@@ -8,7 +8,11 @@
 import { joinChildren, padChildren } from "../child-separator.ts";
 import { erasedDocument } from "../erased.ts";
 import { wrapCaseDocument } from "../switch-cases.ts";
-import { qualifyScripts } from "@jxsuite/schema/document-scripts";
+import {
+  assertModuleScripts,
+  qualifyScripts,
+  withoutModuleScripts,
+} from "@jxsuite/schema/document-scripts";
 import {
   LIFECYCLE_KEYS,
   classifyFunctionEntries,
@@ -80,6 +84,7 @@ import {
   rewriteState,
   serverCallHelperSource,
   tagNameToClassName,
+  scriptCode,
   templateValueSource,
 } from "../shared.ts";
 import {
@@ -295,8 +300,12 @@ export async function compileElement(
       doc = erasedDocument(doc, filePath);
       if (opts.projectRoot !== undefined) {
         const { relative } = await import("node:path");
-        doc = qualifyScripts(doc, relative(opts.projectRoot, filePath));
+        const where = relative(opts.projectRoot, filePath);
+        assertModuleScripts(doc, where);
+        doc = qualifyScripts(doc, where);
       }
+      // A module script is consumed, never emitted (spec.md §23.2).
+      doc = withoutModuleScripts(doc);
       if (opts.transformDocument) {
         doc = opts.transformDocument(doc, filePath);
       }
@@ -1712,6 +1721,11 @@ function emitNodeInner(
     return `\${{\n${caseEntries.join(",\n")}\n}[${switchExpr}]}`;
   }
   if (def.textContent !== undefined) {
+    // A script's code is not a template (spec.md §23.2): written as one string, its `${` stays text.
+    const code = scriptCode(def);
+    if (code !== null) {
+      return `\${${JSON.stringify(code)}}`;
+    }
     const text = toLitTextContent(def.textContent);
     const bound =
       isRef(def.textContent) || (isString(def.textContent) && def.textContent.includes("${"));

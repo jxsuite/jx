@@ -8,8 +8,22 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { isString } from "@jxsuite/schema/guards";
 import { serializeJxn } from "@jxsuite/schema/jxn";
-import type { JxDocument } from "@jxsuite/schema/types";
+import type { ScriptSide } from "@jxsuite/schema/document-scripts";
+import type { JxDocument, JxElement } from "@jxsuite/schema/types";
 import { documentModuleText, documentScriptsPlugin } from "../src/site/bun-plugin.ts";
+
+/** One of a document's own modules (spec.md §23.2): a module script, the server's with timing. */
+function moduleScript(text: string, side: ScriptSide = "client"): JxElement {
+  const element: JxElement = {
+    attributes: { type: "module" },
+    tagName: "script",
+    textContent: text,
+  };
+  if (side === "server") {
+    element.timing = "server";
+  }
+  return element;
+}
 
 const ROOT = resolve(import.meta.dir, "__test-bun-plugin__");
 
@@ -26,23 +40,26 @@ beforeAll(() => {
     `export const clamp = (n: number, max: number): number => Math.min(n, max);\n`,
   );
   write("lib/shared.jxn", {
-    $script: { client: `export const LIMIT: number = 10;\n` },
+    children: [moduleScript(`export const LIMIT: number = 10;\n`)],
     tagName: "div",
   });
   write("components/my-counter.jxn", {
-    $script: {
-      client: `import { clamp } from "../lib/math.ts";
+    children: [
+      moduleScript(`import { clamp } from "../lib/math.ts";
 import { LIMIT } from "../lib/shared.jxn";
 
 export function bump(state: { count: number }, by: number): void {
   state.count = clamp(state.count + by, LIMIT);
 }
-`,
-      server: `export async function history(args: { limit: number }): Promise<string> {
+`),
+      moduleScript(
+        `export async function history(args: { limit: number }): Promise<string> {
   return \`last \${args.limit}\`;
 }
 `,
-    },
+        "server",
+      ),
+    ],
     tagName: "my-counter",
   });
   write("components/plain.jxn", { tagName: "plain-el" });

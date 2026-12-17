@@ -141,6 +141,7 @@ import {
   evaluateStaticTemplate,
   inheritProjectFormulas,
   isLiteralNode,
+  scriptCode,
   isLiveComponent,
   markLiteral,
   isPureNamedFormula,
@@ -501,8 +502,8 @@ export async function buildSite(
          somewhere that has no document of its own to name: `project.json`'s `state`. */
       scriptError(
         `$src "${specifier}" names its own document's script, but it is not in a document: ` +
-          `project.json has no $script. Move the entry into the page, layout or component that ` +
-          `carries the script`,
+          `project.json has no module script. Move the entry into the page, layout or component ` +
+          `that carries the script`,
       );
       return specifier;
     }
@@ -1044,13 +1045,13 @@ export async function buildSite(
       projectRoot,
     );
     for (const entry of projectEntries) {
-      // `project.json` carries no `$script`, so a `#server` written there names nothing.
+      // `project.json` carries no module script, so a `#server` written there names nothing.
       if (scriptRefSide(entry.src) === null) {
         siteServerEntries.push(entry);
       } else {
         scriptError(
           `Server function "${entry.exportName}" in ${entry.declaredIn} names "${entry.src}", ` +
-            `its own document's script, but project.json has no $script. Move the entry into ` +
+            `its own document's script, but project.json has no module script. Move the entry into ` +
             `the page, layout or component that carries the script`,
         );
       }
@@ -2760,7 +2761,8 @@ function resolveHeadTemplates(headEntries: JxHeadEntry[], scope: JxScope) {
         }
       }
     }
-    if (isTemplateString(resolved.textContent)) {
+    // A script's code is not a template (spec.md §23.2); a data block's text still is.
+    if (isTemplateString(resolved.textContent) && scriptCode(resolved) === null) {
       /* SAFETY: the result replaces the text it was written as, and `renderHead` interpolates a
          non-object `textContent` into the markup as text (an object one is serialized as JSON). */
       resolved.textContent =
@@ -2933,7 +2935,8 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
         }
       }
       node.$props = props;
-    } else if (isTemplateString(v)) {
+    } else if (isTemplateString(v) && !(k === "textContent" && scriptCode(template) !== null)) {
+      // A script's code is not a template (spec.md §23.2), so it is copied as it stands.
       const resolved = evaluateMapTemplate(v, scope);
       if (k === "textContent" && isString(resolved) && resolved.includes("${")) {
         node.innerHTML = inertTextHtml(resolved);
@@ -3005,7 +3008,8 @@ function resolveDocTemplates(
     }
   }
   const text = node.textContent;
-  if (isTemplateString(text)) {
+  // A script's code is not a template (spec.md §23.2): its `${` is JavaScript's.
+  if (isTemplateString(text) && scriptCode(node) === null) {
     const resolved = evaluateStaticTemplate(text, scope);
     if (isString(resolved) && resolved.includes("${")) {
       // The resolved value is data (an excerpt, a heading, a title) that happens to contain `${`, not

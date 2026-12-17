@@ -2232,7 +2232,16 @@ describe("remaining wiring arrows", () => {
     /* A script reaches the canvas when its document is saved (`spec.md` §23.2), and a save changes
        nothing in the document, so no pane would draw again without being told. */
     const tab = openShellTab(
-      { $script: { client: "export const greet = () => 'one';" }, tagName: "x-greeter" },
+      {
+        children: [
+          {
+            attributes: { type: "module" },
+            tagName: "script",
+            textContent: "export const greet = () => 'one';",
+          },
+        ],
+        tagName: "x-greeter",
+      },
       { documentPath: "components/x-greeter.json" },
     );
     // A document is addressed by the URL a frame reads it from, and this page is at about:blank.
@@ -2249,7 +2258,13 @@ describe("remaining wiring arrows", () => {
       await toolbarCtx.saveFile();
       expect(renderCanvasMock).not.toHaveBeenCalled();
 
-      tab.doc.document.$script = { client: "export const greet = () => 'two';" };
+      tab.doc.document.children = [
+        {
+          attributes: { type: "module" },
+          tagName: "script",
+          textContent: "export const greet = () => 'two';",
+        },
+      ];
       tab.doc.dirty = true;
       await toolbarCtx.saveFile();
       expect(renderCanvasMock).toHaveBeenCalled();

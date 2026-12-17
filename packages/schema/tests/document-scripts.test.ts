@@ -1,21 +1,221 @@
 import { describe, expect, test } from "bun:test";
 import {
+  assertModuleScripts,
   CLIENT_SCRIPT_REF,
   findScriptAdvice,
+  hasModuleScripts,
+  isModuleScript,
   isRelativeScriptSrc,
+  isRunnableScript,
   isScriptSpecifier,
   isTypeScriptPath,
+  moduleScriptElement,
+  moduleScriptIds,
+  moduleScriptIndex,
+  moduleScriptProblems,
+  moduleScripts,
+  moduleScriptSide,
   parseScriptSpecifier,
   qualifyScripts,
   SCRIPT_SPECIFIER_PREFIX,
   scriptRefSide,
   scriptSpecifier,
   SERVER_SCRIPT_REF,
+  withoutModuleScripts,
   withoutServerScript,
 } from "../src/document-scripts.ts";
 import { parseJxn, serializeJxn } from "../src/jxn/index.ts";
 import { validateDocument } from "../src/schema.ts";
-import type { JxDocument } from "../types.ts";
+import type { JxDocument, JxElement } from "../types.ts";
+
+/** A client module script, as a document carries one. */
+function client(text: string, id?: string): JxElement {
+  return {
+    attributes: id === undefined ? { type: "module" } : { id, type: "module" },
+    tagName: "script",
+    textContent: text,
+  };
+}
+
+/** A server module script. */
+function server(text: string): JxElement {
+  return { attributes: { type: "module" }, tagName: "script", textContent: text, timing: "server" };
+}
+
+describe("isRunnableScript", () => {
+  test("is true for a classic script and a module script", () => {
+    for (const type of [
+      undefined,
+      "",
+      "module",
+      " Module ",
+      "text/javascript",
+      "TEXT/JAVASCRIPT",
+    ]) {
+      const attributes = type === undefined ? {} : { type };
+      expect(isRunnableScript({ attributes, tagName: "script" })).toBe(true);
+    }
+    expect(isRunnableScript({ tagName: "script" })).toBe(true);
+    expect(
+      isRunnableScript({ attributes: { type: "application/ecmascript" }, tagName: "script" }),
+    ).toBe(true);
+  });
+
+  test("is false for a data block and for anything that is not a script", () => {
+    for (const type of ["application/ld+json", "importmap", "application/json", "text/plain"]) {
+      expect(isRunnableScript({ attributes: { type }, tagName: "script" })).toBe(false);
+    }
+    expect(isRunnableScript({ tagName: "style" })).toBe(false);
+    expect(isRunnableScript("script")).toBe(false);
+    expect(isRunnableScript(null)).toBe(false);
+  });
+});
+
+describe("isModuleScript", () => {
+  test("is a module script with text and no src", () => {
+    expect(isModuleScript(client("export {}"))).toBe(true);
+    expect(isModuleScript(client(""))).toBe(true);
+  });
+
+  test("is not a classic script or an external module, and a textless one is an empty module", () => {
+    expect(isModuleScript({ tagName: "script", textContent: "x()" })).toBe(false);
+    expect(
+      isModuleScript({
+        attributes: { src: "./a.js", type: "module" },
+        tagName: "script",
+        textContent: "",
+      }),
+    ).toBe(false);
+    expect(isModuleScript({ attributes: { type: "module" }, tagName: "script" })).toBe(true);
+    expect(
+      moduleScripts({ children: [{ attributes: { type: "module" }, tagName: "script" }] }),
+    ).toEqual({
+      client: "",
+    });
+    expect(
+      isModuleScript({ attributes: { type: "module" }, tagName: "div", textContent: "" }),
+    ).toBe(false);
+  });
+
+  test("moduleScriptSide reads timing", () => {
+    expect(moduleScriptSide(client("a"))).toBe("client");
+    expect(moduleScriptSide(server("b"))).toBe("server");
+  });
+});
+
+describe("reading a document's module scripts", () => {
+  const doc: JxDocument = {
+    children: [{ tagName: "p" }, server("s"), client("c"), client("second")],
+    tagName: "my-counter",
+  };
+
+  test("moduleScripts holds each side's text, the first module script winning", () => {
+    expect(moduleScripts(doc)).toEqual({ client: "c", server: "s" });
+    expect(moduleScripts({ tagName: "div" })).toEqual({});
+    // SAFETY: a repeater in the children slot, which is no list of module scripts.
+    expect(moduleScripts({ children: { $prototype: "Array" } as never, tagName: "div" })).toEqual(
+      {},
+    );
+  });
+
+  test("moduleScriptIndex is where a side's module script stands, or -1", () => {
+    expect(moduleScriptIndex(doc, "client")).toBe(2);
+    expect(moduleScriptIndex(doc, "server")).toBe(1);
+    expect(moduleScriptIndex({ tagName: "div" }, "client")).toBe(-1);
+  });
+
+  test("hasModuleScripts", () => {
+    expect(hasModuleScripts(doc)).toBe(true);
+    expect(hasModuleScripts({ children: [{ tagName: "script", textContent: "x" }] })).toBe(false);
+  });
+
+  test("moduleScriptElement makes the element for a side", () => {
+    expect(moduleScriptElement("client", "a")).toEqual(client("a"));
+    expect(moduleScriptElement("server", "b")).toEqual(server("b"));
+  });
+
+  test("withoutModuleScripts leaves the rest of the root's children", () => {
+    expect(withoutModuleScripts(doc).children).toEqual([{ tagName: "p" }]);
+    const plain: JxDocument = { children: [{ tagName: "p" }], tagName: "div" };
+    expect(withoutModuleScripts(plain)).toBe(plain);
+  });
+});
+
+describe("moduleScriptProblems", () => {
+  test("is empty for a document with one of each side at the root", () => {
+    expect(moduleScriptProblems({ children: [client("a"), server("b")], tagName: "x-a" })).toEqual(
+      [],
+    );
+  });
+
+  test("reports a second module script for a side", () => {
+    const problems = moduleScriptProblems({ children: [client("a"), client("b")], tagName: "x-a" });
+    expect(problems).toEqual([
+      {
+        message: "A document has one client module script, and this is a second one",
+        path: ["children", 1],
+      },
+    ]);
+  });
+
+  test("reports a module script below the root's children", () => {
+    const problems = moduleScriptProblems({
+      children: [{ children: [client("a")], tagName: "div" }],
+      tagName: "x-a",
+    });
+    expect(problems.map((problem) => problem.path)).toEqual([["children", 0, "children", 0]]);
+    expect(problems[0]?.message).toStartWith(
+      "A module script is one of its document's own modules",
+    );
+  });
+
+  test("does not walk $head, state or $defs", () => {
+    expect(
+      // SAFETY: a script under `$defs` or `state` is never a schema or an entry, which is the point.
+      moduleScriptProblems({
+        $defs: { A: client("x") as never },
+        $head: [client("a")],
+        state: { row: client("b") as never },
+        tagName: "x-a",
+      }),
+    ).toEqual([]);
+  });
+
+  test("assertModuleScripts throws naming the first problem and where it is", () => {
+    expect(() =>
+      assertModuleScripts({ children: [client("a"), client("b")] }, "pages/a.jxn"),
+    ).toThrow("pages/a.jxn at /children/1: A document has one client module script");
+    expect(() => assertModuleScripts({ children: [client("a")] }, "pages/a.jxn")).not.toThrow();
+  });
+});
+
+describe("moduleScriptIds", () => {
+  test("reads an id attribute or the id property, the first module script with one winning", () => {
+    const ids = moduleScriptIds({
+      children: [
+        client("a", "logic"),
+        { ...server("b"), id: "api" },
+        client("c", "logic"),
+        client("d", ""),
+        { attributes: { id: "plain" }, tagName: "script", textContent: "x" },
+      ],
+    });
+    expect([...ids]).toEqual([
+      ["logic", "client"],
+      ["api", "server"],
+    ]);
+  });
+
+  test("scriptRefSide reads an id only when given the ids", () => {
+    const api = server("b");
+    api.id = "api";
+    const ids = moduleScriptIds({ children: [api] });
+    expect(scriptRefSide("#api", ids)).toBe("server");
+    expect(scriptRefSide("#api")).toBeNull();
+    expect(scriptRefSide("#other", ids)).toBeNull();
+    expect(scriptRefSide("api", ids)).toBeNull();
+  });
+});
 
 describe("scriptRefSide", () => {
   test("names the side an authored reference means", () => {
@@ -48,25 +248,19 @@ describe("isTypeScriptPath", () => {
 describe("withoutServerScript", () => {
   test("leaves the server module out and keeps everything else", () => {
     const doc: JxDocument = {
-      $script: { client: "export const a = 1;", server: "export const b = 2;" },
+      children: [client("export const a = 1;"), server("export const b = 2;"), { tagName: "p" }],
       tagName: "div",
     };
     expect(withoutServerScript(doc)).toEqual({
-      $script: { client: "export const a = 1;" },
+      children: [client("export const a = 1;"), { tagName: "p" }],
       tagName: "div",
     });
     // The document given is not changed.
-    expect(doc.$script?.server).toBe("export const b = 2;");
-  });
-
-  test("keeps $script when the server module was all it held", () => {
-    // What is left still says the document has modules, so its entries are still qualified.
-    const serverOnly: JxDocument = { $script: { server: "export const b = 2;" } };
-    expect(withoutServerScript(serverOnly)).toEqual({ $script: {} });
+    expect(moduleScripts(doc).server).toBe("export const b = 2;");
   });
 
   test("returns a document with no server module as it is", () => {
-    const clientOnly: JxDocument = { $script: { client: "export const a = 1;" } };
+    const clientOnly: JxDocument = { children: [client("export const a = 1;")] };
     const plain: JxDocument = { tagName: "div" };
     expect(withoutServerScript(clientOnly)).toBe(clientOnly);
     expect(withoutServerScript(plain)).toBe(plain);
@@ -121,11 +315,9 @@ describe("parseScriptSpecifier", () => {
 
 describe("qualifyScripts", () => {
   const counter: JxDocument = {
-    $script: {
-      client: 'export function bump(state) { state.count += 1 } // $src: "#client"',
-      server: "export async function history() { return [] }",
-    },
     children: [
+      client('export function bump(state) { state.count += 1 } // $src: "#client"', "logic"),
+      server("export async function history() { return [] }"),
       {
         children: [
           {
@@ -142,6 +334,8 @@ describe("qualifyScripts", () => {
       count: 0,
       external: { $prototype: "Function", $src: "./counter.ts" },
       history: { $export: "history", $src: "#server", timing: "server" },
+      named: { $prototype: "Function", $src: "#logic", $export: "bump" },
+      unknown: { $prototype: "Function", $src: "#nothing" },
     },
     tagName: "my-counter",
   };
@@ -162,10 +356,20 @@ describe("qualifyScripts", () => {
     );
   });
 
+  test("names a module script by its id", () => {
+    const qualified = qualifyScripts(counter, "components/counter.jxn");
+    expect(qualified.state?.named).toEqual({
+      $export: "bump",
+      $prototype: "Function",
+      $src: "jx-script:components/counter.jxn#client",
+    });
+    expect(qualified.state?.unknown).toBe(counter.state?.unknown);
+  });
+
   test("leaves every other $src, and the script text, as written", () => {
     const qualified = qualifyScripts(counter, "components/counter.jxn");
     expect(qualified.state?.external).toBe(counter.state?.external);
-    expect(qualified.$script).toBe(counter.$script);
+    expect(moduleScripts(qualified)).toEqual(moduleScripts(counter));
     expect(qualified.state?.count).toBe(0);
   });
 
@@ -196,19 +400,17 @@ describe("qualifyScripts", () => {
   });
 });
 
-describe("$script in Jx Notation", () => {
+describe("module scripts in Jx Notation", () => {
   test("a document's modules survive a round trip through .jxn", () => {
     const text = [
       "my-counter {",
-      "    $script {",
-      '        client #"""',
-      '            import { clamp } from "./math.ts"',
-      "            export function bump(state: { count: number }): void {",
-      "                state.count = clamp(state.count + 1, 0, 10)",
-      "            }",
-      '            """#',
-      '        server "export async function history() { return [] }"',
-      "    }",
+      '    script type=module #"""',
+      '        import { clamp } from "./math.ts"',
+      "        export function bump(state: { count: number }): void {",
+      "            state.count = clamp(state.count + 1, 0, 10)",
+      "        }",
+      '        """#',
+      '    script type=module timing=server "export async function history() { return [] }"',
       "    state {",
       "        count 0",
       '        (fn)bump $src="#client"',
@@ -217,7 +419,7 @@ describe("$script in Jx Notation", () => {
       "",
     ].join("\n");
     const doc = parseJxn(text);
-    expect(doc.$script).toEqual({
+    expect(moduleScripts(doc)).toEqual({
       client: [
         'import { clamp } from "./math.ts"',
         "export function bump(state: { count: number }): void {",
@@ -230,13 +432,22 @@ describe("$script in Jx Notation", () => {
   });
 });
 
-describe("$script in the document schema", () => {
+describe("module scripts in the document schema", () => {
   test("a document carrying both modules validates", async () => {
     const result = await validateDocument({
-      $script: {
-        client: "export function bump(state) { state.count += 1 }",
-        server: "export async function history() { return [] }",
-      },
+      children: [
+        {
+          attributes: { type: "module" },
+          tagName: "script",
+          textContent: "export function bump(state) { state.count += 1 }",
+        },
+        {
+          attributes: { type: "module" },
+          tagName: "script",
+          textContent: "export async function history() { return [] }",
+          timing: "server",
+        },
+      ],
       state: {
         bump: { $prototype: "Function", $src: "#client" },
         count: 0,
@@ -246,13 +457,6 @@ describe("$script in the document schema", () => {
     });
     expect(result.errors).toBeNull();
     expect(result.valid).toBe(true);
-  });
-
-  test("a module that is not text, or a third module, is refused", async () => {
-    const notText = await validateDocument({ $script: { client: 1 }, tagName: "my-counter" });
-    expect(notText.valid).toBe(false);
-    const third = await validateDocument({ $script: { worker: "" }, tagName: "my-counter" });
-    expect(third.valid).toBe(false);
   });
 });
 
@@ -296,7 +500,7 @@ describe("findScriptAdvice", () => {
   test("says nothing about a package, a kit behaviour, a class schema or the script itself", () => {
     expect(
       findScriptAdvice({
-        $script: { client: "export const bump = () => {}" },
+        children: [client("export const bump = () => {}")],
         state: {
           bump: { $prototype: "Function", $src: "#client" },
           debounce: { $prototype: "Function", $src: "npm:lodash-es" },
@@ -325,10 +529,23 @@ describe("findScriptAdvice", () => {
   });
 
   test("does not read the script's own text for entries", () => {
-    /* SAFETY: a `$script` is two strings; an object there is what a walk that read it would trip
-       over, which is the thing under test. */
-    const doc = { $script: { client: { $src: "./x.js" } }, tagName: "my-counter" } as never;
+    const doc: JxDocument = {
+      children: [client('export const x = { $src: "./x.js" }')],
+      tagName: "my-counter",
+    };
     expect(findScriptAdvice(doc)).toEqual([]);
+  });
+
+  test("reads an entry naming its client module by id", () => {
+    const doc: JxDocument = {
+      children: [client("export const bump = () => {}; export const chart = () => {}", "logic")],
+      state: {
+        bump: { $prototype: "Function", $src: "#logic" },
+        chart: { $lazy: true, $prototype: "Function", $src: "#client" },
+      },
+      tagName: "my-chart",
+    };
+    expect(findScriptAdvice(doc).map((entry) => entry.rule)).toEqual(["lazy-shares-script"]);
   });
 
   test("leaves a $lazy entry its own module", () => {
@@ -342,7 +559,7 @@ describe("findScriptAdvice", () => {
 
   test("advises that $lazy defers nothing in a script another entry loads up front", () => {
     const doc: JxDocument = {
-      $script: { client: "export const bump = () => {}; export const chart = () => {}" },
+      children: [client("export const bump = () => {}; export const chart = () => {}")],
       state: {
         bump: { $prototype: "Function", $src: "#client" },
         chart: { $lazy: true, $prototype: "Function", $src: "#client" },
@@ -363,10 +580,7 @@ describe("findScriptAdvice", () => {
   test("says nothing when every entry in the script is $lazy, or the eager one is the server's", () => {
     expect(
       findScriptAdvice({
-        $script: {
-          client: "export const chart = () => {}",
-          server: "export const rows = () => []",
-        },
+        children: [client("export const chart = () => {}"), server("export const rows = () => []")],
         state: {
           chart: { $lazy: true, $prototype: "Function", $src: "#client" },
           rows: { $src: "#server", timing: "server" },

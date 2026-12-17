@@ -12,6 +12,8 @@
 import { describe, expect, test } from "bun:test";
 import * as Y from "yjs";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import { moduleScriptElement } from "@jxsuite/schema/document-scripts";
+import type { ScriptSide } from "@jxsuite/schema/document-scripts";
 import { applyDocOpsToY, LOCAL_ORIGIN, yEventsToDocOps } from "../src/op-bridge.ts";
 import {
   resolveYPath,
@@ -21,7 +23,7 @@ import {
   yValueToJson,
 } from "../src/schema.ts";
 import { applyDocOpToDoc, childArray } from "../src/ops.ts";
-import type { JxDocumentValue, JxMutableNode, JxPath } from "@jxsuite/schema/types";
+import type { JsonValue, JxDocumentValue, JxMutableNode, JxPath } from "@jxsuite/schema/types";
 import { replaceYStructure } from "../src/diff.ts";
 import type { JxDocOp } from "../src/ops.ts";
 import type { YStructureValue } from "../src/schema.ts";
@@ -251,111 +253,76 @@ describe("concurrent style edits on one element", () => {
 const client = "let count = 0;\nexport const bump = () => ++count;\n";
 const server = "export const history = async () => [];\n";
 
+/** A module script: one of a document's own modules, a root child (spec.md §23.2). */
+function moduleScript(text: string, side: ScriptSide = "client"): JxMutableNode {
+  return moduleScriptElement(side, text);
+}
+
 const COUNTER: JxMutableNode = {
-  $script: { client, server },
+  children: [moduleScript(client), moduleScript(server, "server")],
   state: { bump: { $prototype: "Function", $src: "#client" } },
   tagName: "my-counter",
 };
 
-/** The replica's `$script` as the live Y.Map, for identity checks. */
-function scriptMap(doc: Y.Doc): Y.Map<YStructureValue> {
-  const scripts = structureMap(doc).get("$script");
-  if (!(scripts instanceof Y.Map)) {
-    throw new TypeError("the replica's $script is not a Y.Map");
-  }
-  return scripts;
+/** The module text at one root child of a replica, as the document reads it. */
+function moduleText(doc: Y.Doc, index: number): JsonValue | undefined {
+  const node = yDocToJson(doc).children;
+  return Array.isArray(node) && isJsonObject(node[index]) ? node[index].textContent : undefined;
 }
 
-/** A whole-value write of `$script`, as the code surface records one. */
-function writeScripts(doc: Y.Doc, value: JxDocumentValue): void {
-  applyDocOpsToY(doc, [{ key: "$script", op: "set-key", path: [], value }], LOCAL_ORIGIN);
+/** A whole-value write of one module's text, as the code surface records one. */
+function writeModule(doc: Y.Doc, index: number, value: string): void {
+  applyDocOpsToY(
+    doc,
+    [{ key: "textContent", op: "set-key", path: ["children", index], value }],
+    LOCAL_ORIGIN,
+  );
 }
 
 describe("concurrent edits to one document script (spec.md §23.2)", () => {
   test("both authors' characters survive in one module", () => {
     const { a, b, sync } = pair(COUNTER);
 
-    // A adds an import at the top; B adds an export at the bottom. Each writes the whole `$script`.
-    writeScripts(a, { client: `import { clamp } from "./clamp.ts";\n${client}`, server });
-    writeScripts(b, { client: `${client}export const reset = () => (count = 0);\n`, server });
+    // A adds an import at the top; B adds an export at the bottom. Each writes the whole text.
+    writeModule(a, 0, `import { clamp } from "./clamp.ts";\n${client}`);
+    writeModule(b, 0, `${client}export const reset = () => (count = 0);\n`);
     sync();
 
-    const merged = yDocToJson(a).$script;
-    expect(merged).toEqual(yDocToJson(b).$script);
-    expect(merged).toEqual({
-      client: `import { clamp } from "./clamp.ts";\n${client}export const reset = () => (count = 0);\n`,
-      server,
-    });
+    const merged = moduleText(a, 0);
+    expect(merged).toBe(moduleText(b, 0));
+    expect(merged).toBe(
+      `import { clamp } from "./clamp.ts";\n${client}export const reset = () => (count = 0);\n`,
+    );
+    expect(moduleText(a, 1)).toBe(server);
   });
 
-  test("a room is seeded with texts, so the first two edits already merge", () => {
+  test("a room is seeded with a module script's code as a text, so the first two edits already merge", () => {
     const { a } = pair(COUNTER);
-    const scripts = scriptMap(a);
-    expect(scripts.get("client")).toBeInstanceOf(Y.Text);
-    expect(scripts.get("server")).toBeInstanceOf(Y.Text);
+    expect(resolveYPath(a, ["children", 0, "textContent"])).toBeInstanceOf(Y.Text);
+    expect(resolveYPath(a, ["children", 1, "textContent"])).toBeInstanceOf(Y.Text);
     // And the state beside it reads back as the value it was.
     expect(yValueToJson(structureMap(a).get("state"))).toEqual(COUNTER.state);
   });
 
   test("one author in the client module and one in the server module do not meet", () => {
     const { a, b, sync } = pair(COUNTER);
-    writeScripts(a, { client: `${client}// a\n`, server });
-    writeScripts(b, { client, server: `${server}// b\n` });
+    writeModule(a, 0, `${client}// a\n`);
+    writeModule(b, 1, `${server}// b\n`);
     sync();
-    expect(yDocToJson(a).$script).toEqual({ client: `${client}// a\n`, server: `${server}// b\n` });
-    expect(yDocToJson(b).$script).toEqual(yDocToJson(a).$script);
+    expect([moduleText(a, 0), moduleText(a, 1)]).toEqual([`${client}// a\n`, `${server}// b\n`]);
+    expect(yDocToJson(b)).toEqual(yDocToJson(a));
   });
 
-  test("the texts keep their identity across a whole-value write, and a side can be added or removed", () => {
-    const { a } = pair(COUNTER);
-    const clientText = scriptMap(a).get("client");
-    writeScripts(a, { client: "export const bump = () => 1;\n" });
-    // The same Y.Text, rewritten in place; the server module is gone because the value left it out.
-    expect(scriptMap(a).get("client")).toBe(clientText);
-    expect(yDocToJson(a).$script).toEqual({ client: "export const bump = () => 1;\n" });
-
-    writeScripts(a, { client: "export const bump = () => 1;\n", server: "export {};\n" });
-    expect(scriptMap(a).get("server")).toBeInstanceOf(Y.Text);
-    expect(scriptMap(a).get("client")).toBe(clientText);
-  });
-
-  test("a document gains its first script, and loses its last, as one key", () => {
+  test("a `$script` an earlier client writes is an ordinary member, kept as the value it is", () => {
     const { a, b, sync } = pair({ tagName: "my-counter" });
-    writeScripts(a, { client: "export const bump = () => 1;\n" });
+    applyDocOpsToY(
+      a,
+      [{ key: "$script", op: "set-key", path: [], value: { client: "export {};\n" } }],
+      LOCAL_ORIGIN,
+    );
     sync();
-    expect(scriptMap(b).get("client")).toBeInstanceOf(Y.Text);
-
-    applyDocOpsToY(a, [{ key: "$script", op: "set-key", path: [] }], LOCAL_ORIGIN);
-    sync();
-    expect("$script" in yDocToJson(b)).toBe(false);
-  });
-
-  test("a script stored whole by an earlier client becomes texts on the next write", () => {
-    const { a } = pair(COUNTER);
-    structureMap(a).set("$script", { client: "export {};\n" });
-    writeScripts(a, { client: "export const bump = () => 1;\n" });
-    expect(scriptMap(a).get("client")).toBeInstanceOf(Y.Text);
-    expect(yDocToJson(a).$script).toEqual({ client: "export const bump = () => 1;\n" });
-  });
-
-  test("a value that is not text is stored as it is, and replaces a text it takes the place of", () => {
-    // The schema refuses such a document; the store still has to hold what it is handed.
-    const { a } = pair(COUNTER);
-    const odd = { client: 1, server: "export {};\n" };
-    writeScripts(a, odd);
-    expect(scriptMap(a).get("client")).toBe(1);
-    // Written again unchanged, the plain value is left alone rather than set a second time.
-    let writes = 0;
-    scriptMap(a).observe(() => {
-      writes += 1;
-    });
-    writeScripts(a, odd);
-    expect(writes).toBe(0);
-    writeScripts(a, { client: 2, server: "export {};\n" });
-    expect(scriptMap(a).get("client")).toBe(2);
-    // Seeded that way, it is stored that way too.
-    const { a: seeded } = pair({ $script: { client: 1 }, tagName: "my-counter" });
-    expect(scriptMap(seeded).get("client")).toBe(1);
+    expect(structureMap(b).get("$script")).toEqual({ client: "export {};\n" });
+    expect(yDocToJson(b).$script).toEqual({ client: "export {};\n" });
   });
 });
 
@@ -413,17 +380,18 @@ describe("inbound events collapse back to whole-value ops", () => {
     ]);
   });
 
-  test("a remote edit inside a script becomes one whole-value set-key for $script", () => {
+  test("a remote edit inside a module script becomes one whole-value set-key for its text", () => {
     const { a, b } = pair(COUNTER);
-    const next = { client: "export const bump = () => 2;\n", server: "export {};\n" };
-    writeScripts(a, next);
+    writeModule(a, 0, "export const bump = () => 2;\n");
     const update = Y.encodeStateAsUpdate(a, Y.encodeStateVector(b));
     const ops = opsFromRemote(b, () => Y.applyUpdate(b, update));
-    // One event per module that changed, each collapsing to the whole value: the op log addresses
-    // The root's `$script`, never a text inside it.
     expect(ops).toEqual([
-      { key: "$script", op: "set-key", path: [], value: next },
-      { key: "$script", op: "set-key", path: [], value: next },
+      {
+        key: "textContent",
+        op: "set-key",
+        path: ["children", 0],
+        value: "export const bump = () => 2;\n",
+      },
     ]);
   });
 

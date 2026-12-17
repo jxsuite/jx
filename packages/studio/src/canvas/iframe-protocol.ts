@@ -134,7 +134,8 @@ export type ParentToIframe =
       /**
        * The client script of every document this render is composed from, as each was last saved,
        * under the `jx-script:` specifier the document's entries name it by (`canvas-scripts.ts`).
-       * Absent when none of them has one. The documents themselves cross without `$script`.
+       * Absent when none of them has one. The documents themselves cross with each module script's
+       * text emptied.
        */
       scripts?: Record<string, string>;
       /**
