@@ -65,7 +65,7 @@ import {
 } from "./data-explorer";
 import { disposeDetachedDataTrees } from "../surfaces/panel-data";
 import { openLogicTarget } from "./formula-workspace";
-import { scriptRefSide } from "@jxsuite/schema/document-scripts";
+import { moduleScriptIds, scriptRefSide } from "@jxsuite/schema/document-scripts";
 import { bindableSignalNames } from "./properties-panel";
 import { mountStatementEditor } from "./statement-editor";
 import { NAVIGATOR_STATEMENTS_REGION } from "../ui/regions";
@@ -1373,7 +1373,8 @@ function emitsField(name: string, def: SignalDef): SignalFieldView {
  * nothing, because that module is a file and the Files panel is the way to a file.
  */
 function scriptFields(name: string, def: SignalDef): SignalFieldView[] {
-  const side = def.$src ? scriptRefSide(def.$src) : null;
+  const doc = activeTab.value?.doc.document;
+  const side = def.$src ? scriptRefSide(def.$src, doc ? moduleScriptIds(doc) : undefined) : null;
   if (side === null) {
     return [];
   }

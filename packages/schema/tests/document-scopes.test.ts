@@ -104,7 +104,6 @@ describe("a walk of a document", () => {
   test("visits every object that can hold a handler, parents first, with what surrounds it", () => {
     const doc = {
       $defs: { a: { type: "string" } },
-      $script: { client: "" },
       children: [
         "text",
         {
@@ -397,6 +396,31 @@ describe("what an object says outside its functions", () => {
     expect(expressionsAt({ title: "${state.a}" }, "", plain).templates).toEqual([
       { pointer: "/title", site: plain, text: "${state.a}" },
     ]);
+  });
+
+  test("is no template in the code of a script that runs, and a template in a data block", () => {
+    const code = "x(`${a}`)";
+    expect(templatesOf({ tagName: "script", textContent: code }, "/children/0")).toEqual([]);
+    expect(
+      templatesOf(
+        {
+          attributes: { title: "${state.t}", type: "module" },
+          tagName: "script",
+          textContent: code,
+        },
+        "/children/0",
+      ),
+    ).toEqual([["/children/0/attributes/title", "${state.t}"]]);
+    expect(
+      templatesOf(
+        {
+          attributes: { type: "application/ld+json" },
+          tagName: "script",
+          textContent: "${state.data}",
+        },
+        "/children/0",
+      ),
+    ).toEqual([["/children/0/textContent", "${state.data}"]]);
   });
 
   test("is no template in what is not an element, where a string is data", () => {

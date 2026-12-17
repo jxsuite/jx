@@ -379,6 +379,11 @@ export interface JxElement {
   formAssociated?: boolean;
   /** What a form-associated element submits: a `$ref`, a template or a literal (spec.md §16.11). */
   formValue?: JsonValue;
+  /**
+   * On a module script (`script type="module"`), `"server"` makes it its document's server module
+   * (spec.md §23.2). No other element reads it.
+   */
+  timing?: "server";
   state?: Record<string, JxStateDefinition>;
   [key: string]: JxDocumentValue | undefined;
 }
@@ -404,7 +409,8 @@ export interface JxMappedArray {
 }
 
 /**
- * A document's own modules, as `$script` holds them: TypeScript module text for each side.
+ * A document's own modules, as its module scripts hold them (spec.md §23.2): the TypeScript module
+ * text of each side. Read from the document by `moduleScripts`; never a member of a document.
  *
  * A type alias rather than an interface, because a document member has to be a `JxDocumentValue`,
  * and only an alias is given the implicit index signature that makes an object type one.
@@ -429,8 +435,6 @@ export interface JxDocument extends JxElement {
   tagName?: string;
   state?: Record<string, JxStateDefinition>;
   $layout?: string | false;
-  /** This document's own client and server modules (spec.md §23.2). */
-  $script?: JxDocumentScripts;
   /** This page's identity across languages, overriding the one its path implies (§13.5). */
   $translationKey?: string;
   $paths?: JxPathsDef;

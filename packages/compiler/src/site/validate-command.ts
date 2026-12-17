@@ -45,7 +45,7 @@ import { findDialogDefects } from "@jxsuite/schema/dialogs";
 import { findTagExpressionDefects } from "@jxsuite/schema/tag-expressions";
 import { findExpressionDefects } from "@jxsuite/schema/expressions";
 import type { ExpressionSource } from "@jxsuite/schema/expressions";
-import { findScriptAdvice } from "@jxsuite/schema/document-scripts";
+import { findScriptAdvice, moduleScriptProblems } from "@jxsuite/schema/document-scripts";
 import { findPopoverDefects, overlayScopeFor } from "@jxsuite/schema/overlays";
 import type { OverlayScope } from "@jxsuite/schema/overlays";
 import { isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
@@ -576,6 +576,16 @@ function lintDocument(doc: JxElement, file: string, scope: OverlayScope): Projec
   }
   for (const defect of findTagExpressionDefects(doc)) {
     findings.push({ ...pick(defect), file, source: "expression" });
+  }
+  for (const problem of moduleScriptProblems(doc)) {
+    const detail =
+      "A document carries at most one client and one server module script, each a child of its " +
+      "root element. The build refuses this document until it does.";
+    findings.push({
+      ...pick({ ...problem, detail, rule: "module-script", severity: "error" }),
+      file,
+      source: "module",
+    });
   }
   for (const advice of findScriptAdvice(doc)) {
     findings.push({ ...pick({ ...advice, severity: "info" }), file, source: "module" });

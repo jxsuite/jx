@@ -181,8 +181,19 @@ describe("serveSite", () => {
 });
 
 describe("a document with modules of its own, on a site origin", () => {
+  const CLIENT = {
+    attributes: { type: "module" },
+    tagName: "script",
+    textContent: "export function bump() {}",
+  };
+  const SERVER = {
+    attributes: { type: "module" },
+    tagName: "script",
+    textContent: "export const secret = 1;",
+    timing: "server",
+  };
   const SCRIPTED = {
-    $script: { client: "export function bump() {}", server: "export const secret = 1;" },
+    children: [CLIENT, SERVER, { tagName: "p", textContent: "Count" }],
     state: { bump: { $prototype: "Function", $src: "#client" } },
     tagName: "x-counter",
   };
@@ -197,31 +208,35 @@ describe("a document with modules of its own, on a site origin", () => {
     expect(text).not.toContain("secret");
     expect(JSON.parse(text)).toEqual({
       ...SCRIPTED,
-      $script: { client: "export function bump() {}" },
+      children: [CLIENT, { tagName: "p", textContent: "Count" }],
     });
   });
 
   test("written as .jxn is served without its server module too", async () => {
     const jxn = [
       "x-counter {",
-      "    $script {",
-      '        client "export function bump() {}"',
-      '        server "export const secret = 1;"',
-      "    }",
+      '    script type=module "export function bump() {}"',
+      '    script type=module timing=server "export const secret = 1;"',
       "}",
       "",
     ].join("\n");
     const response = await serve({ "components/x-counter.jxn": jxn }, "/components/x-counter.jxn");
     const text = await response.text();
     expect(text).not.toContain("secret");
-    expect(JSON.parse(text)).toEqual({
-      $script: { client: "export function bump() {}" },
-      tagName: "x-counter",
-    });
+    expect(JSON.parse(text)).toEqual({ children: [CLIENT], tagName: "x-counter" });
   });
 
   test("with only a client module is the bytes the tree has", async () => {
-    const authored = JSON.stringify({ $script: { client: "export const a = 1;" } }, null, 4);
+    const authored = JSON.stringify(
+      {
+        children: [
+          { attributes: { type: "module" }, tagName: "script", textContent: "export const a = 1;" },
+        ],
+        state: { a: { timing: "compiler", value: 1 } },
+      },
+      null,
+      4,
+    );
     const response = await serve({ "components/a.json": authored }, "/components/a.json");
     expect(await response.text()).toBe(authored);
   });
@@ -230,12 +245,12 @@ describe("a document with modules of its own, on a site origin", () => {
     const response = await serve({ "pages/index.json": JSON.stringify(SCRIPTED) }, "/");
     const html = await response.text();
     expect(html).not.toContain("secret");
-    expect(html).not.toContain("$script");
+    expect(html).not.toContain("export function bump");
     expect(html).toContain('"$src":"jx-script:pages/index.json#client"');
   });
 
   test("a file that only mentions the key is served as the bytes it is", async () => {
-    for (const authored of ['["$script"]', '{ "$script": ', '{"note":"$script","$script":null}']) {
+    for (const authored of ['["timing"]', '{ "timing": ', '{"note":"timing","timing":null}']) {
       const response = await serve({ "data/odd.json": authored }, "/data/odd.json");
       expect(await response.text()).toBe(authored);
     }

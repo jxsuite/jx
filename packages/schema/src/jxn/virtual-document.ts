@@ -39,8 +39,13 @@
  *
  * @docs framework/concepts/type-checking
  */
-import { CLIENT_SCRIPT_REF, SERVER_SCRIPT_REF } from "../document-scripts";
-import type { ScriptSide } from "../document-scripts";
+import {
+  moduleScriptIds,
+  moduleScriptIndex,
+  moduleScripts,
+  scriptRefSide,
+} from "../document-scripts";
+import type { ModuleScriptIds, ScriptSide } from "../document-scripts";
 import type { FunctionRole } from "../function-role";
 import {
   isBoolean,
@@ -288,6 +293,8 @@ interface Reading {
   /** What `State` is called in the main module. */
   stateName: string;
   tokens: JxnTokens;
+  /** The ids the document's module scripts carry, which a `$src: "#<id>"` names. */
+  ids: ModuleScriptIds;
 }
 
 /** The `State` of a body inside a map: its scope's, and the row it is drawn for. */
@@ -353,11 +360,20 @@ interface Layout {
 }
 
 /** The export a `state` entry names in one of the document's own modules, or null. */
-function exportOf(entry: JsonValue | undefined, key: string, ref: string): string | null {
-  if (!isJsonObject(entry) || entry.$src !== ref) {
+function exportOf(
+  reading: Reading,
+  entry: JsonValue | undefined,
+  key: string,
+  side: ScriptSide,
+): string | null {
+  if (
+    !isJsonObject(entry) ||
+    !isString(entry.$src) ||
+    scriptRefSide(entry.$src, reading.ids) !== side
+  ) {
     return null;
   }
-  const serves = ref === SERVER_SCRIPT_REF ? isServerFnDef(entry) : isFunctionDef(entry);
+  const serves = side === "server" ? isServerFnDef(entry) : isFunctionDef(entry);
   const name = isString(entry.$export) ? entry.$export : key;
   // An export named by a string literal is legal and rare, and is left to the entry's own shape.
   return serves && IDENTIFIER.test(name) ? name : null;
@@ -370,7 +386,12 @@ function exportToken(reading: Reading, pointer: string): JxnSpan | undefined {
 
 /** Whether the document has a module of its own on one side. */
 function hasScript(doc: JsonObject, side: ScriptSide): boolean {
-  return isJsonObject(doc.$script) && isString(doc.$script[side]);
+  return isString(moduleScripts(doc)[side]);
+}
+
+/** Where a side's module text is in the document: its module script's `textContent`. */
+function scriptPointer(doc: JsonObject, side: ScriptSide): string {
+  return `/children/${moduleScriptIndex(doc, side)}/textContent`;
 }
 
 /**
@@ -413,7 +434,7 @@ interface LinkedExport {
 function linkedExports(reading: Reading, scope: StateScope): LinkedExport[] {
   return membersOf(scope).own.flatMap(({ entry, key, role }) => {
     const apart = reading.tokens.values.has(`${scope.pointer}/state/${token(key)}/$export`);
-    const linked = isJsonObject(entry) && !apart && exportOf(entry, key, CLIENT_SCRIPT_REF) === key;
+    const linked = isJsonObject(entry) && !apart && exportOf(reading, entry, key, "client") === key;
     return linked ? [{ entry, key, role }] : [];
   });
 }
@@ -496,7 +517,7 @@ function writeScope(out: Writer, reading: Reading, layout: Layout, scope: StateS
   const served = hasScript(reading.doc, "server");
   for (const { entry, key, role } of own) {
     const pointer = `${scope.pointer}/state/${token(key)}`;
-    if (served && exportOf(entry, key, SERVER_SCRIPT_REF) !== null) {
+    if (served && exportOf(reading, entry, key, "server") !== null) {
       // The server module says what this is, because only it can see the function.
       continue;
     }
@@ -505,7 +526,7 @@ function writeScope(out: Writer, reading: Reading, layout: Layout, scope: StateS
       continue;
     }
     out.add("  ").name(key, tokens.names.get(pointer), propertyName(key)).add(": ");
-    const exported = exportOf(entry, key, CLIENT_SCRIPT_REF);
+    const exported = exportOf(reading, entry, key, "client");
     if (exported !== null && isJsonObject(entry)) {
       writeClientExport(out, reading, pointer, entry, exported, role);
     } else {
@@ -520,9 +541,9 @@ function writeScope(out: Writer, reading: Reading, layout: Layout, scope: StateS
 function writeMain(reading: Reading, layout: Layout): VirtualUnit {
   const { doc, tokens } = reading;
   const out = new Writer(reading.source);
-  const client = isJsonObject(doc.$script) ? doc.$script.client : undefined;
+  const { client } = moduleScripts(doc);
   if (isString(client)) {
-    out.value(client, tokens.values.get("/$script/client"));
+    out.value(client, tokens.values.get(scriptPointer(doc, "client")));
     out.add(client.endsWith("\n") ? "" : "\n");
   }
   const scopes = [...layout.names.keys()];
@@ -551,12 +572,12 @@ function writeMain(reading: Reading, layout: Layout): VirtualUnit {
 function writeServer(reading: Reading, layout: Layout, script: string): VirtualUnit {
   const { tokens } = reading;
   const out = new Writer(reading.source);
-  out.value(script, tokens.values.get("/$script/server"));
+  out.value(script, tokens.values.get(scriptPointer(reading.doc, "server")));
   out.add(script.endsWith("\n") ? "" : "\n");
   out.add(`declare module ${JSON.stringify(reading.specifier)} {\n`);
   for (const [scope, name] of layout.names) {
     const served = Object.entries(stateOf(scope.node) ?? {}).flatMap(([key, entry]) => {
-      const exported = exportOf(entry, key, SERVER_SCRIPT_REF);
+      const exported = exportOf(reading, entry, key, "server");
       return exported === null ? [] : [{ exported, key }];
     });
     // The root's is written whatever it holds, so the module always says what it is for.
@@ -962,7 +983,7 @@ export function generateVirtualDocument(
   }
   // SAFETY: a document is JSON data; its types name what it holds.
   const doc = read.document as JsonObject;
-  const scripts = isJsonObject(doc.$script) ? doc.$script : {};
+  const scripts = moduleScripts(doc);
   const reading: Reading = {
     components: options.outside?.components ?? {},
     defs: definitionsOf(doc),
@@ -974,6 +995,7 @@ export function generateVirtualDocument(
     stateName:
       isString(scripts.client) && DECLARES_STATE.test(scripts.client) ? FALLBACK_STATE : "State",
     tokens: read.tokens,
+    ids: moduleScriptIds(doc),
   };
   const layout = layoutOf(reading);
   const supplemental: VirtualUnit[] = [];

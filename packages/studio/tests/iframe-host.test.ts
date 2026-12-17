@@ -983,7 +983,13 @@ describe("mountIframeCanvas", () => {
     const { closeAllTabs, openTab } = await import("../src/workspace/workspace");
     const specifier = "jx-script:http://localhost:3000/pages/home.json#client";
     const raw: JxMutableNode = {
-      $script: { client: "export const greet = () => 'hi';" },
+      children: [
+        {
+          attributes: { type: "module" },
+          tagName: "script",
+          textContent: "export const greet = () => 'hi';",
+        },
+      ],
       state: { greet: { $export: "greet", $prototype: "Function", $src: "#client" } },
       tagName: "section",
     };
@@ -1000,6 +1006,8 @@ describe("mountIframeCanvas", () => {
     expect(posted.scripts).toEqual({ [specifier]: "export const greet = () => 'hi';" });
     // The shadow doc is the edited document, addressed the way the drawn one is.
     expect(posted.shadowDoc).toEqual({
+      // The module script keeps its place, its text emptied: the text crosses beside it.
+      children: [{ attributes: { type: "module" }, tagName: "script", textContent: "" }],
       state: { greet: { $export: "greet", $prototype: "Function", $src: specifier } },
       tagName: "section",
     });

@@ -69,7 +69,6 @@ describe("what Monaco is given", () => {
       "state",
       "style",
       "attributes",
-      "script",
       "div",
       "p",
       "-",

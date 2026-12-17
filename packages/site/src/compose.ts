@@ -43,7 +43,7 @@ import { pageIndex, translationsFor } from "./page-index.ts";
 import { resolveShadowMode } from "@jxsuite/runtime/css";
 import type { ToggleState } from "@jxsuite/runtime/css";
 import { inheritableFormulas } from "@jxsuite/runtime/expression";
-import { qualifyScripts } from "@jxsuite/schema/document-scripts";
+import { qualifyScripts, withoutModuleScripts } from "@jxsuite/schema/document-scripts";
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
 import {
   localeDirection,
@@ -156,10 +156,21 @@ async function readDocument(io: SiteIO, path: string): Promise<JxDocument | null
     return null;
   }
   if (isNativeDocumentPath(path)) {
-    return qualifyScripts(parseNativeDocument(text, path), path);
+    return ownScripts(parseNativeDocument(text, path), path);
   }
   const parsed = io.parse ? await io.parse(path, text) : null;
-  return parsed ? qualifyScripts(parsed, path) : null;
+  return parsed ? ownScripts(parsed, path) : null;
+}
+
+/**
+ * A document with its entries naming its own modules by its path, and its module scripts gone. A
+ * page merged onto its layout would otherwise carry two documents' module scripts under one root,
+ * neither of them an element of the page; every entry already names its own document, and the page
+ * fetches the client module from there. The server module is the other reason: a reader is never
+ * sent one (`spec.md` §23.2).
+ */
+function ownScripts(doc: JxDocument, path: string): JxDocument {
+  return withoutModuleScripts(qualifyScripts(doc, path));
 }
 
 /**
@@ -471,10 +482,6 @@ export async function composePage(
      page: with no layout `merged` IS `pageDoc`, and with one it is a clone of the outermost
      layout, whose own `title` is no more the page's (site-architecture.md §8.1). */
   delete merged.title;
-  /* A page merged onto a layout has one `$script` where there were two documents, so the text is
-     neither's to speak for; every entry already names its own document, and the page fetches the
-     client module from there. The server module is the other reason: a reader is never sent one. */
-  delete merged.$script;
 
   const composed: ComposedPage = {
     dir: localeDirection(lang),

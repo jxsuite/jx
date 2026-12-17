@@ -80,6 +80,7 @@ import {
   maskCode,
 } from "@jxsuite/schema/guards";
 import type { TagNameSlot } from "@jxsuite/schema/guards";
+import { isRunnableScript } from "@jxsuite/schema/document-scripts";
 import { joinChildren } from "./child-separator.ts";
 import { resolveShadowMode, styleScopePrefix } from "./shadow.ts";
 import type { ToggleState } from "./shadow.ts";
@@ -99,6 +100,7 @@ import type {
   JxDocument,
   JxDocumentValue,
   JxElement,
+  JxHeadEntry,
   JxExpressionDef,
   JxMappedArray,
   JxMutableNode,
@@ -692,6 +694,18 @@ function withoutPureFormulas(def: JxElement | JxMutableNode): string {
   return JSON.stringify({ ...def, state });
 }
 
+/**
+ * A node's `textContent` as written, when it is code: the text of a script that runs (a classic or
+ * module script, spec.md §23.2). Code is never a template, so its `${` is JavaScript's and every
+ * pass writes it as it stands. Null for any other node, whose text may be a template.
+ *
+ * @param {JxElement | JxHeadEntry} node
+ * @returns {string | null}
+ */
+export function scriptCode(node: JxElement | JxHeadEntry): string | null {
+  return isRunnableScript(node) && isString(node.textContent) ? node.textContent : null;
+}
+
 /** The internal key a spliced node carries: no string in its subtree is a template (spec.md §8.4). */
 export const LITERAL_KEY = "$literal";
 
@@ -824,7 +838,8 @@ export function isDynamic(def: JxElement | JxMutableNode | string) {
     if (isRef(val)) {
       return true;
     }
-    if (isTemplateString(val)) {
+    // A script's code is not a template (spec.md §23.2), so its `${` needs nothing of the client.
+    if (isTemplateString(val) && !(key === "textContent" && scriptCode(def) !== null)) {
       return true;
     }
   }
@@ -2241,7 +2256,7 @@ export function buildInner(
   const source = raw ?? def;
 
   if (source.textContent !== undefined) {
-    const value = resolveStaticValue(source.textContent, context.scope);
+    const value = scriptCode(source) ?? resolveStaticValue(source.textContent, context.scope);
     const tag = resolveStaticTagName(source.tagName, context.scope);
     return value == null ? "" : escapeTextContent(tag, String(value));
   }
@@ -4305,7 +4320,10 @@ function renderInner(
   // Spliced content is data (spec.md §8.4): its text is escaped and written, never evaluated.
   const literal = isLiteralNode(node);
   if (node.textContent !== undefined) {
-    const val = literal ? node.textContent : resolveStaticValue(node.textContent, scope);
+    const val =
+      literal || scriptCode(node) !== null
+        ? node.textContent
+        : resolveStaticValue(node.textContent, scope);
     const tag = resolveStaticTagName(node.tagName, scope);
     return val != null ? escapeTextContent(tag, String(val)) : "";
   }

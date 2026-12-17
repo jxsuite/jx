@@ -173,7 +173,7 @@ jx format [paths…] [--check]
 
 A path may be a `.jxn` file or a directory. With no path, the whole project is formatted. A directory is searched for `.jxn` files, skipping `node_modules`, `dist` and any folder whose name starts with a dot.
 
-The code is every function's body and both sides of a document's script, formatted as TypeScript with two spaces and a line of 100 columns. It is the formatter Studio's code editor uses, so the two never undo each other.
+The code is every function's body and the text of each of a document's module scripts, formatted as TypeScript with two spaces and a line of 100 columns. It is the formatter Studio's code editor uses, so the two never undo each other.
 
 ```
 button Go {

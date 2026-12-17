@@ -33,7 +33,10 @@ function fetchesOf(url: string): number {
 
 /** A document holding a client script, as a host serves it. */
 function documentWith(client: string): string {
-  return JSON.stringify({ $script: { client }, tagName: "div" });
+  return JSON.stringify({
+    children: [{ attributes: { type: "module" }, tagName: "script", textContent: client }],
+    tagName: "div",
+  });
 }
 
 /**
@@ -451,13 +454,25 @@ describe("loadModule", () => {
     );
     for (const [name, text] of [
       ["none.json", JSON.stringify({ tagName: "div" })],
-      ["server-only.json", JSON.stringify({ $script: { server: "export {}" } })],
+      [
+        "server-only.json",
+        JSON.stringify({
+          children: [
+            {
+              attributes: { type: "module" },
+              tagName: "script",
+              textContent: "export {}",
+              timing: "server",
+            },
+          ],
+        }),
+      ],
       ["list.json", "[]"],
     ] as const) {
       served.set(`${root}${name}`, text);
       // oxlint-disable-next-line typescript/await-thenable -- rejects.toThrow resolves a Promise at runtime.
       await expect(loadModule(`jx-script:${name}#client`, { base: root })).rejects.toThrow(
-        `${root}${name} has no client script`,
+        `${root}${name} has no client module script`,
       );
     }
   });

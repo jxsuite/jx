@@ -67,8 +67,8 @@ my-counter {
 | `- "text"`                               | A text child, or a list item in a data block               |
 | `(ref)"#/state/x"`                       | A `$ref`, anywhere a value goes                            |
 | `(fn)name params "body"`                 | A function                                                 |
-| `script "module"`, in the root element   | The document's own client module                           |
-| `script timing=server "module"`          | The document's own server module                           |
+| `script type=module "module"`            | The document's own client module                           |
+| `script type=module timing=server "…"`   | The document's own server module                           |
 | `(export)name`                           | A function the client module exports                       |
 | `(server)name k=v`                       | A server function of the server module, with its arguments |
 | `on*=(ref)"#/state/x"`                   | An event handler                                           |
@@ -79,18 +79,18 @@ The [specification](https://github.com/jxsuite/jx/blob/main/specs/spec.md#22-jx-
 
 ## A document's script
 
-A document that carries [its own module](/docs/framework/concepts/functions#a-module-inside-the-document) writes it as a `script` node in the root element, and each entry that uses it as one short row:
+A document that carries [its own module](/docs/framework/concepts/functions#a-module-inside-the-document) writes it as a module script, a `script type=module` element in the root element, and each entry that uses it as one short row:
 
 ```kdl
 my-counter {
-    script #"""
+    script type=module #"""
         import { clamp } from "./math.ts";
 
         export function bump(state: { count: number }): void {
           state.count = clamp(state.count + 1, 0, 10);
         }
         """#
-    script timing=server #"""
+    script type=module timing=server #"""
         export async function history(args: { limit: number }, env: Env) {
           return env.DB.prepare("SELECT * FROM bumps LIMIT ?").bind(args.limit).all();
         }
@@ -106,7 +106,14 @@ my-counter {
 
 `(export)bump` is the Function entry `bump` with `$src: "#client"`, and `(server)history limit=10` is the server function `history` with `$src: "#server"` and `arguments: { limit: 10 }`. An export under another name is `(export)bump $export=increment`.
 
-`script` means the module in the root element only. A `<script>` element is written `$element "script"`, and a `script` node anywhere deeper is refused with that spelling in the message.
+`script` is always the `<script>` element, wherever it stands. With `type=module` and no `src`, among the root element's children, it is one of the document's own modules, which the build bundles and never writes into the page. `timing=server` on a `script` is the member that makes it the server module, not an attribute. Any other `script` is written into the page as it is, so an embed is two plain lines:
+
+```kdl
+div class=_form_23
+script src="https://example.activehosted.com/f/embed.php?id=23" charset=utf-8
+```
+
+A script's code is never a template, so a `${` in it is JavaScript's own and stays as written.
 
 ## What a reader refuses
 

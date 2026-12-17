@@ -184,8 +184,10 @@ void mock.module("monaco-editor/editor", () => ({
 
 installTypeCheckDouble();
 
-const { closeFunctionEditor, registerFunctionCompletions, syncFunctionEditor, withScript } =
+const { closeFunctionEditor, registerFunctionCompletions, syncFunctionEditor } =
   await import("../src/panels/editors");
+const { isModuleScript, moduleScriptElement, moduleScripts } =
+  await import("@jxsuite/schema/document-scripts");
 const { html, nothing, render: litRender } = await import("lit-html");
 
 /**
@@ -647,8 +649,26 @@ describe("the code surface — event target", () => {
 describe("the code surface, a document's own module (spec.md §23.2)", () => {
   const MODULE = 'import { clamp } from "./math.ts";\nexport const bump = (n: number) => clamp(n);';
 
-  test("opens a side of $script as the module it is, neither formatted nor linted", async () => {
-    activeTab.value!.doc.document.$script = { client: MODULE, server: "export const a = 1;" };
+  /** The active document with these module scripts first among its root's children. */
+  function withModules(client?: string, server?: string): void {
+    const doc = activeTab.value!.doc.document;
+    const rest = (Array.isArray(doc.children) ? doc.children : []).filter(
+      (child) => !isModuleScript(child),
+    );
+    doc.children = [
+      ...(client === undefined ? [] : [moduleScriptElement("client", client)]),
+      ...(server === undefined ? [] : [moduleScriptElement("server", server)]),
+      ...rest,
+    ];
+  }
+
+  /** The module texts the active document carries. */
+  function modules() {
+    return moduleScripts(activeTab.value!.doc.document);
+  }
+
+  test("opens a module script as the module it is, neither formatted nor linted", async () => {
+    withModules(MODULE, "export const a = 1;");
     setEditing({ side: "client", type: "script" });
 
     await paintLogic();
@@ -664,7 +684,7 @@ describe("the code surface, a document's own module (spec.md §23.2)", () => {
   });
 
   test("the server side is its own buffer", async () => {
-    activeTab.value!.doc.document.$script = { client: MODULE, server: "export const a = 1;" };
+    withModules(MODULE, "export const a = 1;");
     setEditing({ side: "server", type: "script" });
     await paintLogic();
     await flush();
@@ -682,33 +702,35 @@ describe("the code surface, a document's own module (spec.md §23.2)", () => {
     ed!.type("export const one = 1;");
     await sleep(600);
 
-    expect(activeTab.value!.doc.document.$script).toEqual({ client: "export const one = 1;" });
+    expect(modules()).toEqual({ client: "export const one = 1;" });
+    // It is the root's first child: a `script type="module"`.
+    const { children } = activeTab.value!.doc.document;
+    expect(Array.isArray(children) ? children[0] : null).toEqual(
+      moduleScriptElement("client", "export const one = 1;"),
+    );
     expect(leftPanelRender).toHaveBeenCalled();
     // Typing in a module asks no service anything, however long it is left.
     await sleep(300);
     expect(codeServiceCalls).toEqual([]);
   });
 
-  test("a write keeps the other side, and an emptied side leaves the document", async () => {
-    activeTab.value!.doc.document.$script = { client: MODULE, server: "export const a = 1;" };
+  test("a write keeps the other side, and an emptied side stays an empty module script", async () => {
+    withModules(MODULE, "export const a = 1;");
     setEditing({ side: "server", type: "script" });
     await paintLogic();
     await flush();
 
     created.at(-1)!.type("export const a = 2;");
     await sleep(600);
-    expect(activeTab.value!.doc.document.$script).toEqual({
-      client: MODULE,
-      server: "export const a = 2;",
-    });
+    expect(modules()).toEqual({ client: MODULE, server: "export const a = 2;" });
 
+    // Removing the element is the Outline's: a select-all-and-type would otherwise move it.
     created.at(-1)!.type("");
     await sleep(600);
-    expect(activeTab.value!.doc.document.$script).toEqual({ client: MODULE });
+    expect(modules()).toEqual({ client: MODULE, server: "" });
   });
 
-  test("emptying the only side removes $script, and Close writes what was typed", async () => {
-    activeTab.value!.doc.document.$script = { client: MODULE };
+  test("an empty buffer on a document with no script writes nothing, and Close keeps it so", async () => {
     setEditing({ side: "client", type: "script" });
     await paintLogic();
     await flush();
@@ -716,34 +738,37 @@ describe("the code surface, a document's own module (spec.md §23.2)", () => {
     created.at(-1)!.type("");
     closeFunctionEditor();
 
-    expect("$script" in activeTab.value!.doc.document).toBe(false);
+    expect(modules()).toEqual({});
+    expect(activeTab.value!.session.ui.editingFunction).toBeNull();
+  });
+
+  test("Close writes what was typed", async () => {
+    withModules(MODULE);
+    setEditing({ side: "client", type: "script" });
+    await paintLogic();
+    await flush();
+
+    created.at(-1)!.type("export const closed = 1;");
+    closeFunctionEditor();
+
+    expect(modules()).toEqual({ client: "export const closed = 1;" });
     expect(activeTab.value!.session.ui.editingFunction).toBeNull();
   });
 
   test("a programmatic write to the buffer is not taken for typing", async () => {
-    activeTab.value!.doc.document.$script = { client: MODULE };
+    withModules(MODULE);
     setEditing({ side: "client", type: "script" });
     await paintLogic();
     await flush();
 
     // An edit from elsewhere (an undo, a collaborator) lands in the document and is shown.
-    activeTab.value!.doc.document.$script = { client: "export const two = 2;" };
+    withModules("export const two = 2;");
     await paintLogic();
     expect(created).toHaveLength(1);
     expect(created[0]!.value).toBe("export const two = 2;");
     await sleep(600);
-    expect(activeTab.value!.doc.document.$script).toEqual({ client: "export const two = 2;" });
+    expect(modules()).toEqual({ client: "export const two = 2;" });
     expect(tabBufferUnsaved(activeTab.value!)).toBe(false);
-  });
-
-  test("withScript reads only the two sides a document has", () => {
-    expect(withScript(undefined, "client", "a")).toEqual({ client: "a" });
-    expect(withScript("not an object", "server", "b")).toEqual({ server: "b" });
-    expect(withScript({ client: 1, extra: "x", server: "s" }, "client", "c")).toEqual({
-      client: "c",
-      server: "s",
-    });
-    expect(withScript({ client: "a" }, "client", "")).toBeUndefined();
   });
 });
 

@@ -165,32 +165,41 @@ Add `"$lazy": true` to an entry with a `$src` and its module loads the first tim
 
 ## A module inside the document
 
-A function that needs imports or helpers does not have to live in a file of its own. A document can carry the module as text in `$script.client`, and an entry names it with `$src: "#client"`:
+A function that needs imports or helpers does not have to live in a file of its own. A document can carry the module as a module script: a `script` element with `type="module"` among its root element's children, whose text is the module. An entry names it with `$src: "#client"`:
 
 ```json
 {
   "tagName": "my-counter",
-  "$script": {
-    "client": "import { clamp } from \"./math.ts\";\n\nexport function bump(state: { count: number }): void {\n  state.count = clamp(state.count + 1, 0, 10);\n}\n"
-  },
   "state": {
     "count": 0,
     "bump": { "$prototype": "Function", "$src": "#client", "$export": "bump" }
   },
-  "children": [{ "tagName": "button", "onclick": { "$ref": "#/state/bump" }, "textContent": "Add" }]
+  "children": [
+    {
+      "tagName": "script",
+      "attributes": { "type": "module" },
+      "textContent": "import { clamp } from \"./math.ts\";\n\nexport function bump(state: { count: number }): void {\n  state.count = clamp(state.count + 1, 0, 10);\n}\n"
+    },
+    { "tagName": "button", "onclick": { "$ref": "#/state/bump" }, "textContent": "Add" }
+  ]
 }
 ```
+
+A module script with an `id` can also be named by it, the way a link names an element: `$src: "#logic"` names the module script with `id="logic"`.
 
 Everything said above about a module's export holds for a script's export: how it is called, how its role is decided, and what `$lazy` does. What differs is where the module comes from.
 
 - **It is TypeScript.** The text is an ordinary module with `import` and `export`.
 - **It stands where the document stands.** A relative import resolves from the document's own folder, so `./math.ts` is the file beside the document.
+- **It is never part of the page.** The build bundles the module and writes no `<script>` element for it, and the canvas draws it as nothing. Where it stands among the root's children does not matter. A document has at most one client module script and one server module script, and `jx validate` reports a second one, or one nested below the root, as an error the build refuses.
+- **Every other `script` is the element it says.** A script with a `src`, a classic inline script and a data block such as `application/ld+json` are written into the page as they are, which is how a form or analytics embed works.
+- **Its code is never a template.** A `${` in a script's code is JavaScript's own template literal, never a Jx binding. That holds for any script that runs, a classic one included. A data block's text can still hold a binding.
 - **It belongs to its document.** A page and its layout can each export a `bump` from their own script and each keeps its own. `jx build` writes one bundle per document.
 - **Another module can import it.** `import { clamp } from "../lib/shared.jxn"` imports that document's client script.
 - **A body cannot see into it.** An inline `body` reaches a script's function through the state entry that exports it, as `state.bump(…)`, and through nothing else.
 - **`$lazy` rarely helps.** Every `#client` entry of a document shares one module, so a lazy entry defers nothing while another entry of the same document loads with the page. Give a function you want loaded late a `$src` file of its own.
 
-`$script.server` is the same for server functions, named with `$src: "#server"`. See [Timing](/docs/framework/concepts/timing#server-the-rpc-function-boundary).
+A module script with `timing: "server"` is the same for server functions, named with `$src: "#server"`. See [Timing](/docs/framework/concepts/timing#server-the-rpc-function-boundary).
 
 Keep using `$src` for an `npm:` package and for a module several documents share. The project file has no script, so an entry in its `state` cannot use `#client`.
 
@@ -288,7 +297,7 @@ Functions marked `timing: "server"` are a separate mechanism: a plain `$src`/`$e
 - `state` is always reachable from a body, and a declared `state` receives it wherever it sits in the list. The first other declared name receives the event.
 - `this` is never used. All component state goes through the `state` proxy.
 - `$export` defaults to the entry's key name; a module's exports must be named exports.
-- `$src: "#client"` names the document's own `$script.client`. A Function entry that names `#server` fails the build.
+- `$src: "#client"` names the document's own client module script, and `$src: "#<id>"` names a module script by its `id`. A Function entry that names `#server` fails the build.
 - Function entries use `camelCase` names, like all state entries.
 - Only `$prototype: "Function"` may point `$src` at a `.js` file. Other prototypes require a `.class.json` (see [Data prototypes](/docs/framework/concepts/data-prototypes)).
 

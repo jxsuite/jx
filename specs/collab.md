@@ -159,15 +159,15 @@ These invariants are implemented in `packages/collab/src` (`envelope.ts`, `ws-ro
 
 > **Status: Implemented.** `toYNodeValue`, `writeNodeKey`, `mergeYNode` and `mergeYChildren` in `packages/collab/src/schema.ts`, used by `seedStructure`, the op bridge (`packages/collab/src/op-bridge.ts`) and `replaceYStructure` (`packages/collab/src/diff.ts`); `packages/collab/src/style-order.ts` (canonical order), `packages/collab/tests/granular-merge.test.ts`, `packages/collab/tests/style-order.test.ts`, `packages/studio/tests/collab-transact.test.ts`.
 
-| Document position                                                                | Stored as             | Concurrent-edit outcome                                                    |
-| -------------------------------------------------------------------------------- | --------------------- | -------------------------------------------------------------------------- |
-| `textContent` (string), bare-string child                                        | `Y.Text`              | Per character — both authors' insertions survive                           |
-| `style`, `attributes`, `$props` (and nested blocks)                              | `Y.Map`, values plain | Per property — different properties both survive                           |
-| `state` (each entry), an `on*` handler                                           | `Y.Map`, values plain | Per entry and per key; a function's `body` is the `Y.Text` row below       |
-| `children`                                                                       | `Y.Array`             | Per element                                                                |
-| `$script.client`, `$script.server` (`spec.md` §23.2), a function's string `body` | `Y.Text`              | Per character — two authors typing in one script both keep what they typed |
-| `tagName`, `$ref`, `$switch`, `cases`, everything else                           | Whole-JSON value      | Last writer wins (these are replaced wholesale by design)                  |
-| `source`                                                                         | `Y.Text`              | Per character (source-mode co-editing)                                     |
+| Document position                                                             | Stored as             | Concurrent-edit outcome                                                    |
+| ----------------------------------------------------------------------------- | --------------------- | -------------------------------------------------------------------------- |
+| `textContent` (string), bare-string child                                     | `Y.Text`              | Per character — both authors' insertions survive                           |
+| `style`, `attributes`, `$props` (and nested blocks)                           | `Y.Map`, values plain | Per property — different properties both survive                           |
+| `state` (each entry), an `on*` handler                                        | `Y.Map`, values plain | Per entry and per key; a function's `body` is the `Y.Text` row below       |
+| `children`                                                                    | `Y.Array`             | Per element                                                                |
+| A module script's `textContent` (`spec.md` §23.2), a function's string `body` | `Y.Text`              | Per character — two authors typing in one script both keep what they typed |
+| `tagName`, `$ref`, `$switch`, `cases`, everything else                        | Whole-JSON value      | Last writer wins (these are replaced wholesale by design)                  |
+| `source`                                                                      | `Y.Text`              | Per character (source-mode co-editing)                                     |
 
 The table holds for the root as for every node below it, and for every write that reaches the shared document: the first client's seed, each op the bridge replays, and the whole-document write that stands in when a local edit or the source reconciler's parse cannot be replayed op by op (its diff is too large, or its replay fails). A whole value written onto a key whose stored type is unchanged is diffed onto the container already there: text by a minimal character edit, a granular object property by property, and `children` element by element, aligned as the structural differ aligns children, so an unchanged element is kept, an element with the same `tagName` and the same `attributes.id` or `$props.key` is merged in place, and a bare string is edited per character. A whole-JSON value equal to the one stored is not rewritten, so a whole-document write never restores a key a peer changed at the same moment. An element that moves (reordered, moved to another parent, wrapped or unwrapped) and an element the alignment cannot pair are removed and inserted, because `Y.Array` has no move: an edit a peer makes inside that element at the same moment is lost. Inbound, events confined to one node's `children` collapse back to one `children` write for that node, as §3 describes for the other granular keys.
 
@@ -177,7 +177,7 @@ A `Y.Map` has no key order, and the shared document stores none: no order array,
 
 A **type change** — text becoming a `$ref`, an object becoming a scalar — replaces the container, since no shared structure remains to preserve.
 
-`$script` is a `Y.Map` holding one `Y.Text` per side, so one author editing the client script and another the server script never meet, and adding or removing a side is one key. A room written before scripts were stored this way holds `$script` as a whole value; it reads the same, and the first write to it replaces it with the tabled form. Nothing a peer on either side of that change writes is misread by the other, so it moves no schema version (§5).
+A document's own modules are module scripts (`spec.md` §23.2), whose code is a `textContent` and so a `Y.Text` like any element's text: one author editing the client module and another the server module edit two texts, and two typing in one merge per character. A room holding a `$script` from before modules were elements reads it as an ordinary member, so the change moves no schema version (§5).
 
 The `source` text is the file. A client that mirrors structure into it writes a format file (`.jxn`, Markdown) through its serializer over the room's current `source`, not over the text that client last read, so the merge keeps what a peer typed into the text since: a `.jxn` comment survives a peer's canvas edit. The write is a minimal character edit in one transaction.
 

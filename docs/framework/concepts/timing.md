@@ -55,16 +55,21 @@ export async function fetchMetrics(args, env) {
 
 A function that needs no bindings simply ignores the second parameter.
 
-A page, layout or component can also carry the server module itself, as text in `$script.server`, and name it with `$src: "#server"`. The function is the same function, with the same `(args, env)` signature:
+A page, layout or component can also carry the server module itself, as a module script with `timing: "server"`, and name it with `$src: "#server"`. The function is the same function, with the same `(args, env)` signature:
 
 ```json
 {
-  "$script": {
-    "server": "export async function fetchMetrics(args: { userId: string }, env: Env) {\n  return env.DB.prepare(\"SELECT * FROM metrics WHERE user = ?\").bind(args.userId).all();\n}\n"
-  },
   "state": {
     "metrics": { "$src": "#server", "$export": "fetchMetrics", "timing": "server" }
-  }
+  },
+  "children": [
+    {
+      "tagName": "script",
+      "attributes": { "type": "module" },
+      "timing": "server",
+      "textContent": "export async function fetchMetrics(args: { userId: string }, env: Env) {\n  return env.DB.prepare(\"SELECT * FROM metrics WHERE user = ?\").bind(args.userId).all();\n}\n"
+    }
+  ]
 }
 ```
 
