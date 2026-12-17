@@ -2,9 +2,9 @@
 
 ## File-Based Routing, Content Collections, Layouts, and Static Site Generation
 
-**Version:** 0.9.35-draft\
+**Version:** 0.9.36-draft\
 **Status:** Partial\
-**Updated:** 2026-12-15\
+**Updated:** 2026-12-17\
 **License:** MIT
 
 ---
@@ -2568,6 +2568,7 @@ This spec builds on existing Jx primitives wherever possible:
 
 ## Changelog
 
+- **0.9.36-draft** (2026-12-17) — §10.4 item 4: in Studio a component receives project state on the canvas, as the page-less site context gives it ($site and each project state entry it does not declare, with no $page); the Data panel does not list those entries yet, so its Site section is planned, not built (studio.md §3.6 is Partial); the build-time rule that a built component receives no project state is unchanged, and the §3.1 state row says components get none at build time.
 - **0.9.35-draft** (2026-12-15) — §4.3 Studio's route-parameter picker offers a paged page's numbers and its canvas renders the chosen page's slice with its pagination.
 - **0.9.34-draft** (2026-12-15) — The Content home's layout and search are facets of the collection's saved grid record, a Board groups by the saved view's grouping field, a card shows the entry's summary, and a Calendar never dates a dated collection's entry by its modification time.
 - **0.9.33-draft** (2026-12-11) — §8.4.4, §9.2.1: with images.optimize on, a local og:image or twitter:image wider than the new images.socialWidth (default 1200), or not a JPEG or PNG, is published as a resized derivative whose absolute URL and size the head states.

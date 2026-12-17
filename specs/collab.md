@@ -2,9 +2,9 @@
 
 ## Real-Time Co-Editing for Jx Projects
 
-**Version:** 0.2.21\
+**Version:** 0.2.22\
 **Status:** Implemented\
-**Updated:** 2026-12-04\
+**Updated:** 2026-12-17\
 **License:** MIT
 
 ---
@@ -268,6 +268,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.2.22** (2026-12-17) — §3.1: a module script's code is a textContent Y.Text; the $script map of texts is gone.
 - **0.2.21** (2026-12-04) — §5: every open declares the shared-document version, the room host refuses an open at another version before opened and re-creates a room nobody holds, Studio leaves a joined room recorded at another version before writing, a breaking document-format change is a version bump, and every refusal reaches the author as the failed state with its reason.
 - **0.2.20** (2026-12-04) — The room host, persistence, frames, control messages, awareness state and source-canonical lock are specified in new sections 1.1, 1.2, 2.2, 2.3, 2.4 and 3.2: a flush answers once, in order, and a failed or unconfirmed save says so, a read-only or unopened flush is refused, a save under the source lock flushes the text as it is, the dev server writes only on a flush, the structure mirror is elected among the room's writers, presence lists the rooms a client holds, and presence per document is Future.
 - **0.2.19** (2026-12-04) — §4: an attach that could not open is failed with its reason and one notification, a backend with collaboration switched off, a dev server without the endpoint and a path no room serves are unavailable, an attach waits for a superseded one instead of being lost, Share retries a failed attach, and the session lifecycle is specified.
@@ -295,4 +296,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx `@jxsuite/collab` Specification v0.2.21_
+_Jx `@jxsuite/collab` Specification v0.2.22_

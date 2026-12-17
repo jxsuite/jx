@@ -2,9 +2,9 @@
 
 ## Development Server with Live Reload, Proxy Resolution, and Studio API
 
-**Version:** 0.4.22\
+**Version:** 0.4.23\
 **Status:** Implemented\
-**Updated:** 2026-12-15\
+**Updated:** 2026-12-17\
 **License:** MIT
 
 ---
@@ -395,6 +395,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.4.23** (2026-12-17) — §3.4: a reader is sent no server module script; a .json file naming timing is parsed to strip it.
 - **0.4.22** (2026-12-15) — §3.4: a live origin with no resolver credential can bake a page's build-time class entries through @jxsuite/site's ServeOptions.resolveEntry before shelling it.
 - **0.4.21** (2026-12-15) — §4.1: the preview overlay routes name their project with ?root= and refuse a request that names no project, a project never activated, or one that is not the active project with 409 conflict; a DELETE clears only the named project's overlays.
 - **0.4.20** (2026-12-15) — A project state stream naming a project never activated is refused with 409; one naming an activated project that is not active is served.
@@ -481,4 +482,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/server` Specification v0.4.22_
+_`@jxsuite/server` Specification v0.4.23_

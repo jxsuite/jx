@@ -2,9 +2,9 @@
 
 ## Static HTML Compiler, Custom Element Emitter, and Island Detector
 
-**Version:** 0.8.17\
+**Version:** 0.9.0\
 **Status:** Implemented\
-**Updated:** 2026-12-11\
+**Updated:** 2026-12-17\
 **License:** MIT
 
 ---
@@ -988,6 +988,7 @@ An earlier revision of this table claimed ~7 kB and ~3 kB (~10 kB total); those 
 
 ## Changelog
 
+- **0.9.0** (2026-12-17) — §12: the build reads each document module from its module script, emits none, and refuses a second or misplaced one; raw text elements: the code of a classic or module script is never a template, while a data block and a style keep theirs; jx format formats module script text.
 - **0.8.17** (2026-12-11) — §8.1: script and style textContent is written unescaped, with a closing sequence defused.
 - **0.8.16** (2026-12-04) — §8.1 the children of a page-level component instance are compiled by the page's target in the page's scope.
 - **0.8.15** (2026-12-04) — The element and client targets render an external $switch case as its compiled element, loaded on first activation, instead of skipping it.
@@ -1088,4 +1089,4 @@ An earlier revision of this table claimed ~7 kB and ~3 kB (~10 kB total); those 
 
 ---
 
-_`@jxsuite/compiler` Specification v0.8.17_
+_`@jxsuite/compiler` Specification v0.9.0_
