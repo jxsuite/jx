@@ -169,6 +169,17 @@ describe("moduleScriptProblems", () => {
     );
   });
 
+  test("finds a module script held as an element's member, such as a repeater's map", () => {
+    expect(
+      moduleScriptProblems({
+        children: [
+          { tagName: "ul", children: { $prototype: "Array", items: [1], map: client("x") } },
+        ],
+        tagName: "x-a",
+      }).map((problem) => problem.path),
+    ).toEqual([["children", 0, "children", "map"]]);
+  });
+
   test("does not walk $head, state or $defs", () => {
     expect(
       // SAFETY: a script under `$defs` or `state` is never a schema or an entry, which is the point.

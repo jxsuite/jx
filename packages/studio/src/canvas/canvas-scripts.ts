@@ -97,12 +97,13 @@ function addressed(doc: JxMutableNode, address: string): JxMutableNode {
      with `$src` strings replaced, so the editor's mutable node form goes through it as a
      `JxDocument` and comes back the node it was. */
   const qualified = qualifyScripts(doc as JxDocument, address) as JxMutableNode;
-  if (!Array.isArray(qualified.children)) {
-    return qualified;
+  // A document with a module script holds its root's children as a list (`hasModuleScripts`).
+  const listed = Array.isArray(qualified.children) ? qualified.children : [];
+  const children: typeof listed = [];
+  for (const child of listed) {
+    // A copy: the document given is never changed.
+    children.push(isModuleScript(child) ? { ...child, textContent: "" } : child);
   }
-  const children = qualified.children.map((child) =>
-    isModuleScript(child) ? { ...child, textContent: "" } : child,
-  );
   return { ...qualified, children };
 }
 
