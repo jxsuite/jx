@@ -1,5 +1,27 @@
 # Changelog
 
+## [6.0.0](https://github.com/jxsuite/jx/compare/starters-v5.5.0...starters-v6.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945))
+
+### Features
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945)) ([801f850](https://github.com/jxsuite/jx/commit/801f8503913d6b7a4ed8b9fc9abf1d706c768057))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 8.0.0
+  * devDependencies
+    * @jxsuite/parser bumped to 6.0.0
+    * @jxsuite/runtime bumped to 10.0.0
+    * @jxsuite/schema bumped to 9.0.0
+
 ## [5.5.0](https://github.com/jxsuite/jx/compare/starters-v5.4.1...starters-v5.5.0) (2026-12-15)
 
 

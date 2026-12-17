@@ -1,5 +1,33 @@
 # Changelog
 
+## [12.0.0](https://github.com/jxsuite/jx/compare/compiler-v11.5.0...compiler-v12.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942))
+
+### Features
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945)) ([801f850](https://github.com/jxsuite/jx/commit/801f8503913d6b7a4ed8b9fc9abf1d706c768057))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942)) ([6f377af](https://github.com/jxsuite/jx/commit/6f377aff65ae7803dc5e9ea77a946815b2a05ffe))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/create bumped to 2.0.0
+    * @jxsuite/erase bumped to 0.4.0
+    * @jxsuite/runtime bumped to 10.0.0
+    * @jxsuite/schema bumped to 9.0.0
+    * @jxsuite/site bumped to 5.0.0
+  * devDependencies
+    * @jxsuite/auth bumped to 1.0.0
+    * @jxsuite/connector bumped to 1.0.0
+    * @jxsuite/parser bumped to 6.0.0
+
 ## [11.5.0](https://github.com/jxsuite/jx/compare/compiler-v11.4.0...compiler-v11.5.0) (2026-12-15)
 
 

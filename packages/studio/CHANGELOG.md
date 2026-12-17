@@ -1,5 +1,37 @@
 # Changelog
 
+## [15.0.0](https://github.com/jxsuite/jx/compare/studio-v14.4.0...studio-v15.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942))
+
+### Features
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945)) ([801f850](https://github.com/jxsuite/jx/commit/801f8503913d6b7a4ed8b9fc9abf1d706c768057))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942)) ([6f377af](https://github.com/jxsuite/jx/commit/6f377aff65ae7803dc5e9ea77a946815b2a05ffe))
+* **studio:** compose canvas pages as the build does ([#881](https://github.com/jxsuite/jx/issues/881)) ([e2eabfd](https://github.com/jxsuite/jx/commit/e2eabfdfc6e5a7977b36c4ec50046a34c487743c))
+* **studio:** give every drag a route without dragging ([#851](https://github.com/jxsuite/jx/issues/851)) ([4849669](https://github.com/jxsuite/jx/commit/484966965abef51a9802c7b721e092c60ad2b108))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 1.0.0
+    * @jxsuite/collab bumped to 1.0.0
+    * @jxsuite/create bumped to 2.0.0
+    * @jxsuite/erase bumped to 0.4.0
+    * @jxsuite/formulas bumped to 0.0.45
+    * @jxsuite/markup bumped to 2.0.0
+    * @jxsuite/protocol bumped to 8.0.0
+    * @jxsuite/runtime bumped to 10.0.0
+    * @jxsuite/schema bumped to 9.0.0
+    * @jxsuite/site bumped to 5.0.0
+    * @jxsuite/ui bumped to 0.21.0
+
 ## [14.4.0](https://github.com/jxsuite/jx/compare/studio-v14.3.0...studio-v14.4.0) (2026-12-15)
 
 

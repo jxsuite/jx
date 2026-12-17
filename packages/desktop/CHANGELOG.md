@@ -1,5 +1,34 @@
 # Changelog
 
+## [11.0.0](https://github.com/jxsuite/jx/compare/desktop-v10.3.1...desktop-v11.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942))
+
+### Features
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945)) ([801f850](https://github.com/jxsuite/jx/commit/801f8503913d6b7a4ed8b9fc9abf1d706c768057))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942)) ([6f377af](https://github.com/jxsuite/jx/commit/6f377aff65ae7803dc5e9ea77a946815b2a05ffe))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 12.0.0
+    * @jxsuite/create bumped to 2.0.0
+    * @jxsuite/protocol bumped to 8.0.0
+    * @jxsuite/schema bumped to 9.0.0
+    * @jxsuite/server bumped to 10.0.0
+    * @jxsuite/starters bumped to 6.0.0
+    * @jxsuite/studio bumped to 15.0.0
+  * devDependencies
+    * @jxsuite/server bumped to 10.0.0
+    * @jxsuite/ui bumped to 0.21.0
+
 ## [10.3.1](https://github.com/jxsuite/jx/compare/desktop-v10.3.0...desktop-v10.3.1) (2026-12-15)
 
 

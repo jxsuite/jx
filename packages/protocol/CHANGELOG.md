@@ -1,5 +1,23 @@
 # Changelog
 
+## [8.0.0](https://github.com/jxsuite/jx/compare/protocol-v7.3.0...protocol-v8.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942))
+
+### Features
+
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942)) ([6f377af](https://github.com/jxsuite/jx/commit/6f377aff65ae7803dc5e9ea77a946815b2a05ffe))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.0.0
+
 ## [7.3.0](https://github.com/jxsuite/jx/compare/protocol-v7.2.0...protocol-v7.3.0) (2026-12-15)
 
 

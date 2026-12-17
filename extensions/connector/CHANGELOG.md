@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.0.0](https://github.com/jxsuite/jx/compare/connector-v0.9.3...connector-v1.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942))
+
+### Features
+
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942)) ([6f377af](https://github.com/jxsuite/jx/commit/6f377aff65ae7803dc5e9ea77a946815b2a05ffe))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.0.0
+
 ## [0.9.3](https://github.com/jxsuite/jx/compare/connector-v0.9.2...connector-v0.9.3) (2026-12-15)
 
 
