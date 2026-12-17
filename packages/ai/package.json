@@ -44,7 +44,7 @@
     "@vue/reactivity": "3.5.47"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261210.1",
+    "@cloudflare/workers-types": "^5.20261211.1",
     "@happy-dom/global-registrator": "^21.0.4",
     "ajv": "^8.20.0"
   }

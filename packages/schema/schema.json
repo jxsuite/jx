@@ -9535,19 +9535,6 @@
             }
           ]
         },
-        "background-tbd": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "number"
-            },
-            {
-              "$ref": "#/$defs/RefObject"
-            }
-          ]
-        },
         "backgroundAttachment": {
           "oneOf": [
             {
@@ -9757,19 +9744,6 @@
           ]
         },
         "backgroundSize": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "number"
-            },
-            {
-              "$ref": "#/$defs/RefObject"
-            }
-          ]
-        },
-        "backgroundTbd": {
           "oneOf": [
             {
               "type": "string"
