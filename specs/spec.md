@@ -2,9 +2,9 @@
 
 ## Declarative Document Object Model — JSON Edition
 
-**Version:** 0.10.15-draft\
+**Version:** 0.11.0-draft\
 **Status:** Partial\
-**Updated:** 2026-12-15\
+**Updated:** 2026-12-17\
 **License:** MIT
 
 ---
@@ -3226,6 +3226,7 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ## Changelog
 
+- **0.11.0-draft** (2026-12-17) — §23.2: a document carries its own modules as module scripts, script type="module" children of its root element (timing: "server" for the server module) in place of $script, named by $src "#client", "#server" or "#<id>"; a module script is consumed and never emitted, every other script is a literal element, and a script that runs never holds a template. §22.1: script is always an element in .jxn, timing= on a script is the member, and $element "script" is gone. §3.1 and §17 no longer reserve $script; §18 cites HTML for §23.2.
 - **0.10.15-draft** (2026-12-15) — §9.3: jx build and the single-document compile CLI report each reactive style declaration a built page cannot carry, by property, source, selector and block path, and the project schema refuses a reactive value anywhere in the project style block.
 - **0.10.14-draft** (2026-12-11) — §5.3 marks the single-expression rule as superseded (Partial): a template string is text, and a typed property value comes from a JSON pointer binding.
 - **0.10.13-draft** (2026-12-04) — §11.3: a timing compiler Request is fetched once per build and its JSON response baked into the page, any other built-in prototype at compiler timing and an external class the build cannot locate fail the build, and every row of the timing table is Implemented; §21.2 names the build-time fetch.
@@ -3417,4 +3418,4 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ---
 
-_Jx Specification v0.10.15-draft — subject to revision_
+_Jx Specification v0.11.0-draft — subject to revision_

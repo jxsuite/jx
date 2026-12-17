@@ -1,8 +1,8 @@
 # Jx Studio UI/UX Interface Guidelines
 
-**Version:** 0.9.22-draft\
+**Version:** 0.9.23-draft\
 **Status:** Partial\
-**Updated:** 2026-12-15\
+**Updated:** 2026-12-17\
 **Applies to:** `packages/studio/`
 
 ---
@@ -1082,6 +1082,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.9.23-draft** (2026-12-17) — Every drag-and-drop move has a route without one: Cut and Paste move a Files-tree entry, Move Tab Left and Right reorder a strip, statement cards and a grid's column list gain Move up and Move down, and the drag indicators are named as the data-dragging and data-drop attributes the elements style.
 - **0.9.22-draft** (2026-12-15) — Label Conventions (§2.3) is implemented: one helper generates every label from a key, keeps abbreviations uppercase and names framework keys, schema-driven forms and content grid columns use it, and a test holds hand-written field labels to Title Case.
 - **0.9.21-draft** (2026-12-15) — §8.3 Escape at the canvas editing host commits the block's text, dismisses the caret and leaves that block selected; an open slash menu, an IME composition and a prop-bound session keep their own Escape.
 - **0.9.20-draft** (2026-12-15) — §9.3 is Implemented: store.ts keeps no renderer registry, and a surface repaints only because a value its own effect read has changed.
