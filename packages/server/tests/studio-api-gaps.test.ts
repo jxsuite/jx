@@ -987,6 +987,18 @@ describe("plugin-schema — gaps", () => {
     }
   });
 
+  test("reads a class file written in Jx Notation (spec.md §22.7)", async () => {
+    writeFileSync(join(ROOT, "Noted.class.jxn"), 'class Noted\ndescription "Written in KDL"\n');
+    try {
+      const { req, url } = getReq("/__studio/plugin-schema?src=./Noted.class.jxn");
+      const res = await callApi(req, url);
+      const body = await res.json();
+      expect(body.schema.description).toBe("Written in KDL");
+    } finally {
+      rmSync(join(ROOT, "Noted.class.jxn"), { force: true });
+    }
+  });
+
   test("a class definition with a repeated key answers as a malformed one does", async () => {
     const { req, url } = getReq("/__studio/plugin-schema?src=./Repeat.class.json");
     const res = await callApi(req, url);

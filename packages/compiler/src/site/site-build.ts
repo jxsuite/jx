@@ -1657,6 +1657,8 @@ export async function buildSite(
       const written = await bundleEntries(entryPaths, resolve(outDir, "assets"), {
         external: CLIENT_EXTERNALS,
         minify,
+        // A class carrying its own module (spec.md §22.7) imports it by its `jx-script:` specifier.
+        plugins: [scripts.clientPlugin],
         target: "browser",
       });
       fileCount += written.length;

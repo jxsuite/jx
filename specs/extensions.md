@@ -21,7 +21,7 @@ Principles:
 
 1. **Extensions are packages.** The unit of admission is an npm package (or a local directory) shipping a `jx-extension.json` manifest. A project opts in with one line.
 2. **Core never depends on extensions.** Extension packages live in the repository's top-level `extensions/` tree and may depend on core packages (`packages/*`) and on each other. No core package may declare a runtime dependency on an extension package or import from one in `src/`. CI enforces this (`scripts/check-dep-rules.ts`).
-3. **JSON introspection first.** Hosts read JSON (manifests, `.class.json` descriptors, schema fragments) to discover what an extension provides, and import implementation code only to invoke declared static capability methods by `role`.
+3. **JSON introspection first.** Hosts read JSON (manifests, `.class.json` descriptors and their `.class.jxn` spelling, schema fragments) to discover what an extension provides, and import implementation code only to invoke declared static capability methods by `role`.
 4. **JSON-Schema-native validation.** A project's effective schema is a plain JSON Schema 2020-12 document composed from the core schema and each extension's shipped schema fragment. Any compliant validator can validate a project offline — there is no jx-specific composition runtime.
 5. **`.json` and `.jxn` are the native formats.** Jx _is_ JSON, so hosts handle `.json` inline and consult the registry for everything else. `.jxn` is a built-in registry entry (`spec.md` §22): every registry answers for it, it declares `page` and `component`, it is not in the list of classes a project chose, and a class claiming `.jxn` is a configuration error.
 
@@ -119,7 +119,7 @@ Located at the package root, referenced by a `"jx"` field in `package.json` (`"j
 | `name`        | `string` (required)      | Package name; must match `package.json`.                                                                                                                                                         |
 | `title`       | `string`                 | Human-readable name for studio surfaces.                                                                                                                                                         |
 | `description` | `string`                 | One-line description.                                                                                                                                                                            |
-| `classes`     | `Record<string, string>` | `$prototype`-visible name → class descriptor path, relative to the manifest.                                                                                                                     |
+| `classes`     | `Record<string, string>` | `$prototype`-visible name → class descriptor path (`.class.json` or `.class.jxn`), relative to the manifest.                                                                                     |
 | `schemas`     | `object`                 | Schema fragments this package contributes: `project` (project.json sections), `document` (document positions), `fields` (a fragment whose `$defs` members join the project's field union, §5.3). |
 
 The manifest is pure data, validated by the generated `extension-manifest.schema.json` (`@jxsuite/schema`). It enumerates; it does not define behavior — behavior lives in the class descriptors it points to.
@@ -206,7 +206,7 @@ Standalone validation registers the shipped defaults (`@jxsuite/schema/schemas/p
 
 - **A validator does not write what it is checking.** `jx validate` composes a stale entry document in memory and leaves the committed file untouched; `jx schema` is the command that writes. Regenerating during validation made the check green on a machine with a shadowed core precisely because it validated against the narrower artifact it had just written over the repository's.
 
-- `jx validate` (compiler CLI) validates the WHOLE project tree: `project.json` against `./project.schema.json` (ajv-2020; a restricted file loader with a host-resolution fallback still handles legacy unbundled entry documents); every document under `components/`, `pages/`, and `layouts/` against the bundled document schema; that no named formula reaches itself through `call`, a page judged together with `project.json`'s `state` as the build merges them (spec.md §19.4c); every one of those documents and `project.json`'s `state` against the expression rules (spec.md §19.3 to §19.5); every project-local `*.class.json` against the class schema; each enabled extension's fragments compiled standalone against the shipped default unions; and a self-containment check that flags any residual relative `$ref` in a committed entry document ("regenerate with `jx schema`"). CI runs this over every project root in the repo (`bun run schema:validate-all`).
+- `jx validate` (compiler CLI) validates the WHOLE project tree: `project.json` against `./project.schema.json` (ajv-2020; a restricted file loader with a host-resolution fallback still handles legacy unbundled entry documents); every document under `components/`, `pages/`, and `layouts/` against the bundled document schema; that no named formula reaches itself through `call`, a page judged together with `project.json`'s `state` as the build merges them (spec.md §19.4c); every one of those documents and `project.json`'s `state` against the expression rules (spec.md §19.3 to §19.5); every project-local class file (`*.class.json`, `*.class.jxn`) against the class schema; each enabled extension's fragments compiled standalone against the shipped default unions; and a self-containment check that flags any residual relative `$ref` in a committed entry document ("regenerate with `jx schema`"). CI runs this over every project root in the repo (`bun run schema:validate-all`).
 - The generic bundler (embed fragments under `$defs` keyed by `$id`, preserving resource boundaries) is the mechanism behind the committed form, not just an escape hatch: `jx schema` bundles before writing, and the dev server / cloud studio serve the same bundles via `fetchProjectSchemas`. Where a client fetches the canonical URLs instead, it gets the shipped defaults — degradation is _under-suggestion_ of extension field extras, never false errors. Every core schema artifact is served from jxsuite.com at its `$id`: the site's `copy` map publishes each one at its `$id`'s path as `index.json`, so `https://jxsuite.com/schema/project/fields/v2`, and the `project/core/v2` resource its members point into, resolve for a client holding no entry document. `scripts/docs/schema-publication.test.ts` fails when a core artifact's `$id`, or a canonical `$ref` in a core artifact or an extension fragment, names a path the map does not publish. First-party fragment `$id`s (`https://jxsuite.com/schema/ext/...`) are not served, because nothing resolves them (§5.1). The site publishes the released tree, so the served copies are the last release's.
 
 ### 5.5 Composition is host-agnostic
@@ -226,7 +226,7 @@ The cloud composes **on demand and writes nothing back**: a cloud project needs 
 
 ## 6. Class descriptors and admission blocks
 
-An extension's classes are ordinary Jx `.class.json` descriptors. A class participates in host dispatch through one or more **admission blocks**:
+An extension's classes are ordinary Jx class descriptors, written as `.class.json` or as `.class.jxn` (spec.md §22.7). A class participates in host dispatch through one or more **admission blocks**:
 
 | Block       | Grants                                                                                      | Spec section |
 | ----------- | ------------------------------------------------------------------------------------------- | ------------ |
@@ -243,10 +243,10 @@ Classes with no admission block are plain external classes (state `$prototype` t
 
 Hosts **introspect JSON only** and import code only to invoke:
 
-1. Resolve each `extensions` entry to a package root; read the manifest named by its `"jx"` field; read each listed `.class.json`.
+1. Resolve each `extensions` entry to a package root; read the manifest named by its `"jx"` field; read each listed class file. A host reads a `.class.jxn` through `FormatHostIO.loadClass`; a host with none reads JSON only.
 2. Detect participation via the admission blocks.
 3. Find capabilities by scanning `$defs.methods` for well-known `role` values; the method's `identifier` (fallback: its key) names the static method.
-4. To invoke: import `$implementation` (resolved relative to the `.class.json` location), take the export named by the class `title`, call `Export[identifier](...args)`.
+4. To invoke: import `$implementation` (resolved relative to the class file's location), or, without one, the class's own module by its `jx-script:` specifier (spec.md §22.7); take the export named by the class `title`, call `Export[identifier](...args)`.
 5. Respect `timing`: if the host's environment is not listed, delegate to the dev server.
 
 The registry implementing this contract lives at `@jxsuite/schema/extension-registry` (`buildExtensionRegistry(extensions, io, projectRoot)`) with injected I/O so the identical logic serves node and browser hosts.
@@ -598,6 +598,12 @@ deploySchema(sectionValue, projectConfig, { env, dryRun?, connection?, connector
 
 `steps` are ready push-plan entries (`{ kind, table?, summary, sql?, connection? }`); hosts append them **after** the connector plan and default each step's `kind` to the contributing section key — the auth extension's Better Auth system-table migration lands as `kind: "auth"` steps this way. `connectors` maps each provider id to the class the push reaches. A dev host (the dev server, and the desktop app behind the studio push button) hands the `local:` stand-ins its mounts receive (§12), so a studio push lands in the stand-in databases; `jx db push` hands each provider's own class, as the generated worker does, so a section's steps land on the connection as declared, the database the connector plan has just written. When a push is filtered to a `connection` the section does not live on, the capability returns empty steps without opening its database. A section owner that throws does not stop the push: the host reports its error beside the plan. Hosts stay extension-agnostic: registry dispatch only, no extension imports, no hardcoded section names.
 
+### 11.2 State entries reaching a mount
+
+> **Status: Pending.** No host collects state entries for a mount: a mount receives its project section alone.
+
+A `server` block may name `stateClasses`, the classes whose state entries it serves. The build collects every state entry, in pages, layouts, components and the project's `state`, whose `$prototype` resolves to one of them, and hands them to the mount as `options.entries`, keyed `<document path>#/state/<name>`. An entry carries configuration and env-var names, never a value. A mount with any entry is active, as one with a non-empty section is. The dev server reads the same set from the project it has loaded. This is how a connection declared as state (an email connection, a payment provider) reaches the server code that uses it.
+
 ---
 
 ## 12. The `connector` block
@@ -652,6 +658,12 @@ A secure deployment names its cookies **`__Host-`**, not `__Secure-` ([RFC 6265b
 **`Partitioned` is not set, and must not default on.** CHIPS is for cookies in a _third-party_ context; Jx auth cookies are first-party to the site that serves them. Setting it would force `SameSite=None; Secure` and partition the session per top-level site, signing a visitor out whenever the embedding page changed.
 
 Session lifetime (7 days, extended on activity after a day) is stated in the options rather than inherited, so it shows up in a diff when it changes. A session lifetime that lives only in a dependency's default is one nobody chose.
+
+### 13.2 Environment and remote secrets
+
+> **Status: Pending.** A class cannot declare the env vars it needs, `jx build` writes no `vars` or `bindings` to `wrangler.jsonc`, and a secret reaches Cloudflare only through `wrangler secret put` run by hand.
+
+Any class may declare the env vars a connection needs through an `env` role, and the bindings it needs through `bindings`, which stops being the `connector` block's alone. A project's `env` key holds the non-secret values; a secret has a name there and no value. With a Cloudflare adapter, `jx build` merges the values as `vars` and every active class's bindings into `wrangler.jsonc`, keeping its comments. Studio sets a secret on the deployed Worker or Pages project through the Cloudflare REST API, and lists remote secrets by name only, never by value.
 
 ---
 

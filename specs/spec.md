@@ -1420,7 +1420,7 @@ The compiler maps these names to their `.class.json` implementations internally 
 
 ### 12.2 The `$src` Property
 
-For **third-party or project-local** classes, `$src` on any `state` entry with a non-Function `$prototype` **must** point to a `.class.json` file. The `.class.json` schema is the canonical entrypoint — it can optionally reference a JS implementation via `$implementation`. Direct JS `$src` for non-Function prototypes is not allowed.
+For **third-party or project-local** classes, `$src` on any `state` entry with a non-Function `$prototype` **must** point to a `.class.json` file, or the same descriptor written as a `.class.jxn` file (§22.7). The `.class.json` schema is the canonical entrypoint — it can optionally reference a JS implementation via `$implementation`. Direct JS `$src` for non-Function prototypes is not allowed.
 
 ```json
 {
@@ -1478,7 +1478,7 @@ instance.unsubscribe();
 
 > **Status: Partial.** The `.class.json` entrypoint, `$implementation` and self-contained mode ship: `classFromSchema` in the interpreter, and the class a site build generates from the schema (compiler.md §5.4).
 
-All non-Function external classes **must** use a `.class.json` file as their `$src` entrypoint. These are JSON Schema 2020-12 documents describing a class structure with an optional `$implementation` key:
+All non-Function external classes **must** use a `.class.json` file, or its `.class.jxn` spelling (§22.7), as their `$src` entrypoint. These are JSON Schema 2020-12 documents describing a class structure with an optional `$implementation` key:
 
 ```json
 {
@@ -1556,14 +1556,14 @@ To avoid repeating `$src` paths across every state entry, a document may declare
 
 **Rules:**
 
-| Rule                              | Description                                                                        |
-| --------------------------------- | ---------------------------------------------------------------------------------- |
-| Values must end in `.class.json`  | Non-`.class.json` values emit a console warning and are skipped                    |
-| Explicit `$src` wins              | If a state entry already has `$src`, the import map is not consulted               |
-| `$prototype: "Function"` excluded | Function prototypes are never resolved via import map                              |
-| Built-in prototypes unchanged     | `Request`, `Set`, `Map`, `LocalStorage`, etc. are unaffected                       |
-| Import overrides built-ins        | An explicit `imports` entry takes precedence over built-in prototype mappings      |
-| Site-level cascading              | `imports` in `site.json` cascade to all pages; page-level entries win on collision |
+| Rule                                             | Description                                                                        |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Values must end in `.class.json` or `.class.jxn` | Any other value emits a console warning and is skipped                             |
+| Explicit `$src` wins                             | If a state entry already has `$src`, the import map is not consulted               |
+| `$prototype: "Function"` excluded                | Function prototypes are never resolved via import map                              |
+| Built-in prototypes unchanged                    | `Request`, `Set`, `Map`, `LocalStorage`, etc. are unaffected                       |
+| Import overrides built-ins                       | An explicit `imports` entry takes precedence over built-in prototype mappings      |
+| Site-level cascading                             | `imports` in `site.json` cascade to all pages; page-level entries win on collision |
 
 **Resolution order:** explicit `$src` → page `imports` → site `imports` → built-in prototype mappings → unknown prototype warning.
 
@@ -2672,7 +2672,7 @@ That settles the staging question by removing it. The shell is not a deployment 
 
 > **Status: Implemented.** Every host reads and writes `.jxn`, and Studio opens, edits, saves and converts it (`studio.md` §8.5).
 
-A Jx document may be written in Jx Notation, as a `.jxn` file. Jx Notation is KDL 2 with Jx's own rules for what each node means. `.jxn` and `.json` are two spellings of one data model: both parse to the same `JxDocument`, and the schema, the runtime, the compiler and Studio's document model all work on that object. `.jxn` is a native format, so no extension has to be enabled to use it. A project's configuration may be written the same way, as `project.jxn` (`site-architecture.md` §2.3). `*.class.json`, `jx-extension.json`, JSON Schemas and data files stay JSON.
+A Jx document may be written in Jx Notation, as a `.jxn` file. Jx Notation is KDL 2 with Jx's own rules for what each node means. `.jxn` and `.json` are two spellings of one data model: both parse to the same `JxDocument`, and the schema, the runtime, the compiler and Studio's document model all work on that object. `.jxn` is a native format, so no extension has to be enabled to use it. A project's configuration may be written the same way, as `project.jxn` (`site-architecture.md` §2.3), and a class descriptor as a `.class.jxn` file (§22.7). `jx-extension.json`, JSON Schemas and data files stay JSON.
 
 ### 22.1 Grammar
 
@@ -2846,6 +2846,51 @@ A value is spelled as §22.3's writer spells it, so a string that can be a bare 
 **Two editors ask it**, Studio's Code view (`studio.md` §4.2.1) and the VS Code extension (`packages/vscode`), and each knows the language as `jxn`. An editor asks at a word by itself, and also at the characters that begin a member, an annotation or a value, which the reader names so that they are the same in each (`JXN_TRIGGER_CHARACTERS`: `.`, `$`, `(`, `=`, `"` and `/`). A space is not one of them, because Enter accepts an offer and a list a space opened would take the Enter that ends a line. Accepting a name that ends in `=` asks again, so its values follow without a keystroke.
 
 The extension reads the two schemas from the file's project root, the folder of the nearest project file at or above it (§22.5), where `document.schema.json` and `project.schema.json` are the ones the project's JSON documents are validated against (`extensions.md` §5.2). It reads each again once it has been written again. A half the root does not hold, a file in no project and a document that is not a file on disk are each completed from the core schema, which names no extension's part. The extension's grammar paints as an annotation the ones §22.1 gives meaning to and any other as a mistake, and gives a multi-line raw string to TypeScript's grammar, as Studio's does.
+
+### 22.7 Class files
+
+A class descriptor (§12) may be written in Jx Notation, as a `.class.jxn` file, which reads to the same object its `.class.json` spelling holds. Like a project file it has no root element: its first node that is not `$` metadata is `class`, which names the class, and every other node is a member of the descriptor. A class file may also carry its implementation, as one module script in TypeScript, so a class that needs code does not need a second file for it:
+
+```kdl
+/- kdl-version 2
+class Pager
+description "Splits a list into pages"
+
+$defs {
+    parameters {
+        size identifier=size {
+            type type=integer
+        }
+    }
+}
+
+script type=module timing=server #"""
+    import { pageSize } from "./page-size.ts";
+
+    export class Pager {
+      size: number;
+      constructor(config: { size?: number }) {
+        this.size = config.size ?? pageSize;
+      }
+      resolve(): number {
+        return this.size;
+      }
+    }
+    """#
+```
+
+| Written                                  | Means                                                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `class Name`                             | The file's kind, and `title`. Required, once, first after `$` metadata. `$prototype` is `"Class"`, always    |
+| Top-level `$x` nodes                     | Those members, as in §22.1, before or after `class`                                                          |
+| `script type=module [timing=server] "…"` | The class's own module (§23.2): at most one, last. The descriptor holds it as `children`, a list of that one |
+| `key value`, `key a=1`, `key { … }`      | A member, read as §22.5 reads one: §22.1's JSON block                                                        |
+
+A reader refuses `class` written twice, given anything but one string or an annotation, a second script, a script that is not a module, and a `$prototype` or `children` member written out, since the file says each of those itself. Everything else refuses and guarantees what §22.2 and §22.3 say. A `.class.json` file may hold the same `children` member, which the class schema allows to be one module script and nothing else, so either spelling converts to the other (`jx convert`).
+
+**What implements the class.** `$implementation`, when present, names the module still. Without it, a class whose descriptor holds a module script is implemented by that module, and every host imports it as it imports a document's (§23.2): by the specifier `jx-script:<class file>#client`, or `#server` for a module written `timing=server`, bundled with what it imports. The export is the class's `title`, as it is for `$implementation`. A class with neither is self-contained and built from its schema (§12). A `timing=server` module never reaches a browser: a site build refuses to ship such a class to one, and the runtime has the dev server import it (`/__jx_resolve__`), as it does any class it cannot build itself.
+
+**Where a class file is read.** Wherever a `.class.json` is: as a state entry's `$src` and in `imports`, in an extension manifest's `classes` (`extensions.md` §4), as `extends.$ref`, by `jx validate` against the class schema, by the dev server, and in Studio, which opens one as it opens any `.jxn` file. A browser reads one through the host's document parser (`setDocumentParser`); a page with none has the dev server read it.
 
 ---
 

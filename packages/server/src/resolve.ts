@@ -3,18 +3,21 @@
 import { eraseClass } from "@jxsuite/erase";
 import { siteBasePath } from "@jxsuite/schema/asset-paths";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
-import { errorMessage, parseClassDef } from "@jxsuite/schema/parse";
-import { isScriptSpecifier } from "@jxsuite/schema/document-scripts";
+import { errorMessage } from "@jxsuite/schema/parse";
+import { classImplementation, isScriptSpecifier } from "@jxsuite/schema/document-scripts";
 import { canonicalizeLocale, resolveI18n, servedLocaleOfPath } from "@jxsuite/schema/locale";
 import { mediaTypeForPath } from "@jxsuite/schema/media-type";
-import { isJxnPath } from "@jxsuite/schema/jxn";
+import { isClassFilePath, isJxnPath, parseClassFile } from "@jxsuite/schema/jxn";
 import { isFunction, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { projectDevEnv } from "./dev-vars.ts";
 import { containedPath } from "./net-guard.ts";
 import { serverScriptAddress, serverScriptImporter } from "./server-script.ts";
-import { buildProjectExtensionRegistry } from "@jxsuite/compiler/format-host";
+import {
+  buildProjectExtensionRegistry,
+  importClassImplementation,
+} from "@jxsuite/compiler/format-host";
 import { loadProjectSections } from "@jxsuite/compiler/project-sections";
 import { loadAssetMounts } from "@jxsuite/compiler/asset-mounts";
 import type { AssetMount } from "@jxsuite/schema/asset-paths";
@@ -496,11 +499,11 @@ export async function handleResolve(
     }
   }
 
-  // .class.json: read schema, follow $implementation to the real JS module
-  if (moduleAbsPath.endsWith(".class.json")) {
+  // A class file (.class.json, or .class.jxn, spec.md §22.7): read it, and follow what implements it
+  if (isClassFilePath(moduleAbsPath)) {
     try {
       const content = readFileSync(moduleAbsPath, "utf8");
-      const classDef = parseClassDef(content, moduleAbsPath);
+      const classDef = parseClassFile(content, moduleAbsPath);
 
       // Inject project context for classes that need it
       const projectCtx = await projectContext(projectRoot);
@@ -517,20 +520,28 @@ export async function handleResolve(
         state: {},
       };
 
-      if (classDef.$implementation) {
-        // Hybrid mode: redirect to the JS implementation
-        const implPath = resolve(dirname(moduleAbsPath), classDef.$implementation);
-        // A trusted (bare-specifier) class file names its own sibling implementation; only a
-        // Project-local relative $src is held to the root-escape guard.
-        if (!trustedResolution && !isImportable(implPath, root, activeProjectRoot)) {
-          return problem("pathOutsideProject", "$implementation escapes the project root");
+      const impl = classImplementation(classDef, moduleAbsPath);
+      if (impl) {
+        // Hybrid mode: redirect to the JS implementation, or to the class's own module
+        let mod: ModuleNamespace;
+        if (impl.kind === "own") {
+          // The module is text inside the class file, which the checks above let this host read.
+          mod = await importClassImplementation(impl.specifier, projectRoot);
+        } else {
+          const implPath = resolve(dirname(moduleAbsPath), impl.ref);
+          // A trusted (bare-specifier) class file names its own sibling implementation; only a
+          // Project-local relative $src is held to the root-escape guard.
+          if (!trustedResolution && !isImportable(implPath, root, activeProjectRoot)) {
+            return problem("pathOutsideProject", "$implementation escapes the project root");
+          }
+          mod = await importModule(implPath);
         }
         const exportName = xport ?? classDef.title ?? $prototype;
-        const mod = await importModule(implPath);
         const ExportedClass =
           exportName === undefined ? undefined : (mod[exportName] ?? mod.default?.[exportName]);
         if (!isExportedFunction(ExportedClass)) {
-          return new Response(`Export "${exportName}" not found in "${classDef.$implementation}"`, {
+          const where = impl.kind === "own" ? "its own module" : impl.ref;
+          return new Response(`Export "${exportName}" not found in "${where}"`, {
             status: 500,
           });
         }
@@ -556,10 +567,10 @@ export async function handleResolve(
     }
   }
 
-  // Non-Function $prototype must use .class.json as entrypoint
+  // Non-Function $prototype must use a class file as entrypoint
   return new Response(
-    `Non-Function $prototype "${$prototype}" requires a .class.json $src, got "${$src}". ` +
-      `Wrap the class in a .class.json schema with $implementation.`,
+    `Non-Function $prototype "${$prototype}" requires a .class.json or .class.jxn $src, got ` +
+      `"${$src}". Wrap the class in a class file with $implementation, or its own module.`,
     { status: 400 },
   );
 }

@@ -574,13 +574,14 @@ export function pageImportMap(sources: PageImportSources): string {
 export { SCHEMA_KEYWORDS, isPureTypeDef, isTemplateString } from "@jxsuite/schema/guards";
 
 /**
- * Returns true if a $src path points to a .class.json schema-defined class.
+ * Returns true if a $src path points to a schema-defined class: a `.class.json` or `.class.jxn`
+ * file (spec.md §22.7).
  *
  * @param {unknown} src
  * @returns {boolean}
  */
 export function isClassJsonSrc(src?: unknown): src is string {
-  return typeof src === "string" && src.endsWith(".class.json");
+  return typeof src === "string" && /\.class\.(?:json|jxn)$/u.test(src);
 }
 
 /** White space between tokens of a body, as JSON serializes it: itself, or an escaped line end. */

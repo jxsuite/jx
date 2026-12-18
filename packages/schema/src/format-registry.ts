@@ -12,6 +12,7 @@
  * (fetch + dynamic import) hosts.
  */
 
+import { classImplementation, isClassFilePath } from "./document-scripts";
 import { isFunction, isJsonObject, isString } from "./guards";
 import { mediaTypeEssence, mediaTypeProblem, parseMediaType, servedMediaType } from "./media-type";
 import type { AssetMount } from "./asset-paths";
@@ -558,7 +559,17 @@ export interface ImplementationExport {
 export interface FormatHostIO {
   /** Read and parse a JSON file or URL. */
   loadJson: (pathOrUrl: string) => Promise<JsonValue>;
-  /** Import a JS module by path or URL, resolving to its namespace object. */
+  /**
+   * Read a class file in either spelling (`.class.json`, or `.class.jxn` in Jx Notation, spec.md
+   * §22.7). A host that omits it reads class files with {@link loadJson}, and so reads only the JSON
+   * spelling.
+   */
+  loadClass?: (pathOrUrl: string) => Promise<JsonValue>;
+  /**
+   * Import a JS module by path or URL, resolving to its namespace object. A class carrying its own
+   * module (spec.md §22.7) is imported by that module's `jx-script:` specifier, which a host that
+   * reads `.class.jxn` files must be able to bundle.
+   */
   importModule: (pathOrUrl: string) => Promise<ImplementationModule>;
   /** Resolve a relative reference against a base (node: path.resolve; browser: new URL). */
   resolvePath: (base: string, ref: string) => string;
@@ -670,7 +681,7 @@ export class FormatEntry {
   /** Import (and cache) the class's $implementation module, read by export name. */
   implementation(): Promise<ImplementationExport> {
     if (!this.#implementation) {
-      const impl = this.classDef.$implementation;
+      const impl = classImplementation({ ...this.classDef }, this.classPath);
       if (!impl) {
         return Promise.reject(
           new Error(`Format class "${this.name}" has no $implementation to import`),
@@ -680,7 +691,7 @@ export class FormatEntry {
          but that its members can be read, which holds for it and for every non-nullish value read
          off it; dispatch calls nothing it has not checked. */
       this.#implementation = this.#io.importModule(
-        this.#io.resolvePath(this.classPath, impl),
+        impl.kind === "own" ? impl.specifier : this.#io.resolvePath(this.classPath, impl.ref),
       ) as Promise<ImplementationExport>;
     }
     return this.#implementation;
@@ -893,14 +904,14 @@ export async function buildFormatRegistry(
 ): Promise<FormatRegistry> {
   const entries: FormatEntry[] = [];
   for (const [name, ref] of Object.entries(classes ?? {})) {
-    if (!isString(ref) || !ref.endsWith(".class.json")) {
+    if (!isString(ref) || !isClassFilePath(ref)) {
       continue;
     }
     let classPath: string;
     let loaded: JsonValue;
     try {
       classPath = base ? io.resolvePath(base, ref) : ref;
-      loaded = await io.loadJson(classPath);
+      loaded = await loadClassFile(io, classPath);
     } catch {
       continue; // Unresolvable or unreadable imports are not format classes
     }
@@ -968,6 +979,17 @@ function sameServedType(a: string, b: string): boolean {
 function normalizeExt(ext: string): string {
   const lower = ext.toLowerCase();
   return lower.startsWith(".") ? lower : `.${lower}`;
+}
+
+/**
+ * Read a class file through a host: its own class reader when it has one, which reads both
+ * spellings, else its JSON reader.
+ *
+ * @param io - The host.
+ * @param classPath - The class file.
+ */
+export function loadClassFile(io: FormatHostIO, classPath: string): Promise<JsonValue> {
+  return io.loadClass ? io.loadClass(classPath) : io.loadJson(classPath);
 }
 
 /**

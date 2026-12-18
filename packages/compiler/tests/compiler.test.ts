@@ -12,6 +12,9 @@ describe("isClassJsonSrc", () => {
   test("returns true for absolute .class.json path", () => {
     expect(isClassJsonSrc("/path/to/Widget.class.json")).toBe(true);
   });
+  test("returns true for a .class.jxn path (spec.md §22.7)", () => {
+    expect(isClassJsonSrc("./Widget.class.jxn")).toBe(true);
+  });
   test("returns false for .json path", () => {
     expect(isClassJsonSrc("./component.json")).toBe(false);
   });

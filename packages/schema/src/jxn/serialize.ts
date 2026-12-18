@@ -438,7 +438,7 @@ function isPlainAttribute(key: string, spelled: string | null): spelled is strin
  * @param indent - Where it sits.
  * @param where - Its JSON Pointer.
  */
-function writeElement(element: JsonObject, indent: string, where: string): string[] {
+export function writeElement(element: JsonObject, indent: string, where: string): string[] {
   const parts = [writeHead(element, indent, where)];
   const inner = indent + INDENT;
   const blocks: string[] = [];

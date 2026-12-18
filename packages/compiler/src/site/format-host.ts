@@ -18,10 +18,14 @@ import type {
   ProjectBlock,
   StudioHints,
 } from "@jxsuite/schema/format-registry";
+import { parseScriptSpecifier } from "@jxsuite/schema/document-scripts";
 import { isJsonObject } from "@jxsuite/schema/guards";
+import { parseClassFile } from "@jxsuite/schema/jxn";
 import { parseJson } from "@jxsuite/schema/parse";
 import type { JsonObject, JsonValue, ProjectConfig } from "@jxsuite/schema/types";
 import { projectFilePath } from "@jxsuite/schema/project-file/node";
+
+import { scriptModuleImporter } from "./script-importer.ts";
 
 export type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
 export type { FormatRegistry, FormatEntry } from "@jxsuite/schema/format-registry";
@@ -119,10 +123,44 @@ export function resolveFromProject(projectRoot: string, specifier: string): stri
   return createRequire(resolve(projectRoot, "package.json")).resolve(specifier);
 }
 
+/**
+ * Import a class's own module (spec.md §22.7), bundled from the class file it stands in. One
+ * importer for the process, so a module is bundled once for as long as its text stays the same.
+ */
+const importOwnModule = scriptModuleImporter<ImplementationExport>(
+  /* SAFETY: import() resolves to a module namespace, whose members are its exports, which is what
+     ImplementationExport names; the export a host takes is checked callable before it is used. */
+  (path) => import(pathToFileURL(path).href) as Promise<ImplementationExport>,
+);
+
+/**
+ * Import a class implementation: a class's own module by its `jx-script:` specifier, anything else
+ * as {@link importImplementation} does.
+ *
+ * @param path - A `jx-script:` specifier, or the absolute path of an implementation module.
+ * @param projectRoot - The project root a class's own module bundles against.
+ */
+export function importClassImplementation(
+  path: string,
+  projectRoot: string,
+): Promise<ImplementationExport> {
+  const own = parseScriptSpecifier(path);
+  return own
+    ? importOwnModule(resolve(projectRoot, own.path), projectRoot, own.side)
+    : importImplementation(path);
+}
+
 /** Create a node FormatHostIO rooted at a project (bare specifiers resolve from its node_modules). */
 export function createNodeFormatIO(projectRoot: string): FormatHostIO {
   return {
-    importModule: (path) => importImplementation(path),
+    importModule: (path) => importClassImplementation(path, projectRoot),
+    loadClass: async (path) => {
+      const def: unknown = parseClassFile(readFileSync(path, "utf8"), path);
+      if (!isJsonObject(def)) {
+        throw new TypeError(`${path} is not a class descriptor: a class file reads to an object`);
+      }
+      return def;
+    },
     loadJson: async (path) => parseJson(readFileSync(path, "utf8"), path),
     resolvePath: (base, ref) => {
       if (ref.startsWith("./") || ref.startsWith("../")) {

@@ -61,11 +61,15 @@ export interface ApplyRenameOptions {
   mounts?: readonly AssetMount[];
 }
 
-/** Derive a custom-element tag from a component filename (strips `.class.json` or the extension). */
+/**
+ * Derive a custom-element tag from a component filename (strips `.class.json`, `.class.jxn` or the
+ * extension).
+ */
 export function deriveTag(absPath: string): string {
   const base = basename(absPath);
-  if (base.endsWith(".class.json")) {
-    return base.slice(0, -".class.json".length);
+  const classFile = /\.class\.(?:json|jxn)$/u.exec(base);
+  if (classFile) {
+    return base.slice(0, classFile.index);
   }
   const ext = extname(base);
   return ext ? base.slice(0, -ext.length) : base;

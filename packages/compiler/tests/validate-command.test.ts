@@ -279,6 +279,28 @@ describe("validateProjectTree", () => {
     }
   });
 
+  it("checks a class file in Jx Notation against the class schema (spec.md §22.7)", async () => {
+    writeFile(
+      "components/Good.class.jxn",
+      'class Good\nscript type=module "export class Good {}"\n',
+    );
+    writeFile("classes/Wrong.class.jxn", "class Wrong\nformat 1\n");
+    writeFile("classes/Unread.class.jxn", "class Unread Twice\n");
+    try {
+      const result = await validateProjectTree(TMP);
+      const files = result.issues.map((issue) => issue.file);
+      // Under components/ it is still a class, never a document.
+      expect(files).not.toContain("components/Good.class.jxn");
+      expect(files).toContain("classes/Wrong.class.jxn");
+      const unread = result.issues.find((issue) => issue.file === "classes/Unread.class.jxn");
+      expect(JSON.stringify(unread?.errors)).toContain("one value");
+    } finally {
+      rmSync(resolve(TMP, "components/Good.class.jxn"), { force: true });
+      rmSync(resolve(TMP, "classes/Wrong.class.jxn"), { force: true });
+      rmSync(resolve(TMP, "classes/Unread.class.jxn"), { force: true });
+    }
+  });
+
   it("a file that does not parse is an issue naming it, and the walk goes on", async () => {
     /* The scope is read before the document walk, and a definition that is not JSON must not abort
        it. Each file that fails to read is reported against its own name, and the files after it are

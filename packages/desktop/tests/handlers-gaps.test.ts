@@ -700,6 +700,21 @@ describe("fetchPluginSchema schema extraction extras", () => {
     }
   });
 
+  test("reads a class file written in Jx Notation (spec.md §22.7)", async () => {
+    setup();
+    try {
+      writeFileSync(
+        join(FIXTURES, "Noted.class.jxn"),
+        'class Noted\ndescription "Written in KDL"\n$defs {\n    parameters {}\n}\n',
+      );
+      const schema = await fetchPluginSchema({ src: "./Noted.class.jxn" });
+      expectStudioSchema(schema);
+      expect(schema.description).toBe("Written in KDL");
+    } finally {
+      cleanup();
+    }
+  });
+
   test("description falls back to title", async () => {
     setup();
     try {

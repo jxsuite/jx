@@ -10,6 +10,7 @@
 
 import { parseNativeDocument } from "@jxsuite/schema/jxn";
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
+import { isClassFilePath } from "@jxsuite/schema/document-scripts";
 import { projectState } from "./store";
 import { specimenOf, specimenWidth } from "./surfaces/specimens";
 import { getPlatform } from "./platform";
@@ -124,7 +125,7 @@ export function getEffectiveImports(
 export function extensionClassPaths(extensions: readonly ExtensionsInfo[]) {
   const classes = extensions.flatMap((extension) =>
     (extension.classes ?? [])
-      .filter((cls) => cls.path.endsWith(".class.json"))
+      .filter((cls) => isClassFilePath(cls.path))
       .map((cls): [string, string] => [cls.name, cls.path]),
   );
   return Object.fromEntries(classes.toReversed());

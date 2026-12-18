@@ -180,6 +180,41 @@ describe("createNodeFormatIO", () => {
     }
   });
 
+  test("loadClass reads a class file in either spelling", async () => {
+    const root = mkdtempSync(join(tmpdir(), "jx-format-host-class-"));
+    try {
+      const io = createNodeFormatIO(root);
+      const jxn = join(root, "Thing.class.jxn");
+      writeFileSync(jxn, 'class Thing\ndescription "In KDL"\n');
+      const json = join(root, "Other.class.json");
+      writeFileSync(json, '{"$prototype":"Class","title":"Other"}');
+      expect(await io.loadClass?.(jxn)).toEqual({
+        $prototype: "Class",
+        description: "In KDL",
+        title: "Thing",
+      });
+      expect(await io.loadClass?.(json)).toEqual({ $prototype: "Class", title: "Other" });
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
+  test("importModule imports a class's own module by its specifier", async () => {
+    const root = mkdtempSync(join(tmpdir(), "jx-format-host-own-"));
+    try {
+      writeFileSync(join(root, "package.json"), '{"name":"own","type":"module"}');
+      const path = join(root, "Thing.class.jxn");
+      writeFileSync(
+        path,
+        'class Thing\nscript type=module timing=server "export class Thing { static answer = 42; }"\n',
+      );
+      const mod = await createNodeFormatIO(root).importModule(`jx-script:${path}#server`);
+      expect(mod).toHaveProperty("Thing.answer", 42);
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
   test("resolvePath returns an OS-absolute ref unchanged", () => {
     const root = mkdtempSync(join(tmpdir(), "jx-format-host-abs-"));
     try {
