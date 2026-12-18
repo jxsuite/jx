@@ -45,10 +45,11 @@ The Jx monorepo ([github.com/jxsuite/jx](https://github.com/jxsuite/jx)) is a Bu
 - `bun run dev`: start the dev server and open Studio in a browser. A browser window has no **Open Project**; add `?project=` and a project folder's absolute path to the address instead, as in `http://localhost:3000/packages/studio/index.html?project=~/Sites/my-site`.
 - `bun test --isolate` (per package): the supported test mode; plain `bun test` has known order-dependent failures.
 - `bun run test:affected`: run only the tests your diff can fail ([Running the tests a change can fail](#running-the-tests-a-change-can-fail)).
-- `bun run verify`: lint, the type-aware lint, both typechecks and `test:affected`. This is the check to run before pushing. `bun run all-the-things` builds every bundle and runs every suite, and is rarely what you need.
+- `bun run verify`: lint, the non-null assertion budget, the type-aware lint, both typechecks and `test:affected`. This is the check to run before pushing. `bun run all-the-things` builds every bundle and runs every suite, and is rarely what you need.
 - `bun run typecheck`, `bun run lint`, `bun run format`: tsgo, oxlint (all categories at error), oxfmt.
 - `bun run typecheck:jxn`: `tsc` over the scripts and function bodies of the repository's `.jxn` documents, through `@jxsuite/content-mapper` ([Type checking](/docs/framework/concepts/type-checking)). It has a `tsconfig.jxn.json` of its own because it needs `--runExternalCode`.
 - `bun run lint` also runs the [ai-deslop](https://github.com/maharshi365/deslop) rules, which reject unchecked type assertions, `unknown` parameters and returns, runtime `typeof` branching outside type guards, and duplicate constants and types. `bun run lint:typecheck` is the type-aware pass (deprecated APIs, unnecessary conditions, floating promises, unsafe `any` flow). Both run at error in CI, and neither is turned off for tests or scripts; `.oxlintrc.json` explains each choice.
+- `bun run nonnull:check` holds each workspace's count of non-null assertions (`x!`) in `src/` to a budget in `scripts/non-null-budget.json`. The lint rule for them stays off, because converting every existing site to a guard is a refactor rather than a lint fix, so the budget is a ratchet instead: a count above it fails, and a count below it passes and prints the lower number. `bun run nonnull:sync` lowers the committed budgets and never raises them; raising one is a hand edit the pull request has to argue for.
 
 ## The Rust core
 

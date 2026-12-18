@@ -1,0 +1,20 @@
+{
+  "$comment": "Non-null assertion (`x!`) ceilings per workspace src/, enforced by scripts/check-non-null-budget.ts. A ratchet: `--fix` only lowers these; raising one is a deliberate hand edit.",
+  "workspaces": {
+    "extensions/auth": 8,
+    "extensions/connector": 14,
+    "extensions/parser": 36,
+    "packages/ai": 18,
+    "packages/collab": 19,
+    "packages/compiler": 41,
+    "packages/desktop": 1,
+    "packages/import": 53,
+    "packages/protocol": 60,
+    "packages/runtime": 17,
+    "packages/schema": 22,
+    "packages/server": 52,
+    "packages/site": 6,
+    "packages/studio": 250,
+    "packages/ui": 26
+  }
+}

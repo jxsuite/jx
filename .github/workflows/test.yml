@@ -297,6 +297,10 @@ jobs:
           filter: blob:none
       - uses: ./.github/actions/setup-bun
       - run: bun run lint
+      # `typescript/no-non-null-assertion` is off in .oxlintrc.json, so each workspace's src/ count of
+      # `x!` is held to a ratchet instead: over budget fails, under budget prints the lower number.
+      # See scripts/check-non-null-budget.ts; `bun run nonnull:sync` lowers the committed budgets.
+      - run: bun run nonnull:check
       # Core packages must never depend on extension packages — see
       # specs/extensions.md §2 and scripts/check-dep-rules.ts.
       - run: bun scripts/check-dep-rules.ts
