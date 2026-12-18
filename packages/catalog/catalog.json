@@ -22,6 +22,36 @@
     "title": "Commerce"
   },
   {
+    "description": "Authorize.Net as a commerce provider: Accept Hosted payment forms and verified webhooks for @jxsuite/commerce",
+    "docs": "/docs/extending/extensions/first-party#jxsuitecommerce-authorizenet-authorizenet",
+    "name": "@jxsuite/commerce-authorizenet",
+    "sections": [],
+    "title": "Authorize.Net",
+    "requires": [
+      "@jxsuite/commerce"
+    ]
+  },
+  {
+    "description": "PayPal as a commerce provider: Orders v2 checkout and verified webhooks for @jxsuite/commerce",
+    "docs": "/docs/extending/extensions/first-party#jxsuitecommerce-paypal-paypal",
+    "name": "@jxsuite/commerce-paypal",
+    "sections": [],
+    "title": "PayPal",
+    "requires": [
+      "@jxsuite/commerce"
+    ]
+  },
+  {
+    "description": "Square as a commerce provider: payment links and verified webhooks for @jxsuite/commerce",
+    "docs": "/docs/extending/extensions/first-party#jxsuitecommerce-square-square",
+    "name": "@jxsuite/commerce-square",
+    "sections": [],
+    "title": "Square",
+    "requires": [
+      "@jxsuite/commerce"
+    ]
+  },
+  {
     "description": "Stripe as a commerce provider: Checkout Sessions and verified webhooks for @jxsuite/commerce",
     "docs": "/docs/extending/extensions/first-party#jxsuitecommerce-stripe-stripe",
     "name": "@jxsuite/commerce-stripe",

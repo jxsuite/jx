@@ -39,10 +39,11 @@ const INPUT: CheckoutInput = {
   successUrl: "https://shop.test/thanks/",
 };
 
-/** One request the provider sent: where, its authorization, and its body. */
+/** One request the provider sent: where, its path there, its headers, and its body. */
 interface Sent {
   url: string;
-  authorization: string | null;
+  path: string;
+  headers: Headers;
   body: string;
 }
 
@@ -82,12 +83,13 @@ beforeEach(() => {
   ]);
   const answer = async (url: string | URL | Request, init?: RequestInit) => {
     const target = String(url);
+    const path = new URL(target).pathname;
     sent.push({
-      authorization: new Headers(init?.headers).get("authorization"),
       body: String(init?.body),
+      headers: new Headers(init?.headers),
+      path,
       url: target,
     });
-    const path = new URL(target).pathname;
     return (answers.get(path) ?? (() => new Response("none", { status: 404 })))();
   };
   globalThis.fetch = Object.assign(answer, { preconnect: realFetch.preconnect });
@@ -110,9 +112,9 @@ describe("createCheckout", () => {
     });
     const [token, order] = sent;
     expect(token?.url).toBe("https://api-m.sandbox.paypal.com/v1/oauth2/token");
-    expect(token?.authorization).toBe(`Basic ${btoa("cid:sec")}`);
+    expect(token?.headers.get("authorization")).toBe(`Basic ${btoa("cid:sec")}`);
     expect(token?.body).toBe("grant_type=client_credentials");
-    expect(order?.authorization).toBe("Bearer A21");
+    expect(order?.headers.get("authorization")).toBe("Bearer A21");
     const body: JsonObject = JSON.parse(order?.body ?? "{}");
     expect(body).toEqual({
       intent: "CAPTURE",
@@ -150,7 +152,7 @@ describe("createCheckout", () => {
   test("reuses its token, and a live connection talks to production", async () => {
     await PayPal.createCheckout(INPUT, connectionOf("live"), ENV);
     await PayPal.createCheckout(INPUT, connectionOf("live"), ENV);
-    expect(sent.map((call) => new URL(call.url).pathname)).toEqual([
+    expect(sent.map((call) => call.path)).toEqual([
       "/v1/oauth2/token",
       "/v2/checkout/orders",
       "/v2/checkout/orders",

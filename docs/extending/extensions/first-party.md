@@ -119,9 +119,21 @@ The first commerce provider: a class with a `connector` block of kind `commerce`
 
 User-level docs: [Taking payments](/docs/framework/site/commerce).
 
-## @jxsuite/commerce-square, commerce-paypal and commerce-authorizenet
+## @jxsuite/commerce-square: Square
 
-Three more providers, each a class with a `connector` block of kind `commerce`. Square creates a payment link and verifies its HMAC-SHA256 signature. PayPal creates an Orders v2 order and adds `completeCheckout`, which the mount's return route calls to capture the payment when the visitor comes back; PayPal verifies its own notifications. Authorize.Net answers a form post to its hosted payment page and verifies its HMAC-SHA512 signature. All three use `fetch` and WebCrypto only.
+A commerce provider shaped like the Stripe one: a class with a `connector` block of kind `commerce` and provider `square`. It creates a payment link for the priced lines and verifies a notification's HMAC-SHA256 signature over the notification URL and body, with `fetch` and WebCrypto only.
+
+User-level docs: [Taking payments](/docs/framework/site/commerce#providers).
+
+## @jxsuite/commerce-paypal: PayPal
+
+The `paypal` provider creates an Orders v2 order the visitor approves at PayPal, and adds `completeCheckout`, which the commerce mount's return route calls to capture the payment when the visitor comes back. PayPal verifies its own notifications, so the provider asks its API rather than checking a signature itself.
+
+User-level docs: [Taking payments](/docs/framework/site/commerce#providers).
+
+## @jxsuite/commerce-authorizenet: Authorize.Net
+
+The `authorizenet` provider answers a form post to Authorize.Net's hosted payment page instead of a redirect, the other shape a checkout may take, and verifies a notification's HMAC-SHA512 signature with WebCrypto.
 
 User-level docs: [Taking payments](/docs/framework/site/commerce#providers).
 
