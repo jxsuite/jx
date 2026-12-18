@@ -171,6 +171,8 @@ export interface ServerBlock {
    * server never reads it.
    */
   module?: string;
+  /** Classes whose state entries this mount serves, as `options.entries` (extensions.md §11.2). */
+  stateClasses?: string[];
 }
 
 /** The SQL dialects a connector speaks. */
@@ -394,6 +396,11 @@ export interface MountOptions {
    * function over the loaded project context in the dev server.
    */
   references?: ReferenceView | (() => ReferenceView | Promise<ReferenceView>);
+  /**
+   * The state entries of the classes the mount lists in `stateClasses`, keyed `<document
+   * path>#/state/<name>`, each as its document writes it (extensions.md §11.2).
+   */
+  entries?: Readonly<Record<string, JsonObject>>;
 }
 
 /** The fetch-style handler a mount answers with; the host dispatches its route subtree to it. */

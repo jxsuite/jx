@@ -92,6 +92,13 @@ import {
 import { buildProjectExtensionRegistry } from "./format-host.ts";
 import { syncWranglerConfig } from "./environment.ts";
 import { loadProjectSections, sectionOwnerActive } from "./project-sections.ts";
+import {
+  collectStateClassEntries,
+  entriesFor,
+  mountActive,
+  stateClassNames,
+} from "./state-class-entries.ts";
+import type { StateClassEntries } from "./state-class-entries.ts";
 import type { ProjectSections } from "./project-sections.ts";
 import { collectAssetRefs, copyMountedAssets, loadAssetMounts } from "./asset-mounts.ts";
 import type { AssetMount } from "@jxsuite/schema/asset-paths";
@@ -599,9 +606,19 @@ export async function buildSite(
   // Non-empty value for its section key. Sites with active mounts always get a worker; a
   // Static site cannot serve dynamic sections, so that combination is a build error.
   // (specs/extensions.md §8.4 defines empty.)
-  const activeMounts = registry
-    .serverMounts()
-    .filter((entry) => sectionOwnerActive(entry, projectConfig));
+  /* A mount listing `stateClasses` is active when an entry of one exists (specs/extensions.md
+     §11.2), so every document is read for them first. */
+  const candidateMounts = registry.serverMounts();
+  const stateEntries = await collectStateClassEntries(
+    projectRoot,
+    projectConfig,
+    basename(projectFilePath(projectRoot)),
+    stateClassNames(candidateMounts),
+    (path) => readPageDocument(path, formatRegistry),
+  );
+  const activeMounts = candidateMounts.filter((entry) =>
+    mountActive(entry, projectConfig, stateEntries),
+  );
   if (activeMounts.length > 0 && !projectConfig.build.adapter) {
     const sections = activeMounts
       .map((entry) => (entry.project ? `"${entry.project.key}"` : `"${entry.server!.basePath}"`))
@@ -615,7 +632,7 @@ export async function buildSite(
   // The worker's imports, resolved here rather than at step 6c so a mount or connector with no
   // Import specifier (specs/extensions.md §11, §12) fails before dist/ is cleaned. Mount options
   // Inline the project's section manifest, never a secret value (§13).
-  const workerImports = buildMountSpecs(activeMounts, registry, projectConfig);
+  const workerImports = buildMountSpecs(activeMounts, registry, projectConfig, stateEntries);
 
   closePhase("setup");
 
@@ -2567,12 +2584,14 @@ async function compilePage(
  * @param {FormatEntry[]} activeMounts - Server-mount classes with active sections
  * @param {ExtensionRegistry} registry
  * @param {ProjectConfig} projectConfig
+ * @param {StateClassEntries} stateEntries - Every entry of a class a mount lists in `stateClasses`
  * @returns {WorkerMountSpecs}
  */
 function buildMountSpecs(
   activeMounts: FormatEntry[],
   registry: ExtensionRegistry,
   projectConfig: ProjectConfig,
+  stateEntries: StateClassEntries,
 ): WorkerMountSpecs {
   if (activeMounts.length === 0) {
     return { connectors: [], mounts: [] };
@@ -2602,13 +2621,12 @@ function buildMountSpecs(
        mount strips to find its own sub-path. They must carry the same base or the handler would
        answer a URL and then mis-read it. */
     const mountBase = withBase(base, server.basePath);
-    return {
-      basePath: mountBase,
-      className,
-      module,
-      options: { basePath: mountBase, sections },
-      order: server.order ?? 100,
-    };
+    // The state entries it serves, inlined as written: configuration and env names (§11.2).
+    const options: SiteMountSpec["options"] = { basePath: mountBase, sections };
+    if (server.stateClasses !== undefined && server.stateClasses.length > 0) {
+      options.entries = entriesFor(stateEntries, server.stateClasses);
+    }
+    return { basePath: mountBase, className, module, options, order: server.order ?? 100 };
   });
 
   // Used providers: any section entry object carrying a string `provider` field (the connector

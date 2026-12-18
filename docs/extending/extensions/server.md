@@ -4,8 +4,10 @@ description: "How an extension class mounts routes under /_jx/ in the deployed-s
 spec:
   - extensions.md#11
   - extensions.md#11.1
+  - extensions.md#11.2
 code:
   - packages/compiler/src/site/section-push.ts
+  - packages/compiler/src/site/state-class-entries.ts
   - extensions/auth/src/Auth.class.json
   - extensions/auth/src/worker.ts
   - extensions/connector/src/Data.class.json
@@ -26,11 +28,12 @@ The auth extension's section class, `extensions/auth/src/Auth.class.json`, decla
 "server": { "basePath": "/_jx/auth", "order": 10, "module": "@jxsuite/auth/worker" }
 ```
 
-| Key        | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `basePath` | The route subtree this mount owns. Must be under `/_jx/`. Conflicts are a registry error.                                                                                                                                                                                                                                                                                                                                                                      |
-| `order`    | Mount order (ascending). Earlier mounts run first and may populate the shared context.                                                                                                                                                                                                                                                                                                                                                                         |
-| `module`   | The import specifier the generated worker imports your class from, by its `title`, resolved from the project root: a package export such as `@jxsuite/auth/worker`, or a project-relative path for a local extension. The site build requires it and stops before writing `dist/` without it, and `jx dev` runs that build before it serves, so a missing one stops `jx dev` too, even though the dev server itself runs your class through `$implementation`. |
+| Key            | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `basePath`     | The route subtree this mount owns. Must be under `/_jx/`. Conflicts are a registry error.                                                                                                                                                                                                                                                                                                                                                                      |
+| `order`        | Mount order (ascending). Earlier mounts run first and may populate the shared context.                                                                                                                                                                                                                                                                                                                                                                         |
+| `stateClasses` | The titles of the classes whose state entries this mount serves. See [State entries a mount serves](#state-entries-a-mount-serves).                                                                                                                                                                                                                                                                                                                            |
+| `module`       | The import specifier the generated worker imports your class from, by its `title`, resolved from the project root: a package export such as `@jxsuite/auth/worker`, or a project-relative path for a local extension. The site build requires it and stops before writing `dist/` without it, and `jx dev` runs that build before it serves, so a missing one stops `jx dev` too, even though the dev server itself runs your class through `$implementation`. |
 
 Every mount lives under `/_jx/` (the reserved subtree for extension routes on a running site), and each `basePath` has exactly one owner. Two extensions claiming the same subtree fail the registry build instead of shadowing each other.
 
@@ -103,8 +106,38 @@ DELETE /_jx/data/:table/:id
 ```
 
 :::doc-note
-The dev server constructs mounts the same way the generated worker does, so `jx dev` exercises the identical code path, including `ctx` ordering and the fail-closed behavior. It activates the same mounts as well: a class owning a project section only when that section is non-empty, a class without one always. See [The dev server](/docs/extending/embedding/dev-server).
+The dev server constructs mounts the same way the generated worker does, so `jx dev` exercises the identical code path, including `ctx` ordering and the fail-closed behavior. It activates the same mounts as well: a class owning a project section only when that section is non-empty, a class naming `stateClasses` when an entry of one exists, and any other class always. See [The dev server](/docs/extending/embedding/dev-server).
 :::
+
+## State entries a mount serves
+
+Some configuration belongs on a page, not in a project section: the email connection a contact form sends through, or the checkout a button opens. A mount names the classes it acts on in `stateClasses`:
+
+```json
+"server": { "basePath": "/_jx/email", "order": 30, "module": "@acme/email/worker", "stateClasses": ["EmailConnection", "SendEmail"] }
+```
+
+The build collects every state entry whose `$prototype` is one of those classes, from the project file's `state` and from every document under `pages/`, `layouts/` and `components/`. Your `mount` receives them as `options.entries`, keyed by the file that declares each one:
+
+```json
+{
+  "project.json#/state/mail": {
+    "$prototype": "EmailConnection",
+    "from": "site@example.com",
+    "apiTokenEnv": "CF_EMAIL_TOKEN"
+  },
+  "pages/contact.json#/state/sendLead": {
+    "$prototype": "SendEmail",
+    "connection": { "$ref": "#/state/mail" },
+    "subject": "New lead"
+  }
+}
+```
+
+- An entry is inlined into the worker as written, so it holds configuration and env-var names, never a secret value. Read the value from `env` at request time.
+- The browser names an entry by its key and sends arguments; your mount looks the entry up in `options.entries`, so what it does is fixed at build.
+- A mount that names `stateClasses` is active only when it has at least one entry, or when it also owns a non-empty project section. A site that declares no such entry needs no `build.adapter` for this mount.
+- The dev server collects the same set and collects again when a document changes, so the mount appears as soon as a page declares its first entry.
 
 ## Section-owner deploySchema
 

@@ -876,6 +876,21 @@
             "order": {
               "description": "Mount order (ascending; default 100).",
               "type": "number"
+            },
+            "stateClasses": {
+              "description": "Classes whose state entries this mount serves (specs/extensions.md §11.2). The build collects every entry whose $prototype names one, in every document and the project's state, and hands them to the mount as options.entries.",
+              "examples": [
+                [
+                  "EmailConnection",
+                  "SendEmail"
+                ]
+              ],
+              "items": {
+                "pattern": "^[A-Za-z_$][\\w$]*$",
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
             }
           },
           "required": [

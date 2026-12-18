@@ -2,7 +2,7 @@
 status: drafted
 disposition: implement
 claims:
-  - extensions.md#11.2
+  - extensions.md#13.3
 requires: []
 workspaces:
   - packages/schema
@@ -21,11 +21,13 @@ size: L
 
 Sites send mail today through code each one writes for itself: the lancastercountybackyard lead form posts to a bespoke `/quote/` endpoint (`sites/lancastercountybackyard-com/components/lead-form.jxn`), and `extensions.md` §13 says no extension sends mail. Nothing takes payment. The goal stays the one external classes were built for: most API connections are data (state entries and the `Request` primitive), and code is written only where data stops being enough.
 
-The first step has landed: a class descriptor may be written as a `.class.jxn` file that carries its own TypeScript module (spec.md §22.7), so a provider that needs code is one file, and a server-timed `Request` (spec.md §11.3) sends a call to another service as data, with `${env.X}` holding its secret. What is still missing is core, not mail- or payment-specific:
+The core has landed:
 
-| Gap                                       | Today                                                      | Needed                                                                           |
-| ----------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| State-defined connections reaching mounts | Mounts receive project sections only (`extensions.md` §11) | Mounts also receive the state entries whose `$prototype` is one of their classes |
+- A class descriptor may be written as a `.class.jxn` file that carries its own TypeScript module (spec.md §22.7), so a provider that needs code is one file.
+- A server-timed `Request` (spec.md §11.3) sends a call to another service as data, with `${env.X}` holding its secret.
+- A mount receives the state entries of the classes it names in `stateClasses` (`extensions.md` §11.2). This is how an email connection or a payment provider declared as state reaches the code that uses it.
+
+What remains is the two extensions themselves.
 
 ## Outcome
 
@@ -45,8 +47,6 @@ The first step has landed: a class descriptor may be written as a `.class.jxn` f
 
 ## Implementation
 
-- **Server `Request` as a class method.** The shape spec.md §11.3 gives a server-timed state entry is also legal as a class method body with `timing: ["server"]`, so a provider needs no script for a plain call; it runs through the same `runServerRequest`.
-- **State entries reach mounts.** A `server` block may declare `stateClasses`; the build collects matching entries from every document and project `state` into `options.entries` (configuration and env names, never values) and activates the mount when any exist.
 - **Email.** `EmailConnection` (binding or REST transport, `from`, env names) and `SendEmail` (connection, recipients, subject, text, html, arguments, guard) as `.class.jxn`. Mount `/_jx/email`; dev with no credentials writes `.jx/outbox/<ts>.eml`. Data panel entry with a "Send test" action; the Logic tab shows a Message card when an event targets a `SendEmail` entry, and offers "Send email…" as a quick action.
 - **Commerce.** `CommerceConnection` and `Checkout`; mount `/_jx/commerce` with create, return and webhook routes. Provider roles `createCheckout`, `completeCheckout`, `verifyWebhook`, `testConnection`, `env`. A checkout answers a redirect, or a form post for Authorize.Net's hosted page. Webhooks normalise to a `CommerceEvent` and may invoke a server function entry or a `SendEmail` entry.
 
@@ -72,11 +72,11 @@ The first step has landed: a class descriptor may be written as a `.class.jxn` f
 
 ## Slices
 
-| Slice | Scope                                                                                | Claims | State |
-| ----- | ------------------------------------------------------------------------------------ | ------ | ----- |
-| EC1.1 | Env and bindings at build, project `env`, remote secrets, Studio Environment page    | §13.2  | done  |
-| EC1.2 | State entries reaching mounts (`stateClasses`); a server `Request` as a class method | §11.2  | open  |
-| EC1.3 | `@jxsuite/email` with Data and Logic UX and the outbox; migrate the lead form        | none   | open  |
-| EC1.4 | `@jxsuite/commerce` and `commerce-stripe`, content product to confirmation email     | none   | open  |
-| EC1.5 | `commerce-square`, `commerce-paypal`, `commerce-authorizenet`                        | none   | open  |
-| EC1.6 | Phase 2 spec section (Pending) and its plan                                          | none   | open  |
+| Slice | Scope                                                                             | Claims | State |
+| ----- | --------------------------------------------------------------------------------- | ------ | ----- |
+| EC1.1 | Env and bindings at build, project `env`, remote secrets, Studio Environment page | §13.2  | done  |
+| EC1.2 | State entries reaching mounts (`stateClasses`)                                    | §11.2  | done  |
+| EC1.3 | `@jxsuite/email` with Data and Logic UX and the outbox; migrate the lead form     | §13.3  | open  |
+| EC1.4 | `@jxsuite/commerce` and `commerce-stripe`, content product to confirmation email  | §13.3  | open  |
+| EC1.5 | `commerce-square`, `commerce-paypal`, `commerce-authorizenet`                     | none   | open  |
+| EC1.6 | Phase 2 spec section (Pending) and its plan                                       | none   | open  |
