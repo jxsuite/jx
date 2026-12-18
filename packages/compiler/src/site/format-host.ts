@@ -154,8 +154,10 @@ export function importClassImplementation(
 export function createNodeFormatIO(projectRoot: string): FormatHostIO {
   return {
     importModule: (path) => importClassImplementation(path, projectRoot),
-    // Either spelling reads to an object or throws, naming the file.
-    loadClass: async (path) => parseClassFile(readFileSync(path, "utf8"), path),
+    loadClass: async (path) =>
+      /* SAFETY: either spelling reads to a JSON object or throws, naming the file (parseClassFile
+         refuses anything else), and a class descriptor's members are JSON by the class schema. */
+      parseClassFile(readFileSync(path, "utf8"), path) as JsonObject,
     loadJson: async (path) => parseJson(readFileSync(path, "utf8"), path),
     resolvePath: (base, ref) => {
       if (ref.startsWith("./") || ref.startsWith("../")) {
