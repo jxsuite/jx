@@ -175,7 +175,7 @@ import {
 } from "../shared.ts";
 import type { ComponentPrerenderContext, SlottedChild, StaticChild } from "../shared.ts";
 import { SLOT_ATTR } from "@jxsuite/runtime";
-import { resolvePrototypes } from "./prototype-resolver.ts";
+import { lowerSiteState, resolvePrototypes } from "./prototype-resolver.ts";
 import type { BuildRequestCache } from "./build-time-request.ts";
 import { classEntrySource, locateClass, readsBuildContext } from "./external-class.ts";
 import { literalReplacement, transformImageNodes } from "./image-transform.ts";
@@ -2150,6 +2150,23 @@ async function compilePage(
     locale.translations,
     facts,
   );
+  /* `$site` carries the project's state as written: an entry a class lowers ships lowered there, as
+     the project file declares it, so its configuration stays on the server (extensions.md §8.3). */
+  const site = layoutDoc.state?.$site;
+  if (isJsonObject(site)) {
+    Object.assign(
+      site,
+      await lowerSiteState(projectRoot, projectConfig, {
+        config: projectConfig,
+        registerBundle: (specifier: string) => {
+          rewriteSidecarSrc(specifier, null);
+        },
+        registry,
+        requestCache,
+        sections,
+      }),
+    );
+  }
   /* Before `resolvePrototypes` and `buildInitialScope` evaluate anything, so a refused page is never
      run at build time, and `project.json`'s state, merged in just above, is judged with it. */
   assertExpressionRules(layoutDoc);

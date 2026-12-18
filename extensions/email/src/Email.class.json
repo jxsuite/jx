@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jxsuite.com/schemas/email/Email.class.json",
+  "title": "Email",
+  "description": "The /_jx/email server mount: sends the message a SendEmail entry fixes, through its EmailConnection",
+  "$prototype": "Class",
+  "extends": "Object",
+  "$implementation": "./worker.js",
+  "server": {
+    "basePath": "/_jx/email",
+    "order": 30,
+    "module": "@jxsuite/email/worker",
+    "stateClasses": ["EmailConnection", "SendEmail"]
+  },
+  "$defs": {
+    "methods": {
+      "env": {
+        "role": "env",
+        "$prototype": "Function",
+        "access": "public",
+        "scope": "static",
+        "identifier": "env",
+        "timing": ["compiler", "server"],
+        "parameters": [
+          {
+            "identifier": "entries",
+            "type": {
+              "type": "object"
+            },
+            "description": "The mount's state entries, keyed <document path>#/state/<name> (extensions.md \u00a711.2)"
+          }
+        ],
+        "returnType": {
+          "type": "array"
+        },
+        "description": "The variables the entries read: each REST connection's account id and API token, and the Turnstile secret when a message uses it (extensions.md \u00a713.2)"
+      },
+      "bindings": {
+        "role": "bindings",
+        "$prototype": "Function",
+        "access": "public",
+        "scope": "static",
+        "identifier": "bindings",
+        "timing": ["compiler", "server"],
+        "parameters": [
+          {
+            "identifier": "entries",
+            "type": {
+              "type": "object"
+            },
+            "description": "The mount's state entries, keyed <document path>#/state/<name> (extensions.md \u00a711.2)"
+          }
+        ],
+        "returnType": {
+          "type": "object"
+        },
+        "description": "The send_email binding each binding connection sends through, for wrangler.jsonc"
+      },
+      "mount": {
+        "role": "mount",
+        "$prototype": "Function",
+        "access": "public",
+        "scope": "static",
+        "identifier": "mount",
+        "timing": ["server"],
+        "parameters": [
+          {
+            "identifier": "options",
+            "type": {
+              "type": "object",
+              "properties": {
+                "basePath": {
+                  "type": "string"
+                },
+                "entries": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Inlined mount options: the base path and the EmailConnection and SendEmail entries"
+          }
+        ],
+        "returnType": {
+          "type": "object"
+        },
+        "description": "Fetch-style handler (request, env) \u2192 Response answering POST <basePath>/send"
+      }
+    }
+  }
+}

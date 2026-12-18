@@ -139,6 +139,11 @@
       "component": "feed",
       "bump-minor-pre-major": true
     },
+    "extensions/email": {
+      "release-type": "node",
+      "component": "email",
+      "bump-minor-pre-major": true
+    },
     "packages/catalog": {
       "release-type": "node",
       "component": "catalog",
