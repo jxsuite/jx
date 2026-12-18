@@ -36,8 +36,6 @@ function quoteEntry(path = "/quote"): JsonObject {
   };
 }
 
-const JSON_HEADERS = { "Content-Type": "application/json" };
-
 beforeAll(() => {
   upstream = Bun.serve({
     fetch: async (request) => {
@@ -138,7 +136,7 @@ describe("the /__jx_server__ proxy", () => {
     handleServerFunction(
       new Request("http://localhost/__jx_server__", {
         body: JSON.stringify(body),
-        headers: JSON_HEADERS,
+        headers: { "Content-Type": "application/json" },
         method: "POST",
       }),
       TMP,
@@ -179,7 +177,11 @@ describe("jx dev's server route", () => {
     const middleware = createServerFunctionMiddleware(TMP, () => entries);
     const url = "http://localhost/_jx/server/quote";
     const res = await middleware(
-      new Request(url, { body: '{"zip":"1"}', headers: JSON_HEADERS, method: "POST" }),
+      new Request(url, {
+        body: '{"zip":"1"}',
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      }),
       new URL(url),
     );
     expect(await res?.json()).toBe(42);
