@@ -19,6 +19,7 @@ import { loadProjectSections } from "@jxsuite/compiler/project-sections";
 import { loadAssetMounts } from "@jxsuite/compiler/asset-mounts";
 import type { AssetMount } from "@jxsuite/schema/asset-paths";
 import type { DynamicMethod } from "@jxsuite/runtime/types";
+import type { EntryContext } from "@jxsuite/site/bake-state";
 import type { ProjectSections } from "@jxsuite/compiler/project-sections";
 import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
 import type {
@@ -88,7 +89,7 @@ interface ProjectEntry {
 }
 
 /** A value the resolve proxy hands a class constructor under one config key. */
-type ConfigValue = JsonValue | ProjectContext | undefined;
+type ConfigValue = JsonValue | ProjectContext | EntryContext | undefined;
 
 /**
  * The `config` a class is constructed with: the request's own members, plus the injected project
@@ -123,7 +124,7 @@ type ServerFunction = (
   env: ProjectDevEnv,
 ) => ServerFunctionResult | Promise<ServerFunctionResult>;
 
-interface ResolveBody {
+export interface ResolveBody {
   $src?: string;
   $prototype?: string;
   $export?: string;
@@ -435,7 +436,47 @@ export async function handleResolve(
   } catch {
     return problem("invalidRequest", "Invalid JSON body");
   }
+  return resolveEntryBody(body, root, activeProjectRoot);
+}
 
+/**
+ * The class an enabled extension's manifest provides under `name`, as a descriptor path: what a
+ * bare `$prototype` with no `$src` names, as the build's manifest lookup reads it. Undefined when
+ * no enabled extension provides one, or there is no project at `projectRoot`.
+ *
+ * @param {string} projectRoot
+ * @param {string} name - The entry's `$prototype`
+ */
+export async function projectClassSrc(
+  projectRoot: string,
+  name: string,
+): Promise<string | undefined> {
+  const project = await loadProjectEntry(projectRoot);
+  return project?.registry.byName(name)?.classPath;
+}
+
+/**
+ * Construct the class one `$prototype` entry names and answer with its value: the pipeline behind
+ * POST `/__jx_resolve__`, for a host that holds the entry itself.
+ *
+ * The runtime posts an entry with no page around it, so its class sees an empty route and state. A
+ * host that composed the page (the live preview, resolving a page's build-time entries before it is
+ * shelled) passes `document` instead: the route with its parameters and the state resolved so far,
+ * which is what a build hands a class as `_document`. Without it a `ContentEntry` whose `id` is
+ * `#/$params/slug` reads no slug and resolves to `null`.
+ *
+ * @param {ResolveBody} body - The entry's own members, with `$src` and an optional `$base`
+ * @param {string} root
+ * @param {string | null} [activeProjectRoot]
+ * @param {EntryContext} [document] - The page the entry belongs to, when the caller has it
+ * @returns {Promise<Response>} The value as JSON, or a problem naming why it did not resolve
+ */
+export async function resolveEntryBody(
+  body: ResolveBody,
+  root: string,
+  activeProjectRoot: string | null = null,
+  document?: EntryContext,
+): Promise<Response> {
   const { $src, $prototype, $export: xport, $base, $locale, ...members } = body;
   const config: ResolveConfig = members;
   if (!$src) {
@@ -512,7 +553,7 @@ export async function handleResolve(
          `pages/es/x.json` is served in Spanish whatever the editor last picked. */
       const locale =
         servedLocaleOfPath(documentPathInProject($base, root, projectRoot), i18n) ?? workingLocale;
-      config._document = {
+      config._document = document ?? {
         route: { _pathParams: {}, ...(locale !== null && { locale }) },
         state: {},
       };
