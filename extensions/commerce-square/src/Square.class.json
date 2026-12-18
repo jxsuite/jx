@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jxsuite.com/schemas/commerce-square/Square.class.json",
+  "title": "Square",
+  "description": "Square commerce provider: a payment link for the priced lines, and webhook notifications verified by their x-square-hmacsha256-signature",
+  "$prototype": "Class",
+  "extends": "Object",
+  "$implementation": "./square.js",
+  "connector": {
+    "provider": "square",
+    "kind": "commerce",
+    "module": "@jxsuite/commerce-square"
+  },
+  "$defs": {
+    "methods": {
+      "createCheckout": {
+        "role": "method",
+        "$prototype": "Function",
+        "access": "public",
+        "scope": "static",
+        "identifier": "createCheckout",
+        "timing": ["server"],
+        "parameters": [
+          {
+            "identifier": "input",
+            "type": {
+              "type": "object"
+            },
+            "description": "The priced lines, currency and return URLs"
+          },
+          {
+            "identifier": "connection",
+            "type": {
+              "type": "object"
+            },
+            "description": "The CommerceConnection, checked"
+          },
+          {
+            "identifier": "env",
+            "type": {
+              "type": "object"
+            },
+            "description": "Host environment: the variables the connection's credentials name"
+          }
+        ],
+        "returnType": {
+          "type": "object"
+        },
+        "description": "Create a payment link and answer { kind: \"redirect\", url }"
+      },
+      "verifyWebhook": {
+        "role": "method",
+        "$prototype": "Function",
+        "access": "public",
+        "scope": "static",
+        "identifier": "verifyWebhook",
+        "timing": ["server"],
+        "parameters": [
+          {
+            "identifier": "request",
+            "type": {
+              "type": "object"
+            },
+            "description": "The notification request"
+          },
+          {
+            "identifier": "connection",
+            "type": {
+              "type": "object"
+            },
+            "description": "The CommerceConnection, checked"
+          },
+          {
+            "identifier": "env",
+            "type": {
+              "type": "object"
+            },
+            "description": "Host environment: the variables the connection's credentials name"
+          }
+        ],
+        "returnType": {
+          "type": "object"
+        },
+        "description": "Verify x-square-hmacsha256-signature (HMAC-SHA256 of the notification URL and body, base64) and answer the normalized event, or null"
+      }
+    }
+  }
+}

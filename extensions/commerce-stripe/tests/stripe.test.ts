@@ -29,6 +29,7 @@ const INPUT: CheckoutInput = {
   ],
   mode: "test",
   reference: "pages/shop.json#/state/buy",
+  returnUrl: "https://shop.test/_jx/commerce/return?entry=x",
   successUrl: "https://shop.test/thanks/",
 };
 

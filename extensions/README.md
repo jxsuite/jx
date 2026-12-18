@@ -2,16 +2,19 @@
 
 Extension packages extend the Jx framework the same way any third-party developer can, using only the public hooks documented in [specs/extensions.md](../specs/extensions.md). [`packages/*`](../packages/README.md) is what they extend, and the dependency edge between the two directories is one-way.
 
-| Package                                         | Purpose                                                                                    |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| [`@jxsuite/parser`](./parser)                   | Content collections (`content` section), Markdown + CSV formats, relationships             |
-| [`@jxsuite/connector`](./connector)             | Database connections + dynamic data tables (`connections`/`data`) over `/_jx/data`         |
-| [`@jxsuite/auth`](./auth)                       | Better Auth sessions, sign-in flows, and table permissions (`auth`) over `/_jx/auth`       |
-| [`@jxsuite/feed`](./feed)                       | Atom + JSON Feed documents (`feed`) emitted from a content collection at build time        |
-| [`@jxsuite/search`](./search)                   | Build-time search index (`search`) over content collections + headless browser client      |
-| [`@jxsuite/email`](./email)                     | Email declared as state (`EmailConnection`, `SendEmail`), sent over `/_jx/email`           |
-| [`@jxsuite/commerce`](./commerce)               | Payments declared as state (`CommerceConnection`, `Checkout`), opened over `/_jx/commerce` |
-| [`@jxsuite/commerce-stripe`](./commerce-stripe) | Stripe as a commerce provider: Checkout Sessions and verified webhooks                     |
+| Package                                                     | Purpose                                                                                    |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [`@jxsuite/parser`](./parser)                               | Content collections (`content` section), Markdown + CSV formats, relationships             |
+| [`@jxsuite/connector`](./connector)                         | Database connections + dynamic data tables (`connections`/`data`) over `/_jx/data`         |
+| [`@jxsuite/auth`](./auth)                                   | Better Auth sessions, sign-in flows, and table permissions (`auth`) over `/_jx/auth`       |
+| [`@jxsuite/feed`](./feed)                                   | Atom + JSON Feed documents (`feed`) emitted from a content collection at build time        |
+| [`@jxsuite/search`](./search)                               | Build-time search index (`search`) over content collections + headless browser client      |
+| [`@jxsuite/email`](./email)                                 | Email declared as state (`EmailConnection`, `SendEmail`), sent over `/_jx/email`           |
+| [`@jxsuite/commerce`](./commerce)                           | Payments declared as state (`CommerceConnection`, `Checkout`), opened over `/_jx/commerce` |
+| [`@jxsuite/commerce-stripe`](./commerce-stripe)             | Stripe as a commerce provider: Checkout Sessions and verified webhooks                     |
+| [`@jxsuite/commerce-square`](./commerce-square)             | Square as a commerce provider: payment links and verified webhooks                         |
+| [`@jxsuite/commerce-paypal`](./commerce-paypal)             | PayPal as a commerce provider: Orders v2, captured on return, and verified webhooks        |
+| [`@jxsuite/commerce-authorizenet`](./commerce-authorizenet) | Authorize.Net as a commerce provider: Accept Hosted payment forms and verified webhooks    |
 
 ## Rules
 

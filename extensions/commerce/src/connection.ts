@@ -62,6 +62,11 @@ export interface CheckoutInput {
   mode: CommerceMode;
   successUrl: string;
   cancelUrl: string;
+  /**
+   * The mount's return route for this checkout, for a provider that completes the payment when the
+   * visitor comes back (`completeCheckout`); it then sends them on to `successUrl`.
+   */
+  returnUrl: string;
   /** The checkout entry's key, so the provider can carry it to the order. */
   reference: string;
   /** The payer's address, when the checkout reads one. */
@@ -95,6 +100,15 @@ export interface CommerceProvider {
     connection: CommerceConnectionEntry,
     env: HostEnvironment,
   ) => Promise<CommerceEvent | null>;
+  /**
+   * Complete a payment the visitor approved at the provider, given the query the provider sent them
+   * back with. A provider that takes the payment on its own page leaves this out.
+   */
+  completeCheckout?: (
+    query: URLSearchParams,
+    connection: CommerceConnectionEntry,
+    env: HostEnvironment,
+  ) => Promise<void>;
 }
 
 /** A refusal the mount answers with its status. */
@@ -252,4 +266,16 @@ const ZERO_DECIMAL = new Set([
  */
 export function minorUnits(price: number, currency: string): number {
   return Math.round(ZERO_DECIMAL.has(currency) ? price : price * 100);
+}
+
+/**
+ * Minor units as the decimal text a provider that prices in major units reads: `4250` usd is
+ * `"42.50"`, `500` jpy is `"500"`.
+ *
+ * @param {number} amount - In the currency's minor units
+ * @param {string} currency - Lowercase ISO 4217
+ * @returns {string}
+ */
+export function majorUnits(amount: number, currency: string): string {
+  return ZERO_DECIMAL.has(currency) ? String(amount) : (amount / 100).toFixed(2);
 }

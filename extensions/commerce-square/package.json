@@ -1,0 +1,34 @@
+{
+  "name": "@jxsuite/commerce-square",
+  "version": "0.0.0",
+  "description": "Square for @jxsuite/commerce: payment links and verified webhooks, with fetch and WebCrypto only",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jxsuite/jx.git",
+    "directory": "extensions/commerce-square"
+  },
+  "files": [
+    "src/",
+    "jx-extension.json"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/square.ts",
+    "./jx-extension.json": "./jx-extension.json",
+    "./Square.class.json": "./src/Square.class.json"
+  },
+  "publishConfig": {
+    "provenance": true
+  },
+  "scripts": {
+    "test": "bun test --isolate",
+    "test:coverage": "bun test --isolate --coverage",
+    "upgrade": "bun update --latest && bun install"
+  },
+  "dependencies": {
+    "@jxsuite/commerce": "workspace:^",
+    "@jxsuite/schema": "workspace:^"
+  },
+  "jx": "./jx-extension.json"
+}
