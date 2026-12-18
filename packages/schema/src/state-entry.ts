@@ -12,6 +12,7 @@
  */
 
 import { isString } from "./guards.ts";
+import { PROJECT_FILE_NAMES } from "./project-file.ts";
 
 /** What a host passes a class's `lower` (extensions.md §8.3) that names the entry being lowered. */
 export interface LowerContext {
@@ -19,9 +20,6 @@ export interface LowerContext {
   root?: string;
   route?: { sourcePath?: string };
 }
-
-/** The project files whose state every page inherits, in the order a key falls back to them. */
-const PROJECT_FILES = ["project.json", "project.jxn"];
 
 /**
  * The key a host gives the entry being lowered.
@@ -58,11 +56,7 @@ export function findStateEntry<T>(
     return key;
   }
   const name = /#\/state\/([^/]+)$/u.exec(key)?.[1];
-  return name === undefined
-    ? undefined
-    : PROJECT_FILES.map((file) => `${file}#/state/${name}`).find(
-        (candidate) => entries[candidate] !== undefined,
-      );
+  return name === undefined ? undefined : findProjectEntry(entries, name);
 }
 
 /**
@@ -79,4 +73,20 @@ export function findSiblingEntry<T>(
   name: string,
 ): string | undefined {
   return findStateEntry(entries, `${from.slice(0, from.indexOf("#"))}#/state/${name}`);
+}
+
+/**
+ * The key of the project file's entry of that name.
+ *
+ * @param {Readonly<Record<string, unknown>>} entries
+ * @param {string} name
+ * @returns {string | undefined}
+ */
+export function findProjectEntry<T>(
+  entries: Readonly<Record<string, T>>,
+  name: string,
+): string | undefined {
+  return PROJECT_FILE_NAMES.map((file) => `${file}#/state/${name}`).find(
+    (key) => entries[key] !== undefined,
+  );
 }

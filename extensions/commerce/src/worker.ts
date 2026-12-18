@@ -14,7 +14,7 @@
 import { isFunction, isJsonObject, isString } from "@jxsuite/schema/guards";
 import { isJsonRequest } from "@jxsuite/schema/media-type";
 import { errorMessage } from "@jxsuite/schema/parse";
-import { findSiblingEntry, findStateEntry } from "@jxsuite/schema/state-entry";
+import { findProjectEntry, findSiblingEntry, findStateEntry } from "@jxsuite/schema/state-entry";
 import type {
   EnvRequirement,
   HostEnvironment,
@@ -169,10 +169,7 @@ async function webhook(
   served: Served,
   name: string,
 ): Promise<Response> {
-  const connection = connectionAt(
-    served.entries,
-    findStateEntry(served.entries, `project.json#/state/${name}`),
-  );
+  const connection = connectionAt(served.entries, findProjectEntry(served.entries, name));
   const event = await providerFor(served, connection).verifyWebhook(request, connection, env);
   if (event === null) {
     return json(400, { error: "The notification's signature does not verify" });

@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { findSiblingEntry, findStateEntry, stateEntryKey } from "../src/state-entry";
+import {
+  findProjectEntry,
+  findSiblingEntry,
+  findStateEntry,
+  stateEntryKey,
+} from "../src/state-entry";
 
 describe("stateEntryKey", () => {
   test("is the document's path under the root, with forward slashes", () => {
@@ -34,6 +39,11 @@ describe("findStateEntry", () => {
   test("finds nothing for an unknown name or a key that names no state entry", () => {
     expect(findStateEntry(entries, "pages/a.json#/state/gone")).toBeUndefined();
     expect(findStateEntry(entries, "pages/a.json")).toBeUndefined();
+  });
+
+  test("a project entry is looked up in the project file alone", () => {
+    expect(findProjectEntry(entries, "shared")).toBe("project.jxn#/state/shared");
+    expect(findProjectEntry(entries, "own")).toBeUndefined();
   });
 
   test("a sibling is looked up in the naming entry's document", () => {
