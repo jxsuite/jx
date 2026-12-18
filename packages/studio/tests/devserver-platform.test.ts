@@ -1590,6 +1590,24 @@ describe("data surface + secrets", () => {
     expect(call!.body).toEqual({ connection: "main" });
   });
 
+  test("stateAction posts a test of the entry to the mount, and hands back what it answered", async () => {
+    route("/_jx/email/send", () => json({ message: "Sent", ok: true }, 202));
+    const p = createDevServerPlatform();
+    expect(await p.stateAction("/_jx/email/send", "pages/index.json#/state/lead")).toEqual({
+      body: { message: "Sent", ok: true },
+      status: 202,
+    });
+    const [call] = callsTo("/_jx/email/send");
+    expect(call!.method).toBe("POST");
+    expect(call!.body).toEqual({ entry: "pages/index.json#/state/lead", test: true });
+  });
+
+  test("stateAction reads an answer that is not JSON as null", async () => {
+    route("/_jx/email/send", () => new Response("gone", { status: 404 }));
+    const p = createDevServerPlatform();
+    expect(await p.stateAction("/_jx/email/send", "x")).toEqual({ body: null, status: 404 });
+  });
+
   test("dataPush passes connection/dryRun and throws on failure", async () => {
     route("/__studio/data/push", () => json({ applied: false, plan: [] }));
     const p = createDevServerPlatform();

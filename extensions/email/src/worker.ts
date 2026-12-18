@@ -29,6 +29,7 @@ import {
   choosesRecipient,
   parseMessage,
   renderMessage,
+  sampleArguments,
 } from "./message.ts";
 import type { MessageEntry, OutgoingMessage } from "./message.ts";
 
@@ -228,8 +229,15 @@ async function toOutbox(root: string, message: OutgoingMessage, now: Date): Prom
   return name;
 }
 
-/** Which entry a send request names, and the fields as sent. */
-async function readRequest(request: Request): Promise<{ key: string; sent: JsonObject }> {
+/** What a send request asks: which entry, the fields as sent, and whether it is a test. */
+interface SendRequest {
+  key: string;
+  sent: JsonObject;
+  test: boolean;
+}
+
+/** Which entry a send request names, the fields as sent, and whether it asks for a test. */
+async function readRequest(request: Request): Promise<SendRequest> {
   if (!JSON_TYPE.test(request.headers.get("Content-Type") ?? "")) {
     throw new MessageError(400, "Body must be JSON");
   }
@@ -237,7 +245,11 @@ async function readRequest(request: Request): Promise<{ key: string; sent: JsonO
   if (!isJsonObject(body) || !isString(body.entry)) {
     throw new MessageError(400, 'Name the entry to send: { "entry": "<key>", "args": { … } }');
   }
-  return { key: body.entry, sent: isJsonObject(body.args) ? body.args : {} };
+  return {
+    key: body.entry,
+    sent: isJsonObject(body.args) ? body.args : {},
+    test: body.test === true,
+  };
 }
 
 /** Send one request's message, or throw the reason it is refused. */
@@ -246,10 +258,14 @@ async function send(
   env: HostEnvironment,
   entries: EmailEntries,
 ): Promise<Response> {
-  const { key, sent } = await readRequest(request);
+  const { key, sent, test } = await readRequest(request);
   const found = messageFor(entries, key);
   const { message } = found;
   const connection = connectionFor(entries, found.key, message);
+  const root = isString(env.JX_PROJECT_ROOT) ? env.JX_PROJECT_ROOT : undefined;
+  if (test) {
+    return sendTest(message, connection, env, root);
+  }
   const { honeypot, turnstile } = message.guard;
   if (honeypot !== undefined && isString(sent[honeypot]) && sent[honeypot] !== "") {
     // A bot filled the field a person cannot see: answer as if sent, and send nothing.
@@ -265,11 +281,37 @@ async function send(
   if (await deliver(connection, outgoing, env)) {
     return json(200, { ok: true });
   }
-  const root = env.JX_PROJECT_ROOT;
-  if (!isString(root)) {
+  if (root === undefined) {
     throw new Error(`the connection for "${found.key}" has no credentials in this environment`);
   }
   return json(202, { ok: true, outbox: await toOutbox(root, outgoing, new Date()) });
+}
+
+/**
+ * Send a test of one message, which only the dev server answers: the entry's own fields filled with
+ * {@link sampleArguments}, its guard not asked, since the request comes from the site's author. A
+ * message sent to an address a field supplies goes to the outbox, so a test never mails the sample
+ * address; the rest is sent, or written to the outbox when the connection has no credentials.
+ */
+async function sendTest(
+  message: MessageEntry,
+  connection: EmailConnectionEntry,
+  env: HostEnvironment,
+  root: string | undefined,
+): Promise<Response> {
+  if (root === undefined) {
+    throw new MessageError(400, "Only the dev server sends a test");
+  }
+  const outgoing = renderMessage(
+    message,
+    checkArguments(message, sampleArguments(message)),
+    connection.from,
+  );
+  if (!choosesRecipient(message) && (await deliver(connection, outgoing, env))) {
+    return json(200, { message: `Sent to ${outgoing.to.join(", ")}`, ok: true });
+  }
+  const outbox = await toOutbox(root, outgoing, new Date());
+  return json(202, { message: `Written to ${outbox}`, ok: true, outbox });
 }
 
 /**

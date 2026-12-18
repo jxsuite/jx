@@ -10,7 +10,12 @@ import { flush } from "./harness";
 import { beforeEach, describe, expect, test } from "bun:test";
 import { emptyLogicView, mountLogicSurface } from "../src/surfaces/logic-panel";
 import { mountsOf, resetSurfaceRegistry } from "../src/services/surface-registry";
-import type { LogicActions, LogicFieldView, LogicIslands } from "../src/surfaces/logic-panel";
+import type {
+  LogicActions,
+  LogicBindingView,
+  LogicFieldView,
+  LogicIslands,
+} from "../src/surfaces/logic-panel";
 
 /** One announcement: the key the surface said, and what the node knew about itself at the time. */
 interface Announced {
@@ -24,6 +29,8 @@ let host: HTMLElement;
 let controls: Announced[];
 let expressions: Announced[];
 let statements: Announced[];
+let entries: Announced[];
+let ran: string[];
 
 /** Every action a control could ask for, recorded rather than performed. */
 const noop = () => {};
@@ -47,6 +54,7 @@ const actions: LogicActions = {
   removeCase: noop,
   renameCase: noop,
   runEmptyAction: noop,
+  runHandlerAction: (id) => ran.push(id),
   setBodyMode: noop,
   editCode: noop,
   editField: noop,
@@ -67,6 +75,7 @@ function islands(): LogicIslands {
     controlSlot: record(controls),
     expressionSlot: record(expressions),
     statementsSlot: record(statements),
+    entrySlot: record(entries),
   };
 }
 
@@ -100,6 +109,58 @@ beforeEach(() => {
   controls = [];
   expressions = [];
   statements = [];
+  entries = [];
+  ran = [];
+});
+
+describe("a handler bound by name", () => {
+  test("draws a host for the bound entry's settings, announced with the event's key", async () => {
+    const binding: LogicBindingView = {
+      body: "ref",
+      clearTitle: "Clear onsubmit",
+      code: "",
+      codeChecked: "false",
+      dotState: "set",
+      key: "onsubmit",
+      name: "onsubmit",
+      nameTitle: "Event: onsubmit",
+      openTitle: "Open in editor",
+      refOptions: [{ label: "$sendEmail", value: "#/state/$sendEmail" }],
+      refValue: "#/state/$sendEmail",
+      showToggle: false,
+      source: "signal",
+      sourceHint: "",
+      sourceLabel: "Signal",
+      statementsChecked: "false",
+      tone: "",
+    };
+    const surface = mountLogicSurface(
+      host,
+      {
+        ...emptyLogicView(),
+        bindings: [binding],
+        eventsOpen: true,
+        handlerActions: [{ id: "SendEmail", label: "Send email…" }],
+        hasBindings: true,
+        hasEvents: true,
+        state: "ready",
+      },
+      actions,
+      islands(),
+    );
+    await flush(4);
+
+    expect(entries.map((entry) => entry.key)).toEqual(["onsubmit"]);
+    expect(entries[0]!.node.getAttribute("part")).toBe("entry-host");
+
+    // The quick actions the element's handler classes offer, each run by its class's name.
+    const action = host.querySelector<HTMLElement>('[part="handler-action"]');
+    expect(action?.textContent).toContain("Send email…");
+    action!.click();
+    expect(ran).toEqual(["SendEmail"]);
+
+    surface.dispose();
+  });
 });
 
 describe("the control island", () => {

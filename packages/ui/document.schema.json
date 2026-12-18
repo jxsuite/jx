@@ -1009,6 +1009,25 @@
               },
               "type": "object"
             },
+            "handler": {
+              "additionalProperties": false,
+              "description": "An entry of this class is an event handler (it lowers to a Function), so the Logic tab offers it wherever a handler is bound, and offers label as a quick action that creates one and binds it to event (extensions.md §10).",
+              "properties": {
+                "event": {
+                  "description": "The event the quick action binds, such as submit.",
+                  "type": "string"
+                },
+                "label": {
+                  "description": "The quick action's label.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "event",
+                "label"
+              ],
+              "type": "object"
+            },
             "icon": {
               "type": "string"
             },
@@ -1022,6 +1041,34 @@
             "newFileTemplate": {
               "description": "Initial source text for newly created files of this format.",
               "type": "string"
+            },
+            "stateAction": {
+              "additionalProperties": false,
+              "description": "One action the Data panel offers on a state entry of this class (extensions.md §10): the studio posts { entry, test: true } to the dev server at post, the entry named by its key, and shows the answer.",
+              "properties": {
+                "icon": {
+                  "description": "A glyph name from the Jx UI kit's icon set.",
+                  "type": "string"
+                },
+                "label": {
+                  "description": "The button's label.",
+                  "type": "string"
+                },
+                "post": {
+                  "description": "The mount path the request is posted to.",
+                  "pattern": "^/_jx/",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label",
+                "post"
+              ],
+              "type": "object"
+            },
+            "stateDefaults": {
+              "description": "Merged into each state entry of this class the studio creates.",
+              "type": "object"
             }
           },
           "type": "object"

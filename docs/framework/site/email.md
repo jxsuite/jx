@@ -11,6 +11,7 @@ code:
   - extensions/email/src/message.ts
   - extensions/email/src/worker.ts
   - packages/compiler/src/site/prototype-resolver.ts
+  - packages/studio/src/services/state-action.ts
 ---
 
 # Sending email
@@ -104,6 +105,15 @@ A `SendEmail` entry is one message. Its templates read the form's fields as `${a
 - A value with a line break can't land in the subject, a recipient or the reply-to.
 
 The build checks every message. A template that reads anything but a declared field fails the build, naming the entry.
+
+## In Studio
+
+Studio does most of this for you:
+
+1. Declare the connection in the project file's `state`, as above, so every page shares it. A page can also declare its own: in its Data panel, choose **+ Add… › Extensions › EmailConnection** and fill in the sender.
+2. Select the form on the page, open the Inspector's **Logic** tab, and click **Send email…**. Studio adds a message whose `fields` are the form's named inputs, with the rules they already state (`required`, an email input's address format, `maxlength`), and binds it to the form's `onsubmit`.
+3. Fill in the recipients, subject and body right there, under the binding. The same settings are in the Data panel.
+4. Save, then press **Send test** on the message in the Data panel. The dev server sends it with sample values in each field, or writes it to `.jx/outbox/` when your machine has no credentials, and Studio shows which. A message to the visitor's own address always goes to the outbox in a test.
 
 ## Show the result
 

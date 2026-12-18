@@ -75,18 +75,6 @@
       "role": "constructor",
       "parameters": [
         {
-          "$ref": "#/$defs/parameters/transport"
-        },
-        {
-          "$ref": "#/$defs/parameters/binding"
-        },
-        {
-          "$ref": "#/$defs/parameters/accountIdEnv"
-        },
-        {
-          "$ref": "#/$defs/parameters/apiTokenEnv"
-        },
-        {
           "$ref": "#/$defs/parameters/from"
         }
       ],

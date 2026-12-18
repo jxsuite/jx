@@ -5,6 +5,8 @@ import { join } from "node:path";
 import {
   anyNowInstalled,
   buildExtensionsPayload,
+  handlerOf,
+  stateActionOf,
   buildInstalledExtensionRegistry,
   buildProjectExtensionRegistry,
   createNodeFormatIO,
@@ -398,6 +400,47 @@ describe("buildExtensionsPayload", () => {
       // Admission-block classes are not state prototypes.
       expect(byName.get("Data")!.state).toBeUndefined();
       expect(byName.get("Sqlite")!.state).toBeUndefined();
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
+  test("a stateAction hint is read only when it posts under /_jx/ with a label", () => {
+    expect(stateActionOf({ label: "Go", post: "https://example.com/" })).toBeUndefined();
+    expect(stateActionOf({ post: "/_jx/email/send" })).toBeUndefined();
+    expect(stateActionOf("Go")).toBeUndefined();
+    expect(stateActionOf({ icon: 3, label: "Go", post: "/_jx/email/send" })).toEqual({
+      label: "Go",
+      post: "/_jx/email/send",
+    });
+  });
+
+  test("a handler hint is read only with both an event and a label", () => {
+    expect(handlerOf({ event: "submit" })).toBeUndefined();
+    expect(handlerOf({ event: "submit", label: "Send email…" })).toEqual({
+      event: "submit",
+      label: "Send email…",
+    });
+  });
+
+  test("forwards a class's stateAction hint", async () => {
+    const root = mkdtempSync(join(tmpdir(), "jx-ext-payload-action-"));
+    try {
+      installWorkspaceExtension(root, "@jxsuite/email");
+      const registry = await buildProjectExtensionRegistry(root, {
+        extensions: ["@jxsuite/email"],
+      });
+      const [email] = buildExtensionsPayload(registry);
+      const byName = new Map(email!.classes.map((cls) => [cls.name, cls]));
+
+      expect(byName.get("SendEmail")!.stateAction).toEqual({
+        icon: "paper-plane-tilt",
+        label: "Send test",
+        post: "/_jx/email/send",
+      });
+      expect(byName.get("EmailConnection")!.stateAction).toBeUndefined();
+      expect(byName.get("SendEmail")!.handler).toEqual({ event: "submit", label: "Send email…" });
+      expect(byName.get("EmailConnection")!.handler).toBeUndefined();
     } finally {
       rmSync(root, { force: true, recursive: true });
     }

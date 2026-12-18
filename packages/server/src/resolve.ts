@@ -803,14 +803,20 @@ async function importModule(path: string): Promise<ModuleNamespace> {
  */
 export const importServerScript = serverScriptImporter(importModule);
 
-/** What a constructed class answers with: its `resolve()` result, else its `value`, else itself. */
+/**
+ * What a constructed class answers with: its `resolve()` result, else its `value`, else itself; a
+ * function answers `null`.
+ */
 async function instanceResult(
   instance: ResolvableInstance,
 ): Promise<ExportedValue | ResolvableInstance> {
   if (isFunction(instance.resolve)) {
     return await instance.resolve();
   }
-  return "value" in instance ? instance.value : instance;
+  const value = "value" in instance ? instance.value : instance;
+  /* A value that is a function, such as an event handler a class gives the canvas, is no JSON: it
+     answers null, which binds nothing, rather than failing the whole resolve. */
+  return isFunction(value) ? null : value;
 }
 
 /**

@@ -323,6 +323,21 @@ export function renderMessage(
   return message;
 }
 
+/**
+ * Arguments that pass every field's rule, for a test send: an address for a field that must hold
+ * one, and `Test <field>` cut to the field's length for the rest.
+ *
+ * @param {MessageEntry} entry
+ * @returns {JsonObject}
+ */
+export function sampleArguments(entry: MessageEntry): JsonObject {
+  const args: JsonObject = {};
+  for (const [name, rule] of entry.fields) {
+    args[name] = rule.email ? "test@example.com" : `Test ${name}`.slice(0, rule.maxLength);
+  }
+  return args;
+}
+
 /** Whether a recipient reads a field: the case the guard and the rate limit cover. */
 export function choosesRecipient(entry: MessageEntry): boolean {
   return [...entry.to, ...entry.cc, ...entry.bcc].some((value) => argsRead(value).length > 0);

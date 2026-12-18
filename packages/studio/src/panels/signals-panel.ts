@@ -94,6 +94,7 @@ import {
   pluginSchemaFailed,
 } from "../services/code-services";
 import { getExtensions, loadExtensions } from "../format/format-host";
+import { runStateAction, stateActionAvailable } from "../services/state-action";
 import { optionalStringArg, stringProperty } from "../commands/command-args";
 import { runActiveReported } from "../commands/run-reported";
 import {
@@ -251,6 +252,12 @@ const STUDIO_RESERVED_KEYS = new Set([
 export interface ExtensionStateClass {
   name: string;
   stateDefaults?: JsonObject;
+  /** The class's descriptor, which its settings form is read from. */
+  path?: string;
+  /** The one action the Data panel offers on an entry of the class (specs/extensions.md §10). */
+  stateAction?: { label: string; post: string; icon?: string };
+  /** An entry of the class is an event handler the Logic tab binds (specs/extensions.md §10). */
+  handler?: { event: string; label: string };
 }
 
 /**
@@ -266,6 +273,15 @@ export function extensionStateClasses(): ExtensionStateClass[] {
         const entry: ExtensionStateClass = { name: cls.name };
         if (cls.stateDefaults !== undefined) {
           entry.stateDefaults = cls.stateDefaults;
+        }
+        if (cls.path) {
+          entry.path = cls.path;
+        }
+        if (cls.stateAction) {
+          entry.stateAction = cls.stateAction;
+        }
+        if (cls.handler) {
+          entry.handler = cls.handler;
         }
         out.push(entry);
       }
@@ -1066,9 +1082,16 @@ function externalFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
   const importedPath = def.$prototype
     ? projectState?.projectConfig?.imports?.[def.$prototype]
     : null;
+  /* The runtime's order, as `fetchPluginSchema` follows it: `$src`, the project's imports, then an
+     enabled extension's manifest. A manifest class is named, not sourced, so it is drawn as the
+     imported one is: its name, and no Source box to fill in. */
+  const manifest =
+    def.$src || importedPath || !def.$prototype
+      ? undefined
+      : extensionStateClasses().find((cls) => cls.name === def.$prototype);
   const out: SignalFieldView[] = [];
 
-  if (importedPath) {
+  if (importedPath || manifest) {
     out.push(field({ key: "prototype", kind: "hint", signal: name, value: def.$prototype || "" }));
   } else {
     out.push(
@@ -1091,7 +1114,10 @@ function externalFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
     );
   }
 
-  const resolvedSrc = def.$src || importedPath;
+  if (manifest?.stateAction) {
+    out.push(...stateActionFields(S, name, manifest.stateAction));
+  }
+  const resolvedSrc = def.$src || importedPath || manifest?.path;
   if (!resolvedSrc || !def.$prototype) {
     return out;
   }
@@ -1157,6 +1183,62 @@ function externalFields(S: SignalsPanelState, name: string, def: SignalDef): Sig
        keywords. */
     placeSchemaForm(host, schema as JsonSchema, def, name, S);
   });
+  return out;
+}
+
+/** What the last run of each entry's state action came to, keyed by the entry's mount key. */
+const actionAnswers = new Map<string, string>();
+
+/**
+ * A class's state action on one entry: a button that runs it, and a line saying what the last run
+ * came to. The mount reads the entry from the saved document, by its key `<document
+ * path>#/state/<name>`, so a document never saved has no button.
+ */
+function stateActionFields(
+  S: SignalsPanelState,
+  name: string,
+  action: NonNullable<ExtensionStateClass["stateAction"]>,
+): SignalFieldView[] {
+  if (!S.documentPath || !stateActionAvailable()) {
+    return [];
+  }
+  const entry = `${S.documentPath}#/state/${name}`;
+  const out = [
+    field(
+      {
+        buttons: [
+          {
+            field: "action",
+            icon: action.icon ?? "play",
+            key: "run",
+            label: action.label,
+            signal: name,
+          },
+        ],
+        key: "action",
+        kind: "bar",
+        label: action.label,
+        prop: "Action",
+        signal: name,
+      },
+      {
+        live: "none",
+        press: () => {
+          actionAnswers.set(entry, `${action.label}…`);
+          repaint();
+          void runStateAction(action.post, entry).then((said) => {
+            actionAnswers.set(entry, said);
+            repaint();
+          });
+        },
+        value: "",
+      },
+    ),
+  ];
+  const said = actionAnswers.get(entry);
+  if (said !== undefined) {
+    out.push(field({ key: "action-answer", kind: "hint", signal: name, value: said }));
+  }
   return out;
 }
 
@@ -1681,8 +1763,11 @@ function placeSchemaForm(
   schema: JsonSchema,
   def: SignalDef,
   name: string,
-  S: SignalsPanelState,
+  S: Pick<SignalsPanelState, "document" | "documentPath">,
+  placement?: { formKey: string; rerender: () => void },
 ): void {
+  const formKey = placement?.formKey ?? `signal:${name}`;
+  const rerender = placement?.rerender ?? repaint;
   if (!schema.properties) {
     host.replaceChildren();
     return;
@@ -1692,7 +1777,7 @@ function placeSchemaForm(
   );
   /* SAFETY: `def` is a state entry read from the parsed document (JSON on disk), so every member
      is JSON; the typed members SignalDef names are views of those same JSON values. */
-  const form = mountSchemaForm(`signal:${name}`, { ...schema, properties }, def as JsonObject, {
+  const form = mountSchemaForm(formKey, { ...schema, properties }, def as JsonObject, {
     context: {
       fieldKeyPrefix: name,
       params: dynamicRouteParams(S.documentPath),
@@ -1701,11 +1786,60 @@ function placeSchemaForm(
       signals: bindableSignalNames(S.document).filter((signal) => signal !== name),
     },
     onChange: (patch) => transactDoc(activeTab.value, (t) => mutateUpdateDef(t, name, patch)),
-    rerender: repaint,
+    rerender,
   });
   if (form.parentNode !== host) {
     host.replaceChildren(form);
   }
+}
+
+/**
+ * Mount the settings form of the active document's state entry `name` into `host`, outside the Data
+ * panel: the Logic tab draws a bound handler entry's form under its binding, so an email message is
+ * edited where it is bound. Each place keeps a form of its own (`formKey`), since one element
+ * cannot stand in two panels. The schema is fetched once and `rerender` is asked to paint again
+ * when it arrives; an entry with no form leaves the host empty.
+ */
+export function mountEntrySettings(
+  host: HTMLElement,
+  name: string,
+  placement: { documentPath: string | null; formKey: string; rerender: () => void },
+): void {
+  const document = activeTab.value?.doc.document;
+  const raw = document?.state?.[name];
+  const def = raw === undefined ? {} : asSignalDef(raw);
+  const proto = def.$prototype;
+  const src =
+    def.$src ||
+    (proto && projectState?.projectConfig?.imports?.[proto]) ||
+    extensionStateClasses().find((cls) => cls.name === proto)?.path;
+  const cacheKey = `${src}::${proto}`;
+  const schema = src && proto ? pluginSchemaCache.get(cacheKey) : undefined;
+  if (!document || !schema) {
+    host.replaceChildren();
+    /* Asked once: not again while the question is out, and not again after a failure until its
+       retry window has passed, so the repaint the answer causes cannot loop. */
+    const unasked =
+      !pluginSchemaCache.has(cacheKey) &&
+      !pluginSchemaFailed(cacheKey) &&
+      !schemaRequests.has(cacheKey);
+    if (document && src && proto && unasked) {
+      schemaRequests.add(cacheKey);
+      void fetchPluginSchema(def, {})
+        .then(() => placement.rerender())
+        .finally(() => schemaRequests.delete(cacheKey));
+    }
+    return;
+  }
+  placeSchemaForm(
+    host,
+    // SAFETY: as in `externalFields`: the cache holds the class's own JSON Schema.
+    schema as JsonSchema,
+    def,
+    name,
+    { document, documentPath: placement.documentPath },
+    { formKey: placement.formKey, rerender: placement.rerender },
+  );
 }
 
 // ─── The projection ──────────────────────────────────────────────────────────
