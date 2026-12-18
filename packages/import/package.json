@@ -40,7 +40,7 @@
     "@jxsuite/schema": "workspace:^",
     "pixelmatch": "^8.0.0",
     "pngjs": "^7.0.0",
-    "puppeteer-core": "^26.1.0"
+    "puppeteer-core": "^26.2.0"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.3",
