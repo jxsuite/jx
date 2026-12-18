@@ -44,6 +44,12 @@ export interface MessageEntry {
   html?: string;
   fields: Map<string, FieldRule>;
   guard: Guard;
+  /**
+   * Sent only by another mount's action, such as a payment's confirmation (extensions.md §11,
+   * §13.3), never by a visitor's request: its fields come from the server, so a recipient read from
+   * one needs no guard.
+   */
+  serverOnly: boolean;
 }
 
 /** A message ready for a transport: every template filled. */
@@ -183,9 +189,10 @@ export function parseMessage(entry: JsonObject): MessageEntry | string[] {
   const texts = [subject, text, html, replyTo, ...recipients].filter((value) => isString(value));
   problems.push(...templateProblems(texts, fields));
   const guard = guardOf(entry.guard);
+  const serverOnly = entry.serverOnly === true;
   // A reply-to read from a field is where an answer goes, not a recipient, so it needs no guard.
   const visitorChosen = recipients.some((value) => argsRead(value).length > 0);
-  if (visitorChosen && guard.honeypot === undefined && !guard.turnstile) {
+  if (visitorChosen && !serverOnly && guard.honeypot === undefined && !guard.turnstile) {
     problems.push(
       'a recipient read from a field needs a "guard" (a "honeypot" field or "turnstile": true)',
     );
@@ -199,6 +206,7 @@ export function parseMessage(entry: JsonObject): MessageEntry | string[] {
     connection,
     fields,
     guard,
+    serverOnly,
     subject,
     to: to ?? [],
   };

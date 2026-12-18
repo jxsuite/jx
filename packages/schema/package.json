@@ -25,6 +25,7 @@
     "./guards": "./src/guards.ts",
     "./locale": "./src/locale.ts",
     "./reference-view": "./src/reference-view.ts",
+    "./server-actions": "./src/server-actions.ts",
     "./state-entry": "./src/state-entry.ts",
     "./intl": "./src/intl.ts",
     "./media-type": "./src/media-type.ts",

@@ -41,6 +41,54 @@ export interface CommerceConnectionEntry {
   nameField: string;
   /** The variables holding the provider's credentials, by the role the provider reads them as. */
   credentials: Credentials;
+  /**
+   * The state entries to run when a verified notification reports an event, by event: their names,
+   * from `{ "$ref": "#/state/<name>" }`, in the order written (extensions.md §13.3).
+   */
+  on: Hooks;
+}
+
+/** The events a connection's hooks answer. */
+export type HookEvent = "checkout.completed" | "payment.failed";
+
+/** A connection's hooks: the names of the entries to run, by event. */
+export type Hooks = Partial<Record<HookEvent, string[]>>;
+
+const HOOK_EVENTS: readonly HookEvent[] = ["checkout.completed", "payment.failed"];
+
+/**
+ * The name a `{ "$ref": "#/state/<name>" }` points at, or null.
+ *
+ * @param {JsonValue | undefined} value
+ * @returns {string | null}
+ */
+export function stateRefName(value: JsonValue | undefined): string | null {
+  const ref = isJsonObject(value) ? value.$ref : undefined;
+  return isString(ref) ? (/^#\/state\/([^/]+)$/u.exec(ref)?.[1] ?? null) : null;
+}
+
+/** Read `on`: each event's hook, or list of hooks, as entry names. */
+function hooksOf(value: JsonValue | undefined, problems: string[]): Hooks {
+  const hooks: Hooks = {};
+  if (value === undefined) {
+    return hooks;
+  }
+  if (!isJsonObject(value)) {
+    problems.push('on must map an event to the entries it runs: { "checkout.completed": … }');
+    return hooks;
+  }
+  for (const [event, given] of Object.entries(value)) {
+    const known = HOOK_EVENTS.find((name) => name === event);
+    const names = (Array.isArray(given) ? given : [given]).map((ref) => stateRefName(ref));
+    if (known === undefined) {
+      problems.push(`on.${event} is not an event; use ${HOOK_EVENTS.join(" or ")}`);
+    } else if (names.length === 0 || names.includes(null)) {
+      problems.push(`on.${known} must point at state entries: { "$ref": "#/state/<name>" }`);
+    } else {
+      hooks[known] = names.filter((name) => name !== null);
+    }
+  }
+  return hooks;
 }
 
 /** One line of a checkout, priced. */
@@ -197,6 +245,7 @@ export function parseConnection(entry: JsonObject): CommerceConnectionEntry | st
     }
   }
   const credentials = credentialsOf(entry.credentials, problems);
+  const on = hooksOf(entry.on, problems);
   if (problems.length > 0) {
     return problems;
   }
@@ -206,6 +255,7 @@ export function parseConnection(entry: JsonObject): CommerceConnectionEntry | st
     currency,
     mode: mode === "live" ? "live" : "test",
     nameField: text(entry.nameField, "title"),
+    on,
     priceField: text(entry.priceField, "price"),
     products,
     provider,

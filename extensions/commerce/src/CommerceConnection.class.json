@@ -103,6 +103,72 @@
           }
         },
         "description": "The variable holding each credential the provider reads, by role (secretKey, webhookSecret); the values are secrets"
+      },
+      "on": {
+        "identifier": "on",
+        "type": {
+          "type": "object",
+          "properties": {
+            "checkout.completed": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "$ref": {
+                      "type": "string",
+                      "pattern": "^#/state/"
+                    }
+                  },
+                  "required": ["$ref"]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "$ref": {
+                        "type": "string",
+                        "pattern": "^#/state/"
+                      }
+                    },
+                    "required": ["$ref"]
+                  },
+                  "minItems": 1
+                }
+              ]
+            },
+            "payment.failed": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "$ref": {
+                      "type": "string",
+                      "pattern": "^#/state/"
+                    }
+                  },
+                  "required": ["$ref"]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "$ref": {
+                        "type": "string",
+                        "pattern": "^#/state/"
+                      }
+                    },
+                    "required": ["$ref"]
+                  },
+                  "minItems": 1
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "description": "State entries to run when a verified notification reports an event, such as a SendEmail confirmation"
       }
     },
     "constructor": {

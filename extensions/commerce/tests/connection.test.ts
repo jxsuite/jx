@@ -27,6 +27,7 @@ describe("parseConnection", () => {
       currency: "usd",
       mode: "test",
       nameField: "title",
+      on: {},
       priceField: "price",
       products: null,
       provider: "stripe",
@@ -113,6 +114,46 @@ describe("minorUnits", () => {
     expect(minorUnits(42.5, "usd")).toBe(4250);
     expect(minorUnits(19.99, "eur")).toBe(1999);
     expect(minorUnits(500, "jpy")).toBe(500);
+  });
+});
+
+describe("on", () => {
+  const base = { credentials: {}, provider: "stripe" };
+
+  test("reads each event's hook, or list of hooks, as entry names", () => {
+    const connection = parseConnection({
+      ...base,
+      on: {
+        "checkout.completed": [{ $ref: "#/state/confirm" }, { $ref: "#/state/record" }],
+        "payment.failed": { $ref: "#/state/sorry" },
+      },
+    });
+    expect(Array.isArray(connection) ? connection : connection.on).toEqual({
+      "checkout.completed": ["confirm", "record"],
+      "payment.failed": ["sorry"],
+    });
+    const none = parseConnection(base);
+    expect(Array.isArray(none) ? none : none.on).toEqual({});
+  });
+
+  test("refuses what is not a map of events to state entries", () => {
+    expect(parseConnection({ ...base, on: "confirm" })).toEqual([
+      'on must map an event to the entries it runs: { "checkout.completed": … }',
+    ]);
+    expect(
+      parseConnection({
+        ...base,
+        on: {
+          "checkout.completed": [],
+          "order.shipped": { $ref: "#/state/x" },
+          "payment.failed": [{ $ref: "#/content/x" }],
+        },
+      }),
+    ).toEqual([
+      'on.checkout.completed must point at state entries: { "$ref": "#/state/<name>" }',
+      "on.order.shipped is not an event; use checkout.completed or payment.failed",
+      'on.payment.failed must point at state entries: { "$ref": "#/state/<name>" }',
+    ]);
   });
 });
 

@@ -14,6 +14,8 @@
 import { isFunction, isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { isJsonRequest } from "@jxsuite/schema/media-type";
 import { errorMessage } from "@jxsuite/schema/parse";
+import { publishAction } from "@jxsuite/schema/server-actions";
+import type { JxServerContext } from "@jxsuite/schema/server-actions";
 import { findSiblingEntry, findStateEntry } from "@jxsuite/schema/state-entry";
 import type {
   EnvRequirement,
@@ -235,6 +237,39 @@ async function readRequest(request: Request): Promise<SendRequest> {
   };
 }
 
+/** The project root the dev server names, under which its outbox is; undefined in a worker. */
+function projectRoot(env: HostEnvironment): string | undefined {
+  return isString(env.JX_PROJECT_ROOT) ? env.JX_PROJECT_ROOT : undefined;
+}
+
+/**
+ * Send one message for another mount (extensions.md §11): its fields from the caller, checked by
+ * the message's rules, with no guard and no rate limit, since no visitor sent the request. With no
+ * credentials, the dev server writes it to the outbox.
+ */
+async function sendForServer(
+  entries: EmailEntries,
+  key: string,
+  args: JsonObject,
+  env: HostEnvironment,
+): Promise<void> {
+  const found = messageFor(entries, key);
+  const connection = connectionFor(entries, found.key, found.message);
+  const outgoing = renderMessage(
+    found.message,
+    checkArguments(found.message, args),
+    connection.from,
+  );
+  if (await deliver(connection, outgoing, env)) {
+    return;
+  }
+  const root = projectRoot(env);
+  if (root === undefined) {
+    throw new Error(`the connection for "${found.key}" has no credentials in this environment`);
+  }
+  await toOutbox(root, outgoing, new Date());
+}
+
 /** Send one request's message, or throw the reason it is refused. */
 async function send(
   request: Request,
@@ -245,9 +280,12 @@ async function send(
   const found = messageFor(entries, key);
   const { message } = found;
   const connection = connectionFor(entries, found.key, message);
-  const root = isString(env.JX_PROJECT_ROOT) ? env.JX_PROJECT_ROOT : undefined;
+  const root = projectRoot(env);
   if (test) {
     return sendTest(message, connection, env, root);
+  }
+  if (message.serverOnly) {
+    throw new MessageError(404, `No SendEmail entry "${key}" a visitor may send`);
   }
   const { honeypot, turnstile } = message.guard;
   if (honeypot !== undefined && isString(sent[honeypot]) && sent[honeypot] !== "") {
@@ -376,13 +414,20 @@ function bindings(entries: EmailEntries): JsonObject {
 }
 
 /**
- * Serve `<basePath>/send` with the mount's entries.
+ * Serve `<basePath>/send` with the mount's entries, and publish each `SendEmail` as an action other
+ * mounts run (extensions.md §11).
  *
  * @param {MountOptions} options
+ * @param {JxServerContext} [ctx] - The shared server context
  * @returns {Promise<MountHandler>}
  */
-async function mount(options: MountOptions): Promise<MountHandler> {
+async function mount(options: MountOptions, ctx: JxServerContext = {}): Promise<MountHandler> {
   const entries = options.entries ?? {};
+  for (const [key, entry] of Object.entries(entries)) {
+    if (entry.$prototype === "SendEmail") {
+      publishAction(ctx, key, (args, env) => sendForServer(entries, key, args, env));
+    }
+  }
   const sendPath = `${options.basePath}/send`;
   return async (request, hostEnv) => {
     if (new URL(request.url).pathname !== sendPath) {

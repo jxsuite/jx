@@ -140,6 +140,9 @@ describe("SendEmail.lower", () => {
 describe("SendEmail.lower without a key", () => {
   test("refuses a context that does not say where the entry is", () => {
     expect(() => SendEmail.lower(message)).toThrow("did not say which document");
+    expect(SendEmail.lower({ ...message, serverOnly: true, to: "${args.name}" })).toEqual({
+      default: null,
+    });
   });
 });
 

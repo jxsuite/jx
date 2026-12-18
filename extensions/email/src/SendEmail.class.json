@@ -155,6 +155,13 @@
           }
         },
         "description": "A honeypot field name, or Turnstile; required when a recipient is read from a field"
+      },
+      "serverOnly": {
+        "identifier": "serverOnly",
+        "type": {
+          "type": "boolean"
+        },
+        "description": "Sent only by another mount, such as a payment confirmation; a visitor's request cannot send it"
       }
     },
     "constructor": {

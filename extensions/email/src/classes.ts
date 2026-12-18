@@ -76,6 +76,10 @@ export class SendEmail {
     if (Array.isArray(message)) {
       throw new TypeError(message.join("; "));
     }
+    if (message.serverOnly) {
+      // Only another mount sends it, so a page has nothing to call.
+      return { default: null };
+    }
     return {
       $prototype: "Function",
       body: handlerBody(stateEntryKey(context)),

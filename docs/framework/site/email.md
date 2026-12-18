@@ -133,6 +133,8 @@ A confirmation sent to the address the visitor typed reads that address from a f
 
 Each worker instance also sends to one visitor-chosen address at most three times in ten minutes. A reply-to read from a field is not a recipient and needs no guard.
 
+A message that only the site sends, such as a payment receipt, is marked `"serverOnly": true` instead. No visitor's request can send it, so it needs no guard and a page gets no handler for it. Another extension sends it: see [Send a confirmation](/docs/framework/site/commerce#send-a-confirmation).
+
 ## In development
 
 `jx dev` serves the same mount. A connection with no binding or credentials on your machine doesn't fail. Instead, the message is written to `.jx/outbox/` as an `.eml` file, which any mail client opens. The answer is a `202` that names the file.

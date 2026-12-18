@@ -4,11 +4,12 @@
  */
 
 import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HostEnvironment, MountHandler } from "@jxsuite/schema/format-registry";
 import { isJsonObject } from "@jxsuite/schema/guards";
+import { serverActions } from "@jxsuite/schema/server-actions";
 import type { JsonObject } from "@jxsuite/schema/types";
 import { Email, resetRateLimit } from "../src/worker";
 
@@ -47,6 +48,15 @@ const entries = {
     subject: "Lead from ${args.name}",
     text: "${args.name} wrote",
     to: "owner@example.com",
+  },
+  "pages/contact.json#/state/receipt": {
+    $prototype: "SendEmail",
+    connection: { $ref: "#/state/mail" },
+    fields: { email: { format: "email", required: true }, orderId: {} },
+    serverOnly: true,
+    subject: "Order ${args.orderId}",
+    text: "Paid",
+    to: "${args.email}",
   },
   "pages/contact.json#/state/orphan": {
     $prototype: "SendEmail",
@@ -146,6 +156,58 @@ afterEach(() => {
 
 afterAll(() => {
   rmSync(ROOT, { force: true, recursive: true });
+});
+
+describe("actions for other mounts", () => {
+  /** The context a mount published its actions on. */
+  async function published() {
+    const ctx = {};
+    await Email.mount({ basePath: "/_jx/email", connectors: {}, entries, sections: {} }, ctx);
+    return serverActions(ctx);
+  }
+
+  test("each SendEmail is published under its key, and sends what the caller fills", async () => {
+    const actions = await published();
+    const keys = Object.keys(actions);
+    expect(keys).toContain("pages/contact.json#/state/receipt");
+    expect(keys).not.toContain("project.json#/state/mail");
+    const receipt = actions["pages/contact.json#/state/receipt"];
+    const env = { EMAIL: binding } satisfies TestEnv;
+    // SAFETY: as in `post`.
+    await receipt?.({ email: "buyer@example.com", orderId: "O1" }, env as HostEnvironment);
+    expect(sent).toEqual([
+      {
+        from: "site@example.com",
+        subject: "Order O1",
+        text: "Paid",
+        to: ["buyer@example.com"],
+      },
+    ]);
+  });
+
+  test("an action refuses fields its message's rules refuse, as a send request does", async () => {
+    const actions = await published();
+    const receipt = actions["pages/contact.json#/state/receipt"];
+    expect(receipt?.({ email: "nope" }, {})).rejects.toThrow();
+  });
+
+  test("an action with no credentials writes to the dev outbox, and fails in a worker", async () => {
+    const actions = await published();
+    const notify = actions["pages/api.json#/state/notify"];
+    await notify?.({}, { JX_PROJECT_ROOT: ROOT });
+    expect(readdirSync(join(ROOT, ".jx", "outbox")).length).toBeGreaterThan(0);
+    expect(notify?.({}, {})).rejects.toThrow("has no credentials in this environment");
+  });
+
+  test("a visitor's request cannot send a server-only message, though a test send can", async () => {
+    const answer = await post("pages/contact.json#/state/receipt", { email: "a@b.co" });
+    expect(answer).toEqual({
+      body: { error: 'No SendEmail entry "pages/contact.json#/state/receipt" a visitor may send' },
+      status: 404,
+    });
+    const tried = await postTest("pages/contact.json#/state/receipt", { JX_PROJECT_ROOT: ROOT });
+    expect(tried.status).toBe(202);
+  });
 });
 
 describe("routing", () => {
