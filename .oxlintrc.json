@@ -122,7 +122,8 @@
     // `undefined` is central to optionality with exactOptionalPropertyTypes on.
     "eslint/no-undefined": "off",
     // `!` asserts established invariants (activeTab.value! after guards) pervasively;
-    // converting ~150 sites to runtime guards is a behavioral refactor, not a lint fix.
+    // converting every site to a runtime guard is a behavioral refactor, not a lint fix. The count
+    // is held to a per-workspace ratchet instead: scripts/check-non-null-budget.ts.
     "typescript/no-non-null-assertion": "off",
 
     // ─── Off: contradicts an enabled rule or the formatter ────────────────────
