@@ -753,6 +753,7 @@
                 "dialect",
                 "deploySchema",
                 "bindings",
+                "env",
                 "testConnection"
               ],
               "type": "string"

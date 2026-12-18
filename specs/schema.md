@@ -126,6 +126,7 @@ Validates `project.json` files. Its properties are `projectConfigSchema.properti
 - `$elements` — global custom element dependencies
 - `$defs` — project-wide JSON Schema type definitions (site-architecture.md §3.1)
 - `imports` — global prototype-to-path import map
+- `env` — the environment variables the project's server code reads, each a `value` or `secret: true`, never both (extensions.md §13.2)
 - `extensions` — the extension packages the project enables (extensions.md §3)
 - `$media` — named media breakpoints
 - `style` — global CSS styles

@@ -73,6 +73,7 @@ export type ExtensionCapability =
   | "dialect"
   | "deploySchema"
   | "bindings"
+  | "env"
   | "testConnection";
 
 export const EXTENSION_CAPABILITIES: readonly ExtensionCapability[] = [
@@ -87,6 +88,7 @@ export const EXTENSION_CAPABILITIES: readonly ExtensionCapability[] = [
   "dialect",
   "deploySchema",
   "bindings",
+  "env",
   "testConnection",
 ];
 
@@ -495,12 +497,38 @@ export interface CapabilityContracts {
     ];
     result: DeploySchemaResult;
   };
-  /** Answers the wrangler config fragment the connection provisions. */
-  bindings: { args: [connection: JsonObject]; result: JsonObject };
+  /**
+   * Answers the wrangler config fragment a connection, or an active section, provisions
+   * (extensions.md §8, §13.2). A connector is handed its connection; a section owner its section
+   * value and the host's context.
+   */
+  bindings: { args: [config: JsonObject, context?: SectionContext]; result: JsonObject };
+  /** Answers the environment variables a section or a state entry needs (extensions.md §13.2). */
+  env: { args: [config: JsonObject, context: SectionContext]; result: EnvRequirement[] };
   testConnection: {
     args: [connection: JsonObject, env: HostEnvironment];
     result: TestConnectionResult;
   };
+}
+
+/** One environment variable a class needs, by name (extensions.md §13.2). */
+export interface EnvRequirement {
+  name: string;
+  /** A secret: its value never enters project.json. */
+  secret?: boolean;
+  description?: string;
+}
+
+/** One variable the project's server code reads, as every source that names it agrees on it. */
+export interface EnvironmentVariable {
+  name: string;
+  /** Whether any source calls it a secret, whose value never enters project.json. */
+  secret: boolean;
+  description?: string;
+  /** The project file's value, for a variable that is not secret. */
+  value?: string;
+  /** Who needs it: `"project"` for the project file's `env` key, else a class's name. */
+  neededBy: string[];
 }
 
 /**

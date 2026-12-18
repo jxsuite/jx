@@ -7,7 +7,11 @@
  * @license MIT
  */
 
-import type { ProjectBlock, StudioHints } from "@jxsuite/schema/format-registry";
+import type {
+  EnvironmentVariable,
+  ProjectBlock,
+  StudioHints,
+} from "@jxsuite/schema/format-registry";
 import type {
   JsonObject,
   JsonValue as SchemaJsonValue,
@@ -582,6 +586,34 @@ export interface SecretsListResponse {
 /** Response of the secrets-set route — the resulting NAMES, never values. */
 export interface SecretsSetResponse {
   ok: boolean;
+  names: string[];
+}
+
+// ─── Environment (extensions.md §13.2) ───────────────────────────────────────
+
+/** One environment variable the project's server code reads; declared once, in the schema. */
+export type { EnvironmentVariable } from "@jxsuite/schema/format-registry";
+
+/** The deployment a project's secrets belong to: a Worker, or a Pages project. */
+export interface RemoteSecretsTarget {
+  kind: "pages" | "workers";
+  name: string;
+}
+
+/** Response of the environment route: every variable the project needs, sorted by name. */
+export interface EnvironmentResponse {
+  vars: EnvironmentVariable[];
+}
+
+/** The Cloudflare connection Studio holds, sent with each remote-secrets call and never stored. */
+export interface CloudflareAuth {
+  token: string;
+  accountId: string;
+}
+
+/** Response of the remote-secrets routes: the deployment meant, and its secret NAMES. */
+export interface RemoteSecretsResponse {
+  target: RemoteSecretsTarget;
   names: string[];
 }
 

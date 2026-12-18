@@ -3,7 +3,6 @@ status: drafted
 disposition: implement
 claims:
   - extensions.md#11.2
-  - extensions.md#13.2
 requires: []
 workspaces:
   - packages/schema
@@ -24,12 +23,10 @@ Sites send mail today through code each one writes for itself: the lancastercoun
 
 The first step has landed: a class descriptor may be written as a `.class.jxn` file that carries its own TypeScript module (spec.md §22.7), so a provider that needs code is one file. What is still missing is core, not mail- or payment-specific:
 
-| Gap                                       | Today                                                                                                                                            | Needed                                                                                                                                         |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Declarative server calls                  | `timing: "server"` is functions only (spec.md §11.3)                                                                                             | A server-timed `Request` with `${env.X}` and `${args.x}` templates, compiled into the worker with no user code                                 |
-| State-defined connections reaching mounts | Mounts receive project sections only (`extensions.md` §11)                                                                                       | Mounts also receive the state entries whose `$prototype` is one of their classes                                                               |
-| Env and bindings at build                 | `bindings` belongs to the connector block and is applied only on scaffold or `jx db push` (`packages/create/scaffold.ts`); nothing writes `vars` | Any class may declare `env` and `bindings`; `jx build` patches `wrangler.jsonc`, keeping comments; a project `env` key holds non-secret values |
-| Remote secrets                            | `CF_PROXY_ALLOWLIST` (`packages/server/src/studio-api.ts`) covers Pages only; desktop has no `cfApi`                                             | Secrets set through the Cloudflare REST API over `cfApi`, so wrangler is not required; desktop falls back to `wrangler secret put` on stdin    |
+| Gap                                       | Today                                                      | Needed                                                                                                         |
+| ----------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Declarative server calls                  | `timing: "server"` is functions only (spec.md §11.3)       | A server-timed `Request` with `${env.X}` and `${args.x}` templates, compiled into the worker with no user code |
+| State-defined connections reaching mounts | Mounts receive project sections only (`extensions.md` §11) | Mounts also receive the state entries whose `$prototype` is one of their classes                               |
 
 ## Outcome
 
@@ -45,11 +42,10 @@ The first step has landed: a class descriptor may be written as a `.class.jxn` f
 - **Decided:** a message's template is fixed at build and inlined into the worker; the browser sends only declared arguments, so the email endpoint is not an open relay. A recipient taken from arguments needs a guard (Turnstile or honeypot) and is rate-limited.
 - **Decided:** every provider call is `fetch` and WebCrypto only, with no SDK, so it runs in Workers.
 - **Decided:** Authorize.Net offers no visitor OAuth, so it has no phase 2 roles.
-- **Open:** whether the Environment page lives under Publish › Hosting or in project settings.
+- **Decided:** the Environment section lives under Publish › Hosting, beside the build adapter (`extensions.md` §13.2, studio.md §22.8).
 
 ## Implementation
 
-- **Env and bindings.** A core `env` key in `schemas/project.core.schema.json` (`{ NAME: { value?, secret?, description? } }`, `value` forbidden when `secret`). Roles `env` and `bindings` on any class. `jx build` merges vars and bindings into `wrangler.jsonc` with `jsonc-parser` edits, reusing `applyBindingFragments`. Protocol routes `remoteSecretsList` and `remoteSecretsSet` return names only. A Studio Environment page lists each name, who needs it, and whether `.dev.vars` and Cloudflare hold it; the deploy checklist gains "every required secret is set remotely".
 - **Server `Request`.** `site/server-entries.ts` collects it; `targets/compile-server.ts` emits a handler at `/_jx/server/<name>`; the client reuses `emitServerCall`. `steps` chains calls (an OAuth token, then the call that uses it), with a per-isolate cache. The same shape is legal as a class method body with `timing: ["server"]`.
 - **State entries reach mounts.** A `server` block may declare `stateClasses`; the build collects matching entries from every document and project `state` into `options.entries` (configuration and env names, never values) and activates the mount when any exist.
 - **Email.** `EmailConnection` (binding or REST transport, `from`, env names) and `SendEmail` (connection, recipients, subject, text, html, arguments, guard) as `.class.jxn`. Mount `/_jx/email`; dev with no credentials writes `.jx/outbox/<ts>.eml`. Data panel entry with a "Send test" action; the Logic tab shows a Message card when an event targets a `SendEmail` entry, and offers "Send email…" as a quick action.
@@ -79,7 +75,7 @@ The first step has landed: a class descriptor may be written as a `.class.jxn` f
 
 | Slice | Scope                                                                              | Claims | State |
 | ----- | ---------------------------------------------------------------------------------- | ------ | ----- |
-| EC1.1 | Env and bindings at build, project `env`, remote secrets, Studio Environment page  | §13.2  | open  |
+| EC1.1 | Env and bindings at build, project `env`, remote secrets, Studio Environment page  | §13.2  | done  |
 | EC1.2 | Server-timed declarative `Request`; state entries reaching mounts (`stateClasses`) | §11.2  | open  |
 | EC1.3 | `@jxsuite/email` with Data and Logic UX and the outbox; migrate the lead form      | none   | open  |
 | EC1.4 | `@jxsuite/commerce` and `commerce-stripe`, content product to confirmation email   | none   | open  |

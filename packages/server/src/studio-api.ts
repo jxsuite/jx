@@ -25,6 +25,7 @@ import { readBundledProjectSchemas } from "@jxsuite/compiler/schema-command";
 import { pullBranch, PullConflictError } from "@jxsuite/protocol/git-pull";
 import { projectCommitArgs, projectRelativePath, readGitPrefix } from "@jxsuite/protocol/git-scope";
 import { PROJECT_RENAME_PATH, PROJECT_ROOT_PARAM } from "@jxsuite/protocol/project-state-frames";
+import { handleEnvironmentApi } from "./environment-api.ts";
 import { handleDataApi } from "./data-api.ts";
 import { containedPath } from "./net-guard.ts";
 import { startSitePreview } from "./site-preview.ts";
@@ -469,6 +470,14 @@ export async function handleStudioApi(
   const dataRes = await handleDataApi(req, url, root, activeProjectRoot);
   if (dataRes) {
     return dataRes;
+  }
+
+  // Environment variables and the deployment's secrets, by name (extensions.md §13.2).
+  const envRes = await handleEnvironmentApi(req, url, root, activeProjectRoot, {
+    registry: getExtensionRegistry,
+  });
+  if (envRes) {
+    return envRes;
   }
 
   // Project metadata

@@ -244,6 +244,7 @@ const PASSTHROUGH: [string, string][] = [
   ["searchFiles", "session.searchFiles"],
   ["setPackageVersions", "pkg.setPackageVersions"],
   ["setSecrets", "session.setSecrets"],
+  ["remoteSecrets", "session.remoteSecrets"],
   ["uploadFile", "session.handleUploadFile"],
   ["writeFile", "session.handleWriteFile"],
 ];
@@ -269,6 +270,7 @@ const NO_PARAMS: [string, string][] = [
   ["listFormats", "session.listFormats"],
   ["listPackages", "pkg.listPackages"],
   ["listSecrets", "session.listSecrets"],
+  ["environment", "session.environment"],
   ["packageVersions", "pkg.packageVersions"],
   ["pickDirectory", "session.pickDirectory"],
 ];

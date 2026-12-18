@@ -26,6 +26,7 @@
     "./code-api": "./src/code-api.ts",
     "./ai-api": "./src/ai-api.ts",
     "./data": "./src/data-api.ts",
+    "./environment": "./src/environment-api.ts",
     "./import-api": "./src/import-api.ts",
     "./catalog": "./src/extension-catalog.ts",
     "./packages": "./src/packages.ts",

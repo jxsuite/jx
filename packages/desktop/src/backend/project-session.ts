@@ -10,6 +10,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { handleResolve, handleServerFunction } from "@jxsuite/server/resolve";
 import { runCodeService } from "@jxsuite/server/code-api";
+import { environmentOf, remoteSecretsOf } from "@jxsuite/server/environment";
 import {
   deleteDataRow,
   insertDataRow,
@@ -71,6 +72,9 @@ import type {
   DataRowUpdate,
   ProjectSchemasResponse,
   KeyValuePatch,
+  CloudflareAuth,
+  EnvironmentResponse,
+  RemoteSecretsResponse,
 } from "@jxsuite/protocol";
 import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
 import type {
@@ -1542,6 +1546,23 @@ export function createProjectSession(
     return setProjectSecrets(requireRoot(), params);
   }
 
+  /** Every env var the project's server code reads (extensions.md §13.2). */
+  async function environment(): Promise<EnvironmentResponse> {
+    const root = requireRoot();
+    return environmentOf(root, { registry: getExtensionRegistry });
+  }
+
+  /** List, or with a patch set, the deployment's secrets; the answer is names. */
+  async function remoteSecrets(params: {
+    auth: CloudflareAuth;
+    patch?: KeyValuePatch;
+  }): Promise<RemoteSecretsResponse> {
+    const root = requireRoot();
+    return remoteSecretsOf(root, params.auth, params.patch ?? null, {
+      registry: getExtensionRegistry,
+    });
+  }
+
   /** Proxy a timing: "server" function call. Mirrors the dev server's POST /**jx_server**. */
   async function jxServerFunction(params: { body: string }): Promise<ProxyResult> {
     const root = requireRoot();
@@ -1613,5 +1634,7 @@ export function createProjectSession(
     dataDeleteRow,
     listSecrets,
     setSecrets,
+    environment,
+    remoteSecrets,
   };
 }

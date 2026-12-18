@@ -22,6 +22,7 @@ export const CLASS_METHOD_ROLES = [
   "dialect",
   "deploySchema",
   "bindings",
+  "env",
   "testConnection",
 ] as const;
 
