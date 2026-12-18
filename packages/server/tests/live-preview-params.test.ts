@@ -52,6 +52,47 @@ beforeAll(() => {
       textContent: "${state.post.data.title}",
     }),
   );
+  /* The same entry naming its class only by `$prototype`, which the parser extension's manifest
+     provides; one naming a class nobody provides; and two whose class cannot be read. */
+  write(
+    "pages/bare/[slug].json",
+    JSON.stringify({
+      $paths: { contentType: "posts", field: "id", param: "slug" },
+      state: {
+        post: {
+          $prototype: "ContentEntry",
+          contentType: "posts",
+          id: { $ref: "#/$params/slug" },
+          timing: "compiler",
+        },
+      },
+      tagName: "main",
+      textContent: "${state.post.data.title}",
+    }),
+  );
+  write(
+    "pages/unnamed.json",
+    JSON.stringify({
+      state: { widget: { $prototype: "NobodysWidget", timing: "compiler" } },
+      tagName: "main",
+    }),
+  );
+  write(
+    "pages/missing.json",
+    JSON.stringify({
+      state: { widget: { $prototype: "Widget", $src: "./widget.class.json", timing: "compiler" } },
+      tagName: "main",
+    }),
+  );
+  write(
+    "pages/outside.json",
+    JSON.stringify({
+      state: {
+        widget: { $prototype: "Widget", $src: "../../outside.class.json", timing: "compiler" },
+      },
+      tagName: "main",
+    }),
+  );
   write("content/posts/first.md", "---\ntitle: First Post\n---\nOne.\n");
   write("content/posts/second.md", "---\ntitle: Second Post\n---\nTwo.\n");
 });
@@ -76,6 +117,31 @@ describe("a dynamic route's build-time entry in the live preview", () => {
     expect(html).not.toContain("Second Post");
     // Baked: the page no longer asks the runtime to resolve it.
     expect(html).not.toContain("#/$params/slug");
+  });
+
+  test("names its class through the project's extensions when it has no $src", async () => {
+    const { html, status } = await page("/bare/second/");
+    expect(status).toBe(200);
+    expect(html).toContain("Second Post");
+    expect(html).not.toContain("First Post");
+  });
+
+  test("is left for the runtime when no class can be named for it", async () => {
+    const { html, status } = await page("/unnamed");
+    expect(status).toBe(200);
+    expect(html).toContain("NobodysWidget");
+  });
+
+  test("names the entry on the page when its class cannot be read", async () => {
+    const { html, status } = await page("/missing");
+    expect(status).toBe(500);
+    expect(html).toContain('State entry "widget" ($prototype "Widget")');
+  });
+
+  test("names the entry with the resolver's own words when it refuses the class", async () => {
+    const { html, status } = await page("/outside");
+    expect(status).toBe(500);
+    expect(html).toContain("escapes the project root");
   });
 
   test("follows the parameter to another entry", async () => {

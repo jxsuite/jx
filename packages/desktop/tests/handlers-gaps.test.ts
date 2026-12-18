@@ -122,6 +122,9 @@ void mock.module("@jxsuite/server/resolve", () => ({
   withProjectMediaType: mock((res: Response) => Promise.resolve(res)),
   // The data mount builds its content references from the project context, so jx-mounts links it.
   projectContext: mock(() => Promise.resolve(null)),
+  // The live preview resolves a page's build-time entries through these, so it links them too.
+  projectClassSrc: mock(() => Promise.resolve()),
+  resolveEntryBody: mock(() => Promise.resolve(Response.json(null))),
 }));
 
 const {
