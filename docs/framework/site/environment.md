@@ -19,7 +19,7 @@ Server code reads settings it should not hard-code: an API key, a sender address
 
 ## Declare what the site reads
 
-The project file's `env` key names each variable, keyed by a name a shell accepts (letters, digits and underscores, not starting with a digit):
+The project file's `env` key names each variable, keyed by a name a shell accepts (letters, digits and `_`, not starting with a digit):
 
 ```json
 {
