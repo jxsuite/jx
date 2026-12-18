@@ -186,6 +186,16 @@ describe("reading a class file", () => {
     // Not a JxnError: passed through as it was.
     expect(() => parseClass("class A")).not.toThrow();
   });
+
+  test("read as any .jxn file, a broken class names its file only when given one", () => {
+    expect(() => parseJxn("class A B", "src/A.class.jxn")).toThrow("src/A.class.jxn");
+    try {
+      parseJxn("class A B");
+    } catch (error) {
+      expect(error).toBeInstanceOf(JxnError);
+      expect(String(error)).not.toContain(".class.jxn");
+    }
+  });
 });
 
 describe("writing a class file", () => {

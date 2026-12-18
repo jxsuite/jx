@@ -324,6 +324,16 @@ describe("a .class.jxn $src", () => {
     expect(state.v).toHaveProperty("n", 3);
   });
 
+  test("a parser that reads it to something other than a class leaves it to the dev proxy", async () => {
+    const posts = serveKdl("element div\n");
+    setDocumentParser(() => ({ tagName: "div" }));
+    const doc: JxDocument = { state: { v: { $prototype: "Kdl", $src: "./kdl.class.jxn" } } };
+    const state = await buildScope(doc, {}, BASE);
+    await wait(5);
+    expect(state.v).toBe(7);
+    expect(posts.length).toBe(1);
+  });
+
   test("with no parser on the page, the dev proxy reads it", async () => {
     const posts = serveKdl("class Kdl\n");
     const doc: JxDocument = { state: { v: { $prototype: "Kdl", $src: "./kdl.class.jxn" } } };

@@ -199,6 +199,19 @@ describe("createNodeFormatIO", () => {
     }
   });
 
+  test("loadClass refuses a class file that does not read to an object, naming it", async () => {
+    const root = mkdtempSync(join(tmpdir(), "jx-format-host-class-"));
+    try {
+      const path = join(root, "List.class.json");
+      writeFileSync(path, "[1]");
+      const io = createNodeFormatIO(root);
+      // oxlint-disable-next-line typescript/await-thenable -- Bun types `.rejects.toThrow` as void, but it resolves a Promise at runtime; the await is required.
+      await expect(io.loadClass?.(path)).rejects.toThrow("List.class.json: expected a JSON object");
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
   test("importModule imports a class's own module by its specifier", async () => {
     const root = mkdtempSync(join(tmpdir(), "jx-format-host-own-"));
     try {

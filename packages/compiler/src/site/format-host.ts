@@ -154,13 +154,8 @@ export function importClassImplementation(
 export function createNodeFormatIO(projectRoot: string): FormatHostIO {
   return {
     importModule: (path) => importClassImplementation(path, projectRoot),
-    loadClass: async (path) => {
-      const def: unknown = parseClassFile(readFileSync(path, "utf8"), path);
-      if (!isJsonObject(def)) {
-        throw new TypeError(`${path} is not a class descriptor: a class file reads to an object`);
-      }
-      return def;
-    },
+    // Either spelling reads to an object or throws, naming the file.
+    loadClass: async (path) => parseClassFile(readFileSync(path, "utf8"), path),
     loadJson: async (path) => parseJson(readFileSync(path, "utf8"), path),
     resolvePath: (base, ref) => {
       if (ref.startsWith("./") || ref.startsWith("../")) {
