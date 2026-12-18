@@ -138,7 +138,7 @@ export function compileSiteServer(
     ...requestRunners,
   ].join("\n");
 
-  const mountBlock = buildMountBlock(mounts, connectors);
+  const mountBlock = buildMountBlock(mounts, connectors, entries);
 
   const routes = entries
     .map(({ exportName, request }) => buildRoute(exportName, baseUrl, request !== undefined))
@@ -179,9 +179,15 @@ export default app
  *
  * @param {SiteMountSpec[]} mounts
  * @param {SiteConnectorSpec[]} connectors
+ * @param {readonly SiteServerEntry[]} [entries] - The server entries, each published as an action
+ *   under the keys of the state entries it serves, before any mount (extensions.md §11)
  * @returns {{ imports: string; routes: string }}
  */
-function buildMountBlock(mounts: SiteMountSpec[], connectors: SiteConnectorSpec[]) {
+function buildMountBlock(
+  mounts: SiteMountSpec[],
+  connectors: SiteConnectorSpec[],
+  entries: readonly SiteServerEntry[] = [],
+) {
   if (mounts.length === 0) {
     return { imports: "", routes: "" };
   }
@@ -198,6 +204,7 @@ function buildMountBlock(mounts: SiteMountSpec[], connectors: SiteConnectorSpec[
   const lines: string[] = [
     "// Extension server mounts (specs/extensions.md §11): one shared ctx, mounted in order.",
     "const jxCtx = {}",
+    ...actionLines(entries),
     `const jxConnectors = { ${connectors
       .map((c) => `${JSON.stringify(c.provider)}: ${c.className}`)
       .join(", ")} }`,
@@ -212,6 +219,16 @@ function buildMountBlock(mounts: SiteMountSpec[], connectors: SiteConnectorSpec[
   }
 
   return { imports: `\n${importLines.join("\n")}`, routes: `${lines.join("\n")}\n` };
+}
+
+/** Publish each server entry on the shared context under its state keys, for mounts to run. */
+function actionLines(entries: readonly SiteServerEntry[]): string[] {
+  const pairs = entries.flatMap(({ exportName, stateKeys = [] }) =>
+    stateKeys.map(
+      (key) => `[${JSON.stringify(key)}, async (args, env) => { await ${exportName}(args, env) }]`,
+    ),
+  );
+  return pairs.length === 0 ? [] : [`jxCtx.actions = new Map([${pairs.join(", ")}])`];
 }
 
 /** The subtree every extension mount lives under (`extension-registry.ts` enforces it). */

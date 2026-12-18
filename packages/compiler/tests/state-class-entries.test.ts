@@ -11,6 +11,7 @@ import { parseNativeDocument } from "@jxsuite/schema/jxn";
 import type { FormatEntry } from "@jxsuite/schema/format-registry";
 import type { JsonObject, ProjectConfig } from "@jxsuite/schema/types";
 import {
+  collectProjectServerEntries,
   collectStateClassEntries,
   documentsStamp,
   entriesFor,
@@ -58,6 +59,49 @@ beforeAll(() => {
 
 afterAll(() => {
   rmSync(ROOT, { force: true, recursive: true });
+});
+
+describe("collectProjectServerEntries", () => {
+  test("every server entry, one per export, with the keys of the entries it serves", async () => {
+    const fn = { $export: "record", $src: "./orders.server.js", timing: "server" };
+    write("pages/shop.json", JSON.stringify({ state: { record: fn }, tagName: "main" }));
+    write(
+      "layouts/till.json",
+      JSON.stringify({
+        state: { log: { ...fn, $src: "../pages/orders.server.js" } },
+        tagName: "div",
+      }),
+    );
+    const project: ProjectConfig = {
+      ...config,
+      state: {
+        ...config.state,
+        ping: { $prototype: "Request", timing: "server", url: "https://ping.test/" },
+      },
+    };
+    try {
+      const entries = await collectProjectServerEntries(ROOT, project, "project.json", read);
+      expect(entries).toEqual([
+        {
+          exportName: "ping",
+          request: { $prototype: "Request", timing: "server", url: "https://ping.test/" },
+          src: "",
+          stateKeys: ["project.json#/state/ping"],
+        },
+        {
+          exportName: "record",
+          src: "./pages/orders.server.js",
+          stateKeys: ["pages/shop.json#/state/record", "layouts/till.json#/state/log"],
+        },
+      ]);
+      expect(
+        await collectProjectServerEntries(ROOT, { name: "t" }, "project.json", read),
+      ).toHaveLength(1);
+    } finally {
+      rmSync(resolve(ROOT, "pages/shop.json"));
+      rmSync(resolve(ROOT, "layouts/till.json"));
+    }
+  });
 });
 
 describe("collectStateClassEntries", () => {

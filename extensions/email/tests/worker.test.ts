@@ -103,7 +103,7 @@ interface SentToApi {
 /** A host environment as a test gives it: variables, and the stand-in binding. */
 type TestEnv = Readonly<Record<string, string | typeof binding>>;
 
-/** `env` as the host's environment. */
+/** A test environment as the host's. */
 function hostEnv(env: TestEnv): HostEnvironment {
   /* SAFETY: a real host's environment holds bindings beside strings; the mount reads each member
      as unknown, so a stand-in binding is a faithful environment. */
@@ -117,7 +117,9 @@ async function post(entry: string, args: JsonObject, env: TestEnv = {}, type = "
     headers: { "Content-Type": type },
     method: "POST",
   });
-  const response = await handler(request, hostEnv(env));
+  /* SAFETY: a real host's environment holds bindings beside strings; the mount reads each member
+     as unknown, so a stand-in binding is a faithful environment. */
+  const response = await handler(request, env as HostEnvironment);
   return { body: await response.json(), status: response.status };
 }
 
@@ -128,7 +130,8 @@ async function postTest(entry: string, env: TestEnv = {}) {
     headers: { "Content-Type": "application/json" },
     method: "POST",
   });
-  const response = await handler(request, hostEnv(env));
+  // SAFETY: as in `post`.
+  const response = await handler(request, env as HostEnvironment);
   return { body: await response.json(), status: response.status };
 }
 
@@ -176,8 +179,7 @@ describe("actions for other mounts", () => {
     expect(keys).toContain("pages/contact.json#/state/receipt");
     expect(keys).not.toContain("project.json#/state/mail");
     const receipt = actions["pages/contact.json#/state/receipt"];
-    const env = { EMAIL: binding } satisfies TestEnv;
-    await receipt?.({ email: "buyer@example.com", orderId: "O1" }, hostEnv(env));
+    await receipt?.({ email: "buyer@example.com", orderId: "O1" }, hostEnv({ EMAIL: binding }));
     expect(sent).toEqual([
       {
         from: "site@example.com",

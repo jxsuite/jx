@@ -582,7 +582,7 @@ interface JxServerContext {
 }
 ```
 
-- **Actions**: a mount that serves state entries may publish an action under an entry's key (`<document path>#/state/<name>`) in `ctx.actions`, and another mount runs it with arguments of its own, at request time, so one extension acts through another without depending on it (`publishAction` and `serverActions` in `@jxsuite/schema/server-actions`). An action resolves once done and throws what stopped it. The email mount publishes every `SendEmail`, and a commerce connection's hooks run them (§13.3).
+- **Actions**: a mount that serves state entries may publish an action under an entry's key (`<document path>#/state/<name>`) in `ctx.actions`, and another mount runs it with arguments of its own, at request time, so one extension acts through another without depending on it (`publishAction` and `serverActions` in `@jxsuite/schema/server-actions`). An action resolves once done and throws what stopped it. The email mount publishes every `SendEmail`, and the host publishes, before any mount, every `timing: "server"` function and server `Request` under the key of each entry that declares it (the site worker from the build's server entries, compiler.md §6.3; the dev server from the project's documents, server.md §2), run as its route runs it. A commerce connection's hooks run them (§13.3).
 - **Fail-closed rule**: a mount that gates writes on authorization must deny everything except explicitly-public rules when `ctx.auth` is absent.
 
 The connector's data mount serves the canonical wire contract:
@@ -685,7 +685,7 @@ Session lifetime (7 days, extended on activity after a day) is stated in the opt
 
 ### 13.3 A mount that sends mail or takes payment on a visitor's request
 
-> **Status: Partial.** `@jxsuite/email` sends mail under these rules (`extensions/email/src/message.ts`, `extensions/email/src/worker.ts`), and `@jxsuite/commerce` takes payment through `@jxsuite/commerce-stripe`, `@jxsuite/commerce-square`, `@jxsuite/commerce-paypal` and `@jxsuite/commerce-authorizenet` (`extensions/commerce/src/worker.ts` and each provider's `src/`). A verified payment runs the connection's hooks through the actions other mounts publish, so it can send a `SendEmail` confirmation; a hook cannot run a server function yet, because no host publishes server functions as actions.
+> **Status: Implemented.** `@jxsuite/email` sends mail under these rules (`extensions/email/src/message.ts`, `extensions/email/src/worker.ts`), and `@jxsuite/commerce` takes payment through `@jxsuite/commerce-stripe`, `@jxsuite/commerce-square`, `@jxsuite/commerce-paypal` and `@jxsuite/commerce-authorizenet` (`extensions/commerce/src/worker.ts` and each provider's `src/`). A verified payment runs the connection's hooks through the actions the hosts and other mounts publish (§11), so it can send a `SendEmail` confirmation or run a server function.
 
 A mount that acts on a visitor's request with the project's credentials (sending an email, opening a checkout) treats the request as arguments, never as instructions:
 

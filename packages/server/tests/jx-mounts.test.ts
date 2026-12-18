@@ -8,7 +8,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { handleJxMounts, resetJxMounts } from "../src/jx-mounts";
 import { loadDevVars, parseDevVars, projectDevEnv, projectEnvValues } from "../src/dev-vars";
@@ -615,5 +615,98 @@ describe("a mount that serves state entries (extensions.md §11.2)", () => {
     expect(await answer?.json()).toEqual({
       content: { products: [{ data: { price: 4200 }, id: "shed" }] },
     });
+  });
+
+  test("a mount runs the project's server functions and Requests as actions, by key", async () => {
+    stateWrite("project.json", {
+      extensions: ["./ext"],
+      name: "State Classes",
+      state: { ping: { $prototype: "Request", timing: "server", url: "https://ping.test/" } },
+    });
+    stateWrite("ext/jx-extension.json", {
+      classes: { Bell: "./Bell.class.json" },
+      name: "state-ext",
+    });
+    stateWrite("ext/Bell.class.json", {
+      $defs: { methods: { mount: { identifier: "mount", role: "mount", scope: "static" } } },
+      $implementation: "./bell.js",
+      $prototype: "Class",
+      server: { basePath: "/_jx/bell", stateClasses: ["Chime"] },
+      title: "Bell",
+    });
+    stateWrite(
+      "ext/bell.js",
+      "export class Bell {\n" +
+        "  static async mount(options, ctx) {\n" +
+        "    return async (request) => {\n" +
+        "      const key = new URL(request.url).searchParams.get('key');\n" +
+        "      try {\n" +
+        "        await ctx.actions.get(key)({ order: 'O1' }, {});\n" +
+        "        return Response.json({ keys: [...ctx.actions.keys()], ran: true });\n" +
+        "      } catch (error) {\n" +
+        "        return Response.json({ error: String(error.message) });\n" +
+        "      }\n" +
+        "    };\n" +
+        "  }\n" +
+        "}\n",
+    );
+    stateWrite(
+      "pages/record.server.js",
+      "import { writeFileSync } from 'node:fs';\n" +
+        "export async function record(args, env) {\n" +
+        `  writeFileSync(${JSON.stringify(resolve(STATE_TMP, "recorded.json"))}, JSON.stringify([args, Boolean(env.JX_PROJECT_ROOT)]));\n` +
+        "}\n" +
+        "export async function refuse() {\n" +
+        "  throw new Error('the store is down');\n" +
+        "}\n",
+    );
+    writePage(
+      {
+        state: {
+          bell: { $prototype: "Chime" },
+          record: { $export: "record", $src: "./record.server.js", timing: "server" },
+          refuse: { $export: "refuse", $src: "./record.server.js", timing: "server" },
+        },
+        tagName: "main",
+      },
+      5_000_000,
+    );
+    const ran = await stateCall(
+      `/_jx/bell/?key=${encodeURIComponent("pages/index.json#/state/record")}`,
+    );
+    expect(await ran?.json()).toEqual({
+      keys: [
+        "project.json#/state/ping",
+        "pages/index.json#/state/record",
+        "pages/index.json#/state/refuse",
+      ],
+      ran: true,
+    });
+    const recorded = readFileSync(resolve(STATE_TMP, "recorded.json"), "utf8");
+    expect(JSON.parse(recorded)).toEqual([{ order: "O1" }, true]);
+    const refused = await stateCall(
+      `/_jx/bell/?key=${encodeURIComponent("pages/index.json#/state/refuse")}`,
+    );
+    expect(await refused?.json()).toEqual({
+      error: "server function refuse: the store is down",
+    });
+    const realFetch = globalThis.fetch;
+    const pinged: string[] = [];
+    globalThis.fetch = Object.assign(
+      async (url: string | URL | Request) => {
+        pinged.push(String(url));
+        return Response.json({});
+      },
+      { preconnect: realFetch.preconnect },
+    );
+    try {
+      const sent = await stateCall(
+        `/_jx/bell/?key=${encodeURIComponent("project.json#/state/ping")}`,
+      );
+      expect(await sent?.json()).toMatchObject({ ran: true });
+      expect(pinged).toEqual(["https://ping.test/"]);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 });

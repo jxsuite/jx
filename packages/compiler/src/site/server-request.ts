@@ -57,6 +57,11 @@ export interface SiteServerEntry {
   src: string;
   /** A server `Request`'s definition, which the host sends itself. */
   request?: ServerRequestDef;
+  /**
+   * The keys of the state entries it serves (`pages/shop.json#/state/record`), under which the host
+   * publishes it as an action other mounts run (extensions.md §11).
+   */
+  stateKeys?: string[];
 }
 
 /**

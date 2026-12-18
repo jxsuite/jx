@@ -138,6 +138,27 @@ describe("compileSiteServer with mounts", () => {
     expect(assetsAt).toBeGreaterThan(mountAt);
   });
 
+  test("publishes each server entry on jxCtx under its state keys, before any mount", () => {
+    const source = compileSiteServer(
+      [
+        {
+          exportName: "record",
+          src: "./pages/orders.server.js",
+          stateKeys: ["pages/shop.json#/state/record", "pages/till.json#/state/record"],
+        },
+        { exportName: "unhooked", src: "./x.js" },
+      ],
+      { adapter: "cloudflare-workers", connectors, mounts },
+    )!;
+    expect(source).toContain(
+      'jxCtx.actions = new Map([["pages/shop.json#/state/record", async (args, env) => { await record(args, env) }], ' +
+        '["pages/till.json#/state/record", async (args, env) => { await record(args, env) }]])',
+    );
+    expect(source.indexOf("jxCtx.actions")).toBeLessThan(source.indexOf("Auth.mount("));
+    const keyless = compileSiteServer([{ exportName: "x", src: "./x.js" }], { mounts })!;
+    expect(keyless).not.toContain("jxCtx.actions");
+  });
+
   test("mounts registered before /_jx/server routes; entries-only output unchanged", () => {
     const source = compileSiteServer([{ exportName: "doThing", src: "./components/x.js" }], {
       adapter: "cloudflare-workers",

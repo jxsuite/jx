@@ -178,9 +178,23 @@ The message reads what the payment carries: `orderId`, `email`, `amount` (in cen
 
 If a hook fails, the mount answers the provider with an error, and the provider sends the notification again later. Once every hook has run, a repeat of the same event runs none of them again.
 
-:::doc-note
-A hook can send a `SendEmail` today. Running a server function of your own, to record an order for example, is not supported yet.
-:::
+A hook can also be a server function of your own, to record the order for example. Declare it as state with `"timing": "server"` and point `on` at it; it receives the same arguments as its first parameter, and the environment as its second:
+
+```json
+{
+  "on": {
+    "checkout.completed": [{ "$ref": "#/state/receipt" }, { "$ref": "#/state/recordOrder" }]
+  }
+}
+```
+
+```json
+{
+  "recordOrder": { "timing": "server", "$src": "./orders.server.js", "$export": "recordOrder" }
+}
+```
+
+The function's answer is ignored. If it throws, the provider is asked to send the notification again.
 
 ## What the mount answers
 

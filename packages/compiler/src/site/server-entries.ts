@@ -38,6 +38,8 @@ export interface ServerEntryRecord {
   src: string;
   /** The declaring document, project-relative with `/` separators (`layouts/base.json`). */
   declaredIn: string;
+  /** The entry's key, `<declaredIn>#/state/<name>`, which the worker publishes it under. */
+  stateKey: string;
   /** A server `Request`'s definition; its `src` is empty, and its export name is its state key. */
   request?: JxServerRequestDef;
 }
@@ -80,15 +82,17 @@ export function documentServerEntries(
 ): ServerEntryRecord[] {
   const docDir = dirname(docPath);
   const declaredIn = projectRelative(docPath, projectRoot);
-  return collectServerEntries(doc).map((entry) =>
-    entry.request
-      ? { declaredIn, exportName: entry.exportName, request: entry.request, src: "" }
+  return collectServerEntries(doc).map((entry) => {
+    const stateKey = `${declaredIn}#/state/${entry.key}`;
+    return entry.request
+      ? { declaredIn, exportName: entry.exportName, request: entry.request, src: "", stateKey }
       : {
           declaredIn,
           exportName: entry.exportName,
           src: resolveServerSrc(entry.src, docDir, projectRoot),
-        },
-  );
+          stateKey,
+        };
+  });
 }
 
 /**
@@ -106,21 +110,34 @@ export function dedupeServerEntries(records: readonly ServerEntryRecord[]): Dedu
      one route, and two that differ are the clash two modules are. */
   const claims = new Map<
     string,
-    { first: ServerEntryRecord; by: Map<string, ServerEntryRecord> }
+    { first: ServerEntryRecord; by: Map<string, ServerEntryRecord>; stateKeys: Set<string> }
   >();
+  const claimOf = (record: ServerEntryRecord) =>
+    record.request ? `request:${JSON.stringify(record.request)}` : record.src;
   for (const record of records) {
-    const claim = record.request ? `request:${JSON.stringify(record.request)}` : record.src;
+    const claim = claimOf(record);
     const held = claims.get(record.exportName);
     if (held === undefined) {
-      claims.set(record.exportName, { by: new Map([[claim, record]]), first: record });
-    } else if (!held.by.has(claim)) {
-      held.by.set(claim, record);
+      claims.set(record.exportName, {
+        by: new Map([[claim, record]]),
+        first: record,
+        stateKeys: new Set([record.stateKey]),
+      });
+    } else {
+      if (!held.by.has(claim)) {
+        held.by.set(claim, record);
+      }
+      // Every entry the served module answers for is published under its own key.
+      if (claim === claimOf(held.first)) {
+        held.stateKeys.add(record.stateKey);
+      }
     }
   }
 
   const entries: SiteServerEntry[] = [];
   const errors: string[] = [];
-  for (const [exportName, { first, by }] of claims) {
+  for (const [exportName, { first, by, stateKeys: keys }] of claims) {
+    const stateKeys = [...keys];
     const claimed = [...by.values()];
     if (first.request) {
       const { request } = first;
@@ -129,12 +146,12 @@ export function dedupeServerEntries(records: readonly ServerEntryRecord[]): Dedu
         isRunnableServerRequest(request) &&
         ROUTE_NAME.test(exportName)
       ) {
-        entries.push({ exportName, request, src: "" });
+        entries.push({ exportName, request, src: "", stateKeys });
       } else {
         errors.push(...requestErrors(exportName, request, first.declaredIn));
       }
     } else {
-      entries.push({ exportName, src: first.src });
+      entries.push({ exportName, src: first.src, stateKeys });
     }
     if (claimed.length > 1) {
       const named = claimed.map(

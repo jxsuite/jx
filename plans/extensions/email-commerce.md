@@ -1,8 +1,7 @@
 ---
 status: drafted
 disposition: implement
-claims:
-  - extensions.md#13.3
+claims: []
 requires: []
 workspaces:
   - packages/schema
@@ -27,7 +26,7 @@ The core has landed:
 - A server-timed `Request` (spec.md §11.3) sends a call to another service as data, with `${env.X}` holding its secret.
 - A mount receives the state entries of the classes it names in `stateClasses` (`extensions.md` §11.2). This is how an email connection or a payment provider declared as state reaches the code that uses it.
 
-The email extension has landed as well (`extensions.md` §13.3), with its Studio UX (`extensions.md` §10). So has checkout: `@jxsuite/commerce` prices from content and opens a checkout through any of the four providers (`commerce-stripe`, `commerce-square`, `commerce-paypal`, `commerce-authorizenet`), and verifies their webhooks (§13.3). A verified payment runs its connection's hooks, which send a `SendEmail` confirmation through the actions the email mount publishes on the shared server context (§11). What remains is moving a real site's form onto email, a hook that runs a server function, and phase 2.
+The email extension has landed as well (`extensions.md` §13.3), with its Studio UX (`extensions.md` §10). So has checkout: `@jxsuite/commerce` prices from content and opens a checkout through any of the four providers (`commerce-stripe`, `commerce-square`, `commerce-paypal`, `commerce-authorizenet`), and verifies their webhooks (§13.3). A verified payment runs its connection's hooks, which send a `SendEmail` confirmation through the actions the email mount publishes on the shared server context (§11). A hook can also run a server function, which the site worker and the dev server publish as actions. What remains is moving a real site's form onto email, and phase 2.
 
 ## Outcome
 
@@ -81,6 +80,6 @@ The email extension has landed as well (`extensions.md` §13.3), with its Studio
 | EC1.8  | Move the lancastercountybackyard lead form onto `SendEmail`, once `@jxsuite/email` is published                          | §13.3  | open  |
 | EC1.4  | `@jxsuite/commerce` and `commerce-stripe`: checkout priced from content, verified webhooks                               | §13.3  | done  |
 | EC1.9  | Act on a verified payment: a connection's hooks send a `SendEmail` confirmation or run a server function                 | §13.3  | done  |
-| EC1.10 | A hook runs a server function: the worker and the dev server publish each `timing: "server"` function entry as an action | §13.3  | open  |
+| EC1.10 | A hook runs a server function: the worker and the dev server publish each `timing: "server"` function entry as an action | §13.3  | done  |
 | EC1.5  | `commerce-square`, `commerce-paypal`, `commerce-authorizenet`                                                            | none   | done  |
 | EC1.6  | Phase 2 spec section (Pending) and its plan                                                                              | none   | open  |

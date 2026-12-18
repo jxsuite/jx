@@ -20,6 +20,8 @@ import { isNativeDocumentPath } from "@jxsuite/schema/jxn";
 import type { FormatEntry } from "@jxsuite/schema/format-registry";
 import type { JsonObject, JxElement, JxMutableNode, ProjectConfig } from "@jxsuite/schema/types";
 import { sectionOwnerActive } from "./project-sections.ts";
+import { dedupeServerEntries, documentServerEntries } from "./server-entries.ts";
+import type { SiteServerEntry } from "./server-request.ts";
 
 /** Entries by key (`pages/contact.json#/state/sendLead`), each as its document writes it. */
 export type StateClassEntries = Record<string, JsonObject>;
@@ -97,6 +99,41 @@ export async function collectStateClassEntries(
     }
   }
   return entries;
+}
+
+/**
+ * Every `timing: "server"` entry the project declares, one per export name as the site worker
+ * serves them, each naming the state entries it serves: what a dev host publishes as actions, as
+ * the worker does (extensions.md §11). A document that cannot be read is skipped, as above.
+ *
+ * @param {string} projectRoot
+ * @param {ProjectConfig} config
+ * @param {string} projectFileName - `project.json` or `project.jxn`
+ * @param {StateDocumentReader} read
+ * @returns {Promise<SiteServerEntry[]>}
+ */
+export async function collectProjectServerEntries(
+  projectRoot: string,
+  config: ProjectConfig,
+  projectFileName: string,
+  read: StateDocumentReader,
+): Promise<SiteServerEntry[]> {
+  const project: JxElement = { state: config.state ?? {}, tagName: "div" };
+  const records = documentServerEntries(
+    project,
+    resolve(projectRoot, projectFileName),
+    projectRoot,
+  );
+  for (const dir of DOCUMENT_DIRS) {
+    for (const path of documentsUnder(resolve(projectRoot, dir))) {
+      try {
+        records.push(...documentServerEntries(await read(path), path, projectRoot));
+      } catch {
+        // Unreadable here is unreadable to the build too, which names the file and the cause.
+      }
+    }
+  }
+  return dedupeServerEntries(records).entries;
 }
 
 /**
