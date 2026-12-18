@@ -31,6 +31,13 @@
     "title": "Data & Connections"
   },
   {
+    "description": "Send email through Cloudflare Email Sending: an EmailConnection and SendEmail messages declared as state, sent by the /_jx/email mount",
+    "docs": "/docs/extending/extensions/first-party#jxsuiteemail-sending-email",
+    "name": "@jxsuite/email",
+    "sections": [],
+    "title": "Email"
+  },
+  {
     "description": "Atom (RFC 4287) and JSON Feed generation from content collections, with RFC 5005 archives and automatic <link rel=\"alternate\"> discovery",
     "docs": "/docs/extending/extensions/first-party#jxsuitefeed-syndication-feeds",
     "name": "@jxsuite/feed",
