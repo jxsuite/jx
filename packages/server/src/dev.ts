@@ -17,11 +17,13 @@ import { createRequire } from "node:module";
 import { join, normalize, resolve, sep } from "node:path";
 import { isScriptSpecifier } from "@jxsuite/schema/document-scripts";
 import { errorMessage } from "@jxsuite/schema/parse";
+import type { SiteServerEntry } from "@jxsuite/compiler/server-request";
 import type { JsonObject } from "@jxsuite/schema/types";
 import { projectDevEnv } from "./dev-vars.ts";
 import { problem } from "./problem.ts";
 import { callServerExport, importServerScript, withProjectMediaType } from "./resolve.ts";
 import type { ModuleNamespace } from "./resolve.ts";
+import { answerServerRequest } from "./server-request.ts";
 import { serverScriptAddress } from "./server-script.ts";
 import { createDevServer } from "./server.ts";
 import { injectSSE } from "./watch.ts";
@@ -105,14 +107,7 @@ export function createDistMiddleware(
 }
 
 /** One server entry the last build collected: the export, and where the site worker imports it from. */
-export interface ServerEntry {
-  exportName: string;
-  /**
-   * A `./` path from the project root, a document's server script by its qualified specifier, or a
-   * bare specifier, exactly as the worker bundle reads it.
-   */
-  src: string;
-}
+export type { SiteServerEntry as ServerEntry } from "@jxsuite/compiler/server-request";
 
 /** The route every server function is served at, before the deployment base `server.ts` strips. */
 const SERVER_FUNCTION_ROUTE = "/_jx/server/";
@@ -148,13 +143,13 @@ async function readArguments(req: Request): Promise<JsonObject> {
  * containment stays in the `/__jx_server__` proxy, where the request names the module.
  *
  * @param {string} root - Absolute project root
- * @param {() => readonly ServerEntry[]} entries - The last build's collected entries, read per
+ * @param {() => readonly SiteServerEntry[]} entries - The last build's collected entries, read per
  *   request
  * @returns {(req: Request, url: URL) => Promise<Response | null>}
  */
 export function createServerFunctionMiddleware(
   root: string,
-  entries: () => readonly ServerEntry[],
+  entries: () => readonly SiteServerEntry[],
 ): (req: Request, url: URL) => Promise<Response | null> {
   const requireFromProject = createRequire(resolve(root, "package.json"));
   return async (req, url) => {
@@ -165,6 +160,10 @@ export function createServerFunctionMiddleware(
     const entry = entries().find((candidate) => candidate.exportName === name);
     if (!entry) {
       return problem("notFound", `The last build collected no server function "${name}"`);
+    }
+
+    if (entry.request) {
+      return answerServerRequest(entry.request, await readArguments(req), projectDevEnv(root));
     }
 
     let module: string | (() => Promise<ModuleNamespace>);
@@ -214,7 +213,7 @@ export async function startDev({ port, root }: DevArgs): Promise<DevServerHandle
 
   let building = Promise.resolve();
   // What the last build collected, which the server-function route answers from.
-  let serverEntries: readonly ServerEntry[] = [];
+  let serverEntries: readonly SiteServerEntry[] = [];
   const rebuild = () => {
     building = building.then(async () => {
       const { buildSite } = await import("@jxsuite/compiler/site");

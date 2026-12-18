@@ -7,6 +7,8 @@ spec:
   - compiler.md#6
   - spec.md#23.2
 code:
+  - packages/compiler/src/site/server-request.ts
+  - packages/server/src/server-request.ts
   - packages/compiler/src/site/prototype-resolver.ts
   - packages/compiler/src/site/build-time-request.ts
 ---
@@ -101,6 +103,52 @@ Server credentials stay in the server process. The `env` parameter gives the fun
 During development the runtime never requests a server module's source: every call runs server-side, on the dev server or in the desktop app's own backend, with your project's `.dev.vars` in `env`. Those servers still serve your project's files at their URLs, so keep secrets out of the module body and read them from `env` inside the function.
 :::
 
+## Server: a Request sent by the server
+
+A `Request` marked `timing: "server"` is a call to another service written as data, with no module. The server sends it, so the API key in its headers never reaches the browser, and the page calls it the way it calls a server function:
+
+```json
+{
+  "state": {
+    "zip": "17601",
+    "quote": {
+      "$prototype": "Request",
+      "timing": "server",
+      "url": "https://api.example.com/v1/quotes?zip=${args.zip}",
+      "headers": { "Authorization": "Bearer ${env.QUOTE_API_KEY}" },
+      "arguments": { "zip": { "$ref": "#/state/zip" } },
+      "pick": "/data/0"
+    }
+  }
+}
+```
+
+Its templates read three things only:
+
+| Template                      | Reads                                                                                                                                    |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `${env.QUOTE_API_KEY}`        | A variable of the deployment's environment: a secret or a value you declared ([Environment variables](/docs/framework/site/environment)) |
+| `${args.zip}`                 | An argument the entry declares in `arguments`; nothing else the browser sends is read                                                    |
+| `${steps.token.access_token}` | The answer of an earlier step                                                                                                            |
+
+`method` defaults to `GET`, or `POST` when there is a `body`. `body` is sent as JSON, or as a form with `"encoding": "form"`. `pick` is a JSON Pointer into the answer, and the entry holds what it names.
+
+When a service wants a token first, send it as a step. Steps run in order before the request, and `cache` keeps a step's answer for that many seconds:
+
+```json
+"steps": {
+  "token": {
+    "url": "https://api.example.com/oauth2/token",
+    "method": "POST",
+    "headers": { "Authorization": "Basic ${env.CLIENT_CREDENTIALS}" },
+    "cache": 3000
+  }
+},
+"headers": { "Authorization": "Bearer ${steps.token.access_token}" }
+```
+
+The build checks each entry: a template naming anything else, or an argument in the URL's host, stops it. The browser can never choose where a secret is sent. If the service answers with an error, the entry keeps its last value and the route answers 502.
+
 ## Compiler
 
 `timing: "compiler"` resolves the entry during the build. The result is baked into the emitted HTML and the entry is stripped from the shipped state, so visitors download the finished value rather than the machinery that produced it. This is the natural timing for content that changes only when you rebuild, and the content prototypes (`MarkdownFile`, `MarkdownCollection`, `ContentCollection`) use it by design:
@@ -150,7 +198,8 @@ An external class with `timing: "client"` is built into a module the page loads.
 ## Rules
 
 - With no `timing`, a Web-API data prototype resolves in the browser and an external class resolves during the build.
-- A server entry uses `$src` + `$export` with **no** `$prototype`, and the export must be an async named export.
+- A server function uses `$src` + `$export` with **no** `$prototype`, and the export must be an async named export.
+- A server `Request` is served under its state key, which must be an identifier. Its `url` is absolute, and its templates read only `env`, `args` and `steps`.
 - The server function's signature is `(args, env)`; `arguments` is one named-values object.
 - A reactive `$ref` in `arguments` makes the RPC call reactive.
 - `env` and everything reachable through it stay server-side; only the return value is serialized to the browser.

@@ -100,6 +100,7 @@ import {
   isPrototypeDef,
   isRef,
   isServerFnDef,
+  isServerRequestDef,
   isString,
   isTagExpression,
 } from "@jxsuite/schema/guards";
@@ -127,6 +128,7 @@ import type {
   JxPrototypeDef,
   JxRef,
   JxServerFnDef,
+  JxServerRequestDef,
   JxStateDefinition,
   JxStyle,
   ProjectConfig,
@@ -589,13 +591,16 @@ function emitElementModuleText(
   // Same rule. All are emitted only when one exists, so
   // Documents without a Request produce exactly the same module as before.
   const requestEntries = Object.entries(defs).flatMap(([key, def]): [string, JxPrototypeDef][] =>
-    isPrototypeDef(def) && def.$prototype === "Request" ? [[key, def]] : [],
+    isPrototypeDef(def) && def.$prototype === "Request" && !isServerRequestDef(def)
+      ? [[key, def]]
+      : [],
   );
 
   // `timing: "server"` entries each call the site worker's route from connectedCallback, after the
   // Request fetches, and share one module-level helper that reads the response.
-  const serverEntries = Object.entries(defs).flatMap(([key, def]): [string, JxServerFnDef][] =>
-    isServerFnDef(def) ? [[key, def]] : [],
+  const serverEntries = Object.entries(defs).flatMap(
+    ([key, def]): [string, JxServerFnDef | JxServerRequestDef][] =>
+      isServerFnDef(def) || isServerRequestDef(def) ? [[key, def]] : [],
   );
 
   /* What the document's lists need (compiler.md §4.7), decided before anything is emitted. A

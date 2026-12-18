@@ -12,6 +12,9 @@
  * resolves every import from there (compiler.md §12). Any other specifier, a package export most
  * often, is kept as written and resolves from the root unchanged.
  *
+ * A server `Request` (spec.md §11.3) is collected too, served at `/_jx/server/<state key>` and
+ * carrying its definition, which the worker inlines: it has no module to import.
+ *
  * Each entry is served at `/_jx/server/<export>`, so an export name is one function across the
  * whole site. One module that several documents declare is one route; two different modules
  * exporting one name cannot both be served, and a page calling the one left out would silently
@@ -22,7 +25,10 @@
 
 import { dirname, relative, resolve, sep } from "node:path";
 import { collectServerEntries } from "../shared.ts";
-import type { JxElement } from "@jxsuite/schema/types";
+import { isJsonObject } from "@jxsuite/schema/guards";
+import { isRunnableServerRequest, serverRequestProblems } from "./server-request.ts";
+import type { SiteServerEntry } from "./server-request.ts";
+import type { JxElement, JxServerRequestDef } from "@jxsuite/schema/types";
 
 /** One `timing: "server"` entry as one document declares it, before deduplication. */
 export interface ServerEntryRecord {
@@ -32,12 +38,14 @@ export interface ServerEntryRecord {
   src: string;
   /** The declaring document, project-relative with `/` separators (`layouts/base.json`). */
   declaredIn: string;
+  /** A server `Request`'s definition; its `src` is empty, and its export name is its state key. */
+  request?: JxServerRequestDef;
 }
 
 /** What {@link dedupeServerEntries} hands the site worker: its routes, and a message for each clash. */
 export interface DedupedServerEntries {
-  /** One entry per export name, the `{ exportName, src }` pairs `compileSiteServer` imports. */
-  entries: { exportName: string; src: string }[];
+  /** One entry per export name, the routes `compileSiteServer` serves. */
+  entries: SiteServerEntry[];
   /** One message per export name that two or more different modules claim. */
   errors: string[];
 }
@@ -72,11 +80,15 @@ export function documentServerEntries(
 ): ServerEntryRecord[] {
   const docDir = dirname(docPath);
   const declaredIn = projectRelative(docPath, projectRoot);
-  return collectServerEntries(doc).map((entry) => ({
-    exportName: entry.exportName,
-    src: resolveServerSrc(entry.src, docDir, projectRoot),
-    declaredIn,
-  }));
+  return collectServerEntries(doc).map((entry) =>
+    entry.request
+      ? { declaredIn, exportName: entry.exportName, request: entry.request, src: "" }
+      : {
+          declaredIn,
+          exportName: entry.exportName,
+          src: resolveServerSrc(entry.src, docDir, projectRoot),
+        },
+  );
 }
 
 /**
@@ -89,30 +101,67 @@ export function documentServerEntries(
  * declared it.
  */
 export function dedupeServerEntries(records: readonly ServerEntryRecord[]): DedupedServerEntries {
-  // Export name → each distinct module claiming it → the first document declaring that module.
-  const claims = new Map<string, Map<string, string>>();
-  for (const { exportName, src, declaredIn } of records) {
-    const modules = claims.get(exportName) ?? new Map<string, string>();
-    claims.set(exportName, modules);
-    if (!modules.has(src)) {
-      modules.set(src, declaredIn);
+  /* Export name → each distinct claim → the first record making it. A module claims by its
+     specifier; a server `Request` by its definition, so one copied into two documents unchanged is
+     one route, and two that differ are the clash two modules are. */
+  const claims = new Map<
+    string,
+    { first: ServerEntryRecord; by: Map<string, ServerEntryRecord> }
+  >();
+  for (const record of records) {
+    const claim = record.request ? `request:${JSON.stringify(record.request)}` : record.src;
+    const held = claims.get(record.exportName);
+    if (held === undefined) {
+      claims.set(record.exportName, { by: new Map([[claim, record]]), first: record });
+    } else if (!held.by.has(claim)) {
+      held.by.set(claim, record);
     }
   }
 
-  const entries: { exportName: string; src: string }[] = [];
+  const entries: SiteServerEntry[] = [];
   const errors: string[] = [];
-  for (const [exportName, modules] of claims) {
-    const claimed = [...modules];
-    entries.push({ exportName, src: claimed[0]![0] });
+  for (const [exportName, { first, by }] of claims) {
+    const claimed = [...by.values()];
+    if (first.request) {
+      const { request } = first;
+      if (
+        isJsonObject(request) &&
+        isRunnableServerRequest(request) &&
+        ROUTE_NAME.test(exportName)
+      ) {
+        entries.push({ exportName, request, src: "" });
+      } else {
+        errors.push(...requestErrors(exportName, request, first.declaredIn));
+      }
+    } else {
+      entries.push({ exportName, src: first.src });
+    }
     if (claimed.length > 1) {
-      const named = claimed.map(([src, declaredIn]) => `${src} (declared in ${declaredIn})`);
+      const named = claimed.map(
+        ({ src, declaredIn, request }) =>
+          `${request ? "a server Request" : src} (declared in ${declaredIn})`,
+      );
       errors.push(
-        `Server function "${exportName}" is exported by ${claimed.length} different modules: ` +
+        `Server function "${exportName}" is claimed by ${claimed.length} different entries: ` +
           `${named.join(", ")}. The site worker serves one function per export name, at ` +
           `/_jx/server/${exportName}, so a call meant for any but the first would get the first's ` +
-          `answer. Rename the export in all but one module, and the $export that names it.`,
+          `answer. Rename all but one: the export and the $export that names it, or the state key ` +
+          `of a server Request.`,
       );
     }
   }
   return { entries, errors };
+}
+
+/** A state key the worker can route and name: a JavaScript identifier. */
+const ROUTE_NAME = /^[A-Za-z_$][\w$]*$/;
+
+/** Why a server `Request` cannot be served, each naming the entry and where it is declared. */
+function requestErrors(name: string, request: JxServerRequestDef, declaredIn: string): string[] {
+  const where = `Server Request "${name}" (declared in ${declaredIn})`;
+  const problems = isJsonObject(request) ? serverRequestProblems(request) : [];
+  if (!ROUTE_NAME.test(name)) {
+    problems.unshift("its state key must be an identifier, because it names the route");
+  }
+  return problems.map((problem) => `${where}: ${problem}.`);
 }

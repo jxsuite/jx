@@ -34,6 +34,7 @@ import type {
   ProjectConfig,
 } from "@jxsuite/schema/types";
 import type { ProjectDevEnv } from "./dev-vars.ts";
+import { answerServerRequest, findServerRequest } from "./server-request.ts";
 import { problem } from "./problem.ts";
 import { parseProjectSource } from "@jxsuite/schema/project-file";
 import { isSameStamp, projectFileStamp } from "@jxsuite/schema/project-file/node";
@@ -141,6 +142,8 @@ interface ServerFunctionBody {
   $src?: string;
   $export?: string;
   $base?: string;
+  /** A server `Request`'s state key, in the document at `$base` (spec.md §11.3). */
+  $state?: string;
   arguments?: JsonObject;
   [key: string]: JsonValue | undefined;
 }
@@ -642,7 +645,10 @@ export async function handleServerFunction(req: Request, root: string, projectRo
     return problem("invalidRequest", "Invalid JSON body");
   }
 
-  const { $src, $export: xport, $base, arguments: args = {} } = body;
+  const { $src, $export: xport, $base, $state, arguments: args = {} } = body;
+  if ($state) {
+    return proxyServerRequest($state, $base, args, root, projectRoot);
+  }
   if (!$src || !xport) {
     return problem("invalidRequest", "Missing $src or $export");
   }
@@ -689,6 +695,37 @@ export async function handleServerFunction(req: Request, root: string, projectRo
     return new Response(`Export "${xport}" not found in "${$src}"`, { status: 500 });
   }
   return problem("internalError", result.message);
+}
+
+/**
+ * Answer the proxy's call of a server `Request`: the entry named `key` in the document at `$base`,
+ * or in the project's `state`, run with the development environment. The definition is read from
+ * the project, never from the request.
+ */
+async function proxyServerRequest(
+  key: string,
+  $base: string | undefined,
+  args: JsonObject,
+  root: string,
+  projectRoot: string,
+): Promise<Response> {
+  if (!$base) {
+    return problem("invalidRequest", "A server Request call needs $base, the document's address");
+  }
+  let documentPath: string;
+  try {
+    documentPath = documentFile(new URL($base), root, projectRoot);
+  } catch (error) {
+    return problem("invalidRequest", `Cannot resolve $base: ${errorMessage(error)}`);
+  }
+  if (!isImportable(documentPath, root, projectRoot)) {
+    return new Response(`$base "${$base}" escapes the project root`, { status: 403 });
+  }
+  const found = findServerRequest(documentPath, key, projectRoot);
+  if (!found.ok) {
+    return found.response;
+  }
+  return answerServerRequest(found.def, args, projectDevEnv(projectRoot));
 }
 
 /** What {@link callServerExport} answers: the function's value, or the stage that failed and why. */
