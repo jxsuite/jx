@@ -11,41 +11,14 @@
  * @docs framework/site/email
  */
 
-import { isString } from "@jxsuite/schema/guards";
+import { stateEntryKey } from "@jxsuite/schema/state-entry";
+import type { LowerContext } from "@jxsuite/schema/state-entry";
 import type { JsonObject } from "@jxsuite/schema/types";
 import { parseConnection } from "./connection.ts";
 import { parseMessage } from "./message.ts";
 
-/** What a host passes `lower` (extensions.md §8.3). */
-export interface LowerContext {
-  key?: string;
-  root?: string;
-  route?: { sourcePath?: string };
-}
-
 /** The route the mount answers sends on. */
 export const SEND_PATH = "/_jx/email/send";
-
-/**
- * The key a host gives the entry being lowered: `<document path>#/state/<name>`, the path relative
- * to the project root with forward slashes.
- *
- * @param {LowerContext} context
- * @returns {string}
- */
-export function entryKey(context: LowerContext): string {
-  const { key, root, route } = context;
-  const source = route?.sourcePath;
-  if (!isString(key) || !isString(root) || !isString(source)) {
-    throw new Error("the host did not say which document and key the entry is declared under");
-  }
-  const path = source.replaceAll("\\", "/");
-  const prefix = `${root.replaceAll("\\", "/").replace(/\/$/u, "")}/`;
-  if (!path.startsWith(prefix)) {
-    throw new Error(`"${source}" is not inside the project`);
-  }
-  return `${path.slice(prefix.length)}#/state/${key}`;
-}
 
 /** The lowered handler's body: post the form's fields, then say how it went. */
 function handlerBody(key: string): string {
@@ -105,7 +78,7 @@ export class SendEmail {
     }
     return {
       $prototype: "Function",
-      body: handlerBody(entryKey(context)),
+      body: handlerBody(stateEntryKey(context)),
       parameters: ["event"],
       timing: "client",
     };

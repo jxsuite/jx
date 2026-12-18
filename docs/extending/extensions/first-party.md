@@ -1,6 +1,6 @@
 ---
 title: "First-party extensions"
-description: "What parser, connector, auth, search, feed, and email each contribute to a Jx project: sections, formats, classes, server mounts, and Studio settings."
+description: "What parser, connector, auth, search, feed, email and commerce each contribute to a Jx project: sections, formats, classes, mounts and settings."
 spec:
   - extensions.md#2
 code:
@@ -10,20 +10,24 @@ code:
   - extensions/search/jx-extension.json
   - extensions/feed/jx-extension.json
   - extensions/email/jx-extension.json
+  - extensions/commerce/jx-extension.json
+  - extensions/commerce-stripe/jx-extension.json
 ---
 
 # First-party extensions
 
-Six extensions ship with Jx, and they are deliberately unprivileged: each is wired through the same manifest, admission blocks, and capability roles available to any third-party package. They are both the batteries most projects start with and the reference implementations to crib from when you build your own. They also reach a project the way yours would: as a dependency the project installs. Neither the desktop app nor the dev server ships one or resolves one for a project that lacks it, so Studio's Extensions section offers each as install-then-enable. This page maps what each one contributes; follow the links for the mechanics.
+Eight extensions ship with Jx, and they are deliberately unprivileged: each is wired through the same manifest, admission blocks, and capability roles available to any third-party package. They are both the batteries most projects start with and the reference implementations to crib from when you build your own. They also reach a project the way yours would: as a dependency the project installs. Neither the desktop app nor the dev server ships one or resolves one for a project that lacks it, so Studio's Extensions section offers each as install-then-enable. This page maps what each one contributes; follow the links for the mechanics.
 
-| Package              | Sections              | Formats       | Server mounts           | Connector providers  |
-| -------------------- | --------------------- | ------------- | ----------------------- | -------------------- |
-| `@jxsuite/parser`    | `content`             | Markdown, CSV | —                       | —                    |
-| `@jxsuite/connector` | `connections`, `data` | —             | `/_jx/data` (order 20)  | D1, Supabase, Sqlite |
-| `@jxsuite/auth`      | `auth`                | —             | `/_jx/auth` (order 10)  | —                    |
-| `@jxsuite/search`    | `search`              | —             | —                       | —                    |
-| `@jxsuite/feed`      | `feed`                | —             | —                       | —                    |
-| `@jxsuite/email`     | —                     | —             | `/_jx/email` (order 30) | —                    |
+| Package                    | Sections              | Formats       | Server mounts              | Connector providers  |
+| -------------------------- | --------------------- | ------------- | -------------------------- | -------------------- |
+| `@jxsuite/parser`          | `content`             | Markdown, CSV | —                          | —                    |
+| `@jxsuite/connector`       | `connections`, `data` | —             | `/_jx/data` (order 20)     | D1, Supabase, Sqlite |
+| `@jxsuite/auth`            | `auth`                | —             | `/_jx/auth` (order 10)     | —                    |
+| `@jxsuite/search`          | `search`              | —             | —                          | —                    |
+| `@jxsuite/feed`            | `feed`                | —             | —                          | —                    |
+| `@jxsuite/email`           | —                     | —             | `/_jx/email` (order 30)    | —                    |
+| `@jxsuite/commerce`        | —                     | —             | `/_jx/commerce` (order 40) | —                    |
+| `@jxsuite/commerce-stripe` | —                     | —             | —                          | Stripe (commerce)    |
 
 ## @jxsuite/parser: content and Markdown
 
@@ -94,9 +98,24 @@ Email sent through Cloudflare Email Sending, and the reference for a mount that 
 
 User-level docs: [Sending email](/docs/framework/site/email).
 
+## @jxsuite/commerce: taking payments
+
+Payments through a provider extension, and the reference for a mount that drives connector classes of its own kind (`kind: "commerce"`, see [Server mounts](/docs/extending/extensions/server)).
+
+- **Classes**: `CommerceConnection` (which provider, currency, return URLs, the content type products come from, and the variables holding the credentials) and `Checkout` (what a click buys, fixed at build). Both lower: a connection to an empty value, a checkout to a click handler that posts the element's `data-*` fields and follows the provider's answer. `Commerce` is the mount.
+- **Server mount**: `/_jx/commerce` (order 40), active once a document declares a commerce entry. It prices each line from the content the connection points at, which reaches it as `references`, asks the provider for a checkout, and verifies the provider's webhook notifications.
+- **Env**: its `env` role names each connection's credential variables, all secret.
+- **Sections and Studio settings**: none. A connection and its checkouts are state, edited in the Data panel; the Logic tab's **Checkout…** binds one to a click.
+
+## @jxsuite/commerce-stripe: Stripe
+
+The first commerce provider: a class with a `connector` block of kind `commerce` and provider `stripe`, which the commerce mount receives in `options.connectors`. It opens a Checkout Session with `fetch` and verifies a notification's `Stripe-Signature` with WebCrypto, so it runs on Workers with no SDK. A third-party provider is a package shaped the same way.
+
+User-level docs: [Taking payments](/docs/framework/site/commerce).
+
 ## How they depend on each other
 
-Auth depends on the connector (its dialect seam and permission types); search and feed both read what the parser loads but depend only on core; email depends only on core; all of them may depend on core packages; core packages never depend on any of them. That direction is CI-enforced, and it is what guarantees the claim these pages keep making: anything the first-party extensions do, yours can do too.
+Auth depends on the connector (its dialect seam and permission types); search and feed both read what the parser loads but depend only on core; email and commerce depend only on core, and a commerce provider on commerce; all of them may depend on core packages; core packages never depend on any of them. That direction is CI-enforced, and it is what guarantees the claim these pages keep making: anything the first-party extensions do, yours can do too.
 
 ## Related
 

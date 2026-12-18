@@ -1,0 +1,10 @@
+{
+  "name": "@jxsuite/commerce",
+  "title": "Commerce",
+  "description": "Take payments: a CommerceConnection and Checkout buttons declared as state, priced from content, opened by the /_jx/commerce mount through a provider extension",
+  "classes": {
+    "Checkout": "./src/Checkout.class.json",
+    "Commerce": "./src/Commerce.class.json",
+    "CommerceConnection": "./src/CommerceConnection.class.json"
+  }
+}

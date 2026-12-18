@@ -1,4 +1,5 @@
 // oxlint-disable unicorn/no-thenable -- `then` is the JSON Schema conditional keyword, not a promise
+import { ENV_NAME_PATTERN } from "../src/guards.ts";
 import { LANGUAGE_TAG_PATTERN } from "../src/locale.ts";
 import { staticStyleValueSchema } from "./style-object.schema";
 
@@ -385,7 +386,7 @@ export const projectConfigSchema = {
           STRIPE_SECRET_KEY: { description: "Stripe API key", secret: true },
         },
       ],
-      propertyNames: { pattern: "^[A-Za-z_][A-Za-z0-9_]*$" },
+      propertyNames: { pattern: ENV_NAME_PATTERN },
       type: "object",
     },
     extensions: {

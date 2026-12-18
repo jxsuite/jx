@@ -456,7 +456,7 @@ export interface ProjectSchemasResponse {
 export interface DataConnectorInfo {
   /** Backing-service identifier (`d1`, `supabase`, `sqlite`, ...). */
   provider: string;
-  /** SQL dialect family (`"sqlite"` | `"postgres"`). */
+  /** SQL dialect family (`"sqlite"` | `"postgres"`), or `"commerce"` for a payment provider. */
   kind?: string;
   /** Dev-server stand-in provider (specs/extensions.md §12), when the class declares one. */
   local?: string;

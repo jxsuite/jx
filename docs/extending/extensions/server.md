@@ -136,6 +136,7 @@ The build collects every state entry whose `$prototype` is one of those classes,
 
 - An entry is inlined into the worker as written, so it holds configuration and env-var names, never a secret value. Read the value from `env` at request time.
 - The browser names an entry by its key and sends arguments; your mount looks the entry up in `options.entries`, so what it does is fixed at build.
+- An entry counts like a section entry in two more ways. A `provider` it names marks that connector class for the worker to import, so a payment connection reaches its provider in `options.connectors`. A relationship pointer in it (`"products": { "$ref": "#/content/products" }`) adds the entries it points at to `options.references`, inlined by the build and read live by the dev server.
 - A mount that names `stateClasses` is active only when it has at least one entry, or when it also owns a non-empty project section. A site that declares no such entry needs no `build.adapter` for this mount.
 - The dev server collects the same set and collects again when a document changes, so the mount appears as soon as a page declares its first entry.
 

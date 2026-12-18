@@ -7,7 +7,7 @@
 import { describe, expect, test } from "bun:test";
 import { isString } from "@jxsuite/schema/guards";
 import type { JsonObject } from "@jxsuite/schema/types";
-import { EmailConnection, SEND_PATH, SendEmail, entryKey } from "../src/classes";
+import { EmailConnection, SEND_PATH, SendEmail } from "../src/classes";
 
 const message: JsonObject = {
   connection: { $ref: "#/state/mail" },
@@ -137,22 +137,8 @@ describe("SendEmail.lower", () => {
   });
 });
 
-describe("entryKey", () => {
-  test("is the document's path under the root, with forward slashes", () => {
-    expect(
-      entryKey({
-        key: "a",
-        root: "C:/site/",
-        route: { sourcePath: String.raw`C:\site\pages\x.json` },
-      }),
-    ).toBe("pages/x.json#/state/a");
-  });
-
+describe("SendEmail.lower without a key", () => {
   test("refuses a context that does not say where the entry is", () => {
-    expect(() => entryKey({ root: "/site" })).toThrow("did not say which document");
-    expect(() => entryKey({ ...context, route: { sourcePath: "/elsewhere/x.json" } })).toThrow(
-      "is not inside the project",
-    );
     expect(() => SendEmail.lower(message)).toThrow("did not say which document");
   });
 });

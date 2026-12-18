@@ -201,6 +201,12 @@
       "url": "https://www.iso.org/standard/75163.html"
     },
     {
+      "id": "ISO 4217",
+      "org": "ISO",
+      "title": "Codes for the representation of currencies",
+      "url": "https://www.iso.org/standard/64758.html"
+    },
+    {
       "id": "JSON Feed 1.1",
       "org": "Other",
       "title": "JSON Feed Version 1.1",
@@ -259,6 +265,12 @@
       "org": "IETF",
       "title": "MIME (Multipurpose Internet Mail Extensions) Part Three: Message Header Extensions for Non-ASCII Text",
       "url": "https://www.rfc-editor.org/rfc/rfc2047"
+    },
+    {
+      "id": "RFC 2104",
+      "org": "IETF",
+      "title": "HMAC: Keyed-Hashing for Message Authentication",
+      "url": "https://www.rfc-editor.org/rfc/rfc2104"
     },
     {
       "id": "RFC 3339",

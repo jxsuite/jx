@@ -27,12 +27,12 @@ The core has landed:
 - A server-timed `Request` (spec.md §11.3) sends a call to another service as data, with `${env.X}` holding its secret.
 - A mount receives the state entries of the classes it names in `stateClasses` (`extensions.md` §11.2). This is how an email connection or a payment provider declared as state reaches the code that uses it.
 
-The email extension has landed as well (`extensions.md` §13.3). So has its Studio UX (`extensions.md` §10). What remains is moving a real site's form onto it, the commerce extensions, and phase 2.
+The email extension has landed as well (`extensions.md` §13.3), with its Studio UX (`extensions.md` §10). So has checkout: `@jxsuite/commerce` and `@jxsuite/commerce-stripe` open a Stripe session priced from content and verify its webhooks (§13.3). What remains is moving a real site's form onto email, acting on a verified payment, the other three providers, and phase 2.
 
 ## Outcome
 
 - `extensions.md` §11 gains `stateClasses` and `options.entries`, and §13 drops "no extension sends mail".
-- New specs `email.md` and `commerce.md`, each with a Standards Alignment table (RFC 5322, RFC 2104, RFC 6749 for phase 2).
+- Email and commerce are specified in `extensions.md` §13.3, whose Standards Alignment rows cover RFC 5322, RFC 2047, RFC 2104 and ISO 4217. Phase 2 gets a spec of its own, `commerce.md`, with RFC 6749.
 - `@jxsuite/email`, `@jxsuite/commerce` and one package per provider (`commerce-stripe`, `commerce-square`, `commerce-paypal`, `commerce-authorizenet`).
 - Visitor-connected accounts (OAuth, orders, subscriptions) land as a `Pending` section of `commerce.md` with a plan of its own.
 
@@ -72,13 +72,14 @@ The email extension has landed as well (`extensions.md` §13.3). So has its Stud
 
 ## Slices
 
-| Slice | Scope                                                                                            | Claims | State |
-| ----- | ------------------------------------------------------------------------------------------------ | ------ | ----- |
-| EC1.1 | Env and bindings at build, project `env`, remote secrets, Studio Environment page                | §13.2  | done  |
-| EC1.2 | State entries reaching mounts (`stateClasses`)                                                   | §11.2  | done  |
-| EC1.3 | `@jxsuite/email`: the classes, the `/_jx/email` mount and the dev outbox                         | §13.3  | done  |
-| EC1.7 | Studio email UX: `stateAction` (Data panel Send test), `handler` (Logic tab form, "Send email…") | §13.3  | done  |
-| EC1.8 | Move the lancastercountybackyard lead form onto `SendEmail`, once `@jxsuite/email` is published  | §13.3  | open  |
-| EC1.4 | `@jxsuite/commerce` and `commerce-stripe`, content product to confirmation email                 | §13.3  | open  |
-| EC1.5 | `commerce-square`, `commerce-paypal`, `commerce-authorizenet`                                    | none   | open  |
-| EC1.6 | Phase 2 spec section (Pending) and its plan                                                      | none   | open  |
+| Slice | Scope                                                                                                    | Claims | State |
+| ----- | -------------------------------------------------------------------------------------------------------- | ------ | ----- |
+| EC1.1 | Env and bindings at build, project `env`, remote secrets, Studio Environment page                        | §13.2  | done  |
+| EC1.2 | State entries reaching mounts (`stateClasses`)                                                           | §11.2  | done  |
+| EC1.3 | `@jxsuite/email`: the classes, the `/_jx/email` mount and the dev outbox                                 | §13.3  | done  |
+| EC1.7 | Studio email UX: `stateAction` (Data panel Send test), `handler` (Logic tab form, "Send email…")         | §13.3  | done  |
+| EC1.8 | Move the lancastercountybackyard lead form onto `SendEmail`, once `@jxsuite/email` is published          | §13.3  | open  |
+| EC1.4 | `@jxsuite/commerce` and `commerce-stripe`: checkout priced from content, verified webhooks               | §13.3  | done  |
+| EC1.9 | Act on a verified payment: a connection's hooks send a `SendEmail` confirmation or run a server function | §13.3  | open  |
+| EC1.5 | `commerce-square`, `commerce-paypal`, `commerce-authorizenet`                                            | none   | open  |
+| EC1.6 | Phase 2 spec section (Pending) and its plan                                                              | none   | open  |

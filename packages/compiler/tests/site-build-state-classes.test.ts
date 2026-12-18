@@ -121,6 +121,73 @@ describe("buildSite — a mount that serves state entries", () => {
     });
   });
 
+  it("bundles the provider an entry names and inlines the content it points at", async () => {
+    write(
+      "project.json",
+      JSON.stringify({
+        build: { adapter: "cloudflare-workers", outDir: "./dist" },
+        content: {
+          products: {
+            format: "Markdown",
+            schema: { properties: { price: { type: "number" } }, type: "object" },
+            source: "./content/products/",
+          },
+        },
+        extensions: ["@jxsuite/parser", "./ext"],
+        name: "State Classes",
+        state: {
+          mail: {
+            $prototype: "Mailer",
+            products: { $ref: "#/content/products" },
+            provider: "pigeon",
+          },
+        },
+        url: "https://test.com",
+      }),
+    );
+    write("content/products/shed.md", "---\nprice: 4200\n---\n\nA shed with marmalade.\n");
+    write(
+      "ext/jx-extension.json",
+      JSON.stringify({
+        classes: {
+          Letter: "./Letter.class.json",
+          Mail: "./Mail.class.json",
+          Mailer: "./Mailer.class.json",
+          Pigeon: "./Pigeon.class.json",
+        },
+        name: "ext",
+      }),
+    );
+    write(
+      "ext/Pigeon.class.json",
+      JSON.stringify({
+        $implementation: "./pigeon.js",
+        $prototype: "Class",
+        connector: { kind: "commerce", module: "./ext/pigeon.js", provider: "pigeon" },
+        title: "Pigeon",
+      }),
+    );
+    write("ext/pigeon.js", 'export class Pigeon {\n  static coo = "coo";\n}\n');
+    write(
+      "ext/mail.js",
+      "export class Mail {\n" +
+        "  static async mount(options) {\n" +
+        "    return () => Response.json({\n" +
+        "      providers: Object.keys(options.connectors),\n" +
+        "      references: options.references ?? null,\n" +
+        "    });\n" +
+        "  }\n" +
+        "}\n",
+    );
+    const { errors } = await buildSite(TMP, { verbose: false });
+    expect(errors).toEqual([]);
+    const res = await getFromWorker("/_jx/mail/");
+    expect(await res.json()).toEqual({
+      providers: ["pigeon"],
+      references: { content: { products: [{ data: { price: 4200 }, id: "shed" }] } },
+    });
+  });
+
   it("is not mounted when no document declares an entry, so a static site needs no adapter", async () => {
     write(
       "project.json",

@@ -571,4 +571,49 @@ describe("a mount that serves state entries (extensions.md §11.2)", () => {
       "pages/index.json#/state/hi": { $prototype: "Letter", subject: "Hello" },
     });
   });
+
+  test("an entry that points into content is handed those entries as references", async () => {
+    stateWrite("project.json", {
+      content: {
+        products: {
+          format: "Markdown",
+          schema: { properties: { price: { type: "number" } }, type: "object" },
+          source: "./content/products/",
+        },
+      },
+      extensions: ["@jxsuite/parser", "./ext"],
+      name: "State Classes",
+    });
+    stateWrite("content/products/shed.md", "---\nprice: 4200\n---\n\nA shed.\n");
+    stateWrite("ext/jx-extension.json", {
+      classes: { Mail: "./Mail.class.json", Shop: "./Shop.class.json" },
+      name: "state-ext",
+    });
+    stateWrite("ext/Shop.class.json", {
+      $defs: { methods: { mount: { identifier: "mount", role: "mount", scope: "static" } } },
+      $implementation: "./shop.js",
+      $prototype: "Class",
+      server: { basePath: "/_jx/shop", stateClasses: ["Till"] },
+      title: "Shop",
+    });
+    stateWrite(
+      "ext/shop.js",
+      "export class Shop {\n" +
+        "  static async mount(options) {\n" +
+        "    return async () => Response.json(await options.references());\n" +
+        "  }\n" +
+        "}\n",
+    );
+    writePage(
+      {
+        state: { till: { $prototype: "Till", products: { $ref: "#/content/products" } } },
+        tagName: "main",
+      },
+      4_000_000,
+    );
+    const answer = await stateCall("/_jx/shop/");
+    expect(await answer?.json()).toEqual({
+      content: { products: [{ data: { price: 4200 }, id: "shed" }] },
+    });
+  });
 });

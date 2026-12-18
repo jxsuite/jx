@@ -1,0 +1,37 @@
+{
+  "name": "@jxsuite/commerce",
+  "version": "0.0.0",
+  "description": "Take payments from a Jx site: a connection and checkout buttons declared as state, priced from content, opened by the /_jx/commerce mount",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jxsuite/jx.git",
+    "directory": "extensions/commerce"
+  },
+  "files": [
+    "src/",
+    "jx-extension.json"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/worker.ts",
+    "./worker": "./src/worker.ts",
+    "./connection": "./src/connection.ts",
+    "./jx-extension.json": "./jx-extension.json",
+    "./Checkout.class.json": "./src/Checkout.class.json",
+    "./Commerce.class.json": "./src/Commerce.class.json",
+    "./CommerceConnection.class.json": "./src/CommerceConnection.class.json"
+  },
+  "publishConfig": {
+    "provenance": true
+  },
+  "scripts": {
+    "test": "bun test --isolate",
+    "test:coverage": "bun test --isolate --coverage",
+    "upgrade": "bun update --latest && bun install"
+  },
+  "dependencies": {
+    "@jxsuite/schema": "workspace:^"
+  },
+  "jx": "./jx-extension.json"
+}

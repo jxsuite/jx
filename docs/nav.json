@@ -483,6 +483,10 @@
               "label": "Sending email"
             },
             {
+              "path": "framework/site/commerce",
+              "label": "Taking payments"
+            },
+            {
               "path": "framework/site/routing",
               "label": "Routing"
             },
