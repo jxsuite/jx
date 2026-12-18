@@ -299,7 +299,7 @@ Functions marked `timing: "server"` are a separate mechanism: a plain `$src`/`$e
 - `$export` defaults to the entry's key name; a module's exports must be named exports.
 - `$src: "#client"` names the document's own client module script, and `$src: "#<id>"` names a module script by its `id`. A Function entry that names `#server` fails the build.
 - Function entries use `camelCase` names, like all state entries.
-- Only `$prototype: "Function"` may point `$src` at a `.js` file. Other prototypes require a `.class.json` (see [Data prototypes](/docs/framework/concepts/data-prototypes)).
+- Only `$prototype: "Function"` may point `$src` at a `.js` file. Other prototypes require a class file, `.class.json` or `.class.jxn` (see [Data prototypes](/docs/framework/concepts/data-prototypes)).
 
 ## Related
 
