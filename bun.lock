@@ -24,7 +24,7 @@
         "oxfmt": "^0.83.0",
         "oxlint": "^1.98.0",
         "oxlint-tsgolint": "^7.0.2009",
-        "puppeteer-core": "^26.1.0",
+        "puppeteer-core": "^26.2.0",
         "release-please": "^17.12.1",
         "ts-migrate": "^0.1.35",
         "ts-migrate-plugins": "^0.1.35",
@@ -46,12 +46,12 @@
     },
     "extensions/auth": {
       "name": "@jxsuite/auth",
-      "version": "0.9.3",
+      "version": "1.0.0",
       "dependencies": {
         "@jxsuite/connector": "workspace:^",
         "@jxsuite/schema": "workspace:^",
         "better-auth": "^1.7.30",
-        "kysely": "^0.29.9",
+        "kysely": "^0.29.10",
       },
       "devDependencies": {
         "@happy-dom/global-registrator": "^21.0.4",
@@ -61,23 +61,23 @@
     },
     "extensions/connector": {
       "name": "@jxsuite/connector",
-      "version": "0.9.3",
+      "version": "1.0.0",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
-        "kysely": "^0.29.9",
+        "kysely": "^0.29.10",
         "kysely-d1": "^0.4.0",
         "kysely-postgres-js": "^5.1.0",
         "postgres": "^4.3.0",
       },
       "devDependencies": {
-        "@cloudflare/workers-types": "^5.20261211.1",
+        "@cloudflare/workers-types": "^5.20261214.1",
         "ajv": "^8.20.0",
         "hono": "^5.0.3",
       },
     },
     "extensions/feed": {
       "name": "@jxsuite/feed",
-      "version": "0.5.18",
+      "version": "0.5.19",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
       },
@@ -87,7 +87,7 @@
     },
     "extensions/parser": {
       "name": "@jxsuite/parser",
-      "version": "5.4.1",
+      "version": "6.0.0",
       "dependencies": {
         "@jxsuite/markup": "workspace:^",
         "@jxsuite/schema": "workspace:^",
@@ -116,7 +116,7 @@
     },
     "extensions/search": {
       "name": "@jxsuite/search",
-      "version": "0.6.12",
+      "version": "0.6.13",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
         "minisearch": "^7.2.0",
@@ -127,28 +127,28 @@
     },
     "packages/ai": {
       "name": "@jxsuite/ai",
-      "version": "0.45.8",
+      "version": "1.0.0",
       "dependencies": {
         "@jxsuite/protocol": "workspace:^",
         "@jxsuite/schema": "workspace:^",
         "@vue/reactivity": "3.5.47",
       },
       "devDependencies": {
-        "@cloudflare/workers-types": "^5.20261211.1",
+        "@cloudflare/workers-types": "^5.20261214.1",
         "@happy-dom/global-registrator": "^21.0.4",
         "ajv": "^8.20.0",
       },
     },
     "packages/catalog": {
       "name": "@jxsuite/catalog",
-      "version": "0.1.25",
+      "version": "0.1.26",
       "dependencies": {
         "@jxsuite/protocol": "workspace:^",
       },
     },
     "packages/collab": {
       "name": "@jxsuite/collab",
-      "version": "0.14.3",
+      "version": "1.0.0",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
         "lib0": "^0.2.121",
@@ -161,7 +161,7 @@
     },
     "packages/compiler": {
       "name": "@jxsuite/compiler",
-      "version": "11.5.0",
+      "version": "12.0.0",
       "bin": {
         "jx": "./bin/jx.js",
       },
@@ -191,7 +191,7 @@
     },
     "packages/content-mapper": {
       "name": "@jxsuite/content-mapper",
-      "version": "0.1.11",
+      "version": "0.2.0",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
         "ts-content-mapper": "0.1.1",
@@ -202,7 +202,7 @@
     },
     "packages/create": {
       "name": "@jxsuite/create",
-      "version": "1.8.13",
+      "version": "2.0.0",
       "bin": {
         "create-jxsuite": "./index.ts",
       },
@@ -213,7 +213,7 @@
     },
     "packages/desktop": {
       "name": "@jxsuite/desktop",
-      "version": "10.3.1",
+      "version": "11.0.0",
       "dependencies": {
         "@jxsuite/compiler": "workspace:^",
         "@jxsuite/create": "workspace:^",
@@ -236,7 +236,7 @@
     },
     "packages/erase": {
       "name": "@jxsuite/erase",
-      "version": "0.3.11",
+      "version": "0.4.0",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
         "ts-blank-space": "^0.10.1",
@@ -244,7 +244,7 @@
     },
     "packages/formulas": {
       "name": "@jxsuite/formulas",
-      "version": "0.0.44",
+      "version": "0.0.45",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
       },
@@ -255,7 +255,7 @@
     },
     "packages/import": {
       "name": "@jxsuite/import",
-      "version": "0.44.16",
+      "version": "1.0.0",
       "bin": {
         "jx-import": "./src/cli.ts",
       },
@@ -265,7 +265,7 @@
         "@jxsuite/schema": "workspace:^",
         "pixelmatch": "^8.0.0",
         "pngjs": "^7.0.0",
-        "puppeteer-core": "^26.1.0",
+        "puppeteer-core": "^26.2.0",
       },
       "devDependencies": {
         "@happy-dom/global-registrator": "^21.0.3",
@@ -279,7 +279,7 @@
     },
     "packages/markup": {
       "name": "@jxsuite/markup",
-      "version": "1.2.1",
+      "version": "2.0.0",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
         "hast-util-from-html": "^2.1.0",
@@ -298,14 +298,14 @@
     },
     "packages/protocol": {
       "name": "@jxsuite/protocol",
-      "version": "7.3.0",
+      "version": "8.0.0",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
       },
     },
     "packages/runtime": {
       "name": "@jxsuite/runtime",
-      "version": "9.3.0",
+      "version": "10.0.0",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
         "@vue/reactivity": "3.5.47",
@@ -320,7 +320,7 @@
     },
     "packages/schema": {
       "name": "@jxsuite/schema",
-      "version": "8.5.0",
+      "version": "9.0.0",
       "dependencies": {
         "@bgotink/kdl": "0.4.2",
         "@webref/css": "^8.8.4",
@@ -335,7 +335,7 @@
     },
     "packages/server": {
       "name": "@jxsuite/server",
-      "version": "9.8.0",
+      "version": "10.0.0",
       "dependencies": {
         "@jxsuite/ai": "workspace:^",
         "@jxsuite/catalog": "workspace:^",
@@ -351,7 +351,7 @@
         "@jxsuite/starters": "workspace:^",
         "@npmcli/arborist": "^10.0.5",
         "chokidar": "^6.0.1",
-        "kysely": "^0.29.9",
+        "kysely": "^0.29.10",
         "npm-package-arg": "^14.0.0",
         "oxfmt": "^0.83.0",
         "oxlint": "^1.98.0",
@@ -370,7 +370,7 @@
     },
     "packages/site": {
       "name": "@jxsuite/site",
-      "version": "4.4.0",
+      "version": "5.0.0",
       "dependencies": {
         "@jxsuite/runtime": "workspace:^",
         "@jxsuite/schema": "workspace:^",
@@ -378,7 +378,7 @@
     },
     "packages/starters": {
       "name": "@jxsuite/starters",
-      "version": "5.5.0",
+      "version": "6.0.0",
       "dependencies": {
         "@jxsuite/protocol": "workspace:^",
       },
@@ -392,7 +392,7 @@
     },
     "packages/studio": {
       "name": "@jxsuite/studio",
-      "version": "14.4.0",
+      "version": "15.0.0",
       "dependencies": {
         "@atlaskit/pragmatic-drag-and-drop": "^4.0.1",
         "@atlaskit/pragmatic-drag-and-drop-hitbox": "^3.0.0",
@@ -434,7 +434,7 @@
     },
     "packages/ui": {
       "name": "@jxsuite/ui",
-      "version": "0.20.0",
+      "version": "0.21.0",
       "dependencies": {
         "@jxsuite/runtime": "workspace:^",
         "@jxsuite/schema": "workspace:^",
@@ -712,7 +712,7 @@
 
     "@bgotink/kdl": ["@bgotink/kdl@0.4.2", "", {}, "sha512-g0Atx31WrqePx0PMyBQ+GWTKRzrZpfj7K+wrcmGRpeNpsgz/U1iQIYIkGsZdCM9+zEQ7ADzOuQBcPiQKQoRCVw=="],
 
-    "@cloudflare/workers-types": ["@cloudflare/workers-types@5.20261211.1", "", {}, "sha512-YRLqA8XVBT78i2GjU6A0Tl+crHfwMegzNRkszSapYAXMQx54xREyFUQ6dmMAqn+KYgOHoCX5nRa1JO8VbLbp7A=="],
+    "@cloudflare/workers-types": ["@cloudflare/workers-types@5.20261214.1", "", {}, "sha512-31ZwUWHenjsDI5VVOqv3BGbgHbxw6GKOLrE9udoIhUAIOFbC9dbnt+zFc+nqtDGWd7hDV8xGu0ZJTCc05GEpSA=="],
 
     "@codspeed/core": ["@codspeed/core@6.1.1", "", { "dependencies": { "axios": "^1.21.0", "form-data": "^4.0.6", "node-gyp-build": "^4.6.0", "stack-trace": "1.0.0-pre2" } }, "sha512-Lz9xqyeoHI2T7QoLjcJGFrKzyOJKzJM8/2kNRiCcMsqeLzntFpMXHj1No4efraWmdAG+6+7DZmKodrjh+9H6ng=="],
 
@@ -1100,7 +1100,7 @@
 
     "@phosphor-icons/core": ["@phosphor-icons/core@2.1.1", "", {}, "sha512-v4ARvrip4qBCImOE5rmPUylOEK4iiED9ZyKjcvzuezqMaiRASCHKcRIuvvxL/twvLpkfnEODCOJp5dM4eZilxQ=="],
 
-    "@puppeteer/browsers": ["@puppeteer/browsers@3.3.2", "", { "dependencies": { "modern-tar": "^0.8.7", "yargs": "^18.0.0" }, "peerDependencies": { "proxy-agent": ">=8.0.1", "yauzl": "^2.10.0 || ^3.4.0" }, "optionalPeers": ["proxy-agent", "yauzl"], "bin": { "browsers": "lib/main-cli.js" } }, "sha512-1rWoNCQQycUgZX0Wtn3yQBO58zxFaQa6DXMXLHZC4lNPpS5SJ1FDEzdl5iNf6d4TXERXdAl9j7aw1h8it8VqFA=="],
+    "@puppeteer/browsers": ["@puppeteer/browsers@3.3.3", "", { "dependencies": { "modern-tar": "^0.8.7", "yargs": "^18.0.0" }, "peerDependencies": { "proxy-agent": ">=8.0.1", "yauzl": "^2.10.0 || ^3.4.0" }, "optionalPeers": ["proxy-agent", "yauzl"], "bin": { "browsers": "lib/main-cli.js" } }, "sha512-Spnk3z9f0kdpv2MDtrYKLBgfiOHZS8VpoSPUMRtvNSByTR6cwZqNoQkHebwKTfFiKhzYrFJs4TvEnegFjGAf2g=="],
 
     "@rolldown/binding-android-arm-eabi": ["@rolldown/binding-android-arm-eabi@1.4.0", "", { "os": "android", "cpu": "arm" }, "sha512-XvouOmCwiV6erLhn4u3gtzT3RE/tXmtG+0HS4r7t1sbUmSLzK4ZUsi8/dexfb/jGEgmjdh+9vWjsOz6pjpHw0Q=="],
 
@@ -1572,7 +1572,7 @@
 
     "devlop": ["devlop@1.1.0", "", { "dependencies": { "dequal": "^2.0.0" } }, "sha512-RWmIqhcFf1lRYBvNmr7qTNuyCt/7/ns2jbpp1+PalgE/rDQcBT0fioSMUpJ93irlUhC5hrg4cYqe6U+0ImW0rA=="],
 
-    "devtools-protocol": ["devtools-protocol@0.0.1734725", "", {}, "sha512-MR4wa1X950I/Xah+jSm5WyquFKm/7vWX1tzTCxqDlu2Oxb7sGHkZ3kMk/xKpCbJt1iwSvKTxwV6PSnJNw73Xqg=="],
+    "devtools-protocol": ["devtools-protocol@0.0.1756183", "", {}, "sha512-ZRO5szxXXxeeNmZUfcbfsOan1hXrnluXbFxyYUDUeXrEGn1uUEgMueLfqzOPgWHHiMj0/j67OufnzNY366ccpQ=="],
 
     "diff": ["diff@8.0.4", "", {}, "sha512-DPi0FmjiSU5EvQV0++GFDOJ9ASQUVFh5kD+OzOnYdi7n3Wpm9hWWGfB/O2blfHcMVTL5WkQXSnRiK9makhrcnw=="],
 
@@ -1950,7 +1950,7 @@
 
     "kind-of": ["kind-of@6.0.3", "", {}, "sha512-dcS1ul+9tmeD95T+x28/ehLgd9mENa3LsvDTtzm3vyBEO7RPptvAD+t44WVXaUjTBRcrpFeFlC8WCruUR456hw=="],
 
-    "kysely": ["kysely@0.29.9", "", {}, "sha512-K48ErswC3MlIcBqR0pYIIEl+n9rIgwxgzaM1FxKHMXn7egxr1NHj7bCeF98mXl9A3/QoL5I7mo5S/mLXgeDgGA=="],
+    "kysely": ["kysely@0.29.10", "", {}, "sha512-iA90P/U8gpUd2LNn3rm4Y+aZnOdBkN+AWzHHgBPe8tVNC3BtOvmMY1uYngwFSK/bZ71a9b6EXY8hoEwAt2rgNA=="],
 
     "kysely-d1": ["kysely-d1@0.4.0", "", { "peerDependencies": { "kysely": "*" } }, "sha512-wUcVvQNtm30OTfuo7Ad5vYJ1qHqPXOCZc+zWchVKNyuvqY3u8OuGw4gmUx1Ypdx2wRVFLHVQC9I7v0pTmF7Nkw=="],
 
@@ -2370,7 +2370,7 @@
 
     "punycode": ["punycode@2.3.1", "", {}, "sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg=="],
 
-    "puppeteer-core": ["puppeteer-core@26.1.0", "", { "dependencies": { "@puppeteer/browsers": "3.3.2", "chromium-bidi": "157.0.8090-0", "devtools-protocol": "0.0.1734725", "typed-query-selector": "^2.12.4", "webdriver-bidi-protocol": "1.0.2", "ws": "^8.23.1" } }, "sha512-zDIIi8ja5hGSg4uujrrUELLe2neNDSwRIdmzRCjVMGyUJyf72cpMxYvVZUW8PG1mjQSaflcBM++4aZe4ZRIOrA=="],
+    "puppeteer-core": ["puppeteer-core@26.2.0", "", { "dependencies": { "@puppeteer/browsers": "3.3.3", "chromium-bidi": "157.0.8090-0", "devtools-protocol": "0.0.1756183", "typed-query-selector": "^2.12.4", "webdriver-bidi-protocol": "1.0.2", "ws": "^8.23.1" } }, "sha512-MZeTcd4GyhaKvARtB5evhyVeqnHiGa8Y5X5T98DBJvAA6T2iVr+vDkt5j0PdUi/5m9WZYTspmKbvSkp4jH9d9Q=="],
 
     "pvtsutils": ["pvtsutils@1.3.6", "", { "dependencies": { "tslib": "^2.8.1" } }, "sha512-PLgQXQ6H2FWCaeRak8vvk1GW462lMxB5s3Jm673N82zI4vqtVUPuZdffdZbPDFRoU8kAhItWFtPCWiPpp4/EDg=="],
 
