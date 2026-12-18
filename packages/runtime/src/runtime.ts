@@ -5068,7 +5068,7 @@ function serverCallBody(
   args: JxScope,
   base?: string,
 ): JsonObject {
-  const named = isServerRequestDef(def)
+  const named: JsonObject = isServerRequestDef(def)
     ? { $state: key }
     : { $export: def.$export, $src: def.$src };
   /* SAFETY: the arguments cross the proxy as JSON, so a server function's are JSON by contract;
