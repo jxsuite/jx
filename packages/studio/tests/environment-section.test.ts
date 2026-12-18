@@ -278,6 +278,39 @@ describe("the Environment section", () => {
     expect(environment.mock.calls.length).toBe(2);
   });
 
+  test("a write the platform can no longer take, or a read with no platform, does nothing", async () => {
+    const { container, writes } = await setup(WORKERS);
+    await choose(container, "BETTER_AUTH_SECRET");
+    await type(container, "v");
+    // The connection and the member go after the form was drawn with them.
+    clearCfConnection();
+    await press(container, "push-remote");
+    Reflect.deleteProperty(globalThis.__jxPlatform ?? {}, "setSecrets");
+    await press(container, "save-local");
+    expect(writes).toEqual({ local: [], remote: [] });
+    const saved = globalThis.__jxPlatform;
+    globalThis.__jxPlatform = undefined;
+    try {
+      await press(container, "refresh");
+      expect(rows(container).length).toBe(VARS.length);
+    } finally {
+      globalThis.__jxPlatform = saved;
+    }
+  });
+
+  test("taken down before its document mounts, the section draws nothing", async () => {
+    installMockPlatform(members().platform);
+    resetStudioState({ projectConfig: WORKERS });
+    const container = document.createElement("div");
+    document.body.append(container);
+    renderEnvironmentSection(container);
+    // Still mounting: drawing again keeps the one in flight.
+    renderEnvironmentSection(container);
+    disposeEnvironmentSection(container);
+    await flush(6);
+    expect(container.querySelector('[part="environment"]')).toBeNull();
+  });
+
   test("drawing again updates the standing document, and dispose takes it down", async () => {
     const { container } = await setup(WORKERS);
     const first = container.firstElementChild;

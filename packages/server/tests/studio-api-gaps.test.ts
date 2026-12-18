@@ -1066,6 +1066,14 @@ describe("data-api delegation", () => {
   });
 });
 
+describe("environment-api delegation", () => {
+  test("a method the environment route refuses is answered by its delegate", async () => {
+    const url = new URL("http://localhost/__studio/environment");
+    const res = await callApi(new Request(url, { method: "DELETE" }), url);
+    expect(res.status).toBe(405);
+  });
+});
+
 // ─── packages install / needs-install / outdated / set-versions ────────────────
 
 describe("packages — install/needs/outdated/set-versions", () => {
