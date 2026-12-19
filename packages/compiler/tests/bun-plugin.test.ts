@@ -63,6 +63,11 @@ export function bump(state: { count: number }, by: number): void {
     tagName: "my-counter",
   });
   write("components/plain.jxn", { tagName: "plain-el" });
+  write(
+    "lib/Pager.class.jxn",
+    'class Pager\nscript type=module timing=server #"""\nexport class Pager {\n  static size = 20;\n}\n"""#\n',
+  );
+  write("lib/Plain.class.jxn", 'class Plain\ndescription "no code"\n');
 });
 
 afterAll(() => {
@@ -98,5 +103,12 @@ describe("importing a .jxn document under Bun", () => {
     expect(() => documentModuleText(`${plain}?server`)).toThrow(`${plain} has no server script`);
     // oxlint-disable-next-line typescript/await-thenable -- rejects.toThrow resolves a Promise at runtime.
     await expect(import(plain)).rejects.toThrow("has no client script");
+  });
+
+  test("a class file is its one module, server-timed or not, with no query", async () => {
+    const mod: { Pager: { size: number } } = await import(resolve(ROOT, "lib/Pager.class.jxn"));
+    expect(mod.Pager.size).toBe(20);
+    const plain = resolve(ROOT, "lib/Plain.class.jxn");
+    expect(() => documentModuleText(plain)).toThrow(`${plain} has no client script`);
   });
 });
