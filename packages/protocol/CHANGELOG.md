@@ -1,5 +1,19 @@
 # Changelog
 
+## [8.1.0](https://github.com/jxsuite/jx/compare/protocol-v8.0.0...protocol-v8.1.0) (2026-12-19)
+
+
+### Features
+
+* declare a project's env, write it to wrangler.jsonc, set Cloudflare secrets from Studio ([#952](https://github.com/jxsuite/jx/issues/952)) ([d664335](https://github.com/jxsuite/jx/commit/d664335df0323f5c65425bb39c6e5bd75fe88bd5))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.1.0
+
 ## [8.0.0](https://github.com/jxsuite/jx/compare/protocol-v7.3.0...protocol-v8.0.0) (2026-12-17)
 
 

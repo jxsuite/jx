@@ -1,5 +1,30 @@
 # Changelog
 
+## [12.1.0](https://github.com/jxsuite/jx/compare/compiler-v12.0.0...compiler-v12.1.0) (2026-12-19)
+
+
+### Features
+
+* a mount receives the state entries of the classes its stateClasses names ([#954](https://github.com/jxsuite/jx/issues/954)) ([1135104](https://github.com/jxsuite/jx/commit/11351041b45afab813d8fa9a55550d6280fc69f5))
+* a Request at timing "server" sends a call to another service as data ([#953](https://github.com/jxsuite/jx/issues/953)) ([b5668d6](https://github.com/jxsuite/jx/commit/b5668d640e543a2d00e429be6b05306d7ebc965d))
+* declare a project's env, write it to wrangler.jsonc, set Cloudflare secrets from Studio ([#952](https://github.com/jxsuite/jx/issues/952)) ([d664335](https://github.com/jxsuite/jx/commit/d664335df0323f5c65425bb39c6e5bd75fe88bd5))
+* **schema:** write a class descriptor as a .class.jxn file with its own module ([#951](https://github.com/jxsuite/jx/issues/951)) ([b1bb0f1](https://github.com/jxsuite/jx/commit/b1bb0f1fafafba322e574003c9d1e91cd4df0136))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/create bumped to 2.1.0
+    * @jxsuite/erase bumped to 0.4.1
+    * @jxsuite/runtime bumped to 10.1.0
+    * @jxsuite/schema bumped to 9.1.0
+    * @jxsuite/site bumped to 5.0.1
+  * devDependencies
+    * @jxsuite/auth bumped to 1.1.0
+    * @jxsuite/connector bumped to 1.0.1
+    * @jxsuite/parser bumped to 6.0.1
+
 ## [12.0.0](https://github.com/jxsuite/jx/compare/compiler-v11.5.0...compiler-v12.0.0) (2026-12-17)
 
 

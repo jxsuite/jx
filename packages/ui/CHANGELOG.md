@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.22.0](https://github.com/jxsuite/jx/compare/ui-v0.21.0...ui-v0.22.0) (2026-12-19)
+
+
+### Features
+
+* a mount receives the state entries of the classes its stateClasses names ([#954](https://github.com/jxsuite/jx/issues/954)) ([1135104](https://github.com/jxsuite/jx/commit/11351041b45afab813d8fa9a55550d6280fc69f5))
+* a Request at timing "server" sends a call to another service as data ([#953](https://github.com/jxsuite/jx/issues/953)) ([b5668d6](https://github.com/jxsuite/jx/commit/b5668d640e543a2d00e429be6b05306d7ebc965d))
+* declare a project's env, write it to wrangler.jsonc, set Cloudflare secrets from Studio ([#952](https://github.com/jxsuite/jx/issues/952)) ([d664335](https://github.com/jxsuite/jx/commit/d664335df0323f5c65425bb39c6e5bd75fe88bd5))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 10.1.0
+    * @jxsuite/schema bumped to 9.1.0
+
 ## [0.21.0](https://github.com/jxsuite/jx/compare/ui-v0.20.0...ui-v0.21.0) (2026-12-17)
 
 

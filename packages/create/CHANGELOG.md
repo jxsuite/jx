@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.1.0](https://github.com/jxsuite/jx/compare/create-v2.0.0...create-v2.1.0) (2026-12-19)
+
+
+### Features
+
+* declare a project's env, write it to wrangler.jsonc, set Cloudflare secrets from Studio ([#952](https://github.com/jxsuite/jx/issues/952)) ([d664335](https://github.com/jxsuite/jx/commit/d664335df0323f5c65425bb39c6e5bd75fe88bd5))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.1.0
+    * @jxsuite/starters bumped to 6.1.0
+
 ## [2.0.0](https://github.com/jxsuite/jx/compare/create-v1.8.13...create-v2.0.0) (2026-12-17)
 
 
