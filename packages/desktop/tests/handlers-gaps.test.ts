@@ -81,6 +81,9 @@ void mock.module("@jxsuite/compiler/format-host", () => ({
   // Still linked by the server modules the session imports (data, live preview); unused here.
   buildProjectExtensionRegistry: async () => fakeRegistry,
   createNodeFormatIO: () => ({}),
+  // Linked through the site build's external-class loader, which a server module now imports.
+  implementationFile: (path: string) => path,
+  importClassImplementation: async () => ({}),
   missingExtensionsNotice: (names: string[]) => `not installed: ${names.join(", ")}`,
 }));
 

@@ -168,3 +168,73 @@ describe("syncWranglerConfig", () => {
     expect(await syncWranglerConfig(TMP, cf, registry)).toEqual({ patched: false, path: null });
   });
 });
+
+describe("a mount naming stateClasses (extensions.md §11.2)", () => {
+  const STATE_TMP = resolve(import.meta.dir, "__test-environment-state__");
+
+  function stateWrite(path: string, content: string): void {
+    const full = resolve(STATE_TMP, path);
+    mkdirSync(resolve(full, ".."), { recursive: true });
+    writeFileSync(full, content, "utf8");
+  }
+
+  beforeAll(() => {
+    rmSync(STATE_TMP, { force: true, recursive: true });
+    stateWrite("package.json", JSON.stringify({ name: "environment-state", type: "module" }));
+    stateWrite(
+      "ext/jx-extension.json",
+      JSON.stringify({ classes: { Post: "./Post.class.json" }, name: "post-ext" }),
+    );
+    stateWrite(
+      "ext/Post.class.json",
+      JSON.stringify({
+        $defs: { methods: { bindings: role("bindings"), env: role("env") } },
+        $implementation: "./post.js",
+        $prototype: "Class",
+        server: { basePath: "/_jx/post", stateClasses: ["Postbox"] },
+        title: "Post",
+      }),
+    );
+    // Asked about its entries: one variable and one binding for each.
+    stateWrite(
+      "ext/post.js",
+      "export class Post {\n" +
+        "  static env(entries) {\n" +
+        "    return Object.values(entries).map((e) => ({ name: e.tokenEnv, secret: true }));\n" +
+        "  }\n" +
+        "  static bindings(entries) {\n" +
+        "    return { send_email: Object.values(entries).map((e) => ({ name: e.binding })) };\n" +
+        "  }\n" +
+        "}\n",
+    );
+  });
+
+  afterAll(() => {
+    rmSync(STATE_TMP, { force: true, recursive: true });
+  });
+
+  const config: ProjectConfig = { build: { adapter: "cloudflare-workers" }, extensions: ["./ext"] };
+
+  test("asks nothing while no document declares an entry", async () => {
+    const registry = await buildProjectExtensionRegistry(STATE_TMP, config);
+    expect(await collectEnvironment(STATE_TMP, config, registry)).toEqual([]);
+  });
+
+  test("is asked about its entries once a page declares one", async () => {
+    stateWrite(
+      "pages/index.json",
+      JSON.stringify({
+        state: { box: { $prototype: "Postbox", binding: "POST", tokenEnv: "POST_TOKEN" } },
+        tagName: "main",
+      }),
+    );
+    const registry = await buildProjectExtensionRegistry(STATE_TMP, config);
+    expect(await collectEnvironment(STATE_TMP, config, registry)).toEqual([
+      { name: "POST_TOKEN", neededBy: ["Post"], secret: true },
+    ]);
+    expect(await wranglerContributions(STATE_TMP, config, registry)).toEqual({
+      fragments: [{ send_email: [{ name: "POST" }] }],
+      vars: {},
+    });
+  });
+});

@@ -2,6 +2,7 @@
   "extensions/auth": "1.0.0",
   "extensions/connector": "1.0.0",
   "extensions/feed": "0.5.19",
+  "extensions/email": "0.0.0",
   "extensions/parser": "6.0.0",
   "extensions/search": "0.6.13",
   "packages/ai": "1.0.0",

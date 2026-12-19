@@ -1,0 +1,10 @@
+{
+  "name": "@jxsuite/email",
+  "title": "Email",
+  "description": "Send email through Cloudflare Email Sending: an EmailConnection and SendEmail messages declared as state, sent by the /_jx/email mount",
+  "classes": {
+    "Email": "./src/Email.class.json",
+    "EmailConnection": "./src/EmailConnection.class.json",
+    "SendEmail": "./src/SendEmail.class.json"
+  }
+}

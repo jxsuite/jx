@@ -3,16 +3,17 @@
  * and its bindings become (extensions.md §13.2).
  *
  * Three sources say what a project needs: its own `env` key, and every active class that declares
- * an `env` role (what it reads) or a `bindings` role (what wrangler must provision for it). A
- * connector's `bindings` are not read here: they need a provisioned database, so `jx db push`
- * writes them. With a Cloudflare adapter, `jx build` writes the non-secret values as `vars` and the
- * bindings into `wrangler.jsonc`, keeping everything else its author wrote there.
+ * an `env` role (what it reads) or a `bindings` role (what wrangler must provision for it): a
+ * section owner, asked about its section, or a mount naming `stateClasses`, asked about its
+ * entries. A connector's `bindings` are not read here: they need a provisioned database, so `jx db
+ * push` writes them. With a Cloudflare adapter, `jx build` writes the non-secret values as `vars`
+ * and the bindings into `wrangler.jsonc`, keeping everything else its author wrote there.
  *
  * @docs framework/site/environment
  */
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import {
   adapterNeedsWrangler,
   applyBindingFragments,
@@ -27,7 +28,10 @@ import type {
   FormatEntry,
 } from "@jxsuite/schema/format-registry";
 import type { JsonObject, ProjectConfig } from "@jxsuite/schema/types";
+import { projectFilePath } from "@jxsuite/schema/project-file/node";
+import { readPageDocument } from "./pages-discovery.ts";
 import { sectionOwnerActive } from "./project-sections.ts";
+import { collectStateClassEntries, entriesFor, stateClassNames } from "./state-class-entries.ts";
 
 /** What a Cloudflare build writes into `wrangler.jsonc`. */
 export interface WranglerContributions {
@@ -45,25 +49,53 @@ export interface WranglerSync {
 /** A name a variable may have: what a shell, wrangler and `.dev.vars` all accept. */
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 
+/** A class whose needs are the project's, with the value its role is asked about. */
+interface RoleOwner {
+  entry: FormatEntry;
+  value: JsonObject;
+}
+
 /**
- * An active section owner that declares `role`, with the section's value: the classes whose needs
- * are the project's. A connector is left out, because its roles take a connection.
+ * The classes that declare `role` and whose needs are the project's: an active section owner, asked
+ * with its section's value, and a mount naming `stateClasses` (§11.2) that has entries, asked with
+ * them, keyed as `options.entries` keys them. A class that is both is asked with its section. A
+ * connector is left out, because its roles take a connection.
  */
-function sectionOwners(
-  registry: ExtensionRegistry,
+async function roleOwners(
+  root: string,
   config: ProjectConfig,
+  registry: ExtensionRegistry,
   role: "bindings" | "env",
-): { entry: FormatEntry; value: JsonObject }[] {
-  return registry.classes.flatMap((entry) => {
+): Promise<RoleOwner[]> {
+  const declaring = registry.classes.filter(
+    (entry) => entry.capabilities[role] !== undefined && entry.connector === null,
+  );
+  const owners: RoleOwner[] = declaring.flatMap((entry) => {
     const key = entry.project?.key;
     const value: unknown = key === undefined ? undefined : config[key];
-    return entry.capabilities[role] !== undefined &&
-      entry.connector === null &&
-      sectionOwnerActive(entry, config) &&
-      isJsonObject(value)
-      ? [{ entry, value }]
-      : [];
+    return sectionOwnerActive(entry, config) && isJsonObject(value) ? [{ entry, value }] : [];
   });
+  const asked = new Set(owners.map((owner) => owner.entry));
+  const mounts = declaring.filter(
+    (entry) => (entry.server?.stateClasses ?? []).length > 0 && !asked.has(entry),
+  );
+  if (mounts.length === 0) {
+    return owners;
+  }
+  const entries = await collectStateClassEntries(
+    root,
+    config,
+    basename(projectFilePath(root)),
+    stateClassNames(mounts),
+    (path) => readPageDocument(path),
+  );
+  for (const entry of mounts) {
+    const own = entriesFor(entries, entry.server?.stateClasses ?? []);
+    if (Object.keys(own).length > 0) {
+      owners.push({ entry, value: own });
+    }
+  }
+  return owners;
 }
 
 /**
@@ -119,7 +151,7 @@ export async function collectEnvironment(
     }
   }
   const context: SectionContext = { projectConfig: config, root };
-  for (const { entry, value } of sectionOwners(registry, config, "env")) {
+  for (const { entry, value } of await roleOwners(root, config, registry, "env")) {
     for (const requirement of requirementsOf(await entry.call("env", value, context))) {
       const row = rowFor(requirement.name);
       row.secret ||= requirement.secret === true;
@@ -137,7 +169,7 @@ export async function collectEnvironment(
 
 /**
  * What a Cloudflare build writes into `wrangler.jsonc`: the project's non-secret values, and the
- * bindings fragments its active section owners answer.
+ * bindings fragments its active section owners and state-entry mounts answer.
  *
  * @param root - The project root.
  * @param config - The project configuration.
@@ -156,7 +188,7 @@ export async function wranglerContributions(
   }
   const context: SectionContext = { projectConfig: config, root };
   const fragments: JsonObject[] = [];
-  for (const { entry, value } of sectionOwners(registry, config, "bindings")) {
+  for (const { entry, value } of await roleOwners(root, config, registry, "bindings")) {
     const fragment = await entry.call("bindings", value, context);
     if (isJsonObject(fragment)) {
       fragments.push(fragment);

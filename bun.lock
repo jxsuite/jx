@@ -75,6 +75,13 @@
         "hono": "^5.0.3",
       },
     },
+    "extensions/email": {
+      "name": "@jxsuite/email",
+      "version": "0.0.0",
+      "dependencies": {
+        "@jxsuite/schema": "workspace:^",
+      },
+    },
     "extensions/feed": {
       "name": "@jxsuite/feed",
       "version": "0.5.19",
@@ -180,6 +187,7 @@
         "@happy-dom/global-registrator": "^21.0.4",
         "@jxsuite/auth": "workspace:^",
         "@jxsuite/connector": "workspace:^",
+        "@jxsuite/email": "workspace:^",
         "@jxsuite/parser": "workspace:^",
         "@jxsuite/test-support": "workspace:^",
         "@types/mdast": "^4.0.4",
@@ -887,6 +895,8 @@
     "@jxsuite/create": ["@jxsuite/create@workspace:packages/create"],
 
     "@jxsuite/desktop": ["@jxsuite/desktop@workspace:packages/desktop"],
+
+    "@jxsuite/email": ["@jxsuite/email@workspace:extensions/email"],
 
     "@jxsuite/erase": ["@jxsuite/erase@workspace:packages/erase"],
 

@@ -74,6 +74,7 @@
     "@happy-dom/global-registrator": "^21.0.4",
     "@jxsuite/auth": "workspace:^",
     "@jxsuite/connector": "workspace:^",
+    "@jxsuite/email": "workspace:^",
     "@jxsuite/parser": "workspace:^",
     "@jxsuite/test-support": "workspace:^",
     "@types/mdast": "^4.0.4"

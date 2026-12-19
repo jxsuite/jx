@@ -334,6 +334,8 @@ export interface ResolvePathsContext {
 
 /** Host context passed to a `lower` (specs/extensions.md §8.3). */
 export interface LowerContext {
+  /** The state key the entry is declared under (extensions.md §8.3). */
+  key?: string;
   projectConfig?: ProjectConfig | undefined;
   /** Absolute project root directory. */
   root: string;

@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jxsuite.com/schemas/email/SendEmail.class.json",
+  "title": "SendEmail",
+  "description": "One email, fixed at build: bind it to a form's onsubmit and the /_jx/email mount sends it with the form's declared fields filled in",
+  "$prototype": "Class",
+  "extends": "Object",
+  "$implementation": "./classes.js",
+  "$studio": {
+    "stateDefaults": {
+      "timing": "client",
+      "connection": {
+        "$ref": "#/state/mail"
+      },
+      "to": "",
+      "subject": "",
+      "text": "",
+      "fields": {}
+    }
+  },
+  "$defs": {
+    "parameters": {
+      "connection": {
+        "identifier": "connection",
+        "type": {
+          "type": "object",
+          "properties": {
+            "$ref": {
+              "type": "string",
+              "pattern": "^#/state/"
+            }
+          },
+          "required": ["$ref"]
+        },
+        "description": "The EmailConnection: { \"$ref\": \"#/state/<name>\" }"
+      },
+      "to": {
+        "identifier": "to",
+        "type": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "description": "Recipients; one read from a field (${args.email}) needs a guard"
+      },
+      "cc": {
+        "identifier": "cc",
+        "type": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        }
+      },
+      "bcc": {
+        "identifier": "bcc",
+        "type": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        }
+      },
+      "replyTo": {
+        "identifier": "replyTo",
+        "type": {
+          "type": "string"
+        },
+        "description": "Where an answer goes, often ${args.email}"
+      },
+      "subject": {
+        "identifier": "subject",
+        "type": {
+          "type": "string"
+        }
+      },
+      "text": {
+        "identifier": "text",
+        "type": {
+          "type": "string"
+        },
+        "description": "The plain-text body; ${args.<field>} fills a field"
+      },
+      "html": {
+        "identifier": "html",
+        "type": {
+          "type": "string"
+        },
+        "description": "The HTML body; a field's value is HTML-escaped where it lands"
+      },
+      "fields": {
+        "identifier": "fields",
+        "type": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "required": {
+                "type": "boolean"
+              },
+              "maxLength": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "format": {
+                "const": "email"
+              }
+            }
+          }
+        },
+        "description": "The form fields a request may send, with their rules; any other field is ignored"
+      },
+      "guard": {
+        "identifier": "guard",
+        "type": {
+          "type": "object",
+          "properties": {
+            "honeypot": {
+              "type": "string"
+            },
+            "turnstile": {
+              "type": "boolean"
+            }
+          }
+        },
+        "description": "A honeypot field name, or Turnstile; required when a recipient is read from a field"
+      }
+    },
+    "constructor": {
+      "role": "constructor",
+      "parameters": [
+        {
+          "$ref": "#/$defs/parameters/connection"
+        },
+        {
+          "$ref": "#/$defs/parameters/to"
+        },
+        {
+          "$ref": "#/$defs/parameters/cc"
+        },
+        {
+          "$ref": "#/$defs/parameters/bcc"
+        },
+        {
+          "$ref": "#/$defs/parameters/replyTo"
+        },
+        {
+          "$ref": "#/$defs/parameters/subject"
+        },
+        {
+          "$ref": "#/$defs/parameters/text"
+        },
+        {
+          "$ref": "#/$defs/parameters/html"
+        },
+        {
+          "$ref": "#/$defs/parameters/fields"
+        },
+        {
+          "$ref": "#/$defs/parameters/guard"
+        }
+      ],
+      "body": ["this.config = config;"]
+    },
+    "methods": {
+      "lower": {
+        "role": "lower",
+        "$prototype": "Function",
+        "access": "public",
+        "scope": "static",
+        "identifier": "lower",
+        "timing": ["compiler"],
+        "parameters": [
+          {
+            "identifier": "def",
+            "type": {
+              "type": "object"
+            }
+          },
+          {
+            "identifier": "context",
+            "type": {
+              "type": "object"
+            }
+          }
+        ],
+        "returnType": {
+          "type": "object"
+        },
+        "description": "Compile into a handler posting the form's fields to /_jx/email/send, failing the build on a message the mount would refuse (extensions.md \u00a713.3)"
+      }
+    }
+  }
+}

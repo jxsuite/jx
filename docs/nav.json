@@ -479,6 +479,10 @@
               "label": "Environment variables and secrets"
             },
             {
+              "path": "framework/site/email",
+              "label": "Sending email"
+            },
+            {
               "path": "framework/site/routing",
               "label": "Routing"
             },

@@ -9,6 +9,7 @@ Extension packages extend the Jx framework the same way any third-party develope
 | [`@jxsuite/auth`](./auth)           | Better Auth sessions, sign-in flows, and table permissions (`auth`) over `/_jx/auth`  |
 | [`@jxsuite/feed`](./feed)           | Atom + JSON Feed documents (`feed`) emitted from a content collection at build time   |
 | [`@jxsuite/search`](./search)       | Build-time search index (`search`) over content collections + headless browser client |
+| [`@jxsuite/email`](./email)         | Email declared as state (`EmailConnection`, `SendEmail`), sent over `/_jx/email`      |
 
 ## Rules
 

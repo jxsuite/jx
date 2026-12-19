@@ -255,6 +255,12 @@
       "url": "https://www.w3.org/TR/permissions-policy/"
     },
     {
+      "id": "RFC 2047",
+      "org": "IETF",
+      "title": "MIME (Multipurpose Internet Mail Extensions) Part Three: Message Header Extensions for Non-ASCII Text",
+      "url": "https://www.rfc-editor.org/rfc/rfc2047"
+    },
+    {
       "id": "RFC 3339",
       "org": "IETF",
       "title": "Date and Time on the Internet: Timestamps",
@@ -289,6 +295,12 @@
       "org": "IETF",
       "title": "Feed Paging and Archiving",
       "url": "https://www.rfc-editor.org/rfc/rfc5005"
+    },
+    {
+      "id": "RFC 5322",
+      "org": "IETF",
+      "title": "Internet Message Format",
+      "url": "https://www.rfc-editor.org/rfc/rfc5322"
     },
     {
       "id": "RFC 6265",
