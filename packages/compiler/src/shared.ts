@@ -73,6 +73,7 @@ import {
   isPureTypeDef,
   isRef,
   isServerFnDef,
+  isServerRequestDef,
   isString,
   isTagExpression,
   isTemplateString,
@@ -107,6 +108,7 @@ import type {
   JxPrototypeDef,
   JxRef,
   JxServerFnDef,
+  JxServerRequestDef,
   JxStateDefinition,
   JxStyle,
   ProjectConfig,
@@ -434,7 +436,8 @@ const SERVER_CALL_REFUSED_REFS = ["$map/", "event#/", "$args/", "$reduce/"];
  * export.
  *
  * @param {string} key - State key receiving the answer
- * @param {JxServerFnDef} def - The server entry
+ * @param {JxServerFnDef | JxServerRequestDef} def - The server entry: a function, routed by its
+ *   export, or a server `Request` (spec.md §11.3), routed by its state key
  * @param {{ statePrefix?: string; indent?: string; collect?: string; serverBaseUrl?: string }} [opts]
  *   `statePrefix` is the expression the emitted code assigns through (`state` for the client module
  *   scope, `this.state` inside a custom element); `indent` prefixes every emitted line; `collect`,
@@ -444,11 +447,14 @@ const SERVER_CALL_REFUSED_REFS = ["$map/", "event#/", "$args/", "$reduce/"];
  */
 export function emitServerCall(
   key: string,
-  def: JxServerFnDef,
+  def: JxServerFnDef | JxServerRequestDef,
   opts: { statePrefix?: string; indent?: string; collect?: string; serverBaseUrl?: string } = {},
 ): string {
   const { statePrefix = "state", indent = "", collect, serverBaseUrl = "/_jx/server" } = opts;
-  const url = JSON.stringify(`${serverBaseUrl}/${def.$export}`);
+  const isRequest = isServerRequestDef(def);
+  const route = isRequest ? key : def.$export;
+  const label = isRequest ? `server request ${key}` : `server function ${def.$export}`;
+  const url = JSON.stringify(`${serverBaseUrl}/${route}`);
 
   const written = Object.entries(def.arguments ?? {});
   const args = written.map(([name, value]) => {
@@ -467,11 +473,11 @@ export function emitServerCall(
   const reactive = written.some(([, value]) => isRef(value));
   const call = `${SERVER_CALL_HELPER}(${url}, ${args.length > 0 ? `{ ${args.join(", ")} }` : "{}"})`;
   const target = refAccessor(statePrefix, escapeToken(key));
-  const failed = `console.error(${JSON.stringify(`Jx server function ${def.$export}:`)}, e)`;
+  const failed = `console.error(${JSON.stringify(`Jx ${label}:`)}, e)`;
 
   const lines = reactive
     ? [
-        `// ${key}: server function ${def.$export}, called again when an argument changes`,
+        `// ${key}: ${label}, called again when an argument changes`,
         "{",
         "  let _jxSeq = 0;",
         collect ? `  ${collect}.push(effect(() => {` : "  effect(() => {",
@@ -483,7 +489,7 @@ export function emitServerCall(
         "}",
       ]
     : [
-        `// ${key}: server function ${def.$export}, called once`,
+        `// ${key}: ${label}, called once`,
         call,
         `  .then((d) => { ${target} = d; })`,
         `  .catch((e) => { ${failed}; });`,
@@ -3879,9 +3885,20 @@ function _walkSrc(def: JxElement | JxMutableNode | string, srcs: Set<string>) {
  * @returns {{ key: string; exportName: string; src: string }[]}
  */
 export function collectServerEntries(doc: JxElement) {
-  const entries: { key: string; exportName: string; src: string }[] = [];
+  const entries: CollectedServerEntry[] = [];
   _walkServerEntries(doc, entries);
   return entries;
+}
+
+/**
+ * One server entry a document declares. A function names its module and export; a server `Request`
+ * (spec.md §11.3) is served under its state key and carries its definition, with `src` empty.
+ */
+export interface CollectedServerEntry {
+  key: string;
+  exportName: string;
+  src: string;
+  request?: JxServerRequestDef;
 }
 
 /**
@@ -3890,7 +3907,7 @@ export function collectServerEntries(doc: JxElement) {
  */
 function _walkServerEntries(
   def: JxElement | JxMutableNode | string,
-  entries: { key: string; exportName: string; src: string }[],
+  entries: CollectedServerEntry[],
 ) {
   if (!isNonNullObject(def)) {
     return;
@@ -3899,6 +3916,8 @@ function _walkServerEntries(
     for (const [key, d] of Object.entries(def.state)) {
       if (isServerFnDef(d)) {
         entries.push({ exportName: d.$export, key, src: d.$src });
+      } else if (isServerRequestDef(d)) {
+        entries.push({ exportName: key, key, request: d, src: "" });
       }
     }
   }

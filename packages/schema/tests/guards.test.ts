@@ -30,6 +30,7 @@ import {
   isRef,
   isPureTypeDef,
   isServerFnDef,
+  isServerRequestDef,
   isTagExpression,
   isTemplateString,
   isBigInt,
@@ -179,6 +180,17 @@ describe("isPrototypeDef", () => {
     expect(isPrototypeDef({})).toBe(false);
     expect(isPrototypeDef({ $prototype: 3 })).toBe(false);
     expect(isPrototypeDef([])).toBe(false);
+  });
+});
+
+describe("isServerRequestDef", () => {
+  test("is a Request at server timing and nothing else", () => {
+    expect(isServerRequestDef({ $prototype: "Request", timing: "server", url: "https://x" })).toBe(
+      true,
+    );
+    expect(isServerRequestDef({ $prototype: "Request", url: "/x" })).toBe(false);
+    expect(isServerRequestDef({ $export: "f", $src: "./f.js", timing: "server" })).toBe(false);
+    expect(isServerRequestDef(null)).toBe(false);
   });
 });
 

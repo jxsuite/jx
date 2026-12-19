@@ -910,6 +910,31 @@ describe("resolveServerFunction", () => {
     expect(posts[0]!.body.$base).toBe("file:///nonexistent/dir/");
   });
 
+  test("posts a server Request by its state key, never its definition", async () => {
+    const posts = installFetch({ proxyValue: (b) => ({ zip: postedArgument(b, "zip") }) });
+    const doc: JxDocument = {
+      state: {
+        quote: {
+          $prototype: "Request",
+          arguments: { zip: "17601" },
+          headers: { Authorization: "Bearer ${env.QUOTE_KEY}" },
+          timing: "server",
+          url: "https://api.example.com/quote",
+        },
+      },
+    };
+    const state = await buildScope(doc, {}, "http://localhost/pages/index.json");
+    await wait(5);
+    expect(state.quote).toEqual({ zip: "17601" });
+    expect(posts).toHaveLength(1);
+    expect(posts[0]!.url).toBe("/__jx_server__");
+    expect(posts[0]!.body).toEqual({
+      $base: "http://localhost/pages/index.json",
+      $state: "quote",
+      arguments: { zip: "17601" },
+    });
+  });
+
   test("posts to the proxy without a base", async () => {
     const posts = installFetch({ proxyValue: () => "no-base-proxied" });
     const doc: JxDocument = {

@@ -95,6 +95,7 @@ import {
   isNumber,
   isPrototypeDef,
   isServerFnDef,
+  isServerRequestDef,
   isString,
   isTagExpression,
   tagNameCandidates,
@@ -356,6 +357,13 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
     // Expanded signal with default
     if (isExpandedSignal(def)) {
       stateEntries.push([key, def.default]);
+      continue;
+    }
+
+    // A server `Request` (spec.md §11.3): null until the site worker's route answers, as below
+    if (isServerRequestDef(def)) {
+      stateEntries.push([key, null]);
+      serverCalls.push(emitServerCall(key, def, { serverBaseUrl }));
       continue;
     }
 

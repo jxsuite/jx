@@ -82,6 +82,7 @@ import {
   isPureTypeDef,
   isRef as isRefValue,
   isServerFnDef,
+  isServerRequestDef,
   isString,
   isTagExpression,
   isTemplateString,
@@ -128,6 +129,7 @@ import type {
   JxPrototypeDef,
   JxRef,
   JxServerFnDef,
+  JxServerRequestDef,
   JxStateDefinition,
   JxStyle,
 } from "@jxsuite/schema/types";
@@ -1271,9 +1273,9 @@ export async function buildScope(
     }
   }
 
-  // Fourth pass: other $prototype entries (Request, Set, Map, etc.)
+  // Fourth pass: other $prototype entries (Request, Set, Map, etc.); a server Request is the fifth's
   for (const [key, def] of Object.entries(defs)) {
-    if (isPrototypeDef(def)) {
+    if (isPrototypeDef(def) && !isServerRequestDef(def)) {
       state[key] = await resolvePrototype(def, state, key, base, ctx);
     }
   }
@@ -1284,6 +1286,9 @@ export async function buildScope(
     for (const [key, def] of Object.entries(defs)) {
       if (isServerFnDef(def)) {
         state[key] = await resolveServerFunction(def, state, key, base);
+      } else if (isServerRequestDef(def)) {
+        // Always through the proxy: the host reads the definition and sends it (spec.md §11.3)
+        state[key] = await resolveServerFunctionViaProxy(def, state, key, base);
       }
     }
   }
@@ -5043,25 +5048,36 @@ function latestServerCall(
  * told it.
  */
 function serverLookup(
-  def: JxServerFnDef,
+  def: JxServerFnDef | JxServerRequestDef,
   state: JxScope,
   key: string,
   args: JxScope,
   base?: string,
 ): RemoteLookup {
+  return { key, kind: "server", request: serverCallBody(def, key, args, base), scope: state };
+}
+
+/**
+ * The body the `/__jx_server__` proxy is posted: a function by its module and export, or a server
+ * `Request` by its state key in the document at `$base`, which the host reads the definition from
+ * (spec.md §11.3).
+ */
+function serverCallBody(
+  def: JxServerFnDef | JxServerRequestDef,
+  key: string,
+  args: JxScope,
+  base?: string,
+): JsonObject {
+  const named: JsonObject = isServerRequestDef(def)
+    ? { $state: key }
+    : { $export: def.$export, $src: def.$src };
+  /* SAFETY: the arguments cross the proxy as JSON, so a server function's are JSON by contract;
+     a value that is not is the call's own failure when it is serialized, as it always was. */
   return {
-    key,
-    kind: "server",
-    /* SAFETY: the arguments cross the proxy as JSON, so a server function's are JSON by contract;
-       a value that is not is the call's own failure when it is serialized, as it always was. */
-    request: {
-      $export: def.$export,
-      $src: def.$src,
-      arguments: args,
-      ...(base !== undefined && { $base: base }),
-    } as JsonObject,
-    scope: state,
-  };
+    ...named,
+    arguments: args,
+    ...(base !== undefined && { $base: base }),
+  } as JsonObject;
 }
 
 /**
@@ -5156,7 +5172,7 @@ async function resolveServerFunction(
  * @returns {Promise<Ref<JxScopeValue>>}
  */
 async function resolveServerFunctionViaProxy(
-  def: JxServerFnDef,
+  def: JxServerFnDef | JxServerRequestDef,
   state: JxScope,
   key: string,
   base?: string,
@@ -5175,12 +5191,7 @@ async function resolveServerFunctionViaProxy(
   /** @param {JxScope} args */
   const doResolve = (args: JxScope) =>
     fetch(resolveProxyPath("/__jx_server__"), {
-      body: JSON.stringify({
-        $base: base,
-        $export: def.$export,
-        $src: def.$src,
-        arguments: args,
-      }),
+      body: JSON.stringify(serverCallBody(def, key, args, base)),
       headers: { "Content-Type": "application/json" },
       method: "POST",
     }).then((r): Promise<JsonValue> => {

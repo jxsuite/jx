@@ -253,6 +253,30 @@ export interface JxServerFnDef {
   [key: string]: JxDocumentValue | undefined;
 }
 
+/**
+ * A `$prototype: "Request"` entry at `timing: "server"`: a request the server sends, with
+ * `${env.X}`, `${args.x}` and `${steps.name}` templates, served as a route like a server function
+ * (spec.md §11.3).
+ */
+export interface JxServerRequestDef {
+  $prototype: "Request";
+  timing: "server";
+  url: string;
+  method?: string;
+  headers?: Record<string, string>;
+  body?: JsonValue;
+  /** How an object `body` is written: `json` (the default) or `form`. */
+  encoding?: "json" | "form";
+  /** A JSON Pointer into the answer; the entry's value is what it names. */
+  pick?: string;
+  /** Named arguments the caller sends: literals or `$ref` bindings, as a server function's. */
+  arguments?: Record<string, JsonValue>;
+  /** Requests sent first, by name, each read by the ones after it as `${steps.<name>…}`. */
+  steps?: Record<string, JsonObject>;
+  debounce?: number;
+  [key: string]: JxDocumentValue | undefined;
+}
+
 // ─── Consumer-Friendly Types ────────────────────────────────────────────────────
 // Relaxed types for everyday use in the runtime/compiler/studio. These add an index
 // Signature for dynamic property access while preserving the known property structure.

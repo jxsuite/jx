@@ -21,6 +21,7 @@ import type {
   JxPrototypeDef,
   JxRef,
   JxServerFnDef,
+  JxServerRequestDef,
   JxStateObject,
   JxStatement,
   JxStyle,
@@ -141,6 +142,11 @@ export function isServerFnDef(value: unknown): value is JxServerFnDef {
     typeof value.$export === "string" &&
     !value.$prototype
   );
+}
+
+/** A `$prototype: "Request"` entry at `timing: "server"`, which the server sends (spec.md §11.3). */
+export function isServerRequestDef(value: unknown): value is JxServerRequestDef {
+  return isJsonObject(value) && value.$prototype === "Request" && value.timing === "server";
 }
 
 /** Shape 2: an expanded signal — an object carrying a `default` value. */

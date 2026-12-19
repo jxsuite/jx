@@ -1299,12 +1299,35 @@ The binding writes the cookie when the entry is created and again on every chang
 | Value        | When                                                                      | Status                                                                                                   |
 | ------------ | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `"client"`   | Resolved at runtime in the browser (the default for a built-in prototype) | **Implemented** — external classes hydrate (compiler.md §3); each built-in's compiled support is §11.2's |
-| `"server"`   | Resolved at runtime on the server via RPC                                 | **Implemented** — a built page calls the route (§11.4)                                                   |
+| `"server"`   | Resolved at runtime on the server via RPC                                 | **Implemented** — a function (§11.4) and a `Request`; a built page calls the route                       |
 | `"compiler"` | Resolved at build time; result baked into emitted HTML                    | **Implemented** — an external class (§12.4) and a `Request`; any other built-in is a build error         |
 
 **An unset `timing`.** What an entry with no `timing` means depends on what it names. A built-in prototype (§11.2) is `"client"`. An external class (§12) is resolved by a site build during the build, as a `"compiler"` one is, and templates over its value are baked into the page; unlike a `"compiler"` entry it is not stripped afterwards, so the built page also keeps the value as the entry's initial state (an array only while something the page runs in the browser still reads it, compiler.md §8.1). A class that must be constructed in the browser says `"client"`; one that only the HTML reads is best written `"compiler"`, which ships no state for it. An interpreting host (Studio's canvas and preview, or `jx dev` on a root without a `project.json`) has no build: it resolves every `$prototype` entry when it interprets the document, whatever its `timing`, so only a function entry's `"server"` (§11.4) changes where an interpreted value comes from. A site build fails on an external class with no `timing` that it cannot locate, as it does on a `"compiler"` one.
 
-**A `Request` at `"compiler"` timing** is fetched once per build with the `url`, `method`, `headers` and `body` the interpreter sends (§11.2), its `url` template evaluated against the build-time scope, and its parsed JSON response becomes the entry's value; identical requests from several pages share one fetch. The `url` must resolve to an absolute `http:` or `https:` URL, since a build has no page origin. A `manual` entry, a `url` that does not resolve, a request that fails, a non-2xx answer, a body that is not JSON, or no answer within 30 seconds fails the build naming the entry. No other built-in prototype has a build-time value, so one marked `"compiler"` is a build error, and a compile target outside a site build refuses every built-in marked `"compiler"`. An interpreting host fetches it in the browser (see above). `"server"` is a function entry's timing (§11.4); no `$prototype` entry resolves on the server.
+**A `Request` at `"compiler"` timing** is fetched once per build with the `url`, `method`, `headers` and `body` the interpreter sends (§11.2), its `url` template evaluated against the build-time scope, and its parsed JSON response becomes the entry's value; identical requests from several pages share one fetch. The `url` must resolve to an absolute `http:` or `https:` URL, since a build has no page origin. A `manual` entry, a `url` that does not resolve, a request that fails, a non-2xx answer, a body that is not JSON, or no answer within 30 seconds fails the build naming the entry. No other built-in prototype has a build-time value, so one marked `"compiler"` is a build error, and a compile target outside a site build refuses every built-in marked `"compiler"`. An interpreting host fetches it in the browser (see above). `"server"` is a function entry's timing (§11.4) and a `Request`'s, below; no other `$prototype` entry resolves on the server.
+
+**A `Request` at `"server"` timing** is sent by the server, so a secret it carries never reaches the browser. It is served as a function entry is (§11.4): at `<base>/_jx/server/<state key>`, a route the browser calls with the entry's `arguments`, whose answer is the entry's value. It is how a connection to a third-party API is written as data:
+
+```json
+"quote": {
+  "$prototype": "Request",
+  "timing": "server",
+  "url": "https://api.example.com/v1/quotes?zip=${args.zip}",
+  "method": "POST",
+  "headers": { "Authorization": "Bearer ${env.QUOTE_API_KEY}" },
+  "body": { "zip": "${args.zip}", "items": "${args.items}" },
+  "arguments": { "zip": { "$ref": "#/state/zip" }, "items": { "$ref": "#/state/cart" } },
+  "pick": "/data/0"
+}
+```
+
+- **Templates** read three roots and nothing else: `${env.NAME}`, one variable of the platform environment (extensions.md §13.2); `${args.name}`, an argument the entry declares; and `${steps.name.path}`, an earlier step's answer. No other expression is evaluated, and a template that names anything else fails the build. A string that is one template whole takes the value's own type (a number stays a number); any other string interpolates text.
+- **The caller sends only arguments.** The definition is fixed at build and never comes from the request, and only the names `arguments` declares are read from a call. In `url` each substituted value is percent-encoded, and its scheme and host may read `env` but not an argument, so a caller cannot choose where a secret is sent. `url` is an absolute `http:` or `https:` URL.
+- **`method`** defaults to `GET`, or `POST` when there is a `body`. **`body`** is JSON, or with `encoding: "form"` an object sent as `application/x-www-form-urlencoded`. **`pick`** is a JSON Pointer (RFC 6901) into the parsed answer; an answer that is not JSON is its text.
+- **`steps`** are requests sent first, in key order, each with the same members, for a flow that needs a token before the call: `"steps": { "token": { "url": "…/oauth2/token", "method": "POST", "cache": 3000 } }`, then `"Authorization": "Bearer ${steps.token.access_token}"`. A step's `cache` is seconds its answer is reused, per isolate, for the same resolved request.
+- **A failure** is a 2xx answer missing, a request that cannot be sent, or no answer within 30 seconds. The route answers `{ ok: false, error: "Upstream error" }` with status 502, the cause going to the log only, and the entry keeps its last value as a failed function call does.
+
+Two server entries are one route only when they are the same definition: a key that another document declares differently, or that a function exports, is a build error (compiler.md §6.3), as is a key that is not an identifier. An interpreting host has no build: the runtime posts the state key to the `/__jx_server__` proxy (server.md §3.3), which reads the definition from the project's files.
 
 ### 11.4 Server Timing — RPC Function Boundary
 

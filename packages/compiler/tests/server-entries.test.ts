@@ -14,6 +14,7 @@ import {
   resolveServerSrc,
 } from "../src/site/server-entries";
 import type { ServerEntryRecord } from "../src/site/server-entries";
+import type { JxServerRequestDef } from "@jxsuite/schema/types";
 
 const ROOT = resolve("/srv/site");
 
@@ -139,5 +140,67 @@ describe("dedupeServerEntries", () => {
       "trackVisit",
     ]);
     expect(errors).toEqual([]);
+  });
+});
+
+describe("server Requests", () => {
+  const QUOTE_URL = "https://api.example.com/quote?zip=${args.zip}";
+  const quote: JxServerRequestDef = {
+    $prototype: "Request",
+    arguments: { zip: { $ref: "#/state/zip" } },
+    headers: { Authorization: "Bearer ${env.QUOTE_KEY}" },
+    timing: "server",
+    url: QUOTE_URL,
+  };
+
+  test("a document's server Request is recorded under its state key, carrying its definition", () => {
+    const doc = { state: { quote, plain: { $prototype: "Request", url: "/x" } }, tagName: "div" };
+    expect(documentServerEntries(doc, resolve(ROOT, "pages/index.json"), ROOT)).toEqual([
+      { declaredIn: "pages/index.json", exportName: "quote", request: quote, src: "" },
+    ]);
+  });
+
+  test("one definition in two documents is one route; two definitions under one key clash", () => {
+    const record = (declaredIn: string, url = QUOTE_URL): ServerEntryRecord => ({
+      declaredIn,
+      exportName: "quote",
+      request: { ...quote, url },
+      src: "",
+    });
+    const same = dedupeServerEntries([record("pages/a.json"), record("pages/b.json")]);
+    expect(same.errors).toEqual([]);
+    expect(same.entries.map(({ exportName, request }) => [exportName, request?.url])).toEqual([
+      ["quote", QUOTE_URL],
+    ]);
+
+    const clash = dedupeServerEntries([
+      record("pages/a.json"),
+      record("pages/b.json", "https://other.example.com/q"),
+      { declaredIn: "project.json", exportName: "quote", src: "./quote.server.js" },
+    ]);
+    expect(clash.entries.map(({ exportName, request }) => [exportName, request?.url])).toEqual([
+      ["quote", QUOTE_URL],
+    ]);
+    expect(clash.errors).toHaveLength(1);
+    expect(clash.errors[0]).toContain("claimed by 3 different entries");
+    expect(clash.errors[0]).toContain("a server Request (declared in pages/b.json)");
+    expect(clash.errors[0]).toContain("./quote.server.js (declared in project.json)");
+  });
+
+  test("a request no host can run, or a key no route can name, is an error and no route", () => {
+    const { entries, errors } = dedupeServerEntries([
+      {
+        declaredIn: "pages/a.json",
+        exportName: "bad",
+        request: { ...quote, url: "https://${args.zip}.example.com/" },
+        src: "",
+      },
+      { declaredIn: "pages/b.json", exportName: "my-quote", request: { ...quote }, src: "" },
+    ]);
+    expect(entries).toEqual([]);
+    expect(errors).toEqual([
+      'Server Request "bad" (declared in pages/a.json): the request: url may read only env in its host.',
+      'Server Request "my-quote" (declared in pages/b.json): its state key must be an identifier, because it names the route.',
+    ]);
   });
 });
