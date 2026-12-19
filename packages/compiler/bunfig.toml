@@ -24,6 +24,11 @@ coveragePathIgnorePatterns = [
   # The bundled worker the state-classes build test imports to run its mounts.
   "**/jx-worker-state-classes-*/**",
   "**/jx-worker-class-modules-*/**",
+  # A class's own module (spec.md §22.7), bundled to a temp file the build imports to call a
+  # capability (an extension class lowering its entry): the class file's code, gated by its own
+  # workspace's run, plus everything it imports.
+  "**/jx-client-script-*.mjs",
+  "**/jx-server-script-*.mjs",
   # The bundled worker the email build test imports to send through its mount.
   "**/jx-email-worker-*/**",
   # The bundled worker the commerce build test imports to price a checkout.
