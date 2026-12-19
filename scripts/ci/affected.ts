@@ -93,8 +93,22 @@ const EXTRA_EDGES: ExtraEdge[] = [
   },
   {
     patterns: ["packages/compiler/src/site/bun-plugin.ts"],
-    seeds: ["extensions/email"],
-    evidence: ["extensions/email/tests/classes.test.ts"],
+    seeds: [
+      "extensions/email",
+      "extensions/commerce",
+      "extensions/commerce-stripe",
+      "extensions/commerce-square",
+      "extensions/commerce-paypal",
+      "extensions/commerce-authorizenet",
+    ],
+    evidence: [
+      "extensions/email/tests/classes.test.ts",
+      "extensions/commerce/tests/classes.test.ts",
+      "extensions/commerce-stripe/tests/stripe.test.ts",
+      "extensions/commerce-square/tests/square.test.ts",
+      "extensions/commerce-paypal/tests/paypal.test.ts",
+      "extensions/commerce-authorizenet/tests/authorizenet.test.ts",
+    ],
     why: "An extension whose classes are .class.jxn files carrying their code (spec.md §22.7) preloads the compiler's Bun plugin by path, so its tests can import them. It cannot depend on @jxsuite/compiler, which dev-depends on the extensions for its site-build tests, so no package.json edge carries a change to the plugin to the extension's tests.",
   },
   {
