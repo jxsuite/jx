@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.0](https://github.com/jxsuite/jx/compare/catalog-v0.1.26...catalog-v0.2.0) (2026-12-19)
+
+
+### Features
+
+* @jxsuite/email sends a message declared as state through Cloudflare Email Sending ([#956](https://github.com/jxsuite/jx/issues/956)) ([03d0f90](https://github.com/jxsuite/jx/commit/03d0f9013bc491b14d29819f2cca297181177053))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 8.1.0
+
 ## [0.1.26](https://github.com/jxsuite/jx/compare/catalog-v0.1.25...catalog-v0.1.26) (2026-12-17)
 
 

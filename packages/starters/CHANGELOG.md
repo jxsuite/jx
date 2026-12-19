@@ -1,5 +1,26 @@
 # Changelog
 
+## [6.1.0](https://github.com/jxsuite/jx/compare/starters-v6.0.0...starters-v6.1.0) (2026-12-19)
+
+
+### Features
+
+* a mount receives the state entries of the classes its stateClasses names ([#954](https://github.com/jxsuite/jx/issues/954)) ([1135104](https://github.com/jxsuite/jx/commit/11351041b45afab813d8fa9a55550d6280fc69f5))
+* a Request at timing "server" sends a call to another service as data ([#953](https://github.com/jxsuite/jx/issues/953)) ([b5668d6](https://github.com/jxsuite/jx/commit/b5668d640e543a2d00e429be6b05306d7ebc965d))
+* declare a project's env, write it to wrangler.jsonc, set Cloudflare secrets from Studio ([#952](https://github.com/jxsuite/jx/issues/952)) ([d664335](https://github.com/jxsuite/jx/commit/d664335df0323f5c65425bb39c6e5bd75fe88bd5))
+* **studio:** email is sent, bound and edited from Studio through two generic class hints ([#957](https://github.com/jxsuite/jx/issues/957)) ([4ea2a6c](https://github.com/jxsuite/jx/commit/4ea2a6c227c4fb8eebe128857b3df89e3ce5545e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 8.1.0
+  * devDependencies
+    * @jxsuite/parser bumped to 6.0.1
+    * @jxsuite/runtime bumped to 10.1.0
+    * @jxsuite/schema bumped to 9.1.0
+
 ## [6.0.0](https://github.com/jxsuite/jx/compare/starters-v5.5.0...starters-v6.0.0) (2026-12-17)
 
 

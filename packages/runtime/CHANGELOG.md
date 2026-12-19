@@ -1,5 +1,22 @@
 # Changelog
 
+## [10.1.0](https://github.com/jxsuite/jx/compare/runtime-v10.0.0...runtime-v10.1.0) (2026-12-19)
+
+
+### Features
+
+* a Request at timing "server" sends a call to another service as data ([#953](https://github.com/jxsuite/jx/issues/953)) ([b5668d6](https://github.com/jxsuite/jx/commit/b5668d640e543a2d00e429be6b05306d7ebc965d))
+* **schema:** write a class descriptor as a .class.jxn file with its own module ([#951](https://github.com/jxsuite/jx/issues/951)) ([b1bb0f1](https://github.com/jxsuite/jx/commit/b1bb0f1fafafba322e574003c9d1e91cd4df0136))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.1.0
+  * devDependencies
+    * @jxsuite/erase bumped to 0.4.1
+
 ## [10.0.0](https://github.com/jxsuite/jx/compare/runtime-v9.3.0...runtime-v10.0.0) (2026-12-17)
 
 
