@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/commerce-paypal",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "PayPal for @jxsuite/commerce: Orders v2 checkout, capture on return, and verified webhooks, with fetch only",
   "license": "MIT",
   "repository": {
