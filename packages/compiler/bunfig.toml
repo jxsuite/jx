@@ -21,6 +21,8 @@ coveragePathIgnorePatterns = [
   "**/jx-locale-worker-*/**",
   # The bundled worker the server Request build test imports to run its routes.
   "**/jx-worker-request-*/**",
+  # The bundled worker the state-classes build test imports to run its mounts.
+  "**/jx-worker-state-classes-*/**",
   # The emitted runtime subpath a client-runtime test LOADS, to prove it exports the module's real
   # API rather than a re-export of itself. The file is lit-html's code bundled into a temp site.
   "**/jx-subpath-*/**",

@@ -8,7 +8,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { handleJxMounts, resetJxMounts } from "../src/jx-mounts";
 import { loadDevVars, parseDevVars, projectDevEnv, projectEnvValues } from "../src/dev-vars";
@@ -494,5 +494,81 @@ describe("section gating", () => {
   test("an empty data section mounts nothing", async () => {
     writeProject({});
     expect(await gateCall("GET", "/_jx/data/notes")).toBeNull();
+  });
+});
+
+describe("a mount that serves state entries (extensions.md §11.2)", () => {
+  const STATE_TMP = `${TMP}-state-classes`;
+
+  function stateWrite(path: string, content: string | JsonObject) {
+    const abs = resolve(STATE_TMP, path);
+    mkdirSync(resolve(abs, ".."), { recursive: true });
+    writeFileSync(abs, isString(content) ? content : JSON.stringify(content), "utf8");
+  }
+
+  function stateCall(path: string) {
+    const url = `http://localhost:3000${path}`;
+    return handleJxMounts(new Request(url), new URL(url), STATE_TMP);
+  }
+
+  /** Rewrite the page, with a modification time the stamp cannot mistake for the last one. */
+  function writePage(page: JsonObject, at: number) {
+    stateWrite("pages/index.json", page);
+    utimesSync(resolve(STATE_TMP, "pages/index.json"), at, at);
+  }
+
+  beforeAll(() => {
+    rmSync(STATE_TMP, { force: true, recursive: true });
+    resetJxMounts();
+    stateWrite("project.json", { extensions: ["./ext"], name: "State Classes" });
+    stateWrite("ext/jx-extension.json", {
+      classes: { Mail: "./Mail.class.json" },
+      name: "state-ext",
+    });
+    stateWrite("ext/Mail.class.json", {
+      $defs: { methods: { mount: { identifier: "mount", role: "mount", scope: "static" } } },
+      $implementation: "./mail.js",
+      $prototype: "Class",
+      server: { basePath: "/_jx/mail", stateClasses: ["Letter"] },
+      title: "Mail",
+    });
+    stateWrite(
+      "ext/mail.js",
+      "export class Mail {\n" +
+        "  static async mount(options) {\n" +
+        "    return () => Response.json(options.entries);\n" +
+        "  }\n" +
+        "}\n",
+    );
+  });
+
+  afterAll(() => {
+    rmSync(STATE_TMP, { force: true, recursive: true });
+    resetJxMounts();
+  });
+
+  test("is not mounted until a document declares an entry, then sees each edit", async () => {
+    writePage({ tagName: "main" }, 1_000_000);
+    // Asked twice: the second reuses the runtime, since no document moved.
+    const answers = [await stateCall("/_jx/mail/"), await stateCall("/_jx/mail/")];
+    expect(answers).toEqual([null, null]);
+
+    writePage(
+      { state: { hi: { $prototype: "Letter", subject: "Hi" } }, tagName: "main" },
+      2_000_000,
+    );
+    const first = await stateCall("/_jx/mail/");
+    expect(await first?.json()).toEqual({
+      "pages/index.json#/state/hi": { $prototype: "Letter", subject: "Hi" },
+    });
+
+    writePage(
+      { state: { hi: { $prototype: "Letter", subject: "Hello" } }, tagName: "main" },
+      3_000_000,
+    );
+    const second = await stateCall("/_jx/mail/");
+    expect(await second?.json()).toEqual({
+      "pages/index.json#/state/hi": { $prototype: "Letter", subject: "Hello" },
+    });
   });
 });

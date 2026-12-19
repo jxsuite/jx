@@ -23,8 +23,16 @@
  */
 
 import { readFileSync } from "node:fs";
+import { basename } from "node:path";
 import { buildProjectExtensionRegistry } from "@jxsuite/compiler/format-host";
-import { sectionOwnerActive } from "@jxsuite/compiler/project-sections";
+import {
+  collectStateClassEntries,
+  entriesFor,
+  mountActive,
+  documentsStamp,
+  stateClassNames,
+} from "@jxsuite/compiler/state-class-entries";
+import { parseNativeDocument } from "@jxsuite/schema/jxn";
 import { resolveConnectorClasses } from "@jxsuite/compiler/section-push";
 import { projectDevEnv } from "./dev-vars.ts";
 import { projectContext } from "./resolve.ts";
@@ -47,12 +55,17 @@ import { isSameStamp, projectFileStamp } from "@jxsuite/schema/project-file/node
 interface MountRuntime {
   handlers: { basePath: string; handler: MountHandler }[];
   env: ProjectDevEnv;
+  /** Whether a mount was handed state entries, so a document edit must rebuild it (§11.2). */
+  readsDocuments: boolean;
 }
 
-/** Per-project runtime cache, invalidated when project.json's mtime moves. */
+/**
+ * Per-project runtime cache, invalidated when project.json's mtime moves, and when a document moves
+ * for a runtime whose mounts were handed state entries.
+ */
 const runtimeCache = new Map<
   string,
-  { mtime: number; path: string; runtime: Promise<MountRuntime | null> }
+  { mtime: number; path: string; documents: string; runtime: Promise<MountRuntime | null> }
 >();
 
 /** Reset the runtime cache (test hook). */
@@ -101,14 +114,18 @@ export async function handleJxMounts(
 }
 
 /** Load (or reuse) the mount runtime for a project root. */
-function getRuntime(projectRoot: string): Promise<MountRuntime | null> {
+async function getRuntime(projectRoot: string): Promise<MountRuntime | null> {
   const stamp = projectFileStamp(projectRoot);
   if (!stamp) {
-    return Promise.resolve(null);
+    return null;
   }
   const cached = runtimeCache.get(projectRoot);
+  const documents = documentsStamp(projectRoot);
   if (cached && isSameStamp(cached, stamp)) {
-    return cached.runtime;
+    const runtime = await cached.runtime;
+    if (!runtime?.readsDocuments || cached.documents === documents) {
+      return runtime;
+    }
   }
   const runtime = buildRuntime(projectRoot, stamp.path).catch((error) => {
     console.warn(
@@ -117,7 +134,7 @@ function getRuntime(projectRoot: string): Promise<MountRuntime | null> {
     );
     return null;
   });
-  runtimeCache.set(projectRoot, { ...stamp, runtime });
+  runtimeCache.set(projectRoot, { ...stamp, documents, runtime });
   return runtime;
 }
 
@@ -131,8 +148,19 @@ async function buildRuntime(
      and any throw lands in getRuntime's catch, which disables the mounts with a warning. */
   const config = parseProjectSource(readFileSync(projectFile, "utf8"), projectFile);
   const registry = await buildProjectExtensionRegistry(projectRoot, config);
-  const mounts = registry.serverMounts().filter((entry) => sectionOwnerActive(entry, config));
-  if (mounts.length === 0) {
+  const candidates = registry.serverMounts();
+  const classes = stateClassNames(candidates);
+  const stateEntries = await collectStateClassEntries(
+    projectRoot,
+    config,
+    basename(projectFile),
+    classes,
+    async (path) => parseNativeDocument(readFileSync(path, "utf8"), path),
+  );
+  const mounts = candidates.filter((entry) => mountActive(entry, config, stateEntries));
+  /* A mount that serves state entries may become active when a document gains one, so a runtime
+     with none is still kept, to be rebuilt when the documents move. */
+  if (mounts.length === 0 && classes.size === 0) {
     return null;
   }
 
@@ -152,16 +180,19 @@ async function buildRuntime(
   const ctx = {};
   const handlers: MountRuntime["handlers"] = [];
   for (const entry of mounts) {
-    const { basePath } = entry.server!;
+    const { basePath, stateClasses = [] } = entry.server!;
     const targets = entry.project ? relationshipTargets(config[entry.project.key]) : [];
     const options: MountOptions = { autoSync: true, basePath, connectors, sections };
+    if (stateClasses.length > 0) {
+      options.entries = entriesFor(stateEntries, stateClasses);
+    }
     if (targets.length > 0) {
       options.references = referencesFor(projectRoot, targets, config);
     }
     const handler = await entry.call("mount", options, ctx);
     handlers.push({ basePath, handler });
   }
-  return { env, handlers };
+  return { env, handlers, readsDocuments: classes.size > 0 };
 }
 
 /**
