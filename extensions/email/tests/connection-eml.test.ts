@@ -1,8 +1,8 @@
 /** Connection-eml.test.ts — what an EmailConnection entry may say, and a message as an .eml file. */
 
 import { describe, expect, test } from "bun:test";
-import { parseConnection } from "../src/connection";
-import { toEml } from "../src/eml";
+import { parseConnection } from "../src/EmailConnection.class.jxn";
+import { toEml } from "../src/Email.class.jxn";
 
 describe("parseConnection", () => {
   test("a binding connection, with the default binding name", () => {

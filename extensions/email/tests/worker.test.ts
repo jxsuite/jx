@@ -11,7 +11,7 @@ import type { HostEnvironment, MountHandler } from "@jxsuite/schema/format-regis
 import { isJsonObject } from "@jxsuite/schema/guards";
 import { serverActions } from "@jxsuite/schema/server-actions";
 import type { JsonObject } from "@jxsuite/schema/types";
-import { Email, resetRateLimit } from "../src/worker";
+import { Email, resetRateLimit } from "../src/Email.class.jxn";
 
 const ROOT = mkdtempSync(join(tmpdir(), "jx-email-outbox-"));
 

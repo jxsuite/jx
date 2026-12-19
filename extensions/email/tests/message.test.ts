@@ -13,8 +13,8 @@ import {
   parseMessage,
   renderMessage,
   sampleArguments,
-} from "../src/message";
-import type { MessageEntry } from "../src/message";
+} from "../src/SendEmail.class.jxn";
+import type { MessageEntry } from "../src/SendEmail.class.jxn";
 
 const lead: JsonObject = {
   connection: { $ref: "#/state/mail" },

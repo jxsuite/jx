@@ -14,13 +14,10 @@
   ],
   "type": "module",
   "exports": {
-    ".": "./src/worker.ts",
-    "./worker": "./src/worker.ts",
-    "./message": "./src/message.ts",
     "./jx-extension.json": "./jx-extension.json",
-    "./Email.class.json": "./src/Email.class.json",
-    "./EmailConnection.class.json": "./src/EmailConnection.class.json",
-    "./SendEmail.class.json": "./src/SendEmail.class.json"
+    "./Email.class.jxn": "./src/Email.class.jxn",
+    "./EmailConnection.class.jxn": "./src/EmailConnection.class.jxn",
+    "./SendEmail.class.jxn": "./src/SendEmail.class.jxn"
   },
   "publishConfig": {
     "provenance": true

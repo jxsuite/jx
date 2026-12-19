@@ -5,11 +5,9 @@ spec:
   - extensions.md#11.2
   - extensions.md#13.3
 code:
-  - extensions/email/src/classes.ts
-  - extensions/email/src/connection.ts
-  - extensions/email/src/eml.ts
-  - extensions/email/src/message.ts
-  - extensions/email/src/worker.ts
+  - extensions/email/src/Email.class.jxn
+  - extensions/email/src/EmailConnection.class.jxn
+  - extensions/email/src/SendEmail.class.jxn
   - packages/compiler/src/site/prototype-resolver.ts
   - packages/studio/src/services/state-action.ts
 ---
