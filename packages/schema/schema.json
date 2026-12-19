@@ -804,13 +804,14 @@
       "type": "object"
     },
     "ConnectorBlockDef": {
-      "description": "Connection-provider admission block (specs/extensions.md §12). A class carrying this block provides database connections of the given provider/kind.",
+      "description": "Connection-provider admission block (specs/extensions.md §12). A class carrying this block provides connections of the given provider/kind: a database, or a payment provider.",
       "properties": {
         "kind": {
-          "description": "SQL dialect family the provider speaks.",
+          "description": "What the provider is: the SQL dialect family a database speaks (sqlite, postgres), or commerce for a payment provider the commerce mount drives.",
           "enum": [
             "sqlite",
-            "postgres"
+            "postgres",
+            "commerce"
           ],
           "type": "string"
         },

@@ -73,6 +73,8 @@
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
     "@jxsuite/auth": "workspace:^",
+    "@jxsuite/commerce": "workspace:^",
+    "@jxsuite/commerce-stripe": "workspace:^",
     "@jxsuite/connector": "workspace:^",
     "@jxsuite/email": "workspace:^",
     "@jxsuite/parser": "workspace:^",

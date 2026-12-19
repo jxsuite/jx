@@ -12,7 +12,9 @@
  */
 
 import { isFunction, isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
+import { isJsonRequest } from "@jxsuite/schema/media-type";
 import { errorMessage } from "@jxsuite/schema/parse";
+import { findSiblingEntry, findStateEntry } from "@jxsuite/schema/state-entry";
 import type {
   EnvRequirement,
   HostEnvironment,
@@ -47,7 +49,6 @@ interface OutboxFs {
   writeFile: (path: string, data: string, encoding: "utf8") => Promise<void>;
 }
 
-const JSON_TYPE = /^application\/(?:[\w.+-]+\+)?json\b/iu;
 const SITEVERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 /** How many messages one isolate sends to one visitor-chosen address in {@link WINDOW_MS}. */
 const PER_ADDRESS = 3;
@@ -65,23 +66,6 @@ function json(status: number, body: JsonObject): Response {
   return Response.json(body, { status });
 }
 
-/**
- * The key of the entry a key names: the document's own, else the project file's entry of that name,
- * which every page inherits.
- */
-function lookup(entries: EmailEntries, key: string): string | undefined {
-  if (entries[key] !== undefined) {
-    return key;
-  }
-  const name = /#\/state\/([^/]+)$/u.exec(key)?.[1];
-  return name === undefined
-    ? undefined
-    : [`project.json#/state/${name}`, `project.jxn#/state/${name}`].find(
-        (candidate) => entries[candidate] !== undefined,
-      );
-}
-
-/** The entry a request names, checked as a message. */
 /** A message entry, with the key it was found under. */
 interface FoundMessage {
   key: string;
@@ -89,7 +73,7 @@ interface FoundMessage {
 }
 
 function messageFor(entries: EmailEntries, key: string): FoundMessage {
-  const found = lookup(entries, key);
+  const found = findStateEntry(entries, key);
   const entry = found === undefined ? undefined : entries[found];
   if (found === undefined || entry?.$prototype !== "SendEmail") {
     throw new MessageError(404, `No SendEmail entry "${key}"`);
@@ -107,8 +91,7 @@ function connectionFor(
   messageKey: string,
   message: MessageEntry,
 ): EmailConnectionEntry {
-  const document = messageKey.slice(0, messageKey.indexOf("#"));
-  const found = lookup(entries, `${document}#/state/${message.connection}`);
+  const found = findSiblingEntry(entries, messageKey, message.connection);
   const entry = found === undefined ? undefined : entries[found];
   if (found === undefined || entry?.$prototype !== "EmailConnection") {
     throw new Error(
@@ -238,7 +221,7 @@ interface SendRequest {
 
 /** Which entry a send request names, the fields as sent, and whether it asks for a test. */
 async function readRequest(request: Request): Promise<SendRequest> {
-  if (!JSON_TYPE.test(request.headers.get("Content-Type") ?? "")) {
+  if (!isJsonRequest(request)) {
     throw new MessageError(400, "Body must be JSON");
   }
   const body: unknown = await request.json().catch(() => null);

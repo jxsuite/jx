@@ -15,6 +15,23 @@
     ]
   },
   {
+    "description": "Take payments: a CommerceConnection and Checkout buttons declared as state, priced from content, opened by the /_jx/commerce mount through a provider extension",
+    "docs": "/docs/extending/extensions/first-party#jxsuitecommerce-taking-payments",
+    "name": "@jxsuite/commerce",
+    "sections": [],
+    "title": "Commerce"
+  },
+  {
+    "description": "Stripe as a commerce provider: Checkout Sessions and verified webhooks for @jxsuite/commerce",
+    "docs": "/docs/extending/extensions/first-party#jxsuitecommerce-stripe-stripe",
+    "name": "@jxsuite/commerce-stripe",
+    "sections": [],
+    "title": "Stripe",
+    "requires": [
+      "@jxsuite/commerce"
+    ]
+  },
+  {
     "description": "Database connections and dynamic data tables served over /_jx/data",
     "docs": "/docs/extending/extensions/first-party#jxsuiteconnector-connections-and-data-tables",
     "name": "@jxsuite/connector",

@@ -1,0 +1,5 @@
+[test]
+coverageReporter = ["text", "lcov"]
+coverageSkipTestFiles = true
+coveragePathIgnorePatterns = ["**/tests/**", "./result/**", "../../packages/**", "../commerce/**"]
+coverageThreshold = { lines = 1.0, functions = 1.0 }

@@ -178,10 +178,19 @@ export interface ServerBlock {
 /** The SQL dialects a connector speaks. */
 export type SqlDialect = "sqlite" | "postgres";
 
-/** A class provides database connections iff it carries a `connector` block. */
+/**
+ * What a connector provides: a database speaking one of the SQL dialects, or a payment provider the
+ * commerce mount drives (`commerce`).
+ */
+export type ConnectorKind = SqlDialect | "commerce";
+
+/**
+ * A class provides connections, a database's or a payment provider's, iff it carries a `connector`
+ * block.
+ */
 export interface ConnectorBlock {
   provider: string;
-  kind: SqlDialect;
+  kind: ConnectorKind;
   local?: string;
   /** Bare import specifier the generated site worker imports the provider class from (§12). */
   module?: string;

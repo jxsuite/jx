@@ -59,6 +59,21 @@
         "ajv": "^8.20.0",
       },
     },
+    "extensions/commerce": {
+      "name": "@jxsuite/commerce",
+      "version": "0.0.0",
+      "dependencies": {
+        "@jxsuite/schema": "workspace:^",
+      },
+    },
+    "extensions/commerce-stripe": {
+      "name": "@jxsuite/commerce-stripe",
+      "version": "0.0.0",
+      "dependencies": {
+        "@jxsuite/commerce": "workspace:^",
+        "@jxsuite/schema": "workspace:^",
+      },
+    },
     "extensions/connector": {
       "name": "@jxsuite/connector",
       "version": "1.0.0",
@@ -186,6 +201,8 @@
       "devDependencies": {
         "@happy-dom/global-registrator": "^21.0.4",
         "@jxsuite/auth": "workspace:^",
+        "@jxsuite/commerce": "workspace:^",
+        "@jxsuite/commerce-stripe": "workspace:^",
         "@jxsuite/connector": "workspace:^",
         "@jxsuite/email": "workspace:^",
         "@jxsuite/parser": "workspace:^",
@@ -883,6 +900,10 @@
     "@jxsuite/catalog": ["@jxsuite/catalog@workspace:packages/catalog"],
 
     "@jxsuite/collab": ["@jxsuite/collab@workspace:packages/collab"],
+
+    "@jxsuite/commerce": ["@jxsuite/commerce@workspace:extensions/commerce"],
+
+    "@jxsuite/commerce-stripe": ["@jxsuite/commerce-stripe@workspace:extensions/commerce-stripe"],
 
     "@jxsuite/compiler": ["@jxsuite/compiler@workspace:packages/compiler"],
 

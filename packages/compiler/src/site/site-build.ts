@@ -2591,8 +2591,9 @@ async function compilePage(
  * Build the mount + connector specs for the generated worker (specs/extensions.md §11–§12).
  *
  * Mount options inline the extension-contributed sections from project.json — identifiers only,
- * never secrets (§13). Connector classes are included when any section entry names their
- * `connector.provider`; the import specifier comes from the descriptor's `connector.module`.
+ * never secrets (§13). Connector classes are included when any section entry, or any state entry a
+ * mount serves, names their `connector.provider`; the import specifier comes from the descriptor's
+ * `connector.module`.
  *
  * Runs at step 1c of `buildSite`, before `dist/` is cleaned, so a missing import specifier leaves
  * the previous build in place. Specifiers resolve from the project root when the worker is bundled
@@ -2623,6 +2624,7 @@ function buildMountSpecs(
     }
   }
 
+  const usedProviders = new Set<string>();
   const mounts: SiteMountSpec[] = activeMounts.map((entry) => {
     const server = entry.server!;
     const { module } = server;
@@ -2641,14 +2643,20 @@ function buildMountSpecs(
     // The state entries it serves, inlined as written: configuration and env names (§11.2).
     const options: SiteMountSpec["options"] = { basePath: mountBase, sections };
     if (server.stateClasses !== undefined && server.stateClasses.length > 0) {
-      options.entries = entriesFor(stateEntries, server.stateClasses);
+      const entries = entriesFor(stateEntries, server.stateClasses);
+      options.entries = entries;
+      // An entry naming a `provider` marks it for import, as a section entry does (§12).
+      for (const stateEntry of Object.values(entries)) {
+        if (isString(stateEntry.provider)) {
+          usedProviders.add(stateEntry.provider);
+        }
+      }
     }
     return { basePath: mountBase, className, module, options, order: server.order ?? 100 };
   });
 
   // Used providers: any section entry object carrying a string `provider` field (the connector
   // Vocabulary, §12) marks that provider's class for import.
-  const usedProviders = new Set<string>();
   for (const value of Object.values(sections)) {
     if (!isJsonObject(value)) {
       continue;
@@ -2685,10 +2693,10 @@ function buildMountSpecs(
 }
 
 /**
- * Attach each mount's `references`: the entries of the file-based sections its own section points
- * at (specs/relationships.md §2), built from the step-3b loaded sections. A deployed worker has no
- * content directory, so this snapshot is how `?include=` reaches content. A mount whose section
- * holds no pointer keeps its options as they were.
+ * Attach each mount's `references`: the entries of the file-based sections its own section, or a
+ * state entry it serves, points at (specs/relationships.md §2), built from the step-3b loaded
+ * sections. A deployed worker has no content directory, so this snapshot is how `?include=` reaches
+ * content. A mount whose section holds no pointer keeps its options as they were.
  *
  * @param {SiteMountSpec[]} mounts - Specs from {@link buildMountSpecs}, one per active mount
  * @param {FormatEntry[]} activeMounts - The classes those specs were built from, in the same order
@@ -2708,7 +2716,11 @@ function attachReferenceViews(
     const key = activeMounts.find(
       (entry) => (entry.classDef.title ?? entry.name) === spec.className,
     )?.project?.key;
-    const targets = key === undefined ? [] : relationshipTargets(projectConfig[key]);
+    // The state entries it serves point into content the same way its section does (§11.2).
+    const targets = relationshipTargets([
+      key === undefined ? null : (projectConfig[key] ?? null),
+      spec.options.entries ?? null,
+    ]);
     const view = buildReferenceView(targets, sections, projectConfig);
     const named = targets.filter(({ name, section }) => view[section]?.[name] !== undefined);
     if (named.length === 0) {

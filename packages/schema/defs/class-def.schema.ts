@@ -256,11 +256,13 @@ export const connectorBlockDefSchema = {
   // (specs/extensions.md §12).
   description:
     "Connection-provider admission block (specs/extensions.md §12). A class carrying this block " +
-    "provides database connections of the given provider/kind.",
+    "provides connections of the given provider/kind: a database, or a payment provider.",
   properties: {
     kind: {
-      description: "SQL dialect family the provider speaks.",
-      enum: ["sqlite", "postgres"],
+      description:
+        "What the provider is: the SQL dialect family a database speaks (sqlite, postgres), or " +
+        "commerce for a payment provider the commerce mount drives.",
+      enum: ["sqlite", "postgres", "commerce"],
       type: "string",
     },
     local: {

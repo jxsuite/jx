@@ -10,7 +10,7 @@
  * @docs framework/site/email
  */
 
-import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import { isEnvName, isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 import type { OutgoingMessage } from "./message.ts";
 
@@ -36,7 +36,6 @@ export interface ApiConnection {
 export type EmailConnectionEntry = BindingConnection | ApiConnection;
 
 /** A variable or binding name, as wrangler and `.dev.vars` accept it. */
-const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 
 /** The sender an entry's `from` names, or `null`. */
 function senderOf(from: JsonValue | undefined): OutgoingMessage["from"] | null {
@@ -54,7 +53,7 @@ function senderOf(from: JsonValue | undefined): OutgoingMessage["from"] | null {
 /** A member that must name a variable, or the problem with it. */
 function variable(entry: JsonObject, key: string, problems: string[]): string {
   const value = entry[key];
-  if (isString(value) && NAME.test(value)) {
+  if (isEnvName(value)) {
     return value;
   }
   problems.push(`"${key}" must name an env variable`);
@@ -81,7 +80,7 @@ export function parseConnection(entry: JsonObject): EmailConnectionEntry | strin
     connection = { accountIdEnv, apiTokenEnv, from: from ?? { email: "" }, transport };
   } else if (transport !== "binding") {
     problems.push('"transport" is "binding" or "api"');
-  } else if (!isString(binding) || !NAME.test(binding)) {
+  } else if (!isEnvName(binding)) {
     problems.push('"binding" must be a binding name');
   } else {
     connection = { binding, from: from ?? { email: "" }, transport };

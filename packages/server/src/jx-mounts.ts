@@ -181,11 +181,15 @@ async function buildRuntime(
   const handlers: MountRuntime["handlers"] = [];
   for (const entry of mounts) {
     const { basePath, stateClasses = [] } = entry.server!;
-    const targets = entry.project ? relationshipTargets(config[entry.project.key]) : [];
     const options: MountOptions = { autoSync: true, basePath, connectors, sections };
     if (stateClasses.length > 0) {
       options.entries = entriesFor(stateEntries, stateClasses);
     }
+    // Its section and the state entries it serves both point into content (§11.2).
+    const targets = relationshipTargets([
+      entry.project ? (config[entry.project.key] ?? null) : null,
+      options.entries ?? null,
+    ]);
     if (targets.length > 0) {
       options.references = referencesFor(projectRoot, targets, config);
     }

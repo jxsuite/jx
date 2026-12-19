@@ -796,3 +796,16 @@ export function observedAttributeFor(key: string): string | null {
   const name = key.replaceAll(/[A-Z]/gu, (c: string) => `-${c.toLowerCase()}`);
   return isObservedAttributeName(name) && attributeStateKey(name) === key ? name : null;
 }
+
+/**
+ * The names an environment variable may have (extensions.md §13.2): what a shell accepts, so a name
+ * a project declares is one wrangler, `.dev.vars` and a POSIX shell all read the same way.
+ */
+export const ENV_NAME_PATTERN = "^[A-Za-z_][A-Za-z0-9_]*$";
+
+const ENV_NAME = new RegExp(ENV_NAME_PATTERN, "u");
+
+/** Whether a value is a name an environment variable may have. */
+export function isEnvName(value: unknown): value is string {
+  return isString(value) && ENV_NAME.test(value);
+}
