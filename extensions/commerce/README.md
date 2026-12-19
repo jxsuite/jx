@@ -16,7 +16,7 @@ Docs: [/docs/framework/site/commerce](https://jxsuite.com/docs/framework/site/co
 
 ## Write a provider
 
-A provider class answers two static methods, typed in `@jxsuite/commerce/connection`:
+A provider is a `.class.jxn` file with a `connector` block (`kind=commerce`) and a `script type=module timing=server` holding the class. It imports the contract from `@jxsuite/commerce/CommerceConnection.class.jxn` and answers two static methods:
 
 - `createCheckout(input, connection, env)`: open a checkout for the priced lines and answer `{ kind: "redirect", url }` or `{ kind: "form-post", action, fields }`.
 - `verifyWebhook(request, connection, env)`: verify a notification and answer a `CommerceEvent`, or `null` when it does not verify.

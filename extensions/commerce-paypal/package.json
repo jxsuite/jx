@@ -14,9 +14,8 @@
   ],
   "type": "module",
   "exports": {
-    ".": "./src/paypal.ts",
     "./jx-extension.json": "./jx-extension.json",
-    "./PayPal.class.json": "./src/PayPal.class.json"
+    "./PayPal.class.jxn": "./src/PayPal.class.jxn"
   },
   "publishConfig": {
     "provenance": true

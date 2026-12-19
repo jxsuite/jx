@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
-import { answerOf, bytesFromBase64, bytesFromHex, hmacSigned } from "../src/signature";
+import {
+  answerOf,
+  bytesFromBase64,
+  bytesFromHex,
+  hmacSigned,
+} from "../src/CommerceConnection.class.jxn";
 
 describe("bytesFromHex and bytesFromBase64", () => {
   test("read either case of hex, and base64", () => {

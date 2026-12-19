@@ -1,6 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { JsonObject } from "@jxsuite/schema/types";
-import { CHECKOUT_PATH, Checkout, CommerceConnection } from "../src/classes";
+import { CHECKOUT_PATH, Checkout } from "../src/Checkout.class.jxn";
+import { CommerceConnection } from "../src/CommerceConnection.class.jxn";
 
 const entry = { connection: { $ref: "#/state/shop" }, items: [{ product: "${args.product}" }] };
 const context = { key: "buy", root: "/site", route: { sourcePath: "/site/pages/shop.json" } };

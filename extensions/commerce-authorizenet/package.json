@@ -14,9 +14,8 @@
   ],
   "type": "module",
   "exports": {
-    ".": "./src/authorizenet.ts",
     "./jx-extension.json": "./jx-extension.json",
-    "./AuthorizeNet.class.json": "./src/AuthorizeNet.class.json"
+    "./AuthorizeNet.class.jxn": "./src/AuthorizeNet.class.jxn"
   },
   "publishConfig": {
     "provenance": true

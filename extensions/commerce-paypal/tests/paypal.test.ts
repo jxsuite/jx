@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { parseConnection } from "@jxsuite/commerce/connection";
+import { parseConnection } from "@jxsuite/commerce/CommerceConnection.class.jxn";
 import type {
   CheckoutInput,
   CommerceConnectionEntry,
   CommerceMode,
-} from "@jxsuite/commerce/connection";
+} from "@jxsuite/commerce/CommerceConnection.class.jxn";
 import type { JsonObject } from "@jxsuite/schema/types";
-import { PayPal, resetTokens } from "../src/paypal";
+import { PayPal, resetTokens } from "../src/PayPal.class.jxn";
 
 function connectionOf(mode: CommerceMode): CommerceConnectionEntry {
   const connection = parseConnection({

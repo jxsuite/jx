@@ -6,14 +6,13 @@ spec:
   - extensions.md#12
   - extensions.md#13.3
 code:
-  - extensions/commerce/src/checkout.ts
-  - extensions/commerce/src/classes.ts
-  - extensions/commerce/src/connection.ts
-  - extensions/commerce/src/worker.ts
-  - extensions/commerce-stripe/src/stripe.ts
-  - extensions/commerce-square/src/square.ts
-  - extensions/commerce-paypal/src/paypal.ts
-  - extensions/commerce-authorizenet/src/authorizenet.ts
+  - extensions/commerce/src/Checkout.class.jxn
+  - extensions/commerce/src/Commerce.class.jxn
+  - extensions/commerce/src/CommerceConnection.class.jxn
+  - extensions/commerce-stripe/src/Stripe.class.jxn
+  - extensions/commerce-square/src/Square.class.jxn
+  - extensions/commerce-paypal/src/PayPal.class.jxn
+  - extensions/commerce-authorizenet/src/AuthorizeNet.class.jxn
 ---
 
 # Taking payments

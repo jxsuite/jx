@@ -1,4 +1,7 @@
 [test]
+# A class file is the module it carries (spec.md §22.7): the plugin lets a test import one. By path,
+# not by package: @jxsuite/compiler dev-depends on the commerce extensions, so a dependency back is a cycle.
+preload = ["../../packages/compiler/src/site/bun-plugin.ts"]
 coverageReporter = ["text", "lcov"]
 coverageSkipTestFiles = true
 coveragePathIgnorePatterns = ["**/tests/**", "./result/**", "../../packages/**"]
