@@ -5,7 +5,7 @@
  * - Page-params: the dev-proxy fetch fallback for ContentCollection resolution, extensions without
  *   the class, and the state-less resolveParamBoundState guard.
  */
-import { installMockPlatform } from "./harness";
+import { enableContentExtension, installMockPlatform } from "./harness";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { applyJxsuiteUpdate, checkJxsuiteUpdate } from "../src/packages/jxsuite-update";
 import { invalidateParamValues, loadParamValues, resolveParamBoundState } from "../src/page-params";
@@ -58,6 +58,7 @@ describe("page-params gaps", () => {
   beforeEach(() => {
     invalidateParamValues();
     refreshFormats();
+    enableContentExtension();
   });
 
   afterEach(() => {

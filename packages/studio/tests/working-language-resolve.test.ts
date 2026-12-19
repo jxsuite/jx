@@ -8,7 +8,13 @@
  * changed language asks again: the bake and the picker are cached, and a cache that did not know
  * the language would go on answering with the last one's lists.
  */
-import { installMockPlatform, resetStudioState } from "./harness";
+import {
+  CONTENT_COLLECTION_CLASS,
+  enableContentExtension,
+  installMockPlatform,
+  resetStudioState,
+} from "./harness";
+import { refreshFormats } from "../src/format/format-host";
 import { FOUR_LANGUAGES } from "./shared-fixtures";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { setWorkingLanguage, withWorkingLanguage } from "../src/i18n/working-language";
@@ -40,10 +46,12 @@ beforeEach(() => {
   invalidateParamValues();
   asked = [];
   installResolver();
+  enableContentExtension();
 });
 
 afterEach(() => {
   setWorkingLanguage("");
+  refreshFormats();
 });
 
 describe("withWorkingLanguage", () => {
@@ -147,7 +155,7 @@ describe("the $paths picker", () => {
       $base: new URL("pages/videos/[slug].json", documentBase()).href,
       $locale: "es",
       $prototype: "ContentCollection",
-      $src: "@jxsuite/parser/ContentCollection.class.json",
+      $src: CONTENT_COLLECTION_CLASS,
       contentType: "videos",
     });
   });
