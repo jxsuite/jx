@@ -1,7 +1,3 @@
-/* A class file in Jx Notation is the module it carries (spec.md §22.7). Plain `tsc` cannot read
-   one, so here an import of one is untyped; `tsconfig.class-files.json` reads each through the
-   content mapper and checks it and its importers in full (`bun run typecheck:jxn`). */
-declare module "*.class.jxn";
 declare module "three";
 declare module "@webref/elements" {
   interface WebrefElement {
