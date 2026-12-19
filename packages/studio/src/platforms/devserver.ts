@@ -40,6 +40,7 @@ import type {
   SiteBuildResult,
   SitePreviewResult,
   StarterInfo,
+  StateActionAnswer,
   StudioPlatform,
 } from "../types";
 import { problemDetail, problemMessage } from "@jxsuite/protocol";
@@ -1150,6 +1151,20 @@ export function createDevServerPlatform() {
     },
 
     /** Probe one connection through the backend's connector registry. */
+    async stateAction(post: string, entry: string): Promise<StateActionAnswer> {
+      /* The dev server dispatches `/_jx/*` to the active project's mounts, as a built site's worker
+         does, so the action reaches the same mount a page of the site would. */
+      const res = await fetch(post, {
+        body: JSON.stringify({ entry, test: true }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+      /* SAFETY: what a mount answers is any JSON, which is what JsonValue says; a body that is not
+         JSON is no answer, read as null. */
+      const body = (await res.json().catch(() => null)) as JsonValue;
+      return { body, status: res.status };
+    },
+
     async dataConnectionTest(connection: string): Promise<DataConnectionTestResult> {
       const res = await fetch(
         `/__studio/data/connections/test?dir=${encodeURIComponent(serverPath("."))}`,

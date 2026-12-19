@@ -106,6 +106,18 @@ async function post(entry: string, args: JsonObject, env: TestEnv = {}, type = "
   return { body: await response.json(), status: response.status };
 }
 
+/** Post a test send of `entry`, with `env` as the host's environment. */
+async function postTest(entry: string, env: TestEnv = {}) {
+  const request = new Request("http://site.test/_jx/email/send", {
+    body: JSON.stringify({ entry, test: true }),
+    headers: { "Content-Type": "application/json" },
+    method: "POST",
+  });
+  // SAFETY: as in `post`.
+  const response = await handler(request, env as HostEnvironment);
+  return { body: await response.json(), status: response.status };
+}
+
 /** The status a send request is answered with. */
 async function statusOf(entry: string, args: JsonObject, env: TestEnv = {}, type?: string) {
   const { status } = await post(entry, args, env, type);
@@ -227,6 +239,47 @@ describe("the binding transport", () => {
     expect(path).toMatch(/^\.jx\/outbox\/.+\.eml$/u);
     expect(existsSync(join(ROOT, path))).toBe(true);
     expect(readFileSync(join(ROOT, path), "utf8")).toContain("Subject: Lead from Ann");
+  });
+});
+
+describe("a test send", () => {
+  test("only the dev server answers one", async () => {
+    const answer = await postTest("pages/contact.json#/state/lead", { EMAIL: binding });
+    expect(answer.status).toBe(400);
+    expect(sent).toEqual([]);
+  });
+
+  test("sends the message with each field filled to pass its rule", async () => {
+    const answer = await postTest("pages/contact.json#/state/lead", {
+      EMAIL: binding,
+      JX_PROJECT_ROOT: ROOT,
+    });
+    expect(answer).toEqual({
+      body: { message: "Sent to owner@example.com", ok: true },
+      status: 200,
+    });
+    expect(sent).toEqual([
+      {
+        from: "site@example.com",
+        replyTo: "test@example.com",
+        subject: "Lead from Test name",
+        text: "Test name wrote",
+        to: ["owner@example.com"],
+      },
+    ]);
+  });
+
+  test("a message to the visitor goes to the outbox, its guard not asked", async () => {
+    const answer = await postTest("pages/contact.json#/state/confirm", {
+      EMAIL: binding,
+      JX_PROJECT_ROOT: ROOT,
+    });
+    expect(answer.status).toBe(202);
+    expect(sent).toEqual([]);
+    const { body } = answer;
+    const path = isJsonObject(body) ? String(body.outbox) : "";
+    expect(readFileSync(join(ROOT, path), "utf8")).toContain("To: test@example.com");
+    expect(isJsonObject(body) && body.message).toBe(`Written to ${path}`);
   });
 });
 

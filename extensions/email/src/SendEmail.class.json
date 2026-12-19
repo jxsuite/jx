@@ -7,6 +7,15 @@
   "extends": "Object",
   "$implementation": "./classes.js",
   "$studio": {
+    "handler": {
+      "event": "submit",
+      "label": "Send email…"
+    },
+    "stateAction": {
+      "icon": "paper-plane-tilt",
+      "label": "Send test",
+      "post": "/_jx/email/send"
+    },
     "stateDefaults": {
       "timing": "client",
       "connection": {
@@ -158,28 +167,7 @@
           "$ref": "#/$defs/parameters/to"
         },
         {
-          "$ref": "#/$defs/parameters/cc"
-        },
-        {
-          "$ref": "#/$defs/parameters/bcc"
-        },
-        {
-          "$ref": "#/$defs/parameters/replyTo"
-        },
-        {
           "$ref": "#/$defs/parameters/subject"
-        },
-        {
-          "$ref": "#/$defs/parameters/text"
-        },
-        {
-          "$ref": "#/$defs/parameters/html"
-        },
-        {
-          "$ref": "#/$defs/parameters/fields"
-        },
-        {
-          "$ref": "#/$defs/parameters/guard"
         }
       ],
       "body": ["this.config = config;"]
@@ -209,7 +197,7 @@
         "returnType": {
           "type": "object"
         },
-        "description": "Compile into a handler posting the form's fields to /_jx/email/send, failing the build on a message the mount would refuse (extensions.md \u00a713.3)"
+        "description": "Compile into a handler posting the form's fields to /_jx/email/send, failing the build on a message the mount would refuse (extensions.md §13.3)"
       }
     }
   }

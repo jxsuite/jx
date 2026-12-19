@@ -605,6 +605,12 @@ export interface StudioPlatform {
   dataConnections?: () => Promise<DataConnectionsResponse>;
   /** Probe one connection through the backend's connector registry. */
   dataConnectionTest?: (connection: string) => Promise<DataConnectionTestResult>;
+  /**
+   * Run a class's `$studio.stateAction` on one state entry: post `{ entry, test: true }` to the
+   * mount path `post` (specs/extensions.md §10) and hand back the status and the JSON answer. Only
+   * a backend that serves the project's mounts has it.
+   */
+  stateAction?: (post: string, entry: string) => Promise<StateActionAnswer>;
   /** Additive schema push; `dryRun` compiles the plan without applying it. */
   dataPush?: (opts?: { connection?: string; dryRun?: boolean }) => Promise<DataPushResult>;
   /** Page a table's rows with introspected column metadata. */
@@ -1079,4 +1085,10 @@ export type FileTypeState = "unregistered" | "registered" | "stale";
 export interface FileTypeRegistration {
   register: () => Promise<FileTypeReport>;
   state: () => Promise<FileTypeState>;
+}
+
+/** What a mount answered a state action with: its status, and its JSON body (null when none). */
+export interface StateActionAnswer {
+  status: number;
+  body: JsonValue;
 }

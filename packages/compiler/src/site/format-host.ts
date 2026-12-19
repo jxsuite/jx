@@ -19,7 +19,7 @@ import type {
   StudioHints,
 } from "@jxsuite/schema/format-registry";
 import { parseScriptSpecifier } from "@jxsuite/schema/document-scripts";
-import { isJsonObject } from "@jxsuite/schema/guards";
+import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { parseClassFile } from "@jxsuite/schema/jxn";
 import { parseJson } from "@jxsuite/schema/parse";
 import type { JsonObject, JsonValue, ProjectConfig } from "@jxsuite/schema/types";
@@ -310,6 +310,48 @@ export interface ExtensionsPayloadClass {
   state?: boolean;
   /** The descriptor's `$studio.stateDefaults` hint (specs/extensions.md §10), when it is an object. */
   stateDefaults?: JsonObject;
+  /** The descriptor's `$studio.stateAction` hint (specs/extensions.md §10), when it is well formed. */
+  stateAction?: StateAction;
+  /** The descriptor's `$studio.handler` hint (specs/extensions.md §10), when it is well formed. */
+  handler?: HandlerHint;
+}
+
+/** An entry of a class is an event handler: the Logic tab binds it (specs/extensions.md §10). */
+export interface HandlerHint {
+  /** The event its quick action binds. */
+  event: string;
+  /** The quick action's label. */
+  label: string;
+}
+
+/** A `$studio.handler` hint as the payload carries it, or undefined for one that is malformed. */
+export function handlerOf(hint: JsonValue | undefined): HandlerHint | undefined {
+  return isJsonObject(hint) && isString(hint.event) && isString(hint.label)
+    ? { event: hint.event, label: hint.label }
+    : undefined;
+}
+
+/** One action the Data panel offers on a state entry of a class (specs/extensions.md §10). */
+export interface StateAction {
+  label: string;
+  /** The mount path the studio posts `{ entry, test: true }` to. */
+  post: string;
+  icon?: string;
+}
+
+/** A `$studio.stateAction` hint as the payload carries it, or undefined for one that is malformed. */
+export function stateActionOf(hint: JsonValue | undefined): StateAction | undefined {
+  if (!isJsonObject(hint) || !isString(hint.label) || !isString(hint.post)) {
+    return undefined;
+  }
+  if (!hint.post.startsWith("/_jx/")) {
+    return undefined;
+  }
+  const action: StateAction = { label: hint.label, post: hint.post };
+  if (isString(hint.icon)) {
+    action.icon = hint.icon;
+  }
+  return action;
 }
 
 /** One extension package on the studio wire (the formats route's `extensions` sibling array). */
@@ -378,6 +420,14 @@ export function buildExtensionsPayload(registry: ExtensionRegistry): ExtensionsP
         }
         if (isJsonObject(stateDefaults)) {
           payloadClass.stateDefaults = stateDefaults;
+        }
+        const stateAction = stateActionOf(cls.studio?.stateAction);
+        if (stateAction) {
+          payloadClass.stateAction = stateAction;
+        }
+        const handler = handlerOf(cls.studio?.handler);
+        if (handler) {
+          payloadClass.handler = handler;
         }
         return payloadClass;
       }),

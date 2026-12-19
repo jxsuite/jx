@@ -361,6 +361,16 @@ export interface ExtensionsInfo {
     path: string;
     state?: boolean;
     stateDefaults?: JsonObject;
+    /**
+     * The `$studio.stateAction` hint: one action the Data panel offers on an entry of the class,
+     * posting `{ entry, test: true }` to `post` on the dev server (specs/extensions.md §10).
+     */
+    stateAction?: { label: string; post: string; icon?: string };
+    /**
+     * The `$studio.handler` hint: an entry of the class is an event handler the Logic tab binds,
+     * and `label` is its quick action for `event` (specs/extensions.md §10).
+     */
+    handler?: { event: string; label: string };
   }[];
 }
 

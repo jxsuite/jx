@@ -27,7 +27,7 @@ The core has landed:
 - A server-timed `Request` (spec.md §11.3) sends a call to another service as data, with `${env.X}` holding its secret.
 - A mount receives the state entries of the classes it names in `stateClasses` (`extensions.md` §11.2). This is how an email connection or a payment provider declared as state reaches the code that uses it.
 
-The email extension has landed as well (`extensions.md` §13.3). What remains is its Studio UX, the commerce extensions, and phase 2.
+The email extension has landed as well (`extensions.md` §13.3). So has its Studio UX (`extensions.md` §10). What remains is moving a real site's form onto it, the commerce extensions, and phase 2.
 
 ## Outcome
 
@@ -72,12 +72,13 @@ The email extension has landed as well (`extensions.md` §13.3). What remains is
 
 ## Slices
 
-| Slice | Scope                                                                                        | Claims | State |
-| ----- | -------------------------------------------------------------------------------------------- | ------ | ----- |
-| EC1.1 | Env and bindings at build, project `env`, remote secrets, Studio Environment page            | §13.2  | done  |
-| EC1.2 | State entries reaching mounts (`stateClasses`)                                               | §11.2  | done  |
-| EC1.3 | `@jxsuite/email`: the classes, the `/_jx/email` mount and the dev outbox                     | §13.3  | done  |
-| EC1.7 | Studio email UX (Data panel test send, Logic tab Message card, "Send email…"); the lead form | §13.3  | open  |
-| EC1.4 | `@jxsuite/commerce` and `commerce-stripe`, content product to confirmation email             | §13.3  | open  |
-| EC1.5 | `commerce-square`, `commerce-paypal`, `commerce-authorizenet`                                | none   | open  |
-| EC1.6 | Phase 2 spec section (Pending) and its plan                                                  | none   | open  |
+| Slice | Scope                                                                                            | Claims | State |
+| ----- | ------------------------------------------------------------------------------------------------ | ------ | ----- |
+| EC1.1 | Env and bindings at build, project `env`, remote secrets, Studio Environment page                | §13.2  | done  |
+| EC1.2 | State entries reaching mounts (`stateClasses`)                                                   | §11.2  | done  |
+| EC1.3 | `@jxsuite/email`: the classes, the `/_jx/email` mount and the dev outbox                         | §13.3  | done  |
+| EC1.7 | Studio email UX: `stateAction` (Data panel Send test), `handler` (Logic tab form, "Send email…") | §13.3  | done  |
+| EC1.8 | Move the lancastercountybackyard lead form onto `SendEmail`, once `@jxsuite/email` is published  | §13.3  | open  |
+| EC1.4 | `@jxsuite/commerce` and `commerce-stripe`, content product to confirmation email                 | §13.3  | open  |
+| EC1.5 | `commerce-square`, `commerce-paypal`, `commerce-authorizenet`                                    | none   | open  |
+| EC1.6 | Phase 2 spec section (Pending) and its plan                                                      | none   | open  |

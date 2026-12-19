@@ -12,6 +12,7 @@ import {
   escapeHtml,
   parseMessage,
   renderMessage,
+  sampleArguments,
 } from "../src/message";
 import type { MessageEntry } from "../src/message";
 
@@ -158,6 +159,26 @@ describe("renderMessage", () => {
   test("refuses a message that ends with no recipient", () => {
     const visitor = { ...lead, guard: { turnstile: true }, to: ["${args.name}"] };
     expect(refusal(() => fill(visitor, { email: "a@b.co" }))).toBe(400);
+  });
+});
+
+describe("sampleArguments", () => {
+  test("fills each field so that it passes its rule", () => {
+    const fields = {
+      code: { maxLength: 3 },
+      email: { format: "email", required: true },
+      message: { maxLength: 20 },
+      name: {},
+    };
+    const message = parsed({ ...lead, fields });
+    const args = sampleArguments(message);
+    expect(args).toEqual({
+      code: "Tes",
+      email: "test@example.com",
+      message: "Test message",
+      name: "Test name",
+    });
+    expect(refusal(() => checkArguments(message, args))).toBe(0);
   });
 });
 
