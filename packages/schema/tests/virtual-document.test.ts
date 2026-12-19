@@ -1630,3 +1630,47 @@ describe("a file that is not a document", () => {
     expect(written.problems[0]).toMatchObject({ length: 0, offset: 5 });
   });
 });
+
+describe("a class file", () => {
+  test("is its module, line for line, whichever side it is written for", () => {
+    const source = file(
+      "class Pager",
+      'description "Pages"',
+      'script type=module timing=server #"""',
+      "    export class Pager {}",
+      '    """#',
+    );
+    const written = generate(source);
+    expect(written.problems).toEqual([]);
+    expect(written.supplemental).toEqual([]);
+    expect(written.main.text).toBe(`export class Pager {}\n${DEFINES_NONE}\n`);
+    expect(mapped(written.main, source)).toEqual([
+      ["verbatim", "export class Pager {}", "export class Pager {}"],
+    ]);
+    expectSound(written, source);
+  });
+
+  test("ends its module's last line, so nothing written after it joins the line", () => {
+    const source = 'class Pager\nscript type=module "export class Pager {}"\n';
+    expect(generate(source).main.text).toBe(`export class Pager {}\n${DEFINES_NONE}\n`);
+  });
+
+  test("defines nothing when it carries no module", () => {
+    expect(generate(file("class Plain", 'description "No code"')).main.text).toBe(
+      file(DEFINES_NONE),
+    );
+  });
+
+  test("is one problem, where its read stops, when it does not read", () => {
+    const source = file("class Pager", "class Again");
+    const written = generate(source);
+    expect(written.main.text).toBe(file(DEFINES_NONE));
+    expect(written.problems).toEqual([
+      {
+        length: 1,
+        message: '"class" is written twice, and a file declares one class',
+        offset: source.indexOf("class Again"),
+      },
+    ]);
+  });
+});

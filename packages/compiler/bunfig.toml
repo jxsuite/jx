@@ -23,6 +23,7 @@ coveragePathIgnorePatterns = [
   "**/jx-worker-request-*/**",
   # The bundled worker the state-classes build test imports to run its mounts.
   "**/jx-worker-state-classes-*/**",
+  "**/jx-worker-class-modules-*/**",
   # The bundled worker the email build test imports to send through its mount.
   "**/jx-email-worker-*/**",
   # The bundled worker the commerce build test imports to price a checkout.

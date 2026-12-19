@@ -40,7 +40,7 @@ import {
   setKey,
   token,
 } from "./parse.ts";
-import type { Reader } from "./parse.ts";
+import type { JxnTokens, Reader } from "./parse.ts";
 import { reconcileJxn } from "./reconcile.ts";
 import type { JxnReading } from "./reconcile.ts";
 import { down, scalar, writeElement, writeName, writeValue } from "./serialize.ts";
@@ -177,6 +177,18 @@ export function parseClass(text: string, path?: string): JxClassDef {
 export function parseClassWithSpans(text: string) {
   const spans = new Map<string, JxnSpan>();
   return { def: readClass({ spans, text }), spans };
+}
+
+/**
+ * Read a `.class.jxn` file as the JSON object it is, and where the single tokens a type checker
+ * reads were written, which is how its module's lines map back to the file (spec.md §23.3).
+ *
+ * @param text - The file.
+ * @throws {JxnError} When it is not one.
+ */
+export function parseClassWithTokens(text: string) {
+  const tokens: JxnTokens = { names: new Map(), values: new Map() };
+  return { def: readClassObject({ spans: null, text, tokens }), tokens };
 }
 
 /** The module scripts a class keeps in `children`, refusing anything else there. */
