@@ -1,0 +1,8 @@
+{
+  "name": "@jxsuite/commerce-square",
+  "title": "Square",
+  "description": "Square as a commerce provider: payment links and verified webhooks for @jxsuite/commerce",
+  "classes": {
+    "Square": "./src/Square.class.json"
+  }
+}

@@ -3,6 +3,7 @@ import {
   CommerceError,
   credential,
   isProvider,
+  majorUnits,
   minorUnits,
   parseConnection,
 } from "../src/connection";
@@ -112,6 +113,14 @@ describe("minorUnits", () => {
     expect(minorUnits(42.5, "usd")).toBe(4250);
     expect(minorUnits(19.99, "eur")).toBe(1999);
     expect(minorUnits(500, "jpy")).toBe(500);
+  });
+});
+
+describe("majorUnits", () => {
+  test("writes minor units as the decimal a provider reads", () => {
+    expect(majorUnits(4250, "usd")).toBe("42.50");
+    expect(majorUnits(7, "eur")).toBe("0.07");
+    expect(majorUnits(500, "jpy")).toBe("500");
   });
 });
 

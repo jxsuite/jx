@@ -27,6 +27,20 @@ const provider = {
   },
 };
 
+/** What the capturing provider was given back, and whether it fails. */
+const completed: string[] = [];
+let completeFails = false;
+
+const capturing = {
+  ...provider,
+  async completeCheckout(query: URLSearchParams): Promise<void> {
+    completed.push(query.get("token") ?? "");
+    if (completeFails) {
+      throw new CommerceError(502, "capture refused");
+    }
+  },
+};
+
 const view: ReferenceView = {
   content: { products: [{ data: { price: 12, title: "Coop" }, id: "coop" }] },
 };
@@ -61,6 +75,18 @@ const ENTRIES: CommerceEntries = {
     connection: { $ref: "#/state/nowhere" },
     items: [{ price: "p" }],
   },
+  "pages/pp.json#/state/buy": {
+    $prototype: "Checkout",
+    connection: { $ref: "#/state/pp" },
+    items: [{ price: "p" }],
+  },
+  "pages/pp.json#/state/pp": {
+    $prototype: "CommerceConnection",
+    cancelUrl: "/cart/",
+    credentials: {},
+    provider: "capture",
+    successUrl: "/paid/",
+  },
   "project.json#/state/bad": { $prototype: "CommerceConnection", provider: "stripe" },
   "project.json#/state/paypal": {
     $prototype: "CommerceConnection",
@@ -81,7 +107,7 @@ const ENTRIES: CommerceEntries = {
   },
 };
 
-const BASE = { basePath: "/_jx/commerce", connectors: { stripe: provider } };
+const BASE = { basePath: "/_jx/commerce", connectors: { capture: capturing, stripe: provider } };
 const options: CommerceMountOptions = { ...BASE, entries: ENTRIES, references: () => view };
 
 const DEV: HostEnvironment = { JX_PROJECT_ROOT: "/site" };
@@ -119,6 +145,8 @@ let errors: ReturnType<typeof spyOn>;
 
 beforeEach(() => {
   asked.length = 0;
+  completed.length = 0;
+  completeFails = false;
   intent = { kind: "redirect", url: "https://pay.example/s/1" };
   refuse = null;
   verified = { id: "evt_1", type: "checkout.completed" };
@@ -148,6 +176,7 @@ describe("POST /checkout", () => {
         items: [{ amount: 1200, name: "Coop", product: "coop", quantity: 2 }],
         mode: "test",
         reference: "pages/shop.json#/state/buy",
+        returnUrl: "http://shop.test/_jx/commerce/return?entry=pages%2Fshop.json%23%2Fstate%2Fbuy",
         successUrl: "http://shop.test/thanks/",
       },
     ]);
@@ -276,6 +305,51 @@ describe("a test checkout", () => {
       body: { error: "A test checkout needs a connection in test mode" },
       status: 400,
     });
+  });
+});
+
+describe("GET /return", () => {
+  async function back(query: string, method = "GET") {
+    const handler = await Commerce.mount(options);
+    const res = await handler(
+      new Request(`http://shop.test/_jx/commerce/return?${query}`, { method }),
+      {},
+    );
+    return { location: res.headers.get("location"), status: res.status };
+  }
+
+  test("lets the provider complete the payment, then sends the visitor to the success page", async () => {
+    const entry = encodeURIComponent("pages/pp.json#/state/buy");
+    expect(await back(`entry=${entry}&token=ORDER1`)).toEqual({
+      location: "http://shop.test/paid/",
+      status: 303,
+    });
+    expect(completed).toEqual(["ORDER1"]);
+  });
+
+  test("sends the visitor to the cancel page when the provider cannot complete it", async () => {
+    completeFails = true;
+    const entry = encodeURIComponent("pages/pp.json#/state/buy");
+    expect(await back(`entry=${entry}&token=ORDER1`)).toEqual({
+      location: "http://shop.test/cart/",
+      status: 303,
+    });
+    expect(errors).toHaveBeenCalledTimes(1);
+  });
+
+  test("a provider that takes payment on its own page has nothing to complete", async () => {
+    const entry = encodeURIComponent("pages/shop.json#/state/buy");
+    expect(await back(`entry=${entry}`)).toEqual({
+      location: "http://shop.test/thanks/",
+      status: 303,
+    });
+  });
+
+  test("refuses an unknown checkout, and anything but GET", async () => {
+    const unknown = await back("entry=nope");
+    const posted = await back("", "POST");
+    expect(unknown.status).toBe(404);
+    expect(posted.status).toBe(405);
   });
 });
 

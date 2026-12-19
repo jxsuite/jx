@@ -1,0 +1,8 @@
+{
+  "name": "@jxsuite/commerce-paypal",
+  "title": "PayPal",
+  "description": "PayPal as a commerce provider: Orders v2 checkout and verified webhooks for @jxsuite/commerce",
+  "classes": {
+    "PayPal": "./src/PayPal.class.json"
+  }
+}

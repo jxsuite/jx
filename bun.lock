@@ -66,6 +66,30 @@
         "@jxsuite/schema": "workspace:^",
       },
     },
+    "extensions/commerce-authorizenet": {
+      "name": "@jxsuite/commerce-authorizenet",
+      "version": "0.0.0",
+      "dependencies": {
+        "@jxsuite/commerce": "workspace:^",
+        "@jxsuite/schema": "workspace:^",
+      },
+    },
+    "extensions/commerce-paypal": {
+      "name": "@jxsuite/commerce-paypal",
+      "version": "0.0.0",
+      "dependencies": {
+        "@jxsuite/commerce": "workspace:^",
+        "@jxsuite/schema": "workspace:^",
+      },
+    },
+    "extensions/commerce-square": {
+      "name": "@jxsuite/commerce-square",
+      "version": "0.0.0",
+      "dependencies": {
+        "@jxsuite/commerce": "workspace:^",
+        "@jxsuite/schema": "workspace:^",
+      },
+    },
     "extensions/commerce-stripe": {
       "name": "@jxsuite/commerce-stripe",
       "version": "0.0.0",
@@ -902,6 +926,12 @@
     "@jxsuite/collab": ["@jxsuite/collab@workspace:packages/collab"],
 
     "@jxsuite/commerce": ["@jxsuite/commerce@workspace:extensions/commerce"],
+
+    "@jxsuite/commerce-authorizenet": ["@jxsuite/commerce-authorizenet@workspace:extensions/commerce-authorizenet"],
+
+    "@jxsuite/commerce-paypal": ["@jxsuite/commerce-paypal@workspace:extensions/commerce-paypal"],
+
+    "@jxsuite/commerce-square": ["@jxsuite/commerce-square@workspace:extensions/commerce-square"],
 
     "@jxsuite/commerce-stripe": ["@jxsuite/commerce-stripe@workspace:extensions/commerce-stripe"],
 

@@ -51,6 +51,8 @@ interface Served {
   entries: CommerceEntries;
   connectors: CommerceMountOptions["connectors"];
   references: () => Promise<ReferenceView>;
+  /** `<basePath>/return`, where a provider sends the visitor back. */
+  returnPath: string;
 }
 
 function json(status: number, body: JsonObject): Response {
@@ -139,12 +141,15 @@ async function checkout(request: Request, env: HostEnvironment, served: Served) 
   }
   const view = await served.references();
   const sent = test ? sampleArguments(found.value, connection, view) : args;
+  const back = new URL(served.returnPath, request.url);
+  back.searchParams.set("entry", found.key);
   const input: CheckoutInput = {
     cancelUrl: absolute(connection.cancelUrl, request),
     currency: connection.currency,
     items: lineItems(found.value, connection, sent, view),
     mode: connection.mode,
     reference: found.key,
+    returnUrl: back.href,
     successUrl: absolute(connection.successUrl, request),
   };
   const email = payerEmail(found.value, sent);
@@ -175,6 +180,33 @@ async function webhook(
     return json(400, { error: "The notification's signature does not verify" });
   }
   return json(200, { received: true, type: event.type });
+}
+
+/**
+ * The visitor is back from the provider: let it complete the payment, then send them on to the
+ * success page, or to the cancel page when it could not.
+ */
+async function returned(request: Request, env: HostEnvironment, served: Served): Promise<Response> {
+  const query = new URL(request.url).searchParams;
+  const found = checkoutFor(served.entries, query.get("entry") ?? "");
+  const connection = connectionAt(
+    served.entries,
+    findSiblingEntry(served.entries, found.key, found.value.connection),
+  );
+  const provider = providerFor(served, connection);
+  let landing = connection.successUrl;
+  if (provider.completeCheckout) {
+    try {
+      await provider.completeCheckout(query, connection, env);
+    } catch (error) {
+      console.error(`@jxsuite/commerce: ${errorMessage(error)}`);
+      landing = connection.cancelUrl;
+    }
+  }
+  return new Response(null, {
+    headers: { Location: absolute(landing, request) },
+    status: 303,
+  });
 }
 
 /** Answer a refusal with its status, and anything else as a 500 that names no cause. */
@@ -226,11 +258,17 @@ async function mount(options: CommerceMountOptions): Promise<MountHandler> {
     connectors: options.connectors,
     entries: options.entries ?? {},
     references: async () => (isFunction(references) ? references() : (references ?? {})),
+    returnPath: `${options.basePath}/return`,
   };
   const checkoutPath = `${options.basePath}/checkout`;
   const webhookPrefix = `${options.basePath}/webhook/`;
   return async (request, env) => {
     const path = new URL(request.url).pathname;
+    if (path === served.returnPath) {
+      return request.method === "GET"
+        ? answer(() => returned(request, env, served))
+        : new Response(null, { headers: { Allow: "GET" }, status: 405 });
+    }
     const name = path.startsWith(webhookPrefix) ? path.slice(webhookPrefix.length) : null;
     if (path !== checkoutPath && (name === null || !/^[\w$-]+$/u.test(name))) {
       return json(404, { error: "Not found" });

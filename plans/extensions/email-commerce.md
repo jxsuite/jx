@@ -27,7 +27,7 @@ The core has landed:
 - A server-timed `Request` (spec.md §11.3) sends a call to another service as data, with `${env.X}` holding its secret.
 - A mount receives the state entries of the classes it names in `stateClasses` (`extensions.md` §11.2). This is how an email connection or a payment provider declared as state reaches the code that uses it.
 
-The email extension has landed as well (`extensions.md` §13.3), with its Studio UX (`extensions.md` §10). So has checkout: `@jxsuite/commerce` and `@jxsuite/commerce-stripe` open a Stripe session priced from content and verify its webhooks (§13.3). What remains is moving a real site's form onto email, acting on a verified payment, the other three providers, and phase 2.
+The email extension has landed as well (`extensions.md` §13.3), with its Studio UX (`extensions.md` §10). So has checkout: `@jxsuite/commerce` prices from content and opens a checkout through any of the four providers (`commerce-stripe`, `commerce-square`, `commerce-paypal`, `commerce-authorizenet`), and verifies their webhooks (§13.3). What remains is moving a real site's form onto email, acting on a verified payment, and phase 2.
 
 ## Outcome
 
@@ -81,5 +81,5 @@ The email extension has landed as well (`extensions.md` §13.3), with its Studio
 | EC1.8 | Move the lancastercountybackyard lead form onto `SendEmail`, once `@jxsuite/email` is published          | §13.3  | open  |
 | EC1.4 | `@jxsuite/commerce` and `commerce-stripe`: checkout priced from content, verified webhooks               | §13.3  | done  |
 | EC1.9 | Act on a verified payment: a connection's hooks send a `SendEmail` confirmation or run a server function | §13.3  | open  |
-| EC1.5 | `commerce-square`, `commerce-paypal`, `commerce-authorizenet`                                            | none   | open  |
+| EC1.5 | `commerce-square`, `commerce-paypal`, `commerce-authorizenet`                                            | none   | done  |
 | EC1.6 | Phase 2 spec section (Pending) and its plan                                                              | none   | open  |

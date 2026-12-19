@@ -12,6 +12,7 @@
  */
 
 import { CommerceError, credential } from "@jxsuite/commerce/connection";
+import { answerOf, bytesFromHex, hmacSigned } from "@jxsuite/commerce/signature";
 import type {
   CheckoutInput,
   CheckoutIntent,
@@ -88,8 +89,7 @@ async function createCheckout(
     headers: { Authorization: `Bearer ${secretKey(connection, env)}` },
     method: "POST",
   });
-  const answered: unknown = await res.json().catch(() => null);
-  const body = isJsonObject(answered) ? answered : {};
+  const body = await answerOf(res);
   if (!res.ok) {
     throw new CommerceError(502, `Stripe refused the checkout: ${refusal(body)}`);
   }
@@ -113,37 +113,11 @@ function signatureParts(header: string): SignatureHeader {
     const [name, value = ""] = part.trim().split("=", 2);
     if (name === "t") {
       timestamp = Number(value);
-    } else if (name === "v1" && /^(?:[0-9a-f]{2})+$/u.test(value)) {
+    } else if (name === "v1") {
       signatures.push(value);
     }
   }
   return { signatures, timestamp };
-}
-
-function bytesOf(hex: string): Uint8Array<ArrayBuffer> {
-  return Uint8Array.from(hex.match(/../gu) ?? [], (pair) => Number.parseInt(pair, 16));
-}
-
-/**
- * Whether one of the signatures is the payload's HMAC-SHA256 under the secret, compared by the
- * platform in constant time.
- */
-async function signedBy(secret: string, payload: string, signatures: string[]): Promise<boolean> {
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(secret),
-    { hash: "SHA-256", name: "HMAC" },
-    false,
-    ["verify"],
-  );
-  const data = encoder.encode(payload);
-  for (const signature of signatures) {
-    if (await crypto.subtle.verify("HMAC", key, bytesOf(signature), data)) {
-      return true;
-    }
-  }
-  return false;
 }
 
 /** Stripe's event types, as the commerce mount names them. */
@@ -197,7 +171,13 @@ async function verifyWebhook(
   if (!Number.isFinite(timestamp) || Math.abs(Date.now() / 1000 - timestamp) > TOLERANCE) {
     return null;
   }
-  if (!(await signedBy(secret, `${timestamp}.${payload}`, signatures))) {
+  const signed = await hmacSigned(
+    "SHA-256",
+    secret,
+    `${timestamp}.${payload}`,
+    signatures.map((signature) => bytesFromHex(signature)),
+  );
+  if (!signed) {
     return null;
   }
   const body: unknown = JSON.parse(payload);

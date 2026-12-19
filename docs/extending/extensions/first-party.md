@@ -12,22 +12,28 @@ code:
   - extensions/email/jx-extension.json
   - extensions/commerce/jx-extension.json
   - extensions/commerce-stripe/jx-extension.json
+  - extensions/commerce-square/jx-extension.json
+  - extensions/commerce-paypal/jx-extension.json
+  - extensions/commerce-authorizenet/jx-extension.json
 ---
 
 # First-party extensions
 
-Eight extensions ship with Jx, and they are deliberately unprivileged: each is wired through the same manifest, admission blocks, and capability roles available to any third-party package. They are both the batteries most projects start with and the reference implementations to crib from when you build your own. They also reach a project the way yours would: as a dependency the project installs. Neither the desktop app nor the dev server ships one or resolves one for a project that lacks it, so Studio's Extensions section offers each as install-then-enable. This page maps what each one contributes; follow the links for the mechanics.
+Eleven extensions ship with Jx, and they are deliberately unprivileged: each is wired through the same manifest, admission blocks, and capability roles available to any third-party package. They are both the batteries most projects start with and the reference implementations to crib from when you build your own. They also reach a project the way yours would: as a dependency the project installs. Neither the desktop app nor the dev server ships one or resolves one for a project that lacks it, so Studio's Extensions section offers each as install-then-enable. This page maps what each one contributes; follow the links for the mechanics.
 
-| Package                    | Sections              | Formats       | Server mounts              | Connector providers  |
-| -------------------------- | --------------------- | ------------- | -------------------------- | -------------------- |
-| `@jxsuite/parser`          | `content`             | Markdown, CSV | —                          | —                    |
-| `@jxsuite/connector`       | `connections`, `data` | —             | `/_jx/data` (order 20)     | D1, Supabase, Sqlite |
-| `@jxsuite/auth`            | `auth`                | —             | `/_jx/auth` (order 10)     | —                    |
-| `@jxsuite/search`          | `search`              | —             | —                          | —                    |
-| `@jxsuite/feed`            | `feed`                | —             | —                          | —                    |
-| `@jxsuite/email`           | —                     | —             | `/_jx/email` (order 30)    | —                    |
-| `@jxsuite/commerce`        | —                     | —             | `/_jx/commerce` (order 40) | —                    |
-| `@jxsuite/commerce-stripe` | —                     | —             | —                          | Stripe (commerce)    |
+| Package                          | Sections              | Formats       | Server mounts              | Connector providers      |
+| -------------------------------- | --------------------- | ------------- | -------------------------- | ------------------------ |
+| `@jxsuite/parser`                | `content`             | Markdown, CSV | —                          | —                        |
+| `@jxsuite/connector`             | `connections`, `data` | —             | `/_jx/data` (order 20)     | D1, Supabase, Sqlite     |
+| `@jxsuite/auth`                  | `auth`                | —             | `/_jx/auth` (order 10)     | —                        |
+| `@jxsuite/search`                | `search`              | —             | —                          | —                        |
+| `@jxsuite/feed`                  | `feed`                | —             | —                          | —                        |
+| `@jxsuite/email`                 | —                     | —             | `/_jx/email` (order 30)    | —                        |
+| `@jxsuite/commerce`              | —                     | —             | `/_jx/commerce` (order 40) | —                        |
+| `@jxsuite/commerce-stripe`       | —                     | —             | —                          | Stripe (commerce)        |
+| `@jxsuite/commerce-square`       | —                     | —             | —                          | Square (commerce)        |
+| `@jxsuite/commerce-paypal`       | —                     | —             | —                          | PayPal (commerce)        |
+| `@jxsuite/commerce-authorizenet` | —                     | —             | —                          | Authorize.Net (commerce) |
 
 ## @jxsuite/parser: content and Markdown
 
@@ -112,6 +118,24 @@ Payments through a provider extension, and the reference for a mount that drives
 The first commerce provider: a class with a `connector` block of kind `commerce` and provider `stripe`, which the commerce mount receives in `options.connectors`. It opens a Checkout Session with `fetch` and verifies a notification's `Stripe-Signature` with WebCrypto, so it runs on Workers with no SDK. A third-party provider is a package shaped the same way.
 
 User-level docs: [Taking payments](/docs/framework/site/commerce).
+
+## @jxsuite/commerce-square: Square
+
+A commerce provider shaped like the Stripe one: a class with a `connector` block of kind `commerce` and provider `square`. It creates a payment link for the priced lines and verifies a notification's HMAC-SHA256 signature over the notification URL and body, with `fetch` and WebCrypto only.
+
+User-level docs: [Taking payments](/docs/framework/site/commerce#providers).
+
+## @jxsuite/commerce-paypal: PayPal
+
+The `paypal` provider creates an Orders v2 order the visitor approves at PayPal, and adds `completeCheckout`, which the commerce mount's return route calls to capture the payment when the visitor comes back. PayPal verifies its own notifications, so the provider asks its API rather than checking a signature itself.
+
+User-level docs: [Taking payments](/docs/framework/site/commerce#providers).
+
+## @jxsuite/commerce-authorizenet: Authorize.Net
+
+The `authorizenet` provider answers a form post to Authorize.Net's hosted payment page instead of a redirect, the other shape a checkout may take, and verifies a notification's HMAC-SHA512 signature with WebCrypto.
+
+User-level docs: [Taking payments](/docs/framework/site/commerce#providers).
 
 ## How they depend on each other
 

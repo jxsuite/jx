@@ -17,6 +17,7 @@
     ".": "./src/worker.ts",
     "./worker": "./src/worker.ts",
     "./connection": "./src/connection.ts",
+    "./signature": "./src/signature.ts",
     "./jx-extension.json": "./jx-extension.json",
     "./Checkout.class.json": "./src/Checkout.class.json",
     "./Commerce.class.json": "./src/Commerce.class.json",
