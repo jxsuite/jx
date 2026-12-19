@@ -128,6 +128,8 @@ void mock.module("@jxsuite/server/resolve", () => ({
   // The live preview resolves a page's build-time entries through these, so it links them too.
   projectClassSrc: mock(() => Promise.resolve()),
   resolveEntryBody: mock(() => Promise.resolve(Response.json(null))),
+  // Jx-mounts publishes the project's server functions as actions through this one.
+  runSiteServerExport: mock(() => Promise.resolve({ ok: true, value: null })),
 }));
 
 const {

@@ -13,18 +13,13 @@
  */
 
 import { existsSync, statSync } from "node:fs";
-import { createRequire } from "node:module";
 import { join, normalize, resolve, sep } from "node:path";
-import { isScriptSpecifier } from "@jxsuite/schema/document-scripts";
-import { errorMessage } from "@jxsuite/schema/parse";
 import type { SiteServerEntry } from "@jxsuite/compiler/server-request";
 import type { JsonObject } from "@jxsuite/schema/types";
 import { projectDevEnv } from "./dev-vars.ts";
 import { problem } from "./problem.ts";
-import { callServerExport, importServerScript, withProjectMediaType } from "./resolve.ts";
-import type { ModuleNamespace } from "./resolve.ts";
+import { runSiteServerExport, withProjectMediaType } from "./resolve.ts";
 import { answerServerRequest } from "./server-request.ts";
-import { serverScriptAddress } from "./server-script.ts";
 import { createDevServer } from "./server.ts";
 import { injectSSE } from "./watch.ts";
 import { hasProjectFile } from "@jxsuite/schema/project-file/node";
@@ -151,7 +146,6 @@ export function createServerFunctionMiddleware(
   root: string,
   entries: () => readonly SiteServerEntry[],
 ): (req: Request, url: URL) => Promise<Response | null> {
-  const requireFromProject = createRequire(resolve(root, "package.json"));
   return async (req, url) => {
     if (req.method !== "POST" || !url.pathname.startsWith(SERVER_FUNCTION_ROUTE)) {
       return null;
@@ -166,29 +160,8 @@ export function createServerFunctionMiddleware(
       return answerServerRequest(entry.request, await readArguments(req), projectDevEnv(root));
     }
 
-    let module: string | (() => Promise<ModuleNamespace>);
-    if (isScriptSpecifier(entry.src)) {
-      // A document's own server script (spec.md §23.2), which the build named by its project path.
-      const address = serverScriptAddress(entry.src);
-      if (address.kind !== "path") {
-        const error = `"${entry.src}" names no server script of a document in this project`;
-        return Response.json({ error, ok: false }, { status: 500 });
-      }
-      const documentPath = resolve(root, address.path);
-      module = () => importServerScript(documentPath, root);
-    } else {
-      try {
-        module =
-          entry.src.startsWith("./") || entry.src.startsWith("../")
-            ? resolve(root, entry.src)
-            : requireFromProject.resolve(entry.src);
-      } catch (error) {
-        return Response.json({ error: errorMessage(error), ok: false }, { status: 500 });
-      }
-    }
-
     const args = await readArguments(req);
-    const result = await callServerExport(module, entry.exportName, args, projectDevEnv(root));
+    const result = await runSiteServerExport(root, entry, args, projectDevEnv(root));
     if (result.ok) {
       return Response.json(result.value ?? null);
     }

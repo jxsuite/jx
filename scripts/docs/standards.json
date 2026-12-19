@@ -327,6 +327,12 @@
       "url": "https://www.rfc-editor.org/rfc/rfc6455"
     },
     {
+      "id": "RFC 6749",
+      "org": "IETF",
+      "title": "The OAuth 2.0 Authorization Framework",
+      "url": "https://www.rfc-editor.org/rfc/rfc6749"
+    },
+    {
       "id": "RFC 6797",
       "org": "IETF",
       "title": "HTTP Strict Transport Security (HSTS)",

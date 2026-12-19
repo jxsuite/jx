@@ -105,6 +105,8 @@ publishAction(ctx, "project.json#/state/receipt", (args, env) => send(args, env)
 await serverActions(ctx)["project.json#/state/receipt"]?.({ orderId: "O1" }, env);
 ```
 
+The host publishes the project's own server code the same way, before any mount: every `timing: "server"` function and server `Request`, under the key of each entry that declares it. The site worker does it from the build, and the dev server from the project's documents, so a mount runs a site's server function by its key in both.
+
 The first-party extensions demonstrate the choreography: the auth mount (order 10) sets `ctx.auth`; the connector's data mount (order 20) consumes it to evaluate table permission rules. Pick an order above the mounts you depend on: the guestbook example mounts at order 30 so both hooks are already in place.
 
 **Fail-closed rule**: a mount that gates writes on authorization must deny everything except explicitly-public rules when `ctx.auth` is absent. The data mount does exactly this. Without the auth extension, only `public` permission rules pass.

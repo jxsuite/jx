@@ -26,6 +26,7 @@ import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { buildProjectExtensionRegistry } from "@jxsuite/compiler/format-host";
 import {
+  collectProjectServerEntries,
   collectStateClassEntries,
   entriesFor,
   mountActive,
@@ -35,7 +36,11 @@ import {
 import { parseNativeDocument } from "@jxsuite/schema/jxn";
 import { resolveConnectorClasses } from "@jxsuite/compiler/section-push";
 import { projectDevEnv } from "./dev-vars.ts";
-import { projectContext } from "./resolve.ts";
+import { projectContext, runSiteServerExport } from "./resolve.ts";
+import { runServerRequest } from "@jxsuite/compiler/server-request";
+import type { SiteServerEntry } from "@jxsuite/compiler/server-request";
+import { publishAction } from "@jxsuite/schema/server-actions";
+import type { JxServerContext, ServerAction } from "@jxsuite/schema/server-actions";
 import type { ProjectDevEnv } from "./dev-vars.ts";
 import type { ProjectSections } from "@jxsuite/compiler/project-sections";
 import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
@@ -176,8 +181,18 @@ async function buildRuntime(
   const env = projectDevEnv(projectRoot);
 
   /* One shared mutable context, passed to every mount in order (specs/extensions.md §11). Its
-     members belong to the mounts; this host never reads them. */
-  const ctx = {};
+     members belong to the mounts; this host never reads them. It publishes the project's server
+     entries on it as actions first, as the site worker does, so a mount can run one by its key. */
+  const ctx: JxServerContext = {};
+  if (classes.size > 0) {
+    const serverEntries = await collectProjectServerEntries(
+      projectRoot,
+      config,
+      basename(projectFile),
+      async (path) => parseNativeDocument(readFileSync(path, "utf8"), path),
+    );
+    publishServerEntries(ctx, projectRoot, serverEntries);
+  }
   const handlers: MountRuntime["handlers"] = [];
   for (const entry of mounts) {
     const { basePath, stateClasses = [] } = entry.server!;
@@ -197,6 +212,33 @@ async function buildRuntime(
     handlers.push({ basePath, handler });
   }
   return { env, handlers, readsDocuments: classes.size > 0 };
+}
+
+/**
+ * Publish each server entry under the keys of the state entries it serves, run as `jx dev` runs it,
+ * with the project's development environment (extensions.md §11).
+ */
+function publishServerEntries(
+  ctx: JxServerContext,
+  projectRoot: string,
+  entries: readonly SiteServerEntry[],
+): void {
+  for (const entry of entries) {
+    const action: ServerAction = async (args) => {
+      const env = projectDevEnv(projectRoot);
+      if (entry.request) {
+        await runServerRequest(entry.request, args, env);
+        return;
+      }
+      const result = await runSiteServerExport(projectRoot, entry, args, env);
+      if (!result.ok) {
+        throw new Error(`server function ${entry.exportName}: ${result.message}`);
+      }
+    };
+    for (const key of entry.stateKeys ?? []) {
+      publishAction(ctx, key, action);
+    }
+  }
 }
 
 /**

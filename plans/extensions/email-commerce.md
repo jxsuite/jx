@@ -1,8 +1,7 @@
 ---
 status: drafted
 disposition: implement
-claims:
-  - extensions.md#13.3
+claims: []
 requires: []
 workspaces:
   - packages/schema
@@ -27,14 +26,14 @@ The core has landed:
 - A server-timed `Request` (spec.md §11.3) sends a call to another service as data, with `${env.X}` holding its secret.
 - A mount receives the state entries of the classes it names in `stateClasses` (`extensions.md` §11.2). This is how an email connection or a payment provider declared as state reaches the code that uses it.
 
-The email extension has landed as well (`extensions.md` §13.3), with its Studio UX (`extensions.md` §10). So has checkout: `@jxsuite/commerce` prices from content and opens a checkout through any of the four providers (`commerce-stripe`, `commerce-square`, `commerce-paypal`, `commerce-authorizenet`), and verifies their webhooks (§13.3). A verified payment runs its connection's hooks, which send a `SendEmail` confirmation through the actions the email mount publishes on the shared server context (§11). What remains is moving a real site's form onto email, a hook that runs a server function, and phase 2.
+The email extension has landed as well (`extensions.md` §13.3), with its Studio UX (`extensions.md` §10). So has checkout: `@jxsuite/commerce` prices from content and opens a checkout through any of the four providers (`commerce-stripe`, `commerce-square`, `commerce-paypal`, `commerce-authorizenet`), and verifies their webhooks (§13.3). A verified payment runs its connection's hooks, which send a `SendEmail` confirmation through the actions the email mount publishes on the shared server context (§11). A hook can also run a server function, which the site worker and the dev server publish as actions. What remains is moving a real site's form onto email. Phase 2, visitor-connected accounts, is designed in §13.4 and planned in `extensions/commerce-visitor-accounts`.
 
 ## Outcome
 
 - `extensions.md` §11 gains `stateClasses` and `options.entries`, and §13 drops "no extension sends mail".
-- Email and commerce are specified in `extensions.md` §13.3, whose Standards Alignment rows cover RFC 5322, RFC 2047, RFC 2104 and ISO 4217. Phase 2 gets a spec of its own, `commerce.md`, with RFC 6749.
+- Email and commerce are specified in `extensions.md` §13.3, whose Standards Alignment rows cover RFC 5322, RFC 2047, RFC 2104 and ISO 4217. Phase 2 is `extensions.md` §13.4, with RFC 6749 and RFC 7636.
 - `@jxsuite/email`, `@jxsuite/commerce` and one package per provider (`commerce-stripe`, `commerce-square`, `commerce-paypal`, `commerce-authorizenet`).
-- Visitor-connected accounts (OAuth, orders, subscriptions) land as a `Pending` section of `commerce.md` with a plan of its own.
+- Visitor-connected accounts (OAuth, orders, subscriptions) land as the `Pending` §13.4 with a plan of its own.
 
 ## Decisions
 
@@ -61,7 +60,7 @@ The email extension has landed as well (`extensions.md` §13.3), with its Studio
 ## Specs & docs
 
 - `bun run spec:change specs/spec.md minor -m "…"` for the server `Request`; `extensions.md` minor for `env`, `bindings`, `stateClasses` and remote secrets; `compiler.md` minor for wrangler patching and generated handlers; `studio.md` minor for the Environment page and the Logic-tab cards.
-- New `specs/email.md` and `specs/commerce.md`, with phase 2 as a `Pending` section and its own plan.
+- Email and commerce live in `extensions.md` §13.3, and phase 2 in the `Pending` §13.4 with its own plan.
 - Docs pages for email, commerce and environment variables, an extending page on writing a commerce provider, and `docs/nav.json` entries.
 
 ## Acceptance
@@ -81,6 +80,5 @@ The email extension has landed as well (`extensions.md` §13.3), with its Studio
 | EC1.8  | Move the lancastercountybackyard lead form onto `SendEmail`, once `@jxsuite/email` is published                          | §13.3  | open  |
 | EC1.4  | `@jxsuite/commerce` and `commerce-stripe`: checkout priced from content, verified webhooks                               | §13.3  | done  |
 | EC1.9  | Act on a verified payment: a connection's hooks send a `SendEmail` confirmation or run a server function                 | §13.3  | done  |
-| EC1.10 | A hook runs a server function: the worker and the dev server publish each `timing: "server"` function entry as an action | §13.3  | open  |
+| EC1.10 | A hook runs a server function: the worker and the dev server publish each `timing: "server"` function entry as an action | §13.3  | done  |
 | EC1.5  | `commerce-square`, `commerce-paypal`, `commerce-authorizenet`                                                            | none   | done  |
-| EC1.6  | Phase 2 spec section (Pending) and its plan                                                                              | none   | open  |

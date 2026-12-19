@@ -34,6 +34,7 @@ import type {
   ProjectConfig,
 } from "@jxsuite/schema/types";
 import type { ProjectDevEnv } from "./dev-vars.ts";
+import type { SiteServerEntry } from "@jxsuite/compiler/server-request";
 import { answerServerRequest, findServerRequest } from "./server-request.ts";
 import { problem } from "./problem.ts";
 import { parseProjectSource } from "@jxsuite/schema/project-file";
@@ -777,6 +778,49 @@ export async function callServerExport(
   } catch (error) {
     return { message: errorMessage(error), ok: false, stage: "call" };
   }
+}
+
+/**
+ * Run a server function the build collected (`SiteServerEntry`), as the site worker would: a `./`
+ * path resolves against the root, a document's own server script (`jx-script:pages/x.json#server`,
+ * spec.md §23.2) from that document, any other specifier through the project's own `package.json`.
+ * It applies no containment check, because the module path comes from the build and never from a
+ * request. `jx dev`'s stand-in route and the dev mounts' published actions both run entries through
+ * it.
+ *
+ * @param {string} root - Absolute project root
+ * @param {SiteServerEntry} entry - A function entry; a server `Request` is sent, not run, here
+ * @param {JsonObject} args
+ * @param {ProjectDevEnv} env
+ * @returns {Promise<ServerExportResult>}
+ */
+export async function runSiteServerExport(
+  root: string,
+  entry: SiteServerEntry,
+  args: JsonObject,
+  env: ProjectDevEnv,
+): Promise<ServerExportResult> {
+  let module: string | (() => Promise<ModuleNamespace>);
+  if (isScriptSpecifier(entry.src)) {
+    // A document's own server script (spec.md §23.2), which the build named by its project path.
+    const address = serverScriptAddress(entry.src);
+    if (address.kind !== "path") {
+      const message = `"${entry.src}" names no server script of a document in this project`;
+      return { message, ok: false, stage: "import" };
+    }
+    const documentPath = resolve(root, address.path);
+    module = () => importServerScript(documentPath, root);
+  } else {
+    try {
+      module =
+        entry.src.startsWith("./") || entry.src.startsWith("../")
+          ? resolve(root, entry.src)
+          : createRequire(resolve(root, "package.json")).resolve(entry.src);
+    } catch (error) {
+      return { message: errorMessage(error), ok: false, stage: "import" };
+    }
+  }
+  return callServerExport(module, entry.exportName, args, env);
 }
 
 /**

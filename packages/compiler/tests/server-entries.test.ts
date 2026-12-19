@@ -55,16 +55,19 @@ describe("documentServerEntries", () => {
         declaredIn: "pages/blog/index.json",
         exportName: "loadData",
         src: "./pages/blog/api.server.js",
+        stateKey: "pages/blog/index.json#/state/first",
       },
       {
         declaredIn: "pages/blog/index.json",
         exportName: "loadData",
         src: "./pages/shared/api.server.js",
+        stateKey: "pages/blog/index.json#/state/second",
       },
       {
         declaredIn: "pages/blog/index.json",
         exportName: "loadNested",
         src: "./pages/blog/nested.server.js",
+        stateKey: "pages/blog/index.json#/state/nested",
       },
     ]);
   });
@@ -76,7 +79,12 @@ describe("documentServerEntries", () => {
       ROOT,
     );
     expect(records).toEqual([
-      { declaredIn: "project.json", exportName: "siteStats", src: "./lib/stats.server.js" },
+      {
+        declaredIn: "project.json",
+        exportName: "siteStats",
+        src: "./lib/stats.server.js",
+        stateKey: "project.json#/state/siteStats",
+      },
     ]);
   });
 
@@ -92,6 +100,7 @@ describe("dedupeServerEntries", () => {
     declaredIn,
     exportName,
     src,
+    stateKey: `${declaredIn}#/state/${exportName}`,
   });
 
   test("keeps one entry for one module declared by several documents, silently", () => {
@@ -100,7 +109,13 @@ describe("dedupeServerEntries", () => {
       record("trackVisit", "./layouts/visits.server.js", "layouts/base.json"),
       record("trackVisit", "./layouts/visits.server.js", "layouts/docs.json"),
     ]);
-    expect(entries).toEqual([{ exportName: "trackVisit", src: "./layouts/visits.server.js" }]);
+    expect(entries).toEqual([
+      {
+        exportName: "trackVisit",
+        src: "./layouts/visits.server.js",
+        stateKeys: ["layouts/base.json#/state/trackVisit", "layouts/docs.json#/state/trackVisit"],
+      },
+    ]);
     expect(errors).toEqual([]);
   });
 
@@ -111,7 +126,17 @@ describe("dedupeServerEntries", () => {
       record("sendForm", "./pages/form.server.js", "pages/about.json"),
       record("sendForm", "./components/contact.server.js", "components/other-card.json"),
     ]);
-    expect(entries).toEqual([{ exportName: "sendForm", src: "./components/contact.server.js" }]);
+    // Only the entries of the module it serves are published under their keys.
+    expect(entries).toEqual([
+      {
+        exportName: "sendForm",
+        src: "./components/contact.server.js",
+        stateKeys: [
+          "components/test-contact.json#/state/sendForm",
+          "components/other-card.json#/state/sendForm",
+        ],
+      },
+    ]);
     expect(errors).toHaveLength(1);
     const [error] = errors;
     expect(error).toContain('"sendForm"');
@@ -156,7 +181,13 @@ describe("server Requests", () => {
   test("a document's server Request is recorded under its state key, carrying its definition", () => {
     const doc = { state: { quote, plain: { $prototype: "Request", url: "/x" } }, tagName: "div" };
     expect(documentServerEntries(doc, resolve(ROOT, "pages/index.json"), ROOT)).toEqual([
-      { declaredIn: "pages/index.json", exportName: "quote", request: quote, src: "" },
+      {
+        declaredIn: "pages/index.json",
+        exportName: "quote",
+        request: quote,
+        src: "",
+        stateKey: "pages/index.json#/state/quote",
+      },
     ]);
   });
 
@@ -166,6 +197,7 @@ describe("server Requests", () => {
       exportName: "quote",
       request: { ...quote, url },
       src: "",
+      stateKey: `${declaredIn}#/state/quote`,
     });
     const same = dedupeServerEntries([record("pages/a.json"), record("pages/b.json")]);
     expect(same.errors).toEqual([]);
@@ -176,7 +208,12 @@ describe("server Requests", () => {
     const clash = dedupeServerEntries([
       record("pages/a.json"),
       record("pages/b.json", "https://other.example.com/q"),
-      { declaredIn: "project.json", exportName: "quote", src: "./quote.server.js" },
+      {
+        declaredIn: "project.json",
+        exportName: "quote",
+        src: "./quote.server.js",
+        stateKey: "project.json#/state/quote",
+      },
     ]);
     expect(clash.entries.map(({ exportName, request }) => [exportName, request?.url])).toEqual([
       ["quote", QUOTE_URL],
@@ -194,8 +231,15 @@ describe("server Requests", () => {
         exportName: "bad",
         request: { ...quote, url: "https://${args.zip}.example.com/" },
         src: "",
+        stateKey: "pages/a.json#/state/bad",
       },
-      { declaredIn: "pages/b.json", exportName: "my-quote", request: { ...quote }, src: "" },
+      {
+        declaredIn: "pages/b.json",
+        exportName: "my-quote",
+        request: { ...quote },
+        src: "",
+        stateKey: "pages/b.json#/state/my-quote",
+      },
     ]);
     expect(entries).toEqual([]);
     expect(errors).toEqual([
