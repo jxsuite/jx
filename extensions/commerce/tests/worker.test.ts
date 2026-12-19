@@ -4,10 +4,14 @@ import { isString } from "@jxsuite/schema/guards";
 import type { ReferenceView } from "@jxsuite/schema/reference-view";
 import { publishAction } from "@jxsuite/schema/server-actions";
 import type { JsonObject } from "@jxsuite/schema/types";
-import type { CheckoutInput, CheckoutIntent, CommerceEvent } from "../src/connection";
-import { CommerceError } from "../src/connection";
-import { Commerce } from "../src/worker";
-import type { CommerceEntries, CommerceMountOptions } from "../src/worker";
+import type {
+  CheckoutInput,
+  CheckoutIntent,
+  CommerceEvent,
+} from "../src/CommerceConnection.class.jxn";
+import { CommerceError } from "../src/CommerceConnection.class.jxn";
+import { Commerce } from "../src/Commerce.class.jxn";
+import type { CommerceEntries, CommerceMountOptions } from "../src/Commerce.class.jxn";
 
 /** What the fake provider was asked. */
 const asked: CheckoutInput[] = [];

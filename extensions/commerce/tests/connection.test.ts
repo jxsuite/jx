@@ -6,8 +6,12 @@ import {
   majorUnits,
   minorUnits,
   parseConnection,
-} from "../src/connection";
-import type { CheckoutIntent, CommerceConnectionEntry, CommerceEvent } from "../src/connection";
+} from "../src/CommerceConnection.class.jxn";
+import type {
+  CheckoutIntent,
+  CommerceConnectionEntry,
+  CommerceEvent,
+} from "../src/CommerceConnection.class.jxn";
 
 const STRIPE = { credentials: { secretKey: "STRIPE_SECRET_KEY" }, provider: "stripe" };
 

@@ -14,9 +14,8 @@
   ],
   "type": "module",
   "exports": {
-    ".": "./src/square.ts",
     "./jx-extension.json": "./jx-extension.json",
-    "./Square.class.json": "./src/Square.class.json"
+    "./Square.class.jxn": "./src/Square.class.jxn"
   },
   "publishConfig": {
     "provenance": true
@@ -29,6 +28,9 @@
   "dependencies": {
     "@jxsuite/commerce": "workspace:^",
     "@jxsuite/schema": "workspace:^"
+  },
+  "devDependencies": {
+    "@jxsuite/compiler": "workspace:^"
   },
   "jx": "./jx-extension.json"
 }

@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
-import { parseConnection } from "@jxsuite/commerce/connection";
+import { parseConnection } from "@jxsuite/commerce/CommerceConnection.class.jxn";
 import type {
   CheckoutInput,
   CommerceConnectionEntry,
   CommerceMode,
-} from "@jxsuite/commerce/connection";
-import { Stripe } from "../src/stripe";
+} from "@jxsuite/commerce/CommerceConnection.class.jxn";
+import { Stripe } from "../src/Stripe.class.jxn";
 
 function connectionOf(mode: CommerceMode): CommerceConnectionEntry {
   const connection = parseConnection({

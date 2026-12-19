@@ -65,6 +65,9 @@
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
       },
+      "devDependencies": {
+        "@jxsuite/compiler": "workspace:^",
+      },
     },
     "extensions/commerce-authorizenet": {
       "name": "@jxsuite/commerce-authorizenet",
@@ -72,6 +75,9 @@
       "dependencies": {
         "@jxsuite/commerce": "workspace:^",
         "@jxsuite/schema": "workspace:^",
+      },
+      "devDependencies": {
+        "@jxsuite/compiler": "workspace:^",
       },
     },
     "extensions/commerce-paypal": {
@@ -81,6 +87,9 @@
         "@jxsuite/commerce": "workspace:^",
         "@jxsuite/schema": "workspace:^",
       },
+      "devDependencies": {
+        "@jxsuite/compiler": "workspace:^",
+      },
     },
     "extensions/commerce-square": {
       "name": "@jxsuite/commerce-square",
@@ -89,6 +98,9 @@
         "@jxsuite/commerce": "workspace:^",
         "@jxsuite/schema": "workspace:^",
       },
+      "devDependencies": {
+        "@jxsuite/compiler": "workspace:^",
+      },
     },
     "extensions/commerce-stripe": {
       "name": "@jxsuite/commerce-stripe",
@@ -96,6 +108,9 @@
       "dependencies": {
         "@jxsuite/commerce": "workspace:^",
         "@jxsuite/schema": "workspace:^",
+      },
+      "devDependencies": {
+        "@jxsuite/compiler": "workspace:^",
       },
     },
     "extensions/connector": {

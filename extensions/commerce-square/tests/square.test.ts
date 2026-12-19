@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
-import { parseConnection } from "@jxsuite/commerce/connection";
+import { parseConnection } from "@jxsuite/commerce/CommerceConnection.class.jxn";
 import type {
   CheckoutInput,
   CommerceConnectionEntry,
   CommerceEvent,
   CommerceMode,
-} from "@jxsuite/commerce/connection";
+} from "@jxsuite/commerce/CommerceConnection.class.jxn";
 import type { JsonObject } from "@jxsuite/schema/types";
-import { SQUARE_VERSION, Square } from "../src/square";
+import { SQUARE_VERSION, Square } from "../src/Square.class.jxn";
 
 function connectionOf(mode: CommerceMode): CommerceConnectionEntry {
   const connection = parseConnection({

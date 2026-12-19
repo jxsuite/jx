@@ -14,14 +14,10 @@
   ],
   "type": "module",
   "exports": {
-    ".": "./src/worker.ts",
-    "./worker": "./src/worker.ts",
-    "./connection": "./src/connection.ts",
-    "./signature": "./src/signature.ts",
     "./jx-extension.json": "./jx-extension.json",
-    "./Checkout.class.json": "./src/Checkout.class.json",
-    "./Commerce.class.json": "./src/Commerce.class.json",
-    "./CommerceConnection.class.json": "./src/CommerceConnection.class.json"
+    "./Checkout.class.jxn": "./src/Checkout.class.jxn",
+    "./Commerce.class.jxn": "./src/Commerce.class.jxn",
+    "./CommerceConnection.class.jxn": "./src/CommerceConnection.class.jxn"
   },
   "publishConfig": {
     "provenance": true
@@ -33,6 +29,9 @@
   },
   "dependencies": {
     "@jxsuite/schema": "workspace:^"
+  },
+  "devDependencies": {
+    "@jxsuite/compiler": "workspace:^"
   },
   "jx": "./jx-extension.json"
 }

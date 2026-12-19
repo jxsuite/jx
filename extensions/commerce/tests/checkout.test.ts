@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { lineItems, parseCheckout, payerEmail, sampleArguments } from "../src/checkout";
-import type { CheckoutEntry } from "../src/checkout";
-import { parseConnection } from "../src/connection";
-import type { CommerceConnectionEntry } from "../src/connection";
+import { lineItems, parseCheckout, payerEmail, sampleArguments } from "../src/Checkout.class.jxn";
+import type { CheckoutEntry } from "../src/Checkout.class.jxn";
+import { parseConnection } from "../src/CommerceConnection.class.jxn";
+import type { CommerceConnectionEntry } from "../src/CommerceConnection.class.jxn";
 import type { ReferenceView } from "@jxsuite/schema/reference-view";
 import type { JsonObject } from "@jxsuite/schema/types";
 
