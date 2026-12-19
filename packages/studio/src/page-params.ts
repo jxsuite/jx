@@ -311,8 +311,8 @@ async function resolvePagedValues(
 
 /**
  * The `$src` of a class by the name a `$prototype` gives it, as the build looks it up: the
- * document's own `imports`, then the enabled extensions' manifest classes, then (for
- * ContentCollection only) the historical parser-package specifier. Null when no class is found.
+ * document's own `imports`, then the enabled extensions' manifest classes (spec.md §12.5). Null
+ * when no class is found: Studio names no extension's class itself (extensions.md §2).
  *
  * @param {string} name
  * @param {Record<string, string> | null} [imports]
@@ -333,7 +333,7 @@ async function classSrc(
       return cls.path;
     }
   }
-  return name === "ContentCollection" ? "@jxsuite/parser/ContentCollection.class.json" : null;
+  return null;
 }
 
 /**
