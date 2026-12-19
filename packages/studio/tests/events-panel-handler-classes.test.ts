@@ -15,7 +15,7 @@ import { isJsonObject } from "@jxsuite/schema/guards";
 import type { JxMutableNode, JxPath } from "@jxsuite/schema/types";
 
 /** Where the message class's descriptor is said to live; its schema is seeded under it. */
-const MESSAGE_CLASS = "/node_modules/@jxsuite/email/src/SendEmail.class.json";
+const MESSAGE_CLASS = "/node_modules/@jxsuite/email/src/SendEmail.class.jxn";
 
 /** A contact form, a message bound to it, and a plain function beside them. */
 function contactPage(): JxMutableNode {

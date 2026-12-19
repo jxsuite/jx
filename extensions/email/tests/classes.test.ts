@@ -7,7 +7,8 @@
 import { describe, expect, test } from "bun:test";
 import { isString } from "@jxsuite/schema/guards";
 import type { JsonObject } from "@jxsuite/schema/types";
-import { EmailConnection, SEND_PATH, SendEmail } from "../src/classes";
+import { EmailConnection } from "../src/EmailConnection.class.jxn";
+import { SEND_PATH, SendEmail } from "../src/SendEmail.class.jxn";
 
 const message: JsonObject = {
   connection: { $ref: "#/state/mail" },
