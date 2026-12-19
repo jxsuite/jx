@@ -62,6 +62,8 @@ describe("buildSite — external classes at both timings (compiler.md §3)", () 
       build: { minify: false, outDir: "./dist" },
       extensions: ["./ext"],
       name: "classes",
+      // A project-wide entry a class lowers ships lowered in `$site` (extensions.md §8.3).
+      state: { feed: { $prototype: "Lowered", table: "site", timing: "client" } },
     });
     write("package.json", { name: "classes", type: "module" });
     write("lib/Greeter.class.json", greeter("Greeter"));
@@ -174,6 +176,13 @@ describe("buildSite — external classes at both timings (compiler.md §3)", () 
     expect(existsSync(resolve(TMP, "dist/assets/class-Lowered.js"))).toBe(false);
     // And the client module its lowering named is bundled, though no document imports it.
     expect(read("assets/lib-store.js")).toContain("nobody");
+  });
+
+  test("a project-wide lower-capable entry ships lowered, with its configuration left out", () => {
+    const html = read("index.html") + read("app.js");
+    expect(html).toContain("/api/site");
+    // The entry's own `table`, in any serialization, never reaches the browser.
+    expect(html).not.toContain('"site"');
   });
 
   test("a client class with an $implementation is bundled to /assets/class-Name.js and imported by app.js", () => {

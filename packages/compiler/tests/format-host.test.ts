@@ -426,21 +426,38 @@ describe("buildExtensionsPayload", () => {
   test("forwards a class's stateAction hint", async () => {
     const root = mkdtempSync(join(tmpdir(), "jx-ext-payload-action-"));
     try {
-      installWorkspaceExtension(root, "@jxsuite/email");
-      const registry = await buildProjectExtensionRegistry(root, {
-        extensions: ["@jxsuite/email"],
+      // A made-up extension: core names no real one (specs/extensions.md §2).
+      const pkg = join(root, "node_modules", "pigeon");
+      mkdirSync(join(pkg, "src"), { recursive: true });
+      const json = (path: string, value: JsonObject) =>
+        writeFileSync(join(pkg, path), JSON.stringify(value));
+      json("package.json", { jx: "./jx-extension.json", name: "pigeon", type: "module" });
+      json("jx-extension.json", {
+        classes: { Coop: "./src/Coop.class.json", Note: "./src/Note.class.json" },
+        description: "Carries notes",
+        name: "pigeon",
+        title: "Pigeon",
       });
-      const [email] = buildExtensionsPayload(registry);
-      const byName = new Map(email!.classes.map((cls) => [cls.name, cls]));
+      json("src/Coop.class.json", { title: "Coop" });
+      json("src/Note.class.json", {
+        $studio: {
+          handler: { event: "submit", label: "Send a note…" },
+          stateAction: { icon: "bird", label: "Send test", post: "/_jx/pigeon/send" },
+        },
+        title: "Note",
+      });
+      const registry = await buildProjectExtensionRegistry(root, { extensions: ["pigeon"] });
+      const [pigeon] = buildExtensionsPayload(registry);
+      const byName = new Map(pigeon!.classes.map((cls) => [cls.name, cls]));
 
-      expect(byName.get("SendEmail")!.stateAction).toEqual({
-        icon: "paper-plane-tilt",
+      expect(byName.get("Note")!.stateAction).toEqual({
+        icon: "bird",
         label: "Send test",
-        post: "/_jx/email/send",
+        post: "/_jx/pigeon/send",
       });
-      expect(byName.get("EmailConnection")!.stateAction).toBeUndefined();
-      expect(byName.get("SendEmail")!.handler).toEqual({ event: "submit", label: "Send email…" });
-      expect(byName.get("EmailConnection")!.handler).toBeUndefined();
+      expect(byName.get("Coop")!.stateAction).toBeUndefined();
+      expect(byName.get("Note")!.handler).toEqual({ event: "submit", label: "Send a note…" });
+      expect(byName.get("Coop")!.handler).toBeUndefined();
     } finally {
       rmSync(root, { force: true, recursive: true });
     }
