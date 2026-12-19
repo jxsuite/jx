@@ -11,6 +11,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
 import { discoverNpmComponents } from "@jxsuite/schema/npm-components";
 import { errorMessage, parseClassDef, parseJxDocument } from "@jxsuite/schema/parse";
+import { isClassFilePath, parseClassFile } from "@jxsuite/schema/jxn";
 import { mkdir, readFile, readdir, rename, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -1647,14 +1648,14 @@ export async function handleStudioApi(
       });
     }
 
-    // .class.json: read and extract schema directly
-    if (moduleAbsPath.endsWith(".class.json")) {
+    // A class file (.class.json, or .class.jxn, spec.md §22.7): read and extract schema directly
+    if (isClassFilePath(moduleAbsPath)) {
       try {
         const content = readFileSync(moduleAbsPath, "utf8");
         /* SAFETY: every ClassJsonDef member is optional and extractStudioSchema guards or relays
            each one it reads; a non-object file or one that fails the parse boundary throws into the
            catch below. */
-        const classDef = parseClassDef(content, moduleAbsPath) as ClassJsonDef;
+        const classDef = parseClassFile(content, moduleAbsPath) as ClassJsonDef;
         return Response.json({
           schema: extractStudioSchema(classDef, moduleAbsPath),
         });

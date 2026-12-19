@@ -465,6 +465,75 @@ export function qualifyScripts<T extends JxDocument>(doc: T, path: string): T {
   return qualifiedValue(doc, path, moduleScriptIds(doc)) as T;
 }
 
+// ─── A class's own module ────────────────────────────────────────────────────────
+
+/**
+ * The side of a class's own module (spec.md §22.7), or `null` when it carries none: `server` when
+ * the script says `timing: "server"`, which keeps a server-only implementation (a mount, a provider
+ * holding a secret) out of every browser, and `client` otherwise. A class keeps its own module in
+ * `children`, exactly as a document does, so this is {@link moduleScriptSide} read off the one
+ * module script there.
+ *
+ * @param def - The class descriptor, as either spelling reads.
+ */
+export function classModuleSide(def: ClassLike): ScriptSide | null {
+  const { children } = def;
+  const script = (Array.isArray(children) ? children : []).find((child) => isModuleScript(child));
+  return isModuleScript(script) ? moduleScriptSide(script) : null;
+}
+
+/**
+ * Whether a path names a class file in Jx Notation (spec.md §22.7).
+ *
+ * @param path - A file path or URL, in either separator.
+ */
+export function isClassJxnPath(path: string): boolean {
+  return /\.class\.jxn(?:[?#]|$)/iu.test(path);
+}
+
+/**
+ * Whether a path names a class file in either spelling: `.class.json` or `.class.jxn`.
+ *
+ * @param path - A file path or URL, in either separator.
+ */
+export function isClassFilePath(path: string): boolean {
+  return /\.class\.(?:json|jxn)(?:[?#]|$)/iu.test(path);
+}
+
+/**
+ * A class descriptor, as far as finding its implementation reads it: each member is checked before
+ * it is used, so a `JxClassDef` and a `.class.json` file's `JsonObject` both qualify.
+ */
+export interface ClassLike {
+  readonly $implementation?: unknown;
+  readonly children?: unknown;
+}
+
+/** What implements a class: a module file beside it, or its own module. */
+export type ClassImplementation =
+  /** `$implementation`, as written: relative to the class file, or a bare specifier. */
+  | { kind: "file"; ref: string }
+  /** The class's own module, by the specifier every module loader reads it through. */
+  | { kind: "own"; side: ScriptSide; specifier: string };
+
+/**
+ * What implements a class, or `null` for a self-contained one (its members' bodies are all it is).
+ * `$implementation` wins when both are written, because it is the explicit one; otherwise a class
+ * carrying its own module is implemented by it, named `jx-script:<classPath>#<side>`.
+ *
+ * @param def - The class descriptor.
+ * @param classPath - The class file's address: a project path, an absolute path or a URL, which the
+ *   module's own relative imports resolve beside.
+ */
+export function classImplementation(def: ClassLike, classPath: string): ClassImplementation | null {
+  const { $implementation } = def;
+  if (isString($implementation) && $implementation !== "") {
+    return { kind: "file", ref: $implementation };
+  }
+  const side = classModuleSide(def);
+  return side === null ? null : { kind: "own", side, specifier: scriptSpecifier(classPath, side) };
+}
+
 // ─── Advice ─────────────────────────────────────────────────────────────────────
 
 /** The two things worth saying about how a document names its modules. */

@@ -492,7 +492,7 @@ function readDotMember(reader: Reader, key: string, kid: Node, pointer: string):
 }
 
 /** An element. */
-function readElement(reader: Reader, node: Node, pointer: string): JsonObject {
+export function readElement(reader: Reader, node: Node, pointer: string): JsonObject {
   const element: JsonObject = {};
   const name = node.getName();
   const tag = annotationOf(reader, node);

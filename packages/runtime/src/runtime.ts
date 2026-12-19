@@ -67,6 +67,7 @@ import {
   hasStructuredBody,
   isBoolean,
   isExpressionDef,
+  isClassDef,
   isFunction,
   isFunctionDef,
   isJsonObject,
@@ -98,6 +99,7 @@ import { parseClassDef, parseJxDocument } from "@jxsuite/schema/parse";
 import { runStatements } from "./statements.ts";
 import { canLoadModules, compileBody, moduleLoaderFor, prepareBodies } from "./body-eraser.ts";
 import {
+  classImplementation,
   hasModuleScripts,
   isModuleScript,
   isRunnableScript,
@@ -512,6 +514,9 @@ export function forgetSource(url: string): void {
 
 /** The path part of a URL naming a `.jxn` file. */
 const JXN_URL = /\.jxn(?:[?#]|$)/iu;
+
+/** The path part of a URL naming a class file, in either spelling (spec.md §22.7). */
+const CLASS_FILE_URL = /\.class\.(?:json|jxn)(?:[?#]|$)/iu;
 
 /** What reads a `.jxn` file's text. Absent, the runtime refuses one rather than guessing. */
 let _documentParser: ((text: string, source: string) => JxDocument | Promise<JxDocument>) | null =
@@ -1150,9 +1155,10 @@ export async function buildScope(
     if (isPrototypeDef(def) && !def.$src) {
       const mapped = imports[def.$prototype];
       if (mapped) {
-        if (!mapped.endsWith(".class.json")) {
+        if (!CLASS_FILE_URL.test(mapped)) {
           console.warn(
-            `Jx: import "${def.$prototype}" must map to a .class.json path, got "${mapped}"`,
+            `Jx: import "${def.$prototype}" must map to a .class.json or .class.jxn path, got ` +
+              `"${mapped}"`,
           );
           continue;
         }
@@ -4605,11 +4611,11 @@ async function resolveExternalPrototype(
 ) {
   const src = def.$src;
 
-  // Non-Function $prototype must use .class.json as entrypoint
-  if (!src || !src.endsWith(".class.json")) {
+  // Non-Function $prototype must use a class file, .class.json or .class.jxn, as entrypoint
+  if (!src || !CLASS_FILE_URL.test(src)) {
     throw new Error(
-      `Jx: $prototype "${def.$prototype}" requires a .class.json $src, got "${src}". ` +
-        `Wrap the class in a .class.json schema with $implementation.`,
+      `Jx: $prototype "${def.$prototype}" requires a .class.json or .class.jxn $src, got ` +
+        `"${src}". Wrap the class in a class file with $implementation, or its own module.`,
     );
   }
 
@@ -4718,13 +4724,33 @@ async function resolveClassJson(def: JxPrototypeDef, state: JxScope, key: string
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
-    /* Only a `$src` ending in `.class.json` reaches this fetch (`resolveExternalPrototype` refuses
+    /* Only a `$src` naming a class file reaches this fetch (`resolveExternalPrototype` refuses
        anything else), and a 2xx answer for one is a class definition document. It crosses the parse
        boundary (schema.md §3.4, §3.5), and a refusal falls back to the dev proxy as a failed fetch
-       does; the runtime does not schema-validate documents by design. */
-    classDef = parseClassDef(await res.text(), url);
+       does; the runtime does not schema-validate documents by design. A `.class.jxn` answered as
+       its KDL text is read by the host's document parser, which reads a class file as its
+       descriptor (spec.md §22.7); a page with none has the dev proxy read it. */
+    const text = await res.text();
+    if (JXN_URL.test(url) && !responseContentType(res).includes("json")) {
+      if (!_documentParser) {
+        throw new Error(`Jx: no parser for ${url}`);
+      }
+      // The host's parseJxn reads a file that opens with a `class` node as its class descriptor.
+      const read: unknown = await _documentParser(text, url);
+      if (!isClassDef(read)) {
+        throw new Error(`Jx: ${url} is not a class file`);
+      }
+      classDef = read;
+    } else {
+      classDef = parseClassDef(text, url);
+    }
   } catch {
     // Fall back to dev proxy (server will handle .class.json resolution)
+    return resolveViaDevProxy(def, state, key, base);
+  }
+  /* A class implemented by its own module (spec.md §22.7) needs it bundled, which a browser cannot
+     do: the dev proxy imports it, and a site build ships it already bundled. */
+  if (classImplementation(classDef, src)?.kind === "own") {
     return resolveViaDevProxy(def, state, key, base);
   }
   await prepareBodies(classDef);

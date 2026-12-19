@@ -93,7 +93,14 @@ import { problemDetails } from "@jxsuite/protocol/problems";
 import type { DeleteRequest, SubscribeResponse } from "@jxsuite/protocol/project-state";
 import type { FormatRegistry } from "@jxsuite/schema/format-registry";
 import { isFunction, isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
-import { classifyJxn, isJxnPath, kdlProblem, parseJxn } from "@jxsuite/schema/jxn";
+import {
+  classifyJxn,
+  isClassFilePath,
+  isJxnPath,
+  kdlProblem,
+  parseClassFile,
+  parseJxn,
+} from "@jxsuite/schema/jxn";
 import type { JsonPrimitive, JsonValue, JxMutableNode, ProjectConfig } from "@jxsuite/schema/types";
 import type { ProjectOptions } from "@jxsuite/create/generate";
 import type { TemplateId } from "@jxsuite/create/templates";
@@ -1439,11 +1446,11 @@ export function createProjectSession(
       return null;
     }
 
-    if (moduleAbsPath.endsWith(".class.json")) {
+    if (isClassFilePath(moduleAbsPath)) {
       try {
         const content = readFileSync(moduleAbsPath, "utf8");
-        // SAFETY: the specifier resolved to a .class.json, and every ClassJsonDef member is optional.
-        const classDef = parseClassDef(content, moduleAbsPath) as ClassJsonDef;
+        // SAFETY: the specifier resolved to a class file, and every ClassJsonDef member is optional.
+        const classDef = parseClassFile(content, moduleAbsPath) as ClassJsonDef;
         return extractStudioSchema(classDef, moduleAbsPath);
       } catch {
         return null;

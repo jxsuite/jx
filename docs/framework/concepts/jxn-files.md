@@ -3,10 +3,12 @@ title: "Jx Notation (.jxn)"
 description: "Write a Jx document as a .jxn file: shorter than JSON, with comments and multi-line code, and read to exactly the same document."
 spec:
   - spec.md#22
+  - spec.md#22.7
   - site-architecture.md#2.3
 code:
   - packages/schema/src/jxn/parse.ts
   - packages/schema/src/jxn/project.ts
+  - packages/schema/src/jxn/class.ts
   - packages/schema/src/jxn/index.ts
   - packages/studio/src/files/project-file-name.ts
   - packages/schema/src/jxn/serialize.ts
@@ -165,9 +167,13 @@ A file named `project.jxn` without the `project` node is an ordinary document, s
 
 New projects start with `project.jxn`. To move an older project to it, run `jx convert project.json --to jxn` in its folder.
 
+## A class file
+
+A class descriptor can be written as a `.class.jxn` file, which starts with `class` and the class's name and can carry the class's TypeScript. [Custom classes](/docs/extending/extensions/classes#writing-a-class-in-jx-notation) covers it.
+
 ## Moving a file between formats
 
-`jx convert` moves documents and the project file either way, and repairs every reference to a document:
+`jx convert` moves documents, class files and the project file either way, and repairs every reference to a document:
 
 ```bash
 jx convert project.json pages layouts components --to jxn
@@ -204,7 +210,7 @@ The Code view completes a `.jxn` file from your project's schemas as you type: t
 **Convert to another format** offers Jx Notation for any page or component, and JSON for a `.jxn` one. A layout converts only between `.json` and `.jxn`, because those are the two spellings a layout is read in.
 
 :::doc-note
-New pages, templates and components are `.jxn`, from **Add new**, from converting a selection to a component, and from New File in `pages/`, `layouts/` and `components/`. The starters and `create-jxsuite` ship their documents as `.jxn` too. A `.json` document you already have stays `.json` until you convert it. Studio's own surfaces and the kit stay `.json`, and so do `*.class.json`, `jx-extension.json`, schemas and data files.
+New pages, templates and components are `.jxn`, from **Add new**, from converting a selection to a component, and from New File in `pages/`, `layouts/` and `components/`. The starters and `create-jxsuite` ship their documents as `.jxn` too. A `.json` document you already have stays `.json` until you convert it. Studio's own surfaces and the kit stay `.json`, and so do `jx-extension.json`, schemas and data files.
 :::
 
 ## In VS Code

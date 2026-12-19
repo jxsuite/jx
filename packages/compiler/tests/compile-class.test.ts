@@ -92,6 +92,16 @@ describe("compileClassJson — extends", () => {
     expect(result).toContain('import Parent from "./Parent.js";');
   });
 
+  test("a $ref to a .class.jxn base imports its module the same way", () => {
+    const result = compileClassJson({
+      $prototype: "Class",
+      extends: { $ref: "./Parent.class.jxn" },
+      title: "Child",
+    });
+    expect(result).toContain("class Child extends Parent {");
+    expect(result).toContain('import Parent from "./Parent.js";');
+  });
+
   test("a $ref base's import drops the fragment and is relative to the document", () => {
     const bare = compileClassJson({
       $prototype: "Class",

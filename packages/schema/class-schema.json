@@ -227,6 +227,44 @@
       },
       "type": "object"
     },
+    "ClassModuleScript": {
+      "additionalProperties": false,
+      "description": "A class's own module: script type=module, its text, and no src.",
+      "properties": {
+        "attributes": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "type": {
+              "const": "module"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        "tagName": {
+          "const": "script"
+        },
+        "textContent": {
+          "type": "string"
+        },
+        "timing": {
+          "enum": [
+            "client",
+            "server"
+          ]
+        }
+      },
+      "required": [
+        "tagName",
+        "attributes"
+      ],
+      "type": "object"
+    },
     "ClassParameterDef": {
       "description": "A typed parameter definition for a class.",
       "properties": {
@@ -475,7 +513,7 @@
   "$id": "https://jxsuite.com/schema/class/v1",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Schema for Jx .class.json files. A class definition describes a schema-defined class with fields, constructor, methods, and type parameters. Optionally points to a JS module via $implementation for hybrid execution.",
+  "description": "Schema for Jx class files (.class.json, or .class.jxn in Jx Notation). A class definition describes a schema-defined class with fields, constructor, methods, and type parameters. Optionally points to a JS module via $implementation, or carries its own module in children, for hybrid execution.",
   "properties": {
     "$defs": {
       "description": "Class members: parameters, returnTypes, fields, constructor, methods.",
@@ -535,6 +573,14 @@
     },
     "$studio": {
       "$ref": "#/$defs/StudioHints"
+    },
+    "children": {
+      "description": "The class's own module (spec.md §22.7): at most one module script holding its implementation as TypeScript, kept as a document keeps its own modules. Without $implementation, a class with its own module is implemented by it; timing \"server\" keeps the module out of every browser.",
+      "items": {
+        "$ref": "#/$defs/ClassModuleScript"
+      },
+      "maxItems": 1,
+      "type": "array"
     },
     "connector": {
       "$ref": "#/$defs/ConnectorBlockDef"
