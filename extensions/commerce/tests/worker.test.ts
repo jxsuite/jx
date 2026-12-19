@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import type { HostEnvironment } from "@jxsuite/schema/format-registry";
 import { isString } from "@jxsuite/schema/guards";
 import type { ReferenceView } from "@jxsuite/schema/reference-view";
+import { publishAction } from "@jxsuite/schema/server-actions";
 import type { JsonObject } from "@jxsuite/schema/types";
 import type { CheckoutInput, CheckoutIntent, CommerceEvent } from "../src/connection";
 import { CommerceError } from "../src/connection";
@@ -368,6 +369,134 @@ describe("POST /webhook/<connection>", () => {
       status: 400,
     });
     expect(await statusOf(call("/_jx/commerce/webhook/nobody", "{}"))).toBe(404);
+  });
+});
+
+describe("hooks", () => {
+  const HOOKED: CommerceMountOptions = {
+    ...BASE,
+    entries: {
+      "project.json#/state/hooked": {
+        $prototype: "CommerceConnection",
+        credentials: {},
+        on: {
+          "checkout.completed": [{ $ref: "#/state/confirm" }, { $ref: "#/state/record" }],
+          "payment.failed": { $ref: "#/state/missing" },
+        },
+        provider: "stripe",
+      },
+    },
+  };
+
+  /** What each published action was handed, in order. */
+  let ran: [string, JsonObject][] = [];
+  let recordFails = false;
+
+  /** A mount on a context where another mount published `confirm` and `record`. */
+  async function hooked() {
+    const ctx = {};
+    publishAction(ctx, "project.json#/state/confirm", async (args) => {
+      ran.push(["confirm", args]);
+    });
+    publishAction(ctx, "project.json#/state/record", async (args) => {
+      if (recordFails) {
+        throw new Error("the order store is down");
+      }
+      ran.push(["record", args]);
+    });
+    const handler = await Commerce.mount(HOOKED, ctx);
+    return async () => {
+      const res = await handler(
+        new Request("http://shop.test/_jx/commerce/webhook/hooked", { body: "{}", method: "POST" }),
+        {},
+      );
+      return res.status;
+    };
+  }
+
+  beforeEach(() => {
+    ran = [];
+    recordFails = false;
+  });
+
+  test("a verified event runs its hooks in order, with the event and its total", async () => {
+    verified = {
+      amount: 8599,
+      currency: "usd",
+      email: "buyer@example.com",
+      id: "evt_9",
+      orderId: "O1",
+      type: "checkout.completed",
+    };
+    const notify = await hooked();
+    expect(await notify()).toBe(200);
+    const args = {
+      amount: 8599,
+      currency: "usd",
+      email: "buyer@example.com",
+      id: "evt_9",
+      orderId: "O1",
+      total: "85.99",
+      type: "checkout.completed",
+    };
+    expect(ran).toEqual([
+      ["confirm", args],
+      ["record", args],
+    ]);
+  });
+
+  test("a provider's retry of a handled event runs no hook twice", async () => {
+    const notify = await hooked();
+    await notify();
+    await notify();
+    expect(ran.map(([name]) => name)).toEqual(["confirm", "record"]);
+  });
+
+  test("a failed hook fails the notification, so the provider retries it", async () => {
+    recordFails = true;
+    const notify = await hooked();
+    expect(await notify()).toBe(500);
+    recordFails = false;
+    expect(await notify()).toBe(200);
+    expect(ran.map(([name]) => name)).toEqual(["confirm", "confirm", "record"]);
+    expect(errors).toHaveBeenCalledTimes(1);
+  });
+
+  test("a hook no mount runs fails the notification", async () => {
+    verified = { id: "evt_2", type: "payment.failed" };
+    const notify = await hooked();
+    expect(await notify()).toBe(500);
+    expect(String(errors.mock.calls[0]?.[0])).toContain('no mount runs the hook "missing"');
+  });
+
+  test("an event with no hooks, or with no id, runs what it has and remembers nothing", async () => {
+    verified = { id: "", type: "other" };
+    const notify = await hooked();
+    expect(await notify()).toBe(200);
+    verified = { id: "", type: "checkout.completed" };
+    await notify();
+    await notify();
+    expect(ran.map(([name]) => name)).toEqual(["confirm", "record", "confirm", "record"]);
+    expect(ran[0]?.[1]).toEqual({ id: "", type: "checkout.completed" });
+  });
+
+  test("remembers a bounded number of events", async () => {
+    const notify = await hooked();
+    for (let at = 0; at <= 1000; at += 1) {
+      verified = { id: `evt_${at}`, type: "checkout.completed" };
+      await notify();
+    }
+    ran = [];
+    verified = { id: "evt_0", type: "checkout.completed" };
+    await notify();
+    expect(ran).toHaveLength(2);
+  });
+
+  test("an amount with no currency has no total", async () => {
+    verified = { amount: 5, id: "evt_3", type: "checkout.completed" };
+    const notify = await hooked();
+    await notify();
+    expect(ran[0]?.[1]).toEqual({ amount: 5, id: "evt_3", type: "checkout.completed" });
   });
 });
 

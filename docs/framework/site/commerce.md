@@ -143,8 +143,43 @@ A provider tells the site a payment went through by calling a webhook. Point the
 
 The mount checks every notification and answers the provider; one that doesn't verify is refused.
 
+## Send a confirmation
+
+A connection's `on` names what to run when a payment goes through (`checkout.completed`) or fails (`payment.failed`). Point it at a `SendEmail` marked `serverOnly`, and the buyer gets a receipt (this needs `@jxsuite/email`, see [Sending email](/docs/framework/site/email)):
+
+```json
+{
+  "state": {
+    "shop": {
+      "$prototype": "CommerceConnection",
+      "provider": "stripe",
+      "on": { "checkout.completed": { "$ref": "#/state/receipt" } }
+    },
+    "receipt": {
+      "$prototype": "SendEmail",
+      "timing": "client",
+      "serverOnly": true,
+      "connection": { "$ref": "#/state/mail" },
+      "to": "${args.email}",
+      "subject": "Order ${args.orderId}",
+      "text": "Thanks! We received ${args.total} ${args.currency}.",
+      "fields": {
+        "email": { "format": "email", "required": true },
+        "orderId": {},
+        "total": {},
+        "currency": {}
+      }
+    }
+  }
+}
+```
+
+The message reads what the payment carries: `orderId`, `email`, `amount` (in cents, or the currency's smallest unit), `total` (the same amount as `85.99`), `currency`, `id` (the provider's event id) and `type`. A provider leaves out what it doesn't report, so a field the message needs should be one the provider sends. `on` takes a list too, to run several entries in order.
+
+If a hook fails, the mount answers the provider with an error, and the provider sends the notification again later. Once every hook has run, a repeat of the same event runs none of them again.
+
 :::doc-note
-The mount verifies notifications but does not act on them yet: it sends no confirmation and records no order. Use the provider's dashboard or its own receipts for now.
+A hook can send a `SendEmail` today. Running a server function of your own, to record an order for example, is not supported yet.
 :::
 
 ## What the mount answers

@@ -14,6 +14,8 @@
 import { isFunction, isJsonObject, isString } from "@jxsuite/schema/guards";
 import { isJsonRequest } from "@jxsuite/schema/media-type";
 import { errorMessage } from "@jxsuite/schema/parse";
+import { serverActions } from "@jxsuite/schema/server-actions";
+import type { JxServerContext } from "@jxsuite/schema/server-actions";
 import { findProjectEntry, findSiblingEntry, findStateEntry } from "@jxsuite/schema/state-entry";
 import type {
   EnvRequirement,
@@ -25,11 +27,12 @@ import type { ReferenceView } from "@jxsuite/schema/reference-view";
 import type { JsonObject } from "@jxsuite/schema/types";
 import { lineItems, parseCheckout, payerEmail, sampleArguments } from "./checkout.ts";
 import type { CheckoutEntry } from "./checkout.ts";
-import { CommerceError, isProvider, parseConnection } from "./connection.ts";
+import { CommerceError, isProvider, majorUnits, parseConnection } from "./connection.ts";
 import type {
   CheckoutInput,
   CheckoutIntent,
   CommerceConnectionEntry,
+  CommerceEvent,
   CommerceProvider,
   ProviderExport,
 } from "./connection.ts";
@@ -53,6 +56,10 @@ interface Served {
   references: () => Promise<ReferenceView>;
   /** `<basePath>/return`, where a provider sends the visitor back. */
   returnPath: string;
+  /** The shared server context, where other mounts publish the actions hooks run. */
+  ctx: JxServerContext;
+  /** The ids of the events whose hooks have run in this isolate. */
+  handled: Set<string>;
 }
 
 function json(status: number, body: JsonObject): Response {
@@ -174,12 +181,77 @@ async function webhook(
   served: Served,
   name: string,
 ): Promise<Response> {
-  const connection = connectionAt(served.entries, findProjectEntry(served.entries, name));
+  const key = findProjectEntry(served.entries, name);
+  const connection = connectionAt(served.entries, key);
   const event = await providerFor(served, connection).verifyWebhook(request, connection, env);
   if (event === null) {
     return json(400, { error: "The notification's signature does not verify" });
   }
+  const hooks = event.type === "other" ? [] : (connection.on[event.type] ?? []);
+  const seen = event.id !== "" && served.handled.has(event.id);
+  if (hooks.length > 0 && !seen && key !== undefined) {
+    await runHooks(served, key, hooks, event, env);
+    remember(served.handled, event.id);
+  }
   return json(200, { received: true, type: event.type });
+}
+
+/** How many handled event ids an isolate remembers, so a provider's retry runs no hook twice. */
+const REMEMBERED = 1000;
+
+function remember(handled: Set<string>, id: string): void {
+  if (id === "") {
+    return;
+  }
+  handled.add(id);
+  for (const old of handled) {
+    if (handled.size <= REMEMBERED) {
+      break;
+    }
+    handled.delete(old);
+  }
+}
+
+/** What a hook is handed: the event, with its amount also in major units as `total`. */
+function hookArguments(event: CommerceEvent): JsonObject {
+  const args: JsonObject = { id: event.id, type: event.type };
+  for (const field of ["orderId", "currency", "email"] as const) {
+    const value = event[field];
+    if (value !== undefined) {
+      args[field] = value;
+    }
+  }
+  if (event.amount !== undefined) {
+    args.amount = event.amount;
+    if (event.currency !== undefined) {
+      args.total = majorUnits(event.amount, event.currency);
+    }
+  }
+  return args;
+}
+
+/**
+ * Run a connection's hooks for an event, in order, through the actions other mounts published
+ * (extensions.md §11). A hook nobody published, or one that throws, fails the notification, so the
+ * provider sends it again.
+ */
+async function runHooks(
+  served: Served,
+  from: string,
+  names: string[],
+  event: CommerceEvent,
+  env: HostEnvironment,
+): Promise<void> {
+  const actions = serverActions(served.ctx);
+  const args = hookArguments(event);
+  for (const name of names) {
+    const found = findSiblingEntry(actions, from, name);
+    const action = found === undefined ? undefined : actions[found];
+    if (action === undefined) {
+      throw new TypeError(`"${from}": no mount runs the hook "${name}"`);
+    }
+    await action(args, env);
+  }
 }
 
 /**
@@ -247,15 +319,22 @@ function envNeeds(entries: CommerceEntries): EnvRequirement[] {
 }
 
 /**
- * Serve `<basePath>/checkout` and `<basePath>/webhook/<connection>` with the mount's entries.
+ * Serve `<basePath>/checkout`, `<basePath>/return` and `<basePath>/webhook/<connection>` with the
+ * mount's entries.
  *
  * @param {CommerceMountOptions} options
+ * @param {JxServerContext} [ctx] - The shared server context
  * @returns {Promise<MountHandler>}
  */
-async function mount(options: CommerceMountOptions): Promise<MountHandler> {
+async function mount(
+  options: CommerceMountOptions,
+  ctx: JxServerContext = {},
+): Promise<MountHandler> {
   const { references } = options;
   const served: Served = {
     connectors: options.connectors,
+    ctx,
+    handled: new Set(),
     entries: options.entries ?? {},
     references: async () => (isFunction(references) ? references() : (references ?? {})),
     returnPath: `${options.basePath}/return`,

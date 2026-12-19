@@ -92,6 +92,9 @@ describe("parseMessage", () => {
       turnstile: true,
     });
     expect(choosesRecipient(parsed({ ...visitor, guard: { turnstile: true } }))).toBe(true);
+    const serverOnly = parsed({ ...visitor, serverOnly: true });
+    expect([serverOnly.serverOnly, serverOnly.guard]).toEqual([true, { turnstile: false }]);
+    expect(parsed(lead).serverOnly).toBe(false);
     expect(choosesRecipient(parsed(lead))).toBe(false);
   });
 });

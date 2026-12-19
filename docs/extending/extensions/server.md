@@ -12,6 +12,7 @@ code:
   - extensions/auth/src/worker.ts
   - extensions/connector/src/Data.class.json
   - extensions/connector/src/worker.ts
+  - packages/schema/src/server-actions.ts
 ---
 
 # Server mounts
@@ -87,8 +88,21 @@ interface JxServerContext {
     getSession(request: Request, env: Record<string, unknown>): Promise<SessionInfo | null>;
     authorize(input: AuthorizeInput, env: Record<string, unknown>): Promise<AuthorizeDecision>;
   };
+  actions?: Map<string, (args: JsonObject, env: Record<string, unknown>) => Promise<void>>;
   [key: string]: unknown;
 }
+```
+
+A mount that serves state entries can also publish an **action** for one of them, and a later mount runs it at request time with arguments of its own. One extension then acts through another without depending on it:
+
+```ts
+import { publishAction, serverActions } from "@jxsuite/schema/server-actions";
+
+// In the email mount: each SendEmail entry, by its key.
+publishAction(ctx, "project.json#/state/receipt", (args, env) => send(args, env));
+
+// In the commerce mount, when a payment is verified:
+await serverActions(ctx)["project.json#/state/receipt"]?.({ orderId: "O1" }, env);
 ```
 
 The first-party extensions demonstrate the choreography: the auth mount (order 10) sets `ctx.auth`; the connector's data mount (order 20) consumes it to evaluate table permission rules. Pick an order above the mounts you depend on: the guestbook example mounts at order 30 so both hooks are already in place.

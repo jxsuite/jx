@@ -14,7 +14,7 @@ import { isJsonObject, isNumber, isString } from "@jxsuite/schema/guards";
 import { findReferencedEntry } from "@jxsuite/schema/reference-view";
 import type { ReferenceView } from "@jxsuite/schema/reference-view";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
-import { CommerceError, minorUnits } from "./connection.ts";
+import { CommerceError, minorUnits, stateRefName } from "./connection.ts";
 import type { CommerceConnectionEntry, LineItem } from "./connection.ts";
 
 /** A value written out, or read from the request's field of that name. */
@@ -45,11 +45,6 @@ const DEFAULT_MAX = 10;
 
 function argOf(value: JsonValue | undefined): string | null {
   return isString(value) ? (ARG.exec(value)?.[1] ?? null) : null;
-}
-
-function connectionName(value: JsonValue | undefined): string | null {
-  const ref = isJsonObject(value) ? value.$ref : undefined;
-  return isString(ref) ? (/^#\/state\/([^/]+)$/u.exec(ref)?.[1] ?? null) : null;
 }
 
 function itemOf(value: JsonValue, at: number, problems: string[]): ItemRule | null {
@@ -91,7 +86,7 @@ function itemOf(value: JsonValue, at: number, problems: string[]): ItemRule | nu
  */
 export function parseCheckout(entry: JsonObject): CheckoutEntry | string[] {
   const problems: string[] = [];
-  const connection = connectionName(entry.connection);
+  const connection = stateRefName(entry.connection);
   if (connection === null) {
     problems.push('connection must point at a CommerceConnection: { "$ref": "#/state/<name>" }');
   }
