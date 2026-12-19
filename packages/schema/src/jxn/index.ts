@@ -10,6 +10,7 @@ export {
   isClassJxnPath,
   parseClass,
   parseClassFile,
+  parseClassObject,
   parseClassWithSpans,
   serializeClass,
 } from "./class.ts";
