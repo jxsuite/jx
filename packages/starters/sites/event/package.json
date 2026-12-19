@@ -9,10 +9,10 @@
     "dev": "jx dev"
   },
   "dependencies": {
-    "@jxsuite/parser": "^6.0.0"
+    "@jxsuite/parser": "^6.0.1"
   },
   "devDependencies": {
-    "@jxsuite/compiler": "^12.0.0",
-    "@jxsuite/runtime": "^10.0.0"
+    "@jxsuite/compiler": "^12.1.0",
+    "@jxsuite/runtime": "^10.1.0"
   }
 }

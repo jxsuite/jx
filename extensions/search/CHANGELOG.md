@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.14](https://github.com/jxsuite/jx/compare/search-v0.6.13...search-v0.6.14) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.1.0
+
 ## [0.6.13](https://github.com/jxsuite/jx/compare/search-v0.6.12...search-v0.6.13) (2026-12-17)
 
 

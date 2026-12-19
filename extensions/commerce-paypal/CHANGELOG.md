@@ -1,0 +1,16 @@
+# Changelog
+
+## 1.0.0 (2026-12-19)
+
+
+### Features
+
+* **commerce:** Square, PayPal and Authorize.Net providers, and a return route ([#959](https://github.com/jxsuite/jx/issues/959)) ([3267b34](https://github.com/jxsuite/jx/commit/3267b34093f08dc9dabf8e60d58312af3d87f7f4))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/commerce bumped to 1.0.0
+    * @jxsuite/schema bumped to 9.1.0
