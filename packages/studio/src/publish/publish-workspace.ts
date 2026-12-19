@@ -25,6 +25,10 @@ import { activities, activityRowView, isFinished } from "../panels/activity-pane
 import { openUrlExternally } from "../canvas/preview-navigate";
 import { effect, effectScope } from "../reactivity";
 import { disposeDeploySection, renderDeploySection } from "../settings/project-sections";
+import {
+  disposeEnvironmentSection,
+  renderEnvironmentSection,
+} from "../settings/environment-section";
 import { shell } from "../shell";
 import { projectState } from "../store";
 import { paneRegion } from "../ui/regions";
@@ -791,6 +795,9 @@ export function publishWorkspaceView(
 
 // ─── The actions ─────────────────────────────────────────────────────────────
 
+/** Where the Environment section is mounted, per pane. */
+const _environmentHosts = new Map<string, HTMLElement>();
+
 /** Where the build adapter's section is mounted, per pane. */
 const _adapterHosts = new Map<string, HTMLElement>();
 
@@ -842,6 +849,14 @@ function actionsFor(paneId: string): PublishWorkspaceActions {
       _adapterHosts.set(paneId, element);
       _adapterShown.set(element, configuredAdapter());
       renderDeploySection(element);
+    },
+    environmentHost: (element) => {
+      const previous = _environmentHosts.get(paneId);
+      if (previous && previous !== element) {
+        disposeEnvironmentSection(previous);
+      }
+      _environmentHosts.set(paneId, element);
+      renderEnvironmentSection(element);
     },
     checkout: (name) => {
       void checkoutBranch(name);
@@ -961,6 +976,11 @@ export function detachPublishWorkspace(paneId: string): void {
   if (host) {
     disposeDeploySection(host);
   }
+  const environmentHost = _environmentHosts.get(paneId);
+  if (environmentHost) {
+    disposeEnvironmentSection(environmentHost);
+  }
+  _environmentHosts.delete(paneId);
   pane.handle.dispose();
   _panes.delete(paneId);
   _adapterHosts.delete(paneId);

@@ -790,6 +790,13 @@ export interface DeployConfig {
   productionUrl?: string | undefined;
 }
 
+/** One project environment variable (extensions.md §13.2). A secret carries no value. */
+export interface ProjectEnvVar {
+  description?: string;
+  secret?: boolean;
+  value?: string;
+}
+
 export interface ProjectConfig {
   /** Relative path to the generated per-project schema (written by `jx schema`). */
   $schema?: string;
@@ -816,6 +823,8 @@ export interface ProjectConfig {
   };
   images?: ImageConfig;
   imports?: Record<string, string>;
+  /** Environment variables the project's server code reads (extensions.md §13.2). */
+  env?: Record<string, ProjectEnvVar>;
   /**
    * Extension packages: bare package names (resolved project-first) or relative paths. Each must
    * export jx-extension.json. Extension-contributed sections (e.g. `content`) are opaque top-level

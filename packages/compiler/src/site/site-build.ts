@@ -90,6 +90,7 @@ import {
   writeNoJekyll,
 } from "./headers-emitter.ts";
 import { buildProjectExtensionRegistry } from "./format-host.ts";
+import { syncWranglerConfig } from "./environment.ts";
 import { loadProjectSections, sectionOwnerActive } from "./project-sections.ts";
 import type { ProjectSections } from "./project-sections.ts";
 import { collectAssetRefs, copyMountedAssets, loadAssetMounts } from "./asset-mounts.ts";
@@ -1582,6 +1583,19 @@ export async function buildSite(
         );
         fileCount += 1;
       }
+    }
+
+    /* A Cloudflare deploy reads its vars and bindings from wrangler.jsonc, so the project's
+       non-secret env values and its classes' bindings are written there (extensions.md §13.2). */
+    try {
+      const wrangler = await syncWranglerConfig(projectRoot, projectConfig, registry);
+      if (wrangler.patched) {
+        log("  Updated wrangler.jsonc (vars and bindings)");
+      }
+    } catch (error) {
+      const msg = `Error updating wrangler.jsonc: ${errorMessage(error)}`;
+      errors.push(msg);
+      console.error(msg);
     }
   }
 

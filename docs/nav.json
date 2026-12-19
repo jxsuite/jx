@@ -475,6 +475,10 @@
               "label": "The project file"
             },
             {
+              "path": "framework/site/environment",
+              "label": "Environment variables and secrets"
+            },
+            {
               "path": "framework/site/routing",
               "label": "Routing"
             },

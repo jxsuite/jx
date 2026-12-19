@@ -48,6 +48,9 @@ import type {
   SecretsListResponse,
   KeyValuePatch,
   SecretsSetResponse,
+  CloudflareAuth,
+  EnvironmentResponse,
+  RemoteSecretsResponse,
 } from "@jxsuite/protocol";
 
 // ─── Domain types ─────────────────────────────────────────────────────────────
@@ -438,6 +441,14 @@ export interface StudioRPC {
       setSecrets: {
         params: KeyValuePatch;
         response: SecretsSetResponse;
+      };
+      environment: {
+        params: void;
+        response: EnvironmentResponse;
+      };
+      remoteSecrets: {
+        params: { auth: CloudflareAuth; patch?: KeyValuePatch };
+        response: RemoteSecretsResponse;
       };
       // Packages
       addPackage: {

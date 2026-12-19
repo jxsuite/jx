@@ -560,6 +560,28 @@ export const STUDIO_ROUTES = {
     "The secret form control renders disabled; secrets are edited in .dev.vars by hand.",
   ),
 
+  // ─── Environment (extensions.md §13.2) ─────────────────────────────────────
+  environment: route(
+    "GET",
+    "/__studio/environment",
+    "Every env var the project's server code reads, with who needs it (EnvironmentResponse; " +
+      "backs environment)",
+    "The Environment section lists the project file's env key alone.",
+  ),
+  remoteSecretsList: route(
+    "GET",
+    "/__studio/cf/secrets",
+    "The deployed Worker's or Pages project's secret NAMES, read with the X-CF-Token and " +
+      "X-CF-Account headers (RemoteSecretsResponse; backs remoteSecrets)",
+    "The Environment section has no Cloudflare column; secrets are set with wrangler.",
+  ),
+  remoteSecretsSet: route(
+    "PUT",
+    "/__studio/cf/secrets",
+    "Set/remove the deployment's secrets {set?, remove?} → names (backs setRemoteSecrets)",
+    "The Environment section cannot push a secret to Cloudflare.",
+  ),
+
   // ─── AI proxy ─────────────────────────────────────────────────────────────
   aiChat: route(
     "POST",

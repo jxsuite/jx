@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { handleJxMounts, resetJxMounts } from "../src/jx-mounts";
-import { loadDevVars, parseDevVars } from "../src/dev-vars";
+import { loadDevVars, parseDevVars, projectDevEnv, projectEnvValues } from "../src/dev-vars";
 import { isString } from "@jxsuite/schema/guards";
 import type { JsonObject } from "@jxsuite/schema/types";
 
@@ -308,6 +308,46 @@ describe("dev-vars", () => {
     } finally {
       rmSync(dir, { force: true, recursive: true });
     }
+  });
+});
+
+describe("the project file's env values (extensions.md §13.2)", () => {
+  const ROOT = resolve(import.meta.dir, "_env_values_fixture");
+
+  beforeAll(() => {
+    rmSync(ROOT, { force: true, recursive: true });
+    mkdirSync(ROOT, { recursive: true });
+    writeFileSync(
+      resolve(ROOT, "project.json"),
+      JSON.stringify({
+        env: { FROM: { value: "a@b.c" }, KEY: { secret: true }, OVERRIDDEN: { value: "file" } },
+      }),
+    );
+    writeFileSync(resolve(ROOT, ".dev.vars"), "OVERRIDDEN=local\nKEY=shh\n");
+  });
+
+  afterAll(() => {
+    rmSync(ROOT, { force: true, recursive: true });
+  });
+
+  test("non-secret values are read, and .dev.vars overrides them", () => {
+    expect(Object.fromEntries(projectEnvValues(ROOT))).toEqual({
+      FROM: "a@b.c",
+      OVERRIDDEN: "file",
+    });
+    const env = projectDevEnv(ROOT);
+    expect(env.FROM).toBe("a@b.c");
+    expect(env.OVERRIDDEN).toBe("local");
+    expect(env.KEY).toBe("shh");
+    expect(env.JX_PROJECT_ROOT).toBe(ROOT);
+  });
+
+  test("a folder with no project file, or one that does not read, declares none", () => {
+    expect(projectEnvValues(`${ROOT}/nope`).size).toBe(0);
+    const broken = resolve(ROOT, "broken");
+    mkdirSync(broken, { recursive: true });
+    writeFileSync(resolve(broken, "project.json"), "{ nope");
+    expect(projectEnvValues(broken).size).toBe(0);
   });
 });
 
