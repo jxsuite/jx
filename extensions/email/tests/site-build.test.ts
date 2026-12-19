@@ -1,8 +1,8 @@
 /**
- * Site-build-email.test.ts — a site that sends email, built for Workers: the page ships a handler
- * naming its entry and nothing of the message, the build asks wrangler for the binding, the bundled
- * worker sends through it, and a message the mount would refuse fails the build (extensions.md
- * §11.2, §13.2, §13.3).
+ * Site-build.test.ts — a site that sends email, built for Workers: the page ships a handler naming
+ * its entry and nothing of the message, the build asks wrangler for the binding, the bundled worker
+ * sends through it, and a message the mount would refuse fails the build (extensions.md §11.2,
+ * §13.2, §13.3).
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -17,7 +17,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { buildSite } from "../src/site/site-build";
+import { buildSite } from "@jxsuite/compiler/site";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonObject } from "@jxsuite/schema/types";
 

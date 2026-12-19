@@ -30,5 +30,8 @@
   "dependencies": {
     "@jxsuite/schema": "workspace:^"
   },
+  "devDependencies": {
+    "@jxsuite/compiler": "workspace:^"
+  },
   "jx": "./jx-extension.json"
 }

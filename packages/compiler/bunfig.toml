@@ -29,10 +29,6 @@ coveragePathIgnorePatterns = [
   # workspace's run, plus everything it imports.
   "**/jx-client-script-*.mjs",
   "**/jx-server-script-*.mjs",
-  # The bundled worker the email build test imports to send through its mount.
-  "**/jx-email-worker-*/**",
-  # The bundled worker the commerce build test imports to price a checkout.
-  "**/jx-worker-commerce-*/**",
   # The emitted runtime subpath a client-runtime test LOADS, to prove it exports the module's real
   # API rather than a re-export of itself. The file is lit-html's code bundled into a temp site.
   "**/jx-subpath-*/**",

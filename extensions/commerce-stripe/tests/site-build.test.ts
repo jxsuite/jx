@@ -1,15 +1,15 @@
 /**
- * Site-build-commerce.test.ts — a site that takes payment, built for Workers: the page ships a
- * click handler naming its entry and no price, the bundled worker prices the product from the
- * inlined content and opens a Stripe session, and a checkout the mount would refuse fails the build
- * (extensions.md §11.2, §12, §13.3).
+ * Site-build.test.ts — a site that takes payment, built for Workers: the page ships a click handler
+ * naming its entry and no price, the bundled worker prices the product from the inlined content and
+ * opens a Stripe session, and a checkout the mount would refuse fails the build (extensions.md
+ * §11.2, §12, §13.3).
  */
 
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { buildSite } from "../src/site/site-build";
+import { buildSite } from "@jxsuite/compiler/site";
 import { isString } from "@jxsuite/schema/guards";
 import type { JsonObject } from "@jxsuite/schema/types";
 

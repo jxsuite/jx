@@ -2,7 +2,7 @@
  * Server-actions — what one mount does for another on the shared server context (extensions.md
  * §11): a mount that serves state entries publishes an action under an entry's key, and a later
  * mount runs it with arguments of its own, so one extension acts through another without depending
- * on it. The email mount publishes each `SendEmail`, and a commerce connection's hooks run them
+ * on it: a mount that sends messages publishes each one, and another mount's event hooks run them
  * (§13.3).
  *
  * @docs extending/extensions/server

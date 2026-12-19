@@ -29,5 +29,9 @@
     "@jxsuite/commerce": "workspace:^",
     "@jxsuite/schema": "workspace:^"
   },
+  "devDependencies": {
+    "@jxsuite/compiler": "workspace:^",
+    "@jxsuite/parser": "workspace:^"
+  },
   "jx": "./jx-extension.json"
 }

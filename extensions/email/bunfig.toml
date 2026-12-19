@@ -1,8 +1,16 @@
 [test]
-# A class file is the module it carries (spec.md §22.7): the plugin lets a test import one. By path,
-# not by package: @jxsuite/compiler dev-depends on this extension, so a dependency back is a cycle.
-preload = ["../../packages/compiler/src/site/bun-plugin.ts"]
+# A class file is the module it carries (spec.md §22.7): the plugin lets a test import one.
+preload = ["@jxsuite/compiler/bun-plugin"]
 coverageReporter = ["text", "lcov"]
 coverageSkipTestFiles = true
-coveragePathIgnorePatterns = ["**/tests/**", "./result/**", "../../packages/**"]
+# The site-build test bundles a worker and the build bundles each class's own module, both to temp
+# files it then imports: copies of the class files counted here, plus hono.
+coveragePathIgnorePatterns = [
+  "**/jx-email-worker-*/**",
+  "**/jx-client-script-*.mjs",
+  "**/jx-server-script-*.mjs",
+  "**/tests/**",
+  "./result/**",
+  "../../packages/**",
+]
 coverageThreshold = { lines = 1.0, functions = 1.0 }

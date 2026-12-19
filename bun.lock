@@ -65,6 +65,9 @@
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
       },
+      "devDependencies": {
+        "@jxsuite/compiler": "workspace:^",
+      },
     },
     "extensions/commerce-authorizenet": {
       "name": "@jxsuite/commerce-authorizenet",
@@ -72,6 +75,9 @@
       "dependencies": {
         "@jxsuite/commerce": "workspace:^",
         "@jxsuite/schema": "workspace:^",
+      },
+      "devDependencies": {
+        "@jxsuite/compiler": "workspace:^",
       },
     },
     "extensions/commerce-paypal": {
@@ -81,6 +87,9 @@
         "@jxsuite/commerce": "workspace:^",
         "@jxsuite/schema": "workspace:^",
       },
+      "devDependencies": {
+        "@jxsuite/compiler": "workspace:^",
+      },
     },
     "extensions/commerce-square": {
       "name": "@jxsuite/commerce-square",
@@ -89,6 +98,9 @@
         "@jxsuite/commerce": "workspace:^",
         "@jxsuite/schema": "workspace:^",
       },
+      "devDependencies": {
+        "@jxsuite/compiler": "workspace:^",
+      },
     },
     "extensions/commerce-stripe": {
       "name": "@jxsuite/commerce-stripe",
@@ -96,6 +108,10 @@
       "dependencies": {
         "@jxsuite/commerce": "workspace:^",
         "@jxsuite/schema": "workspace:^",
+      },
+      "devDependencies": {
+        "@jxsuite/compiler": "workspace:^",
+        "@jxsuite/parser": "workspace:^",
       },
     },
     "extensions/connector": {
@@ -119,6 +135,9 @@
       "version": "0.0.0",
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
+      },
+      "devDependencies": {
+        "@jxsuite/compiler": "workspace:^",
       },
     },
     "extensions/feed": {
@@ -225,10 +244,7 @@
       "devDependencies": {
         "@happy-dom/global-registrator": "^21.0.4",
         "@jxsuite/auth": "workspace:^",
-        "@jxsuite/commerce": "workspace:^",
-        "@jxsuite/commerce-stripe": "workspace:^",
         "@jxsuite/connector": "workspace:^",
-        "@jxsuite/email": "workspace:^",
         "@jxsuite/parser": "workspace:^",
         "@jxsuite/test-support": "workspace:^",
         "@types/mdast": "^4.0.4",

@@ -36,4 +36,4 @@ Docs: [/docs/framework/site/email](https://jxsuite.com/docs/framework/site/email
 cd extensions/email && bun test --isolate --coverage
 ```
 
-The end-to-end build test, a page whose form sends through the bundled worker, lives with the compiler's site-build tests (`packages/compiler/tests/site-build-email.test.ts`).
+The end-to-end build test, a page whose form sends through the bundled worker, is `tests/site-build.test.ts`.
