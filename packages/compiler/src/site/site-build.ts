@@ -107,6 +107,7 @@ import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
 import { collectSiteComponents } from "./component-set.ts";
 import { documentScripts, qualifiedDocument } from "./document-scripts.ts";
 import {
+  classImplementation,
   isScriptSpecifier,
   parseScriptSpecifier,
   scriptRefSide,
@@ -2588,6 +2589,23 @@ async function compilePage(
 }
 
 /**
+ * What the generated worker imports a mount or connector class from: the block's `module`, a bare
+ * specifier resolved from the project root, or else the class's own module (spec.md §22.7) by its
+ * `jx-script:` specifier, which the worker bundle's document-scripts plugin answers. `null` when
+ * the class has neither.
+ *
+ * @param entry - The class.
+ * @param module - The block's `module`, as written.
+ */
+function workerModule(entry: FormatEntry, module: string | undefined): string | null {
+  if (isString(module) && module !== "") {
+    return module;
+  }
+  const impl = classImplementation({ ...entry.classDef }, entry.classPath);
+  return impl?.kind === "own" ? impl.specifier : null;
+}
+
+/**
  * Build the mount + connector specs for the generated worker (specs/extensions.md §11–§12).
  *
  * Mount options inline the extension-contributed sections from project.json — identifiers only,
@@ -2627,13 +2645,14 @@ function buildMountSpecs(
   const usedProviders = new Set<string>();
   const mounts: SiteMountSpec[] = activeMounts.map((entry) => {
     const server = entry.server!;
-    const { module } = server;
     const className = entry.classDef.title ?? entry.name;
-    if (!isString(module) || module === "") {
+    const module = workerModule(entry, server.module);
+    if (module === null) {
       throw new Error(
         `Extension class "${entry.name}" mounts ${server.basePath} but declares no server.module, ` +
           `the import specifier (resolved from the project root) a deployable worker imports ` +
-          `"${className}" from. The dev server's $implementation is not used for a build.`,
+          `"${className}" from, and carries no module of its own (spec.md §22.7). The dev ` +
+          `server's $implementation is not used for a build.`,
       );
     }
     /* Both are request paths in the deployed worker: the route it registers, and the prefix the
@@ -2675,11 +2694,11 @@ function buildMountSpecs(
     if (!usedProviders.has(provider)) {
       continue;
     }
-    const { module } = entry.connector!;
-    if (!isString(module) || module === "") {
+    const module = workerModule(entry, entry.connector!.module);
+    if (module === null) {
       throw new Error(
-        `Connector class "${entry.name}": connector.module (a bare import specifier) is ` +
-          `required to generate a deployable worker`,
+        `Connector class "${entry.name}": connector.module (a bare import specifier), or a ` +
+          `module of the class's own (spec.md §22.7), is required to generate a deployable worker`,
       );
     }
     connectors.push({

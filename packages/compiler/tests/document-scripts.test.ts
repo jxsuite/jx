@@ -599,6 +599,17 @@ describe("documentScripts", () => {
     write(root, "a.json", { children: [moduleScript("export const a = 1;\n")], tagName: "div" });
     write(root, "broken.json", "{ not json");
     write(root, "lib/dep.ts", `export const dep: string = "DEP";\n`);
+    // Before anything is bundled here: a bundler remembers a folder it found no package in.
+    write(
+      root,
+      "node_modules/pkg/package.json",
+      JSON.stringify({ exports: { "./Kit.class.jxn": "./Kit.class.jxn" }, name: "pkg" }),
+    );
+    write(
+      root,
+      "node_modules/pkg/Kit.class.jxn",
+      'class Kit\nscript type=module #"""\nexport const kit = "KIT";\n"""#\n',
+    );
     write(root, "lib/b.jxn", {
       children: [moduleScript(`import { dep } from "./dep.ts";\nexport const b = dep;\n`)],
       tagName: "div",
@@ -674,6 +685,74 @@ export const both = [b, again];
       );
       const mod: { both: string[] } = await import(outfile);
       expect(mod.both).toEqual(["DEP", "DEP"]);
+    },
+  );
+
+  /** A class file in Jx Notation carrying `script` as its module, server-timed when asked. */
+  const classFile = (title: string, script: string | null, timing = ""): string => {
+    const module = script === null ? "" : `script type=module${timing} #"""\n${script}\n"""#\n`;
+    return `class ${title}\n${module}`;
+  };
+
+  test.each(["bun", "esbuild"] as const)(
+    "importing a class file imports its one module, by path or by package (%s)",
+    async (backend) => {
+      write(
+        root,
+        "lib/Shared.class.jxn",
+        classFile(
+          "Shared",
+          `import { dep } from "./dep.ts";\nexport const shared = dep;`,
+          " timing=server",
+        ),
+      );
+      write(
+        root,
+        `classes-${backend}.ts`,
+        `import { shared } from "./lib/Shared.class.jxn";
+import { shared as again } from ${JSON.stringify(resolve(root, "lib/Shared.class.jxn"))};
+import { kit } from "pkg/Kit.class.jxn";
+export const all = [shared, again, kit];
+`,
+      );
+      const outfile = resolve(root, `out-classes-${backend}.js`);
+      await withBackend(backend, () =>
+        bundleEntry(
+          { entryPath: resolve(root, `classes-${backend}.ts`), outfile },
+          { minify: false, plugins: [documentScripts(root).serverPlugin], target: "node" },
+        ),
+      );
+      const mod: { all: string[] } = await import(outfile);
+      expect(mod.all).toEqual(["DEP", "DEP", "KIT"]);
+    },
+  );
+
+  test.each(["bun", "esbuild"] as const)(
+    "a browser bundle refuses a server-timed class, and any bundle a class with no module (%s)",
+    async (backend) => {
+      write(
+        root,
+        "lib/Secret.class.jxn",
+        classFile("Secret", "export const s = 1;", " timing=server"),
+      );
+      write(root, "lib/Bare.class.jxn", classFile("Bare", null));
+      write(root, `secret-${backend}.ts`, `import "./lib/Secret.class.jxn";\n`);
+      write(root, `bare-class-${backend}.ts`, `import "./lib/Bare.class.jxn";\n`);
+      const bundle = (name: string, plugin: "clientPlugin" | "serverPlugin") =>
+        withBackend(backend, () =>
+          bundleEntry(
+            { entryPath: resolve(root, `${name}.ts`), outfile: resolve(root, `${name}.js`) },
+            { plugins: [documentScripts(root)[plugin]], target: "browser" },
+          ),
+        );
+      // oxlint-disable-next-line typescript/await-thenable -- rejects.toThrow resolves a Promise at runtime.
+      await expect(bundle(`secret-${backend}`, "clientPlugin")).rejects.toThrow(
+        "lib/Secret.class.jxn: its module is written timing=server",
+      );
+      // oxlint-disable-next-line typescript/await-thenable -- rejects.toThrow resolves a Promise at runtime.
+      await expect(bundle(`bare-class-${backend}`, "serverPlugin")).rejects.toThrow(
+        "lib/Bare.class.jxn carries no module",
+      );
     },
   );
 

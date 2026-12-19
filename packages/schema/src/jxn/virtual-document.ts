@@ -57,6 +57,7 @@ import {
   isString,
 } from "../guards";
 import type { JsonObject, JsonValue, JxElement } from "../../types";
+import { parseClassWithTokens } from "./class.ts";
 import { classifyJxn } from "./classify.ts";
 import { JxnError } from "./errors.ts";
 import type { JxnSpan } from "./errors.ts";
@@ -956,30 +957,62 @@ function unreadable(problems: VirtualProblem[]): VirtualDocument {
   return { main: { extension: ".ts", spans: [], text: EMPTY_MODULE }, problems, supplemental: [] };
 }
 
+/** A problem a read refused the file with, at the place it names. */
+function readProblem(problem: JxnError, source: string): VirtualProblem {
+  const offset = Math.min(problem.offset ?? 0, source.length);
+  return { length: Math.min(1, source.length - offset), message: problem.reason, offset };
+}
+
+/**
+ * Write the module a class file is (spec.md §22.7): its one module script, line for line, whichever
+ * side it is written for, since importing the file imports it. A class with no script defines
+ * nothing a module can import.
+ */
+function classModule(source: string): VirtualDocument {
+  let read: ReturnType<typeof parseClassWithTokens>;
+  try {
+    read = parseClassWithTokens(source);
+  } catch (error) {
+    const problem = error instanceof JxnError ? error : new JxnError(String(error));
+    return unreadable([readProblem(problem, source)]);
+  }
+  const { children } = read.def;
+  const [script] = Array.isArray(children) ? children : [];
+  const text = isJsonObject(script) ? script.textContent : undefined;
+  if (!isString(text)) {
+    return unreadable([]);
+  }
+  const out = new Writer(source);
+  out.value(text, read.tokens.values.get("/children/0/textContent"));
+  out.add(text.endsWith("\n") ? "" : "\n");
+  return { main: out.add(EMPTY_MODULE).unit(), problems: [], supplemental: [] };
+}
+
 /**
  * Write the modules a checker reads for one `.jxn` file.
  *
  * @param source - The file.
  * @param options - What its reader knows about where it stands.
  * @returns The modules. A project file is an empty one, because it holds no code, and so is a file
- *   that is not Jx Notation, which is the one problem reported for it.
+ *   that is not Jx Notation, which is the one problem reported for it. A class file is its module.
  */
 export function generateVirtualDocument(
   source: string,
   options: VirtualDocumentOptions,
 ): VirtualDocument {
-  if (classifyJxn(source) === "project") {
+  const kind = classifyJxn(source);
+  if (kind === "project") {
     return unreadable([]);
+  }
+  if (kind === "class") {
+    return classModule(source);
   }
   let read: ReturnType<typeof parseJxnWithTokens>;
   try {
     read = parseJxnWithTokens(source);
   } catch (error) {
     const problem = error instanceof JxnError ? error : new JxnError(String(error));
-    const offset = Math.min(problem.offset ?? 0, source.length);
-    return unreadable([
-      { length: Math.min(1, source.length - offset), message: problem.reason, offset },
-    ]);
+    return unreadable([readProblem(problem, source)]);
   }
   // SAFETY: a document is JSON data; its types name what it holds.
   const doc = read.document as JsonObject;

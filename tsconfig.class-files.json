@@ -1,0 +1,16 @@
+{
+  /* Class files that carry their own TypeScript (spec.md §22.7), and every test that imports one,
+     checked as strictly as the root program checks `.ts`. The content mapper turns each
+     `.class.jxn` into the module it carries; the root program, which cannot run it, types those
+     imports loosely through `types.d.ts`. Run by `bun run typecheck:jxn`. */
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowArbitraryExtensions": true
+  },
+  "contentMappers": [{ "extensions": [".jxn"], "package": "@jxsuite/content-mapper" }],
+  "include": [
+    "extensions/**/src/**/*.class.jxn",
+    "extensions/**/tests/**/*",
+    "packages/**/src/**/*.class.jxn"
+  ]
+}

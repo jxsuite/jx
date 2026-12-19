@@ -23,14 +23,17 @@ import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { EraseError, eraseModule } from "@jxsuite/erase";
 import {
   assertModuleScripts,
+  classModuleSide,
+  isClassJxnPath,
   moduleScriptIndex,
   moduleScripts,
   parseScriptSpecifier,
   qualifyScripts,
+  scriptSpecifier,
   withoutModuleScripts,
 } from "@jxsuite/schema/document-scripts";
 import type { ScriptSide } from "@jxsuite/schema/document-scripts";
-import { parseNativeDocument } from "@jxsuite/schema/jxn";
+import { parseClass, parseNativeDocument } from "@jxsuite/schema/jxn";
 import type { JxDocument } from "@jxsuite/schema/types";
 import type { BundlePlugin, LoadedModule } from "./bundler-backend.ts";
 
@@ -48,6 +51,9 @@ const SCRIPT_SPECIFIER = /^jx-script:/;
 
 /** Matches an import of a `.jxn` document. */
 const JXN_IMPORT = /\.jxn$/;
+
+/** Matches a class file in Jx Notation, which the bundler reached by a bare specifier. */
+const CLASS_FILE = /\.class\.jxn$/;
 
 /** One of a document's modules: where it stands, and its text. */
 export interface DocumentModule {
@@ -191,6 +197,32 @@ export function documentScripts(
     return { documentPath: resolve(projectRoot, parsed.path), side: parsed.side };
   };
 
+  /* A class has one module (spec.md §22.7), so importing its file imports that module, on the side
+     it is written for: the place an entry's `jx-script:` specifier names too, so the two share one
+     instance. Read once, and only for the side, so it is read as plainly as can be. */
+  const classSides = new Map<string, ScriptSide>();
+  const classSide = (classPath: string, bundle: ScriptSide): ScriptSide => {
+    let side = classSides.get(classPath);
+    if (side === undefined) {
+      const found = classModuleSide(parseClass(readFileSync(classPath, "utf8"), classPath));
+      if (found === null) {
+        throw new Error(`${named(classPath)} carries no module, so there is nothing to import`);
+      }
+      side = found;
+      classSides.set(classPath, side);
+    }
+    if (side === "server" && bundle === "client") {
+      throw new Error(
+        `${named(classPath)}: its module is written timing=server, and cannot be imported by ` +
+          `code a browser runs`,
+      );
+    }
+    return side;
+  };
+  // What an import of a `.jxn` file at an absolute path is: a class's module, or a document's client one.
+  const importedModule = (path: string, bundle: ScriptSide): string =>
+    scriptModulePath(path, isClassJxnPath(path) ? classSide(path, bundle) : "client");
+
   const pluginFor = (bundle: ScriptSide): BundlePlugin => ({
     name: `jx-document-scripts-${bundle}`,
     setup: (build) => {
@@ -208,17 +240,24 @@ export function documentScripts(
         }
         return { path: scriptModulePath(place.documentPath, place.side) };
       });
-      // Importing a document means importing what it exports, and only its client module exports
-      // To other modules: a server module is reached by a `timing: "server"` entry and nothing else.
+      /* Importing a document means importing what it exports, and only its client module exports
+         to other modules: a server module is reached by a `timing: "server"` entry and nothing
+         else. A class file is the exception, since its one module is all it exports. */
       build.onResolve({ filter: JXN_IMPORT }, ({ importer, path }) => {
         if (isAbsolute(path)) {
-          return { path: scriptModulePath(path, "client") };
+          return { path: importedModule(path, bundle) };
         }
-        // A bare specifier that happens to end in `.jxn` is the bundler's own to resolve.
+        /* A bare specifier that happens to end in `.jxn` is the bundler's own to resolve: a
+           package's class file, which the load below answers once it is found. */
         return path.startsWith("./") || path.startsWith("../")
-          ? { path: scriptModulePath(resolve(dirname(importer), path), "client") }
+          ? { path: importedModule(resolve(dirname(importer), path), bundle) }
           : undefined;
       });
+      // A class file a package exports, as the bundler found it: its module, re-exported.
+      build.onLoad({ filter: CLASS_FILE }, ({ path }) => ({
+        contents: `export * from ${JSON.stringify(scriptSpecifier(path, classSide(path, bundle)))};\n`,
+        loader: "ts",
+      }));
       build.onLoad({ filter: MODULE_PATH }, async ({ path }): Promise<LoadedModule> => {
         /* SAFETY: the filter matched one of the two suffixes `scriptModuleOwner` reads, so the path
            has an owner. */

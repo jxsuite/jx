@@ -119,6 +119,8 @@ script type=module timing=server #"""
 
 A class with no `$implementation` and a `script` is implemented by that script. The script must export a class named by the descriptor's `title`, and it can import files beside it, which are bundled with it. Write `timing=server` when the code must never reach a browser, for example when it reads an API key: the dev server runs it, and a site build refuses to ship that class to the browser. Leave `timing` out for a class that runs in the page.
 
+Importing a class file imports its script, so one class's script can use another's exports (`import { sign } from "./Signing.class.jxn"`, or by the path a package exports it at), and a test imports it the same way once `@jxsuite/compiler/bun-plugin` is preloaded. A browser bundle refuses a `timing=server` class. A class with a script needs no `module` in its `server` or `connector` block: the deployed worker imports the script. `tsc` with `@jxsuite/content-mapper` checks the script, and every `.ts` file that imports the class sees its exports' types.
+
 A manifest's `classes`, a state entry's `$src`, `imports` and `extends.$ref` all accept a `.class.jxn` path. `jx validate` checks it against the class schema, and `jx convert` moves it to `.class.json` and back.
 
 ## Admission blocks

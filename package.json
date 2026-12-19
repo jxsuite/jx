@@ -89,7 +89,7 @@
     "test:coverage:workspaces": "bun run --workspaces test:coverage",
     "typecheck": "tsc",
     "typecheck:ai-worker": "tsc -p packages/ai/tsconfig.worker.json",
-    "typecheck:jxn": "bun run --cwd packages/content-mapper build && tsc -p tsconfig.jxn.json --runExternalCode",
+    "typecheck:jxn": "bun run --cwd packages/content-mapper build && tsc -p tsconfig.jxn.json --runExternalCode && tsc -p tsconfig.class-files.json --runExternalCode",
     "upgrade": "bun update --latest && bun install && bun run --workspaces --if-present upgrade",
     "schema:clean-roots": "bun scripts/check-shadowed-core.ts --fix",
     "schema:generate-all": "bun run schema:clean-roots && bun scripts/generate-schemas.ts",
