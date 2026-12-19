@@ -103,6 +103,13 @@ interface SentToApi {
 /** A host environment as a test gives it: variables, and the stand-in binding. */
 type TestEnv = Readonly<Record<string, string | typeof binding>>;
 
+/** `env` as the host's environment. */
+function hostEnv(env: TestEnv): HostEnvironment {
+  /* SAFETY: a real host's environment holds bindings beside strings; the mount reads each member
+     as unknown, so a stand-in binding is a faithful environment. */
+  return env as HostEnvironment;
+}
+
 /** Post a send request, with `env` as the host's environment. */
 async function post(entry: string, args: JsonObject, env: TestEnv = {}, type = "application/json") {
   const request = new Request("http://site.test/_jx/email/send", {
@@ -110,9 +117,7 @@ async function post(entry: string, args: JsonObject, env: TestEnv = {}, type = "
     headers: { "Content-Type": type },
     method: "POST",
   });
-  /* SAFETY: a real host's environment holds bindings beside strings; the mount reads each member
-     as unknown, so a stand-in binding is a faithful environment. */
-  const response = await handler(request, env as HostEnvironment);
+  const response = await handler(request, hostEnv(env));
   return { body: await response.json(), status: response.status };
 }
 
@@ -123,8 +128,7 @@ async function postTest(entry: string, env: TestEnv = {}) {
     headers: { "Content-Type": "application/json" },
     method: "POST",
   });
-  // SAFETY: as in `post`.
-  const response = await handler(request, env as HostEnvironment);
+  const response = await handler(request, hostEnv(env));
   return { body: await response.json(), status: response.status };
 }
 
@@ -173,8 +177,7 @@ describe("actions for other mounts", () => {
     expect(keys).not.toContain("project.json#/state/mail");
     const receipt = actions["pages/contact.json#/state/receipt"];
     const env = { EMAIL: binding } satisfies TestEnv;
-    // SAFETY: as in `post`.
-    await receipt?.({ email: "buyer@example.com", orderId: "O1" }, env as HostEnvironment);
+    await receipt?.({ email: "buyer@example.com", orderId: "O1" }, hostEnv(env));
     expect(sent).toEqual([
       {
         from: "site@example.com",
