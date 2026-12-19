@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.1](https://github.com/jxsuite/jx/compare/markup-v2.0.0...markup-v2.0.1) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.1.0
+
 ## [2.0.0](https://github.com/jxsuite/jx/compare/markup-v1.2.1...markup-v2.0.0) (2026-12-17)
 
 

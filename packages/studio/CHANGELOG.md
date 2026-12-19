@@ -1,5 +1,34 @@
 # Changelog
 
+## [15.1.0](https://github.com/jxsuite/jx/compare/studio-v15.0.0...studio-v15.1.0) (2026-12-19)
+
+
+### Features
+
+* a mount receives the state entries of the classes its stateClasses names ([#954](https://github.com/jxsuite/jx/issues/954)) ([1135104](https://github.com/jxsuite/jx/commit/11351041b45afab813d8fa9a55550d6280fc69f5))
+* a Request at timing "server" sends a call to another service as data ([#953](https://github.com/jxsuite/jx/issues/953)) ([b5668d6](https://github.com/jxsuite/jx/commit/b5668d640e543a2d00e429be6b05306d7ebc965d))
+* **commerce:** checkout priced from content, opened through a Stripe provider extension ([#958](https://github.com/jxsuite/jx/issues/958)) ([b36e210](https://github.com/jxsuite/jx/commit/b36e210c4bc8dfbb9386de447b2c67f4f4207b3f))
+* declare a project's env, write it to wrangler.jsonc, set Cloudflare secrets from Studio ([#952](https://github.com/jxsuite/jx/issues/952)) ([d664335](https://github.com/jxsuite/jx/commit/d664335df0323f5c65425bb39c6e5bd75fe88bd5))
+* **schema:** write a class descriptor as a .class.jxn file with its own module ([#951](https://github.com/jxsuite/jx/issues/951)) ([b1bb0f1](https://github.com/jxsuite/jx/commit/b1bb0f1fafafba322e574003c9d1e91cd4df0136))
+* **studio:** email is sent, bound and edited from Studio through two generic class hints ([#957](https://github.com/jxsuite/jx/issues/957)) ([4ea2a6c](https://github.com/jxsuite/jx/commit/4ea2a6c227c4fb8eebe128857b3df89e3ce5545e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 1.0.1
+    * @jxsuite/collab bumped to 1.0.1
+    * @jxsuite/create bumped to 2.1.0
+    * @jxsuite/erase bumped to 0.4.1
+    * @jxsuite/formulas bumped to 0.0.46
+    * @jxsuite/markup bumped to 2.0.1
+    * @jxsuite/protocol bumped to 8.1.0
+    * @jxsuite/runtime bumped to 10.1.0
+    * @jxsuite/schema bumped to 9.1.0
+    * @jxsuite/site bumped to 5.0.1
+    * @jxsuite/ui bumped to 0.22.0
+
 ## [15.0.0](https://github.com/jxsuite/jx/compare/studio-v14.4.0...studio-v15.0.0) (2026-12-17)
 
 

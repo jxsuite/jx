@@ -1,5 +1,44 @@
 # Changelog
 
+## [10.1.0](https://github.com/jxsuite/jx/compare/server-v10.0.0...server-v10.1.0) (2026-12-19)
+
+
+### Features
+
+* a mount receives the state entries of the classes its stateClasses names ([#954](https://github.com/jxsuite/jx/issues/954)) ([1135104](https://github.com/jxsuite/jx/commit/11351041b45afab813d8fa9a55550d6280fc69f5))
+* a Request at timing "server" sends a call to another service as data ([#953](https://github.com/jxsuite/jx/issues/953)) ([b5668d6](https://github.com/jxsuite/jx/commit/b5668d640e543a2d00e429be6b05306d7ebc965d))
+* **commerce:** checkout priced from content, opened through a Stripe provider extension ([#958](https://github.com/jxsuite/jx/issues/958)) ([b36e210](https://github.com/jxsuite/jx/commit/b36e210c4bc8dfbb9386de447b2c67f4f4207b3f))
+* declare a project's env, write it to wrangler.jsonc, set Cloudflare secrets from Studio ([#952](https://github.com/jxsuite/jx/issues/952)) ([d664335](https://github.com/jxsuite/jx/commit/d664335df0323f5c65425bb39c6e5bd75fe88bd5))
+* **schema:** write a class descriptor as a .class.jxn file with its own module ([#951](https://github.com/jxsuite/jx/issues/951)) ([b1bb0f1](https://github.com/jxsuite/jx/commit/b1bb0f1fafafba322e574003c9d1e91cd4df0136))
+* **studio:** email is sent, bound and edited from Studio through two generic class hints ([#957](https://github.com/jxsuite/jx/issues/957)) ([4ea2a6c](https://github.com/jxsuite/jx/commit/4ea2a6c227c4fb8eebe128857b3df89e3ce5545e))
+
+
+### Bug Fixes
+
+* **server:** resolve a live preview page's build-time entries with its route ([#948](https://github.com/jxsuite/jx/issues/948)) ([f39c2b5](https://github.com/jxsuite/jx/commit/f39c2b590d16db7ede2a4248eb1eaaa1af1f37ec))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 1.0.1
+    * @jxsuite/catalog bumped to 0.2.0
+    * @jxsuite/collab bumped to 1.0.1
+    * @jxsuite/compiler bumped to 12.1.0
+    * @jxsuite/create bumped to 2.1.0
+    * @jxsuite/erase bumped to 0.4.1
+    * @jxsuite/import bumped to 1.0.1
+    * @jxsuite/protocol bumped to 8.1.0
+    * @jxsuite/runtime bumped to 10.1.0
+    * @jxsuite/schema bumped to 9.1.0
+    * @jxsuite/site bumped to 5.0.1
+    * @jxsuite/starters bumped to 6.1.0
+  * devDependencies
+    * @jxsuite/auth bumped to 1.1.0
+    * @jxsuite/connector bumped to 1.0.1
+    * @jxsuite/parser bumped to 6.0.1
+
 ## [10.0.0](https://github.com/jxsuite/jx/compare/server-v9.8.0...server-v10.0.0) (2026-12-17)
 
 
