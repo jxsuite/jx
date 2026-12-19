@@ -120,9 +120,6 @@
       "dependencies": {
         "@jxsuite/schema": "workspace:^",
       },
-      "devDependencies": {
-        "@jxsuite/compiler": "workspace:^",
-      },
     },
     "extensions/feed": {
       "name": "@jxsuite/feed",
