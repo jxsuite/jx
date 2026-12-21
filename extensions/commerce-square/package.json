@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/commerce-square",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Square for @jxsuite/commerce: payment links and verified webhooks, with fetch and WebCrypto only",
   "license": "MIT",
   "repository": {

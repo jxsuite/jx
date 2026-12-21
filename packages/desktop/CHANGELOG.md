@@ -1,5 +1,36 @@
 # Changelog
 
+## [11.1.0](https://github.com/jxsuite/jx/compare/desktop-v11.0.0...desktop-v11.1.0) (2026-12-21)
+
+
+### Features
+
+* @jxsuite/email sends a message declared as state through Cloudflare Email Sending ([#956](https://github.com/jxsuite/jx/issues/956)) ([03d0f90](https://github.com/jxsuite/jx/commit/03d0f9013bc491b14d29819f2cca297181177053))
+* declare a project's env, write it to wrangler.jsonc, set Cloudflare secrets from Studio ([#952](https://github.com/jxsuite/jx/issues/952)) ([d664335](https://github.com/jxsuite/jx/commit/d664335df0323f5c65425bb39c6e5bd75fe88bd5))
+* **schema:** write a class descriptor as a .class.jxn file with its own module ([#951](https://github.com/jxsuite/jx/issues/951)) ([b1bb0f1](https://github.com/jxsuite/jx/commit/b1bb0f1fafafba322e574003c9d1e91cd4df0136))
+* **server:** payment hooks run server functions; design visitor-connected accounts (§13.4) ([#961](https://github.com/jxsuite/jx/issues/961)) ([d6e2da8](https://github.com/jxsuite/jx/commit/d6e2da81900f3df7e5aad1c6f9b9e2d783ce395e))
+
+
+### Bug Fixes
+
+* **server:** resolve a live preview page's build-time entries with its route ([#948](https://github.com/jxsuite/jx/issues/948)) ([f39c2b5](https://github.com/jxsuite/jx/commit/f39c2b590d16db7ede2a4248eb1eaaa1af1f37ec))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 12.1.0
+    * @jxsuite/create bumped to 2.1.0
+    * @jxsuite/protocol bumped to 8.1.0
+    * @jxsuite/schema bumped to 9.1.0
+    * @jxsuite/server bumped to 10.1.0
+    * @jxsuite/starters bumped to 6.1.0
+    * @jxsuite/studio bumped to 15.1.0
+  * devDependencies
+    * @jxsuite/server bumped to 10.1.0
+    * @jxsuite/ui bumped to 0.22.0
+
 ## [11.0.0](https://github.com/jxsuite/jx/compare/desktop-v10.3.1...desktop-v11.0.0) (2026-12-17)
 
 

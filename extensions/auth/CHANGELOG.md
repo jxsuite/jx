@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.1.0](https://github.com/jxsuite/jx/compare/auth-v1.0.0...auth-v1.1.0) (2026-12-21)
+
+
+### Features
+
+* declare a project's env, write it to wrangler.jsonc, set Cloudflare secrets from Studio ([#952](https://github.com/jxsuite/jx/issues/952)) ([d664335](https://github.com/jxsuite/jx/commit/d664335df0323f5c65425bb39c6e5bd75fe88bd5))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/connector bumped to 1.0.1
+    * @jxsuite/schema bumped to 9.1.0
+
 ## [1.0.0](https://github.com/jxsuite/jx/compare/auth-v0.9.3...auth-v1.0.0) (2026-12-17)
 
 
