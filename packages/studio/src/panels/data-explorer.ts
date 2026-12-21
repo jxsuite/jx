@@ -321,7 +321,7 @@ export function resetDataRowExpansion(): void {
 
 /** The state entry names the open document defines — what a row can be named by. */
 function definedDataNames(): string[] {
-  return Object.keys(activeTab.value?.doc.document?.state ?? {});
+  return Object.keys(activeTab.value?.doc.document.state ?? {});
 }
 
 /** What the data verb needs that this module does not own. */

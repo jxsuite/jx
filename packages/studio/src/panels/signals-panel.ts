@@ -2402,7 +2402,7 @@ export function mountSignalsPanel(
 
 /** The state entries the open document defines. */
 function definedSignalNames(): string[] {
-  return Object.keys(activeTab.value?.doc.document?.state ?? {});
+  return Object.keys(activeTab.value?.doc.document.state ?? {});
 }
 
 /* THE VERB NEEDS NOTHING FROM ITS HOST ANY MORE.
@@ -2434,7 +2434,7 @@ function definedSignalNames(): string[] {
 export function signalsCommands(): AnyCommand[] {
   /** The named entry, or a refusal listing what the document does define. */
   function requireDef(commandId: string, name: string): SignalDef {
-    const def = activeTab.value?.doc.document?.state?.[name];
+    const def = activeTab.value?.doc.document.state?.[name];
     if (!def) {
       const defined = definedSignalNames();
       throw new RangeError(

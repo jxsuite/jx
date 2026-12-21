@@ -58,8 +58,8 @@
     "upgrade": "bun update --latest && bun install"
   },
   "dependencies": {
-    "@atlaskit/pragmatic-drag-and-drop": "^4.0.1",
-    "@atlaskit/pragmatic-drag-and-drop-hitbox": "^3.0.0",
+    "@atlaskit/pragmatic-drag-and-drop": "^4.0.2",
+    "@atlaskit/pragmatic-drag-and-drop-hitbox": "^3.0.1",
     "@jxsuite/ai": "workspace:^",
     "@jxsuite/collab": "workspace:^",
     "@jxsuite/create": "workspace:^",
@@ -71,7 +71,7 @@
     "@jxsuite/schema": "workspace:^",
     "@jxsuite/site": "workspace:^",
     "@jxsuite/ui": "workspace:^",
-    "@vue/reactivity": "3.5.47",
+    "@vue/reactivity": "3.5.48",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "brotli": "^2.2.0",
