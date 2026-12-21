@@ -8,9 +8,14 @@
  * account and then stops.
  */
 import { flush, mountOverlayLayers } from "./harness";
-import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { closeToast } from "@jxsuite/ui/behaviors/toast";
+import { themeTokens } from "@jxsuite/ui/theme";
 import {
+  focusToastStack,
   initLayers,
+  inToastLayer,
+  mountToastHost,
   overlayIdleBlockers,
   toastsAreHeld,
   TOAST_ENTER_MS,
@@ -74,6 +79,14 @@ function host(): HTMLElement {
   return layer;
 }
 
+/** The `timeout` prop the runtime wrote onto a `jx-toast`, which is a property and not an attribute. */
+function timeoutOf(toast: Element): number {
+  if ("timeout" in toast && Number.isFinite(Number(toast.timeout))) {
+    return Number(toast.timeout);
+  }
+  throw new TypeError("the toast carries no numeric timeout");
+}
+
 /**
  * Answer every media query with `matches` until the returned spy is restored. Each answer is the
  * runtime's own `MediaQueryList` with only `matches` overridden, so nothing else about it is
@@ -95,32 +108,69 @@ describe("the fourth layer", () => {
     expect(resolveRegion("overlay.toasts")).toBe(host());
   });
 
-  test("carries the live-region attributes on the HOST, not per toast", () => {
-    /* Part of the frame rather than stamped when a toast arrives: the layer has to BE a live region
-       before the first notification, and a stack of them is announced once rather than once per
-       toast. Asserted on the rendered element, not on index.html's text — the frame is
-       src/shell/tree.ts now, and the document carries an empty body. */
+  test("the fourth layer announces nothing of its own", async () => {
+    /* The notify() service announces every record once (studio-ui-guidelines.md §13.1a), so neither the layer
+       nor the jx-toast-host inside it may be a live region. */
     const layer = host();
-    expect(layer.getAttribute("role")).toBe("status");
-    expect(layer.getAttribute("aria-live")).toBe("polite");
+    expect(layer.hasAttribute("role")).toBe(false);
+    expect(layer.hasAttribute("aria-live")).toBe(false);
+    notify.success("Copied");
+    await flush();
+    const stack = layer.querySelector("jx-toast-host")!;
+    expect(stack.getAttribute("aria-live")).toBe("off");
+    expect(stack.hasAttribute("role")).toBe(false);
+    const speakers = [...document.querySelectorAll("[role], [aria-live]")].filter((el) => {
+      const role = el.getAttribute("role");
+      const live = el.getAttribute("aria-live");
+      return role === "status" || role === "alert" || (live !== null && live !== "off");
+    });
+    for (const el of speakers) {
+      expect(["jx-live-polite", "jx-live-assertive"]).toContain(el.id);
+    }
   });
 });
 
 // ─── Rendering ────────────────────────────────────────────────────────────────
 
 describe("rendering", () => {
-  test("a notification paints a toast, severity-classed", async () => {
+  test("a notification paints a jx-toast whose variant follows its severity", async () => {
     notify.success("Copied");
+    notify.info("Syncing");
+    notify.warn("Careful");
+    notify.error("Broke", { tier: "toast" });
     await flush();
-    const toast = host().querySelector<HTMLElement>('[part="toast"]');
-    expect(toast?.dataset["severity"] === "success").toBe(true);
-    expect(toast?.querySelector('[part="message"]')?.textContent).toBe("Copied");
+    const rows = [...host().querySelectorAll<HTMLElement>("jx-toast")];
+    // `dataset.variant` is what the element writes; a `$props` write does not reflect the attribute.
+    expect(rows.map((row) => row.dataset["variant"])).toEqual([
+      "positive",
+      "info",
+      "warning",
+      "negative",
+    ]);
+    expect(rows[0]?.querySelector('[part="message"]')?.textContent).toBe("Copied");
+  });
+
+  test("the rendered toast carries its record's rest time", async () => {
+    notify.info("brief");
+    notify.warn("longer");
+    await flush();
+    const rows = [...host().querySelectorAll<HTMLElement>("jx-toast")];
+    expect(rows.map((row) => timeoutOf(row))).toEqual([4000, 8000]);
+  });
+
+  test("four at most", async () => {
+    for (let i = 1; i <= 5; i++) {
+      notify.info(`m${i}`, { timeoutMs: 0 });
+    }
+    await flush();
+    expect(host().querySelectorAll("jx-toast")).toHaveLength(4);
+    expect(host().textContent).not.toContain("m1");
   });
 
   test("only toasts are rendered — a problem never reaches this layer", async () => {
     notify.error("Could not save.");
     await flush();
-    expect(host().querySelectorAll('[part="toast"]')).toHaveLength(0);
+    expect(host().querySelectorAll("jx-toast")).toHaveLength(0);
   });
 
   test("several toasts stack in arrival order", async () => {
@@ -139,7 +189,17 @@ describe("rendering", () => {
     host().querySelector<HTMLElement>('[part="dismiss"] [part="control"]')!.click();
     await flush();
     expect(toasts).toHaveLength(0);
-    expect(host().querySelectorAll('[part="toast"]')).toHaveLength(0);
+    expect(host().querySelectorAll("jx-toast")).toHaveLength(0);
+  });
+
+  test("a close from the element retires the record, whatever the reason", async () => {
+    for (const reason of ["timeout", "dismissed", "action"] as const) {
+      notify.info(`via ${reason}`, { timeoutMs: 0 });
+      await flush();
+      closeToast(host().querySelector<HTMLElement>("jx-toast")!, reason);
+      await flush();
+      expect(toasts).toHaveLength(0);
+    }
   });
 });
 
@@ -180,15 +240,16 @@ describe("the recovery action", () => {
   });
 
   test("pressed with no registry to reach, it leaves the toast where it is", async () => {
-    /* `retireToast` runs only once the command is actually going to run. A press that cannot reach
-       a registry — the shell tearing down, a window closing — must not take the notification away
-       as though it had been dealt with: the thing that went wrong is still true. */
+    /* The kit closes a toast on any click in its `action` slot, including one `runAction` declines.
+       The toast survives because clearing the registry re-projects `hasAction: false`, which
+       removes the button before the press. */
     notify.warn("Pasted", { action: "edit.undo", timeoutMs: 0 });
     await flush();
     const button = host().querySelector<HTMLElement>('[part="action"] [part="control"]');
     expect(button).not.toBeNull();
     setActiveRegistry(null);
     await flush();
+    expect(host().contains(button)).toBe(false);
     button!.click();
     await flush();
     expect(ran).toEqual([]);
@@ -212,7 +273,7 @@ describe("lifetime", () => {
     // Toast retires itself on a real timer; how short that timer is was never part of it.
     notify.info("brief", { timeoutMs: 250 });
     await flush();
-    expect(host().querySelectorAll('[part="toast"]')).toHaveLength(1);
+    expect(host().querySelectorAll("jx-toast")).toHaveLength(1);
     // Polled, not slept. The retirement runs on a REAL timer — that is the property under test —
     // And a fixed wait is a bet on the scheduler that loses whenever the suite runs files
     // Concurrently, which `--coverage` instrumentation stretches further still. The deadline exists
@@ -241,8 +302,7 @@ describe("lifetime", () => {
     expect(toastsAreHeld()).toBe(false);
   });
 
-  test("under ?automation=1 nothing is scheduled — the exception, as written", async () => {
-    const held = mock(() => true);
+  test("under ?automation=1 every toast is rendered sticky", async () => {
     const search = Object.getOwnPropertyDescriptor(globalThis.location, "search");
     Object.defineProperty(globalThis.location, "search", {
       configurable: true,
@@ -252,6 +312,7 @@ describe("lifetime", () => {
       expect(toastsAreHeld()).toBe(true);
       notify.info("photographed", { timeoutMs: 5 });
       await flush();
+      expect(timeoutOf(host().querySelector("jx-toast")!)).toBe(0);
       await new Promise((resolve) => {
         setTimeout(resolve, 40);
       });
@@ -259,16 +320,49 @@ describe("lifetime", () => {
     } finally {
       if (search) {
         Object.defineProperty(globalThis.location, "search", search);
+      } else {
+        Reflect.deleteProperty(globalThis.location, "search");
       }
-      held();
     }
+  });
+
+  test("a toast under the pointer outlives its rest time", async () => {
+    notify.info("reading", { timeoutMs: 400 });
+    await flush();
+    const toast = host().querySelector<HTMLElement>("jx-toast")!;
+    toast.dispatchEvent(new Event("pointerenter"));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 600);
+    });
+    expect(toasts).toHaveLength(1);
+    toast.dispatchEvent(new Event("pointerleave"));
+    const deadline = Date.now() + 30_000;
+    while (toasts.length > 0 && Date.now() < deadline) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 10);
+      });
+    }
+    expect(toasts).toHaveLength(0);
+  });
+
+  test("a toast raised before the host mounts retires on its own clock", async () => {
+    unmountToastHost();
+    notify.info("early", { timeoutMs: 250 });
+    mountToastHost();
+    const deadline = Date.now() + 30_000;
+    while (toasts.length > 0 && Date.now() < deadline) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 10);
+      });
+    }
+    expect(toasts).toHaveLength(0);
   });
 
   test("unmounting cancels every pending timer and clears the layer", async () => {
     notify.info("brief", { timeoutMs: 10 });
     await flush();
     unmountToastHost();
-    expect(host().querySelectorAll('[part="toast"]')).toHaveLength(0);
+    expect(host().querySelectorAll("jx-toast")).toHaveLength(0);
     expect(overlayIdleBlockers()).toEqual([]);
     // The record survives — the HOST was torn down, not the notification.
     expect(toasts).toHaveLength(1);
@@ -300,6 +394,30 @@ describe("overlayIdleBlockers", () => {
     }
   });
 
+  test("a settled toast does not settle again when another arrives", async () => {
+    const media = answerMediaQueries(false);
+    try {
+      notify.info("first", { timeoutMs: 0 });
+      await flush();
+      await new Promise((resolve) => {
+        setTimeout(resolve, TOAST_ENTER_MS + 40);
+      });
+      notify.info("second", { timeoutMs: 0 });
+      await flush();
+      const blockers = overlayIdleBlockers();
+      expect(blockers).toHaveLength(1);
+      expect(blockers[0]).toContain(toasts[1]!.id);
+    } finally {
+      media.mockRestore();
+    }
+  });
+
+  test("the settle window covers the kit's entry transition", () => {
+    expect(TOAST_ENTER_MS).toBeGreaterThanOrEqual(
+      Number(String(themeTokens["--jx-dur-1"]).replace("ms", "")),
+    );
+  });
+
   test("under reduced motion there is no settle window to wait for", async () => {
     const media = answerMediaQueries(true);
     try {
@@ -309,5 +427,31 @@ describe("overlayIdleBlockers", () => {
     } finally {
       media.mockRestore();
     }
+  });
+});
+
+// ─── The key into the stack ──────────────────────────────────────────────────
+
+describe("focusing the stack", () => {
+  test("with nothing on screen there is nothing to focus", () => {
+    expect(focusToastStack()).toBe(false);
+  });
+
+  test("puts focus on the first control, and Escape gives it back", async () => {
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    notify.info("hello", { timeoutMs: 0 });
+    await flush();
+    outside.focus();
+    expect(focusToastStack()).toBe(true);
+    expect(inToastLayer(document.activeElement)).toBe(true);
+    document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }));
+    expect(document.activeElement).toBe(outside);
+  });
+
+  test("inToastLayer is false for a null target and for the rest of the page", () => {
+    expect(inToastLayer(null)).toBe(false);
+    expect(inToastLayer(document.body)).toBe(false);
+    expect(inToastLayer(host())).toBe(true);
   });
 });
