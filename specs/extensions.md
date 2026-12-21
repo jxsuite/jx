@@ -2,9 +2,9 @@
 
 ## Extension Packages, Schema Composition, and the Capability Contract
 
-**Version:** 0.5.21-draft\
+**Version:** 0.5.36-draft\
 **Status:** Partial\
-**Updated:** 2026-12-11\
+**Updated:** 2026-12-21\
 **License:** MIT
 
 Supersedes v1 ("Format-Extension Classes and the Capability Contract"). The format-class contract from v1 survives unchanged (§6–§8); v2 adds the package layer around it: extension packages, manifest-driven registration, JSON-Schema composition, project sections, server mounts, and the studio settings vocabulary. The relationships vocabulary has a companion spec: [relationships.md](./relationships.md).
@@ -870,6 +870,21 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.5.36-draft** (2026-12-21) — §13.3: the email and commerce extensions' classes are .class.jxn files carrying their own code; the status line and the RFC 2104 and ISO 4217 evidence name those files.
+- **0.5.35-draft** (2026-12-21) — §13.3: the email extension's classes are .class.jxn files carrying their own code; the status line and the RFC 5322 and RFC 2047 evidence name those files.
+- **0.5.34-draft** (2026-12-21) — §11, §12: a mount or connector class carrying its own module may omit server.module or connector.module, and the site worker imports that module by its jx-script: specifier.
+- **0.5.33-draft** (2026-12-21) — §13.3 is Implemented: a commerce hook may run a server function, which the host publishes as an action under each declaring entry's key (§11).
+- **0.5.32-draft** (2026-12-21) — §13.4 (Pending): visitor-connected commerce accounts, an OAuth 2.0 code grant with PKCE behind ctx.auth, encrypted tokens, and me/orders, subscriptions and invoices routes; §16 gains Pending RFC 6749 and RFC 7636 rows.
+- **0.5.31-draft** (2026-12-21) — §11: a mount may publish an action per state entry on the shared context, which another mount runs; §13.3: a commerce connection's on hooks run on a verified payment, the email mount publishes each SendEmail, and serverOnly marks a message only another mount sends.
+- **0.5.30-draft** (2026-12-21) — §13.3: Square, PayPal and Authorize.Net commerce providers, and the commerce mount's return route, through which a provider completes a payment when the visitor comes back.
+- **0.5.29-draft** (2026-12-21) — Payments (§13.3): @jxsuite/commerce's /_jx/commerce mount opens a provider's checkout priced from content and verifies its notifications, and @jxsuite/commerce-stripe is the first provider. A connector's kind may be commerce (§12), and a state entry a mount serves can name a provider and point into content (§11.2).
+- **0.5.28-draft** (2026-12-21) — Two Studio hints a state class may declare (§10): stateAction, one Data-panel action on its entries, and handler, entries the Logic tab binds, edits and creates from a form. The email mount answers a dev-only test send (§13.3).
+- **0.5.27-draft** (2026-12-21) — The email extension sends mail under §13.3 (now Partial); lower's context carries the entry's key, a project state entry is lowered once more for $site, and a stateClasses mount answers env and bindings about its entries.
+- **0.5.26-draft** (2026-12-21) — A server block's stateClasses hand a mount every state entry of those classes as options.entries, and activate it when one exists (§11.2).
+- **0.5.25-draft** (2026-12-21) — A mount that sends mail or takes payment on a visitor's request takes arguments only, fixed at build (§13.3, Pending).
+- **0.5.24-draft** (2026-12-21) — §13.2 is Implemented: a project's env key and a class's env role declare the variables its server code reads; jx build writes non-secret values and section owners' bindings into wrangler.jsonc, keeping comments; Studio lists and sets a deployment's secrets through the Cloudflare API, by name only.
+- **0.5.23-draft** (2026-12-21) — An extension manifest's classes may be .class.jxn files, read through FormatHostIO.loadClass, and a class with its own module is invoked through its jx-script: specifier (§4, §6.1).
+- **0.5.22-draft** (2026-12-21) — Two Pending contracts: a server block's stateClasses hand matching state entries to its mount (§11.2), and classes declare env and bindings that jx build writes to wrangler.jsonc, with secrets set remotely through the Cloudflare API (§13.2).
 - **0.5.21-draft** (2026-12-11) — §3 and §8.3: the $src of a state entry or a project-local imports entry wins over a same-named manifest class at every timing, so the lower capability of a manifest class rewrites only an entry that resolves to that class.
 - **0.5.20-draft** (2026-12-04) — §7: every server Jx runs sends a registered format's declared mediaType, with a UTF-8 charset on text types, as the Content-Type of the extensions it claims; two classes may not declare different types for one extension; the row names the consumers that read the value, and a deployed site's files are typed by its host.
 - **0.5.19-draft** (2026-12-04) — §11: a mount whose section references file-based entries receives them as the references option, inlined by the site build and read from the loaded project context by the dev server.
@@ -930,4 +945,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx Extensions Specification v0.5.21-draft_
+_Jx Extensions Specification v0.5.36-draft_

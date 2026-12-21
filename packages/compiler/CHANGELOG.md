@@ -1,5 +1,36 @@
 # Changelog
 
+## [12.1.0](https://github.com/jxsuite/jx/compare/compiler-v12.0.0...compiler-v12.1.0) (2026-12-21)
+
+
+### Features
+
+* @jxsuite/email sends a message declared as state through Cloudflare Email Sending ([#956](https://github.com/jxsuite/jx/issues/956)) ([03d0f90](https://github.com/jxsuite/jx/commit/03d0f9013bc491b14d29819f2cca297181177053))
+* a mount receives the state entries of the classes its stateClasses names ([#954](https://github.com/jxsuite/jx/issues/954)) ([1135104](https://github.com/jxsuite/jx/commit/11351041b45afab813d8fa9a55550d6280fc69f5))
+* a Request at timing "server" sends a call to another service as data ([#953](https://github.com/jxsuite/jx/issues/953)) ([b5668d6](https://github.com/jxsuite/jx/commit/b5668d640e543a2d00e429be6b05306d7ebc965d))
+* **commerce:** checkout priced from content, opened through a Stripe provider extension ([#958](https://github.com/jxsuite/jx/issues/958)) ([b36e210](https://github.com/jxsuite/jx/commit/b36e210c4bc8dfbb9386de447b2c67f4f4207b3f))
+* **compiler:** a class file is its module to imports, the worker and tsc ([#965](https://github.com/jxsuite/jx/issues/965)) ([8866db5](https://github.com/jxsuite/jx/commit/8866db508e7790bc187ea1f3ecc432a006adb173))
+* declare a project's env, write it to wrangler.jsonc, set Cloudflare secrets from Studio ([#952](https://github.com/jxsuite/jx/issues/952)) ([d664335](https://github.com/jxsuite/jx/commit/d664335df0323f5c65425bb39c6e5bd75fe88bd5))
+* **schema:** write a class descriptor as a .class.jxn file with its own module ([#951](https://github.com/jxsuite/jx/issues/951)) ([b1bb0f1](https://github.com/jxsuite/jx/commit/b1bb0f1fafafba322e574003c9d1e91cd4df0136))
+* **server:** payment hooks run server functions; design visitor-connected accounts (§13.4) ([#961](https://github.com/jxsuite/jx/issues/961)) ([d6e2da8](https://github.com/jxsuite/jx/commit/d6e2da81900f3df7e5aad1c6f9b9e2d783ce395e))
+* **studio:** email is sent, bound and edited from Studio through two generic class hints ([#957](https://github.com/jxsuite/jx/issues/957)) ([4ea2a6c](https://github.com/jxsuite/jx/commit/4ea2a6c227c4fb8eebe128857b3df89e3ce5545e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler-binding bumped to 0.4.0
+    * @jxsuite/create bumped to 2.1.0
+    * @jxsuite/erase bumped to 0.4.1
+    * @jxsuite/runtime bumped to 10.1.0
+    * @jxsuite/schema bumped to 9.1.0
+    * @jxsuite/site bumped to 5.0.1
+  * devDependencies
+    * @jxsuite/auth bumped to 1.1.0
+    * @jxsuite/connector bumped to 1.0.1
+    * @jxsuite/parser bumped to 6.0.1
+
 ## [12.0.0](https://github.com/jxsuite/jx/compare/compiler-v11.5.0...compiler-v12.0.0) (2026-12-17)
 
 
