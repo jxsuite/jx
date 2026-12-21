@@ -61,6 +61,7 @@ import { saveCoEdited, saveWithBase, writesWithBase } from "./based-writes";
 import { noteBufferRead } from "../project-state/buffer";
 import { mediaTypeEssence } from "@jxsuite/schema/media-type";
 import type { JxMutableNode } from "@jxsuite/schema/types";
+import type { UsageVerb } from "../services/references";
 
 /**
  * Parse a format-class source string into document + frontmatter + mode per the format's
@@ -604,7 +605,7 @@ export async function uploadFile(tab: Tab): Promise<void> {
  * @param path - The file about to be deleted or renamed.
  * @param verb - Which way the references go. A rename repairs them; a delete breaks them.
  */
-async function usageLine(path: string, verb: "delete" | "rename" | "convert"): Promise<string> {
+async function usageLine(path: string, verb: UsageVerb): Promise<string> {
   const state = isMediaFile(path) ? await loadMediaUsages(path) : await loadUsages({ path });
   return usageWarning(state, verb) ?? "";
 }

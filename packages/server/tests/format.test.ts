@@ -8,6 +8,9 @@ import { formatFiles, formatJxn, parseFormatArgs, runFormat } from "../src/forma
 /** A document with code in every place a document keeps it, laid out as its author left it. */
 const PAGE = `/- kdl-version 2
 div {
+  script type=module "export const a=1"
+  script type=module timing=server "export async function load(){return 1}"
+  script "window.x=1"
   state {
     count 0
     save $prototype=Request url="/x" method=POST body="a = 1"
@@ -25,22 +28,12 @@ div {
     }
   }
 }
-$script {
-  client "export const a=1"
-  server "export async function load(){return 1}"
-}
 `;
 
 /** What formatting {@link PAGE} gives: the writer's one layout, and each piece of code formatted. */
 const PAGE_FORMATTED = `/- kdl-version 2
 
 div {
-    script "export const a = 1;"
-    script timing=server #"""
-        export async function load() {
-          return 1;
-        }
-        """#
     state {
         count 0
         save $prototype=Request url="/x" method=POST body="a = 1"
@@ -49,6 +42,13 @@ div {
         (fn)blank "  "
         (fn)add a b "return a + b;"
     }
+    script type=module "export const a = 1;"
+    script type=module timing=server #"""
+        export async function load() {
+          return 1;
+        }
+        """#
+    script "window.x=1"
     button Go {
         (fn)onclick "state.count = state.count + 1;"
     }
@@ -65,7 +65,7 @@ div {
 `;
 
 describe("formatJxn", () => {
-  test("formats every function body and both scripts, and nothing that is not code", async () => {
+  test("formats every function body and both module scripts, and no classic script or other text", async () => {
     const { problems, text } = await formatJxn(PAGE);
     expect(problems).toEqual([]);
     expect(text).toBe(PAGE_FORMATTED);
@@ -119,18 +119,16 @@ div {
         (fn)fine "a=1"
         "a/b" 1
     }
-}
-$script {
-    client "export const = 2"
+    script type=module "export const = 2"
 }
 `);
     expect(problems).toEqual([
-      { message: "Unexpected token (line 1)", pointer: "/$script/client" },
       { message: "Unexpected token (line 1)", pointer: "/state/broken/body" },
+      { message: "Unexpected token (line 1)", pointer: "/children/0/textContent" },
     ]);
     expect(text).toContain('(fn)broken "if ("');
     expect(text).toContain('(fn)fine "a = 1;"');
-    expect(text).toContain('script "export const = 2"');
+    expect(text).toContain('script type=module "export const = 2"');
   });
 
   test("a project file's functions are formatted, and the file stays a project file", async () => {

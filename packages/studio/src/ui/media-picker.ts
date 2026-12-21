@@ -33,8 +33,10 @@
  * @docs studio/projects/media
  */
 
+import { keyToLabel } from "../utils/labels";
 import { getPlatform, hasPlatform } from "../platform";
-import { cancelStyleDebounce, debouncedStyleCommit, renderOnly } from "../store";
+import { cancelStyleDebounce, debouncedStyleCommit } from "../store";
+import { shallowRef } from "../reactivity";
 import { INPUT_DEBOUNCE } from "./timing";
 import { mountMediaFieldSurface } from "../surfaces/media-field";
 import { openMediaBrowserSurface } from "../surfaces/media-browser";
@@ -68,6 +70,7 @@ import type {
 } from "../surfaces/media-browser";
 import type { MediaFieldHandle, MediaFieldView } from "../surfaces/media-field";
 import type * as MediaLibraryModule from "../media/media-library";
+import { listedWhen, shownWhen } from "./surface-states";
 
 // ─── Media file cache ────────────────────────────────────────────────────────
 
@@ -83,8 +86,14 @@ export interface ProjectMediaFile {
   kind: MediaFileKind;
 }
 
-let mediaCache: ProjectMediaFile[] = [];
-let mediaCacheLoaded = false;
+/**
+ * The listing and whether it has landed, as one reactive value: the Navigator and the Inspector
+ * read it inside their own effects, so a walk that resolves repaints whichever of them asked.
+ */
+const mediaListing = shallowRef<{ files: ProjectMediaFile[]; loaded: boolean }>({
+  files: [],
+  loaded: false,
+});
 
 /**
  * The directory every collection co-locates its uploads in (`files/media-upload.ts`
@@ -228,7 +237,7 @@ function announce(): void {
 }
 
 function loadMediaCache(): Promise<void> {
-  if (mediaCacheLoaded) {
+  if (mediaListing.value.loaded) {
     return Promise.resolve();
   }
   if (_mediaLoading) {
@@ -253,12 +262,8 @@ function loadMediaCache(): Promise<void> {
       // Superseded: this listing is older than the invalidation, and a newer walk owns the cache.
       return;
     }
-    mediaCache = [...published, ...collections];
-    mediaCacheLoaded = true;
+    mediaListing.value = { files: [...published, ...collections], loaded: true };
     _mediaLoading = null;
-    // Re-render the host panels so the browse panel has entries to show once the async listing
-    // Resolves. Mirrors loadLayoutEntries()'s renderOnly() in head-panel.
-    renderOnly("leftPanel", "rightPanel");
     announce();
   })();
   _mediaLoading = walk;
@@ -272,11 +277,17 @@ function loadMediaCache(): Promise<void> {
  * lands, and tells every {@link onProjectMediaChange} listener.
  */
 export function projectMediaFiles(): readonly ProjectMediaFile[] | null {
-  if (!mediaCacheLoaded) {
+  const listing = mediaListing.value;
+  if (!listing.loaded) {
     void loadMediaCache();
     return null;
   }
-  return mediaCache;
+  return listing.files;
+}
+
+/** Subscribe the running effect to the listing landing or being dropped; it reads nothing else. */
+export function trackProjectMedia(): void {
+  void mediaListing.value;
 }
 
 /**
@@ -286,8 +297,7 @@ export function projectMediaFiles(): readonly ProjectMediaFile[] | null {
  * is now out of date, and a size that survives the write it contradicts is worse than no size.
  */
 export function invalidateMediaCache() {
-  mediaCache = [];
-  mediaCacheLoaded = false;
+  mediaListing.value = { files: [], loaded: false };
   _mediaEpoch += 1;
   _mediaLoading = null;
   invalidateMediaMeta();
@@ -350,7 +360,9 @@ let _browserOrigin = { x: 0, y: 0 };
 /** What the panel shows for the filter that stands now. */
 function browserView(): MediaBrowserView {
   const query = _browserFilter.toLowerCase();
-  const offered = _browserOptions.images ? mediaCache.filter((m) => m.isImage) : mediaCache;
+  const offered = _browserOptions.images
+    ? mediaListing.value.files.filter((m) => m.isImage)
+    : mediaListing.value.files;
   const filtered = query
     ? offered.filter(
         (m) => m.ref.toLowerCase().includes(query) || m.name.toLowerCase().includes(query),
@@ -361,13 +373,13 @@ function browserView(): MediaBrowserView {
     const caption = mediaMetaSummary(peekMediaMeta(m.file));
     return {
       caption,
-      captionState: caption ? "shown" : "hidden",
+      captionState: shownWhen(caption !== ""),
       file: m.file,
       key: m.file,
       name: m.name,
       path: m.ref,
       thumbSrc: m.isImage ? previewFileSrc(m.file) : "",
-      thumbState: m.isImage ? "shown" : "hidden",
+      thumbState: shownWhen(m.isImage),
     };
   });
   return {
@@ -382,9 +394,9 @@ function browserView(): MediaBrowserView {
           : "No media in this project yet",
     filter: _browserFilter,
     moreLabel: `Show ${Math.min(filtered.length - _browserLimit, BROWSE_LIMIT)} more`,
-    moreState: filtered.length > _browserLimit ? "shown" : "hidden",
+    moreState: shownWhen(filtered.length > _browserLimit),
     rows,
-    rowsState: rows.length > 0 ? "listed" : "empty",
+    rowsState: listedWhen(rows.length > 0),
     x: _browserOrigin.x,
     y: _browserOrigin.y,
   };
@@ -563,9 +575,9 @@ const _fields = new WeakMap<HTMLElement, FieldEntry>();
 function fieldView(prop: string, value: string): MediaFieldView {
   const isImage = IMAGE_EXTENSIONS.has(extensionOf(value));
   return {
-    label: prop,
+    label: keyToLabel(prop),
     thumbSrc: isImage && value ? previewAssetSrc(value) : "",
-    thumbState: isImage && value ? "shown" : "hidden",
+    thumbState: shownWhen(isImage && value !== ""),
     value,
   };
 }

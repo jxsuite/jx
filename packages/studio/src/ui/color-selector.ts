@@ -30,7 +30,7 @@ import { isNumber, isString } from "@jxsuite/schema/guards";
 import { activeTab } from "../workspace/workspace";
 import { getEffectiveStyle } from "../site-context";
 import { resolveTokenValue, tokenRefName } from "../style/token-ref";
-import { kebabToLabel } from "../utils/studio-utils";
+import { keyToLabel } from "../utils/labels";
 
 /**
  * One colour the project has named, as a swatch reads it — the palette a Style or Content `color`
@@ -60,7 +60,7 @@ export interface ColorTokenView {
  * @returns {string}
  */
 function varToLabel(name: string): string {
-  return kebabToLabel(name.replace(/^--color-?/, "")) || name;
+  return keyToLabel(name.replace(/^--color-?/, "")) || name;
 }
 
 /**
@@ -77,7 +77,7 @@ export function colorTokens(): ColorTokenView[] {
   /* `getEffectiveStyle` answers with an object whatever it is given — the site's, the document's,
      the two merged, or an empty one — so there is no absent case to guard, and the guard that used
      to stand here was a branch no test could reach because nothing could produce it. */
-  const style = getEffectiveStyle(activeTab.value?.doc.document?.style);
+  const style = getEffectiveStyle(activeTab.value?.doc.document.style);
   const tokens: ColorTokenView[] = [];
   for (const [name, value] of Object.entries(style)) {
     if (name.startsWith("--color") && (isString(value) || isNumber(value))) {
@@ -107,7 +107,7 @@ export function resolvedColor(value: string): string {
   if (tokenRefName(value) === null) {
     return "";
   }
-  const style = getEffectiveStyle(activeTab.value?.doc.document?.style);
+  const style = getEffectiveStyle(activeTab.value?.doc.document.style);
   const resolved = resolveTokenValue(style, value);
   return resolved === undefined ? "" : String(resolved);
 }

@@ -20,6 +20,7 @@ import {
   toSessionInfo,
 } from "./config.ts";
 import type { Dialect } from "kysely";
+import type { SqlDialect } from "@jxsuite/schema/format-registry";
 import type { HostEnv } from "@jxsuite/connector/provider-utils";
 import type { ConnectionDef, SessionInfo } from "@jxsuite/connector/types";
 import type {
@@ -31,7 +32,7 @@ import type {
 
 /** The provider surface the auth extension needs (a slice of ConnectorProvider). */
 export interface AuthConnectorProvider {
-  kind: "sqlite" | "postgres";
+  kind: SqlDialect;
   dialect: (connection: ConnectionDef, env: HostEnv) => Dialect | Promise<Dialect>;
 }
 

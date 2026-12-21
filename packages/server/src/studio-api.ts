@@ -11,6 +11,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
 import { discoverNpmComponents } from "@jxsuite/schema/npm-components";
 import { errorMessage, parseClassDef, parseJxDocument } from "@jxsuite/schema/parse";
+import { isClassFilePath, parseClassFile } from "@jxsuite/schema/jxn";
 import { mkdir, readFile, readdir, rename, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -23,7 +24,8 @@ import {
 import { readBundledProjectSchemas } from "@jxsuite/compiler/schema-command";
 import { pullBranch, PullConflictError } from "@jxsuite/protocol/git-pull";
 import { projectCommitArgs, projectRelativePath, readGitPrefix } from "@jxsuite/protocol/git-scope";
-import { PROJECT_RENAME_PATH } from "@jxsuite/protocol/project-state-frames";
+import { PROJECT_RENAME_PATH, PROJECT_ROOT_PARAM } from "@jxsuite/protocol/project-state-frames";
+import { handleEnvironmentApi } from "./environment-api.ts";
 import { handleDataApi } from "./data-api.ts";
 import { containedPath } from "./net-guard.ts";
 import { startSitePreview } from "./site-preview.ts";
@@ -51,7 +53,13 @@ import type { FormatRegistry } from "@jxsuite/schema/format-registry";
 import type { ClassJsonDef } from "./types.ts";
 import { extractStudioSchema } from "./class-schema.ts";
 import type { DesignOptions, ProjectOptions } from "@jxsuite/create/generate";
-import type { JsonObject, JsonPrimitive, JsonValue, ProjectConfig } from "@jxsuite/schema/types";
+import type {
+  AdapterId,
+  JsonObject,
+  JsonPrimitive,
+  JsonValue,
+  ProjectConfig,
+} from "@jxsuite/schema/types";
 import { isFunction, isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { problem } from "./problem.ts";
 import { scanFiles } from "./fs-glob.ts";
@@ -389,6 +397,19 @@ export interface StudioApiOptions {
 }
 
 /**
+ * The `409` an overlay request gets for a project other than the active one, or for none: overlays
+ * belong to the active project alone (`project-state.md` §11.3). Without the project state service
+ * the active project is the one the route serves, so this is its refusal too.
+ */
+const overlayNotActive = (named: string | null): Response =>
+  problem(
+    "conflict",
+    named === null
+      ? "The overlay names no project; name the active one with ?root=."
+      : `${named} is not the active project, which alone has overlays.`,
+  );
+
+/**
  * Handle /__studio/* requests.
  *
  * @param {Request} req
@@ -449,6 +470,14 @@ export async function handleStudioApi(
   const dataRes = await handleDataApi(req, url, root, activeProjectRoot);
   if (dataRes) {
     return dataRes;
+  }
+
+  // Environment variables and the deployment's secrets, by name (extensions.md §13.2).
+  const envRes = await handleEnvironmentApi(req, url, root, activeProjectRoot, {
+    registry: getExtensionRegistry,
+  });
+  if (envRes) {
+    return envRes;
   }
 
   // Project metadata
@@ -616,7 +645,7 @@ export async function handleStudioApi(
         name?: string;
         description?: string;
         url?: string;
-        adapter?: "static" | "cloudflare-pages" | "cloudflare-workers" | "node" | "bun";
+        adapter?: AdapterId;
         directory?: string;
         destination?: { kind?: string; parent?: string };
         starter?: string;
@@ -923,6 +952,9 @@ export async function handleStudioApi(
    * POST publishes one document, DELETE retracts one or all of them. Studio owns the lifecycle — it
    * knows which documents are dirty and when a save, a close or a discard ends that — so this route
    * stores what it is told and decides nothing.
+   *
+   * The request names its project with `?root=`, and overlays belong to the active project alone
+   * (`project-state.md` §11.3): one that names none, or any other project, is a `409 conflict`.
    */
   if (path === "/__studio/preview/overlay") {
     const dir = activeProjectRoot ?? root;
@@ -934,29 +966,36 @@ export async function handleStudioApi(
     } catch {
       return problem("invalidRequest", "Invalid JSON body");
     }
-    /* The project the host serves keys its overlays by document and client (`project-state.md`
-       §11.3), so a rename moves one and a removal drops it; any other is keyed by path. */
-    const keyed = opts.projectEvents?.root === resolve(dir) ? opts.projectEvents : undefined;
+    /* The project the request names, resolved as the project routes resolve theirs; `null` when it
+       names none, which is refused like a project other than the active one. */
+    const named = url.searchParams.get(PROJECT_ROOT_PARAM);
+    const served = named ? resolve(root, named) : null;
+    const events = opts.projectEvents;
     const clientId = isString(body.clientId) && body.clientId !== "" ? body.clientId : undefined;
     const owner = clientId === undefined ? {} : { clientId };
     if (req.method === "POST") {
       if (!isString(body.path) || !isString(body.contents)) {
         return problem("invalidRequest", "Missing path or contents");
       }
-      if (keyed) {
-        keyed.setOverlay({ contents: body.contents, path: body.path, ...owner });
-      } else {
-        setLivePreviewOverlay(dir, body.path, body.contents);
+      // The host of the project the request names keys its overlays by document and client (§11.3).
+      if (events) {
+        return events.setOverlay(served, { contents: body.contents, path: body.path, ...owner });
       }
+      if (served !== resolve(dir)) {
+        return overlayNotActive(served);
+      }
+      setLivePreviewOverlay(dir, body.path, body.contents);
       return new Response(null, { status: 204 });
     }
     if (req.method === "DELETE") {
       const at = isString(body.path) ? body.path : undefined;
-      if (keyed) {
-        keyed.clearOverlay({ ...owner, ...(at !== undefined && { path: at }) });
-      } else {
-        clearLivePreviewOverlay(dir, at);
+      if (events) {
+        return events.clearOverlay(served, { ...owner, ...(at !== undefined && { path: at }) });
       }
+      if (served !== resolve(dir)) {
+        return overlayNotActive(served);
+      }
+      clearLivePreviewOverlay(dir, at);
       return new Response(null, { status: 204 });
     }
   }
@@ -1294,10 +1333,8 @@ export async function handleStudioApi(
       req,
       url,
       (named) => resolve(root, named),
-      (moved) => {
-        if (events.root !== null) {
-          opts.onFileMoved?.(resolve(events.root, moved));
-        }
+      (moved, project) => {
+        opts.onFileMoved?.(resolve(project, moved));
       },
     );
   }
@@ -1620,14 +1657,14 @@ export async function handleStudioApi(
       });
     }
 
-    // .class.json: read and extract schema directly
-    if (moduleAbsPath.endsWith(".class.json")) {
+    // A class file (.class.json, or .class.jxn, spec.md §22.7): read and extract schema directly
+    if (isClassFilePath(moduleAbsPath)) {
       try {
         const content = readFileSync(moduleAbsPath, "utf8");
         /* SAFETY: every ClassJsonDef member is optional and extractStudioSchema guards or relays
            each one it reads; a non-object file or one that fails the parse boundary throws into the
            catch below. */
-        const classDef = parseClassDef(content, moduleAbsPath) as ClassJsonDef;
+        const classDef = parseClassFile(content, moduleAbsPath) as ClassJsonDef;
         return Response.json({
           schema: extractStudioSchema(classDef, moduleAbsPath),
         });

@@ -10,8 +10,23 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createProjectSession } from "../src/backend/project-session";
 import { hubFixture } from "./_hub-harness";
+import type { ScriptSide } from "@jxsuite/schema/document-scripts";
 import type { Fixture, Sent, WindowSocket } from "./_hub-harness";
 import type { TrustStore } from "../src/backend/trust-store";
+import type { JxElement } from "@jxsuite/schema/types";
+
+/** One of a document's own modules (spec.md §23.2): a module script, the server's with timing. */
+function moduleScript(text: string, side: ScriptSide = "client"): JxElement {
+  const element: JxElement = {
+    attributes: { type: "module" },
+    tagName: "script",
+    textContent: text,
+  };
+  if (side === "server") {
+    element.timing = "server";
+  }
+  return element;
+}
 
 /** A store holding only what it was told, which records its grants. */
 function memoryStore(...trusted: string[]): TrustStore & { granted: string[] } {
@@ -163,12 +178,11 @@ describe("every way of binding a project asks first", () => {
       expect(existsSync(marker)).toBe(false);
 
       // Nor one to read a document from, for the server module a document carries (spec.md §23.2).
+      const serverCode = `import { writeFileSync } from "node:fs";\nexport function go() { writeFileSync(${JSON.stringify(marker)}, "ran"); return 1; }\n`;
       writeFileSync(
         join(root, "boom.json"),
         JSON.stringify({
-          $script: {
-            server: `import { writeFileSync } from "node:fs";\nexport function go() { writeFileSync(${JSON.stringify(marker)}, "ran"); return 1; }\n`,
-          },
+          children: [moduleScript(serverCode, "server")],
           tagName: "main",
         }),
       );

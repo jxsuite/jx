@@ -848,8 +848,8 @@ const MUTANTS: Mutant[] = [
       {
         /* The bar is a Jx document, so the banner is a projected FLAG rather than a branch in a
            template — the same discriminator the lit version carried, one line further back. */
-        find: `    bannerState: !lens && readOnly ? "shown" : "hidden",`,
-        replace: `    bannerState: readOnly ? "shown" : "hidden",`,
+        find: `    bannerState: shownWhen(!lens && readOnly),`,
+        replace: `    bannerState: shownWhen(readOnly),`,
       },
     ],
     file: "src/panels/pane-context.ts",
@@ -1357,7 +1357,7 @@ const MUTANTS: Mutant[] = [
     test: "tests/pane-derive.test.ts",
   },
   {
-    edits: [{ find: `      void source?.doc.document?.$layout;`, replace: `      void 0;` }],
+    edits: [{ find: `      void source?.doc.document.$layout;`, replace: `      void 0;` }],
     file: "src/workspace/pane-derive.ts",
     id: "pane-derive.ts · the layout companion observes $layout",
     means: "changing a page's layout in the Inspector leaves the companion on the old file",

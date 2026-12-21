@@ -34,6 +34,8 @@ import { localeOfPath, servedLocaleOfPath, translationKeyOfPath } from "@jxsuite
 import { inWorkingLanguage } from "../i18n/working-language";
 import type { FileRoute } from "@jxsuite/site/routes";
 import type { ResolvedI18n } from "@jxsuite/schema/locale";
+import type { AriaBoolean } from "../ui/surface-states";
+import { ariaBoolean } from "../ui/surface-states";
 
 /** One file under `pages/`, with the collection its `$paths.contentType` names, if any. */
 export interface SitePageFact {
@@ -41,17 +43,6 @@ export interface SitePageFact {
   path: string;
   /** The collection a dynamic page expands over, or `null` for every other page. */
   contentType: string | null;
-}
-
-/**
- * Whether a row is the focused document's, as the `data-selected` string the style block keys on: a
- * boolean renders as a bare attribute, which `[data-selected="true"]` cannot match.
- */
-export type SiteSelected = "true" | "false";
-
-/** The {@link SiteSelected} string for a comparison. */
-export function selectedFlag(selected: boolean): SiteSelected {
-  return selected ? "true" : "false";
 }
 
 /** One row of the Pages section. Every field is a value the document draws. */
@@ -70,7 +61,7 @@ export interface SitePageRow {
    */
   kind: "page" | "collection" | "entry-page" | "unresolved";
   /** Whether the row is the document showing in the focused pane. */
-  selected: SiteSelected;
+  selected: AriaBoolean;
 }
 
 /** One row of the Templates section. */
@@ -80,7 +71,7 @@ export interface SiteTemplateRow {
   label: string;
   /** "default layout" for the project's `defaults.layout`, else empty. */
   detail: string;
-  selected: SiteSelected;
+  selected: AriaBoolean;
 }
 
 /** One component card. */
@@ -93,7 +84,7 @@ export interface SiteComponentRow {
   label: string;
   /** The card's tooltip: what a click does for this card, and that it drags. */
   hint: string;
-  selected: SiteSelected;
+  selected: AriaBoolean;
 }
 
 /** One media thumbnail. */
@@ -106,7 +97,7 @@ export interface SiteMediaRow {
   thumb: "image" | "file";
   /** The URL the parent realm can load — empty for a non-image. */
   src: string;
-  selected: SiteSelected;
+  selected: AriaBoolean;
 }
 
 /** The words a filter is matched against: lower-case, trimmed. Empty matches everything. */
@@ -289,7 +280,7 @@ export function pageRows(
     kind,
     label,
     path: fact.path,
-    selected: selectedFlag(fact.path === activePath),
+    selected: ariaBoolean(fact.path === activePath),
   });
   /* A collection's pages, in route order. Its whole group is emitted at its heading, because the
      surface nests by position: a page left where it sorted would read as the previous group's. */
@@ -446,7 +437,7 @@ export function templateRows(
           key: path,
           label,
           path,
-          selected: selectedFlag(path === activePath),
+          selected: ariaBoolean(path === activePath),
         },
       ];
     });

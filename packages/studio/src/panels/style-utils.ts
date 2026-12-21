@@ -289,7 +289,7 @@ export function getFontVars() {
      that read only the document offered a component none of its project's fonts. The value is what
      the token's OWN declaration says; a token that aliases another (`--font-ui: var(--font-body)`)
      is followed by whoever draws it. Only scalars are taken: an object is a nested rule. */
-  const style = getEffectiveStyle(activeTab.value?.doc.document?.style);
+  const style = getEffectiveStyle(activeTab.value?.doc.document.style);
   const vars = [];
   for (const [k, v] of Object.entries(style)) {
     if (k.startsWith("--font") && (isString(v) || isNumber(v))) {

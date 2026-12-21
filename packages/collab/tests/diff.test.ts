@@ -221,18 +221,19 @@ describe("deepEqual", () => {
 });
 
 describe("replaceYStructure", () => {
-  test("stores the replacement's scripts as texts, since the root is the only place they are", () => {
+  test("stores a module script's code as a text, as any textContent is", () => {
     const ydoc = new Y.Doc();
     seedStructure(ydoc, DOC);
-    replaceYStructure(
-      ydoc,
-      { $script: { client: "export const bump = () => 1;\n" }, tagName: "my-counter" },
-      "test",
-    );
-    const scripts = structureMap(ydoc).get("$script");
-    expect(scripts).toBeInstanceOf(Y.Map);
-    expect(scripts instanceof Y.Map && scripts.get("client")).toBeInstanceOf(Y.Text);
-    expect(yDocToJson(ydoc).$script).toEqual({ client: "export const bump = () => 1;\n" });
+    const module = {
+      attributes: { type: "module" },
+      tagName: "script",
+      textContent: "export const bump = () => 1;\n",
+    };
+    replaceYStructure(ydoc, { children: [module], tagName: "my-counter" }, "test");
+    const children = structureMap(ydoc).get("children");
+    const node = children instanceof Y.Array ? children.get(0) : null;
+    expect(node instanceof Y.Map && node.get("textContent")).toBeInstanceOf(Y.Text);
+    expect(yDocToJson(ydoc).children).toEqual([module]);
   });
 
   test("writes the whole tree, drops stale keys and bumps canonicalRev", () => {

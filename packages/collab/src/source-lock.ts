@@ -14,9 +14,7 @@
 import type { Doc } from "yjs";
 import type { Awareness } from "y-protocols/awareness";
 import { metaMap, updateSourceText } from "./schema.ts";
-import type { CollabAwarenessState } from "./awareness-types.ts";
-
-export type CanonicalRepresentation = "structure" | "source";
+import type { CanonicalRepresentation, CollabAwarenessState } from "./awareness-types.ts";
 
 export function canonicalOf(doc: Doc): CanonicalRepresentation {
   return metaMap(doc).get("canonical") === "source" ? "source" : "structure";

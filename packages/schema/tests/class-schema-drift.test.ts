@@ -65,6 +65,23 @@ describe("class schema ↔ format-registry drift guard", () => {
     expect(valid).toBe(true);
   });
 
+  test("a server block's stateClasses are distinct class titles", async () => {
+    const isValid = async (stateClasses: string[]) => {
+      const { valid } = await validateClass({
+        $prototype: "Class",
+        server: { basePath: "/_jx/mail", stateClasses },
+        title: "Mail",
+      });
+      return valid;
+    };
+    const verdicts = await Promise.all(
+      [["EmailConnection", "SendEmail"], ["Send Email"], ["SendEmail", "SendEmail"]].map(
+        (classes) => isValid(classes),
+      ),
+    );
+    expect(verdicts).toEqual([true, false, false]);
+  });
+
   test("every shipped extension class validates against the class schema", async () => {
     const extensionsDir = resolve(import.meta.dir, "../../../extensions");
     const classFiles: string[] = [];

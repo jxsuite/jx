@@ -105,7 +105,8 @@ import { INPUT_DEBOUNCE } from "../ui/timing";
 import { cloneValue } from "../tabs/doc-op-apply";
 import { openMenu } from "../surfaces/menu";
 import type { MenuHandle } from "../surfaces/menu";
-import { attrLabel, camelToLabel, inferInputType, isMediaFormat } from "../utils/studio-utils";
+import { inferInputType, isMediaFormat } from "../utils/studio-utils";
+import { keyToLabel, propLabel } from "../utils/labels";
 import { parseCemType, propChoices } from "../utils/prop-choices";
 import {
   attributeNamesProp,
@@ -593,7 +594,7 @@ export function inspectorSectionKeys(): string[] {
  * one of its attributes is set, and Usage never does. Only the panel drawing the row knows.
  */
 export function isInspectorSectionOpen(section: string, fallback: boolean): boolean {
-  const recorded = activeTab.value?.session.ui.inspectorSections?.[section];
+  const recorded = activeTab.value?.session.ui.inspectorSections[section];
   return recorded === undefined ? fallback : recorded;
 }
 
@@ -759,8 +760,7 @@ let sourceMenu: MenuHandle | null = null;
 
 /**
  * The repaint signal for state no reactive store carries — the component registry, the usage cache
- * and the route walk, each of which lands asynchronously and used to repaint through
- * `renderOnly("rightPanel")`.
+ * and the route walk, each of which lands asynchronously and repaints through this value.
  */
 const pulse = reactive({ tick: 0 });
 
@@ -1806,7 +1806,7 @@ function componentPropRows(
     const staticVal = slotMode(rawValue) === "literal" ? String(rawValue ?? "") : "";
     const key = `cprop|${prop.name}`;
     const propDraft = draft(`cprop:${path.join("/")}:${prop.name}`);
-    const row = blankRow(key, prop.name, camelToLabel(prop.name));
+    const row = blankRow(key, prop.name, keyToLabel(prop.name));
     const plan: RowPlan = { debounceMs: INPUT_DEBOUNCE };
 
     if (isMediaFormat(prop.format)) {
@@ -1946,7 +1946,7 @@ function attributeRow(
   const { doc, node, path, tagName, targets } = ctx;
   const hasVal = value !== undefined && value !== "";
   const key = `attr|${attr}`;
-  const label = attrLabel(entry, attr);
+  const label = propLabel(entry, attr);
   // One write per selected element, inside ONE transaction (§6.7). `targets` is `[path]` for a
   // Single selection, so this is the same single mutation it has always been.
   const commitAttr = (v?: JsonValue) =>

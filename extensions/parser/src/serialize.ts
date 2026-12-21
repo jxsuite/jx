@@ -250,6 +250,9 @@ function codeLang(codeChild: JxElement | undefined): string | null {
 /** What a host's template evaluator substitutes: a scalar, or `undefined` to keep the original. */
 export type TemplateSubstitution = string | number | boolean | undefined;
 
+/** How markdown is written: losslessly for a round trip, or as clean, lossy markdown for export. */
+export type SerializeMode = "roundtrip" | "export";
+
 /**
  * Serializer options. `ScopeValue` is whatever the host's `buildScope` puts in a scope (document
  * values unless the host says otherwise): the serializer relays that scope to the same host's
@@ -257,7 +260,7 @@ export type TemplateSubstitution = string | number | boolean | undefined;
  */
 export interface SerializeOptions<ScopeValue = JxDocumentValue> {
   /** `roundtrip` (default; lossless where expressible) or `export` (lossy clean markdown). */
-  mode?: "roundtrip" | "export";
+  mode?: SerializeMode;
   /** Export mode: component definitions for inlining custom elements. */
   componentDefs?: Map<string, JxElement>;
   /**

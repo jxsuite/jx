@@ -1,0 +1,376 @@
+{
+  "$schema": "https://jxsuite.com/schema/v1",
+  "$id": "StudioSettingsEnvironment",
+  "$description": "Publish › Hosting's Environment section (extensions.md §13.2): every variable the project's server code reads, who needs it, and whether this machine and the Cloudflare deployment each have it. A secret's VALUE is never drawn: the field it is typed into is bound to `#/state/draftShown`, which the adapter empties after each write, and every list it is checked against holds names. The adapter (`surfaces/settings-environment.ts`) hands in the rows and what each button may do; `settings/environment-section.ts` reads the platform and writes through it.",
+  "tagName": "section",
+  "attributes": {
+    "part": "environment"
+  },
+  "style": {
+    "$description": "A list of rows, then one form that writes the chosen variable. The row is a grid so the four columns line up without a table, which would need a header row the kit does not draw.",
+    "display": "block",
+    "fontFamily": "var(--jx-font-sans)",
+    "color": "var(--fg)",
+    "& [part=\"status\"]": {
+      "margin": "0 0 12px",
+      "fontSize": "var(--jx-text-md)",
+      "color": "var(--fg-muted)"
+    },
+    "& [part=\"section-error\"]": {
+      "margin": "0 0 12px",
+      "fontSize": "var(--jx-text-md)",
+      "color": "var(--danger)"
+    },
+    "& [part=\"rows\"]": {
+      "display": "grid",
+      "gap": "4px",
+      "margin": "0 0 16px"
+    },
+    "& [part=\"row\"]": {
+      "display": "grid",
+      "gridTemplateColumns": "minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr)",
+      "gap": "8px",
+      "alignItems": "baseline",
+      "fontSize": "var(--jx-text-md)"
+    },
+    "& [part=\"name\"]": {
+      "fontFamily": "var(--jx-font-mono)",
+      "overflowWrap": "anywhere"
+    },
+    "& [part=\"needed-by\"]": {
+      "color": "var(--fg-muted)"
+    },
+    "& [part=\"form\"]": {
+      "display": "flex",
+      "flexWrap": "wrap",
+      "gap": "8px",
+      "alignItems": "end"
+    },
+    "& [part=\"variable\"]": {
+      "minWidth": "200px"
+    },
+    "& [part=\"value\"]": {
+      "minWidth": "220px"
+    }
+  },
+  "children": [
+    {
+      "tagName": "p",
+      "attributes": {
+        "part": "status"
+      },
+      "textContent": "${state.status}"
+    },
+    {
+      "tagName": "div",
+      "attributes": {
+        "part": "section-error-slot",
+        "role": "none"
+      },
+      "style": {
+        "display": "contents"
+      },
+      "$switch": {
+        "$ref": "#/state/hasError"
+      },
+      "cases": {
+        "true": {
+          "tagName": "p",
+          "attributes": {
+            "part": "section-error",
+            "role": "alert"
+          },
+          "textContent": "${state.error}"
+        }
+      }
+    },
+    {
+      "tagName": "div",
+      "attributes": {
+        "part": "rows",
+        "role": "list"
+      },
+      "children": [
+        {
+          "tagName": "div",
+          "attributes": {
+            "part": "row",
+            "role": "listitem"
+          },
+          "children": [
+            {
+              "tagName": "span",
+              "attributes": {
+                "part": "head-name"
+              },
+              "textContent": "Variable"
+            },
+            {
+              "tagName": "span",
+              "attributes": {
+                "part": "head-needed-by"
+              },
+              "textContent": "Needed by"
+            },
+            {
+              "tagName": "span",
+              "attributes": {
+                "part": "head-local"
+              },
+              "textContent": "This machine"
+            },
+            {
+              "tagName": "span",
+              "attributes": {
+                "part": "head-remote"
+              },
+              "textContent": "Cloudflare"
+            }
+          ]
+        },
+        {
+          "$prototype": "Array",
+          "items": {
+            "$ref": "#/state/rows"
+          },
+          "key": {
+            "$ref": "$map/item/name"
+          },
+          "map": {
+            "tagName": "div",
+            "attributes": {
+              "part": "row",
+              "role": "listitem",
+              "data-variable": "${$map.item.name}"
+            },
+            "children": [
+              {
+                "tagName": "span",
+                "attributes": {
+                  "part": "name"
+                },
+                "textContent": "${$map.item.name}"
+              },
+              {
+                "tagName": "span",
+                "attributes": {
+                  "part": "needed-by"
+                },
+                "textContent": "${$map.item.neededBy}"
+              },
+              {
+                "tagName": "span",
+                "attributes": {
+                  "part": "local"
+                },
+                "textContent": "${$map.item.local}"
+              },
+              {
+                "tagName": "span",
+                "attributes": {
+                  "part": "remote"
+                },
+                "textContent": "${$map.item.remote}"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "tagName": "div",
+      "attributes": {
+        "part": "form"
+      },
+      "children": [
+        {
+          "tagName": "jx-select",
+          "attributes": {
+            "part": "variable"
+          },
+          "$props": {
+            "size": "sm",
+            "label": "Variable",
+            "options": {
+              "$ref": "#/state/options"
+            },
+            "value": {
+              "$ref": "#/state/selected"
+            }
+          },
+          "onchange": {
+            "$prototype": "Function",
+            "body": [
+              {
+                "operator": "call",
+                "target": {
+                  "$ref": "#/state/select"
+                },
+                "value": [
+                  {
+                    "$ref": "event#/target/value"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "$description": "`new-password` keeps a password manager from offering another site's credential here. Nothing but the adapter's echo writes `draftShown`, and it is emptied after each write.",
+          "tagName": "jx-textfield",
+          "attributes": {
+            "part": "value"
+          },
+          "$props": {
+            "type": {
+              "$ref": "#/state/valueType"
+            },
+            "size": "sm",
+            "autocomplete": "new-password",
+            "label": "Value",
+            "value": {
+              "$ref": "#/state/draftShown"
+            }
+          },
+          "oninput": {
+            "$prototype": "Function",
+            "body": [
+              {
+                "operator": "call",
+                "target": {
+                  "$ref": "#/state/setDraft"
+                },
+                "value": [
+                  {
+                    "$ref": "event#/target/value"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "tagName": "jx-button",
+          "attributes": {
+            "part": "save-local"
+          },
+          "$props": {
+            "label": "Save on this machine",
+            "size": "sm",
+            "disabled": {
+              "$ref": "#/state/cannotSaveLocal"
+            }
+          },
+          "onclick": {
+            "$prototype": "Function",
+            "body": [
+              {
+                "operator": "call",
+                "target": {
+                  "$ref": "#/state/saveLocal"
+                },
+                "value": []
+              }
+            ]
+          },
+          "children": [
+            {
+              "tagName": "span",
+              "textContent": "Save on this machine"
+            }
+          ]
+        },
+        {
+          "tagName": "jx-button",
+          "attributes": {
+            "part": "push-remote"
+          },
+          "$props": {
+            "label": "Push to Cloudflare",
+            "size": "sm",
+            "disabled": {
+              "$ref": "#/state/cannotPush"
+            }
+          },
+          "onclick": {
+            "$prototype": "Function",
+            "body": [
+              {
+                "operator": "call",
+                "target": {
+                  "$ref": "#/state/pushRemote"
+                },
+                "value": []
+              }
+            ]
+          },
+          "children": [
+            {
+              "tagName": "span",
+              "textContent": "Push to Cloudflare"
+            }
+          ]
+        },
+        {
+          "tagName": "jx-button",
+          "attributes": {
+            "part": "save-project"
+          },
+          "$props": {
+            "label": "Save in project",
+            "size": "sm",
+            "disabled": {
+              "$ref": "#/state/cannotSaveProject"
+            }
+          },
+          "onclick": {
+            "$prototype": "Function",
+            "body": [
+              {
+                "operator": "call",
+                "target": {
+                  "$ref": "#/state/saveProject"
+                },
+                "value": []
+              }
+            ]
+          },
+          "children": [
+            {
+              "tagName": "span",
+              "textContent": "Save in project"
+            }
+          ]
+        },
+        {
+          "tagName": "jx-button",
+          "attributes": {
+            "part": "refresh"
+          },
+          "$props": {
+            "label": "Refresh",
+            "size": "sm"
+          },
+          "onclick": {
+            "$prototype": "Function",
+            "body": [
+              {
+                "operator": "call",
+                "target": {
+                  "$ref": "#/state/refresh"
+                },
+                "value": []
+              }
+            ]
+          },
+          "children": [
+            {
+              "tagName": "span",
+              "textContent": "Refresh"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

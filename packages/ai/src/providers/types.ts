@@ -7,7 +7,8 @@
  * @license MIT
  */
 
-import type { ProviderFamily, SystemBlock, ToolSpec, WireMessage } from "../messages/types.ts";
+import type { AiProviderFamily } from "@jxsuite/protocol/types";
+import type { SystemBlock, ToolSpec, WireMessage } from "../messages/types.ts";
 import type { WireEvent } from "../streaming-client.ts";
 
 /** One round's request, in no provider's words. */
@@ -22,7 +23,7 @@ export interface ProviderRequest {
 
 /** What a caller must know about a family before it builds a request for it. */
 export interface ProviderCapabilities {
-  readonly family: ProviderFamily;
+  readonly family: AiProviderFamily;
   /**
    * Whether the system prompt may be rebuilt between rounds (`rebuild`), or must stay fixed with
    * later context appended as messages (`append`), because the provider binds earlier output to
@@ -41,7 +42,7 @@ export interface ProviderCapabilities {
 
 /** One provider family, reached directly. */
 export interface Provider {
-  readonly family: ProviderFamily;
+  readonly family: AiProviderFamily;
   /** What the family requires of a request for `model`. */
   capabilities: (model: string) => ProviderCapabilities;
   /** One round: the request in, version 2 frames out, opening with `stream_start`. */

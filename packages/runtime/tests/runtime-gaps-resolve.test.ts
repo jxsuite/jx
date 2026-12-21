@@ -5,9 +5,11 @@ import {
   preloadModule,
   resolve,
   resolvePrototype,
+  setDocumentParser,
   setResolveLocale,
   setResolveToken,
 } from "../src/runtime";
+import { parseJxn } from "@jxsuite/schema/jxn";
 import { reactive } from "@vue/reactivity";
 import { isFunction, isJsonObject, isNumber, isString } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue, JxDocument } from "@jxsuite/schema/types";
@@ -287,7 +289,68 @@ describe("resolveClassJson hybrid", () => {
   test("non-.class.json $src throws", () => {
     expect(
       resolvePrototype({ $prototype: "X", $src: "./thing.js" }, reactive({}), "v", BASE),
-    ).rejects.toThrow("requires a .class.json $src");
+    ).rejects.toThrow("requires a .class.json or .class.jxn $src");
+  });
+});
+
+// ─── resolveClassJson: a class file in Jx Notation (spec.md §22.7) ───────────
+
+describe("a .class.jxn $src", () => {
+  /** Answer the class file as its KDL text, as an editing server does, and the proxy with 7. */
+  function serveKdl(text: string) {
+    const posts: ProxyPost[] = [];
+    stubFetch((url, init) => {
+      if (init?.method === "POST") {
+        posts.push({ body: postedBody(init), url });
+        return Promise.resolve(Response.json(7));
+      }
+      return Promise.resolve(
+        new Response(text, { headers: { "content-type": "text/plain; charset=utf-8" } }),
+      );
+    });
+    return posts;
+  }
+
+  afterEach(() => {
+    setDocumentParser(null);
+  });
+
+  test("is read by the host's parser and built from its schema", async () => {
+    serveKdl("class Kdl\n$defs {\n    fields {\n        n identifier=n initializer=3\n    }\n}\n");
+    setDocumentParser(parseJxn);
+    const doc: JxDocument = { state: { v: { $prototype: "Kdl", $src: "./kdl.class.jxn" } } };
+    const state = await buildScope(doc, {}, BASE);
+    await wait(5);
+    expect(state.v).toHaveProperty("n", 3);
+  });
+
+  test("a parser that reads it to something other than a class leaves it to the dev proxy", async () => {
+    const posts = serveKdl("element div\n");
+    setDocumentParser(() => ({ tagName: "div" }));
+    const doc: JxDocument = { state: { v: { $prototype: "Kdl", $src: "./kdl.class.jxn" } } };
+    const state = await buildScope(doc, {}, BASE);
+    await wait(5);
+    expect(state.v).toBe(7);
+    expect(posts.length).toBe(1);
+  });
+
+  test("with no parser on the page, the dev proxy reads it", async () => {
+    const posts = serveKdl("class Kdl\n");
+    const doc: JxDocument = { state: { v: { $prototype: "Kdl", $src: "./kdl.class.jxn" } } };
+    const state = await buildScope(doc, {}, BASE);
+    await wait(5);
+    expect(state.v).toBe(7);
+    expect(posts.length).toBe(1);
+  });
+
+  test("implemented by its own module, it is the dev proxy's to import", async () => {
+    const posts = serveKdl('class Own\nscript type=module "export class Own {}"\n');
+    setDocumentParser(parseJxn);
+    const doc: JxDocument = { state: { v: { $prototype: "Own", $src: "./own.class.jxn" } } };
+    const state = await buildScope(doc, {}, BASE);
+    await wait(5);
+    expect(state.v).toBe(7);
+    expect(posts[0]?.body.$src).toBe("./own.class.jxn");
   });
 });
 
@@ -845,6 +908,31 @@ describe("resolveServerFunction", () => {
     expect(posts[0]!.body.$export).toBe("anyFn");
     expect(posts[0]!.body.$src).toBe("./__gaps_missing_server__.js");
     expect(posts[0]!.body.$base).toBe("file:///nonexistent/dir/");
+  });
+
+  test("posts a server Request by its state key, never its definition", async () => {
+    const posts = installFetch({ proxyValue: (b) => ({ zip: postedArgument(b, "zip") }) });
+    const doc: JxDocument = {
+      state: {
+        quote: {
+          $prototype: "Request",
+          arguments: { zip: "17601" },
+          headers: { Authorization: "Bearer ${env.QUOTE_KEY}" },
+          timing: "server",
+          url: "https://api.example.com/quote",
+        },
+      },
+    };
+    const state = await buildScope(doc, {}, "http://localhost/pages/index.json");
+    await wait(5);
+    expect(state.quote).toEqual({ zip: "17601" });
+    expect(posts).toHaveLength(1);
+    expect(posts[0]!.url).toBe("/__jx_server__");
+    expect(posts[0]!.body).toEqual({
+      $base: "http://localhost/pages/index.json",
+      $state: "quote",
+      arguments: { zip: "17601" },
+    });
   });
 
   test("posts to the proxy without a base", async () => {

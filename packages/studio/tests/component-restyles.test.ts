@@ -13,6 +13,7 @@ import {
 } from "../src/style/component-restyles";
 import type { ComponentEntry } from "../src/files/components";
 import type { JxDocument } from "@jxsuite/schema/types";
+import type { ComponentSource } from "@jxsuite/protocol/types";
 
 /** Wait, a turn at a time, until the answer for `tag` has landed (a definition read is async). */
 async function landed(tag: string, read?: (path: string) => Promise<JxDocument | null>) {
@@ -26,7 +27,7 @@ async function landed(tag: string, read?: (path: string) => Promise<JxDocument |
   return componentRestyles(tag, read);
 }
 
-function entry(tagName: string, path?: string, source?: "jx" | "npm"): ComponentEntry {
+function entry(tagName: string, path?: string, source?: ComponentSource): ComponentEntry {
   const made: ComponentEntry = { props: [], slots: [], tagName };
   if (path !== undefined) {
     made.path = path;

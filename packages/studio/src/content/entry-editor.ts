@@ -64,6 +64,7 @@ import type { CanvasSurface } from "../canvas/canvas-surface";
 import type { ContentTypeSchema, JsonObject } from "@jxsuite/schema/types";
 import { isString } from "@jxsuite/schema/guards";
 import { fieldTitle } from "../browse/library-source";
+import { shownWhen } from "../ui/surface-states";
 
 /** The `canvasMode` the entry form draws under (defined with the record a form may be over). */
 export { ENTRY_MODE } from "./record-entry";
@@ -283,17 +284,17 @@ function entryView(paneId: string, tab: Tab, collection: EntryCollection | null)
     holdHint: holdMeaning(label),
     holdLabel: toggle?.label ?? "",
     holdOn: toggle !== null && fields[toggle.field] === true,
-    holdSwitch: toggle ? "shown" : "hidden",
+    holdSwitch: shownWhen(toggle !== null),
     // A record is called what the Content home calls it: its title field, else its row.
     name: record
       ? recordName(collection, fields, place.index)
       : (tab.documentPath?.split("/").pop() ?? "Untitled"),
     nextDisabled: place.next === null,
     note: holdMeaning(label),
-    noteState: label === null ? "hidden" : "shown",
+    noteState: shownWhen(label !== null),
     place: place.index === -1 ? "" : `${place.index + 1} of ${place.total}`,
     previousDisabled: place.previous === null,
-    recordNav: record ? "shown" : "hidden",
+    recordNav: shownWhen(record),
     region,
     stage: "entry",
   };

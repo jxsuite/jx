@@ -19,7 +19,6 @@ import { getPlatform } from "../src/platform";
 import { bakeRepeaterSources } from "../src/canvas/repeater-sources";
 import { remoteSession } from "../src/canvas/remote-data";
 import { shell } from "../src/shell";
-import { renderOnly } from "../src/store";
 import { isJsonObject } from "@jxsuite/schema/guards";
 import { workspaceHomeTabId } from "../src/workspace/workspace-ids";
 import { projectConfigPath, isProjectConfigPath } from "../src/tabs/tab";
@@ -212,7 +211,6 @@ describe("the Data panel the commands drive", () => {
     // No frame answers in this fixture, so a Refresh an earlier test pressed is still out.
     tab.session.canvas.refreshing = false;
     await api().run("view.setActivity", { tab: "data" });
-    renderOnly("leftPanel");
     await flush();
     // A collection a list reads, resolved once and kept until something says the content changed.
     const platform = getPlatform();

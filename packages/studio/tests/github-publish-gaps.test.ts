@@ -298,7 +298,7 @@ describe("the dialog's own markup", () => {
   test("each text row's label names its own field", async () => {
     const { dialog, promise } = await openPublishDialog();
     for (const [row, label] of [
-      ["name", "Repository name"],
+      ["name", "Repository Name"],
       ["description", "Description (optional)"],
     ] as const) {
       const named = control(row).getAttribute("aria-labelledby");

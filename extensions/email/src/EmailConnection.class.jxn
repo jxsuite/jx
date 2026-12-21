@@ -1,0 +1,215 @@
+/- kdl-version 2
+$schema "https://json-schema.org/draft/2020-12/schema"
+$id "https://jxsuite.com/schemas/email/EmailConnection.class.jxn"
+class EmailConnection
+
+description "How a site sends email, and as whom: the Workers send_email binding or the Email Sending REST API. Read by the /_jx/email mount, compiled away in the browser"
+extends Object
+
+$studio {
+    stateDefaults timing=client transport=binding binding=EMAIL from=""
+}
+
+$defs {
+    parameters {
+        transport {
+            identifier transport
+            type {
+                enum binding api
+                type string
+            }
+            description "binding: the Workers send_email binding; api: the Email Sending REST API, on any adapter"
+        }
+        binding {
+            identifier binding
+            type type=string
+            description "The send_email binding's name (default EMAIL)"
+        }
+        accountIdEnv {
+            identifier accountIdEnv
+            type type=string
+            description "The env variable holding the Cloudflare account id (api)"
+        }
+        apiTokenEnv {
+            identifier apiTokenEnv
+            type type=string
+            description "The env variable holding an API token with Email Sending permission (api; a secret)"
+        }
+        from {
+            identifier from
+            type {
+                oneOf {
+                    - type=string format=email
+                    - {
+                        type object
+                        properties {
+                            email type=string format=email
+                            name type=string
+                        }
+                        required {
+                            - email
+                        }
+                    }
+                }
+            }
+            description "The sender: an address on a domain onboarded to Email Sending, or { email, name }"
+        }
+    }
+    constructor {
+        role constructor
+        parameters {
+            - (ref)"#/$defs/parameters/from"
+        }
+        body {
+            - "this.config = config;"
+        }
+    }
+    methods {
+        lower {
+            role lower
+            $prototype Function
+            access public
+            scope static
+            identifier lower
+            timing {
+                - compiler
+            }
+            parameters {
+                - {
+                    identifier def
+                    type type=object
+                }
+                - {
+                    identifier context
+                    type type=object
+                }
+            }
+            returnType type=object
+            description "Compile away to an empty value, failing the build on a connection the mount could not send through"
+        }
+    }
+}
+
+script type=module #"""
+    /**
+     * EmailConnection — how a site sends, and as whom. It compiles away (extensions.md §8.3) to an empty
+     * value, because its configuration is the mount's to read and the browser has no use for it.
+     *
+     * @docs framework/site/email
+     */
+
+    import { isEnvName, isJsonObject, isString } from "@jxsuite/schema/guards";
+    import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
+    import type { OutgoingMessage } from "./SendEmail.class.jxn";
+
+    /** How a site sends, and as whom: read by the mount, never by the browser. */
+    export class EmailConnection {
+      config: JsonObject;
+      /** A page has no use for a connection, in Studio's canvas as in a built page. */
+      value = null;
+
+      constructor(config: JsonObject) {
+        this.config = config;
+      }
+
+      /**
+       * Compile the entry away, failing the build on one the mount could not send through.
+       *
+       * @param {JsonObject} def - The entry as its document writes it
+       * @returns {JsonObject}
+       */
+      static lower(def: JsonObject): JsonObject {
+        const connection = parseConnection(def);
+        if (Array.isArray(connection)) {
+          throw new TypeError(connection.join("; "));
+        }
+        return { default: null };
+      }
+    }
+
+    /**
+     * Connection — an `EmailConnection` state entry: how a site sends, and as whom.
+     *
+     * `transport: "binding"` (the default) sends through the Workers `send_email` binding named
+     * `binding` (default `EMAIL`), which the build writes into `wrangler.jsonc`. `transport: "api"`
+     * sends through the Email Sending REST API with the account id and API token read from the env
+     * variables the entry names, which works on any adapter. An entry names variables, never a value
+     * (extensions.md §13).
+     *
+     * @docs framework/site/email
+     */
+
+    /** A connection sending through the `send_email` binding. */
+    export interface BindingConnection {
+      transport: "binding";
+      /** The binding's name. */
+      binding: string;
+      from: OutgoingMessage["from"];
+    }
+
+    /** A connection sending through the REST API. */
+    export interface ApiConnection {
+      transport: "api";
+      /** The variable holding the Cloudflare account id. */
+      accountIdEnv: string;
+      /** The variable holding an API token with Email Sending permission: a secret. */
+      apiTokenEnv: string;
+      from: OutgoingMessage["from"];
+    }
+
+    /** An `EmailConnection` entry, checked. */
+    export type EmailConnectionEntry = BindingConnection | ApiConnection;
+
+    /** A variable or binding name, as wrangler and `.dev.vars` accept it. */
+
+    /** The sender an entry's `from` names, or `null`. */
+    function senderOf(from: JsonValue | undefined): OutgoingMessage["from"] | null {
+      if (isString(from)) {
+        return from.includes("@") ? { email: from } : null;
+      }
+      if (!isJsonObject(from) || !isString(from.email) || !from.email.includes("@")) {
+        return null;
+      }
+      return isString(from.name) && from.name !== ""
+        ? { email: from.email, name: from.name }
+        : { email: from.email };
+    }
+
+    /** A member that must name a variable, or the problem with it. */
+    function variable(entry: JsonObject, key: string, problems: string[]): string {
+      const value = entry[key];
+      if (isEnvName(value)) {
+        return value;
+      }
+      problems.push(`"${key}" must name an env variable`);
+      return "";
+    }
+
+    /**
+     * An `EmailConnection` entry as the mount uses it, or the sentences saying what is wrong with it.
+     *
+     * @param {JsonObject} entry - The entry as its document writes it
+     * @returns {EmailConnectionEntry | string[]}
+     */
+    export function parseConnection(entry: JsonObject): EmailConnectionEntry | string[] {
+      const problems: string[] = [];
+      const from = senderOf(entry.from);
+      if (from === null) {
+        problems.push('"from" must be an address, or { "email", "name" }');
+      }
+      const { binding = "EMAIL", transport = "binding" } = entry;
+      let connection: EmailConnectionEntry | null = null;
+      if (transport === "api") {
+        const accountIdEnv = variable(entry, "accountIdEnv", problems);
+        const apiTokenEnv = variable(entry, "apiTokenEnv", problems);
+        connection = { accountIdEnv, apiTokenEnv, from: from ?? { email: "" }, transport };
+      } else if (transport !== "binding") {
+        problems.push('"transport" is "binding" or "api"');
+      } else if (!isEnvName(binding)) {
+        problems.push('"binding" must be a binding name');
+      } else {
+        connection = { binding, from: from ?? { email: "" }, transport };
+      }
+      return problems.length > 0 || connection === null ? problems : connection;
+    }
+    """#

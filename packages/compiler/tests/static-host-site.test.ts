@@ -13,13 +13,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildSite } from "../src/site/site-build.ts";
+import type { TrailingSlash } from "@jxsuite/site/routes";
 import type { JsonValue } from "@jxsuite/schema/types";
 
 const SITE = "https://static.example";
 const roots: string[] = [];
 
 /** A small site: an indexable page, a page that asks not to be indexed, and a not-found page. */
-async function build(trailingSlash: "always" | "never"): Promise<string> {
+async function build(trailingSlash: TrailingSlash): Promise<string> {
   const root = mkdtempSync(join(tmpdir(), `jx-static-host-${trailingSlash}-`));
   roots.push(root);
   const write = (path: string, contents: JsonValue) => {

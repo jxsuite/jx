@@ -173,6 +173,57 @@ describe("buildExtensionRegistry", () => {
     expect(reg.extensions[0]!.manifestPath).toBe("/proj/local-ext/jx-extension.json");
   });
 
+  test("a manifest class written as .class.jxn is read through the host's class reader", async () => {
+    const files = standardFiles();
+    files.set("/proj/jxn-ext/jx-extension.json", {
+      classes: { Pager: "./src/Pager.class.jxn" },
+      name: "jxn-ext",
+    });
+    const classFiles = new Map<string, JsonObject>([
+      [
+        "/proj/jxn-ext/src/Pager.class.jxn",
+        {
+          $defs: { methods: { mount: { identifier: "mount", role: "mount", scope: "static" } } },
+          $prototype: "Class",
+          children: [
+            {
+              attributes: { type: "module" },
+              tagName: "script",
+              textContent: "",
+              timing: "server",
+            },
+          ],
+          server: { basePath: "/_jx/pager", module: "jxn-ext/pager", order: 50 },
+          title: "Pager",
+        },
+      ],
+    ]);
+    const imported: string[] = [];
+    const io: FormatHostIO = {
+      ...makeIO(files),
+      importModule: (path) => {
+        imported.push(path);
+        return Promise.resolve({ Pager: { mount: () => null } });
+      },
+      loadClass: (path) => {
+        const found = classFiles.get(path);
+        return found ? Promise.resolve(structuredClone(found)) : makeIO(files).loadJson(path);
+      },
+    };
+    const reg = await buildExtensionRegistry(["./jxn-ext"], io, BASE);
+    const [pager] = reg.classes;
+    expect(pager?.name).toBe("Pager");
+    expect(pager?.server?.basePath).toBe("/_jx/pager");
+    // Its implementation is its own module, imported by the specifier every loader reads it by.
+    await pager?.implementation();
+    expect(imported).toEqual(["jx-script:/proj/jxn-ext/src/Pager.class.jxn#server"]);
+  });
+
+  test("a host with no class reader reads class files as JSON", async () => {
+    const reg = await buildExtensionRegistry(["./local-ext"], makeIO(standardFiles()), BASE);
+    expect(reg.classes.map((c) => c.name)).toEqual(["Md"]);
+  });
+
   test("empty and undefined extension lists build empty registries", async () => {
     const io = makeIO(new Map());
     const fromEmpty = await buildExtensionRegistry([], io, BASE);

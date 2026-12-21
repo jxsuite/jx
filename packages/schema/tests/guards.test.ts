@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  isEnvName,
   SCHEMA_ANNOTATIONS,
   SCHEMA_KEYWORDS,
   bodyReturnsValue,
@@ -30,6 +31,7 @@ import {
   isRef,
   isPureTypeDef,
   isServerFnDef,
+  isServerRequestDef,
   isTagExpression,
   isTemplateString,
   isBigInt,
@@ -179,6 +181,17 @@ describe("isPrototypeDef", () => {
     expect(isPrototypeDef({})).toBe(false);
     expect(isPrototypeDef({ $prototype: 3 })).toBe(false);
     expect(isPrototypeDef([])).toBe(false);
+  });
+});
+
+describe("isServerRequestDef", () => {
+  test("is a Request at server timing and nothing else", () => {
+    expect(isServerRequestDef({ $prototype: "Request", timing: "server", url: "https://x" })).toBe(
+      true,
+    );
+    expect(isServerRequestDef({ $prototype: "Request", url: "/x" })).toBe(false);
+    expect(isServerRequestDef({ $export: "f", $src: "./f.js", timing: "server" })).toBe(false);
+    expect(isServerRequestDef(null)).toBe(false);
   });
 });
 
@@ -797,6 +810,17 @@ describe("observed attribute names", () => {
     for (const name of ["user-name", "a", "a-b-c", "x1-y2", "item-2"]) {
       const key = attributeStateKey(name);
       expect(observedAttributeFor(key)).toBe(isObservedAttributeName(name) ? name : null);
+    }
+  });
+});
+
+describe("isEnvName", () => {
+  test("is a name a shell accepts", () => {
+    for (const name of ["STRIPE_SECRET_KEY", "_x", "a1"]) {
+      expect(isEnvName(name)).toBe(true);
+    }
+    for (const name of ["1A", "NOT A NAME", "A-B", "", 7]) {
+      expect(isEnvName(name)).toBe(false);
     }
   });
 });

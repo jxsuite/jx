@@ -26,6 +26,9 @@ import type { SurfaceHandle } from "../ui/surface";
 
 registerSurface("settings-contexts", contextsDoc);
 
+/** The value control a context row takes: a free `query` field, or the `scheme` picker. */
+export type ContextControl = "query" | "scheme";
+
 /** One `$media` row, as the document draws it. */
 export interface ContextRowView {
   /** The `$media` key, e.g. `--sm`. The row's identity, and its `data-context`. */
@@ -42,7 +45,7 @@ export interface ContextRowView {
    * different KINDS of context that take the same control — deriving the branch from the kind would
    * make the document repeat that fact in a third place.
    */
-  control: "query" | "scheme";
+  control: ContextControl;
   /**
    * This row is where the current refusal belongs.
    *

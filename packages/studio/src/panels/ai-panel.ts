@@ -34,6 +34,7 @@ import { notify } from "../services/notify";
 import type { NotifyOptions } from "../services/notify";
 import { activeTab } from "../workspace/workspace";
 import { setOpenAiKey } from "../services/ai-settings";
+import { trackSettings } from "../services/settings/kernel";
 import { hasAiCredentials } from "../services/ai-models";
 import { activeImportRun, importRun } from "../services/import-run";
 import type { ImportBrief } from "../services/import-seed";
@@ -63,7 +64,8 @@ import type { AiChatSurface, AiChatView } from "../surfaces/ai-chat";
 import type { AnyCommand } from "../commands/registry";
 import type { CommandContext } from "../commands/context";
 import type { EffectScope } from "@vue/reactivity";
-import type { LiveMessage } from "@jxsuite/ai/messages";
+import type { ConversationRole, LiveMessage } from "@jxsuite/ai/messages";
+import { shownWhen } from "../ui/surface-states";
 
 // ─── State (module-level, persists across tab switches) ─────────────────────
 
@@ -213,6 +215,9 @@ function watchAssistant() {
       // Drawn into this panel, so the same effect has to track it or a question would appear a turn
       // Late (and its ANSWER would never repaint the card at all).
       void assistant.interactions.pending;
+      /* The setup notice and the composer's Send follow the stored key: hydration lands after boot,
+         and another window can revoke it. */
+      trackSettings();
       /* The run record, for the same reason: an import reports a line at a time from a store that
          is not chat state, and its chip has to follow every one of them. Reading the ACTIVE run
          tracks the whole record, so any field moving re-projects. */
@@ -440,7 +445,7 @@ export interface SeededToolCall {
 
 /** A canned transcript entry for {@link seedAssistantMessages}. */
 export interface SeededAssistantMessage {
-  role: "user" | "assistant";
+  role: ConversationRole;
   content: string;
   toolCalls?: SeededToolCall[];
 }
@@ -622,10 +627,10 @@ function projectPanel(): AiChatView {
   return {
     ...emptyAiChatView(),
     ...composer.view(),
-    emptyState: rows.length === 0 && !streaming ? "shown" : "hidden",
+    emptyState: shownWhen(rows.length === 0 && !streaming),
     error,
     errorAdvice: advice,
-    errorState: error ? "shown" : "hidden",
+    errorState: shownWhen(error !== ""),
     hasAdvice: advice !== "",
     hasSessions: assistant.listSessions().length > 0,
     headLead: projectCommands([
@@ -642,12 +647,12 @@ function projectPanel(): AiChatView {
       newChatCommand ? { ...newChatCommand, text: "New Chat" } : null,
     ]),
     sessions: projectSessions(assistant.listSessions()),
-    setupState: hasAiCredentials() ? "hidden" : "shown",
+    setupState: shownWhen(!hasAiCredentials()),
     streaming,
     title: activeSessionTitle() ?? "New chat",
     tokens: tokenLabel(cs.tokenCount),
     tokensHint: tokenHint(cs.tokenCount, cs.contextWarning),
-    tokensState: cs.tokenCount > 0 ? "shown" : "hidden",
+    tokensState: shownWhen(cs.tokenCount > 0),
     tokensTone: cs.contextWarning ? "warn" : "normal",
     view,
   };

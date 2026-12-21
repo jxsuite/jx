@@ -14,14 +14,8 @@
  *
  * @docs framework/concepts/functions
  */
-import { createHash } from "node:crypto";
-import { rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { bundleEntry, useNodeFallback } from "@jxsuite/compiler/bundler";
-import { documentScripts } from "@jxsuite/compiler/document-scripts";
-import type { DocumentModule, DocumentScripts } from "@jxsuite/compiler/document-scripts";
-import { parseScriptSpecifier, scriptSpecifier } from "@jxsuite/schema/document-scripts";
+import { scriptModuleImporter } from "@jxsuite/compiler/script-importer";
+import { parseScriptSpecifier } from "@jxsuite/schema/document-scripts";
 
 /** Matches the scheme of an address a browser reads a document from. */
 const URL_SCHEME = /^(?:https?|file):/iu;
@@ -74,16 +68,6 @@ export function serverScriptAddress(specifier: string): ServerScriptAddress {
   return { kind: "url", url };
 }
 
-/** A stable name for one document's script at one text. */
-function scriptKey(modulePath: string, contents: string): string {
-  return createHash("sha256")
-    .update(modulePath)
-    .update("\0")
-    .update(contents)
-    .digest("hex")
-    .slice(0, 24);
-}
-
 /**
  * Import a document's server module.
  *
@@ -96,53 +80,14 @@ function scriptKey(modulePath: string, contents: string): string {
 export type ServerScriptImporter<T> = (documentPath: string, projectRoot: string) => Promise<T>;
 
 /**
- * A host's importer of documents' server modules.
+ * A host's importer of documents' server modules: the build's own module importer
+ * (`@jxsuite/compiler/script-importer`), held to the server side.
  *
  * @param importModule - How the host imports a file, so a module is typed as that host reads one.
  */
 export function serverScriptImporter<T>(
   importModule: (path: string) => Promise<T>,
 ): ServerScriptImporter<T> {
-  /** Every server script imported so far, by its document and its text. */
-  const imported = new Map<string, Promise<T>>();
-
-  const bundled = async (
-    scripts: DocumentScripts,
-    module: DocumentModule,
-    key: string,
-  ): Promise<T> => {
-    const outfile = join(tmpdir(), `jx-server-script-${process.pid}-${key}.mjs`);
-    try {
-      await bundleEntry(
-        { contents: module.contents, entryPath: module.path, outfile },
-        { plugins: [scripts.serverPlugin], target: useNodeFallback() ? "node" : "bun" },
-      );
-      return await importModule(outfile);
-    } finally {
-      // Imported or not, the file has done all it is for.
-      rmSync(outfile, { force: true });
-    }
-  };
-
-  return async (documentPath, projectRoot) => {
-    // Read on every call: the text decides whether this is a module already imported.
-    const scripts = documentScripts(projectRoot);
-    const module = await scripts.module(scriptSpecifier(documentPath, "server"));
-    const key = scriptKey(module.path, module.contents);
-
-    let pending = imported.get(key);
-    if (pending === undefined) {
-      pending = bundled(scripts, module, key);
-      imported.set(key, pending);
-    }
-    try {
-      return await pending;
-    } catch (error) {
-      // A script that failed may be one whose import is being fixed: the next call tries again.
-      if (imported.get(key) === pending) {
-        imported.delete(key);
-      }
-      throw error;
-    }
-  };
+  const importScript = scriptModuleImporter(importModule);
+  return (documentPath, projectRoot) => importScript(documentPath, projectRoot, "server");
 }

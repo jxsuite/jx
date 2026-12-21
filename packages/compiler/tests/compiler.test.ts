@@ -12,6 +12,9 @@ describe("isClassJsonSrc", () => {
   test("returns true for absolute .class.json path", () => {
     expect(isClassJsonSrc("/path/to/Widget.class.json")).toBe(true);
   });
+  test("returns true for a .class.jxn path (spec.md §22.7)", () => {
+    expect(isClassJsonSrc("./Widget.class.jxn")).toBe(true);
+  });
   test("returns false for .json path", () => {
     expect(isClassJsonSrc("./component.json")).toBe(false);
   });
@@ -748,6 +751,31 @@ describe("runCli", () => {
       const content = readFileSync(outPath, "utf8");
       expect(content).toContain("cli test");
     } finally {
+      rmSync(fixDir, { force: true, recursive: true });
+    }
+  });
+
+  test("warns about each dropped declaration, naming the source file", async () => {
+    const { writeFileSync, mkdirSync, rmSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const fixDir = join(import.meta.dir, "_fixtures_cli_drop");
+    mkdirSync(fixDir, { recursive: true });
+    const srcPath = join(fixDir, "page.json");
+    writeFileSync(
+      srcPath,
+      JSON.stringify({ style: { ":hover": { color: "${state.c}" } }, tagName: "p" }),
+    );
+    const warnSpy = spyOn(console, "warn").mockImplementation(() => {});
+    const writeSpy = spyOn(process.stdout, "write").mockImplementation(() => true);
+    try {
+      await runCli(srcPath);
+      expect(warnSpy.mock.calls).toHaveLength(1);
+      const message = String(warnSpy.mock.calls[0]![0]);
+      expect(message).toContain("`color: ${state.c}`");
+      expect(message).toContain(srcPath);
+    } finally {
+      warnSpy.mockRestore();
+      writeSpy.mockRestore();
       rmSync(fixDir, { force: true, recursive: true });
     }
   });

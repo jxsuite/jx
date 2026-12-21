@@ -69,6 +69,7 @@ A project has one project file. Projects created before `project.jxn` became the
 | `state`         | `object`              | Site-wide state, merged read-only into every page                                                                              |
 | `$defs`         | `object`              | Shared JSON Schema type definitions for the whole project                                                                      |
 | `imports`       | `object`              | `$prototype` name → class path, cascaded to all pages                                                                          |
+| `env`           | `object`              | Environment variables the server code reads; see [Environment variables and secrets](/docs/framework/site/environment)         |
 | `extensions`    | `array`               | Extension packages providing formats, sections, and classes                                                                    |
 | `redirects`     | `object`              | Source path → destination; see [Redirects](/docs/framework/site/redirects)                                                     |
 | `i18n`          | `object`              | `defaultLocale`, `locales`, `routing`, `origins`; see [Locales and languages](/docs/framework/site/i18n)                       |
@@ -198,6 +199,10 @@ Sources resolve relative to the project root; destinations are paths inside `dis
 ## Build
 
 `build` controls output: `outDir` (default `./dist`), `trailingSlash`, an optional deployment `adapter`, and sitemap generation. See [the build pipeline](/docs/framework/build) and [Deployment](/docs/framework/site/deployment).
+
+## Environment variables
+
+`env` names each variable the site's server code reads: a value for one that is not secret, or `"secret": true` for one whose value must never be committed. With a Cloudflare adapter, `jx build` writes the values into `wrangler.jsonc`. See [Environment variables and secrets](/docs/framework/site/environment).
 
 ## Extensions and imports
 

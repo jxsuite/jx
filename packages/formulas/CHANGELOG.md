@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.0.46](https://github.com/jxsuite/jx/compare/formulas-v0.0.45...formulas-v0.0.46) (2026-12-21)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.1.0
+  * devDependencies
+    * @jxsuite/runtime bumped to 10.1.0
+
+## [0.0.45](https://github.com/jxsuite/jx/compare/formulas-v0.0.44...formulas-v0.0.45) (2026-12-17)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.0.0
+  * devDependencies
+    * @jxsuite/runtime bumped to 10.0.0
+
+## [0.0.44](https://github.com/jxsuite/jx/compare/formulas-v0.0.43...formulas-v0.0.44) (2026-12-15)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.5.0
+  * devDependencies
+    * @jxsuite/runtime bumped to 9.3.0
+
 ## [0.0.43](https://github.com/jxsuite/jx/compare/formulas-v0.0.42...formulas-v0.0.43) (2026-12-11)
 
 

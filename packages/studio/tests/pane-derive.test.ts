@@ -53,6 +53,7 @@ import type { PaneDerivation } from "../src/workspace/workspace";
 import type { GitDiffState } from "../src/types";
 import type { Tab } from "../src/tabs/tab";
 import type { JxMutableNode } from "@jxsuite/schema/types";
+import type { HarnessKind } from "@jxsuite/protocol/preview-harness";
 import type { EffectScope } from "@vue/reactivity";
 
 // ─── Fixture ──────────────────────────────────────────────────────────────────
@@ -164,7 +165,10 @@ function twoPanes(): Tab {
 }
 
 /** A lens on the secondary pane, deriving from the primary. */
-function lensOn(preset: "code" | "diff" | "breakpoint", media: string | null = null) {
+function lensOn(
+  preset: Extract<PaneDerivation, { kind: "lens" }>["preset"],
+  media: string | null = null,
+) {
   const derivation: Extract<PaneDerivation, { kind: "lens" }> = {
     diff:
       preset === "diff"
@@ -184,7 +188,7 @@ function lensOn(preset: "code" | "diff" | "breakpoint", media: string | null = n
 }
 
 /** A companion on the secondary pane, deriving from the primary. */
-function companionOn(preset: "layout" | "component") {
+function companionOn(preset: HarnessKind) {
   const derivation: PaneDerivation = {
     kind: "companion",
     preset,

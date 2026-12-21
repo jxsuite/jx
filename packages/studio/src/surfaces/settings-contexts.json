@@ -165,7 +165,7 @@
           "attributes": {
             "part": "field-label"
           },
-          "textContent": "Base width"
+          "textContent": "Base Width"
         },
         {
           "tagName": "p",
@@ -190,7 +190,7 @@
             {
               "tagName": "jx-textfield",
               "$props": {
-                "label": "Base width",
+                "label": "Base Width",
                 "value": {
                   "$ref": "#/state/base"
                 },

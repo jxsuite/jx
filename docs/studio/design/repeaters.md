@@ -18,7 +18,7 @@ A repeater renders one element once per item of a list: design a single card, bi
 
 1. Design one instance of the repeating thing: one card, one row, one gallery tile.
 2. With it selected, run **Repeat…** by right-clicking it on the canvas, or press :kbd[⌘K] and search for the command by name.
-3. In the dialog, pick the **Items source**: a list from the document's state, or **Create new...** to declare a fresh one by name.
+3. In the dialog, pick the **Items Source**: a list from the document's state, or **Create new...** to declare a fresh one by name.
 4. Optionally pick a **Filter** or **Sort** function, if the document defines any.
 5. Click **Create Repeater**.
 

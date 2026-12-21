@@ -14,7 +14,8 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { emitProjectSchema } from "@jxsuite/schema/project-schemas";
-import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
+import type { ScriptSide } from "@jxsuite/schema/document-scripts";
+import type { JsonObject, JsonValue, JxDocument, JxElement } from "@jxsuite/schema/types";
 import { writeProjectSchemas } from "../src/site/schema-command";
 import {
   formatProjectTreeIssues,
@@ -22,10 +23,23 @@ import {
   validateProjectTree,
 } from "../src/site/validate-command";
 
+/** One of a document's own modules (spec.md §23.2): a module script, the server's with timing. */
+function moduleScript(text: string, side: ScriptSide = "client"): JxElement {
+  const element: JxElement = {
+    attributes: { type: "module" },
+    tagName: "script",
+    textContent: text,
+  };
+  if (side === "server") {
+    element.timing = "server";
+  }
+  return element;
+}
+
 const TMP = resolve(import.meta.dir, "__test-validate-command__");
 
 /** Writes `content` verbatim when it is a string (raw, possibly malformed text), as JSON otherwise. */
-function writeFile(relPath: string, content: JsonValue) {
+function writeFile(relPath: string, content: JsonValue | JxDocument) {
   const abs = resolve(TMP, relPath);
   mkdirSync(resolve(abs, ".."), { recursive: true });
   writeFileSync(abs, isString(content) ? content : JSON.stringify(content, null, 2), "utf8");
@@ -182,8 +196,10 @@ describe("validateProjectTree", () => {
        under `strict`, which fails a tree on a lint ERROR. A package and the document's own script
        have no other spelling, and neither is mentioned. */
     writeFile("components/tally-card.json", {
-      $script: { client: "export const reset = () => {}" },
-      children: [{ tagName: "p", textContent: "tally" }],
+      children: [
+        moduleScript("export const reset = () => {}"),
+        { tagName: "p", textContent: "tally" },
+      ],
       state: {
         bump: { $prototype: "Function", $src: "./tally.js" },
         debounce: { $prototype: "Function", $src: "npm:lodash-es" },
@@ -202,6 +218,31 @@ describe("validateProjectTree", () => {
       ]);
     } finally {
       rmSync(resolve(TMP, "components/tally-card.json"), { force: true });
+    }
+  });
+
+  it("reports a second module script, and one below the root, as errors (spec.md §23.2)", async () => {
+    writeFile("components/twice-card.json", {
+      children: [
+        moduleScript("export const a = 1;"),
+        moduleScript("export const b = 2;"),
+        { children: [moduleScript("export const c = 3;")], tagName: "div" },
+      ],
+      tagName: "twice-card",
+    });
+    try {
+      const result = await validateProjectTree(TMP, { strict: true });
+      const found = result.lint.filter((f) => f.file === "components/twice-card.json");
+      expect(found.map((f) => [f.source, f.rule, f.severity, f.path])).toEqual([
+        ["module", "module-script", "error", ["children", 1]],
+        ["module", "module-script", "error", ["children", 2, "children", 0]],
+      ]);
+      expect(found[0]!.message).toBe(
+        "A document has one client module script, and this is a second one",
+      );
+      expect(formatProjectTreeLint(result).join("\n")).toContain("[module/module-script]");
+    } finally {
+      rmSync(resolve(TMP, "components/twice-card.json"), { force: true });
     }
   });
 
@@ -235,6 +276,28 @@ describe("validateProjectTree", () => {
     } finally {
       rmSync(resolve(TMP, "components/broken.json"), { force: true });
       rmSync(resolve(TMP, "classes/Bad.class.json"), { force: true });
+    }
+  });
+
+  it("checks a class file in Jx Notation against the class schema (spec.md §22.7)", async () => {
+    writeFile(
+      "components/Good.class.jxn",
+      'class Good\nscript type=module "export class Good {}"\n',
+    );
+    writeFile("classes/Wrong.class.jxn", "class Wrong\nformat 1\n");
+    writeFile("classes/Unread.class.jxn", "class Unread Twice\n");
+    try {
+      const result = await validateProjectTree(TMP);
+      const files = result.issues.map((issue) => issue.file);
+      // Under components/ it is still a class, never a document.
+      expect(files).not.toContain("components/Good.class.jxn");
+      expect(files).toContain("classes/Wrong.class.jxn");
+      const unread = result.issues.find((issue) => issue.file === "classes/Unread.class.jxn");
+      expect(JSON.stringify(unread?.errors)).toContain("one value");
+    } finally {
+      rmSync(resolve(TMP, "components/Good.class.jxn"), { force: true });
+      rmSync(resolve(TMP, "classes/Wrong.class.jxn"), { force: true });
+      rmSync(resolve(TMP, "classes/Unread.class.jxn"), { force: true });
     }
   });
 

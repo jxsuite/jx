@@ -92,6 +92,8 @@ const KEY_LABELS = new Map<string, string>([
   ["tab", "Tab"],
   ["delete", "Delete"],
   ["backspace", "Backspace"],
+  ["pageup", "PgUp"],
+  ["pagedown", "PgDn"],
 ]);
 
 /**

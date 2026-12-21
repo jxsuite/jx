@@ -20,6 +20,7 @@ import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import gridOpenDoc from "./grid-open.json";
 import type { SurfaceAction, SurfaceHandle } from "../ui/surface";
+import type { Listed } from "../ui/surface-states";
 
 registerSurface("grid-open", gridOpenDoc);
 
@@ -28,7 +29,7 @@ export interface GridSourceGroup {
   /** The group's identity across repaints. */
   key: string;
   title: string;
-  state: "listed" | "empty";
+  state: Listed;
   rows: SurfaceAction[];
   /** Why the group is empty, in a sentence. Empty when it is not. */
   emptyMessage: string;

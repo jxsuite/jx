@@ -11,6 +11,7 @@ import { componentPropEntries } from "../component-props";
 import { isPlainStateEntry } from "../canvas/state-values";
 import type { Tab } from "../tabs/tab";
 import type { JsonValue, StudioPlatform } from "../types";
+import type { HarnessKind } from "@jxsuite/protocol/preview-harness";
 
 /**
  * Where `View: Open in Browser` would go — the site-relative PATH, not a URL — or the sentence
@@ -28,7 +29,7 @@ export type BrowserTarget =
        * author is told names the document, because the address carries test values nobody wants
        * read back to them.
        */
-      harness?: { documentPath: string; kind: "component" | "layout"; dropped: boolean };
+      harness?: { documentPath: string; kind: HarnessKind; dropped: boolean };
     }
   | { reason: string };
 
@@ -44,7 +45,7 @@ export type BrowserTarget =
  * too large for an address are left out and reported, and the component opens with its defaults,
  * which is still the component running.
  */
-function harnessTarget(tab: Tab, documentPath: string, kind: "component" | "layout") {
+function harnessTarget(tab: Tab, documentPath: string, kind: HarnessKind) {
   const { dropped, path } = harnessAddress(
     documentPath,
     kind === "component" ? componentTestValues(tab) : null,

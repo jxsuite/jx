@@ -1,5 +1,49 @@
 # Changelog
 
+## [1.1.0](https://github.com/jxsuite/jx/compare/auth-v1.0.0...auth-v1.1.0) (2026-12-21)
+
+
+### Features
+
+* declare a project's env, write it to wrangler.jsonc, set Cloudflare secrets from Studio ([#952](https://github.com/jxsuite/jx/issues/952)) ([d664335](https://github.com/jxsuite/jx/commit/d664335df0323f5c65425bb39c6e5bd75fe88bd5))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/connector bumped to 1.0.1
+    * @jxsuite/schema bumped to 9.1.0
+
+## [1.0.0](https://github.com/jxsuite/jx/compare/auth-v0.9.3...auth-v1.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942))
+
+### Features
+
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942)) ([6f377af](https://github.com/jxsuite/jx/commit/6f377aff65ae7803dc5e9ea77a946815b2a05ffe))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/connector bumped to 1.0.0
+    * @jxsuite/schema bumped to 9.0.0
+
+## [0.9.3](https://github.com/jxsuite/jx/compare/auth-v0.9.2...auth-v0.9.3) (2026-12-15)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/connector bumped to 0.9.3
+    * @jxsuite/schema bumped to 8.5.0
+
 ## [0.9.2](https://github.com/jxsuite/jx/compare/auth-v0.9.1...auth-v0.9.2) (2026-12-11)
 
 

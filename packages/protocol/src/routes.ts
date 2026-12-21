@@ -397,7 +397,7 @@ export const STUDIO_ROUTES = {
   previewOverlay: route(
     "POST",
     "/__studio/preview/overlay",
-    "Publish (POST) or retract (DELETE) a document's unsaved bytes → 204",
+    "Publish (POST) or retract (DELETE) a document's unsaved bytes in the project named by ?root= → 204; a request that names no project, a project never activated, or one that is not the active project → 409 conflict",
     "A live preview shows the last saved state instead of the editor's.",
   ),
 
@@ -558,6 +558,28 @@ export const STUDIO_ROUTES = {
     "Write/remove secrets in the backend store (.dev.vars locally) {set?, remove?} → names " +
       "(backs setSecrets)",
     "The secret form control renders disabled; secrets are edited in .dev.vars by hand.",
+  ),
+
+  // ─── Environment (extensions.md §13.2) ─────────────────────────────────────
+  environment: route(
+    "GET",
+    "/__studio/environment",
+    "Every env var the project's server code reads, with who needs it (EnvironmentResponse; " +
+      "backs environment)",
+    "The Environment section lists the project file's env key alone.",
+  ),
+  remoteSecretsList: route(
+    "GET",
+    "/__studio/cf/secrets",
+    "The deployed Worker's or Pages project's secret NAMES, read with the X-CF-Token and " +
+      "X-CF-Account headers (RemoteSecretsResponse; backs remoteSecrets)",
+    "The Environment section has no Cloudflare column; secrets are set with wrangler.",
+  ),
+  remoteSecretsSet: route(
+    "PUT",
+    "/__studio/cf/secrets",
+    "Set/remove the deployment's secrets {set?, remove?} → names (backs setRemoteSecrets)",
+    "The Environment section cannot push a secret to Cloudflare.",
   ),
 
   // ─── AI proxy ─────────────────────────────────────────────────────────────

@@ -144,7 +144,7 @@ export type ProjectFileVerdict = "other" | "project" | "unreadable";
 export function classifyProjectFile(text: string, path = "project.json"): ProjectFileVerdict {
   if (isJxnPath(path)) {
     const kind = classifyJxn(text);
-    return kind === "document" ? "other" : kind;
+    return kind === "document" || kind === "class" ? "other" : kind;
   }
   let parsed: unknown;
   try {

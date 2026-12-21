@@ -53,12 +53,12 @@ import type {
   PackageOpResult,
   PackageVersionInfo,
   ProjectListEntry,
-  SiteBuildResult,
   ProjectSchemasResponse,
   ReferencesResult,
   RenameResult,
   RepoInfo,
   RepoProjects,
+  SiteBuildResult,
   StarterInfo,
   StudioPlatform,
 } from "../types";
@@ -95,7 +95,7 @@ interface ProjectInfoWire {
   root: string;
   name: string;
   defaultBranch: string;
-  permission: "admin" | "write" | "read" | "none";
+  permission: RepoInfo["permission"];
   projectConfig: ProjectConfig | null;
 }
 

@@ -85,6 +85,7 @@ const EXTRA_EDGES: ExtraEdge[] = [
       "extensions/*/jx-extension.json",
       "extensions/*/package.json",
       "extensions/*/src/*.class.json",
+      "extensions/*/src/*.class.jxn",
     ],
     seeds: ["packages/catalog"],
     evidence: ["packages/catalog/tests/catalog.test.ts"],

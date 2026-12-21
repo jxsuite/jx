@@ -21,6 +21,7 @@
 import { stubRect } from "./harness";
 import { describe, expect, test } from "bun:test";
 import type { ResizeTarget, SplitElement } from "../src/ui/panel-resize";
+import type { ValueEventType } from "@jxsuite/ui/behaviors/color-field";
 import type { SplitModifiers } from "@jxsuite/ui/behaviors/split";
 
 const STORAGE_KEY = "jx-studio-panel-widths";
@@ -83,7 +84,7 @@ const bottom = asSplit(document.querySelector("#resize-bottom"));
 function report(
   handle: SplitElement,
   value: number,
-  type: "input" | "change" = "input",
+  type: ValueEventType = "input",
   modifiers?: Partial<SplitModifiers>,
 ): void {
   handle.value = value;

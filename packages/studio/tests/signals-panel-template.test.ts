@@ -959,7 +959,7 @@ describe("the data-source editors", () => {
     const editor = await openEntry(panel, "$ext");
     const props = fieldProps(editor);
     expect(props).toContain("Source");
-    expect(props).toContain("Kind");
+    expect(props).toContain("Prototype");
   });
 });
 
@@ -1036,6 +1036,28 @@ describe("the function editor", () => {
     const classEditor = await openEntry(panel, "tally");
     await press(classEditor.querySelector('[part="bar-button"][data-action="editor"]'));
     expect(activeTab.value!.session.ui.editingFunction).toEqual({ side: "client", type: "script" });
+  });
+
+  test("an entry naming a module script by its id opens that script's side (spec.md §23.2)", async () => {
+    const { panel } = await drawSignals({
+      tally: { $export: "tally", $src: "#tallies", timing: "server" },
+      other: { $export: "other", $prototype: "Function", $src: "#nowhere" },
+    });
+    activeTab.value!.doc.document.children = [
+      {
+        attributes: { id: "tallies", type: "module" },
+        tagName: "script",
+        textContent: "export const tally = () => 1;",
+        timing: "server",
+      },
+    ];
+    const editor = await openEntry(panel, "tally");
+    await press(editor.querySelector('[part="bar-button"][data-action="editor"]'));
+    expect(activeTab.value!.session.ui.editingFunction).toEqual({ side: "server", type: "script" });
+
+    // An id no module script carries names a file, and the Files panel is the way to that.
+    const other = await openEntry(panel, "other");
+    expect(other.querySelector('[part="bar-button"][data-action="editor"]')).toBeNull();
   });
 
   test("basic parameters: chips render, Enter adds, remove drops the last one's key", async () => {

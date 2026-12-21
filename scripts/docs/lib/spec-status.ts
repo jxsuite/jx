@@ -10,6 +10,9 @@ import { join } from "node:path";
 export const STATUS_VOCAB = ["Implemented", "Partial", "Pending", "Future", "Removed"] as const;
 export type Status = (typeof STATUS_VOCAB)[number];
 
+/** The statuses that mark work still open: begun, or not yet begun. */
+export type OpenStatus = "Partial" | "Pending";
+
 export function isStatus(word: string): word is Status {
   return STATUS_VOCAB.some((status) => status === word);
 }
@@ -59,7 +62,7 @@ export interface OpenItem {
   /** Absent for a whole-spec (preamble) marker. */
   anchor?: string;
   title: string;
-  status: "Partial" | "Pending";
+  status: OpenStatus;
   /** The first open marker's line. */
   line: number;
   form: "blockquote" | "cell" | "preamble";
@@ -435,7 +438,7 @@ export function parseSpecSource(source: string, file: string): SpecStatus {
 }
 
 /** Partial and Pending are the statuses that admit something is not built. */
-export function isOpen(status: Status | undefined): status is "Partial" | "Pending" {
+export function isOpen(status: Status | undefined): status is OpenStatus {
   return status === "Partial" || status === "Pending";
 }
 
@@ -444,10 +447,7 @@ export function isOpen(status: Status | undefined): status is "Partial" | "Pendi
  * the section's own word for itself; otherwise the section is Pending only when every marker in it
  * is, and Partial when built and unbuilt parts sit side by side.
  */
-function openStatusOf(
-  markers: StatusMarker[],
-  leading?: Status,
-): "Partial" | "Pending" | undefined {
+function openStatusOf(markers: StatusMarker[], leading?: Status): OpenStatus | undefined {
   if (!markers.some((m) => isOpen(m.status))) {
     return undefined;
   }

@@ -26,6 +26,7 @@
 import { isNpmSpecifier, NPM_SPECIFIER_PREFIX } from "@jxsuite/schema/asset-paths";
 import {
   isTypeScriptPath,
+  moduleScripts,
   parseScriptSpecifier,
   SCRIPT_SPECIFIER_PREFIX,
 } from "@jxsuite/schema/document-scripts";
@@ -245,12 +246,10 @@ async function scriptText(documentUrl: string): Promise<string> {
       { cause: error },
     );
   }
-  const script = isJsonObject(document) ? document.$script : undefined;
-  const text = isJsonObject(script) ? script.client : undefined;
+  const text = isJsonObject(document) ? moduleScripts(document).client : undefined;
   if (!isString(text)) {
     throw new Error(
-      `Jx: ${documentUrl} has no client script: nothing in it is $script.client, but something ` +
-        `names its client module`,
+      `Jx: ${documentUrl} has no client module script, but something names its client module`,
     );
   }
   return text;

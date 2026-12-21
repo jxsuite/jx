@@ -47,9 +47,35 @@ describe("to .jxn", () => {
     write("pages/a.json", JSON.stringify({ tagName: "main" }));
     write("pages/sub/b.json", JSON.stringify({ tagName: "main" }));
     write("pages/notes.txt", "x");
-    write("pages/x.class.json", "{}");
+    write("pages/x.class.json", JSON.stringify({ title: "X" }));
     const rows = await convertDocuments(root, ["pages"], OPTIONS);
-    expect(rows.map((row) => row.to).toSorted()).toEqual(["pages/a.jxn", "pages/sub/b.jxn"]);
+    expect(rows.map((row) => row.to).toSorted()).toEqual([
+      "pages/a.jxn",
+      "pages/sub/b.jxn",
+      "pages/x.class.jxn",
+    ]);
+  });
+
+  test("a class file becomes .class.jxn, and comes back as the same descriptor (spec.md §22.7)", async () => {
+    const def = {
+      $defs: { methods: { resolve: { identifier: "resolve", role: "method" } } },
+      $implementation: "./pager.ts",
+      description: "Pages a list",
+      title: "Pager",
+    };
+    write("components/Pager.class.json", JSON.stringify(def));
+    const [row] = await convertDocuments(root, ["components/Pager.class.json"], OPTIONS);
+    expect(row).toMatchObject({ problem: null, to: "components/Pager.class.jxn" });
+    expect(read("components/Pager.class.jxn")).toContain("class Pager");
+    const [back] = await convertDocuments(root, ["components/Pager.class.jxn"], {
+      ...OPTIONS,
+      to: "json",
+    });
+    expect(back?.problem).toBeNull();
+    expect(JSON.parse(read("components/Pager.class.json"))).toEqual({
+      $prototype: "Class",
+      ...def,
+    });
   });
 
   test("a dry run changes nothing", async () => {
@@ -186,7 +212,7 @@ describe("refusals", () => {
   test.each([
     ["outside the document roots", "data/a.json", "{}", "hold documents"],
     ["not a native format", "pages/a.md", "# hi", "not a native document format"],
-    ["a class descriptor", "pages/a.class.json", "{}", "stays JSON"],
+    ["a class descriptor with no title", "pages/a.class.json", "{}", "/title"],
     ["already there", "pages/a.jxn", "main", "already .jxn"],
     ["with no extension", "pages/a", "main", "this file is not a native"],
   ])("%s", async (_label, path, text, reason) => {

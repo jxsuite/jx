@@ -18,8 +18,10 @@
  */
 
 /* The guards module is pure predicates with no node imports, so a browser host can still load this. */
-import type { JsonValue, ProjectConfig } from "../types.ts";
+import type { JsonValue, LocaleRouting, ProjectConfig, TextDirection } from "../types.ts";
 import { isNonNullObject, isString } from "./guards";
+
+export type { LocaleRouting, TextDirection } from "../types.ts";
 
 /**
  * Scripts written right to left (ISO 15924, per UAX #9).
@@ -71,9 +73,6 @@ const RTL_SCRIPTS = new Set([
   "Todr",
   "Yezi",
 ]);
-
-/** Writing direction of a language tag's text. */
-export type TextDirection = "ltr" | "rtl";
 
 /**
  * The shape of a language tag, as a regular expression a JSON Schema `pattern` can hold.
@@ -193,15 +192,6 @@ export function localeLabel(tag: JsonValue | undefined): string {
   }
   return new Intl.DisplayNames([canonical], { type: "language" }).of(canonical) ?? canonical;
 }
-
-/**
- * How locales appear in URLs.
- *
- * `origin` is the one mode that is not a prefix: each locale is published on an origin of its own
- * (site-architecture.md §13.8). Its route table is `prefix-always`'s, so every reader that asks "is
- * the default locale prefixed" answers it the way `prefix-always` does; only what ships differs.
- */
-export type LocaleRouting = "prefix-except-default" | "prefix-always" | "origin";
 
 /** A project's `i18n` block after validation, or null when the project declares none. */
 export interface ResolvedI18n {
