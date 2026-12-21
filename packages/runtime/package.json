@@ -35,7 +35,7 @@
   },
   "dependencies": {
     "@jxsuite/schema": "workspace:^",
-    "@vue/reactivity": "3.5.47"
+    "@vue/reactivity": "3.5.48"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",

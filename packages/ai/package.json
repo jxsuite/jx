@@ -41,10 +41,10 @@
   "dependencies": {
     "@jxsuite/protocol": "workspace:^",
     "@jxsuite/schema": "workspace:^",
-    "@vue/reactivity": "3.5.47"
+    "@vue/reactivity": "3.5.48"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261214.1",
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@happy-dom/global-registrator": "^21.0.4",
     "ajv": "^8.20.0"
   }
