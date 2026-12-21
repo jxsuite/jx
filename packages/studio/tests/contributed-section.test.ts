@@ -236,10 +236,10 @@ describe("form layout", () => {
     expect(container.querySelector('[part="columns"]')).toBeNull();
   });
 
-  test("title falls back to the section key", async () => {
+  test("title falls back to the section key as a label", async () => {
     renderContributedSection(container, { ...formContribution, title: undefined });
     await settle();
-    expect(part(container, "title").textContent).toBe("analytics");
+    expect(part(container, "title").textContent).toBe("Analytics");
   });
 
   test("edits mutate projectConfig[key] and persist via writeFile", async () => {

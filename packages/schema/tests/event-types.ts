@@ -21,10 +21,10 @@ export const EVENT_GLOBALS = [
 /**
  * The type of an event, as a lookup that answers `any` when it finds nothing.
  *
- * @param tag The element's tag, as a property name.
- * @param name The event's name, as a property name.
- * @param members What the element adds to the platform's event.
- * @param elements The interface the tag is read off.
+ * @param tag - The element's tag, as a property name.
+ * @param name - The event's name, as a property name.
+ * @param members - What the element adds to the platform's event.
+ * @param elements - The interface the tag is read off.
  */
 export function eventOn(
   tag: string,

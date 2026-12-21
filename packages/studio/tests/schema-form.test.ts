@@ -10,10 +10,11 @@
  * The engine hands back a HOST ELEMENT rather than a template, so each form is placed in an
  * ATTACHED container of its own and the standing mount is what a repaint updates.
  */
-import { flush, installMockPlatform, pointer } from "./harness";
+import { flush, installMockPlatform, pause, pointer, resetWorkspaceWithTab } from "./harness";
 import { printedOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { initLayers } from "../src/ui/layers";
+import { INPUT_DEBOUNCE } from "../src/ui/timing";
 import {
   mountSchemaForm,
   parseNumericField,
@@ -294,6 +295,22 @@ describe("validateFieldValue", () => {
 
 // ─── Basic dispatch and patch semantics ──────────────────────────────────────
 
+describe("row labels", () => {
+  test("a row is labelled by its schema title, else by its key as a label", async () => {
+    const m = await mountForm(
+      {
+        properties: {
+          baseUrl: { type: "string" },
+          urlEnv: { title: "Connection URL", type: "string" },
+        },
+      },
+      {},
+    );
+    expect(part(m, "baseUrl", "label").textContent).toBe("Base URL");
+    expect(part(m, "urlEnv", "label").textContent).toBe("Connection URL");
+  });
+});
+
 describe("form dispatch", () => {
   test("required props are marked; ps.name overrides the row's identity", async () => {
     const m = await mountForm(
@@ -307,7 +324,7 @@ describe("form dispatch", () => {
       {},
     );
     expect(row(m, "title").dataset["required"]).toBeDefined();
-    expect(part(m, "title", "label").textContent).toBe("title");
+    expect(part(m, "title", "label").textContent).toBe("Title");
     expect(m.container.querySelector('[data-prop="customProp"]')).not.toBeNull();
   });
 
@@ -335,7 +352,7 @@ describe("form dispatch", () => {
     ]);
     expect(control(m, "stamp", "text").value).toBe("2026-10-01");
     expect(part(m, "publishedAt", "label").textContent).toBe("Published at");
-    expect(part(m, "title", "label").textContent).toBe("title");
+    expect(part(m, "title", "label").textContent).toBe("Title");
   });
 
   test("string fields commit debounced patches; blank clears to undefined", async () => {
@@ -427,6 +444,15 @@ describe("form dispatch", () => {
     expect(control(m, "tags", "json-text").getAttribute("placeholder")).toBe("[]");
     type(control(m, "tags", "json-text"), '["a","b"]');
     type(control(m, "bad", "json-text"), "{nope");
+    await settle(560);
+    expect(m.patches).toEqual([{ tags: ["a", "b"] }]);
+  });
+
+  test("the JSON text writes at once on change", async () => {
+    const m = await mountForm({ properties: { tags: { default: [], type: "array" } } }, {});
+    type(control(m, "tags", "json-text"), '["a"]');
+    commit(control(m, "tags", "json-text"), '["a","b"]');
+    expect(m.patches).toEqual([{ tags: ["a", "b"] }]);
     await settle(560);
     expect(m.patches).toEqual([{ tags: ["a", "b"] }]);
   });
@@ -546,6 +572,27 @@ describe("binding a config field", () => {
     expect(m.patches).toEqual([{ id: { $ref: "#/state/query/id" } }]);
   });
 
+  test("a signal named a/b is offered escaped, and the scope adds the paths below an entry", async () => {
+    const m = await mountForm(
+      schema,
+      { id: { $ref: "#/state/query/id" } },
+      { context: sourced({ signals: ["a/b", "query"] }) },
+    );
+    expect(options(control(m, "id", "pointer-pick"))).toEqual([
+      "#/state/a~1b",
+      "#/state/query",
+      "#/$params/sku",
+    ]);
+    const tab = resetWorkspaceWithTab({ tagName: "div" });
+    tab.session.canvas.scope = { query: { id: 1 } };
+    const again = await mountForm(
+      schema,
+      { id: { $ref: "#/state/query/id" } },
+      { context: sourced({ signals: ["a/b", "query"] }) },
+    );
+    expect(options(control(again, "id", "pointer-pick"))).toContain("#/state/query/id");
+  });
+
   test("an enum field is never offered Mixed text, because its schema forbids one", async () => {
     const m = await mountForm(
       { properties: { method: { enum: ["GET", "POST"] } } },
@@ -660,7 +707,7 @@ describe("an image object field", () => {
 
     // The alt text row writes the object back with that one member changed, or removed.
     const alt = row(m, "featuredImage/alt");
-    expect(alt.textContent).toContain("featuredImage alt text");
+    expect(alt.textContent).toContain("Featured Image alt text");
     commit(control(m, "featuredImage/alt", "text"), "A red barn");
     commit(control(m, "featuredImage/alt", "text"), "");
     expect(m.patches.slice(2)).toEqual([
@@ -789,6 +836,35 @@ describe("array-of-objects fields", () => {
     },
   };
 
+  test("an array row's cells are labelled like rows, and its buttons name the field in words", async () => {
+    const m = await mountForm(
+      {
+        properties: {
+          trustedOrigins: {
+            items: {
+              properties: { field: { type: "string" }, order: { type: "string" } },
+              type: "object",
+            },
+            type: "array",
+          },
+        },
+      },
+      { trustedOrigins: [{ field: "a", order: "b" }] },
+    );
+    const r = row(m, "trustedOrigins");
+    const cells = [...r.querySelectorAll('[part="cell-text"]')];
+    /* SAFETY: the kit's `jx-textfield` carries its accessible name as a `label` property. */
+    expect(cells.map((c) => (c as HTMLElement & { label?: string }).label)).toEqual([
+      "Field",
+      "Order",
+    ]);
+    /* SAFETY: the kit's `jx-action-button` carries its accessible name as a `label` property. */
+    const labelOf = (name: string) =>
+      (r.querySelector(`[part="${name}"]`) as { label?: string } | null)?.label;
+    expect(labelOf("row-add")).toBe("Add trusted origins");
+    expect(labelOf("row-remove")).toBe("Remove trusted origins 1");
+  });
+
   test("draws a typed control per declared property and edits an item in place", async () => {
     const m = await mountForm(columnsSchema, {
       columns: [{ align: "left", label: "a", visible: true, width: 2 }],
@@ -798,10 +874,40 @@ describe("array-of-objects fields", () => {
     expect(first.querySelector('[part="cell-checkbox"]')).not.toBeNull();
     expect(first.querySelector('[part="cell-number"]')).not.toBeNull();
 
-    type(first.querySelector('[part="cell-text"] [part="input"]')!, "renamed");
+    commit(first.querySelector('[part="cell-text"] [part="input"]')!, "renamed");
     expect(m.patches).toEqual([
       { columns: [{ align: "left", label: "renamed", visible: true, width: 2 }] },
     ]);
+  });
+
+  test("a cell keystroke writes once typing pauses, and its change writes at once", async () => {
+    const m = await mountForm(columnsSchema, {
+      columns: [{ align: "left", label: "a", visible: true, width: 2 }],
+    });
+    const cell = () => row(m, "columns").querySelector('[part="cell-text"] [part="input"]')!;
+    type(cell(), "ab");
+    expect(m.patches).toEqual([]);
+    await pause(INPUT_DEBOUNCE + 60);
+    expect(m.patches).toHaveLength(1);
+    // A change inside the pause writes once and the timer adds nothing.
+    type(cell(), "abc");
+    commit(cell(), "abc");
+    expect(m.patches).toHaveLength(2);
+    await pause(INPUT_DEBOUNCE + 60);
+    expect(m.patches).toHaveLength(2);
+  });
+
+  test("removing a row drops a cell keystroke still pending", async () => {
+    const m = await mountForm(
+      columnsSchema,
+      { columns: [{ label: "a" }, { label: "b" }] },
+      { withRerender: true },
+    );
+    type(row(m, "columns").querySelector('[part="cell-text"] [part="input"]')!, "zzz");
+    pointer(row(m, "columns").querySelector('[part="row-remove"] [part="control"]')!, "click");
+    expect(m.patches).toHaveLength(1);
+    await pause(INPUT_DEBOUNCE + 60);
+    expect(m.patches).toHaveLength(1);
   });
 
   /*
@@ -844,26 +950,26 @@ describe("array-of-objects fields", () => {
 
     test("saves what was typed as the object it spells", async () => {
       const m = await mountForm(rulesSchema, { hold: [rule] });
-      type(whenInput(m), '{ "hidden": true }');
+      commit(whenInput(m), '{ "hidden": true }');
       expect(m.patches).toEqual([{ hold: [{ label: "Draft", when: { hidden: true } }] }]);
     });
 
     test("keeps the last value while the text is half typed", async () => {
       const m = await mountForm(rulesSchema, { hold: [rule] });
-      type(whenInput(m), '{ "hidden": ');
+      commit(whenInput(m), '{ "hidden": ');
       expect(m.patches).toEqual([{ hold: [rule] }]);
     });
 
     test("clearing the cell clears the member", async () => {
       const m = await mountForm(rulesSchema, { hold: [rule] });
-      type(whenInput(m), "");
+      commit(whenInput(m), "");
       // Serialized, because a cleared member is what JSON omits, and that is what reaches the file.
       expect(JSON.stringify(m.patches)).toBe('[{"hold":[{"label":"Draft"}]}]');
     });
 
     test("a list cell parses too", async () => {
       const m = await mountForm(rulesSchema, { hold: [{ tags: ["draft"] }] });
-      type(whenInput(m), '["a", "b"]');
+      commit(whenInput(m), '["a", "b"]');
       expect(m.patches).toEqual([{ hold: [{ tags: ["a", "b"] }] }]);
     });
   });
@@ -943,13 +1049,13 @@ describe("arrays of single values", () => {
       ...row(m, "tags").querySelectorAll<HTMLInputElement>('[part="cell-text"] [part="input"]'),
     ];
     expect(cells.map((cell) => cell.value)).toEqual(["Patios", "Walls"]);
-    type(cells[1]!, "Steps");
+    commit(cells[1]!, "Steps");
     expect(m.patches).toEqual([{ tags: ["Patios", "Steps"] }]);
   });
 
   test("clearing an item keeps its row; add appends one; remove takes one out", async () => {
     const m = await mountForm(tagsSchema, { tags: ["a", "b"] }, { withRerender: true });
-    type(row(m, "tags").querySelector('[part="cell-text"] [part="input"]')!, "");
+    commit(row(m, "tags").querySelector('[part="cell-text"] [part="input"]')!, "");
     expect(m.patches.at(-1)).toEqual({ tags: ["", "b"] });
     pointer(part(m, "tags", "row-add").querySelector('[part="control"]')!, "click");
     expect(m.patches.at(-1)).toEqual({ tags: ["a", "b", ""] });

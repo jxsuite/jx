@@ -92,7 +92,7 @@ export function position(source: string, needle: string, delta = 0) {
 export class Fixture {
   readonly root: string;
 
-  /** @param options What its `tsconfig.json` says beyond the defaults. */
+  /** @param options - What its `tsconfig.json` says beyond the defaults. */
   constructor(options: FixtureOptions = {}) {
     // The compiler names files by their real path, and a temporary folder is often a link.
     const made = mkdtempSync(join(tmpdir(), "jx-content-mapper-"));
@@ -126,8 +126,8 @@ export class Fixture {
   /**
    * Write a file of the project.
    *
-   * @param path Where, from the project's folder.
-   * @param text What it holds.
+   * @param path - Where, from the project's folder.
+   * @param text - What it holds.
    * @returns Its absolute path.
    */
   write(path: string, text: string): string {
@@ -140,7 +140,7 @@ export class Fixture {
   /**
    * Run the compiler over the project.
    *
-   * @param flags What it is told beyond `-p`.
+   * @param flags - What it is told beyond `-p`.
    */
   check(...flags: string[]): Check {
     const run = spawnSync(TSC, ["-p", ".", "--pretty", "false", ...flags], {
@@ -181,7 +181,7 @@ export class LanguageServer {
   #buffer = Buffer.alloc(0);
   #next = 1;
 
-  /** @param root The project's folder. */
+  /** @param root - The project's folder. */
   constructor(root: string) {
     this.#child = spawn(TSC, ["--lsp", "--stdio"], {
       cwd: root,
@@ -233,8 +233,8 @@ export class LanguageServer {
   /**
    * Ask the server something, and wait for its answer.
    *
-   * @param method The request.
-   * @param params What it is asked about.
+   * @param method - The request.
+   * @param params - What it is asked about.
    * @returns The answer's result.
    */
   async request(method: string, params: JsonObject): Promise<JsonValue> {
@@ -264,8 +264,9 @@ export class LanguageServer {
   /**
    * Start a session: say what the editor can do, and whether the project's mappers may run.
    *
-   * @param root The project's folder.
-   * @param runExternalCode What the person at the editor answered when asked to trust the project.
+   * @param root - The project's folder.
+   * @param runExternalCode - What the person at the editor answered when asked to trust the
+   *   project.
    */
   async open(root: string, runExternalCode = true): Promise<void> {
     await this.request("initialize", {
@@ -289,8 +290,8 @@ export class LanguageServer {
   /**
    * Open a file in the editor.
    *
-   * @param path Its absolute path.
-   * @param text What the editor holds for it.
+   * @param path - Its absolute path.
+   * @param text - What the editor holds for it.
    * @returns What a request names it by.
    */
   edit(path: string, text: string) {

@@ -14,6 +14,7 @@
  */
 
 import type { ProblemDetails } from "@jxsuite/protocol/problem";
+import type { AiProviderFamily } from "@jxsuite/protocol/types";
 
 /**
  * How one OpenAI-compatible upstream departs from the chat-completions wire. Every member is
@@ -47,7 +48,7 @@ export interface Upstream {
    * Messages API (specs/ai.md §2.6). A client's body is the same version 1 body either way; the
    * gateway projects it onto the family's wire and normalizes the family's stream.
    */
-  readonly family: "openai-compat" | "anthropic";
+  readonly family: AiProviderFamily;
   /**
    * The provider's base URL, without the path the gateway appends: `/chat/completions` for the
    * OpenAI-compatible family (so it usually ends in `/v1`), `/v1/messages` for Anthropic (so it is

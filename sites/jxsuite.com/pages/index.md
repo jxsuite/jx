@@ -64,7 +64,7 @@ Jx Cloud is $10 a month after a 30-day free trial. The desktop app is free.
 
 :::::site-section{id="studio" props.ground="alt" props.heading="The canvas edits the real page" props.lead="Studio draws your site with the runtime that ships it, so what you arrange is what a visitor gets."}
 :::div{style.borderRadius="var(--radius-lg)" style.overflow="hidden" style.border="1px solid var(--color-border)" style.backgroundColor="var(--color-inverse-bg)"}
-::img{style.display="block" style.width="100%" style.height="auto" style.aspectRatio="16 / 7" style.objectFit="cover" style.objectPosition="top" sizes="(max-width: 1380px) 92vw, 1280px" src="/content/docs/images/mode-design.png" width="3840" height="2000" alt="Jx Studio's design view showing one page at three screen widths with the layout inspector open" loading="lazy" decoding="async"}
+::img{style.display="block" style.width="100%" style.height="auto" style.aspectRatio="16 / 7" style.objectFit="cover" style.objectPosition="top" sizes="(max-width: 1380px) 92vw, 1280px" src="/content/docs/images/mode-design.png" width="100%" alt="Jx Studio's design view showing one page at three screen widths with the layout inspector open" loading="lazy" decoding="async"}
 :::
 
 ::::div{style.display="grid" style.gridTemplateColumns="repeat(3, 1fr)" style.gap="2rem" style.marginTop="2.5rem" style.--md.gridTemplateColumns="1fr"}

@@ -19,9 +19,6 @@ void mock.module("../src/ui/layers.js", () => ({
   layerHost: () => document.body,
   showConfirmDialog: async () => true,
 }));
-void mock.module("../src/ui/progress-modal.js", () => ({
-  showProgressModal: () => ({ done: () => {}, fail: () => {}, setStatus: () => {} }),
-}));
 void mock.module("../src/services/notify.js", () => notifyModule(() => {}));
 
 const popoverCalls: {
@@ -315,6 +312,29 @@ describe("cellEdited → buffer", () => {
     expect(titleDef.editable(fakeCell(rowB, "title", table))).toBeTrue();
   });
 
+  test("a locked buffer makes every cell uneditable and repaints an edit back", async () => {
+    const { controller, table, view } = await setupView();
+    controller.buffer.setLocked(true);
+    const titleDef = drivenColumn(table, "title");
+    const row = fakeRow({ [ROW_KEY_FIELD]: "a", title: "One" });
+    const cell = fakeCell(row, "title", table);
+    expect(titleDef.editable(cell)).toBeFalse();
+
+    row.data.title = "Cleared"; // What range-clear writes, without consulting `editable`.
+    table.emit("cellEdited", cell);
+    expect(controller.buffer.isDirty()).toBeFalse();
+    expect(row.getData().title).toBe("One");
+
+    table.ranges = [
+      fakeRange([
+        [fakeCell(row, "title", table)],
+        [fakeCell(fakeRow({ [ROW_KEY_FIELD]: "b", title: "Two" }), "title", table)],
+      ]),
+    ];
+    view.fillDown();
+    expect(controller.buffer.isDirty()).toBeFalse();
+  });
+
   describe("paste action", () => {
     /** Three rows of title/count cells, with the range anchored on `anchor`'s cell. */
     async function pasteSetup(anchor: { row: number; field: string }, height = 1) {
@@ -543,6 +563,17 @@ describe("popover cells and insert-only columns", () => {
     expect(row.data.cover).toBe("/img/b.png"); // Normalized into the table.
   });
 
+  test("a popover opened before a save cannot commit during it", async () => {
+    const { controller, table } = await setupView(richSource());
+    const row = fakeRow({ [ROW_KEY_FIELD]: "a", cover: "/img/a.png" });
+    table.emit("cellDblClick", {}, fakeCell(row, "cover", table));
+    await flush();
+    controller.buffer.setLocked(true);
+    popoverCalls.at(-1)!.commit("/img/b.png");
+    expect(controller.buffer.isDirty()).toBeFalse();
+    expect(row.data.cover).toBe("/img/a.png");
+  });
+
   test("popover never opens for pending-delete rows or non-popover kinds", async () => {
     const { controller, table } = await setupView(richSource());
     controller.buffer.deleteRow("a");
@@ -584,7 +615,26 @@ describe("column layout persistence", () => {
       { getField: () => "done" },
       { getField: () => "id" },
     ]);
-    expect(loadGridLayout("grid://collection/x")!.order).toEqual(["done", "id"]);
+    // The drag reports only the columns drawn; the two it did not name keep their slots.
+    expect(loadGridLayout("grid://collection/x")!.order).toEqual(["count", "title", "done", "id"]);
+    clearGridLayout("grid://collection/x");
+  });
+
+  test("a drag keeps a hidden column's saved slot", async () => {
+    const { clearGridLayout, loadGridLayout, saveGridLayout } =
+      await import("../src/grid/grid-layout");
+    clearGridLayout("grid://collection/x");
+    saveGridLayout("grid://collection/x", { hidden: ["title"] });
+
+    const { table } = await setupView();
+    // The View panel places the hidden column AFTER the view was created; the drop reads storage.
+    saveGridLayout("grid://collection/x", { order: ["id", "title", "done", "count"] });
+    table.emit("columnMoved", { getField: () => "count" }, [
+      { getField: () => "count" },
+      { getField: () => "id" },
+      { getField: () => "done" },
+    ]);
+    expect(loadGridLayout("grid://collection/x")!.order).toEqual(["count", "title", "id", "done"]);
     clearGridLayout("grid://collection/x");
   });
 });

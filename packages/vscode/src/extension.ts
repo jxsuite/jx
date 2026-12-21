@@ -17,7 +17,7 @@ import { schemasFor } from "./schemas.ts";
 /**
  * Start the extension.
  *
- * @param context What VS Code gives an extension: where it is installed, and the list of what to
+ * @param context - What VS Code gives an extension: where it is installed, and the list of what to
  *   take away when it stops.
  */
 export function activate(context: ExtensionContext): void {

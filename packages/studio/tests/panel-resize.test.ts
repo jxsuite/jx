@@ -21,6 +21,7 @@
 import { stubRect } from "./harness";
 import { describe, expect, test } from "bun:test";
 import type { ResizeTarget, SplitElement } from "../src/ui/panel-resize";
+import type { ValueEventType } from "@jxsuite/ui/behaviors/color-field";
 import type { SplitModifiers } from "@jxsuite/ui/behaviors/split";
 
 const STORAGE_KEY = "jx-studio-panel-widths";
@@ -83,7 +84,7 @@ const bottom = asSplit(document.querySelector("#resize-bottom"));
 function report(
   handle: SplitElement,
   value: number,
-  type: "input" | "change" = "input",
+  type: ValueEventType = "input",
   modifiers?: Partial<SplitModifiers>,
 ): void {
   handle.value = value;
@@ -110,12 +111,12 @@ describe("import-time restore", () => {
     expect(widthOf("--panel-w-right")).toBe("320px");
   });
 
-  test("saved collapse flags restore shell state and #app classes", () => {
+  test("saved collapse flags restore shell state and #app attributes", () => {
     expect(shell.docks.left.collapsed).toBe(true);
     expect(shell.docks.right.collapsed).toBe(true);
-    const app = document.querySelector("#app");
-    expect(app?.classList.contains("left-collapsed")).toBe(true);
-    expect(app?.classList.contains("right-collapsed")).toBe(true);
+    const app = document.querySelector<HTMLElement>("#app");
+    expect(app?.dataset.leftCollapsed !== undefined).toBe(true);
+    expect(app?.dataset.rightCollapsed !== undefined).toBe(true);
   });
 });
 

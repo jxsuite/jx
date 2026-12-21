@@ -14,6 +14,7 @@ import {
   createClient,
   createToken,
   parseArgs,
+  submitLatest,
   submitToReview,
   waitForBuild,
 } from "./mas-submit.ts";
@@ -38,6 +39,8 @@ interface FakeAscState {
   app: boolean;
   attached: string | null;
   bodies: Record<string, AscDocument | undefined>;
+  /** Whether a build lookup finds one. */
+  build: boolean;
   /** The processing states a build reports on successive lookups; the last one repeats. */
   buildStates: string[];
   /** Calls the script made, as `METHOD path`. */
@@ -62,6 +65,7 @@ function fakeAsc(overrides: Partial<FakeAscState> = {}) {
   const state: FakeAscState = {
     app: true,
     attached: null,
+    build: true,
     bodies: {},
     buildStates: ["VALID"],
     calls: [],
@@ -102,6 +106,9 @@ function fakeAsc(overrides: Partial<FakeAscState> = {}) {
       if (route === "/v1/builds") {
         const index = Math.min(lookups, state.buildStates.length - 1);
         lookups += 1;
+        if (!state.build) {
+          return reply({ data: [] });
+        }
         return reply({
           data: [
             {
@@ -370,11 +377,65 @@ describe("waitForBuild", () => {
   });
 });
 
+describe("submitLatest", () => {
+  const waiting = (state: string, versionString = "8.0.1"): FakeVersion => ({
+    id: "v-old",
+    state,
+    versionString,
+    whatsNew: [null],
+  });
+
+  test("submits the newest processed build once the queue is free", async () => {
+    const { client, state } = fakeAsc({ versions: [waiting("READY_FOR_SALE")] });
+    const report = await submitLatest(client, OPTIONS);
+
+    expect(report.lines.at(-1)).toBe("Submitted 8.0.2 (500) to App Review.");
+    expect(state.submitted).toBe(true);
+  });
+
+  test.each([["REJECTED"], ["DEVELOPER_REJECTED"], ["WAITING_FOR_REVIEW"], ["READY_FOR_SALE"]])(
+    "leaves a version that is already %s alone",
+    async (appStoreState) => {
+      const { client, state } = fakeAsc({ versions: [waiting(appStoreState, "8.0.2")] });
+      const report = await submitLatest(client, OPTIONS);
+
+      expect(report).toEqual({
+        failed: false,
+        lines: [`Version 8.0.2 is ${appStoreState}; nothing to do.`],
+      });
+      expect(state.submitted).toBe(false);
+    },
+  );
+
+  test("waits while another version holds the queue", async () => {
+    const { client, state } = fakeAsc({ versions: [waiting("IN_REVIEW")] });
+    const report = await submitLatest(client, OPTIONS);
+
+    expect(report.lines).toEqual(["Version 8.0.1 is IN_REVIEW; 8.0.2 waits for a later run."]);
+    expect(state.submitted).toBe(false);
+  });
+
+  test("does nothing before the version has a processed build", async () => {
+    const { client, state } = fakeAsc({ build: false });
+    const report = await submitLatest(client, OPTIONS);
+
+    expect(report.lines).toEqual(["No processed build of 8.0.2 yet; nothing to submit."]);
+    expect(state.submitted).toBe(false);
+  });
+
+  test("names the bundle ID when the key sees no app", async () => {
+    const { client } = fakeAsc({ app: false });
+    const failure = await rejection(submitLatest(client, OPTIONS));
+    expect(failure?.message).toMatch(/com\.jxsuite\.studio/);
+  });
+});
+
 describe("parseArgs", () => {
   test("takes the build number and defaults to a manual release", () => {
     expect(parseArgs(["--build", "500"])).toEqual({
       buildNumber: "500",
       encryption: undefined,
+      latest: false,
       releaseType: "MANUAL",
       version: null,
       whatsNew: "Bug fixes and improvements.",
@@ -398,13 +459,23 @@ describe("parseArgs", () => {
     ).toEqual({
       buildNumber: "7",
       encryption: "exempt",
+      latest: false,
       releaseType: "AFTER_APPROVAL",
       version: "1.2.3",
       whatsNew: "Hi",
     });
   });
 
+  test("takes --latest in place of a build number", () => {
+    expect(parseArgs(["--latest", "--release-type", "AFTER_APPROVAL"])).toMatchObject({
+      buildNumber: "",
+      latest: true,
+      releaseType: "AFTER_APPROVAL",
+    });
+  });
+
   test.each([
+    [["--latest", "--build", "1"], /do not pass --build/],
     [[], /--build <number> is required/],
     [["--build", "x"], /--build <number> is required/],
     [["--build"], /--build needs a value/],

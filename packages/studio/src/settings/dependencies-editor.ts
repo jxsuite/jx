@@ -97,7 +97,10 @@ async function withBusy(fn: () => Promise<void>) {
   }
   _busy = true;
   render();
-  const progress = showProgressModal({ status: "Running bun…", title: "Updating dependencies" });
+  const progress = showProgressModal({
+    status: "Resolving dependencies…",
+    title: "Updating dependencies",
+  });
   try {
     await fn();
     progress.done();
@@ -256,5 +259,8 @@ export function renderDependenciesEditor(container: HTMLElement) {
   _packages = null;
   _addName = "";
   render();
+  /* Opening this panel is the signal that a package operation may follow, so a backend whose
+     package service starts on demand gets a head start. Fire-and-forget; most backends omit it. */
+  getPlatform().warmPackages?.();
   void load();
 }

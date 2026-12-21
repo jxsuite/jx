@@ -6,7 +6,8 @@
 
 import type { CanvasPanel } from "../types";
 
-import { projectState, renderOnly } from "../store";
+import { projectState } from "../store";
+import { moveCanvasGeometry } from "./canvas-geometry";
 import { specimenOf, specimenVariants } from "../surfaces/specimens";
 import { ref } from "../reactivity";
 import {
@@ -51,6 +52,7 @@ import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
 import { BINDING_DISPLAYS, MAX_ROW_LIMIT } from "./iframe-protocol";
 import { isPlainStateEntry } from "./state-values";
 import type { Tab } from "../tabs/tab";
+import { shownWhen } from "../ui/surface-states";
 
 /*
  * There is no `initCanvasUtils`, and no `_ctx`.
@@ -194,7 +196,7 @@ export function canvasPanelEntry(
   return {
     item: {
       fullWidth,
-      header: label ? "shown" : "hidden",
+      header: shownWhen(Boolean(label)),
       key: mediaName ?? "",
       label: label ?? "",
       mediaAttr: mediaName,
@@ -310,7 +312,7 @@ export function applyTransform(surface: CanvasSurface) {
   // Overlays live INSIDE the scaled panzoom-wrap (iframe hosts draw there), so no per-mode redraw
   // Is needed here — the flush only re-anchors the fixed block-action-bar. The floating zoom pod
   // Tracks `ui.zoom` reactively, so no explicit indicator refresh is needed either.
-  renderOnly("overlays");
+  moveCanvasGeometry();
 }
 
 // ─── Edit-mode content zoom ──────────────────────────────────────────────────
@@ -434,7 +436,7 @@ export function applyEditZoom(
     anchor.scroller.scrollTop += anchor.layoutY * (editZoom - anchor.zoom);
   }
   // Re-anchor the fixed block-action-bar over the rescaled canvas.
-  renderOnly("overlays");
+  moveCanvasGeometry();
 }
 
 /**
@@ -998,11 +1000,11 @@ export function canvasViewOf(tab: ViewableTab): CanvasView | null {
  * Move a pane onto one of the views. The one writer the segmented control routes through, and
  * idempotent: arriving at the view a tab is already in writes nothing.
  *
- * @param tab The pane's tab.
- * @param value The view to land on.
- * @param setCanvasMode Writes the mode of the tab it is GIVEN — `studio.ts`'s own, injected because
- *   this module does not own the canvas render loop. It took only a mode once, which is how the
- *   side pane's control moved the FOCUSED pane's tab instead of its own.
+ * @param tab - The pane's tab.
+ * @param value - The view to land on.
+ * @param setCanvasMode - Writes the mode of the tab it is GIVEN — `studio.ts`'s own, injected
+ *   because this module does not own the canvas render loop. It took only a mode once, which is how
+ *   the side pane's control moved the FOCUSED pane's tab instead of its own.
  */
 export function setCanvasView<T extends ViewableTab>(
   tab: T,
@@ -1028,8 +1030,9 @@ export interface CanvasCommandDeps {
    *
    * Injected rather than imported: `canvas-render.ts` imports this module, so reaching back for
    * `renderCanvas` would close a cycle. It takes the pane id because the rendering-context verbs
-   * do: `renderOnly("canvas")` resolves the FOCUSED pane, so the side bar's size switcher wrote the
-   * side pane's tab and repainted the primary, leaving the stage it changed showing the old width.
+   * do: a canvas render with no pane resolves the FOCUSED one, so the side bar's size switcher
+   * wrote the side pane's tab and repainted the primary, leaving the stage it changed showing the
+   * old width.
    */
   renderPane: (paneId: string) => void;
   /**
@@ -1113,9 +1116,9 @@ export function canvasViewCommands(deps: CanvasCommandDeps): AnyCommand[] {
   /**
    * Repaint the pane a rendering-context verb just wrote — not the focused one.
    *
-   * `renderOnly("canvas")` calls `renderCanvas()` with no pane, which resolves the FOCUSED one.
-   * These verbs take a `pane` precisely because the side bar addresses the side pane, so the two
-   * resolutions disagree exactly when it matters.
+   * `renderCanvas()` with no pane resolves the FOCUSED one. These verbs take a `pane` precisely
+   * because the side bar addresses the side pane, so the two resolutions disagree exactly when it
+   * matters.
    */
   function repaint(args: CommandArgValues): void {
     deps.renderPane(paneOfArgs(args));

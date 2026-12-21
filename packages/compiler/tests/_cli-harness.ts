@@ -239,11 +239,12 @@ void mock.module("../src/site/format-command.ts", () => ({
   },
 }));
 
-export const previewCalls: { distDir: string; port: number }[] = [];
+export const previewCalls: { distDir: string; port: number; projectRoot?: string | undefined }[] =
+  [];
 
 void mock.module("../src/site/preview-server.ts", () => ({
-  startPreviewServer: (distDir: string, port: number) => {
-    previewCalls.push({ distDir, port });
+  startPreviewServer: (distDir: string, port: number, projectRoot?: string) => {
+    previewCalls.push({ distDir, port, projectRoot });
     return { close: () => {} };
   },
 }));

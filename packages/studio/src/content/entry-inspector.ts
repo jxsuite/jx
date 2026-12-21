@@ -45,6 +45,7 @@ import type { JsonSchema } from "../ui/schema-form";
 import type { JsonObject } from "@jxsuite/schema/types";
 import type { EffectScope } from "@vue/reactivity";
 import type { Tab } from "../tabs/tab";
+import { shownWhen } from "../ui/surface-states";
 
 /** The region the tab's root carries. */
 export const ENTRY_INSPECTOR_REGION = "inspector/entry";
@@ -76,7 +77,7 @@ export function entryInspectorView(tab: Tab): EntryInspectorView {
     holdHint: holdMeaning(label),
     holdLabel: toggle?.label ?? "",
     holdOn: toggle !== null && fields[toggle.field] === true,
-    holdSwitch: toggle ? "shown" : "hidden",
+    holdSwitch: shownWhen(toggle !== null),
     kind: capitalise(contentCollection(name)?.item ?? "entry"),
     path,
     region: ENTRY_INSPECTOR_REGION,

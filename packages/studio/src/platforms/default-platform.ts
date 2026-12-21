@@ -110,7 +110,7 @@ export function bootEnvironment(): BootEnvironment {
  * cloud shell declares a boot module too — `edit-init.js` IS its boot module — and publishing the
  * signal is that module succeeding.
  *
- * @param env The environment to judge; the live one by default.
+ * @param env - The environment to judge; the live one by default.
  */
 export function bootRefusal(env: BootEnvironment = bootEnvironment()): BootRefusal | null {
   if (env.launcher) {

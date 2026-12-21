@@ -321,18 +321,44 @@ describe("buildSiteStyleCSS", () => {
     };
     expect(buildSiteStyleCSS(style, {}, id)).toBe(".card { margin: 0 }");
 
-    const seen: [string, string, string | null][] = [];
-    const css = buildSiteStyleCSS(style, {}, id, (property, value, selector) => {
-      seen.push([property, isString(value) ? value : value.$ref, selector]);
+    const seen: [string, string, string | null, readonly string[]][] = [];
+    const css = buildSiteStyleCSS(style, {}, id, (property, value, selector, site) => {
+      seen.push([property, isString(value) ? value : value.$ref, selector, site.path]);
       return property === "--tint" ? "hotpink" : null;
     });
     expect(css).toBe(":root { --tint: hotpink }\n.card { margin: 0 }");
     expect(seen).toEqual([
-      ["--tint", "${state.tint}", ":root"],
-      ["color", "${state.fg}", "body"],
-      ["padding", "${state.pad}", ".card"],
-      ["color", "#/state/h", ".card"],
+      ["--tint", "${state.tint}", ":root", []],
+      ["color", "${state.fg}", "body", []],
+      ["padding", "${state.pad}", ".card", []],
+      ["color", "#/state/h", ".card", [":hover"]],
     ]);
+  });
+
+  test("a $ref at the top level is a declaration, not a selector block", () => {
+    const style = { color: { $ref: "#/state/x" }, "--tint": { $ref: "#/state/t" } };
+    expect(buildSiteStyleCSS(style, {}, id)).toBe("");
+    const seen: [string, string, string | null][] = [];
+    buildSiteStyleCSS(style, {}, id, (property, value, selector) => {
+      seen.push([property, isString(value) ? value : value.$ref, selector]);
+      return null;
+    });
+    expect(seen).toEqual([
+      ["--tint", "#/state/t", ":root"],
+      ["color", "#/state/x", "body"],
+    ]);
+  });
+
+  test("a $ref inside a breakpoint is a declaration too", () => {
+    const style = { "@--md": { color: { $ref: "#/state/x" } } };
+    const media = { "--md": "(min-width: 768px)" };
+    expect(buildSiteStyleCSS(style, media, id)).toBe("");
+    const seen: [string, string | null, readonly string[]][] = [];
+    buildSiteStyleCSS(style, media, id, (property, _value, selector, site) => {
+      seen.push([property, selector, site.path]);
+      return null;
+    });
+    expect(seen).toEqual([["color", "body", ["@--md"]]]);
   });
 
   test("color-scheme lands on :root, where light-dark() can see it", () => {

@@ -23,6 +23,7 @@ import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import mediaFieldDoc from "./media-field.json";
 import type { SurfaceHandle } from "../ui/surface";
+import type { Shown } from "../ui/surface-states";
 
 registerSurface("media-field", mediaFieldDoc);
 
@@ -33,13 +34,15 @@ export interface MediaFieldView {
   /** What the field holds: the authored value, never the preview URL. */
   value: string;
   /** Whether a preview stands beside the field. Only an image value has one. */
-  thumbState: "hidden" | "shown";
+  thumbState: Shown;
   /** The preview's URL, which is a realm-resolved projection of the value rather than the value. */
   thumbSrc: string;
 }
 
 /** What a control asks the flow to do. */
 export interface MediaFieldActions {
+  /** The value is settled (blur, Enter): write it now, whatever keystroke was waiting. */
+  commit: (value: string) => void;
   /** A keystroke in the field. The flow debounces; the document reports every one. */
   edit: (value: string) => void;
   /** The field took focus: list the project's media, if that has not happened yet. */
@@ -82,6 +85,7 @@ export function mountMediaFieldSurface(
 ): MediaFieldHandle {
   const scope: MediaFieldScope = reactive<MediaFieldScope>({
     browse: actions.browse,
+    commit: actions.commit,
     edit: actions.edit,
     label: view.label,
     thumbSrc: view.thumbSrc,

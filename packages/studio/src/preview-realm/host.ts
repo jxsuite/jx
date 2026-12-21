@@ -102,10 +102,10 @@ function newSheet(): CSSStyleSheet | null {
 /**
  * Make the shell's handle on a realm.
  *
- * @param factory Makes the realm when the first request needs one.
- * @param timeoutMs How long one request waits for its answer.
- * @param onReplaced Called once a realm is replaced because what it holds is stale, whether at once
- *   or when a reply in flight shows it: every preview that failed is then worth asking again.
+ * @param factory - Makes the realm when the first request needs one.
+ * @param timeoutMs - How long one request waits for its answer.
+ * @param onReplaced - Called once a realm is replaced because what it holds is stale, whether at
+ *   once or when a reply in flight shows it: every preview that failed is then worth asking again.
  */
 export function createPreviewRealmHost(
   factory: RealmFactory,

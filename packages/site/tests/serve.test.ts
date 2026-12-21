@@ -9,6 +9,7 @@ import { describe, expect, test } from "bun:test";
 import { serveSite, siteContext, siteHeaders } from "../src/serve.ts";
 import type { AssetIO, ServeOptions, SiteContext, SiteTree } from "../src/serve.ts";
 import type { SiteIO } from "../src/compose.ts";
+import type { JsonValue } from "@jxsuite/schema/types";
 
 const SHELL: ServeOptions = { shell: { base: "/", runtimeUrl: "/__jx_live__/runtime.js" } };
 const PAGE = JSON.stringify({ children: ["Hello"], tagName: "main" });
@@ -110,6 +111,22 @@ describe("serveSite", () => {
     expect(await res.text()).toContain("Layout not found: ./layouts/gone.json");
   });
 
+  test("a host's mediaType answer types a file ahead of the table", async () => {
+    const res = await serve({ "public/a.png": "x" }, "/a.png", {
+      ...SHELL,
+      mediaType: () => Promise.resolve("image/x-special"),
+    });
+    expect(res.headers.get("Content-Type")).toBe("image/x-special");
+  });
+
+  test("a host answering null keeps the table's type", async () => {
+    const res = await serve({ "public/a.png": "x" }, "/a.png", {
+      ...SHELL,
+      mediaType: () => Promise.resolve(null),
+    });
+    expect(res.headers.get("Content-Type")).toBe("image/png");
+  });
+
   test("the host's fallback runs after routes and before the 404", async () => {
     const seen: string[] = [];
     const res = await serve({ "pages/index.json": PAGE }, "/node_modules/x/index.js", {
@@ -164,8 +181,19 @@ describe("serveSite", () => {
 });
 
 describe("a document with modules of its own, on a site origin", () => {
+  const CLIENT = {
+    attributes: { type: "module" },
+    tagName: "script",
+    textContent: "export function bump() {}",
+  };
+  const SERVER = {
+    attributes: { type: "module" },
+    tagName: "script",
+    textContent: "export const secret = 1;",
+    timing: "server",
+  };
   const SCRIPTED = {
-    $script: { client: "export function bump() {}", server: "export const secret = 1;" },
+    children: [CLIENT, SERVER, { tagName: "p", textContent: "Count" }],
     state: { bump: { $prototype: "Function", $src: "#client" } },
     tagName: "x-counter",
   };
@@ -180,31 +208,35 @@ describe("a document with modules of its own, on a site origin", () => {
     expect(text).not.toContain("secret");
     expect(JSON.parse(text)).toEqual({
       ...SCRIPTED,
-      $script: { client: "export function bump() {}" },
+      children: [CLIENT, { tagName: "p", textContent: "Count" }],
     });
   });
 
   test("written as .jxn is served without its server module too", async () => {
     const jxn = [
       "x-counter {",
-      "    $script {",
-      '        client "export function bump() {}"',
-      '        server "export const secret = 1;"',
-      "    }",
+      '    script type=module "export function bump() {}"',
+      '    script type=module timing=server "export const secret = 1;"',
       "}",
       "",
     ].join("\n");
     const response = await serve({ "components/x-counter.jxn": jxn }, "/components/x-counter.jxn");
     const text = await response.text();
     expect(text).not.toContain("secret");
-    expect(JSON.parse(text)).toEqual({
-      $script: { client: "export function bump() {}" },
-      tagName: "x-counter",
-    });
+    expect(JSON.parse(text)).toEqual({ children: [CLIENT], tagName: "x-counter" });
   });
 
   test("with only a client module is the bytes the tree has", async () => {
-    const authored = JSON.stringify({ $script: { client: "export const a = 1;" } }, null, 4);
+    const authored = JSON.stringify(
+      {
+        children: [
+          { attributes: { type: "module" }, tagName: "script", textContent: "export const a = 1;" },
+        ],
+        state: { a: { timing: "compiler", value: 1 } },
+      },
+      null,
+      4,
+    );
     const response = await serve({ "components/a.json": authored }, "/components/a.json");
     expect(await response.text()).toBe(authored);
   });
@@ -213,12 +245,12 @@ describe("a document with modules of its own, on a site origin", () => {
     const response = await serve({ "pages/index.json": JSON.stringify(SCRIPTED) }, "/");
     const html = await response.text();
     expect(html).not.toContain("secret");
-    expect(html).not.toContain("$script");
+    expect(html).not.toContain("export function bump");
     expect(html).toContain('"$src":"jx-script:pages/index.json#client"');
   });
 
   test("a file that only mentions the key is served as the bytes it is", async () => {
-    for (const authored of ['["$script"]', '{ "$script": ', '{"note":"$script","$script":null}']) {
+    for (const authored of ['["timing"]', '{ "timing": ', '{"note":"timing","timing":null}']) {
       const response = await serve({ "data/odd.json": authored }, "/data/odd.json");
       expect(await response.text()).toBe(authored);
     }
@@ -243,5 +275,89 @@ describe("a .jxn file on a site origin", () => {
     const response = await serve({ "pages/index.jxn": 'main "Hello"' }, "/");
     expect(response.status).toBe(200);
     expect(await response.text()).toContain("Hello");
+  });
+});
+
+describe("a host that resolves build-time state itself", () => {
+  const LAYOUT = JSON.stringify({
+    children: [{ children: [], tagName: "slot" }],
+    state: {
+      ui: { $prototype: "ContentEntry", contentType: "ui", id: "site", timing: "compiler" },
+    },
+    tagName: "div",
+  });
+  const PROJECT = JSON.stringify({
+    defaults: { layout: "./layouts/base.json" },
+    i18n: { defaultLocale: "en", locales: ["en", "es"], routing: "prefix" },
+  });
+  const files = {
+    "layouts/base.json": LAYOUT,
+    "pages/404.json": JSON.stringify({ tagName: "main" }),
+    "pages/es/stories/[slug].json": JSON.stringify({
+      state: { entry: { $prototype: "ContentEntry", contentType: "stories" } },
+      tagName: "main",
+    }),
+    "project.json": PROJECT,
+  };
+  /** The composed document the shell carries, as the runtime will parse it. */
+  const documentOf = async (res: Response): Promise<JsonValue> => {
+    const html = await res.text();
+    return JSON.parse(html.split('id="jx-page-document">')[1]!.split("</script>")[0]!);
+  };
+
+  test("the page is shelled with the values, for the layout's entries and the page's alike", async () => {
+    const asked: unknown[] = [];
+    const res = await serve(files, "/es/stories/hola/", {
+      ...SHELL,
+      resolveEntry: (entry, context) => {
+        asked.push([entry.contentType, context.route]);
+        return Promise.resolve({ value: { data: { kind: String(entry.contentType) } } });
+      },
+    });
+    expect(res.status).toBe(200);
+    const doc = await documentOf(res);
+    expect(doc).toHaveProperty(["state", "ui"], { data: { kind: "ui" } });
+    expect(doc).toHaveProperty(["state", "entry"], { data: { kind: "stories" } });
+    // The route a build hands the class: its parameters, its source, its URL and its language.
+    expect(asked).toContainEqual([
+      "stories",
+      {
+        _pathParams: { slug: "hola" },
+        locale: "es",
+        sourcePath: "pages/es/stories/[slug].json",
+        urlPattern: "/es/stories/hola",
+      },
+    ]);
+  });
+
+  test("an entry the host cannot resolve is named on the page, at 500", async () => {
+    const res = await serve(files, "/es/stories/hola/", {
+      ...SHELL,
+      resolveEntry: () => Promise.reject(new Error("content/ui/es/site.json is missing")),
+    });
+    expect(res.status).toBe(500);
+    const html = await res.text();
+    expect(html).toContain("This page could not be rendered");
+    expect(html).toContain('State entry "ui" ($prototype "ContentEntry"): content/ui/es/site.json');
+  });
+
+  test("the project's 404 is baked too, since it is composed through the same layout", async () => {
+    const res = await serve(files, "/nowhere", {
+      ...SHELL,
+      resolveEntry: () => Promise.resolve({ value: { data: { brand: "Acme" } } }),
+    });
+    expect(res.status).toBe(404);
+    const doc = await documentOf(res);
+    expect(doc).toHaveProperty(["state", "ui"], { data: { brand: "Acme" } });
+  });
+
+  test("with no resolver the entries reach the runtime as written, as they always have", async () => {
+    const doc = await documentOf(await serve(files, "/es/stories/hola/"));
+    expect(doc).toHaveProperty(["state", "ui"], {
+      $prototype: "ContentEntry",
+      contentType: "ui",
+      id: "site",
+      timing: "compiler",
+    });
   });
 });

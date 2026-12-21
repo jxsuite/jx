@@ -17,6 +17,7 @@
  * `ExpressionPreview`, because a chip only ever reads that one field of it.
  */
 
+import { parseStateRef, stateRefLabel } from "./state-pointer";
 import { isJsonObject, isRef, isString } from "@jxsuite/schema/guards";
 import type { JxDocumentValue } from "@jxsuite/schema/types";
 
@@ -78,10 +79,10 @@ function isExprNode(value: ExpressionValue | undefined): value is ExpressionFiel
   return isJsonObject(value) && isString(value.operator);
 }
 
-/** Human label for a pointer ref: strips the #/state/ and window#/ prefixes. */
+/** Human label for a pointer ref: a state path, or a global without its window#/ prefix. */
 function refLabel(ref: string): string {
-  if (ref.startsWith("#/state/")) {
-    return ref.slice("#/state/".length);
+  if (parseStateRef(ref)) {
+    return stateRefLabel(ref);
   }
   if (ref.startsWith("window#/")) {
     return ref.slice("window#/".length).replaceAll("/", ".");
@@ -200,8 +201,8 @@ function groupChips(link: ChainLink, preview: ChipPreview | null | undefined): F
  * strip of no chips and no strip at all are the same thing on screen, and saying it here keeps both
  * drawings from having to decide.
  *
- * @param {ExpressionValue | undefined} node The expression node to read.
- * @param {{ preview?: ChipPreview | null; path?: NodePath }} [opts] The live evaluation, and the
+ * @param {ExpressionValue | undefined} node - The expression node to read.
+ * @param {{ preview?: ChipPreview | null; path?: NodePath }} [opts] - The live evaluation, and the
  *   document position `node` sits at — every chip path is prefixed with it.
  * @returns {FormulaChip[]}
  */

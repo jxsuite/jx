@@ -21,8 +21,8 @@ import { spawn } from "node:child_process";
  * Returns false when the URL could not be handed over, so the caller can fall back to
  * `window.open`.
  *
- * @param url The URL to open.
- * @param platform The OS; `process.platform` by default.
+ * @param url - The URL to open.
+ * @param platform - The OS; `process.platform` by default.
  */
 export function openExternal(url: string, platform: NodeJS.Platform = process.platform): boolean {
   let scheme: string;

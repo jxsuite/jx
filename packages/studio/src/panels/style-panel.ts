@@ -25,8 +25,7 @@
  * `panels/panel-scheduler.ts`'s focus guard existed because a lit repaint of the whole dock could
  * take the field a reader is typing into; {@link mountStyleTab} owns an `effect()` instead, so a
  * commit, a breakpoint change and a settled usage query each reach the document as one write per
- * bound property, and an equal write is skipped. `renderOnly("rightPanel")` is gone from this file
- * with it.
+ * bound property, and an equal write is skipped. Nothing repaints this panel by name.
  *
  * **Two controls are lists, and the list is the KIT MENU** (`surfaces/menu.ts`,
  * `studio-ui-guidelines.md` §12.5). The unit picker and the keyword suggestions were each an
@@ -44,6 +43,7 @@
  * @docs studio/design/style-inspector
  */
 
+import { keyToLabel, propLabel } from "../utils/labels";
 import {
   getNestedStyle,
   isFunctionDef,
@@ -78,17 +78,12 @@ import {
   mutateUpdateStyle,
   transactDoc,
 } from "../tabs/transact";
-import {
-  friendlyNameToVar,
-  inferInputType,
-  kebabToLabel,
-  propLabel,
-  varDisplayName,
-} from "../utils/studio-utils";
+import { friendlyNameToVar, inferInputType, varDisplayName } from "../utils/studio-utils";
 import { stringArg } from "../commands/command-args";
 import type { CommandArgValues, PropertySchema } from "../commands/command-args";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import { showPromptDialog } from "../ui/layers";
+import { INPUT_DEBOUNCE } from "../ui/timing";
 import { parseMediaEntries, schemeOfQuery } from "../utils/canvas-media";
 import { getEffectiveMedia, getEffectiveStyle } from "../site-context";
 import { computeInheritedSources } from "../utils/inherited-style";
@@ -157,6 +152,7 @@ import type { Tab } from "../tabs/tab";
 import type { JxPath } from "../state";
 import type { JsonValue } from "../types";
 import type { JxMutableNode, JxStyle } from "@jxsuite/schema/types";
+import { ariaBoolean, shownWhen } from "../ui/surface-states";
 
 /** The chip a row wears when its caller has nothing more specific to say. */
 const DEFAULT_PROVENANCE: FieldProvenance = { state: "default" };
@@ -187,7 +183,7 @@ function isTagPath(selector: string) {
  * `:hover .icon` is `[":hover", ".icon"]` and `table & > tr` is `["table", "& > tr"]`. With no
  * declared prefix a tag path still splits on its spaces and anything else is one key.
  *
- * @param {JxStyle} style — the block at the media context, never the root when a media is edited.
+ * @param {JxStyle} style - The block at the media context, never the root when a media is edited.
  * @param {string} selector
  * @returns {string[]}
  */
@@ -214,7 +210,7 @@ function selectorPath(style: JxStyle, selector: string): string[] {
  * donor — invisible for as long as there was only one resolution.
  *
  * @param {JxStyle} style
- * @param {string[] | null} path — from {@link selectorPath}, or null for the flat block.
+ * @param {string[] | null} path - From {@link selectorPath}, or null for the flat block.
  * @param {string | null} editMedia
  * @returns {JxStyle}
  */
@@ -443,7 +439,7 @@ function resolveScope(tab: Tab, stylebookPath: string | null): TargetScope {
  * of every rendering.
  *
  * @param {string} label
- * @param {string | null} tagName — null for a root-style edit, which has no tag to count.
+ * @param {string | null} tagName - Null for a root-style edit, which has no tag to count.
  * @returns {TargetScope}
  */
 function projectScope(label: string, tagName: string | null): TargetScope {
@@ -647,7 +643,7 @@ function provenanceOf(prop: string, ctx: ProvenanceCtx): FieldProvenance {
  *
  * @param {string} shortProp
  * @param {ProvenanceCtx} ctx
- * @param {(() => void) | undefined} [clearAll] — clears the shorthand AND its longhands, which is
+ * @param {(() => void) | undefined} [clearAll] - Clears the shorthand AND its longhands, which is
  *   the only clear this row has ever meant; omitted where there is nothing to clear.
  * @returns {FieldProvenance}
  */
@@ -685,7 +681,7 @@ function shorthandProvenance(
  *
  * @param {string} name
  * @param {string} shortProp
- * @param {boolean} hasValue — set here, or filled in by the shorthand above.
+ * @param {boolean} hasValue - Set here, or filled in by the shorthand above.
  * @param {ProvenanceCtx} ctx
  * @param {() => void} clearChild
  * @returns {FieldProvenance}
@@ -862,9 +858,12 @@ function buttonGroup(entry: CssMetaEntry, rowKey: string, value: string): Button
   return { buttons, extra };
 }
 
-/** How a keyword reads in a list: `Inline block` for `inline-block`, `Flex` for `flex`. */
+/** A bare keyword (`inline-block`, `top left`) reads in words; any other value is its own label. */
+const KEYWORD = /^[a-z]+(?:[- ][a-z]+)*$/;
+
+/** How a keyword reads in a list: `Inline Block` for `inline-block`, `Flex` for `flex`. */
 function keywordLabel(value: string): string {
-  return value.includes("-") ? kebabToLabel(value) : value.replace(/^./, (c) => c.toUpperCase());
+  return KEYWORD.test(value) ? keyToLabel(value) : value;
 }
 
 /** The keyword list a button row's overflow menu offers, in the words the menu prints. */
@@ -928,7 +927,7 @@ function fontPresets(entry: CssMetaEntry): CssFontPreset[] {
  */
 function fontOptions(entry: CssMetaEntry): StyleOptionView[] {
   const fontVars = getFontVars();
-  const style = getEffectiveStyle(activeTab.value?.doc.document?.style);
+  const style = getEffectiveStyle(activeTab.value?.doc.document.style);
   const options: StyleOptionView[] = fontVars.map((fv) => ({
     description: fv.name,
     face: String(resolveTokenValue(style, fv.value) ?? fv.value),
@@ -963,7 +962,7 @@ function commitFont(
     onCommit(raw);
     return;
   }
-  if (mint && getEffectiveStyle(activeTab.value?.doc.document?.style)[name] === undefined) {
+  if (mint && getEffectiveStyle(activeTab.value?.doc.document.style)[name] === undefined) {
     const preset = fontPresets(entry).find((p) => friendlyNameToVar(p.title, "--font-") === name);
     if (preset) {
       transactDoc(activeTab.value, (t) => mutateUpdateStyle(t, [], name, preset.value));
@@ -1070,9 +1069,15 @@ interface EditorCtx {
  * the document happened to declare a signal — the old panel's own test asserted "literal and
  * template only" and passed only because its fixture had none — so a document with one signal in it
  * put a control on every style row that writes an invalid style block.
+ *
+ * The project stylesheet derives from the static def instead, which refuses a template: it becomes
+ * the site stylesheet before any state exists, so it offers Fixed value alone (spec.md §9.3).
  */
-function styleCaps(): SlotMode[] {
-  return slotCaps("styleProperty").filter((mode) => mode !== "ref");
+function styleCaps(tab: Tab): SlotMode[] {
+  const position = isProjectStylesheet(tab.documentPath ?? "")
+    ? "projectStyleProperty"
+    : "styleProperty";
+  return slotCaps(position).filter((mode) => mode !== "ref");
 }
 
 /** One ordinary property row: the label, the chip, the ladder and whichever control it draws. */
@@ -1111,7 +1116,7 @@ function fieldRow(
   // Is not a document position of its own — its value is a slice of the shorthand above it — so it
   // Carries no chip, which is what it has always done.
   if (!opts.child) {
-    const caps = styleCaps();
+    const caps = styleCaps(ctx.tab);
     const fieldKey = `${ctx.coord}|${prop}`;
     const mode = effectiveSlotMode(fieldKey, value === "" ? undefined : value);
     row.hasSource = true;
@@ -1475,7 +1480,7 @@ function restyleView(stylebookSelector: string | null): StyleRestyleView {
   }));
   return {
     components,
-    listState: components.length > 0 ? "list" : "none",
+    listState: shownWhen(components.length > 0),
     listTitle: `Components that restyle their <${tag}>`,
     promptText: `Make it a component that wraps a <${tag}> and carries its own style, then reuse it from the Site panel. A rule here would change every <${tag}> on the site.`,
     promptTitle: `Need a second kind of <${tag}>?`,
@@ -1572,7 +1577,7 @@ function openNestedRule(ctx: EditorCtx, rule: string): void {
  *
  * @param {Tab} tab
  * @param {JxMutableNode} node
- * @param {{ effectiveStyle?: JxStyle; stylebookSelector?: string | null }} opts — `effectiveStyle`
+ * @param {{ effectiveStyle?: JxStyle; stylebookSelector?: string | null }} opts - `effectiveStyle`
  *   is the site-merged style Stylebook edits against; `stylebookSelector` is the tag catalogue
  *   entry being styled, which is what makes the edit tag-wide rather than element-wide and
  *   therefore what the scope chip reports.
@@ -2057,6 +2062,7 @@ function customSection(ctx: EditorCtx): StyleSectionView[] {
     row.removeLabel = `Remove ${prop}`;
     _rows.set(key, {
       chip: () => ctx.commit(prop),
+      commit: (value) => ctx.commit(prop, value),
       debounceId: `custom:${key}`,
       edit: (value) => ctx.commit(prop, value),
       rename: (raw) => {
@@ -2154,7 +2160,7 @@ function openRowMenu(
         title: choice.label,
       };
       if (choice.checked !== undefined) {
-        row.checked = choice.checked ? "true" : "false";
+        row.checked = ariaBoolean(choice.checked);
         row.radio = true;
       }
       return row;
@@ -2209,7 +2215,7 @@ const ACTIONS: StylePanelActions = {
       return;
     }
     if (actions.debounceId) {
-      debouncedStyleCommit(actions.debounceId, 400, actions.edit)(value);
+      debouncedStyleCommit(actions.debounceId, INPUT_DEBOUNCE, actions.edit)(value);
       return;
     }
     actions.edit(value);
@@ -2324,8 +2330,8 @@ function rememberButtons(view: StylePanelView): void {
  *
  * `null` takes the tab down: the dock unmounted, or a test is starting clean.
  *
- * @param {HTMLElement | null} el The Inspector's Style tab body.
- * @param {StyleHostDeps} [ctx] What the tab cannot read for itself.
+ * @param {HTMLElement | null} el - The Inspector's Style tab body.
+ * @param {StyleHostDeps} [ctx] - What the tab cannot read for itself.
  */
 export function bindStyleHost(el: HTMLElement | null, ctx?: StyleHostDeps): void {
   closeRowMenu();

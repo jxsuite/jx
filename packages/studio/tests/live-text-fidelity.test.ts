@@ -707,20 +707,26 @@ describe("content the canvas cannot draw as chips is drawn as the page draws it"
     expect(canvas(nodes[0]!, scope).textContent).toBe("Tags: red,green.");
   });
 
-  test.each(["style", "script", "title", "textarea"])(
-    "<%s> keeps its text as text",
-    async (tag) => {
-      const scope = await scopeOf();
-      const node: JxMutableNode = { tagName: tag, textContent: "a{b:${state.name}}" };
-      const el = canvas(node, scope);
-      expect(el.querySelector("data")).toBeNull();
-      expect(el.childNodes).toHaveLength(1);
-      expect(el.textContent).toBe("a{b:ADA}");
-      const ref = canvas({ tagName: tag, textContent: { $ref: "#/state/name" } }, scope);
-      expect(ref.querySelector("data")).toBeNull();
-      expect(ref.textContent).toBe("ADA");
-    },
-  );
+  test("<script> keeps its code as written: a `${` in it is JavaScript's (spec.md §23.2)", async () => {
+    const scope = await scopeOf();
+    const node: JxMutableNode = { tagName: "script", textContent: "a{b:${state.name}}" };
+    const el = canvas(node, scope);
+    expect(el.querySelector("data")).toBeNull();
+    expect(el.textContent).toBe("a{b:${state.name}}");
+    expect(el.textContent).toBe(page(node, scope).textContent);
+  });
+
+  test.each(["style", "title", "textarea"])("<%s> keeps its text as text", async (tag) => {
+    const scope = await scopeOf();
+    const node: JxMutableNode = { tagName: tag, textContent: "a{b:${state.name}}" };
+    const el = canvas(node, scope);
+    expect(el.querySelector("data")).toBeNull();
+    expect(el.childNodes).toHaveLength(1);
+    expect(el.textContent).toBe("a{b:ADA}");
+    const ref = canvas({ tagName: tag, textContent: { $ref: "#/state/name" } }, scope);
+    expect(ref.querySelector("data")).toBeNull();
+    expect(ref.textContent).toBe("ADA");
+  });
 
   test("bound text inside SVG is the element's own text, closed to the caret", async () => {
     const scope = await scopeOf();

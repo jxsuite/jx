@@ -140,7 +140,7 @@ void mock.module("../src/preview-realm/ask", () => ({
   },
 }));
 
-const { initShellRefs, registerRenderer } = await import("../src/store");
+const { initShellRefs } = await import("../src/store");
 const { view } = await import("../src/view");
 const { componentRegistry } = await import("../src/files/components");
 const { previewRealm } = await import("../src/preview-realm/client");
@@ -153,9 +153,6 @@ const leftPanel = document.createElement("div");
 leftPanel.id = "left-panel";
 document.body.replaceChildren(leftPanel);
 initShellRefs();
-
-let renderedPanels: string[] = [];
-registerRenderer("leftPanel", () => renderedPanels.push("leftPanel"));
 
 const raf = () =>
   new Promise((resolve) => {
@@ -233,7 +230,6 @@ beforeEach(() => {
   draggables.length = 0;
   dropTargets.length = 0;
   monitors.length = 0;
-  renderedPanels = [];
   previewRenders = 0;
   componentRegistry.length = 0;
   view.dndCleanups = [];
@@ -382,15 +378,16 @@ describe("registerLayersDnD — registration", () => {
     expect(rows[2]!.style.display).toBe("");
     dragFor(rows[0]!).onDrop!();
     expect(rows[0]!.dataset.dragging).toBeUndefined();
-    expect(renderedPanels).toEqual(["leftPanel"]); // Expanded rows trigger a re-render
+    // The rows hidden for the drag come back with no repaint of the Navigator.
+    expect(rows[1]!.style.display).toBe("");
   });
 
-  test("onDragStart/onDrop on a collapsed row neither hides rows nor re-renders", async () => {
+  test("onDragStart/onDrop on a collapsed row hides no rows", async () => {
     const { rows } = await setupLayers();
     dragFor(rows[3]!).onDragStart!();
     expect(rows[1]!.style.display).toBe("");
     dragFor(rows[3]!).onDrop!();
-    expect(renderedPanels).toEqual([]);
+    expect(rows[1]!.style.display).toBe("");
   });
 
   test("canDrop blocks dropping a node into its own descendant", async () => {
@@ -590,12 +587,12 @@ describe("registerLayersDnD — monitor", () => {
 
 describe("registerComponentsDnD", () => {
   function componentsDom(tags: string[]) {
-    leftPanel.innerHTML = `<div class="components-section">${tags
-      .map((t) => `<div data-component-tag="${t}"><div class="element-card-preview"></div></div>`)
+    leftPanel.innerHTML = `<div part="components-section">${tags
+      .map((t) => `<div data-component-tag="${t}"><div part="element-card-preview"></div></div>`)
       .join("")}</div>`;
   }
 
-  test("no .components-section is a no-op", async () => {
+  test("no components-section part is a no-op", async () => {
     leftPanel.innerHTML = "";
     dnd.registerComponentsDnD();
     await raf();
@@ -603,11 +600,11 @@ describe("registerComponentsDnD", () => {
     expect(draggables).toHaveLength(0);
   });
 
-  test("rows in every .components-section become drag sources", async () => {
+  test("rows in every components-section part become drag sources", async () => {
     leftPanel.innerHTML = ["my-card", "my-hero"]
       .map(
         (t) =>
-          `<div class="components-section"><div data-component-tag="${t}"><div class="element-card-preview"></div></div></div>`,
+          `<div part="components-section"><div data-component-tag="${t}"><div part="element-card-preview"></div></div></div>`,
       )
       .join("");
     componentRegistry.push({ tagName: "my-card" }, { tagName: "my-hero" });
@@ -631,7 +628,7 @@ describe("registerComponentsDnD", () => {
     expect(draggables).toHaveLength(1);
     expect(previewRenders).toBe(1);
     const preview = leftPanel.querySelector(
-      "[data-component-tag='my-card'] .element-card-preview",
+      '[data-component-tag="my-card"] [part="element-card-preview"]',
     )!;
     // Drawn by the preview realm and shown in the box's own shadow root, never defined here.
     expect(previewRootOf(preview)?.querySelector("my-card")?.textContent).toBe("preview");
@@ -659,7 +656,9 @@ describe("registerComponentsDnD", () => {
       realmDraws = true;
     }
     expect(previewRenders).toBe(1);
-    const preview = leftPanel.querySelector("[data-component-tag='my-card'] .element-card-preview");
+    const preview = leftPanel.querySelector(
+      '[data-component-tag="my-card"] [part="element-card-preview"]',
+    );
     expect(preview?.shadowRoot ?? null).toBeNull();
     dnd.registerComponentsDnD();
     await raf();
@@ -672,7 +671,7 @@ describe("registerComponentsDnD", () => {
     componentsDom(["my-card"]);
     const empty = document.createElement("div");
     empty.dataset.componentTag = "";
-    leftPanel.querySelector(".components-section")!.append(empty);
+    leftPanel.querySelector('[part="components-section"]')!.append(empty);
     componentRegistry.push({ tagName: "my-card" });
     const pass = async () => {
       dnd.registerComponentsDnD();
@@ -681,7 +680,7 @@ describe("registerComponentsDnD", () => {
     };
     const shown = () =>
       previewRootOf(
-        leftPanel.querySelector("[data-component-tag='my-card'] .element-card-preview") ??
+        leftPanel.querySelector('[data-component-tag="my-card"] [part="element-card-preview"]') ??
           document.createElement("div"),
       )?.textContent;
     // While the answer is pending a pass asks nothing more.
@@ -735,7 +734,9 @@ describe("registerComponentsDnD", () => {
     open(null);
     await flush();
     answerText = "preview";
-    const preview = leftPanel.querySelector("[data-component-tag='my-card'] .element-card-preview");
+    const preview = leftPanel.querySelector(
+      '[data-component-tag="my-card"] [part="element-card-preview"]',
+    );
     expect((preview ? previewRootOf(preview) : null)?.textContent).toBe("new");
   });
 });
@@ -754,16 +755,16 @@ describe("registerElementsDnD", () => {
 
   test("fills previews (span for unsafe tags) and serves default definitions", async () => {
     leftPanel.innerHTML = `<div part="content">
-      <div data-block-tag="p"><div class="element-card-preview"></div></div>
-      <div data-block-tag="script"><div class="element-card-preview"></div></div>
-      <div data-block-tag="h1"><div class="element-card-preview"><span>keep</span></div></div>
+      <div data-block-tag="p"><div part="element-card-preview"></div></div>
+      <div data-block-tag="script"><div part="element-card-preview"></div></div>
+      <div data-block-tag="h1"><div part="element-card-preview"><span>keep</span></div></div>
     </div>`;
     dnd.registerElementsDnD();
     await raf();
     await flush();
 
     expect(draggables).toHaveLength(3);
-    const previews = leftPanel.querySelectorAll(".element-card-preview");
+    const previews = leftPanel.querySelectorAll('[part="element-card-preview"]');
     expect(previews[0]!.firstElementChild?.tagName.toLowerCase()).toBe("p");
     expect(previews[0]!.textContent).toBe("Paragraph"); // The card's own name, from the locale catalog
     expect(previews[1]!.firstElementChild?.tagName.toLowerCase()).toBe("span"); // Unsafe tag

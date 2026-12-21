@@ -262,6 +262,7 @@ describe("planClientRewrites", () => {
   test("tagForPath derives a tag as the hosts do", () => {
     expect(tagForPath("components/my-card.json")).toBe("my-card");
     expect(tagForPath("components/my-card.class.json")).toBe("my-card");
+    expect(tagForPath("components/my-card.class.jxn")).toBe("my-card");
     expect(tagForPath("components/.hidden")).toBe(".hidden");
     expect(tagForPath("my-card")).toBe("my-card");
   });

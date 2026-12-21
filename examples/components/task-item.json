@@ -15,6 +15,15 @@
     "removeTask": {
       "$prototype": "Function",
       "body": "const t = state.task; const idx = state.tasks.findIndex(x => x.id === t.id); if (idx >= 0) state.tasks.splice(idx, 1)"
+    },
+
+    "checkedWhenDone": {
+      "$expression": {
+        "operator": "?:",
+        "target": { "$ref": "#/state/task/done" },
+        "value": "",
+        "initial": null
+      }
     }
   },
 
@@ -33,7 +42,7 @@
       "attributes": {
         "type": "checkbox",
         "aria-label": "Done",
-        "checked": "${state.task.done ? '' : undefined}"
+        "checked": { "$ref": "#/state/checkedWhenDone" }
       },
       "onclick": { "$ref": "#/state/toggleDone" },
       "style": {

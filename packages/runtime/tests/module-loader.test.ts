@@ -52,7 +52,7 @@ const answering: ModuleLoader = (specifier, options) => {
 /** A document whose one state function is its own client script's export. */
 function scripted(client = "export function greet(): string { return 'hi'; }"): JxDocument {
   return {
-    $script: { client },
+    children: [{ attributes: { type: "module" }, tagName: "script", textContent: client }],
     state: { greet: { $prototype: "Function", $src: "#client", parameters: ["state"] } },
     tagName: "div",
   };
@@ -69,8 +69,8 @@ function withSource(src: string): JxDocument {
 /**
  * Read a document from a URL the way a page does, answered with `doc`.
  *
- * @param url What is fetched.
- * @param doc What the host answers.
+ * @param url - What is fetched.
+ * @param doc - What the host answers.
  */
 async function fetched(url: string, doc: JxDocument): Promise<JxDocument> {
   const fetchSpy = spyOn(globalThis, "fetch").mockResolvedValue(Response.json(doc));
@@ -307,12 +307,12 @@ describe("a page with no module loader", () => {
     expect(failure).toContain("setModuleLoader(loadModule)");
   });
 
-  test("refuses #client in a document that has no $script, by name", async () => {
+  test("refuses #client in a document that has no module script, by name", async () => {
     setModuleLoader(answering);
     const failure = await failureOf(withSource("#client"), "https://site.test/pages/bare.json");
     expect(failure).toContain(
       '$src "#client" names the script of the document it is written in, and that document has ' +
-        "no $script",
+        "no module script",
     );
     expect(asked).toEqual([]);
   });

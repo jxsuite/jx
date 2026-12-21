@@ -20,7 +20,7 @@
  * `packages/server/tests/refactor-find-refs.test.ts` and `refactor-parity.test.ts`.
  */
 
-import { mountOverlayLayers, resetStudioState, topDialog } from "./harness";
+import { mountOverlayLayers, pressDialog, resetStudioState } from "./harness";
 import { beforeEach, describe, expect, test } from "bun:test";
 import { registerPlatform } from "../src/platform";
 import { confirmFileDelete, renamePromptMessage } from "../src/files/file-ops";
@@ -61,11 +61,6 @@ function dialogText(): string {
   return document.querySelector("#layer-dialog")?.textContent ?? "";
 }
 
-/** Click the dialog's confirm or cancel button, whichever is asked for. */
-function settle(kind: "confirm" | "cancel"): void {
-  topDialog()?.dispatchEvent(new Event(kind));
-}
-
 /** Let the usage query settle and the dialog mount (macrotask turns, as the harness does). */
 async function tick(turns = 3): Promise<void> {
   for (let i = 0; i < turns; i++) {
@@ -104,7 +99,7 @@ describe("delete confirmation", () => {
     expect(text).toContain("4 references in 3 files will break");
     expect(text).toContain("Those files stay on disk");
 
-    settle("confirm");
+    pressDialog("confirm");
     expect(await pending).toBe(true);
   });
 
@@ -113,7 +108,7 @@ describe("delete confirmation", () => {
     const pending = confirmFileDelete({ name: "orphan.json", path: "components/orphan.json" });
     await tick();
     expect(dialogText()).toContain("Nothing else in this project refers to it.");
-    settle("cancel");
+    pressDialog("cancel");
     expect(await pending).toBe(false);
   });
 
@@ -126,7 +121,7 @@ describe("delete confirmation", () => {
     // No count, and — crucially — no claim that nothing refers to it.
     expect(text).not.toContain("references");
     expect(text).not.toContain("Nothing else in this project");
-    settle("cancel");
+    pressDialog("cancel");
     await pending;
   });
 
@@ -137,7 +132,7 @@ describe("delete confirmation", () => {
     const text = dialogText();
     expect(text).toContain("could not be counted");
     expect(text).toContain("backend down");
-    settle("cancel");
+    pressDialog("cancel");
     await pending;
   });
 });
@@ -190,7 +185,7 @@ let asked: string[] = [];
  * mirrors that: the key is the path the caller asks about, and the value is every reference the
  * engine would have matched to it, however it was written.
  *
- * @param hits — queried path → the files whose refs resolve to it, each with the string the author
+ * @param hits - Queried path → the files whose refs resolve to it, each with the string the author
  *   actually wrote.
  */
 function installIndex(hits: Record<string, { file: string; ref: string }[]>): void {
@@ -238,7 +233,7 @@ describe("deleting media", () => {
     expect(asked).toEqual(["posts/images/hero.png"]);
     expect(dialogText()).toContain("2 references in 2 files will break");
 
-    settle("cancel");
+    pressDialog("cancel");
     await pending;
   });
 
@@ -258,7 +253,7 @@ describe("deleting media", () => {
     expect(asked).toEqual(["public/hero.jpg"]);
     expect(dialogText()).toContain("2 references in 2 files will break");
 
-    settle("cancel");
+    pressDialog("cancel");
     await pending;
   });
 
@@ -267,7 +262,7 @@ describe("deleting media", () => {
     const pending = confirmFileDelete({ name: "unused.png", path: "public/unused.png" });
     await tick();
     expect(dialogText()).toContain("Nothing else in this project refers to it.");
-    settle("cancel");
+    pressDialog("cancel");
     await pending;
   });
 
@@ -288,7 +283,7 @@ describe("deleting media", () => {
     expect(text).not.toContain("references in");
     expect(text).not.toContain("Nothing else in this project");
 
-    settle("cancel");
+    pressDialog("cancel");
     await pending;
   });
 
@@ -310,7 +305,7 @@ describe("deleting media", () => {
     const pending = confirmFileDelete({ name: "card.json", path: "components/card.json" });
     await tick();
     expect(asked).toEqual(["components/card.json"]);
-    settle("cancel");
+    pressDialog("cancel");
     await pending;
   });
 });

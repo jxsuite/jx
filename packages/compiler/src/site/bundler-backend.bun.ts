@@ -8,7 +8,12 @@
 import { rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { BuildConfig } from "bun";
-import type { BackendBuild, BackendSplitBuild, BundleTargetName } from "./bundler-backend.ts";
+import type {
+  BackendBuild,
+  BackendSplitBuild,
+  BundleTargetName,
+  BundlerName,
+} from "./bundler-backend.ts";
 import { TRANSIENT_ENTRY_PREFIX } from "./bundler-backend.ts";
 import * as esbuildBackend from "./bundler-backend.node.ts";
 
@@ -18,7 +23,7 @@ function forcedToEsbuild(): boolean {
 }
 
 /** Which bundler this backend runs. */
-export function backendName(): "bun" | "esbuild" {
+export function backendName(): BundlerName {
   return forcedToEsbuild() ? "esbuild" : "bun";
 }
 

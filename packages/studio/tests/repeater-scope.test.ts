@@ -818,3 +818,20 @@ describe("sourceFormatAt", () => {
     expect(formatOf("$page.url")).toBeNull();
   });
 });
+
+describe("repeaterItemFields reads an escaped state pointer (§6.8)", () => {
+  test("an escaped pointer resolves the entry named a/b", () => {
+    const doc: JxMutableNode = {
+      children: [repeater({ $ref: "#/state/a~1b" })],
+      state: { "a/b": { contentType: "team" } },
+      tagName: "div",
+    };
+    const config: ProjectConfig = {
+      content: {
+        team: { schema: { properties: { role: { type: "string" } } } },
+      },
+    };
+    const tokens = repeaterItemFields(doc, ["children", 0, "map"], config).map((f) => f.token);
+    expect(tokens).toContain("item.data.role");
+  });
+});

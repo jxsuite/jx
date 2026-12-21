@@ -1,104 +1,12 @@
 import "./with-dom.js";
 import { describe, expect, test } from "bun:test";
 import {
-  attrLabel,
-  camelToLabel,
   findContentTypeSchema,
   friendlyNameToVar,
   inferInputType,
   isMediaFormat,
-  kebabToLabel,
-  propLabel,
   varDisplayName,
 } from "../src/utils/studio-utils";
-
-// ─── camelToLabel ────────────────────────────────────────────────────────────
-
-describe("camelToLabel", () => {
-  test("simple property", () => {
-    expect(camelToLabel("color")).toBe("Color");
-  });
-
-  test("camelCase to spaced", () => {
-    expect(camelToLabel("backgroundColor")).toBe("Background Color");
-  });
-
-  test("multiple humps", () => {
-    expect(camelToLabel("marginTopLeft")).toBe("Margin Top Left");
-  });
-
-  test("single char prefix", () => {
-    expect(camelToLabel("zIndex")).toBe("Z Index");
-  });
-
-  test("all lowercase", () => {
-    expect(camelToLabel("display")).toBe("Display");
-  });
-});
-
-// ─── kebabToLabel ────────────────────────────────────────────────────────────
-
-describe("kebabToLabel", () => {
-  test("simple value", () => {
-    expect(kebabToLabel("auto")).toBe("Auto");
-  });
-
-  test("kebab-case", () => {
-    expect(kebabToLabel("border-box")).toBe("Border Box");
-  });
-
-  test("multiple dashes", () => {
-    expect(kebabToLabel("flex-start")).toBe("Flex Start");
-  });
-
-  test("three segments", () => {
-    expect(kebabToLabel("inline-flex-box")).toBe("Inline Flex Box");
-  });
-
-  test("small-caps", () => {
-    expect(kebabToLabel("small-caps")).toBe("Small Caps");
-  });
-});
-
-// ─── propLabel ───────────────────────────────────────────────────────────────
-
-describe("propLabel", () => {
-  test("returns $label when present", () => {
-    expect(propLabel({ $label: "Font Size" }, "fontSize")).toBe("Font Size");
-  });
-
-  test("falls back to camelToLabel", () => {
-    expect(propLabel({}, "backgroundColor")).toBe("Background Color");
-  });
-
-  test("handles null entry", () => {
-    expect(propLabel(null, "color")).toBe("Color");
-  });
-});
-
-// ─── attrLabel ───────────────────────────────────────────────────────────────
-
-describe("attrLabel", () => {
-  test("returns $label when present", () => {
-    expect(attrLabel({ $label: "ID" }, "id")).toBe("ID");
-  });
-
-  test("converts kebab-case attribute", () => {
-    expect(attrLabel({}, "aria-label")).toBe("Aria Label");
-  });
-
-  test("converts kebab-case with multiple dashes", () => {
-    expect(attrLabel(null, "data-custom-value")).toBe("Data Custom Value");
-  });
-
-  test("falls back to camelToLabel for non-kebab", () => {
-    expect(attrLabel({}, "tabindex")).toBe("Tabindex");
-  });
-
-  test("handles entry with no $label and camelCase", () => {
-    expect(attrLabel({}, "maxLength")).toBe("Max Length");
-  });
-});
 
 // ─── isMediaFormat ───────────────────────────────────────────────────────────
 

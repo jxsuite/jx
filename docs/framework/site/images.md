@@ -33,22 +33,24 @@ All properties are optional; these are the defaults:
     "sizes": "(max-width: 768px) 100vw, 50vw",
     "lazyLoad": true,
     "picture": true,
-    "service": "build"
+    "service": "build",
+    "socialWidth": 1200
   }
 }
 ```
 
-| Property        | What it controls                                                                                                           |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `optimize`      | Runs the variant pass: variants, the `srcset` or `<picture>`, and `width`/`height`. Loading attributes do not depend on it |
-| `widths`        | Pixel widths for the responsive variants                                                                                   |
-| `formats`       | Output formats: `"avif"`, `"jpeg"`, `"png"`, `"webp"` (see "Formats" below)                                                |
-| `quality`       | Lossy quality for `avif` and `jpeg` (1–100)                                                                                |
-| `sizes`         | Fallback CSS `sizes`, used only when neither the tag nor its container says (below)                                        |
-| `lazyLoad`      | Adds `loading="lazy"` and `decoding="async"`, whether or not `optimize` is on                                              |
-| `picture`       | Wrap a multi-format image in a `<picture>`, one `<source>` per format (default `true`)                                     |
-| `service`       | `"build"` = encoded at build time; `"cloudflare"` = transform URLs served by Cloudflare (below)                            |
-| `remoteDomains` | Https hostnames whose remote images also get transform srcsets, `"cloudflare"` service only                                |
+| Property        | What it controls                                                                                                                          |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `optimize`      | Runs the variant pass: variants, the `srcset` or `<picture>`, and `width`/`height`. Loading attributes do not depend on it                |
+| `widths`        | Pixel widths for the responsive variants                                                                                                  |
+| `formats`       | Output formats: `"avif"`, `"jpeg"`, `"png"`, `"webp"` (see "Formats" below)                                                               |
+| `quality`       | Lossy quality for `avif` and `jpeg` (1–100)                                                                                               |
+| `sizes`         | Fallback CSS `sizes`, used only when neither the tag nor its container says (below)                                                       |
+| `lazyLoad`      | Adds `loading="lazy"` and `decoding="async"`, whether or not `optimize` is on                                                             |
+| `picture`       | Wrap a multi-format image in a `<picture>`, one `<source>` per format (default `true`)                                                    |
+| `service`       | `"build"` = encoded at build time; `"cloudflare"` = transform URLs served by Cloudflare (below)                                           |
+| `remoteDomains` | Https hostnames whose remote images also get transform srcsets, `"cloudflare"` service only                                               |
+| `socialWidth`   | Widest a local `og:image` is published at; `0` turns this off ([social images](/docs/framework/site/seo#large-social-images-are-resized)) |
 
 ## Skipping optimization for one build
 

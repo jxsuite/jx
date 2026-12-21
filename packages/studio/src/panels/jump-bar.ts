@@ -93,6 +93,7 @@ import type { PaneDerivation } from "../workspace/workspace";
 import type { EffectScope } from "@vue/reactivity";
 import type { JxMutableNode } from "@jxsuite/schema/types";
 import type { CommandArgValues } from "../commands/command-args";
+import { ariaBoolean } from "../ui/surface-states";
 
 /**
  * The region the trail stamps on itself. It is the status bar's DOCUMENT field: the document, and
@@ -477,7 +478,7 @@ function openChoices(segment: JumpSegment, anchor: HTMLElement | null): void {
   const rows: MenuRowProjection[] = segment.choices.map((choice, i) => ({
     // The choice you are already on is MARKED rather than removed: a menu that omits your place
     // Loses it. A radio row is the element's own spelling of that, so the row announces itself.
-    checked: choice.current === true ? "true" : "false",
+    checked: ariaBoolean(choice.current === true),
     radio: true,
     destructive: false,
     disabled: false,

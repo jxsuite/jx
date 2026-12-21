@@ -32,6 +32,8 @@ import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import packagesDoc from "./settings-packages.json";
 import type { SurfaceHandle } from "../ui/surface";
+import type { LoadableList } from "../ui/surface-states";
+import { listedWhen } from "../ui/surface-states";
 
 registerSurface("settings-packages", packagesDoc);
 
@@ -90,7 +92,7 @@ interface PackagesFlags {
    * a project with no dependencies is an ordinary project, and drawing its empty table while the
    * answer is still in flight would say so before anybody knows.
    */
-  listState: "loading" | "empty" | "listed";
+  listState: LoadableList;
   /** Whether anything is behind, which is the whole of the Update all button's existence. */
   hasUpdates: boolean;
 }
@@ -117,7 +119,7 @@ function derive(view: PackagesView): PackagesDerived {
     addName: view.addName,
     busy: view.busy,
     hasUpdates: rows.some((row) => row.canUpdate),
-    listState: view.loading ? "loading" : rows.length === 0 ? "empty" : "listed",
+    listState: view.loading ? "loading" : listedWhen(rows.length > 0),
     loading: view.loading,
     rows,
   };
@@ -130,9 +132,10 @@ function derive(view: PackagesView): PackagesDerived {
  * is what keeps a `bun` run from rebuilding the table under the reader — and what keeps the add
  * field's caret where it is while they type into it.
  *
- * @param {HTMLElement} host The section container the registry handed the renderer.
- * @param {PackagesView} view What to show.
- * @param {PackagesActions} actions What the reader may do — read once, when the surface is mounted.
+ * @param {HTMLElement} host - The section container the registry handed the renderer.
+ * @param {PackagesView} view - What to show.
+ * @param {PackagesActions} actions - What the reader may do — read once, when the surface is
+ *   mounted.
  */
 export function renderPackagesSurface(
   host: HTMLElement,

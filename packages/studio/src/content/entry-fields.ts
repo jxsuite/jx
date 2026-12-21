@@ -29,7 +29,7 @@
  */
 
 import { cloneValue } from "@jxsuite/schema/doc-ops";
-import { isString } from "@jxsuite/schema/guards";
+import { isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { notePreviewOverlayEdit } from "../preview/preview-overlay";
 import { recordDocOp } from "../tabs/patch-ops";
 import { mutateUpdateFrontmatter, transactDoc } from "../tabs/transact";
@@ -144,15 +144,46 @@ export function commitEntryFields(tab: Tab, patch: Record<string, JsonValue | un
  * entry written inside its collection's page, whose title the author typed where the page draws it.
  * One undo step, through {@link commitEntryFields}, the Entry tab's own write.
  *
- * Only a text field is written. A number, a date object, a list or a group renders as text but is
- * not one, so committing typed text would silently retype it; those stay the Entry tab's, which
- * knows their type. An unchanged value writes nothing. Returns whether the field was written.
+ * `field` names a field, or a path to a value inside one (`specs.0.label`, a row of a list the page
+ * draws), whose whole field is then written back with that one value changed.
+ *
+ * Only text is written. A number, a date object, a list or a group renders as text but is not one,
+ * so committing typed text would silently retype it; those stay the Entry tab's, which knows their
+ * type. An unchanged value writes nothing. Returns whether the field was written.
  */
 export function commitEntryTextField(tab: Tab, field: string, value: string): boolean {
-  const current = entryFields(tab)[field];
-  if ((current !== undefined && !isString(current)) || current === value) {
+  const fields = entryFields(tab);
+  const [name = field, ...steps] = Object.hasOwn(fields, field) ? [field] : field.split(".");
+  if (steps.length === 0) {
+    const current = fields[name];
+    if ((current !== undefined && !isString(current)) || current === value) {
+      return false;
+    }
+    commitEntryFields(tab, { [name]: value });
+    return true;
+  }
+  // A plain copy: the record is the reactive tab's, and a list in it is a Proxy.
+  /* SAFETY: an entry's fields are frontmatter or JSON, so a copy of one is a JSON value. */
+  const next = cloneValue(fields[name] ?? null) as JsonValue;
+  let holder = keyed(next);
+  for (const step of steps.slice(0, -1)) {
+    holder = keyed(holder?.[step]);
+  }
+  const last = steps.at(-1)!;
+  if (!holder || !Object.hasOwn(holder, last)) {
     return false;
   }
-  commitEntryFields(tab, { [field]: value });
+  const current = holder[last];
+  if (!isString(current) || current === value) {
+    return false;
+  }
+  holder[last] = value;
+  commitEntryFields(tab, { [name]: next });
   return true;
+}
+
+/** A list or a group read by key, or null for a single value. */
+function keyed(value: JxDocumentValue | undefined): Record<string, JsonValue> | null {
+  /* SAFETY: an array's indices are its keys, so one record type reads both. */
+  return isNonNullObject(value) ? (value as Record<string, JsonValue>) : null;
 }

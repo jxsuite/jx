@@ -113,9 +113,9 @@ export function messageOf(text: MessageText, depth = 0): string {
 /**
  * The errors a worker reported for a wrapped body, as places in the body.
  *
- * @param unit The wrapped body the worker checked.
- * @param syntactic The worker's syntax diagnostics for that file.
- * @param semantic The worker's semantic diagnostics for that file.
+ * @param unit - The wrapped body the worker checked.
+ * @param syntactic - The worker's syntax diagnostics for that file.
+ * @param semantic - The worker's semantic diagnostics for that file.
  * @returns Nothing while the body does not parse; otherwise each error the author can act on, in
  *   the wrapper's order. An error in the wrapper itself, and an unresolvable module, are left out.
  */
@@ -151,8 +151,8 @@ export function findingsFor(
  * `state`, a default layout, or, for a layout, the state of each page it wraps. Each makes `State`
  * open, because a body may read a name the document never declares.
  *
- * @param path The document's path from the project's folder.
- * @param config The project's configuration.
+ * @param path - The document's path from the project's folder.
+ * @param config - The project's configuration.
  * @returns Nothing for a document with no path or no project, which is read as alone.
  */
 export function outsideOfDocument(
@@ -212,7 +212,7 @@ const keyPrefix = (key: string): string => `types.${key}.`;
 /**
  * Check one editor's body as it is typed.
  *
- * @param init The editor, the body's place in its document, and the test of whether an answer is
+ * @param init - The editor, the body's place in its document, and the test of whether an answer is
  *   still wanted.
  * @returns A handle whose `run` draws findings as markers on the editor and files each as a Problem
  *   (`studio.md` §16.6), replacing the last run's.

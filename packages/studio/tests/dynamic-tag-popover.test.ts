@@ -79,6 +79,7 @@ let flushes = 0;
 let anchor: { left: number; top: number; width: number; height: number } | null = null;
 
 void mock.module("../src/canvas/iframe-host.js", () => ({
+  resumeCanvasCaret: () => false,
   canvasIdleBlockers: () => [],
   canvasPointAt: () => Promise.resolve(null),
   commitActiveEditSession: () => {},

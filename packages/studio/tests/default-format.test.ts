@@ -51,4 +51,15 @@ describe("the section's sentences", () => {
     expect(convertOffer({ json: 0, jxn: 3 }, ".jxn").canConvert).toBe(false);
     expect(convertOffer(null, ".jxn").canConvert).toBe(false);
   });
+
+  test("convertOffer names the project file only while it is in the other notation", () => {
+    expect(convertOffer({ json: 0, jxn: 3, projectFile: ".jxn" }, ".jxn").canConvert).toBe(false);
+    expect(convertOffer({ json: 2, jxn: 0, projectFile: ".jxn" }, ".jxn").label).toBe(
+      "Convert 2 documents to Jx Notation (.jxn)…",
+    );
+    expect(convertOffer({ json: 0, jxn: 3, projectFile: ".json" }, ".jxn")).toEqual({
+      canConvert: true,
+      label: "Convert project.json to Jx Notation (.jxn)…",
+    });
+  });
 });

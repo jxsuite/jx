@@ -30,6 +30,7 @@ const {
   pageFactsOf,
   pagesDrawnIn,
   pageForLocale,
+  pageInLanguage,
   peekCollectionPage,
   peekCollectionPages,
   readPageFacts,
@@ -368,6 +369,22 @@ describe("one template page per language", () => {
     expect(pageForLocale([], null)).toBeNull();
     expect(pageForLocale([at("a", "ar"), at("b", null)], "fr-CA")?.path).toBe("b");
     expect(pageForLocale([at("a", "ar"), at("b", "fr-CA")], null)?.path).toBe("a");
+  });
+
+  test("a working language's page is its own, else one in no language, never another's", () => {
+    const at = (path: string, locale: string | null) => ({
+      field: null,
+      layout: undefined,
+      locale,
+      param: "slug",
+      path,
+      pattern: path,
+    });
+    expect(pageInLanguage([at("a", "en"), at("b", "ar")], "ar")?.path).toBe("b");
+    expect(pageInLanguage([at("a", "en"), at("b", null)], "ar")?.path).toBe("b");
+    // Where pageForLocale falls back to the default language's page, the working language has none.
+    expect(pageInLanguage([at("a", "en"), at("b", "fr-CA")], "ar")).toBeNull();
+    expect(pageInLanguage([], "ar")).toBeNull();
   });
 });
 

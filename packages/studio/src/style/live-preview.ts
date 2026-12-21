@@ -31,6 +31,6 @@ import { activeTab } from "../workspace/workspace";
  */
 export function pushProjectStylesToCanvas(): void {
   postSiteStyleToLiveHosts();
-  const style = transposeStylebookStyle(getEffectiveStyle(activeTab.value?.doc.document?.style));
+  const style = transposeStylebookStyle(getEffectiveStyle(activeTab.value?.doc.document.style));
   postStyleUpdateToStylebookHosts(style);
 }

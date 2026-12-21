@@ -105,34 +105,6 @@ describe("running the verbs", () => {
     expect(collectionView().query).toBe("");
   });
 
-  test('content.setLocale names a language, and "all" clears it', async () => {
-    resetStudioState({
-      projectConfig: { i18n: { defaultLocale: "en", locales: ["en", "fr"] } },
-      projectDirs: ["pages"],
-    });
-    ctx = makeContext({ project: { isMultilingual: true, isSite: true, open: true } });
-    await registry.run("content.setLocale", { locale: "fr" });
-    expect(collectionView().locale).toBe("fr");
-    await registry.run("content.setLocale", { locale: "all" });
-    expect(collectionView().locale).toBe("");
-  });
-
-  test("content.setLocale refuses a language the project does not declare, naming the set", async () => {
-    resetStudioState({
-      projectConfig: { i18n: { defaultLocale: "en", locales: ["en", "fr"] } },
-      projectDirs: ["pages"],
-    });
-    ctx = makeContext({ project: { isMultilingual: true, isSite: true, open: true } });
-    let refusal = "";
-    try {
-      await Promise.resolve(registry.run("content.setLocale", { locale: "de" }));
-    } catch (error) {
-      refusal = error instanceof Error ? error.message : String(error);
-    }
-    expect(refusal).toContain("all, en, fr");
-    expect(collectionView().locale).toBe("");
-  });
-
   test("content.refresh re-reads the project", async () => {
     await registry.run("content.refresh");
     // The declared collection's source is walked too, though the project's own list lacks it.
@@ -148,23 +120,14 @@ describe("the records", () => {
    * The enums are GETTERS: these records are built at module scope, before any project exists, so
    * a snapshot would freeze at the empty project's answer forever after.
    */
-  test("the locale enum is read when the palette asks, not when the record is built", () => {
-    const record = contentViewCommands().find((c) => c.id === "content.setLocale")!;
-    const property = record.args?.properties?.locale;
-    resetStudioState({ projectConfig: {} });
-    expect(property?.enum).toEqual(["all"]);
-    resetStudioState({
-      projectConfig: { i18n: { defaultLocale: "EN-us", locales: ["fr"] } },
-    });
-    expect(property?.enum).toEqual(["all", "en-US", "fr"]);
-  });
-
-  test("content.setLocale is the only one a monolingual project hides", () => {
+  /* The language picker is the working language's (`i18n.setWorkingLanguage`, studio.md §20.6),
+     so no record here is about languages and a monolingual project hides none of them. */
+  test("a monolingual project hides none of them", () => {
     ctx = makeContext({ project: { isMultilingual: false, isSite: true, open: true } });
     const hidden = contentViewCommands()
       .map((c) => c.id)
       .filter((id) => !registry.isVisible(id));
-    expect(hidden).toEqual(["content.setLocale"]);
+    expect(hidden).toEqual([]);
   });
 
   test("every one is project-level, palette-only, and none is offered to the assistant", () => {

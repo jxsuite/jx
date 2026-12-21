@@ -1,5 +1,145 @@
 # Changelog
 
+## [6.1.0](https://github.com/jxsuite/jx/compare/starters-v6.0.0...starters-v6.1.0) (2026-12-21)
+
+
+### Features
+
+* a mount receives the state entries of the classes its stateClasses names ([#954](https://github.com/jxsuite/jx/issues/954)) ([1135104](https://github.com/jxsuite/jx/commit/11351041b45afab813d8fa9a55550d6280fc69f5))
+* a Request at timing "server" sends a call to another service as data ([#953](https://github.com/jxsuite/jx/issues/953)) ([b5668d6](https://github.com/jxsuite/jx/commit/b5668d640e543a2d00e429be6b05306d7ebc965d))
+* **commerce:** checkout priced from content, opened through a Stripe provider extension ([#958](https://github.com/jxsuite/jx/issues/958)) ([b36e210](https://github.com/jxsuite/jx/commit/b36e210c4bc8dfbb9386de447b2c67f4f4207b3f))
+* declare a project's env, write it to wrangler.jsonc, set Cloudflare secrets from Studio ([#952](https://github.com/jxsuite/jx/issues/952)) ([d664335](https://github.com/jxsuite/jx/commit/d664335df0323f5c65425bb39c6e5bd75fe88bd5))
+* **studio:** email is sent, bound and edited from Studio through two generic class hints ([#957](https://github.com/jxsuite/jx/issues/957)) ([4ea2a6c](https://github.com/jxsuite/jx/commit/4ea2a6c227c4fb8eebe128857b3df89e3ce5545e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 8.1.0
+  * devDependencies
+    * @jxsuite/parser bumped to 6.0.1
+    * @jxsuite/runtime bumped to 10.1.0
+    * @jxsuite/schema bumped to 9.1.0
+
+## [6.0.0](https://github.com/jxsuite/jx/compare/starters-v5.5.0...starters-v6.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945))
+
+### Features
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945)) ([801f850](https://github.com/jxsuite/jx/commit/801f8503913d6b7a4ed8b9fc9abf1d706c768057))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 8.0.0
+  * devDependencies
+    * @jxsuite/parser bumped to 6.0.0
+    * @jxsuite/runtime bumped to 10.0.0
+    * @jxsuite/schema bumped to 9.0.0
+
+## [5.5.0](https://github.com/jxsuite/jx/compare/starters-v5.4.1...starters-v5.5.0) (2026-12-15)
+
+
+### Features
+
+* **compiler:** report each reactive style declaration a built page lacks ([#837](https://github.com/jxsuite/jx/issues/837)) ([41820c9](https://github.com/jxsuite/jx/commit/41820c98154a2424c98e2fa20c2b87e2abcf260a))
+* **server:** serve each activated project's canvas and static files from its own origin ([#817](https://github.com/jxsuite/jx/issues/817)) ([8c0abf6](https://github.com/jxsuite/jx/commit/8c0abf6e17c210aa8062b27e9aac345049b917c7))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 7.3.0
+  * devDependencies
+    * @jxsuite/parser bumped to 5.4.1
+    * @jxsuite/runtime bumped to 9.3.0
+    * @jxsuite/schema bumped to 8.5.0
+
+## [5.4.1](https://github.com/jxsuite/jx/compare/starters-v5.4.0...starters-v5.4.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **compiler:** publish a resized og:image instead of the full-size original ([#927](https://github.com/jxsuite/jx/issues/927)) ([de79934](https://github.com/jxsuite/jx/commit/de7993411b65b6eabf45b972dc7dd38764def00a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 7.2.0
+  * devDependencies
+    * @jxsuite/parser bumped to 5.4.0
+    * @jxsuite/runtime bumped to 9.2.1
+    * @jxsuite/schema bumped to 8.4.1
+
+## [5.4.0](https://github.com/jxsuite/jx/compare/starters-v5.3.1...starters-v5.4.0) (2026-12-10)
+
+
+### Features
+
+* **i18n:** publish each language on its own origin ([#905](https://github.com/jxsuite/jx/issues/905)) ([a2c98f0](https://github.com/jxsuite/jx/commit/a2c98f03250a7fc211cbf1653f57de7a6045b4de))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 7.1.2
+  * devDependencies
+    * @jxsuite/parser bumped to 5.3.1
+    * @jxsuite/runtime bumped to 9.2.0
+    * @jxsuite/schema bumped to 8.4.0
+
+## [5.3.1](https://github.com/jxsuite/jx/compare/starters-v5.3.0...starters-v5.3.1) (2026-12-08)
+
+
+### Performance Improvements
+
+* faster first package edit in the cloud (starter lockfiles, warm-up, accurate progress label) ([#900](https://github.com/jxsuite/jx/issues/900)) ([7336ec9](https://github.com/jxsuite/jx/commit/7336ec99c2576e23cbfa795070489269be0dc6cd))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 7.1.1
+
+## [5.3.0](https://github.com/jxsuite/jx/compare/starters-v5.2.1...starters-v5.3.0) (2026-12-04)
+
+
+### Features
+
+* **schema:** a state entry's $type is the type the checker reads ([#828](https://github.com/jxsuite/jx/issues/828)) ([056ec1d](https://github.com/jxsuite/jx/commit/056ec1d696942ec0a845c3acc61c2c8efff5a573))
+* **schema:** declare FormData fields and Blob parts and type per prototype ([#815](https://github.com/jxsuite/jx/issues/815)) ([72942bd](https://github.com/jxsuite/jx/commit/72942bd2283cfcfc879d73eb5fd4756608d146e1))
+* **schema:** refuse relationship pointers into non-referenceable sections ([#808](https://github.com/jxsuite/jx/issues/808)) ([c7df40e](https://github.com/jxsuite/jx/commit/c7df40e243ae01060d20c39de6e83aacb2962881))
+* **schema:** refuse unknown operators, nested mutation and misplaced event refs at build ([#831](https://github.com/jxsuite/jx/issues/831)) ([1c11b09](https://github.com/jxsuite/jx/commit/1c11b09d9af338fb0899b7a6ac19a1f69966d8d0))
+* **server:** send a registered format's declared media type from every server ([#812](https://github.com/jxsuite/jx/issues/812)) ([91b934c](https://github.com/jxsuite/jx/commit/91b934c7c99333fcb4438b8a017ddb0f10311a86))
+
+
+### Bug Fixes
+
+* **compiler:** require server.module at build preflight, before dist/ is cleaned ([#807](https://github.com/jxsuite/jx/issues/807)) ([ed3625e](https://github.com/jxsuite/jx/commit/ed3625ef99260f70c3244ae98a02be94b72b04f4))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 7.1.0
+  * devDependencies
+    * @jxsuite/parser bumped to 5.3.0
+    * @jxsuite/runtime bumped to 9.1.0
+    * @jxsuite/schema bumped to 8.3.0
+
 ## [5.2.1](https://github.com/jxsuite/jx/compare/starters-v5.2.0...starters-v5.2.1) (2026-11-23)
 
 

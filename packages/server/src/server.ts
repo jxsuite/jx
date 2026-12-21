@@ -13,7 +13,7 @@
  *   proxying, and studio filesystem integration as a single createDevServer() call.
  */
 
-import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { buildAll } from "./build.ts";
 import { createCollabRegistry } from "./collab.ts";
 import { createProjectEventsService } from "./project-events.ts";
@@ -27,6 +27,8 @@ import {
   handleResolve,
   handleServerFunction,
   projectAssetMounts,
+  projectMediaType,
+  withProjectMediaType,
   projectSiteBase,
 } from "./resolve.ts";
 import {
@@ -45,8 +47,9 @@ import {
 import { handleCodeApi } from "./code-api.ts";
 import { clearLivePreviewOverlay, setLivePreviewOverlay } from "./live-preview.ts";
 import { handleAiApi } from "./ai-api.ts";
+import { createProjectServer } from "./project-server.ts";
+import type { ProjectServerHandle } from "./project-server.ts";
 import { handleImportApi } from "./import-api.ts";
-import { mediaTypeForPath } from "@jxsuite/schema/media-type";
 import { isJxnPath } from "@jxsuite/schema/jxn";
 import { jxnAsJson } from "@jxsuite/site/serve";
 import { problem } from "./problem.ts";
@@ -100,6 +103,13 @@ export async function createDevServer(options: {
   watch?: boolean | DevWatchOptions;
   studio?: boolean;
   middleware?: (req: Request, url: URL) => Response | null | Promise<Response | null>;
+  /**
+   * The directory holding the Studio's `canvas.html` and its `dist/` bundle, which each project's
+   * own origin serves the canvas from (specs/server.md §3.5). Defaults to `packages/studio` under
+   * `root`; when no `canvas.html` is there, no project origin is handed out and a project's canvas
+   * loads from this server's own origin.
+   */
+  studioDir?: string;
   /** How the project state service runs its host (`project-state.md` §10.2); its defaults otherwise. */
   projectState?: ProjectEventsOptions;
 }) {
@@ -113,6 +123,7 @@ export async function createDevServer(options: {
     studio: enableStudio = true,
     middleware,
     projectState,
+    studioDir = resolve(root || ".", "packages/studio"),
   } = options;
 
   if (!root) {
@@ -178,12 +189,10 @@ export async function createDevServer(options: {
   // Are query-cache-busted per mount, the parent bundle is not).
   const NO_CACHE = { "Cache-Control": "no-cache" };
   /*
-   * `Bun.file` already infers a type from the extension, and for almost everything it is right. The
-   * exceptions are the two RFCs Jx has an opinion about, and `.jxn`, which Bun has never heard of:
-   * `.md` comes back as bare `text/markdown`
-   * with no `variant`, and `.yaml` comes back as `text/yaml`, the spelling RFC 9512 §5 asks
-   * implementations to stop using. `mediaTypeForPath` answers null everywhere else, so the
-   * inference stays in charge of the ordinary cases.
+   * The type a format the active project enables declares for the extension comes first
+   * (extensions.md §7). Then the two corrections Jx makes to `Bun.file`'s inference: `.md` comes
+   * back as bare `text/markdown` with no `variant`, and `.yaml` as `text/yaml`, the spelling RFC
+   * 9512 §5 asks implementations to stop using. Everything else keeps Bun's inference.
    */
   const fileResponse = async (file: ReturnType<typeof Bun.file>) => {
     if (file.name !== undefined && isJxnPath(file.name)) {
@@ -194,7 +203,7 @@ export async function createDevServer(options: {
         "Content-Type": type,
       }));
     }
-    const corrected = file.name === undefined ? null : mediaTypeForPath(file.name);
+    const corrected = await projectMediaType(activeProjectRoot ?? absRoot, file.name ?? "");
     return new Response(file, {
       headers: corrected === null ? NO_CACHE : { ...NO_CACHE, "Content-Type": corrected },
     });
@@ -231,6 +240,36 @@ export async function createDevServer(options: {
         });
       });
     }
+  }
+
+  // ─── Project origins (specs/server.md §3.5) ─────────────────────────────────
+
+  /**
+   * One loopback origin per activated project root, keyed by the normalized root and kept for the
+   * life of the server (the live preview's lifetime rule). Each is the desktop's project server,
+   * bound to one root and gated by a token of its own, so a request on it can only mean that
+   * project, whatever another tab activated last.
+   */
+  const projectOrigins = new Map<string, Promise<ProjectServerHandle>>();
+
+  /** The project's origin and the canvas document URL on it; null when there is no Studio to serve. */
+  async function canvasUrlFor(projectRoot: string, host: string): Promise<string | null> {
+    if (!(await Bun.file(join(studioDir, "canvas.html")).exists())) {
+      return null;
+    }
+    let origin = projectOrigins.get(projectRoot);
+    if (origin === undefined) {
+      origin = createProjectServer({
+        hostname,
+        port: 0,
+        resolveSession: () => ({ handlers: {}, projectRoot }),
+        studioDir,
+      });
+      projectOrigins.set(projectRoot, origin);
+    }
+    const handle = await origin;
+    // `URL.hostname` already brackets an IPv6 literal.
+    return `http://${host}:${handle.server.port}/__studio__/canvas.html?rpcToken=${encodeURIComponent(handle.rpcToken)}`;
   }
 
   // ─── Project state (/__studio/project/events) ───────────────────────────────
@@ -321,8 +360,13 @@ export async function createDevServer(options: {
         }
       }
 
-      // $prototype + $src proxy
-      if (path === "/__jx_resolve__" && req.method === "POST") {
+      /* $prototype + $src proxy. The runtime's door is `/__jx_resolve__`; `/__studio/resolve` is the
+         same pipeline at the protocol's path (`STUDIO_ROUTES.resolveClass`), which a session
+         gateway serves under its own base as `/resolve`. Both are privileged above. */
+      if (
+        (path === "/__jx_resolve__" || (enableStudio && path === "/__studio/resolve")) &&
+        req.method === "POST"
+      ) {
         return handleResolve(req, absRoot, activeProjectRoot);
       }
 
@@ -393,9 +437,13 @@ export async function createDevServer(options: {
             await watchActiveProject(requested);
           }
           activeProjectRoot = requested;
-          // Another project ends every subscription and starts a new epoch (`project-state.md` §10.2).
+          // The project state of the one before keeps its streams; the collaboration rooms move (§10.2, §11.3).
           await projectEvents.activate(requested);
-          return Response.json({ ok: true, root: activeProjectRoot });
+          return Response.json({
+            canvasUrl: await canvasUrlFor(requested, url.hostname),
+            ok: true,
+            root: activeProjectRoot,
+          });
         }
 
         // AI proxy endpoints (/__studio/ai/chat, /__studio/ai/models)
@@ -491,7 +539,11 @@ export async function createDevServer(options: {
             headers.set(name, value);
           }
           // The status too: a `.jxn` that does not parse answers 422 with its reason.
-          return new Response(mountRes.body, { headers, status: mountRes.status });
+          return withProjectMediaType(
+            new Response(mountRes.body, { headers, status: mountRes.status }),
+            activeProjectRoot,
+            path,
+          );
         }
       }
 
@@ -593,6 +645,11 @@ export async function createDevServer(options: {
   const stopServer = server.stop.bind(server);
   server.stop = async (closeActiveConnections?: boolean) => {
     await projectEvents.close();
+    for (const origin of projectOrigins.values()) {
+      const handle = await origin;
+      handle.stop();
+    }
+    projectOrigins.clear();
     return stopServer(closeActiveConnections);
   };
 

@@ -38,7 +38,7 @@ globalThis.fetch = Object.assign(
  * answered. Three of these cases are about the moment BEFORE it does, which only exists if the
  * listing is made to wait.
  *
- * @param {unknown[]} models What the held listing eventually returns.
+ * @param {unknown[]} models - What the held listing eventually returns.
  * @returns {() => Promise<void>} Release it, and settle the render it provokes.
  */
 function holdListing(models: unknown[]) {

@@ -100,6 +100,7 @@ const {
   mountStylebookCanvas,
   postColorSchemeToLiveHosts,
   postOpenSlash,
+  resumeCanvasCaret,
   publishKeymap,
   releaseCanvasHosts,
   requestCanvasEval,
@@ -480,5 +481,30 @@ describe("publishKeymap", () => {
       // Back to a table with no chords: the API has no "unset", and nothing below this test reads it.
       setKeymapSource(() => ({ chords: [], mac: false }));
     }
+  });
+});
+
+// ─── Handing the keyboard back to a frame ────────────────────────────────────
+
+describe("resumeCanvasCaret", () => {
+  test("focuses that frame and posts resumeCaret to its host alone", async () => {
+    const first = await mountReady({ tabId: "tab-a" });
+    const second = await mountReady({ tabId: "tab-b" });
+    const frame = first.canvasEl.querySelector("iframe")!;
+    expect(resumeCanvasCaret(frame, ["children", 2])).toBe(true);
+    expect(postsOfKind(first.channel, "resumeCaret")).toEqual([
+      { kind: "resumeCaret", path: ["children", 2] },
+    ]);
+    expect(postsOfKind(second.channel, "resumeCaret")).toEqual([]);
+    expect(resumeCanvasCaret(frame, null)).toBe(true);
+    expect(postsOfKind(first.channel, "resumeCaret").at(-1)).toEqual({
+      kind: "resumeCaret",
+      path: null,
+    });
+  });
+
+  test("answers false for an element that is no live canvas frame", async () => {
+    await mountReady();
+    expect(resumeCanvasCaret(document.createElement("iframe"), null)).toBe(false);
   });
 });

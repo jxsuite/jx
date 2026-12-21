@@ -56,9 +56,9 @@ export interface Oklch {
  * `value` held inside `[min, max]`. `NaN` resolves to `min`, because every caller is converting a
  * reader's text or a measured coordinate and both can be nothing at all.
  *
- * @param value The number to hold.
- * @param min The lower bound.
- * @param max The upper bound.
+ * @param value - The number to hold.
+ * @param min - The lower bound.
+ * @param max - The upper bound.
  * @returns The bounded number.
  */
 export function clamp(value: number, min: number, max: number): number {
@@ -87,10 +87,10 @@ export const ARROW_SIGN: ReadonlyMap<string, -1 | 1> = new Map([
  * ranges behind it hold a stepped one, so without the snap the thumb and the announced value
  * disagree by up to a step for the whole of a drag.
  *
- * @param value The number to snap.
- * @param step The grid, measured from `min`; a non-positive step snaps nothing.
- * @param min The lower bound and the grid's origin.
- * @param max The upper bound.
+ * @param value - The number to snap.
+ * @param step - The grid, measured from `min`; a non-positive step snaps nothing.
+ * @param min - The lower bound and the grid's origin.
+ * @param max - The upper bound.
  * @returns The snapped, bounded number.
  */
 export function snapToStep(value: number, step: number, min: number, max: number): number {
@@ -124,7 +124,7 @@ function hexPair(channel: number): string {
  * The leading `#` is optional, because a reader retyping a value into a text field drops it about
  * as often as they keep it, and refusing `3b82f6` would be pedantry rather than validation.
  *
- * @param text The text to read.
+ * @param text - The text to read.
  * @returns The colour, or null.
  */
 export function parseHex(text: string): Rgb | null {
@@ -149,8 +149,8 @@ export function parseHex(text: string): Rgb | null {
 /**
  * One component of a CSS colour function, as a number. A percentage is scaled by `full`.
  *
- * @param token The token as written.
- * @param full What 100% means for this component.
+ * @param token - The token as written.
+ * @param full - What 100% means for this component.
  * @returns The number, or NaN when the token is not one.
  */
 function component(token: string, full: number): number {
@@ -186,7 +186,7 @@ function argsOf(text: string, name: string): string[] | null {
  * question for the platform, and the honest answer to "did the platform understand it" is a
  * computed style, not a table copied into a kit.
  *
- * @param text The text to read.
+ * @param text - The text to read.
  * @returns The colour, or null.
  */
 export function parseColor(text: string): Rgb | null {
@@ -224,7 +224,7 @@ export function parseColor(text: string): Rgb | null {
  * is not opaque, so an opaque value round-trips through a native `<input type="color">` — which
  * accepts the six-digit form and nothing else — without growing two digits it cannot read.
  *
- * @param rgb The colour.
+ * @param rgb - The colour.
  * @returns The hex string, lowercase, with its leading `#`.
  */
 export function formatHex(rgb: Rgb): string {
@@ -240,7 +240,7 @@ export function formatHex(rgb: Rgb): string {
  * saturation to zero, because a hue slider that snapped back to red every time a colour went grey
  * would be unusable.
  *
- * @param rgb The colour.
+ * @param rgb - The colour.
  * @returns Its hue, saturation, value and alpha.
  */
 export function rgbToHsv(rgb: Rgb): Hsv {
@@ -271,7 +271,7 @@ export function rgbToHsv(rgb: Rgb): Hsv {
 /**
  * The colour at a point of the area, under a hue.
  *
- * @param hsv The coordinates.
+ * @param hsv - The coordinates.
  * @returns The sRGB colour.
  */
 export function hsvToRgb(hsv: Hsv): Rgb {
@@ -315,7 +315,7 @@ function delinearize(channel: number): number {
  * The matrices are Björn Ottosson's, which CSS Color 4 §10 adopts verbatim, so this and a browser's
  * own `oklch()` agree to within float noise.
  *
- * @param rgb The colour.
+ * @param rgb - The colour.
  * @returns Its lightness, chroma, hue and alpha.
  */
 export function srgbToOklch(rgb: Rgb): Oklch {
@@ -346,7 +346,7 @@ export function srgbToOklch(rgb: Rgb): Oklch {
  * moment earlier, so the round trip is exact and the clamp is unreachable on every path the
  * elements take. It exists for `parseColor`, where a reader may type any three numbers at all.
  *
- * @param color The OKLCH colour.
+ * @param color - The OKLCH colour.
  * @returns The sRGB colour.
  */
 export function oklchToSrgb(color: Oklch): Rgb {
@@ -371,7 +371,7 @@ export function oklchToSrgb(color: Oklch): Rgb {
  * The `oklch()` spelling of a colour, rounded to what a reader can act on: lightness as a
  * percentage to one decimal, chroma to three, hue to one.
  *
- * @param color The OKLCH colour.
+ * @param color - The OKLCH colour.
  * @returns The CSS function, with its alpha only when the colour is not opaque.
  */
 export function formatOklch(color: Oklch): string {
@@ -383,7 +383,7 @@ export function formatOklch(color: Oklch): string {
  * WCAG 2.2's relative luminance, which is the sRGB definition and not OKLCH's lightness. The two
  * disagree, and the contrast criteria are written against this one.
  *
- * @param rgb The colour.
+ * @param rgb - The colour.
  * @returns Its relative luminance, 0 to 1.
  */
 export function relativeLuminance(rgb: Rgb): number {
@@ -399,8 +399,8 @@ export function relativeLuminance(rgb: Rgb): number {
  * Alpha is not composited: a ratio between two translucent colours is not defined without knowing
  * what is behind them, and the kit's one caller passes opaque colours.
  *
- * @param one A colour.
- * @param two The other colour.
+ * @param one - A colour.
+ * @param two - The other colour.
  * @returns The ratio, with the lighter colour on top whichever order they arrived in.
  */
 export function contrastRatio(one: Rgb, two: Rgb): number {
@@ -422,7 +422,7 @@ const WHITE: Rgb = { a: 1, b: 255, g: 255, r: 255 };
  * selected swatch. A fixed ink fails against half the gamut, and a threshold is a guess at the
  * answer this computes.
  *
- * @param rgb The colour the mark is drawn on.
+ * @param rgb - The colour the mark is drawn on.
  * @returns `"black"` or `"white"`, whichever has the greater ratio against it.
  */
 export function preferredInk(rgb: Rgb): "black" | "white" {
@@ -439,7 +439,7 @@ export function preferredInk(rgb: Rgb): "black" | "white" {
  * coloured `var(--jx-accent)` or `rebeccapurple` is a colour only the browser can resolve, and the
  * element falls back to the kit's border token rather than guessing at black.
  *
- * @param color The colour, as it was written.
+ * @param color - The colour, as it was written.
  * @returns `"black"`, `"white"`, or `""`.
  */
 export function inkOn(color: JsonValue | undefined): string {

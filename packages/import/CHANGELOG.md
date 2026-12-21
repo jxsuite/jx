@@ -1,5 +1,112 @@
 # Changelog
 
+## [1.0.1](https://github.com/jxsuite/jx/compare/import-v1.0.0...import-v1.0.1) (2026-12-21)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/markup bumped to 2.0.1
+    * @jxsuite/protocol bumped to 8.1.0
+    * @jxsuite/schema bumped to 9.1.0
+  * optionalDependencies
+    * @jxsuite/compiler bumped to 12.1.0
+
+## [1.0.0](https://github.com/jxsuite/jx/compare/import-v0.44.16...import-v1.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942))
+
+### Features
+
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942)) ([6f377af](https://github.com/jxsuite/jx/commit/6f377aff65ae7803dc5e9ea77a946815b2a05ffe))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/markup bumped to 2.0.0
+    * @jxsuite/protocol bumped to 8.0.0
+    * @jxsuite/schema bumped to 9.0.0
+  * optionalDependencies
+    * @jxsuite/compiler bumped to 12.0.0
+
+## [0.44.16](https://github.com/jxsuite/jx/compare/import-v0.44.15...import-v0.44.16) (2026-12-15)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/markup bumped to 1.2.1
+    * @jxsuite/protocol bumped to 7.3.0
+    * @jxsuite/schema bumped to 8.5.0
+  * optionalDependencies
+    * @jxsuite/compiler bumped to 11.5.0
+
+## [0.44.15](https://github.com/jxsuite/jx/compare/import-v0.44.14...import-v0.44.15) (2026-12-11)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/markup bumped to 1.2.0
+    * @jxsuite/protocol bumped to 7.2.0
+    * @jxsuite/schema bumped to 8.4.1
+  * optionalDependencies
+    * @jxsuite/compiler bumped to 11.4.0
+
+## [0.44.14](https://github.com/jxsuite/jx/compare/import-v0.44.13...import-v0.44.14) (2026-12-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/markup bumped to 1.1.0
+    * @jxsuite/protocol bumped to 7.1.2
+    * @jxsuite/schema bumped to 8.4.0
+  * optionalDependencies
+    * @jxsuite/compiler bumped to 11.3.0
+
+## [0.44.13](https://github.com/jxsuite/jx/compare/import-v0.44.12...import-v0.44.13) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 7.1.1
+  * optionalDependencies
+    * @jxsuite/compiler bumped to 11.2.2
+
+## [0.44.12](https://github.com/jxsuite/jx/compare/import-v0.44.11...import-v0.44.12) (2026-12-07)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * optionalDependencies
+    * @jxsuite/compiler bumped to 11.2.1
+
+## [0.44.11](https://github.com/jxsuite/jx/compare/import-v0.44.10...import-v0.44.11) (2026-12-04)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/markup bumped to 1.0.17
+    * @jxsuite/protocol bumped to 7.1.0
+    * @jxsuite/schema bumped to 8.3.0
+  * optionalDependencies
+    * @jxsuite/compiler bumped to 11.2.0
+
 ## [0.44.10](https://github.com/jxsuite/jx/compare/import-v0.44.9...import-v0.44.10) (2026-11-23)
 
 

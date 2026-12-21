@@ -11,10 +11,11 @@ import type {
   BackendSplitBuild,
   BundlePlugin,
   BundleTargetName,
+  BundlerName,
 } from "./bundler-backend.ts";
 
 /** Which bundler this backend runs. */
-export function backendName(): "bun" | "esbuild" {
+export function backendName(): BundlerName {
   return "esbuild";
 }
 

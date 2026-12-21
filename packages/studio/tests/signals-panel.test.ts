@@ -253,3 +253,17 @@ describe("normParam", () => {
     expect(normParam(p)).toBe(p);
   });
 });
+
+describe("resolveDefaultForCanvas reads escaped and deep pointers (§6.8)", () => {
+  test("an escaped pointer finds the entry named a/b", () => {
+    expect(resolveDefaultForCanvas({ $ref: "#/state/a~1b" }, { "a/b": { default: "hi" } })).toBe(
+      "hi",
+    );
+  });
+
+  test("a deep pointer reads as its path", () => {
+    expect(resolveDefaultForCanvas({ $ref: "#/state/nav/data" }, { nav: { default: {} } })).toBe(
+      "{nav › data}",
+    );
+  });
+});

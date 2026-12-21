@@ -17,7 +17,8 @@
  * @license MIT
  */
 
-import type { ChatMessage, ProviderFamily } from "../messages/types.ts";
+import type { AiProviderFamily } from "@jxsuite/protocol/types";
+import type { ChatMessage } from "../messages/types.ts";
 import type { ModelFn, ModelRequest } from "./types.ts";
 
 /** How a conversation that is too long is made to fit. */
@@ -34,7 +35,7 @@ export interface CompactionPolicy {
  * What each family is compacted with when a host has no reason to choose otherwise: the tail for an
  * OpenAI-compatible provider, as it has always been, and a summary for Claude.
  */
-export const DEFAULT_COMPACTION: Readonly<Record<ProviderFamily, CompactionPolicy>> = {
+export const DEFAULT_COMPACTION: Readonly<Record<AiProviderFamily, CompactionPolicy>> = {
   anthropic: { keepRecent: 20, mode: "summarize", thresholdRatio: 0.8 },
   "openai-compat": { keepRecent: 20, mode: "keep-tail", thresholdRatio: 0.8 },
 };

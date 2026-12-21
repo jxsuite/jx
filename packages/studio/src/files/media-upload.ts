@@ -412,8 +412,8 @@ export function duplicateName(name: string): string {
  * stay an upload, and so does a file with a BOM: the dev server decodes a written body as a Fetch
  * `text()` does, which drops one.
  *
- * @param path The file to copy.
- * @param opts `source` names the flow in a Problem; `document` is described above.
+ * @param path - The file to copy.
+ * @param opts - `source` names the flow in a Problem; `document` is described above.
  * @returns The copy, or `null` when none was made; the reason has been reported.
  */
 export async function duplicateAsset(
@@ -495,9 +495,9 @@ export function canReplaceWith(path: string, file: { name: string }): boolean {
  * The refusal a new name for the media file at `path` earns, or `""` when it is usable (studio.md
  * §9.3): every entry's rename rules, and then the one only a media file has.
  *
- * @param path The file being renamed.
- * @param value What the reader typed.
- * @param taken The names in the file's folder.
+ * @param path - The file being renamed.
+ * @param value - What the reader typed.
+ * @param taken - The names in the file's folder.
  */
 export function mediaRenameRefusal(
   path: string,

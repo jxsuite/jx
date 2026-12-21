@@ -8,6 +8,11 @@
  * exception is structural history — ops referencing successfully committed row inserts/deletes are
  * filtered out, because their temp keys/rows no longer exist.
  *
+ * A save LOCKS the buffer for its duration: `applyCommitResult` clears the pending entry of every
+ * cell the commit names `ok`, so a cell edited after `buildBatch()` and before the commit resolved
+ * would be silently discarded. While locked, every mutator except `insertRow` (a new temp key is
+ * outside any in-flight batch) refuses, and the commit result and readers are unaffected.
+ *
  * Baselines are resolved through `opts.resolveBaseline` at comparison time (not captured), which is
  * what lets history outlive commits.
  */
@@ -44,6 +49,8 @@ export interface EditBufferState {
   stale: Set<string>;
   undoStack: BufferOp[];
   redoStack: BufferOp[];
+  /** True while a save is in flight; edits, deletes, discards and history refuse. */
+  locked: boolean;
 }
 
 export interface EditBufferOptions {
@@ -83,6 +90,9 @@ export interface EditBuffer {
   /** Drop one row's pending edits (and its history — a discard is not undoable). */
   discardRow: (rowKey: string) => void;
   reset: () => void;
+  /** Lock or unlock the buffer against edits (a save holds it for the span of its commit). */
+  setLocked: (locked: boolean) => void;
+  isLocked: () => boolean;
 }
 
 let _tempCounter = 0;
@@ -96,6 +106,7 @@ export function createEditBuffer(opts: EditBufferOptions): EditBuffer {
     deletes: new Set(),
     errors: new Map(),
     inserts: new Map(),
+    locked: false,
     pending: new Map(),
     redoStack: [],
     stale: new Set(),
@@ -344,8 +355,8 @@ export function createEditBuffer(opts: EditBufferOptions): EditBuffer {
       };
     },
 
-    canRedo: () => state.redoStack.length > 0,
-    canUndo: () => state.undoStack.length > 0,
+    canRedo: () => !state.locked && state.redoStack.length > 0,
+    canUndo: () => !state.locked && state.undoStack.length > 0,
     cellError,
 
     cellState(rowKey, field) {
@@ -362,7 +373,7 @@ export function createEditBuffer(opts: EditBufferOptions): EditBuffer {
     },
 
     deleteRow(rowKey) {
-      if (state.deletes.has(rowKey)) {
+      if (state.locked || state.deletes.has(rowKey)) {
         return;
       }
       const insertCells = state.inserts.get(rowKey);
@@ -390,6 +401,9 @@ export function createEditBuffer(opts: EditBufferOptions): EditBuffer {
     },
 
     discardRow(rowKey) {
+      if (state.locked) {
+        return;
+      }
       state.pending.delete(rowKey);
       state.deletes.delete(rowKey);
       state.inserts.delete(rowKey);
@@ -432,6 +446,9 @@ export function createEditBuffer(opts: EditBufferOptions): EditBuffer {
     },
 
     redo() {
+      if (state.locked) {
+        return false;
+      }
       const op = state.redoStack.pop();
       if (!op) {
         return false;
@@ -467,7 +484,16 @@ export function createEditBuffer(opts: EditBufferOptions): EditBuffer {
       return "clean";
     },
 
+    isLocked: () => state.locked,
+
+    setLocked(locked) {
+      state.locked = locked;
+    },
+
     setCell(rowKey, field, value) {
+      if (state.locked) {
+        return;
+      }
       const before = effectiveValue(rowKey, field);
       if (cellValuesEqual(before, value)) {
         return;
@@ -479,6 +505,9 @@ export function createEditBuffer(opts: EditBufferOptions): EditBuffer {
     state,
 
     undo() {
+      if (state.locked) {
+        return false;
+      }
       const op = state.undoStack.pop();
       if (!op) {
         return false;

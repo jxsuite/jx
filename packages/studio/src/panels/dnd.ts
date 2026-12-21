@@ -25,7 +25,6 @@ import {
   leftPanel,
   parentElementPath,
   pathKey,
-  renderOnly,
 } from "../store";
 import { mutateInsertNode, mutateMoveNode, transactDoc } from "../tabs/transact";
 import { primarySelection } from "../tabs/selection";
@@ -164,7 +163,9 @@ export function registerLayersDnD() {
           onDrop() {
             delete row.dataset.dragging;
             if (isExpanded) {
-              renderOnly("leftPanel");
+              // The rows hidden for the drag come back. A move also replaced the document, which the
+              // Navigator's effect repaints; a drop that moved nothing leaves only this to do it.
+              clearLayerDropGap(container);
             }
           },
         }),
@@ -310,7 +311,9 @@ function askPalettePreview(preview: HTMLElement, comp: ComponentEntry): void {
 export function registerComponentsDnD() {
   requestAnimationFrame(() => {
     const rows =
-      leftPanel?.querySelectorAll<HTMLElement>(".components-section [data-component-tag]") ?? [];
+      leftPanel?.querySelectorAll<HTMLElement>(
+        '[part="components-section"] [data-component-tag]',
+      ) ?? [];
     for (const row of rows) {
       const tagName = row.dataset.componentTag;
       if (!tagName) {
@@ -321,7 +324,7 @@ export function registerComponentsDnD() {
         continue;
       }
 
-      const preview = row.querySelector<HTMLElement>(".element-card-preview");
+      const preview = row.querySelector<HTMLElement>('[part="element-card-preview"]');
       if (preview) {
         askPalettePreview(preview, comp);
       }
@@ -351,7 +354,7 @@ export function registerElementsDnD() {
     for (const row of container.querySelectorAll<HTMLElement>("[data-block-tag]")) {
       // SAFETY: the selector matched on `data-block-tag`, so the attribute is present and this is its text.
       const tag = row.dataset.blockTag as string;
-      const preview = row.querySelector(".element-card-preview");
+      const preview = row.querySelector('[part="element-card-preview"]');
       if (preview && !preview.firstChild) {
         const el = document.createElement(unsafeTags.has(tag) ? "span" : tag);
         // The specimen reads the card's own name, so a heading previews as "Heading 1", not "h1".
@@ -391,7 +394,8 @@ function hideDescendantRows(parentRow: HTMLElement, container: HTMLElement) {
 
 /**
  * @param {HTMLElement} rowEl
- * @param {DropTargetRecord["data"]} data The row's own drop-target data, carrying its instruction.
+ * @param {DropTargetRecord["data"]} data - The row's own drop-target data, carrying its
+ *   instruction.
  * @param {HTMLElement} container
  */
 export function showLayerDropGap(
@@ -498,8 +502,8 @@ function dropSlot(
  *
  * @param {Tab | null} tab
  * @param {{ type: string }} instruction
- * @param {ElementDragPayload["data"]} srcData The drag source's own data, as `getInitialData` made
- *   it.
+ * @param {ElementDragPayload["data"]} srcData - The drag source's own data, as `getInitialData`
+ *   made it.
  * @param {JxPath} targetPath
  */
 export function applyDropInstruction(

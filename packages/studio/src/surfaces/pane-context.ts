@@ -36,6 +36,7 @@ import paneContextDoc from "./pane-context.json";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 import type { ViewportPoint } from "./menu";
+import type { AriaBoolean, Shown } from "../ui/surface-states";
 
 registerSurface("pane-context", paneContextDoc);
 
@@ -51,7 +52,7 @@ export interface PaneContextChoice {
   value: string;
   label: string;
   hint: string;
-  checked: "true" | "false";
+  checked: AriaBoolean;
 }
 
 /** One independent toggle — a feature query. `selected` draws it; `toggles` announces it. */
@@ -93,41 +94,41 @@ export interface PaneContextView {
   contextRegion: string;
   /** `full` draws the three axes; `lens` draws the rendering context as a read-only summary. */
   barMode: "full" | "lens";
-  presetState: "shown" | "hidden";
+  presetState: Shown;
   /**
    * The Back control, in a workspace that draws no tab strip (Media, Styles, Publish): shown over a
    * view opened beside the workspace's home, naming where it leads
    * (`workspace/workspace-back.ts`).
    */
-  backState: "shown" | "hidden";
+  backState: Shown;
   /** "Back to Media", "Back to Variables". */
   backLabel: string;
   backHint: string;
-  bannerState: "shown" | "hidden";
+  bannerState: Shown;
   /** The lens's stated rendering context — "Tablet · français". */
   summary: string;
 
   /** The Editor axis at all: drawn in the full bar, never in a lens. */
-  editorState: "shown" | "hidden";
+  editorState: Shown;
   editorMode: "static" | "picker";
   editorLabel: string;
   /** The declared editor kinds, one segment each, when there are several to choose between. */
   editors: PaneContextChoice[];
 
-  viewState: "shown" | "hidden";
+  viewState: Shown;
   views: PaneContextChoice[];
   /**
    * Whether the Context axis (size, scheme, language, layout) is drawn. Hidden for a tab nothing is
    * rendered under: a workspace home draws its own surface, not the document at a breakpoint.
    */
-  contextState: "shown" | "hidden";
+  contextState: Shown;
 
   /**
    * What the More rendering context trigger reads beside its glyph: only what its popover holds and
    * is not at rest ("français", "No layout"); empty when there is nothing to say.
    */
   contextSummary: string;
-  resolvingState: "shown" | "hidden";
+  resolvingState: Shown;
   /** "2 set", or "Defaults". */
   resolvingLabel: string;
   resolvingKind: "params" | "props" | "specimen";
@@ -140,24 +141,24 @@ export interface PaneContextView {
   specimenVariants: PaneContextChoice[];
 
   /** The size group on the bar: hidden when the project declares no breakpoint to choose. */
-  sizesState: "shown" | "hidden";
+  sizesState: Shown;
   sizes: PaneContextChoice[];
-  schemeState: "shown" | "hidden";
+  schemeState: Shown;
   schemes: PaneContextChoice[];
-  localeState: "shown" | "hidden";
+  localeState: Shown;
   /** The sentence the language group says about itself — what it changes, and what it does not. */
   localeHint: string;
   locales: PaneContextChoice[];
-  featureState: "shown" | "hidden";
+  featureState: Shown;
   features: PaneContextToggle[];
-  layoutState: "shown" | "hidden";
+  layoutState: Shown;
   layoutOn: boolean;
   /** Whether bound text reads as values or as names (§6.9): drawn where the canvas is edited. */
-  bindingState: "shown" | "hidden";
+  bindingState: Shown;
   bindings: PaneContextChoice[];
 
   /** Download and Upload: drawn in the Grid and Code views of a document that is a file. */
-  fileState: "shown" | "hidden";
+  fileState: Shown;
 }
 
 /** What a control can ask the pane to do. Every one of them is a decision the flow owns. */
@@ -326,6 +327,12 @@ function attrOf(def: JxElement | string, name: string): string {
 }
 
 /**
+ * The bar's two popovers, by their `data-popover` key: the rendering context, and the resolving
+ * panel.
+ */
+type PanePopover = "context" | "resolving";
+
+/**
  * Where a panel opens, from the control that opened it: below it, and right-aligned to it.
  *
  * Right-aligned because the three axes sit at the trailing edge of a pane that may be half the
@@ -349,10 +356,10 @@ function placeBelow(anchor: HTMLElement, panel: HTMLElement | null): ViewportPoi
 /**
  * Mount the pane chrome into `host`, which is one pane's `.pane-chrome`.
  *
- * @param {string} paneId The pane whose chrome this is — the two popovers' id stem
- * @param {HTMLElement} host The pane cell's chrome layer
- * @param {PaneContextView} view What to draw right now
- * @param {PaneContextActions} actions What each control does
+ * @param {string} paneId - The pane whose chrome this is — the two popovers' id stem
+ * @param {HTMLElement} host - The pane cell's chrome layer
+ * @param {PaneContextView} view - What to draw right now
+ * @param {PaneContextActions} actions - What each control does
  * @returns {PaneContextSurfaceHandle}
  */
 export function mountPaneContextSurface(
@@ -391,7 +398,7 @@ export function mountPaneContextSurface(
   let disposed = false;
 
   /** The panel a `data-popover` key names, once the document has drawn it. */
-  const panelOf = (kind: "context" | "resolving"): PopoverElement | null =>
+  const panelOf = (kind: PanePopover): PopoverElement | null =>
     nodes.get(`popover:${kind}`) ?? null;
 
   /**
@@ -400,7 +407,7 @@ export function mountPaneContextSurface(
    * Before, so a panel that has been shown once opens where it belongs on the frame it appears;
    * after, because only a shown panel has a width to right-align by.
    */
-  const showPanel = (kind: "context" | "resolving", anchor: HTMLElement): void => {
+  const showPanel = (kind: PanePopover, anchor: HTMLElement): void => {
     const panel = panelOf(kind);
     if (!panel) {
       return;
@@ -424,7 +431,7 @@ export function mountPaneContextSurface(
     write(placeBelow(anchor, panel));
   };
 
-  const hidePanel = (kind: "context" | "resolving"): void => {
+  const hidePanel = (kind: PanePopover): void => {
     if (kind === "context") {
       scope.contextOpen = false;
     } else {
@@ -444,7 +451,7 @@ export function mountPaneContextSurface(
    * which reads as a control that cannot be turned off. Naming the trigger as the popover's
    * `source` is what keeps the dismissal from firing first ({@link openAt}).
    */
-  function togglePanel(kind: "context" | "resolving", anchor: HTMLElement): void {
+  function togglePanel(kind: PanePopover, anchor: HTMLElement): void {
     if (kind === "context" ? scope.contextOpen : scope.resolvingOpen) {
       hidePanel(kind);
       return;

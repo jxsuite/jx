@@ -12,8 +12,9 @@
  * (fetch + dynamic import) hosts.
  */
 
+import { classImplementation, isClassFilePath } from "./document-scripts";
 import { isFunction, isJsonObject, isString } from "./guards";
-import { mediaTypeEssence, mediaTypeProblem } from "./media-type";
+import { mediaTypeEssence, mediaTypeProblem, parseMediaType, servedMediaType } from "./media-type";
 import type { AssetMount } from "./asset-paths";
 import type { ExtensionRegistry } from "./extension-registry";
 import type { ReferenceView } from "./reference-view";
@@ -21,6 +22,7 @@ import type {
   ContentFieldValue,
   ContentLoaderEntry,
   ContentTypeSchema,
+  FormatTiming,
   JsonObject,
   JsonValue,
   JxDocument,
@@ -32,6 +34,8 @@ import type {
   JxStateDefinition,
   ProjectConfig,
 } from "../types";
+
+export type { FormatTiming } from "../types";
 
 export type FormatCapability = "parse" | "serialize" | "rewrite" | "discover" | "load";
 
@@ -69,6 +73,7 @@ export type ExtensionCapability =
   | "dialect"
   | "deploySchema"
   | "bindings"
+  | "env"
   | "testConnection";
 
 export const EXTENSION_CAPABILITIES: readonly ExtensionCapability[] = [
@@ -83,6 +88,7 @@ export const EXTENSION_CAPABILITIES: readonly ExtensionCapability[] = [
   "dialect",
   "deploySchema",
   "bindings",
+  "env",
   "testConnection",
 ];
 
@@ -98,8 +104,6 @@ export interface ValueEdit {
   to: string;
 }
 
-export type FormatTiming = "compiler" | "server" | "client";
-
 export type FormatDocumentKind = "page" | "component" | "content";
 
 export interface FormatBlock {
@@ -110,11 +114,14 @@ export interface FormatBlock {
   remote?: boolean;
 }
 
+/** How Studio edits a format's document: as prose content, or as a component tree. */
+export type FormatDocumentMode = "content" | "component";
+
 export interface StudioHints {
   icon?: string;
   modes?: string[];
   documentMode?: {
-    default?: "content" | "component";
+    default?: FormatDocumentMode;
     componentWhen?: { frontmatterKey?: string; matches?: string };
   };
   newFileTemplate?: string;
@@ -164,12 +171,26 @@ export interface ServerBlock {
    * server never reads it.
    */
   module?: string;
+  /** Classes whose state entries this mount serves, as `options.entries` (extensions.md §11.2). */
+  stateClasses?: string[];
 }
 
-/** A class provides database connections iff it carries a `connector` block. */
+/** The SQL dialects a connector speaks. */
+export type SqlDialect = "sqlite" | "postgres";
+
+/**
+ * What a connector provides: a database speaking one of the SQL dialects, or a payment provider the
+ * commerce mount drives (`commerce`).
+ */
+export type ConnectorKind = SqlDialect | "commerce";
+
+/**
+ * A class provides connections, a database's or a payment provider's, iff it carries a `connector`
+ * block.
+ */
 export interface ConnectorBlock {
   provider: string;
-  kind: "sqlite" | "postgres";
+  kind: ConnectorKind;
   local?: string;
   /** Bare import specifier the generated site worker imports the provider class from (§12). */
   module?: string;
@@ -322,6 +343,8 @@ export interface ResolvePathsContext {
 
 /** Host context passed to a `lower` (specs/extensions.md §8.3). */
 export interface LowerContext {
+  /** The state key the entry is declared under (extensions.md §8.3). */
+  key?: string;
   projectConfig?: ProjectConfig | undefined;
   /** Absolute project root directory. */
   root: string;
@@ -384,6 +407,11 @@ export interface MountOptions {
    * function over the loaded project context in the dev server.
    */
   references?: ReferenceView | (() => ReferenceView | Promise<ReferenceView>);
+  /**
+   * The state entries of the classes the mount lists in `stateClasses`, keyed `<document
+   * path>#/state/<name>`, each as its document writes it (extensions.md §11.2).
+   */
+  entries?: Readonly<Record<string, JsonObject>>;
 }
 
 /** The fetch-style handler a mount answers with; the host dispatches its route subtree to it. */
@@ -487,12 +515,38 @@ export interface CapabilityContracts {
     ];
     result: DeploySchemaResult;
   };
-  /** Answers the wrangler config fragment the connection provisions. */
-  bindings: { args: [connection: JsonObject]; result: JsonObject };
+  /**
+   * Answers the wrangler config fragment a connection, or an active section, provisions
+   * (extensions.md §8, §13.2). A connector is handed its connection; a section owner its section
+   * value and the host's context.
+   */
+  bindings: { args: [config: JsonObject, context?: SectionContext]; result: JsonObject };
+  /** Answers the environment variables a section or a state entry needs (extensions.md §13.2). */
+  env: { args: [config: JsonObject, context: SectionContext]; result: EnvRequirement[] };
   testConnection: {
     args: [connection: JsonObject, env: HostEnvironment];
     result: TestConnectionResult;
   };
+}
+
+/** One environment variable a class needs, by name (extensions.md §13.2). */
+export interface EnvRequirement {
+  name: string;
+  /** A secret: its value never enters project.json. */
+  secret?: boolean;
+  description?: string;
+}
+
+/** One variable the project's server code reads, as every source that names it agrees on it. */
+export interface EnvironmentVariable {
+  name: string;
+  /** Whether any source calls it a secret, whose value never enters project.json. */
+  secret: boolean;
+  description?: string;
+  /** The project file's value, for a variable that is not secret. */
+  value?: string;
+  /** Who needs it: `"project"` for the project file's `env` key, else a class's name. */
+  neededBy: string[];
 }
 
 /**
@@ -551,7 +605,17 @@ export interface ImplementationExport {
 export interface FormatHostIO {
   /** Read and parse a JSON file or URL. */
   loadJson: (pathOrUrl: string) => Promise<JsonValue>;
-  /** Import a JS module by path or URL, resolving to its namespace object. */
+  /**
+   * Read a class file in either spelling (`.class.json`, or `.class.jxn` in Jx Notation, spec.md
+   * §22.7). A host that omits it reads class files with {@link loadJson}, and so reads only the JSON
+   * spelling.
+   */
+  loadClass?: (pathOrUrl: string) => Promise<JsonValue>;
+  /**
+   * Import a JS module by path or URL, resolving to its namespace object. A class carrying its own
+   * module (spec.md §22.7) is imported by that module's `jx-script:` specifier, which a host that
+   * reads `.class.jxn` files must be able to bundle.
+   */
   importModule: (pathOrUrl: string) => Promise<ImplementationModule>;
   /** Resolve a relative reference against a base (node: path.resolve; browser: new URL). */
   resolvePath: (base: string, ref: string) => string;
@@ -663,7 +727,7 @@ export class FormatEntry {
   /** Import (and cache) the class's $implementation module, read by export name. */
   implementation(): Promise<ImplementationExport> {
     if (!this.#implementation) {
-      const impl = this.classDef.$implementation;
+      const impl = classImplementation({ ...this.classDef }, this.classPath);
       if (!impl) {
         return Promise.reject(
           new Error(`Format class "${this.name}" has no $implementation to import`),
@@ -673,7 +737,7 @@ export class FormatEntry {
          but that its members can be read, which holds for it and for every non-nullish value read
          off it; dispatch calls nothing it has not checked. */
       this.#implementation = this.#io.importModule(
-        this.#io.resolvePath(this.classPath, impl),
+        impl.kind === "own" ? impl.specifier : this.#io.resolvePath(this.classPath, impl.ref),
       ) as Promise<ImplementationExport>;
     }
     return this.#implementation;
@@ -744,6 +808,8 @@ export class FormatEntry {
 
 export class FormatRegistry {
   #entries: FormatEntry[];
+  /** Extension to the served form of the first declared media type. */
+  #mediaTypes = new Map<string, string>();
 
   /** The project's entries, then the built-in one, which is what a lookup searches. */
   get #all(): FormatEntry[] {
@@ -760,8 +826,8 @@ export class FormatRegistry {
     }
 
     /*
-     * A declared media type reaches an HTTP header, an editor's file association and a Studio
-     * label. Nothing checked it before, so `text/markdown;variant GFM` — one missing `=` — would
+     * A declared media type reaches an HTTP header, a file picker's `accept` filter and an
+     * editor's language id. Nothing checked it before, so `text/markdown;variant GFM` — one missing `=` — would
      * have been served to a browser verbatim as a malformed header value (RFC 6838 §4.2).
      */
     for (const entry of entries) {
@@ -771,6 +837,29 @@ export class FormatRegistry {
       const problem = mediaTypeProblem(entry.mediaType);
       if (problem !== null) {
         throw new Error(`Format "${entry.name}" declares an invalid mediaType: ${problem}`);
+      }
+    }
+
+    // One served type per extension: two classes may not declare different ones.
+    const declaring = new Map<string, { entry: FormatEntry; served: string }>();
+    for (const entry of entries) {
+      const served = servedMediaType(entry.mediaType ?? undefined);
+      if (served === null) {
+        continue;
+      }
+      for (const ext of entry.extensions) {
+        if (ext === ".json") {
+          continue;
+        }
+        const prior = declaring.get(ext);
+        if (prior === undefined) {
+          declaring.set(ext, { entry, served });
+          this.#mediaTypes.set(ext, served);
+        } else if (!sameServedType(prior.served, served)) {
+          throw new Error(
+            `Format conflict: "${prior.entry.name}" and "${entry.name}" both claim "${ext}" with different media types ("${prior.served}" and "${served}")`,
+          );
+        }
       }
     }
 
@@ -805,6 +894,14 @@ export class FormatRegistry {
     return this.#all.find(
       (e) => e.extensions.includes(norm) && (!capability || e.capabilities[capability]),
     );
+  }
+
+  /**
+   * The media type the enabled formats declare for an extension, in the form a server sends it, or
+   * null. Never answers `.json`. Satisfies `DeclaredMediaTypes`.
+   */
+  mediaTypeFor(ext: string): string | null {
+    return this.#mediaTypes.get(normalizeExt(ext)) ?? null;
   }
 
   byName(name: string): FormatEntry | undefined {
@@ -853,14 +950,14 @@ export async function buildFormatRegistry(
 ): Promise<FormatRegistry> {
   const entries: FormatEntry[] = [];
   for (const [name, ref] of Object.entries(classes ?? {})) {
-    if (!isString(ref) || !ref.endsWith(".class.json")) {
+    if (!isString(ref) || !isClassFilePath(ref)) {
       continue;
     }
     let classPath: string;
     let loaded: JsonValue;
     try {
       classPath = base ? io.resolvePath(base, ref) : ref;
-      loaded = await io.loadJson(classPath);
+      loaded = await loadClassFile(io, classPath);
     } catch {
       continue; // Unresolvable or unreadable imports are not format classes
     }
@@ -905,9 +1002,40 @@ function isExtensionCapability(role: string | undefined): role is ExtensionCapab
   return role !== undefined && CAPABILITY_ROLES.has(role);
 }
 
+/** Whether two served media types are one type as parsed: essence plus parameter set. */
+function sameServedType(a: string, b: string): boolean {
+  const left = parseMediaType(a);
+  const right = parseMediaType(b);
+  if (left === null || right === null || mediaTypeEssence(a) !== mediaTypeEssence(b)) {
+    return false;
+  }
+  const names = Object.keys(left.parameters);
+  return (
+    names.length === Object.keys(right.parameters).length &&
+    names.every((name) => {
+      const other = right.parameters[name];
+      const mine = left.parameters[name];
+      return name === "charset"
+        ? other?.toLowerCase() === mine?.toLowerCase()
+        : other !== undefined && other === mine;
+    })
+  );
+}
+
 function normalizeExt(ext: string): string {
   const lower = ext.toLowerCase();
   return lower.startsWith(".") ? lower : `.${lower}`;
+}
+
+/**
+ * Read a class file through a host: its own class reader when it has one, which reads both
+ * spellings, else its JSON reader.
+ *
+ * @param io - The host.
+ * @param classPath - The class file.
+ */
+export function loadClassFile(io: FormatHostIO, classPath: string): Promise<JsonValue> {
+  return io.loadClass ? io.loadClass(classPath) : io.loadJson(classPath);
 }
 
 /**

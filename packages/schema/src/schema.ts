@@ -53,7 +53,7 @@ import {
   refObjectSchema,
   stateRefSchema,
 } from "../defs/ref-object.schema";
-import { styleObjectSchema } from "../defs/style-object.schema";
+import { staticStyleObjectSchema, styleObjectSchema } from "../defs/style-object.schema";
 import { arrayNamespaceSchema, childrenValueSchema } from "../defs/children-value.schema";
 import {
   attributesObjectSchema,
@@ -410,28 +410,6 @@ export async function generateSchema() {
         examples: ["./layouts/base.json"],
         oneOf: [{ type: "string" }, { const: false, type: "boolean" }],
       },
-      $script: {
-        additionalProperties: false,
-        description:
-          "This document's own modules, as TypeScript module text (spec.md §23.2). " +
-          'A state entry names an export of one with `$src: "#client"` or `$src: "#server"`. ' +
-          "`client` runs in the browser; `server` runs only on the server and is never sent to one.",
-        properties: {
-          client: {
-            description:
-              'The module the browser runs. A Function entry with `$src: "#client"` is one of ' +
-              "its exports.",
-            type: "string",
-          },
-          server: {
-            description:
-              'The module the server runs. A `timing: "server"` entry with `$src: "#server"` is ' +
-              "one of its exports, called with `(args, env)`.",
-            type: "string",
-          },
-        },
-        type: "object",
-      },
       $shadow: {
         description:
           "Render this component into a shadow root instead of the light DOM (spec.md §16.6). " +
@@ -546,22 +524,6 @@ export async function generateSchema() {
   };
 }
 
-/**
- * `StyleObject` without the reactive-value branch, for a schema whose style block is emitted
- * STATICALLY.
- *
- * A project's `style` block becomes the site stylesheet at build time, with no live scope to
- * resolve against — so a `{ $ref }` there could never mean anything, and admitting it would
- * validate a document the builder must silently drop. The document schema keeps the branch, because
- * an element's style IS resolved against a scope.
- */
-const staticStyleObjectSchema = {
-  ...styleObjectSchema,
-  additionalProperties: {
-    anyOf: [{ type: "string" }, { type: "number" }, { $ref: "#/$defs/StyleObject" }],
-  },
-} as const;
-
 // ─── Project Schema Generator ────────────────────────────────────────────────
 
 export function generateProjectSchema() {
@@ -637,6 +599,25 @@ export function generateProjectFieldsSchema() {
   };
 }
 
+/** A class's own module (spec.md §22.7), the one module script a class file may carry. */
+const classModuleScriptSchema = {
+  additionalProperties: false,
+  description: "A class's own module: script type=module, its text, and no src.",
+  properties: {
+    attributes: {
+      additionalProperties: false,
+      properties: { id: { type: "string" }, type: { const: "module" } },
+      required: ["type"],
+      type: "object",
+    },
+    tagName: { const: "script" },
+    textContent: { type: "string" },
+    timing: { enum: ["client", "server"] },
+  },
+  required: ["tagName", "attributes"],
+  type: "object",
+} as const;
+
 /** The shipped DEFAULT $paths-value resource: permissive until extensions contribute shapes. */
 export function generateDocumentPathsSchema() {
   return {
@@ -670,6 +651,7 @@ export function generateClassSchema() {
       ClassConstructorDef: classConstructorDefSchema,
       ClassFieldDef: classFieldDefSchema,
       ClassMethodDef: classMethodDefSchema,
+      ClassModuleScript: classModuleScriptSchema,
       ClassParameterDef: classParameterDefSchema,
       ConnectorBlockDef: connectorBlockDefSchema,
       FormatDef: formatDefSchema,
@@ -681,9 +663,10 @@ export function generateClassSchema() {
     $schema: "https://json-schema.org/draft/2020-12/schema",
     additionalProperties: false,
     description:
-      "Schema for Jx .class.json files. A class definition describes a schema-defined " +
-      "class with fields, constructor, methods, and type parameters. Optionally points " +
-      "to a JS module via $implementation for hybrid execution.",
+      "Schema for Jx class files (.class.json, or .class.jxn in Jx Notation). A class " +
+      "definition describes a schema-defined class with fields, constructor, methods, and type " +
+      "parameters. Optionally points to a JS module via $implementation, or carries its own " +
+      "module in children, for hybrid execution.",
     properties: {
       $defs: {
         description: "Class members: parameters, returnTypes, fields, constructor, methods.",
@@ -725,6 +708,16 @@ export function generateClassSchema() {
       },
       $schema: { type: "string" },
       $studio: { $ref: "#/$defs/StudioHints" },
+      children: {
+        description:
+          "The class's own module (spec.md §22.7): at most one module script holding its " +
+          "implementation as TypeScript, kept as a document keeps its own modules. Without " +
+          "$implementation, a class with its own module is implemented by it; timing " +
+          '"server" keeps the module out of every browser.',
+        items: { $ref: "#/$defs/ClassModuleScript" },
+        maxItems: 1,
+        type: "array",
+      },
       connector: { $ref: "#/$defs/ConnectorBlockDef" },
       description: { type: "string" },
       extends: {

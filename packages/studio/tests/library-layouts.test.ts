@@ -19,6 +19,7 @@ import {
   cellText,
   cellTextOf,
   columnsAt,
+  entrySummary,
   entryFactsFrom,
   formatModified,
   fieldValues,
@@ -547,5 +548,56 @@ describe("a Board over a list field, and entry pictures", () => {
     expect([row.art, row.src]).toEqual(["image", "/content/p/cover.jpg"]);
     const plain = libraryRow(file("b"), [], true, { date: "", status: "", title: "B" });
     expect([plain.art, plain.src]).toEqual(["doc", ""]);
+  });
+});
+
+describe("a collection's own fields in the views", () => {
+  const facts = (fields: Record<string, string>): EntryFacts => ({
+    date: "",
+    fields,
+    status: "",
+    title: "T",
+  });
+
+  const entryOf = (fields: Record<string, string>): EntryFacts | undefined =>
+    Object.keys(fields).length === 0 ? undefined : facts(fields);
+
+  test("a card says the entry's description, summary, excerpt or bio, in that order", () => {
+    expect(entrySummary(facts({ bio: "B", excerpt: "E" }))).toBe("E");
+    expect(entrySummary(facts({ description: " D ", summary: "S" }))).toBe("D");
+    expect(entrySummary(facts({ description: "  ", bio: "B" }))).toBe("B");
+    expect(entrySummary(facts({ title: "x" }))).toBe("");
+    expect(entrySummary(entryOf({}))).toBe("");
+    const row = libraryRow(post("a"), [], false, facts({ excerpt: "A slow post" }));
+    expect(row.meta).toBe("A slow post");
+    expect(libraryRow(post("a"), [], false, facts({})).meta).toBe(".md");
+  });
+
+  test("a collection that declares a date never dates an entry by its modified time", () => {
+    const { groups } = calendarView([post("a"), post("b")], entryFactsFrom(new Map()), "Date");
+    expect(groups.map((group) => group.title)).toEqual(["No date"]);
+    expect(groups[0]!.note).toBe("2 entries with no Date and no dated name.");
+    const one = calendarView([post("a")], entryFactsFrom(new Map()), "Date").groups[0]!;
+    expect(one.note).toBe("1 entry with no Date and no dated name.");
+    const prefixed = { ...post("c"), name: "2026-06-14-c.md" };
+    const placed = calendarView([prefixed], entryFactsFrom(new Map()), "Date");
+    expect(placed.groups.map((g) => g.title)).toEqual(["2026-06-14"]);
+  });
+
+  test("a chosen Board field outranks the status workflow", () => {
+    const tagged = entryFactsFrom(
+      new Map<string, EntryFacts>([
+        ["content/posts/a.md", { ...facts({ tag: "Design" }), status: "Draft" }],
+        ["content/posts/b.md", { ...facts({ tag: "Craft" }), status: "Published" }],
+      ]),
+    );
+    const field = { name: "tag", order: [], title: "Tag" };
+    const files = [post("a"), post("b")];
+    expect(boardView(files, tagged, field).map((g) => g.title)).toEqual(["Draft", "Published"]);
+    expect(boardView(files, tagged, field, true).map((g) => g.title)).toEqual(["Craft", "Design"]);
+    expect(boardView(files, tagged, null, true).map((g) => g.title)).toEqual([
+      "Draft",
+      "Published",
+    ]);
   });
 });

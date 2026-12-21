@@ -109,6 +109,18 @@ describe("the source set", () => {
     );
   });
 
+  test("counts a class file that carries its own module, and no other", () => {
+    withWorkspace(
+      {
+        "src/Plain.class.jxn": 'class Plain\ndescription "no code"\n',
+        "src/Broken.class.jxn": "class\n",
+        "src/Pager.class.jxn":
+          'class Pager\nscript type=module #"""\n    export class Pager {}\n    """#\n',
+      },
+      (root) => expect(sourceFiles(root)).toEqual(["src/Pager.class.jxn"]),
+    );
+  });
+
   test("falls back to the package root for a workspace with no src/", () => {
     withWorkspace({ "generate.ts": "export const a = 1;\n" }, (root) =>
       expect(sourceFiles(root)).toEqual(["generate.ts"]),

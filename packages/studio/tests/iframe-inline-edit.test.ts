@@ -14,7 +14,7 @@ import {
   setSlashController,
   stopEditing,
 } from "../src/editor/inline-edit";
-import { caretInto } from "./harness";
+import { caretInto, selectAcross } from "./harness";
 import { stubAriaLabel } from "./aria-reflection";
 import type { SlashCommand } from "../src/editor/inline-edit";
 import { serializeJxPath } from "../src/canvas/path-mapping";
@@ -819,6 +819,74 @@ function propBoundContainer(
   return { container, h3, host, shadowDoc };
 }
 
+describe("Escape at the editing host", () => {
+  const escape = () =>
+    new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" });
+
+  test("Escape commits the typed text, ends the session and reports the block", () => {
+    const { channel, posts } = fakeChannel();
+    const { container, el } = editableContainer();
+    container.contentEditable = "true";
+    const stop = boot(channel, container);
+
+    clickInto(el);
+    el.textContent = "Typed";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    posts.length = 0;
+    container.dispatchEvent(escape());
+
+    expect(posts.map((p) => p.kind)).toEqual(["editCommit", "editEnd", "caretDismissed"]);
+    expect(posts[0]).toMatchObject({ path: ["children", 0], textContent: "Typed" });
+    expect(posts[0]).not.toHaveProperty("inPlace");
+    expect(posts[2]).toEqual({ kind: "caretDismissed", path: ["children", 0] });
+    expect(isEditing()).toBe(false);
+    stop();
+  });
+
+  test("the same block can be re-entered after Escape", () => {
+    const { channel, posts } = fakeChannel();
+    const { container, el } = editableContainer();
+    const stop = boot(channel, container);
+
+    clickInto(el);
+    container.dispatchEvent(escape());
+    clickInto(el);
+
+    expect(posts.filter((p) => p.kind === "editStart")).toHaveLength(2);
+    stop();
+  });
+
+  test("Escape with the slash menu open closes the menu and keeps the caret", async () => {
+    const { channel, posts } = fakeChannel();
+    const { container, el } = editableContainer();
+    container.contentEditable = "true";
+    const stop = boot(channel, container);
+    const stopSlash = startIframeSlashBridge(channel, container.ownerDocument);
+
+    try {
+      clickInto(el);
+      const range = document.createRange();
+      range.setStart(el.firstChild!, 0);
+      range.collapse(true);
+      const sel = window.getSelection()!;
+      sel.removeAllRanges();
+      sel.addRange(range);
+      container.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "/" }));
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve);
+      });
+      posts.length = 0;
+      container.dispatchEvent(escape());
+      expect(posts).toContainEqual({ key: "Escape", kind: "slashNav" });
+      expect(posts.some((p) => p.kind === "editEnd" || p.kind === "caretDismissed")).toBe(false);
+      expect(isEditing()).toBe(true);
+    } finally {
+      stopSlash();
+      stop();
+    }
+  });
+});
+
 describe("prop-bound inline editing", () => {
   test("a click into marked internals starts a plain session and posts editStart with prop", () => {
     const { channel, posts } = fakeChannel();
@@ -890,6 +958,7 @@ describe("prop-bound inline editing", () => {
     clickInto(h3);
 
     expect(posts.filter((p) => p.kind === "editStart")).toHaveLength(2);
+    expect(posts.some((p) => p.kind === "caretDismissed")).toBe(false);
     stop();
   });
 
@@ -1375,6 +1444,18 @@ describe("the slash menu", () => {
     expect(shows[0]).toEqual({ filter: "" });
   });
 
+  test('"/" after the space a browser types at the end of a run opens it — at the HOST', async () => {
+    /* The space typed after "word" is stored as U+00A0 in a contenteditable, so the boundary the
+       trigger reads is a no-break space. The keystroke still lands on the editing host. */
+    const { container, el, shows } = bootWithCaret();
+    el.textContent = "word\u00A0";
+    caretAt(el, 5);
+    slashAt(container);
+    await nextFrame();
+    expect(shows).toHaveLength(1);
+    expect(shows[0]).toEqual({ filter: "" });
+  });
+
   test('"/" mid-word is punctuation, not a menu', async () => {
     // "and/or" must not ambush the author. The engine still owns what a slash MEANS; only the
     // Listener moved.
@@ -1487,6 +1568,29 @@ describe("entry-field inline editing", () => {
     stop();
   });
 
+  test("a component prop drawn from a field posts the field's part, never the template's words", () => {
+    const { channel, posts } = fakeChannel();
+    const { container, h3, host, shadowDoc } = propBoundContainer();
+    host.dataset.jxEntryProps = "title|title||%20Features";
+    h3.textContent = "Mini Features";
+    const stop = boot(channel, container, { getShadowDoc: () => shadowDoc });
+    clickInto(h3);
+    expect(posts).toContainEqual({ field: "title", kind: "editStart", path: [] });
+    h3.textContent = "Maxi Features";
+    stopEditing();
+    expect(posts.filter((m) => m.kind === "editCommitField")).toEqual([
+      { field: "title", kind: "editCommitField", value: "Maxi" },
+    ]);
+    // Typing over the template's words leaves nothing to read back, so the text is put back.
+    clickInto(h3);
+    const before = h3.textContent;
+    h3.textContent = "Something else";
+    stopEditing();
+    expect(posts.filter((m) => m.kind === "editCommitField")).toHaveLength(1);
+    expect(h3.textContent).toBe(before);
+    stop();
+  });
+
   test("an element whose field name is empty is not a field to open", () => {
     const { channel, posts } = fakeChannel();
     const { container, h1 } = fieldContainer();
@@ -1495,5 +1599,112 @@ describe("entry-field inline editing", () => {
     clickInto(h1);
     expect(posts.filter((m) => m.kind === "editStart")).toEqual([]);
     stop();
+  });
+});
+
+describe("resumeCaret", () => {
+  /** A container of two paragraphs, `A` at ["children", 0] and `B` at ["children", 1]. */
+  function twoBlocks() {
+    const container = document.createElement("div");
+    const [a, b] = ["Alpha", "Bravo"].map((text, i) => {
+      const el = document.createElement("p");
+      el.dataset.jxPath = serializeJxPath(["children", i]);
+      el.textContent = text;
+      container.append(el);
+      return el;
+    });
+    document.body.append(container);
+    return { a: a!, b: b!, container };
+  }
+
+  /** Put the caret in `el` at `offset`, then lose focus the way the bar's focus does. */
+  function parkCaret(el: HTMLElement, offset: number) {
+    caretInto(el, offset);
+    document.dispatchEvent(new Event("blur"));
+  }
+
+  const caretOffset = () => window.getSelection()!.focusOffset;
+
+  test("restores the caret parked at blur in the block it left", () => {
+    const { channel, deliver } = fakeChannel();
+    const { a, container } = twoBlocks();
+    boot(channel, container);
+    parkCaret(a, 3);
+    window.getSelection()!.removeAllRanges();
+    deliver({ kind: "resumeCaret", path: ["children", 0] });
+    expect(window.getSelection()!.focusNode).toBe(a.firstChild);
+    expect(caretOffset()).toBe(3);
+  });
+
+  test("carries the offsets to the selected block when its text is the text the caret left", () => {
+    const { channel, deliver } = fakeChannel();
+    const { a, b, container } = twoBlocks();
+    boot(channel, container);
+    parkCaret(a, 2);
+    // Move Down: the same paragraph is now second in the document.
+    container.append(a);
+    a.dataset.jxPath = serializeJxPath(["children", 1]);
+    b.dataset.jxPath = serializeJxPath(["children", 0]);
+    window.getSelection()!.removeAllRanges();
+    deliver({ kind: "resumeCaret", path: ["children", 1] });
+    expect(window.getSelection()!.focusNode).toBe(a.firstChild);
+    expect(caretOffset()).toBe(2);
+  });
+
+  test("lands at the start of a selected block whose text differs", () => {
+    const { channel, deliver } = fakeChannel();
+    const { a, b, container } = twoBlocks();
+    boot(channel, container);
+    parkCaret(a, 3);
+    window.getSelection()!.removeAllRanges();
+    deliver({ kind: "resumeCaret", path: ["children", 1] });
+    expect(window.getSelection()!.focusNode).toBe(b.firstChild);
+    expect(caretOffset()).toBe(0);
+  });
+
+  test("lands at the start when nothing was parked", () => {
+    const { channel, deliver } = fakeChannel();
+    const { b, container } = twoBlocks();
+    boot(channel, container);
+    deliver({ kind: "resumeCaret", path: ["children", 1] });
+    expect(window.getSelection()!.focusNode).toBe(b.firstChild);
+    expect(caretOffset()).toBe(0);
+  });
+
+  test("a range across blocks is restored as it was", () => {
+    const { channel, deliver } = fakeChannel();
+    const { a, b, container } = twoBlocks();
+    boot(channel, container);
+    caretInto(a, 1);
+    selectAcross(a.firstChild!, 1, b.firstChild!, 2);
+    document.dispatchEvent(new Event("blur"));
+    window.getSelection()!.removeAllRanges();
+    deliver({ kind: "resumeCaret", path: ["children", 0] });
+    expect(window.getSelection()!.anchorNode).toBe(a.firstChild);
+    expect(window.getSelection()!.focusNode).toBe(b.firstChild);
+  });
+
+  test("ends the session and leaves no caret when the selected node cannot hold one", () => {
+    const { channel, deliver, posts } = fakeChannel();
+    const { a, container } = twoBlocks();
+    boot(channel, container);
+    clickInto(a);
+    expect(isEditing()).toBe(true);
+    deliver({ kind: "resumeCaret", path: ["children"] });
+    expect(window.getSelection()!.rangeCount).toBe(0);
+    expect(isEditing()).toBe(false);
+    expect(posts.some((p) => p.kind === "editEnd")).toBe(true);
+    // No selection at all is the same state.
+    deliver({ kind: "resumeCaret", path: null });
+    expect(window.getSelection()!.rangeCount).toBe(0);
+  });
+
+  test("does nothing outside design and edit", () => {
+    const { channel, deliver } = fakeChannel();
+    const { a, container } = twoBlocks();
+    boot(channel, container, { getMode: () => "stylebook" });
+    caretInto(a, 1);
+    deliver({ kind: "resumeCaret", path: null });
+    expect(window.getSelection()!.rangeCount).toBe(1);
   });
 });

@@ -301,3 +301,71 @@ describe("classEntrySource", () => {
     );
   });
 });
+
+describe("a class file in Jx Notation (spec.md §22.7)", () => {
+  const PAGER = [
+    "class Pager",
+    'description "Counts pages"',
+    'script type=module #"""',
+    '    import { pageSize } from "./page-size.ts";',
+    "    export class Pager {",
+    "      count: number;",
+    "      constructor(config: { count?: number }) {",
+    "        this.count = config.count ?? 0;",
+    "      }",
+    "      resolve(): number {",
+    "        return Math.ceil(this.count / pageSize);",
+    "      }",
+    "    }",
+    '    """#',
+    "",
+  ].join("\n");
+
+  test("is located by its $src, and read as its descriptor", () => {
+    write("jxn/Pager.class.jxn", PAGER);
+    write("jxn/page-size.ts", "export const pageSize: number = 10;\n");
+    const found = located("./jxn/Pager.class.jxn", "Pager");
+    expect(found.classDef.title).toBe("Pager");
+    expect(found.classDef.description).toBe("Counts pages");
+    expect(found.projectRoot).toBe(TMP);
+  });
+
+  test("is implemented by its own module, bundled with the imports beside it", async () => {
+    write("jxn/Pager.class.jxn", PAGER);
+    write("jxn/page-size.ts", "export const pageSize: number = 10;\n");
+    expect(await valueOf(located("./jxn/Pager.class.jxn", "Pager"), { count: 25 })).toBe(3);
+  });
+
+  test("an own module that does not export the class is refused, naming the class file", async () => {
+    write("jxn/Lone.class.jxn", 'class Lone\nscript type=module "export const other = 1;"\n');
+    const lone = located("./jxn/Lone.class.jxn", "Lone");
+    expect(await rejectionOf(loadClass(lone))).toContain(
+      `${join(TMP, "jxn/Lone.class.jxn")} does not export "Lone"`,
+    );
+  });
+
+  test("a located class with no project root bundles against its own directory", async () => {
+    write("jxn/Pager.class.jxn", PAGER);
+    write("jxn/page-size.ts", "export const pageSize: number = 10;\n");
+    const { projectRoot: _root, ...rest } = located("./jxn/Pager.class.jxn", "Pager");
+    expect(await valueOf(rest, { count: 5 })).toBe(1);
+  });
+
+  test("ships to the browser by its own module's specifier", () => {
+    write("jxn/Pager.class.jxn", PAGER);
+    const source = classEntrySource(located("./jxn/Pager.class.jxn", "Pager"));
+    expect(source).toContain(
+      `import * as m from ${JSON.stringify(`jx-script:${join(TMP, "jxn/Pager.class.jxn")}#client`)};`,
+    );
+  });
+
+  test("a server-only own module cannot ship to the browser", () => {
+    write(
+      "jxn/Secret.class.jxn",
+      'class Secret\nscript type=module timing=server "export class Secret {}"\n',
+    );
+    expect(() => classEntrySource(located("./jxn/Secret.class.jxn", "Secret"))).toThrow(
+      "timing=server",
+    );
+  });
+});

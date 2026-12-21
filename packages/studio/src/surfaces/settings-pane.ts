@@ -147,9 +147,9 @@ function failureStateOf(failure: string): string {
  * The container is cleared first, lit's render marker included, so a host handed back after some
  * other renderer used it cannot make the next lit render throw on a part whose nodes have gone.
  *
- * @param {HTMLElement} container The pane's stage
- * @param {SettingsPaneValues} values What to say on the first paint
- * @param {SettingsPaneActions} actions What a row and a Moved button do. Read once.
+ * @param {HTMLElement} container - The pane's stage
+ * @param {SettingsPaneValues} values - What to say on the first paint
+ * @param {SettingsPaneActions} actions - What a row and a Moved button do. Read once.
  * @returns {SettingsPaneHandle}
  */
 export function mountSettingsPaneSurface(

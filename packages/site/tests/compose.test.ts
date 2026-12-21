@@ -18,7 +18,20 @@ import {
 import type { PageRoute, SiteIO } from "../src/compose.ts";
 import { DEFAULT_CHARSET } from "@jxsuite/schema/defs";
 import { isString } from "@jxsuite/schema/guards";
-import type { JxDocument, ProjectConfig } from "@jxsuite/schema/types";
+import type { JxDocument, JxElement, ProjectConfig } from "@jxsuite/schema/types";
+
+/** A module script (spec.md §23.2): the client module, or with `server` the server module. */
+function moduleScript(text: string, server = false): JxElement {
+  const element: JxElement = {
+    attributes: { type: "module" },
+    tagName: "script",
+    textContent: text,
+  };
+  if (server) {
+    element.timing = "server";
+  }
+  return element;
+}
 
 /** A working tree held in memory — the same shape a disk, a DO or a fetch would present. */
 function treeIO(files: Record<string, string>, parse?: SiteIO["parse"]): SiteIO {
@@ -237,15 +250,21 @@ describe("composePage", () => {
        about which of the two it was written in, so both entries would have named one module. */
     const page = await compose({
       "layouts/base.json": JSON.stringify({
-        $script: { client: "export function toggle() {}", server: "export const secret = 1;" },
-        children: [{ tagName: "slot" }],
+        children: [
+          moduleScript("export function toggle() {}"),
+          moduleScript("export const secret = 1;", true),
+          { tagName: "slot" },
+        ],
         state: { toggle: { $prototype: "Function", $src: "#client" } },
         tagName: "body",
       }),
       "pages/index.json": JSON.stringify({
         $layout: "./layouts/base.json",
-        $script: { client: "export function bump() {}", server: "export const secret = 2;" },
-        children: ["Hi"],
+        children: [
+          moduleScript("export function bump() {}"),
+          moduleScript("export const secret = 2;", true),
+          "Hi",
+        ],
         state: {
           bump: { $prototype: "Function", $src: "#client" },
           history: { $export: "history", $src: "#server", timing: "server" },
@@ -263,13 +282,14 @@ describe("composePage", () => {
       toggle: { $prototype: "Function", $src: "jx-script:layouts/base.json#client" },
     });
     // Neither document's modules travel in the page: the client one is fetched from its document.
-    expect(page.doc.$script).toBeUndefined();
-    expect(JSON.stringify(page.doc)).not.toContain("secret");
+    const written = JSON.stringify(page.doc);
+    expect(written).not.toContain("secret");
+    expect(written).not.toContain("export function");
   });
 
   test("a page a host's parser reads is qualified like any other", async () => {
     const io = treeIO({ "pages/index.md": "# Hi" }, () => ({
-      $script: { client: "export function bump() {}" },
+      children: [moduleScript("export function bump() {}")],
       state: { bump: { $prototype: "Function", $src: "#client" } },
       tagName: "main",
     }));
@@ -671,6 +691,24 @@ describe("composePage", () => {
     };
     const page = await composePage(io, routeTable(io.paths())[0]!, config, {});
     expect(page.lang).toBe("fr");
+  });
+
+  /* The locale the shell hands the resolve proxy is the route's, as a build's `route.locale` is:
+     a page's `$lang` changes what `<html lang>` says, not which translations a collection lists. */
+  test("a localized route carries the locale it serves, whatever the page's $lang says", async () => {
+    const io = treeIO({
+      "pages/fr/index.json": JSON.stringify({ $lang: "de", tagName: "main" }),
+    });
+    const config: ProjectConfig = { i18n: { defaultLocale: "en", locales: ["en", "fr"] } };
+    const page = await composePage(io, routeTable(io.paths())[0]!, config, {});
+    expect(page.lang).toBe("de");
+    expect(page.locale).toBe("fr");
+  });
+
+  test("a project with no i18n composes a page with no locale", async () => {
+    const page = await compose({ "pages/index.json": PAGE }, { defaults: { lang: "en" } });
+    expect(page.lang).toBe("en");
+    expect(Object.hasOwn(page, "locale")).toBe(false);
   });
 
   test("$site and $page context is injected before anything renders", async () => {

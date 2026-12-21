@@ -50,7 +50,7 @@ Editing works exactly as in **[Grid mode](/docs/studio/editing/grid)**: double-c
 - **Delete Rows** marks the selected rows; they're removed on save, after a confirmation.
 - **Save** (:kbd[⌘S] / :kbd[Ctrl+S]) writes the whole batch, and the button counts your pending changes.
 
-On save, each row becomes its own write to the database. Rows that succeed are done; a row the database refuses (a missing required value, a wrong type) stays pending with the reason attached to its cells, so you can fix it and save again. There are no stale-file checks here because there are no files: the database itself is the authority, and **Refresh** re-reads it at any time.
+On save, each row becomes its own write to the database. A large batch against a remote database can take a while; it shows in **Activity** while it runs, and the grid is read-only until it finishes. Rows that succeed are done; a row the database refuses (a missing required value, a wrong type) stays pending with the reason attached to its cells, so you can fix it and save again. There are no stale-file checks here because there are no files: the database itself is the authority, and **Refresh** re-reads it at any time.
 
 :::doc-warning
 Database rows aren't files in your project. They're not in version control, and a saved deletion cannot be undone. Studio confirms before deleting, but after that the rows are gone.

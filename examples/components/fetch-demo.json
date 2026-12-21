@@ -1,10 +1,6 @@
 {
   "$schema": "../document.schema.json",
   "$id": "FetchDemo",
-  "$script": {
-    "client": "export function filteredPosts(state) {\n  const posts = state.allPosts || [];\n  const term = (state.searchTerm || \"\").toLowerCase();\n  const userId = state.selectedUserId ? Number(state.selectedUserId) : null;\n\n  return posts.filter((p) => {\n    if (userId && p.userId !== userId) {\n      return false;\n    }\n    if (term && !p.title.toLowerCase().includes(term) && !p.body.toLowerCase().includes(term)) {\n      return false;\n    }\n    return true;\n  });\n}\n\nexport function paginatedPosts(state) {\n  const filtered = state.filteredPosts || [];\n  const page = state.currentPage || 1;\n  const perPage = state.perPage || 10;\n  const start = (page - 1) * perPage;\n  return filtered.slice(start, start + perPage);\n}\n\nexport function statsText(state) {\n  const total = (state.allPosts || []).length;\n  const filtered = (state.filteredPosts || []).length;\n  if (filtered === total) {\n    return `${total} posts`;\n  }\n  return `${filtered} of ${total} posts`;\n}\n"
-  },
-
   "state": {
     "searchTerm": { "type": "string", "default": "" },
     "selectedUserId": { "type": "string", "default": "" },
@@ -85,6 +81,11 @@
 
   "children": [
     {
+      "tagName": "script",
+      "attributes": { "type": "module" },
+      "textContent": "export function filteredPosts(state) {\n  const posts = state.allPosts || [];\n  const term = (state.searchTerm || \"\").toLowerCase();\n  const userId = state.selectedUserId ? Number(state.selectedUserId) : null;\n\n  return posts.filter((p) => {\n    if (userId && p.userId !== userId) {\n      return false;\n    }\n    if (term && !p.title.toLowerCase().includes(term) && !p.body.toLowerCase().includes(term)) {\n      return false;\n    }\n    return true;\n  });\n}\n\nexport function paginatedPosts(state) {\n  const filtered = state.filteredPosts || [];\n  const page = state.currentPage || 1;\n  const perPage = state.perPage || 10;\n  const start = (page - 1) * perPage;\n  return filtered.slice(start, start + perPage);\n}\n\nexport function statsText(state) {\n  const total = (state.allPosts || []).length;\n  const filtered = (state.filteredPosts || []).length;\n  if (filtered === total) {\n    return `${total} posts`;\n  }\n  return `${filtered} of ${total} posts`;\n}\n"
+    },
+    {
       "tagName": "h2",
       "textContent": "Declarative Fetch",
       "style": { "margin": "0 0 0.25em", "color": "#333" }
@@ -111,7 +112,7 @@
       "children": [
         {
           "tagName": "input",
-          "value": "${state.searchTerm}",
+          "value": { "$ref": "#/state/searchTerm" },
           "attributes": { "type": "text", "placeholder": "Search titles and content\u2026" },
           "oninput": { "$ref": "#/state/onSearch" },
           "style": {
@@ -127,7 +128,7 @@
         {
           "tagName": "select",
           "attributes": { "aria-label": "Filter by user" },
-          "value": "${state.selectedUserId}",
+          "value": { "$ref": "#/state/selectedUserId" },
           "onchange": { "$ref": "#/state/onUserFilter" },
           "style": {
             "padding": "0.5em 0.5em",
@@ -144,7 +145,7 @@
               "map": {
                 "tagName": "option",
                 "textContent": "${$map.item.name}",
-                "attributes": { "value": "${$map.item.id}" }
+                "attributes": { "value": { "$ref": "$map/item/id" } }
               }
             }
           ]

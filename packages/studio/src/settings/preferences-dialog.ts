@@ -90,6 +90,7 @@ import {
   PREFERENCES_SECTIONS,
 } from "./preferences-sections";
 import type { CommandArgValues } from "../commands/command-args";
+import { ariaBoolean } from "../ui/surface-states";
 
 export {
   DEFAULT_PREFERENCES_SECTION,
@@ -210,7 +211,7 @@ function fillIslands(): void {
 /** The nav, with the showing row marked as the accessibility tree already marks it. */
 function sectionsView(): PreferencesSectionRow[] {
   return PREFERENCES_SECTIONS.map((section) => ({
-    current: section.id === _section ? "true" : "false",
+    current: ariaBoolean(section.id === _section),
     id: section.id,
     title: section.title,
   }));
@@ -219,7 +220,7 @@ function sectionsView(): PreferencesSectionRow[] {
 /** The theme segments. `checked` is a string because that is what `aria-checked` takes. */
 function themesView(): PreferencesThemeRow[] {
   return CHROME_THEMES.map((theme) => ({
-    checked: shell.theme === theme ? "true" : "false",
+    checked: ariaBoolean(shell.theme === theme),
     label: theme === "dark" ? "Dark" : "Light",
     value: theme,
   }));
@@ -566,7 +567,8 @@ function view(): PreferencesView {
  * is what makes "Assistant: no provider connected → Preferences" land on the Assistant section from
  * inside the assistant, rather than on top of itself.
  *
- * @param section One of {@link PREFERENCES_SECTIONS}' ids. An unknown id falls back to Appearance.
+ * @param section - One of {@link PREFERENCES_SECTIONS}' ids. An unknown id falls back to
+ *   Appearance.
  */
 export function openPreferences(section?: string): Promise<null> {
   /* Opening is a fresh look, so nothing may be reported from the last one: a brokered Cloudflare

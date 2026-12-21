@@ -5,12 +5,13 @@
 import { reactive } from "../reactivity";
 import { defineSpecimen } from "./specimen";
 import type { MenuScope, ProjectedRow } from "./menu";
+import type { AriaBoolean } from "../ui/surface-states";
 
 /** What a row says beyond its id and title; everything left out reads as the plain row. */
 interface RowFacts {
   chord?: string;
   requires?: string;
-  checked?: "true" | "false";
+  checked?: AriaBoolean;
   destructive?: boolean;
   dividerAbove?: boolean;
   children?: ProjectedRow[];

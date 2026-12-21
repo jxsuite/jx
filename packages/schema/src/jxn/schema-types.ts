@@ -256,8 +256,8 @@ function typeOf(schema: JsonValue | undefined, site: SchemaSite): Typed {
 /**
  * The type a JSON Schema says.
  *
- * @param schema The schema.
- * @param site Where it is, and whether its document has `$defs`.
+ * @param schema - The schema.
+ * @param site - Where it is, and whether its document has `$defs`.
  * @returns The type, in parts.
  */
 export function schemaParts(schema: JsonValue | undefined, site: SchemaSite): TypePart[] {
@@ -276,8 +276,8 @@ export function definitionsOf(doc: JsonValue | undefined): JsonObject | null {
  * named it (`$defs.TodoItem`), which an interface's member is not. One whose name is not an
  * identifier cannot be declared in one and is left out, and a `$ref` to it is `any`.
  *
- * @param defs The document's `$defs`.
- * @param exported Whether the namespace is exported, as it is from a document's module.
+ * @param defs - The document's `$defs`.
+ * @param exported - Whether the namespace is exported, as it is from a document's module.
  * @returns The declaration, in parts, with no line break after it.
  */
 export function definitionParts(defs: JsonObject, exported: boolean): TypePart[] {

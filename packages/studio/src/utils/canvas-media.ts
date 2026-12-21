@@ -3,6 +3,7 @@
 /** Canvas media/breakpoint utilities — pure functions extracted for testability. */
 
 import { pureSchemeOf } from "@jxsuite/runtime";
+import type { ColorScheme } from "@jxsuite/runtime/css";
 
 /**
  * True when a feature query participates in the forced-scheme contract (spec.md §9.5) — a pure
@@ -21,7 +22,7 @@ export function isSchemeQuery(query: string): boolean {
  * @param {string} query
  * @returns {"light" | "dark" | null}
  */
-export function schemeOfQuery(query: string): "light" | "dark" | null {
+export function schemeOfQuery(query: string): ColorScheme | null {
   return pureSchemeOf(query);
 }
 
@@ -139,8 +140,8 @@ export function mediaForWidth(
  * stays reachable rather than being traded away for the convenience.
  *
  * @param {number} width
- * @param {number[]} targets — declared breakpoint widths, plus the base width
- * @param {number} tolerance — in px, either side
+ * @param {number[]} targets - Declared breakpoint widths, plus the base width
+ * @param {number} tolerance - In px, either side
  * @returns {number}
  */
 export function snapEditWidth(width: number, targets: number[], tolerance = 8): number {

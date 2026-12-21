@@ -332,6 +332,27 @@ export function pageForLocale(
   );
 }
 
+/**
+ * The one of a collection's template pages that publishes its entries in the working language
+ * (`specs/studio.md` §20.6): the page served in `locale`, else a page served in none (one outside
+ * every locale tree serves every language), else `null`.
+ *
+ * Unlike {@link pageForLocale}, no other language's page stands in. That fallback is right for an
+ * entry that is being drawn, where any frame beats none; it is wrong for the Content home's line
+ * under a working language, which would tell the Bengali team their entries are published at the
+ * English URL when the site has no Bengali route for them at all.
+ */
+export function pageInLanguage(
+  pages: readonly CollectionPage[],
+  locale: string,
+): CollectionPage | null {
+  return (
+    pages.find((page) => page.locale === locale) ??
+    pages.find((page) => page.locale === null) ??
+    null
+  );
+}
+
 /** The language a collection entry is written in, read from its path (`content/x/ar/a.md` → `ar`). */
 export function entryLocale(path: string | null | undefined): string | null {
   if (!path) {

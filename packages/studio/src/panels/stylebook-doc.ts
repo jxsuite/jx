@@ -240,8 +240,8 @@ export function selectionLeaf(selection: string | null): string | null {
  * lists draw from, so the two cannot drift; what each says about a row (its dot, its label) is the
  * caller's.
  *
- * @param entries A section's entries, or several sections' in order
- * @param selection The stylebook selection (`shell.stylebook.selection`)
+ * @param entries - A section's entries, or several sections' in order
+ * @param selection - The stylebook selection (`shell.stylebook.selection`)
  */
 export function catalogueRows(
   entries: readonly StylebookEntry[],

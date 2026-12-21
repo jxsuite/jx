@@ -334,12 +334,27 @@ describe("the shell frame", () => {
       ["left", "--panel-w-left"],
       ["right", "--panel-w-right"],
     ]) {
-      expect(frame, side).toContain(`#app.${side}-collapsed {`);
+      expect(frame, side).toContain(`#app[data-${side}-collapsed] {`);
       expect(frame, token).toContain(`${token}: 0px;`);
-      expect(frame, side).toContain(`#app.${side}-collapsed #resize-${side}`);
+      expect(frame, side).toContain(`#app[data-${side}-collapsed] #resize-${side}`);
     }
-    expect(frame).toContain("#app.bottom-collapsed {");
+    expect(frame).toContain("#app[data-bottom-collapsed] {");
     expect(frame).toContain("--dock-h-bottom: 0px;");
+  });
+
+  test("the dock handles are dressed through their part, one id above the element's hover", () => {
+    const rule = (selector: string) => {
+      const at = frame.indexOf(selector);
+      return frame.slice(at, frame.indexOf("}", at));
+    };
+    expect(rule('#app > [part="dock-handle"] {')).toContain("background: transparent;");
+    expect(rule('#app > [part="dock-handle"]:hover')).toContain("var(--accent");
+    const columns = rule("#resize-left,\n#resize-right {");
+    expect(columns).toContain("grid-row: 2 / 4;");
+    expect(columns).not.toContain("z-index");
+    const shell = readFileSync(join(ROOT, "styles/shell.css"), "utf8");
+    expect(frame).not.toContain("resize-handle");
+    expect(shell).not.toContain("resize-handle");
   });
 
   test("the four overlay layers keep their stacking order", () => {
@@ -373,24 +388,21 @@ describe("the shell frame", () => {
   test("nothing that moved was left behind, and nothing else came with it", () => {
     const shell = readFileSync(join(ROOT, "styles/shell.css"), "utf8");
     const overlays = readFileSync(join(ROOT, "styles/overlays.css"), "utf8");
-    for (const selector of ["#app {", "#toolbar {", "#statusbar {", ".resize-handle {"]) {
+    for (const selector of [
+      "#app {",
+      "#toolbar {",
+      "#statusbar {",
+      '#app > [part="dock-handle"] {',
+      "#resize-bottom {",
+    ]) {
       expect(shell, selector).not.toContain(selector);
       expect(frame, selector).toContain(selector);
     }
     expect(overlays).not.toContain(".jx-layer {");
-    /* "Nothing else came with it" means the extraction took the frame's rules and no others — so
-       what has to be true is that shell.css STILL HAS RULES. This named a specific surviving class
-       for three rounds (`.ai-chat-header`, then `.tab-strip-tab`, then `.pane-strip`) and each one
-       stopped saying anything the day its surface became a document and took its rules with it.
-       Naming a fourth would buy one more round; the claim underneath never depended on which class
-       it was. When the last non-frame rule legitimately leaves this file, RETIRE this assertion
-       rather than re-pointing it a fifth time — an empty shell.css is then the correct state, not
-       a failure. */
-    expect(
-      shell.trim(),
-      "shell.css lost rules the frame extraction should not have taken",
-    ).not.toBe("");
-    expect(shell).toMatch(/^[^@\s][^{]*\{/m);
+    /* "Nothing else came with it" means the extraction took the frame's rules and no others. The
+       last non-frame rule (`.resize-handle-row`) has left, so shell.css is empty: it stays linked,
+       and deleting it is a hosting change (`STUDIO_STYLESHEETS`). */
+    expect(shell.trim()).toBe("");
   });
 });
 

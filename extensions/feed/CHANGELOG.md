@@ -1,5 +1,59 @@
 # Changelog
 
+## [0.5.20](https://github.com/jxsuite/jx/compare/feed-v0.5.19...feed-v0.5.20) (2026-12-21)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.1.0
+
+## [0.5.19](https://github.com/jxsuite/jx/compare/feed-v0.5.18...feed-v0.5.19) (2026-12-17)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.0.0
+
+## [0.5.18](https://github.com/jxsuite/jx/compare/feed-v0.5.17...feed-v0.5.18) (2026-12-15)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.5.0
+
+## [0.5.17](https://github.com/jxsuite/jx/compare/feed-v0.5.16...feed-v0.5.17) (2026-12-11)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.4.1
+
+## [0.5.16](https://github.com/jxsuite/jx/compare/feed-v0.5.15...feed-v0.5.16) (2026-12-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.4.0
+
+## [0.5.15](https://github.com/jxsuite/jx/compare/feed-v0.5.14...feed-v0.5.15) (2026-12-04)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.3.0
+
 ## [0.5.14](https://github.com/jxsuite/jx/compare/feed-v0.5.13...feed-v0.5.14) (2026-11-23)
 
 

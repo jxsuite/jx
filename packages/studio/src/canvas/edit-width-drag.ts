@@ -41,12 +41,13 @@ import type { ResizeTarget, SplitElement } from "../ui/panel-resize";
  * the Inspector — none of which owns the column — and schedules no canvas pass at all.
  *
  * **{@link applyEditZoom} is called only when there IS a zoom**, and that is a correctness fix, not
- * a micro-optimisation. It ends in `renderOnly("overlays")`, which is a full lit render of the
- * block action bar — and that render's first act is to tear down the drag handle's pragmatic-dnd
- * registration (`panels/block-action-bar.ts`, which already routes AROUND itself on scroll for
- * exactly this reason). At `editZoom === 1` there is nothing for it to do anyway: the column is
- * `width: 100%` under a `max-width` and the iframe is `width: 100%` under the column, so the CSS
- * write above has already reflowed the frame. `settle()` re-anchors once, on release.
+ * a micro-optimisation. It ends in `moveCanvasGeometry()`, which the overlays effect answers with a
+ * full lit render of the block action bar — and that render's first act is to tear down the drag
+ * handle's pragmatic-dnd registration (`panels/block-action-bar.ts`, which already routes AROUND
+ * itself on scroll for exactly this reason). At `editZoom === 1` there is nothing for it to do
+ * anyway: the column is `width: 100%` under a `max-width` and the iframe is `width: 100%` under the
+ * column, so the CSS write above has already reflowed the frame. `settle()` re-anchors once, on
+ * release.
  *
  * The breakpoint is derived from the MEASURED width rather than the requested one: the column is
  * `width: 100%` under a `max-width`, so a pane narrower than the request renders narrower than it,
@@ -64,7 +65,7 @@ export function applyEditWidth(surface: CanvasSurface, column: HTMLElement, widt
   const rendered = rectOf(column).width || width;
   setEditWidth(surface.paneId, tab, rendered);
   column.dataset.editWidth = `${Math.round(rendered)}px`;
-  column.classList.add("is-resizing");
+  column.dataset.resizing = "";
 }
 
 /**
@@ -121,7 +122,7 @@ export function editWidthTarget(
          readout closes, and one `applyEditZoom` re-anchors the block action bar over the column's
          final width. That call is withheld during the drag (see {@link applyEditWidth}), so this is
          the one place per gesture the overlays are rebuilt. */
-      column.classList.remove("is-resizing");
+      delete column.dataset.resizing;
       applyEditZoom(surface);
     },
     snap: (value, modifiers) => {
