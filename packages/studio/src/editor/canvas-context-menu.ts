@@ -13,6 +13,7 @@
 
 import { dismissContextMenu, showContextMenu } from "./context-menu";
 import { bubbleInlinePath } from "../canvas/canvas-helpers";
+import { repaintOutline } from "../panels/layers-panel";
 import { activeTab } from "../workspace/workspace";
 import type { CanvasContextMenuHandler } from "../canvas/iframe-host";
 
@@ -38,8 +39,11 @@ export function makeCanvasContextMenuHandler(): CanvasContextMenuHandler {
       // MouseEvent carries the converted coords safely.
       const evt = new MouseEvent("contextmenu", { clientX, clientY });
       // No `onEditComponent` hook: "Edit Component" is `block-action-bar.ts`'s record now, and it
-      // Navigates through the same `navigateToComponent` this host was handing over.
-      showContextMenu(evt, bubbled);
+      // Navigates through the same `navigateToComponent` this host was handing over. The rename
+      // Set Title starts edits the Outline's row, so the menu gets the Outline's repaint, as the
+      // Outline's own rows give it: without it the canvas drew one row fewer than the same element's
+      // Outline menu (studio-ui-guidelines.md §12.1).
+      showContextMenu(evt, bubbled, { rerender: repaintOutline });
     },
   };
 }

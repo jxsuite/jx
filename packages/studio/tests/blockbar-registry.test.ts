@@ -63,6 +63,7 @@ const {
   dismissBlockActionBar,
   dismissBlockBarOverflow,
   focusBlockBar,
+  formatCommands,
   suppressBlockActionBar,
   initBlockActionBar,
   registerSelectionCommands,
@@ -291,6 +292,22 @@ describe("the selection command records", () => {
 });
 
 // ─── Placement, the cap and the ⋮ overflow ───────────────────────────────────
+
+describe("the format cluster", () => {
+  test("a format record that does not declare blockbar/format draws no button", async () => {
+    const records = formatCommands();
+    for (const command of records) {
+      if (command.id === "format.bold") {
+        command.menus = ["palette"];
+      }
+    }
+    injectRegistry(records);
+    setup({ children: [{ tagName: "p", textContent: "hi" }], tagName: "div" }, ["children", 0]);
+    await render();
+    expect(bar().querySelector('[data-command-id="format.bold"]')).toBeNull();
+    expect(bar().querySelector('[data-command-id="format.italic"]')).not.toBeNull();
+  });
+});
 
 describe("the verb cluster", () => {
   test("renders the blockbar placement in group order and caps at BLOCKBAR_MAX_ITEMS", async () => {
