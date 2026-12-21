@@ -4,6 +4,8 @@ description: "How Studio tells you what happened: toasts that retire themselves,
 spec: studio.md#16
 code:
   - packages/studio/src/services/notify.ts
+  - packages/studio/src/ui/layers.ts
+  - packages/studio/src/surfaces/toasts.json
   - packages/studio/src/services/expression-report.ts
   - packages/studio/src/panels/bottom-dock.ts
   - packages/studio/src/panels/problems-panel.ts
@@ -37,6 +39,8 @@ Studio has three ways of telling you something happened, and which one it uses d
 A toast is one line in the bottom-right corner of the window: an icon, the message, and a **×** to send it away early. It never covers the canvas and never takes the keyboard, so you can keep working while it's up.
 
 **It retires itself.** A success or an informational note rests for about four seconds; a warning gets about eight, because it's the one you're most likely to have looked away from. At most four are on screen at once. The oldest steps aside to make room for a new one.
+
+**It waits while you read it.** While the pointer is over a toast, or the keyboard is inside one, no toast counts down, and each resumes with the time it had left. Press :kbd[F8] to put the keyboard on the first button in the stack, even from the canvas, and :kbd[Escape] to go back to where you were. In the code editor, :kbd[F8] moves to the next lint marker instead.
 
 Some toasts carry a button, and the button is a real Studio command: it wears that command's own name, and if the command isn't available right now the button is disabled with a tooltip saying what it needs.
 
