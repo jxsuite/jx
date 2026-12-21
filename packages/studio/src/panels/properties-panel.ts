@@ -1441,27 +1441,27 @@ function sectionsFor(node: JxMutableNode, path: JxPath): ContentSectionView[] {
     }
   }
 
+  const attrCtx: AttrCtx = {
+    bindableSignals,
+    doc,
+    mapSignals,
+    node,
+    path,
+    tagName,
+    targets,
+  };
   for (const sec of htmlMeta.$sections) {
     const sectionAttrs = attrSections[sec.key]!;
     if (sectionAttrs.length === 0) {
       continue;
     }
-    const attrCtx: AttrCtx = {
-      bindableSignals,
-      doc,
-      mapSignals,
-      node,
-      path,
-      tagName,
-      targets,
-    };
     const rows = sectionAttrs.map((a) => attributeRow(a.name, a.entry, attrs[a.name], attrCtx));
     const open = isInspectorSectionOpen(sec.key, autoOpen.has(sec.key));
     sections.push(sectionView(sec.key, sec.label, open, rows));
   }
 
   if (customAttrs.length > 0 || Object.keys(attrs).length > 0) {
-    const custom = customRows(path, customAttrs);
+    const custom = customRows(customAttrs, attrCtx);
     const open = isInspectorSectionOpen("__custom", autoOpen.has("__custom"));
     sections.push(sectionView("__custom", "Custom", open, custom));
   }
@@ -2198,8 +2198,18 @@ function linkRow(
 
 // ─── Custom attributes ───────────────────────────────────────────────────────
 
-function customRows(path: JxPath, customAttrs: [string, unknown][]): ContentRowView[] {
+/** What a custom attribute is to its row when it is bound: a plain string attribute in Custom. */
+const CUSTOM_ATTR_ENTRY: HtmlMetaEntry = { $order: 0, $section: "__custom", type: "string" };
+
+function customRows(customAttrs: [string, JxAttributeValue][], ctx: AttrCtx): ContentRowView[] {
+  const { path } = ctx;
   const rows: ContentRowView[] = customAttrs.map(([attr, val]) => {
+    /* A bound custom attribute is drawn as every other bound attribute is: the bound chip, the
+       pointer, and the Value Source switcher. The key/value pair holds only a fixed string, and
+       `String()` of a `{ $ref }` is "[object Object]". */
+    if (isBoundAttrValue(val)) {
+      return attributeRow(attr, CUSTOM_ATTR_ENTRY, val, ctx);
+    }
     const key = `kv|${attr}`;
     const nameKey = draft(`kvname:${path.join("/")}:${attr}`);
     const valueKey = draft(`kvval:${path.join("/")}:${attr}`);

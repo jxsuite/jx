@@ -2453,6 +2453,55 @@ describe("custom attributes section", () => {
     action(section(c, "__custom")!, "+ Add attribute")!.click();
     expect(Object.keys(firstChild().attributes!)).toEqual(["data-x"]);
   });
+
+  /** A div whose `data-level` reads a state entry, as `user-card`'s root does in the examples. */
+  function boundCustomDoc(value: JxAttributeValue): JxMutableNode {
+    return {
+      children: [{ attributes: { "data-level": value, "data-x": "1" }, tagName: "div" }],
+      state: { levelClass: { default: "beginner" }, otherClass: { default: "expert" } },
+      tagName: "div",
+    };
+  }
+
+  test("a $ref-bound custom attribute draws the bound chip and pointer, not [object Object]", async () => {
+    openDoc(boundCustomDoc({ $ref: "#/state/levelClass" }), ["children", 0]);
+    const c = await renderPanel();
+    const custom = section(c, "__custom")!;
+    expect(custom.textContent).not.toContain("[object Object]");
+    // Only the fixed attribute is a key/value pair; the bound one is an attribute row.
+    expect(kvKeys(custom)).toEqual(["data-x"]);
+    const bound = chip(custom, "data-level")!;
+    expect(bound.dataset.state).toBe("bound");
+    expect(bound.textContent!.trim()).toBe("levelClass");
+    expect(sourceLabel(c, "data-level")).toBe("From data…");
+    expect(control(custom, "data-level").value).toBe("#/state/levelClass");
+  });
+
+  test("the bound custom attribute's picker rebinds it to another entry", async () => {
+    openDoc(boundCustomDoc({ $ref: "#/state/levelClass" }), ["children", 0]);
+    const c = await renderPanel();
+    commit(control(section(c, "__custom")!, "data-level"), "#/state/otherClass");
+    expect(firstChild().attributes?.["data-level"]).toEqual({ $ref: "#/state/otherClass" });
+  });
+
+  test("a bound custom attribute tallies as bound, not set", async () => {
+    openDoc(boundCustomDoc({ $ref: "#/state/levelClass" }), ["children", 0]);
+    const c = await renderPanel();
+    const dots = section(c, "__custom")!.querySelector('[part="dots"]')!;
+    expect(dots.getAttribute("title")).toBe("1 set here · 1 bound");
+    expect(dots.querySelector('[part="dot"][data-state="bound"]')).not.toBeNull();
+  });
+
+  test("a template-bound custom attribute tallies as bound too", async () => {
+    openDoc(boundCustomDoc("${state.levelClass}"), ["children", 0]);
+    const c = await renderPanel();
+    const custom = section(c, "__custom")!;
+    expect(kvKeys(custom)).toEqual(["data-x"]);
+    expect(chip(custom, "data-level")!.dataset.state).toBe("bound");
+    expect(custom.querySelector('[part="dots"]')!.getAttribute("title")).toBe(
+      "1 set here · 1 bound",
+    );
+  });
 });
 
 // ─── Debounced edits (real timers, consolidated) ──────────────────────────────
