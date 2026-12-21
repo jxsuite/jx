@@ -59,11 +59,12 @@
   }
 }
 /* A dot or a bar whose whole meaning is its fill loses that meaning when every fill becomes the
-   same system colour. A border restores the shape distinction the fill was carrying. */
+   same system colour. A border restores the shape distinction the fill was carrying. The
+   provenance chip left this list when the Inspector became documents: each document that draws it
+   redraws it in its own forced-colours block. */
 @media (forced-colors: active) {
   .status-dot,
-  .severity-dot,
-  .provenance-chip {
+  .severity-dot {
     border: 1px solid CanvasText;
   }
 }

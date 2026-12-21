@@ -13,7 +13,9 @@ import { html } from "lit-html";
 import type { TemplateResult } from "lit-html";
 import { mount, render, unmount } from "../src/panels/left-panel";
 import { initShellRefs, leftPanel, requireShellRef } from "../src/store";
-import { activeTab, closeAllTabs } from "../src/workspace/workspace";
+import { activateTab, activeTab, closeAllTabs, openTab } from "../src/workspace/workspace";
+import { loadComponentRegistry } from "../src/files/components";
+import type { StudioPlatform } from "../src/types";
 import { mountSignalsPanel } from "../src/panels/signals-panel";
 import { registerPanel, resetPanels } from "../src/panels/panel-registry";
 import type { NavigatorPanelDeps } from "../src/panels/panel-registry";
@@ -151,6 +153,39 @@ describe("left panel — project-level tabs", () => {
     expect(navigatorHost().querySelector('[data-block-tag="p"]')).not.toBeNull();
     expect(ctx.registerElementsDnD).toHaveBeenCalled();
     expect(ctx.registerComponentsDnD).toHaveBeenCalled();
+  });
+
+  test("switching the active tab re-sections the Insert palette", async () => {
+    const entry = {
+      path: "components/card.json",
+      props: [],
+      source: "project",
+      tagName: "my-card",
+    };
+    /* SAFETY: the registry keeps this answer as `ComponentEntry[]`; the fixture is one project
+       entry, a shape `ComponentMeta` carries. */
+    installMockPlatform({
+      discoverComponents: (async () => [entry]) as StudioPlatform["discoverComponents"],
+    });
+    await loadComponentRegistry();
+    const first = openTab({ document: { children: [], tagName: "div" }, id: "plain" });
+    const second = openTab({
+      document: { children: [{ tagName: "my-card" }], tagName: "div" },
+      id: "uses-card",
+    });
+    shell.leftTab = "insert";
+    view.insertTab = "components";
+    await mountWith();
+    const sectionOf = () =>
+      [...navigatorHost().querySelectorAll("[data-section^='components']")].map(
+        // SAFETY: every `[data-section]` node is a `jx-accordion-item`, an HTMLElement.
+        (el) => (el as HTMLElement).dataset.section,
+      );
+    expect(activeTab.value?.id).toBe(second.id);
+    expect(sectionOf()).toEqual(["components-active"]);
+    activateTab(first.id);
+    await flush(3);
+    expect(sectionOf()).toEqual(["components-global"]);
   });
 });
 

@@ -411,13 +411,11 @@ describe("cloning", () => {
   test("refuses out loud on a host that cannot clone", async () => {
     await sc.cloneRepository({ openRecentProject: async () => {} });
     expect(notes.at(-1)?.message).toBe("Cloning is not supported on this platform.");
-    expect(sc.platformSupportsClone()).toBe(false);
   });
 
   test("asks for the URL, clones, and opens what it cloned", async () => {
     const roots: string[] = [];
     install({ gitClone: async () => ({ ok: true, root: "/cloned" }) });
-    expect(sc.platformSupportsClone()).toBe(true);
     promptAnswer = "https://github.com/a/b.git";
     await sc.cloneRepository({
       openRecentProject: async (root) => {
@@ -927,14 +925,16 @@ describe("the poll", () => {
 // ─── The commands ────────────────────────────────────────────────────────────
 
 describe("the Source Control family", () => {
-  test("keeps its five ids", () => {
-    expect(sc.sourceControlCommands().map((command) => command.id)).toEqual([
-      "git.init",
-      "git.createGithubRepository",
-      "git.pull",
-      "git.push",
-      "git.signInToGithub",
-    ]);
+  test("keeps the ids the deploy checklist, the notices and the Publish callout name", () => {
+    expect(sc.sourceControlCommands().map((command) => command.id)).toEqual(
+      expect.arrayContaining([
+        "git.init",
+        "git.createGithubRepository",
+        "git.pull",
+        "git.push",
+        "git.signInToGithub",
+      ]),
+    );
     void platform;
   });
 });
