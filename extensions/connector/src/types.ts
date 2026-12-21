@@ -38,11 +38,14 @@ export interface TableSchema {
   required?: string[];
 }
 
+/** How a table's rows are keyed: a generated UUID, or an auto-incrementing integer. */
+export type RowIdKind = "uuid" | "integer";
+
 /** One entry of the project.json `data` section. */
 export interface TableDef {
   connection: string;
   schema: TableSchema;
-  id?: "uuid" | "integer";
+  id?: RowIdKind;
   timestamps?: boolean;
   indexes?: (string | string[])[];
   permissions?: TablePermissions;

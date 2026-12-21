@@ -114,11 +114,6 @@ const KNOWN_UNREACHABLE = {
       "row-shaped access for a caller holding grid cells rather than the typed record. The " +
       "Library renders from the record, so that caller does not exist",
   },
-  "browse/library-model.ts": {
-    isLibraryLayout:
-      "the type guard behind `content.setLayout`'s argument. The command validates through its " +
-      "JSON-Schema `args` enum instead, so the guard is a second spelling of the same rule",
-  },
   "canvas/canvas-perf.ts": { resetCanvasPerf: TEST_RESET },
   "canvas/canvas-utils.ts": {
     hasDeclaredFit:

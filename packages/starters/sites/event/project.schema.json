@@ -154,6 +154,10 @@
           "additionalProperties": {
             "anyOf": [
               {
+                "description": "A static CSS value. The project's style block becomes the site stylesheet before any state exists, so a ${…} template is refused here (spec.md §9.3).",
+                "not": {
+                  "pattern": "\\$\\{"
+                },
                 "type": "string"
               },
               {
@@ -187,7 +191,12 @@
               "type": "string"
             }
           },
-          "type": "object"
+          "type": "object",
+          "not": {
+            "required": [
+              "$ref"
+            ]
+          }
         }
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -607,6 +616,60 @@
           },
           "type": "object"
         },
+        "env": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "description": {
+                "description": "What the variable is for, shown beside it in Studio's Environment page.",
+                "type": "string"
+              },
+              "secret": {
+                "default": false,
+                "description": "A secret: its value never enters this file. It lives in .dev.vars locally and in the host's secret store once deployed.",
+                "type": "boolean"
+              },
+              "value": {
+                "description": "The value of a variable that is not secret. A Cloudflare build writes it to wrangler.jsonc as a var.",
+                "type": "string"
+              }
+            },
+            "if": {
+              "properties": {
+                "secret": {
+                  "const": true
+                }
+              },
+              "required": [
+                "secret"
+              ]
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "value"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "description": "Environment variables the project's server code reads (extensions.md §13.2), keyed by name. A secret has a name here and never a value.",
+          "examples": [
+            {
+              "EMAIL_FROM": {
+                "value": "hello@example.com"
+              },
+              "STRIPE_SECRET_KEY": {
+                "description": "Stripe API key",
+                "secret": true
+              }
+            }
+          ],
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "type": "object"
+        },
         "extensions": {
           "description": "Extension packages: bare package names (resolved project-first through the package exports map) or relative paths. Each must export jx-extension.json.",
           "examples": [
@@ -957,6 +1020,10 @@
           "additionalProperties": {
             "oneOf": [
               {
+                "description": "A static CSS value. The project's style block becomes the site stylesheet before any state exists, so a ${…} template is refused here (spec.md §9.3).",
+                "not": {
+                  "pattern": "\\$\\{"
+                },
                 "type": "string"
               },
               {

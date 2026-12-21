@@ -1,5 +1,53 @@
 # Changelog
 
+## [8.1.0](https://github.com/jxsuite/jx/compare/protocol-v8.0.0...protocol-v8.1.0) (2026-12-21)
+
+
+### Features
+
+* **commerce:** checkout priced from content, opened through a Stripe provider extension ([#958](https://github.com/jxsuite/jx/issues/958)) ([b36e210](https://github.com/jxsuite/jx/commit/b36e210c4bc8dfbb9386de447b2c67f4f4207b3f))
+* declare a project's env, write it to wrangler.jsonc, set Cloudflare secrets from Studio ([#952](https://github.com/jxsuite/jx/issues/952)) ([d664335](https://github.com/jxsuite/jx/commit/d664335df0323f5c65425bb39c6e5bd75fe88bd5))
+* **studio:** email is sent, bound and edited from Studio through two generic class hints ([#957](https://github.com/jxsuite/jx/issues/957)) ([4ea2a6c](https://github.com/jxsuite/jx/commit/4ea2a6c227c4fb8eebe128857b3df89e3ce5545e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.1.0
+
+## [8.0.0](https://github.com/jxsuite/jx/compare/protocol-v7.3.0...protocol-v8.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942))
+
+### Features
+
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942)) ([6f377af](https://github.com/jxsuite/jx/commit/6f377aff65ae7803dc5e9ea77a946815b2a05ffe))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.0.0
+
+## [7.3.0](https://github.com/jxsuite/jx/compare/protocol-v7.2.0...protocol-v7.3.0) (2026-12-15)
+
+
+### Features
+
+* **server:** serve each activated project's canvas and static files from its own origin ([#817](https://github.com/jxsuite/jx/issues/817)) ([8c0abf6](https://github.com/jxsuite/jx/commit/8c0abf6e17c210aa8062b27e9aac345049b917c7))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.5.0
+
 ## [7.2.0](https://github.com/jxsuite/jx/compare/protocol-v7.1.2...protocol-v7.2.0) (2026-12-11)
 
 

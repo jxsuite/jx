@@ -3,10 +3,12 @@ title: "Jx Notation (.jxn)"
 description: "Write a Jx document as a .jxn file: shorter than JSON, with comments and multi-line code, and read to exactly the same document."
 spec:
   - spec.md#22
+  - spec.md#22.7
   - site-architecture.md#2.3
 code:
   - packages/schema/src/jxn/parse.ts
   - packages/schema/src/jxn/project.ts
+  - packages/schema/src/jxn/class.ts
   - packages/schema/src/jxn/index.ts
   - packages/studio/src/files/project-file-name.ts
   - packages/schema/src/jxn/serialize.ts
@@ -67,8 +69,8 @@ my-counter {
 | `- "text"`                               | A text child, or a list item in a data block               |
 | `(ref)"#/state/x"`                       | A `$ref`, anywhere a value goes                            |
 | `(fn)name params "body"`                 | A function                                                 |
-| `script "module"`, in the root element   | The document's own client module                           |
-| `script timing=server "module"`          | The document's own server module                           |
+| `script type=module "module"`            | The document's own client module                           |
+| `script type=module timing=server "…"`   | The document's own server module                           |
 | `(export)name`                           | A function the client module exports                       |
 | `(server)name k=v`                       | A server function of the server module, with its arguments |
 | `on*=(ref)"#/state/x"`                   | An event handler                                           |
@@ -79,18 +81,18 @@ The [specification](https://github.com/jxsuite/jx/blob/main/specs/spec.md#22-jx-
 
 ## A document's script
 
-A document that carries [its own module](/docs/framework/concepts/functions#a-module-inside-the-document) writes it as a `script` node in the root element, and each entry that uses it as one short row:
+A document that carries [its own module](/docs/framework/concepts/functions#a-module-inside-the-document) writes it as a module script, a `script type=module` element in the root element, and each entry that uses it as one short row:
 
 ```kdl
 my-counter {
-    script #"""
+    script type=module #"""
         import { clamp } from "./math.ts";
 
         export function bump(state: { count: number }): void {
           state.count = clamp(state.count + 1, 0, 10);
         }
         """#
-    script timing=server #"""
+    script type=module timing=server #"""
         export async function history(args: { limit: number }, env: Env) {
           return env.DB.prepare("SELECT * FROM bumps LIMIT ?").bind(args.limit).all();
         }
@@ -106,7 +108,14 @@ my-counter {
 
 `(export)bump` is the Function entry `bump` with `$src: "#client"`, and `(server)history limit=10` is the server function `history` with `$src: "#server"` and `arguments: { limit: 10 }`. An export under another name is `(export)bump $export=increment`.
 
-`script` means the module in the root element only. A `<script>` element is written `$element "script"`, and a `script` node anywhere deeper is refused with that spelling in the message.
+`script` is always the `<script>` element, wherever it stands. With `type=module` and no `src`, among the root element's children, it is one of the document's own modules, which the build bundles and never writes into the page. `timing=server` on a `script` is the member that makes it the server module, not an attribute. Any other `script` is written into the page as it is, so an embed is two plain lines:
+
+```kdl
+div class=_form_23
+script src="https://example.activehosted.com/f/embed.php?id=23" charset=utf-8
+```
+
+A script's code is never a template, so a `${` in it is JavaScript's own and stays as written.
 
 ## What a reader refuses
 
@@ -158,9 +167,13 @@ A file named `project.jxn` without the `project` node is an ordinary document, s
 
 New projects start with `project.jxn`. To move an older project to it, run `jx convert project.json --to jxn` in its folder.
 
+## A class file
+
+A class descriptor can be written as a `.class.jxn` file, which starts with `class` and the class's name and can carry the class's TypeScript. [Custom classes](/docs/extending/extensions/classes#writing-a-class-in-jx-notation) covers it.
+
 ## Moving a file between formats
 
-`jx convert` moves documents and the project file either way, and repairs every reference to a document:
+`jx convert` moves documents, class files and the project file either way, and repairs every reference to a document:
 
 ```bash
 jx convert project.json pages layouts components --to jxn
@@ -197,7 +210,7 @@ The Code view completes a `.jxn` file from your project's schemas as you type: t
 **Convert to another format** offers Jx Notation for any page or component, and JSON for a `.jxn` one. A layout converts only between `.json` and `.jxn`, because those are the two spellings a layout is read in.
 
 :::doc-note
-New pages, templates and components are `.jxn`, from **Add new**, from converting a selection to a component, and from New File in `pages/`, `layouts/` and `components/`. The starters and `create-jxsuite` ship their documents as `.jxn` too. A `.json` document you already have stays `.json` until you convert it. Studio's own surfaces and the kit stay `.json`, and so do `*.class.json`, `jx-extension.json`, schemas and data files.
+New pages, templates and components are `.jxn`, from **Add new**, from converting a selection to a component, and from New File in `pages/`, `layouts/` and `components/`. The starters and `create-jxsuite` ship their documents as `.jxn` too. A `.json` document you already have stays `.json` until you convert it. Studio's own surfaces and the kit stay `.json`, and so do `jx-extension.json`, schemas and data files.
 :::
 
 ## In VS Code

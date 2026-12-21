@@ -10,7 +10,7 @@ Subsystem notes for three things under `scripts/`: the Markdown formatter (`scri
 
 ## Test selection (`bun run test:affected`)
 
-`bun run test:affected` runs the tests a diff can fail, and `bun run verify` (lint, the type-aware lint, both typechecks, then `test:affected`) is what Claude Code's Bash guard runs before a `git push`. The root notes say when to run which; this is how the selection is made and where it stops.
+`bun run test:affected` runs the tests a diff can fail, and `bun run verify` (lint, the non-null assertion budget, the type-aware lint, both typechecks, then `test:affected`) is what Claude Code's Bash guard runs before a `git push`. The root notes say when to run which; this is how the selection is made and where it stops.
 
 - **Two questions, composed.** `decide()` in `scripts/ci/affected.ts` is asked once per changed path for the WORKSPACES it reaches, so a path's reach is exactly what CI's gate says it is. `scripts/lib/test-graph.ts` then follows the import statements under every test file (static imports, a literal `import()` or `require()`, JSON and CSS imports, each workspace's bunfig `preload`) and each reached workspace is narrowed to the tests that reach the path. Selection never adds a workspace the gate did not.
 - **Opaque tests always run in a reached workspace.** A test is opaque when it, or a helper it imports from outside any `src/`, reads the filesystem, spawns a process or computes an `import()` specifier (`FS_ACCESS`). It can depend on a file it never imports. `DECLARED_READERS` exempts a helper known to read only data files, and each entry is held to a file that still exists and still matches.

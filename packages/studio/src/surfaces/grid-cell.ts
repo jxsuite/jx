@@ -24,6 +24,7 @@ import type { JxElement } from "@jxsuite/schema/types";
 import type { JxPath } from "@jxsuite/runtime/types";
 import type { OpenPopoverSurfaceOptions, PopoverSurfaceHandle } from "../ui/popover-surface";
 import type { SurfaceOption } from "../ui/surface";
+import type { Shown } from "../ui/surface-states";
 
 registerSurface("grid-cell", gridCellDoc);
 
@@ -40,7 +41,7 @@ export interface GridCellView {
   kind: "reference" | "image";
   /** "Entries of “post”", when the column names a target type. */
   hint: string;
-  hintState: "hidden" | "shown";
+  hintState: Shown;
   options: SurfaceOption[];
   /** What the list holds; empty when the current value is not one of its rows. */
   value: string;

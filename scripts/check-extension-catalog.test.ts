@@ -115,6 +115,31 @@ describe("buildCatalog", () => {
     );
   });
 
+  test("reads a class written in Jx Notation as its JSON spelling", () => {
+    const root = tree([{ dir: "notes", name: "@jxsuite/notes" }]);
+    try {
+      const dir = join(root, "extensions/notes");
+      writeFileSync(
+        join(dir, "src/Notes.class.jxn"),
+        'class Notes\nproject key=notes title="Notes"\nformat {\n  extensions {\n    - ".note"\n  }\n}\n',
+      );
+      writeFileSync(
+        join(dir, "jx-extension.json"),
+        JSON.stringify({
+          classes: { Notes: "./src/Notes.class.jxn" },
+          description: "Notes",
+          name: "@jxsuite/notes",
+          title: "Notes",
+        }),
+      );
+      const [entry] = buildCatalog(root);
+      expect(entry?.sections).toEqual([{ key: "notes", title: "Notes" }]);
+      expect(entry?.formats).toEqual([".note"]);
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
   test("a class with no project block contributes no section", () => {
     withTree(
       [{ classes: { Session: { title: "Session" } }, dir: "auth", name: "@jxsuite/auth" }],

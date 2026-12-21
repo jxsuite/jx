@@ -2,14 +2,30 @@
 
 pv-hero {
     state {
-        eyebrow ""
-        heading ""
-        subheading ""
+        eyebrow type=string default="" {
+            examples {
+                - "Photography studio"
+            }
+        }
+        heading type=string default="" {
+            examples {
+                - "Light, kept honest"
+            }
+        }
+        subheading type=string default="" {
+            examples {
+                - "Architecture, portraits and places, made with patience."
+            }
+        }
         cta "View the Work"
         ctaHref "/work/"
         cta2 ""
         cta2Href "/contact/"
-        bg type=string format=image default=""
+        bg type=string format=image default="" {
+            examples {
+                - "/images/hero.jpg"
+            }
+        }
     }
     style {
         display block

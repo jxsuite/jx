@@ -54,6 +54,7 @@ import {
 import { isNativeDocumentPath, parseNativeDocument } from "@jxsuite/schema/jxn";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { HARNESS_QUERY_MAX } from "@jxsuite/protocol/preview-harness";
+import type { HarnessKind } from "@jxsuite/protocol/preview-harness";
 import type {
   JsonValue,
   JxDocument,
@@ -99,7 +100,7 @@ function holdsTemplate(text: string): boolean {
 
 /** What a harness address names. */
 export interface HarnessTarget {
-  kind: "component" | "layout";
+  kind: HarnessKind;
   /** The document's project path, e.g. `components/user-card.json`. */
   path: string;
 }

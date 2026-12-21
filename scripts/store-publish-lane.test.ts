@@ -140,3 +140,15 @@ describe("the credentials check", () => {
     expect(stdout).toContain("missing STORE_SELLER_ID STORE_CLIENT_SECRET");
   });
 });
+
+describe("release-please.yml", () => {
+  test("calls the lane unless the STORE_SUBMIT repository variable is false", () => {
+    /* SAFETY: release-please.yml is a committed workflow; a missing job fails the `uses` check. */
+    const release = Bun.YAML.parse(
+      readFileSync(join(import.meta.dir, "../.github/workflows/release-please.yml"), "utf8"),
+    ) as { jobs: Record<string, { uses?: string; if?: string }> };
+    const call = release.jobs["store-publish"];
+    expect(call?.uses).toBe("./.github/workflows/store-publish.yml");
+    expect(call?.if).toContain("vars.STORE_SUBMIT != 'false'");
+  });
+});

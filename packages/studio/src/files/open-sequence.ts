@@ -22,6 +22,7 @@
  * @docs studio/projects/dependencies
  */
 
+import { setCutEntry } from "./file-move";
 import type { ProjectConfig } from "@jxsuite/schema/types";
 import { resetSavedScripts } from "../canvas/canvas-scripts";
 import { loadFormats, refreshExtensionUi, refreshFormats } from "../format/format-host";
@@ -136,6 +137,8 @@ export async function enterProject({
   }
   resetProjectRegistries(platform);
   resetIgnoreCache();
+  // A cut belongs to the project it was made in.
+  setCutEntry(null);
   resetAssetVersions();
   resetSavedScripts();
   setProjectState(state);

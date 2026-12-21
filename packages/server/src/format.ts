@@ -17,6 +17,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { isFunctionEntry, isJsonObject, isString } from "@jxsuite/schema/guards";
+import { isModuleScript } from "@jxsuite/schema/document-scripts";
 import {
   classifyJxn,
   countJxnComments,
@@ -59,14 +60,15 @@ function pointerInto(pointer: string, key: string | number): string {
 
 /**
  * What formats the string a member holds, or null where it is not code: a `Function` entry's body,
- * wherever the entry sits, and each side of the document's `$script`. Any other `body` may be data
- * (a `Request`'s payload), and a template is left to its author.
+ * wherever the entry sits, and the text of a module script (`spec.md` §23.2). Any other `body` may
+ * be data (a `Request`'s payload), a classic script is emitted exactly as its author wrote it, and
+ * a template is left to its author.
  */
-function formatterOf(owner: JsonObject, pointer: string, key: string): CodeFormatter | null {
+function formatterOf(owner: JsonObject, key: string): CodeFormatter | null {
   if (key === "body") {
     return isFunctionEntry(owner) ? formatBody : null;
   }
-  return pointer === "/$script" && (key === "client" || key === "server") ? formatScript : null;
+  return key === "textContent" && isModuleScript(owner) ? formatScript : null;
 }
 
 /** Copy a tree, formatting the code in it. */
@@ -88,7 +90,7 @@ async function walk(
   const entries: [string, JsonValue][] = [];
   for (const [key, child] of Object.entries(value)) {
     const at = pointerInto(pointer, key);
-    const formatter = formatterOf(value, pointer, key);
+    const formatter = formatterOf(value, key);
     // Nothing but white space is no code, and is left as the nothing its author wrote.
     if (formatter === null || !isString(child) || child.trim() === "") {
       entries.push([key, await walk(child, at, problems)]);

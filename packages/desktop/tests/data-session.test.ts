@@ -78,6 +78,10 @@ describe("without a project root", () => {
     expect(() => bare.dataDeleteRow({ pk: 1, table: "notes" })).toThrow("No project open");
     expect(() => bare.listSecrets()).toThrow("No project open");
     expect(() => bare.setSecrets({ set: { A: "1" } })).toThrow("No project open");
+    expect(bare.environment()).rejects.toThrow("No project open");
+    expect(bare.remoteSecrets({ auth: { accountId: "", token: "t" } })).rejects.toThrow(
+      "No project open",
+    );
     void bare.dispose();
   });
 });
@@ -136,5 +140,20 @@ describe("secrets delegation", () => {
     expect(result).toEqual({ names: ["SEEDED", "NEW_KEY"], ok: true });
     const text = readFileSync(resolve(TMP, ".dev.vars"), "utf8");
     expect(text).toBe("SEEDED=1\nNEW_KEY=value\n");
+  });
+});
+
+describe("environment delegation (extensions.md §13.2)", () => {
+  test("environment lists what the project needs", async () => {
+    const { vars } = await session.environment();
+    expect(Array.isArray(vars)).toBe(true);
+  });
+
+  test("remoteSecrets refuses a project not built for Cloudflare, naming why", async () => {
+    const auth = { accountId: "0123456789abcdef0123456789abcdef", token: "t" };
+    expect(session.remoteSecrets({ auth })).rejects.toThrow("not built for Cloudflare");
+    expect(session.remoteSecrets({ auth, patch: { set: { A: "1" } } })).rejects.toThrow(
+      "not built for Cloudflare",
+    );
   });
 });

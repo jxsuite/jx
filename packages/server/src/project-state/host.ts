@@ -61,6 +61,7 @@ import type {
   WriteResult,
 } from "@jxsuite/protocol/project-state";
 import type { GitRunner } from "@jxsuite/protocol/git-scope";
+import type { FsEventType } from "@jxsuite/protocol/types";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { parseJxn } from "@jxsuite/schema/jxn";
 import { parseJson, toError } from "@jxsuite/schema/parse";
@@ -118,12 +119,9 @@ export interface ProjectStateFs {
   writeFile: (path: string, data: Uint8Array) => Promise<void>;
 }
 
-/** A change a watcher reports, by chokidar's names. */
-export type ProjectWatchEvent = "add" | "addDir" | "change" | "unlink" | "unlinkDir";
-
 /** Where a watcher delivers what it sees. Paths are absolute. */
 export interface ProjectWatchSink {
-  event: (type: ProjectWatchEvent, path: string) => void;
+  event: (type: FsEventType, path: string) => void;
   /** Anything moved, before the watcher has decided what (chokidar's `raw`). */
   activity: () => void;
   /** The watcher can no longer promise it sees every change (§4.8). */
@@ -173,7 +171,7 @@ export const chokidarProjectWatcher: ProjectWatcherFactory = (root, sink, option
   watcher.on("all", (type, path) => {
     if (WATCH_EVENTS.has(type)) {
       // SAFETY: narrowed by the set of the five names just checked.
-      sink.event(type as ProjectWatchEvent, path);
+      sink.event(type as FsEventType, path);
     }
   });
   watcher.on("error", (cause) =>
@@ -499,7 +497,7 @@ export async function createProjectStateHost(
   let git: GitMonitor | null = null;
   let degraded = false;
   let installing: string | null = null;
-  let deferred: [ProjectWatchEvent, string][] = [];
+  let deferred: [FsEventType, string][] = [];
   let lastActivity = 0;
   let closed = false;
   let generation = 0;
@@ -1349,7 +1347,7 @@ export async function createProjectStateHost(
     await afterChange(path, "external");
   };
 
-  const processObservation = async (type: ProjectWatchEvent, path: string): Promise<void> => {
+  const processObservation = async (type: FsEventType, path: string): Promise<void> => {
     if (closed) {
       return;
     }

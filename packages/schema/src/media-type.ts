@@ -283,3 +283,17 @@ export function mediaTypeForPath(
   }
   return isOverriddenExtension(extension) ? MEDIA_TYPE_BY_EXTENSION[extension] : null;
 }
+
+const JSON_MEDIA_TYPE = /^application\/(?:[\w.+-]+\+)?json\b/iu;
+
+/**
+ * Whether a request declares a JSON body: `application/json` or a `+json` type. A mount acts only
+ * on such a body, because a form post from any site passes the worker's request gate (extensions.md
+ * §13).
+ *
+ * @param {Request} request
+ * @returns {boolean}
+ */
+export function isJsonRequest(request: Request): boolean {
+  return JSON_MEDIA_TYPE.test(request.headers.get("content-type") ?? "");
+}

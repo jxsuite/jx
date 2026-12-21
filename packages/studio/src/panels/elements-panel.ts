@@ -135,7 +135,7 @@ function enabledNpmTags(): Set<string> {
      this function keeps only the string entries, so typing the document's node entries as
      JxElement is never observed. */
   const entries = getEffectiveElements(
-    tab?.doc.document?.$elements as (string | JxElement)[] | undefined,
+    tab?.doc.document.$elements as (string | JxElement)[] | undefined,
   );
   const tags = new Set<string>();
   for (const entry of entries) {

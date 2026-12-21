@@ -37,6 +37,12 @@ import {
 import type { JsonObject, JxElement, JxStyle } from "../types";
 
 /**
+ * How sure an authoring check is: `error` is certainly broken, `warn` is very probably not what was
+ * meant. Shared by every check that reports into the editor (overlays, dialogs, accessibility).
+ */
+export type FindingSeverity = "error" | "warn";
+
+/**
  * The three keywords the `popover` attribute accepts.
  *
  * It is an ENUMERATED attribute, not a boolean one: the missing-value default is `auto` (so a bare
@@ -96,7 +102,7 @@ export interface PopoverDefect {
   /** Why it is wrong and what to do instead. */
   detail: string;
   /** `error` is certainly broken; `warn` is very probably not what was meant. */
-  severity: "error" | "warn";
+  severity: FindingSeverity;
   fix?: PopoverFix;
 }
 

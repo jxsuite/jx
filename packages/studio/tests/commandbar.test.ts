@@ -27,6 +27,7 @@ import { notifyModule } from "./notify-mock";
 import type { Tab } from "../src/tabs/tab";
 import { isString } from "@jxsuite/schema/guards";
 import type { JxElementTagName, JxExpressionDef, ProjectConfig } from "@jxsuite/schema/types";
+import type { TrailingSlash } from "@jxsuite/site/routes";
 import type { LayoutHit } from "../src/canvas/iframe-protocol";
 import type { SiteBuildResult, SitePreviewResult, StudioPlatform } from "../src/types";
 import type { PaletteMode } from "../src/commands/defaults";
@@ -1126,7 +1127,7 @@ describe("Frameless-window drag-region ancestry", () => {
 /** The origin a backend reports the built site at — its own port, never the editor's. */
 const SITE_ORIGIN = "http://127.0.0.1:4321";
 
-function openSiteProject(trailingSlash?: "always" | "never", isSiteProject = true) {
+function openSiteProject(trailingSlash?: TrailingSlash, isSiteProject = true) {
   registerPartialPlatform({ canvasUrl: `${SITE_ORIGIN}/__studio__/canvas.html` });
   const projectConfig: ProjectConfig = trailingSlash ? { build: { trailingSlash } } : {};
   setProjectState({

@@ -25,6 +25,7 @@ import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import mediaDoc from "./media-pane.json";
 import type { SurfaceHandle } from "../ui/surface";
+import type { Shown } from "../ui/surface-states";
 
 registerSurface("media-pane", mediaDoc);
 
@@ -77,7 +78,7 @@ export interface MediaView {
    * `hidden` is a host with no reference index, which is a different fact from "nothing uses it" —
    * a confident zero is the one answer this surface must never invent.
    */
-  usageState: "hidden" | "shown";
+  usageState: Shown;
   usageHeadline: string;
   usageFiles: MediaUsageRow[];
 }

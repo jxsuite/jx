@@ -1,5 +1,101 @@
 # Changelog
 
+## [15.1.0](https://github.com/jxsuite/jx/compare/studio-v15.0.0...studio-v15.1.0) (2026-12-21)
+
+
+### Features
+
+* a mount receives the state entries of the classes its stateClasses names ([#954](https://github.com/jxsuite/jx/issues/954)) ([1135104](https://github.com/jxsuite/jx/commit/11351041b45afab813d8fa9a55550d6280fc69f5))
+* a Request at timing "server" sends a call to another service as data ([#953](https://github.com/jxsuite/jx/issues/953)) ([b5668d6](https://github.com/jxsuite/jx/commit/b5668d640e543a2d00e429be6b05306d7ebc965d))
+* **commerce:** checkout priced from content, opened through a Stripe provider extension ([#958](https://github.com/jxsuite/jx/issues/958)) ([b36e210](https://github.com/jxsuite/jx/commit/b36e210c4bc8dfbb9386de447b2c67f4f4207b3f))
+* declare a project's env, write it to wrangler.jsonc, set Cloudflare secrets from Studio ([#952](https://github.com/jxsuite/jx/issues/952)) ([d664335](https://github.com/jxsuite/jx/commit/d664335df0323f5c65425bb39c6e5bd75fe88bd5))
+* **schema:** write a class descriptor as a .class.jxn file with its own module ([#951](https://github.com/jxsuite/jx/issues/951)) ([b1bb0f1](https://github.com/jxsuite/jx/commit/b1bb0f1fafafba322e574003c9d1e91cd4df0136))
+* **studio:** email is sent, bound and edited from Studio through two generic class hints ([#957](https://github.com/jxsuite/jx/issues/957)) ([4ea2a6c](https://github.com/jxsuite/jx/commit/4ea2a6c227c4fb8eebe128857b3df89e3ce5545e))
+
+
+### Bug Fixes
+
+* **studio:** find content classes through the enabled extensions, as the build does ([#969](https://github.com/jxsuite/jx/issues/969)) ([ef0d900](https://github.com/jxsuite/jx/commit/ef0d90052075b2036f70fa48231bccff15ac9d16))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 1.0.1
+    * @jxsuite/collab bumped to 1.0.1
+    * @jxsuite/create bumped to 2.1.0
+    * @jxsuite/erase bumped to 0.4.1
+    * @jxsuite/formulas bumped to 0.0.46
+    * @jxsuite/markup bumped to 2.0.1
+    * @jxsuite/protocol bumped to 8.1.0
+    * @jxsuite/runtime bumped to 10.1.0
+    * @jxsuite/schema bumped to 9.1.0
+    * @jxsuite/site bumped to 5.0.1
+    * @jxsuite/ui bumped to 0.22.0
+
+## [15.0.0](https://github.com/jxsuite/jx/compare/studio-v14.4.0...studio-v15.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942))
+
+### Features
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945)) ([801f850](https://github.com/jxsuite/jx/commit/801f8503913d6b7a4ed8b9fc9abf1d706c768057))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942)) ([6f377af](https://github.com/jxsuite/jx/commit/6f377aff65ae7803dc5e9ea77a946815b2a05ffe))
+* **studio:** compose canvas pages as the build does ([#881](https://github.com/jxsuite/jx/issues/881)) ([e2eabfd](https://github.com/jxsuite/jx/commit/e2eabfdfc6e5a7977b36c4ec50046a34c487743c))
+* **studio:** give every drag a route without dragging ([#851](https://github.com/jxsuite/jx/issues/851)) ([4849669](https://github.com/jxsuite/jx/commit/484966965abef51a9802c7b721e092c60ad2b108))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 1.0.0
+    * @jxsuite/collab bumped to 1.0.0
+    * @jxsuite/create bumped to 2.0.0
+    * @jxsuite/erase bumped to 0.4.0
+    * @jxsuite/formulas bumped to 0.0.45
+    * @jxsuite/markup bumped to 2.0.0
+    * @jxsuite/protocol bumped to 8.0.0
+    * @jxsuite/runtime bumped to 10.0.0
+    * @jxsuite/schema bumped to 9.0.0
+    * @jxsuite/site bumped to 5.0.0
+    * @jxsuite/ui bumped to 0.21.0
+
+## [14.4.0](https://github.com/jxsuite/jx/compare/studio-v14.3.0...studio-v14.4.0) (2026-12-15)
+
+
+### Features
+
+* **compiler:** report each reactive style declaration a built page lacks ([#837](https://github.com/jxsuite/jx/issues/837)) ([41820c9](https://github.com/jxsuite/jx/commit/41820c98154a2424c98e2fa20c2b87e2abcf260a))
+* **server:** serve each activated project's canvas and static files from its own origin ([#817](https://github.com/jxsuite/jx/issues/817)) ([8c0abf6](https://github.com/jxsuite/jx/commit/8c0abf6e17c210aa8062b27e9aac345049b917c7))
+* **studio:** Escape dismisses the canvas caret and keeps what was typed ([#834](https://github.com/jxsuite/jx/issues/834)) ([233b85a](https://github.com/jxsuite/jx/commit/233b85a482c242edd6d9e4b2878d7b92eef5d38f))
+* **studio:** generate every key label from one abbreviation-aware helper ([#846](https://github.com/jxsuite/jx/issues/846)) ([a304c45](https://github.com/jxsuite/jx/commit/a304c45ed6dba463df94c0b4a2248af235f8daa6))
+* **studio:** name the kit's font tokens in Studio's styles and hold it with a test ([#842](https://github.com/jxsuite/jx/issues/842)) ([fb11842](https://github.com/jxsuite/jx/commit/fb118423f6c45af04f4649fc1c9f00dfce622457))
+* **studio:** page a paged route in the picker and on the canvas ([#818](https://github.com/jxsuite/jx/issues/818)) ([abca7cd](https://github.com/jxsuite/jx/commit/abca7cdf65ff27337015353bc9eaa005a0187f6e))
+* **studio:** the Content home shares its collection's saved view and reads its entries' fields ([#821](https://github.com/jxsuite/jx/issues/821)) ([630fc25](https://github.com/jxsuite/jx/commit/630fc25d544ff91ce2918a7ffc2c55bf780f5f75))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 0.45.8
+    * @jxsuite/collab bumped to 0.14.3
+    * @jxsuite/create bumped to 1.8.13
+    * @jxsuite/erase bumped to 0.3.11
+    * @jxsuite/formulas bumped to 0.0.44
+    * @jxsuite/markup bumped to 1.2.1
+    * @jxsuite/protocol bumped to 7.3.0
+    * @jxsuite/runtime bumped to 9.3.0
+    * @jxsuite/schema bumped to 8.5.0
+    * @jxsuite/site bumped to 4.4.0
+    * @jxsuite/ui bumped to 0.20.0
+
 ## [14.3.0](https://github.com/jxsuite/jx/compare/studio-v14.2.0...studio-v14.3.0) (2026-12-11)
 
 

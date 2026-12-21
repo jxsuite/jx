@@ -46,6 +46,8 @@ import { shell } from "../shell";
 import type { CommandRegistry } from "../commands/registry";
 import type { CommandArgValues } from "../commands/command-args";
 import type { SurfaceOption } from "../ui/surface";
+import type { Shown } from "../ui/surface-states";
+import { shownWhen } from "../ui/surface-states";
 
 /** The top of the slider's track. The bottom is 0, and one keyboard step is 1. */
 export const ZOOM_POSITION_MAX = 100;
@@ -106,7 +108,7 @@ function comparisonPathOf(paneId: string): string {
 
 /** The field's words and numbers. `state: "hidden"` draws no field at all. */
 export interface ZoomProjection {
-  state: "shown" | "hidden";
+  state: Shown;
   /** "125%". */
   label: string;
   /** The command the slider runs: `canvas.setZoom` on the artboard, `canvas.setEditZoom` in Edit. */
@@ -118,7 +120,7 @@ export interface ZoomProjection {
   step: number;
   /** What the slider is announced as: the percentage, not its position on the track. */
   valuetext: string;
-  fitState: "shown" | "hidden";
+  fitState: Shown;
   fitValue: string;
   fitOptions: SurfaceOption[];
   zoomOutHint: string;
@@ -197,7 +199,7 @@ export function zoomProjectionFor(
   const percent = `${Math.round(zoom * 100)}%`;
   return {
     fitOptions: edit ? [] : FIT_CHOICES.map(({ label, value }) => ({ label, value })),
-    fitState: edit ? "hidden" : "shown",
+    fitState: shownWhen(!edit),
     fitValue: edit ? "" : fitChoiceValue(getFit(surface)),
     label: percent,
     max: ZOOM_POSITION_MAX,

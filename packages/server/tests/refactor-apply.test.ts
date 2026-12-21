@@ -45,6 +45,7 @@ describe("deriveTag", () => {
   test.each([
     ["/p/my-counter.json", "my-counter"],
     ["/p/my-counter.class.json", "my-counter"],
+    ["/p/my-counter.class.jxn", "my-counter"],
     ["/p/widget.md", "widget"],
   ])("%s -> %s", (input, out) => {
     expect(deriveTag(input)).toBe(out);

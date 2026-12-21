@@ -1,7 +1,8 @@
 import "./with-dom.ts";
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { buildScope, renderNode } from "@jxsuite/runtime";
-import { installMockPlatform, resetStudioState } from "./harness";
+import { enableContentExtension, installMockPlatform, resetStudioState } from "./harness";
+import { refreshFormats } from "../src/format/format-host";
 import { invalidateParamValues } from "../src/page-params";
 import { setWorkingLanguage } from "../src/i18n/working-language";
 import { renderCheck } from "../src/services/render-critic";
@@ -29,6 +30,8 @@ describe("a document whose data is a lookup", () => {
     answers = [];
     bodies = [];
     invalidateParamValues();
+    // A dynamic route's first entry comes from the enabled extension's ContentCollection.
+    enableContentExtension();
     const handler = mock(
       (_input: RequestInfo | URL, init?: RequestInit) =>
         new Promise<Response>((respond) => {
@@ -43,6 +46,7 @@ describe("a document whose data is a lookup", () => {
 
   afterEach(() => {
     globalThis.fetch = realFetch;
+    refreshFormats();
   });
 
   /** A page reading one collection, as the build would hand it the resolved value. */

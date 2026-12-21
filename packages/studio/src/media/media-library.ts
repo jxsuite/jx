@@ -134,7 +134,9 @@ import type { MediaRecord } from "../files/media-record";
 import type { MediaFileKind } from "../files/media-upload";
 import type { ProjectMediaFile } from "../ui/media-picker";
 import type {
+  FileInputRole,
   MediaFilterRow,
+  MediaLibraryMode,
   MediaLibrarySurfaceHandle,
   MediaLibraryView,
   MediaTileRow,
@@ -146,6 +148,8 @@ import type { Tab } from "../tabs/tab";
 import type { CanvasSurface } from "../canvas/canvas-surface";
 import type * as FileOpsModule from "../files/file-ops";
 import type * as FilesModule from "../files/files";
+import { ariaBoolean, shownWhen } from "../ui/surface-states";
+import type { Axis } from "@jxsuite/ui/behaviors/color-area";
 
 /** The canvas mode the Media home tab draws under (`workspace/workspace-ids.ts`). */
 export const MEDIA_HOME_MODE = "media-home";
@@ -186,7 +190,7 @@ const homeChoice: LibraryChoice = { filter: "all", query: "", sort: "newest", se
 
 /** A file the commands asked to open the picker for, once the input that opens it exists. */
 interface PendingPicker {
-  role: "upload" | "replace";
+  role: FileInputRole;
   /** For a replace: the file it replaces, which must be the selection when the input appears. */
   file: string | null;
 }
@@ -336,7 +340,7 @@ function filterAnswers(): FilterAnswers {
 // ─── Mounts ──────────────────────────────────────────────────────────────────
 
 interface LibraryMount {
-  mode: "manage" | "pick";
+  mode: MediaLibraryMode;
   /** Pick mode for a field that holds a picture: only images are offered. */
   images: boolean;
   choice: LibraryChoice;
@@ -730,7 +734,7 @@ function libraryView(mount: LibraryMount): MediaLibraryView {
       fontFamily: specimen?.specimenFamily ?? "",
       fontSample: specimen?.sample ?? "",
       name: file.title ?? file.name,
-      selected: file.file === choice.selected ? "true" : "false",
+      selected: ariaBoolean(file.file === choice.selected),
       tabindex: file.file === stop ? "0" : "-1",
       thumbSrc: isImage && visibleNow ? previewFileSrc(file.file) : "",
       thumbState,
@@ -744,7 +748,7 @@ function libraryView(mount: LibraryMount): MediaLibraryView {
         count: String(count),
         key: tagFilterKey(tag),
         label: tag,
-        pressed: tagFilterKey(tag).toLowerCase() === choice.filter.toLowerCase() ? "true" : "false",
+        pressed: ariaBoolean(tagFilterKey(tag).toLowerCase() === choice.filter.toLowerCase()),
       }))
     : [];
   let countingLabel: string;
@@ -761,14 +765,14 @@ function libraryView(mount: LibraryMount): MediaLibraryView {
   }
   return {
     countingLabel,
-    dropActive: mount.dropActive ? "true" : "false",
+    dropActive: ariaBoolean(mount.dropActive),
     filters: filters.map((filter) => {
       const count = counts[filter.key];
       return {
         count: count === null ? "" : String(count),
         key: filter.key,
         label: mount.images && filter.key === "image" ? "All images" : filter.label,
-        pressed: filter.key === choice.filter ? "true" : "false",
+        pressed: ariaBoolean(filter.key === choice.filter),
       };
     }),
     gridState,
@@ -781,7 +785,7 @@ function libraryView(mount: LibraryMount): MediaLibraryView {
     sort: choice.sort,
     sortOptions: MEDIA_SORTS.map((sort) => ({ label: sort.label, value: sort.key })),
     tagFilters,
-    tagsState: tagFilters.length > 0 ? "shown" : "hidden",
+    tagsState: shownWhen(tagFilters.length > 0),
     tiles,
     title,
     titleId: `media-library-title-${mount.region.replaceAll(/[^\w-]/g, "-")}`,
@@ -1287,7 +1291,7 @@ function actionsFor(mount: LibraryMount) {
     gridHost: (element: HTMLElement) => {
       mount.grid = element;
     },
-    inputHost: (element: HTMLInputElement, role: "upload" | "replace") => {
+    inputHost: (element: HTMLInputElement, role: FileInputRole) => {
       mount.inputs[role].add(element);
       scheduleSweep(mount);
       const pending = _pendingPicker;
@@ -1347,7 +1351,7 @@ function actionsFor(mount: LibraryMount) {
         editRecord(mount, (record) => ({ ...record, focus }));
       }
     },
-    setFocusAxis: (axis: "x" | "y", value: string) => {
+    setFocusAxis: (axis: Axis, value: string) => {
       editRecord(mount, (record) => ({
         ...record,
         focus: focusWithAxis(record.focus, axis, value) ?? record.focus,
@@ -1557,7 +1561,7 @@ const tileFiles = new WeakMap<Element, string>();
 
 /** Build a mount and wire its observer. */
 function createMount(
-  mode: "manage" | "pick",
+  mode: MediaLibraryMode,
   choice: LibraryChoice,
   region: string,
   paneId: string | null,

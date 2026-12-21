@@ -25,6 +25,10 @@ import { activities, activityRowView, isFinished } from "../panels/activity-pane
 import { openUrlExternally } from "../canvas/preview-navigate";
 import { effect, effectScope } from "../reactivity";
 import { disposeDeploySection, renderDeploySection } from "../settings/project-sections";
+import {
+  disposeEnvironmentSection,
+  renderEnvironmentSection,
+} from "../settings/environment-section";
 import { shell } from "../shell";
 import { projectState } from "../store";
 import { paneRegion } from "../ui/regions";
@@ -105,6 +109,7 @@ import type {
   ReviewNoticeView,
   SetupStepState,
 } from "../surfaces/publish-workspace";
+import { ariaBoolean, listedWhen } from "../ui/surface-states";
 
 // ─── Deployments ─────────────────────────────────────────────────────────────
 
@@ -296,7 +301,7 @@ function reviewItemRow(item: ReviewItem, selected: string | null): ReviewItemRow
     kind: item.kind,
     label: item.label,
     path: item.path,
-    selected: item.path === selected ? "true" : "false",
+    selected: ariaBoolean(item.path === selected),
     tag: item.tag,
     tagLabel: item.tagLabel,
   };
@@ -707,7 +712,7 @@ export function publishWorkspaceView(
       mood === "no-repo"
         ? "This project is not tracked by git yet."
         : "No branches yet. The first commit makes one.",
-    branchesState: branches.length > 0 ? "listed" : "empty",
+    branchesState: listedWhen(branches.length > 0),
     busy: git.loading,
     canClone: platformSupportsClone(),
     change: reviewChangeView(review.selected),
@@ -716,7 +721,7 @@ export function publishWorkspaceView(
     checks: mood === "repo" ? publishChecks().map((check) => checkRow(check)) : [],
     commitRegion: `${region}/commit`,
     commits: commits.map((entry) => commitRow(entry)),
-    commitsState: commits.length > 0 ? "listed" : "empty",
+    commitsState: listedWhen(commits.length > 0),
     deployCommands: commandRows(
       deploy ? ["publish.deploy", "publish.openDashboard"] : ["publish.setUp"],
     ),
@@ -728,7 +733,7 @@ export function publishWorkspaceView(
     domainNote: domainNote(address),
     domainState: address ? "set" : "none",
     error: git.error ?? "",
-    filesState: count > 0 ? "listed" : "empty",
+    filesState: listedWhen(count > 0),
     hasBlocker: blocker !== "",
     hasBranchNote: hosted,
     hasError: Boolean(git.error),
@@ -737,7 +742,7 @@ export function publishWorkspaceView(
     hasRefusal: refusal !== "",
     headline: headline(mood),
     history: rows.map((row) => deploymentRow(row, liveId)),
-    historyState: rows.length > 0 ? "listed" : "empty",
+    historyState: listedWhen(rows.length > 0),
     hostCommands: commandRows(
       deploy ? ["publish.setUp", "publish.openDashboard"] : ["publish.setUp"],
     ),
@@ -755,7 +760,7 @@ export function publishWorkspaceView(
     newBranchDisabled: git.loading || mood !== "repo",
     panelId: `${idBase}-body`,
     previews: previews.map((row) => deploymentRow(row, liveId)),
-    previewsState: previews.length > 0 ? "listed" : "empty",
+    previewsState: listedWhen(previews.length > 0),
     primaryDisabled: mood !== "repo" || blocker !== "",
     primaryLabel: publishLabel(destination),
     incomingLabel: incomingLabel(git.status?.behind ?? 0),
@@ -789,6 +794,9 @@ export function publishWorkspaceView(
 }
 
 // ─── The actions ─────────────────────────────────────────────────────────────
+
+/** Where the Environment section is mounted, per pane. */
+const _environmentHosts = new Map<string, HTMLElement>();
 
 /** Where the build adapter's section is mounted, per pane. */
 const _adapterHosts = new Map<string, HTMLElement>();
@@ -841,6 +849,14 @@ function actionsFor(paneId: string): PublishWorkspaceActions {
       _adapterHosts.set(paneId, element);
       _adapterShown.set(element, configuredAdapter());
       renderDeploySection(element);
+    },
+    environmentHost: (element) => {
+      const previous = _environmentHosts.get(paneId);
+      if (previous && previous !== element) {
+        disposeEnvironmentSection(previous);
+      }
+      _environmentHosts.set(paneId, element);
+      renderEnvironmentSection(element);
     },
     checkout: (name) => {
       void checkoutBranch(name);
@@ -960,6 +976,11 @@ export function detachPublishWorkspace(paneId: string): void {
   if (host) {
     disposeDeploySection(host);
   }
+  const environmentHost = _environmentHosts.get(paneId);
+  if (environmentHost) {
+    disposeEnvironmentSection(environmentHost);
+  }
+  _environmentHosts.delete(paneId);
   pane.handle.dispose();
   _panes.delete(paneId);
   _adapterHosts.delete(paneId);

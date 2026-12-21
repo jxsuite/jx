@@ -21,8 +21,8 @@ import type {
   SessionInfo,
 } from "@jxsuite/connector/types";
 import type { AuthConnectorProvider, JxAuthInstance } from "./server.ts";
-import type { AuthProjectConfig, AuthSection } from "./config.ts";
-import { resolveAuthConnectionName } from "./config.ts";
+import type { AuthEnvRequirement, AuthProjectConfig, AuthSection } from "./config.ts";
+import { authEnv, resolveAuthConnectionName } from "./config.ts";
 
 export interface AuthMountOptions {
   /** Route subtree this mount owns. Defaults to "/_jx/auth". */
@@ -160,6 +160,11 @@ export const Auth = {
     };
     return (request: Request, env: HostEnv): Promise<Response> =>
       handleAuthRequest(request, env, options, state);
+  },
+
+  /** Static `env` capability: the variables the section reads, by name (extensions.md §13.2). */
+  env(sectionValue: AuthSection | null | undefined): AuthEnvRequirement[] {
+    return authEnv(sectionValue ?? {});
   },
 
   /** Static `projectData` capability: expose the auth section as `_project.auth`. */

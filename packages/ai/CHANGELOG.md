@@ -1,5 +1,44 @@
 # Changelog
 
+## [1.0.1](https://github.com/jxsuite/jx/compare/ai-v1.0.0...ai-v1.0.1) (2026-12-21)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 8.1.0
+    * @jxsuite/schema bumped to 9.1.0
+
+## [1.0.0](https://github.com/jxsuite/jx/compare/ai-v0.45.8...ai-v1.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942))
+
+### Features
+
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942)) ([6f377af](https://github.com/jxsuite/jx/commit/6f377aff65ae7803dc5e9ea77a946815b2a05ffe))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 8.0.0
+    * @jxsuite/schema bumped to 9.0.0
+
+## [0.45.8](https://github.com/jxsuite/jx/compare/ai-v0.45.7...ai-v0.45.8) (2026-12-15)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 7.3.0
+    * @jxsuite/schema bumped to 8.5.0
+
 ## [0.45.7](https://github.com/jxsuite/jx/compare/ai-v0.45.6...ai-v0.45.7) (2026-12-11)
 
 

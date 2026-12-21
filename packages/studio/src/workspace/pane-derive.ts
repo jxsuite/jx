@@ -943,7 +943,7 @@ export function installDerivationEffects(paneId: string, deps: DerivationDeps): 
          half (the file read) still happens exactly once per real change of layout. `component`
          does NOT read it, and its memo test is what holds that: it types twenty characters and
          asserts the resolve count does not move, which a per-transaction read here would break. */
-      void source?.doc.document?.$layout;
+      void source?.doc.document.$layout;
     }
     queueRetarget(paneId, deps);
   });

@@ -187,3 +187,20 @@ describe("the platform's rows and notices", () => {
     expect(takeToastNotices()).toEqual([TOAST]);
   });
 });
+
+describe("a surface follows the status", () => {
+  test("an effect that read it runs again when hydration lands, with no repaint asked for", async () => {
+    const { effect } = await import("../src/reactivity");
+    installMockPlatform({
+      getAccountStatus: () =>
+        Promise.resolve<AccountStatus>({ appInstallUrl: INSTALL_URL, installations: [] }),
+    });
+    const seen: boolean[] = [];
+    const runner = effect(() => {
+      seen.push(needsAppInstall());
+    });
+    await hydrateAccountStatus();
+    runner.effect.stop();
+    expect(seen).toEqual([false, true]);
+  });
+});

@@ -56,7 +56,7 @@ import {
 } from "@jxsuite/schema/asset-paths";
 import type { AssetLane, AssetMount } from "@jxsuite/schema/asset-paths";
 import { isString } from "@jxsuite/schema/guards";
-import type { ContentSectionEntry } from "../types";
+import type { AssetSpace, ContentSectionEntry } from "../types";
 
 /* The content namespace, the URL-safe name test and the `{locale}` token come from
    `@jxsuite/schema/asset-paths`, the one module both this browser-side resolver and the parser
@@ -73,7 +73,7 @@ export { LOCALE_PLACEHOLDER } from "@jxsuite/schema/asset-paths";
  */
 export interface AssetContext {
   /** What the canvas ORIGIN answers for a site URL — the platform's `assetSpace`, defaulted. */
-  space: "site" | "repo";
+  space: AssetSpace;
   /**
    * Base URL under which the host serves PROJECT PATHS. Required by `"repo"` and inert without it:
    * a host that declares repo space and no base has told us its site URLs are wrong without telling

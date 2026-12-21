@@ -1,5 +1,83 @@
 # Changelog
 
+## [11.1.0](https://github.com/jxsuite/jx/compare/desktop-v11.0.0...desktop-v11.1.0) (2026-12-21)
+
+
+### Features
+
+* @jxsuite/email sends a message declared as state through Cloudflare Email Sending ([#956](https://github.com/jxsuite/jx/issues/956)) ([03d0f90](https://github.com/jxsuite/jx/commit/03d0f9013bc491b14d29819f2cca297181177053))
+* declare a project's env, write it to wrangler.jsonc, set Cloudflare secrets from Studio ([#952](https://github.com/jxsuite/jx/issues/952)) ([d664335](https://github.com/jxsuite/jx/commit/d664335df0323f5c65425bb39c6e5bd75fe88bd5))
+* **schema:** write a class descriptor as a .class.jxn file with its own module ([#951](https://github.com/jxsuite/jx/issues/951)) ([b1bb0f1](https://github.com/jxsuite/jx/commit/b1bb0f1fafafba322e574003c9d1e91cd4df0136))
+* **server:** payment hooks run server functions; design visitor-connected accounts (§13.4) ([#961](https://github.com/jxsuite/jx/issues/961)) ([d6e2da8](https://github.com/jxsuite/jx/commit/d6e2da81900f3df7e5aad1c6f9b9e2d783ce395e))
+
+
+### Bug Fixes
+
+* **server:** resolve a live preview page's build-time entries with its route ([#948](https://github.com/jxsuite/jx/issues/948)) ([f39c2b5](https://github.com/jxsuite/jx/commit/f39c2b590d16db7ede2a4248eb1eaaa1af1f37ec))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 12.1.0
+    * @jxsuite/create bumped to 2.1.0
+    * @jxsuite/protocol bumped to 8.1.0
+    * @jxsuite/schema bumped to 9.1.0
+    * @jxsuite/server bumped to 10.1.0
+    * @jxsuite/starters bumped to 6.1.0
+    * @jxsuite/studio bumped to 15.1.0
+  * devDependencies
+    * @jxsuite/server bumped to 10.1.0
+    * @jxsuite/ui bumped to 0.22.0
+
+## [11.0.0](https://github.com/jxsuite/jx/compare/desktop-v10.3.1...desktop-v11.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942))
+
+### Features
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945)) ([801f850](https://github.com/jxsuite/jx/commit/801f8503913d6b7a4ed8b9fc9abf1d706c768057))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942)) ([6f377af](https://github.com/jxsuite/jx/commit/6f377aff65ae7803dc5e9ea77a946815b2a05ffe))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 12.0.0
+    * @jxsuite/create bumped to 2.0.0
+    * @jxsuite/protocol bumped to 8.0.0
+    * @jxsuite/schema bumped to 9.0.0
+    * @jxsuite/server bumped to 10.0.0
+    * @jxsuite/starters bumped to 6.0.0
+    * @jxsuite/studio bumped to 15.0.0
+  * devDependencies
+    * @jxsuite/server bumped to 10.0.0
+    * @jxsuite/ui bumped to 0.21.0
+
+## [10.3.1](https://github.com/jxsuite/jx/compare/desktop-v10.3.0...desktop-v10.3.1) (2026-12-15)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 11.5.0
+    * @jxsuite/create bumped to 1.8.13
+    * @jxsuite/protocol bumped to 7.3.0
+    * @jxsuite/schema bumped to 8.5.0
+    * @jxsuite/server bumped to 9.8.0
+    * @jxsuite/starters bumped to 5.5.0
+    * @jxsuite/studio bumped to 14.4.0
+  * devDependencies
+    * @jxsuite/server bumped to 9.8.0
+    * @jxsuite/ui bumped to 0.20.0
+
 ## [10.3.0](https://github.com/jxsuite/jx/compare/desktop-v10.2.0...desktop-v10.3.0) (2026-12-11)
 
 

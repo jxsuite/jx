@@ -7,12 +7,12 @@ import {
   parseWidthQuery,
   planBreakpoints,
 } from "../src/breakpoint-plan.ts";
-import type { Breakpoint } from "../src/breakpoint-plan.ts";
+import type { Breakpoint, BreakpointRounding, WidthQueryType } from "../src/breakpoint-plan.ts";
 
 /** The nine widths a real import produced, in the order a crawl happened to merge them. */
 const REAL_WORLD = [767, 960, 1024, 1025, 1390, 781, 782, 600, 520];
 
-function discovered(widths: readonly number[], type: "min" | "max" = "max"): Breakpoint[] {
+function discovered(widths: readonly number[], type: WidthQueryType = "max"): Breakpoint[] {
   return widths.map((width) => ({
     name: breakpointName(width),
     query: `(${type}-width: ${width}px)`,
@@ -108,7 +108,7 @@ describe("planBreakpoints", () => {
 
   describe("rounding decides where a discarded width goes", () => {
     const three = discovered([400, 800, 1200]);
-    const policy = (rounding: "nearest" | "down" | "up") => ({
+    const policy = (rounding: BreakpointRounding) => ({
       count: 2 as const,
       mode: "limit" as const,
       rounding,

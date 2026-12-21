@@ -33,6 +33,10 @@
  *   behave the same way.
  * - `format.*` is `caret`-scoped, so ⌘B forwards exactly while a caret exists and the host posts
  *   `applyFormat` back — the path the toolbar's own buttons have always taken.
+ * - Escape is `canvas`-scoped alone (`selection.selectParent`), so with a caret live it is neither
+ *   forwarded nor prevented and the editing host dismisses the caret (`studio-ui-guidelines.md`
+ *   §8.3), while with no caret it forwards and climbs to the parent. Do not "fix" it by adding a
+ *   caret-scoped binding.
  *
  * The remaining local rule is a real one: a genuine `INPUT` / `TEXTAREA` / `SELECT` inside the
  * rendered page (an author's own form) keeps every keystroke, because Backspace and Enter are

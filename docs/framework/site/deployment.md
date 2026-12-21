@@ -345,6 +345,8 @@ Three route families:
 | `/_jx/data/*`          | The connector extension: table CRUD                            |
 | `/_jx/server/<export>` | One route per server function export name                      |
 
+The worker also hands each server function to the extension mounts, by the state key that declares it, so a mount can run one without a request (a payment hook that records an order, for example).
+
 On a site with more than one locale, or with `prefix-always`, it also answers the site root, sending a visitor to their language before the page is served (see [Locales and languages](/docs/framework/site/i18n#sending-a-visitor-to-their-language)). Under `origin` routing it doesn't: each language is its own site with its own `/`.
 
 **Pages are never rendered per request.** Every route is prerendered at build time and served as static HTML; the worker answers the `/_jx/*` API surface and falls through to the assets for everything else. Interactivity arrives by hydration, so a page that shows signed-in content ships its signed-out state in the HTML and swaps once the session resolves in the browser. See [Auth and secrets](/docs/studio/data/auth-and-secrets).

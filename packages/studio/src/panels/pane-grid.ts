@@ -89,6 +89,7 @@ import { mountPaneGridSurface } from "../surfaces/pane-grid";
 import type { EffectScope } from "@vue/reactivity";
 import type { CanvasSurface } from "../canvas/canvas-surface";
 import type { PaneCellPart, PaneGridRow, PaneGridSurface } from "../surfaces/pane-grid";
+import { shownWhen } from "../ui/surface-states";
 
 /** One drawn pane: its root and the four surfaces inside it. */
 export interface PaneCell {
@@ -385,7 +386,7 @@ function rows(): PaneGridRow[] {
   return workspace.panes.map((pane, index) => ({
     id: pane.id,
     region: paneRegion(pane.id),
-    split: index > 0 ? "shown" : "hidden",
+    split: shownWhen(index > 0),
     stripRegion: paneStripRegion(pane.id),
   }));
 }

@@ -90,6 +90,7 @@ import {
   PREFERENCES_SECTIONS,
 } from "./preferences-sections";
 import type { CommandArgValues } from "../commands/command-args";
+import { ariaBoolean } from "../ui/surface-states";
 
 export {
   DEFAULT_PREFERENCES_SECTION,
@@ -210,7 +211,7 @@ function fillIslands(): void {
 /** The nav, with the showing row marked as the accessibility tree already marks it. */
 function sectionsView(): PreferencesSectionRow[] {
   return PREFERENCES_SECTIONS.map((section) => ({
-    current: section.id === _section ? "true" : "false",
+    current: ariaBoolean(section.id === _section),
     id: section.id,
     title: section.title,
   }));
@@ -219,7 +220,7 @@ function sectionsView(): PreferencesSectionRow[] {
 /** The theme segments. `checked` is a string because that is what `aria-checked` takes. */
 function themesView(): PreferencesThemeRow[] {
   return CHROME_THEMES.map((theme) => ({
-    checked: shell.theme === theme ? "true" : "false",
+    checked: ariaBoolean(shell.theme === theme),
     label: theme === "dark" ? "Dark" : "Light",
     value: theme,
   }));

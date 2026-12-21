@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   formatMediaType,
+  isJsonRequest,
   isUnregisteredMediaType,
   MEDIA_TYPE_BY_EXTENSION,
   mediaTypeEssence,
@@ -258,5 +259,26 @@ describe("mediaTypeForPath with a declared source", () => {
 
   test("a source is not consulted for a path with no extension", () => {
     expect(mediaTypeForPath("README", source({ "": "x/y" }))).toBeNull();
+  });
+});
+
+describe("isJsonRequest", () => {
+  const typed = (type?: string) =>
+    new Request("http://x.test/", {
+      body: "{}",
+      headers: type === undefined ? {} : { "Content-Type": type },
+      method: "POST",
+    });
+
+  test("is a JSON or +json body, in any case, with parameters", () => {
+    expect(isJsonRequest(typed("application/json"))).toBe(true);
+    expect(isJsonRequest(typed("Application/JSON; charset=utf-8"))).toBe(true);
+    expect(isJsonRequest(typed("application/vnd.api+json"))).toBe(true);
+  });
+
+  test("is not a form, text, or an undeclared body", () => {
+    expect(isJsonRequest(typed("application/x-www-form-urlencoded"))).toBe(false);
+    expect(isJsonRequest(typed("text/plain"))).toBe(false);
+    expect(isJsonRequest(new Request("http://x.test/"))).toBe(false);
   });
 });

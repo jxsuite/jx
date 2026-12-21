@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/server",
-  "version": "9.7.0",
+  "version": "10.1.0",
   "description": "Jx development server with live reload, server-side proxy, and studio integration",
   "license": "MIT",
   "repository": {
@@ -26,6 +26,7 @@
     "./code-api": "./src/code-api.ts",
     "./ai-api": "./src/ai-api.ts",
     "./data": "./src/data-api.ts",
+    "./environment": "./src/environment-api.ts",
     "./import-api": "./src/import-api.ts",
     "./catalog": "./src/extension-catalog.ts",
     "./packages": "./src/packages.ts",
@@ -79,11 +80,11 @@
     "@jxsuite/starters": "workspace:^",
     "@npmcli/arborist": "^10.0.5",
     "chokidar": "^6.0.1",
-    "kysely": "^0.29.9",
+    "kysely": "^0.29.10",
     "npm-package-arg": "^14.0.0",
-    "oxfmt": "^0.82.0",
-    "oxlint": "^1.97.0",
-    "ws": "^8.23.2",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "ws": "^8.23.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {

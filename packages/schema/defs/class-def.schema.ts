@@ -22,6 +22,7 @@ export const CLASS_METHOD_ROLES = [
   "dialect",
   "deploySchema",
   "bindings",
+  "env",
   "testConnection",
 ] as const;
 
@@ -234,6 +235,16 @@ export const serverBlockDefSchema = {
       description: "Mount order (ascending; default 100).",
       type: "number",
     },
+    stateClasses: {
+      description:
+        "Classes whose state entries this mount serves (specs/extensions.md §11.2). The build " +
+        "collects every entry whose $prototype names one, in every document and the project's " +
+        "state, and hands them to the mount as options.entries.",
+      examples: [["EmailConnection", "SendEmail"]],
+      items: { pattern: String.raw`^[A-Za-z_$][\w$]*$`, type: "string" },
+      type: "array",
+      uniqueItems: true,
+    },
   },
   required: ["basePath"],
   type: "object",
@@ -245,11 +256,13 @@ export const connectorBlockDefSchema = {
   // (specs/extensions.md §12).
   description:
     "Connection-provider admission block (specs/extensions.md §12). A class carrying this block " +
-    "provides database connections of the given provider/kind.",
+    "provides connections of the given provider/kind: a database, or a payment provider.",
   properties: {
     kind: {
-      description: "SQL dialect family the provider speaks.",
-      enum: ["sqlite", "postgres"],
+      description:
+        "What the provider is: the SQL dialect family a database speaks (sqlite, postgres), or " +
+        "commerce for a payment provider the commerce mount drives.",
+      enum: ["sqlite", "postgres", "commerce"],
       type: "string",
     },
     local: {
@@ -314,6 +327,19 @@ export const studioHintsSchema = {
       },
       type: "object",
     },
+    handler: {
+      additionalProperties: false,
+      description:
+        "An entry of this class is an event handler (it lowers to a Function), so the Logic tab " +
+        "offers it wherever a handler is bound, and offers label as a quick action that creates " +
+        "one and binds it to event (extensions.md §10).",
+      properties: {
+        event: { description: "The event the quick action binds, such as submit.", type: "string" },
+        label: { description: "The quick action's label.", type: "string" },
+      },
+      required: ["event", "label"],
+      type: "object",
+    },
     icon: { type: "string" },
     modes: {
       description: "Editor modes the studio offers for documents of this format.",
@@ -323,6 +349,28 @@ export const studioHintsSchema = {
     newFileTemplate: {
       description: "Initial source text for newly created files of this format.",
       type: "string",
+    },
+    stateAction: {
+      additionalProperties: false,
+      description:
+        "One action the Data panel offers on a state entry of this class (extensions.md §10): " +
+        "the studio posts { entry, test: true } to the dev server at post, the entry named by " +
+        "its key, and shows the answer.",
+      properties: {
+        icon: { description: "A glyph name from the Jx UI kit's icon set.", type: "string" },
+        label: { description: "The button's label.", type: "string" },
+        post: {
+          description: "The mount path the request is posted to.",
+          pattern: "^/_jx/",
+          type: "string",
+        },
+      },
+      required: ["label", "post"],
+      type: "object",
+    },
+    stateDefaults: {
+      description: "Merged into each state entry of this class the studio creates.",
+      type: "object",
     },
   },
   type: "object",
