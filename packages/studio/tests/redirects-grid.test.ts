@@ -53,9 +53,6 @@ interface PromptCall {
 /** What the mocked prompt answers, and what it was asked for. */
 let promptAnswer: string | null = null;
 let lastPrompt: PromptCall = { headline: "", opts: {} };
-void mock.module("../src/ui/progress-modal.js", () => ({
-  showProgressModal: () => ({ done: () => {}, fail: () => {}, setStatus: () => {} }),
-}));
 
 const { closeAllTabs, workspace } = await import("../src/workspace/workspace");
 const { createCommandRegistry } = await import("../src/commands/registry");

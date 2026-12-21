@@ -18,7 +18,7 @@ function section(rows: PackagesScope["rows"], loading: boolean): PackagesScope {
       scope.addName = value;
     },
     hasUpdates: rows.some((row) => row.canUpdate),
-    listState: loading ? "loading" : rows.length === 0 ? "empty" : "listed",
+    listState: loading ? "loading" : rows.length > 0 ? "listed" : "empty",
     loading,
     reinstall: () => null,
     remove: () => null,

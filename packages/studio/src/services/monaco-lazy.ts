@@ -129,17 +129,17 @@ export function loadedMonaco(): Monaco | null {
  * reaches the mount, so a second synchronous `renderCanvas()` during the load sees `modeChanged ===
  * false` and a null `view.monacoEditor`, skips the fast path and mounts again. The second mount
  * then calls `createModel` with a URI the first already registered, which real Monaco throws on
- * ("ERR: Another model with the same URI"), and `store.ts`'s `render()`/`renderOnly()` coalesce
- * nothing.
+ * ("ERR: Another model with the same URI"), and nothing coalesces a second `renderCanvas()`.
  *
  * Returning false means creating NOTHING — no model, no editor, no `automaticLayout` observer. That
  * is strictly better than creating and disposing: there is no window in which a doomed editor is
  * attached to anything, and no URI briefly claimed by a model nobody holds.
  *
- * @param {Element | null | undefined} container Where the editor was going to be created.
- * @param {monacoNs.editor.IEditor | null} existing The surface's editor handle (`view.monacoEditor`
- *   / `view.functionEditor`). Non-null means another mount already won this race.
- * @param {() => boolean} stillTargeted Whether the app still wants exactly THIS mount — the same
+ * @param {Element | null | undefined} container - Where the editor was going to be created.
+ * @param {monacoNs.editor.IEditor | null} existing - The surface's editor handle
+ *   (`view.monacoEditor` / `view.functionEditor`). Non-null means another mount already won this
+ *   race.
+ * @param {() => boolean} stillTargeted - Whether the app still wants exactly THIS mount — the same
  *   tab, the same mode, the same editing target. Lazy: the two cheap clauses above answer first.
  * @returns {boolean}
  */

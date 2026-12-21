@@ -8,7 +8,7 @@ import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { JsonValue, JxDocument } from "../types.ts";
+import type { JsonObject, JsonValue, JxDocument } from "../types.ts";
 import {
   JxnError,
   classifyJxn,
@@ -18,6 +18,7 @@ import {
   serializeJxn,
 } from "../src/jxn/index.ts";
 import { EVENT_HANDLER_NAMES } from "../src/jxn/event-handlers.ts";
+import { moduleScriptElement } from "../src/document-scripts.ts";
 import { isJsonObject, isString } from "../src/guards.ts";
 
 const ROOT = resolve(import.meta.dir, "../../..");
@@ -25,7 +26,7 @@ const ROOT = resolve(import.meta.dir, "../../..");
 /**
  * A document, from a loose literal.
  *
- * @param value The literal, which is what these tests are about, valid or not.
+ * @param value - The literal, which is what these tests are about, valid or not.
  */
 function asDoc(value: JsonValue): JxDocument {
   // SAFETY: every JxDocument member is optional, and each test here decides what it holds.
@@ -301,6 +302,12 @@ describe("the on* rule", () => {
   });
 });
 
+/** A module script, as a document carries one of its own modules (`spec.md` §23.2). */
+function moduleScript(text: string, server = false): JsonObject {
+  // SAFETY: a module script element is plain JSON: a tag, one attribute, text and a timing string.
+  return moduleScriptElement(server ? "server" : "client", text) as JsonObject;
+}
+
 describe("a document's own script", () => {
   const CLIENT =
     'import { clamp } from "./math.ts";\n\nexport function bump(state) {\n  state.count = clamp(state.count + 1);\n}\n';
@@ -308,25 +315,50 @@ describe("a document's own script", () => {
 
   test.each<[string, string, JsonValue]>([
     [
-      "a script in the root element is the client module",
-      'div {\n  script "export const a = 1"\n}',
-      { $script: { client: "export const a = 1" }, tagName: "div" },
+      "a module script is an element, its text the module",
+      'div {\n  script type=module "export const a = 1"\n}',
+      { children: [moduleScript("export const a = 1")], tagName: "div" },
     ],
     [
-      "timing=server makes it the server module",
-      'div {\n  script timing=server "export const a = 1"\n}',
-      { $script: { server: "export const a = 1" }, tagName: "div" },
+      "timing=server on a script is the member, not an attribute",
+      'div {\n  script type=module timing=server "export const a = 1"\n}',
+      { children: [moduleScript("export const a = 1", true)], tagName: "div" },
     ],
     [
-      "a document holds one of each, in either order",
-      'div {\n  script timing=server "s"\n  script "c"\n  p\n}',
-      { $script: { client: "c", server: "s" }, children: [{ tagName: "p" }], tagName: "div" },
+      "a document holds them among its children, in any order",
+      'div {\n  script type=module timing=server "s"\n  p\n  script type=module "c"\n}',
+      {
+        children: [moduleScript("s", true), { tagName: "p" }, moduleScript("c")],
+        tagName: "div",
+      },
     ],
-    ["a tagless root holds one too", '$element {\n  script "c"\n}', { $script: { client: "c" } }],
     [
-      "a <script> element is still $element",
+      "a tagless root holds one too",
+      '$element {\n  script type=module "c"\n}',
+      { children: [moduleScript("c")] },
+    ],
+    [
+      "a classic script is an element too",
+      'div {\n  script "x()"\n}',
+      { children: [{ tagName: "script", textContent: "x()" }], tagName: "div" },
+    ],
+    [
+      "$element still spells one",
       'div {\n  $element "script" "x()"\n}',
       { children: [{ tagName: "script", textContent: "x()" }], tagName: "div" },
+    ],
+    [
+      "a script below the root element is an element",
+      'div {\n  p {\n    script "x"\n  }\n}',
+      {
+        children: [{ children: [{ tagName: "script", textContent: "x" }], tagName: "p" }],
+        tagName: "div",
+      },
+    ],
+    [
+      "timing on any other element is an attribute",
+      "div {\n  p timing=server\n}",
+      { children: [{ attributes: { timing: "server" }, tagName: "p" }], tagName: "div" },
     ],
     [
       "a <script> in $head is an element",
@@ -381,7 +413,7 @@ describe("a document's own script", () => {
   test("a multi-line script is its text, with the file's indent gone", () => {
     const text = [
       "my-counter {",
-      '    script #"""',
+      '    script type=module #"""',
       '        import { clamp } from "./math.ts";',
       "",
       "        export function bump(state) {",
@@ -391,14 +423,14 @@ describe("a document's own script", () => {
       '        """#',
       "}",
     ].join("\n");
-    expect(read(text)).toEqual({ $script: { client: CLIENT }, tagName: "my-counter" });
+    expect(read(text)).toEqual({ children: [moduleScript(CLIENT)], tagName: "my-counter" });
   });
 
-  test("the writer spells a script as script nodes, first in the root element", () => {
+  test("the writer spells a module script as a script node", () => {
     const written = serializeJxn(
       asDoc({
         $id: "Counter",
-        $script: { client: CLIENT, server: SERVER },
+        children: [moduleScript(CLIENT), moduleScript(SERVER, true)],
         state: {
           bump: { $export: "bump", $prototype: "Function", $src: "#client" },
           count: 0,
@@ -420,20 +452,6 @@ describe("a document's own script", () => {
         "$id Counter",
         "",
         "my-counter {",
-        '    script #"""',
-        '        import { clamp } from "./math.ts";',
-        "",
-        "        export function bump(state) {",
-        "          state.count = clamp(state.count + 1);",
-        "        }",
-        "",
-        '        """#',
-        '    script timing=server #"""',
-        "        export async function history(args, env) {",
-        "          return [];",
-        "        }",
-        "",
-        '        """#',
         "    state {",
         "        (export)bump",
         "        count 0",
@@ -441,6 +459,20 @@ describe("a document's own script", () => {
         "        limit 20",
         "        (export)other $export=bump",
         "    }",
+        '    script type=module #"""',
+        '        import { clamp } from "./math.ts";',
+        "",
+        "        export function bump(state) {",
+        "          state.count = clamp(state.count + 1);",
+        "        }",
+        "",
+        '        """#',
+        '    script type=module timing=server #"""',
+        "        export async function history(args, env) {",
+        "          return [];",
+        "        }",
+        "",
+        '        """#',
         "}",
         "",
       ].join("\n"),
@@ -448,18 +480,36 @@ describe("a document's own script", () => {
   });
 
   test.each<[string, JsonValue]>([
-    ["both scripts", { $script: { client: CLIENT, server: SERVER }, tagName: "x" }],
-    ["a server script alone", { $script: { server: SERVER }, tagName: "x" }],
-    ["a one-line script", { $script: { client: "export const a = 1" }, tagName: "x" }],
-    ["an empty script", { $script: { client: "" }, tagName: "x" }],
-    ["a script holding a raw-string breaker", { $script: { client: 'a\n"""#\nb' }, tagName: "x" }],
-    ["a script with CRLF", { $script: { client: "a\r\nb" }, tagName: "x" }],
-    ["a script on a tagless root", { $script: { client: "a" }, textContent: "x" }],
-    ["a script with no root element", { $id: "A", $script: { client: "a" } }],
-    ["an empty $script", { $script: {}, tagName: "x" }],
-    ["a $script with another member", { $script: { client: "a", worker: "b" }, tagName: "x" }],
-    ["a $script member that is not text", { $script: { client: 5 }, tagName: "x" }],
-    ["a $script that is not an object", { $script: "a", tagName: "x" }],
+    [
+      "both scripts",
+      { children: [moduleScript(CLIENT), moduleScript(SERVER, true)], tagName: "x" },
+    ],
+    ["a server script alone", { children: [moduleScript(SERVER, true)], tagName: "x" }],
+    ["a one-line script", { children: [moduleScript("export const a = 1")], tagName: "x" }],
+    ["an empty script", { children: [moduleScript("")], tagName: "x" }],
+    [
+      "a script holding a raw-string breaker",
+      { children: [moduleScript('a\n"""#\nb')], tagName: "x" },
+    ],
+    ["a script with CRLF", { children: [moduleScript("a\r\nb")], tagName: "x" }],
+    ["a script on a tagless root", { children: [moduleScript("a")] }],
+    [
+      "a script with a timing attribute",
+      {
+        children: [
+          { attributes: { timing: "later", type: "module" }, tagName: "script", textContent: "a" },
+        ],
+        tagName: "x",
+      },
+    ],
+    [
+      "a script with another timing",
+      { children: [{ tagName: "script", textContent: "a", timing: "client" }], tagName: "x" },
+    ],
+    [
+      "a classic script holding a template literal",
+      { children: [{ tagName: "script", textContent: "x(`${a}`)" }], tagName: "x" },
+    ],
     [
       "an export under its own name",
       { state: { f: { $export: "f", $prototype: "Function", $src: "#client" } }, tagName: "x" },
@@ -564,12 +614,18 @@ describe("a document's own script", () => {
   });
 
   test.each<[string, JsonValue, string]>([
-    ["a script on a document with a root", { $script: { client: "a" }, tagName: "x" }, "script a"],
-    ["a script with no root", { $id: "A", $script: { client: "a" } }, "$script client=a"],
     [
-      "a $script with another member",
-      { $script: { client: "a", worker: "b" }, tagName: "x" },
-      "$script client=a worker=b",
+      "a server module script",
+      { children: [moduleScript("a", true)], tagName: "x" },
+      "script type=module timing=server a",
+    ],
+    [
+      "a timing attribute on a script, which is spelled out",
+      {
+        children: [{ attributes: { timing: "later" }, tagName: "script", textContent: "a" }],
+        tagName: "x",
+      },
+      "attributes timing=later",
     ],
     [
       "an export naming no export",
@@ -591,14 +647,14 @@ describe("a document's own script", () => {
 
   test("a script's place in the file is recorded under its pointer", () => {
     const text =
-      'div {\n  script "c"\n  script timing=server "s"\n  state {\n    (server)f a=1\n  }\n}';
+      'div {\n  script type=module "c"\n  script type=module timing=server "s"\n  state {\n    (server)f a=1\n  }\n}';
     const { spans } = parseJxnWithSpans(text);
     const at = (pointer: string): string => {
       const span = spans.get(pointer);
       return span ? text.slice(span.start, span.end) : "";
     };
-    expect(at("/$script/client")).toBe('script "c"');
-    expect(at("/$script/server")).toBe('script timing=server "s"');
+    expect(at("/children/0/textContent")).toBe('script type=module "c"');
+    expect(at("/children/1/timing")).toBe("timing=server");
     expect(at("/state/f/arguments/a")).toBe("a=1");
   });
 
@@ -606,12 +662,12 @@ describe("a document's own script", () => {
     let checked = 0;
     for (const file of trackedDocuments()) {
       const parsed = readTracked(file);
-      if (isJsonObject(parsed) && isString(parsed.tagName) && !("$script" in parsed)) {
+      if (isJsonObject(parsed) && isString(parsed.tagName) && Array.isArray(parsed.children)) {
         checked += 1;
         const state = isJsonObject(parsed.state) ? parsed.state : {};
         const scripted = {
           ...parsed,
-          $script: { client: CLIENT, server: SERVER },
+          children: [moduleScript(CLIENT), moduleScript(SERVER, true), ...parsed.children],
           state: {
             ...state,
             "jx-script-export": { $export: "bump", $prototype: "Function", $src: "#client" },
@@ -649,24 +705,10 @@ describe("what would silently lose data is refused", () => {
     ["more than one value", 'p "a" "b"', "one text value"],
     ["more than one root", "div\nspan", "second"],
     ["a raw control character", 'p "\u001B"', "control character"],
-    ["a script below the root element", 'div {\n  p {\n    script "x"\n  }\n}', "root element"],
-    ["two client scripts", 'div {\n  script "a"\n  script "b"\n}', "written twice"],
-    [
-      "two server scripts",
-      'div {\n  script timing=server "a"\n  script timing=server "b"\n}',
-      "written twice",
-    ],
-    ["a script and a $script block", '$script { client "a" }\ndiv {\n  script "b"\n}', "twice"],
-    ["a $script member and a script", 'div $script=a {\n  script "b"\n}', "written twice"],
-    ["a script with another timing", 'div {\n  script timing=client "a"\n}', "timing=server"],
-    ["a script with another name", 'div {\n  script type=module "a"\n}', "timing=server"],
     ["a script with timing twice", 'div {\n  script timing=server timing=server "a"\n}', "twice"],
-    ["a script with no text", "div {\n  script\n}", "one string"],
-    ["a script with two strings", 'div {\n  script "a" "b"\n}', "one string"],
-    ["a script that is not a string", "div {\n  script 5\n}", "one string"],
-    ["a script with a block", 'div {\n  script "a" { b }\n}', "one string"],
+    ["a script with two strings", 'div {\n  script "a" "b"\n}', "one text value"],
     ["an annotated script", 'div {\n  (fn)script "a"\n}', "not one"],
-    ["a script with another annotation", 'div {\n  (array)script "a"\n}', "annotate a script"],
+    ["a script with another annotation", 'div {\n  (array)script "a"\n}', "annotate an element"],
     ["(export) with a body", 'div {\n  state {\n    (export)a "x"\n  }\n}', "no body"],
     ["(export) with a block", "div {\n  state {\n    (export)a { - 1 }\n  }\n}", "no body"],
     ["(export) with $src", 'div {\n  state {\n    (export)a $src="./a.js"\n  }\n}', "twice"],

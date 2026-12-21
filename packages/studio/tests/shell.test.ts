@@ -53,7 +53,7 @@ afterEach(() => {
 });
 
 describe("applyDockLayout", () => {
-  test("writes widths as CSS custom properties and collapse flags as #app classes", () => {
+  test("writes widths as CSS custom properties and collapse flags as #app attributes", () => {
     const app = mountApp();
     shell.docks.left.collapsed = true;
     shell.docks.right.size = 333;
@@ -61,11 +61,11 @@ describe("applyDockLayout", () => {
     applyDockLayout();
 
     expect(document.documentElement.style.getPropertyValue("--panel-w-right")).toBe("333px");
-    expect(app.classList.contains("left-collapsed")).toBe(true);
-    expect(app.classList.contains("right-collapsed")).toBe(false);
+    expect(app.dataset.leftCollapsed !== undefined).toBe(true);
+    expect(app.dataset.rightCollapsed !== undefined).toBe(false);
   });
 
-  test("widths still apply when there is no #app to classify", () => {
+  test("widths still apply when there is no #app to annotate", () => {
     expect(document.querySelector("#app")).toBeNull();
     shell.docks.left.size = 199;
     expect(() => applyDockLayout()).not.toThrow();
@@ -77,12 +77,12 @@ describe("mountShell", () => {
   test("a dock flip repositions the grid with no explicit repaint call", () => {
     const app = mountApp();
     mountShell();
-    expect(app.classList.contains("right-collapsed")).toBe(false);
+    expect(app.dataset.rightCollapsed !== undefined).toBe(false);
 
     // This is the whole point of the split: one state write, no render() beside it.
     toggleDock("right");
 
-    expect(app.classList.contains("right-collapsed")).toBe(true);
+    expect(app.dataset.rightCollapsed !== undefined).toBe(true);
   });
 
   test("a width change follows the same path", () => {
@@ -98,7 +98,7 @@ describe("mountShell", () => {
     mountShell();
     unmountShell();
     shell.docks.left.collapsed = true;
-    expect(app.classList.contains("left-collapsed")).toBe(false);
+    expect(app.dataset.leftCollapsed !== undefined).toBe(false);
   });
 });
 

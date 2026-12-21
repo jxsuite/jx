@@ -23,17 +23,15 @@ import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue, ProjectConfig } from "@jxsuite/schema/types";
 import type { ValidateFunction } from "ajv/dist/2020.js";
 import type { CandidateDocument } from "./ai-write-report";
+import type { TypeDefinitionScope } from "@jxsuite/schema/type-refs";
 
-/** Which of the two entry documents a validator covers. */
-type SchemaKind = "document" | "project";
-
-const CORE: Record<SchemaKind, JsonObject> = {
+const CORE: Record<TypeDefinitionScope, JsonObject> = {
   document: coreDocumentSchema,
   project: coreProjectSchema,
 };
 
-const active: Record<SchemaKind, JsonObject> = { ...CORE };
-const compiling: Record<SchemaKind, Promise<ValidateFunction | null> | null> = {
+const active: Record<TypeDefinitionScope, JsonObject> = { ...CORE };
+const compiling: Record<TypeDefinitionScope, Promise<ValidateFunction | null> | null> = {
   document: null,
   project: null,
 };
@@ -48,10 +46,10 @@ let reportedFailure = false;
  * Compile (once per active schema) and return the ajv validate function, or null when ajv is
  * unavailable or the schema will not compile.
  *
- * @param {SchemaKind} kind - Which entry document to compile
+ * @param {TypeDefinitionScope} kind - Which entry document to compile
  * @returns {Promise<ValidateFunction | null>} The compiled validator, or null when unavailable
  */
-function getValidator(kind: SchemaKind): Promise<ValidateFunction | null> {
+function getValidator(kind: TypeDefinitionScope): Promise<ValidateFunction | null> {
   compiling[kind] ??= (async () => {
     try {
       // The generated schemas are JSON Schema draft 2020-12, so they need Ajv's 2020 build —

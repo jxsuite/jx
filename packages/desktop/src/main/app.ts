@@ -22,7 +22,8 @@ import type * as Electron from "electron";
 import type { BrowserWindow } from "electron";
 import { isString } from "@jxsuite/schema/guards";
 import { shellEnv } from "./command";
-import type { BackendMessage, DialogKind, ShellMessage } from "../shared/protocol";
+import type { DirEntryType } from "@jxsuite/protocol/types";
+import type { BackendMessage, ShellMessage } from "../shared/protocol";
 import { utilityBackend } from "./backend-process";
 import type { BackendProcess, SpawnBackend } from "./backend-process";
 import { fileGrantStore, openFolderGrants } from "./folder-grants";
@@ -112,9 +113,9 @@ function isWithin(directory: string, path: string): boolean {
  * to the source file's name at build time, and `require.main` is Electron's own internal module.) A
  * packaged app's argv has no script, and nothing then lies inside `appPath`.
  *
- * @param args The launch's arguments: everything after the program.
- * @param cwd The launch's working directory.
- * @param appPath The directory the app lives in (`app.getAppPath()`), which holds no project.
+ * @param args - The launch's arguments: everything after the program.
+ * @param cwd - The launch's working directory.
+ * @param appPath - The directory the app lives in (`app.getAppPath()`), which holds no project.
  */
 export function launchPathsFrom(args: readonly string[], cwd: string, appPath = ""): string[] {
   const paths: string[] = [];
@@ -143,11 +144,11 @@ export function launchPathsFrom(args: readonly string[], cwd: string, appPath = 
  * A path nobody typed has to prove itself. A launch from a desktop entry or a shell sitting in
  * `$HOME` must not adopt the home directory as a project, so that window is a welcome window.
  *
- * @param args The launch's arguments: everything after the program.
- * @param env The launch's environment.
- * @param cwd The launch's working directory.
- * @param exists Whether a path exists.
- * @param appPath The directory the app lives in (`app.getAppPath()`), which holds no project.
+ * @param args - The launch's arguments: everything after the program.
+ * @param env - The launch's environment.
+ * @param cwd - The launch's working directory.
+ * @param exists - Whether a path exists.
+ * @param appPath - The directory the app lives in (`app.getAppPath()`), which holds no project.
  */
 export function projectRootFrom(
   args: readonly string[],
@@ -178,7 +179,7 @@ export interface LaunchRequest {
 /**
  * Whether a value handed over by a second launch is one of these.
  *
- * @param value What arrived with `second-instance`.
+ * @param value - What arrived with `second-instance`.
  */
 export function isLaunchRequest(
   value: Electron.LaunchData | undefined,
@@ -197,12 +198,12 @@ export function isLaunchRequest(
 /**
  * Read the app's switches.
  *
- * @param args The launch's arguments: everything after the program.
- * @param env The launch's environment.
- * @param cwd The launch's working directory.
- * @param exists Whether a path exists.
- * @param appPath The directory the app lives in (`app.getAppPath()`), which holds no project.
- * @param layout A packaged app's own layout, which is all it is told.
+ * @param args - The launch's arguments: everything after the program.
+ * @param env - The launch's environment.
+ * @param cwd - The launch's working directory.
+ * @param exists - Whether a path exists.
+ * @param appPath - The directory the app lives in (`app.getAppPath()`), which holds no project.
+ * @param layout - A packaged app's own layout, which is all it is told.
  * @throws {Error} When neither a switch nor a layout says where something is.
  */
 export function parseAppArgs(
@@ -284,7 +285,7 @@ export async function loadAutoUpdater(): Promise<AutoUpdater> {
  * is the default, because this is the one answer that cannot be taken back by anything the folder
  * does.
  *
- * @param root The folder.
+ * @param root - The folder.
  */
 export function trustPrompt(root: string): Electron.MessageBoxOptions {
   const shown = root.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "\uFFFD");
@@ -313,7 +314,7 @@ interface Picked {
  */
 async function choosePath(
   electron: typeof Electron,
-  kind: DialogKind,
+  kind: DirEntryType,
   title: string,
   sandboxed = false,
   defaultPath?: string,
@@ -350,9 +351,9 @@ async function choosePath(
 /**
  * Start the application: take the instance lock, spawn the backend, open what it asks for.
  *
- * @param electron The Electron API (`app-main.ts` passes the real module).
- * @param argv The process argv.
- * @param deps The machine, replaceable by a test.
+ * @param electron - The Electron API (`app-main.ts` passes the real module).
+ * @param argv - The process argv.
+ * @param deps - The machine, replaceable by a test.
  * @returns The running app, or null when another instance holds the lock and has been told.
  * @throws {Error} When an unpackaged run left out a switch.
  */
@@ -715,12 +716,12 @@ export async function startApp(
   }
 
   /** The folder a pick grants: a sandboxed build is always handed the folder itself. */
-  function folderOf(picked: Picked, kind: DialogKind): string {
+  function folderOf(picked: Picked, kind: DirEntryType): string {
     return grants || kind === "directory" ? picked.path : dirname(picked.path);
   }
 
   /** What the backend that asked is told was chosen: for a project, the project file inside. */
-  function answerPath(picked: Picked | null, kind: DialogKind): string | null {
+  function answerPath(picked: Picked | null, kind: DirEntryType): string | null {
     if (!picked) {
       return null;
     }
@@ -735,12 +736,12 @@ export async function startApp(
   }
 
   /** Whether the running backend, which started before this pick, can see the picked folder. */
-  async function needsRestart(picked: Picked, kind: DialogKind): Promise<boolean> {
+  async function needsRestart(picked: Picked, kind: DirEntryType): Promise<boolean> {
     return !grants?.covers(folderOf(picked, kind));
   }
 
   /** Open a project the user picked: at once if the backend can read it, else after a restart. */
-  async function openPicked(picked: Picked, kind: DialogKind): Promise<void> {
+  async function openPicked(picked: Picked, kind: DirEntryType): Promise<void> {
     if (grants && (await needsRestart(picked, kind))) {
       await restartBackend(picked, kind);
     } else if (kind === "file" && !grants) {
@@ -788,7 +789,7 @@ export async function startApp(
    */
   async function restartBackend(
     picked: Picked,
-    kind: DialogKind,
+    kind: DirEntryType,
     thenOpen?: string,
   ): Promise<void> {
     const folder = folderOf(picked, kind);

@@ -81,6 +81,9 @@ void mock.module("@jxsuite/compiler/format-host", () => ({
   // Still linked by the server modules the session imports (data, live preview); unused here.
   buildProjectExtensionRegistry: async () => fakeRegistry,
   createNodeFormatIO: () => ({}),
+  // Linked through the site build's external-class loader, which a server module now imports.
+  implementationFile: (path: string) => path,
+  importClassImplementation: async () => ({}),
   missingExtensionsNotice: (names: string[]) => `not installed: ${names.join(", ")}`,
 }));
 
@@ -125,8 +128,15 @@ void mock.module("@jxsuite/server/resolve", () => ({
   // The refactor engine reads the project's asset mounts to resolve rooted refs through the mount
   // Lane; a whole-module mock has to keep the export alive or its importers fail to link.
   projectAssetMounts: mock(() => Promise.resolve([])),
+  projectMediaType: mock(() => Promise.resolve(null)),
+  withProjectMediaType: mock((res: Response) => Promise.resolve(res)),
   // The data mount builds its content references from the project context, so jx-mounts links it.
   projectContext: mock(() => Promise.resolve(null)),
+  // The live preview resolves a page's build-time entries through these, so it links them too.
+  projectClassSrc: mock(() => Promise.resolve()),
+  resolveEntryBody: mock(() => Promise.resolve(Response.json(null))),
+  // Jx-mounts publishes the project's server functions as actions through this one.
+  runSiteServerExport: mock(() => Promise.resolve({ ok: true, value: null })),
 }));
 
 const {
@@ -733,6 +743,21 @@ describe("fetchPluginSchema schema extraction extras", () => {
         parse: { identifier: "parseDoc", timing: ["server"] },
         serialize: { identifier: "serialize", timing: ["compiler", "server"] },
       });
+    } finally {
+      cleanup();
+    }
+  });
+
+  test("reads a class file written in Jx Notation (spec.md §22.7)", async () => {
+    setup();
+    try {
+      writeFileSync(
+        join(FIXTURES, "Noted.class.jxn"),
+        'class Noted\ndescription "Written in KDL"\n$defs {\n    parameters {}\n}\n',
+      );
+      const schema = await fetchPluginSchema({ src: "./Noted.class.jxn" });
+      expectStudioSchema(schema);
+      expect(schema.description).toBe("Written in KDL");
     } finally {
       cleanup();
     }

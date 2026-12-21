@@ -8,7 +8,11 @@
 import { joinChildren, padChildren } from "../child-separator.ts";
 import { erasedDocument } from "../erased.ts";
 import { wrapCaseDocument } from "../switch-cases.ts";
-import { qualifyScripts } from "@jxsuite/schema/document-scripts";
+import {
+  assertModuleScripts,
+  qualifyScripts,
+  withoutModuleScripts,
+} from "@jxsuite/schema/document-scripts";
 import {
   LIFECYCLE_KEYS,
   classifyFunctionEntries,
@@ -50,6 +54,7 @@ import {
   emitExternalClassResolution,
   externalClassHelperSource,
   isClientExternalClass,
+  refuseBuiltInCompilerTiming,
   observedAttributeNames,
   observedDefaultsSource,
   SLOT_CAPTURE_HELPER,
@@ -79,6 +84,7 @@ import {
   rewriteState,
   serverCallHelperSource,
   tagNameToClassName,
+  scriptCode,
   templateValueSource,
 } from "../shared.ts";
 import {
@@ -94,12 +100,13 @@ import {
   isPrototypeDef,
   isRef,
   isServerFnDef,
+  isServerRequestDef,
   isString,
   isTagExpression,
 } from "@jxsuite/schema/guards";
 import { isNativeDocumentPath, parseNativeDocument } from "@jxsuite/schema/jxn";
 import { resolveShadowMode } from "../shadow.ts";
-import type { ShadowMode } from "../shadow.ts";
+import type { ToggleState } from "../shadow.ts";
 import type { FormatRegistry } from "@jxsuite/schema/format-registry";
 import {
   canonicalMapRef,
@@ -121,6 +128,7 @@ import type {
   JxPrototypeDef,
   JxRef,
   JxServerFnDef,
+  JxServerRequestDef,
   JxStateDefinition,
   JxStyle,
   ProjectConfig,
@@ -294,8 +302,12 @@ export async function compileElement(
       doc = erasedDocument(doc, filePath);
       if (opts.projectRoot !== undefined) {
         const { relative } = await import("node:path");
-        doc = qualifyScripts(doc, relative(opts.projectRoot, filePath));
+        const where = relative(opts.projectRoot, filePath);
+        assertModuleScripts(doc, where);
+        doc = qualifyScripts(doc, where);
       }
+      // A module script is consumed, never emitted (spec.md §23.2).
+      doc = withoutModuleScripts(doc);
       if (opts.transformDocument) {
         doc = opts.transformDocument(doc, filePath);
       }
@@ -489,7 +501,7 @@ export function emitElementModule(
   className: string,
   elementImports: string[],
   rewriteSrc?: (specifier: string) => string,
-  shadow: ShadowMode | null = null,
+  shadow: ToggleState | null = null,
   serverBaseUrl = "/_jx/server",
   inherited: readonly string[] = [],
   resolveClass?: (def: JxPrototypeDef) => string,
@@ -537,7 +549,7 @@ function emitElementModuleText(
   className: string,
   elementImports: string[],
   rewriteSrc: ((specifier: string) => string) | undefined,
-  shadow: ShadowMode | null,
+  shadow: ToggleState | null,
   serverBaseUrl: string,
   inherited: readonly string[],
   resolveClass: ((def: JxPrototypeDef) => string) | undefined,
@@ -556,6 +568,9 @@ function emitElementModuleText(
 
   // Collect $src imports from state entries before emitting other imports
   const defs = doc.state ?? {};
+  for (const [key, def] of Object.entries(defs)) {
+    refuseBuiltInCompilerTiming(key, def);
+  }
   assertNoCallCycles(defs);
   const roles = classifyFunctionEntries(doc);
   const srcImports = emitSrcImports(collectFunctionImports(defs, roles), rewriteSrc);
@@ -576,13 +591,16 @@ function emitElementModuleText(
   // Same rule. All are emitted only when one exists, so
   // Documents without a Request produce exactly the same module as before.
   const requestEntries = Object.entries(defs).flatMap(([key, def]): [string, JxPrototypeDef][] =>
-    isPrototypeDef(def) && def.$prototype === "Request" ? [[key, def]] : [],
+    isPrototypeDef(def) && def.$prototype === "Request" && !isServerRequestDef(def)
+      ? [[key, def]]
+      : [],
   );
 
   // `timing: "server"` entries each call the site worker's route from connectedCallback, after the
   // Request fetches, and share one module-level helper that reads the response.
-  const serverEntries = Object.entries(defs).flatMap(([key, def]): [string, JxServerFnDef][] =>
-    isServerFnDef(def) ? [[key, def]] : [],
+  const serverEntries = Object.entries(defs).flatMap(
+    ([key, def]): [string, JxServerFnDef | JxServerRequestDef][] =>
+      isServerFnDef(def) || isServerRequestDef(def) ? [[key, def]] : [],
   );
 
   /* What the document's lists need (compiler.md §4.7), decided before anything is emitted. A
@@ -1708,6 +1726,11 @@ function emitNodeInner(
     return `\${{\n${caseEntries.join(",\n")}\n}[${switchExpr}]}`;
   }
   if (def.textContent !== undefined) {
+    // A script's code is not a template (spec.md §23.2): written as one string, its `${` stays text.
+    const code = scriptCode(def);
+    if (code !== null) {
+      return `\${${JSON.stringify(code)}}`;
+    }
     const text = toLitTextContent(def.textContent);
     const bound =
       isRef(def.textContent) || (isString(def.textContent) && def.textContent.includes("${"));

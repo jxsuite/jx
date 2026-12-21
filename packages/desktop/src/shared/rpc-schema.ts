@@ -19,7 +19,8 @@ import type {
   GithubRepositoryRequest,
   GithubRepositoryResult,
 } from "@jxsuite/studio/github-auth-status";
-import type { FormatActionRequest } from "@jxsuite/studio/types";
+import type { FormatActionRequest, SiteBuildResult } from "@jxsuite/studio/types";
+import type { FormatEntry } from "@jxsuite/schema/format-registry";
 import type {
   ResolvePathsRequest,
   ResolvePathsResult,
@@ -35,6 +36,7 @@ import type {
   DataRowUpdate,
   DataRowsQuery,
   DataRowsResult,
+  DirEntryType,
   ExtensionCatalogEntry,
   ExtensionsInfo,
   GitBranchesResult,
@@ -48,15 +50,17 @@ import type {
   SecretsListResponse,
   KeyValuePatch,
   SecretsSetResponse,
+  CloudflareAuth,
+  EnvironmentResponse,
+  RemoteSecretsResponse,
 } from "@jxsuite/protocol";
-import type { FormatEntry } from "@jxsuite/schema/format-registry";
 
 // ─── Domain types ─────────────────────────────────────────────────────────────
 
 export interface DirEntry {
   name: string;
   path: string;
-  type: "file" | "directory";
+  type: DirEntryType;
   size?: number;
   modified?: string;
 }
@@ -294,7 +298,7 @@ export interface StudioRPC {
           routes: number;
           files: number;
           errors: string[];
-          mode?: "built" | "live";
+          mode?: SiteBuildResult["mode"];
           url?: string;
         };
       };
@@ -443,6 +447,14 @@ export interface StudioRPC {
       setSecrets: {
         params: KeyValuePatch;
         response: SecretsSetResponse;
+      };
+      environment: {
+        params: void;
+        response: EnvironmentResponse;
+      };
+      remoteSecrets: {
+        params: { auth: CloudflareAuth; patch?: KeyValuePatch };
+        response: RemoteSecretsResponse;
       };
       // Packages
       addPackage: {

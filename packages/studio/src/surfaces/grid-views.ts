@@ -22,6 +22,7 @@ import { registerSurface } from "../ui/surface";
 import gridViewsDoc from "./grid-views.json";
 import type { OpenPopoverSurfaceOptions, PopoverSurfaceHandle } from "../ui/popover-surface";
 import type { SurfaceOption } from "../ui/surface";
+import type { Listed } from "../ui/surface-states";
 
 registerSurface("grid-views", gridViewsDoc);
 
@@ -41,11 +42,21 @@ export interface GridSavedViewRow {
   deleteLabel: string;
 }
 
-/** One column's visibility. */
+/** One column's visibility and its place in the table's order. */
 export interface GridColumnToggle {
   field: string;
   title: string;
   visible: boolean;
+  /** The first column has nothing to its left: Move left cannot act. */
+  upDisabled: boolean;
+  /** The last column has nothing to its right: Move right cannot act. */
+  downDisabled: boolean;
+  /** "Move Title left" and "Move Title right": the buttons' accessible names. */
+  upLabel: string;
+  downLabel: string;
+  /** Each button's tooltip: its label while it can act, the reason it cannot while it cannot. */
+  upHint: string;
+  downHint: string;
 }
 
 /** Everything the panel draws, as one value. */
@@ -53,7 +64,7 @@ export interface GridViewsView {
   /** Where the panel opens, in viewport pixels. */
   x: number;
   y: number;
-  viewsState: "empty" | "listed";
+  viewsState: Listed;
   views: GridSavedViewRow[];
   /** "Save view…" until one is applied, then "Save as…". */
   saveLabel: string;
@@ -76,6 +87,8 @@ export interface GridViewsActions {
   saveView: () => void;
   reset: () => void;
   toggleColumn: (field: string, visible: boolean) => void;
+  /** Move a column one place along the table's order: `-1` is left, `1` is right. */
+  moveColumn: (field: string, step: -1 | 1) => void;
   setSortField: (field: string) => void;
   setSortDir: (dir: string) => void;
   setGroup: (field: string) => void;
@@ -136,6 +149,7 @@ export function openGridViewsSurface(
     sortDir: "asc",
     sortDirDisabled: true,
     sortField: "",
+    moveColumn: actions.moveColumn,
     toggleColumn: actions.toggleColumn,
     views: [],
     viewsState: "empty",

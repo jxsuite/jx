@@ -42,7 +42,7 @@ export const COOKIE_SECURE_PREFIX = "__Secure-";
 /**
  * The raw (still percent-encoded) value of `name` in a `document.cookie` header, or null.
  *
- * @param {string} header The full `name=value; name=value` string.
+ * @param {string} header - The full `name=value; name=value` string.
  * @param {string} name
  * @returns {string | null}
  */
@@ -97,7 +97,7 @@ export function readCookieValue(header: string, name: string): JsonValue {
  * - `SameSite=None` requires `Secure` (§5.4.7); without it the cookie is rejected outright.
  *
  * @param {string} name
- * @param {JsonValue} value JSON-encoded, then percent-encoded.
+ * @param {JsonValue} value - JSON-encoded, then percent-encoded.
  * @param {CookieOptions} options
  * @returns {string}
  */

@@ -26,8 +26,12 @@
  *   build uses only exempt encryption) or `--encryption non-exempt` records that answer on a build
  *   that has none, through the build's `usesNonExemptEncryption`. A build that already has an
  *   answer is left alone, and with no flag a build without one fails here, naming it.
+ * - **A build that found the queue taken is picked up later.** `--latest` is the scheduled run
+ *   (`mas-submit-latest.yml`): it takes the version's newest processed build and submits it only
+ *   where nothing has happened to that version yet, so a rejection or a withdrawal is left for a
+ *   person rather than resubmitted every few hours.
  *
- *   bun scripts/mas-submit.ts --build <number> [--version <x.y.z>] [--release-type
+ *   bun scripts/mas-submit.ts (--build <number> | --latest) [--version <x.y.z>] [--release-type
  *   MANUAL|AFTER_APPROVAL] [--whats-new <text>] [--encryption exempt|non-exempt]
  *
  * Credentials come from the environment: `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID`, and the key
@@ -466,8 +470,8 @@ export async function submitToReview(
   if (version.kind === "blocked") {
     lines.push(
       `::warning::Build ${label} is processed and in TestFlight, but version ${version.versionString} ` +
-        `is ${version.state}, and the store takes one version at a time. Submit ${options.version} ` +
-        `from App Store Connect once that one is out of review.`,
+        `is ${version.state}, and the store takes one version at a time. The scheduled run ` +
+        `submits ${options.version} once that one is out of the way.`,
     );
     return { failed: false, lines };
   }
@@ -506,7 +510,64 @@ export async function submitToReview(
   return { failed: false, lines };
 }
 
+/** The states of a version nobody has decided anything about, which a later run may carry on. */
+const UNDECIDED_STATES = new Set(["PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW"]);
+
+/**
+ * Submit the version's newest processed build, if the version is still waiting to be submitted.
+ *
+ * Quiet and successful when there is nothing to do, because a schedule finds that most of the time.
+ */
+export async function submitLatest(
+  client: AscClient,
+  options: Omit<SubmitOptions, "buildNumber">,
+): Promise<CliReport> {
+  const done = (line: string): CliReport => ({ failed: false, lines: [line] });
+  const [app] = await list<{ bundleId: string }>(
+    client,
+    `/v1/apps?${new URLSearchParams({ "filter[bundleId]": BUNDLE_ID })}`,
+  );
+  if (!app) {
+    throw new Error(`The API key sees no app with the bundle ID ${BUNDLE_ID}.`);
+  }
+  const versions = await list<VersionAttributes>(
+    client,
+    `/v1/apps/${app.id}/appStoreVersions?${new URLSearchParams({
+      "filter[platform]": PLATFORM,
+      limit: "50",
+    })}`,
+  );
+  const same = versions.find((entry) => entry.attributes.versionString === options.version);
+  if (same && !UNDECIDED_STATES.has(same.attributes.appStoreState)) {
+    return done(`Version ${options.version} is ${same.attributes.appStoreState}; nothing to do.`);
+  }
+  const blocker = versions.find((entry) => IN_FLIGHT_STATES.has(entry.attributes.appStoreState));
+  if (blocker) {
+    return done(
+      `Version ${blocker.attributes.versionString} is ${blocker.attributes.appStoreState}; ` +
+        `${options.version} waits for a later run.`,
+    );
+  }
+  const [build] = await list<BuildAttributes>(
+    client,
+    `/v1/builds?${new URLSearchParams({
+      "filter[app]": app.id,
+      "filter[expired]": "false",
+      "filter[preReleaseVersion.platform]": PLATFORM,
+      "filter[preReleaseVersion.version]": options.version,
+      "filter[processingState]": "VALID",
+      limit: "1",
+      sort: "-uploadedDate",
+    })}`,
+  );
+  if (!build) {
+    return done(`No processed build of ${options.version} yet; nothing to submit.`);
+  }
+  return submitToReview(client, { ...options, buildNumber: build.attributes.version });
+}
+
 export interface Args {
+  latest: boolean;
   buildNumber: string;
   encryption: EncryptionAnswer | undefined;
   releaseType: ReleaseType;
@@ -518,12 +579,18 @@ export function parseArgs(argv: string[]): Args {
   const args: Args = {
     buildNumber: "",
     encryption: undefined,
+    latest: false,
     releaseType: "MANUAL",
     version: null,
     whatsNew: DEFAULT_WHATS_NEW,
   };
   for (let index = 0; index < argv.length; index += 2) {
     const flag = argv[index];
+    if (flag === "--latest") {
+      args.latest = true;
+      index -= 1;
+      continue;
+    }
     const value = argv[index + 1];
     if (value === undefined || value.startsWith("--")) {
       throw new Error(`${flag} needs a value`);
@@ -562,7 +629,10 @@ export function parseArgs(argv: string[]): Args {
       }
     }
   }
-  if (!/^\d+$/.test(args.buildNumber)) {
+  if (args.latest && args.buildNumber) {
+    throw new Error("--latest finds the build itself; do not pass --build with it");
+  }
+  if (!args.latest && !/^\d+$/.test(args.buildNumber)) {
     throw new Error("--build <number> is required, and is the build number the upload carried");
   }
   return args;
@@ -593,13 +663,21 @@ if (import.meta.main) {
       }
     ).version;
   const client = createClient({ issuerId, keyId, privateKey: readFileSync(keyPath, "utf8") });
-  const report = await submitToReview(client, {
-    buildNumber: args.buildNumber,
+  const options = {
     encryption: args.encryption,
     releaseType: args.releaseType,
     version,
     whatsNew: args.whatsNew,
-  }).catch((error: Error): CliReport => ({ failed: true, lines: [`::error::${error.message}`] }));
+  };
+  let report: CliReport;
+  try {
+    report = args.latest
+      ? await submitLatest(client, options)
+      : await submitToReview(client, { ...options, buildNumber: args.buildNumber });
+  } catch (error) {
+    // SAFETY: everything the submission throws is an Error (this file's own, or a fetch failure).
+    report = { failed: true, lines: [`::error::${(error as Error).message}`] };
+  }
   for (const line of report.lines) {
     console.log(line);
   }

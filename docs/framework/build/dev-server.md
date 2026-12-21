@@ -17,6 +17,7 @@ code:
   - packages/server/src/preview-harness.ts
   - packages/server/src/watch-policy.ts
   - packages/server/src/resolve.ts
+  - packages/site/src/bake-state.ts
 ---
 
 # The dev server
@@ -97,7 +98,9 @@ Production builds compile server-side work into generated handlers. When the run
 
 ### Module resolution (`POST /__jx_resolve__`)
 
-When a document uses an external class (a `$prototype` entry with a `$src`), the browser can't always resolve it: the module may need Node-only APIs like the filesystem, or live behind CORS. The runtime posts the entry (its `$src`, `$prototype`, `$export`, and config) to the dev server, which imports the module server-side (`.js` directly, `.class.json` via its `$implementation`), instantiates the class with the config, resolves it, and returns the value as JSON. Reactive entries re-resolve when their inputs change. A bare `$src` such as `@jxsuite/parser/ContentEntry.class.json` resolves from the project's own `node_modules` and nowhere else, so the dev server answers exactly what the build will. A relative `$src` resolves against the folder of the document that names it.
+When a document uses an external class (a `$prototype` entry with a `$src`), the browser can't always resolve it: the module may need Node-only APIs like the filesystem, or live behind CORS. The runtime posts the entry (its `$src`, `$prototype`, `$export`, and config) to the dev server, which imports the module server-side (`.js` directly, a `.class.json` or `.class.jxn` through its `$implementation` or its own module), instantiates the class with the config, resolves it, and returns the value as JSON. Reactive entries re-resolve when their inputs change. A bare `$src` such as `@jxsuite/parser/ContentEntry.class.json` resolves from the project's own `node_modules` and nowhere else, so the dev server answers exactly what the build will. A relative `$src` resolves against the folder of the document that names it.
+
+On a multi-language project the class also learns which language it is resolving for, so a [`{locale}` collection](/docs/framework/site/i18n#content-in-one-directory-per-locale) lists the page's own translations. The language is the one the posting document is served in, read off its path: `pages/es/videos.json` is Spanish, and `pages/videos.json` is your default locale under `prefix-except-default`. A document whose path names no language, such as a layout or a component, can say which one the editor is working in with a `$locale` member in the body. The page's own language wins when both are present. A `$locale` your project doesn't declare is refused with a 400 rather than ignored, because answering without a language would list every translation at once. The class never sees `$locale` in its config. The live preview serves every route from the root of its own address, so a path there names no language; each page it serves sends its route's language as `$locale` instead.
 
 ### Server functions (`POST /__jx_server__`)
 
@@ -121,11 +124,11 @@ Extensions that declare server mounts (for example the data API) are served unde
 
 Anything the other routes don't claim is served from disk: files under `root` at their natural URLs, then files under the active Studio project, then the project's `public/` directory mapped to the site root, mirroring where assets live in production. Bare npm specifiers in URLs (such as `@jxsuite/parser/…`) are resolved through the active project's `node_modules` first and then the server root's, following each package's `exports`, bundled on demand with `Bun.build`, and cached for the life of the server. All responses are sent with `Cache-Control: no-cache` so a plain reload never serves a stale bundle.
 
-Content types come from Bun's own inference, with two corrections: a `.md` file is sent as `text/markdown; variant=GFM` (bare `text/markdown` doesn't say which markdown), and a `.yaml` file as `application/yaml` rather than the deprecated `text/yaml`. Every other extension keeps the inferred type.
+A file whose extension one of your project's formats claims is sent with the media type that format declares. Anything else gets Bun's own type, with two corrections: a `.md` file is sent as `text/markdown; variant=GFM` (bare `text/markdown` doesn't say which markdown), and a `.yaml` file as `application/yaml` rather than the deprecated `text/yaml`.
 
 ## The live site preview
 
-Studio's **Open in Browser** doesn't compile anything. It asks this server to stand up a second loopback address, one per project, that serves your working tree as a site: each page is composed as it's asked for, at the route it will really have, and assembled in the reader's browser by `@jxsuite/runtime`. That's why it opens at once and why it can show you the document you're editing rather than the last one you saved, which is the whole point of it. Studio sends the unsaved bytes over and this server prefers them over the file at every read.
+Studio's **Open in Browser** doesn't compile anything. It asks this server to stand up a second loopback address, one per project, that serves your working tree as a site: each page is composed as it's asked for, at the route it will really have, and assembled in the reader's browser by `@jxsuite/runtime`. That's why it opens at once and why it can show you the document you're editing rather than the last one you saved, which is the whole point of it. Studio sends the unsaved bytes over and this server prefers them over the file at every read. Files are typed the same way, from your saved `project.json`.
 
 A page there gets the same `$page` and `$site` a build gives it, with two exceptions the preview cannot compute without building the whole site: `$page.alternates` is absent, and a `title` or description written as a template shows as written.
 
@@ -138,6 +141,8 @@ Markdown pages preview too, and so does anything else one of your extensions can
 A component or a layout has no route, and the preview gives each an address anyway: `/__jx_live__/harness/` followed by the file's project path, such as `/__jx_live__/harness/components/pricing-card.json`. What answers is a page nobody wrote, composed the way any page is. For a component it uses the component once, with no layout, and for a layout it wraps a labeled placeholder for each slot. Either way it carries your project's `<head>`, styles and site data, so handlers, forms and scripts run for real. Studio's **Open in Browser** opens this address when the open document is a component or a layout.
 
 A component's test values ride in the address, as a `props` query parameter holding a JSON object. That keeps a reload showing the same thing with nothing stored on the server. They are applied only when the address also carries a `key` this preview address minted for itself: the server adds it when Studio asks for the address, so a link someone else wrote opens the component with its defaults and says the values were not applied. An address with no `props` needs no key. The harness and the reload stream answer only to a loopback `Host`, so a page on a domain pointed at your machine can't read the key. Because anyone can type an address, the values are held to plain data: a value containing `${` or a `$`-prefixed key is left out, a query longer than 8192 characters is ignored, and a name the component doesn't declare is dropped. The page names any prop it left out, and any prop that has neither a default nor a value. Only files under `components/` and `layouts/` can be addressed this way.
+
+A preview hosted where the page may hold no credential at all, such as the one Jx Cloud opens, can't send a content collection or entry to a resolver from the browser. It resolves them before it sends the page instead, the way a build does: every class entry with `timing: "compiler"` or no `timing`, in the order the page declares them, each one seeing the route and the entries above it. A layout that reads `state.ui.data.brand` from a content entry renders there as it will in production. An entry that can't be resolved is named on the page, the way a build names it, rather than leaving the page blank.
 
 It reloads the same way this server does, over the same stream, and one save is one reload however many things it changed. Press **Open in Browser** again and you get the same tab, moved to whatever page you're on now.
 

@@ -10,6 +10,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { handleResolve, handleServerFunction, resolveProjectPaths } from "@jxsuite/server/resolve";
 import { runCodeService } from "@jxsuite/server/code-api";
+import { environmentOf, remoteSecretsOf } from "@jxsuite/server/environment";
 import {
   deleteDataRow,
   insertDataRow,
@@ -71,6 +72,9 @@ import type {
   DataRowUpdate,
   ProjectSchemasResponse,
   KeyValuePatch,
+  CloudflareAuth,
+  EnvironmentResponse,
+  RemoteSecretsResponse,
   ResolvePathsRequest,
   ResolvePathsResult,
 } from "@jxsuite/protocol";
@@ -95,7 +99,14 @@ import { problemDetails } from "@jxsuite/protocol/problems";
 import type { DeleteRequest, SubscribeResponse } from "@jxsuite/protocol/project-state";
 import type { FormatRegistry } from "@jxsuite/schema/format-registry";
 import { isFunction, isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
-import { classifyJxn, isJxnPath, kdlProblem, parseJxn } from "@jxsuite/schema/jxn";
+import {
+  classifyJxn,
+  isClassFilePath,
+  isJxnPath,
+  kdlProblem,
+  parseClassFile,
+  parseJxn,
+} from "@jxsuite/schema/jxn";
 import type { JsonPrimitive, JsonValue, JxMutableNode, ProjectConfig } from "@jxsuite/schema/types";
 import type { ProjectOptions } from "@jxsuite/create/generate";
 import type { TemplateId } from "@jxsuite/create/templates";
@@ -252,7 +263,7 @@ export type OpenTarget =
  * double-clicked page came to be posted as a project root. This reads at most project files, as
  * data, and imports and runs nothing, so it is safe before the user has answered for the folder.
  *
- * @param path The path, absolute or relative to this process's working directory.
+ * @param path - The path, absolute or relative to this process's working directory.
  */
 export function resolveOpenTarget(path: string): OpenTarget {
   const absolute = resolve(path);
@@ -298,7 +309,7 @@ export function resolveOpenTarget(path: string): OpenTarget {
  * naming it rather than a window. A project file is the walk's to judge, since a typo in one is
  * still its folder's project (`site-architecture.md` §2.3).
  *
- * @param path The absolute path of a file.
+ * @param path - The absolute path of a file.
  */
 export function foreignJxn(path: string): string | null {
   const name = basename(path);
@@ -531,8 +542,10 @@ export function createProjectSession(
     const root = requireRoot();
     const { buildSite: build } = await import("@jxsuite/compiler/site");
     // `clean: false` — the reader is on their way to a page, and wiping the output first would
-    // Mean every asset 404s for as long as the build takes.
-    const result = await build(root, { clean: false, verbose: false });
+    // Mean every asset 404s for as long as the build takes. The preview is served from one origin,
+    // So an `origin`-routed site is built as one prefixed tree rather than one root per locale
+    // (site-architecture.md §13.8), exactly as the server's build preview builds it.
+    const result = await build(root, { clean: false, localeRoots: false, verbose: false });
     const preview = await startSitePreview(root);
     const reply: BuildSiteResult = {
       errors: result.errors,
@@ -1449,11 +1462,11 @@ export function createProjectSession(
       return null;
     }
 
-    if (moduleAbsPath.endsWith(".class.json")) {
+    if (isClassFilePath(moduleAbsPath)) {
       try {
         const content = readFileSync(moduleAbsPath, "utf8");
-        // SAFETY: the specifier resolved to a .class.json, and every ClassJsonDef member is optional.
-        const classDef = parseClassDef(content, moduleAbsPath) as ClassJsonDef;
+        // SAFETY: the specifier resolved to a class file, and every ClassJsonDef member is optional.
+        const classDef = parseClassFile(content, moduleAbsPath) as ClassJsonDef;
         return extractStudioSchema(classDef, moduleAbsPath);
       } catch {
         return null;
@@ -1545,6 +1558,23 @@ export function createProjectSession(
     return setProjectSecrets(requireRoot(), params);
   }
 
+  /** Every env var the project's server code reads (extensions.md §13.2). */
+  async function environment(): Promise<EnvironmentResponse> {
+    const root = requireRoot();
+    return environmentOf(root, { registry: getExtensionRegistry });
+  }
+
+  /** List, or with a patch set, the deployment's secrets; the answer is names. */
+  async function remoteSecrets(params: {
+    auth: CloudflareAuth;
+    patch?: KeyValuePatch;
+  }): Promise<RemoteSecretsResponse> {
+    const root = requireRoot();
+    return remoteSecretsOf(root, params.auth, params.patch ?? null, {
+      registry: getExtensionRegistry,
+    });
+  }
+
   /** Proxy a timing: "server" function call. Mirrors the dev server's POST /**jx_server**. */
   async function jxServerFunction(params: { body: string }): Promise<ProxyResult> {
     const root = requireRoot();
@@ -1617,5 +1647,7 @@ export function createProjectSession(
     dataDeleteRow,
     listSecrets,
     setSecrets,
+    environment,
+    remoteSecrets,
   };
 }

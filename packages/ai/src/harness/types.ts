@@ -18,10 +18,10 @@ import type {
   ToolResult,
   WriteLedger,
 } from "../tools.ts";
+import type { AiProviderFamily } from "@jxsuite/protocol/types";
 import type {
   ChatMessage,
   JsonValue,
-  ProviderFamily,
   ReasoningBlock,
   SystemBlock,
   ToolSpec,
@@ -175,7 +175,7 @@ export interface TurnInput {
   readonly system: readonly SystemBlock[];
   readonly model: ModelFn;
   /** Who answers: named in each call's actor. */
-  readonly modelInfo?: { readonly family: ProviderFamily; readonly model: string };
+  readonly modelInfo?: { readonly family: AiProviderFamily; readonly model: string };
   readonly tools: ToolRegistry;
   /** Stops the turn when it aborts, with its reason. */
   readonly signal?: AbortSignal;
@@ -371,7 +371,7 @@ export interface TurnCheckpoint {
   readonly turnId: string;
   readonly sessionId: string | null;
   readonly createdAt: number;
-  readonly model: { readonly family: ProviderFamily; readonly model: string };
+  readonly model: { readonly family: AiProviderFamily; readonly model: string };
   /** The tools, policy and system prompt the turn ran under; a resume under others is refused. */
   readonly catalogDigest: string;
   readonly policyDigest: string;

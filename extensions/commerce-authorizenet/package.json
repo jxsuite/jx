@@ -1,0 +1,36 @@
+{
+  "name": "@jxsuite/commerce-authorizenet",
+  "version": "1.0.0",
+  "description": "Authorize.Net for @jxsuite/commerce: Accept Hosted payment forms and verified webhooks, with fetch and WebCrypto only",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jxsuite/jx.git",
+    "directory": "extensions/commerce-authorizenet"
+  },
+  "files": [
+    "src/",
+    "jx-extension.json"
+  ],
+  "type": "module",
+  "exports": {
+    "./jx-extension.json": "./jx-extension.json",
+    "./AuthorizeNet.class.jxn": "./src/AuthorizeNet.class.jxn"
+  },
+  "publishConfig": {
+    "provenance": true
+  },
+  "scripts": {
+    "test": "bun test --isolate",
+    "test:coverage": "bun test --isolate --coverage",
+    "upgrade": "bun update --latest && bun install"
+  },
+  "dependencies": {
+    "@jxsuite/commerce": "workspace:^",
+    "@jxsuite/schema": "workspace:^"
+  },
+  "devDependencies": {
+    "@jxsuite/compiler": "workspace:^"
+  },
+  "jx": "./jx-extension.json"
+}

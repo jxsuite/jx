@@ -19,9 +19,9 @@ export function formatBuildTime(instant: Date): string {
 /**
  * The build's timestamp.
  *
- * @param {Readonly<Record<string, string | undefined>>} env The environment to read
+ * @param {Readonly<Record<string, string | undefined>>} env - The environment to read
  *   `SOURCE_DATE_EPOCH` from.
- * @param {() => Date} clock Read only when `SOURCE_DATE_EPOCH` is unset.
+ * @param {() => Date} clock - Read only when `SOURCE_DATE_EPOCH` is unset.
  * @returns {string} RFC 3339, UTC, second precision.
  * @throws {RangeError} When `SOURCE_DATE_EPOCH` is set but is not a non-negative integer number of
  *   seconds. The convention says to fail rather than guess, because a value silently replaced by

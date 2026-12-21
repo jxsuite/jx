@@ -178,6 +178,7 @@ describe("generateClassSchema", () => {
       "dialect",
       "deploySchema",
       "bindings",
+      "env",
       "testConnection",
     ]);
     expect(methodDef.properties.timing.items.enum).toEqual(["compiler", "server", "client"]);

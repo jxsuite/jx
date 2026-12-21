@@ -283,8 +283,11 @@ function foldOntoHost(scope: string, key: string): string | null {
 /** `::slotted()` and `::part()` attach to a slot or a part, never to the host. */
 const SHADOW_STANDALONE = /^::(?:slotted|part)\(/u;
 
+/** Which tree a component's host styles are written into: the light DOM, or its shadow root. */
+export type HostTree = "light" | "shadow";
+
 /** One member of {@link resolveHostKey}'s key against one member of its scope. */
-function resolveHostMember(member: string, scope: string, host: "light" | "shadow"): string {
+function resolveHostMember(member: string, scope: string, host: HostTree): string {
   const leading = leadingHost(member);
   if (leading === null) {
     // `:host::slotted(x)` matches nothing: the pseudo-element attaches to a slot, not the host.
@@ -325,11 +328,11 @@ function resolveHostMember(member: string, scope: string, host: "light" | "shado
  *
  * @param {string} key - The style-object key, e.g. `":host(.wide)"`, `":hover"`, `"& .inner"`
  * @param {string} scope - The host's selector: `":host"` in a root, the tag or handle otherwise
- * @param {"light" | "shadow"} host - Which tree the rule is written into
+ * @param {HostTree} host - Which tree the rule is written into
  * @returns {string}
  * @docs framework/concepts/components
  */
-export function resolveHostKey(key: string, scope: string, host: "light" | "shadow"): string {
+export function resolveHostKey(key: string, scope: string, host: HostTree): string {
   const resolved: string[] = [];
   for (const scopePart of splitSelectorList(scope)) {
     for (const member of splitSelectorList(key)) {
@@ -606,6 +609,9 @@ export const COLOR_SCHEME_ATTR = "data-color-scheme";
  *
  * @docs framework/concepts/color-schemes
  */
+/** A forced color scheme, as `prefers-color-scheme` names it. */
+export type ColorScheme = "light" | "dark";
+
 export const COLOR_SCHEME_STORAGE_KEY = "jx-color-scheme";
 
 /**
@@ -613,10 +619,10 @@ export const COLOR_SCHEME_STORAGE_KEY = "jx-color-scheme";
  * conditions attached) return null — they are not eligible for forced-scheme dual emission.
  *
  * @param {string} query
- * @returns {"light" | "dark" | null}
+ * @returns {ColorScheme | null}
  * @docs framework/concepts/color-schemes
  */
-export function pureSchemeOf(query: string): "light" | "dark" | null {
+export function pureSchemeOf(query: string): ColorScheme | null {
   const scheme = /^\(\s*prefers-color-scheme\s*:\s*(light|dark)\s*\)$/.exec(query.trim())?.[1];
   return scheme === "light" || scheme === "dark" ? scheme : null;
 }
@@ -636,11 +642,11 @@ export interface SchemeSelectorPair {
  * order decides the cascade.
  *
  * @param {string} selector
- * @param {"light" | "dark"} scheme
+ * @param {ColorScheme} scheme
  * @returns {SchemeSelectorPair}
  * @docs framework/concepts/color-schemes
  */
-export function schemeSelectors(selector: string, scheme: "light" | "dark"): SchemeSelectorPair {
+export function schemeSelectors(selector: string, scheme: ColorScheme): SchemeSelectorPair {
   if (selector === ":root" || selector === "html") {
     return {
       auto: `${selector}:where(:not([${COLOR_SCHEME_ATTR}]))`,
@@ -667,6 +673,15 @@ export function schemeSelectors(selector: string, scheme: "light" | "dark"): Sch
  * hoisted once rather than emitted per element.
  */
 export type CssRuleTarget = "self" | "descendant" | "unscoped";
+
+/**
+ * Where a declaration sits in the authored style object: the keys from the root of the object
+ * `buildStyleRules` was given down to the block that holds it. Empty for a base declaration,
+ * `[":hover"]`, `["@--md", "& .nav"]`; both copies of a scheme-query block carry one path.
+ */
+export interface CssValueSite {
+  readonly path: readonly string[];
+}
 
 /** One keyframe stop: its keyframe selector, verbatim as authored, and what it declares. */
 export interface CssKeyframeBlock {
@@ -739,20 +754,25 @@ export interface CssBuildOptions {
    * part stays inline. Hosts with no scope to evaluate against omit the hook, and the declaration
    * is dropped — which is what the compiler already did for template strings, and what the runtime
    * should always have done with a `$ref` it was instead reading as a nested selector.
+   *
+   * The hook returns what the declaration should say, or `null` to emit no declaration at all.
+   * `target` is the rule's own target, so a resolver can treat a value on the element itself
+   * differently from one on a descendant. `site` says where the declaration sits in the authored
+   * object, which `target` cannot: a `:hover` block shares `"self"` with the base.
    */
-  /**
-   * Resolve a reactive value to what the declaration should say, or `null` to emit no declaration
-   * at all. `target` is the rule's own target, so a resolver can treat a value on the element
-   * itself differently from one on a descendant.
-   */
-  resolveValue?: (property: string, value: string | JxRef, target: CssRuleTarget) => string | null;
+  resolveValue?: (
+    property: string,
+    value: string | JxRef,
+    target: CssRuleTarget,
+    site: CssValueSite,
+  ) => string | null;
   /**
    * Set when `scope` is a component's HOST and the style object is its definition's: the top-level
    * keys, and those of an at-rule block directly under the top level, then resolve through
    * {@link resolveHostKey}, which translates `:host` and `:host(…)` for the tree named here. Unset,
    * a `:host` key is an ordinary compound and means nothing.
    */
-  host?: "light" | "shadow";
+  host?: HostTree;
   /**
    * Set when the rules are written INSIDE a shadow root. A block keyed by a pure color-scheme query
    * is then emitted once, under its media query alone: the forced-scheme copy and the no-scheme
@@ -986,6 +1006,7 @@ export function buildStyleRules(style: JxStyle, options: CssBuildOptions = {}): 
     value: JxStyle[string] | null,
     reactive: boolean,
     target: CssRuleTarget,
+    path: readonly string[],
   ): string | null => {
     if (value === undefined || value === null) {
       return null;
@@ -994,14 +1015,14 @@ export function buildStyleRules(style: JxStyle, options: CssBuildOptions = {}): 
        runtime emitted `[data-jx="…"] color { $ref: #/state/tint }` — a rule for an element named
        `color`, and a declaration whose property is `$ref`. */
     if (isRef(value)) {
-      return reactive ? (resolveValue?.(property, value, target) ?? null) : null;
+      return reactive ? (resolveValue?.(property, value, target, { path }) ?? null) : null;
     }
     if (isNonNullObject(value)) {
       return null;
     }
     const raw = String(value);
     if (isTemplateString(raw)) {
-      return reactive ? (resolveValue?.(property, raw, target) ?? null) : null;
+      return reactive ? (resolveValue?.(property, raw, target, { path }) ?? null) : null;
     }
     return transposeValue(raw);
   };
@@ -1019,6 +1040,7 @@ export function buildStyleRules(style: JxStyle, options: CssBuildOptions = {}): 
     skipSelectorKeys: boolean,
     reactive = true,
     target: CssRuleTarget = "self",
+    path: readonly string[] = [],
   ): [string, string][] => {
     const declarations: [string, string][] = [];
     for (const [key, value] of Object.entries(node)) {
@@ -1039,7 +1061,7 @@ export function buildStyleRules(style: JxStyle, options: CssBuildOptions = {}): 
       if (key.startsWith("$")) {
         continue;
       }
-      const resolved = declarationValue(key, value, reactive, target);
+      const resolved = declarationValue(key, value, reactive, target, path);
       if (resolved !== null) {
         declarations.push([cssPropertyName(key), resolved]);
       }
@@ -1095,7 +1117,12 @@ export function buildStyleRules(style: JxStyle, options: CssBuildOptions = {}): 
    * It pushes onto `rules` rather than going through `emit`, which serializes a declaration list
    * and refuses an empty one.
    */
-  const emitKeyframes = (atKey: string, block: JxStyle, conditions: readonly string[]) => {
+  const emitKeyframes = (
+    atKey: string,
+    block: JxStyle,
+    conditions: readonly string[],
+    path: readonly string[],
+  ) => {
     const name = atKey.slice("@keyframes".length).trim();
     if (name === "") {
       return;
@@ -1108,7 +1135,7 @@ export function buildStyleRules(style: JxStyle, options: CssBuildOptions = {}): 
       /* A stop holds declarations and nothing else. A nested selector or at-rule inside one is not
          valid CSS, and `declarationsOf` drops both shapes rather than emitting a block a parser
          would throw the whole animation away over. */
-      const declarations = declarationsOf(value, true, false, "unscoped");
+      const declarations = declarationsOf(value, true, false, "unscoped", [...path, key]);
       if (declarations.length > 0) {
         blocks.push({ declarations, selector: key.trim() });
       }
@@ -1137,6 +1164,7 @@ export function buildStyleRules(style: JxStyle, options: CssBuildOptions = {}): 
     conditions: readonly string[],
     target: CssRuleTarget,
     atHost: boolean,
+    path: readonly string[],
   ) => {
     /* Not a query. `@--` is the canvas's base-width block — the value a breakpoint panel renders
        at when no named breakpoint applies — and resolving it would emit `@media --`. */
@@ -1147,14 +1175,14 @@ export function buildStyleRules(style: JxStyle, options: CssBuildOptions = {}): 
       emit(
         [...conditions, atKey],
         null,
-        declarationsOf(block, false, true, "unscoped"),
+        declarationsOf(block, false, true, "unscoped", [...path, atKey]),
         "unscoped",
         block["$description"],
       );
       return;
     }
     if (isKeyframesAtRule(atKey)) {
-      emitKeyframes(atKey, block, conditions);
+      emitKeyframes(atKey, block, conditions, [...path, atKey]);
       return;
     }
     const query = resolveAtQuery(atKey, mediaQueries);
@@ -1162,11 +1190,11 @@ export function buildStyleRules(style: JxStyle, options: CssBuildOptions = {}): 
     const scheme = query === null ? null : pureSchemeOf(query);
     if (scheme !== null && selector !== null && !shadowTree) {
       const { auto, forced } = schemeSelectors(selector, scheme);
-      walk(block, auto, [...conditions, atRule], target, atHost);
-      walk(withoutKeyframes(block), forced, conditions, target, atHost);
+      walk(block, auto, [...conditions, atRule], target, atHost, [...path, atKey]);
+      walk(withoutKeyframes(block), forced, conditions, target, atHost, [...path, atKey]);
       return;
     }
-    walk(block, selector, [...conditions, atRule], target, atHost);
+    walk(block, selector, [...conditions, atRule], target, atHost, [...path, atKey]);
   };
 
   /* `atHost` is true while the walk is still on the host's own selector: the top level, and an
@@ -1177,18 +1205,19 @@ export function buildStyleRules(style: JxStyle, options: CssBuildOptions = {}): 
     conditions: readonly string[],
     target: CssRuleTarget,
     atHost: boolean,
+    path: readonly string[],
   ) {
     emit(
       conditions,
       selector,
-      declarationsOf(node, true, true, target),
+      declarationsOf(node, true, true, target, path),
       target,
       node["$description"],
     );
     for (const [key, value] of Object.entries(node)) {
       for (const block of blocksOf(key, value)) {
         if (key.startsWith("@")) {
-          walkAt(key, block, selector, conditions, target, atHost);
+          walkAt(key, block, selector, conditions, target, atHost, path);
         } else if (selector !== null && atHost && host !== undefined) {
           walk(
             block,
@@ -1196,6 +1225,7 @@ export function buildStyleRules(style: JxStyle, options: CssBuildOptions = {}): 
             conditions,
             hostKeyCompounds(key) ? target : "descendant",
             false,
+            [...path, key],
           );
         } else if (selector !== null) {
           walk(
@@ -1204,21 +1234,25 @@ export function buildStyleRules(style: JxStyle, options: CssBuildOptions = {}): 
             conditions,
             compoundsOntoScope(key) ? target : "descendant",
             false,
+            [...path, key],
           );
         }
       }
     }
   }
 
-  walk(style, scope, [], "self", true);
+  walk(style, scope, [], "self", true, []);
   return rules;
 }
 
-/** The two modes the standard defines for a shadow root. */
-export type ShadowMode = "open" | "closed";
+/**
+ * HTML's open/closed state pair: a `toggle` event's `newState`/`oldState`, a disclosure's state,
+ * and a shadow root's `mode`.
+ */
+export type ToggleState = "open" | "closed";
 
 /** A value `$shadow` or `defaults.shadow` may carry. */
-export type ShadowSetting = ShadowMode | false;
+export type ShadowSetting = ToggleState | false;
 
 /** Whether a document value is one of the settings `$shadow` / `defaults.shadow` may carry. */
 function isShadowSetting(value: unknown): value is ShadowSetting {
@@ -1244,13 +1278,13 @@ function isShadowSetting(value: unknown): value is ShadowSetting {
  *
  * @param {JxDocument | JxElement | null | undefined} doc - The component definition
  * @param {ProjectConfig["defaults"] | undefined} defaults
- * @returns {ShadowMode | null}
+ * @returns {ToggleState | null}
  * @docs framework/concepts/components
  */
 export function resolveShadowMode(
   doc: JxDocument | JxElement | null | undefined,
   defaults?: ProjectConfig["defaults"],
-): ShadowMode | null {
+): ToggleState | null {
   const own = doc?.$shadow;
   if (isShadowSetting(own)) {
     return own === false ? null : own;

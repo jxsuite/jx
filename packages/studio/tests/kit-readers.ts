@@ -80,7 +80,7 @@ export function tooltipOf(el: Element | null): HTMLElement | null {
  * Studio assertion pass on a kit that had regressed to the mouse-only affordance for a control that
  * can act — the exact regression the retargeting was for.
  *
- * @param el The `jx-action-button`, `jx-button` or `jx-switch` host (or its control).
+ * @param el - The `jx-action-button`, `jx-button` or `jx-switch` host (or its control).
  */
 export function hintOf(el: Element | null): string | null {
   const tip = tooltipOf(el);
@@ -102,7 +102,7 @@ export function hintOf(el: Element | null): string | null {
  * control and nothing else. The host's own `textContent` is no longer that, because an enabled hint
  * is a `jx-tooltip` child of the host and its text is light DOM like everything else in the kit.
  *
- * @param el The `jx-action-button` or `jx-button` host.
+ * @param el - The `jx-action-button` or `jx-button` host.
  */
 export function printedOf(el: Element | null): string {
   return el?.querySelector('[part="label"]')?.textContent.trim() ?? "";

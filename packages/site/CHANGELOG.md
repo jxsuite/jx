@@ -1,5 +1,101 @@
 # Changelog
 
+## [5.0.1](https://github.com/jxsuite/jx/compare/site-v5.0.0...site-v5.0.1) (2026-12-21)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 10.1.0
+    * @jxsuite/schema bumped to 9.1.0
+
+## [5.0.0](https://github.com/jxsuite/jx/compare/site-v4.4.0...site-v5.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942))
+
+### Features
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945)) ([801f850](https://github.com/jxsuite/jx/commit/801f8503913d6b7a4ed8b9fc9abf1d706c768057))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942)) ([6f377af](https://github.com/jxsuite/jx/commit/6f377aff65ae7803dc5e9ea77a946815b2a05ffe))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 10.0.0
+    * @jxsuite/schema bumped to 9.0.0
+
+## [4.4.0](https://github.com/jxsuite/jx/compare/site-v4.3.1...site-v4.4.0) (2026-12-15)
+
+
+### Features
+
+* **compiler:** report each reactive style declaration a built page lacks ([#837](https://github.com/jxsuite/jx/issues/837)) ([41820c9](https://github.com/jxsuite/jx/commit/41820c98154a2424c98e2fa20c2b87e2abcf260a))
+* **site:** let a credential-less live origin bake build-time state before shelling ([#938](https://github.com/jxsuite/jx/issues/938)) ([a34b00d](https://github.com/jxsuite/jx/commit/a34b00d1dbd1400b72a717338a4a81c31ab3a8f8))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 9.3.0
+    * @jxsuite/schema bumped to 8.5.0
+
+## [4.3.1](https://github.com/jxsuite/jx/compare/site-v4.3.0...site-v4.3.1) (2026-12-11)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 9.2.1
+    * @jxsuite/schema bumped to 8.4.1
+
+## [4.3.0](https://github.com/jxsuite/jx/compare/site-v4.2.0...site-v4.3.0) (2026-12-10)
+
+
+### Features
+
+* **i18n:** publish each language on its own origin ([#905](https://github.com/jxsuite/jx/issues/905)) ([a2c98f0](https://github.com/jxsuite/jx/commit/a2c98f03250a7fc211cbf1653f57de7a6045b4de))
+
+
+### Bug Fixes
+
+* **content:** list only the page's language from a localized collection ([#906](https://github.com/jxsuite/jx/issues/906)) ([7861e55](https://github.com/jxsuite/jx/commit/7861e5560d09e71d9670e9994285fff3ebd4531f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 9.2.0
+    * @jxsuite/schema bumped to 8.4.0
+
+## [4.2.0](https://github.com/jxsuite/jx/compare/site-v4.1.2...site-v4.2.0) (2026-12-04)
+
+
+### Features
+
+* **schema:** judge every number literal and key collision at every reader of a Jx document ([#819](https://github.com/jxsuite/jx/issues/819)) ([32fbe8e](https://github.com/jxsuite/jx/commit/32fbe8e179f47bbfbab13881c6d5079b58955d1e))
+* **server:** send a registered format's declared media type from every server ([#812](https://github.com/jxsuite/jx/issues/812)) ([91b934c](https://github.com/jxsuite/jx/commit/91b934c7c99333fcb4438b8a017ddb0f10311a86))
+* **site:** a page index and a page-less site context ([#883](https://github.com/jxsuite/jx/issues/883)) ([4e7d4d4](https://github.com/jxsuite/jx/commit/4e7d4d46fbb5acf599934ebc3459346b15e0fbde))
+* **site:** rank routes segment by segment and build a URL two pages generate once ([#788](https://github.com/jxsuite/jx/issues/788)) ([7875d07](https://github.com/jxsuite/jx/commit/7875d0773f8b5ab5bf5631f2b2cc8d6f3fd5d242))
+* **site:** refuse page file names that derive a route URLPattern misreads ([#779](https://github.com/jxsuite/jx/issues/779)) ([6a4c774](https://github.com/jxsuite/jx/commit/6a4c774cece9b9bc5d4cd58d8a077776c0612797))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 9.1.0
+    * @jxsuite/schema bumped to 8.3.0
+
 ## [4.1.2](https://github.com/jxsuite/jx/compare/site-v4.1.1...site-v4.1.2) (2026-11-23)
 
 

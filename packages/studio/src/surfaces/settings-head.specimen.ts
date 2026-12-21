@@ -18,13 +18,14 @@ function section(fonts: HeadScope["fonts"], rows: HeadRow[]): HeadScope {
     addFont: () => {
       scope.fontDraft = "";
     },
+    commit: () => null,
     draftFont: (value) => {
       scope.fontDraft = value;
     },
     edit: () => null,
     fontDraft: "",
     fonts,
-    fontsState: fonts.length === 0 ? "empty" : "listed",
+    fontsState: fonts.length > 0 ? "listed" : "empty",
     remove: () => null,
     removeFont: () => null,
     rows,

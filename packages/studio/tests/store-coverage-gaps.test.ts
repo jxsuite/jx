@@ -1,10 +1,7 @@
-/**
- * Store gaps — renderer error guards in render()/renderOnly() and the hover/clipboard/canvas
- * branches of updateSession.
- */
+/** Store gaps — the hover/clipboard/canvas branches of updateSession and the shell-ref guard. */
 import { resetWorkspaceWithTab } from "./harness";
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { registerRenderer, render, renderOnly, requireShellRef, updateSession } from "../src/store";
+import { afterEach, describe, expect, test } from "bun:test";
+import { requireShellRef, updateSession } from "../src/store";
 import { closeAllTabs } from "../src/workspace/workspace";
 import type { JxMutableNode } from "@jxsuite/schema/types";
 
@@ -22,47 +19,6 @@ describe("requireShellRef", () => {
     expect(() => requireShellRef(null, "left-panel")).toThrow(
       new TypeError("#left-panel is not in the shell yet; initShellRefs() has not found it"),
     );
-  });
-});
-
-describe("renderer error guards", () => {
-  test("render() reports a throwing renderer and keeps going", () => {
-    const order: string[] = [];
-    registerRenderer("gap-throws", () => {
-      order.push("throws");
-      throw new Error("renderer exploded");
-    });
-    registerRenderer("gap-after", () => {
-      order.push("after");
-    });
-    const error = spyOn(console, "error").mockImplementation(() => {});
-    try {
-      expect(() => render()).not.toThrow();
-      expect(order).toEqual(["throws", "after"]);
-      expect(
-        error.mock.calls.some((c) => String(c[0]).includes('Renderer "gap-throws" failed')),
-      ).toBe(true);
-    } finally {
-      error.mockRestore();
-      // Neutralize the throwing renderer for any later render() in this process.
-      registerRenderer("gap-throws", () => {});
-    }
-  });
-
-  test("renderOnly() guards the named renderer the same way", () => {
-    registerRenderer("gap-only-throws", () => {
-      throw new Error("targeted renderer exploded");
-    });
-    const error = spyOn(console, "error").mockImplementation(() => {});
-    try {
-      expect(() => renderOnly("gap-only-throws", "no-such-renderer")).not.toThrow();
-      expect(
-        error.mock.calls.some((c) => String(c[0]).includes('Renderer "gap-only-throws" failed')),
-      ).toBe(true);
-    } finally {
-      error.mockRestore();
-      registerRenderer("gap-only-throws", () => {});
-    }
   });
 });
 

@@ -377,7 +377,7 @@
                       "attributes": {
                         "part": "note"
                       },
-                      "textContent": "No pages yet. Add one with +."
+                      "textContent": "${state.pagesEmpty}"
                     },
                     "nomatch": {
                       "tagName": "p",

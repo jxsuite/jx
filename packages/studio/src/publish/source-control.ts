@@ -39,7 +39,13 @@ import { shell } from "../shell";
 import { DISK_COMPARISON_STATUS } from "../panels/git-diff-open";
 import type { GitLogEntry } from "../shell";
 import { showConfirmDialog, showPromptDialog } from "../ui/layers";
-import { GIT_REFRESH_DEBOUNCE, POLL_GIT } from "../ui/timing";
+import {
+  GIT_REFRESH_DEBOUNCE,
+  POLL_GIT,
+  POLL_REMOTE,
+  REMOTE_FOCUS_THROTTLE,
+  REMOTE_RETRY_DELAY,
+} from "../ui/timing";
 import { notify } from "../services/notify";
 import { authenticateGithub } from "../github/github-auth";
 import { createGithubRepository } from "../github/github-publish";
@@ -119,7 +125,7 @@ let _verbs = 0;
  * run once the verb ends. A verb may lower the flag itself on the way (a deploy is not source
  * control being busy), and it is lowered here when the last verb ends with no read in flight.
  *
- * @param run The verb. Nested verbs (a refused push offering a branch) share the one ownership.
+ * @param run - The verb. Nested verbs (a refused push offering a branch) share the one ownership.
  */
 export async function withGitVerb<T>(run: () => Promise<T>): Promise<T> {
   _verbs += 1;
@@ -134,8 +140,18 @@ export async function withGitVerb<T>(run: () => Promise<T>): Promise<T> {
       if (takeTrailing()) {
         void refreshGitStatus();
       }
+      /* A verb that failed may have failed because the remote moved (a refused push), and Pull
+         Updates should be on screen with the error rather than at the next background fetch. */
+      if (verbFailed()) {
+        void checkRemote();
+      }
     }
   }
+}
+
+/** Whether the error line holds a failure. A call, so the answer is read when asked. */
+function verbFailed(): boolean {
+  return Boolean(shell.git.error);
 }
 
 /** Re-read the status and the branch list, then every comparison that depends on them. */
@@ -458,7 +474,7 @@ export function changedFileAt(path: string): GitFileStatus | undefined {
 /**
  * Run one platform git verb under the one loading/error contract, then re-read the status.
  *
- * @param run Calls the verb on the platform it is handed.
+ * @param run - Calls the verb on the platform it is handed.
  * @returns Whether the action succeeded; its failure is already on screen.
  */
 export async function gitAction(run: (plat: StudioPlatform) => Promise<void>): Promise<boolean> {
@@ -525,16 +541,38 @@ export async function fetchRemote(): Promise<void> {
   await gitAction((plat) => plat.gitFetch());
 }
 
-/** Pull through the package-aware orchestrator, under the same contract as {@link gitAction}. */
+/**
+ * Pull through the package-aware orchestrator, under the same contract as {@link gitAction}.
+ *
+ * Reported as a notification as well as on `shell.git.error`, because the Command Bar's button runs
+ * this from workspaces that draw no error line.
+ */
 export async function pullRemote(): Promise<void> {
-  await withGitVerb(async () => {
-    try {
-      await pullWithPackageSync();
-      await refreshGitStatus();
-    } catch (error) {
-      shell.git.error = errorMessage(error);
-    }
-  });
+  if (shell.git.pulling) {
+    return;
+  }
+  shell.git.pulling = true;
+  try {
+    // Two git processes updating the same remote refs at once is a lock error.
+    await _checking;
+    await withGitVerb(async () => {
+      try {
+        await pullWithPackageSync();
+        await refreshGitStatus();
+        notify.success("Pulled the latest changes.", { key: "git.pull" });
+      } catch (error) {
+        shell.git.error = errorMessage(error);
+        notify.error("Could not pull the latest changes.", {
+          action: "git.pull",
+          detail: errorMessage(error),
+          key: "git.pull",
+          source: "Source Control",
+        });
+      }
+    });
+  } finally {
+    shell.git.pulling = false;
+  }
 }
 
 /** Create the GitHub repository for this project, named after it. */
@@ -802,6 +840,88 @@ export function armGitPoll(): void {
   }, POLL_GIT);
 }
 
+// ─── The background fetch ────────────────────────────────────────────────────
+
+/** The fetch in flight, which {@link pullRemote} waits out. */
+let _checking: Promise<void> | null = null;
+let _remoteTimer: ReturnType<typeof setInterval> | null = null;
+/** Bumped by {@link cleanupSourceControl}, so a fetch for the previous project lands nowhere. */
+let _project = 0;
+let _lastCheck = 0;
+let _retryAfter = 0;
+
+/**
+ * Fetch, and re-read the status only if the answer moved how far ahead or behind the branch is.
+ *
+ * Silent on purpose: nobody asked for it, so it raises no busy state, clears no error line and
+ * reports no failure. A failure (offline, credentials refused) quiets it for
+ * {@link REMOTE_RETRY_DELAY}.
+ */
+export function checkRemote(): Promise<void> {
+  if (_checking) {
+    return _checking;
+  }
+  if (!projectState || !hasPlatform() || _verbs > 0 || now() < _retryAfter) {
+    return Promise.resolve();
+  }
+  const project = _project;
+  const plat = getPlatform();
+  _lastCheck = now();
+  const check = async () => {
+    try {
+      const before = await plat.gitStatus();
+      // A host may leave `remotes` out, which reads as nothing to fetch from.
+      if (!before.isRepo || !Array.isArray(before.remotes) || before.remotes.length === 0) {
+        return;
+      }
+      await plat.gitFetch();
+      const after = await plat.gitStatus();
+      // A verb that started meanwhile ends in a refresh of its own, which reads all of this.
+      if (project !== _project || _verbs > 0) {
+        return;
+      }
+      const drawn = shell.git.status;
+      if (!drawn && !shell.git.error) {
+        requestGitRefresh();
+      } else if (drawn?.behind !== after.behind || drawn.ahead !== after.ahead) {
+        // Written directly: a full refresh would clear the error line a refused push just wrote.
+        shell.git.status = after;
+      }
+    } catch {
+      _retryAfter = now() + REMOTE_RETRY_DELAY;
+    }
+  };
+  _checking = check().finally(() => {
+    _checking = null;
+  });
+  return _checking;
+}
+
+function windowHidden(): boolean {
+  return document.visibilityState === "hidden";
+}
+
+/** Coming back to Studio is when the news is most likely and most wanted. */
+function onWindowReturn(): void {
+  if (!windowHidden() && now() - _lastCheck >= REMOTE_FOCUS_THROTTLE) {
+    void checkRemote();
+  }
+}
+
+/** Fetch now, then periodically and on return to the window. Idempotent. */
+export function armRemoteWatch(): void {
+  if (_remoteTimer) {
+    return;
+  }
+  _remoteTimer = setInterval(() => {
+    if (!windowHidden()) {
+      void checkRemote();
+    }
+  }, POLL_REMOTE);
+  globalThis.addEventListener("focus", onWindowReturn);
+  void checkRemote();
+}
+
 /**
  * Stop the background refresh, and forget which changes Review changes has shown. Called whenever a
  * different project is opened: everything the poll refreshes belongs to ONE repository, and so does
@@ -816,6 +936,14 @@ export function cleanupSourceControl(): void {
     clearTimeout(_scheduleTimer);
     _scheduleTimer = null;
   }
+  if (_remoteTimer) {
+    clearInterval(_remoteTimer);
+    _remoteTimer = null;
+    globalThis.removeEventListener("focus", onWindowReturn);
+  }
+  _project += 1;
+  _lastCheck = 0;
+  _retryAfter = 0;
   // A read still in flight belongs to the repository being left: its answer must land nowhere.
   _generation += 1;
   _trailing = false;
@@ -874,6 +1002,22 @@ export function sourceControlCommands(): AnyCommand[] {
         await createRepository();
       },
       title: "Create GitHub Repository",
+    },
+    {
+      category: "Source Control",
+      icon: "arrow-down",
+      id: "git.pull",
+      level: "project",
+      menus: ["commandbar/primary", "palette"],
+      // Save's group, so the button lands beside Save.
+      group: "1_file",
+      requires: "changes to pull from the remote",
+      // Absent rather than disabled: with nothing to pull there is nothing to offer.
+      when: (ctx) => ctx.project.isRepo && ctx.git.behind > 0,
+      run: async () => {
+        await pullRemote();
+      },
+      title: "Pull Updates",
     },
     {
       category: "Source Control",

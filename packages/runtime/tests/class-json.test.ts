@@ -647,7 +647,9 @@ describe("buildScope — import map", () => {
         },
       };
       const scope = await buildScope(doc, {}, BASE);
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining("must map to a .class.json path"));
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("must map to a .class.json or .class.jxn path"),
+      );
       // $x should remain null (no $src injected, falls through to unknown prototype warning)
       expect(scope.$x).toBeNull();
     } finally {

@@ -113,7 +113,7 @@ function collectCallableKeys(doc: JxElement): Set<string> {
  * (spec.md §5.3 4d), and the test is presence, as the `FunctionDef` schema's `not` is, so an empty
  * `body: ""` beside a `$src` is refused too and `jx validate` agrees with every tier.
  *
- * @param def A Function declaration, a `state` entry or a handler written inline on an `on*` key.
+ * @param def - A Function declaration, a `state` entry or a handler written inline on an `on*` key.
  */
 export function declaresBodyAndSrc(def: JxFunctionDef): boolean {
   return "body" in def && "$src" in def;
@@ -124,7 +124,7 @@ export function declaresBodyAndSrc(def: JxFunctionDef): boolean {
  * `arguments`? An inline handler that does not is rewritten to read `state` as the handler's alias,
  * and one that does is built with {@link handlerParamNames}.
  *
- * @param def A Function declaration.
+ * @param def - A Function declaration.
  */
 export function declaresParameters(def: JxFunctionDef): boolean {
   return paramNames(def.parameters ?? def.arguments).length > 0;
@@ -139,7 +139,7 @@ export function declaresParameters(def: JxFunctionDef): boolean {
  * passes it. A declared `state` is moved to the front rather than repeated, since a duplicate
  * parameter is a sloppy-mode quirk in which the later one wins and `state` would be `undefined`.
  *
- * @param def A Function declaration, a `state` entry or a handler written inline on an `on*` key.
+ * @param def - A Function declaration, a `state` entry or a handler written inline on an `on*` key.
  */
 export function handlerParamNames(def: JxFunctionDef): string[] {
   const list = ["state"];
@@ -187,7 +187,7 @@ function functionEntryRole(
  * The walk for usage runs at most once, and only when an entry's verdict needs it: a bodyless
  * `$src` entry, or a string body that returns a value and declares no parameters.
  *
- * @param doc The document (or just `{ state }`) being built.
+ * @param doc - The document (or just `{ state }`) being built.
  */
 export function classifyFunctionEntries(doc: JxElement): Map<string, FunctionRole> {
   const roles = new Map<string, FunctionRole>();

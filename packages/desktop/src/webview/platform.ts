@@ -20,6 +20,7 @@ import type {
   DataRowsQuery,
   DataRowUpdate,
   KeyValuePatch,
+  CloudflareAuth,
 } from "@jxsuite/protocol";
 import {
   conflictFromProblem,
@@ -915,6 +916,18 @@ export function createDesktopPlatform() {
 
     async setSecrets(req: KeyValuePatch) {
       return request("setSecrets", { ...req });
+    },
+
+    async environment() {
+      return request("environment", {});
+    },
+
+    async remoteSecrets(auth: CloudflareAuth) {
+      return request("remoteSecrets", { auth });
+    },
+
+    async setRemoteSecrets(auth: CloudflareAuth, patch: KeyValuePatch) {
+      return request("remoteSecrets", { auth, patch });
     },
 
     /**

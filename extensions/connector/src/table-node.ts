@@ -17,8 +17,8 @@ import { syncTables } from "./ddl.ts";
 import { expandIncludes, includeFields } from "./include.ts";
 import { applyFilter, applySort, columnForField, normalizeFilter, normalizeSort } from "./query.ts";
 import { tablesForConnection } from "./provider-utils.ts";
-import type { SqlDialectKind, TablePlan } from "./columns.ts";
-import type { PathParams, ProjectSectionData } from "@jxsuite/schema/format-registry";
+import type { TablePlan } from "./columns.ts";
+import type { PathParams, ProjectSectionData, SqlDialect } from "@jxsuite/schema/format-registry";
 import type { JsonValue, ProjectConfig } from "@jxsuite/schema/types";
 import type { HostEnv } from "./provider-utils.ts";
 import type { ConnectionsConfig } from "./connectors.ts";
@@ -47,7 +47,7 @@ export interface TableNodeConfig extends TableQueryDef {
 
 interface OpenedTable {
   db: Kysely<DynamicDatabase>;
-  kind: SqlDialectKind;
+  kind: SqlDialect;
   tables: Record<string, TableDef>;
   tableName: string;
 }

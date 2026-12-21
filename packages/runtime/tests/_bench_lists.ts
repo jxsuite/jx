@@ -69,7 +69,9 @@ async function run(keyed: boolean): Promise<void> {
   await timed("shuffle", () => {
     for (let i = rows.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
-      [rows[i], rows[j]] = [rows[j]!, rows[i]!];
+      const held = rows[i]!;
+      rows[i] = rows[j]!;
+      rows[j] = held;
     }
   });
   await timed("remove 100", () => {

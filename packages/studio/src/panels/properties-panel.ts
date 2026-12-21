@@ -41,6 +41,7 @@
  * @docs studio/design/properties
  */
 
+import { parseStateRef, readSegments, stateRef, stateRefLabel } from "../ui/state-pointer";
 import { getNodeAtPath, projectState } from "../store";
 import { effect, effectScope, reactive } from "../reactivity";
 import {
@@ -82,6 +83,7 @@ import {
   hasStashedSlotValue,
   slotModeSeed,
   stashSlotValue,
+  stateRefOptions,
   switchSlotMode,
 } from "../ui/dynamic-slot";
 import {
@@ -99,11 +101,12 @@ import {
   scheduleDraftCommit,
   setDraft,
 } from "../ui/field-input";
-import { INPUT_DEBOUNCE, LIVE_PREVIEW } from "../ui/timing";
+import { INPUT_DEBOUNCE } from "../ui/timing";
 import { cloneValue } from "../tabs/doc-op-apply";
 import { openMenu } from "../surfaces/menu";
 import type { MenuHandle } from "../surfaces/menu";
-import { attrLabel, camelToLabel, inferInputType, isMediaFormat } from "../utils/studio-utils";
+import { inferInputType, isMediaFormat } from "../utils/studio-utils";
+import { keyToLabel, propLabel } from "../utils/labels";
 import { parseCemType, propChoices } from "../utils/prop-choices";
 import {
   attributeNamesProp,
@@ -261,11 +264,34 @@ export function defaultAsString(def: JxStateDefinition | undefined) {
   return isNonNullObject(dv) ? JSON.stringify(dv) : String(dv);
 }
 
+/**
+ * The declared default a pointer's position reads, as the text Fixed value restores: the entry's
+ * default read at the pointer's path. A ref that is not a state pointer reads its own name.
+ */
+export function boundLiteralDefault(
+  ref: string,
+  defs: Record<string, JxStateDefinition>,
+): string | undefined {
+  const parsed = parseStateRef(ref);
+  if (!parsed) {
+    return defaultAsString(defs[ref]) || undefined;
+  }
+  const def = defs[parsed.name];
+  if (parsed.path.length === 0) {
+    return defaultAsString(def) || undefined;
+  }
+  const at = readSegments(isJsonObject(def) ? def.default : undefined, parsed.path);
+  if (at === undefined) {
+    return undefined;
+  }
+  return (isNonNullObject(at) ? JSON.stringify(at) : String(at)) || undefined;
+}
+
 /** Who a bound value comes from, in the fewest words that are true — the chip's donor text. */
 function bindingDonor(value: JxDocumentValue | undefined): string {
   if (isRef(value)) {
     const ref = value.$ref;
-    return ref.startsWith("#/state/") ? ref.slice(8) : mapRefLabel(ref) || ref || "nothing yet";
+    return parseStateRef(ref) ? stateRefLabel(ref) : mapRefLabel(ref) || ref || "nothing yet";
   }
   return isString(value) ? "a template" : "a formula";
 }
@@ -283,7 +309,7 @@ function bindingDonor(value: JxDocumentValue | undefined): string {
 function boundSignalOf(value: JxDocumentValue | undefined): string | null {
   if (isRef(value)) {
     const ref = value.$ref;
-    return ref.startsWith("#/state/") ? (ref.slice(8).split("/")[0] ?? null) : null;
+    return parseStateRef(ref)?.name ?? null;
   }
   if (!isString(value)) {
     return null;
@@ -568,7 +594,7 @@ export function inspectorSectionKeys(): string[] {
  * one of its attributes is set, and Usage never does. Only the panel drawing the row knows.
  */
 export function isInspectorSectionOpen(section: string, fallback: boolean): boolean {
-  const recorded = activeTab.value?.session.ui.inspectorSections?.[section];
+  const recorded = activeTab.value?.session.ui.inspectorSections[section];
   return recorded === undefined ? fallback : recorded;
 }
 
@@ -734,8 +760,7 @@ let sourceMenu: MenuHandle | null = null;
 
 /**
  * The repaint signal for state no reactive store carries — the component registry, the usage cache
- * and the route walk, each of which lands asynchronously and used to repaint through
- * `renderOnly("rightPanel")`.
+ * and the route walk, each of which lands asynchronously and repaints through this value.
  */
 const pulse = reactive({ tick: 0 });
 
@@ -808,6 +833,7 @@ export function bindContentHost(
         // Changes WITHIN the array.
         void tab.session.selection.map((path) => path.join("/")).join("|");
         void tab.session.ui.inspectorSections;
+        void tab.session.canvas.scope;
       }
       queueProjection();
     });
@@ -1092,7 +1118,7 @@ function applyLadder(row: ContentRowView, plan: RowPlan, opts: LadderOpts): void
   const caps = slotCaps(opts.caps);
   const mode = effectiveSlotMode(opts.fieldKey, opts.value);
   const sources: SurfaceOption[] = [
-    ...opts.stateDefs.map((name) => ({ label: name, value: `#/state/${name}` })),
+    ...opts.stateDefs.map((name) => ({ label: name, value: stateRef(name) })),
     ...(opts.extraSignals ?? []),
   ];
   // A ref rung with nothing to point at is a dead end — drop it rather than offer an empty picker.
@@ -1152,7 +1178,8 @@ function applyLadder(row: ContentRowView, plan: RowPlan, opts: LadderOpts): void
     row.value = isRef(opts.value) ? opts.value.$ref : "";
     row.options = [
       { label: "— select signal —", value: "" },
-      ...sources.map((s) => ({ label: s.label, value: s.value })),
+      ...stateRefOptions(opts.stateDefs, { held: row.value }),
+      ...(opts.extraSignals ?? []),
     ];
     plan.commit = (raw) => opts.onChange(raw ? { $ref: raw } : undefined);
     plan.debounceMs = 0;
@@ -1167,7 +1194,7 @@ function applyLadder(row: ContentRowView, plan: RowPlan, opts: LadderOpts): void
     row.placeholder = "${state.…}";
     row.value = getFieldValue(templateDraft, isString(opts.value) ? opts.value : "");
     plan.commit = (raw) => opts.onChange(raw);
-    plan.debounceMs = LIVE_PREVIEW;
+    plan.debounceMs = INPUT_DEBOUNCE;
     plan.draft = templateDraft;
     plan.control = undefined;
     return;
@@ -1215,7 +1242,11 @@ function textRow(opts: {
   row.kind = "text";
   row.value = getFieldValue(opts.draft, opts.value);
   row.placeholder = opts.placeholder ?? "";
-  const plan: RowPlan = { commit: opts.commit, debounceMs: LIVE_PREVIEW, draft: draft(opts.draft) };
+  const plan: RowPlan = {
+    commit: opts.commit,
+    debounceMs: INPUT_DEBOUNCE,
+    draft: draft(opts.draft),
+  };
   return { plan, row };
 }
 
@@ -1530,7 +1561,7 @@ function contentRow(
   );
   text.kind = "textarea";
   text.value = getFieldValue(textDraft, isString(value) ? value : "");
-  const plan: RowPlan = { commit: write, debounceMs: LIVE_PREVIEW, draft: textDraft };
+  const plan: RowPlan = { commit: write, debounceMs: INPUT_DEBOUNCE, draft: textDraft };
   applyLadder(text, plan, {
     caps: "textProperty",
     extraSignals: mapSignalsFor(doc, path, { withNodes: true }),
@@ -1775,8 +1806,8 @@ function componentPropRows(
     const staticVal = slotMode(rawValue) === "literal" ? String(rawValue ?? "") : "";
     const key = `cprop|${prop.name}`;
     const propDraft = draft(`cprop:${path.join("/")}:${prop.name}`);
-    const row = blankRow(key, prop.name, camelToLabel(prop.name));
-    const plan: RowPlan = { debounceMs: LIVE_PREVIEW };
+    const row = blankRow(key, prop.name, keyToLabel(prop.name));
+    const plan: RowPlan = { debounceMs: INPUT_DEBOUNCE };
 
     if (isMediaFormat(prop.format)) {
       row.kind = "control";
@@ -1852,10 +1883,7 @@ function componentPropRows(
       extraSignals: mapSignals,
       fieldKey: `cprop|${path.join("/")}|${prop.name}`,
       // De-escalating to literal restores the bound signal's declared default (the old unbind).
-      literalDefault: boundRef
-        ? defaultAsString(defs[boundRef.startsWith("#/state/") ? boundRef.slice(8) : boundRef]) ||
-          undefined
-        : undefined,
+      literalDefault: boundRef ? boundLiteralDefault(boundRef, defs) : undefined,
       onChange,
       stateDefs: signalNames,
       tag: { label: prop.name, path, slot: ["$props", prop.name] },
@@ -1918,7 +1946,7 @@ function attributeRow(
   const { doc, node, path, tagName, targets } = ctx;
   const hasVal = value !== undefined && value !== "";
   const key = `attr|${attr}`;
-  const label = attrLabel(entry, attr);
+  const label = propLabel(entry, attr);
   // One write per selected element, inside ONE transaction (§6.7). `targets` is `[path]` for a
   // Single selection, so this is the same single mutation it has always been.
   const commitAttr = (v?: JsonValue) =>

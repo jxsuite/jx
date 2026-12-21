@@ -24,6 +24,7 @@ import { projectState } from "../store";
 import { paneRegion } from "../ui/regions";
 import { workspace } from "../workspace/workspace";
 import { contentCollection } from "./content-collections";
+import { workingLanguage } from "../i18n/working-language";
 import { mountEntryPreviewSurface } from "../surfaces/entry-preview";
 import type { JxPathsDef } from "@jxsuite/schema/types";
 import type { Tab } from "../tabs/tab";
@@ -70,7 +71,10 @@ const _options = new Map<string, SurfaceOption[]>();
 const _reading = new Set<string>();
 
 function optionsKey(tab: Tab, target: EntryPreviewTarget): string {
-  return `${tab.documentPath ?? ""}::${JSON.stringify(target.pathsDef)}`;
+  /* And the working language: the entries a page is offered are scoped by it where the page's path
+     names no language (studio.md §20.6), so a list kept across a change would step through the
+     last language's entries. */
+  return `${tab.documentPath ?? ""}::${JSON.stringify(target.pathsDef)}::${workingLanguage()}`;
 }
 
 /**

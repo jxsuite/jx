@@ -26,6 +26,7 @@
 import { isNpmSpecifier, NPM_SPECIFIER_PREFIX } from "@jxsuite/schema/asset-paths";
 import {
   isTypeScriptPath,
+  moduleScripts,
   parseScriptSpecifier,
   SCRIPT_SPECIFIER_PREFIX,
 } from "@jxsuite/schema/document-scripts";
@@ -155,10 +156,10 @@ function urlTarget(url: URL): ImportTarget {
 /**
  * What a specifier leads to.
  *
- * @param specifier As the importer wrote it.
- * @param from The URL a relative specifier resolves against.
- * @param importer Names the importing module in an error.
- * @param context The load's base and package resolver.
+ * @param specifier - As the importer wrote it.
+ * @param from - The URL a relative specifier resolves against.
+ * @param importer - Names the importing module in an error.
+ * @param context - The load's base and package resolver.
  * @throws {Error} For a server script, a specifier that names no script, and a package no host
  *   serves.
  */
@@ -201,7 +202,7 @@ function importTarget(
 /**
  * Every import in a module's JavaScript whose specifier is a string literal, in order.
  *
- * @param code The module, already erased.
+ * @param code - The module, already erased.
  */
 export function importsOf(code: string): ModuleImport[] {
   const masked = maskCode(code);
@@ -245,12 +246,10 @@ async function scriptText(documentUrl: string): Promise<string> {
       { cause: error },
     );
   }
-  const script = isJsonObject(document) ? document.$script : undefined;
-  const text = isJsonObject(script) ? script.client : undefined;
+  const text = isJsonObject(document) ? moduleScripts(document).client : undefined;
   if (!isString(text)) {
     throw new Error(
-      `Jx: ${documentUrl} has no client script: nothing in it is $script.client, but something ` +
-        `names its client module`,
+      `Jx: ${documentUrl} has no client module script, but something names its client module`,
     );
   }
   return text;
@@ -323,10 +322,10 @@ function give(id: string, text: string): void {
  * cannot wait on each other; and walked depth first, one branch at a time, which is what makes
  * "already read" mean "already checked".
  *
- * @param id The module.
- * @param path The modules that led here, outermost first.
- * @param visited Modules already read through on this load.
- * @param context The load's base and package resolver.
+ * @param id - The module.
+ * @param path - The modules that led here, outermost first.
+ * @param visited - Modules already read through on this load.
+ * @param context - The load's base and package resolver.
  */
 async function readGraph(
   id: string,
@@ -389,8 +388,8 @@ async function importNamespace(url: string): Promise<object> {
  * A module is fetched, erased and made importable once however many modules import it, so module
  * state is shared as it is in a bundle. A module is read again only when the page is.
  *
- * @param specifier A `jx-script:<document>#client` specifier, or the URL of a `.ts` file.
- * @param options The host's base and package resolver, and the module's text when it holds it.
+ * @param specifier - A `jx-script:<document>#client` specifier, or the URL of a `.ts` file.
+ * @param options - The host's base and package resolver, and the module's text when it holds it.
  * @returns The module's namespace: its exports, by name.
  * @throws {Error} When a module cannot be fetched, uses TypeScript that cannot be erased, imports
  *   in a cycle, or imports a package the host does not serve.

@@ -91,8 +91,8 @@ function boundsOf(state: ColorSliderState): SliderBounds {
 /**
  * The inner range's `input`: mirror it, and re-say it from the host.
  *
- * @param state The element's reactive scope.
- * @param event The range's own input event.
+ * @param state - The element's reactive scope.
+ * @param event - The range's own input event.
  */
 export function onSliderInput(state: ColorSliderState, event: Event): void {
   const host = hostOf(event);
@@ -111,8 +111,8 @@ export function onSliderInput(state: ColorSliderState, event: Event): void {
 /**
  * The inner range's `change`: the same stop, and the commit re-said from the host.
  *
- * @param state The element's reactive scope.
- * @param event The range's own change event.
+ * @param state - The element's reactive scope.
+ * @param event - The range's own change event.
  */
 export function onSliderChange(state: ColorSliderState, event: Event): void {
   const host = hostOf(event);
@@ -129,8 +129,8 @@ export function onSliderChange(state: ColorSliderState, event: Event): void {
 /**
  * `Shift`+Arrow: ten steps, cancelled so the platform's own single step does not run on top.
  *
- * @param state The element's reactive scope.
- * @param event The keydown.
+ * @param state - The element's reactive scope.
+ * @param event - The keydown.
  */
 export function onSliderKeydown(state: ColorSliderState, event: KeyboardEvent): void {
   const host = hostOf(event);

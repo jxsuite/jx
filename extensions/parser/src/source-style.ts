@@ -137,9 +137,9 @@ function sourceEntries(text: string): SourceEntry[] | null {
  * longer has is dropped, and a key the source never had is written by `write` after the last one.
  * Anything above the first key (a leading comment) is kept.
  *
- * @param frontmatter The values the document holds now.
- * @param source The YAML text the file was read with ({@link frontmatterText}).
- * @param write Writes a mapping of keys as YAML, without a trailing newline.
+ * @param frontmatter - The values the document holds now.
+ * @param source - The YAML text the file was read with ({@link frontmatterText}).
+ * @param write - Writes a mapping of keys as YAML, without a trailing newline.
  * @returns The new block's text, or `null` when the source is not a block map this can splice (a
  *   flow map, a parse error, a non-string key), in which case the caller writes the whole block.
  */
@@ -187,10 +187,13 @@ export function spliceFrontmatter(
     .replace(/\s+$/u, "");
 }
 
+/** The two characters Markdown marks emphasis and strong emphasis with. */
+export type EmphasisMarker = "*" | "_";
+
 /** The markers a Markdown body was written with, for remark-stringify's options of the same name. */
 export interface MarkdownMarkers {
-  emphasis: "*" | "_";
-  strong: "*" | "_";
+  emphasis: EmphasisMarker;
+  strong: EmphasisMarker;
   bullet: "-" | "*" | "+";
 }
 

@@ -101,8 +101,8 @@ function failLines(out: string): string[] {
 /**
  * Decide what one mutant's run proved.
  *
- * @param {RunResult} run The finished child.
- * @param {string} test The test file it was told to run, for the message.
+ * @param {RunResult} run - The finished child.
+ * @param {string} test - The test file it was told to run, for the message.
  * @returns {Verdict}
  */
 export function verdictOf(run: RunResult, test: string): Verdict {
@@ -156,8 +156,8 @@ export function verdictOf(run: RunResult, test: string): Verdict {
  * which says a file is broken without saying how, and a gate that runs on a machine you do not have
  * needs to answer that in its own output.
  *
- * @param {RunResult} run The finished child.
- * @param {string} test The test file it was told to run.
+ * @param {RunResult} run - The finished child.
+ * @param {string} test - The test file it was told to run.
  * @returns {string | null}
  */
 export function baselineProblemOf(run: RunResult, test: string): string | null {

@@ -190,8 +190,8 @@ export interface DynamicTagSurface {
 /**
  * Mount the popover into the layer slot the flow owns.
  *
- * @param host The `popover` layer slot; the document clears it, so nothing else may draw there.
- * @param actions What each control does.
+ * @param host - The `popover` layer slot; the document clears it, so nothing else may draw there.
+ * @param actions - What each control does.
  */
 export function mountDynamicTag(host: HTMLElement, actions: DynamicTagActions): DynamicTagSurface {
   let panelEl: PanelElement | null = null;

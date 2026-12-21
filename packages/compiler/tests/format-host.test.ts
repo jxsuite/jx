@@ -5,6 +5,8 @@ import { join } from "node:path";
 import {
   anyNowInstalled,
   buildExtensionsPayload,
+  handlerOf,
+  stateActionOf,
   buildInstalledExtensionRegistry,
   buildProjectExtensionRegistry,
   createNodeFormatIO,
@@ -180,6 +182,54 @@ describe("createNodeFormatIO", () => {
     }
   });
 
+  test("loadClass reads a class file in either spelling", async () => {
+    const root = mkdtempSync(join(tmpdir(), "jx-format-host-class-"));
+    try {
+      const io = createNodeFormatIO(root);
+      const jxn = join(root, "Thing.class.jxn");
+      writeFileSync(jxn, 'class Thing\ndescription "In KDL"\n');
+      const json = join(root, "Other.class.json");
+      writeFileSync(json, '{"$prototype":"Class","title":"Other"}');
+      expect(await io.loadClass?.(jxn)).toEqual({
+        $prototype: "Class",
+        description: "In KDL",
+        title: "Thing",
+      });
+      expect(await io.loadClass?.(json)).toEqual({ $prototype: "Class", title: "Other" });
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
+  test("loadClass refuses a class file that does not read to an object, naming it", async () => {
+    const root = mkdtempSync(join(tmpdir(), "jx-format-host-class-"));
+    try {
+      const path = join(root, "List.class.json");
+      writeFileSync(path, "[1]");
+      const io = createNodeFormatIO(root);
+      // oxlint-disable-next-line typescript/await-thenable -- Bun types `.rejects.toThrow` as void, but it resolves a Promise at runtime; the await is required.
+      await expect(io.loadClass?.(path)).rejects.toThrow("List.class.json: expected a JSON object");
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
+  test("importModule imports a class's own module by its specifier", async () => {
+    const root = mkdtempSync(join(tmpdir(), "jx-format-host-own-"));
+    try {
+      writeFileSync(join(root, "package.json"), '{"name":"own","type":"module"}');
+      const path = join(root, "Thing.class.jxn");
+      writeFileSync(
+        path,
+        'class Thing\nscript type=module timing=server "export class Thing { static answer = 42; }"\n',
+      );
+      const mod = await createNodeFormatIO(root).importModule(`jx-script:${path}#server`);
+      expect(mod).toHaveProperty("Thing.answer", 42);
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
   test("resolvePath returns an OS-absolute ref unchanged", () => {
     const root = mkdtempSync(join(tmpdir(), "jx-format-host-abs-"));
     try {
@@ -350,6 +400,64 @@ describe("buildExtensionsPayload", () => {
       // Admission-block classes are not state prototypes.
       expect(byName.get("Data")!.state).toBeUndefined();
       expect(byName.get("Sqlite")!.state).toBeUndefined();
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
+  test("a stateAction hint is read only when it posts under /_jx/ with a label", () => {
+    expect(stateActionOf({ label: "Go", post: "https://example.com/" })).toBeUndefined();
+    expect(stateActionOf({ post: "/_jx/email/send" })).toBeUndefined();
+    expect(stateActionOf("Go")).toBeUndefined();
+    expect(stateActionOf({ icon: 3, label: "Go", post: "/_jx/email/send" })).toEqual({
+      label: "Go",
+      post: "/_jx/email/send",
+    });
+  });
+
+  test("a handler hint is read only with both an event and a label", () => {
+    expect(handlerOf({ event: "submit" })).toBeUndefined();
+    expect(handlerOf({ event: "submit", label: "Send email…" })).toEqual({
+      event: "submit",
+      label: "Send email…",
+    });
+  });
+
+  test("forwards a class's stateAction hint", async () => {
+    const root = mkdtempSync(join(tmpdir(), "jx-ext-payload-action-"));
+    try {
+      // A made-up extension: core names no real one (specs/extensions.md §2).
+      const pkg = join(root, "node_modules", "pigeon");
+      mkdirSync(join(pkg, "src"), { recursive: true });
+      const json = (path: string, value: JsonObject) =>
+        writeFileSync(join(pkg, path), JSON.stringify(value));
+      json("package.json", { jx: "./jx-extension.json", name: "pigeon", type: "module" });
+      json("jx-extension.json", {
+        classes: { Coop: "./src/Coop.class.json", Note: "./src/Note.class.json" },
+        description: "Carries notes",
+        name: "pigeon",
+        title: "Pigeon",
+      });
+      json("src/Coop.class.json", { title: "Coop" });
+      json("src/Note.class.json", {
+        $studio: {
+          handler: { event: "submit", label: "Send a note…" },
+          stateAction: { icon: "bird", label: "Send test", post: "/_jx/pigeon/send" },
+        },
+        title: "Note",
+      });
+      const registry = await buildProjectExtensionRegistry(root, { extensions: ["pigeon"] });
+      const [pigeon] = buildExtensionsPayload(registry);
+      const byName = new Map(pigeon!.classes.map((cls) => [cls.name, cls]));
+
+      expect(byName.get("Note")!.stateAction).toEqual({
+        icon: "bird",
+        label: "Send test",
+        post: "/_jx/pigeon/send",
+      });
+      expect(byName.get("Coop")!.stateAction).toBeUndefined();
+      expect(byName.get("Note")!.handler).toEqual({ event: "submit", label: "Send a note…" });
+      expect(byName.get("Coop")!.handler).toBeUndefined();
     } finally {
       rmSync(root, { force: true, recursive: true });
     }

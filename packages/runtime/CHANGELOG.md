@@ -1,5 +1,115 @@
 # Changelog
 
+## [10.1.0](https://github.com/jxsuite/jx/compare/runtime-v10.0.0...runtime-v10.1.0) (2026-12-21)
+
+
+### Features
+
+* a Request at timing "server" sends a call to another service as data ([#953](https://github.com/jxsuite/jx/issues/953)) ([b5668d6](https://github.com/jxsuite/jx/commit/b5668d640e543a2d00e429be6b05306d7ebc965d))
+* **schema:** write a class descriptor as a .class.jxn file with its own module ([#951](https://github.com/jxsuite/jx/issues/951)) ([b1bb0f1](https://github.com/jxsuite/jx/commit/b1bb0f1fafafba322e574003c9d1e91cd4df0136))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.1.0
+  * devDependencies
+    * @jxsuite/erase bumped to 0.4.1
+
+## [10.0.0](https://github.com/jxsuite/jx/compare/runtime-v9.3.0...runtime-v10.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942))
+
+### Features
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945)) ([801f850](https://github.com/jxsuite/jx/commit/801f8503913d6b7a4ed8b9fc9abf1d706c768057))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942)) ([6f377af](https://github.com/jxsuite/jx/commit/6f377aff65ae7803dc5e9ea77a946815b2a05ffe))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.0.0
+  * devDependencies
+    * @jxsuite/erase bumped to 0.4.0
+
+## [9.3.0](https://github.com/jxsuite/jx/compare/runtime-v9.2.1...runtime-v9.3.0) (2026-12-15)
+
+
+### Features
+
+* **compiler:** report each reactive style declaration a built page lacks ([#837](https://github.com/jxsuite/jx/issues/837)) ([41820c9](https://github.com/jxsuite/jx/commit/41820c98154a2424c98e2fa20c2b87e2abcf260a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.5.0
+  * devDependencies
+    * @jxsuite/erase bumped to 0.3.11
+
+## [9.2.1](https://github.com/jxsuite/jx/compare/runtime-v9.2.0...runtime-v9.2.1) (2026-12-11)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.4.1
+  * devDependencies
+    * @jxsuite/erase bumped to 0.3.10
+
+## [9.2.0](https://github.com/jxsuite/jx/compare/runtime-v9.1.0...runtime-v9.2.0) (2026-12-10)
+
+
+### Features
+
+* **studio:** a working language that scopes Studio to one language ([#907](https://github.com/jxsuite/jx/issues/907)) ([f966cfb](https://github.com/jxsuite/jx/commit/f966cfb7366a3ceb1c8c3d1966bb6c809a9d8b3c))
+
+
+### Bug Fixes
+
+* **content:** list only the page's language from a localized collection ([#906](https://github.com/jxsuite/jx/issues/906)) ([7861e55](https://github.com/jxsuite/jx/commit/7861e5560d09e71d9670e9994285fff3ebd4531f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.4.0
+  * devDependencies
+    * @jxsuite/erase bumped to 0.3.9
+
+## [9.1.0](https://github.com/jxsuite/jx/compare/runtime-v9.0.3...runtime-v9.1.0) (2026-12-04)
+
+
+### Features
+
+* **compiler:** classify an inline Function body by use before body text ([#789](https://github.com/jxsuite/jx/issues/789)) ([236e58b](https://github.com/jxsuite/jx/commit/236e58bba5db4b5ba1af771a8cebcb9c77c5e309))
+* **compiler:** compiled pages read and write a Cookie entry by the runtime's rule ([#761](https://github.com/jxsuite/jx/issues/761)) ([9ed693f](https://github.com/jxsuite/jx/commit/9ed693f03d97c2e6734406831537cb38565f7288))
+* **compiler:** render a $switch in lit regions and run an external case's hooks ([#781](https://github.com/jxsuite/jx/issues/781)) ([9639cbb](https://github.com/jxsuite/jx/commit/9639cbb291e7c0fb1fdfd171d741daca182e8f20))
+* **runtime:** reject named-formula call cycles and bound every tier at MAX_CALL_DEPTH ([#793](https://github.com/jxsuite/jx/issues/793)) ([526418b](https://github.com/jxsuite/jx/commit/526418b0eff68875480be4234951919f88fcec7c))
+* **runtime:** run structured bodies as async functions in every tier ([#822](https://github.com/jxsuite/jx/issues/822)) ([fdcc414](https://github.com/jxsuite/jx/commit/fdcc4145b5e55c0af6f860f9bcfd9d31fb59cb63))
+* **schema:** judge every number literal and key collision at every reader of a Jx document ([#819](https://github.com/jxsuite/jx/issues/819)) ([32fbe8e](https://github.com/jxsuite/jx/commit/32fbe8e179f47bbfbab13881c6d5079b58955d1e))
+* **schema:** one predicate decides a pure type definition in both tiers ([#792](https://github.com/jxsuite/jx/issues/792)) ([e18d32d](https://github.com/jxsuite/jx/commit/e18d32d2f40fa978fed1809b2c2c4454c4d38ea0))
+* **schema:** refuse unknown operators, nested mutation and misplaced event refs at build ([#831](https://github.com/jxsuite/jx/issues/831)) ([1c11b09](https://github.com/jxsuite/jx/commit/1c11b09d9af338fb0899b7a6ac19a1f69966d8d0))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.3.0
+  * devDependencies
+    * @jxsuite/erase bumped to 0.3.8
+
 ## [9.0.3](https://github.com/jxsuite/jx/compare/runtime-v9.0.2...runtime-v9.0.3) (2026-11-23)
 
 

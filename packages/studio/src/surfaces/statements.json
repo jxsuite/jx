@@ -44,7 +44,7 @@
       "minWidth": "0"
     },
     "& [part=\"drag\"]": {
-      "$description": "A plain span, not a button: the drag adapter needs an element native drag events pass straight through, and a control would swallow the pointer press that starts the drag. Keyboard reorder is the lane's own concern (WCAG 2.2 SC 2.5.7) and is not carried by this handle.",
+      "$description": "A plain span, not a button: the drag adapter needs an element native drag events pass straight through, and a control would swallow the pointer press that starts the drag. The route without a drag (WCAG 2.2 SC 2.5.7) is the card's own Move up and Move down buttons beside it, which write the same lane the drop does; this handle carries no keyboard operation.",
       "flex": "0 0 auto",
       "display": "inline-flex",
       "color": "var(--fg-dim)",
@@ -176,6 +176,76 @@
                   {
                     "tagName": "jx-action-button",
                     "attributes": {
+                      "part": "move-up"
+                    },
+                    "$props": {
+                      "size": "sm",
+                      "quiet": true,
+                      "icon": "arrow-up",
+                      "label": "Move statement up",
+                      "disabled": {
+                        "$ref": "$map/item/moveUpDisabled"
+                      },
+                      "hint": {
+                        "$ref": "$map/item/moveUpHint"
+                      }
+                    },
+                    "onclick": {
+                      "$prototype": "Function",
+                      "body": [
+                        {
+                          "operator": "call",
+                          "target": {
+                            "$ref": "#/state/move"
+                          },
+                          "value": [
+                            {
+                              "$ref": "$map/item/key"
+                            },
+                            -1
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "tagName": "jx-action-button",
+                    "attributes": {
+                      "part": "move-down"
+                    },
+                    "$props": {
+                      "size": "sm",
+                      "quiet": true,
+                      "icon": "arrow-down",
+                      "label": "Move statement down",
+                      "disabled": {
+                        "$ref": "$map/item/moveDownDisabled"
+                      },
+                      "hint": {
+                        "$ref": "$map/item/moveDownHint"
+                      }
+                    },
+                    "onclick": {
+                      "$prototype": "Function",
+                      "body": [
+                        {
+                          "operator": "call",
+                          "target": {
+                            "$ref": "#/state/move"
+                          },
+                          "value": [
+                            {
+                              "$ref": "$map/item/key"
+                            },
+                            1
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "tagName": "jx-action-button",
+                    "attributes": {
                       "part": "delete"
                     },
                     "$props": {
@@ -268,7 +338,8 @@
                                   "$ref": "$map/item/placeholder"
                                 }
                               },
-                              "oninput": {
+                              "$description": "The Dispatch event name commits on change rather than on input: a half-typed event name names nothing, and nothing on the canvas follows it, so a write per keystroke would only be a history entry per character (`studio-ui-guidelines.md` §4.4).",
+                              "onchange": {
                                 "$prototype": "Function",
                                 "body": [
                                   {

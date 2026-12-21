@@ -537,6 +537,37 @@ describe("handleResolve — hybrid .value instance", () => {
       rmSync(classFile, { force: true });
     }
   });
+
+  test("a value that is a function, such as a canvas handler, answers null", async () => {
+    const implFile = join(FIXTURES, "handler-holder.js");
+    const classFile = join(FIXTURES, "HybridHandler.class.json");
+    writeFileSync(
+      implFile,
+      `export class HybridHandler {
+  constructor(config) { this.config = config; }
+  value = (event) => event?.preventDefault();
+}`,
+      "utf8",
+    );
+    const hybridHandlerClass = {
+      $implementation: "./handler-holder.js",
+      $prototype: "Class",
+      title: "HybridHandler",
+    };
+    writeFileSync(classFile, JSON.stringify(hybridHandlerClass), "utf8");
+    try {
+      const req = mockRequest({
+        $prototype: "HybridHandler",
+        $src: "./_fixtures/HybridHandler.class.json",
+      });
+      const res = await handleResolve(req, import.meta.dir);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toBeNull();
+    } finally {
+      rmSync(implFile, { force: true });
+      rmSync(classFile, { force: true });
+    }
+  });
 });
 
 // ─── handleServerFunction — malformed $base ─────────────────────────────────
@@ -840,6 +871,32 @@ describe("resolveProjectPaths", () => {
         paths,
       });
       expect(ids(english.entries)).toEqual(["hello", "solo"]);
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
+  test("the working language scopes a page whose path names none, and the page's own wins", async () => {
+    const dir = project();
+    try {
+      const unprefixed = await resolveProjectPaths(dir, {
+        locale: "fr",
+        page: "pages/blog/[slug].json",
+        paths,
+      });
+      expect(ids(unprefixed.entries)).toEqual(["hello"]);
+      const english = await resolveProjectPaths(dir, {
+        locale: "fr",
+        page: "pages/en/blog/[slug].json",
+        paths,
+      });
+      expect(ids(english.entries)).toEqual(["hello", "solo"]);
+      // With no working language, the build's reading of the route: the default locale's.
+      const built = await resolveProjectPaths(dir, { page: "pages/blog/[slug].json", paths });
+      expect(ids(built.entries)).toEqual(["hello", "solo"]);
+      expect(await failure(resolveProjectPaths(dir, { locale: "de", paths }))).toContain(
+        "not one of the project's declared locales",
+      );
     } finally {
       rmSync(dir, { force: true, recursive: true });
     }

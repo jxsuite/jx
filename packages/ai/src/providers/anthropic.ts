@@ -105,6 +105,11 @@ export interface MessagesApiRequest {
   thinking?: JsonObject;
 }
 
+/** What the API does with a thinking block that does not bind: drop it, or fail the request. */
+export interface BindingControls {
+  readonly prefixMismatch: "drop_block" | "error";
+}
+
 /** How a request is shaped for the upstream it goes to. */
 export interface MessagesProjectionOptions {
   /** The `max_tokens` of a request that names none. The Messages API requires one. */
@@ -119,7 +124,7 @@ export interface MessagesProjectionOptions {
   /** Passed through as the request's `thinking`, with any binding control added to it. */
   readonly thinking?: JsonObject;
   /** What the API is told to do with a thinking block that does not bind, where it can be told. */
-  readonly bindingControls?: { readonly prefixMismatch: "drop_block" | "error" };
+  readonly bindingControls?: BindingControls;
   /** Send no thinking at all: the recovery from a binding the API refused. */
   readonly withoutThinking?: boolean;
 }
@@ -540,7 +545,7 @@ export interface AnthropicProviderOptions {
    * Sent only where the platform offers binding controls: the request then says what the API does
    * with a thinking block that does not bind, and nothing is retried.
    */
-  readonly bindingControls?: { readonly prefixMismatch: "drop_block" | "error" };
+  readonly bindingControls?: BindingControls;
   /** The fetch the API is called with. The global `fetch`, looked up per call, when absent. */
   readonly fetch?: typeof fetch;
 }

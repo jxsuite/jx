@@ -106,7 +106,8 @@ describe("contentTypeFor", () => {
     ["demo.js", "text/javascript; charset=utf-8"],
     ["logo.SVG", "image/svg+xml"],
     ["font.woff2", "font/woff2"],
-    ["post.md", "text/markdown; charset=utf-8"],
+    ["post.md", "text/markdown; variant=GFM; charset=utf-8"],
+    ["conf.yaml", "application/yaml; charset=utf-8"],
   ])("%s → %s", (path, expected) => {
     expect(contentTypeFor(path)).toBe(expected);
   });

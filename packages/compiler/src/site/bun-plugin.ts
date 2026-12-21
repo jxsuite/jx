@@ -20,6 +20,7 @@
 
 import { readFileSync } from "node:fs";
 import type { BunPlugin } from "bun";
+import { classModuleSide, isClassJxnPath, moduleScripts } from "@jxsuite/schema/document-scripts";
 import type { ScriptSide } from "@jxsuite/schema/document-scripts";
 import { parseNativeDocument } from "@jxsuite/schema/jxn";
 
@@ -32,15 +33,21 @@ const JXN_MODULE = /\.jxn(?:\?server)?$/;
 /**
  * The text of one of a document's modules.
  *
- * @param modulePath The document's absolute path, ending in `?server` for its server module.
+ * @param modulePath - The document's absolute path, ending in `?server` for its server module.
  * @throws {Error} When the document carries no module for that side.
  */
 export function documentModuleText(modulePath: string): string {
-  const side: ScriptSide = modulePath.endsWith(SERVER_QUERY) ? "server" : "client";
-  const documentPath = side === "server" ? modulePath.slice(0, -SERVER_QUERY.length) : modulePath;
-  const text = parseNativeDocument(readFileSync(documentPath, "utf8"), documentPath).$script?.[
-    side
-  ];
+  const query = modulePath.endsWith(SERVER_QUERY);
+  const documentPath = query ? modulePath.slice(0, -SERVER_QUERY.length) : modulePath;
+  const doc = parseNativeDocument(readFileSync(documentPath, "utf8"), documentPath);
+  /* A class file has one module, which is what importing it means whichever side it is written
+     for (spec.md §22.7): a server-timed one never reaches a browser, and a test is not one. */
+  const side: ScriptSide = isClassJxnPath(documentPath)
+    ? (classModuleSide(doc) ?? "client")
+    : query
+      ? "server"
+      : "client";
+  const text = moduleScripts(doc)[side];
   if (text === undefined) {
     throw new Error(`${documentPath} has no ${side} script, so there is nothing to import from it`);
   }

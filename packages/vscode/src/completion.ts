@@ -30,9 +30,9 @@ const KINDS: Record<JxnCompletionKind, CompletionItemKind> = {
 /**
  * What may be written at a position of a `.jxn` document, as VS Code lists it.
  *
- * @param schemas The schemas in force.
- * @param document The document.
- * @param position The position in it.
+ * @param schemas - The schemas in force.
+ * @param document - The document.
+ * @param position - The position in it.
  * @returns The reader's offers in the reader's order, each replacing the stretch the reader names.
  */
 export function jxnItems(
@@ -62,7 +62,7 @@ export function jxnItems(
 /**
  * Have VS Code complete Jx Notation.
  *
- * @param schemasFor The schemas in force for a file, asked for at each completion so a project
+ * @param schemasFor - The schemas in force for a file, asked for at each completion so a project
  *   whose schemas are written again is followed. It is given null for a document that is not a file
  *   on disk.
  * @returns What takes the provider away again.

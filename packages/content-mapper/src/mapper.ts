@@ -96,7 +96,7 @@ function givenBy(found: EnclosingProject, project: MapperProject): ProjectGives 
  * it reads them, so the projects are looked for: in every folder but `node_modules` and one whose
  * name begins with a dot, and through no link.
  *
- * @param root The folder holding the `tsconfig`.
+ * @param root - The folder holding the `tsconfig`.
  * @returns Each folder, in the order of their paths.
  */
 function projectFoldersUnder(root: string): string[] {
@@ -132,8 +132,8 @@ const KEPT_COMPONENT = /^(?<tag>.+-.*)\.jxn$/u;
  * It is read from the folder each time, and not remembered, because a component is added by writing
  * a file, which nothing here is told of.
  *
- * @param root The project's folder.
- * @param fileName The document they are for.
+ * @param root - The project's folder.
+ * @param fileName - The document they are for.
  * @returns How the document imports each one, by its tag.
  */
 function componentsOf(root: string, fileName: string): Record<string, string> {
@@ -158,8 +158,8 @@ function componentsOf(root: string, fileName: string): Record<string, string> {
 /**
  * What a document is given by the project it is in.
  *
- * @param fileName The document's absolute path.
- * @param project What this compile remembers.
+ * @param fileName - The document's absolute path.
+ * @param project - What this compile remembers.
  */
 export function outsideOf(fileName: string, project: MapperProject): OutsideState {
   const found = findEnclosingProjectOnDisk(dirname(fileName), project.root ?? undefined);

@@ -26,11 +26,11 @@ export interface InheritedSource {
 /**
  * Compute the inherited style map WITH each value's donor breakpoint.
  *
- * @param {JxStyle} style — full style object (flat props + @media blocks + selectors)
- * @param {string[]} mediaNames — ordered breakpoint names (from parseMediaEntries, respects cascade
+ * @param {JxStyle} style - Full style object (flat props + @media blocks + selectors)
+ * @param {string[]} mediaNames - Ordered breakpoint names (from parseMediaEntries, respects cascade
  *   direction)
- * @param {string | null} activeTab — current breakpoint tab name, or null for base
- * @param {string | null} activeSelector — current nested selector, or null
+ * @param {string | null} activeTab - Current breakpoint tab name, or null for base
+ * @param {string | null} activeSelector - Current nested selector, or null
  * @returns {Record<string, InheritedSource>} Prop → { value, donor }
  */
 export function computeInheritedSources(
@@ -82,11 +82,11 @@ export function computeInheritedSources(
 /**
  * Compute the inherited style object for a given breakpoint tab — values only.
  *
- * @param {JxStyle} style — full style object (flat props + @media blocks + selectors)
- * @param {string[]} mediaNames — ordered breakpoint names (from parseMediaEntries, respects cascade
+ * @param {JxStyle} style - Full style object (flat props + @media blocks + selectors)
+ * @param {string[]} mediaNames - Ordered breakpoint names (from parseMediaEntries, respects cascade
  *   direction)
- * @param {string | null} activeTab — current breakpoint tab name, or null for base
- * @param {string | null} activeSelector — current nested selector, or null
+ * @param {string | null} activeTab - Current breakpoint tab name, or null for base
+ * @param {string | null} activeSelector - Current nested selector, or null
  * @returns {Record<string, string | number>} Inherited style map (prop → value)
  */
 export function computeInheritedStyle(

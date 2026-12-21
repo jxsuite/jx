@@ -15,8 +15,8 @@ import type { ProcessLike } from "./dev-command.ts";
 /**
  * Resolve the entry of one of the project's server commands.
  *
- * @param projectRoot Absolute project root.
- * @param name The command, which is the server's export of that name.
+ * @param projectRoot - Absolute project root.
+ * @param name - The command, which is the server's export of that name.
  * @throws {Error} When the server package is not installed.
  */
 export function resolveServerEntry(projectRoot: string, name: string): string {
@@ -33,11 +33,11 @@ export function resolveServerEntry(projectRoot: string, name: string): string {
 /**
  * Spawn one of the project's server commands under Bun.
  *
- * @param name The command.
- * @param projectRoot Absolute project root.
- * @param argv The arguments after the command.
- * @param spawnImpl Injectable for tests.
- * @param proc Injectable for tests.
+ * @param name - The command.
+ * @param projectRoot - Absolute project root.
+ * @param argv - The arguments after the command.
+ * @param spawnImpl - Injectable for tests.
+ * @param proc - Injectable for tests.
  */
 export function runServerCommand(
   name: string,

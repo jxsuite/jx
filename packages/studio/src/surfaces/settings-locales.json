@@ -44,7 +44,8 @@
       "alignItems": "center",
       "justifyContent": "space-between",
       "gap": "8px",
-      "padding": "4px 8px"
+      "padding": "4px 8px",
+      "flexWrap": "wrap"
     },
     "& [part=\"name\"]": {
       "fontSize": "var(--jx-text-md)",
@@ -75,6 +76,17 @@
     },
     "& [part=\"default\"], & [part=\"routing\"]": {
       "maxWidth": "320px"
+    },
+    "& [part=\"origin\"]": {
+      "$description": "A locale's origin under `origin` routing, on a line of its own below the name and the tag: an origin is longer than a 320px row shares with anything, and it is the one field here an author types a URL into.",
+      "flex": "1 1 100%"
+    },
+    "& [part=\"problems\"]": {
+      "$description": "What the build would refuse in the block as it stands, in the resolver's own sentences: an origin missing, malformed or shared. Said under the routing picker because that is the control whose mode those rules belong to, and as a status rather than an alert because the author is usually mid-way through filling the fields in.",
+      "margin": "6px 0 0",
+      "maxWidth": "480px",
+      "fontSize": "var(--jx-text-md)",
+      "color": "var(--danger)"
     }
   },
   "children": [
@@ -212,6 +224,54 @@
                                   ]
                                 }
                               ]
+                            }
+                          },
+                          {
+                            "tagName": "div",
+                            "attributes": {
+                              "part": "origin-slot",
+                              "role": "none"
+                            },
+                            "style": {
+                              "display": "contents"
+                            },
+                            "$switch": {
+                              "$ref": "#/state/originRouting"
+                            },
+                            "cases": {
+                              "true": {
+                                "tagName": "jx-textfield",
+                                "attributes": {
+                                  "part": "origin"
+                                },
+                                "$props": {
+                                  "label": "Origin of ${$map.item.tag}",
+                                  "placeholder": "https://example.com",
+                                  "size": "sm",
+                                  "value": {
+                                    "$ref": "$map/item/origin"
+                                  }
+                                },
+                                "onchange": {
+                                  "$prototype": "Function",
+                                  "body": [
+                                    {
+                                      "operator": "call",
+                                      "target": {
+                                        "$ref": "#/state/setOrigin"
+                                      },
+                                      "value": [
+                                        {
+                                          "$ref": "$map/item/tag"
+                                        },
+                                        {
+                                          "$ref": "event#/target/value"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
                             }
                           }
                         ]
@@ -375,7 +435,7 @@
       },
       "$props": {
         "label": "URL Routing",
-        "description": "Whether the default language owns the unprefixed URLs, or every language is named in its own.",
+        "description": "Whether the default language owns the unprefixed URLs, every language is named in its own, or each language is published at an origin of its own.",
         "span": true
       },
       "children": [
@@ -415,6 +475,26 @@
           }
         }
       ]
+    },
+    {
+      "tagName": "div",
+      "attributes": {
+        "part": "problems-slot",
+        "role": "none"
+      },
+      "$switch": {
+        "$ref": "#/state/hasProblems"
+      },
+      "cases": {
+        "true": {
+          "tagName": "p",
+          "attributes": {
+            "part": "problems",
+            "role": "status"
+          },
+          "textContent": "${state.problems}"
+        }
+      }
     }
   ]
 }

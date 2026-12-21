@@ -21,6 +21,7 @@ import type {
   JxPrototypeDef,
   JxRef,
   JxServerFnDef,
+  JxServerRequestDef,
   JxStateObject,
   JxStatement,
   JxStyle,
@@ -141,6 +142,11 @@ export function isServerFnDef(value: unknown): value is JxServerFnDef {
     typeof value.$export === "string" &&
     !value.$prototype
   );
+}
+
+/** A `$prototype: "Request"` entry at `timing: "server"`, which the server sends (spec.md §11.3). */
+export function isServerRequestDef(value: unknown): value is JxServerRequestDef {
+  return isJsonObject(value) && value.$prototype === "Request" && value.timing === "server";
 }
 
 /** Shape 2: an expanded signal — an object carrying a `default` value. */
@@ -284,7 +290,7 @@ export function bodyReturnsValue(body: string): boolean {
  * entry, or a class member, which a `.class.json` names by its `role` alone. A field is a member
  * with no body. Any other `body` may be data, so it is never read as code.
  *
- * @param value An object in a document or class definition.
+ * @param value - An object in a document or class definition.
  */
 export function isFunctionEntry(value: JsonObject): boolean {
   return value.$prototype === "Function" || (isString(value.role) && value.role !== "field");
@@ -300,7 +306,7 @@ export function isFunctionEntry(value: JsonObject): boolean {
  * one. Its known limit: a regular expression literal is read as code, so a quote inside one can
  * blank what follows it.
  *
- * @param body The body, already JavaScript.
+ * @param body - The body, already JavaScript.
  */
 export function maskCode(body: string): string {
   // Nothing can open a comment or a string: the body is all code, and most handlers are.
@@ -358,7 +364,7 @@ export interface TemplateExpression {
  *
  * The result is shared and must not be changed.
  *
- * @param template The template string, without the backticks of a literal.
+ * @param template - The template string, without the backticks of a literal.
  */
 export function templateExpressions(template: string): readonly TemplateExpression[] {
   if (!template.includes("${")) {
@@ -789,4 +795,17 @@ export function isObservedAttributeName(name: string): boolean {
 export function observedAttributeFor(key: string): string | null {
   const name = key.replaceAll(/[A-Z]/gu, (c: string) => `-${c.toLowerCase()}`);
   return isObservedAttributeName(name) && attributeStateKey(name) === key ? name : null;
+}
+
+/**
+ * The names an environment variable may have (extensions.md §13.2): what a shell accepts, so a name
+ * a project declares is one wrangler, `.dev.vars` and a POSIX shell all read the same way.
+ */
+export const ENV_NAME_PATTERN = "^[A-Za-z_][A-Za-z0-9_]*$";
+
+const ENV_NAME = new RegExp(ENV_NAME_PATTERN, "u");
+
+/** Whether a value is a name an environment variable may have. */
+export function isEnvName(value: unknown): value is string {
+  return isString(value) && ENV_NAME.test(value);
 }

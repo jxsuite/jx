@@ -313,8 +313,30 @@ export const STUDIO_ROUTES = {
   pluginSchema: route(
     "GET",
     "/__studio/plugin-schema",
-    "Extract a $studio schema from a class source",
+    "Extract a $studio schema from a class source: ?src=&prototype?=&base? → {schema, error?}, " +
+      "schema null when the class has none (backs fetchPluginSchema)",
     "Plugin property panels fall back to generic JSON editing.",
+  ),
+  /**
+   * Resolve a class-prototype config, the runtime's `/__jx_resolve__` pipeline at the protocol's
+   * path. The body is the state entry's own members plus `$src`, `$base` (the document's URL) when
+   * the caller knows it, and `$locale` (the editor's working language) when it has one; `_project`
+   * and `_document` are the backend's to inject. The route's locale is the one the `$base` document
+   * is served in, else `$locale`, and a `$locale` the project does not declare is refused with a
+   * 400 (server.md §3.2). The answer is the class's resolved JSON value, which the canvas bakes
+   * into the render as a plain value.
+   *
+   * Studio asks through `resolveClass` so a host whose page origin serves no `/__jx_resolve__` (a
+   * cloud session, whose canvas is the studio's own origin) can still draw a collection.
+   */
+  resolveClass: route(
+    "POST",
+    "/__studio/resolve",
+    "Resolve a class-prototype config {$prototype, $src, $base?, $locale?, ...config} → the class's " +
+      "resolved JSON value (backs resolveClass)",
+    "The canvas leaves class-backed state to the runtime's own /__jx_resolve__, a repeater over " +
+      "a collection draws its template alone where that is not served, and the route-param " +
+      "picker offers no entries.",
   ),
   codeFormat: route(
     "POST",
@@ -383,7 +405,7 @@ export const STUDIO_ROUTES = {
   previewOverlay: route(
     "POST",
     "/__studio/preview/overlay",
-    "Publish (POST) or retract (DELETE) a document's unsaved bytes → 204",
+    "Publish (POST) or retract (DELETE) a document's unsaved bytes in the project named by ?root= → 204; a request that names no project, a project never activated, or one that is not the active project → 409 conflict",
     "A live preview shows the last saved state instead of the editor's.",
   ),
 
@@ -426,6 +448,12 @@ export const STUDIO_ROUTES = {
     "/__studio/packages/set-versions",
     "Rewrite dependency ranges and install (lockfile-only where nothing installs)",
     "Bulk version updates are hidden.",
+  ),
+  packagesWarm: route(
+    "POST",
+    "/__studio/packages/warm",
+    "Start the package service ahead of an operation without waiting for it → 202; safe to repeat",
+    "The first package operation pays the package service's start-up.",
   ),
 
   // ─── Git ──────────────────────────────────────────────────────────────────
@@ -538,6 +566,28 @@ export const STUDIO_ROUTES = {
     "Write/remove secrets in the backend store (.dev.vars locally) {set?, remove?} → names " +
       "(backs setSecrets)",
     "The secret form control renders disabled; secrets are edited in .dev.vars by hand.",
+  ),
+
+  // ─── Environment (extensions.md §13.2) ─────────────────────────────────────
+  environment: route(
+    "GET",
+    "/__studio/environment",
+    "Every env var the project's server code reads, with who needs it (EnvironmentResponse; " +
+      "backs environment)",
+    "The Environment section lists the project file's env key alone.",
+  ),
+  remoteSecretsList: route(
+    "GET",
+    "/__studio/cf/secrets",
+    "The deployed Worker's or Pages project's secret NAMES, read with the X-CF-Token and " +
+      "X-CF-Account headers (RemoteSecretsResponse; backs remoteSecrets)",
+    "The Environment section has no Cloudflare column; secrets are set with wrangler.",
+  ),
+  remoteSecretsSet: route(
+    "PUT",
+    "/__studio/cf/secrets",
+    "Set/remove the deployment's secrets {set?, remove?} → names (backs setRemoteSecrets)",
+    "The Environment section cannot push a secret to Cloudflare.",
   ),
 
   // ─── AI proxy ─────────────────────────────────────────────────────────────

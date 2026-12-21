@@ -101,3 +101,31 @@ describe("scope of the declarations", () => {
     expect(r.errors.some((e) => e.keyword === "if")).toBe(false);
   });
 });
+
+describe("a server Request", () => {
+  const quote = {
+    $prototype: "Request",
+    arguments: { zip: { $ref: "#/state/zip" } },
+    encoding: "form",
+    pick: "/data/0",
+    steps: { token: { cache: 300, method: "POST", url: "https://api.example.com/oauth" } },
+    timing: "server",
+    url: "https://api.example.com/quote",
+  };
+
+  test("validates with steps, a pick and form encoding", () => {
+    expect(check({ quote })).toEqual({ errors: [], ok: true });
+  });
+
+  test("refuses a relative url, a pick that is no pointer, and a step without a url", () => {
+    expect(paths({ quote: { ...quote, url: "/api/quote" } })).toContain("/state/quote/url");
+    expect(paths({ quote: { ...quote, pick: "data" } })).toContain("/state/quote/pick");
+    expect(paths({ quote: { ...quote, steps: { token: { cache: 0 } } } })).toContain(
+      "/state/quote/steps/token",
+    );
+  });
+
+  test("binds only a Request at server timing: a client Request keeps a relative url", () => {
+    expect(check({ feed: { $prototype: "Request", url: "/api/feed" } }).ok).toBe(true);
+  });
+});

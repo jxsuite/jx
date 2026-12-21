@@ -28,7 +28,12 @@ import { resolve, sep } from "node:path";
 import { serve } from "#serve";
 import type { ServeServer, ServeSocket } from "./serve.ts";
 import { handleJxMounts } from "./jx-mounts.ts";
-import { handleResolve, handleServerFunction, projectAssetMounts } from "./resolve.ts";
+import {
+  handleResolve,
+  handleServerFunction,
+  projectAssetMounts,
+  withProjectMediaType,
+} from "./resolve.ts";
 import { handleAiApi } from "./ai-api.ts";
 import { handleImportApi } from "./import-api.ts";
 import { resolveNpmPath } from "./npm-path.ts";
@@ -159,7 +164,7 @@ export interface ProjectServerHandle {
    * things the shell must know are not answers to anything it asked: a file changed on disk, or
    * another window wants this one raised.
    *
-   * @param winId Deliver only to sockets stashed with this window id; omit for every socket.
+   * @param winId - Deliver only to sockets stashed with this window id; omit for every socket.
    * @returns How many sockets the message reached — 0 means nothing is listening yet.
    */
   push: (method: string, params?: RpcPushParams, winId?: string | null) => number;
@@ -174,7 +179,7 @@ export interface ProjectServerHandle {
 /**
  * Create and start a shared project server bound to loopback.
  *
- * @param options See {@link CreateProjectServerOptions}.
+ * @param options - See {@link CreateProjectServerOptions}.
  * @returns A handle with the bound url/wsUrl, the rpcToken, the canvas iframe URL, and stop().
  */
 export async function createProjectServer(
@@ -401,7 +406,7 @@ export async function createProjectServer(
       }
       const fileRes = await serveProjectFile(normPath, root, await projectAssetMounts(root));
       if (fileRes) {
-        return fileRes;
+        return withProjectMediaType(fileRes, root, normPath);
       }
 
       // 7. npm bare specifiers via node_modules (on-demand bundle, mirrors server.ts).

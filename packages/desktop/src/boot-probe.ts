@@ -60,7 +60,7 @@ function writeAtomically(path: string, text: string): void {
 /**
  * Create a probe.
  *
- * @param options Its report path, clock and exit.
+ * @param options - Its report path, clock and exit.
  */
 export function createBootProbe(options: BootProbeOptions): BootProbe {
   const { launcher, path, quit } = options;
@@ -99,9 +99,9 @@ export function createBootProbe(options: BootProbeOptions): BootProbe {
 /**
  * The probe the environment asks for.
  *
- * @param env The process environment.
- * @param launcher Which entry is asking.
- * @param quit How this entry ends.
+ * @param env - The process environment.
+ * @param launcher - Which entry is asking.
+ * @param quit - How this entry ends.
  * @returns Null when the variable is unset or empty.
  */
 export function bootProbeFromEnv(
@@ -121,8 +121,8 @@ type RecordedHandler = (...args: never[]) => Answer | Promise<Answer> | Promise<
 /**
  * Wrap a handler map so each call is noted first.
  *
- * @param probe The probe, or null for none.
- * @param handlers The RPC map.
+ * @param probe - The probe, or null for none.
+ * @param handlers - The RPC map.
  * @returns `handlers` itself when there is no probe.
  */
 export function recordBootRequests<H extends Record<string, RecordedHandler>>(
@@ -152,7 +152,7 @@ export interface BootVerdict {
 /**
  * Judge a report.
  *
- * @param report What the probe wrote, or null when nothing was written.
+ * @param report - What the probe wrote, or null when nothing was written.
  */
 export function judgeBootReport(report: BootReport | null): BootVerdict {
   if (!report) {

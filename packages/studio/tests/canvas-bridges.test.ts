@@ -6,6 +6,7 @@
  */
 import { flush, resetWorkspaceWithTab } from "./harness";
 import { isNumber } from "@jxsuite/schema/guards";
+import type { Axis } from "@jxsuite/ui/behaviors/color-area";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { canvasSlashHandler } from "../src/editor/canvas-slash-bridge";
 import { makeCanvasContextMenuHandler } from "../src/editor/canvas-context-menu";
@@ -40,7 +41,7 @@ const activeSlashRow = () =>
  * One coordinate a placed kit overlay (`jx-popover`, `jx-menu`) carries as a property, if numeric.
  * An element without both `x` and `y` properties is not a placed overlay and has no coordinate.
  */
-function coordinateOf(el: Element | null, axis: "x" | "y"): number | undefined {
+function coordinateOf(el: Element | null, axis: Axis): number | undefined {
   if (!el || !("x" in el) || !("y" in el)) {
     return undefined;
   }

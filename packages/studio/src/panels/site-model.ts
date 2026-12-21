@@ -21,14 +21,21 @@
  * the Arabic Home, so it is labelled "Home (ar)", not "Ar": the name comes from the route with the
  * locale segment taken out, and the locale is marked after it.
  *
+ * **The working language narrows the Pages section** (`specs/studio.md` §20.6): another language's
+ * page is left out, and a collection's count is of its entries in that language
+ * ({@link pagesInLanguage}, {@link entryCountsIn}).
+ *
  * @docs studio/interface
  */
 
 import { isNativeDocumentPath } from "@jxsuite/schema/jxn";
 import { compareRoutes, fileToRoute, isRoutedPageFile } from "@jxsuite/site/routes";
-import { localeOfPath, translationKeyOfPath } from "@jxsuite/schema/locale";
+import { localeOfPath, servedLocaleOfPath, translationKeyOfPath } from "@jxsuite/schema/locale";
+import { inWorkingLanguage } from "../i18n/working-language";
 import type { FileRoute } from "@jxsuite/site/routes";
 import type { ResolvedI18n } from "@jxsuite/schema/locale";
+import type { AriaBoolean } from "../ui/surface-states";
+import { ariaBoolean } from "../ui/surface-states";
 
 /** One file under `pages/`, with the collection its `$paths.contentType` names, if any. */
 export interface SitePageFact {
@@ -36,17 +43,6 @@ export interface SitePageFact {
   path: string;
   /** The collection a dynamic page expands over, or `null` for every other page. */
   contentType: string | null;
-}
-
-/**
- * Whether a row is the focused document's, as the `data-selected` string the style block keys on: a
- * boolean renders as a bare attribute, which `[data-selected="true"]` cannot match.
- */
-export type SiteSelected = "true" | "false";
-
-/** The {@link SiteSelected} string for a comparison. */
-export function selectedFlag(selected: boolean): SiteSelected {
-  return selected ? "true" : "false";
 }
 
 /** One row of the Pages section. Every field is a value the document draws. */
@@ -65,7 +61,7 @@ export interface SitePageRow {
    */
   kind: "page" | "collection" | "entry-page" | "unresolved";
   /** Whether the row is the document showing in the focused pane. */
-  selected: SiteSelected;
+  selected: AriaBoolean;
 }
 
 /** One row of the Templates section. */
@@ -75,7 +71,7 @@ export interface SiteTemplateRow {
   label: string;
   /** "default layout" for the project's `defaults.layout`, else empty. */
   detail: string;
-  selected: SiteSelected;
+  selected: AriaBoolean;
 }
 
 /** One component card. */
@@ -88,7 +84,7 @@ export interface SiteComponentRow {
   label: string;
   /** The card's tooltip: what a click does for this card, and that it drags. */
   hint: string;
-  selected: SiteSelected;
+  selected: AriaBoolean;
 }
 
 /** One media thumbnail. */
@@ -101,7 +97,7 @@ export interface SiteMediaRow {
   thumb: "image" | "file";
   /** The URL the parent realm can load — empty for a non-image. */
   src: string;
-  selected: SiteSelected;
+  selected: AriaBoolean;
 }
 
 /** The words a filter is matched against: lower-case, trimmed. Empty matches everything. */
@@ -162,9 +158,9 @@ export function localeMarked(label: string, path: string, i18n: ResolvedI18n | n
  * ({@link localeMarked}): `pages/ar/index.json` is "Home (ar)" and `pages/fr-ca/a-propos.json` is
  * "A propos (fr-CA)", where the route alone named them "Ar" and "Fr ca"'s page.
  *
- * @param route The page's route, `fileToRoute(path)`.
- * @param path The page file.
- * @param i18n The project's resolved `i18n`, or null for a project with one language.
+ * @param route - The page's route, `fileToRoute(path)`.
+ * @param path - The page file.
+ * @param i18n - The project's resolved `i18n`, or null for a project with one language.
  */
 export function pageLabel(
   route: FileRoute,
@@ -247,11 +243,11 @@ interface RoutedPage {
  * A file whose format is not loaded ({@link isUnresolvedPageFile}) is listed in route order as an
  * `unresolved` row, never nested: its `$paths` could not be read without the format.
  *
- * @param pages Every file under `pages/`, routed or not.
- * @param collections Declared collection names, mapped to their entry counts (`null` while
+ * @param pages - Every file under `pages/`, routed or not.
+ * @param collections - Declared collection names, mapped to their entry counts (`null` while
  *   unknown).
- * @param activePath The focused document's path, which marks its row selected.
- * @param routing What the router knows besides the paths: the extensions the build routes (a file
+ * @param activePath - The focused document's path, which marks its row selected.
+ * @param routing - What the router knows besides the paths: the extensions the build routes (a file
  *   without one, `index.json.bak`, is not a page; omitted, the extension is not judged) and the
  *   project's `i18n`, which marks a page in a locale folder with its language.
  */
@@ -284,7 +280,7 @@ export function pageRows(
     kind,
     label,
     path: fact.path,
-    selected: selectedFlag(fact.path === activePath),
+    selected: ariaBoolean(fact.path === activePath),
   });
   /* A collection's pages, in route order. Its whole group is emitted at its heading, because the
      surface nests by position: a page left where it sorted would read as the previous group's. */
@@ -330,6 +326,44 @@ export function pageRows(
     }
   }
   return rows;
+}
+
+/**
+ * The pages the working language lists: each page served in it, and each page served in none.
+ *
+ * Judged by the locale a page is SERVED as (`servedLocaleOfPath`), the rule the Content home's
+ * Pages use and the one that marks "Home (ar)", widened by `routing`: under `prefix-except-default`
+ * an unprefixed page is the default language's, so working in English keeps `pages/index.json` and
+ * working in Arabic leaves it out. A page served in no language (one outside the locale tree under
+ * `prefix-always`) serves every language, and stays.
+ *
+ * @param working - The working language, `""` for every one, which keeps every page.
+ */
+export function pagesInLanguage(
+  pages: readonly SitePageFact[],
+  i18n: ResolvedI18n | null,
+  working: string,
+): SitePageFact[] {
+  return pages.filter((page) => inWorkingLanguage(servedLocaleOfPath(page.path, i18n), working));
+}
+
+/**
+ * Each collection's entry count under the working language, from the language of each entry: an
+ * entry in no language counts in every one, as it is listed in every one. A collection whose
+ * listing has not landed stays `null`, which reads as "still counting".
+ */
+export function entryCountsIn(
+  collections: ReadonlyMap<string, readonly (string | null)[] | null>,
+  working: string,
+): Map<string, number | null> {
+  return new Map(
+    [...collections].map(([name, locales]) => [
+      name,
+      locales === null
+        ? null
+        : locales.filter((locale) => inWorkingLanguage(locale, working)).length,
+    ]),
+  );
 }
 
 /** "12 entries", "1 entry", or "" while the count is still being read. */
@@ -403,7 +437,7 @@ export function templateRows(
           key: path,
           label,
           path,
-          selected: selectedFlag(path === activePath),
+          selected: ariaBoolean(path === activePath),
         },
       ];
     });

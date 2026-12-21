@@ -207,7 +207,7 @@ export function toolError(error: string): ToolResult {
  * @param {ToolAnnotations} [opts.annotations] - Its behaviour hints, which a catalog requires
  * @param {ToolDefinition["interaction"]} [opts.interaction] - What the call asks a person
  * @param {ToolDefinition["settle"]} [opts.settle] - The result, given the person's answer
- * @param {(args: ToolArguments, ctx: ToolContext) => Promise<ToolResult> | ToolResult} opts.execute -
+ * @param {(args: ToolArguments, ctx: ToolContext) => Promise<ToolResult> | ToolResult} opts.execute
  *   The tool implementation, handed the call's context
  * @returns {ToolDefinition}
  */

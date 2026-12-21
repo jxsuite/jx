@@ -62,9 +62,9 @@ import { compileExclude, compileHold, compileWhere } from "./content-rules.ts";
 import type { ExcludeMatcher, HoldPredicate, WherePredicate } from "./content-rules.ts";
 import { coerceEntryDates, toInstant } from "./dates.ts";
 import type { ContentNodes } from "./inert.ts";
-import type { ContentLoaderEntry, ContentTypeDef } from "./types.ts";
+import type { ContentLoaderEntry, ContentTypeDef, LinkMode } from "./types.ts";
 import { walkFiles } from "./walk.ts";
-import { entriesOf } from "./content-data.ts";
+import { entriesForLocale, entriesOf } from "./content-data.ts";
 import type { ContentSectionData } from "./content-data.ts";
 
 export type { ContentEntry, ContentLoaderEntry, TocEntry } from "./types.ts";
@@ -743,9 +743,6 @@ export function getContentTypeElements(
 }
 
 // ─── Per-type rules ──────────────────────────────────────────────────────────
-
-/** How a link that has no page is reported (`links`). */
-type LinkMode = "warn" | "error" | "ignore";
 
 /** A content type's declarative options, validated once per load. */
 interface TypeRules {
@@ -2254,12 +2251,7 @@ export class Content {
      * second overwrite the first. The route's own locale is the discriminator, and it is applied
      * only when the entries actually carry one: an unlocalized collection is untouched.
      */
-    const localized = entries.some((entry) => entry._meta?.locale !== undefined);
-    const wanted = ctx.locale;
-    const scoped =
-      localized && isString(wanted)
-        ? entries.filter((entry) => entry._meta?.locale === wanted)
-        : entries;
+    const scoped = entriesForLocale(entries, ctx.locale);
     if (
       pathsDef.param === undefined &&
       pathsDef.field === undefined &&

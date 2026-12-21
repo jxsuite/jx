@@ -52,7 +52,7 @@ export {
   otherSourceEditors,
   releaseSourceCanonical,
 } from "./source-lock.ts";
-export type { CanonicalRepresentation } from "./source-lock.ts";
+export type { CanonicalRepresentation } from "./awareness-types.ts";
 export type { DiffOptions } from "./diff.ts";
 export {
   decodeFrame,

@@ -12,6 +12,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
 import { discoverNpmComponents } from "@jxsuite/schema/npm-components";
 import { errorMessage, parseClassDef, parseJxDocument } from "@jxsuite/schema/parse";
+import { isClassFilePath, parseClassFile } from "@jxsuite/schema/jxn";
 import { mkdir, readFile, readdir, rename, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -22,8 +23,10 @@ import {
   missingExtensionsNotice,
 } from "@jxsuite/compiler/format-host";
 import { readBundledProjectSchemas } from "@jxsuite/compiler/schema-command";
+import { pullBranch, PullConflictError } from "@jxsuite/protocol/git-pull";
 import { projectCommitArgs, projectRelativePath, readGitPrefix } from "@jxsuite/protocol/git-scope";
-import { PROJECT_RENAME_PATH } from "@jxsuite/protocol/project-state-frames";
+import { PROJECT_RENAME_PATH, PROJECT_ROOT_PARAM } from "@jxsuite/protocol/project-state-frames";
+import { handleEnvironmentApi } from "./environment-api.ts";
 import { handleDataApi } from "./data-api.ts";
 import { containedPath } from "./net-guard.ts";
 import { startSitePreview } from "./site-preview.ts";
@@ -52,6 +55,7 @@ import type { ClassJsonDef } from "./types.ts";
 import { extractStudioSchema } from "./class-schema.ts";
 import type { DesignOptions, ProjectOptions } from "@jxsuite/create/generate";
 import type {
+  AdapterId,
   JsonObject,
   JsonPrimitive,
   JsonValue,
@@ -396,6 +400,19 @@ export interface StudioApiOptions {
 }
 
 /**
+ * The `409` an overlay request gets for a project other than the active one, or for none: overlays
+ * belong to the active project alone (`project-state.md` §11.3). Without the project state service
+ * the active project is the one the route serves, so this is its refusal too.
+ */
+const overlayNotActive = (named: string | null): Response =>
+  problem(
+    "conflict",
+    named === null
+      ? "The overlay names no project; name the active one with ?root=."
+      : `${named} is not the active project, which alone has overlays.`,
+  );
+
+/**
  * Handle /__studio/* requests.
  *
  * @param {Request} req
@@ -405,29 +422,6 @@ export interface StudioApiOptions {
  * @param {StudioApiOptions} [opts]
  * @returns {Promise<Response | null>}
  */
-/**
- * The paths git reported as conflicting, from a failed merge or pull's output.
- *
- * Parsed from the porcelain text because there is no machine-readable form of it: `git pull` writes
- * `CONFLICT (content): Merge conflict in <path>` to stdout and exits non-zero, and the alternative
- * — a second `git diff --name-only --diff-filter=U` — would be a separate command whose answer
- * could already have changed. An empty result means the failure was not a conflict, and the caller
- * rethrows rather than mislabelling it.
- *
- * @param {string} output - Combined git output from the failed command
- * @returns {string[]} Conflicting paths, deduplicated, in the order git reported them
- */
-function conflictingPaths(output: string): string[] {
-  const paths = new Set<string>();
-  for (const line of output.split("\n")) {
-    const match = /^CONFLICT \([^)]*\): Merge conflict in (.+)$/.exec(line.trim());
-    if (match?.[1]) {
-      paths.add(match[1].trim());
-    }
-  }
-  return [...paths];
-}
-
 /**
  * Order a directory listing so two identical requests answer identically.
  *
@@ -479,6 +473,14 @@ export async function handleStudioApi(
   const dataRes = await handleDataApi(req, url, root, activeProjectRoot);
   if (dataRes) {
     return dataRes;
+  }
+
+  // Environment variables and the deployment's secrets, by name (extensions.md §13.2).
+  const envRes = await handleEnvironmentApi(req, url, root, activeProjectRoot, {
+    registry: getExtensionRegistry,
+  });
+  if (envRes) {
+    return envRes;
   }
 
   // Project metadata
@@ -646,7 +648,7 @@ export async function handleStudioApi(
         name?: string;
         description?: string;
         url?: string;
-        adapter?: "static" | "cloudflare-pages" | "cloudflare-workers" | "node" | "bun";
+        adapter?: AdapterId;
         directory?: string;
         destination?: { kind?: string; parent?: string };
         starter?: string;
@@ -890,7 +892,9 @@ export async function handleStudioApi(
       const { buildSite } = await import("@jxsuite/compiler/site");
       // `clean: false` — this runs on the way to opening a page, and wiping the output directory
       // First would mean every asset 404s for as long as the build takes.
-      const result = await buildSite(dir, { clean: false, verbose: false });
+      // The preview is served from one origin, so an `origin`-routed site is built as one prefixed
+      // Tree rather than one root per locale (site-architecture.md §13.8).
+      const result = await buildSite(dir, { clean: false, localeRoots: false, verbose: false });
       const preview = await startSitePreview(dir);
       const built = { errors: result.errors, files: result.files, routes: result.routes };
       // `url` follows the build fields, and only when a preview origin exists.
@@ -951,6 +955,9 @@ export async function handleStudioApi(
    * POST publishes one document, DELETE retracts one or all of them. Studio owns the lifecycle — it
    * knows which documents are dirty and when a save, a close or a discard ends that — so this route
    * stores what it is told and decides nothing.
+   *
+   * The request names its project with `?root=`, and overlays belong to the active project alone
+   * (`project-state.md` §11.3): one that names none, or any other project, is a `409 conflict`.
    */
   if (path === "/__studio/preview/overlay") {
     const dir = activeProjectRoot ?? root;
@@ -962,29 +969,36 @@ export async function handleStudioApi(
     } catch {
       return problem("invalidRequest", "Invalid JSON body");
     }
-    /* The project the host serves keys its overlays by document and client (`project-state.md`
-       §11.3), so a rename moves one and a removal drops it; any other is keyed by path. */
-    const keyed = opts.projectEvents?.root === resolve(dir) ? opts.projectEvents : undefined;
+    /* The project the request names, resolved as the project routes resolve theirs; `null` when it
+       names none, which is refused like a project other than the active one. */
+    const named = url.searchParams.get(PROJECT_ROOT_PARAM);
+    const served = named ? resolve(root, named) : null;
+    const events = opts.projectEvents;
     const clientId = isString(body.clientId) && body.clientId !== "" ? body.clientId : undefined;
     const owner = clientId === undefined ? {} : { clientId };
     if (req.method === "POST") {
       if (!isString(body.path) || !isString(body.contents)) {
         return problem("invalidRequest", "Missing path or contents");
       }
-      if (keyed) {
-        keyed.setOverlay({ contents: body.contents, path: body.path, ...owner });
-      } else {
-        setLivePreviewOverlay(dir, body.path, body.contents);
+      // The host of the project the request names keys its overlays by document and client (§11.3).
+      if (events) {
+        return events.setOverlay(served, { contents: body.contents, path: body.path, ...owner });
       }
+      if (served !== resolve(dir)) {
+        return overlayNotActive(served);
+      }
+      setLivePreviewOverlay(dir, body.path, body.contents);
       return new Response(null, { status: 204 });
     }
     if (req.method === "DELETE") {
       const at = isString(body.path) ? body.path : undefined;
-      if (keyed) {
-        keyed.clearOverlay({ ...owner, ...(at !== undefined && { path: at }) });
-      } else {
-        clearLivePreviewOverlay(dir, at);
+      if (events) {
+        return events.clearOverlay(served, { ...owner, ...(at !== undefined && { path: at }) });
       }
+      if (served !== resolve(dir)) {
+        return overlayNotActive(served);
+      }
+      clearLivePreviewOverlay(dir, at);
       return new Response(null, { status: 204 });
     }
   }
@@ -1322,10 +1336,8 @@ export async function handleStudioApi(
       req,
       url,
       (named) => resolve(root, named),
-      (moved) => {
-        if (events.root !== null) {
-          opts.onFileMoved?.(resolve(events.root, moved));
-        }
+      (moved, project) => {
+        opts.onFileMoved?.(resolve(project, moved));
       },
     );
   }
@@ -1551,17 +1563,25 @@ export async function handleStudioApi(
     try {
       /* SAFETY: `paths` is checked below to be an object or array, and the resolver owns the rest
          of its validation; any throw answers from this try. */
-      const body = (await req.json()) as { paths?: JxPathsDef; page?: string; dir?: string };
+      const body = (await req.json()) as {
+        paths?: JxPathsDef;
+        page?: string;
+        locale?: string;
+        dir?: string;
+      };
       const dir = body.dir || activeProjectRoot || root;
       const projectRoot = isAbsolute(dir) ? dir : resolve(root, dir);
       assertAccessible(projectRoot, root, activeProjectRoot);
-      const { paths, page } = body;
+      const { paths, page, locale } = body;
       if (!isJsonObject(paths) && !Array.isArray(paths)) {
         return problem("invalidRequest", "Missing paths");
       }
       const request: ResolvePathsRequest = { paths };
       if (isString(page)) {
         request.page = page;
+      }
+      if (isString(locale)) {
+        request.locale = locale;
       }
       return Response.json(await resolveProjectPaths(projectRoot, request));
     } catch (error) {
@@ -1672,14 +1692,14 @@ export async function handleStudioApi(
       });
     }
 
-    // .class.json: read and extract schema directly
-    if (moduleAbsPath.endsWith(".class.json")) {
+    // A class file (.class.json, or .class.jxn, spec.md §22.7): read and extract schema directly
+    if (isClassFilePath(moduleAbsPath)) {
       try {
         const content = readFileSync(moduleAbsPath, "utf8");
         /* SAFETY: every ClassJsonDef member is optional and extractStudioSchema guards or relays
            each one it reads; a non-object file or one that fails the parse boundary throws into the
            catch below. */
-        const classDef = parseClassDef(content, moduleAbsPath) as ClassJsonDef;
+        const classDef = parseClassFile(content, moduleAbsPath) as ClassJsonDef;
         return Response.json({
           schema: extractStudioSchema(classDef, moduleAbsPath),
         });
@@ -1971,31 +1991,14 @@ export async function handleStudioApi(
       }
 
       if (gitCmd === "pull" && req.method === "POST") {
-        /*
-         * The one failure the route table has always published — `409 {conflicts}` — and never
-         * produced: a conflicting pull threw like any other git failure and reached the catch-all
-         * as a 500, so Studio told the user the backend broke rather than that their branch and
-         * the remote both touched the same files. The conflicting paths are the only thing that
-         * makes the message actionable, so they ride along as the extension member the type
-         * documents.
-         */
         try {
-          await runGit(["pull"]);
+          await pullBranch(runGit);
         } catch (error) {
-          const conflicting =
-            error instanceof GitCommandError
-              ? conflictingPaths(`${error.stdout}\n${error.stderr}`)
-              : [];
-          if (conflicting.length === 0) {
+          if (!(error instanceof PullConflictError)) {
             throw error;
           }
-          const prefix = await readGitPrefix(runGit);
-          const conflicts = conflicting.map((conflict) => projectRelativePath(prefix, conflict));
-          return problem(
-            "conflict",
-            `Pull stopped: ${conflicts.length} file(s) changed on both sides.`,
-            { conflicts },
-          );
+          // The route table's `409 {conflicts}`: the paths are what make the failure actionable.
+          return problem("conflict", error.message, { conflicts: error.conflicts });
         }
         return Response.json({ ok: true });
       }

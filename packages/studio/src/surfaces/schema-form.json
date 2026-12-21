@@ -624,6 +624,25 @@
                               ]
                             }
                           ]
+                        },
+                        "onchange": {
+                          "$prototype": "Function",
+                          "body": [
+                            {
+                              "operator": "call",
+                              "target": {
+                                "$ref": "#/state/commit"
+                              },
+                              "value": [
+                                {
+                                  "$ref": "$map/item/key"
+                                },
+                                {
+                                  "$ref": "event#/target/value"
+                                }
+                              ]
+                            }
+                          ]
                         }
                       }
                     ]
@@ -697,7 +716,7 @@
                                         {
                                           "operator": "call",
                                           "target": {
-                                            "$ref": "#/state/editCell"
+                                            "$ref": "#/state/editCellText"
                                           },
                                           "value": [
                                             {

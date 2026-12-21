@@ -179,6 +179,13 @@
     },
     "& [part=\"kv-fix\"]": {
       "marginInlineStart": "auto"
+    },
+    "& [part=\"ref-row\"]": {
+      "$description": "A handler bound by name: the picker, and under it the bound entry's own settings when its class has some (an email message's recipients and body), so the entry is edited where it is bound.",
+      "display": "flex",
+      "flexDirection": "column",
+      "gap": "var(--jx-space-2)",
+      "minWidth": "0"
     }
   },
   "children": [
@@ -439,6 +446,25 @@
                                           }
                                         },
                                         "oninput": {
+                                          "$prototype": "Function",
+                                          "body": [
+                                            {
+                                              "operator": "call",
+                                              "target": {
+                                                "$ref": "#/state/editField"
+                                              },
+                                              "value": [
+                                                {
+                                                  "$ref": "$map/item/key"
+                                                },
+                                                {
+                                                  "$ref": "event#/target/value"
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        "onchange": {
                                           "$prototype": "Function",
                                           "body": [
                                             {
@@ -743,6 +769,25 @@
                                           }
                                         },
                                         "oninput": {
+                                          "$prototype": "Function",
+                                          "body": [
+                                            {
+                                              "operator": "call",
+                                              "target": {
+                                                "$ref": "#/state/editField"
+                                              },
+                                              "value": [
+                                                {
+                                                  "$ref": "$map/item/key"
+                                                },
+                                                {
+                                                  "$ref": "event#/target/value"
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        "onchange": {
                                           "$prototype": "Function",
                                           "body": [
                                             {
@@ -1450,6 +1495,25 @@
                                                 {
                                                   "operator": "call",
                                                   "target": {
+                                                    "$ref": "#/state/editCode"
+                                                  },
+                                                  "value": [
+                                                    {
+                                                      "$ref": "$map/item/key"
+                                                    },
+                                                    {
+                                                      "$ref": "event#/target/value"
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            "onchange": {
+                                              "$prototype": "Function",
+                                              "body": [
+                                                {
+                                                  "operator": "call",
+                                                  "target": {
                                                     "$ref": "#/state/setCode"
                                                   },
                                                   "value": [
@@ -1538,39 +1602,54 @@
                                         ]
                                       },
                                       "ref": {
-                                        "tagName": "jx-select",
+                                        "tagName": "div",
                                         "attributes": {
-                                          "part": "event-handler"
+                                          "part": "ref-row"
                                         },
-                                        "$props": {
-                                          "size": "sm",
-                                          "label": "Handler",
-                                          "value": {
-                                            "$ref": "$map/item/refValue"
-                                          },
-                                          "options": {
-                                            "$ref": "$map/item/refOptions"
-                                          }
-                                        },
-                                        "onchange": {
-                                          "$prototype": "Function",
-                                          "body": [
-                                            {
-                                              "operator": "call",
-                                              "target": {
-                                                "$ref": "#/state/setHandlerRef"
+                                        "children": [
+                                          {
+                                            "tagName": "jx-select",
+                                            "attributes": {
+                                              "part": "event-handler"
+                                            },
+                                            "$props": {
+                                              "size": "sm",
+                                              "label": "Handler",
+                                              "value": {
+                                                "$ref": "$map/item/refValue"
                                               },
-                                              "value": [
+                                              "options": {
+                                                "$ref": "$map/item/refOptions"
+                                              }
+                                            },
+                                            "onchange": {
+                                              "$prototype": "Function",
+                                              "body": [
                                                 {
-                                                  "$ref": "$map/item/key"
-                                                },
-                                                {
-                                                  "$ref": "event#/target/value"
+                                                  "operator": "call",
+                                                  "target": {
+                                                    "$ref": "#/state/setHandlerRef"
+                                                  },
+                                                  "value": [
+                                                    {
+                                                      "$ref": "$map/item/key"
+                                                    },
+                                                    {
+                                                      "$ref": "event#/target/value"
+                                                    }
+                                                  ]
                                                 }
                                               ]
                                             }
-                                          ]
-                                        }
+                                          },
+                                          {
+                                            "tagName": "div",
+                                            "attributes": {
+                                              "part": "entry-host",
+                                              "data-event": "${$map.item.key}"
+                                            }
+                                          }
+                                        ]
                                       }
                                     }
                                   }
@@ -1599,6 +1678,49 @@
                               "textContent": "Add Event"
                             }
                           ]
+                        },
+                        {
+                          "$prototype": "Array",
+                          "items": {
+                            "$ref": "#/state/handlerActions"
+                          },
+                          "key": {
+                            "$ref": "$map/item/id"
+                          },
+                          "map": {
+                            "tagName": "jx-action-button",
+                            "attributes": {
+                              "part": "handler-action"
+                            },
+                            "$props": {
+                              "size": "sm",
+                              "quiet": true,
+                              "icon": "lightning",
+                              "label": "${$map.item.label}"
+                            },
+                            "onclick": {
+                              "$prototype": "Function",
+                              "body": [
+                                {
+                                  "operator": "call",
+                                  "target": {
+                                    "$ref": "#/state/runHandlerAction"
+                                  },
+                                  "value": [
+                                    {
+                                      "$ref": "$map/item/id"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            "children": [
+                              {
+                                "tagName": "span",
+                                "textContent": "${$map.item.label}"
+                              }
+                            ]
+                          }
                         }
                       ]
                     }

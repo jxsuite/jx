@@ -221,8 +221,8 @@ function encodeField(raw: string, value: string): string {
  * names columns rather than files, `parse` does not expose it as a value, and an edit derived from
  * `parse` output therefore cannot legitimately name it.
  *
- * @param source — the CSV file's original text
- * @param edits — authored values to replace
+ * @param source - The CSV file's original text
+ * @param edits - Authored values to replace
  * @returns The source with exactly those cells rewritten
  */
 export function rewriteCSV(source: string, edits: readonly ValueEdit[]): string {

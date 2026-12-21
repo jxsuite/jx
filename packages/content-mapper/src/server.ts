@@ -13,7 +13,7 @@ import { createMapper } from "./mapper.ts";
 /**
  * Start answering.
  *
- * @param options The streams to answer over. Standard input and output, without any.
+ * @param options - The streams to answer over. Standard input and output, without any.
  */
 export function run(options?: RunContentMapperOptions): RunningContentMapper {
   return runContentMapper(createMapper(), options);

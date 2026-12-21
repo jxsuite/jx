@@ -76,8 +76,8 @@ function derive(view: ManagedConnectView): ManagedConnectView & ManagedConnectFl
  * host it owns is the thing lit takes in and out of the page. Withdrawing the offer is a `remove()`
  * of that node, which leaves the document inside it intact and ready to be inserted again.
  *
- * @param {ManagedConnectView} view What the offer says to begin with.
- * @param {ManagedConnectActions} actions What the button does.
+ * @param {ManagedConnectView} view - What the offer says to begin with.
+ * @param {ManagedConnectActions} actions - What the button does.
  * @returns {ManagedConnectSurface}
  */
 export function createManagedConnectSurface(

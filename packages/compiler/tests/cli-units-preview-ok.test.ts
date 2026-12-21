@@ -22,7 +22,7 @@ describe("jx cli — preview", () => {
     previewCalls.length = 0;
     const result = await runEntry("cli", ["preview", TMP]);
     expect(result.exited).toBe(false);
-    expect(previewCalls).toEqual([{ distDir: join(TMP, "dist"), port: 4173 }]);
+    expect(previewCalls).toEqual([{ distDir: join(TMP, "dist"), port: 4173, projectRoot: TMP }]);
     const logText = result.logs.join("\n");
     expect(logText).toContain("Previewing");
     expect(logText).toContain(":4173");

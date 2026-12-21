@@ -11,6 +11,9 @@
  * plugin); a backend owns only the call into its bundler and the spelling of its target.
  */
 
+/** The bundlers a backend runs: `Bun.build`, or esbuild. */
+export type BundlerName = "bun" | "esbuild";
+
 /** Resolution/runtime targets: client sidecars use "browser"; the site worker uses the rest. */
 export type BundleTargetName = "browser" | "node" | "bun" | "workerd";
 

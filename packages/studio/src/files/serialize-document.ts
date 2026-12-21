@@ -40,21 +40,24 @@ export async function serializeDocument(tab: Tab): Promise<string> {
   if (gridText) {
     return gridText;
   }
+  /* A repeater the file wrote as a node's whole `children` is written that way again, in every
+     format (`tabs/bare-repeaters.ts`), so the member form the editor works in never reaches the disk.
+     Copy-on-write: the tab's document is left as it is. */
+  const restored = restoreBareRepeaters(tab.doc.document, tab.doc.bareRepeaters ?? null);
   await loadFormats();
   const sourceFormat = formatByName(tab.doc.sourceFormat);
   if (sourceFormat?.name === PROJECT_FORMAT_NAME || sourceFormat?.name === JXN_FORMAT_NAME) {
     /* Jx Notation is the document itself, in either grammar: no frontmatter to fold in (the format
        opens whole), and no `children` a format document is given, which a `.jxn` file would then
        gain as `(array).children` on an element that had none, and a project file as a member. */
-    return formatSerialize(sourceFormat.name, tab.doc.document, {
+    return formatSerialize(sourceFormat.name, restored, {
       mode: "roundtrip",
       ...(tab.doc.source !== null && { source: tab.doc.source }),
     });
   }
   if (sourceFormat?.capabilities.serialize) {
     const fm = tab.doc.content.frontmatter;
-    const doc = tab.doc.document;
-    const fullDoc = { ...fm, ...doc, children: doc.children ?? [] };
+    const fullDoc = { ...fm, ...restored, children: restored.children ?? [] };
     // The text the file was read as, so what the author did not edit keeps its own spelling.
     return formatSerialize(sourceFormat.name, fullDoc, {
       mode: "roundtrip",
@@ -66,7 +69,7 @@ export async function serializeDocument(tab: Tab): Promise<string> {
     if (format) {
       const fm = tab.doc.content.frontmatter;
       const hasFrontmatter = Object.keys(fm).length > 0;
-      const fullDoc = { ...fm, ...tab.doc.document };
+      const fullDoc = { ...fm, ...restored };
       return formatSerialize(format.name, fullDoc, {
         frontmatter: hasFrontmatter,
         mode: "roundtrip",
@@ -78,11 +81,7 @@ export async function serializeDocument(tab: Tab): Promise<string> {
      a blank line sits, which characters were escaped — and it is null for a document with no JSON
      source, where every object expands and every array is laid by fit: the formatter's own answer
      for stringified output. Either way the text ends with one newline, as every formatted file
-     does. A repeater the file wrote as a node's whole `children` is written that way again
-     (`tabs/bare-repeaters.ts`), so the member form the editor works in never reaches the disk —
-     which is also what keeps the layout's pointers, taken from the file's own text, lined up. */
-  return serializeJson(
-    restoreBareRepeaters(tab.doc.document, tab.doc.bareRepeaters ?? null),
-    tab.doc.layout ?? null,
-  );
+     does. Restoring the bare repeaters is what keeps the layout's pointers, taken from the file's
+     own text, lined up. */
+  return serializeJson(restored, tab.doc.layout ?? null);
 }

@@ -1,5 +1,74 @@
 # Changelog
 
+## [1.0.1](https://github.com/jxsuite/jx/compare/connector-v1.0.0...connector-v1.0.1) (2026-12-21)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.1.0
+
+## [1.0.0](https://github.com/jxsuite/jx/compare/connector-v0.9.3...connector-v1.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942))
+
+### Features
+
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942)) ([6f377af](https://github.com/jxsuite/jx/commit/6f377aff65ae7803dc5e9ea77a946815b2a05ffe))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.0.0
+
+## [0.9.3](https://github.com/jxsuite/jx/compare/connector-v0.9.2...connector-v0.9.3) (2026-12-15)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.5.0
+
+## [0.9.2](https://github.com/jxsuite/jx/compare/connector-v0.9.1...connector-v0.9.2) (2026-12-11)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.4.1
+
+## [0.9.1](https://github.com/jxsuite/jx/compare/connector-v0.9.0...connector-v0.9.1) (2026-12-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.4.0
+
+## [0.9.0](https://github.com/jxsuite/jx/compare/connector-v0.8.16...connector-v0.9.0) (2026-12-04)
+
+
+### Features
+
+* **connector:** expand include for table-to-content references on every read path ([#820](https://github.com/jxsuite/jx/issues/820)) ([43f1647](https://github.com/jxsuite/jx/commit/43f16470a35beae2986474c185fbe1795f455852))
+* **connector:** type a to-one table reference like its target's id and key it ([#773](https://github.com/jxsuite/jx/issues/773)) ([bb34fa3](https://github.com/jxsuite/jx/commit/bb34fa3972b57a6f9c9f1ad0a0fce75e3cceb4dd))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.3.0
+
 ## [0.8.16](https://github.com/jxsuite/jx/compare/connector-v0.8.15...connector-v0.8.16) (2026-11-23)
 
 

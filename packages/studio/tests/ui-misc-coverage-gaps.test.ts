@@ -4,7 +4,7 @@
  * - Jxsuite-update: the non-semver dev-build bailout and the missing-capability bailout.
  * - Page-params: the state-less resolveParamBoundState guard.
  */
-import { installMockPlatform } from "./harness";
+import { enableContentExtension, installMockPlatform } from "./harness";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { applyJxsuiteUpdate, checkJxsuiteUpdate } from "../src/packages/jxsuite-update";
 import { invalidateParamValues, resolveParamBoundState } from "../src/page-params";
@@ -45,6 +45,7 @@ describe("page-params gaps", () => {
   beforeEach(() => {
     invalidateParamValues();
     refreshFormats();
+    enableContentExtension();
   });
 
   afterEach(() => {

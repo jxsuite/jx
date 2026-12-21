@@ -12,7 +12,7 @@ export const GFONTS_PRECONNECT_ORIGINS = [
 /**
  * Check if a `$head` entry is a Google Fonts stylesheet link.
  *
- * @param {JxHeadEntry | null | undefined} entry A `$head` slot; a JSON array can hold `null`.
+ * @param {JxHeadEntry | null | undefined} entry - A `$head` slot; a JSON array can hold `null`.
  * @returns {boolean}
  */
 export function isGoogleFontEntry(entry: JxHeadEntry | null | undefined) {
@@ -27,7 +27,7 @@ export function isGoogleFontEntry(entry: JxHeadEntry | null | undefined) {
 /**
  * Check if a `$head` entry is a Google Fonts preconnect link.
  *
- * @param {JxHeadEntry | null | undefined} entry A `$head` slot; a JSON array can hold `null`.
+ * @param {JxHeadEntry | null | undefined} entry - A `$head` slot; a JSON array can hold `null`.
  * @returns {boolean}
  */
 export function isGoogleFontPreconnect(entry: JxHeadEntry | null | undefined) {

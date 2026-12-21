@@ -111,6 +111,7 @@ describe("the set", () => {
       "project",
       "publish",
       "redirects",
+      "search",
       "selection",
       "settings",
       "style",

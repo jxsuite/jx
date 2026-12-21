@@ -3,6 +3,7 @@ title: "Logic tab"
 description: "The Inspector's Logic tab: bind events to functions, formulas or inline handlers, wire a repeating list or a condition, and edit a component's contract."
 code:
   - packages/studio/src/panels/events-panel.ts
+  - packages/studio/src/surfaces/logic-panel.json
   - packages/studio/src/surfaces/logic-panel.ts
   - packages/studio/src/panels/provenance.ts
   - packages/studio/src/services/component-contract.ts
@@ -31,7 +32,7 @@ A repeating list is not an element, so it gets no Events section: there is nothi
 
 A condition node swaps what renders in one spot based on a value: a wizard step, a loading/ready/error switch, a client-side view. The section has two parts:
 
-- **Expression**: the value being switched on. Its **value source** chip offers **From data…** (a signal) or **Mixed text**; a condition is inherently dynamic, so there is no fixed-value rung to drop to.
+- **Expression**: the value being switched on. Its **value source** chip offers **From data…** (a signal, or a value inside one) or **Mixed text**; a condition is inherently dynamic, so there is no fixed-value rung to drop to.
 - **Cases**: one row per case. Edit a case's key in place to rename it, click **→** to select that case and edit what it renders, or click the trash button to remove it. **Add case** adds another.
 
 :::doc-note
@@ -50,11 +51,13 @@ Click **Add Event**. Studio creates a binding on the first free event name and p
 
 ### Three ways to respond
 
-**From data: call something you already declared.** A picker lists the functions declared in the **[Data panel](/docs/studio/logic/data)**; pick one and the event runs it. This is the tidiest option when the same behavior is used in more than one place.
+**From data: call something you already declared.** A picker lists the functions declared in the **[Data panel](/docs/studio/logic/data)**; pick one and the event runs it. This is the tidiest option when the same behavior is used in more than one place. The picker also lists entries an extension says are handlers, such as an email message, and under a binding to one it shows that entry's settings, so you edit the message where you bind it.
+
+**Quick actions.** An extension can offer a one-click way to create and bind one of its handlers. With a form selected, **Send email…** (from `@jxsuite/email`) adds an email message whose fields are the form's named inputs, with the rules the inputs already state, and binds it to the form's `onsubmit`. See **[Sending email](/docs/framework/site/email)**.
 
 **Formula: an inline formula.** The event runs a single formula, edited right in the tab with live value badges, which suits one-step reactions like `$count += 1` or `$menuOpen = true`. Inside a repeater template its operands can read the current item's fields from the **List item** group, and it previews against the first item, so the badges show real values. The **open below** icon moves it into the **[formula workspace](/docs/studio/logic/formula-workspace)** in the Bottom dock, where the page keeps rendering behind it.
 
-**Inline function: a handler written on the element itself.** A **Statements** / **Code** toggle picks how you write it: as visual **[statement](/docs/studio/logic/statements)** cards, or as JavaScript in a small text field with an **Open in editor** button for the real **[code editor](/docs/studio/logic/code)**.
+**Inline function: a handler written on the element itself.** A **Statements** / **Code** toggle picks how you write it: as visual **[statement](/docs/studio/logic/statements)** cards, or as JavaScript in a small text field with an **Open in editor** button for the real **[code editor](/docs/studio/logic/code)**. What you type in the text field reaches the page when you pause and again when you leave the field, not once per character.
 
 The chip opens the same rung picker every other bindable value in Studio uses, so the four words mean the same thing here as they do on a property row. Switching rungs replaces the binding with a fresh start on the new one, and switching back restores the body you left; undo restores the previous one either way.
 

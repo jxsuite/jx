@@ -93,9 +93,9 @@ function jsonFields(text: string): RecordFields[] | null {
  * The records a collection file holds, or null when its kind is not one the Content workspace reads
  * records from (it is then listed as the file it is).
  *
- * @param path The file's project-relative path; its extension says how to read it.
- * @param text The file's text.
- * @param schema The collection's schema, which names the title field.
+ * @param path - The file's project-relative path; its extension says how to read it.
+ * @param text - The file's text.
+ * @param schema - The collection's schema, which names the title field.
  */
 export function fileRecords(
   path: string,

@@ -50,9 +50,9 @@ interface EntryPreviewScope extends EntryPreviewView, EntryPreviewActions {}
 /**
  * Mount the bar into `host`, the empty node the canvas stage drew for it.
  *
- * @param host The stage's `entry-preview` host.
- * @param view What it says.
- * @param actions What its controls do.
+ * @param host - The stage's `entry-preview` host.
+ * @param view - What it says.
+ * @param actions - What its controls do.
  */
 export function mountEntryPreviewSurface(
   host: HTMLElement,

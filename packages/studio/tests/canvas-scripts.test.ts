@@ -7,6 +7,7 @@ import {
   scriptAddress,
   scriptCollector,
 } from "../src/canvas/canvas-scripts";
+import { moduleScriptElement } from "@jxsuite/schema/document-scripts";
 import type { JxMutableNode } from "@jxsuite/schema/types";
 
 /*
@@ -19,13 +20,22 @@ const BASE = "http://localhost:3000/proj/";
 const PAGE = "http://localhost:3000/proj/pages/index.json";
 const LAYOUT = "http://localhost:3000/proj/layouts/base.json";
 
+/** A module script: a root child holding one of its document's modules. */
+function moduleScript(text: string, server = false): JxMutableNode {
+  return moduleScriptElement(server ? "server" : "client", text);
+}
+
+/** A module script as the frame is given it: in its place, with its text emptied. */
+const EMPTIED: JxMutableNode = moduleScript("");
+
 /** A document with a client script and one entry reading it. */
 function scripted(client: string, extra: Partial<JxMutableNode> = {}): JxMutableNode {
+  const { children = [], ...rest } = extra;
   return {
-    $script: { client },
+    children: [moduleScript(client), ...(Array.isArray(children) ? children : [])],
     state: { greet: { $export: "greet", $prototype: "Function", $src: "#client" } },
     tagName: "div",
-    ...extra,
+    ...rest,
   };
 }
 
@@ -34,13 +44,15 @@ beforeEach(() => {
 });
 
 describe("scriptCollector().own", () => {
-  test("qualifies a document's own `$src`, drops `$script`, and keeps the client text", () => {
+  test("qualifies a document's own `$src`, empties its module script, and keeps the client text", () => {
     const collector = scriptCollector(BASE);
     const doc = scripted("export const greet = () => 'hi';");
 
     const owned = collector.own(doc, "pages/index.json");
 
+    // The module script keeps its place, so every node after it keeps its path.
     expect(owned).toEqual({
+      children: [EMPTIED],
       state: {
         greet: { $export: "greet", $prototype: "Function", $src: `jx-script:${PAGE}#client` },
       },
@@ -50,7 +62,7 @@ describe("scriptCollector().own", () => {
       [`jx-script:${PAGE}#client`]: "export const greet = () => 'hi';",
     });
     // The document given is the editor's, and is not the canvas's to change.
-    expect(doc.$script).toEqual({ client: "export const greet = () => 'hi';" });
+    expect(doc.children).toEqual([moduleScript("export const greet = () => 'hi';")]);
     expect(doc.state).toEqual({
       greet: { $export: "greet", $prototype: "Function", $src: "#client" },
     });
@@ -84,7 +96,7 @@ describe("scriptCollector().own", () => {
     const collector = scriptCollector(BASE);
     const owned = collector.own(
       {
-        $script: { server: "export const total = () => 3;" },
+        children: [moduleScript("export const total = () => 3;", true)],
         state: { total: { $export: "total", $src: "#server", timing: "server" } },
         tagName: "div",
       },
@@ -94,7 +106,7 @@ describe("scriptCollector().own", () => {
     expect(owned.state).toEqual({
       total: { $export: "total", $src: `jx-script:${PAGE}#server`, timing: "server" },
     });
-    expect(owned.$script).toBeUndefined();
+    expect(owned.children).toEqual([moduleScript("", true)]);
     expect(collector.scripts).toEqual({});
   });
 
@@ -159,12 +171,30 @@ describe("scriptCollector().own", () => {
     });
   });
 
-  test("a `$script` that is not an object, or whose client is not text, carries no client", () => {
+  test("a classic script carries no client, and a module script with no text is an empty one", () => {
     const collector = scriptCollector(BASE);
-    const owned = collector.own({ $script: "nope", tagName: "div" }, "pages/index.json");
-    collector.own({ $script: { client: 3 }, tagName: "div" }, "layouts/base.json");
-    expect(owned).toEqual({ tagName: "div" });
-    expect(collector.scripts).toEqual({});
+    const classic: JxMutableNode = {
+      children: [{ tagName: "script", textContent: "window.x = `${1}`" }],
+      tagName: "div",
+    };
+    const owned = collector.own(classic, "pages/index.json");
+    collector.own(
+      { children: [{ attributes: { type: "module" }, tagName: "script" }], tagName: "div" },
+      "layouts/base.json",
+    );
+    // A classic script is a literal element, drawn as it is.
+    expect(owned).toBe(classic);
+    // An inline module script with no text is an empty module, as HTML runs one.
+    expect(collector.scripts).toEqual({ [`jx-script:${BASE}layouts/base.json#client`]: "" });
+  });
+
+  test("a module script keeps its place, so a node after it keeps its path", () => {
+    const collector = scriptCollector(BASE);
+    const owned = collector.own(
+      { children: [{ tagName: "p" }, moduleScript("export const a = 1;")], tagName: "div" },
+      "pages/index.json",
+    );
+    expect(owned.children).toEqual([{ tagName: "p" }, EMPTIED]);
   });
 });
 
@@ -257,6 +287,7 @@ describe("ownShadow", () => {
 
     expect(ownShadow(doc, "pages/index.json", BASE)).toEqual({
       children: [
+        EMPTIED,
         {
           state: {
             inner: { $export: "greet", $prototype: "Function", $src: `jx-script:${PAGE}#client` },

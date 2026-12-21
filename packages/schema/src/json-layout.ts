@@ -582,8 +582,8 @@ function fill(
  * not, and a tab-indented file (`bun create` wrote them for a long time) would come back as one
  * whole-file change, so one of those is written as it was written.
  *
- * @param value The value.
- * @param previous The current text, or null when there is none.
+ * @param value - The value.
+ * @param previous - The current text, or null when there is none.
  */
 export function rewriteJson(value: SerializableValue, previous: string | null): string {
   if (previous === null) {

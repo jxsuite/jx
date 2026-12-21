@@ -11,7 +11,7 @@
  * format-dispatch view reuses FormatRegistry (including its extension/capability conflict checks).
  */
 
-import { FormatEntry, FormatRegistry, classDefFrom } from "./format-registry";
+import { FormatEntry, FormatRegistry, classDefFrom, loadClassFile } from "./format-registry";
 import type { FormatHostIO } from "./format-registry";
 import { isJsonObject, isString } from "./guards";
 import type { JsonObject, JsonValue } from "../types";
@@ -294,7 +294,7 @@ async function loadExtension(
     const classPath = io.resolvePath(manifestPath, ref);
     let classDef: JsonValue;
     try {
-      classDef = await io.loadJson(classPath);
+      classDef = await loadClassFile(io, classPath);
     } catch (error) {
       throw new Error(
         `Extension "${specifier}": cannot read class "${name}" at ${classPath}: ${errorMessage(error)}`,

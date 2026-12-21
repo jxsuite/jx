@@ -848,8 +848,8 @@ const MUTANTS: Mutant[] = [
       {
         /* The bar is a Jx document, so the banner is a projected FLAG rather than a branch in a
            template — the same discriminator the lit version carried, one line further back. */
-        find: `    bannerState: !lens && readOnly ? "shown" : "hidden",`,
-        replace: `    bannerState: readOnly ? "shown" : "hidden",`,
+        find: `    bannerState: shownWhen(!lens && readOnly),`,
+        replace: `    bannerState: shownWhen(readOnly),`,
       },
     ],
     file: "src/panels/pane-context.ts",
@@ -1357,7 +1357,7 @@ const MUTANTS: Mutant[] = [
     test: "tests/pane-derive.test.ts",
   },
   {
-    edits: [{ find: `      void source?.doc.document?.$layout;`, replace: `      void 0;` }],
+    edits: [{ find: `      void source?.doc.document.$layout;`, replace: `      void 0;` }],
     file: "src/workspace/pane-derive.ts",
     id: "pane-derive.ts · the layout companion observes $layout",
     means: "changing a page's layout in the Inspector leaves the companion on the old file",
@@ -1863,8 +1863,8 @@ function baselineProblem(test: string): string | null {
  * number is the output of a walk, it goes stale the moment the diff moves, and the command that
  * produces it is in this file's header for a reader who wants to re-run it.
  *
- * @param {number} rows Rows actually executed this run.
- * @param {number} excluded Rows carried but not executed.
+ * @param {number} rows - Rows actually executed this run.
+ * @param {number} excluded - Rows carried but not executed.
  */
 function printBoundary(rows: number, excluded: number): void {
   const files = new Set(MUTANTS.map((mutant) => mutant.file));

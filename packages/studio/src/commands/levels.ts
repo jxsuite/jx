@@ -27,6 +27,17 @@
  * never "in the rail's upper group", and a panel is never "in the block action bar".
  */
 
+/**
+ * The three docks that host panels.
+ *
+ * A panel's dock is where its BODY is drawn. Every rail button opens the NAVIGATOR, so a record
+ * outside it is `rail: false` and is addressed by name instead — `view.setBottomTab` for the four
+ * Bottom-dock tabs. The two were briefly independent, for Problems alone, and the cost was a
+ * per-dock branch in three separate places plus a left-hand control that opened something along the
+ * bottom. The Inspector has no records yet.
+ */
+export type PanelDock = "navigator" | "inspector" | "bottom";
+
 /** Containment level — WHAT a record acts on. Governs placement. CI-checked. */
 export const LEVELS = ["application", "project", "document", "selection"] as const;
 
@@ -122,8 +133,8 @@ export interface PlacementRule {
  */
 export const PLACEMENT_MATRIX: Readonly<Record<Placement, PlacementRule>> = {
   "commandbar/primary": {
-    admits: ["application", "document"],
-    note: "document only for Save / Undo / Redo / Open in Browser, by frequency; ≤5 total",
+    admits: ["application", "project", "document"],
+    note: "document only for Save / Undo / Redo / Open in Browser, by frequency; project only for Pull Updates, drawn while behind; ≤5 total",
   },
   "commandbar/overflow": {
     admits: ["application", "project", "document"],
@@ -218,7 +229,7 @@ export interface PlaceablePanel {
   id: string;
   level: Level;
   /** The dock hosting the panel's body. */
-  dock: "navigator" | "inspector" | "bottom";
+  dock: PanelDock;
   /**
    * `false` for a panel with no rail button — it declares no rail-group placement. `"developer"` is
    * a rail button only while the developer panels are shown, and it still holds its placement.

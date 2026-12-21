@@ -397,3 +397,22 @@ describe("formulaEntries (@jxsuite/formulas state entries)", () => {
     }
   });
 });
+
+describe("calleeEntry reads an escaped pointer (§6.8)", () => {
+  const SLASHED = {
+    "a/b": {
+      $expression: { operator: "!", target: { $ref: "$args/x" } },
+      parameters: [{ name: "x", type: { text: "number" } }],
+    },
+  } satisfies Record<string, JxStateDefinition>;
+
+  test("finds the formula named a/b, and its insert writes the escaped target", () => {
+    expect(calleeEntry("#/state/a~1b", SLASHED)?.name).toBe("a/b");
+    const entry = formulaCatalog(SLASHED).find((e) => e.name === "a/b");
+    expect(entry?.insert()).toMatchObject({ target: { $ref: "#/state/a~1b" } });
+  });
+
+  test("a deep pointer is not a callee", () => {
+    expect(calleeEntry("#/state/lineTotal/x", STATE)).toBeUndefined();
+  });
+});

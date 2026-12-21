@@ -998,7 +998,7 @@ describe("references — server-root-relative in, project-relative out", () => {
   writeFileSync(join(OUTSIDE, "x.json"), JSON.stringify({ children: [] }), "utf8");
 
   /**
-   * @param {string} path — as the client sends it: relative to the SERVER root.
+   * @param {string} path - As the client sends it: relative to the SERVER root.
    * @param {string | null} activeProjectRoot
    */
   async function refs(path: string, activeProjectRoot: string | null) {

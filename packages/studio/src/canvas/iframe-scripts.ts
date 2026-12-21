@@ -1,10 +1,11 @@
 /**
  * The frame's half of a document's own scripts on the canvas (`spec.md` §23.2, `studio.md` §4.1).
  *
- * A render's documents arrive with every `$src` naming its own script already qualified and with no
- * `$script` (`canvas-scripts.ts`), so the runtime in this realm never sees the text a specifier
- * names. Each client script arrives beside them instead, and is registered here the way a host
- * registers any module it has in hand: under its specifier, loaded when a document first names it.
+ * A render's documents arrive with every `$src` naming its own script already qualified and with
+ * each module script's text emptied (`canvas-scripts.ts`), so the runtime in this realm never sees
+ * the text a specifier names. Each client script arrives beside them instead, and is registered
+ * here the way a host registers any module it has in hand: under its specifier, loaded when a
+ * document first names it.
  *
  * A script is registered again only when its text is not the text this frame last registered. The
  * same text keeps the module it made, with whatever that module's top level set up, across every
@@ -28,7 +29,7 @@ export interface ScriptHost {
 /**
  * What a render handler calls with the scripts its message carried, before it draws anything.
  *
- * @param host The realm's runtime and loader.
+ * @param host - The realm's runtime and loader.
  */
 export function scriptAdopter(
   host: ScriptHost,

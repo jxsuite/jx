@@ -63,6 +63,8 @@ export const {
   listExtensions,
   listFormats,
   listSecrets,
+  environment,
+  remoteSecrets,
   locateFile,
   openExternal,
   openProject,

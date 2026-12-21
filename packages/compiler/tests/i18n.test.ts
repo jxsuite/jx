@@ -2,12 +2,14 @@ import { describe, expect, test } from "bun:test";
 import {
   localeAlternates,
   localeOfRoute,
+  localizedNotFoundRoutes,
   pageLanguage,
   resolveI18n,
   translationKey,
   translationSets,
   undeclaredLocalePrefix,
   unprefixedRoutes,
+  unpublishedRoutes,
 } from "../src/site/i18n.ts";
 import { resolveI18n as schemaResolveI18n } from "@jxsuite/schema/locale";
 import type { ProjectConfig } from "@jxsuite/schema/types";
@@ -393,5 +395,83 @@ describe("unprefixedRoutes", () => {
       }),
     ).toEqual([]);
     expect(unprefixedRoutes([{ urlPattern: "/about/" }], null)).toEqual([]);
+  });
+});
+
+describe("origin routing (site-architecture.md §13.8)", () => {
+  const { i18n } = schemaResolveI18n(
+    project({
+      defaultLocale: "en",
+      locales: ["en", "es"],
+      origins: { en: "https://example.com", es: "https://es.example.com" },
+      routing: "origin",
+    }),
+  );
+
+  test("alternates are absolute on each member's origin, x-default on the default's", () => {
+    const alternates = localeAlternates(
+      [{ urlPattern: "/en/about" }, { urlPattern: "/es/about" }],
+      i18n,
+      "",
+      "always",
+    );
+    expect(alternates.get("/es/about")).toEqual([
+      { href: "https://example.com/about/", hreflang: "en" },
+      { href: "https://es.example.com/about/", hreflang: "es" },
+      { href: "https://example.com/about/", hreflang: "x-default" },
+    ]);
+  });
+
+  test("a route outside the locale tree has no origin, and is named", () => {
+    expect(unpublishedRoutes([{ urlPattern: "/en/" }, { urlPattern: "/stray" }], i18n)).toEqual([
+      "/stray",
+    ]);
+  });
+
+  test("the shared not-found page becomes one per locale that has none of its own", () => {
+    const shared = { sourcePath: "pages/404.json", urlPattern: "/404" };
+    const routes = localizedNotFoundRoutes(
+      [
+        { sourcePath: "pages/en/index.json", urlPattern: "/en/" },
+        shared,
+        {
+          sourcePath: "pages/es/404.json",
+          urlPattern: "/es/404",
+        },
+      ],
+      i18n,
+    );
+    expect(routes).toEqual([
+      { sourcePath: "pages/en/index.json", urlPattern: "/en/" },
+      { sourcePath: "pages/404.json", urlPattern: "/en/404" },
+      { sourcePath: "pages/es/404.json", urlPattern: "/es/404" },
+    ]);
+    // Nothing after it reports the shared page as outside the tree.
+    expect(unpublishedRoutes(routes, i18n)).toEqual([]);
+  });
+
+  test("every other mode, or no shared not-found page, leaves the table as it is", () => {
+    const table = [{ urlPattern: "/404" }];
+    const prefixed = schemaResolveI18n(project({ locales: ["en"], routing: "prefix-always" }));
+    expect(localizedNotFoundRoutes(table, prefixed.i18n)).toBe(table);
+    expect(localizedNotFoundRoutes(table, null)).toBe(table);
+    expect(localizedNotFoundRoutes([{ urlPattern: "/en/" }], i18n)).toEqual([
+      { urlPattern: "/en/" },
+    ]);
+  });
+
+  test("every other mode publishes nothing and so reports nothing", () => {
+    const prefixed = schemaResolveI18n(project({ locales: ["en"], routing: "prefix-always" }));
+    expect(unpublishedRoutes([{ urlPattern: "/stray" }], prefixed.i18n)).toEqual([]);
+    expect(unpublishedRoutes([{ urlPattern: "/stray" }], null)).toEqual([]);
+  });
+
+  test("a member outside the tree keeps the site's url", () => {
+    const alternates = localeAlternates(
+      [{ urlPattern: "/" }, { urlPattern: "/es/" }],
+      i18n,
+      "https://example.com",
+    );
+    expect(alternates.get("/es/")?.map((a) => a.href)).toContain("https://example.com/");
   });
 });

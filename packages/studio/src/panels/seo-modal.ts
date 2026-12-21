@@ -32,7 +32,9 @@
  */
 
 import { runActiveReported } from "../commands/run-reported";
-import { HEAD_EDIT_DEBOUNCE } from "../ui/timing";
+import { effect, effectScope } from "../reactivity";
+import type { EffectScope } from "../reactivity";
+import { INPUT_DEBOUNCE } from "../ui/timing";
 import { previewAssetSrc } from "../canvas/asset-refs";
 import { layerHost } from "../ui/layers";
 import { openSeoSurface } from "../surfaces/seo";
@@ -295,6 +297,9 @@ function cancelPending(key?: string): void {
 /** The open surface, or `null`. One at a time: it is about the focused document. */
 let _handle: SeoSurfaceHandle | null = null;
 
+/** The effect that repaints the open modal, stopped when it closes. */
+let _following: EffectScope | null = null;
+
 /** The tab it was opened over, so a re-render draws the same document the author opened. */
 let _tab: Tab | null = null;
 
@@ -487,9 +492,13 @@ function uploadInto(key: string): void {
  * all images…** row opening the Media workspace's surface in pick mode.
  *
  * Not a list of this module's own. It kept one (a walk of `public/` alone, and a kit menu of site
- * URLs) because the old picker painted into a layer div UNDER the modal; the browser is a top-layer
- * `jx-popover` now, so it paints over the modal that opened it, and the field and this dialog
- * answer "what media does this project have" from the same listing (studio.md §9.3).
+ * URLs) because the old picker painted into a layer div UNDER the modal; the browser is a
+ * `jx-popover` surface now, and `openPopoverSurface` mounts it inside this dialog's
+ * `[part="overlay-slot"]` because Browse is its anchor: a modal `<dialog>` makes everything outside
+ * its own subtree inert, and neither the top layer nor a popover's `source` changes that
+ * (`specs/ui.md` §6). The Browse button as `source` is what returns focus to it and anchors the
+ * panel. The field and this dialog answer "what media does this project have" from the same listing
+ * (studio.md §9.3).
  */
 function browseFor(key: string, anchor: HTMLElement): void {
   showMediaPickerPopover(anchor, (ref: string) => commitField(key, ref), { images: true });
@@ -512,7 +521,7 @@ export function openSeoModal(tab: Tab): void {
           setTimeout(() => {
             _pending.delete(key);
             commitField(key, value);
-          }, HEAD_EDIT_DEBOUNCE),
+          }, INPUT_DEBOUNCE),
         );
       },
       onSetType: setType,
@@ -521,6 +530,14 @@ export function openSeoModal(tab: Tab): void {
       },
       onUpload: uploadInto,
       view: buildView(tab, headDoc, head),
+    });
+    /* The modal follows what it read: the document's head, and the layout layer that arrives from a
+       file afterwards. One effect for as long as the modal is open, so nothing repaints it by name. */
+    _following = effectScope();
+    _following.run(() => {
+      effect(() => {
+        renderSeoModal();
+      });
     });
   }
   renderSeoModal();
@@ -545,6 +562,8 @@ export function closeSeoModal(): void {
   _handle = null;
   _tab = null;
   _donors = new Map();
+  _following?.stop();
+  _following = null;
   handle?.close();
 }
 

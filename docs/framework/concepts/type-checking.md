@@ -76,7 +76,7 @@ Here is a page with three mistakes in it, `pages/counter.jxn`:
 
 ```kdl
 div {
-  script #"""
+  script type=module #"""
     const STEP = 1;
     export function increment(state: State) {
       state.count += STEP;

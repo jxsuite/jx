@@ -1,4 +1,5 @@
 import { PROJECT_FILE_NAMES } from "@jxsuite/schema/project-file";
+import { mediaTypeForPath } from "@jxsuite/schema/media-type";
 /**
  * What a site origin serves, and — the part that matters — what it refuses.
  *
@@ -123,7 +124,6 @@ const CONTENT_TYPES = new Map(
     js: "text/javascript; charset=utf-8",
     json: "application/json; charset=utf-8",
     map: "application/json; charset=utf-8",
-    md: "text/markdown; charset=utf-8",
     mjs: "text/javascript; charset=utf-8",
     mp4: "video/mp4",
     otf: "font/otf",
@@ -151,5 +151,5 @@ const CONTENT_TYPES = new Map(
 export function contentTypeFor(path: string): string {
   const dot = path.lastIndexOf(".");
   const extension = dot === -1 ? "" : path.slice(dot + 1).toLowerCase();
-  return CONTENT_TYPES.get(extension) ?? "application/octet-stream";
+  return mediaTypeForPath(path) ?? CONTENT_TYPES.get(extension) ?? "application/octet-stream";
 }

@@ -39,6 +39,7 @@ import {
   propsObjectSchema,
   refObjectSchema,
   stringOrRefSchema,
+  staticStyleObjectSchema,
   styleObjectSchema,
   switchDefSchema,
   tagExpressionSchema,
@@ -151,12 +152,14 @@ function isFunctionDefSchema(node: ReadonlyJsonObject): boolean {
 
 /**
  * A string branch that will accept `${…}`. A pattern/enum/const-constrained string will not — a
- * `TagName` or a `#/state/…` pointer is a string, but not a place a template may be typed.
+ * `TagName` or a `#/state/…` pointer is a string, but not a place a template may be typed, and
+ * neither is one that refuses a pattern (the project style's static value).
  */
 function isFreeStringSchema(node: ReadonlyJsonObject): boolean {
   return (
     node.type === "string" &&
     node.pattern === undefined &&
+    node.not === undefined &&
     node.enum === undefined &&
     node.const === undefined
   );
@@ -309,6 +312,11 @@ export const SLOT_POSITION_SCHEMAS = {
   repeaterItems: arrayNamespaceSchema.properties.items,
   /** A repeater's `sort` — `ArrayNamespace.properties.sort`. */
   repeaterSort: arrayNamespaceSchema.properties.sort,
+  /**
+   * A declaration inside `project.json#/style` — the static `StyleObject.additionalProperties`,
+   * which refuses a `${…}` template (spec.md §9.3).
+   */
+  projectStyleProperty: staticStyleObjectSchema.additionalProperties,
   /** A declaration inside `style: { … }` — `StyleObject.additionalProperties`. */
   styleProperty: styleObjectSchema.additionalProperties,
   /** A `$switch` discriminant — `SwitchDef`, which is a `$ref` and nothing else. */

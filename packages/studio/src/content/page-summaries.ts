@@ -78,7 +78,7 @@ const _listeners = new Set<() => void>();
  * The pages' summaries as they stand, keyed by path: the map, or `null` while they are being read
  * (which starts the read; listeners are told when it lands).
  *
- * @param paths The page files, in the order the list draws them.
+ * @param paths - The page files, in the order the list draws them.
  */
 export function peekPageSummaries(
   paths: readonly string[],

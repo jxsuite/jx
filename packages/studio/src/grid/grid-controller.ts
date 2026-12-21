@@ -9,14 +9,17 @@
  * without any shortcut edits.
  *
  * Save is explicit and batched: validate required cells → confirm deletes → commit through the
- * source → clear/re-baseline what succeeded, keep failures dirty with errors, mark stale rows.
+ * source → clear/re-baseline what succeeded, keep failures dirty with errors, mark stale rows. The
+ * buffer is locked for the span of the commit and unlocked after (an edit made mid-save would be
+ * discarded by the commit result); a save still running after a moment is an Activity entry, never
+ * a blocking modal (studio.md §16.4).
  */
 import { effect, onScopeDispose, reactive, toRaw } from "../reactivity";
 import { notify } from "../services/notify";
 import { setHistoryDelegate } from "../tabs/transact";
 import { onForeignDocumentChange } from "../project-state/foreign";
 import { showConfirmDialog } from "../ui/layers";
-import { showProgressModal } from "../ui/progress-modal";
+import { beginActivity } from "../panels/activity-panel";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { isNonNullObject, isNumber, isString } from "@jxsuite/schema/guards";
 import { createEditBuffer } from "./edit-buffer";
@@ -33,6 +36,7 @@ import type {
   GridRow,
   GridSource,
 } from "./grid-source";
+import type { ActivityHandle } from "../panels/activity-panel";
 import type { Tab } from "../tabs/tab";
 
 export interface GridControllerState {
@@ -106,6 +110,38 @@ export interface GridController {
   discardRow: (rowKey: string) => void;
   /** Replace text across editable string/text cells (one undo group). Returns cells changed. */
   replaceAll: (find: string, replace: string) => number;
+}
+
+/**
+ * A save still running after this long is an Activity entry; a faster one leaves none. The Library
+ * scan's threshold (studio.md §16.4): "long" is a duration, not a row count.
+ */
+export const SAVE_ACTIVITY_DELAY_MS = 600;
+
+/** The save's Activity row, filled in only once the save outlasts {@link SAVE_ACTIVITY_DELAY_MS}. */
+interface SlowSaveActivity {
+  handle: ActivityHandle | null;
+}
+
+/** One line per refused change of a partial commit, for the entry's log and the Problem's detail. */
+function commitFailureLines(result: CommitResult): string[] {
+  const lines: string[] = [];
+  for (const cell of result.cells) {
+    if (!cell.ok) {
+      lines.push(`${cell.rowKey} · ${cell.field}: ${cell.error ?? "Save failed"}`);
+    }
+  }
+  for (const insert of result.inserts) {
+    if (!insert.ok) {
+      lines.push(`New row: ${insert.error ?? "Save failed"}`);
+    }
+  }
+  for (const del of result.deletes) {
+    if (!del.ok) {
+      lines.push(`${del.rowKey}: ${del.error ?? "Save failed"}`);
+    }
+  }
+  return lines;
 }
 
 /** Row-object key carrying the grid row identity through the engine. */
@@ -286,7 +322,7 @@ export function createGridController(tab: Tab, source: GridSource): GridControll
     },
 
     replaceAll(find, replace) {
-      if (find === "") {
+      if (find === "" || buffer.isLocked()) {
         return 0;
       }
       const textColumns = state.columns.filter(
@@ -403,12 +439,35 @@ export function createGridController(tab: Tab, source: GridSource): GridControll
         }
       }
 
-      const affectedRows =
-        new Set(batch.cells.map((c) => c.rowKey)).size +
-        batch.inserts.length +
-        batch.deletes.length;
-      const progress = affectedRows > 5 ? showProgressModal({ title: "Saving grid" }) : null;
       state.saving = true;
+      buffer.setLocked(true);
+      const write = `Write ${changeCount} change(s)`;
+      let phase = write;
+      const slow: SlowSaveActivity = { handle: null };
+      const timer = setTimeout(() => {
+        slow.handle = beginActivity({
+          source: "Data",
+          status: write,
+          steps: [write],
+          title: `Save ${source.label}`,
+        });
+        slow.handle.step(phase);
+      }, SAVE_ACTIVITY_DELAY_MS);
+      const reportFailure = (message: string, lines: string[]) => {
+        if (slow.handle) {
+          for (const line of lines) {
+            slow.handle.log(line);
+          }
+          slow.handle.fail(message, { action: "file.save", key: "grid.save" });
+        } else {
+          notify.error(message, {
+            action: "file.save",
+            detail: lines.join("\n"),
+            key: "grid.save",
+            source: "Data",
+          });
+        }
+      };
       try {
         const result = await source.commit(batch);
 
@@ -428,6 +487,8 @@ export function createGridController(tab: Tab, source: GridSource): GridControll
 
         const structural = result.inserts.some((r) => r.ok) || result.deletes.some((r) => r.ok);
         if (structural) {
+          phase = "Reload rows";
+          slow.handle?.step(phase);
           await reloadRows();
         }
 
@@ -442,24 +503,25 @@ export function createGridController(tab: Tab, source: GridSource): GridControll
         const staleCount =
           result.cells.filter((r) => r.stale).length + result.deletes.filter((r) => r.stale).length;
         if (failed === 0) {
-          notify.success(`Saved ${okCount} change(s).`, { key: "grid.save" });
+          const sentence = `Saved ${okCount} change(s).`;
+          if (slow.handle) {
+            slow.handle.done(sentence);
+          } else {
+            notify.success(sentence, { key: "grid.save" });
+          }
         } else {
           // A partial commit leaves rows pending on disk: a state to fix, not a line to read.
-          notify.error(
+          reportFailure(
             `Saved ${okCount} · ${failed} failed${staleCount ? ` (${staleCount} stale)` : ""} — kept pending.`,
-            { action: "file.save", key: "grid.save", source: "Data" },
+            commitFailureLines(result),
           );
         }
       } catch (error) {
-        notify.error("Could not save the grid.", {
-          action: "file.save",
-          detail: errorMessage(error),
-          key: "grid.save",
-          source: "Data",
-        });
+        reportFailure("Could not save the grid.", [errorMessage(error)]);
       } finally {
+        clearTimeout(timer);
         state.saving = false;
-        progress?.done();
+        buffer.setLocked(false);
         syncView();
       }
     },

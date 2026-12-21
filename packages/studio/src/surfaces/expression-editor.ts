@@ -149,7 +149,9 @@ export interface ExpressionActions {
   setSource: (key: string, value: string) => void;
   /** The literal type picker. */
   setLiteralType: (key: string, value: string) => void;
-  /** A keystroke in a string literal. */
+  /** A keystroke in a string literal: written once typing pauses (`studio-ui-guidelines.md` §4.4). */
+  editText: (key: string, value: string) => void;
+  /** A string literal's settled text: written at once. */
   setText: (key: string, value: string) => void;
   /** A committed number literal. */
   setNumber: (key: string, value: string) => void;
@@ -191,9 +193,9 @@ const mounts = new Map<HTMLElement, Mounted>();
 /**
  * Draw one expression editor into `host`, or bring the one already there up to date.
  *
- * @param {HTMLElement} host The element the caller left for this editor.
- * @param {ExprRowView[]} rows The flattened expression, in the order it is read.
- * @param {ExpressionActions} actions What a row may do; read once, when the surface is mounted.
+ * @param {HTMLElement} host - The element the caller left for this editor.
+ * @param {ExprRowView[]} rows - The flattened expression, in the order it is read.
+ * @param {ExpressionActions} actions - What a row may do; read once, when the surface is mounted.
  */
 export function renderExpressionEditorSurface(
   host: HTMLElement,

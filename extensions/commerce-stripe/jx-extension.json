@@ -1,0 +1,8 @@
+{
+  "name": "@jxsuite/commerce-stripe",
+  "title": "Stripe",
+  "description": "Stripe as a commerce provider: Checkout Sessions and verified webhooks for @jxsuite/commerce",
+  "classes": {
+    "Stripe": "./src/Stripe.class.jxn"
+  }
+}

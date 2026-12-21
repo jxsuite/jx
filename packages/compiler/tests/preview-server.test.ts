@@ -1,6 +1,6 @@
 /** Tests for src/site/preview-server.ts — the `jx preview` static server. */
 
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Server } from "node:http";
@@ -119,6 +119,96 @@ describe("startPreviewServer", () => {
     } finally {
       bareServer.close();
       rmSync(bare, { force: true, recursive: true });
+    }
+  });
+});
+
+describe("startPreviewServer with a project root", () => {
+  const ROOT = resolve(import.meta.dir, "__test-preview-typed__");
+
+  /** A project whose JSON-only extension claims `.note` as `text/vnd.acme.note`. */
+  function writeTyped(mediaType: string) {
+    rmSync(ROOT, { force: true, recursive: true });
+    mkdirSync(join(ROOT, "dist"), { recursive: true });
+    mkdirSync(join(ROOT, "note-ext"), { recursive: true });
+    writeFileSync(
+      join(ROOT, "note-ext/jx-extension.json"),
+      JSON.stringify({ classes: { Note: "./Note.class.json" }, name: "note-ext" }),
+    );
+    writeFileSync(
+      join(ROOT, "note-ext/Note.class.json"),
+      JSON.stringify({
+        $defs: { methods: { load: { identifier: "load", role: "load", scope: "static" } } },
+        $implementation: "./note.js",
+        $prototype: "Class",
+        format: { extensions: [".note"], mediaType },
+        title: "Note",
+      }),
+    );
+    writeFileSync(join(ROOT, "dist/a.note"), "n");
+    writeFileSync(join(ROOT, "dist/readme.md"), "# r");
+  }
+
+  async function typeOf(root: string | undefined, path: string): Promise<string | null> {
+    const started = startPreviewServer(join(ROOT, "dist"), 0, root);
+    try {
+      const res = await fetch(`http://localhost:${portOf(started)}${path}`);
+      return res.headers.get("content-type");
+    } finally {
+      started.close();
+    }
+  }
+
+  afterAll(() => {
+    rmSync(ROOT, { force: true, recursive: true });
+  });
+
+  test("a claimed extension carries its declared type", async () => {
+    writeTyped("text/vnd.acme.note");
+    writeFileSync(
+      join(ROOT, "project.json"),
+      JSON.stringify({ extensions: ["./note-ext"], name: "T" }),
+    );
+    expect(await typeOf(ROOT, "/a.note")).toBe("text/vnd.acme.note; charset=utf-8");
+  });
+
+  test("an extension no format claims keeps the core correction", async () => {
+    writeFileSync(
+      join(ROOT, "project.json"),
+      JSON.stringify({ extensions: ["./note-ext"], name: "T" }),
+    );
+    expect(await typeOf(ROOT, "/readme.md")).toContain("variant=GFM");
+  });
+
+  test("no project.json starts silently with the core table", async () => {
+    rmSync(join(ROOT, "project.json"), { force: true });
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      expect(await typeOf(ROOT, "/a.note")).toBe("application/octet-stream");
+      expect(await typeOf(ROOT, "/readme.md")).toContain("variant=GFM");
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  test("a registry that cannot build warns once and falls back", async () => {
+    writeTyped("textnote");
+    writeFileSync(
+      join(ROOT, "project.json"),
+      JSON.stringify({ extensions: ["./note-ext"], name: "T" }),
+    );
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const started = startPreviewServer(join(ROOT, "dist"), 0, ROOT);
+      const port = portOf(started);
+      await fetch(`http://localhost:${port}/a.note`);
+      await fetch(`http://localhost:${port}/readme.md`);
+      started.close();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]?.[0])).toContain("files are typed by the core table");
+    } finally {
+      warn.mockRestore();
     }
   });
 });

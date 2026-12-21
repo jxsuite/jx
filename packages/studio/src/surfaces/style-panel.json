@@ -577,7 +577,7 @@
                         "$ref": "#/state/restyle/listState"
                       },
                       "cases": {
-                        "list": {
+                        "shown": {
                           "tagName": "section",
                           "attributes": {
                             "part": "restyle-list",
@@ -1777,6 +1777,25 @@
                                                 "operator": "call",
                                                 "target": {
                                                   "$ref": "#/state/editText"
+                                                },
+                                                "value": [
+                                                  {
+                                                    "$ref": "$map/item/key"
+                                                  },
+                                                  {
+                                                    "$ref": "event#/target/value"
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          },
+                                          "onchange": {
+                                            "$prototype": "Function",
+                                            "body": [
+                                              {
+                                                "operator": "call",
+                                                "target": {
+                                                  "$ref": "#/state/commitText"
                                                 },
                                                 "value": [
                                                   {

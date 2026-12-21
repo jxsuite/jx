@@ -78,11 +78,14 @@ import { isViewableMedia, openMediaTab } from "../media/media-open";
 import { imageFileChanged } from "../media/image-editor";
 import { activeRegistry } from "../commands/active-registry";
 import { runActiveReported, runReported } from "../commands/run-reported";
+import { canMoveInto, cutEntry, forgetCut, movedPath, parentDir, setCutEntry } from "./file-move";
+import type { FileMoveDeps } from "./file-move";
 import { collectionOfPath } from "../content/entry-model";
 import { confirmFileDelete, parseSourceForPath, renamePromptMessage } from "./file-ops";
 import { parseJsonDocument } from "@jxsuite/schema/json-layout";
 import { normalizeDocument } from "../tabs/bare-repeaters";
-import { isProjectConfigPath } from "../tabs/tab";
+import { isProjectConfigPath, projectConfigPath } from "../tabs/tab";
+import { reloadProjectConfig } from "../tabs/project-config";
 // The pure half of the differ: order-insensitive equality with no Yjs behind it.
 import { deepEqual } from "@jxsuite/collab/diff-core";
 import type { JsonLayout } from "@jxsuite/schema/json-layout";
@@ -132,6 +135,7 @@ import type {
 import type { MenuHandle, MenuRowProjection } from "../surfaces/menu";
 import type { DirEntry, RenameResult } from "../types";
 import type { ListWindowWatch } from "../ui/virtual-window";
+import { shownWhen } from "../ui/surface-states";
 
 // ─── File management ──────────────────────────────────────────────────────────
 
@@ -202,7 +206,7 @@ export async function loadProjectDirectories(): Promise<void> {
  * walks only what the list names. Resolves `true` when the list was re-read, so the caller knows a
  * repaint is due; `false` (and no listing at all) when every written path was already covered.
  *
- * @param paths Project-relative paths just written.
+ * @param paths - Project-relative paths just written.
  */
 export async function refreshProjectDirectoriesFor(paths: readonly string[]): Promise<boolean> {
   const known = new Set(projectState?.projectDirs);
@@ -308,11 +312,11 @@ export function followOpenDocuments(): void {
  * the window on the project it already had, and the caller announces the outcome — "Opening the
  * project…" over a dialog the user just dismissed is a report of something that did not happen.
  *
- * @param ctx.renderLeftPanel Repaint the Navigator.
- * @param ctx.resetProjectCaches Drop the caches panels above this module keep for the project being
- *   left (the Site panel's index, the media listing). Injected for the reason `fs-events.ts` takes
- *   `invalidateDerivedCaches`: those panels import from the file layer, so reaching up is a cycle,
- *   and `studio.ts`'s `openRecentProject` runs the same reset.
+ * @param ctx.renderLeftPanel - Repaint the Navigator.
+ * @param ctx.resetProjectCaches - Drop the caches panels above this module keep for the project
+ *   being left (the Site panel's index, the media listing). Injected for the reason `fs-events.ts`
+ *   takes `invalidateDerivedCaches`: those panels import from the file layer, so reaching up is a
+ *   cycle, and `studio.ts`'s `openRecentProject` runs the same reset.
  * @returns {Promise<boolean>} Whether the window changed project.
  */
 export async function openProject({
@@ -415,7 +419,7 @@ export async function openProject({
  * Never re-initialises, and never runs on repository-backed platforms (`createDestination: "repo"`
  * — a cloud project _is_ a GitHub repository, and its `gitInit` is a no-op by design).
  *
- * @param {string} root Absolute root of the project just created.
+ * @param {string} root - Absolute root of the project just created.
  * @returns {Promise<boolean>} Whether a repository was initialised.
  */
 export async function initProjectRepo(root: string): Promise<boolean> {
@@ -867,7 +871,7 @@ function fileRowView(row: FileRow): FileRowView {
     kind: "item",
     level,
     locale: row.locale === undefined ? "" : localeLabel(row.locale),
-    localeState: row.locale === undefined ? "hidden" : "shown",
+    localeState: shownWhen(row.locale !== undefined),
     name: row.name,
     path: row.path,
     posInSet: String(row.posInSet),
@@ -930,9 +934,10 @@ function filesPanelValues(): FilesPanelValues {
 
   const values: FilesPanelValues = {
     currentPath: caret,
+    cutPath: cutEntry() ?? "",
     dragPath: _dragPath,
     dropPath: _dropPath,
-    headerState: state.isSiteProject ? "shown" : "hidden",
+    headerState: shownWhen(state.isSiteProject),
     ignoredIcon: showingIgnored ? "eye" : "eye-slash",
     ignoredLabel: showingIgnored ? "Hide ignored files" : "Show ignored files",
     ignoredSelected: showingIgnored,
@@ -1113,8 +1118,8 @@ function moveFileCaret(from: string, key: string): void {
  * land somewhere the reader was not told about — and skipping the "Loading…" placeholders, which
  * are not tree items and which the arrows already step over.
  *
- * @param {string} from The row the caret is on
- * @param {string} char The character typed, lowercased
+ * @param {string} from - The row the caret is on
+ * @param {string} char - The character typed, lowercased
  */
 function typeaheadFileCaret(from: string, char: string): void {
   const start = fileIndexOfPath(from);
@@ -1248,32 +1253,6 @@ function registerFileDropTarget(
     element.removeEventListener("dragleave", onDragLeave);
     element.removeEventListener("drop", onDrop);
   };
-}
-
-/**
- * Whether the tree will move `srcPath` into `targetDir` — the ONE predicate behind every answer the
- * drag gives: which rows light up, which drops the monitor performs, and whether the background
- * offers the project root.
- *
- * Four refusals, and the third is the one nothing used to say. A directory is not a place inside
- * itself; an entry already in a directory (at any depth) has nowhere to go by being dropped on it;
- * a directory may not be moved into its own descendant, which is a rename onto a path underneath
- * the thing being renamed and which the tree happily offered until the server answered 500; and an
- * entry already directly in the target is a no-op — the case that spelled `.` for the root.
- *
- * Both sides are normalised first: `assets\logo.png` and `assets/logo.png` name one entry, and a
- * predicate that agreed with itself only on one of the two spellings is a predicate with a hole.
- */
-export function canMoveInto(srcPath: string, targetDir: string): boolean {
-  const src = srcPath.replaceAll("\\", "/");
-  const dir = targetDir.replaceAll("\\", "/");
-  if (!src || src === dir) {
-    return false;
-  }
-  if (src.startsWith(`${dir}/`) || dir.startsWith(`${src}/`)) {
-    return false;
-  }
-  return parentDir(src) !== dir;
 }
 
 /** {@link canMoveInto} for a ROW: only a directory has an inside to move something into. */
@@ -1426,6 +1405,10 @@ function adoptFileRow(element: HTMLElement, path: string, type: string): void {
     }),
   ];
 
+  const onKeyDown = (event: KeyboardEvent) => answerFileChord(event, path);
+  element.addEventListener("keydown", onKeyDown);
+  cleanups.push(() => element.removeEventListener("keydown", onKeyDown));
+
   _rowDnd.set(element, combine(...cleanups));
 }
 
@@ -1498,10 +1481,7 @@ function adoptFileTreeElement(element: HTMLElement): void {
       if (!isString(srcPath) || !isString(targetDirPath) || !canMoveInto(srcPath, targetDirPath)) {
         return;
       }
-      const fileName = srcPath.split("/").pop();
-      const newPath = targetDirPath === "." ? fileName : `${targetDirPath}/${fileName}`;
-
-      void moveFileEntry(srcPath, newPath!, repaintFiles);
+      void moveFileEntry(srcPath, movedPath(srcPath, targetDirPath), repaintFiles);
     },
   });
 
@@ -1542,8 +1522,13 @@ function releaseFileTreeDnD(): void {
  * @param {string} oldPath
  * @param {string} newPath
  * @param {() => void} renderLeftPanel
+ * @returns Whether the move landed.
  */
-async function moveFileEntry(oldPath: string, newPath: string, renderLeftPanel: () => void) {
+async function moveFileEntry(
+  oldPath: string,
+  newPath: string,
+  renderLeftPanel: () => void,
+): Promise<boolean> {
   const name = newPath.split("/").pop() ?? newPath;
   const newParent = parentDir(newPath);
   const failure = { path: oldPath, source: "Files" };
@@ -1556,7 +1541,7 @@ async function moveFileEntry(oldPath: string, newPath: string, renderLeftPanel: 
       ...failure,
       detail: `The folder could not be read to check for ${name}: ${errorMessage(error)}`,
     });
-    return;
+    return false;
   }
   /* A move is the same filesystem rename a Rename is, so it replaces its destination in silence.
      Without regard to case, as `renameRefusal` compares: a case-insensitive disk takes one for the
@@ -1570,7 +1555,7 @@ async function moveFileEntry(oldPath: string, newPath: string, renderLeftPanel: 
       ...failure,
       detail: `${where} already has ${occupant.name}, and a move would replace it.`,
     });
-    return;
+    return false;
   }
   try {
     const report = await commitRename(oldPath, newPath);
@@ -1580,16 +1565,11 @@ async function moveFileEntry(oldPath: string, newPath: string, renderLeftPanel: 
     }
     renderLeftPanel();
     notifyMoveOutcome(`Moved to ${newPath}`, report, newPath);
+    return true;
   } catch (error) {
     notify.error(`Could not move ${oldPath}.`, { ...failure, detail: errorMessage(error) });
+    return false;
   }
-}
-
-/** @param {string} path @returns {string} */
-function parentDir(path: string) {
-  const normalized = path.replaceAll("\\", "/");
-  const lastSlash = normalized.lastIndexOf("/");
-  return lastSlash === -1 ? "." : normalized.slice(0, lastSlash);
 }
 
 // ─── Context menu ─────────────────────────────────────────────────────────────
@@ -1618,7 +1598,15 @@ function dismissFileContextMenu(): void {
  * skipped — never rendered into a refusal the author cannot act on.
  */
 function fileRowFacts(entry: { path: string; type: string }): CommandArgValues {
-  const facts: CommandArgValues = {};
+  const facts: CommandArgValues = { entry: entry.path };
+  /* `into` is stated only where Paste would be accepted: with nothing cut it is stated everywhere
+     (Paste then renders disabled with its `requires`), and with a cut pending it is stated exactly
+     where a drop would land, through the one predicate (studio.md §9.1.1 rule 2). */
+  const into = pasteTargetOf(entry);
+  const pending = cutEntry();
+  if (pending === null || canMoveInto(pending, into)) {
+    facts.into = into;
+  }
   if (entry.type === "directory") {
     // The collection's own SOURCE ROOT, not any directory beneath it: "Edit Collection in Grid"
     // Opens the whole collection, so offering it on `content/posts/2026` would be a row whose label
@@ -1649,6 +1637,76 @@ function fileRowFacts(entry: { path: string; type: string }): CommandArgValues {
     facts.source = entry.path;
   }
   return facts;
+}
+
+/** Where a Paste on this row lands: a folder's own path, or a file's parent (`.` at the root). */
+function pasteTargetOf(row: { path: string; type: string }): string {
+  return row.type === "directory" ? row.path : parentDir(row.path);
+}
+
+/** The Files tree's own ⌘X: run `file.cut` on the row the chord was pressed on. */
+function cutFileRow(path: string): void {
+  void runActiveReported("file.cut", { entry: path }, "Files");
+}
+
+/**
+ * The tree's own ⌘V, and only while something is cut. A paste the menu would never offer (onto the
+ * cut row, or into the folder already holding it) is said in a sentence rather than run, because a
+ * refused keystroke is not a Problem to fix.
+ */
+function pasteIntoRow(path: string): void {
+  const cut = cutEntry();
+  const row = fileRowAt(path);
+  // The chord answers only while a cut is pending, on a row the tree is drawing.
+  if (cut !== null && row) {
+    const into = pasteTargetOf(row);
+    if (canMoveInto(cut, into)) {
+      void runActiveReported("file.paste", { into }, "Files");
+    } else {
+      notify.info(`${cut.split("/").pop() ?? cut} cannot be pasted there.`, {
+        key: "file-clipboard",
+        source: "Files",
+      });
+    }
+  }
+}
+
+/** Escape: let go of a pending cut. The chord answers only while one is pending. */
+function cancelCut(): void {
+  setCutEntry(null);
+  repaintFiles();
+  notify.info("Cut cancelled", { key: "file-clipboard", source: "Files" });
+}
+
+/** The tree's chords for moving without a drag, answered by the row the key was pressed on. */
+function answerFileChord(event: KeyboardEvent, path: string): void {
+  const modifier = (event.ctrlKey || event.metaKey) && !event.altKey;
+  const key = event.key.toLowerCase();
+  const answered =
+    modifier && key === "x"
+      ? () => cutFileRow(path)
+      : cutEntry() === null
+        ? null
+        : modifier && key === "v"
+          ? () => pasteIntoRow(path)
+          : key === "escape"
+            ? cancelCut
+            : null;
+  if (answered === null) {
+    // Not ours: ⌘V and Escape with nothing cut fall through to whatever owns them.
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  answered();
+}
+
+/** The pair's one dependency on this tree: the move a drag makes, and a repaint. */
+export function fileMoveDeps(): FileMoveDeps {
+  return {
+    move: (from, to) => moveFileEntry(from, to, repaintFiles),
+    repaint: repaintFiles,
+  };
 }
 
 /** One of the tree's OWN verbs, as the kit menu reads a row. */
@@ -1980,9 +2038,9 @@ export async function listTakenNames(dir: string): Promise<Set<string>> {
  * a toast, and a failure is a Problem carrying the path, since the thing the author must do next is
  * about that path. It does NOT open the file: what a new file opens in is the caller's to say.
  *
- * @param path Project-relative path of the file to create.
- * @param content Its first bytes.
- * @param opts `dir` is re-listed afterwards (defaults to the path's parent); `source` names the
+ * @param path - Project-relative path of the file to create.
+ * @param content - Its first bytes.
+ * @param opts - `dir` is re-listed afterwards (defaults to the path's parent); `source` names the
  *   flow in the Problem; `quiet` skips the success toast for a write that is one step of a larger
  *   creation that reports once for all of them.
  * @returns The path, or `null` when the write failed.
@@ -2095,9 +2153,9 @@ export function defaultExtensionIn(dirPath: string): string {
  * is typed rather than after it is confirmed — the refactor pass is about to rewrite every one of
  * those references, and silently doing that much work was the previous behaviour.
  *
- * @param currentName The entry's name, which the field opens on.
- * @param path The entry being renamed.
- * @param taken The names in its folder, which the field refuses.
+ * @param currentName - The entry's name, which the field opens on.
+ * @param path - The entry being renamed.
+ * @param taken - The names in its folder, which the field refuses.
  * @returns The new name, or `null` when the dialog was dismissed.
  */
 async function showRenameFileDialog(
@@ -2147,9 +2205,9 @@ export function renameStatus(newName: string, report: RenameResult): string {
  * not less. A format CONVERSION makes the strongest promise of the three, and shares this for that
  * reason: it is a rename whose dialog also states what the file is becoming.
  *
- * @param {string} headline — what happened, as the success case would have put it.
+ * @param {string} headline - What happened, as the success case would have put it.
  * @param {RenameResult} report
- * @param {string} path — the moved file, so Problems can click through.
+ * @param {string} path - The moved file, so Problems can click through.
  */
 export function notifyMoveOutcome(headline: string, report: RenameResult, path: string): void {
   const stuck = report.errors ?? [];
@@ -2168,7 +2226,8 @@ export function notifyMoveOutcome(headline: string, report: RenameResult, path: 
 /** Reload any open tabs whose references the refactor rewrote (so the editor shows new paths). */
 function reloadRewrittenTabs(report: RenameResult, skipPath: string): void {
   for (const f of report.references?.files ?? []) {
-    if (f.path !== skipPath && workspace.tabs.has(f.path)) {
+    // The project file is re-read into the configuration document, open or not.
+    if (f.path !== skipPath && !isProjectConfigPath(f.path) && workspace.tabs.has(f.path)) {
       void reloadFileInTab(f.path);
     }
   }
@@ -2198,6 +2257,8 @@ export function parentDirOf(path: string): string {
  */
 export async function settleRename(from: string, to: string, report: RenameResult): Promise<void> {
   invalidateUsages();
+  // A cut entry that moved or took a new name is no longer where the cut said.
+  forgetCut(from);
   const fromDir = parentDirOf(from);
   const toDir = parentDirOf(to);
   await loadDirectory(fromDir);
@@ -2211,6 +2272,10 @@ export async function settleRename(from: string, to: string, report: RenameResul
     state.selectedPath = to + state.selectedPath.slice(from.length);
   }
   reloadRewrittenTabs(report, to);
+  const configPath = projectConfigPath();
+  if ((report.references?.files ?? []).some((f) => f.path === configPath)) {
+    await reloadProjectConfig();
+  }
 }
 
 /**
@@ -2266,8 +2331,8 @@ function rekeyTabs(from: string, to: string): void {
  * entry, so a failed listing says nothing about what a rename would overwrite, and it makes the
  * rename refuse rather than guess.
  *
- * @param path The entry about to be renamed.
- * @param source Names the flow in the Problem.
+ * @param path - The entry about to be renamed.
+ * @param source - Names the flow in the Problem.
  * @returns The names, or `null` when the folder could not be read; the reason has been reported.
  */
 export async function listRenameSiblings(
@@ -2327,6 +2392,7 @@ async function deleteFile(
     // Naming what it removes, once the host serves the contract (`project-state.md` §5).
     await deletePath(entry.path);
     invalidateUsages();
+    forgetCut(entry.path);
     const delPath = entry.path.replaceAll("\\", "/");
     const parentDirPath = delPath.includes("/") ? delPath.slice(0, delPath.lastIndexOf("/")) : ".";
     await loadDirectory(parentDirPath);

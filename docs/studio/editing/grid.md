@@ -48,13 +48,13 @@ Edited cells are highlighted, and nothing touches your files yet. Everything wai
 - **Replace** opens find & replace across all text cells; **Replace All** buffers the whole replacement as one undoable change; save to apply it.
 - **Filter rows** searches across every column, including ones you've hidden, because the rows still carry those values.
 - Each column header has its own filter box, and clicking a header re-sorts what's on screen. Those are quick looks, not part of the arrangement Studio remembers.
-- Drag column headers to reorder them and drag their edges to resize. Those do stick, along with everything in the next section.
+- Drag column headers, or use the move buttons in **View** › **Columns**, to reorder them and drag their edges to resize. Those do stick, along with everything in the next section.
 
 ## Arrange the table
 
 The **View** button in the toolbar holds everything about how the table is arranged. Each choice takes effect as you make it. There's no Apply step, so the panel never shows something the grid isn't already doing. Pressing **View** again closes it.
 
-- **Columns**: tick a column to show it, untick it to hide it. A hidden column isn't drawn, but its values are still loaded and still searched by **Filter rows**.
+- **Columns**: the list is in the table's order, top to bottom is left to right, and the buttons beside a column move it a place. Tick a column to show it, untick it to hide it. A hidden column isn't drawn, but its values are still loaded and still searched by **Filter rows**.
 - **Sort**: choose a column and a direction, or **Source order** for none. Empty cells sort last in both directions, and a row you just added stays at the bottom where you added it until you save. Source order is the source's own: a collection lists its entry files by path, a CSV keeps its file's row order, and a table keeps what the query returned, so it is the same order every time you open the grid.
 - **Group by**: choose a column and rows sharing a value are gathered together, in the order those values first appear. The toolbar then reads "Grouped by Status · 3 groups", because grouping is a row order and the rows themselves don't announce it.
 
@@ -68,7 +68,7 @@ Name an arrangement and it becomes a **saved view** you can return to:
 2. Give it a name, say "Recent drafts" or "Price check". A blank name is refused in the field, and reusing a name updates that view.
 3. The name appears in the panel's **Saved views** list. Click it to apply it; the ✕ beside it deletes it, after a confirmation that says the table keeps whatever it is currently showing.
 
-A view holds all six facets at once: which columns are shown, their order, their widths, the sort, the group-by column, and the filter text.
+A view holds all seven facets at once: which columns are shown, their order, their widths, the sort, the group-by column, the filter text, and the layout the [Content workspace](/docs/studio/projects/browse) shows the collection in (Table, Cards, Calendar or Board). A collection's views are shared with the Content workspace: choosing a layout or a search there is stored in the collection's own record, and the group-by column is the field its Board groups by.
 
 The **View** button shows the applied view's name, with a dot after it (`Recent drafts •`), as soon as you change something the view doesn't hold. Saving under that same name folds the change in; applying the view again goes back to it. **Reset** puts columns, sort, grouping and filter back to how the grid comes, and keeps every named view.
 
@@ -90,6 +90,8 @@ The same four verbs are in the Command Bar (:kbd[⌘K]) whenever a grid is on sc
 
 Nothing writes until you click **Save**, and the button counts your pending changes (:kbd[⌘S] / :kbd[Ctrl+S] does the same). On save, Studio checks required cells, confirms any deletions, writes everything, and reports what saved. If a change can't be written, that cell stays pending with the reason attached; fix it and save again. The changes count on the **Publish** workspace tab updates as soon as the save lands, the same as saving a page.
 
+While a save runs, the grid you're saving is read-only and its edit buttons are disabled; the rest of Studio stays usable. A save that takes more than a moment shows in the **Activity** tab of the Bottom dock, and if it fails, the reason is a Problem you can open.
+
 Studio also protects you from crossed wires:
 
 - A row whose file is open in a tab with unsaved changes won't save, so save or close that tab first.
@@ -106,6 +108,8 @@ A collection grid shows one row per entry file and one column per field of the c
 :::doc-note
 Saving a collection or pages row rewrites that file's frontmatter block from scratch, so hand-written comments and key order inside it aren't preserved. The "rewrites frontmatter" note in the grid toolbar is the reminder.
 :::
+
+A collection whose entries are JSON files (`format: "json"`) opens here too: each entry's fields are the document's own properties, and a save writes the file back in the layout it was read in, with no frontmatter to rewrite. An entry the grid cannot read is left out of the rows and named in Problems, never dropped silently.
 
 ## CSV grids
 
