@@ -600,6 +600,20 @@ describe("registerComponentsDnD", () => {
     expect(draggables).toHaveLength(0);
   });
 
+  test("rows in every components-section part become drag sources", async () => {
+    leftPanel.innerHTML = ["my-card", "my-hero"]
+      .map(
+        (t) =>
+          `<div part="components-section"><div data-component-tag="${t}"><div part="element-card-preview"></div></div></div>`,
+      )
+      .join("");
+    componentRegistry.push({ tagName: "my-card" }, { tagName: "my-hero" });
+    dnd.registerComponentsDnD();
+    await raf();
+    await flush();
+    expect(draggables).toHaveLength(2);
+  });
+
   test("registers known components with live previews and prop defaults", async () => {
     componentsDom(["my-card", "ghost-comp"]);
     componentRegistry.push({

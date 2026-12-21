@@ -310,12 +310,11 @@ function askPalettePreview(preview: HTMLElement, comp: ComponentEntry): void {
 /** Register DnD on component rows — called from renderLeftPanel when tab=components */
 export function registerComponentsDnD() {
   requestAnimationFrame(() => {
-    const container = leftPanel?.querySelector<HTMLElement>('[part="components-section"]');
-    if (!container) {
-      return;
-    }
-
-    for (const row of container.querySelectorAll<HTMLElement>("[data-component-tag]")) {
+    const rows =
+      leftPanel?.querySelectorAll<HTMLElement>(
+        '[part="components-section"] [data-component-tag]',
+      ) ?? [];
+    for (const row of rows) {
       const tagName = row.dataset.componentTag;
       if (!tagName) {
         continue;
