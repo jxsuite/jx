@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { lineItems, parseCheckout, payerEmail, sampleArguments } from "../src/Checkout.class.jxn";
 import type { CheckoutEntry } from "../src/Checkout.class.jxn";
-import { parseConnection } from "../src/CommerceConnection.class.jxn";
+import { CommerceError, parseConnection } from "../src/CommerceConnection.class.jxn";
 import type { CommerceConnectionEntry } from "../src/CommerceConnection.class.jxn";
 import type { ReferenceView } from "@jxsuite/schema/reference-view";
 import type { JsonObject } from "@jxsuite/schema/types";
@@ -129,8 +129,12 @@ describe("lineItems", () => {
       'No product "boat"',
     );
     expect(() => lineItems(checkout, connection, { product: "barn" }, view)).toThrow(
-      'product "barn" has no price to charge',
+      '"barn" is not for sale',
     );
+    expect(() => lineItems(checkout, connection, { product: "barn" }, view)).toThrow(
+      expect.objectContaining({ name: "CommerceError", status: 409 }),
+    );
+    expect(() => lineItems(checkout, connection, { product: "barn" }, view)).toThrow(CommerceError);
     expect(() => lineItems(checkout, connectionOf({}), { product: "shed" }, view)).toThrow(
       "names no products content type",
     );

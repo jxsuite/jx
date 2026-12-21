@@ -47,6 +47,8 @@ price: 4200
 A sturdy shed for tools and bikes.
 ```
 
+An entry with no price is not for sale: a checkout for it answers `409`. To take a deposit instead of the full price, give each entry a field holding the deposit and name it as the connection's `priceField`, and leave that field out of an entry you are not selling now.
+
 ## Declare the connection
 
 Declare the connection once, in the project file's `state`:
@@ -129,7 +131,7 @@ Each provider reads its own credentials. Name a variable for each one in `creden
 | PayPal        | `paypal`       | `clientId`, `clientSecret`, `webhookId`        | PayPal, then back through the mount |
 | Authorize.Net | `authorizenet` | `apiLoginId`, `transactionKey`, `signatureKey` | an Authorize.Net hosted form        |
 
-A connection in `test` mode talks to the provider's sandbox, and one in `live` mode to production. Stripe also refuses a key from the other mode. Authorize.Net charges in your account's own currency, so set the connection's `currency` to match it.
+A connection in `test` mode talks to the provider's sandbox, and one in `live` mode to production. Stripe also refuses a key from the other mode. Authorize.Net charges in your account's own currency, so set the connection's `currency` to match it. Its hosted form asks the payer for an email and a billing address, and each line carries its product's id, so the transaction in your Authorize.Net account names what was bought.
 
 ## Hear about payments
 
@@ -173,7 +175,7 @@ A connection's `on` names what to run when a payment goes through (`checkout.com
 }
 ```
 
-The message reads what the payment carries: `orderId`, `email`, `amount` (in cents, or the currency's smallest unit), `total` (the same amount as `85.99`), `currency`, `id` (the provider's event id) and `type`. A provider leaves out what it doesn't report, so a field the message needs should be one the provider sends. `on` takes a list too, to run several entries in order.
+The message reads what the payment carries: `orderId`, `email`, `amount` (in cents, or the currency's smallest unit), `total` (the same amount as `85.99`), `currency`, `products` (the ids of the products it bought), `id` (the provider's event id) and `type`. A provider leaves out what it doesn't report, so a field the message needs should be one the provider sends. `on` takes a list too, to run several entries in order.
 
 If a hook fails, the mount answers the provider with an error, and the provider sends the notification again later. Once every hook has run, a repeat of the same event runs none of them again.
 
@@ -202,6 +204,7 @@ The function's answer is ignored. If it throws, the provider is asked to send th
 | `200`  | The checkout is open, with where to send the visitor                  |
 | `400`  | A product is missing or a quantity is out of bounds                   |
 | `404`  | The entry is not a `Checkout`, or the product has no content entry    |
+| `409`  | The product's entry has no price, so it is not for sale now           |
 | `502`  | The provider refused, with its reason                                 |
 | `503`  | A credential variable is not set                                      |
 | `500`  | Anything else; the cause goes to the server log, never to the visitor |

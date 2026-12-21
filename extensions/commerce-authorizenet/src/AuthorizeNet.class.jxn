@@ -65,7 +65,7 @@ $defs {
                 }
             }
             returnType type=object
-            description "Verify X-ANET-Signature (HMAC-SHA512 of the body) and answer the normalized event, or null"
+            description "Verify X-ANET-Signature (HMAC-SHA512 of the body) and answer the normalized event, a captured payment read back for its email and products, or null"
         }
     }
 }
@@ -80,6 +80,11 @@ script type=module timing=server #"""
      * transaction key (`transactionKey`) and the signature key (`signatureKey`). A `test` connection
      * talks to the sandbox. Authorize.Net has no catalog, so a line must be a content product, and the
      * account's own currency is the one it charges in.
+     *
+     * Each line carries its product's id whole as its description, and the order's description names
+     * what was bought, so the transaction says which products it paid for. The hosted form asks for
+     * the payer's email and billing address. A captured payment's notification carries neither, so
+     * the provider reads the transaction back to report them.
      *
      * @docs framework/site/commerce
      */
@@ -101,11 +106,13 @@ script type=module timing=server #"""
     } from "@jxsuite/commerce/CommerceConnection.class.jxn";
     import type { HostEnvironment } from "@jxsuite/schema/format-registry";
     import { isJsonObject, isNumber, isString } from "@jxsuite/schema/guards";
-    import type { JsonObject } from "@jxsuite/schema/types";
+    import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 
     /** The most line items a transaction takes, and the longest id and name one may carry. */
     const MAX_LINES = 30;
     const MAX_LINE_TEXT = 31;
+    /** The longest description a line or an order may carry. */
+    const MAX_DESCRIPTION = 255;
 
     function api(connection: CommerceConnectionEntry): string {
       return connection.mode === "live"
@@ -143,23 +150,33 @@ script type=module timing=server #"""
           );
         }
         total += item.amount * item.quantity;
-        return {
+        const line: JsonObject = {
           itemId: (item.product ?? item.name).slice(0, MAX_LINE_TEXT),
           name: item.name.slice(0, MAX_LINE_TEXT),
-          quantity: String(item.quantity),
-          unitPrice: majorUnits(item.amount, input.currency),
         };
+        if (item.product !== undefined) {
+          line.description = item.product.slice(0, MAX_DESCRIPTION);
+        }
+        line.quantity = String(item.quantity);
+        line.unitPrice = majorUnits(item.amount, input.currency);
+        return line;
       });
+      const description = input.items.map((item) => item.name).join("; ");
       const request: JsonObject = {
         transactionType: "authCaptureTransaction",
         amount: majorUnits(total, input.currency),
-        order: { description: input.reference.slice(0, 255) },
+        order: { description: description.slice(0, MAX_DESCRIPTION) },
         lineItems: { lineItem },
       };
       if (input.email !== undefined) {
         request.customer = { email: input.email };
       }
       return request;
+    }
+
+    /** A hosted payment setting: its name, and its value as the JSON text the API reads. */
+    function setting(settingName: string, value: JsonObject): JsonObject {
+      return { settingName, settingValue: JSON.stringify(value) };
     }
 
     /**
@@ -192,10 +209,13 @@ script type=module timing=server #"""
             transactionRequest: transaction(input),
             hostedPaymentSettings: {
               setting: [
-                {
-                  settingName: "hostedPaymentReturnOptions",
-                  settingValue: JSON.stringify(returnOptions),
-                },
+                setting("hostedPaymentReturnOptions", returnOptions),
+                setting("hostedPaymentCustomerOptions", {
+                  addPaymentProfile: false,
+                  requiredEmail: true,
+                  showEmail: true,
+                }),
+                setting("hostedPaymentBillingAddressOptions", { required: true, show: true }),
               ],
             },
           },
@@ -233,9 +253,59 @@ script type=module timing=server #"""
       return event;
     }
 
+    /** The lines a transaction answer holds: the API writes them as a list, or wrapped as XML is. */
+    function linesOf(value: JsonValue | undefined): JsonValue[] {
+      const lines = isJsonObject(value) ? value.lineItem : value;
+      return Array.isArray(lines) ? lines : lines === undefined ? [] : [lines];
+    }
+
+    /**
+     * Read a captured payment back from Authorize.Net, for what its notification leaves out: the
+     * payer's email and the products the lines carry as their descriptions.
+     */
+    async function described(
+      event: CommerceEvent,
+      connection: CommerceConnectionEntry,
+      env: HostEnvironment,
+    ): Promise<CommerceEvent> {
+      const res = await fetch(api(connection), {
+        body: JSON.stringify({
+          getTransactionDetailsRequest: {
+            merchantAuthentication: {
+              name: credential(connection, env, "apiLoginId"),
+              transactionKey: credential(connection, env, "transactionKey"),
+            },
+            transId: event.orderId,
+          },
+        }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+      const body = await answerOf(res);
+      const messages = isJsonObject(body.messages) ? body.messages : {};
+      if (!res.ok || messages.resultCode !== "Ok" || !isJsonObject(body.transaction)) {
+        throw new CommerceError(502, `Authorize.Net did not describe the payment: ${refusal(body)}`);
+      }
+      const { customer, lineItems } = body.transaction;
+      const products = linesOf(lineItems).flatMap((line) =>
+        isJsonObject(line) && isString(line.description) && line.description !== ""
+          ? [line.description]
+          : [],
+      );
+      const described: CommerceEvent = { ...event };
+      if (products.length > 0) {
+        described.products = products;
+      }
+      if (isJsonObject(customer) && isString(customer.email) && customer.email !== "") {
+        described.email = customer.email;
+      }
+      return described;
+    }
+
     /**
      * Verify a notification's `X-ANET-Signature`: `sha512=` and the hex HMAC-SHA512 of the raw body,
-     * under the signature key as written.
+     * under the signature key as written. A captured payment is read back for its email and products,
+     * and a failed read fails the notification, so Authorize.Net sends it again.
      *
      * @param {Request} request
      * @param {CommerceConnectionEntry} connection
@@ -255,7 +325,13 @@ script type=module timing=server #"""
         return null;
       }
       const body: unknown = JSON.parse(payload);
-      return isJsonObject(body) ? eventOf(body, connection.currency) : null;
+      if (!isJsonObject(body)) {
+        return null;
+      }
+      const event = eventOf(body, connection.currency);
+      return event.type === "checkout.completed" && event.orderId !== undefined
+        ? described(event, connection, env)
+        : event;
     }
 
     /** The `authorizenet` provider class (extensions.md §12, §13.3). */

@@ -364,7 +364,8 @@ script type=module #"""
       }
       const price = found.data[connection.priceField];
       if (!isNumber(price) || !Number.isFinite(price) || price < 0) {
-        throw new TypeError(`product "${id}" has no ${connection.priceField} to charge`);
+        // An entry with no price is one the site does not sell now, such as a sold building.
+        throw new CommerceError(409, `"${id}" is not for sale`);
       }
       const name = found.data[connection.nameField];
       return {

@@ -430,6 +430,7 @@ describe("hooks", () => {
       email: "buyer@example.com",
       id: "evt_9",
       orderId: "O1",
+      products: ["shed"],
       type: "checkout.completed",
     };
     const notify = await hooked();
@@ -440,6 +441,7 @@ describe("hooks", () => {
       email: "buyer@example.com",
       id: "evt_9",
       orderId: "O1",
+      products: ["shed"],
       total: "85.99",
       type: "checkout.completed",
     };
