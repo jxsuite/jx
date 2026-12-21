@@ -305,6 +305,20 @@
       "& [part=\"entry\"][data-expanded]": {
         "borderLeftColor": "Highlight"
       }
+    },
+    "& [part=\"field-error\"]:empty": {
+      "$description": "A refusal line is permanent: it is mounted before the refusal and out of flow while it is empty, never `display: none`, which would take the region out of the accessibility tree, so the sentence is announced when it arrives (studio-ui-guidelines.md \u00a713.2).",
+      "position": "absolute",
+      "top": "0",
+      "left": "0",
+      "width": "0",
+      "height": "0",
+      "overflow": "hidden",
+      "margin": "0",
+      "padding": "0",
+      "border": "0",
+      "clipPath": "inset(50%)",
+      "pointerEvents": "none"
     }
   },
   "children": [
@@ -805,28 +819,14 @@
                                         }
                                       },
                                       {
-                                        "tagName": "span",
+                                        "$description": "Permanent and polite: the line exists before the refusal and is out of flow while empty, so the sentence is announced when it arrives (studio-ui-guidelines.md \u00a713.2).",
+                                        "tagName": "p",
                                         "attributes": {
-                                          "part": "error-slot",
-                                          "role": "none"
+                                          "part": "field-error",
+                                          "role": "status",
+                                          "aria-live": "polite"
                                         },
-                                        "style": {
-                                          "display": "contents"
-                                        },
-                                        "$switch": {
-                                          "$ref": "$map/item/hasError"
-                                        },
-                                        "cases": {
-                                          "true": {
-                                            "$description": "\u00a77.1's inline tier: why the value is refused, said AT the control that refuses it and for as long as the value stays bad. The rename collision this exists for used to be a silent no-op \u2014 the field kept the typed name, the document kept the old one, and only the canvas could tell you which had won.",
-                                            "tagName": "p",
-                                            "attributes": {
-                                              "part": "field-error",
-                                              "role": "alert"
-                                            },
-                                            "textContent": "${$map.item.error}"
-                                          }
-                                        }
+                                        "textContent": "${$map.item.error}"
                                       }
                                     ],
                                     "$description": "Label plus one line. `jx-field` owns the label, the invalid shade and the association between the two, which is the whole of what `ui/field-row.ts`'s `.style-row` carried."
@@ -924,28 +924,14 @@
                                         }
                                       },
                                       {
-                                        "tagName": "span",
+                                        "$description": "Permanent and polite: the line exists before the refusal and is out of flow while empty, so the sentence is announced when it arrives (studio-ui-guidelines.md \u00a713.2).",
+                                        "tagName": "p",
                                         "attributes": {
-                                          "part": "error-slot",
-                                          "role": "none"
+                                          "part": "field-error",
+                                          "role": "status",
+                                          "aria-live": "polite"
                                         },
-                                        "style": {
-                                          "display": "contents"
-                                        },
-                                        "$switch": {
-                                          "$ref": "$map/item/hasError"
-                                        },
-                                        "cases": {
-                                          "true": {
-                                            "$description": "\u00a77.1's inline tier: why the value is refused, said AT the control that refuses it and for as long as the value stays bad. The rename collision this exists for used to be a silent no-op \u2014 the field kept the typed name, the document kept the old one, and only the canvas could tell you which had won.",
-                                            "tagName": "p",
-                                            "attributes": {
-                                              "part": "field-error",
-                                              "role": "alert"
-                                            },
-                                            "textContent": "${$map.item.error}"
-                                          }
-                                        }
+                                        "textContent": "${$map.item.error}"
                                       }
                                     ]
                                   },
@@ -1009,28 +995,14 @@
                                         }
                                       },
                                       {
-                                        "tagName": "span",
+                                        "$description": "Permanent and polite: the line exists before the refusal and is out of flow while empty, so the sentence is announced when it arrives (studio-ui-guidelines.md \u00a713.2).",
+                                        "tagName": "p",
                                         "attributes": {
-                                          "part": "error-slot",
-                                          "role": "none"
+                                          "part": "field-error",
+                                          "role": "status",
+                                          "aria-live": "polite"
                                         },
-                                        "style": {
-                                          "display": "contents"
-                                        },
-                                        "$switch": {
-                                          "$ref": "$map/item/hasError"
-                                        },
-                                        "cases": {
-                                          "true": {
-                                            "$description": "\u00a77.1's inline tier: why the value is refused, said AT the control that refuses it and for as long as the value stays bad. The rename collision this exists for used to be a silent no-op \u2014 the field kept the typed name, the document kept the old one, and only the canvas could tell you which had won.",
-                                            "tagName": "p",
-                                            "attributes": {
-                                              "part": "field-error",
-                                              "role": "alert"
-                                            },
-                                            "textContent": "${$map.item.error}"
-                                          }
-                                        }
+                                        "textContent": "${$map.item.error}"
                                       }
                                     ]
                                   },
@@ -1091,28 +1063,14 @@
                                         }
                                       },
                                       {
-                                        "tagName": "span",
+                                        "$description": "Permanent and polite: the line exists before the refusal and is out of flow while empty, so the sentence is announced when it arrives (studio-ui-guidelines.md \u00a713.2).",
+                                        "tagName": "p",
                                         "attributes": {
-                                          "part": "error-slot",
-                                          "role": "none"
+                                          "part": "field-error",
+                                          "role": "status",
+                                          "aria-live": "polite"
                                         },
-                                        "style": {
-                                          "display": "contents"
-                                        },
-                                        "$switch": {
-                                          "$ref": "$map/item/hasError"
-                                        },
-                                        "cases": {
-                                          "true": {
-                                            "$description": "\u00a77.1's inline tier: why the value is refused, said AT the control that refuses it and for as long as the value stays bad. The rename collision this exists for used to be a silent no-op \u2014 the field kept the typed name, the document kept the old one, and only the canvas could tell you which had won.",
-                                            "tagName": "p",
-                                            "attributes": {
-                                              "part": "field-error",
-                                              "role": "alert"
-                                            },
-                                            "textContent": "${$map.item.error}"
-                                          }
-                                        }
+                                        "textContent": "${$map.item.error}"
                                       }
                                     ]
                                   },
@@ -1143,28 +1101,14 @@
                                         "textContent": "${$map.item.value}"
                                       },
                                       {
-                                        "tagName": "span",
+                                        "$description": "Permanent and polite: the line exists before the refusal and is out of flow while empty, so the sentence is announced when it arrives (studio-ui-guidelines.md \u00a713.2).",
+                                        "tagName": "p",
                                         "attributes": {
-                                          "part": "error-slot",
-                                          "role": "none"
+                                          "part": "field-error",
+                                          "role": "status",
+                                          "aria-live": "polite"
                                         },
-                                        "style": {
-                                          "display": "contents"
-                                        },
-                                        "$switch": {
-                                          "$ref": "$map/item/hasError"
-                                        },
-                                        "cases": {
-                                          "true": {
-                                            "$description": "\u00a77.1's inline tier: why the value is refused, said AT the control that refuses it and for as long as the value stays bad. The rename collision this exists for used to be a silent no-op \u2014 the field kept the typed name, the document kept the old one, and only the canvas could tell you which had won.",
-                                            "tagName": "p",
-                                            "attributes": {
-                                              "part": "field-error",
-                                              "role": "alert"
-                                            },
-                                            "textContent": "${$map.item.error}"
-                                          }
-                                        }
+                                        "textContent": "${$map.item.error}"
                                       }
                                     ],
                                     "$description": "A fact about the entry rather than a control on it \u2014 the dependency list a computed entry derived, the class name an imported prototype resolves to, the sentence a plugin schema describes itself with."
@@ -1198,28 +1142,14 @@
                                         }
                                       },
                                       {
-                                        "tagName": "span",
+                                        "$description": "Permanent and polite: the line exists before the refusal and is out of flow while empty, so the sentence is announced when it arrives (studio-ui-guidelines.md \u00a713.2).",
+                                        "tagName": "p",
                                         "attributes": {
-                                          "part": "error-slot",
-                                          "role": "none"
+                                          "part": "field-error",
+                                          "role": "status",
+                                          "aria-live": "polite"
                                         },
-                                        "style": {
-                                          "display": "contents"
-                                        },
-                                        "$switch": {
-                                          "$ref": "$map/item/hasError"
-                                        },
-                                        "cases": {
-                                          "true": {
-                                            "$description": "\u00a77.1's inline tier: why the value is refused, said AT the control that refuses it and for as long as the value stays bad. The rename collision this exists for used to be a silent no-op \u2014 the field kept the typed name, the document kept the old one, and only the canvas could tell you which had won.",
-                                            "tagName": "p",
-                                            "attributes": {
-                                              "part": "field-error",
-                                              "role": "alert"
-                                            },
-                                            "textContent": "${$map.item.error}"
-                                          }
-                                        }
+                                        "textContent": "${$map.item.error}"
                                       }
                                     ],
                                     "$description": "A labelled row whose control belongs to another surface \u2014 the media picker. The document renders the host and nothing in it (studio-ui-guidelines.md \u00a79.4)."
@@ -1573,28 +1503,14 @@
                                         }
                                       },
                                       {
-                                        "tagName": "span",
+                                        "$description": "Permanent and polite: the line exists before the refusal and is out of flow while empty, so the sentence is announced when it arrives (studio-ui-guidelines.md \u00a713.2).",
+                                        "tagName": "p",
                                         "attributes": {
-                                          "part": "error-slot",
-                                          "role": "none"
+                                          "part": "field-error",
+                                          "role": "status",
+                                          "aria-live": "polite"
                                         },
-                                        "style": {
-                                          "display": "contents"
-                                        },
-                                        "$switch": {
-                                          "$ref": "$map/item/hasError"
-                                        },
-                                        "cases": {
-                                          "true": {
-                                            "$description": "\u00a77.1's inline tier: why the value is refused, said AT the control that refuses it and for as long as the value stays bad. The rename collision this exists for used to be a silent no-op \u2014 the field kept the typed name, the document kept the old one, and only the canvas could tell you which had won.",
-                                            "tagName": "p",
-                                            "attributes": {
-                                              "part": "field-error",
-                                              "role": "alert"
-                                            },
-                                            "textContent": "${$map.item.error}"
-                                          }
-                                        }
+                                        "textContent": "${$map.item.error}"
                                       }
                                     ]
                                   },
@@ -1888,28 +1804,14 @@
                                         }
                                       },
                                       {
-                                        "tagName": "span",
+                                        "$description": "Permanent and polite: the line exists before the refusal and is out of flow while empty, so the sentence is announced when it arrives (studio-ui-guidelines.md \u00a713.2).",
+                                        "tagName": "p",
                                         "attributes": {
-                                          "part": "error-slot",
-                                          "role": "none"
+                                          "part": "field-error",
+                                          "role": "status",
+                                          "aria-live": "polite"
                                         },
-                                        "style": {
-                                          "display": "contents"
-                                        },
-                                        "$switch": {
-                                          "$ref": "$map/item/hasError"
-                                        },
-                                        "cases": {
-                                          "true": {
-                                            "$description": "\u00a77.1's inline tier: why the value is refused, said AT the control that refuses it and for as long as the value stays bad. The rename collision this exists for used to be a silent no-op \u2014 the field kept the typed name, the document kept the old one, and only the canvas could tell you which had won.",
-                                            "tagName": "p",
-                                            "attributes": {
-                                              "part": "field-error",
-                                              "role": "alert"
-                                            },
-                                            "textContent": "${$map.item.error}"
-                                          }
-                                        }
+                                        "textContent": "${$map.item.error}"
                                       }
                                     ]
                                   }

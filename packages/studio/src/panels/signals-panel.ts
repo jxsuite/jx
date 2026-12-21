@@ -203,8 +203,13 @@ export interface SignalDef {
  * A collision used to be a silent no-op: the field kept the typed name, the document kept the old
  * one, and nothing said which had won. The shell redesign asked for "collision-checked rename with
  * a visible error", and half of that had shipped.
+ *
+ * `typed` is what the author entered, and the Name field shows it while the refusal stands, so the
+ * red line sits under the text it refuses. Drawing the entry's own name back into the field instead
+ * broke the way out: typing that name again left the control's value where it was when focus
+ * arrived, so the browser fired no `change`, nothing committed, and the refusal never cleared.
  */
-let renameError: { name: string; message: string } | null = null;
+let renameError: { name: string; message: string; typed: string } | null = null;
 
 /** Track which functions have the advanced param editor open. */
 const advancedParamOpen = new Set<string>();
@@ -637,7 +642,9 @@ function selectField(
 
 /** The rename field, which every category starts with. */
 function nameField(S: SignalsPanelState, name: string): SignalFieldView {
-  const message = renameError?.name === name ? renameError.message : "";
+  const refused = renameError?.name === name ? renameError : null;
+  const message = refused?.message ?? "";
+  const shown = refused?.typed ?? name;
   return field(
     {
       error: message,
@@ -647,11 +654,11 @@ function nameField(S: SignalsPanelState, name: string): SignalFieldView {
       label: "Name",
       prop: "Name",
       signal: name,
-      value: name,
+      value: shown,
     },
     {
       live: "none",
-      value: name,
+      value: shown,
       /*
        * Every refusal SAYS SO. A collision silently kept the old name while the field showed the
        * new one, so the panel and the document disagreed and only the canvas could tell you which
@@ -661,13 +668,17 @@ function nameField(S: SignalsPanelState, name: string): SignalFieldView {
       write: (v: string) => {
         const next = v.trim();
         if (next === name) {
+          /* Putting the name back is not a rename, but it still ends the refusal, and the paint
+             below is what takes the red line off the field. */
           renameError = null;
-          return;
-        }
-        if (!next) {
-          renameError = { message: "A name is required.", name };
+        } else if (!next) {
+          renameError = { message: "A name is required.", name, typed: v };
         } else if (S.document.state?.[next]) {
-          renameError = { message: `"${next}" is already defined by this document.`, name };
+          renameError = {
+            message: `"${next}" is already defined by this document.`,
+            name,
+            typed: v,
+          };
         } else {
           renameError = null;
           setDataRowExpanded(name, false);

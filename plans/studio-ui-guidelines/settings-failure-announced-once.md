@@ -3,8 +3,7 @@ status: drafted
 disposition: implement
 claims:
   - studio-ui-guidelines.md#13.3
-requires:
-  - studio-ui-guidelines/inline-error-role
+requires: []
 workspaces:
   - packages/studio
   - specs
@@ -20,7 +19,7 @@ size: S
 
 > **Status: Partial.** Rules 1, 2 and 4 hold (`packages/studio/src/services/notify.ts`, `src/services/announce.ts`, `src/ui/layers.ts`). Rule 3 does not for a failed `project.json` write from Settings: `commitProjectConfig` (`src/tabs/project-config.ts`) files an error Problem, which is announced assertively, and the section that asked for the write draws the same failure again in a live region, a `role="alert"` line in Locales, CSS Variables, Deploy, Extensions, Overview and Contexts, or Overview's field `error` region, so a screen reader hears it twice.
 
-Rule 3: "**Nothing is announced twice.** An operation with an Activity entry does not also toast its completion; a failure raises exactly one Problem, deduped by `key`." `plan:studio-ui-guidelines/inline-error-role` found the double announcement while detailing §13.2 and left the lines as they are, pinned by name in its `ALERT_PARTS` gate; the marker was added in the closing pass of the detailing program.
+Rule 3: "**Nothing is announced twice.** An operation with an Activity entry does not also toast its completion; a failure raises exactly one Problem, deduped by `key`." `the landed §13.2 inline-refusal change` found the double announcement while detailing §13.2 and left the lines as they are, pinned by name in its `ALERT_PARTS` gate; the marker was added in the closing pass of the detailing program.
 
 **What the code does** (verified against the working tree on 2026-09-27; paths under `packages/studio/src/`):
 
@@ -42,7 +41,7 @@ Rule 3: "**Nothing is announced twice.** An operation with an Activity entry doe
 - **Open:** keep a visual echo, or drop the section line? Recommendation: keep it as plain text, a `p` with no `role` and no `aria-live`, beside the switch or field the reader was using. The Settings pane can cover the Bottom dock, so a sighted reader looking at the section would otherwise see nothing happen, and a node that is not a live region announces nothing, so rule 3 holds. Dropping the line is simpler but leaves the reader of the section with no sign of the failure until they open Problems.
 - **Decided:** a write failure is never parked on a field. Overview's `persist` and Contexts' write path set the section-level echo, never `nameError`, `descriptionError`, `urlError`, `faviconError` or a row's `error`, because a field's region is live (the kit's by construction, and the prerequisite makes every refusal line so) and is for a refused value (§13.1's inline row), which a failed write is not.
 - **Decided:** a section files what the chokepoint did not. `commitProjectConfig` records each error it filed in a module-level `WeakSet` and exports `wasFiled(error): boolean`. A section's catch calls `notify.error(sentence, { key: "settings:<section>", source: "Settings" })` for an error `wasFiled` does not know, then draws the echo either way. Because Extensions' latch and `RangeError` refusals are filed by nobody today and would go silent once the line stops being an alert.
-- **Decided:** requires `plan:studio-ui-guidelines/inline-error-role`, whose `inline-refusal-regions.test.ts` is the gate this plan edits (its integration contract: "Whoever takes the §13.3 double announcement edits `ALERT_PARTS`"), and whose polite `row-error` line is the one Contexts must stop using for a write failure.
+- **Decided:** no `requires`: the landed §13.2 inline-refusal change is merged. Its `inline-refusal-regions.test.ts` is the gate this plan edits (its integration contract: "Whoever takes the §13.3 double announcement edits `ALERT_PARTS`"), and its polite `row-error` line is the one Contexts must stop using for a write failure.
 
 ## Implementation
 

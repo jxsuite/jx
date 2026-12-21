@@ -1,7 +1,7 @@
 {
   "$schema": "https://jxsuite.com/schema/v1",
   "$id": "StudioSettingsContexts",
-  "$description": "Project Settings › Contexts: the base width, and the three groups of `$media` entries — size breakpoints, colour schemes and feature queries — a project's pages may be rendered under. The adapter hands in `groups`, already classified and already carrying each row's refusal, plus the base width and the two whole-file messages; nothing here decides what a context IS. Every control is the kit's, so the `+` that used to be typed into an add button's text and the `×` that stood in for a remove icon are glyphs now rather than characters.",
+  "$description": "Project Settings \u203a Contexts: the base width, and the three groups of `$media` entries \u2014 size breakpoints, colour schemes and feature queries \u2014 a project's pages may be rendered under. The adapter hands in `groups`, already classified and already carrying each row's refusal, plus the base width and the two whole-file messages; nothing here decides what a context IS. Every control is the kit's, so the `+` that used to be typed into an add button's text and the `\u00d7` that stood in for a remove icon are glyphs now rather than characters.",
   "tagName": "div",
   "attributes": {
     "part": "contexts"
@@ -16,7 +16,7 @@
       "color": "var(--fg)"
     },
     "& [part=\"intro\"], & [part=\"field-desc\"], & [part=\"empty\"]": {
-      "$description": "The 12px secondary line, three times: the section's own sentence, a group's sentence, and the sentence a group shows instead of rows. It read `var(--spectrum-font-size-75, 12px)`, which resolved only inside `<sp-theme>` — a document is mounted in the pane, where that name is not in scope and every one of them would have taken the hard-coded fallback.",
+      "$description": "The 12px secondary line, three times: the section's own sentence, a group's sentence, and the sentence a group shows instead of rows. It read `var(--spectrum-font-size-75, 12px)`, which resolved only inside `<sp-theme>` \u2014 a document is mounted in the pane, where that name is not in scope and every one of them would have taken the hard-coded fallback.",
       "margin": "0 0 6px",
       "fontSize": "var(--jx-text-md)",
       "color": "var(--fg-dim)"
@@ -63,7 +63,7 @@
       "width": "100%"
     },
     "& [part=\"value-slot\"]": {
-      "$description": "The one cell a size row fills with a text field and a scheme row fills with a select. It is the `$switch` container, so it — not the control — is what the row's flex line measures.",
+      "$description": "The one cell a size row fills with a text field and a scheme row fills with a select. It is the `$switch` container, so it \u2014 not the control \u2014 is what the row's flex line measures.",
       "display": "flex",
       "flex": "1",
       "minWidth": "0"
@@ -83,6 +83,20 @@
       "margin": "6px 0 0",
       "fontSize": "var(--jx-text-md)",
       "color": "var(--warning)"
+    },
+    "& [part=\"row-error\"]:empty": {
+      "$description": "A refusal line is permanent: it is mounted before the refusal and out of flow while it is empty, never `display: none`, which would take the region out of the accessibility tree, so the sentence is announced when it arrives (studio-ui-guidelines.md \u00a713.2).",
+      "position": "absolute",
+      "top": "0",
+      "left": "0",
+      "width": "0",
+      "height": "0",
+      "overflow": "hidden",
+      "margin": "0",
+      "padding": "0",
+      "border": "0",
+      "clipPath": "inset(50%)",
+      "pointerEvents": "none"
     }
   },
   "children": [
@@ -210,24 +224,14 @@
           ]
         },
         {
-          "tagName": "div",
+          "$description": "Permanent and polite: the line exists before the refusal and is out of flow while empty, so the sentence is announced when it arrives (studio-ui-guidelines.md \u00a713.2).",
+          "tagName": "p",
           "attributes": {
-            "part": "base-error-slot",
-            "role": "none"
+            "part": "row-error",
+            "role": "status",
+            "aria-live": "polite"
           },
-          "$switch": {
-            "$ref": "#/state/baseInvalid"
-          },
-          "cases": {
-            "true": {
-              "tagName": "p",
-              "attributes": {
-                "part": "row-error",
-                "role": "alert"
-              },
-              "textContent": "${state.baseError}"
-            }
-          }
+          "textContent": "${state.baseError}"
         }
       ]
     },
@@ -399,8 +403,14 @@
                                       "$ref": "$map/item/valueLabel"
                                     },
                                     "options": [
-                                      { "value": "light", "label": "Light" },
-                                      { "value": "dark", "label": "Dark" }
+                                      {
+                                        "value": "light",
+                                        "label": "Light"
+                                      },
+                                      {
+                                        "value": "dark",
+                                        "label": "Dark"
+                                      }
                                     ],
                                     "value": {
                                       "$ref": "$map/item/scheme"
@@ -469,24 +479,14 @@
                           ]
                         },
                         {
-                          "tagName": "div",
+                          "$description": "Permanent and polite: the line exists before the refusal and is out of flow while empty, so the sentence is announced when it arrives (studio-ui-guidelines.md \u00a713.2).",
+                          "tagName": "p",
                           "attributes": {
-                            "part": "row-error-slot",
-                            "role": "none"
+                            "part": "row-error",
+                            "role": "status",
+                            "aria-live": "polite"
                           },
-                          "$switch": {
-                            "$ref": "$map/item/invalid"
-                          },
-                          "cases": {
-                            "true": {
-                              "tagName": "p",
-                              "attributes": {
-                                "part": "row-error",
-                                "role": "alert"
-                              },
-                              "textContent": "${$map.item.error}"
-                            }
-                          }
+                          "textContent": "${$map.item.error}"
                         }
                       ]
                     }

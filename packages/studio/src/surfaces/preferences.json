@@ -221,6 +221,20 @@
       "margin": "0",
       "fontSize": "var(--jx-text-sm)",
       "color": "var(--fg-dim)"
+    },
+    "& [part=\"refusal\"]:not([data-shown])": {
+      "$description": "A refusal line is permanent: it is mounted before the refusal and out of flow while it is empty, never `display: none`, which would take the region out of the accessibility tree, so the sentence is announced when it arrives (studio-ui-guidelines.md §13.2).",
+      "position": "absolute",
+      "top": "0",
+      "left": "0",
+      "width": "0",
+      "height": "0",
+      "overflow": "hidden",
+      "margin": "0",
+      "padding": "0",
+      "border": "0",
+      "clipPath": "inset(50%)",
+      "pointerEvents": "none"
     }
   },
   "children": [
@@ -673,75 +687,63 @@
                         {
                           "tagName": "div",
                           "attributes": {
-                            "part": "refusal-slot",
-                            "role": "none"
+                            "part": "refusal",
+                            "data-shown": "${state.hasRefusal ? 'true' : null}"
                           },
-                          "style": {
-                            "display": "contents"
-                          },
-                          "$switch": {
-                            "$ref": "#/state/hasRefusal"
-                          },
-                          "cases": {
-                            "true": {
+                          "children": [
+                            {
+                              "tagName": "p",
+                              "attributes": {
+                                "part": "refusal-reason",
+                                "role": "status",
+                                "aria-live": "polite"
+                              },
+                              "textContent": "${state.refusal}"
+                            },
+                            {
                               "tagName": "div",
                               "attributes": {
-                                "part": "refusal"
+                                "part": "conflict-slot",
+                                "role": "none"
                               },
-                              "children": [
-                                {
-                                  "tagName": "p",
+                              "style": {
+                                "display": "contents"
+                              },
+                              "$switch": {
+                                "$ref": "#/state/hasConflict"
+                              },
+                              "cases": {
+                                "true": {
+                                  "tagName": "jx-button",
                                   "attributes": {
-                                    "part": "refusal-reason",
-                                    "role": "alert"
+                                    "part": "show-conflict"
                                   },
-                                  "textContent": "${state.refusal}"
-                                },
-                                {
-                                  "tagName": "div",
-                                  "attributes": {
-                                    "part": "conflict-slot",
-                                    "role": "none"
+                                  "$props": {
+                                    "size": "sm"
                                   },
-                                  "style": {
-                                    "display": "contents"
+                                  "onclick": {
+                                    "$prototype": "Function",
+                                    "body": [
+                                      {
+                                        "operator": "call",
+                                        "target": {
+                                          "$ref": "#/state/showConflict"
+                                        },
+                                        "value": []
+                                      }
+                                    ]
                                   },
-                                  "$switch": {
-                                    "$ref": "#/state/hasConflict"
-                                  },
-                                  "cases": {
-                                    "true": {
-                                      "tagName": "jx-button",
-                                      "attributes": {
-                                        "part": "show-conflict"
-                                      },
-                                      "$props": {
-                                        "size": "sm"
-                                      },
-                                      "onclick": {
-                                        "$prototype": "Function",
-                                        "body": [
-                                          {
-                                            "operator": "call",
-                                            "target": {
-                                              "$ref": "#/state/showConflict"
-                                            },
-                                            "value": []
-                                          }
-                                        ]
-                                      },
-                                      "children": [
-                                        {
-                                          "tagName": "span",
-                                          "textContent": "${state.conflictLabel}"
-                                        }
-                                      ]
+                                  "children": [
+                                    {
+                                      "tagName": "span",
+                                      "textContent": "${state.conflictLabel}"
                                     }
-                                  }
+                                  ]
                                 }
-                              ]
+                              }
                             }
-                          }
+                          ],
+                          "$description": "Always mounted so the reason's live region exists before the first refusal; out of flow while nothing is refused (studio-ui-guidelines.md §13.2)."
                         },
                         {
                           "tagName": "div",

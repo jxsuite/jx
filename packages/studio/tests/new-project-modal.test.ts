@@ -60,7 +60,7 @@ function errorText(): string | null {
 
 /** The inline destination-validation message rendered under the Location/Directory fields. */
 function destinationError(): string | null {
-  return npPart("destination-failure")?.textContent.trim() ?? null;
+  return npPart("destination-failure")?.textContent.trim() || null;
 }
 
 /** The Browse… button beside the Location field (absent without `platform.pickDirectory`). */
@@ -70,7 +70,7 @@ function browseButton(): HTMLButtonElement | null {
 
 /** The inline validation message under the Project Name field. */
 function nameError(): string | null {
-  return npPart("name-failure")?.textContent.trim() ?? null;
+  return npPart("name-failure")?.textContent.trim() || null;
 }
 
 /** What a create resolves with: the new project's root and its config. */
@@ -594,7 +594,7 @@ describe("openNewProjectModal — destination", () => {
     await flush(3);
 
     expect(destinationError()).toBe(reason);
-    expect(npPart("destination-failure")?.getAttribute("role")).toBe("alert");
+    expect(npPart("destination-failure")?.getAttribute("role")).toBe("status");
     expect(errorText()).toBeNull();
     expect(npPart("browse")?.textContent).toContain("Browse…");
     expect(browseButton()?.hasAttribute("disabled")).toBe(false);
@@ -623,6 +623,21 @@ describe("openNewProjectModal — submit", () => {
     expect(errorText()).toBeNull();
     expect(npDialog()).toBeTruthy();
     expect(state.calls.filter((c) => c[0] === "createProject")).toHaveLength(0);
+  });
+
+  test("the name refusal's line exists before Create", async () => {
+    installMockPlatform();
+    void openNewProjectModal();
+    await flush(3);
+    npPress("Confirm");
+    await flush(2);
+    const line = npPart("name-failure");
+    expect(line?.getAttribute("role")).toBe("status");
+    expect(line?.textContent).toBe("");
+    npPress("Confirm");
+    await flush(2);
+    expect(npPart("name-failure")).toBe(line);
+    expect(line?.textContent.trim()).toBe("Project name is required");
   });
 
   test("typing into the name field clears the inline error", async () => {
