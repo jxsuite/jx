@@ -40,6 +40,7 @@ import type {
   PublishQuickView,
   QuickChangeRow,
 } from "../surfaces/publish-quick";
+import { listedWhen } from "../ui/surface-states";
 
 /** How many files the short list names before it says how many more there are. */
 export const QUICK_LIST_LIMIT = 4;
@@ -124,7 +125,7 @@ export function quickPublishView(): PublishQuickView {
     destinations: destinationChoices(chosen),
     hasBlocker: blocker !== "",
     hasMore: rest.length > 0,
-    listState: files.length > 0 ? "listed" : "empty",
+    listState: listedWhen(files.length > 0),
     more: moreLine(rest),
     rows: shown.map((item) => quickRow(item)),
     summary: shell.git.commitMessage,

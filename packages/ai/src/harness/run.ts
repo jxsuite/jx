@@ -33,7 +33,8 @@ import { bindingOf } from "../messages/binding.ts";
 import { isEmptyAssistant, toWireMessages } from "../messages/convert.ts";
 import { fromOpenAITools } from "../messages/openai.ts";
 import { repairToolPairs } from "../messages/repair.ts";
-import type { Block, ChatMessage, ProviderFamily, ReasoningBlock } from "../messages/types.ts";
+import type { AiProviderFamily } from "@jxsuite/protocol/types";
+import type { Block, ChatMessage, ReasoningBlock } from "../messages/types.ts";
 import {
   createLedger,
   createSessionFacts,
@@ -621,7 +622,7 @@ export function runTurn(input: TurnInput): TurnRun {
         }
         return entry;
       };
-      let answering: { family: ProviderFamily; model: string } | undefined = input.modelInfo;
+      let answering: { family: AiProviderFamily; model: string } | undefined = input.modelInfo;
       const sent = [...history, ...appended];
       /* The message records each call as it starts, the way a transcript shows it; execution keys
          them by id, so a call id streamed twice runs once, with the arguments of its last start. */

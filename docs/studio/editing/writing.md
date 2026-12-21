@@ -43,7 +43,7 @@ There is nothing to start or stop. The cursor is simply on the page, the way it 
 - :kbd[Home] / :kbd[End], word motion, and :kbd[Page Up] / :kbd[Page Down] all work as they do anywhere else.
 - :kbd[⌘A] / :kbd[Ctrl+A] selects the text of the block you are in. With no cursor (a block selected from the Outline, say), the same keys select every element beside it instead.
 - **Drag** to select, including across several blocks at once; holding :kbd[Shift] and moving does the same.
-- :kbd[Esc] puts the cursor away.
+- :kbd[Esc] puts the cursor away and keeps what you typed. The block you were in stays selected, so the [selection keys](/docs/studio/interface/canvas#selecting-elements) work on it straight away: :kbd[Esc] again steps out to its parent, and :kbd[Delete] removes it. With the slash menu open, :kbd[Esc] closes the menu and the cursor stays.
 
 Placing the cursor also selects the block it lands in, and only that one. So clicking into a paragraph while [several elements are selected](/docs/studio/design/layers#select-several-at-once) narrows the selection back to that paragraph, and the toolbar above it is that paragraph's. To add a block to a selection instead of replacing it, hold :kbd[⌘] (macOS) / :kbd[Ctrl] (Windows/Linux) as you click.
 
@@ -109,7 +109,7 @@ Pasting into a line you are typing in keeps the formatting the copy carries. Bol
 
 Pasting with a block selected, and not typing in it, inserts the clipboard as page elements instead. Copied HTML code, such as a snippet from an editor or a code block, becomes the elements it describes, so a `<div class="hero">` pastes as a div with that class. A copy from a web page keeps its structure: its headings, lists and links, and the bold or italic inside a paragraph stays bold or italic. A block pastes after the one you selected, and one paste is one undo step.
 
-Embed codes work this way. When a form or widget service gives you HTML with a `<script>` in it, copy the code, select a block and paste: the script comes in with the rest, and runs on the page. Paste only code from a source you trust. An inline script containing `${` is left out, because Jx would read that as a binding. Put such code in a file and load it with `<script src="…">`.
+Embed codes work this way. When a form or widget service gives you HTML with a `<script>` in it, copy the code, select a block and paste: the script comes in with the rest, and runs on the page. Paste only code from a source you trust. A script's code is never read as a binding, so a `${` in it is kept as JavaScript wrote it. Two kinds are left out: a data block such as `application/ld+json` whose text holds a `${`, which Jx would read as a binding, and an inline `<script type="module">`, which a page reads as one of its own modules rather than as an element.
 
 Studio leaves out what a page should not take from a copy: stylesheets, and the scripts that ride along with a copy from a web page, removed with their contents; the page metadata a browser adds to a copy (`<meta>`, `<link>`, `<title>`, `<base>`); event handlers such as `onclick`; and links that run script, including script that an SVG animation sets. Everything else is kept as written. Pasted HTML that looks like a binding, such as `${state.count}`, stays text, because a binding is written by hand and a copy of rich content cannot add one. A `${` in pasted text stays text, whether it came as HTML or as plain words: a binding is typed, not pasted, so typing one still opens it.
 

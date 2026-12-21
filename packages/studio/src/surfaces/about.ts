@@ -21,6 +21,8 @@ import { close, showModal } from "@jxsuite/ui/behaviors/dialog";
 import { whenReady } from "./dialog";
 import aboutDoc from "./about.json";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
+import type { LoadableList } from "../ui/surface-states";
+import { listedWhen } from "../ui/surface-states";
 
 registerSurface("about", aboutDoc);
 
@@ -65,7 +67,7 @@ interface AboutScope {
    * say, and a list that renders empty for both tells a reader the app has no packages when it may
    * simply not have asked yet.
    */
-  packagesState: "loading" | "empty" | "listed";
+  packagesState: LoadableList;
   close: () => void;
   closed: () => void;
 }
@@ -154,7 +156,7 @@ export function openAboutSurface(options: AboutSurfaceOptions): AboutSurfaceHand
       }
       if (patch.packages !== undefined) {
         scope.packages = patch.packages;
-        scope.packagesState = patch.packages.length === 0 ? "empty" : "listed";
+        scope.packagesState = listedWhen(patch.packages.length > 0);
       }
     },
   };

@@ -12,6 +12,7 @@
 import type { AssetContext } from "./asset-resolve";
 import type { JxDocOp } from "../tabs/patch-ops";
 import type { JxContentResult, SlashCommand } from "../editor/inline-edit";
+import type { ValueType } from "../editor/dynamic-tags";
 import type {
   JsonObject,
   JsonValue,
@@ -19,7 +20,9 @@ import type {
   JxMutableNode,
   JxStateDefinition,
   JxStyle,
+  TextDirection,
 } from "@jxsuite/schema/types";
+import type { ColorScheme } from "@jxsuite/runtime/css";
 
 export const CANVAS_MODES = ["design", "edit", "stylebook", "git-diff"] as const;
 
@@ -101,7 +104,7 @@ export type WireDiffMarks = readonly WireDiffMark[];
 /** A language as the frame applies it: the BCP 47 tag for `lang`, and its direction for `dir`. */
 export interface WireLocale {
   locale: string;
-  dir: "ltr" | "rtl";
+  dir: TextDirection;
 }
 
 /** Messages the editor (parent) sends into the canvas iframe. */
@@ -131,7 +134,8 @@ export type ParentToIframe =
       /**
        * The client script of every document this render is composed from, as each was last saved,
        * under the `jx-script:` specifier the document's entries name it by (`canvas-scripts.ts`).
-       * Absent when none of them has one. The documents themselves cross without `$script`.
+       * Absent when none of them has one. The documents themselves cross with each module script's
+       * text emptied.
        */
       scripts?: Record<string, string>;
       /**
@@ -158,7 +162,7 @@ export type ParentToIframe =
       entryRoot?: string;
       // Forced color-scheme preview (spec.md §9.5): "light"/"dark" sets data-color-scheme on the
       // Iframe root, null clears it (auto — follow the OS).
-      colorScheme: "light" | "dark" | null;
+      colorScheme: ColorScheme | null;
       /**
        * Whether text chips draw their value or their name, carried on `render` as well as by the
        * setter below for `colorScheme`'s reason: a frame that boots, or reboots, after the choice
@@ -270,7 +274,7 @@ export type ParentToIframe =
     }
   // Flip the forced color-scheme preview on the iframe root without re-rendering — a document-level
   // Idempotent attribute write, deliberately gen-less (like endEdit).
-  | { kind: "setColorScheme"; scheme: "light" | "dark" | null }
+  | { kind: "setColorScheme"; scheme: ColorScheme | null }
   /*
    * Draw every text chip as its value or as its name (`canvas.setBindingDisplay`, studio.md §6.9).
    *
@@ -328,7 +332,7 @@ export type ParentToIframe =
    * locales: both attributes come off, and the frame falls back to whatever the rendered document
    * declares.
    */
-  | { kind: "setLocale"; locale: string | null; dir: "ltr" | "rtl" }
+  | { kind: "setLocale"; locale: string | null; dir: TextDirection }
   /**
    * Open the slash menu at the caret, by name rather than by typing "/".
    *
@@ -461,16 +465,7 @@ export type ParentToIframe =
   | {
       kind: "applyFormat";
       intent:
-        | {
-            command:
-              | "bold"
-              | "italic"
-              | "underline"
-              | "strikethrough"
-              | "subscript"
-              | "superscript"
-              | "code";
-          }
+        | { command: InlineFormatCommand }
         | { command: "link"; href: string | null } // Null/"" = remove
         | { command: "insertData"; token: string };
     }
@@ -563,6 +558,22 @@ export type DragSrcKind =
   | { type: "block"; tag?: string };
 
 /**
+ * The format commands that toggle an inline tag: every `applyFormat` intent but `link` and
+ * `insertData`.
+ */
+export type InlineFormatCommand =
+  | "bold"
+  | "italic"
+  | "underline"
+  | "strikethrough"
+  | "subscript"
+  | "superscript"
+  | "code";
+
+/** The geometric side a drop indicator draws on. */
+export type DropEdge = "top" | "bottom" | "inside";
+
+/**
  * A display-only drop preview the iframe posts on `dragOver`: where the drop indicator should draw
  * (`referenceRect`, in iframe-viewport coords) and the resolved structural placement. `edge` is the
  * geometric side (added for the indicator slice; unused in the spike). The actual drop is
@@ -573,7 +584,7 @@ export interface DropPreview {
   instruction: DropInstructionType;
   targetPath: (string | number)[];
   referenceRect: SerializableRect;
-  edge: "top" | "bottom" | "inside";
+  edge: DropEdge;
 }
 
 /**
@@ -617,7 +628,7 @@ export interface TemplateResult {
   /** The value as text: what a chip holding it would draw. Empty for nothing and for a failure. */
   text: string;
   /** What the value is, for choosing which formats suit it. */
-  type: "string" | "number" | "boolean" | "array" | "object" | "empty";
+  type: ValueType;
   /** What the expression threw, when it threw. */
   error?: string;
 }
@@ -643,6 +654,9 @@ export interface FileDropHit extends NodeHit {
 
 // ─── Cross-frame insertion affordance ("+") ─────────────────────────────────────
 
+/** The geometric side of the hovered node the insertion "+" anchors to. */
+export type InsertButtonEdge = "top" | "bottom" | "left" | "right" | "center";
+
 /**
  * One candidate insertion point the iframe computed from its own pointer hit-test (the cross-origin
  * cousin of the legacy insertion-helper). `edge` is the geometric side of the hovered node the "+"
@@ -653,7 +667,7 @@ export interface FileDropHit extends NodeHit {
  * top/bottom/left/right insert a sibling before (`index`) or after the hovered node.
  */
 export interface InsertZone {
-  edge: "top" | "bottom" | "left" | "right" | "center";
+  edge: InsertButtonEdge;
   insertParentPath: (string | number)[];
   index: number;
   rect: SerializableRect;
@@ -1035,6 +1049,9 @@ export type IframeToParent =
     }
   // The inline-edit session ended.
   | { kind: "editEnd" }
+  // The author dismissed the document caret with Escape. Posted after the release commit and
+  // `editEnd`; the host makes the block the selection.
+  | { kind: "caretDismissed"; path: (string | number)[] }
   // ─── Slash-menu bridge ──────────────────────────────────────────────────────
   // The engine (in the iframe) detected "/" in a live edit session; the parent shows the real
   // Host-realm menu. Re-posted with a new `filter` as the author keeps typing (the engine's

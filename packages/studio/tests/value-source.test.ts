@@ -125,6 +125,10 @@ describe("deriveSlotCaps", () => {
     expect(unresolved).toEqual(["#/$defs/AlsoNowhere", "#/$defs/Nowhere"]);
   });
 
+  test("a string that refuses a pattern is not free text", () => {
+    expect(deriveSlotCaps({ not: { pattern: "x" }, type: "string" })).toEqual(["literal"]);
+  });
+
   test("a pointer alongside sibling keywords is treated as a subschema, not a reference", () => {
     expect(deriveSlotCaps({ $ref: "#/$defs/Nowhere", type: "number" })).toEqual(["literal"]);
   });
@@ -144,6 +148,9 @@ describe("capsForPosition", () => {
        position is exactly what the pattern was added to reject. */
     elementTag: ["literal", "expression"],
     eventHandler: ["ref", "expression", "function"],
+    /* The project's own style block becomes the site stylesheet before any state exists, so its
+       schema refuses a template and a `{ $ref }`: Fixed value alone (spec.md §9.3). */
+    projectStyleProperty: ["literal"],
     repeaterFilter: ["ref"],
     repeaterItems: ["literal", "ref"],
     repeaterSort: ["ref"],

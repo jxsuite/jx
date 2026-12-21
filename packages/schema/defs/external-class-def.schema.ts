@@ -80,6 +80,67 @@ export const externalClassDefSchema = {
         },
       },
     },
+    {
+      /* A server `Request` (spec.md §11.3): sent by the site worker or the dev host, with
+         `${env.X}`, `${args.x}` and `${steps.name…}` templates, and served as a route. */
+      if: {
+        properties: { $prototype: { const: "Request" }, timing: { const: "server" } },
+        required: ["$prototype", "timing"],
+      },
+      then: {
+        properties: {
+          arguments: {
+            description:
+              "The arguments a caller sends, by name: literals or $ref bindings. Only these are " +
+              "read from a call, as ${args.<name>}.",
+            type: "object",
+          },
+          encoding: {
+            description: 'How an object body is written: "json" (the default) or "form".',
+            enum: ["json", "form"],
+          },
+          pick: {
+            description: "A JSON Pointer into the answer; the entry's value is what it names.",
+            pattern: "^(/.*)?$",
+            type: "string",
+          },
+          steps: {
+            additionalProperties: {
+              properties: {
+                body: {},
+                cache: {
+                  description: "Seconds this isolate reuses the step's answer.",
+                  exclusiveMinimum: 0,
+                  type: "number",
+                },
+                encoding: { enum: ["json", "form"] },
+                headers: { additionalProperties: { type: "string" }, type: "object" },
+                method: {
+                  enum: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"],
+                  type: "string",
+                },
+                pick: { pattern: "^(/.*)?$", type: "string" },
+                url: { pattern: "^https?://", type: "string" },
+              },
+              required: ["url"],
+              type: "object",
+            },
+            description:
+              "Requests sent first, in key order, each read by the ones after it as " +
+              "${steps.<name>.<path>}: an OAuth token, then the call that uses it.",
+            type: "object",
+          },
+          url: {
+            description:
+              "An absolute http(s) URL. Its host may read only ${env.X}; every substituted " +
+              "value is percent-encoded.",
+            pattern: "^https?://",
+            type: "string",
+          },
+        },
+        required: ["url"],
+      },
+    },
   ],
   properties: {
     $export: {

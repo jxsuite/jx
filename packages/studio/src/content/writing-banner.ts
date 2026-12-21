@@ -32,6 +32,7 @@ import {
 import { mountWritingBannerSurface } from "../surfaces/writing-banner";
 import type { Tab } from "../tabs/tab";
 import type { WritingBannerHandle, WritingBannerView } from "../surfaces/writing-banner";
+import { shownWhen } from "../ui/surface-states";
 
 /** The sentence the banner always says. */
 export const WRITING_MODE_TEXT = "Writing mode: text and media are editable, the layout is locked";
@@ -61,7 +62,7 @@ export function bannerTarget(tab: Tab): BannerTarget | null {
     return { actionLabel: `Design the ${item} page`, path: page.path };
   }
   const own = tab.doc.document.$layout ?? tab.doc.content.frontmatter.$layout;
-  const layout = entryLayoutPath(isString(own) || own === false ? own : undefined, page ?? null);
+  const layout = entryLayoutPath(isString(own) || own === false ? own : undefined, null);
   if (!layout) {
     return null;
   }
@@ -76,7 +77,7 @@ export function writingBannerView(paneId: string, tab: Tab): WritingBannerView {
   const target = bannerTarget(tab);
   return {
     actionLabel: target?.actionLabel ?? "",
-    actionState: target ? "shown" : "hidden",
+    actionState: shownWhen(target !== null),
     region: paneRegion(paneId, "writing-banner"),
     text: WRITING_MODE_TEXT,
   };

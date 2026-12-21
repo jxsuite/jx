@@ -2,9 +2,9 @@
 
 ## JSON Schema 2020-12 Meta-Schema Generator
 
-**Version:** 0.4.20-draft\
+**Version:** 0.4.21-draft\
 **Status:** Partial\
-**Updated:** 2026-12-10\
+**Updated:** 2026-12-21\
 **License:** MIT
 
 ---
@@ -126,6 +126,7 @@ Validates `project.json` files. Its properties are `projectConfigSchema.properti
 - `$elements` — global custom element dependencies
 - `$defs` — project-wide JSON Schema type definitions (site-architecture.md §3.1)
 - `imports` — global prototype-to-path import map
+- `env` — the environment variables the project's server code reads, each a `value` or `secret: true`, never both (extensions.md §13.2)
 - `extensions` — the extension packages the project enables (extensions.md §3)
 - `$media` — named media breakpoints
 - `style` — global CSS styles
@@ -261,6 +262,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.4.21-draft** (2026-12-21) — §3.2: project.json gains the env key, the environment variables the project's server code reads (extensions.md §13.2).
 - **0.4.20-draft** (2026-12-10) — §3.2 lists i18n.origins among the i18n block's sub-keys (site-architecture.md §13.8).
 - **0.4.19-draft** (2026-12-04) — §3.4 judges an integer however it is spelt and any literal outside a double's range, §3.5 refuses two keys that differ only by normalization form, every reader of a Jx document, a project.json or a class definition crosses the parse boundary, and jx validate reports a file that fails it as an issue naming the file.
 - **0.4.18-draft** (2026-12-04) — §3.1: ExternalClassDef declares FormData fields and Blob parts and type, each bound to its own prototype by an if/then on $prototype.
@@ -301,4 +303,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/schema` Specification v0.4.20-draft_
+_`@jxsuite/schema` Specification v0.4.21-draft_

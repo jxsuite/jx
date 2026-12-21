@@ -14,7 +14,7 @@ import { registerPrimaryStage, resetWorkspaceWithTab } from "./harness";
 import type { FakeIframeChannel } from "./harness";
 import { surfaceForPane } from "../src/canvas/surface-registry";
 import type { postMessageChannel } from "../src/canvas/iframe-channel";
-import type { IframeToParent, ParentToIframe } from "../src/canvas/iframe-protocol";
+import type { IframeToParent, ParentToIframe, SyncedChord } from "../src/canvas/iframe-protocol";
 import type { CanvasPanel } from "../src/types";
 
 /* SAFETY: `./with-dom.js`, imported first, registers happy-dom's GlobalRegistrator, which copies the
@@ -132,9 +132,7 @@ describe("setKeymapSource", () => {
   test("the table is READ on every publish, never captured", async () => {
     // The whole point of a source rather than a value: the registry is the one authority, and the
     // Host asks it again rather than holding what it was told once.
-    let chords: { chord: string; scope: "caret" | "canvas" | "global" }[] = [
-      { chord: "mod+s", scope: "global" },
-    ];
+    let chords: SyncedChord[] = [{ chord: "mod+s", scope: "global" }];
     setKeymapSource(() => ({ chords, mac: false }));
     const channel = await mountReady();
     chords = [{ chord: "mod+b", scope: "caret" as const }];

@@ -39,6 +39,7 @@ import { rectOf } from "../utils/geometry";
 import { activeTab, workspace } from "../workspace/workspace";
 import { createGridController, getGridController } from "./grid-controller";
 import { createCsvFileSource } from "./sources/csv-file-source";
+import { collectionInfo } from "./sources/content-source";
 import { loadedGridEngine, loadGridEngine } from "./grid-lazy";
 import { parseGridTabId } from "./grid-source";
 import { clearGridReveal, pendingGridReveal } from "./grid-reveal";
@@ -52,6 +53,8 @@ import {
   deleteSavedView,
   listSavedViews,
   loadGridLayout,
+  moveInOrder,
+  orderedFields,
   resetGridLayout,
   saveGridLayout,
   saveViewAs,
@@ -72,6 +75,7 @@ import type {
 } from "../surfaces/grid-panel";
 import type { GridViewsSurfaceHandle, GridViewsView } from "../surfaces/grid-views";
 import type { PopoverSurfaceHandle } from "../ui/popover-surface";
+import { ariaBoolean, listedWhen, shownWhen } from "../ui/surface-states";
 
 interface ActiveGridPanel {
   /** The pane whose stage this grid is drawn on. */
@@ -163,6 +167,17 @@ function viewButtonLabel(gridId: string): string {
   return activeViewModified(gridId) ? `${name} •` : name;
 }
 
+/**
+ * Whether saving this grid re-serializes frontmatter, so the toolbar says so. A JSON collection's
+ * save writes its document back in the layout it was read in, and has no frontmatter to rewrite.
+ */
+function rewritesFrontmatter(ref: ReturnType<typeof parseGridTabId>): boolean {
+  if (ref?.kind === "collection") {
+    return collectionInfo(ref.name)?.def.format !== "json";
+  }
+  return ref?.kind === "pages";
+}
+
 /** "Grouped by Status · 3 groups" — the grouping is invisible in the rows, so the toolbar says it. */
 function groupNote(controller: GridController): string {
   const field = controller.state.grouping;
@@ -201,12 +216,11 @@ function projectPanel(controller: GridController): GridPanelView {
     error: state.error ?? "",
     filter: loadGridLayout(gridId)?.filter ?? "",
     groupNote: note,
-    groupState: note === "" ? "hidden" : "shown",
-    lossyState:
-      sourceRef?.kind === "collection" || sourceRef?.kind === "pages" ? "shown" : "hidden",
+    groupState: shownWhen(note !== ""),
+    lossyState: shownWhen(rewritesFrontmatter(sourceRef)),
     nextDisabled: offset + limit >= state.total || state.loading,
     pageRange: pageRange(controller),
-    pagerState: controller.source.capabilities.remotePaging ? "shown" : "hidden",
+    pagerState: shownWhen(controller.source.capabilities.remotePaging),
     prevDisabled: offset === 0 || state.loading,
     refreshDisabled: state.loading || state.saving,
     saveDisabled: dirty === 0 || state.saving,
@@ -228,12 +242,31 @@ function projectViews(controller: GridController, at: { x: number; y: number }):
   const sort = layout.sort ?? null;
   const { columns } = controller.state;
   const fields = columns.map((column) => ({ label: column.title, value: column.field }));
+  /* In the table's own order, so top to bottom is left to right and the list never disagrees with
+     the grid it controls. */
+  const byField = new Map(columns.map((column) => [column.field, column]));
+  const drawn = orderedFields(
+    columns.map((column) => column.field),
+    layout.order,
+  ).map((field) => byField.get(field)!);
   return {
-    columns: columns.map((column) => ({
-      field: column.field,
-      title: column.title,
-      visible: !hidden.has(column.field),
-    })),
+    columns: drawn.map((column, place) => {
+      const first = place === 0;
+      const last = place === drawn.length - 1;
+      return {
+        downDisabled: last,
+        downHint: last
+          ? `${column.title} is already the last column`
+          : `Move ${column.title} right`,
+        downLabel: `Move ${column.title} right`,
+        field: column.field,
+        title: column.title,
+        upDisabled: first,
+        upHint: first ? `${column.title} is already the first column` : `Move ${column.title} left`,
+        upLabel: `Move ${column.title} left`,
+        visible: !hidden.has(column.field),
+      };
+    }),
     dirOptions: [
       { label: "Ascending", value: "asc" },
       { label: "Descending", value: "desc" },
@@ -246,13 +279,13 @@ function projectViews(controller: GridController, at: { x: number; y: number }):
     sortDirDisabled: sort === null,
     sortField: sort?.field ?? "",
     views: saved.map((view) => ({
-      active: view.name === activeName ? "true" : "false",
-      current: view.name === activeName ? "true" : "false",
+      active: ariaBoolean(view.name === activeName),
+      current: ariaBoolean(view.name === activeName),
       deleteLabel: `Delete the saved view ${view.name}`,
       key: view.name,
       name: view.name,
     })),
-    viewsState: saved.length === 0 ? "empty" : "listed",
+    viewsState: listedWhen(saved.length > 0),
     x: at.x,
     y: at.y,
   };
@@ -334,6 +367,23 @@ function openViewPopover(
       setSortField: (field) => {
         const sort = loadGridLayout(gridId)?.sort ?? null;
         setSort(field === "" ? null : { dir: sort?.dir ?? "asc", field });
+      },
+      moveColumn: (field, step) => {
+        const order = orderedFields(
+          controller.state.columns.map((column) => column.field),
+          loadGridLayout(gridId)?.order,
+        );
+        const next = moveInOrder(order, field, step);
+        // Null at either end, where the button is drawn disabled: this guards a scripted call.
+        if (next !== null) {
+          const title =
+            controller.state.columns.find((column) => column.field === field)?.title ?? field;
+          change({ order: next }, () => panel.remount());
+          notify.success(`Moved ${title} ${step < 0 ? "left" : "right"}`, {
+            key: "grid-column-move",
+            source: "Grid",
+          });
+        }
       },
       toggleColumn: (field, visible) => {
         const hidden = new Set(loadGridLayout(gridId)?.hidden);

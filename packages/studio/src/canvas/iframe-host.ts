@@ -38,7 +38,7 @@ import { applyDropInstruction } from "../panels/dnd";
 import { rectOf } from "../utils/geometry";
 import { notify } from "../services/notify";
 import { effect, effectScope } from "../reactivity";
-import { pathsEqual, projectState, renderOnly } from "../store";
+import { pathsEqual, projectState } from "../store";
 import { inheritableFormulas } from "@jxsuite/runtime/expression";
 import { activeTab, focusPane, workspace } from "../workspace/workspace";
 import { panelHostingCanvas, stageContaining, tabOfContainer } from "./canvas-surface";
@@ -99,6 +99,7 @@ import type {
   JxStyle,
 } from "@jxsuite/schema/types";
 import { bundleUrl } from "../services/bundle-base";
+import type { ColorScheme } from "@jxsuite/runtime/css";
 
 /**
  * A plain-data copy of a value bound for `postMessage`.
@@ -2539,6 +2540,16 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
       }
       return;
     }
+    case "caretDismissed": {
+      /* Escape at the editing host (studio-ui-guidelines.md §8.3): the caret is gone and its block
+         is the selection, so the no-caret keys act on it. A stylebook host's paths are not
+         document paths. */
+      const tab = state.stylebook ? null : hostTab(state);
+      if (tab && !tab.session.selection.some((p) => pathsEqual(p, msg.path))) {
+        tab.session.selection = [[...msg.path]];
+      }
+      return;
+    }
     case "tagClick": {
       /* A press on a chip (studio.md §6.9), after the `hit` the same click posted. The block is
          the author's already when the frame says it held the caret, or when it was the selection
@@ -2676,7 +2687,6 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
       const rect = canvasRectToParent(msg.hit.rect);
       state.overlay.setSelection(rect, `LAYOUT · ${msg.hit.layoutFile}`);
       state.lastSelectionRect = rect;
-      renderOnly("rightPanel");
       return;
     }
     case "hover": {
@@ -2838,7 +2848,6 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
       const failed = hostTab(state);
       if (failed) {
         failed.session.canvas.refreshing = false;
-        renderOnly("leftPanel");
       }
       // …and the author is told. `msg.message` was read NOWHERE: the canvas would go blank or stale
       // And the one string that said why was deleted with the pending id. Keyed on the host, so a
@@ -2873,7 +2882,6 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
           scoped.session.canvas.refreshing = false;
         }
       }
-      renderOnly("leftPanel");
       return;
     }
     case "remoteSettled": {
@@ -2895,7 +2903,6 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
           reported.session.canvas.refreshing = false;
         }
       }
-      renderOnly("leftPanel");
       return;
     }
     case "contentHeight": {
@@ -3857,7 +3864,7 @@ export function mountStylebookCanvas(
  * when the scheme CHANGES — so nothing repaired the pane afterwards, and any later re-render (a
  * document edit, a breakpoint change, a mode switch) silently reverted it again.
  */
-function schemeWireFor(tab: Tab | null): "light" | "dark" | null {
+function schemeWireFor(tab: Tab | null): ColorScheme | null {
   const s = tab?.session.ui.previewColorScheme;
   return s === "light" || s === "dark" ? s : null;
 }
@@ -3867,7 +3874,7 @@ function schemeWireFor(tab: Tab | null): "light" | "dark" | null {
  * scheme-aware CSS). A pure attribute write iframe-side: no render, no patch, no gen.
  */
 export function postColorSchemeToLiveHosts(
-  scheme: "light" | "dark" | null,
+  scheme: ColorScheme | null,
   root?: HTMLElement | null,
 ): void {
   for (const host of liveHosts) {

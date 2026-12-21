@@ -424,7 +424,12 @@ export function workspaceView(): LogicWorkspaceView {
       const side = editing.side ?? "client";
       return {
         ...empty,
-        ...headerOf("ƒ", scriptTargetName(side), "document module", `$script/${side}`),
+        ...headerOf(
+          "ƒ",
+          scriptTargetName(side),
+          "document module",
+          side === "server" ? 'script type="module" timing=server' : 'script type="module"',
+        ),
         state: "ready",
         surface: "code",
       };

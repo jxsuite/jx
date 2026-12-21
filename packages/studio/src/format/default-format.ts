@@ -12,6 +12,7 @@
  */
 
 import { projectState } from "../store";
+import type { DocumentNotation } from "@jxsuite/schema/types";
 
 /** The two native notations, by the extension each writes. */
 export type NativeExt = ".json" | ".jxn";
@@ -20,10 +21,11 @@ export type NativeExt = ".json" | ".jxn";
 const FALLBACK_EXT: NativeExt = ".jxn";
 
 /** Every notation a project may default to, in the order a picker offers them. */
-export const NATIVE_FORMATS: readonly { ext: NativeExt; label: string; value: "json" | "jxn" }[] = [
-  { ext: ".jxn", label: "Jx Notation (.jxn)", value: "jxn" },
-  { ext: ".json", label: "JSON (.json)", value: "json" },
-];
+export const NATIVE_FORMATS: readonly { ext: NativeExt; label: string; value: DocumentNotation }[] =
+  [
+    { ext: ".jxn", label: "Jx Notation (.jxn)", value: "jxn" },
+    { ext: ".json", label: "JSON (.json)", value: "json" },
+  ];
 
 /** The extension a name in `defaults.format` writes, or null for anything else. */
 export function nativeExtOf(value: string | undefined): NativeExt | null {

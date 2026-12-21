@@ -1,5 +1,50 @@
 # Changelog
 
+## [6.0.1](https://github.com/jxsuite/jx/compare/parser-v6.0.0...parser-v6.0.1) (2026-12-21)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/markup bumped to 2.0.1
+    * @jxsuite/schema bumped to 9.1.0
+  * devDependencies
+    * @jxsuite/runtime bumped to 10.1.0
+
+## [6.0.0](https://github.com/jxsuite/jx/compare/parser-v5.4.1...parser-v6.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942))
+
+### Features
+
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942)) ([6f377af](https://github.com/jxsuite/jx/commit/6f377aff65ae7803dc5e9ea77a946815b2a05ffe))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/markup bumped to 2.0.0
+    * @jxsuite/schema bumped to 9.0.0
+  * devDependencies
+    * @jxsuite/runtime bumped to 10.0.0
+
+## [5.4.1](https://github.com/jxsuite/jx/compare/parser-v5.4.0...parser-v5.4.1) (2026-12-15)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/markup bumped to 1.2.1
+    * @jxsuite/schema bumped to 8.5.0
+  * devDependencies
+    * @jxsuite/runtime bumped to 9.3.0
+
 ## [5.4.0](https://github.com/jxsuite/jx/compare/parser-v5.3.1...parser-v5.4.0) (2026-12-11)
 
 

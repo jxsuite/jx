@@ -1,11 +1,12 @@
 ---
 title: "Custom classes"
-description: "Writing .class.json descriptors: the external class contract, $implementation, admission blocks, host introspection, and capability methods."
+description: "Writing class descriptors as .class.json or .class.jxn: the class contract, implementations, admission blocks, host introspection and capabilities."
 spec:
   - extensions.md#6
   - extensions.md#6.1
   - spec.md#12.3
   - spec.md#12.4
+  - spec.md#22.7
   - compiler.md#5
   - compiler.md#5.4
 code:
@@ -15,6 +16,9 @@ code:
   - packages/compiler/src/targets/compile-class.ts
   - packages/compiler/src/site/external-class.ts
   - packages/server/src/class-schema.ts
+  - packages/schema/src/jxn/class.ts
+  - packages/schema/src/document-scripts.ts
+  - packages/compiler/src/site/script-importer.ts
 ---
 
 # Custom classes
@@ -89,6 +93,36 @@ Methods declare their output shape with a JSON Schema in `returnType` (often a `
 
 When `$implementation` is **absent**, the class is self-contained: the compiler generates an ES class from the schema itself. Constructor (with `super()` support), private `#fields`, getters/setters, async methods, and the `extends` clause all come from the descriptor. A site build runs the generated class during the build for `timing: "compiler"`, so a small class needs no JavaScript file of its own, and ships it as a small generated module for `timing: "client"`. A self-contained class whose `extends` points at another `.class.json` is the exception: a site build stops and asks for an `$implementation`. Structured `body` statements are covered in [Functions](/docs/framework/concepts/functions).
 
+## Writing a class in Jx Notation
+
+A descriptor can also be a `.class.jxn` file. It reads to exactly the same descriptor, so everything on this page applies to it, and it can carry the class's TypeScript in the same file. Its first node is `class` with the class's name; every other node is a member of the descriptor, written the way a value is anywhere in [Jx Notation](/docs/framework/concepts/jxn-files):
+
+```kdl
+/- kdl-version 2
+class Pager
+description "Splits a list into pages"
+
+script type=module timing=server #"""
+    import { pageSize } from "./page-size.ts";
+
+    export class Pager {
+      size: number;
+      constructor(config: { size?: number }) {
+        this.size = config.size ?? pageSize;
+      }
+      resolve(): number {
+        return this.size;
+      }
+    }
+    """#
+```
+
+A class with no `$implementation` and a `script` is implemented by that script. The script must export a class named by the descriptor's `title`, and it can import files beside it, which are bundled with it. Write `timing=server` when the code must never reach a browser, for example when it reads an API key: the dev server runs it, and a site build refuses to ship that class to the browser. Leave `timing` out for a class that runs in the page.
+
+Importing a class file imports its script, so one class's script can use another's exports (`import { sign } from "./Signing.class.jxn"`, or by the path a package exports it at), and a test imports it the same way once `@jxsuite/compiler/bun-plugin` is preloaded. A browser bundle refuses a `timing=server` class. A class with a script needs no `module` in its `server` or `connector` block: the deployed worker imports the script. `tsc` with `@jxsuite/content-mapper` checks the script, and every `.ts` file that imports the class sees its exports' types.
+
+A manifest's `classes`, a state entry's `$src`, `imports` and `extends.$ref` all accept a `.class.jxn` path. `jx validate` checks it against the class schema, and `jx convert` moves it to `.class.json` and back.
+
 ## Admission blocks
 
 A plain class with nothing but the contract above is a state prototype: construct, `resolve()`, done. A class additionally participates in **host dispatch** through one or more top-level admission blocks:
@@ -106,10 +140,10 @@ A plain class with nothing but the contract above is a state prototype: construc
 
 Hosts follow a strict JSON-first contract, and the registry (`buildExtensionRegistry()` in `@jxsuite/schema/extension-registry`) implements it once for node and browser hosts:
 
-1. Resolve each `extensions` entry to a package root; read the manifest named by its `"jx"` field; read each listed `.class.json`.
+1. Resolve each `extensions` entry to a package root; read the manifest named by its `"jx"` field; read each listed class file, `.class.json` or `.class.jxn`.
 2. Detect participation via the admission blocks.
 3. Find capabilities by scanning `$defs.methods` for well-known `role` values; the method's `identifier` (fallback: its key) names the static method.
-4. To invoke: import `$implementation`, take the export named by the class `title`, call `Export[identifier](...args)`.
+4. To invoke: import `$implementation`, or the class's own module when it has one, take the export named by the class `title`, call `Export[identifier](...args)`.
 5. Respect `timing`: if the host's environment is not listed, delegate to the dev server.
 
 Step 4 is the only point where extension code runs in a host. Everything Studio shows comes from steps 1–3: settings forms, format icons, capability option UIs.

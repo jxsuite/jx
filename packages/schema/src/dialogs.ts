@@ -39,7 +39,7 @@ import {
   walk,
 } from "./overlays.ts";
 
-import type { OverlayScope, PopoverPath } from "./overlays.ts";
+import type { FindingSeverity, OverlayScope, PopoverPath } from "./overlays.ts";
 import type { JxElement, JxStyle } from "../types.ts";
 
 /**
@@ -109,7 +109,7 @@ export interface DialogDefect {
   path: PopoverPath;
   message: string;
   detail: string;
-  severity: "error" | "warn";
+  severity: FindingSeverity;
   fix?: DialogFix;
 }
 

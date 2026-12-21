@@ -12,6 +12,7 @@
  *
  * @docs framework/concepts/type-checking
  */
+import { isRunnableScript } from "../document-scripts.ts";
 import { classifyFunctionEntries } from "../function-role";
 import type { FunctionRole } from "../function-role";
 import { isFunctionDef, isJsonObject, isNumber, isRef, isString } from "../guards";
@@ -47,7 +48,7 @@ export interface Site {
 }
 
 /** Members of a document that hold no element and no handler. */
-const NOT_WALKED: ReadonlySet<string> = new Set(["$defs", "$script", "state", "style"]);
+const NOT_WALKED: ReadonlySet<string> = new Set(["$defs", "state", "style"]);
 
 /** The interfaces a lookup reads, declared empty so that a project without the DOM library has them. */
 export const EVENT_GLOBALS = [
@@ -573,6 +574,9 @@ export function expressionsAt(node: JsonObject, pointer: string, site: Site): Ex
       }
     } else if (element && (key === "attributes" || key === "$props") && isJsonObject(value)) {
       members(value, at);
+    } else if (element && key === "textContent" && isRunnableScript(node)) {
+      // A script's code is not a template (`spec.md` §23.2): its `${` is JavaScript's.
+      continue;
     } else if (element && !handler && !key.startsWith("$") && key !== "tagName") {
       template(value, at);
     }

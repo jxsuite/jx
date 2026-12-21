@@ -201,6 +201,12 @@
       "url": "https://www.iso.org/standard/75163.html"
     },
     {
+      "id": "ISO 4217",
+      "org": "ISO",
+      "title": "Codes for the representation of currencies",
+      "url": "https://www.iso.org/standard/64758.html"
+    },
+    {
       "id": "JSON Feed 1.1",
       "org": "Other",
       "title": "JSON Feed Version 1.1",
@@ -255,6 +261,18 @@
       "url": "https://www.w3.org/TR/permissions-policy/"
     },
     {
+      "id": "RFC 2047",
+      "org": "IETF",
+      "title": "MIME (Multipurpose Internet Mail Extensions) Part Three: Message Header Extensions for Non-ASCII Text",
+      "url": "https://www.rfc-editor.org/rfc/rfc2047"
+    },
+    {
+      "id": "RFC 2104",
+      "org": "IETF",
+      "title": "HMAC: Keyed-Hashing for Message Authentication",
+      "url": "https://www.rfc-editor.org/rfc/rfc2104"
+    },
+    {
       "id": "RFC 3339",
       "org": "IETF",
       "title": "Date and Time on the Internet: Timestamps",
@@ -291,6 +309,12 @@
       "url": "https://www.rfc-editor.org/rfc/rfc5005"
     },
     {
+      "id": "RFC 5322",
+      "org": "IETF",
+      "title": "Internet Message Format",
+      "url": "https://www.rfc-editor.org/rfc/rfc5322"
+    },
+    {
       "id": "RFC 6265",
       "org": "IETF",
       "title": "HTTP State Management Mechanism",
@@ -301,6 +325,12 @@
       "org": "IETF",
       "title": "The WebSocket Protocol",
       "url": "https://www.rfc-editor.org/rfc/rfc6455"
+    },
+    {
+      "id": "RFC 6749",
+      "org": "IETF",
+      "title": "The OAuth 2.0 Authorization Framework",
+      "url": "https://www.rfc-editor.org/rfc/rfc6749"
     },
     {
       "id": "RFC 6797",

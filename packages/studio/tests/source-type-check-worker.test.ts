@@ -181,7 +181,7 @@ beforeEach(() => {
 
 const DOCUMENT = [
   "div {",
-  '  script #"""',
+  '  script type=module #"""',
   "    export const double = (state: State) => state.count * 2;",
   '    """#',
   "  state {",

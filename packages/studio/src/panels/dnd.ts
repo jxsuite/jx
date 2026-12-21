@@ -25,7 +25,6 @@ import {
   leftPanel,
   parentElementPath,
   pathKey,
-  renderOnly,
 } from "../store";
 import { mutateInsertNode, mutateMoveNode, transactDoc } from "../tabs/transact";
 import { primarySelection } from "../tabs/selection";
@@ -164,7 +163,9 @@ export function registerLayersDnD() {
           onDrop() {
             delete row.dataset.dragging;
             if (isExpanded) {
-              renderOnly("leftPanel");
+              // The rows hidden for the drag come back. A move also replaced the document, which the
+              // Navigator's effect repaints; a drop that moved nothing leaves only this to do it.
+              clearLayerDropGap(container);
             }
           },
         }),

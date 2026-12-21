@@ -67,6 +67,7 @@ import type {
   ImageEditorSurfaceHandle,
   ImageEditorView,
   ImageHandleRow,
+  ImageLoadStatus,
 } from "../surfaces/image-editor";
 import type * as ImageEditorSurfaceModule from "../surfaces/image-editor";
 import type * as ImageBakeModule from "./image-bake";
@@ -74,6 +75,7 @@ import type { BakeResult } from "./image-bake";
 import type { CanvasSurface } from "../canvas/canvas-surface";
 import type { HistoryDelegate } from "../tabs/transact";
 import type { Tab } from "../tabs/tab";
+import { shownWhen } from "../ui/surface-states";
 
 /** The `canvasMode` the Image editor draws under. */
 export const IMAGE_MODE = "image";
@@ -133,7 +135,7 @@ interface ImageSession {
    * buffer's (`tabs/typing.ts`), and what lets the Save chord through to commit and write it.
    */
   typed: boolean;
-  status: "loading" | "ready" | "refused";
+  status: ImageLoadStatus;
   message: string;
   saving: boolean;
   /** Bumped by every load, so a read that lands after a newer one began is dropped. */
@@ -445,7 +447,7 @@ function viewOf(pane: ImagePane, session: ImageSession): ImageEditorView {
     // A crop of the whole image has nowhere to go, so the area does not offer to move.
     moveCursor: recipe.crop === null ? "default" : "move",
     name,
-    quality: takesQuality(mime) ? "shown" : "hidden",
+    quality: shownWhen(takesQuality(mime)),
     qualityValue: String(recipe.quality),
     ratio: String(shown.width / shown.height),
     region: paneRegion(pane.paneId, "image"),

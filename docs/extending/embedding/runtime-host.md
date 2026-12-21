@@ -146,7 +146,7 @@ With a loader, a page whose bodies are all JavaScript downloads nothing more. If
 
 ## Load TypeScript modules and document scripts
 
-A `$src` may name a `.ts` file, and a document may carry its own client module as text in `$script.client`. A browser imports neither as it is, so the runtime asks your host for a module loader. The same `@jxsuite/erase/browser` file exports it. If you set `setBodyEraserLoader`, you are done: the runtime fetches that file the first time a document needs a module loaded and installs the loader with the eraser. To install it now instead:
+A `$src` may name a `.ts` file, and a document may carry its own client module as a module script (`script type="module"`). A browser imports neither as it is, so the runtime asks your host for a module loader. The same `@jxsuite/erase/browser` file exports it. If you set `setBodyEraserLoader`, you are done: the runtime fetches that file the first time a document needs a module loaded and installs the loader with the eraser. To install it now instead:
 
 ```ts
 import { setModuleLoader } from "@jxsuite/runtime";

@@ -90,7 +90,15 @@ import {
   writeNoJekyll,
 } from "./headers-emitter.ts";
 import { buildProjectExtensionRegistry } from "./format-host.ts";
+import { syncWranglerConfig } from "./environment.ts";
 import { loadProjectSections, sectionOwnerActive } from "./project-sections.ts";
+import {
+  collectStateClassEntries,
+  entriesFor,
+  mountActive,
+  stateClassNames,
+} from "./state-class-entries.ts";
+import type { StateClassEntries } from "./state-class-entries.ts";
 import type { ProjectSections } from "./project-sections.ts";
 import { collectAssetRefs, copyMountedAssets, loadAssetMounts } from "./asset-mounts.ts";
 import type { AssetMount } from "@jxsuite/schema/asset-paths";
@@ -99,6 +107,7 @@ import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
 import { collectSiteComponents } from "./component-set.ts";
 import { documentScripts, qualifiedDocument } from "./document-scripts.ts";
 import {
+  classImplementation,
   isScriptSpecifier,
   parseScriptSpecifier,
   scriptRefSide,
@@ -130,6 +139,8 @@ import {
   cloneValue,
   collectStyles,
   colorSchemePrePaintScript,
+  createDroppedStyleReport,
+  takeDroppedReactiveStyles,
   computeLiveTags,
   createSlotFill,
   keepSlotted,
@@ -139,6 +150,7 @@ import {
   evaluateStaticTemplate,
   inheritProjectFormulas,
   isLiteralNode,
+  scriptCode,
   isLiveComponent,
   markLiteral,
   isPureNamedFormula,
@@ -164,7 +176,7 @@ import {
 } from "../shared.ts";
 import type { ComponentPrerenderContext, SlottedChild, StaticChild } from "../shared.ts";
 import { SLOT_ATTR } from "@jxsuite/runtime";
-import { resolvePrototypes } from "./prototype-resolver.ts";
+import { lowerSiteState, resolvePrototypes } from "./prototype-resolver.ts";
 import type { BuildRequestCache } from "./build-time-request.ts";
 import { classEntrySource, locateClass, readsBuildContext } from "./external-class.ts";
 import { literalReplacement, transformImageNodes } from "./image-transform.ts";
@@ -325,6 +337,11 @@ export async function buildSite(
   // ── 1. Load project configuration ──────────────────────────────────────────
   log("Loading project.json...");
   const { config: projectConfig } = loadProjectConfig(projectRoot);
+  /* A reactive style declaration the built page lacks is warned once, after the routes, naming the
+     files it was built into. Anything an earlier compile in this process left is not this build's. */
+  takeDroppedReactiveStyles();
+  const droppedStyles = createDroppedStyleReport(basename(projectFilePath(projectRoot)));
+  const relativeSource = (path: string) => relative(projectRoot, path).replaceAll("\\", "/");
   if (!optimizeImages && projectConfig.images.optimize) {
     projectConfig.images = { ...projectConfig.images, optimize: false };
     console.log("Image optimization is off for this build: images are published as they are.");
@@ -494,8 +511,8 @@ export async function buildSite(
          somewhere that has no document of its own to name: `project.json`'s `state`. */
       scriptError(
         `$src "${specifier}" names its own document's script, but it is not in a document: ` +
-          `project.json has no $script. Move the entry into the page, layout or component that ` +
-          `carries the script`,
+          `project.json has no module script. Move the entry into the page, layout or component ` +
+          `that carries the script`,
       );
       return specifier;
     }
@@ -590,9 +607,19 @@ export async function buildSite(
   // Non-empty value for its section key. Sites with active mounts always get a worker; a
   // Static site cannot serve dynamic sections, so that combination is a build error.
   // (specs/extensions.md §8.4 defines empty.)
-  const activeMounts = registry
-    .serverMounts()
-    .filter((entry) => sectionOwnerActive(entry, projectConfig));
+  /* A mount listing `stateClasses` is active when an entry of one exists (specs/extensions.md
+     §11.2), so every document is read for them first. */
+  const candidateMounts = registry.serverMounts();
+  const stateEntries = await collectStateClassEntries(
+    projectRoot,
+    projectConfig,
+    basename(projectFilePath(projectRoot)),
+    stateClassNames(candidateMounts),
+    (path) => readPageDocument(path, formatRegistry),
+  );
+  const activeMounts = candidateMounts.filter((entry) =>
+    mountActive(entry, projectConfig, stateEntries),
+  );
   if (activeMounts.length > 0 && !projectConfig.build.adapter) {
     const sections = activeMounts
       .map((entry) => (entry.project ? `"${entry.project.key}"` : `"${entry.server!.basePath}"`))
@@ -606,7 +633,7 @@ export async function buildSite(
   // The worker's imports, resolved here rather than at step 6c so a mount or connector with no
   // Import specifier (specs/extensions.md §11, §12) fails before dist/ is cleaned. Mount options
   // Inline the project's section manifest, never a secret value (§13).
-  const workerImports = buildMountSpecs(activeMounts, registry, projectConfig);
+  const workerImports = buildMountSpecs(activeMounts, registry, projectConfig, stateEntries);
 
   closePhase("setup");
 
@@ -958,6 +985,8 @@ export async function buildSite(
         const kind = caseTag === undefined ? "component" : "case";
         errors.push(`Error compiling ${kind} ${file}: ${message}`);
         console.error(`Error compiling ${kind} ${file}: ${message}`);
+      } finally {
+        droppedStyles.note(relativeSource(componentPath));
       }
     }
     /* A shadow component's file carries its own rules and those of every light component it can
@@ -1035,13 +1064,13 @@ export async function buildSite(
       projectRoot,
     );
     for (const entry of projectEntries) {
-      // `project.json` carries no `$script`, so a `#server` written there names nothing.
+      // `project.json` carries no module script, so a `#server` written there names nothing.
       if (scriptRefSide(entry.src) === null) {
         siteServerEntries.push(entry);
       } else {
         scriptError(
           `Server function "${entry.exportName}" in ${entry.declaredIn} names "${entry.src}", ` +
-            `its own document's script, but project.json has no $script. Move the entry into ` +
+            `its own document's script, but project.json has no module script. Move the entry into ` +
             `the page, layout or component that carries the script`,
         );
       }
@@ -1415,7 +1444,12 @@ export async function buildSite(
       const msg = `Error compiling ${route.urlPattern}: ${errorMessage(error)}`;
       errors.push(msg);
       console.error(msg);
+    } finally {
+      droppedStyles.note(relativeSource(route.sourcePath));
     }
+  }
+  for (const message of droppedStyles.messages()) {
+    console.warn(message);
   }
 
   closePhase("routes");
@@ -1568,6 +1602,19 @@ export async function buildSite(
         fileCount += 1;
       }
     }
+
+    /* A Cloudflare deploy reads its vars and bindings from wrangler.jsonc, so the project's
+       non-secret env values and its classes' bindings are written there (extensions.md §13.2). */
+    try {
+      const wrangler = await syncWranglerConfig(projectRoot, projectConfig, registry);
+      if (wrangler.patched) {
+        log("  Updated wrangler.jsonc (vars and bindings)");
+      }
+    } catch (error) {
+      const msg = `Error updating wrangler.jsonc: ${errorMessage(error)}`;
+      errors.push(msg);
+      console.error(msg);
+    }
   }
 
   // ── 6d. Bundle client sidecar modules (spec.md §12) ─────────────────────
@@ -1642,6 +1689,8 @@ export async function buildSite(
       const written = await bundleEntries(entryPaths, resolve(outDir, "assets"), {
         external: CLIENT_EXTERNALS,
         minify,
+        // A class carrying its own module (spec.md §22.7) imports it by its `jx-script:` specifier.
+        plugins: [scripts.clientPlugin],
         target: "browser",
       });
       fileCount += written.length;
@@ -2102,6 +2151,23 @@ async function compilePage(
     locale.translations,
     facts,
   );
+  /* `$site` carries the project's state as written: an entry a class lowers ships lowered there, as
+     the project file declares it, so its configuration stays on the server (extensions.md §8.3). */
+  const site = layoutDoc.state?.$site;
+  if (isJsonObject(site)) {
+    Object.assign(
+      site,
+      await lowerSiteState(projectRoot, projectConfig, {
+        config: projectConfig,
+        registerBundle: (specifier: string) => {
+          rewriteSidecarSrc(specifier, null);
+        },
+        registry,
+        requestCache,
+        sections,
+      }),
+    );
+  }
   /* Before `resolvePrototypes` and `buildInitialScope` evaluate anything, so a refused page is never
      run at build time, and `project.json`'s state, merged in just above, is judged with it. */
   assertExpressionRules(layoutDoc);
@@ -2523,11 +2589,29 @@ async function compilePage(
 }
 
 /**
+ * What the generated worker imports a mount or connector class from: the block's `module`, a bare
+ * specifier resolved from the project root, or else the class's own module (spec.md §22.7) by its
+ * `jx-script:` specifier, which the worker bundle's document-scripts plugin answers. `null` when
+ * the class has neither.
+ *
+ * @param entry - The class.
+ * @param module - The block's `module`, as written.
+ */
+function workerModule(entry: FormatEntry, module: string | undefined): string | null {
+  if (isString(module) && module !== "") {
+    return module;
+  }
+  const impl = classImplementation({ ...entry.classDef }, entry.classPath);
+  return impl?.kind === "own" ? impl.specifier : null;
+}
+
+/**
  * Build the mount + connector specs for the generated worker (specs/extensions.md §11–§12).
  *
  * Mount options inline the extension-contributed sections from project.json — identifiers only,
- * never secrets (§13). Connector classes are included when any section entry names their
- * `connector.provider`; the import specifier comes from the descriptor's `connector.module`.
+ * never secrets (§13). Connector classes are included when any section entry, or any state entry a
+ * mount serves, names their `connector.provider`; the import specifier comes from the descriptor's
+ * `connector.module`.
  *
  * Runs at step 1c of `buildSite`, before `dist/` is cleaned, so a missing import specifier leaves
  * the previous build in place. Specifiers resolve from the project root when the worker is bundled
@@ -2536,12 +2620,14 @@ async function compilePage(
  * @param {FormatEntry[]} activeMounts - Server-mount classes with active sections
  * @param {ExtensionRegistry} registry
  * @param {ProjectConfig} projectConfig
+ * @param {StateClassEntries} stateEntries - Every entry of a class a mount lists in `stateClasses`
  * @returns {WorkerMountSpecs}
  */
 function buildMountSpecs(
   activeMounts: FormatEntry[],
   registry: ExtensionRegistry,
   projectConfig: ProjectConfig,
+  stateEntries: StateClassEntries,
 ): WorkerMountSpecs {
   if (activeMounts.length === 0) {
     return { connectors: [], mounts: [] };
@@ -2556,33 +2642,40 @@ function buildMountSpecs(
     }
   }
 
+  const usedProviders = new Set<string>();
   const mounts: SiteMountSpec[] = activeMounts.map((entry) => {
     const server = entry.server!;
-    const { module } = server;
     const className = entry.classDef.title ?? entry.name;
-    if (!isString(module) || module === "") {
+    const module = workerModule(entry, server.module);
+    if (module === null) {
       throw new Error(
         `Extension class "${entry.name}" mounts ${server.basePath} but declares no server.module, ` +
           `the import specifier (resolved from the project root) a deployable worker imports ` +
-          `"${className}" from. The dev server's $implementation is not used for a build.`,
+          `"${className}" from, and carries no module of its own (spec.md §22.7). The dev ` +
+          `server's $implementation is not used for a build.`,
       );
     }
     /* Both are request paths in the deployed worker: the route it registers, and the prefix the
        mount strips to find its own sub-path. They must carry the same base or the handler would
        answer a URL and then mis-read it. */
     const mountBase = withBase(base, server.basePath);
-    return {
-      basePath: mountBase,
-      className,
-      module,
-      options: { basePath: mountBase, sections },
-      order: server.order ?? 100,
-    };
+    // The state entries it serves, inlined as written: configuration and env names (§11.2).
+    const options: SiteMountSpec["options"] = { basePath: mountBase, sections };
+    if (server.stateClasses !== undefined && server.stateClasses.length > 0) {
+      const entries = entriesFor(stateEntries, server.stateClasses);
+      options.entries = entries;
+      // An entry naming a `provider` marks it for import, as a section entry does (§12).
+      for (const stateEntry of Object.values(entries)) {
+        if (isString(stateEntry.provider)) {
+          usedProviders.add(stateEntry.provider);
+        }
+      }
+    }
+    return { basePath: mountBase, className, module, options, order: server.order ?? 100 };
   });
 
   // Used providers: any section entry object carrying a string `provider` field (the connector
   // Vocabulary, §12) marks that provider's class for import.
-  const usedProviders = new Set<string>();
   for (const value of Object.values(sections)) {
     if (!isJsonObject(value)) {
       continue;
@@ -2601,11 +2694,11 @@ function buildMountSpecs(
     if (!usedProviders.has(provider)) {
       continue;
     }
-    const { module } = entry.connector!;
-    if (!isString(module) || module === "") {
+    const module = workerModule(entry, entry.connector!.module);
+    if (module === null) {
       throw new Error(
-        `Connector class "${entry.name}": connector.module (a bare import specifier) is ` +
-          `required to generate a deployable worker`,
+        `Connector class "${entry.name}": connector.module (a bare import specifier), or a ` +
+          `module of the class's own (spec.md §22.7), is required to generate a deployable worker`,
       );
     }
     connectors.push({
@@ -2619,10 +2712,10 @@ function buildMountSpecs(
 }
 
 /**
- * Attach each mount's `references`: the entries of the file-based sections its own section points
- * at (specs/relationships.md §2), built from the step-3b loaded sections. A deployed worker has no
- * content directory, so this snapshot is how `?include=` reaches content. A mount whose section
- * holds no pointer keeps its options as they were.
+ * Attach each mount's `references`: the entries of the file-based sections its own section, or a
+ * state entry it serves, points at (specs/relationships.md §2), built from the step-3b loaded
+ * sections. A deployed worker has no content directory, so this snapshot is how `?include=` reaches
+ * content. A mount whose section holds no pointer keeps its options as they were.
  *
  * @param {SiteMountSpec[]} mounts - Specs from {@link buildMountSpecs}, one per active mount
  * @param {FormatEntry[]} activeMounts - The classes those specs were built from, in the same order
@@ -2642,7 +2735,11 @@ function attachReferenceViews(
     const key = activeMounts.find(
       (entry) => (entry.classDef.title ?? entry.name) === spec.className,
     )?.project?.key;
-    const targets = key === undefined ? [] : relationshipTargets(projectConfig[key]);
+    // The state entries it serves point into content the same way its section does (§11.2).
+    const targets = relationshipTargets([
+      key === undefined ? null : (projectConfig[key] ?? null),
+      spec.options.entries ?? null,
+    ]);
     const view = buildReferenceView(targets, sections, projectConfig);
     const named = targets.filter(({ name, section }) => view[section]?.[name] !== undefined);
     if (named.length === 0) {
@@ -2746,7 +2843,8 @@ function resolveHeadTemplates(headEntries: JxHeadEntry[], scope: JxScope) {
         }
       }
     }
-    if (isTemplateString(resolved.textContent)) {
+    // A script's code is not a template (spec.md §23.2); a data block's text still is.
+    if (isTemplateString(resolved.textContent) && scriptCode(resolved) === null) {
       /* SAFETY: the result replaces the text it was written as, and `renderHead` interpolates a
          non-object `textContent` into the markup as text (an object one is serialized as JSON). */
       resolved.textContent =
@@ -2919,7 +3017,8 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
         }
       }
       node.$props = props;
-    } else if (isTemplateString(v)) {
+    } else if (isTemplateString(v) && !(k === "textContent" && scriptCode(template) !== null)) {
+      // A script's code is not a template (spec.md §23.2), so it is copied as it stands.
       const resolved = evaluateMapTemplate(v, scope);
       if (k === "textContent" && isString(resolved) && resolved.includes("${")) {
         node.innerHTML = inertTextHtml(resolved);
@@ -2991,7 +3090,8 @@ function resolveDocTemplates(
     }
   }
   const text = node.textContent;
-  if (isTemplateString(text)) {
+  // A script's code is not a template (spec.md §23.2): its `${` is JavaScript's.
+  if (isTemplateString(text) && scriptCode(node) === null) {
     const resolved = evaluateStaticTemplate(text, scope);
     if (isString(resolved) && resolved.includes("${")) {
       // The resolved value is data (an excerpt, a heading, a title) that happens to contain `${`, not
@@ -3303,7 +3403,9 @@ function expandComponents(
     const slotted: SlottedChild[] = [];
     const renderSlotted = (c: SlottedChild) => {
       if (slotCss && isNonNullObject(c) && !Array.isArray(c)) {
-        collectStyles(c, slotCss.rules, slotCss.media, "", slotCss.counter, "jxs");
+        collectStyles(c, slotCss.rules, slotCss.media, "", slotCss.counter, "jxs", {
+          origin: "slot",
+        });
       }
       return slotPlaceholder(slotted, c);
     };

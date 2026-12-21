@@ -60,6 +60,7 @@ import type {
   StylesSchemeRow,
   StylesVariableGroup,
 } from "../surfaces/styles-panel";
+import { listedWhen } from "../ui/surface-states";
 
 /** The `source` every command run from here reports under. */
 const SOURCE = "Styles";
@@ -210,9 +211,9 @@ export function stylesPanelValues(input: StylesPanelInput = liveInput()): Styles
     elementGroups: elements,
     groups,
     schemes,
-    schemesState: schemes.length > 0 ? "listed" : "empty",
+    schemesState: listedWhen(schemes.length > 0),
     variableCount: String(variableCount),
-    variablesState: variableCount > 0 ? "listed" : "empty",
+    variablesState: listedWhen(variableCount > 0),
   };
 }
 

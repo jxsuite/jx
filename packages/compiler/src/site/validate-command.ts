@@ -17,7 +17,8 @@
  *    (site-architecture.md §3.1), and that no named formula reaches itself through `call` (spec.md
  *    §19.4c), a page judged together with `project.json`'s `state` as the build merges them, and
  *    that none breaks an expression rule (spec.md §19.3 to §19.5);
- * 4. Every project-local `*.class.json` against the generated class schema;
+ * 4. Every project-local class file (`*.class.json`, `*.class.jxn`) against the generated class
+ *    schema;
  * 5. Every enabled extension's schema fragments compile standalone against the shipped default union
  *    resources.
  *
@@ -25,8 +26,15 @@
  */
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { isJxnPath, isNativeDocumentPath, lintJxn, parseJxn } from "@jxsuite/schema/jxn";
-import { errorMessage, parseClassDef, parseJson, parseJxDocument } from "@jxsuite/schema/parse";
+import {
+  isClassFilePath,
+  isJxnPath,
+  isNativeDocumentPath,
+  lintJxn,
+  parseClassFile,
+  parseJxn,
+} from "@jxsuite/schema/jxn";
+import { errorMessage, parseJson, parseJxDocument } from "@jxsuite/schema/parse";
 import { findCallCycles } from "@jxsuite/runtime/expression";
 import { callCycleMessage } from "../shared.ts";
 import { eraseDocument } from "@jxsuite/erase";
@@ -45,7 +53,7 @@ import { findDialogDefects } from "@jxsuite/schema/dialogs";
 import { findTagExpressionDefects } from "@jxsuite/schema/tag-expressions";
 import { findExpressionDefects } from "@jxsuite/schema/expressions";
 import type { ExpressionSource } from "@jxsuite/schema/expressions";
-import { findScriptAdvice } from "@jxsuite/schema/document-scripts";
+import { findScriptAdvice, moduleScriptProblems } from "@jxsuite/schema/document-scripts";
 import { findPopoverDefects, overlayScopeFor } from "@jxsuite/schema/overlays";
 import type { OverlayScope } from "@jxsuite/schema/overlays";
 import { isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
@@ -297,7 +305,7 @@ export async function validateProjectTree(
   );
   for (const dir of DOCUMENT_DIRS) {
     for (const file of walkJsonFiles(resolve(root, dir))) {
-      if (file.endsWith(".class.json")) {
+      if (isClassFilePath(file)) {
         continue; // Validated against the class schema below.
       }
       checked += 1;
@@ -364,7 +372,7 @@ export async function validateProjectTree(
     let doc: JsonValue;
     try {
       // SAFETY: a parsed class definition is a JSON object, which is a JsonValue.
-      doc = parseClassDef(readFileSync(file, "utf8"), relative(root, file)) as JsonObject;
+      doc = parseClassFile(readFileSync(file, "utf8"), relative(root, file)) as JsonObject;
     } catch (error) {
       issues.push({ errors: [{ message: errorMessage(error) }], file: relative(root, file) });
       continue;
@@ -577,6 +585,16 @@ function lintDocument(doc: JxElement, file: string, scope: OverlayScope): Projec
   for (const defect of findTagExpressionDefects(doc)) {
     findings.push({ ...pick(defect), file, source: "expression" });
   }
+  for (const problem of moduleScriptProblems(doc)) {
+    const detail =
+      "A document carries at most one client and one server module script, each a child of its " +
+      "root element. The build refuses this document until it does.";
+    findings.push({
+      ...pick({ ...problem, detail, rule: "module-script", severity: "error" }),
+      file,
+      source: "module",
+    });
+  }
   for (const advice of findScriptAdvice(doc)) {
     findings.push({ ...pick({ ...advice, severity: "info" }), file, source: "module" });
   }
@@ -589,7 +607,7 @@ function pick(defect: {
   path: (string | number)[];
   message: string;
   detail: string;
-  severity: "error" | "warn" | "info";
+  severity: ProjectTreeLintFinding["severity"];
 }): Pick<ProjectTreeLintFinding, "rule" | "path" | "message" | "detail" | "severity"> {
   return {
     detail: defect.detail,
@@ -707,7 +725,10 @@ function walkJsonFiles(dir: string): string[] {
   return out.toSorted();
 }
 
-/** Recursively list `*.class.json` files under the root, skipping vendored/output dirs. */
+/**
+ * Recursively list class files, `*.class.json` and `*.class.jxn` (spec.md §22.7), under the root,
+ * skipping vendored/output dirs.
+ */
 function walkClassFiles(root: string): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
@@ -718,7 +739,7 @@ function walkClassFiles(root: string): string[] {
       const path = join(dir, name);
       if (statSync(path).isDirectory()) {
         walk(path);
-      } else if (name.endsWith(".class.json")) {
+      } else if (isClassFilePath(name)) {
         out.push(path);
       }
     }

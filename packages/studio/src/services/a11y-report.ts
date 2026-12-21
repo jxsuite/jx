@@ -42,6 +42,7 @@ import { isNonNullObject, isNumber, isString } from "@jxsuite/schema/guards";
 import type { NotifyOptions } from "./notify";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import type { JxAttributeValue, JxElement } from "@jxsuite/schema/types";
+import type { FindingSeverity } from "@jxsuite/schema/overlays";
 
 /** WCAG success criteria these checks bind to, by the id ATAG B.3.1 asks a report to carry. */
 export type A11yCriterion =
@@ -65,7 +66,7 @@ export interface A11yFinding {
   /** What to do about it. */
   detail: string;
   /** How bad: an `error` must be fixed to be conformant, a `warn` is very probably wrong. */
-  severity: "error" | "warn";
+  severity: FindingSeverity;
   /**
    * A command that repairs it, when one exists (ATAG B.3.2).
    *

@@ -3,9 +3,10 @@
  *
  * A state entry whose `$prototype` is not a built-in names an external class (spec.md §12.3,
  * compiler.md §3). This module is everything the build does with one, for both timings: where its
- * `.class.json` is, which class that document means (its `$implementation`'s export, or the class
- * generated from its schema, compiler.md §5.4), how an instance becomes a value, and the module a
- * `timing: "client"` class ships as.
+ * class file is (`.class.json`, or `.class.jxn`, spec.md §22.7), which class that document means
+ * (its `$implementation`'s export, its own module's, or the class generated from its schema,
+ * compiler.md §5.4), how an instance becomes a value, and the module a `timing: "client"` class
+ * ships as.
  *
  * @module external-class
  * @docs extending/extensions/classes
@@ -18,8 +19,9 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { classImplementation } from "@jxsuite/schema/document-scripts";
 import { isFunction, isString } from "@jxsuite/schema/guards";
-import { parseClassDef } from "@jxsuite/schema/parse";
+import { parseClassFile } from "@jxsuite/schema/jxn";
 import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
 import type {
   JsonObject,
@@ -31,7 +33,7 @@ import type {
   ProjectConfig,
 } from "@jxsuite/schema/types";
 import { compileClassJson } from "../targets/compile-class.ts";
-import { implementationFile, importImplementation } from "./format-host.ts";
+import { implementationFile, importClassImplementation } from "./format-host.ts";
 import type { ProjectSectionData } from "./project-sections.ts";
 
 /** The route a document is being resolved for, as far as a class reads it. */
@@ -83,9 +85,14 @@ export type ExternalClassCtor = new (config: ExternalClassConfig) => ExternalCla
 
 /** A state entry's class, found: its descriptor, where that is, and the export that is the class. */
 export interface LocatedClass {
-  /** Absolute path of the `.class.json` descriptor. */
+  /** Absolute path of the class file: a `.class.json`, or a `.class.jxn` (spec.md §22.7). */
   classJsonPath: string;
   classDef: JxClassDef;
+  /**
+   * The project root, which a class's own module bundles against. Absent, the class file's own
+   * directory stands in for it.
+   */
+  projectRoot?: string;
   /** The export the class is read by: `$export`, else the descriptor's `title`, else the name. */
   exportName: string;
 }
@@ -132,10 +139,11 @@ export function locateClass(def: JxPrototypeDef, where: ClassLookup): LocatedCla
     classJsonPath = require.resolve(src);
   }
 
-  const classDef = parseClassDef(readFileSync(classJsonPath, "utf8"), classJsonPath);
+  const classDef = parseClassFile(readFileSync(classJsonPath, "utf8"), classJsonPath);
   return {
     classDef,
     classJsonPath,
+    projectRoot: where.projectRoot,
     exportName: def.$export ?? classDef.title ?? def.$prototype,
   };
 }
@@ -202,11 +210,16 @@ function loadGeneratedClass(located: LocatedClass): Promise<ExternalClassCtor> {
  * @returns {Promise<ExternalClassCtor>}
  */
 export async function loadClass(located: LocatedClass): Promise<ExternalClassCtor> {
-  const { classDef, classJsonPath, exportName } = located;
-  if (!classDef.$implementation) {
+  const { classDef, classJsonPath, exportName, projectRoot } = located;
+  const impl = classImplementation(classDef, classJsonPath);
+  if (impl === null) {
     return loadGeneratedClass(located);
   }
-  const mod = await importImplementation(resolve(dirname(classJsonPath), classDef.$implementation));
+  const mod = await importClassImplementation(
+    impl.kind === "own" ? impl.specifier : resolve(dirname(classJsonPath), impl.ref),
+    projectRoot ?? dirname(classJsonPath),
+  );
+  const named = impl.kind === "own" ? classJsonPath : impl.ref;
   /* SAFETY: trust boundary, the external class contract (spec.md §12.3). The export a `.class.json`
      names as its implementation is written as a class taking this config; that it is a function is
      all that can be checked before `new`, which the guard below does, and its instance is read only
@@ -216,7 +229,7 @@ export async function loadClass(located: LocatedClass): Promise<ExternalClassCto
     | null
     | undefined;
   if (!isFunction(exported)) {
-    throw new Error(`Module ${classDef.$implementation} does not export "${exportName}"`);
+    throw new Error(`Module ${named} does not export "${exportName}"`);
   }
   return exported;
 }
@@ -276,11 +289,22 @@ export function readsBuildContext(classDef: JxClassDef): boolean {
  */
 export function classEntrySource(located: LocatedClass): string {
   const { classDef, classJsonPath, exportName } = located;
-  if (!classDef.$implementation) {
+  const impl = classImplementation(classDef, classJsonPath);
+  if (impl === null) {
     refuseDocumentBase(located);
     return compileClassJson(classDef);
   }
-  const file = implementationFile(resolve(dirname(classJsonPath), classDef.$implementation));
+  if (impl.kind === "own" && impl.side === "server") {
+    throw new Error(
+      `${classJsonPath}: its own module is timing=server, which never reaches a browser, so the ` +
+        `class cannot be timing: "client"`,
+    );
+  }
+  // A class's own module is read through the build's document-scripts plugin, by its specifier.
+  const file =
+    impl.kind === "own"
+      ? impl.specifier
+      : implementationFile(resolve(dirname(classJsonPath), impl.ref));
   const name = JSON.stringify(exportName);
   return [
     `import * as m from ${JSON.stringify(file)};`,

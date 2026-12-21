@@ -77,7 +77,7 @@ These names map internally to `.class.json` implementations shipped with Jx, wit
 
 ## External classes
 
-Any other prototype name is an **external class**. Its `$src` must point to a `.class.json` file: a JSON Schema document describing the class's parameters, fields, and methods, optionally delegating to a JS module via `$implementation`:
+Any other prototype name is an **external class**. Its `$src` must point to a class file, `.class.json` or [`.class.jxn`](/docs/extending/extensions/classes#writing-a-class-in-jx-notation): a JSON Schema document describing the class's parameters, fields, and methods, optionally delegating to a JS module via `$implementation`:
 
 ```json
 {
@@ -117,9 +117,9 @@ The scope builder injects any import-mapped `$src`, constructs the class with th
 
 ## Rules
 
-- A non-Function `$src` **must** point to a `.class.json` file. Direct `.js` sources are for `$prototype: "Function"` only (see [Functions and modules](/docs/framework/concepts/functions)).
+- A non-Function `$src` **must** point to a `.class.json` or `.class.jxn` file. Direct `.js` sources are for `$prototype: "Function"` only (see [Functions and modules](/docs/framework/concepts/functions)).
 - Reserved keys (`$prototype`, `$src`, `$export`, `timing`, `default`, `description`) are never passed to the constructor.
-- Import-map values must end in `.class.json`; anything else is warned about and skipped.
+- Import-map values must end in `.class.json` or `.class.jxn`; anything else is warned about and skipped.
 - An entry's own `$src` always beats the import map.
 - Built-in prototypes need no `imports` entry and are unaffected by the map unless explicitly overridden.
 

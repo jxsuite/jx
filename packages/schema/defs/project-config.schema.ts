@@ -1,4 +1,7 @@
+// oxlint-disable unicorn/no-thenable -- `then` is the JSON Schema conditional keyword, not a promise
+import { ENV_NAME_PATTERN } from "../src/guards.ts";
 import { LANGUAGE_TAG_PATTERN } from "../src/locale.ts";
+import { staticStyleValueSchema } from "./style-object.schema";
 
 /**
  * The RFC 9110 §15.4 redirection statuses a static host can express. 303 preserves the "see other,
@@ -348,6 +351,44 @@ export const projectConfigSchema = {
       },
       type: "object",
     },
+    env: {
+      additionalProperties: {
+        additionalProperties: false,
+        properties: {
+          description: {
+            description: "What the variable is for, shown beside it in Studio's Environment page.",
+            type: "string",
+          },
+          secret: {
+            default: false,
+            description:
+              "A secret: its value never enters this file. It lives in .dev.vars locally and in " +
+              "the host's secret store once deployed.",
+            type: "boolean",
+          },
+          value: {
+            description:
+              "The value of a variable that is not secret. A Cloudflare build writes it to " +
+              "wrangler.jsonc as a var.",
+            type: "string",
+          },
+        },
+        if: { properties: { secret: { const: true } }, required: ["secret"] },
+        then: { not: { required: ["value"] } },
+        type: "object",
+      },
+      description:
+        "Environment variables the project's server code reads (extensions.md §13.2), keyed by " +
+        "name. A secret has a name here and never a value.",
+      examples: [
+        {
+          EMAIL_FROM: { value: "hello@example.com" },
+          STRIPE_SECRET_KEY: { description: "Stripe API key", secret: true },
+        },
+      ],
+      propertyNames: { pattern: ENV_NAME_PATTERN },
+      type: "object",
+    },
     extensions: {
       description:
         "Extension packages: bare package names (resolved project-first through the package " +
@@ -569,7 +610,7 @@ export const projectConfigSchema = {
     },
     style: {
       additionalProperties: {
-        oneOf: [{ type: "string" }, { type: "number" }, { $ref: "#/$defs/StyleObject" }],
+        oneOf: [staticStyleValueSchema, { type: "number" }, { $ref: "#/$defs/StyleObject" }],
       },
       description:
         "Global CSS styles applied to the <body> element. " +

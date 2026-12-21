@@ -296,7 +296,6 @@ describe("collections", () => {
     expect(page.state).toEqual({
       entry: {
         $prototype: "ContentEntry",
-        $src: "@jxsuite/parser/ContentEntry.class.json",
         contentType: "recipes",
         field: "id",
         id: { $ref: "#/$params/slug" },

@@ -33,6 +33,8 @@ import contributedDoc from "./settings-contributed.json";
 
 import type { SurfaceHandle } from "../ui/surface";
 import type { JxElement } from "@jxsuite/schema/types";
+import type { Editing } from "../ui/surface-states";
+import type { ToggleState } from "@jxsuite/runtime/css";
 
 registerSurface("settings-contributed", contributedDoc);
 
@@ -45,20 +47,23 @@ export interface ContributedEntryView {
   region: string;
 }
 
+/** The two layouts an extension can declare for its settings section. */
+export type ContributedLayout = "form" | "map";
+
 /** Everything the document draws, as one value. */
 export interface ContributedView {
   /** The section heading — the contribution's title, or its `project.json` key. */
   title: string;
   /** Which of the two layouts an extension declared. The document's outermost `$switch`. */
-  layout: "form" | "map";
+  layout: ContributedLayout;
   /** Whether the host contributed an actions row at all. */
   actionsState: "none" | "slot";
   entries: ContributedEntryView[];
   /** Whether the left column is offering the new-entry button or the form. */
-  newState: "closed" | "open";
+  newState: ToggleState;
   newName: string;
   /** Whether the right column is editing an entry or saying that none is chosen. */
-  editorState: "empty" | "editing";
+  editorState: Editing;
   /** What the rename field holds — the key on disk, or what the reader has just typed. */
   entryName: string;
   /** `pane.<id>/settings/editor`. */

@@ -53,6 +53,7 @@ import type {
   AddRepoView,
 } from "../surfaces/add-repo";
 import type { RepoInfo, RepoProjects } from "../types";
+import { listedWhen } from "../ui/surface-states";
 
 type PickerMode = "add" | "open";
 
@@ -265,12 +266,17 @@ function selectedRepo(): RepoInfo | undefined {
 }
 
 /**
+ * When a folder scan runs: `now` for a pointer, which means it; `soon` for the caret, which may
+ * only be passing through.
+ */
+type ScanTiming = "now" | "soon";
+
+/**
  * Choose a repository, and ask what it holds.
  *
- * `"now"` for a pointer, which means it; `"soon"` for the caret, which may only be passing through.
  * The folder goes back to untouched, so the new repository's own default can land in it.
  */
-function select(fullName: string, when: "now" | "soon"): void {
+function select(fullName: string, when: ScanTiming): void {
   if (fullName === _selected || _busy) {
     return;
   }
@@ -332,7 +338,7 @@ function moveLocation(delta: number): void {
 }
 
 /** Ask the platform which folders of `fullName` hold a project.json, unless it already said. */
-function requestScan(fullName: string, when: "now" | "soon"): void {
+function requestScan(fullName: string, when: ScanTiming): void {
   const platform = getPlatform();
   const repo = (_repos ?? []).find((candidate) => candidate.fullName === fullName);
   if (!platform.listRepoProjects || !repo) {
@@ -645,7 +651,7 @@ function detailOf(repo: RepoInfo | undefined): RepoDetail {
   const { locations, truncated } = scanned.projects;
   const detail: RepoDetail = {
     ...base,
-    detailState: locations.length > 0 ? "listed" : "empty",
+    detailState: listedWhen(locations.length > 0),
     locations: locations.map((location) => locationOf(location, repo)),
   };
   if (truncated) {

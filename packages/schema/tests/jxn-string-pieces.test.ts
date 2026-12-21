@@ -215,10 +215,10 @@ describe("the token map", () => {
   const source = [
     "$layout #false",
     "div {",
-    '  script #"""',
+    '  script type=module #"""',
     "    export const a = 1;",
     '    """#',
-    '  script timing=server "export const b = 2;"',
+    '  script type=module timing=server "export const b = 2;"',
     "  state {",
     "    count 0",
     '    "my key" "v"',
@@ -253,22 +253,22 @@ describe("the token map", () => {
     expect(text(tokens.names.get("/state/load"))).toBe("load");
     expect(text(tokens.names.get("/state/wide/a"))).toBe("a");
     expect(text(tokens.names.get("/state/wide/b"))).toBe("b");
-    expect(text(tokens.names.get("/children/0/state/local"))).toBe("local");
+    expect(text(tokens.names.get("/children/2/state/local"))).toBe("local");
   });
 
   test("values are the token as written", () => {
     expect(text(tokens.values.get("/$layout"))).toBe("#false");
-    expect(text(tokens.values.get("/$script/client"))).toBe(
+    expect(text(tokens.values.get("/children/0/textContent"))).toBe(
       '#"""\n    export const a = 1;\n    """#',
     );
-    expect(text(tokens.values.get("/$script/server"))).toBe('"export const b = 2;"');
+    expect(text(tokens.values.get("/children/1/textContent"))).toBe('"export const b = 2;"');
     expect(text(tokens.values.get("/state/count"))).toBe("0");
     expect(text(tokens.values.get("/state/wide/a"))).toBe("1");
     expect(text(tokens.values.get("/state/go/body"))).toBe('"x + y"');
     expect(text(tokens.values.get("/state/go/parameters/0"))).toBe("x");
     expect(text(tokens.values.get("/state/go/parameters/1"))).toBe("y");
     expect(text(tokens.values.get("/state/greet/$export"))).toBe('"hello"');
-    expect(text(tokens.values.get("/children/0/onclick/body"))).toBe('"state.go(1, 2)"');
+    expect(text(tokens.values.get("/children/2/onclick/body"))).toBe('"state.go(1, 2)"');
   });
 
   test("a structured body has parameters and no body token", () => {

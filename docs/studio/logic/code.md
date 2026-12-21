@@ -51,7 +51,7 @@ Inside a body, `state` holds your entries (`state.$count += 1` is the code twin 
 
 ## A document's script
 
-A function that needs an `import`, or helpers of its own, lives in the document's script: a TypeScript module the document carries with it, documented in **[Functions](/docs/framework/concepts/functions#a-module-inside-the-document)**. An entry that uses one of its exports shows **Script** in the Data panel in place of a body, or **Server script** for a server function. Click **Open in code editor** beside it, or run **Edit Script** from the [command palette](/docs/studio/interface/quick-access) and choose the client or the server script. A document with no script yet opens an empty one, and the first character you type creates it.
+A function that needs an `import`, or helpers of its own, lives in the document's script: a TypeScript module the document carries with it, documented in **[Functions](/docs/framework/concepts/functions#a-module-inside-the-document)**. An entry that uses one of its exports shows **Script** in the Data panel in place of a body, or **Server script** for a server function. Click **Open in code editor** beside it, or run **Edit Script** from the [command palette](/docs/studio/interface/quick-access) and choose the client or the server script. A document with no script yet opens an empty one, and the first character you type creates it as a `script type="module"` element at the top of the page, where the **Outline** shows it. Deleting that element in the Outline removes the script.
 
 The script opens in the same **Logic** tab as a function body and writes back the same way. Three things differ:
 

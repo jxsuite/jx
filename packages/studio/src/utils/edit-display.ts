@@ -8,6 +8,7 @@
  * @docs studio/interface/modes
  */
 
+import { isRunnableScript } from "@jxsuite/schema/document-scripts";
 import type { JxDocumentValue, JxMutableNode } from "@jxsuite/schema/types";
 import {
   displayTagName,
@@ -1258,6 +1259,10 @@ function prepareNode(
          node. Literal markup a commit could not write back whole is closed the same way. */
       out[k] = v;
       closed = true;
+    } else if (k === "textContent" && isString(v) && isRunnableScript(obj)) {
+      /* A script's code is never a template (spec.md §23.2): its `${` is JavaScript's, so it is
+         drawn exactly as written and never parenthesised or split into chips. */
+      out[k] = v;
     } else if (k === "textContent" && isString(v) && v.includes("${")) {
       if (isEntryField) {
         out[k] = v;

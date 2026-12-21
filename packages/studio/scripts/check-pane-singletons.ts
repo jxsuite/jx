@@ -364,7 +364,7 @@ const FOCUS_SCOPE_SCAN = ["src/**/*.ts"];
  * - **`src/settings/css-vars-editor.ts`** — `renderCssVarsEditor(container)` IS drawn in a pane's
  *   stage, and it calls `pushProjectStylesToCanvas()`, which is a subject-less focus reader. This
  *   is the one-hop rule earning its keep: the SITE half of that push goes to every live host and is
- *   correct, while the STYLEBOOK half composes `activeTab.value?.doc.document?.style` and posts one
+ *   correct, while the STYLEBOOK half composes `activeTab.value?.doc.document.style` and posts one
  *   result to all specimen canvases — so two panes each showing a stylebook get the focused
  *   document's effective style. Real debt, in `src/style/live-preview.ts` rather than here; the fix
  *   is a per-host post and it is a workstream of its own.

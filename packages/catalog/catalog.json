@@ -15,6 +15,53 @@
     ]
   },
   {
+    "description": "Take payments: a CommerceConnection and Checkout buttons declared as state, priced from content, opened by the /_jx/commerce mount through a provider extension",
+    "docs": "/docs/extending/extensions/first-party#jxsuitecommerce-taking-payments",
+    "name": "@jxsuite/commerce",
+    "sections": [],
+    "title": "Commerce"
+  },
+  {
+    "description": "Authorize.Net as a commerce provider: Accept Hosted payment forms and verified webhooks for @jxsuite/commerce",
+    "docs": "/docs/extending/extensions/first-party#jxsuitecommerce-authorizenet-authorizenet",
+    "name": "@jxsuite/commerce-authorizenet",
+    "sections": [],
+    "title": "Authorize.Net",
+    "requires": [
+      "@jxsuite/commerce"
+    ]
+  },
+  {
+    "description": "PayPal as a commerce provider: Orders v2 checkout and verified webhooks for @jxsuite/commerce",
+    "docs": "/docs/extending/extensions/first-party#jxsuitecommerce-paypal-paypal",
+    "name": "@jxsuite/commerce-paypal",
+    "sections": [],
+    "title": "PayPal",
+    "requires": [
+      "@jxsuite/commerce"
+    ]
+  },
+  {
+    "description": "Square as a commerce provider: payment links and verified webhooks for @jxsuite/commerce",
+    "docs": "/docs/extending/extensions/first-party#jxsuitecommerce-square-square",
+    "name": "@jxsuite/commerce-square",
+    "sections": [],
+    "title": "Square",
+    "requires": [
+      "@jxsuite/commerce"
+    ]
+  },
+  {
+    "description": "Stripe as a commerce provider: Checkout Sessions and verified webhooks for @jxsuite/commerce",
+    "docs": "/docs/extending/extensions/first-party#jxsuitecommerce-stripe-stripe",
+    "name": "@jxsuite/commerce-stripe",
+    "sections": [],
+    "title": "Stripe",
+    "requires": [
+      "@jxsuite/commerce"
+    ]
+  },
+  {
     "description": "Database connections and dynamic data tables served over /_jx/data",
     "docs": "/docs/extending/extensions/first-party#jxsuiteconnector-connections-and-data-tables",
     "name": "@jxsuite/connector",
@@ -29,6 +76,13 @@
       }
     ],
     "title": "Data & Connections"
+  },
+  {
+    "description": "Send email through Cloudflare Email Sending: an EmailConnection and SendEmail messages declared as state, sent by the /_jx/email mount",
+    "docs": "/docs/extending/extensions/first-party#jxsuiteemail-sending-email",
+    "name": "@jxsuite/email",
+    "sections": [],
+    "title": "Email"
   },
   {
     "description": "Atom (RFC 4287) and JSON Feed generation from content collections, with RFC 5005 archives and automatic <link rel=\"alternate\"> discovery",

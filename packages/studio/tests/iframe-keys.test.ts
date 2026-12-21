@@ -34,14 +34,14 @@ import { chordsInScopes } from "../src/commands/keymap";
 import { emptyContext } from "../src/commands/context";
 import type { ForwardTable } from "../src/canvas/iframe-keys";
 import type { IframeChannel } from "../src/canvas/iframe-channel";
-import type { IframeToParent, ParentToIframe } from "../src/canvas/iframe-protocol";
+import type { IframeToParent, ParentToIframe, SyncedChord } from "../src/canvas/iframe-protocol";
 
 function key(init: KeyboardEventInit): KeyboardEvent {
   return new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
 }
 
 /** A table with the given chords, on a non-mac platform (so `ctrl` is `mod`). */
-function table(...chords: { chord: string; scope: "caret" | "canvas" | "global" }[]): ForwardTable {
+function table(...chords: SyncedChord[]): ForwardTable {
   return { chords, mac: false };
 }
 
@@ -376,6 +376,13 @@ describe("the frame's table is the app's keymap", () => {
     const everything = chordsInScopes(registry.keymap, FRAME_KEY_SCOPES);
     expect(everything).toContainEqual({ chord: "escape", scope: "global" });
     expect(chords).not.toContainEqual({ chord: "escape", scope: "global" });
+  });
+
+  test("Escape is the editing host's under a caret and structure's without one", () => {
+    const escape = () => key({ key: "Escape" });
+    expect(shouldForwardKey(escape(), live, true)).toBe(false);
+    expect(shouldForwardKey(escape(), live, false)).toBe(true);
+    expect(chords.filter((c) => c.scope === "caret").map((c) => c.chord)).not.toContain("escape");
   });
 
   test("the four format verbs with chords are caret-scoped, so a sentence keeps its clipboard", () => {

@@ -31,6 +31,7 @@ import { mountSurface, registerSurface } from "../ui/surface";
 import gridPanelDoc from "./grid-panel.json";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { SurfaceHandle } from "../ui/surface";
+import type { Shown } from "../ui/surface-states";
 
 registerSurface("grid-panel", gridPanelDoc);
 
@@ -56,12 +57,12 @@ export interface GridPanelView {
   viewLabel: string;
   /** What the filter box holds. Part of the saved view, so it survives a tab switch. */
   filter: string;
-  groupState: "hidden" | "shown";
+  groupState: Shown;
   /** "Grouped by Status · 3 groups" — the grouping is invisible in the rows, so the toolbar says it. */
   groupNote: string;
   /** Whether saving this source rewrites frontmatter. */
-  lossyState: "hidden" | "shown";
-  pagerState: "hidden" | "shown";
+  lossyState: Shown;
+  pagerState: Shown;
   /** "51–100" for the page on screen. */
   pageRange: string;
   prevDisabled: boolean;

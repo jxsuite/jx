@@ -30,6 +30,7 @@ import pagePanelDoc from "./panel-page.json";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
+import type { Listed } from "../ui/surface-states";
 
 registerSurface("panel-page", pagePanelDoc);
 
@@ -145,7 +146,7 @@ export interface PagePanelView {
   /** How many custom tags there are, as the text the count draws. */
   customCount: string;
   /** `empty` draws the teaching sentence, `listed` draws {@link PagePanelView.customEntries}. */
-  customState: "empty" | "listed";
+  customState: Listed;
   customEntries: PageTagRow[];
   /** The add form's three halves, held as state so a repaint cannot take a draft away. */
   addTag: string;

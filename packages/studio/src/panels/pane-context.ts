@@ -82,13 +82,16 @@ import {
 } from "../site-context";
 import { localeLabel, localeOfPath } from "@jxsuite/schema/locale";
 import { isSchemeQuery } from "../utils/canvas-media";
+import { pagedSource } from "@jxsuite/site/pagination";
+import { documentBase } from "../canvas/canvas-origin";
 import { dynamicRouteParams, loadParamLabels, loadParamValues, pagePathsDef } from "../page-params";
+import type { JxPathsDef } from "@jxsuite/schema/types";
 import { componentPropEntries, isComponentDoc } from "../component-props";
 import { mediaDisplayName } from "./shared";
 import type { CanvasView } from "../canvas/canvas-utils";
 import { EDITOR_KIND_LABELS } from "../commands/context";
 import type { EditorKind } from "../commands/context";
-import type { ParamLabels, ParamValues } from "../page-params";
+import type { PageSource, ParamLabels, ParamValues } from "../page-params";
 import type { CommandArgValues } from "../commands/command-args";
 import type { Tab } from "../tabs/tab";
 import type { ResolvedI18n } from "@jxsuite/schema/locale";
@@ -104,6 +107,7 @@ import type {
   PaneContextToggle,
   PaneContextView,
 } from "../surfaces/pane-context";
+import { ariaBoolean, shownWhen } from "../ui/surface-states";
 
 /**
  * The CSS variable the stage is offset by while a context bar is on screen.
@@ -683,10 +687,10 @@ function viewFor(tab: Tab, paneId: string, ctx: PaneContextCtx): PaneContextView
        class this phase has deleted three times. A COMPANION keeps it: "Keep This Document" is live
        there and it is genuinely about that pane. The leading slot stays either way: it is what
        pushes the axes right, and dropping it would move the one control a lens does draw. */
-    presetState: lens ? "hidden" : "shown",
+    presetState: shownWhen(!lens),
     /* A lens draws no banner: the projection would be announcing a collaboration session it is not
        in, twice on one screen, about a document it does not own. */
-    bannerState: !lens && readOnly ? "shown" : "hidden",
+    bannerState: shownWhen(!lens && readOnly),
     barMode: lens ? "lens" : "full",
   };
   if (lens) {
@@ -719,7 +723,7 @@ function viewFor(tab: Tab, paneId: string, ctx: PaneContextCtx): PaneContextView
      opened as Code in either pane put an Export button in the OTHER pane's bar as well — over a
      document that is not the one the button exports. */
   const mode = canvasModeOfTab(tab);
-  view.fileState = isFileTab(tab) && (mode === "source" || mode === "grid") ? "shown" : "hidden";
+  view.fileState = shownWhen(isFileTab(tab) && (mode === "source" || mode === "grid"));
   /* A grid's "show beside" menu offers a document's Code, Diff, Layout and breakpoints: a data table
      has no layout or breakpoint, and Code is already the segment beside Grid. */
   if (mode === "grid") {
@@ -806,7 +810,7 @@ function editorAxis(tab: Tab): Partial<PaneContextView> {
     editorMode: "picker",
     editorState: "shown",
     editors: kinds.map((kind) => ({
-      checked: kind === current ? "true" : "false",
+      checked: ariaBoolean(kind === current),
       hint: `Open this document in ${EDITOR_KIND_LABELS[kind]}`,
       key: kind,
       label: EDITOR_KIND_LABELS[kind],
@@ -827,7 +831,7 @@ function viewAxis(tab: Tab): Partial<PaneContextView> {
   const current = canvasViewOf(tab);
   return {
     views: views.map((value) => ({
-      checked: value === current ? "true" : "false",
+      checked: ariaBoolean(value === current),
       hint: `Show this document in ${CANVAS_VIEW_LABELS[value]}`,
       key: value,
       label: CANVAS_VIEW_LABELS[value],
@@ -938,16 +942,16 @@ function contextAxis(tab: Tab, paneId: string, ctx: PaneContextCtx): Partial<Pan
   const editable = ui.canvasMode === "edit" || ui.canvasMode === "design";
   return {
     bindings: BINDING_DISPLAY_CHOICES.map(([value, label, hint]) => ({
-      checked: display === value ? "true" : "false",
+      checked: ariaBoolean(display === value),
       hint,
       key: value,
       label,
       value,
     })) satisfies PaneContextChoice[],
     // Chips are drawn where the document is edited; a diff side has no names to show.
-    bindingState: editable ? "shown" : "hidden",
+    bindingState: shownWhen(editable),
     contextSummary,
-    featureState: plainQueries.length > 0 ? "shown" : "hidden",
+    featureState: shownWhen(plainQueries.length > 0),
     features: plainQueries.map(({ name, query }) => ({
       hint: query,
       key: name,
@@ -956,7 +960,7 @@ function contextAxis(tab: Tab, paneId: string, ctx: PaneContextCtx): Partial<Pan
       value: name,
     })) satisfies PaneContextToggle[],
     layoutOn: ui.showLayout !== false,
-    layoutState: hasLayout ? "shown" : "hidden",
+    layoutState: shownWhen(hasLayout),
     ...localeGroup(locale),
     params,
     props,
@@ -967,19 +971,19 @@ function contextAxis(tab: Tab, paneId: string, ctx: PaneContextCtx): Partial<Pan
         : resolvingSet > 0
           ? `${resolvingSet} set`
           : "Defaults",
-    resolvingState: hasResolving ? "shown" : "hidden",
+    resolvingState: shownWhen(hasResolving),
     schemes: SCHEMES.map(([value, label, hint]) => ({
-      checked: scheme === value ? "true" : "false",
+      checked: ariaBoolean(scheme === value),
       hint,
       key: value,
       label,
       value,
     })) satisfies PaneContextChoice[],
-    schemeState: schemeQueries.length > 0 ? "shown" : "hidden",
+    schemeState: shownWhen(schemeQueries.length > 0),
     specimenVariants: variants,
     sizes: sizeRows(sizeBreakpoints, activeMedia),
     // Base alone is not a choice: a one-segment group would be a control that cannot move.
-    sizesState: sizeBreakpoints.length > 0 ? "shown" : "hidden",
+    sizesState: shownWhen(sizeBreakpoints.length > 0),
   };
 }
 
@@ -996,7 +1000,7 @@ function sizeRows(
 ): PaneContextChoice[] {
   return [
     {
-      checked: activeMedia === null ? "true" : "false",
+      checked: ariaBoolean(activeMedia === null),
       hint: "The base rendering, with no breakpoint applied",
       key: "--base",
       label: "Base",
@@ -1039,7 +1043,7 @@ function localeGroup(locale: PaneLocale | null): Partial<PaneContextView> {
     localeHint:
       "The language this pane renders as — its lang and direction only. The text is whatever file is open.",
     locales: locale.i18n.locales.map((tag) => ({
-      checked: locale.effective === tag ? "true" : "false",
+      checked: ariaBoolean(locale.effective === tag),
       hint:
         tag === locale.pathLocale
           ? `${localeLabel(tag)} — the language of the file this pane has open`
@@ -1265,10 +1269,51 @@ function paramKey(tab: Tab): string {
     document: tab.doc.document,
     frontmatter: tab.doc.content.frontmatter,
   });
+  let entry = "";
+  try {
+    const paged = pagedSource(pathsDef ?? undefined);
+    entry = paged ? JSON.stringify(pageSourceOf(tab).state?.[paged.key] ?? null) : "";
+  } catch {
+    // A malformed paged source has no values to key on.
+  }
   /* And the working language (studio.md §20.6): the candidates are the collection's entries in it,
      and reading it here is what repaints the bar when it moves, since `render()` runs inside the
      mount's effect. */
-  return `${tab.documentPath ?? ""}::${JSON.stringify(pathsDef)}::${workingLanguage()}`;
+  return `${tab.documentPath ?? ""}::${JSON.stringify(pathsDef)}::${entry}::${workingLanguage()}`;
+}
+
+/** Whether a `$paths` is a well-formed paged source. */
+function isPaged(pathsDef: JxPathsDef | null): boolean {
+  try {
+    return pagedSource(pathsDef ?? undefined) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** The page's own `state` and `imports`: what a paged `$paths` reads its list from. */
+function pageSourceOf(tab: Tab): PageSource {
+  const { document } = tab.doc;
+  const { frontmatter } = tab.doc.content;
+  /* SAFETY: frontmatter `state` and `imports` are the format-page forms of the root members, and
+     resolveStateEntry re-checks the shape of every entry it reads. */
+  /* SAFETY: see above. */
+  const state = document.state ?? (frontmatter.state as PageSource["state"]);
+  /* SAFETY: see above. */
+  const imports = document.imports ?? (frontmatter.imports as PageSource["imports"]);
+  return { imports, state };
+}
+
+/** {@link pageSourceOf} with the base URL the canvas resolves the page's classes against. */
+function pageSourceWithBase(tab: Tab, paged: boolean): PageSource {
+  const source = pageSourceOf(tab);
+  if (!paged || !tab.documentPath) {
+    return source;
+  }
+  return {
+    ...source,
+    docBase: new URL(tab.documentPath, documentBase(projectState?.projectRoot)).href,
+  };
 }
 
 /**
@@ -1292,8 +1337,9 @@ function paramValuesFor(tab: Tab): ParamValues | null {
     return null;
   }
   _paramLoading.add(key);
+  const page = pageSourceWithBase(tab, isPaged(pathsDef));
   void Promise.all([
-    loadParamValues(tab.documentPath, pathsDef),
+    loadParamValues(tab.documentPath, pathsDef, page),
     loadParamLabels(tab.documentPath, pathsDef),
   ]).then(([values, labels]) => {
     _paramLoading.delete(key);

@@ -19,6 +19,7 @@ import {
   isPureTypeDef,
 } from "../guards";
 import { pointerInto, propertyName, schemaParts, written } from "./schema-types";
+import type { FunctionRole } from "../function-role";
 import type { JsonObject, JsonValue, JxElement, ProjectConfig } from "../../types";
 import type { SchemaSite, TypePart } from "./schema-types";
 
@@ -128,7 +129,7 @@ export function entryParts(
  */
 export function typeOfEntry(
   entry: JsonValue | undefined,
-  role?: "computed" | "callable",
+  role?: FunctionRole,
   defs = false,
 ): string {
   return written(entryParts(entry, role, { defs, pointer: "" }));

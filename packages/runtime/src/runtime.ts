@@ -37,7 +37,7 @@ import {
   resolveShadowMode,
   transposeCanvasOverlaySelector,
 } from "./css.ts";
-import type { CssBuildOptions, ShadowSetting } from "./css.ts";
+import type { CssBuildOptions, HostTree, ShadowSetting } from "./css.ts";
 import { requestUrl } from "./request-url.ts";
 import type { RequestUrlValue } from "./request-url.ts";
 import { associateForm } from "./form-association.ts";
@@ -69,6 +69,7 @@ import {
   hasStructuredBody,
   isBoolean,
   isExpressionDef,
+  isClassDef,
   isFunction,
   isFunctionDef,
   isJsonObject,
@@ -83,6 +84,7 @@ import {
   isPureTypeDef,
   isRef as isRefValue,
   isServerFnDef,
+  isServerRequestDef,
   isString,
   isTagExpression,
   isTemplateString,
@@ -100,8 +102,13 @@ import { parseClassDef, parseJxDocument } from "@jxsuite/schema/parse";
 import { runStatements } from "./statements.ts";
 import { canLoadModules, compileBody, moduleLoaderFor, prepareBodies } from "./body-eraser.ts";
 import {
+  classImplementation,
+  hasModuleScripts,
+  isModuleScript,
+  isRunnableScript,
   isScriptSpecifier,
   isTypeScriptPath,
+  moduleScripts,
   parseScriptSpecifier,
   qualifyScripts,
   scriptRefSide,
@@ -124,6 +131,7 @@ import type {
   JxPrototypeDef,
   JxRef,
   JxServerFnDef,
+  JxServerRequestDef,
   JxStateDefinition,
   JxStyle,
 } from "@jxsuite/schema/types";
@@ -510,6 +518,9 @@ export function forgetSource(url: string): void {
 
 /** The path part of a URL naming a `.jxn` file. */
 const JXN_URL = /\.jxn(?:[?#]|$)/iu;
+
+/** The path part of a URL naming a class file, in either spelling (spec.md §22.7). */
+const CLASS_FILE_URL = /\.class\.(?:json|jxn)(?:[?#]|$)/iu;
 
 /** What reads a `.jxn` file's text. Absent, the runtime refuses one rather than guessing. */
 let _documentParser: ((text: string, source: string) => JxDocument | Promise<JxDocument>) | null =
@@ -1148,9 +1159,10 @@ export async function buildScope(
     if (isPrototypeDef(def) && !def.$src) {
       const mapped = imports[def.$prototype];
       if (mapped) {
-        if (!mapped.endsWith(".class.json")) {
+        if (!CLASS_FILE_URL.test(mapped)) {
           console.warn(
-            `Jx: import "${def.$prototype}" must map to a .class.json path, got "${mapped}"`,
+            `Jx: import "${def.$prototype}" must map to a .class.json or .class.jxn path, got ` +
+              `"${mapped}"`,
           );
           continue;
         }
@@ -1263,9 +1275,9 @@ export async function buildScope(
     }
   }
 
-  // Fourth pass: other $prototype entries (Request, Set, Map, etc.)
+  // Fourth pass: other $prototype entries (Request, Set, Map, etc.); a server Request is the fifth's
   for (const [key, def] of Object.entries(defs)) {
-    if (isPrototypeDef(def)) {
+    if (isPrototypeDef(def) && !isServerRequestDef(def)) {
       state[key] = await resolvePrototype(def, state, key, base, ctx);
     }
   }
@@ -1276,6 +1288,9 @@ export async function buildScope(
     for (const [key, def] of Object.entries(defs)) {
       if (isServerFnDef(def)) {
         state[key] = await resolveServerFunction(def, state, key, base);
+      } else if (isServerRequestDef(def)) {
+        // Always through the proxy: the host reads the definition and sends it (spec.md §11.3)
+        state[key] = await resolveServerFunctionViaProxy(def, state, key, base);
       }
     }
   }
@@ -1693,7 +1708,7 @@ const FETCHED_SCHEMES = new Set(["http:", "https:"]);
  * @param {string} src - The `$src`, qualified if it named its document's script
  * @param {string} [base] - The document's URL
  * @returns {string | null}
- * @throws {Error} For `#client` or `#server` in a document with no `$script`
+ * @throws {Error} For `#client` or `#server` in a document with no module script
  */
 function typeScriptSource(src: string, base?: string): string | null {
   if (isScriptSpecifier(src)) {
@@ -1702,7 +1717,7 @@ function typeScriptSource(src: string, base?: string): string | null {
   if (scriptRefSide(src) !== null) {
     throw new Error(
       `Jx: $src "${src}" names the script of the document it is written in, and that document ` +
-        `has no $script`,
+        `has no module script`,
     );
   }
   const from = base ?? location.href;
@@ -1760,21 +1775,22 @@ const _documentScripts = new Map<string, string>();
 
 /**
  * A document as the runtime uses it: every `$src` naming its own script qualified with the
- * document's address (spec.md §23.2), and its client script kept for the module loader.
+ * document's address (spec.md §23.2), and its client script kept for the module loader. The module
+ * scripts stay where they are, and {@link renderNode} draws each as nothing.
  *
  * @param {JxDocument} doc - The document as read
  * @param {string} source - Where it was read from: a URL, or a key a host serves it under
  * @returns {JxDocument}
  */
 function withOwnScripts(doc: JxDocument, source: string): JxDocument {
-  if (!doc.$script) {
+  if (!hasModuleScripts(doc)) {
     return doc;
   }
   // Its absolute URL, so one document is one module however each reference to it was spelled.
   const address = URL.canParse(source, location.href)
     ? new URL(source, location.href).href
     : source;
-  const { client } = doc.$script;
+  const { client } = moduleScripts(doc);
   const specifier = scriptSpecifier(address, "client");
   if (isString(client) && _documentScripts.get(specifier) !== client) {
     /* Read again with its script edited, which an editing host does on every change: the module
@@ -1807,7 +1823,7 @@ let _inlineCount = 0;
  * @returns {JxDocument}
  */
 function inlineDocument(doc: JxDocument, base: string): JxDocument {
-  if (!doc.$script) {
+  if (!hasModuleScripts(doc)) {
     return doc;
   }
   let own = _addressed.get(doc);
@@ -2122,7 +2138,6 @@ export const RESERVED_KEYS = new Set([
   "$prototype",
   "$src",
   "$export",
-  "$script",
   "$media",
   "$map",
   "timing",
@@ -2305,6 +2320,16 @@ export function renderNode(
       );
     }
     return textNode;
+  }
+
+  /* A module script is one of its document's own modules, which the module loader imports: it is
+     consumed and never drawn (spec.md §23.2). Appended as a `<script type="module">` it would run
+     its TypeScript as written, so it holds its place in the tree as an empty text node instead, and
+     every sibling after it keeps the path it has in the document. */
+  // Read through a widened copy: the guard's narrowing of `def` itself would leave nothing below.
+  const node: unknown = def;
+  if (isModuleScript(node)) {
+    return document.createTextNode("");
   }
 
   // Extend scope with any $-prefixed local bindings declared on this node
@@ -2635,6 +2660,12 @@ function applyProperties(el: HTMLElement, def: JxElement, state: JxScope) {
     } // Scope bindings — handled in renderNode
 
     if (key.startsWith("on") && bindHandler(el, key, val, state)) {
+      continue;
+    }
+
+    // A script that runs holds code, and code is never a template: its `${` is JavaScript's (§23.2).
+    if (key === "textContent" && isString(val) && isRunnableScript(def)) {
+      el.textContent = val;
       continue;
     }
 
@@ -3088,7 +3119,7 @@ interface ElementStyleEntry {
   /** The state its hoisted at-rules went to: the document's. Only read when `hoisted` holds one. */
   documentState: SheetState;
   /** How host keys were translated, kept so a re-apply translates them the same way. */
-  host: "light" | "shadow" | undefined;
+  host: HostTree | undefined;
   uid: string;
   /** The interning key in the shared sheet, or null when the element is on the scratch sheet. */
   interned: string | null;
@@ -3428,10 +3459,10 @@ export function reapplyStyle(
  * @param {boolean} live - Write to the scratch sheet (the Studio edit path) rather than intern
  * @param {StyleRoot} [styleRoot] - The tree the rules select in. An element is styled before it is
  *   inserted, so it cannot be asked; the default is its document
- * @param {"light" | "shadow"} [host] - Set when `el` is a component's host and `styleDef` its
- *   definition's style. `"light"` translates `:host` keys to the element's own handle. `"shadow"`
- *   makes this the element's HOST RULE SET: `:host` rules in `styleRoot`, the root it renders into,
- *   held beside (never instead of) the rules the usage site wrote in the tree around it
+ * @param {HostTree} [host] - Set when `el` is a component's host and `styleDef` its definition's
+ *   style. `"light"` translates `:host` keys to the element's own handle. `"shadow"` makes this the
+ *   element's HOST RULE SET: `:host` rules in `styleRoot`, the root it renders into, held beside
+ *   (never instead of) the rules the usage site wrote in the tree around it
  */
 function applyStyleInto(
   el: HTMLElement,
@@ -3440,7 +3471,7 @@ function applyStyleInto(
   state: JxScope,
   live: boolean,
   styleRoot?: StyleRoot,
-  host?: "light" | "shadow",
+  host?: HostTree,
 ) {
   const entries = host === "shadow" ? hostStyles : elementStyles;
   releaseStyleEntry(el, entries);
@@ -4627,11 +4658,11 @@ async function resolveExternalPrototype(
 ) {
   const src = def.$src;
 
-  // Non-Function $prototype must use .class.json as entrypoint
-  if (!src || !src.endsWith(".class.json")) {
+  // Non-Function $prototype must use a class file, .class.json or .class.jxn, as entrypoint
+  if (!src || !CLASS_FILE_URL.test(src)) {
     throw new Error(
-      `Jx: $prototype "${def.$prototype}" requires a .class.json $src, got "${src}". ` +
-        `Wrap the class in a .class.json schema with $implementation.`,
+      `Jx: $prototype "${def.$prototype}" requires a .class.json or .class.jxn $src, got ` +
+        `"${src}". Wrap the class in a class file with $implementation, or its own module.`,
     );
   }
 
@@ -4740,13 +4771,33 @@ async function resolveClassJson(def: JxPrototypeDef, state: JxScope, key: string
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
-    /* Only a `$src` ending in `.class.json` reaches this fetch (`resolveExternalPrototype` refuses
+    /* Only a `$src` naming a class file reaches this fetch (`resolveExternalPrototype` refuses
        anything else), and a 2xx answer for one is a class definition document. It crosses the parse
        boundary (schema.md §3.4, §3.5), and a refusal falls back to the dev proxy as a failed fetch
-       does; the runtime does not schema-validate documents by design. */
-    classDef = parseClassDef(await res.text(), url);
+       does; the runtime does not schema-validate documents by design. A `.class.jxn` answered as
+       its KDL text is read by the host's document parser, which reads a class file as its
+       descriptor (spec.md §22.7); a page with none has the dev proxy read it. */
+    const text = await res.text();
+    if (JXN_URL.test(url) && !responseContentType(res).includes("json")) {
+      if (!_documentParser) {
+        throw new Error(`Jx: no parser for ${url}`);
+      }
+      // The host's parseJxn reads a file that opens with a `class` node as its class descriptor.
+      const read: unknown = await _documentParser(text, url);
+      if (!isClassDef(read)) {
+        throw new Error(`Jx: ${url} is not a class file`);
+      }
+      classDef = read;
+    } else {
+      classDef = parseClassDef(text, url);
+    }
   } catch {
     // Fall back to dev proxy (server will handle .class.json resolution)
+    return resolveViaDevProxy(def, state, key, base);
+  }
+  /* A class implemented by its own module (spec.md §22.7) needs it bundled, which a browser cannot
+     do: the dev proxy imports it, and a site build ships it already bundled. */
+  if (classImplementation(classDef, src)?.kind === "own") {
     return resolveViaDevProxy(def, state, key, base);
   }
   await prepareBodies(classDef);
@@ -5039,25 +5090,36 @@ function latestServerCall(
  * told it.
  */
 function serverLookup(
-  def: JxServerFnDef,
+  def: JxServerFnDef | JxServerRequestDef,
   state: JxScope,
   key: string,
   args: JxScope,
   base?: string,
 ): RemoteLookup {
+  return { key, kind: "server", request: serverCallBody(def, key, args, base), scope: state };
+}
+
+/**
+ * The body the `/__jx_server__` proxy is posted: a function by its module and export, or a server
+ * `Request` by its state key in the document at `$base`, which the host reads the definition from
+ * (spec.md §11.3).
+ */
+function serverCallBody(
+  def: JxServerFnDef | JxServerRequestDef,
+  key: string,
+  args: JxScope,
+  base?: string,
+): JsonObject {
+  const named: JsonObject = isServerRequestDef(def)
+    ? { $state: key }
+    : { $export: def.$export, $src: def.$src };
+  /* SAFETY: the arguments cross the proxy as JSON, so a server function's are JSON by contract;
+     a value that is not is the call's own failure when it is serialized, as it always was. */
   return {
-    key,
-    kind: "server",
-    /* SAFETY: the arguments cross the proxy as JSON, so a server function's are JSON by contract;
-       a value that is not is the call's own failure when it is serialized, as it always was. */
-    request: {
-      $export: def.$export,
-      $src: def.$src,
-      arguments: args,
-      ...(base !== undefined && { $base: base }),
-    } as JsonObject,
-    scope: state,
-  };
+    ...named,
+    arguments: args,
+    ...(base !== undefined && { $base: base }),
+  } as JsonObject;
 }
 
 /**
@@ -5152,7 +5214,7 @@ async function resolveServerFunction(
  * @returns {Promise<Ref<JxScopeValue>>}
  */
 async function resolveServerFunctionViaProxy(
-  def: JxServerFnDef,
+  def: JxServerFnDef | JxServerRequestDef,
   state: JxScope,
   key: string,
   base?: string,
@@ -5171,12 +5233,7 @@ async function resolveServerFunctionViaProxy(
   /** @param {JxScope} args */
   const doResolve = (args: JxScope) =>
     fetch(resolveProxyPath("/__jx_server__"), {
-      body: JSON.stringify({
-        $base: base,
-        $export: def.$export,
-        $src: def.$src,
-        arguments: args,
-      }),
+      body: JSON.stringify(serverCallBody(def, key, args, base)),
       headers: { "Content-Type": "application/json" },
       method: "POST",
     }).then((r): Promise<JsonValue> => {
@@ -5631,7 +5688,7 @@ export type {
   CssKeyframeBlock,
   CssRule,
   CssRuleTarget,
-  ShadowMode,
+  ToggleState,
   ShadowSetting,
 } from "./css.ts";
 

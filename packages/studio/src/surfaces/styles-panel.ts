@@ -16,8 +16,15 @@ import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import stylesPanelDoc from "./styles-panel.json";
 import type { SurfaceHandle } from "../ui/surface";
+import type { Listed } from "../ui/surface-states";
 
 registerSurface("styles-panel", stylesPanelDoc);
+
+/**
+ * A colour row's chip: its `swatch` case for a colour, `none` (nothing drawn) for every other
+ * value.
+ */
+export type SwatchState = "swatch" | "none";
 
 /** One custom property under its group. */
 export interface StylesVariableRow {
@@ -26,7 +33,7 @@ export interface StylesVariableRow {
   /** What it is declared as, as text. */
   value: string;
   /** `swatch` for a colour, whose chip is drawn; `none` for every other group. */
-  swatchState: "swatch" | "none";
+  swatchState: SwatchState;
   /** The colour the chip is painted, already resolved through any `var()` chain; "" for none. */
   swatch: string;
   /** Whether this is the property the Variables view is pointed at. */
@@ -82,13 +89,13 @@ export interface StylesPanelValues {
   body: "none" | "styles";
   /** Every custom property in the root style block, as text. */
   variableCount: string;
-  variablesState: "empty" | "listed";
+  variablesState: Listed;
   groups: StylesVariableGroup[];
   elementGroups: StylesElementGroup[];
   /** How many tags project.json styles, as the on-screen count ("3 styled"), and in full words. */
   customizedCount: string;
   customizedLabel: string;
-  schemesState: "empty" | "listed";
+  schemesState: Listed;
   schemes: StylesSchemeRow[];
 }
 

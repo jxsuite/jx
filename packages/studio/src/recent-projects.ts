@@ -1,5 +1,7 @@
 /// <reference lib="dom" />
 import { getPlatform, hasPlatform } from "./platform";
+import { shallowRef } from "./reactivity";
+import { createRevision } from "./revision";
 import { now } from "./services/clock";
 import type { RecentProjectEntry, StudioPlatform } from "./types";
 
@@ -21,7 +23,13 @@ const MAX_RECENT_FILES = 10;
  * synchronous, so reads come from here (or directly from localStorage on the dev server) rather
  * than awaiting the backend.
  */
-let cache: RecentProjectEntry[] = [];
+const cacheRef = shallowRef<RecentProjectEntry[]>([]);
+
+/**
+ * Says the list moved when it lives in `localStorage`, which no effect can see. The backend-backed
+ * list is `cacheRef`, a reactive value of its own; this covers the dev server's store.
+ */
+const storageRevision = createRevision();
 
 /**
  * The active backend store, or null when none is available (dev server). Desktop and chromium
@@ -63,12 +71,11 @@ function loadFromLocalStorage(): RecentProjectEntry[] {
 
 /** The current list from whichever store is active (cache for backend, localStorage otherwise). */
 function currentList(): RecentProjectEntry[] {
-  return backend() ? cache : loadFromLocalStorage();
+  return backend() ? cacheRef.value : loadFromLocalStorage();
 }
 
 /** Persist a new list to the active store and keep the in-memory cache in sync. */
 function commit(list: RecentProjectEntry[]): void {
-  cache = list;
   const store = backend();
   if (store) {
     void store.saveRecentProjects(list);
@@ -79,6 +86,17 @@ function commit(list: RecentProjectEntry[]): void {
       /* Storage unavailable — best effort */
     }
   }
+  // Last, so an effect that runs on it reads the list that was just stored.
+  adopt(list);
+}
+
+/**
+ * Make `list` what a reader sees: the backend's mirror and the revision the dev server's store
+ * moves.
+ */
+function adopt(list: RecentProjectEntry[]): void {
+  cacheRef.value = list;
+  storageRevision.bump();
 }
 
 /**
@@ -92,14 +110,16 @@ export async function hydrateRecentProjects(): Promise<void> {
     return;
   }
   try {
-    cache = await store.getRecentProjects();
+    cacheRef.value = await store.getRecentProjects();
   } catch {
-    cache = [];
+    cacheRef.value = [];
   }
 }
 
 /** @returns {RecentProjectEntry[]} Newest-first */
 export function getRecentProjects(): RecentProjectEntry[] {
+  // Read by the welcome screen's effect, which repaints when hydration or a write lands.
+  storageRevision.track();
   return currentList().toSorted((a, b) => b.timestamp - a.timestamp);
 }
 
@@ -122,13 +142,13 @@ export function removeRecentProject(root: string) {
 }
 
 export function clearRecentProjects() {
-  cache = [];
   const store = backend();
   if (store) {
     void store.saveRecentProjects([]);
   } else {
     localStorage.removeItem(STORAGE_KEY);
   }
+  adopt([]);
 }
 
 function loadRecentFiles(): RecentFile[] {

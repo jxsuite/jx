@@ -27,6 +27,7 @@ import imageEditorDoc from "./image-editor.json";
 import type { SurfaceHandle } from "../ui/surface";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { JxElement } from "@jxsuite/schema/types";
+import type { Shown } from "../ui/surface-states";
 
 registerSurface("image-editor", imageEditorDoc);
 
@@ -39,11 +40,14 @@ export interface ImageHandleRow {
   tabindex: string;
 }
 
+/** Where an image editor's picture is: still being read, refused with a reason, or ready. */
+export type ImageLoadStatus = "loading" | "ready" | "refused";
+
 /** Everything the document draws, as one value. */
 export interface ImageEditorView {
   region: string;
   /** `loading` while the bytes are read, `refused` with the reason, `ready` with a picture. */
-  status: "loading" | "ready" | "refused";
+  status: ImageLoadStatus;
   /** What the loading or refused box says. */
   message: string;
   name: string;
@@ -75,7 +79,7 @@ export interface ImageEditorView {
   maxOutputWidth: string;
   fitLabel: string;
   fitHint: string;
-  quality: "shown" | "hidden";
+  quality: Shown;
   qualityValue: string;
   brightness: string;
   contrast: string;

@@ -31,6 +31,7 @@ import inspectorDockDoc from "./inspector-dock.json";
 import type { JsonObject, JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { SurfaceHandle } from "../ui/surface";
+import type { AriaBoolean } from "../ui/surface-states";
 
 registerSurface("inspector-dock", inspectorDockDoc);
 
@@ -50,7 +51,7 @@ export interface InspectorLeafView {
    * sub-switch segment's `checked`: the kit's radio segment takes the STRING `"true"`/`"false"`,
    * and a boolean there leaves an unselected segment a plain button inside the radiogroup.
    */
-  shown: "true" | "false";
+  shown: AriaBoolean;
   /** The sentence the leaf shows instead of a body, or empty when it has a body to show. */
   empty: string;
   hasEmpty: boolean;

@@ -3,6 +3,7 @@ title: "Logic tab"
 description: "The Inspector's Logic tab: bind events to functions, formulas or inline handlers, wire a repeating list or a condition, and edit a component's contract."
 code:
   - packages/studio/src/panels/events-panel.ts
+  - packages/studio/src/surfaces/logic-panel.json
   - packages/studio/src/surfaces/logic-panel.ts
   - packages/studio/src/panels/provenance.ts
   - packages/studio/src/services/component-contract.ts
@@ -50,7 +51,9 @@ Click **Add Event**. Studio creates a binding on the first free event name and p
 
 ### Three ways to respond
 
-**From data: call something you already declared.** A picker lists the functions declared in the **[Data panel](/docs/studio/logic/data)**; pick one and the event runs it. This is the tidiest option when the same behavior is used in more than one place.
+**From data: call something you already declared.** A picker lists the functions declared in the **[Data panel](/docs/studio/logic/data)**; pick one and the event runs it. This is the tidiest option when the same behavior is used in more than one place. The picker also lists entries an extension says are handlers, such as an email message, and under a binding to one it shows that entry's settings, so you edit the message where you bind it.
+
+**Quick actions.** An extension can offer a one-click way to create and bind one of its handlers. With a form selected, **Send email…** (from `@jxsuite/email`) adds an email message whose fields are the form's named inputs, with the rules the inputs already state, and binds it to the form's `onsubmit`. See **[Sending email](/docs/framework/site/email)**.
 
 **Formula: an inline formula.** The event runs a single formula, edited right in the tab with live value badges, which suits one-step reactions like `$count += 1` or `$menuOpen = true`. Inside a repeater template its operands can read the current item's fields from the **List item** group, and it previews against the first item, so the badges show real values. The **open below** icon moves it into the **[formula workspace](/docs/studio/logic/formula-workspace)** in the Bottom dock, where the page keeps rendering behind it.
 

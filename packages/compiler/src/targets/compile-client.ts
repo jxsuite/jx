@@ -53,6 +53,7 @@ import {
   emitServerCall,
   escapeHtml,
   escapeTextContent,
+  scriptCode,
   isMutating,
   isRefObject,
   isPureTypeDef,
@@ -96,6 +97,7 @@ import {
   isNumber,
   isPrototypeDef,
   isServerFnDef,
+  isServerRequestDef,
   isString,
   isTagExpression,
   tagNameCandidates,
@@ -361,6 +363,13 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
       continue;
     }
 
+    // A server `Request` (spec.md §11.3): null until the site worker's route answers, as below
+    if (isServerRequestDef(def)) {
+      stateEntries.push([key, null]);
+      serverCalls.push(emitServerCall(key, def, { serverBaseUrl }));
+      continue;
+    }
+
     if (isPrototypeDef(def)) {
       refuseBuiltInCompilerTiming(key, def);
       // $prototype: "LocalStorage" / "SessionStorage"
@@ -573,7 +582,8 @@ function buildClientNode(
       bindAttrs.push(`:text-content="${key}"`);
       addRefBinding(bindings, key, tc.$ref);
       needsBind = true;
-    } else if (isTemplateString(tc)) {
+    } else if (isTemplateString(tc) && scriptCode(def) === null) {
+      // A script's code is not a template (spec.md §23.2): it is written as it stands below.
       const key = `_t${counter.t}`;
       counter.t += 1;
       bindAttrs.push(`:text-content="${key}"`);
@@ -771,10 +781,10 @@ function buildClientNode(
   // A content property is the element's text (spec.md §8.1); a bound one keeps its `:prop` above.
   const contentText = contentPropertyText(source, tag, nextContext.scope);
   if (source.textContent !== undefined && !needsBind) {
-    const value = resolveStaticValue(source.textContent, nextContext.scope);
+    const value = scriptCode(source) ?? resolveStaticValue(source.textContent, nextContext.scope);
     inner = value == null ? "" : escapeTextContent(tag, String(value));
   } else if (source.textContent !== undefined && needsBind) {
-    const value = resolveStaticValue(source.textContent, nextContext.scope);
+    const value = scriptCode(source) ?? resolveStaticValue(source.textContent, nextContext.scope);
     inner = value == null ? "" : escapeTextContent(tag, String(value));
   } else if (source.innerHTML) {
     // ResolveStaticValue may return null if innerHTML contains `${` from rendered content
