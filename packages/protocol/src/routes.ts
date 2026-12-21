@@ -305,8 +305,8 @@ export const STUDIO_ROUTES = {
   paths: route(
     "POST",
     "/__studio/paths",
-    "Expand a page's $paths value with the site build's own resolver {paths, page?} → {entries}, " +
-      "_meta included (backs resolvePaths)",
+    "Expand a page's $paths value with the site build's own resolver {paths, page?, locale?} → " +
+      "{entries}, _meta included (backs resolvePaths)",
     "The resolving-with popover offers URL-parameter values only for a value list, a JSON data " +
       "file or a literal-array $paths.",
   ),
