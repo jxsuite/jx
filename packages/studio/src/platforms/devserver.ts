@@ -34,9 +34,13 @@ import type {
   RenameResult,
   KeyValuePatch,
   SecretsSetResponse,
+  CloudflareAuth,
+  EnvironmentResponse,
+  RemoteSecretsResponse,
   SiteBuildResult,
   SitePreviewResult,
   StarterInfo,
+  StateActionAnswer,
   StudioPlatform,
 } from "../types";
 import { problemDetail, problemMessage } from "@jxsuite/protocol";
@@ -377,6 +381,29 @@ export function createDevServerPlatform() {
       return _projectRoot;
     }
     return `${_projectRoot}/${r}`;
+  }
+
+  /** List, or with a patch set, the deployment's secrets through `/__studio/cf/secrets`. */
+  async function remoteSecretsCall(
+    auth: CloudflareAuth,
+    patch?: KeyValuePatch,
+  ): Promise<RemoteSecretsResponse> {
+    const init: RequestInit = {
+      headers: { "X-CF-Account": auth.accountId, "X-CF-Token": auth.token },
+    };
+    if (patch) {
+      init.method = "PUT";
+      init.body = JSON.stringify(patch);
+    }
+    const res = await fetch(
+      `/__studio/cf/secrets?dir=${encodeURIComponent(serverPath("."))}`,
+      init,
+    );
+    const data = await readJson<RemoteSecretsResponse & ErrorBody>(res);
+    if (!res.ok) {
+      throw new Error(problemDetail(data) ?? "Cloudflare secrets request failed");
+    }
+    return data;
   }
 
   /**
@@ -1124,6 +1151,20 @@ export function createDevServerPlatform() {
     },
 
     /** Probe one connection through the backend's connector registry. */
+    async stateAction(post: string, entry: string): Promise<StateActionAnswer> {
+      /* The dev server dispatches `/_jx/*` to the active project's mounts, as a built site's worker
+         does, so the action reaches the same mount a page of the site would. */
+      const res = await fetch(post, {
+        body: JSON.stringify({ entry, test: true }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+      /* SAFETY: what a mount answers is any JSON, which is what JsonValue says; a body that is not
+         JSON is no answer, read as null. */
+      const body = (await res.json().catch(() => null)) as JsonValue;
+      return { body, status: res.status };
+    },
+
     async dataConnectionTest(connection: string): Promise<DataConnectionTestResult> {
       const res = await fetch(
         `/__studio/data/connections/test?dir=${encodeURIComponent(serverPath("."))}`,
@@ -1246,6 +1287,29 @@ export function createDevServerPlatform() {
         throw new Error(problemDetail(data) ?? "Failed to write secrets");
       }
       return data;
+    },
+
+    /** Every env var the project's server code reads (extensions.md §13.2). */
+    async environment(): Promise<EnvironmentResponse> {
+      const res = await fetch(`/__studio/environment?dir=${encodeURIComponent(serverPath("."))}`);
+      const data = await readJson<EnvironmentResponse & ErrorBody>(res);
+      if (!res.ok) {
+        throw new Error(problemDetail(data) ?? "Failed to read the environment");
+      }
+      return data;
+    },
+
+    /** The deployment's secret NAMES, read with Studio's Cloudflare connection. */
+    async remoteSecrets(auth: CloudflareAuth): Promise<RemoteSecretsResponse> {
+      return remoteSecretsCall(auth);
+    },
+
+    /** Set/remove the deployment's secrets; the answer is names. */
+    async setRemoteSecrets(
+      auth: CloudflareAuth,
+      patch: KeyValuePatch,
+    ): Promise<RemoteSecretsResponse> {
+      return remoteSecretsCall(auth, patch);
     },
 
     /**

@@ -1590,6 +1590,24 @@ describe("data surface + secrets", () => {
     expect(call!.body).toEqual({ connection: "main" });
   });
 
+  test("stateAction posts a test of the entry to the mount, and hands back what it answered", async () => {
+    route("/_jx/email/send", () => json({ message: "Sent", ok: true }, 202));
+    const p = createDevServerPlatform();
+    expect(await p.stateAction("/_jx/email/send", "pages/index.json#/state/lead")).toEqual({
+      body: { message: "Sent", ok: true },
+      status: 202,
+    });
+    const [call] = callsTo("/_jx/email/send");
+    expect(call!.method).toBe("POST");
+    expect(call!.body).toEqual({ entry: "pages/index.json#/state/lead", test: true });
+  });
+
+  test("stateAction reads an answer that is not JSON as null", async () => {
+    route("/_jx/email/send", () => new Response("gone", { status: 404 }));
+    const p = createDevServerPlatform();
+    expect(await p.stateAction("/_jx/email/send", "x")).toEqual({ body: null, status: 404 });
+  });
+
   test("dataPush passes connection/dryRun and throws on failure", async () => {
     route("/__studio/data/push", () => json({ applied: false, plan: [] }));
     const p = createDevServerPlatform();
@@ -1708,6 +1726,36 @@ describe("data surface + secrets", () => {
     expect(phases).toEqual(["seed"]);
     expect(result.root).toBe("cloned");
     expect(callsTo("/__studio/import-site")).toHaveLength(1);
+  });
+
+  test("environment and remote secrets reach their routes with the CF connection", async () => {
+    route("/__studio/environment", () => json({ vars: [] }), "GET");
+    route(
+      "/__studio/cf/secrets",
+      () => json({ names: ["K"], target: { kind: "workers", name: "w" } }),
+      "GET",
+    );
+    route(
+      "/__studio/cf/secrets",
+      () => json({ names: ["K"], target: { kind: "workers", name: "w" } }),
+      "PUT",
+    );
+    const p = createDevServerPlatform();
+    const auth = { accountId: "a", token: "t" };
+    expect(await p.environment()).toEqual({ vars: [] });
+    const listed = await p.remoteSecrets(auth);
+    const set = await p.setRemoteSecrets(auth, { set: { K: "v" } });
+    expect([listed.names, set.names]).toEqual([["K"], ["K"]]);
+    const put = calls.find((c) => c.method === "PUT" && c.path === "/__studio/cf/secrets");
+    expect(put!.body).toEqual({ set: { K: "v" } });
+  });
+
+  test("environment and remote-secrets errors surface", async () => {
+    route("/__studio/environment", () => json({ detail: "no project" }, 400), "GET");
+    route("/__studio/cf/secrets", () => json({ detail: "connect" }, 401), "GET");
+    const p = createDevServerPlatform();
+    expect(p.environment()).rejects.toThrow();
+    expect(p.remoteSecrets({ accountId: "", token: "" })).rejects.toThrow();
   });
 
   test("secrets errors surface", async () => {

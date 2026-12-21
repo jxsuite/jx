@@ -253,6 +253,30 @@ export interface JxServerFnDef {
   [key: string]: JxDocumentValue | undefined;
 }
 
+/**
+ * A `$prototype: "Request"` entry at `timing: "server"`: a request the server sends, with
+ * `${env.X}`, `${args.x}` and `${steps.name}` templates, served as a route like a server function
+ * (spec.md §11.3).
+ */
+export interface JxServerRequestDef {
+  $prototype: "Request";
+  timing: "server";
+  url: string;
+  method?: string;
+  headers?: Record<string, string>;
+  body?: JsonValue;
+  /** How an object `body` is written: `json` (the default) or `form`. */
+  encoding?: "json" | "form";
+  /** A JSON Pointer into the answer; the entry's value is what it names. */
+  pick?: string;
+  /** Named arguments the caller sends: literals or `$ref` bindings, as a server function's. */
+  arguments?: Record<string, JsonValue>;
+  /** Requests sent first, by name, each read by the ones after it as `${steps.<name>…}`. */
+  steps?: Record<string, JsonObject>;
+  debounce?: number;
+  [key: string]: JxDocumentValue | undefined;
+}
+
 // ─── Consumer-Friendly Types ────────────────────────────────────────────────────
 // Relaxed types for everyday use in the runtime/compiler/studio. These add an index
 // Signature for dynamic property access while preserving the known property structure.
@@ -379,6 +403,11 @@ export interface JxElement {
   formAssociated?: boolean;
   /** What a form-associated element submits: a `$ref`, a template or a literal (spec.md §16.11). */
   formValue?: JsonValue;
+  /**
+   * On a module script (`script type="module"`), `"server"` makes it its document's server module
+   * (spec.md §23.2). No other element reads it.
+   */
+  timing?: "server";
   state?: Record<string, JxStateDefinition>;
   [key: string]: JxDocumentValue | undefined;
 }
@@ -404,7 +433,8 @@ export interface JxMappedArray {
 }
 
 /**
- * A document's own modules, as `$script` holds them: TypeScript module text for each side.
+ * A document's own modules, as its module scripts hold them (spec.md §23.2): the TypeScript module
+ * text of each side. Read from the document by `moduleScripts`; never a member of a document.
  *
  * A type alias rather than an interface, because a document member has to be a `JxDocumentValue`,
  * and only an alias is given the implicit index signature that makes an object type one.
@@ -429,8 +459,6 @@ export interface JxDocument extends JxElement {
   tagName?: string;
   state?: Record<string, JxStateDefinition>;
   $layout?: string | false;
-  /** This document's own client and server modules (spec.md §23.2). */
-  $script?: JxDocumentScripts;
   /** This page's identity across languages, overriding the one its path implies (§13.5). */
   $translationKey?: string;
   $paths?: JxPathsDef;
@@ -786,6 +814,13 @@ export interface DeployConfig {
   productionUrl?: string | undefined;
 }
 
+/** One project environment variable (extensions.md §13.2). A secret carries no value. */
+export interface ProjectEnvVar {
+  description?: string;
+  secret?: boolean;
+  value?: string;
+}
+
 export interface ProjectConfig {
   /** Relative path to the generated per-project schema (written by `jx schema`). */
   $schema?: string;
@@ -812,6 +847,8 @@ export interface ProjectConfig {
   };
   images?: ImageConfig;
   imports?: Record<string, string>;
+  /** Environment variables the project's server code reads (extensions.md §13.2). */
+  env?: Record<string, ProjectEnvVar>;
   /**
    * Extension packages: bare package names (resolved project-first) or relative paths. Each must
    * export jx-extension.json. Extension-contributed sections (e.g. `content`) are opaque top-level

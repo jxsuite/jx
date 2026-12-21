@@ -119,7 +119,7 @@ Validate the whole project tree (run `jx schema` first). One flag.
 jx validate [root] [--strict]
 ```
 
-Checks, in order: that both committed entry documents are self-contained (every `$ref` a root-relative JSON Pointer that resolves in the same file, and if one does not, it asks you to regenerate with `jx schema` and stops there, since the remaining checks compile those files); the project file against the generated `project.schema.json`; every document under `components/`, `pages/`, and `layouts/` against the bundled document schema, and every `#/$defs/<Name>` type reference in it resolves in the document's own `$defs` or in `project.json`'s (a reference inside `project.json`'s `$defs` must resolve there); that no named formula reaches itself through `call` (a page together with `project.json`'s formulas, as the build merges them); every one of those documents and `project.json`'s `state` against the [expression rules](/docs/framework/concepts/expressions) (an unknown operator, a mutating operator nested as an operand, `event#/` outside a handler), which `jx build` enforces too; every project-local `*.class.json` against the class schema; and each enabled extension's schema fragments compile standalone.
+Checks, in order: that both committed entry documents are self-contained (every `$ref` a root-relative JSON Pointer that resolves in the same file, and if one does not, it asks you to regenerate with `jx schema` and stops there, since the remaining checks compile those files); the project file against the generated `project.schema.json`; every document under `components/`, `pages/`, and `layouts/` against the bundled document schema, and every `#/$defs/<Name>` type reference in it resolves in the document's own `$defs` or in `project.json`'s (a reference inside `project.json`'s `$defs` must resolve there); that no named formula reaches itself through `call` (a page together with `project.json`'s formulas, as the build merges them); every one of those documents and `project.json`'s `state` against the [expression rules](/docs/framework/concepts/expressions) (an unknown operator, a mutating operator nested as an operand, `event#/` outside a handler), which `jx build` enforces too; every project-local class file (`*.class.json` or `*.class.jxn`) against the class schema; and each enabled extension's schema fragments compile standalone.
 
 Every file is read the way the build reads it. A file that isn't JSON, repeats a key or holds a number too large to keep exactly is reported as that file's violation, and the run goes on to the rest. Names are compared in their composed Unicode form, so a reference typed on one machine matches a declaration typed on another.
 
@@ -161,7 +161,7 @@ The project file is written in its canonical form, as [Jx Notation](/docs/framew
 | `--dry-run`       | Print what would change, and change nothing                  |
 | `--drop-comments` | Convert a `.jxn` file to `.json` even though it has comments |
 
-It leaves a file alone, says why, and exits `1` when the file is already in the target format, is a `*.class.json`, belongs to a content collection, has a target name that already exists, or does not read. Converting a `.jxn` file with comments to `.json` is refused and gives the count, because `.json` has nowhere to keep them.
+It leaves a file alone, says why, and exits `1` when the file is already in the target format, belongs to a content collection, has a target name that already exists, or does not read. Converting a `.jxn` file with comments to `.json` is refused and gives the count, because `.json` has nowhere to keep them.
 
 ## `jx format`
 
@@ -173,7 +173,7 @@ jx format [paths…] [--check]
 
 A path may be a `.jxn` file or a directory. With no path, the whole project is formatted. A directory is searched for `.jxn` files, skipping `node_modules`, `dist` and any folder whose name starts with a dot.
 
-The code is every function's body and both sides of a document's script, formatted as TypeScript with two spaces and a line of 100 columns. It is the formatter Studio's code editor uses, so the two never undo each other.
+The code is every function's body and the text of each of a document's module scripts, formatted as TypeScript with two spaces and a line of 100 columns. It is the formatter Studio's code editor uses, so the two never undo each other.
 
 ```
 button Go {

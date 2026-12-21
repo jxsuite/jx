@@ -183,9 +183,11 @@ jobs:
   # skip rather than fail on a missing file. See store-publish.yml and packages/desktop/AGENTS.md's "Microsoft Store
   # Publishing" section for what happens once it runs — including that it's a clean no-op until the
   # five STORE_* secrets are configured, so merging this is safe before that setup is done.
+  # The repository variable STORE_SUBMIT=false turns the lane off (the MAS_SUBMIT twin), for while
+  # Partner Center needs attention; `workflow_dispatch` on store-publish.yml still works by hand.
   store-publish:
     needs: [release-please, desktop-windows]
-    if: needs.release-please.outputs.desktop_released == 'true' && needs.desktop-windows.result == 'success'
+    if: needs.release-please.outputs.desktop_released == 'true' && needs.desktop-windows.result == 'success' && vars.STORE_SUBMIT != 'false'
     uses: ./.github/workflows/store-publish.yml
     with:
       tag_name: ${{ needs.release-please.outputs.desktop_tag }}
@@ -650,8 +652,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          tag="$(gh release list --limit 100 --json tagName \
-                  --jq '[.[] | select(.tagName | startswith("desktop-v"))][0].tagName')"
+          # Skip drafts and pre-releases: GitHub refuses either as "latest" (HTTP 422), and
+          # verify-desktop-assets demotes a release with a missing installer to pre-release
+          # precisely so this job falls back to the newest complete one.
+          tag="$(gh release list --limit 100 --json tagName,isDraft,isPrerelease \
+                  --jq '[.[] | select((.tagName | startswith("desktop-v")) and (.isDraft | not) and (.isPrerelease | not))][0].tagName // empty')"
           if [ -n "$tag" ]; then
             echo "Pinning $tag as latest"
             gh release edit "$tag" --latest

@@ -388,9 +388,38 @@ describe("clipboardToJx: scripts in copied source", () => {
     ]);
   });
 
-  test("an inline script holding a ${ is left out, since Jx would read it as a binding", () => {
+  test("an inline script's ${ is kept, since a script's code is never a template", () => {
     const nodes = clipboardToJx({ text: "<div></div><script>log(`${a}`)</script>" });
+    expect(nodes).toEqual([{ tagName: "div" }, { tagName: "script", textContent: "log(`${a}`)" }]);
+  });
+
+  test("a data block holding a ${ is left out, since Jx would read it as a binding", () => {
+    const nodes = clipboardToJx({
+      text: '<div></div><script type="application/ld+json">{"a": "${a}"}</script>',
+    });
     expect(nodes).toEqual([{ tagName: "div" }]);
+  });
+
+  test("a data block without one is kept", () => {
+    const nodes = clipboardToJx({
+      text: '<div></div><script type="application/ld+json">{"a": 1}</script>',
+    });
+    expect(nodes).toEqual([
+      { tagName: "div" },
+      { attributes: { type: "application/ld+json" }, tagName: "script", textContent: '{"a": 1}' },
+    ]);
+  });
+
+  test("an inline module script is left out, since a document reads one as its own module", () => {
+    const nodes = clipboardToJx({
+      text: '<div></div><script type="module">export const a = 1;</script>',
+    });
+    expect(nodes).toEqual([{ tagName: "div" }]);
+  });
+
+  test("a module script with a src is an element of the page, and is kept", () => {
+    const nodes = clipboardToJx({ text: '<script type="module" src="/a.js"></script>' });
+    expect(nodes).toEqual([{ attributes: { src: "/a.js", type: "module" }, tagName: "script" }]);
   });
 
   test("event handlers are removed, and a script URL takes the script with it", () => {

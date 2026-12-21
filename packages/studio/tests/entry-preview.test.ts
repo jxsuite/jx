@@ -3,7 +3,8 @@
  * specs/studio.md §22.4): over a collection's page in Edit, which entry the page is drawn with, by
  * title, and a step through the rest.
  */
-import { flush, installMockPlatform, resetStudioState } from "./harness";
+import { enableContentExtension, flush, installMockPlatform, resetStudioState } from "./harness";
+import { refreshFormats } from "../src/format/format-host";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { CommandArgValues } from "../src/commands/command-args";
 import type { JsonValue, JxPathsDef } from "@jxsuite/schema/types";
@@ -67,6 +68,7 @@ beforeEach(() => {
   ran.length = 0;
   closeAllTabs();
   resetEntryPreview();
+  enableContentExtension();
   document.body.innerHTML = "";
   host = document.createElement("div");
   document.body.append(host);
@@ -74,6 +76,7 @@ beforeEach(() => {
 
 afterEach(() => {
   resetEntryPreview();
+  refreshFormats();
 });
 
 describe("which pages carry the bar", () => {

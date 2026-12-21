@@ -757,8 +757,16 @@ export async function setProjectSecrets(
 
 // ─── HTTP surface ─────────────────────────────────────────────────────────────
 
-/** Resolve the target project root from the `dir` param with the studio-api containment rule. */
-function resolveProjectRoot(url: URL, root: string, activeProjectRoot: string | null): string {
+/**
+ * Resolve the target project root from the `dir` param with the studio-api containment rule.
+ *
+ * @throws {Error} With `status` 400 when `dir` is outside both roots.
+ */
+export function resolveProjectRoot(
+  url: URL,
+  root: string,
+  activeProjectRoot: string | null,
+): string {
   const dir = url.searchParams.get("dir") || activeProjectRoot || root;
   const abs = isAbsolute(dir) ? dir : resolve(root, dir);
   const contained = (base: string) => {

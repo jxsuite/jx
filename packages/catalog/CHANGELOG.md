@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.2.0](https://github.com/jxsuite/jx/compare/catalog-v0.1.26...catalog-v0.2.0) (2026-12-21)
+
+
+### Features
+
+* @jxsuite/email sends a message declared as state through Cloudflare Email Sending ([#956](https://github.com/jxsuite/jx/issues/956)) ([03d0f90](https://github.com/jxsuite/jx/commit/03d0f9013bc491b14d29819f2cca297181177053))
+* **commerce:** checkout priced from content, opened through a Stripe provider extension ([#958](https://github.com/jxsuite/jx/issues/958)) ([b36e210](https://github.com/jxsuite/jx/commit/b36e210c4bc8dfbb9386de447b2c67f4f4207b3f))
+* **commerce:** Square, PayPal and Authorize.Net providers, and a return route ([#959](https://github.com/jxsuite/jx/issues/959)) ([3267b34](https://github.com/jxsuite/jx/commit/3267b34093f08dc9dabf8e60d58312af3d87f7f4))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 8.1.0
+
+## [0.1.26](https://github.com/jxsuite/jx/compare/catalog-v0.1.25...catalog-v0.1.26) (2026-12-17)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 8.0.0
+
 ## [0.1.25](https://github.com/jxsuite/jx/compare/catalog-v0.1.24...catalog-v0.1.25) (2026-12-15)
 
 

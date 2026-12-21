@@ -170,6 +170,39 @@ function defaultProviderEnv(providerId: string, suffix: "CLIENT_ID" | "CLIENT_SE
   return `${providerId.toUpperCase().replaceAll(/[^A-Z0-9]+/g, "_")}_${suffix}`;
 }
 
+/** One environment variable the auth section reads (extensions.md §13.2). */
+export interface AuthEnvRequirement {
+  name: string;
+  secret: boolean;
+  description: string;
+}
+
+/**
+ * The variables an auth section reads: its signing secret, the public origin when it signs in with
+ * a social provider, and each provider's credentials. Names only, as the section holds them.
+ */
+export function authEnv(section: AuthSection): AuthEnvRequirement[] {
+  const secretName = section.secretEnv ?? DEFAULT_SECRET_ENV;
+  const needs: AuthEnvRequirement[] = [
+    { description: "Signs session cookies", name: secretName, secret: true },
+  ];
+  for (const [id, def] of Object.entries(section.providers ?? {})) {
+    needs.push(
+      {
+        description: `${id} OAuth client id`,
+        name: def.clientIdEnv ?? defaultProviderEnv(id, "CLIENT_ID"),
+        secret: false,
+      },
+      {
+        description: `${id} OAuth client secret`,
+        name: def.clientSecretEnv ?? defaultProviderEnv(id, "CLIENT_SECRET"),
+        secret: true,
+      },
+    );
+  }
+  return needs;
+}
+
 /** Resolved OAuth credentials per social provider id (Better Auth's `socialProviders` shape). */
 export type AuthSocialProviders = Record<string, { clientId: string; clientSecret: string }>;
 

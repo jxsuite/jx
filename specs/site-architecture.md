@@ -2,9 +2,9 @@
 
 ## File-Based Routing, Content Collections, Layouts, and Static Site Generation
 
-**Version:** 0.9.35-draft\
+**Version:** 0.9.37-draft\
 **Status:** Partial\
-**Updated:** 2026-12-15\
+**Updated:** 2026-12-21\
 **License:** MIT
 
 ---
@@ -1632,7 +1632,7 @@ This ensures that each site is a self-contained unit — moving between componen
 
 These require deliberate reference:
 
-1. **Site state** — The one inherited value a page reads by name, and it stops at the component boundary (item 4), except for a pure named formula. A page or layout reaches a project `state` entry two ways. As **`$site.<key>`** it is read-only: `$site` is injected context, which never makes a page dynamic, so this is the path for a site-wide constant. It holds the entry as written, and a name `$site` defines itself (§5.5) is never replaced: an entry called `name` is `state.name`, while `$site.name` stays the project `name`. As **bare `state.<key>`** it is the page's own entry, copied in only when neither the page nor its layout declares the key, so either one shadows it. The copy behaves as the page's own entry of that shape (spec.md §5.3): writable, with a write reaching that page alone. A built page keeps the copy only while something on it still reads `state.<key>` once the build has resolved its templates (compiler.md §8.1), so a site constant costs nothing on a page that reads it through `$site`, only in templates the build resolves, or not at all.
+1. **Site state** — The one inherited value a page reads by name, and it stops at the component boundary (item 4), except for a pure named formula. A page or layout reaches a project `state` entry two ways. As **`$site.<key>`** it is read-only: `$site` is injected context, which never makes a page dynamic, so this is the path for a site-wide constant. It holds the entry as written, except an entry a registry class lowers, which it holds lowered under the project file's own path, so that what lowering keeps on the server is not shipped beside it (extensions.md §8.3); and a name `$site` defines itself (§5.5) is never replaced: an entry called `name` is `state.name`, while `$site.name` stays the project `name`. As **bare `state.<key>`** it is the page's own entry, copied in only when neither the page nor its layout declares the key, so either one shadows it. The copy behaves as the page's own entry of that shape (spec.md §5.3): writable, with a write reaching that page alone. A built page keeps the copy only while something on it still reads `state.<key>` once the build has resolved its templates (compiler.md §8.1), so a site constant costs nothing on a page that reads it through `$site`, only in templates the build resolves, or not at all.
 
 2. **Data files** — Static data from `data/` must be explicitly loaded via `$ref`:
 
@@ -2568,6 +2568,8 @@ This spec builds on existing Jx primitives wherever possible:
 
 ## Changelog
 
+- **0.9.37-draft** (2026-12-21) — $site holds a project state entry a registry class lowers as its lowered def, never as written (§10.4).
+- **0.9.36-draft** (2026-12-17) — §10.4 item 4: in Studio a component receives project state on the canvas, as the page-less site context gives it ($site and each project state entry it does not declare, with no $page); the Data panel does not list those entries yet, so its Site section is planned, not built (studio.md §3.6 is Partial); the build-time rule that a built component receives no project state is unchanged, and the §3.1 state row says components get none at build time.
 - **0.9.35-draft** (2026-12-15) — §4.3 Studio's route-parameter picker offers a paged page's numbers and its canvas renders the chosen page's slice with its pagination.
 - **0.9.34-draft** (2026-12-15) — The Content home's layout and search are facets of the collection's saved grid record, a Board groups by the saved view's grouping field, a card shows the entry's summary, and a Calendar never dates a dated collection's entry by its modification time.
 - **0.9.33-draft** (2026-12-11) — §8.4.4, §9.2.1: with images.optimize on, a local og:image or twitter:image wider than the new images.socialWidth (default 1200), or not a JPEG or PNG, is published as a resized derivative whose absolute URL and size the head states.

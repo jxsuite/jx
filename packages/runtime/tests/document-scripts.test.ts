@@ -15,7 +15,7 @@ import {
   setBodyEraserLoader,
   setModuleLoader,
 } from "../src/runtime.ts";
-import type { JxDocument } from "@jxsuite/schema/types";
+import type { JxDocument, JxElement } from "@jxsuite/schema/types";
 import type { JxScope, JxScopeValue } from "../src/types.ts";
 
 /** What the site under test answers, by URL: a document, or a module's text. */
@@ -24,15 +24,21 @@ const served = new Map<string, JxDocument | string>();
 /** Every URL fetched, in order. */
 const fetches: string[] = [];
 
+/** A document's client module script (spec.md §23.2). */
+function moduleScript(text: string): JxElement {
+  return { attributes: { type: "module" }, tagName: "script", textContent: text };
+}
+
 /** A counter whose one function is its own script's, which imports a file beside it. */
 function counter(step: string): JxDocument {
   return {
-    $script: {
-      client:
+    children: [
+      moduleScript(
         `import { step } from "${step}";\n` +
-        "interface Counted { count: number }\n" +
-        "export function bump(state: Counted): void {\n  state.count += step;\n}\n",
-    },
+          "interface Counted { count: number }\n" +
+          "export function bump(state: Counted): void {\n  state.count += step;\n}\n",
+      ),
+    ],
     state: {
       bump: { $prototype: "Function", $src: "#client", parameters: ["state"] },
       count: 0,
@@ -113,7 +119,7 @@ describe("a document's client script", () => {
     setModuleLoader(loadModule);
     const url = "http://site.test/refused/counter.json";
     const doc = counter("./step.ts");
-    served.set(url, { ...doc, $script: { client: "export enum Size {\n  Small,\n}\n" } });
+    served.set(url, { ...doc, children: [moduleScript("export enum Size {\n  Small,\n}\n")] });
     const read = await resolve(url);
     // oxlint-disable-next-line typescript/await-thenable -- rejects.toThrow resolves a Promise at runtime.
     await expect(buildScope(read, {}, url)).rejects.toThrow(`${url}.jx-client.ts cannot run`);

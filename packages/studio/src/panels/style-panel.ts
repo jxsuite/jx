@@ -927,7 +927,7 @@ function fontPresets(entry: CssMetaEntry): CssFontPreset[] {
  */
 function fontOptions(entry: CssMetaEntry): StyleOptionView[] {
   const fontVars = getFontVars();
-  const style = getEffectiveStyle(activeTab.value?.doc.document?.style);
+  const style = getEffectiveStyle(activeTab.value?.doc.document.style);
   const options: StyleOptionView[] = fontVars.map((fv) => ({
     description: fv.name,
     face: String(resolveTokenValue(style, fv.value) ?? fv.value),
@@ -962,7 +962,7 @@ function commitFont(
     onCommit(raw);
     return;
   }
-  if (mint && getEffectiveStyle(activeTab.value?.doc.document?.style)[name] === undefined) {
+  if (mint && getEffectiveStyle(activeTab.value?.doc.document.style)[name] === undefined) {
     const preset = fontPresets(entry).find((p) => friendlyNameToVar(p.title, "--font-") === name);
     if (preset) {
       transactDoc(activeTab.value, (t) => mutateUpdateStyle(t, [], name, preset.value));

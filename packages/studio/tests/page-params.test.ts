@@ -2,7 +2,7 @@
  * Page-params tests: dynamic route-param parsing, $paths value enumeration (all four shapes from
  * the compiler's resolvePathEntries), and preview substitution ($ref → literal + state.$page).
  */
-import { installMockPlatform } from "./harness";
+import { CONTENT_COLLECTION_CLASS, enableContentExtension, installMockPlatform } from "./harness";
 import { beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { refreshFormats, setExtensions } from "../src/format/format-host";
 import {
@@ -35,6 +35,7 @@ function stateEntry(doc: JxMutableNode, key: string): JsonObject {
 beforeEach(() => {
   invalidateParamValues();
   installMockPlatform();
+  enableContentExtension();
 });
 
 // ─── Route parsing ────────────────────────────────────────────────────────────
@@ -125,36 +126,22 @@ describe("loadParamValues", () => {
     });
     expect(values).toEqual({ sku: ["mini-trencher", "No Sku", "kubota-u35"] });
     expect(calls).toEqual([
-      {
-        $prototype: "ContentCollection",
-        $src: "@jxsuite/parser/ContentCollection.class.json",
-        contentType: "product",
-      },
+      { $prototype: "ContentCollection", $src: CONTENT_COLLECTION_CLASS, contentType: "product" },
     ]);
   });
 
-  test("contentType shape derives $src from the extensions payload when present", async () => {
-    setExtensions([
-      {
-        specifier: "@jxsuite/parser",
-        name: "@jxsuite/parser",
-        contributions: [],
-        classes: [
-          { name: "Markdown", path: "/ext/parser/src/Markdown.class.json" },
-          { name: "ContentCollection", path: "/ext/parser/src/ContentCollection.class.json" },
-        ],
-      },
-    ]);
+  test("contentType shape offers nothing when no enabled extension provides ContentCollection", async () => {
+    setExtensions([]);
     try {
       const calls: JsonObject[] = [];
       installMockPlatform({
         resolveClass: async (body) => {
           calls.push(body);
-          return [];
+          return [{ data: {}, id: "unseen" }];
         },
       });
-      await loadParamValues("p4-ext", { contentType: "product" });
-      expect(calls[0]?.$src).toBe("/ext/parser/src/ContentCollection.class.json");
+      expect(await loadParamValues("p4-none", { contentType: "product" })).toEqual({ slug: [] });
+      expect(calls).toEqual([]);
     } finally {
       refreshFormats();
     }

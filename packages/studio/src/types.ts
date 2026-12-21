@@ -54,6 +54,9 @@ import type {
   SecretsSetResponse,
   StarterInfo,
   UploadResult,
+  CloudflareAuth,
+  EnvironmentResponse,
+  RemoteSecretsResponse,
 } from "@jxsuite/protocol";
 import type { ProjectStateClient } from "@jxsuite/protocol/project-state-frames";
 import type { ScriptSide } from "@jxsuite/schema/document-scripts";
@@ -116,6 +119,10 @@ export type {
   KeyValuePatch,
   SecretsSetResponse,
   StarterInfo,
+  CloudflareAuth,
+  EnvironmentResponse,
+  EnvironmentVariable,
+  RemoteSecretsResponse,
 } from "@jxsuite/protocol";
 
 /** Repository-access onboarding state returned by `StudioPlatform.getAccountStatus`. */
@@ -598,6 +605,12 @@ export interface StudioPlatform {
   dataConnections?: () => Promise<DataConnectionsResponse>;
   /** Probe one connection through the backend's connector registry. */
   dataConnectionTest?: (connection: string) => Promise<DataConnectionTestResult>;
+  /**
+   * Run a class's `$studio.stateAction` on one state entry: post `{ entry, test: true }` to the
+   * mount path `post` (specs/extensions.md §10) and hand back the status and the JSON answer. Only
+   * a backend that serves the project's mounts has it.
+   */
+  stateAction?: (post: string, entry: string) => Promise<StateActionAnswer>;
   /** Additive schema push; `dryRun` compiles the plan without applying it. */
   dataPush?: (opts?: { connection?: string; dryRun?: boolean }) => Promise<DataPushResult>;
   /** Page a table's rows with introspected column metadata. */
@@ -609,6 +622,12 @@ export interface StudioPlatform {
   listSecrets?: () => Promise<string[]>;
   /** Write/remove secrets in the backend store (.dev.vars locally); names-only response. */
   setSecrets?: (req: KeyValuePatch) => Promise<SecretsSetResponse>;
+  /** Every env var the project's server code reads, with who needs it (extensions.md §13.2). */
+  environment?: () => Promise<EnvironmentResponse>;
+  /** The deployed Worker's or Pages project's secret NAMES, read with Studio's CF connection. */
+  remoteSecrets?: (auth: CloudflareAuth) => Promise<RemoteSecretsResponse>;
+  /** Set/remove the deployment's secrets; values go one way, and the answer is names. */
+  setRemoteSecrets?: (auth: CloudflareAuth, patch: KeyValuePatch) => Promise<RemoteSecretsResponse>;
   fetchPluginSchema: (src: string, prototype?: string, base?: string) => Promise<JsonValue>;
   /**
    * Resolve a class-prototype config through the backend's `/__jx_resolve__` pipeline (with the
@@ -1066,4 +1085,10 @@ export type FileTypeState = "unregistered" | "registered" | "stale";
 export interface FileTypeRegistration {
   register: () => Promise<FileTypeReport>;
   state: () => Promise<FileTypeState>;
+}
+
+/** What a mount answered a state action with: its status, and its JSON body (null when none). */
+export interface StateActionAnswer {
+  status: number;
+  body: JsonValue;
 }

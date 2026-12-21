@@ -8,7 +8,7 @@
  */
 import type { JxDocument } from "../../types.ts";
 import { parseJxDocument } from "../parse.ts";
-import { parseJxn } from "./parse.ts";
+import { parseJxn } from "./notation.ts";
 
 /**
  * The language id an editor knows Jx Notation by. It is the same in each, so that a setting or a

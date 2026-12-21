@@ -8,10 +8,10 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { handleJxMounts, resetJxMounts } from "../src/jx-mounts";
-import { loadDevVars, parseDevVars } from "../src/dev-vars";
+import { loadDevVars, parseDevVars, projectDevEnv, projectEnvValues } from "../src/dev-vars";
 import { isString } from "@jxsuite/schema/guards";
 import type { JsonObject } from "@jxsuite/schema/types";
 
@@ -311,6 +311,46 @@ describe("dev-vars", () => {
   });
 });
 
+describe("the project file's env values (extensions.md §13.2)", () => {
+  const ROOT = resolve(import.meta.dir, "_env_values_fixture");
+
+  beforeAll(() => {
+    rmSync(ROOT, { force: true, recursive: true });
+    mkdirSync(ROOT, { recursive: true });
+    writeFileSync(
+      resolve(ROOT, "project.json"),
+      JSON.stringify({
+        env: { FROM: { value: "a@b.c" }, KEY: { secret: true }, OVERRIDDEN: { value: "file" } },
+      }),
+    );
+    writeFileSync(resolve(ROOT, ".dev.vars"), "OVERRIDDEN=local\nKEY=shh\n");
+  });
+
+  afterAll(() => {
+    rmSync(ROOT, { force: true, recursive: true });
+  });
+
+  test("non-secret values are read, and .dev.vars overrides them", () => {
+    expect(Object.fromEntries(projectEnvValues(ROOT))).toEqual({
+      FROM: "a@b.c",
+      OVERRIDDEN: "file",
+    });
+    const env = projectDevEnv(ROOT);
+    expect(env.FROM).toBe("a@b.c");
+    expect(env.OVERRIDDEN).toBe("local");
+    expect(env.KEY).toBe("shh");
+    expect(env.JX_PROJECT_ROOT).toBe(ROOT);
+  });
+
+  test("a folder with no project file, or one that does not read, declares none", () => {
+    expect(projectEnvValues(`${ROOT}/nope`).size).toBe(0);
+    const broken = resolve(ROOT, "broken");
+    mkdirSync(broken, { recursive: true });
+    writeFileSync(resolve(broken, "project.json"), "{ nope");
+    expect(projectEnvValues(broken).size).toBe(0);
+  });
+});
+
 describe("auth mount dispatch (@jxsuite/auth)", () => {
   const AUTH_TMP = `${TMP}-auth`;
 
@@ -454,5 +494,219 @@ describe("section gating", () => {
   test("an empty data section mounts nothing", async () => {
     writeProject({});
     expect(await gateCall("GET", "/_jx/data/notes")).toBeNull();
+  });
+});
+
+describe("a mount that serves state entries (extensions.md §11.2)", () => {
+  const STATE_TMP = `${TMP}-state-classes`;
+
+  function stateWrite(path: string, content: string | JsonObject) {
+    const abs = resolve(STATE_TMP, path);
+    mkdirSync(resolve(abs, ".."), { recursive: true });
+    writeFileSync(abs, isString(content) ? content : JSON.stringify(content), "utf8");
+  }
+
+  function stateCall(path: string) {
+    const url = `http://localhost:3000${path}`;
+    return handleJxMounts(new Request(url), new URL(url), STATE_TMP);
+  }
+
+  /** Rewrite the page, with a modification time the stamp cannot mistake for the last one. */
+  function writePage(page: JsonObject, at: number) {
+    stateWrite("pages/index.json", page);
+    utimesSync(resolve(STATE_TMP, "pages/index.json"), at, at);
+  }
+
+  beforeAll(() => {
+    rmSync(STATE_TMP, { force: true, recursive: true });
+    resetJxMounts();
+    stateWrite("project.json", { extensions: ["./ext"], name: "State Classes" });
+    stateWrite("ext/jx-extension.json", {
+      classes: { Mail: "./Mail.class.json" },
+      name: "state-ext",
+    });
+    stateWrite("ext/Mail.class.json", {
+      $defs: { methods: { mount: { identifier: "mount", role: "mount", scope: "static" } } },
+      $implementation: "./mail.js",
+      $prototype: "Class",
+      server: { basePath: "/_jx/mail", stateClasses: ["Letter"] },
+      title: "Mail",
+    });
+    stateWrite(
+      "ext/mail.js",
+      "export class Mail {\n" +
+        "  static async mount(options) {\n" +
+        "    return () => Response.json(options.entries);\n" +
+        "  }\n" +
+        "}\n",
+    );
+  });
+
+  afterAll(() => {
+    rmSync(STATE_TMP, { force: true, recursive: true });
+    resetJxMounts();
+  });
+
+  test("is not mounted until a document declares an entry, then sees each edit", async () => {
+    writePage({ tagName: "main" }, 1_000_000);
+    // Asked twice: the second reuses the runtime, since no document moved.
+    const answers = [await stateCall("/_jx/mail/"), await stateCall("/_jx/mail/")];
+    expect(answers).toEqual([null, null]);
+
+    writePage(
+      { state: { hi: { $prototype: "Letter", subject: "Hi" } }, tagName: "main" },
+      2_000_000,
+    );
+    const first = await stateCall("/_jx/mail/");
+    expect(await first?.json()).toEqual({
+      "pages/index.json#/state/hi": { $prototype: "Letter", subject: "Hi" },
+    });
+
+    writePage(
+      { state: { hi: { $prototype: "Letter", subject: "Hello" } }, tagName: "main" },
+      3_000_000,
+    );
+    const second = await stateCall("/_jx/mail/");
+    expect(await second?.json()).toEqual({
+      "pages/index.json#/state/hi": { $prototype: "Letter", subject: "Hello" },
+    });
+  });
+
+  test("an entry that points into content is handed those entries as references", async () => {
+    stateWrite("project.json", {
+      content: {
+        products: {
+          format: "Markdown",
+          schema: { properties: { price: { type: "number" } }, type: "object" },
+          source: "./content/products/",
+        },
+      },
+      extensions: ["@jxsuite/parser", "./ext"],
+      name: "State Classes",
+    });
+    stateWrite("content/products/shed.md", "---\nprice: 4200\n---\n\nA shed.\n");
+    stateWrite("ext/jx-extension.json", {
+      classes: { Mail: "./Mail.class.json", Shop: "./Shop.class.json" },
+      name: "state-ext",
+    });
+    stateWrite("ext/Shop.class.json", {
+      $defs: { methods: { mount: { identifier: "mount", role: "mount", scope: "static" } } },
+      $implementation: "./shop.js",
+      $prototype: "Class",
+      server: { basePath: "/_jx/shop", stateClasses: ["Till"] },
+      title: "Shop",
+    });
+    stateWrite(
+      "ext/shop.js",
+      "export class Shop {\n" +
+        "  static async mount(options) {\n" +
+        "    return async () => Response.json(await options.references());\n" +
+        "  }\n" +
+        "}\n",
+    );
+    writePage(
+      {
+        state: { till: { $prototype: "Till", products: { $ref: "#/content/products" } } },
+        tagName: "main",
+      },
+      4_000_000,
+    );
+    const answer = await stateCall("/_jx/shop/");
+    expect(await answer?.json()).toEqual({
+      content: { products: [{ data: { price: 4200 }, id: "shed" }] },
+    });
+  });
+
+  test("a mount runs the project's server functions and Requests as actions, by key", async () => {
+    stateWrite("project.json", {
+      extensions: ["./ext"],
+      name: "State Classes",
+      state: { ping: { $prototype: "Request", timing: "server", url: "https://ping.test/" } },
+    });
+    stateWrite("ext/jx-extension.json", {
+      classes: { Bell: "./Bell.class.json" },
+      name: "state-ext",
+    });
+    stateWrite("ext/Bell.class.json", {
+      $defs: { methods: { mount: { identifier: "mount", role: "mount", scope: "static" } } },
+      $implementation: "./bell.js",
+      $prototype: "Class",
+      server: { basePath: "/_jx/bell", stateClasses: ["Chime"] },
+      title: "Bell",
+    });
+    stateWrite(
+      "ext/bell.js",
+      "export class Bell {\n" +
+        "  static async mount(options, ctx) {\n" +
+        "    return async (request) => {\n" +
+        "      const key = new URL(request.url).searchParams.get('key');\n" +
+        "      try {\n" +
+        "        await ctx.actions.get(key)({ order: 'O1' }, {});\n" +
+        "        return Response.json({ keys: [...ctx.actions.keys()], ran: true });\n" +
+        "      } catch (error) {\n" +
+        "        return Response.json({ error: String(error.message) });\n" +
+        "      }\n" +
+        "    };\n" +
+        "  }\n" +
+        "}\n",
+    );
+    stateWrite(
+      "pages/record.server.js",
+      "import { writeFileSync } from 'node:fs';\n" +
+        "export async function record(args, env) {\n" +
+        `  writeFileSync(${JSON.stringify(resolve(STATE_TMP, "recorded.json"))}, JSON.stringify([args, Boolean(env.JX_PROJECT_ROOT)]));\n` +
+        "}\n" +
+        "export async function refuse() {\n" +
+        "  throw new Error('the store is down');\n" +
+        "}\n",
+    );
+    writePage(
+      {
+        state: {
+          bell: { $prototype: "Chime" },
+          record: { $export: "record", $src: "./record.server.js", timing: "server" },
+          refuse: { $export: "refuse", $src: "./record.server.js", timing: "server" },
+        },
+        tagName: "main",
+      },
+      5_000_000,
+    );
+    const ran = await stateCall(
+      `/_jx/bell/?key=${encodeURIComponent("pages/index.json#/state/record")}`,
+    );
+    expect(await ran?.json()).toEqual({
+      keys: [
+        "project.json#/state/ping",
+        "pages/index.json#/state/record",
+        "pages/index.json#/state/refuse",
+      ],
+      ran: true,
+    });
+    const recorded = readFileSync(resolve(STATE_TMP, "recorded.json"), "utf8");
+    expect(JSON.parse(recorded)).toEqual([{ order: "O1" }, true]);
+    const refused = await stateCall(
+      `/_jx/bell/?key=${encodeURIComponent("pages/index.json#/state/refuse")}`,
+    );
+    expect(await refused?.json()).toEqual({
+      error: "server function refuse: the store is down",
+    });
+    const realFetch = globalThis.fetch;
+    const pinged: string[] = [];
+    globalThis.fetch = Object.assign(
+      async (url: string | URL | Request) => {
+        pinged.push(String(url));
+        return Response.json({});
+      },
+      { preconnect: realFetch.preconnect },
+    );
+    try {
+      const sent = await stateCall(
+        `/_jx/bell/?key=${encodeURIComponent("project.json#/state/ping")}`,
+      );
+      expect(await sent?.json()).toMatchObject({ ran: true });
+      expect(pinged).toEqual(["https://ping.test/"]);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 });

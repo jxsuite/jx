@@ -73,6 +73,7 @@ import {
   isPureTypeDef,
   isRef,
   isServerFnDef,
+  isServerRequestDef,
   isString,
   isTagExpression,
   isTemplateString,
@@ -80,6 +81,7 @@ import {
   maskCode,
 } from "@jxsuite/schema/guards";
 import type { TagNameSlot } from "@jxsuite/schema/guards";
+import { isRunnableScript } from "@jxsuite/schema/document-scripts";
 import { joinChildren } from "./child-separator.ts";
 import { resolveShadowMode, styleScopePrefix } from "./shadow.ts";
 import type { ToggleState } from "./shadow.ts";
@@ -99,12 +101,14 @@ import type {
   JxDocument,
   JxDocumentValue,
   JxElement,
+  JxHeadEntry,
   JxExpressionDef,
   JxMappedArray,
   JxMutableNode,
   JxPrototypeDef,
   JxRef,
   JxServerFnDef,
+  JxServerRequestDef,
   JxStateDefinition,
   JxStyle,
   ProjectConfig,
@@ -432,7 +436,8 @@ const SERVER_CALL_REFUSED_REFS = ["$map/", "event#/", "$args/", "$reduce/"];
  * export.
  *
  * @param {string} key - State key receiving the answer
- * @param {JxServerFnDef} def - The server entry
+ * @param {JxServerFnDef | JxServerRequestDef} def - The server entry: a function, routed by its
+ *   export, or a server `Request` (spec.md §11.3), routed by its state key
  * @param {{ statePrefix?: string; indent?: string; collect?: string; serverBaseUrl?: string }} [opts]
  *   `statePrefix` is the expression the emitted code assigns through (`state` for the client module
  *   scope, `this.state` inside a custom element); `indent` prefixes every emitted line; `collect`,
@@ -442,11 +447,14 @@ const SERVER_CALL_REFUSED_REFS = ["$map/", "event#/", "$args/", "$reduce/"];
  */
 export function emitServerCall(
   key: string,
-  def: JxServerFnDef,
+  def: JxServerFnDef | JxServerRequestDef,
   opts: { statePrefix?: string; indent?: string; collect?: string; serverBaseUrl?: string } = {},
 ): string {
   const { statePrefix = "state", indent = "", collect, serverBaseUrl = "/_jx/server" } = opts;
-  const url = JSON.stringify(`${serverBaseUrl}/${def.$export}`);
+  const isRequest = isServerRequestDef(def);
+  const route = isRequest ? key : def.$export;
+  const label = isRequest ? `server request ${key}` : `server function ${def.$export}`;
+  const url = JSON.stringify(`${serverBaseUrl}/${route}`);
 
   const written = Object.entries(def.arguments ?? {});
   const args = written.map(([name, value]) => {
@@ -465,11 +473,11 @@ export function emitServerCall(
   const reactive = written.some(([, value]) => isRef(value));
   const call = `${SERVER_CALL_HELPER}(${url}, ${args.length > 0 ? `{ ${args.join(", ")} }` : "{}"})`;
   const target = refAccessor(statePrefix, escapeToken(key));
-  const failed = `console.error(${JSON.stringify(`Jx server function ${def.$export}:`)}, e)`;
+  const failed = `console.error(${JSON.stringify(`Jx ${label}:`)}, e)`;
 
   const lines = reactive
     ? [
-        `// ${key}: server function ${def.$export}, called again when an argument changes`,
+        `// ${key}: ${label}, called again when an argument changes`,
         "{",
         "  let _jxSeq = 0;",
         collect ? `  ${collect}.push(effect(() => {` : "  effect(() => {",
@@ -481,7 +489,7 @@ export function emitServerCall(
         "}",
       ]
     : [
-        `// ${key}: server function ${def.$export}, called once`,
+        `// ${key}: ${label}, called once`,
         call,
         `  .then((d) => { ${target} = d; })`,
         `  .catch((e) => { ${failed}; });`,
@@ -572,13 +580,14 @@ export function pageImportMap(sources: PageImportSources): string {
 export { SCHEMA_KEYWORDS, isPureTypeDef, isTemplateString } from "@jxsuite/schema/guards";
 
 /**
- * Returns true if a $src path points to a .class.json schema-defined class.
+ * Returns true if a $src path points to a schema-defined class: a `.class.json` or `.class.jxn`
+ * file (spec.md §22.7).
  *
  * @param {unknown} src
  * @returns {boolean}
  */
 export function isClassJsonSrc(src?: unknown): src is string {
-  return typeof src === "string" && src.endsWith(".class.json");
+  return typeof src === "string" && /\.class\.(?:json|jxn)$/u.test(src);
 }
 
 /** White space between tokens of a body, as JSON serializes it: itself, or an escaped line end. */
@@ -690,6 +699,18 @@ function withoutPureFormulas(def: JxElement | JxMutableNode): string {
     Object.entries(def.state ?? {}).filter(([, entry]) => !isPureNamedFormula(entry)),
   );
   return JSON.stringify({ ...def, state });
+}
+
+/**
+ * A node's `textContent` as written, when it is code: the text of a script that runs (a classic or
+ * module script, spec.md §23.2). Code is never a template, so its `${` is JavaScript's and every
+ * pass writes it as it stands. Null for any other node, whose text may be a template.
+ *
+ * @param {JxElement | JxHeadEntry} node
+ * @returns {string | null}
+ */
+export function scriptCode(node: JxElement | JxHeadEntry): string | null {
+  return isRunnableScript(node) && isString(node.textContent) ? node.textContent : null;
 }
 
 /** The internal key a spliced node carries: no string in its subtree is a template (spec.md §8.4). */
@@ -824,7 +845,8 @@ export function isDynamic(def: JxElement | JxMutableNode | string) {
     if (isRef(val)) {
       return true;
     }
-    if (isTemplateString(val)) {
+    // A script's code is not a template (spec.md §23.2), so its `${` needs nothing of the client.
+    if (isTemplateString(val) && !(key === "textContent" && scriptCode(def) !== null)) {
       return true;
     }
   }
@@ -2241,7 +2263,7 @@ export function buildInner(
   const source = raw ?? def;
 
   if (source.textContent !== undefined) {
-    const value = resolveStaticValue(source.textContent, context.scope);
+    const value = scriptCode(source) ?? resolveStaticValue(source.textContent, context.scope);
     const tag = resolveStaticTagName(source.tagName, context.scope);
     return value == null ? "" : escapeTextContent(tag, String(value));
   }
@@ -3863,9 +3885,20 @@ function _walkSrc(def: JxElement | JxMutableNode | string, srcs: Set<string>) {
  * @returns {{ key: string; exportName: string; src: string }[]}
  */
 export function collectServerEntries(doc: JxElement) {
-  const entries: { key: string; exportName: string; src: string }[] = [];
+  const entries: CollectedServerEntry[] = [];
   _walkServerEntries(doc, entries);
   return entries;
+}
+
+/**
+ * One server entry a document declares. A function names its module and export; a server `Request`
+ * (spec.md §11.3) is served under its state key and carries its definition, with `src` empty.
+ */
+export interface CollectedServerEntry {
+  key: string;
+  exportName: string;
+  src: string;
+  request?: JxServerRequestDef;
 }
 
 /**
@@ -3874,7 +3907,7 @@ export function collectServerEntries(doc: JxElement) {
  */
 function _walkServerEntries(
   def: JxElement | JxMutableNode | string,
-  entries: { key: string; exportName: string; src: string }[],
+  entries: CollectedServerEntry[],
 ) {
   if (!isNonNullObject(def)) {
     return;
@@ -3883,6 +3916,8 @@ function _walkServerEntries(
     for (const [key, d] of Object.entries(def.state)) {
       if (isServerFnDef(d)) {
         entries.push({ exportName: d.$export, key, src: d.$src });
+      } else if (isServerRequestDef(d)) {
+        entries.push({ exportName: key, key, request: d, src: "" });
       }
     }
   }
@@ -4305,7 +4340,10 @@ function renderInner(
   // Spliced content is data (spec.md §8.4): its text is escaped and written, never evaluated.
   const literal = isLiteralNode(node);
   if (node.textContent !== undefined) {
-    const val = literal ? node.textContent : resolveStaticValue(node.textContent, scope);
+    const val =
+      literal || scriptCode(node) !== null
+        ? node.textContent
+        : resolveStaticValue(node.textContent, scope);
     const tag = resolveStaticTagName(node.tagName, scope);
     return val != null ? escapeTextContent(tag, String(val)) : "";
   }

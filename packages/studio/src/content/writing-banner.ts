@@ -62,7 +62,7 @@ export function bannerTarget(tab: Tab): BannerTarget | null {
     return { actionLabel: `Design the ${item} page`, path: page.path };
   }
   const own = tab.doc.document.$layout ?? tab.doc.content.frontmatter.$layout;
-  const layout = entryLayoutPath(isString(own) || own === false ? own : undefined, page ?? null);
+  const layout = entryLayoutPath(isString(own) || own === false ? own : undefined, null);
   if (!layout) {
     return null;
   }

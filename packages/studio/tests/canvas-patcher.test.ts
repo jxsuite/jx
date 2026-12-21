@@ -176,15 +176,19 @@ describe("classifyOps", () => {
     ).toBe(true);
   });
 
-  test("a write of the document's own script is a canvas no-op, where any other root key redraws", () => {
+  test("a write of a module script is a canvas no-op, where a root key redraws", () => {
     // The canvas draws a script as its document was last saved (`spec.md` §23.2).
     tab.documentPath = "pages/home.json";
-    expect(classifyOps(tab, [{ key: "$script", op: "set-prop", path: [] }]).patchable).toBe(true);
-    // A document with no file has no saved script to draw: its edit redraws, like any root key.
+    const before = tab.doc.document.children;
+    tab.doc.document.children = [
+      { attributes: { type: "module" }, tagName: "script", textContent: "export {};" },
+      ...(Array.isArray(before) ? before : []),
+    ];
+    const scriptOp = { key: "textContent", op: "set-prop" as const, path: ["children", 0] };
+    expect(classifyOps(tab, [scriptOp]).patchable).toBe(true);
+    // A document with no file has no saved script to draw: its edit redraws the node, like any.
     tab.documentPath = null;
-    expect(classifyOps(tab, [{ key: "$script", op: "set-prop", path: [] }]).reason).toBe(
-      "replace-root",
-    );
+    expect(classifyOps(tab, [scriptOp]).patchable).toBe(true);
     tab.documentPath = "pages/home.json";
     expect(classifyOps(tab, [{ key: "title", op: "set-prop", path: [] }])).toEqual({
       patchable: false,

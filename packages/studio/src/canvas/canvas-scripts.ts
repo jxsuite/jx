@@ -9,9 +9,11 @@
  * component drawn from its own tab and the same component fetched by a page are one module, and the
  * development host can turn a `#server` entry's address back into the file to run.
  *
- * `$script` itself never crosses into the frame. The client module's text rides beside the document
- * instead, under the specifier that names it, and the server module's text goes nowhere: it is
- * called over the network and run from the saved file.
+ * A module script's text never crosses into the frame. The module script keeps its place in the
+ * tree, so every node after it keeps its path, with its text emptied, and the runtime draws it as
+ * nothing. The client module's text rides beside the document instead, under the specifier that
+ * names it, and the server module's text goes nowhere: it is called over the network and run from
+ * the saved file.
  *
  * **A script reaches the canvas when its document is saved.** A function body is one expression of
  * an entry and is drawn as it is typed; a module that is half typed does not load, and one that
@@ -20,8 +22,13 @@
  *
  * @docs framework/concepts/functions
  */
-import { isJsonObject, isString } from "@jxsuite/schema/guards";
-import { qualifyScripts, scriptSpecifier } from "@jxsuite/schema/document-scripts";
+import {
+  hasModuleScripts,
+  isModuleScript,
+  moduleScripts,
+  qualifyScripts,
+  scriptSpecifier,
+} from "@jxsuite/schema/document-scripts";
 import type { JxDocument, JxMutableNode } from "@jxsuite/schema/types";
 
 /** The client modules one render draws with: each one's text, under the specifier that names it. */
@@ -35,8 +42,9 @@ const savedClient = new Map<string, string | undefined>();
 
 /** The text of a document's client script, or `undefined` when it carries none. */
 function clientScriptOf(doc: JxMutableNode): string | undefined {
-  const scripts = doc.$script;
-  return isJsonObject(scripts) && isString(scripts.client) ? scripts.client : undefined;
+  /* SAFETY: `moduleScripts` reads only the root's `children`, as a list of nodes, which the
+     editor's mutable node form holds as a document does. */
+  return moduleScripts(doc as JxDocument).client;
 }
 
 /**
@@ -77,19 +85,26 @@ export function scriptAddress(path: string | null | undefined, base: string): st
 
 /**
  * A document as a frame holds it: every `$src` naming its own script qualified with the document's
- * address, and `$script` gone. One with no script is returned as it is, and the one given is never
- * changed.
+ * address, and each module script's text emptied. One with no script is returned as it is, and the
+ * one given is never changed.
  */
 function addressed(doc: JxMutableNode, address: string): JxMutableNode {
-  if (doc.$script === undefined) {
+  /* SAFETY: the editor's mutable node form is the JSON tree a document is, so it reads as one. */
+  if (!hasModuleScripts(doc as JxDocument)) {
     return doc;
   }
   /* SAFETY: `qualifyScripts` reads a document as a tree of JSON values and returns the same tree
      with `$src` strings replaced, so the editor's mutable node form goes through it as a
      `JxDocument` and comes back the node it was. */
   const qualified = qualifyScripts(doc as JxDocument, address) as JxMutableNode;
-  const { $script: _script, ...rest } = qualified;
-  return rest;
+  // A document with a module script holds its root's children as a list (`hasModuleScripts`).
+  const listed = Array.isArray(qualified.children) ? qualified.children : [];
+  const children: typeof listed = [];
+  for (const child of listed) {
+    // A copy: the document given is never changed.
+    children.push(isModuleScript(child) ? { ...child, textContent: "" } : child);
+  }
+  return { ...qualified, children };
 }
 
 /**
@@ -136,8 +151,9 @@ export function ownPatch<T extends object>(
 export interface ScriptCollector {
   /**
    * A document as the frame is given it: every `$src` naming its own script qualified with its
-   * address, and `$script` gone. Its client script is kept in {@link ScriptCollector.scripts}. A
-   * document with no script is returned as it is, and the one given is never changed.
+   * address, and its module scripts' text gone. Its client script is kept in
+   * {@link ScriptCollector.scripts}. A document with no script is returned as it is, and the one
+   * given is never changed.
    *
    * @param doc - The document, before it is merged with any other.
    * @param path - Its path under the project, or nothing for a document with no file.
@@ -170,7 +186,9 @@ export function scriptCollector(base: string): ScriptCollector {
       } else {
         savedClient.set(address, live);
       }
-      if (doc.$script !== undefined && client !== undefined) {
+      /* SAFETY: the editor's mutable node form is the JSON tree a document is, and
+         `hasModuleScripts` reads only its `children`, so it reads as one. */
+      if (client !== undefined && hasModuleScripts(doc as JxDocument)) {
         scripts[scriptSpecifier(address, "client")] = client;
       }
       return addressed(doc, address);

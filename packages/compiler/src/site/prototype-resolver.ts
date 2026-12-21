@@ -194,6 +194,7 @@ export async function resolvePrototypes(
       ) {
         try {
           const lowered = await entry.call("lower", def, {
+            key,
             projectConfig: projectContext.config,
             root: projectRoot,
             route,
@@ -317,4 +318,61 @@ function buildConfig(
   };
   config._document = { route, state };
   return config;
+}
+
+/**
+ * The project `state` entries a registry class lowers, lowered as the project file declares them.
+ *
+ * `$site` carries the project's state as written, and every page ships it (compiler.md §8.1). An
+ * entry a class lowers must not ship that way, because lowering is what keeps its configuration on
+ * the server: an email message's recipients, a connection's sender. So `$site` takes the lowered
+ * value in its place, lowered under the project file's own path, which is where the entry is
+ * declared (extensions.md §8.3). Any other entry stays as written.
+ *
+ * @param {string} projectRoot - Absolute path to the project root
+ * @param {ProjectConfig} config - The project configuration, whose `state` is lowered
+ * @param {PrototypeProjectContext} projectContext - The project context, with its registry
+ * @returns {Promise<Record<string, JxStateDefinition>>} The lowered entries, by state key
+ */
+export function lowerSiteState(
+  projectRoot: string,
+  config: ProjectConfig,
+  projectContext: PrototypeProjectContext,
+): Promise<Record<string, JxStateDefinition>> {
+  // One build reads one config object, so its pages share one lowering.
+  let lowering = siteLowerings.get(config);
+  if (lowering === undefined) {
+    lowering = lowerSiteEntries(projectRoot, config, projectContext);
+    siteLowerings.set(config, lowering);
+  }
+  return lowering;
+}
+
+/** Each config's lowered `$site` entries, while the config object lives. */
+const siteLowerings = new WeakMap<ProjectConfig, Promise<Record<string, JxStateDefinition>>>();
+
+/** {@link lowerSiteState}, uncached. */
+async function lowerSiteEntries(
+  projectRoot: string,
+  config: ProjectConfig,
+  projectContext: PrototypeProjectContext,
+): Promise<Record<string, JxStateDefinition>> {
+  const { registry } = projectContext;
+  const lowerable = Object.entries(config.state ?? {}).filter(
+    ([, def]) =>
+      isPrototypeDef(def) &&
+      def.timing !== undefined &&
+      def.timing !== "compiler" &&
+      registry?.byName(def.$prototype)?.capabilities.lower !== undefined,
+  );
+  if (lowerable.length === 0) {
+    return {};
+  }
+  const site: JxDocument = { imports: config.imports ?? {}, state: Object.fromEntries(lowerable) };
+  return resolvePrototypes(
+    site,
+    { sourcePath: projectFilePath(projectRoot) },
+    projectRoot,
+    projectContext,
+  );
 }

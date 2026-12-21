@@ -161,22 +161,22 @@ function isJsonPath(path: string): boolean {
   return JSON_PATH.test(path);
 }
 
-/** The key a document's own modules are under, as a JSON file spells it. */
-const SCRIPT_KEY = '"$script"';
+/** The key a server module script carries (`"timing": "server"`), as a JSON file spells it. */
+const TIMING_KEY = '"timing"';
 
 /**
- * A `.json` file as a reader may have it: a document's server module left out (`spec.md` §23.2),
- * and every other file exactly the bytes it is.
+ * A `.json` file as a reader may have it: a document's server module script left out (`spec.md`
+ * §23.2), and every other file exactly the bytes it is.
  *
- * A file is parsed only when its text names `$script`, so an ordinary one is never read as
- * anything, and one that does not parse is served as it is: what is wrong with it is the author's
- * to see, and it holds no module this could have found.
+ * A file is parsed only when its text names `timing`, so an ordinary one is never read as anything,
+ * and one that does not parse is served as it is: what is wrong with it is the author's to see, and
+ * it holds no module this could have found.
  *
  * @param bytes - The file.
  */
 function jsonForReader(bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> | string {
   const text = new TextDecoder().decode(bytes);
-  if (!text.includes(SCRIPT_KEY)) {
+  if (!text.includes(TIMING_KEY)) {
     return bytes;
   }
   let value: JsonValue;
@@ -190,8 +190,8 @@ function jsonForReader(bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> 
   if (!isJsonObject(value)) {
     return bytes;
   }
-  /* SAFETY: every member of `JxDocument` is optional and `withoutServerScript` reads only
-     `$script`, through optional access, so any JSON object is a document as far as it looks. */
+  /* SAFETY: every member of `JxDocument` is optional and `withoutServerScript` reads only the
+     root's `children`, through a list check, so any JSON object is a document as far as it looks. */
   const document = value as JxDocument;
   const stripped = withoutServerScript(document);
   return stripped === document ? bytes : JSON.stringify(stripped);

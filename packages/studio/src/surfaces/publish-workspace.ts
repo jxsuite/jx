@@ -258,6 +258,8 @@ export interface PublishWorkspaceActions {
   newBranch: () => void;
   /** The build adapter's mount box was created. */
   adapterHost: (element: HTMLElement) => void;
+  /** Mount the Environment section into the node the document announces for it. */
+  environmentHost: (element: HTMLElement) => void;
 }
 
 export interface PublishWorkspaceSurfaceHandle {
@@ -269,7 +271,8 @@ export interface PublishWorkspaceSurfaceHandle {
 }
 
 /** The scope the document reads: the view, and every action but the node callback. */
-type PublishWorkspaceScope = PublishWorkspaceView & Omit<PublishWorkspaceActions, "adapterHost">;
+type PublishWorkspaceScope = PublishWorkspaceView &
+  Omit<PublishWorkspaceActions, "adapterHost" | "environmentHost">;
 
 /** An empty view: what a scope holds before the first projection. */
 export function emptyPublishWorkspaceView(): PublishWorkspaceView {
@@ -376,7 +379,7 @@ export function mountPublishWorkspaceSurface(
   actions: PublishWorkspaceActions,
 ): PublishWorkspaceSurfaceHandle {
   host.replaceChildren();
-  const { adapterHost, ...controls } = actions;
+  const { adapterHost, environmentHost, ...controls } = actions;
   const scope = reactive<PublishWorkspaceScope>({ ...emptyPublishWorkspaceView(), ...controls });
   Object.assign(scope, view);
 
@@ -391,6 +394,8 @@ export function mountPublishWorkspaceSurface(
       const part = partOf(def);
       if (part === "adapter-island") {
         adapterHost(element);
+      } else if (part === "environment-island") {
+        environmentHost(element);
       }
     },
   }).then((surface) => {

@@ -39,6 +39,7 @@ import type {
 } from "../src/types";
 import type { IframeToParent, ParentToIframe } from "../src/canvas/iframe-protocol";
 import { setPreviewRealmFactory } from "../src/preview-realm/client";
+import { setExtensions } from "../src/format/format-host";
 import { inProcessRealm } from "./preview-realm-double";
 
 /* A frame cannot load `canvas.html` under happy-dom, so every suite's previews are drawn by the
@@ -868,4 +869,27 @@ export function pause(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
+}
+
+/** Where {@link enableContentExtension}'s ContentCollection is served, as the payload names it. */
+export const CONTENT_COLLECTION_CLASS = "/ext/parser/src/ContentCollection.class.json";
+
+/**
+ * Enable the content extension as a platform reports it, so Studio finds `ContentCollection` and
+ * `ContentEntry` where the build does: in an enabled extension's manifest (spec.md §12.5). Studio
+ * names no extension's class itself. Undo it with `refreshFormats()`.
+ */
+export function enableContentExtension(): void {
+  setExtensions([
+    {
+      classes: [
+        { name: "Markdown", path: "/ext/parser/src/Markdown.class.json" },
+        { name: "ContentCollection", path: CONTENT_COLLECTION_CLASS },
+        { name: "ContentEntry", path: "/ext/parser/src/ContentEntry.class.json" },
+      ],
+      contributions: [],
+      name: "@jxsuite/parser",
+      specifier: "@jxsuite/parser",
+    },
+  ]);
 }

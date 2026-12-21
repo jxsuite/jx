@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.2.1](https://github.com/jxsuite/jx/compare/content-mapper-v0.2.0...content-mapper-v0.2.1) (2026-12-21)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.1.0
+
+## [0.2.0](https://github.com/jxsuite/jx/compare/content-mapper-v0.1.11...content-mapper-v0.2.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945))
+
+### Features
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945)) ([801f850](https://github.com/jxsuite/jx/commit/801f8503913d6b7a4ed8b9fc9abf1d706c768057))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.0.0
+
 ## [0.1.11](https://github.com/jxsuite/jx/compare/content-mapper-v0.1.10...content-mapper-v0.1.11) (2026-12-15)
 
 

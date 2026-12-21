@@ -10,6 +10,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { handleResolve, handleServerFunction } from "@jxsuite/server/resolve";
 import { runCodeService } from "@jxsuite/server/code-api";
+import { environmentOf, remoteSecretsOf } from "@jxsuite/server/environment";
 import {
   deleteDataRow,
   insertDataRow,
@@ -71,6 +72,9 @@ import type {
   DataRowUpdate,
   ProjectSchemasResponse,
   KeyValuePatch,
+  CloudflareAuth,
+  EnvironmentResponse,
+  RemoteSecretsResponse,
 } from "@jxsuite/protocol";
 import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
 import type {
@@ -93,7 +97,14 @@ import { problemDetails } from "@jxsuite/protocol/problems";
 import type { DeleteRequest, SubscribeResponse } from "@jxsuite/protocol/project-state";
 import type { FormatRegistry } from "@jxsuite/schema/format-registry";
 import { isFunction, isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
-import { classifyJxn, isJxnPath, kdlProblem, parseJxn } from "@jxsuite/schema/jxn";
+import {
+  classifyJxn,
+  isClassFilePath,
+  isJxnPath,
+  kdlProblem,
+  parseClassFile,
+  parseJxn,
+} from "@jxsuite/schema/jxn";
 import type { JsonPrimitive, JsonValue, JxMutableNode, ProjectConfig } from "@jxsuite/schema/types";
 import type { ProjectOptions } from "@jxsuite/create/generate";
 import type { TemplateId } from "@jxsuite/create/templates";
@@ -1439,11 +1450,11 @@ export function createProjectSession(
       return null;
     }
 
-    if (moduleAbsPath.endsWith(".class.json")) {
+    if (isClassFilePath(moduleAbsPath)) {
       try {
         const content = readFileSync(moduleAbsPath, "utf8");
-        // SAFETY: the specifier resolved to a .class.json, and every ClassJsonDef member is optional.
-        const classDef = parseClassDef(content, moduleAbsPath) as ClassJsonDef;
+        // SAFETY: the specifier resolved to a class file, and every ClassJsonDef member is optional.
+        const classDef = parseClassFile(content, moduleAbsPath) as ClassJsonDef;
         return extractStudioSchema(classDef, moduleAbsPath);
       } catch {
         return null;
@@ -1535,6 +1546,23 @@ export function createProjectSession(
     return setProjectSecrets(requireRoot(), params);
   }
 
+  /** Every env var the project's server code reads (extensions.md §13.2). */
+  async function environment(): Promise<EnvironmentResponse> {
+    const root = requireRoot();
+    return environmentOf(root, { registry: getExtensionRegistry });
+  }
+
+  /** List, or with a patch set, the deployment's secrets; the answer is names. */
+  async function remoteSecrets(params: {
+    auth: CloudflareAuth;
+    patch?: KeyValuePatch;
+  }): Promise<RemoteSecretsResponse> {
+    const root = requireRoot();
+    return remoteSecretsOf(root, params.auth, params.patch ?? null, {
+      registry: getExtensionRegistry,
+    });
+  }
+
   /** Proxy a timing: "server" function call. Mirrors the dev server's POST /**jx_server**. */
   async function jxServerFunction(params: { body: string }): Promise<ProxyResult> {
     const root = requireRoot();
@@ -1606,5 +1634,7 @@ export function createProjectSession(
     dataDeleteRow,
     listSecrets,
     setSecrets,
+    environment,
+    remoteSecrets,
   };
 }

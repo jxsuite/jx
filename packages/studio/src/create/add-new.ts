@@ -485,8 +485,8 @@ export function collectionPageBody(
   page.title = fields.includes("title") ? "${state.entry.data.title}" : itemNoun(name);
   page.state = {
     entry: {
+      // Bare, as the build resolves it: through the extension that owns `content` (spec.md §12.5).
       $prototype: "ContentEntry",
-      $src: "@jxsuite/parser/ContentEntry.class.json",
       contentType: name,
       field: "id",
       id: { $ref: "#/$params/slug" },

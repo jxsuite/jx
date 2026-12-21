@@ -594,7 +594,7 @@ export function inspectorSectionKeys(): string[] {
  * one of its attributes is set, and Usage never does. Only the panel drawing the row knows.
  */
 export function isInspectorSectionOpen(section: string, fallback: boolean): boolean {
-  const recorded = activeTab.value?.session.ui.inspectorSections?.[section];
+  const recorded = activeTab.value?.session.ui.inspectorSections[section];
   return recorded === undefined ? fallback : recorded;
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/create",
-  "version": "1.8.13",
+  "version": "2.1.0",
   "description": "Scaffold a new Jx project",
   "license": "MIT",
   "repository": {
@@ -17,6 +17,7 @@
     "cli-args.ts",
     "templates.ts",
     "scaffold.ts",
+    "wrangler-jsonc.ts",
     "template-versions.json",
     "template/",
     "templates/"

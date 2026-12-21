@@ -1,5 +1,39 @@
 # Changelog
 
+## [2.1.0](https://github.com/jxsuite/jx/compare/create-v2.0.0...create-v2.1.0) (2026-12-21)
+
+
+### Features
+
+* declare a project's env, write it to wrangler.jsonc, set Cloudflare secrets from Studio ([#952](https://github.com/jxsuite/jx/issues/952)) ([d664335](https://github.com/jxsuite/jx/commit/d664335df0323f5c65425bb39c6e5bd75fe88bd5))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.1.0
+    * @jxsuite/starters bumped to 6.1.0
+
+## [2.0.0](https://github.com/jxsuite/jx/compare/create-v1.8.13...create-v2.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942))
+
+### Features
+
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942)) ([6f377af](https://github.com/jxsuite/jx/commit/6f377aff65ae7803dc5e9ea77a946815b2a05ffe))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.0.0
+    * @jxsuite/starters bumped to 6.0.0
+
 ## [1.8.13](https://github.com/jxsuite/jx/compare/create-v1.8.12...create-v1.8.13) (2026-12-15)
 
 
