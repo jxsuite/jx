@@ -16,7 +16,9 @@ import {
   control,
   drawSignals,
   editorFor,
+  nativeInput,
   openEntry,
+  settle,
 } from "./signals-panel-fixture";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { activeTab, closeAllTabs } from "../src/workspace/workspace";
@@ -158,27 +160,62 @@ describe("the rename field's own name", () => {
     expect(alertText(panel)).toBe("");
   });
 
-  test("typing the exact original name back clears a standing refusal", async () => {
-    // What a person does in the browser: type a taken name, leave the field, see the red line,
-    // Then type the entry's own name back exactly and leave again. That commit equals the value the
-    // Field was rendered with, so no writer runs, and the refusal still has to go.
+  /**
+   * Focus the Name field, select what is in it, type `value` and leave, the way a browser does it.
+   * The browser fires `change` on leaving only when the value differs from the one the control held
+   * when focus arrived, so this does too. `commitText` always fires it, which is how a field that
+   * put the old name back after a refusal looked fine in tests and stuck in the browser.
+   */
+  async function typeAndLeave(panel: HTMLElement, value: string): Promise<void> {
+    const input = nativeInput(control(editorFor(panel, "$a"), "Name", "text"));
+    const atFocus = input.value;
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    if (input.value !== atFocus) {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    await settle();
+  }
+
+  /** What the Name field's control is showing. */
+  function shownName(panel: HTMLElement): string {
+    return nativeInput(control(editorFor(panel, "$a"), "Name", "text")).value;
+  }
+
+  test("a refused name stays in the field, under its refusal", async () => {
     const { panel } = await openRename();
-    await commitName(panel, "$b");
+    await typeAndLeave(panel, "$b");
+    expect(alertText(panel)).toBe('"$b" is already defined by this document.');
+    expect(shownName(panel)).toBe("$b");
+  });
+
+  test("typing the exact original name back clears a standing refusal", async () => {
+    // The browser sequence: type a taken name, leave, see the red line, then type the entry's own
+    // Name back exactly and leave again.
+    const { panel } = await openRename();
+    await typeAndLeave(panel, "$b");
     expect(alertText(panel)).toBe('"$b" is already defined by this document.');
 
-    await commitName(panel, "$a");
+    await typeAndLeave(panel, "$a");
     expect(alertText(panel)).toBe("");
-    const nameField = editorFor(panel, "$a").querySelector('[part="field"][data-prop="Name"]');
-    expect(nameField?.querySelector('[part="field-error"]')?.textContent.trim() ?? "").toBe("");
+    expect(shownName(panel)).toBe("$a");
     expect(Object.keys(activeTab.value?.doc.document.state ?? {})).toEqual(["$a", "$b"]);
   });
 
   test("an empty name refused and then put back exactly clears too", async () => {
     const { panel } = await openRename();
-    await commitName(panel, "");
+    await typeAndLeave(panel, "");
     expect(alertText(panel)).toBe("A name is required.");
-    await commitName(panel, "$a");
+    expect(shownName(panel)).toBe("");
+    await typeAndLeave(panel, "$a");
     expect(alertText(panel)).toBe("");
+  });
+
+  test("leaving a refused name unchanged keeps the refusal", async () => {
+    const { panel } = await openRename();
+    await typeAndLeave(panel, "$b");
+    await typeAndLeave(panel, "$b");
+    expect(alertText(panel)).toBe('"$b" is already defined by this document.');
   });
 
   test("it leaves the document exactly as it found it — no second entry, no reorder", async () => {
