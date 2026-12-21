@@ -1357,7 +1357,7 @@ const MUTANTS: Mutant[] = [
     test: "tests/pane-derive.test.ts",
   },
   {
-    edits: [{ find: `      void source?.doc.document?.$layout;`, replace: `      void 0;` }],
+    edits: [{ find: `      void source?.doc.document.$layout;`, replace: `      void 0;` }],
     file: "src/workspace/pane-derive.ts",
     id: "pane-derive.ts · the layout companion observes $layout",
     means: "changing a page's layout in the Inspector leaves the companion on the old file",
