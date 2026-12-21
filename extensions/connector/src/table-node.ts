@@ -50,6 +50,8 @@ interface OpenedTable {
   kind: SqlDialect;
   tables: Record<string, TableDef>;
   tableName: string;
+  /** The named table's definition, already checked to exist. */
+  tableDef: TableDef;
 }
 
 /**
@@ -78,7 +80,7 @@ async function openTable(config: TableNodeConfig, hostEnv?: HostEnv): Promise<Op
     // Additive-only and idempotent — a fresh local database materializes on first read.
     await syncTables(db, tablesForConnection(tables, tableDef.connection), { dialect: type });
   }
-  return { db, kind: type, tableName, tables };
+  return { db, kind: type, tableDef, tableName, tables };
 }
 
 /** The reference view for `include`, built lazily from the loaded project content. */
@@ -207,9 +209,9 @@ export async function tablePathEntries(
   if (ctx.root !== undefined) {
     project.root = ctx.root;
   }
-  const { db, kind, tables } = await openTable({ _project: project, table }, ctx.env);
+  const { db, kind, tableDef, tables } = await openTable({ _project: project, table }, ctx.env);
   try {
-    const plan = planTable(table, tables[table]!, tables, kind);
+    const plan = planTable(table, tableDef, tables, kind);
     const column = columnForField(field, plan.columns);
     const qb = applyFilter(
       db.selectFrom(table).selectAll(),
