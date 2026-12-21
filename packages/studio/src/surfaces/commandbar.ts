@@ -9,9 +9,9 @@
  * `scripts/check-chrome-budget.ts`), `docks` is the three dock records with the shell's state
  * beside them, `workspaces` is the five-workspace switcher with `shell.workspace` selected, the ⚙
  * gear is the `settings/menu` placement, and the ⬢ Studio menu is
- * `forPlacement("commandbar/overflow")` opened on the `menu` surface. With no project open the same
- * document renders; the records' own `when` clauses empty it (§13.1: enablement is a predicate with
- * a sentence, never a second template).
+ * `forPlacement("commandbar/overflow")` opened on the `menu` surface, below whatever the primary
+ * cluster had no room for. With no project open the same document renders; the records' own `when`
+ * clauses empty it (§13.1: enablement is a predicate with a sentence, never a second template).
  *
  * What is decided here, and nowhere in the document:
  *
@@ -21,6 +21,11 @@
  * - The **Command Center pill** is the app's address bar: `◈ project › document › selection`,
  *   right-aligned ⌘K, each segment opening the palette pre-scoped. It gives Studio a persistent
  *   project name — the desktop titlebar is `titleBarStyle:"hidden"`.
+ * - **The fit** (`studio-ui-guidelines.md` §12.2): a crowded bar shrinks the pill to
+ *   {@link PILL_FLOOR}, then draws every primary command as its icon alone (the words stay its
+ *   accessible name and tooltip), and only while the icons still do not fit gives up whole commands
+ *   a `group` at a time, the last group first, which the Studio menu draws at its top. The fit is
+ *   MEASURED ({@link fitPrimary} over the drawn widths), never a breakpoint.
  * - The window controls, which are the one thing in the band that is not an action, and whose ORDER
  *   is the platform's.
  *
@@ -75,7 +80,7 @@ import type { MenuHandle, MenuRowProjection } from "./menu";
 import type { SurfaceHandle } from "../ui/surface";
 import type { Tab } from "../tabs/tab";
 import type { SiteBuildResult, SitePreviewResult, StudioPlatform } from "../types";
-import type { CommandRegistry } from "../commands/registry";
+import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import type { EffectScope } from "@vue/reactivity";
 
 registerSurface("commandbar", commandbarDoc);
@@ -119,12 +124,20 @@ function isMacPlatform(): boolean {
 /** One command of the primary cluster, as the document draws it. */
 export interface PrimaryProjection {
   id: string;
+  /** The record's group: commands of one group yield to the Studio menu together. */
+  group: string;
   title: string;
   /** {@link commandTooltip}: the name with its chord, or with why it is off. */
   tooltip: string;
   /** The record's glyph, by its name in the kit's manifest; empty for a labelled button. */
   icon: string;
   hasIcon: boolean;
+  /**
+   * `label` draws the words beside the glyph; `icon` draws the glyph alone, the bar's first answer
+   * to crowding (studio-ui-guidelines.md §12.2), with the words kept as the accessible name and the
+   * tooltip. A command with no glyph is never `icon`.
+   */
+  fit: "icon" | "label";
   disabled: boolean;
   /** Pull Updates is the one filled button: it is only drawn when it is wanted. */
   variant: "accent" | "secondary";
@@ -263,6 +276,27 @@ let _state: CommandBarScope | null = null;
 let _mount: Promise<SurfaceHandle> | null = null;
 let _handle: SurfaceHandle | null = null;
 let _menu: MenuHandle | null = null;
+
+/** What the pill keeps, in CSS px, before a primary command loses its words or leaves the bar. */
+const PILL_FLOOR = 200;
+/**
+ * The slack a step back toward the full bar (a yielded unit returning, or the words returning)
+ * needs beyond its own width, so a boundary cannot flicker.
+ */
+const FIT_HYSTERESIS = 8;
+/** The `gap` of `[part="primary"]` in the document, which each button's width carries. */
+const CLUSTER_GAP = 2;
+
+/** The full projection of `commandbar/primary`, before the fit takes some of it out of the bar. */
+let _projected: PrimaryProjection[] = [];
+/** How many units of {@link _projected} the bar keeps, and whether it draws them as icons alone. */
+let _fit: PrimaryFit = { iconOnly: false, kept: Number.POSITIVE_INFINITY };
+/** Command id to its drawn width with its label, plus {@link CLUSTER_GAP}. */
+const _labelWidths = new Map<string, number>();
+/** Command id to its drawn width as an icon alone, plus {@link CLUSTER_GAP}. */
+const _iconWidths = new Map<string, number>();
+let _fitFrame = 0;
+let _observer: ResizeObserver | null = null;
 
 export { commandTooltip } from "../commands/projection";
 
@@ -628,6 +662,8 @@ function projectPrimary(registry: CommandRegistry | null): PrimaryProjection[] {
       const pull = command.id === PULL_UPDATES;
       return {
         disabled: !registry.isEnabled(command.id),
+        group: command.group ?? "",
+        fit: "label" as const,
         hasIcon: Boolean(command.icon),
         icon: command.icon ?? "",
         id: command.id,
@@ -638,6 +674,166 @@ function projectPrimary(registry: CommandRegistry | null): PrimaryProjection[] {
         variant: pull ? ("accent" as const) : ("secondary" as const),
       };
     });
+}
+
+/** Consecutive runs of one `group`, as id lists: the unit a crowded bar gives up. */
+function primaryUnits(projected: readonly PrimaryProjection[]): string[][] {
+  const units: { group: string; ids: string[] }[] = [];
+  for (const entry of projected) {
+    const last = units.at(-1);
+    if (last && last.group === entry.group) {
+      last.ids.push(entry.id);
+    } else {
+      units.push({ group: entry.group, ids: [entry.id] });
+    }
+  }
+  return units.map((unit) => unit.ids);
+}
+
+/** The commands the bar draws: the first {@link PrimaryFit.kept} units, with or without words. */
+function shownPrimary(): PrimaryProjection[] {
+  const units = primaryUnits(_projected);
+  const shown = new Set(units.slice(0, _fit.kept).flat());
+  const drawn: PrimaryProjection[] = [];
+  for (const entry of _projected) {
+    if (shown.has(entry.id)) {
+      /* A fresh object per draw, so a change of `fit` alone reaches the keyed row. */
+      drawn.push({ ...entry, fit: _fit.iconOnly && entry.hasIcon ? "icon" : "label" });
+    }
+  }
+  return drawn;
+}
+
+/** The commands the bar gave up, which the Studio menu draws. */
+function yieldedIds(): Set<string> {
+  const shown = new Set(shownPrimary().map((entry) => entry.id));
+  return new Set(_projected.filter((entry) => !shown.has(entry.id)).map((entry) => entry.id));
+}
+
+/** What the primary cluster draws: how many units it keeps, and whether as icons alone. */
+export interface PrimaryFit {
+  kept: number;
+  iconOnly: boolean;
+}
+
+const sum = (widths: readonly number[], count: number): number =>
+  widths.slice(0, count).reduce((total, width) => total + width, 0);
+
+/**
+ * The fit of the primary cluster (studio-ui-guidelines.md §12.2), in two stages: every unit with
+ * its words while they fit; then every unit as an icon alone; then, only while the icons still do
+ * not fit, whole units leave for the Studio menu, the last first. The words are never dropped from
+ * some units and kept on others, and no unit leaves while the words are drawn.
+ *
+ * Pure over measured widths. `slack` is the room left beyond what the pill needs with the cluster
+ * as `current` draws it, negative when crowded. A step back toward the full bar (a unit returning,
+ * or the words) needs `hysteresis` more than its own width, so one measurement after the other
+ * writes nothing: a fixed point, not a loop.
+ *
+ * @param labelled - Each unit's drawn width with its words.
+ * @param icons - Each unit's drawn width as icons alone.
+ * @param current - What is drawn now.
+ * @param slack - The room left beyond what the pill needs.
+ */
+export function fitPrimary(
+  labelled: readonly number[],
+  icons: readonly number[],
+  current: PrimaryFit,
+  slack: number,
+  hysteresis: number = FIT_HYSTERESIS,
+): PrimaryFit {
+  const total = labelled.length;
+  const kept = Math.min(current.kept, total);
+  const room = slack + sum(current.iconOnly ? icons : labelled, kept);
+  const words = sum(labelled, total);
+  if (total === 0 || room >= words + (current.iconOnly || kept < total ? hysteresis : 0)) {
+    return { iconOnly: false, kept: total };
+  }
+  let count = current.iconOnly ? kept : total;
+  while (count > 0 && sum(icons, count) > room) {
+    count -= 1;
+  }
+  while (count < total && sum(icons, count + 1) + hysteresis <= room) {
+    count += 1;
+  }
+  return { iconOnly: true, kept: count };
+}
+
+/** Draw `next`, and hand the Studio menu what it no longer keeps. */
+function applyFit(next: PrimaryFit): void {
+  const scope = _state;
+  if (!scope || (next.kept === _fit.kept && next.iconOnly === _fit.iconOnly)) {
+    return;
+  }
+  _fit = next;
+  scope.primary = shownPrimary();
+  const registry = activeRegistry();
+  if (_menu && registry) {
+    _menu.setRows(studioMenuRows(registry));
+  }
+}
+
+/** Measure the bar, then draw the words, the icons alone, or fewer units. */
+function fit(): void {
+  _fitFrame = 0;
+  const root = _rootEl;
+  const scope = _state;
+  if (!root || !scope || root.clientWidth <= 0) {
+    return;
+  }
+  for (const button of root.querySelectorAll<HTMLElement>(
+    '[part="primary"] jx-button[data-command-id]',
+  )) {
+    const id = button.dataset.commandId;
+    if (id) {
+      const widths = button.dataset.fit === "icon" ? _iconWidths : _labelWidths;
+      widths.set(id, rectOf(button).width + CLUSTER_GAP);
+    }
+  }
+  const units = primaryUnits(_projected);
+  const measured = _fit.iconOnly ? _iconWidths : _labelWidths;
+  if (units.flat().some((id) => !measured.has(id))) {
+    /* A command never drawn this way has no width yet: draw them all this way, and the cluster's
+       own resize runs the fit again against real boxes. */
+    applyFit({ iconOnly: _fit.iconOnly, kept: units.length });
+    return;
+  }
+  const spacers = [...root.querySelectorAll<HTMLElement>('[part="spacer"]')];
+  const center = root.querySelector<HTMLElement>('[part="center"]');
+  const room =
+    spacers.reduce((total, spacer) => total + rectOf(spacer).width, 0) +
+    (center ? rectOf(center).width : 0) -
+    PILL_FLOOR -
+    Math.max(0, root.scrollWidth - root.clientWidth);
+  /* A width the bar has not drawn yet is estimated from the other form: an icon alone by its
+     labelled box (so the words leave before anything is measured as fitting), the words by the
+     icon's box (so they are tried, measured and, if they do not fit, taken back once). */
+  const widthOf = (
+    ids: readonly string[],
+    primary: Map<string, number>,
+    other: Map<string, number>,
+  ) => ids.reduce((total, id) => total + (primary.get(id) ?? other.get(id) ?? 0), 0);
+  const labelled = units.map((ids) => widthOf(ids, _labelWidths, _iconWidths));
+  const icons = units.map((ids) => widthOf(ids, _iconWidths, _labelWidths));
+  const next = fitPrimary(
+    labelled,
+    icons,
+    { ..._fit, kept: Math.min(_fit.kept, units.length) },
+    room,
+  );
+  if (next.iconOnly && !_fit.iconOnly && units.flat().some((id) => !_iconWidths.has(id))) {
+    /* The first time the words leave, draw every unit as an icon and measure before yielding any. */
+    applyFit({ iconOnly: true, kept: units.length });
+    return;
+  }
+  applyFit(next);
+}
+
+/** Fit on the next frame, once: the measurement reads the layout the last write produced. */
+function scheduleFit(): void {
+  if (_fitFrame === 0) {
+    _fitFrame = requestAnimationFrame(fit);
+  }
 }
 
 /**
@@ -673,13 +869,16 @@ function projectDocks(registry: CommandRegistry | null): DockProjection[] {
 // ─── The ⬢ Studio menu (commandbar/overflow) ─────────────────────────────────
 
 /**
- * Everything that declared `commandbar/overflow` — the chrome's residue for retired controls —
- * projected as rows for the `menu` surface, so a command that moves from the primary cluster to the
- * overflow keeps its name, its chord and its gate, and the move is one edit to its `menus`.
+ * Commands projected as rows for the `menu` surface, so a command that moves from the primary
+ * cluster to the overflow keeps its name, its chord and its gate, and the move is one edit to its
+ * `menus`. A divider is drawn at each group change.
  */
-function overflowRows(registry: CommandRegistry): MenuRowProjection[] {
+function menuRowsOf(
+  registry: CommandRegistry,
+  commands: readonly AnyCommand[],
+): MenuRowProjection[] {
   let group: string | undefined;
-  return registry.forPlacement("commandbar/overflow").map((command, index) => {
+  return commands.map((command, index) => {
     const dividerAbove = index > 0 && command.group !== group;
     ({ group } = command);
     const enabled = registry.isEnabled(command.id);
@@ -700,6 +899,24 @@ function overflowRows(registry: CommandRegistry): MenuRowProjection[] {
     }
     return row;
   });
+}
+
+/**
+ * The Studio menu's rows: the primary commands the bar had no room for, then everything that
+ * declared `commandbar/overflow` (the chrome's residue for retired controls) below a divider.
+ */
+function studioMenuRows(registry: CommandRegistry): MenuRowProjection[] {
+  const yielded = yieldedIds();
+  const given = menuRowsOf(
+    registry,
+    registry.forPlacement("commandbar/primary").filter((command) => yielded.has(command.id)),
+  );
+  const rest = menuRowsOf(registry, registry.forPlacement("commandbar/overflow"));
+  const [first] = rest;
+  if (given.length > 0 && first) {
+    first.dividerAbove = true;
+  }
+  return [...given, ...rest];
 }
 
 /** Open the Studio menu under its button, or close the one that is up: the button is a toggle. */
@@ -728,7 +945,7 @@ function openStudioMenu(opener: HTMLElement): void {
       return { x: box.left, y: box.bottom + 4 };
     },
     region: "studio",
-    rows: overflowRows(registry),
+    rows: studioMenuRows(registry),
     run: (id) => {
       if (registry.isEnabled(id)) {
         void runReported(registry, id, undefined, "Command Bar");
@@ -850,15 +1067,17 @@ function project(): void {
   scope.segments = projectSegments(tab);
   scope.chord = registry?.keymap.formatBinding("palette.open") ?? "";
   scope.hasChord = scope.chord !== "";
-  scope.primary = projectPrimary(registry);
+  _projected = projectPrimary(registry);
+  scope.primary = shownPrimary();
   const presence = presenceProjection(tab);
   // The object before the flag, so the case that reads it never renders against the empty one.
   scope.presence = presence ?? NO_PRESENCE;
   scope.presenceVisible = presence !== null;
   scope.docks = projectDocks(registry);
   if (_menu && registry) {
-    _menu.setRows(overflowRows(registry));
+    _menu.setRows(studioMenuRows(registry));
   }
+  scheduleFit();
 }
 
 // ─── Mount ────────────────────────────────────────────────────────────────────
@@ -928,10 +1147,26 @@ export function mount(rootEl: HTMLElement, _ctx: ToolbarCtx = {}): void {
   _mount = mountSurface("commandbar", state(), rootEl);
   void _mount.then((handle) => {
     _handle = handle;
+    const cluster = rootEl.querySelector('[part="primary"]');
+    if (cluster) {
+      _observer?.observe(cluster);
+    }
   });
+  if (typeof ResizeObserver !== "undefined") {
+    _observer = new ResizeObserver(scheduleFit);
+    _observer.observe(rootEl);
+  }
 }
 
 export function unmount(): void {
+  _observer?.disconnect();
+  _observer = null;
+  cancelAnimationFrame(_fitFrame);
+  _fitFrame = 0;
+  _fit = { iconOnly: false, kept: Number.POSITIVE_INFINITY };
+  _labelWidths.clear();
+  _iconWidths.clear();
+  _projected = [];
   _menu?.close();
   dismissSettingsMenu();
   _scope?.stop();

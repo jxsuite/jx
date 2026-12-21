@@ -12,7 +12,15 @@
  *   `browser-target.test.ts`.
  */
 import { isAppRegionDragTarget } from "./app-region-drag";
-import { flush, installMockPlatform, mountOverlayLayers, pointer } from "./harness";
+import {
+  flush,
+  installMockPlatform,
+  installResizeObserver,
+  mountOverlayLayers,
+  pointer,
+  stubRect,
+} from "./harness";
+import commandbarDoc from "../src/surfaces/commandbar.json";
 import { hintOf, printedOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { notifyModule } from "./notify-mock";
@@ -44,6 +52,7 @@ const { closeAllTabs, openTab } = await import("../src/workspace/workspace");
 const { createCommandRegistry } = await import("../src/commands/registry");
 const { defaultCommands, noopCommandDeps } = await import("../src/commands/defaults");
 const { shellViewCommands } = await import("../src/shell");
+const { sourceControlCommands } = await import("../src/publish/source-control");
 const { makeContext } = await import("../src/commands/context");
 const { collabState } = await import("../src/collab/collab-state");
 const { setActiveRegistry } = await import("../src/commands/active-registry");
@@ -549,6 +558,396 @@ describe("the ⬢ Studio menu", () => {
     expect(studioMenu()).not.toBeNull();
     expect(rowFor("test.overflowGated")).toBeUndefined();
     expect(rowFor("project.open")).toBeDefined();
+  });
+});
+
+// ─── What a crowded bar gives up: the words, then whole commands ─────────────
+
+describe("fitPrimary", () => {
+  // Save; Undo and Redo; Open in Browser.
+  const labelled = [66, 134, 130];
+  const icons = [28, 56, 28];
+  const words = { iconOnly: false, kept: 3 };
+  const fit = (current: { iconOnly: boolean; kept: number }, slack: number) =>
+    toolbar.fitPrimary(labelled, icons, current, slack);
+
+  test("keeps every word while the slack is not negative", () => {
+    expect(fit(words, 0)).toEqual(words);
+  });
+
+  test("drops every word before it drops a command", () => {
+    expect(fit(words, -1)).toEqual({ iconOnly: true, kept: 3 });
+    // 330 drawn, 330 - 218 = 112 left: exactly the three units as icons.
+    expect(fit(words, -218)).toEqual({ iconOnly: true, kept: 3 });
+  });
+
+  test("gives up the last unit first once the icons do not fit, and as many as the shortfall needs", () => {
+    expect(fit(words, -219)).toEqual({ iconOnly: true, kept: 2 });
+    expect(fit({ iconOnly: true, kept: 3 }, -20)).toEqual({ iconOnly: true, kept: 2 });
+    expect(fit({ iconOnly: true, kept: 3 }, -60)).toEqual({ iconOnly: true, kept: 1 });
+    expect(fit({ iconOnly: true, kept: 3 }, -112)).toEqual({ iconOnly: true, kept: 0 });
+  });
+
+  test("takes a unit back only with room for it and the margin", () => {
+    // Two units as icons draw 84; the third needs 28 + 8.
+    expect(fit({ iconOnly: true, kept: 2 }, 35)).toEqual({ iconOnly: true, kept: 2 });
+    expect(fit({ iconOnly: true, kept: 2 }, 36)).toEqual({ iconOnly: true, kept: 3 });
+  });
+
+  test("takes the words back only with room for all of them and the margin", () => {
+    // The icons draw 112; the words need 330 + 8.
+    expect(fit({ iconOnly: true, kept: 3 }, 225)).toEqual({ iconOnly: true, kept: 3 });
+    expect(fit({ iconOnly: true, kept: 3 }, 226)).toEqual(words);
+    // From one unit, straight back to the words when the bar is wide enough at once.
+    expect(fit({ iconOnly: true, kept: 1 }, 400)).toEqual(words);
+  });
+
+  test("with nothing in the cluster, the words are kept", () => {
+    expect(toolbar.fitPrimary([], [], { iconOnly: false, kept: 0 }, -50)).toEqual({
+      iconOnly: false,
+      kept: 0,
+    });
+  });
+});
+
+describe("the Command Bar document hides words only for a command drawn icon-only", () => {
+  const style = JSON.stringify(commandbarDoc.style);
+
+  test("no breakpoint hides a primary button's words", () => {
+    expect(style).not.toContain("@container");
+  });
+
+  test("every rule that hides a text or label part is scoped to data-fit=icon", () => {
+    for (const [selector, rule] of Object.entries(commandbarDoc.style)) {
+      if (
+        /\[part="(?:text|label)"\]/.test(selector) &&
+        JSON.stringify(rule).includes('"display":"none"')
+      ) {
+        for (const branch of selector.split(",")) {
+          expect(branch).toContain('[data-fit="icon"]');
+        }
+      }
+    }
+  });
+
+  test("the pill is the only cluster that shrinks", () => {
+    const rules = new Map(Object.entries(commandbarDoc.style));
+    for (const part of ["primary", "workspaces-group", "presence", "docks", "window-controls"]) {
+      expect(JSON.stringify(rules.get(`& [part="${part}"]`))).toContain('"flexShrink":"0"');
+    }
+  });
+});
+
+describe("a crowded bar", () => {
+  const LABELLED = new Map<string, number>([
+    ["file.save", 64],
+    ["edit.redo", 64],
+    ["edit.undo", 66],
+    ["view.openInBrowser", 128],
+    ["git.pull", 96],
+  ]);
+  /** Every glyph-only button draws this box. */
+  const ICON = 26;
+  /** `CLUSTER_GAP` in the adapter. */
+  const GAP = 2;
+
+  const frame = async () => {
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => {
+        resolve();
+      });
+    });
+    await flush();
+    await flush();
+  };
+
+  const buttons = () => [
+    ...root.querySelectorAll<HTMLElement>('[part="primary"] jx-button[data-command-id]'),
+  ];
+
+  /**
+   * Give the happy-dom bar the boxes a browser would: each button its width as drawn, and the pill
+   * whatever is left of `room` (the bar's width beyond the pill's floor) after the cluster, so the
+   * pill grows as the cluster shrinks; below the floor, the bar overflows.
+   */
+  function lay(room: number): void {
+    let cluster = 0;
+    for (const button of buttons()) {
+      const width =
+        button.dataset["fit"] === "icon" ? ICON : LABELLED.get(button.dataset["commandId"]!);
+      if (width !== undefined) {
+        stubRect(button, { width });
+        cluster += width + GAP;
+      }
+    }
+    const left = room - cluster;
+    Object.defineProperty(root, "clientWidth", { configurable: true, value: 1000 });
+    Object.defineProperty(root, "scrollWidth", {
+      configurable: true,
+      value: 1000 + Math.max(0, -left),
+    });
+    stubRect(root.querySelector('[part="center"]')!, { width: 200 + Math.max(0, left) });
+    for (const spacer of root.querySelectorAll('[part="spacer"]')) {
+      stubRect(spacer, { width: 0 });
+    }
+  }
+
+  const barIds = () => buttons().map((b) => b.dataset["commandId"]);
+  const fits = () => buttons().map((b) => b.dataset["fit"]);
+
+  const site = () => {
+    stageProject();
+    ctx = makeContext({
+      document: { open: true, canRedo: true, canUndo: true, dirty: true },
+      project: { open: true, isSite: true },
+    });
+    openTestTab("pages/index.json");
+  };
+
+  /** Resize to `room` and let the fit measure, redraw and measure again until it stops moving. */
+  async function settle(observers: ReturnType<typeof installResizeObserver>, room: number) {
+    for (let pass = 0; pass < 4; pass += 1) {
+      lay(room);
+      observers.resize(root);
+      await frame();
+    }
+  }
+
+  async function crowd(observers: ReturnType<typeof installResizeObserver>, room: number) {
+    await mountBar();
+    await settle(observers, room);
+  }
+
+  const menuIds = () => menuRows().map((row) => row.dataset["commandId"]);
+
+  // Labelled: Save 66, Undo and Redo 134, Open in Browser 130 (330). Icons: 28, 56, 28 (112).
+
+  test("a bar with room draws every command with its words", async () => {
+    const observers = installResizeObserver();
+    try {
+      site();
+      await crowd(observers, 400);
+      expect(barIds()).toEqual(["file.save", "edit.undo", "edit.redo", "view.openInBrowser"]);
+      expect(fits()).toEqual(["label", "label", "label", "label"]);
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("a bar too narrow for the words draws every command as its icon, named and tipped", async () => {
+    const observers = installResizeObserver();
+    try {
+      site();
+      await crowd(observers, 200);
+      expect(barIds()).toEqual(["file.save", "edit.undo", "edit.redo", "view.openInBrowser"]);
+      expect(fits()).toEqual(["icon", "icon", "icon", "icon"]);
+      for (const title of ["Save", "Undo", "Redo", "Open in Browser"]) {
+        // The accessible name and the tooltip still carry the words.
+        expect(hintOf(btn(title))).toContain(title);
+      }
+      await openStudioMenu();
+      for (const id of ["file.save", "edit.undo", "edit.redo", "view.openInBrowser"]) {
+        expect(rowFor(id)).toBeUndefined();
+      }
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("a bar too narrow for the icons sends Open in Browser to the top of the Studio menu", async () => {
+    const observers = installResizeObserver();
+    try {
+      site();
+      await crowd(observers, 90);
+      expect(barIds()).toEqual(["file.save", "edit.undo", "edit.redo"]);
+      expect(fits()).toEqual(["icon", "icon", "icon"]);
+      await openStudioMenu();
+      const ids = menuIds();
+      expect(ids[0]).toBe("view.openInBrowser");
+      expect(
+        rowFor("view.openInBrowser")!.querySelector('[slot="value"]')?.textContent.trim(),
+      ).toBe("⌘⇧O");
+      const first = rowFor(ids[1]!)!;
+      expect(
+        first.previousElementSibling?.querySelector("hr") ??
+          first.previousElementSibling?.tagName.toLowerCase(),
+      ).toBeTruthy();
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("Undo and Redo leave together", async () => {
+    const observers = installResizeObserver();
+    try {
+      site();
+      await crowd(observers, 30);
+      expect(barIds()).toEqual(["file.save"]);
+      await openStudioMenu();
+      expect(menuIds().slice(0, 3)).toEqual(["edit.undo", "edit.redo", "view.openInBrowser"]);
+    } finally {
+      observers.restore();
+    }
+  });
+
+  /** A site whose repository is behind its remote, so Pull Updates is drawn in Save's group. */
+  const pullable = () => {
+    site();
+    ctx = makeContext({
+      document: { open: true, canRedo: true, canUndo: true, dirty: true },
+      git: { behind: 2 },
+      project: { isRepo: true, isSite: true, open: true },
+    });
+    installRegistry().registerAll(
+      sourceControlCommands().filter((command) => command.id === "git.pull"),
+    );
+  };
+
+  test("Pull Updates stays with Save while the bar keeps their group", async () => {
+    const observers = installResizeObserver();
+    try {
+      pullable();
+      await crowd(observers, 60);
+      expect(barIds()).toEqual(["git.pull", "file.save"]);
+      expect(fits()).toEqual(["icon", "icon"]);
+      await openStudioMenu();
+      expect(menuIds().slice(0, 3)).toEqual(["edit.undo", "edit.redo", "view.openInBrowser"]);
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("Pull Updates and Save leave the bar together", async () => {
+    const observers = installResizeObserver();
+    try {
+      pullable();
+      await crowd(observers, 20);
+      expect(barIds()).toEqual([]);
+      await openStudioMenu();
+      expect(menuIds().slice(0, 2)).toEqual(["git.pull", "file.save"]);
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("a yielded command that cannot act is listed disabled with its reason", async () => {
+    const observers = installResizeObserver();
+    try {
+      stageProject();
+      ctx = makeContext({
+        document: { open: true, canRedo: true, canUndo: false, dirty: true },
+        project: { open: true, isSite: true },
+      });
+      openTestTab("pages/index.json");
+      await crowd(observers, 30);
+      await openStudioMenu();
+      const undo = rowFor("edit.undo")!;
+      expect(undo.getAttribute("aria-disabled")).toBe("true");
+      expect(undo.getAttribute("title")).toBe("a change to undo");
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("widening gives a command back, then the words, and neither before there is room", async () => {
+    const observers = installResizeObserver();
+    try {
+      site();
+      await crowd(observers, 90);
+      await openStudioMenu();
+      expect(rowFor("view.openInBrowser")).toBeDefined();
+      await settle(observers, 119);
+      expect(barIds()).not.toContain("view.openInBrowser");
+      expect(rowFor("view.openInBrowser")).toBeDefined();
+      await settle(observers, 120);
+      expect(barIds()).toContain("view.openInBrowser");
+      expect(rowFor("view.openInBrowser")).toBeUndefined();
+      expect(fits()).toEqual(["icon", "icon", "icon", "icon"]);
+      await settle(observers, 337);
+      expect(fits()).toEqual(["icon", "icon", "icon", "icon"]);
+      await settle(observers, 338);
+      expect(fits()).toEqual(["label", "label", "label", "label"]);
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("a host with no box keeps every command with its words", async () => {
+    const observers = installResizeObserver();
+    try {
+      site();
+      await mountBar();
+      stubRect(root.querySelector('[part="center"]')!, { width: 0 });
+      observers.resize(root);
+      await frame();
+      expect(barIds()).toEqual(["file.save", "edit.undo", "edit.redo", "view.openInBrowser"]);
+      expect(fits()).toEqual(["label", "label", "label", "label"]);
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("a command first drawn while crowded is measured, then placed", async () => {
+    const observers = installResizeObserver();
+    try {
+      stageProject();
+      ctx = makeContext({ project: { open: true, isSite: true } });
+      await crowd(observers, 20);
+      // Only Open in Browser is projected, and as an icon it does not fit: it has left.
+      expect(barIds()).toEqual([]);
+      ctx = makeContext({
+        document: { open: true, canRedo: true, canUndo: true, dirty: true },
+        project: { open: true, isSite: true },
+      });
+      openTestTab("pages/index.json");
+      toolbar.render();
+      await frame();
+      // The three new commands have no icon width yet, so every command is drawn to be measured.
+      expect(barIds().toSorted()).toEqual(
+        ["edit.undo", "edit.redo", "file.save", "view.openInBrowser"].toSorted(),
+      );
+      await settle(observers, 90);
+      expect(barIds()).toEqual(["file.save", "edit.undo", "edit.redo"]);
+      await openStudioMenu();
+      expect(rowFor("view.openInBrowser")).toBeDefined();
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("unmount stops observing", async () => {
+    const observers = installResizeObserver();
+    try {
+      site();
+      await mountBar();
+      const cluster = root.querySelector('[part="primary"]')!;
+      expect(observers.observes(root)).toBe(true);
+      expect(observers.observes(cluster)).toBe(true);
+      toolbar.unmount();
+      expect(observers.observes(root)).toBe(false);
+      expect(observers.observes(cluster)).toBe(false);
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("with no ResizeObserver the bar still fits on projection", async () => {
+    const original = globalThis.ResizeObserver;
+    // @ts-expect-error the environment may lack it
+    delete globalThis.ResizeObserver;
+    try {
+      site();
+      await mountBar();
+      for (let pass = 0; pass < 3; pass += 1) {
+        lay(90);
+        toolbar.render();
+        await frame();
+      }
+      expect(barIds()).toEqual(["file.save", "edit.undo", "edit.redo"]);
+      expect(fits()).toEqual(["icon", "icon", "icon"]);
+    } finally {
+      globalThis.ResizeObserver = original;
+    }
   });
 });
 
