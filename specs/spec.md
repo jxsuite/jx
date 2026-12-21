@@ -2,9 +2,9 @@
 
 ## Declarative Document Object Model — JSON Edition
 
-**Version:** 0.11.0-draft\
+**Version:** 0.11.3-draft\
 **Status:** Partial\
-**Updated:** 2026-12-17\
+**Updated:** 2026-12-21\
 **License:** MIT
 
 ---
@@ -3296,6 +3296,9 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ## Changelog
 
+- **0.11.3-draft** (2026-12-21) — §22.7: importing a class file imports its module, whichever side it is written for, so one class's module may import another's; §23.3: a type checker reads a class file as its module.
+- **0.11.2-draft** (2026-12-21) — §11.3: a Request at timing "server" is sent by the server with ${env.X}, ${args.x} and ${steps.name} templates and served as a route, so a third-party API connection is data with no code.
+- **0.11.1-draft** (2026-12-21) — A class descriptor may be written in Jx Notation as a .class.jxn file, and may carry its own TypeScript module, which implements it when it names no $implementation (§22.7, §12.4).
 - **0.11.0-draft** (2026-12-17) — §23.2: a document carries its own modules as module scripts, script type="module" children of its root element (timing: "server" for the server module) in place of $script, named by $src "#client", "#server" or "#<id>"; a module script is consumed and never emitted, every other script is a literal element, and a script that runs never holds a template. §22.1: script is always an element in .jxn, timing= on a script is the member, and $element "script" is gone. §3.1 and §17 no longer reserve $script; §18 cites HTML for §23.2.
 - **0.10.15-draft** (2026-12-15) — §9.3: jx build and the single-document compile CLI report each reactive style declaration a built page cannot carry, by property, source, selector and block path, and the project schema refuses a reactive value anywhere in the project style block.
 - **0.10.14-draft** (2026-12-11) — §5.3 marks the single-expression rule as superseded (Partial): a template string is text, and a typed property value comes from a JSON pointer binding.
@@ -3488,4 +3491,4 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ---
 
-_Jx Specification v0.11.0-draft — subject to revision_
+_Jx Specification v0.11.3-draft — subject to revision_

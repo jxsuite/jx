@@ -2,9 +2,9 @@
 
 ## Visual Builder for Jx Documents
 
-**Version:** 0.18.38-draft\
+**Version:** 0.18.39-draft\
 **Status:** Partial\
-**Updated:** 2026-12-17\
+**Updated:** 2026-12-21\
 **License:** MIT
 
 ---
@@ -2812,6 +2812,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.18.39-draft** (2026-12-21) — §22.8: Publish › Hosting gains an Environment section that lists the variables the site reads and saves or pushes them, and a missing deployment secret is a publish check.
 - **0.18.38-draft** (2026-12-17) — §4.1: a module script keeps its place on the canvas with its text emptied and draws as nothing; §16.7: the script editor writes a module script's textContent; §8.2.9: a pasted script keeps a ${ in its code, and a data block holding one and an inline module script are left out.
 - **0.18.37-draft** (2026-12-17) — A tab moves along its strip by Move Tab Left and Move Tab Right under the pinned clamp a drag uses, and a Files-tree entry moves by Cut and Paste through the predicate a drop reads.
 - **0.18.36-draft** (2026-12-17) — The canvas composes a page as the build does: it wraps the page in its whole layout chain and injects the site and page context, the project's state, media, imports and element declarations, $page.alternates from the project's pages, and a concrete URL once route parameters are chosen; a layout or component opened on its own receives the site context and no page context; a content entry receives page context only when a collection page draws it; the tag picker's Site entries are planned, not built (§3.6 is Partial).
@@ -3147,4 +3148,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/studio` Specification v0.18.38-draft_
+_`@jxsuite/studio` Specification v0.18.39-draft_

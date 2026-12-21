@@ -2,9 +2,9 @@
 
 ## Static HTML Compiler, Custom Element Emitter, and Island Detector
 
-**Version:** 0.9.0\
+**Version:** 0.9.3\
 **Status:** Implemented\
-**Updated:** 2026-12-17\
+**Updated:** 2026-12-21\
 **License:** MIT
 
 ---
@@ -990,6 +990,9 @@ An earlier revision of this table claimed ~7 kB and ~3 kB (~10 kB total); those 
 
 ## Changelog
 
+- **0.9.3** (2026-12-21) — §12: the document-scripts plugin resolves an import of a class file to its one module, and the worker imports a mount or connector class's own module when it names none.
+- **0.9.2** (2026-12-21) — §6.3: a server entry carries the stateKeys of the entries it serves, and the site worker publishes it under each on the mounts' shared context (jxCtx.actions) before any mount.
+- **0.9.1** (2026-12-21) — §6.1, §6.3: the site worker serves a server Request under its state key, inlining its definition and running it with the compiler's runServerRequest; the page receives none of it.
 - **0.9.0** (2026-12-17) — §12: the build reads each document module from its module script, emits none, and refuses a second or misplaced one; raw text elements: the code of a classic or module script is never a template, while a data block and a style keep theirs; jx format formats module script text.
 - **0.8.17** (2026-12-11) — §8.1: script and style textContent is written unescaped, with a closing sequence defused.
 - **0.8.16** (2026-12-04) — §8.1 the children of a page-level component instance are compiled by the page's target in the page's scope.
@@ -1091,4 +1094,4 @@ An earlier revision of this table claimed ~7 kB and ~3 kB (~10 kB total); those 
 
 ---
 
-_`@jxsuite/compiler` Specification v0.9.0_
+_`@jxsuite/compiler` Specification v0.9.3_
