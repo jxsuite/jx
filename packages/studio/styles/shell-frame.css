@@ -48,8 +48,6 @@
   border-bottom: 1px solid var(--border);
   overflow: hidden;
   min-width: 0;
-  container-type: inline-size;
-  container-name: toolbar;
 }
 /* A window handle under the frameless desktop window: the Command Bar (#toolbar) and the
    boot-failure strip carry it, and the Electron shell drags the window by any area it covers.
