@@ -575,71 +575,65 @@ if (platform.collab) {
 
 ## 6. Component Scoping
 
-The Components sidebar adapts its contents based on context: what is currently open and whether a site project is loaded.
+The Components sections of the Insert palette (studio.md §5.4) adapt to context: whether a project is loaded, and which document the focused pane shows.
 
 ### 6.1 Single File Mode (No Project)
 
-> **Status: Pending.** There is no project-less Components list: with no project, the dev server's `discoverComponents` answers `[]` (`packages/studio/src/platforms/devserver.ts`) and the desktop session's throws, and nothing derives a Components list from the open document. The canvas does match the document's `tagName`s against the registry (`resolveCanvasDocument` in `packages/studio/src/canvas/canvas-live-render.ts`), but only to register elements for rendering. It waits on §4.3, which has no entry point either.
+> **Status: Pending.** There is no project-less Components list: with no project, the dev server's `discoverComponents` answers `[]` (`packages/studio/src/platforms/devserver.ts`) and the desktop session's throws, so there is no registry for the Active set (§6.4) to be drawn from. It waits on §4.3, which has no entry point either.
 
 When editing a standalone component with no project loaded:
 
-- **Shown:** Components declared in the file's `$defs`, plus components referenced via `$ref` or custom element `tagName` that resolve to other `.json` files
+- **Shown:** The components the file references (§6.4)
 - **Not shown:** A global component scan. There is no project root to scan.
 
-The component list is derived by walking the document tree and extracting:
+The list is the file's Active set, by §6.4's rule.
 
-1. `$defs` entries that define reusable sub-components
-2. `$ref` paths that point to other `.json` files (these are the "imported" components)
-3. Custom element `tagName` values that match known component files
+### 6.2 Site Project Mode (No Document Open)
 
-### 6.2 Site Project Mode (Root Level)
+When a project is loaded and no document is open in the focused pane:
 
-> **Status: Partial.** The whole-project list ships: every component `discoverComponents` finds in the tree, loaded by `loadComponentRegistry` (`packages/studio/src/files/components.ts`) into the Insert palette's one Components section (`componentViews` in `packages/studio/src/panels/elements-panel.ts`). There is no scope label and no Active/Global split: the project's own components show as one flat list at every level, and only the npm cards vary, by what the open document's `$elements` enable (`enabledNpmTags` in the same file; a cloud session discovers none, imports.md §2).
-
-When a project is loaded and the user is at the project level (e.g. in the file tree, or no specific document is open):
-
-- **Shown:** All components discovered across the entire site (`components/`, co-located `_prefixed` files, any `.json` with a custom-element `tagName`)
-- **Scope label:** "All Components" or the site name
+- **Shown:** Every component the project's discovery finds (site-architecture.md §10.3), plus the npm components the project's `$elements` enables (imports.md §2), as one list
+- **Scope label:** the list is one section headed **All Components**
 
 ### 6.3 Site Project Mode (Document Level)
 
-> **Status: Pending.** There are no Active and Global sections: the Insert palette draws one Components section (`componentViews` in `packages/studio/src/panels/elements-panel.ts`), and nothing splits the project's components by whether the current document references them.
+When a project is loaded and the focused pane shows a document:
 
-When a project is loaded and the user opens a specific page, layout, or component:
+| Section    | Header           | Contents                                  |
+| ---------- | ---------------- | ----------------------------------------- |
+| **Active** | In This Document | Components the document references (§6.4) |
+| **Global** | Other Components | Every other component §6.2 lists          |
 
-| Section    | Contents                                                                              |
-| ---------- | ------------------------------------------------------------------------------------- |
-| **Active** | Components directly referenced by the current document (same logic as §6.1)           |
-| **Global** | All other components in the project that are _not_ referenced by the current document |
-
-This two-tier separation lets the user quickly find components already in use ("Active") while still having access to the full project library ("Global") for drag-and-drop insertion.
+This two-tier separation lets the user quickly find components already in use ("Active") while still having access to the full project library ("Global") for drag-and-drop insertion. Active is drawn first. A section with nothing in it, or nothing the palette's filter matches, is not drawn. Both are click and drag sources (studio.md §5.4), and a component inserted from Global is Active from the next repaint (§6.5).
 
 ### 6.4 Resolution Logic
 
-> **Status: Pending.** No `extractReferences` and no active/global partition exist. `packages/studio/src/files/components.ts` holds only the project-wide registry that `loadComponentRegistry` fills from `platform.discoverComponents`.
+A document references a component in three ways:
+
+- it names the component's file by a `$ref` anywhere in it, its `$elements` entries included (an external `$switch` case is one such position, spec.md §14.1);
+- a node below its root carries the component's tag, where a tag expression counts every tag it can take (spec.md §16.9 allows a component to nest itself, so an instance of the root's own tag below the root is a use);
+- for an npm component, its own `$elements` names the component's subpath or its package.
+
+The root's own `tagName` is not a use, because a component's definition does not reference itself. "Directly" means the document's own JSON: what its layout or `project.json` declares does not make a component Active, which is the only reading under which the Active set can differ between two pages of one project. `$defs` contributes nothing, since it holds JSON Schema type definitions only (spec.md §5.2). `$ref`s are compared as studio.md §9.1.3 compares them, from the document's own directory.
 
 ```
-openDocument(doc, projectState):
+componentSections(document, listed):
 
-  activeComponents = extractReferences(doc)
-    // Walk doc tree, collect $ref paths, custom tagNames, $defs
+  if no document is open:
+    one "All Components" section → listed
 
-  if projectState?.isSiteProject:
-    allComponents = platform.discoverComponents()
-    globalComponents = allComponents.filter(c => !activeComponents.includes(c))
-    render:
-      "Active" section  → activeComponents
-      "Global" section  → globalComponents
   else:
-    render:
-      flat list → activeComponents
+    refs   = extractReferences(document)
+    active = listed.filter(referenced by refs)
+    global = the rest
+    render: "In This Document" → active, "Other Components" → global
 ```
+
+Implemented by `extractReferences` and `partitionComponents` in `packages/studio/src/files/component-scope.ts`, drawn by `componentSections` in `packages/studio/src/panels/elements-panel.ts`. With no project loaded there is no project discovery; §6.1 says what the list holds.
 
 ### 6.5 Updating on Navigation
 
-> **Status: Pending.** There is no Active set to update, and the trigger named here is gone: Studio holds one document per tab and opens a sub-component in a tab of its own (`packages/studio/src/panels/jump-bar.ts` records the removed `session.documentStack`), so there is no `pushDocument()` or `popDocument()` in the state model.
-
-When the user navigates into a sub-component (via `pushDocument()` in the state model), the "Active" set updates to reflect the new document's references. The "Global" set adjusts accordingly. When the user navigates back (`popDocument()`), the previous scope is restored.
+The Active and Global sets belong to the document in the focused pane and are recomputed whenever it changes: when another tab becomes active (drilling into a component opens it in a tab of its own, studio.md §14.2), when focus moves to the other pane, and when an edit, an undo or a collaborator's change alters what the document references. Returning to a tab recomputes its sets from its document; nothing is restored from a saved frame, because there is no document stack (studio.md §14.3).
 
 ---
 

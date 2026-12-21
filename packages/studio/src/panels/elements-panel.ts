@@ -8,8 +8,9 @@
  * **The body is a Jx document** (`surfaces/panel-elements.json`, mounted by
  * `surfaces/panel-elements.ts`), so `render` draws nothing and `afterRender` mounts. What stays
  * here is everything that is a DECISION — which categories survive the filter, which npm components
- * the open document has enabled, what a card inserts and where — projected into a scope whose every
- * card already carries the tag it inserts. `afterRender` runs on every repaint, so
+ * the open document has enabled, which components it uses and which are the rest of the project
+ * (desktop.md §6.4), what a card inserts and where — projected into a scope whose every card
+ * already carries the tag it inserts. `afterRender` runs on every repaint, so
  * {@link mountElementsPanel} is idempotent: the standing surface is updated where it is still
  * there, and re-mounted only where lit has taken it out (which is what a switch to another panel
  * does, because the document is appended into the `.panel-content` lit renders `nothing` into).
@@ -26,6 +27,7 @@
 import { isString } from "@jxsuite/schema/guards";
 import { nothing } from "lit-html";
 import { buildComponentInstance, componentRegistry } from "../files/components";
+import { partitionComponents } from "../files/component-scope";
 import { mutateImportComponent } from "../editor/insert-component";
 import { childList, getNodeAtPath } from "../store";
 import { getEffectiveElements } from "../site-context";
@@ -40,6 +42,7 @@ import { view } from "../view";
 import type { ComponentEntry } from "../files/components";
 import type {
   ComponentCardView,
+  ComponentSectionView,
   ElementCategoryView,
   ElementsActions,
   ElementsEmptyState,
@@ -159,20 +162,59 @@ function enabledNpmTags(): Set<string> {
   return tags;
 }
 
-/** The component cards: the project's own, plus the npm ones this document has enabled. */
-function componentViews(filter: string): ComponentCardView[] {
+/** The headers of the Components tab's sections (desktop.md §6.2, §6.3). */
+const ALL_COMPONENTS = "All Components";
+const IN_THIS_DOCUMENT = "In This Document";
+const OTHER_COMPONENTS = "Other Components";
+
+/** What the palette lists: the project's own components, plus the npm ones this document enables. */
+function listedComponents(): ComponentEntry[] {
   if (componentRegistry.length === 0) {
     return [];
   }
   const enabled = enabledNpmTags();
-  return componentRegistry
-    .filter((comp) => comp.source !== "npm" || enabled.has(comp.tagName))
-    .filter((comp) => !filter || comp.tagName.toLowerCase().includes(filter))
-    .map((comp) => ({
-      tagName: comp.tagName,
-      title:
-        comp.source === "npm" ? `${comp.package}: <${comp.tagName}>` : (comp.path ?? comp.tagName),
-    }));
+  return componentRegistry.filter((comp) => comp.source !== "npm" || enabled.has(comp.tagName));
+}
+
+/** One component card: its tag, titled by its package or its path on disk. */
+function componentCard(comp: ComponentEntry): ComponentCardView {
+  return {
+    tagName: comp.tagName,
+    title:
+      comp.source === "npm" ? `${comp.package}: <${comp.tagName}>` : (comp.path ?? comp.tagName),
+  };
+}
+
+/**
+ * The Components tab's sections, filtered, with the empty ones dropped (desktop.md §6.2–§6.4).
+ *
+ * With no document open there is one "All Components" section; with one open, the components it
+ * references come first under "In This Document", and the rest of the listed set under "Other
+ * Components".
+ */
+function componentSections(filter: string): ComponentSectionView[] {
+  const listed = listedComponents();
+  const tab = activeTab.value;
+  const groups: [string, string, readonly ComponentEntry[]][] = [];
+  if (tab) {
+    const { active, global } = partitionComponents(listed, tab.doc.document, tab.documentPath);
+    groups.push(
+      ["components-active", IN_THIS_DOCUMENT, active],
+      ["components-global", OTHER_COMPONENTS, global],
+    );
+  } else {
+    groups.push(["components", ALL_COMPONENTS, listed]);
+  }
+  const sections: ComponentSectionView[] = [];
+  for (const [key, label, comps] of groups) {
+    const cards = comps
+      .filter((comp) => !filter || comp.tagName.toLowerCase().includes(filter))
+      .map((comp) => componentCard(comp));
+    if (cards.length > 0) {
+      sections.push({ cards, key, label, open: sectionOpen(key, filter) });
+    }
+  }
+  return sections;
 }
 
 /** Which body a tab shows: its cards, or why it has none. */
@@ -201,18 +243,19 @@ function panelValues(source: NavigatorPanelDeps): ElementsValues {
   /* SAFETY: `webdata` is wired in studio.ts from the bundled data/webdata.json, whose `elements`
      maps each category key to an array of `{ tag }` entries. */
   const categories = categoryViews(source.webdata as ElementsWebdata, filter);
-  const components = componentViews(filter);
+  const sections = componentSections(filter);
+  const componentCount = sections.reduce((sum, section) => sum + section.cards.length, 0);
   const elementCount = categories.reduce((sum, section) => sum + section.elements.length, 0);
   const counts: Record<InsertTab, number> = {
-    components: components.length,
+    components: componentCount,
     elements: elementCount,
   };
   const other = otherTab(tab);
   const showOffer = filter !== "" && counts[tab] === 0 && counts[other] > 0;
   return {
     categories,
-    components,
-    componentsEmpty: emptyState(components.length, filter),
+    componentSections: sections,
+    componentsEmpty: emptyState(componentCount, filter),
     elementsEmpty: emptyState(elementCount, filter),
     /* The reader's own text, not `filter`: the field is bound to this, and a scope holding the
        lower-cased form would rewrite what was typed on every keystroke. */
