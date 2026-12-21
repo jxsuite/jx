@@ -158,7 +158,6 @@ describe("the records", () => {
       "git.push",
       "git.signInToGithub",
       "git.refresh",
-      "git.fetch",
       "git.stage",
       "git.stageAll",
       "git.unstage",
@@ -188,7 +187,7 @@ describe("the records", () => {
     // Clone needs no project, while a branch, a remote and a push belong to a repository.
     expect(command("git.signInToGithub").level).toBe("application");
     expect(command("git.clone").level).toBe("application");
-    for (const id of ["git.init", "git.createGithubRepository", "git.push", "git.fetch"]) {
+    for (const id of ["git.init", "git.createGithubRepository", "git.push", "git.refresh"]) {
       expect(command(id).level).toBe("project");
     }
   });
@@ -228,18 +227,21 @@ describe("the records", () => {
     expect(create.requires).toBe("a project tracked by git, with no remote yet");
   });
 
-  test("push and fetch are refused without a remote", () => {
+  test("push is refused without a remote", () => {
     const local = makeContext({ project: { isRepo: true, open: true } });
     const hosted = makeContext({ git: { hasRemote: true }, project: { isRepo: true, open: true } });
     const untracked = makeContext({ git: { hasRemote: true }, project: { open: true } });
-    for (const id of ["git.push", "git.fetch"]) {
-      expect([untracked, local, hosted].map((ctx) => command(id).enablement!(ctx))).toEqual([
-        false,
-        false,
-        true,
-      ]);
-      expect(command(id).requires).toBe("a repository with a remote");
-    }
+    expect([untracked, local, hosted].map((ctx) => command("git.push").enablement!(ctx))).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    expect(command("git.push").requires).toBe("a repository with a remote");
+  });
+
+  test("fetching is not a command: Pull Updates is the one remote-reading verb (studio.md §5.5)", () => {
+    expect(sourceControlCommands().some((record) => record.id === "git.fetch")).toBe(false);
+    expect(sourceControlCommands().some((record) => record.title === "Fetch")).toBe(false);
   });
 
   test("refresh is gated on an open project alone, because reading status is how it learns", () => {
@@ -403,13 +405,13 @@ describe("the panel verbs, as records", () => {
     expect(enumOf("git.checkout", "branch")).toEqual([]);
   });
 
-  test("fetch, pull and refresh read the status afterwards", async () => {
+  test("pull and refresh read the status afterwards", async () => {
     let reads = 0;
     mockPlatform.gitStatus = async () => {
       reads += 1;
       return shell.git.status!;
     };
-    await runCommand("git.fetch");
+    await runCommand("git.refresh");
     expect(calls).toEqual([["fetch"]]);
     expect(reads).toBeGreaterThan(0);
     const before = reads;

@@ -116,7 +116,7 @@ Every source-control verb is a command, listed in [Quick Access](/docs/studio/in
 | **Push**                     | sends the current branch to its remote                  |
 | **Sign In to GitHub**        | authorizes this machine, with or without a project open |
 
-The rest (**Check for Updates**, **Fetch**, **Stage**, **Unstage**, **Discard Changes**, **Switch Branch**, **Create Branch…** and **Clone Git Repository…**) are listed in the [command reference](/docs/studio/interface/commands). **Push** and **Fetch** need a remote, and **Pull Updates** is listed only while the branch is behind its remote. The assistant does not run any of them, because it cannot read your working tree.
+The rest (**Check for Updates**, **Stage**, **Unstage**, **Discard Changes**, **Switch Branch**, **Create Branch…** and **Clone Git Repository…**) are listed in the [command reference](/docs/studio/interface/commands). There is no separate Fetch: Studio checks the remote by itself, and **Check for Updates** checks it now. **Push** needs a remote, and **Pull Updates** is listed only while the branch is behind its remote. The assistant does not run any of them, because it cannot read your working tree.
 
 Naming them gives everything else something to point at: the [deploy checklist](/docs/studio/publish) puts them on its steps, Review changes and **Publish › Hosting** draw their buttons from them, and a failed push can put **Push** itself on the Problem as a working button. **Initialize Repository** is offered only where it makes sense (on a project git isn't already tracking), and says so when it isn't.
 

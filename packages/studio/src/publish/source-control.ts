@@ -1125,17 +1125,6 @@ export function sourceControlCommands(): AnyCommand[] {
       title: "Check for Updates",
     },
     repoWriter(
-      "git.fetch",
-      "Fetch",
-      async () => {
-        await fetchRemote();
-      },
-      {
-        enablement: (ctx) => ctx.project.isRepo && ctx.git.hasRemote,
-        requires: "a repository with a remote",
-      },
-    ),
-    repoWriter(
       "git.stage",
       "Stage",
       async (args) => {
