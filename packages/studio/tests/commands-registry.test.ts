@@ -589,6 +589,47 @@ describe("forPlacement", () => {
   });
 });
 
+describe("declaredIn", () => {
+  function placed(): CommandRegistry {
+    const { registry } = harness();
+    registry.registerAll([
+      command({ id: "a.zeta", title: "Zeta", menus: ["commandbar/overflow"], group: "1_first" }),
+      command({ id: "b.alpha", title: "Alpha", menus: ["commandbar/overflow"], group: "1_first" }),
+      command({ id: "c.later", title: "Later", menus: ["commandbar/overflow"], group: "9_last" }),
+      command({ id: "d.elsewhere", title: "Elsewhere", menus: ["palette"] }),
+      command({
+        id: "e.hidden",
+        title: "Hidden",
+        menus: ["commandbar/overflow"],
+        when: () => false,
+      }),
+    ]);
+    return registry;
+  }
+
+  test("lists every record declaring the placement, hidden ones included, in forPlacement's order", () => {
+    expect(
+      placed()
+        .declaredIn("commandbar/overflow")
+        .map((c) => c.title),
+    ).toEqual(["Hidden", "Alpha", "Zeta", "Later"]);
+  });
+
+  test("forPlacement is declaredIn less the records whose when is false", () => {
+    const registry = placed();
+    expect(registry.forPlacement("commandbar/overflow")).toEqual(
+      registry.declaredIn("commandbar/overflow").filter((c) => c.id !== "e.hidden"),
+    );
+  });
+
+  test("a record with no menus is declared in the palette alone", () => {
+    const { registry } = harness();
+    registry.register(command({ id: "a.one" }));
+    expect(registry.declaredIn("palette").map((c) => c.id)).toEqual(["a.one"]);
+    expect(registry.declaredIn("commandbar/overflow")).toEqual([]);
+  });
+});
+
 describe("handleKeyEvent", () => {
   function bound() {
     const h = harness();

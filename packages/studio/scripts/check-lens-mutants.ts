@@ -729,8 +729,8 @@ const MUTANTS: Mutant[] = [
         replace: `  const deriveReason = registry?.disabledReason("pane.derive") ?? null;`,
       },
     ],
-    file: "src/panels/pane-context.ts",
-    id: "pane-context.ts · the preset menu answers about ITS pane",
+    file: "src/workspace/pane-derive.ts",
+    id: "pane-derive.ts · the preset menu answers about ITS pane",
     means:
       "a pane's own menu reports the focused pane's answer, so every row in the unfocused " +
       "pane's menu is disabled the moment the author clicks the lens beside it",
@@ -743,8 +743,8 @@ const MUTANTS: Mutant[] = [
         replace: `  for (const media of tab ? declaredMedia(tab) : []) {`,
       },
     ],
-    file: "src/panels/pane-context.ts",
-    id: "pane-context.ts · a derived pane is offered no breakpoint rows",
+    file: "src/workspace/pane-derive.ts",
+    id: "pane-derive.ts · a derived pane is offered no breakpoint rows",
     means: "a lens's own menu lists breakpoint rows that can never run",
     test: "tests/lens-chrome.test.ts",
   },
@@ -769,8 +769,8 @@ const MUTANTS: Mutant[] = [
         replace: `      disabled: deriveReason,`,
       },
     ],
-    file: "src/panels/pane-context.ts",
-    id: "pane-context.ts · per-preset refusals reach the row",
+    file: "src/workspace/pane-derive.ts",
+    id: "pane-derive.ts · per-preset refusals reach the row",
     means: "Code over a pane already showing Code, and Layout over a page with none, are offered",
     test: "tests/lens-chrome.test.ts",
   },
@@ -790,8 +790,8 @@ const MUTANTS: Mutant[] = [
         replace: `      disabled: deriveReason,`,
       },
     ],
-    file: "src/panels/pane-context.ts",
-    id: "pane-context.ts · the breakpoint row carries its own refusal",
+    file: "src/workspace/pane-derive.ts",
+    id: "pane-derive.ts · the breakpoint row carries its own refusal",
     means:
       "the one row `MODE_FOR_PRESET` was written for goes live over a document with no Design " +
       'view — "Same page at Base" opening a pane whose stage can only draw an empty artboard',
@@ -804,8 +804,8 @@ const MUTANTS: Mutant[] = [
         replace: `      disabled: deriveReason,`,
       },
     ],
-    file: "src/panels/pane-context.ts",
-    id: "pane-context.ts · the locale row carries its own refusal",
+    file: "src/workspace/pane-derive.ts",
+    id: "pane-derive.ts · the locale row carries its own refusal",
     means:
       "every language the project names is offered over a monolingual project and over a " +
       "document that has never been saved — and choosing one throws a `RangeError` out of a " +
@@ -815,12 +815,12 @@ const MUTANTS: Mutant[] = [
   {
     edits: [
       {
-        find: `      workspace.panes.length > 1 ? null : (registry?.get("pane.unsplit")?.requires ?? null),`,
-        replace: `      null,`,
+        find: `      paneRows: () => [{ disabled: twoPanes() ? null : UNSPLIT_REQUIRES }],`,
+        replace: `      paneRows: () => [{ disabled: null }],`,
       },
     ],
-    file: "src/panels/pane-context.ts",
-    id: "pane-context.ts · Close Side Pane says why it cannot run",
+    file: "src/workspace/workspace.ts",
+    id: "workspace.ts · Close Side Pane says why it cannot run",
     means: 'a live "Close Side Pane" on a grid that has no side pane, and no sentence saying so',
     test: "tests/lens-chrome.test.ts",
   },
