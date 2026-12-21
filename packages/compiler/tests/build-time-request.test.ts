@@ -85,6 +85,47 @@ describe("buildRequest", () => {
     expect(buildRequest(def, scope).url).toBe("https://api.example.com/posts/hello");
   });
 
+  test("resolves a $ref url and appends urlParams as the interpreter does", () => {
+    const scope = buildInitialScope({
+      $page: { params: { slug: "hello" } },
+      base: URL_A,
+      tags: ["x", "y"],
+    });
+    const def: JxPrototypeDef = {
+      $prototype: "Request",
+      url: { $ref: "#/state/base" },
+      urlParams: {
+        draft: null,
+        page: 2,
+        slug: "${$page.params.slug}",
+        tag: { $ref: "#/state/tags" },
+      },
+    };
+    expect(buildRequest(def, scope).url).toBe(`${URL_A}?page=2&slug=hello&tag=x&tag=y`);
+  });
+
+  test("appends a $ref urlParams query string, and refuses one that does not resolve", () => {
+    const scope = buildInitialScope({ query: "a=1&b=2" });
+    expect(
+      buildRequest(
+        { $prototype: "Request", url: `${URL_A}#top`, urlParams: { $ref: "#/state/query" } },
+        scope,
+      ).url,
+    ).toBe(`${URL_A}?a=1&b=2#top`);
+    expect(() =>
+      buildRequest(
+        { $prototype: "Request", url: URL_A, urlParams: { $ref: "#/state/missing" } },
+        scope,
+      ),
+    ).toThrow("does not resolve at build time");
+    expect(() =>
+      buildRequest(
+        { $prototype: "Request", url: URL_A, urlParams: { id: "${$page.missing}" } },
+        scope,
+      ),
+    ).toThrow("does not resolve at build time");
+  });
+
   test("refuses a url that reads a runtime-only entry", () => {
     const scope = buildInitialScope({
       other: { $prototype: "Request", url: URL_A, timing: "compiler" },

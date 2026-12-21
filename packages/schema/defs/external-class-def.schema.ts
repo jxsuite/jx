@@ -21,10 +21,39 @@ export const externalClassDefSchema = {
     "When $prototype is not in the built-in registry, $src is required. " +
     "All state entries are reactive by default. " +
     "Properties that one built-in alone reads are declared for that prototype only (allOf).",
-  /* The flat `properties` below bind every `$prototype`, so a name only one built-in reads is
-     declared here, bound to that prototype, and leaves a `URLSearchParams` param or an extension
-     class parameter of the same name its own shape (schema.md §3.1). */
+  /* A name only one built-in reads is bound to that prototype here, not declared flat in
+     `properties` below, which binds every `$prototype`: a flat declaration would constrain an
+     extension class's parameter of the same name, as `filter` and `sort` do, and a `URLSearchParams`
+     param or extension class parameter of the same name keeps its own shape (schema.md §3.1).
+     `required` keeps each `if` from passing vacuously. One array holds every such entry, so no
+     built-in's declarations shadow another's. */
   allOf: [
+    {
+      if: { properties: { $prototype: { const: "Request" } }, required: ["$prototype"] },
+      // oxlint-disable-next-line unicorn/no-thenable -- `then` is the JSON Schema conditional keyword, not a promise
+      then: {
+        properties: {
+          urlParams: {
+            anyOf: [
+              { $ref: "#/$defs/RefObject" },
+              {
+                additionalProperties: {
+                  anyOf: [
+                    { type: ["string", "number", "boolean", "null"] },
+                    { $ref: "#/$defs/RefObject" },
+                    { items: { type: ["string", "number", "boolean"] }, type: "array" },
+                  ],
+                },
+                type: "object",
+              },
+            ],
+            description:
+              "Query parameters appended to url: a map of parameter names to literals, $refs or " +
+              "${} templates, or one $ref to an object or query string.",
+          },
+        },
+      },
+    },
     {
       if: { properties: { $prototype: { const: "FormData" } }, required: ["$prototype"] },
       then: {

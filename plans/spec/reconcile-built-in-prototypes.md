@@ -5,7 +5,6 @@ claims:
   - spec.md#12.1
   - spec.md#12.5
 requires:
-  - spec/request-url-params
   - spec/web-api-prototype-parity-readable-stream
 workspaces:
   - packages/schema
@@ -53,7 +52,7 @@ The census missed two things, and both change what the rewrite can say.
 
 **Prerequisites.**
 
-- `plan:spec/request-url-params` owns the `Request` row's phrase "HTTP fetch with reactive URL params" and removes "except `Request`'s URL params (§11.1)" from §12.1's marker. This plan keeps that row's description exactly as that plan leaves it.
+- The landed `urlParams` work (spec.md §11.1) owns the `Request` row's phrase "HTTP fetch with reactive URL params" and removed "except `Request`'s URL params (§11.1)" from §12.1's marker. This plan keeps that row's description exactly as it stands.
 - extensions.md §3 now makes `$src`, then `imports`, then the manifest class hold at every `timing`, lowering included (landed), so the order §12.5 states is true on `resolvePrototypes`' lowering branch.
 - `plan:spec/web-api-prototype-parity-readable-stream` decides whether `ReadableStream` is a built-in at all (its recommendation: remove it from `BUILT_IN_PROTOTYPES`, the runtime and §11.2). §12.1's list cannot be written until that is settled, and its integration contract already says this plan's table does not list the name. It also edits `BUILT_IN_PROTOTYPES` in `defs/external-class-def.schema.ts`, which this plan moves, and §12.1's marker, which this plan replaces, and it adds the runtime test "every built-in prototype but Function and Array resolves without the unknown-prototype warning", which this plan reuses as its drift test instead of writing a second one.
 
@@ -61,7 +60,7 @@ The census missed two things, and both change what the rewrite can say.
 
 - spec.md §12.1 → Implemented. It lists the built-in names, which are `BUILT_IN_PROTOTYPES`, and hands each one's behaviour and status to §11.2. It says a built-in name always means the built-in, and it describes the parser's content classes as extension classes.
 - spec.md §12.5 → Implemented. The rules table and the resolution order name `project.json` cascading, the reserved built-in names and the extension-class step, and say which host takes that step.
-- spec.md §12.2 gains one sentence and §5.3 4e one sentence. Neither marker changes: §12.2 is unmarked, and §5.3 4e is closed by `plan:spec/request-url-params` before this lands.
+- spec.md §12.2 gains one sentence and §5.3 4e one sentence. Neither marker changes: §12.2 is unmarked, and §5.3 4e is already Implemented.
 - Every tier treats a built-in name as the built-in: one predicate, `isBuiltInPrototype`, used by the interpreter's import-map pass, its `$src` dispatch and the site build's resolver.
 - No spec graduates.
 
@@ -88,7 +87,7 @@ The census missed two things, and both change what the rewrite can say.
 
 ## Implementation
 
-One pull request, after `plan:spec/request-url-params` and `plan:spec/web-api-prototype-parity-readable-stream` have landed.
+One pull request, after `plan:spec/web-api-prototype-parity-readable-stream` has landed.
 
 1. **`packages/schema/src/guards.ts`.** Move `BUILT_IN_PROTOTYPES` here from `defs/external-class-def.schema.ts`, with the members `plan:spec/web-api-prototype-parity-readable-stream` leaves it (12 names under its recommended remove, 13 if it keeps `ReadableStream`), `as const`, next to `isPrototypeDef`. Add `export function isBuiltInPrototype(name: unknown): boolean` returning `typeof name === "string" && (BUILT_IN_PROTOTYPES as readonly string[]).includes(name)`. Its doc comment says the list is spec.md §12.1's, and that `Array` is reserved although it names the §10 children node. In `defs/external-class-def.schema.ts`, replace the declaration with `export { BUILT_IN_PROTOTYPES } from "../src/guards.ts";`, following `defs/expression-node.schema.ts`, which imports from `../src/intl.ts`. `defs/index.ts` is unchanged. The constant moves because `guards.ts` is what the runtime already imports, and the defs module would bring a schema object into the browser runtime for one array.
 2. **`packages/runtime/src/runtime.ts`.** Import `isBuiltInPrototype` from `@jxsuite/schema/guards`, beside the guards already imported.
@@ -153,7 +152,7 @@ Run `bun test --isolate --coverage` from `packages/schema`, `packages/runtime` a
 
    "Jx provides these `$prototype` names as built-ins. Each resolves by name with no `imports` entry or `$src`, and a built-in name always means the built-in. An `imports` entry or an extension class with the same name is not consulted (§12.5), and a `$src` on any built-in but `Function` is ignored (§12.2)."
 
-   The new table has one row per `BUILT_IN_PROTOTYPES` name but `Array`. Its `Request` description is whatever `plan:spec/request-url-params` leaves, verbatim (today "HTTP fetch with reactive URL params"). It has no `ReadableStream` row under `plan:spec/web-api-prototype-parity-readable-stream`'s recommended remove. If that plan keeps the name (defer or implement), a `ReadableStream` row follows `Blob`, specified in §11.2, its description saying Future under defer.
+   The new table has one row per `BUILT_IN_PROTOTYPES` name but `Array`. Its `Request` description is §12.1's existing one, verbatim (today "HTTP fetch with reactive URL params"). It has no `ReadableStream` row under `plan:spec/web-api-prototype-parity-readable-stream`'s recommended remove. If that plan keeps the name (defer or implement), a `ReadableStream` row follows `Blob`, specified in §11.2, its description saying Future under defer.
 
    | Prototype         | Description                                                | Specified in       |
    | ----------------- | ---------------------------------------------------------- | ------------------ |
@@ -202,12 +201,12 @@ Run `bun test --isolate --coverage` from `packages/schema`, `packages/runtime` a
 **Docs** (no em dashes). `docs:sync` names `data-prototypes.md` through `spec.md#12`; `timing.md` is edited because it names `MarkdownFile`, not because the sync names it:
 
 - **`docs/framework/concepts/data-prototypes.md`** (`spec:` `spec.md#11`, `spec.md#12`):
-  - Add `packages/schema/src/guards.ts` and `packages/compiler/src/site/prototype-resolver.ts` to the `code:` list `plan:spec/request-url-params` creates.
+  - Add `packages/schema/src/guards.ts` and `packages/compiler/src/site/prototype-resolver.ts` to the `code:` list `data-prototypes.md` already carries.
   - "Built-in Web-API prototypes": after "each maps to a genuine Web API:" add "A built-in name always means the built-in: an import or an extension class with the same name is ignored." Delete the `Array` bullet. After the list, add "`Array` is not a data source: `$prototype: "Array"` marks a [mapped list](/docs/framework/concepts/lists) inside `children`."
   - Rename "Content prototypes" to "Content classes". No page links to the old anchor. Its lead becomes "Content loaders come from the `@jxsuite/parser` extension and resolve at build time (`timing: "compiler"`; see [Timing](/docs/framework/concepts/timing)):". The bullet `MarkdownFile` becomes `Markdown`.
   - Replace "These names map internally to `.class.json` implementations shipped with Jx, with no configuration needed." with "List `@jxsuite/parser` in your project's `extensions` and a build resolves these names with no `imports` entry. Studio's canvas does not look extension classes up by name, so give an entry that should also preview there its class file: `"$src": "@jxsuite/parser/MarkdownCollection.class.json"`."
   - "Import maps": the last paragraph becomes "`imports` in `project.json` cascade to every page, and page-level entries win on collision. An import also wins over an extension's class of the same name, but never over a built-in."
-  - "How it works": the resolution-order sentence becomes "A built-in name is always the built-in. Any other name resolves through its own `$src`, then the page's `imports`, then the project's, then (in a build) an enabled extension's class, and otherwise gets an unknown-prototype warning." The `urlParams` sentence stays as `plan:spec/request-url-params` leaves it.
+  - "How it works": the resolution-order sentence becomes "A built-in name is always the built-in. Any other name resolves through its own `$src`, then the page's `imports`, then the project's, then (in a build) an enabled extension's class, and otherwise gets an unknown-prototype warning." The `urlParams` sentence stays as it is.
   - "Rules": the last bullet becomes "Built-in prototypes need no `imports` entry, and neither an import nor a `$src` replaces one."
 - **`docs/framework/concepts/timing.md`** (`spec:` `spec.md#11.3`), line 82: "and the content prototypes (`MarkdownFile`, `MarkdownCollection`, `ContentCollection`) use it by design:" becomes "and the content classes of the `@jxsuite/parser` extension (`Markdown`, `MarkdownCollection`, `ContentCollection`) are built for it. With that extension in your project's `extensions`, a build resolves them by name:".
 - **No change**, and the pull request says so, to the other pages `docs:sync` names:

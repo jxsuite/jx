@@ -382,6 +382,30 @@ describe("compileClient — prototypes", () => {
     expect(js).toContain("const url = `");
   });
 
+  test("a Request with urlParams carries the url helper once", () => {
+    const doc = {
+      children: [],
+      state: {
+        a: { $prototype: "Request", url: "/a", urlParams: { q: "x" } },
+        b: { $prototype: "Request", url: { $ref: "#/state/endpoint" } },
+        endpoint: "/b",
+      },
+      tagName: "div",
+    };
+    const js = compileClient(doc, { title: "Test" }).files[0]!.content;
+    expect(js.split("function __jxRequestUrl(").length - 1).toBe(1);
+    expect(js).toContain('__jxRequestUrl("/a", { q: "x" })');
+  });
+
+  test("a page whose Requests need no helper carries none", () => {
+    const doc = {
+      children: [],
+      state: { d: { $prototype: "Request", url: "/api/${state.n}" }, n: 1 },
+      tagName: "div",
+    };
+    expect(compileClient(doc, { title: "Test" }).files[0]!.content).not.toContain("__jxRequestUrl");
+  });
+
   test("imports onEffectCleanup when a Request auto-fetches", () => {
     const doc = {
       children: [],

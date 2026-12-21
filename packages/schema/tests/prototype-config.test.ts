@@ -1,7 +1,7 @@
 /**
- * `ExternalClassDef` declares the properties that one built-in alone reads (FormData `fields`, Blob
- * `parts` and `type`) under an `if`/`then` on `$prototype`, so they bind only that prototype.
- * Compiled once at module scope: a per-call compile times the suite out.
+ * `ExternalClassDef` declares the properties that one built-in alone reads (`Request` `urlParams`,
+ * FormData `fields`, Blob `parts` and `type`) under an `if`/`then` on `$prototype`, so they bind
+ * only that prototype. Compiled once at module scope: a per-call compile times the suite out.
  */
 import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, test } from "bun:test";
@@ -23,6 +23,9 @@ function check(state: Record<string, JsonValue>) {
 }
 
 const paths = (state: Record<string, JsonValue>) => check(state).errors.map((e) => e.instancePath);
+
+/** Validate one state entry, returning whether it passes. */
+const valid = (entry: JsonValue) => check({ r: entry }).ok;
 
 describe("FormData fields", () => {
   test("FormData fields: text, number and boolean values validate", () => {
@@ -61,6 +64,47 @@ describe("Blob parts and type", () => {
     expect(paths({ b: { $prototype: "Blob", parts: "hello" } })).toContain("/state/b/parts");
     expect(paths({ b: { $prototype: "Blob", parts: [1] } })).toContain("/state/b/parts/0");
     expect(paths({ b: { $prototype: "Blob", type: 3 } })).toContain("/state/b/type");
+  });
+});
+
+describe("Request urlParams", () => {
+  test("a map of literals, references, templates and scalar arrays validates", () => {
+    expect(
+      valid({
+        $prototype: "Request",
+        url: "/a",
+        urlParams: {
+          id: { $ref: "#/state/userId" },
+          n: null,
+          q: "${state.q}",
+          sort: "date",
+          tag: ["a", 1, true],
+        },
+      }),
+    ).toBe(true);
+  });
+
+  test("a whole reference validates", () => {
+    expect(valid({ $prototype: "Request", url: "/a", urlParams: { $ref: "#/state/f" } })).toBe(
+      true,
+    );
+  });
+
+  test("a nested object value, an array of objects or a non-object is refused at its path", () => {
+    expect(paths({ r: { $prototype: "Request", urlParams: { id: { a: 1 } } } })).toContain(
+      "/state/r/urlParams/id",
+    );
+    expect(paths({ r: { $prototype: "Request", urlParams: { t: [{}] } } })).toContain(
+      "/state/r/urlParams/t/0",
+    );
+    expect(paths({ r: { $prototype: "Request", urlParams: "id=1" } })).toContain(
+      "/state/r/urlParams",
+    );
+  });
+
+  test("urlParams binds only Request", () => {
+    expect(valid({ $prototype: "URLSearchParams", urlParams: "x" })).toBe(true);
+    expect(valid({ $prototype: "MyClass", $src: "./m.js", urlParams: 3 })).toBe(true);
   });
 });
 
