@@ -66,7 +66,6 @@ type ReadingKind =
   | "none"
   | "only"
   | "project"
-  | "script"
   | "style"
   | "value";
 
@@ -282,9 +281,6 @@ class Completer {
     if (annotation === "fn" || annotation === "on" || name === "-") {
       return NOTHING;
     }
-    if (name === "script") {
-      return parent.root ? reading("script") : NOTHING;
-    }
     if (name === "style") {
       return reading("style", this.elementMember(parent.root, name));
     }
@@ -406,7 +402,6 @@ class Completer {
         }
         return [
           ...plain("state", "style", "attributes"),
-          ...(root ? plain("script") : []),
           ...tags(),
           offer("member", "-", "-"),
           offer("member", "$array", "$array"),
@@ -472,9 +467,6 @@ class Completer {
         const keys = schema ? [...namesOf(schema)] : [];
         return free(keys.filter(([name]) => name !== "$prototype" && name !== "map"));
       }
-      case "script": {
-        return taken.has("timing") ? [] : [offer("member", "timing=server", "timing=server")];
-      }
       case "style":
       case "value": {
         if (!schema) {
@@ -500,14 +492,15 @@ class Completer {
       if (key === null) {
         return node.name === "$element" && firstAlone(node) === entry ? this.tags() : [];
       }
+      // A module script (`spec.md` §23.2): `type=module`, and `timing=server` for the server side.
+      if (node.name === "script" && (key === "type" || key === "timing")) {
+        return key === "type" ? ["module"] : ["server"];
+      }
       // Any other name is an attribute's, which is free.
       const member = key.startsWith(".") ? key.slice(1) : key;
       const named = key.startsWith(".") || key.startsWith("$");
       const declared = named ? this.elementMember(line.root, member) : null;
       return declared ? valuesOf(declared) : [];
-    }
-    if (line.kind === "script") {
-      return key === "timing" ? ["server"] : [];
     }
     if ((line.kind !== "value" && line.kind !== "style") || !schema) {
       return [];

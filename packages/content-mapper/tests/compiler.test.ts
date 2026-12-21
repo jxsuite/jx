@@ -74,7 +74,7 @@ describe("an error in a document's code", () => {
   );
   const script = lines(
     "div {",
-    '  script #"""',
+    '  script type=module #"""',
     "    export const double = (state: State) => state.count * 2;",
     "    export function greet(state: State, event: Event) {",
     "      state.count += 1;",
@@ -84,7 +84,7 @@ describe("an error in a document's code", () => {
     "    export const wrong: string = helper();",
     '    export const start = (state: State): State["count"] => state.count;',
     '    """#',
-    '  script timing=server #"""',
+    '  script type=module timing=server #"""',
     "    export async function user(args: { id: number }) {",
     '      return { name: "a", id: args.id };',
     "    }",
@@ -340,7 +340,7 @@ describe("an error outside a document's functions", () => {
   );
   const refs = lines(
     "div {",
-    '  script #"""',
+    '  script type=module #"""',
     "    export function key(state: State, event: KeyboardEvent) { void state; void event; }",
     "    export function any(state: State) { void state; }",
     '    """#',

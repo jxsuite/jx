@@ -71,6 +71,10 @@ const TABLE = {
     load: () => import("./settings-defs.specimen"),
     variants: ["closed", "empty"],
   },
+  "settings-environment": {
+    load: () => import("./settings-environment.specimen"),
+    variants: ["empty", "failed"],
+  },
   "settings-extensions": {
     load: () => import("./settings-extensions.specimen"),
     variants: ["empty"],

@@ -16,6 +16,7 @@ import { localDay } from "../utils/local-day";
 
 export interface SchemaProperty {
   type?: string;
+  title?: string;
   properties?: Record<string, SchemaProperty>;
   required?: string[];
   items?: SchemaProperty;

@@ -10,6 +10,7 @@
 
 import { parseNativeDocument } from "@jxsuite/schema/jxn";
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
+import { isClassFilePath } from "@jxsuite/schema/document-scripts";
 import { projectState } from "./store";
 import { specimenOf, specimenWidth } from "./surfaces/specimens";
 import { getPlatform } from "./platform";
@@ -124,7 +125,7 @@ export function getEffectiveImports(
 export function extensionClassPaths(extensions: readonly ExtensionsInfo[]) {
   const classes = extensions.flatMap((extension) =>
     (extension.classes ?? [])
-      .filter((cls) => cls.path.endsWith(".class.json"))
+      .filter((cls) => isClassFilePath(cls.path))
       .map((cls): [string, string] => [cls.name, cls.path]),
   );
   return Object.fromEntries(classes.toReversed());
@@ -316,84 +317,6 @@ export async function resolveLayoutDoc(layoutPath: string) {
   } catch {
     return null;
   }
-}
-
-/**
- * Distribute page children into a layout document's <slot> elements. Returns the merged document
- * with page content injected into slots.
- *
- * @param {JxMutableNode} layoutDoc - Deep-cloned layout document
- * @param {JxMutableNode} pageDoc - The page document
- * @returns {JxMutableNode} The merged document
- */
-export function distributePageIntoLayout(layoutDoc: JxMutableNode, pageDoc: JxMutableNode) {
-  const pageChildren = pageDoc.children ?? [];
-  const children = Array.isArray(pageChildren) ? pageChildren : [];
-
-  const named = new Map<string, JxMutableNode[]>();
-  const defaults: (JxMutableNode | string)[] = [];
-
-  for (const child of children) {
-    const slotName = isString(child) ? undefined : child.attributes?.slot;
-    if (!isString(child) && isString(slotName) && slotName) {
-      if (!named.has(slotName)) {
-        named.set(slotName, []);
-      }
-      named.get(slotName)!.push(child);
-    } else {
-      defaults.push(child);
-    }
-  }
-
-  fillSlots(layoutDoc, named, defaults);
-
-  if (pageDoc.state) {
-    layoutDoc.state = { ...layoutDoc.state, ...pageDoc.state };
-  }
-  if (pageDoc.$media) {
-    layoutDoc.$media = { ...layoutDoc.$media, ...pageDoc.$media };
-  }
-  if (pageDoc.style) {
-    layoutDoc.style = { ...layoutDoc.style, ...pageDoc.style };
-  }
-  if (pageDoc.attributes) {
-    layoutDoc.attributes = { ...layoutDoc.attributes, ...pageDoc.attributes };
-  }
-
-  return layoutDoc;
-}
-
-function fillSlots(
-  node: JxMutableNode,
-  named: Map<string, JxMutableNode[]>,
-  defaults: (JxMutableNode | string)[],
-) {
-  if (!Array.isArray(node.children)) {
-    return;
-  }
-
-  const newChildren: (JxMutableNode | string)[] = [];
-  for (const child of node.children) {
-    if (isNonNullObject(child) && child.tagName === "slot") {
-      const slotName = child.attributes?.name;
-      if (isString(slotName) && slotName && named.has(slotName)) {
-        newChildren.push(...named.get(slotName)!);
-        named.delete(slotName);
-      } else if (!slotName && defaults.length > 0) {
-        newChildren.push(...defaults);
-      } else if (Array.isArray(child.children)) {
-        newChildren.push(...child.children);
-      }
-    } else {
-      /* Only an element has slots to fill. A null child (hand-edited JSON) used to reach the
-         `!node` guard this function opened with; it now stops here, with the same outcome. */
-      if (isNonNullObject(child)) {
-        fillSlots(child, named, defaults);
-      }
-      newChildren.push(child);
-    }
-  }
-  node.children = newChildren;
 }
 
 /**

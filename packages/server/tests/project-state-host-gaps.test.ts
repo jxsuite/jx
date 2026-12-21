@@ -14,11 +14,11 @@ import { contentHash } from "@jxsuite/protocol/project-state";
 import type { ProjectEvent, SubscribeResponse } from "@jxsuite/protocol/project-state";
 import { toError } from "@jxsuite/schema/parse";
 import type { JsonValue } from "@jxsuite/schema/types";
+import type { FsEventType } from "@jxsuite/protocol/types";
 import { createProjectStateHost } from "../src/project-state/host.ts";
 import type {
   ProjectStateFs,
   ProjectStateHostOptions,
-  ProjectWatchEvent,
   ProjectWatchSink,
   ProjectWatcherFactory,
 } from "../src/project-state/host.ts";
@@ -77,9 +77,9 @@ function fakeWatcher() {
   };
   return {
     error: (message: string) => sink?.error(new Error(message)),
-    event: (type: ProjectWatchEvent, path: string) => sink?.event(type, join(root, path)),
+    event: (type: FsEventType, path: string) => sink?.event(type, join(root, path)),
     factory,
-    outside: (type: ProjectWatchEvent) => sink?.event(type, join(root, "..", "elsewhere")),
+    outside: (type: FsEventType) => sink?.event(type, join(root, "..", "elsewhere")),
   };
 }
 

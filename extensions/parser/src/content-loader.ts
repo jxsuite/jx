@@ -62,7 +62,7 @@ import { compileExclude, compileHold, compileWhere } from "./content-rules.ts";
 import type { ExcludeMatcher, HoldPredicate, WherePredicate } from "./content-rules.ts";
 import { coerceEntryDates, toInstant } from "./dates.ts";
 import type { ContentNodes } from "./inert.ts";
-import type { ContentLoaderEntry, ContentTypeDef } from "./types.ts";
+import type { ContentLoaderEntry, ContentTypeDef, LinkMode } from "./types.ts";
 import { walkFiles } from "./walk.ts";
 import { entriesForLocale, entriesOf } from "./content-data.ts";
 import type { ContentSectionData } from "./content-data.ts";
@@ -743,9 +743,6 @@ export function getContentTypeElements(
 }
 
 // ─── Per-type rules ──────────────────────────────────────────────────────────
-
-/** How a link that has no page is reported (`links`). */
-type LinkMode = "warn" | "error" | "ignore";
 
 /** A content type's declarative options, validated once per load. */
 interface TypeRules {

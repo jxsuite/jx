@@ -10,6 +10,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { readProjectFile } from "@jxsuite/schema/project-file/node";
 
 /**
  * The `env` project code receives on a development host: the process environment with the project's
@@ -72,14 +73,40 @@ export function loadDevVars(projectRoot: string): Record<string, string> {
 }
 
 /**
- * The `env` a development host hands project code that runs server-side: `process.env` merged under
- * the project's `.dev.vars`, plus `JX_PROJECT_ROOT`. The extension mounts (server.md §3) and the
- * server-function proxy (server.md §3.3) both build theirs here, so a server function reads the
- * same secrets a mount does.
+ * The non-secret values a project file's `env` key declares (extensions.md §13.2), by name: what a
+ * Cloudflare build writes as `vars`, so a development host reads the same. A secret has no value
+ * there, and a project file that does not read declares none.
+ *
+ * @param {string} root - Absolute project root
+ * @returns {Map<string, string>}
+ */
+export function projectEnvValues(root: string): Map<string, string> {
+  const read = readProjectFile(root);
+  const declared = read !== null && "config" in read ? (read.config.env ?? {}) : {};
+  const values = new Map<string, string>();
+  for (const [name, variable] of Object.entries(declared)) {
+    if (variable.secret !== true && variable.value !== undefined) {
+      values.set(name, variable.value);
+    }
+  }
+  return values;
+}
+
+/**
+ * The `env` a development host hands project code that runs server-side: `process.env`, then the
+ * project file's non-secret `env` values, then the project's `.dev.vars`, each over the last, plus
+ * `JX_PROJECT_ROOT`. `.dev.vars` comes last so an author can override a value on their own machine.
+ * The extension mounts (server.md §3) and the server-function proxy (server.md §3.3) both build
+ * theirs here, so a server function reads the same secrets a mount does.
  *
  * @param {string} root - Absolute project root
  * @returns {ProjectDevEnv}
  */
 export function projectDevEnv(root: string): ProjectDevEnv {
-  return { ...process.env, ...loadDevVars(root), JX_PROJECT_ROOT: root };
+  return {
+    ...process.env,
+    ...Object.fromEntries(projectEnvValues(root)),
+    ...loadDevVars(root),
+    JX_PROJECT_ROOT: root,
+  };
 }

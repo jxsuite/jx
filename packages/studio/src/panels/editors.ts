@@ -32,13 +32,18 @@
 
 import type * as monaco from "monaco-editor";
 import { loadMonaco, mountStillWanted } from "../services/monaco-lazy";
-import { monacoTheme } from "../shell";
+import { MONACO_FONT_FAMILY, monacoTheme } from "../shell";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
-import { renderOnly, updateUi } from "../store";
+import { updateUi } from "../store";
 import { activeTab, tabIsLive } from "../workspace/workspace";
-import { mutateUpdateDef, mutateUpdateProperty, transactDoc } from "../tabs/transact";
+import {
+  mutateInsertNode,
+  mutateUpdateDef,
+  mutateUpdateProperty,
+  transactDoc,
+} from "../tabs/transact";
 import { view } from "../view";
 import { codeService, getFunctionArgs, setLintMarkers } from "../services/code-services";
 import {
@@ -58,13 +63,13 @@ import type { TypeCheckInit } from "../services/type-check";
 import type { BufferWrites } from "../services/monaco-buffer";
 import { noteTyping } from "../tabs/typing";
 import type { OxLintDiagnostic } from "../services/code-services";
+import {
+  moduleScriptElement,
+  moduleScriptIndex,
+  moduleScripts,
+} from "@jxsuite/schema/document-scripts";
 import type { ScriptSide } from "@jxsuite/schema/document-scripts";
-import type {
-  JsonValue,
-  JxDocumentScripts,
-  JxDocumentValue,
-  JxElement,
-} from "@jxsuite/schema/types";
+import type { JsonValue, JxDocumentValue, JxElement } from "@jxsuite/schema/types";
 import { projectState } from "../state";
 import type { JxPath } from "../state";
 import type { Tab } from "../tabs/tab";
@@ -79,34 +84,6 @@ type EditingTarget =
   | { type: "def"; defName: string }
   | { type: "event"; path: JxPath; eventKey: string }
   | { type: "script"; side: ScriptSide };
-
-/**
- * A document's `$script` with one side replaced. An emptied side is removed rather than kept as an
- * empty module, and a document left with neither side has no `$script` at all.
- *
- * @returns The new value, or `undefined` when nothing is left to hold.
- */
-export function withScript(
-  scripts: JxDocumentValue | undefined,
-  side: ScriptSide,
-  text: string,
-): JxDocumentScripts | undefined {
-  const next: JxDocumentScripts = {};
-  if (isJsonObject(scripts)) {
-    if (isString(scripts.client)) {
-      next.client = scripts.client;
-    }
-    if (isString(scripts.server)) {
-      next.server = scripts.server;
-    }
-  }
-  if (text === "") {
-    delete next[side];
-  } else {
-    next[side] = text;
-  }
-  return next.client === undefined && next.server === undefined ? undefined : next;
-}
 
 /** The Monaco instance plus the four fields this module hangs off it (declared in `../view`). */
 type FunctionEditor = NonNullable<typeof view.functionEditor>;
@@ -160,9 +137,7 @@ function getFunctionBody(tab: Tab | null | undefined, editing: EditingTarget | n
     const node = getNodeAtPath(document!, editing.path);
     return node ? bodyOf(node[editing.eventKey]) : "";
   } else if (editing?.type === "script") {
-    const scripts = document?.$script;
-    const text = isJsonObject(scripts) ? scripts[editing.side] : undefined;
-    return isString(text) ? text : "";
+    return (document && moduleScripts(document)[editing.side]) ?? "";
   }
   return "";
 }
@@ -366,16 +341,18 @@ function bodyWriter(tab: Tab, editing: EditingTarget, writes?: BufferWrites) {
     if (editing.type === "def") {
       wrote = transactDoc(tab, (t) => mutateUpdateDef(t, editing.defName, { body: newBody }));
     } else if (editing.type === "script") {
-      // The whole `$script` is one value of the root, written as one undo step. The canvas does not
-      // Draw from it until the document is saved (`canvas/canvas-scripts.ts`).
-      wrote = transactDoc(tab, (t) =>
-        mutateUpdateProperty(
-          t,
-          [],
-          "$script",
-          withScript(t.doc.document.$script, editing.side, newBody),
-        ),
-      );
+      /* The module is its module script's `textContent` (`spec.md` §23.2), written as one undo step,
+         and a document with none gains one as the root's first child. Emptied, it stays as an empty
+         module script: removing it is the Outline's, and a select-all-and-type would otherwise move
+         it. The canvas does not draw from it until the document is saved (`canvas-scripts.ts`). */
+      wrote = transactDoc(tab, (t) => {
+        const index = moduleScriptIndex(t.doc.document, editing.side);
+        if (index >= 0) {
+          mutateUpdateProperty(t, ["children", index], "textContent", newBody);
+        } else if (newBody !== "") {
+          mutateInsertNode(t, [], 0, moduleScriptElement(editing.side, newBody));
+        }
+      });
     } else {
       const node = getNodeAtPath(tab.doc.document, editing.path);
       /* THE ELEMENT THE HANDLER HANGS OFF CAN GO WHILE THE EDITOR IS OPEN — a collaborator's
@@ -521,7 +498,7 @@ async function mountFunctionEditor(
   void registerFunctionCompletions();
   const editor: FunctionEditor = monacoNs.editor.create(editorContainer, {
     automaticLayout: true,
-    fontFamily: "'JetBrains Mono', 'SF Mono', 'Fira Code', 'Consolas', monospace",
+    fontFamily: MONACO_FONT_FAMILY,
     fontSize: 12,
     language: "typescript",
     lineNumbers: "on",
@@ -586,7 +563,6 @@ async function mountFunctionEditor(
       noteTyping(tab.id);
       writes.arm(BUFFER_COMMIT, 500, () => {
         editor._commitBody?.(editor.getValue());
-        renderOnly("leftPanel");
       });
     });
     return;
@@ -653,7 +629,6 @@ async function mountFunctionEditor(
 
     writes.arm(BUFFER_COMMIT, 500, () => {
       editor._commitBody?.(editor.getValue());
-      renderOnly("leftPanel");
     });
 
     writes.arm("types", 750, () => {

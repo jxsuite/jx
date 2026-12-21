@@ -1,5 +1,60 @@
 # Changelog
 
+## [10.1.0](https://github.com/jxsuite/jx/compare/runtime-v10.0.0...runtime-v10.1.0) (2026-12-21)
+
+
+### Features
+
+* a Request at timing "server" sends a call to another service as data ([#953](https://github.com/jxsuite/jx/issues/953)) ([b5668d6](https://github.com/jxsuite/jx/commit/b5668d640e543a2d00e429be6b05306d7ebc965d))
+* **schema:** write a class descriptor as a .class.jxn file with its own module ([#951](https://github.com/jxsuite/jx/issues/951)) ([b1bb0f1](https://github.com/jxsuite/jx/commit/b1bb0f1fafafba322e574003c9d1e91cd4df0136))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.1.0
+  * devDependencies
+    * @jxsuite/erase bumped to 0.4.1
+
+## [10.0.0](https://github.com/jxsuite/jx/compare/runtime-v9.3.0...runtime-v10.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942))
+
+### Features
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945)) ([801f850](https://github.com/jxsuite/jx/commit/801f8503913d6b7a4ed8b9fc9abf1d706c768057))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942)) ([6f377af](https://github.com/jxsuite/jx/commit/6f377aff65ae7803dc5e9ea77a946815b2a05ffe))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.0.0
+  * devDependencies
+    * @jxsuite/erase bumped to 0.4.0
+
+## [9.3.0](https://github.com/jxsuite/jx/compare/runtime-v9.2.1...runtime-v9.3.0) (2026-12-15)
+
+
+### Features
+
+* **compiler:** report each reactive style declaration a built page lacks ([#837](https://github.com/jxsuite/jx/issues/837)) ([41820c9](https://github.com/jxsuite/jx/commit/41820c98154a2424c98e2fa20c2b87e2abcf260a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.5.0
+  * devDependencies
+    * @jxsuite/erase bumped to 0.3.11
+
 ## [9.2.1](https://github.com/jxsuite/jx/compare/runtime-v9.2.0...runtime-v9.2.1) (2026-12-11)
 
 

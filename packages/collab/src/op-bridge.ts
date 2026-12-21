@@ -20,7 +20,6 @@ import {
   GRANULAR_OBJECT_KEYS,
   resolveYPath,
   TEXT_KEYS,
-  TEXT_OBJECT_KEYS,
   toYChild,
   writeNodeKey,
   yChildToJson,
@@ -170,7 +169,6 @@ function granularOwner(path: JxPath): { nodePath: JxPath; key: string } | null {
     }
     if (
       GRANULAR_OBJECT_KEYS.has(segment) ||
-      TEXT_OBJECT_KEYS.has(segment) ||
       segment === "state" ||
       (segment.length > 2 && segment.startsWith("on"))
     ) {

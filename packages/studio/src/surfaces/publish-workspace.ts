@@ -32,6 +32,7 @@ import type { DestinationChoice } from "../publish/publish-changes";
 import type { PublishDestination, PublishTab } from "../publish/publish-ids";
 import type { DeployStepRowView } from "./panel-deploy-checklist";
 import type { ActivityRowView } from "./panel-activity";
+import type { AriaBoolean, Listed } from "../ui/surface-states";
 
 registerSurface("publish-workspace", publishWorkspaceDoc);
 
@@ -57,7 +58,7 @@ export interface ReviewItemRow {
   included: boolean;
   includeLabel: string;
   /** Whether the centre shows it, as `data-selected` reads it. */
-  selected: "true" | "false";
+  selected: AriaBoolean;
   discardLabel: string;
   cannotDiscard: boolean;
 }
@@ -193,14 +194,14 @@ export interface PublishWorkspaceView {
   incomingState: "some" | "none";
   incomingLabel: string;
   pulling: boolean;
-  filesState: "listed" | "empty";
+  filesState: Listed;
   includedLabel: string;
   allIncluded: boolean;
   someIncluded: boolean;
   items: ReviewItemRow[];
   change: ReviewChangeView;
   notice: ReviewNoticeView;
-  commitsState: "listed" | "empty";
+  commitsState: Listed;
   commits: CommitRow[];
   checks: PublishCheckRow[];
   destination: PublishDestination;
@@ -227,15 +228,15 @@ export interface PublishWorkspaceView {
   deploysState: "listed" | "loading" | "note";
   deploysNote: string;
   deploysBusy: boolean;
-  historyState: "listed" | "empty";
+  historyState: Listed;
   history: DeploymentRow[];
-  previewsState: "listed" | "empty";
+  previewsState: Listed;
   previews: DeploymentRow[];
   // Branches
   branchSummary: string;
   hasBranchNote: boolean;
   branchNote: string;
-  branchesState: "listed" | "empty";
+  branchesState: Listed;
   branchesEmpty: string;
   branches: BranchRow[];
   // Hosting
@@ -283,6 +284,8 @@ export interface PublishWorkspaceActions {
   newBranch: () => void;
   /** The build adapter's mount box was created. */
   adapterHost: (element: HTMLElement) => void;
+  /** Mount the Environment section into the node the document announces for it. */
+  environmentHost: (element: HTMLElement) => void;
 }
 
 export interface PublishWorkspaceSurfaceHandle {
@@ -294,7 +297,8 @@ export interface PublishWorkspaceSurfaceHandle {
 }
 
 /** The scope the document reads: the view, and every action but the node callback. */
-type PublishWorkspaceScope = PublishWorkspaceView & Omit<PublishWorkspaceActions, "adapterHost">;
+type PublishWorkspaceScope = PublishWorkspaceView &
+  Omit<PublishWorkspaceActions, "adapterHost" | "environmentHost">;
 
 /** An empty view: what a scope holds before the first projection. */
 export function emptyPublishWorkspaceView(): PublishWorkspaceView {
@@ -399,7 +403,7 @@ export function mountPublishWorkspaceSurface(
   actions: PublishWorkspaceActions,
 ): PublishWorkspaceSurfaceHandle {
   host.replaceChildren();
-  const { adapterHost, ...controls } = actions;
+  const { adapterHost, environmentHost, ...controls } = actions;
   const scope = reactive<PublishWorkspaceScope>({ ...emptyPublishWorkspaceView(), ...controls });
   Object.assign(scope, view);
 
@@ -414,6 +418,8 @@ export function mountPublishWorkspaceSurface(
       const part = partOf(def);
       if (part === "adapter-island") {
         adapterHost(element);
+      } else if (part === "environment-island") {
+        environmentHost(element);
       }
     },
   }).then((surface) => {

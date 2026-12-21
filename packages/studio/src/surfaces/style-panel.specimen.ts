@@ -6,6 +6,7 @@ import { reactive } from "../reactivity";
 import { defineSpecimen } from "./specimen";
 import type {
   StyleButtonView,
+  StylePanelMode,
   StylePanelScope,
   StyleRowView,
   StyleSectionView,
@@ -168,7 +169,7 @@ function sections(): StyleSectionView[] {
 }
 
 /** The tab on a heading (`editor`), or with nothing selected (`empty`). */
-function panel(view: "empty" | "editor"): StylePanelScope {
+function panel(view: StylePanelMode): StylePanelScope {
   /** The row an action names. */
   const rowOf = (key: string): StyleRowView | undefined =>
     scope.sections.flatMap((section) => section.rows).find((candidate) => candidate.key === key);
@@ -189,7 +190,7 @@ function panel(view: "empty" | "editor"): StylePanelScope {
     appliesTo: {
       allHint: "Open Project Styles on h1",
       allLabel: "All <h1>s",
-      state: view === "editor" ? "shown" : "none",
+      state: view === "editor" ? "shown" : "hidden",
       tag: "h1",
       thisLabel: "This <h1>",
     },
@@ -238,11 +239,11 @@ function panel(view: "empty" | "editor"): StylePanelScope {
       components: [
         { openLabel: "Open site-hero", path: "components/site-hero.json", tagName: "site-hero" },
       ],
-      listState: "list",
+      listState: "shown",
       listTitle: "Restyled by 1 component",
       promptText: "A second kind of heading is a component, not a variant.",
       promptTitle: "Need another kind of h1?",
-      state: view === "editor" ? "shown" : "none",
+      state: view === "editor" ? "shown" : "hidden",
     },
     runEmptyAction: () => {
       scope.view = "editor";

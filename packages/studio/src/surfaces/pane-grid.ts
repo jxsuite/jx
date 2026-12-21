@@ -30,6 +30,7 @@ import paneGridDoc from "./pane-grid.json";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { SurfaceHandle } from "../ui/surface";
+import type { Shown } from "../ui/surface-states";
 
 registerSurface("pane-grid", paneGridDoc);
 
@@ -85,7 +86,7 @@ export interface PaneGridRow {
   /** The pane id. The repeater's key, and what every action is addressed with. */
   id: string;
   /** `"shown"` for every row but the first. The `$switch` the leading splitter hangs off. */
-  split: "hidden" | "shown";
+  split: Shown;
   /** `pane.<id>` — stamped on the STAGE, because that is what the shots crop. */
   region: string;
   /** `pane.<id>/tabs` — stamped on the strip host. */

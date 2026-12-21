@@ -128,8 +128,11 @@ export function collectUsedTags(node: JsonValue | undefined, out = new Set<strin
   return out;
 }
 
+/** The primitive types an attribute's text is coerced to for a state entry (spec.md §16.5). */
+export type AttributeCoercion = "string" | "number" | "boolean";
+
 /** What `typeof` names a shorthand `state` entry's value: the only type a shorthand has on offer. */
-function shorthandTypeName(value: string | number | boolean): "string" | "number" | "boolean" {
+function shorthandTypeName(value: string | number | boolean): AttributeCoercion {
   if (isString(value)) {
     return "string";
   }

@@ -26,6 +26,7 @@ import { getPlatform, hasPlatform } from "../platform";
 import { isImage } from "../files/media-upload";
 import { previewFileSrc } from "../files/media-paths";
 import { holdStatus } from "./hold-state";
+import { createRevision } from "../revision";
 import { entryCollection } from "./entry-model";
 import { PAGES_COLLECTION, collectionKeyOfPath } from "./content-collections";
 import { titleFieldOf } from "./entry-title";
@@ -292,6 +293,22 @@ const _loading = new Map<string, Promise<EntrySummary[]>>();
 let _epoch = 0;
 const _listeners = new Set<() => void>();
 
+/** Moves whenever a read lands or an entry is restated; what {@link trackEntrySummaries} reads. */
+const _landed = createRevision();
+
+/** Subscribe the running effect to summaries landing, so a surface that lists them follows. */
+export function trackEntrySummaries(): number {
+  return _landed.track();
+}
+
+/** Tell the revision and every listener that the cache moved. */
+function announceRead(): void {
+  _landed.bump();
+  for (const listener of _listeners) {
+    listener();
+  }
+}
+
 /** At most this many entries are read for one list; the rest are listed by file name. */
 export const SUMMARY_READ_LIMIT = 200;
 
@@ -344,9 +361,7 @@ export function peekEntrySummaries(
       }
       if (epoch === _epoch) {
         _cache.set(collection, { entries, key });
-        for (const listener of _listeners) {
-          listener();
-        }
+        announceRead();
       }
       return entries;
     });
@@ -373,9 +388,7 @@ export function noteEntrySaved(path: string, collection: string, fields: EntryFi
   }
   const entries = cached.entries.with(index, summarize(path, collection, fields));
   _cache.set(collection, { entries, key: cached.key });
-  for (const listener of _listeners) {
-    listener();
-  }
+  announceRead();
   return true;
 }
 

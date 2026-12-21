@@ -96,7 +96,7 @@ const exported = (name: string, reads: 0 | 1 | 2): string =>
 describe("the main module", () => {
   const source = file(
     "div {",
-    '  script #"""',
+    '  script type=module #"""',
     "    export const double = (state: State) => state.count * 2;",
     "    export function greet(state: State, event: Event) {",
     "      state.count += 1;",
@@ -171,7 +171,7 @@ describe("the main module", () => {
   test("takes from the script an export an entry names by its own name alone", () => {
     const apart = file(
       "div {",
-      '  script "export function a() {}; export function b() {}"',
+      '  script type=module "export function a() {}; export function b() {}"',
       "  state {",
       "    (export)a",
       "    (export)b $export=b",
@@ -211,17 +211,37 @@ describe("the main module", () => {
     expectSound(made, apart);
   });
 
+  test("reads an entry naming a module script by its id as one naming its side", () => {
+    const named = file(
+      "div {",
+      '  script type=module id=logic "export function a() {}"',
+      '  script type=module id=api timing=server "export async function load() { return 1; }"',
+      "  state {",
+      '    (fn)c $src="#logic" $export=a',
+      '    load $src="#api" $export=load timing=server',
+      "  }",
+      "}",
+    );
+    const made = generate(named);
+    expect(made.main.text).toContain('  c: (typeof import("./a.jxn").a) extends');
+    expect(made.supplemental[0]?.text).toContain("load: typeof load");
+  });
+
   test("declares nothing before State for a document with no such entry", () => {
-    const made = generate(file("div {", '  script "export const a = 1;"', "  state { n 1 }", "}"));
+    const made = generate(
+      file("div {", '  script type=module "export const a = 1;"', "  state { n 1 }", "}"),
+    );
     expect(made.main.text.includes("$export")).toBe(false);
   });
 
   test("ends a script that has no line ending of its own, and adds none to one that has", () => {
-    const without = generate(file("div {", '  script "export const a = 1;"', "}"));
+    const without = generate(file("div {", '  script type=module "export const a = 1;"', "}"));
     expect(without.main.text.startsWith("export const a = 1;\nexport interface State {")).toBe(
       true,
     );
-    const withOne = generate(file("div {", String.raw`  script "export const a = 1;\n"`, "}"));
+    const withOne = generate(
+      file("div {", String.raw`  script type=module "export const a = 1;\n"`, "}"),
+    );
     expect(withOne.main.text.startsWith("export const a = 1;\nexport interface State {")).toBe(
       true,
     );
@@ -239,7 +259,7 @@ describe("the main module", () => {
   test("leaves to the entry's own shape an export no token can carry", () => {
     const other = file(
       "div {",
-      '  script "export const a = 1;"',
+      '  script type=module "export const a = 1;"',
       "  state {",
       "    (export)d $export=my-fn",
       '    (fn)c $src="./other.ts" $export=c',
@@ -269,7 +289,7 @@ describe("the main module", () => {
     ]) {
       const other = file(
         "div {",
-        `  script #"${declared}"#`,
+        `  script type=module #"${declared}"#`,
         "  state {",
         "    count 0",
         '    (fn)go "state.count += 1"',
@@ -283,7 +303,7 @@ describe("the main module", () => {
       );
       expectSound(result, other);
     }
-    const plain = generate(file("div {", '  script "export const estate = 1;"', "}"));
+    const plain = generate(file("div {", '  script type=module "export const estate = 1;"', "}"));
     expect(plain.main.text).toContain("export interface State {");
   });
 });
@@ -291,7 +311,7 @@ describe("the main module", () => {
 describe("a state entry's $type", () => {
   const source = file(
     "div {",
-    '  script #"""',
+    '  script type=module #"""',
     "    export interface Task { id: number }",
     '    """#',
     "  state {",
@@ -369,8 +389,8 @@ describe("what a document is given from outside", () => {
 describe("the server module", () => {
   const source = file(
     "div {",
-    '  script "export const count = (state: State) => 1;"',
-    '  script timing=server #"""',
+    '  script type=module "export const count = (state: State) => 1;"',
+    '  script type=module timing=server #"""',
     "    export async function user(args: { id: number }) {",
     '      return { name: "a", id: args.id };',
     "    }",
@@ -429,8 +449,8 @@ describe("the server module", () => {
     const own = generate(
       file(
         "div {",
-        '  script "interface State { a: number }"',
-        '  script timing=server "export const user = async () => 1;"',
+        '  script type=module "interface State { a: number }"',
+        '  script type=module timing=server "export const user = async () => 1;"',
         "  state { (server)user }",
         "}",
       ),
@@ -759,7 +779,7 @@ describe("a body inside a nested scope", () => {
   test("extends the root's less the name where an element declares one of its names", () => {
     const source = file(
       "div {",
-      '  script "interface State { a: number }"',
+      '  script type=module "interface State { a: number }"',
       '  state { count 0; "my key" 1; title "x" }',
       "  p {",
       '    state { count "now a string"; extra 1 }',
@@ -794,8 +814,8 @@ describe("a body inside a nested scope", () => {
   test("extends one that is itself less a name, beside what the script exports to it", () => {
     const source = file(
       "div {",
-      '  script "export const twice = (state: State$1) => state.n.length;"',
-      '  script timing=server "export async function user() { return 1; }"',
+      '  script type=module "export const twice = (state: State$1) => state.n.length;"',
+      '  script type=module timing=server "export async function user() { return 1; }"',
       "  state { n 1; top 1 }",
       "  p {",
       '    state { n "a"; (export)twice; (server)top }',
@@ -835,8 +855,8 @@ describe("a body inside a nested scope", () => {
   test("is given what the scripts export to an entry of that scope", () => {
     const source = file(
       "div {",
-      '  script "export const twice = (state: State$1) => state.n * 2;"',
-      '  script timing=server "export async function user() { return 1; }"',
+      '  script type=module "export const twice = (state: State$1) => state.n * 2;"',
+      '  script type=module timing=server "export async function user() { return 1; }"',
       "  state { top 1 }",
       "  p {",
       "    state { n 1; (export)twice; (server)user }",
@@ -1414,7 +1434,7 @@ describe("what a document defines", () => {
   test("is JxState where that is what its State is called", () => {
     const source = file(
       "my-card {",
-      '  script "export interface State { a: 1 }"',
+      '  script type=module "export interface State { a: 1 }"',
       "  state { count 0 }",
       "}",
     );
@@ -1608,5 +1628,49 @@ describe("a file that is not a document", () => {
     const written = generate("div {");
     expect(written.problems).toHaveLength(1);
     expect(written.problems[0]).toMatchObject({ length: 0, offset: 5 });
+  });
+});
+
+describe("a class file", () => {
+  test("is its module, line for line, whichever side it is written for", () => {
+    const source = file(
+      "class Pager",
+      'description "Pages"',
+      'script type=module timing=server #"""',
+      "    export class Pager {}",
+      '    """#',
+    );
+    const written = generate(source);
+    expect(written.problems).toEqual([]);
+    expect(written.supplemental).toEqual([]);
+    expect(written.main.text).toBe(`export class Pager {}\n${DEFINES_NONE}\n`);
+    expect(mapped(written.main, source)).toEqual([
+      ["verbatim", "export class Pager {}", "export class Pager {}"],
+    ]);
+    expectSound(written, source);
+  });
+
+  test("ends its module's last line, so nothing written after it joins the line", () => {
+    const source = 'class Pager\nscript type=module "export class Pager {}"\n';
+    expect(generate(source).main.text).toBe(`export class Pager {}\n${DEFINES_NONE}\n`);
+  });
+
+  test("defines nothing when it carries no module", () => {
+    expect(generate(file("class Plain", 'description "No code"')).main.text).toBe(
+      file(DEFINES_NONE),
+    );
+  });
+
+  test("is one problem, where its read stops, when it does not read", () => {
+    const source = file("class Pager", "class Again");
+    const written = generate(source);
+    expect(written.main.text).toBe(file(DEFINES_NONE));
+    expect(written.problems).toEqual([
+      {
+        length: 1,
+        message: '"class" is written twice, and a file declares one class',
+        offset: source.indexOf("class Again"),
+      },
+    ]);
   });
 });

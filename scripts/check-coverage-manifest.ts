@@ -58,7 +58,9 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
+import { classModuleSide } from "@jxsuite/schema/document-scripts";
 import { isJsonObject, isNumber } from "@jxsuite/schema/guards";
+import { parseClass } from "@jxsuite/schema/jxn";
 import { toPosixPath } from "./lib/posix-path";
 
 // Files exempt from the every-source-file-is-tested rule: pure type
@@ -193,7 +195,25 @@ export function sourceFiles(pkgDir: string): string[] {
     }
     files.push(file);
   }
+  // A class file that carries its own module is source too (spec.md §22.7): lcov names it as is.
+  if (hasSrc) {
+    for (const rawFile of new Bun.Glob("src/**/*.class.jxn").scanSync({ cwd: pkgDir })) {
+      const file = toPosixPath(rawFile);
+      if (carriesModule(join(pkgDir, file))) {
+        files.push(file);
+      }
+    }
+  }
   return files.toSorted();
+}
+
+/** Whether a class file carries a module; one that does not read is left to `jx validate`. */
+function carriesModule(path: string): boolean {
+  try {
+    return classModuleSide(parseClass(readFileSync(path, "utf8"), path)) !== null;
+  } catch {
+    return false;
+  }
 }
 
 /**

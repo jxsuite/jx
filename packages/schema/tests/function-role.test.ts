@@ -6,7 +6,7 @@ import {
   handlerParamNames,
   LIFECYCLE_KEYS,
 } from "../src/function-role";
-import type { JxElement, JxFunctionDef } from "../types";
+import type { JxElement, JxFunctionDef, RepeaterCallbackKey } from "../types";
 
 /** The verdict for one entry of a document. */
 function roleOf(doc: JxElement, key: string): string | undefined {
@@ -173,7 +173,7 @@ describe("a bodyless $src entry", () => {
   });
 
   test("is callable when a repeater names it as its filter or its sort", () => {
-    const list = (source: "filter" | "sort") => ({
+    const list = (source: RepeaterCallbackKey) => ({
       children: [
         {
           $prototype: "Array",

@@ -7,6 +7,8 @@ spec:
   - compiler.md#6
   - spec.md#23.2
 code:
+  - packages/compiler/src/site/server-request.ts
+  - packages/server/src/server-request.ts
   - packages/compiler/src/site/prototype-resolver.ts
   - packages/compiler/src/site/build-time-request.ts
 ---
@@ -55,16 +57,21 @@ export async function fetchMetrics(args, env) {
 
 A function that needs no bindings simply ignores the second parameter.
 
-A page, layout or component can also carry the server module itself, as text in `$script.server`, and name it with `$src: "#server"`. The function is the same function, with the same `(args, env)` signature:
+A page, layout or component can also carry the server module itself, as a module script with `timing: "server"`, and name it with `$src: "#server"`. The function is the same function, with the same `(args, env)` signature:
 
 ```json
 {
-  "$script": {
-    "server": "export async function fetchMetrics(args: { userId: string }, env: Env) {\n  return env.DB.prepare(\"SELECT * FROM metrics WHERE user = ?\").bind(args.userId).all();\n}\n"
-  },
   "state": {
     "metrics": { "$src": "#server", "$export": "fetchMetrics", "timing": "server" }
-  }
+  },
+  "children": [
+    {
+      "tagName": "script",
+      "attributes": { "type": "module" },
+      "timing": "server",
+      "textContent": "export async function fetchMetrics(args: { userId: string }, env: Env) {\n  return env.DB.prepare(\"SELECT * FROM metrics WHERE user = ?\").bind(args.userId).all();\n}\n"
+    }
+  ]
 }
 ```
 
@@ -95,6 +102,52 @@ Server credentials stay in the server process. The `env` parameter gives the fun
 :::doc-note
 During development the runtime never requests a server module's source: every call runs server-side, on the dev server or in the desktop app's own backend, with your project's `.dev.vars` in `env`. Those servers still serve your project's files at their URLs, so keep secrets out of the module body and read them from `env` inside the function.
 :::
+
+## Server: a Request sent by the server
+
+A `Request` marked `timing: "server"` is a call to another service written as data, with no module. The server sends it, so the API key in its headers never reaches the browser, and the page calls it the way it calls a server function:
+
+```json
+{
+  "state": {
+    "zip": "17601",
+    "quote": {
+      "$prototype": "Request",
+      "timing": "server",
+      "url": "https://api.example.com/v1/quotes?zip=${args.zip}",
+      "headers": { "Authorization": "Bearer ${env.QUOTE_API_KEY}" },
+      "arguments": { "zip": { "$ref": "#/state/zip" } },
+      "pick": "/data/0"
+    }
+  }
+}
+```
+
+Its templates read three things only:
+
+| Template                      | Reads                                                                                                                                    |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `${env.QUOTE_API_KEY}`        | A variable of the deployment's environment: a secret or a value you declared ([Environment variables](/docs/framework/site/environment)) |
+| `${args.zip}`                 | An argument the entry declares in `arguments`; nothing else the browser sends is read                                                    |
+| `${steps.token.access_token}` | The answer of an earlier step                                                                                                            |
+
+`method` defaults to `GET`, or `POST` when there is a `body`. `body` is sent as JSON, or as a form with `"encoding": "form"`. `pick` is a JSON Pointer into the answer, and the entry holds what it names.
+
+When a service wants a token first, send it as a step. Steps run in order before the request, and `cache` keeps a step's answer for that many seconds:
+
+```json
+"steps": {
+  "token": {
+    "url": "https://api.example.com/oauth2/token",
+    "method": "POST",
+    "headers": { "Authorization": "Basic ${env.CLIENT_CREDENTIALS}" },
+    "cache": 3000
+  }
+},
+"headers": { "Authorization": "Bearer ${steps.token.access_token}" }
+```
+
+The build checks each entry: a template naming anything else, or an argument in the URL's host, stops it. The browser can never choose where a secret is sent. If the service answers with an error, the entry keeps its last value and the route answers 502.
 
 ## Compiler
 
@@ -138,6 +191,8 @@ For each `timing: "server"` entry, the [compiler](/docs/framework/build) emits t
 
 When `build.adapter` is set in the project file, every server entry a page, its layouts, the project file's `state` or a component declares is collected and bundled into a single worker, one route per export name (`dist/worker.js`, or `dist/_worker.js` plus a `_routes.json` on Cloudflare Pages; see [Build output and adapters](/docs/framework/site/deployment#what-the-worker-serves)). Without an adapter the build stops with an error naming each server entry and the file declaring it, because a static deployment has nothing to run them on. During development the [dev server](/docs/framework/build/dev-server) stands in for the worker: on a site project it answers the same `/_jx/server/<export>` route from the entries the last build collected, with your `.dev.vars` merged into `env`.
 
+An extension can call a server function too, without a browser: the worker and the dev server hand every server entry to the extension mounts by its state key, so a payment connection's `on` hook runs one when a payment goes through (see [Send a confirmation](/docs/framework/site/commerce#send-a-confirmation)).
+
 Compiler-timed entries never produce runtime artifacts at all. The site build resolves them, bakes the values into the static HTML, and strips the entries from the document. In a component, the value becomes the component's starting state, so it ships inside the component's module. An entry the build cannot resolve stops the build with an error naming it.
 
 An external class with `timing: "client"` is built into a module the page loads. The page waits for the class's value before it hydrates, and a component waits before its first draw, so a template can read the value without guarding against `null` first. See [How compilation works](/docs/framework/build#dynamic-pages).
@@ -145,7 +200,8 @@ An external class with `timing: "client"` is built into a module the page loads.
 ## Rules
 
 - With no `timing`, a Web-API data prototype resolves in the browser and an external class resolves during the build.
-- A server entry uses `$src` + `$export` with **no** `$prototype`, and the export must be an async named export.
+- A server function uses `$src` + `$export` with **no** `$prototype`, and the export must be an async named export.
+- A server `Request` is served under its state key, which must be an identifier. Its `url` is absolute, and its templates read only `env`, `args` and `steps`.
 - The server function's signature is `(args, env)`; `arguments` is one named-values object.
 - A reactive `$ref` in `arguments` makes the RPC call reactive.
 - `env` and everything reachable through it stay server-side; only the return value is serialized to the browser.

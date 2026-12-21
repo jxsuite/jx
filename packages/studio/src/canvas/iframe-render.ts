@@ -54,7 +54,7 @@ import {
 import { elementForPath } from "./iframe-position";
 import type { AssetContext } from "./asset-resolve";
 import { SITE_STYLE_ID, buildSiteStyleCSS } from "@jxsuite/site/site-style";
-import type { CanvasMode, WireDiffMarks, WireLocale } from "./iframe-protocol";
+import type { BindingDisplay, CanvasMode, WireDiffMarks, WireLocale } from "./iframe-protocol";
 import { isNonNullObject, isRef, isString, isTemplateString } from "@jxsuite/schema/guards";
 import { isTextRun, tagMarkOf } from "../utils/edit-display";
 import { STATUS_ATTR, STATUS_NOTE_ATTR } from "./iframe-remote";
@@ -63,6 +63,7 @@ import type { PathMapCtx } from "./path-mapping";
 import type { RowHooks, RowView } from "./iframe-rows";
 import type { JxContext, JxScope } from "@jxsuite/runtime/types";
 import { parseDocumentText } from "./document-parser";
+import type { ColorScheme } from "@jxsuite/runtime/css";
 
 /**
  * The retained render context a full render leaves behind so the surgical patcher can re-render an
@@ -452,7 +453,7 @@ data[data-jx-tag][${STATUS_ATTR}]:empty::before {
  *
  * @docs studio/interface/canvas
  */
-export function applyBindingDisplay(doc: Document, display: "values" | "names" | null): void {
+export function applyBindingDisplay(doc: Document, display: BindingDisplay | null): void {
   if (display === "names") {
     doc.documentElement.dataset.jxBindingDisplay = "names";
   } else {
@@ -997,7 +998,7 @@ export function applySiteStyle(
  * data-color-scheme contract, spec.md §9.5). Survives re-renders and patches — renders only replace
  * the container's children, never the root element.
  */
-export function applyPreviewColorScheme(doc: Document, scheme: "light" | "dark" | null): void {
+export function applyPreviewColorScheme(doc: Document, scheme: ColorScheme | null): void {
   if (scheme) {
     doc.documentElement.dataset.colorScheme = scheme;
   } else {

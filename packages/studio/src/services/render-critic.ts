@@ -195,7 +195,7 @@ async function asBuilt(
      so the mutable type is only what these shared helpers are declared over. */
   const candidate = doc as JxMutableNode;
   const params = await sampleRouteParams(candidate, source);
-  let built = substitutePreviewParams(candidate, params, documentPath);
+  let built = substitutePreviewParams(candidate, params);
 
   const projectConfig = projectState?.projectConfig;
   const drawnAsPage =

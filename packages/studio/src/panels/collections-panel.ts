@@ -21,7 +21,7 @@
  */
 
 import { nothing } from "lit-html";
-import { projectState, renderOnly } from "../store";
+import { projectState } from "../store";
 import { activeTab } from "../workspace/workspace";
 import { runActiveReported } from "../commands/run-reported";
 import {
@@ -30,11 +30,16 @@ import {
   contentCollection,
   contentCollections,
 } from "../content/content-collections";
-import { collectionCounts, collectionEntryPaths, shownCollectionKey } from "../browse/library-pane";
+import {
+  collectionCounts,
+  collectionEntryPaths,
+  contentView,
+  shownCollectionKey,
+} from "../browse/library-pane";
 import { localeLabel, localeOfPath, resolveI18n } from "@jxsuite/schema/locale";
 import { entryLocale } from "../content/collection-pages";
 import { inWorkingLanguage, workingLanguage } from "../i18n/working-language";
-import { onEntrySummariesRead, peekEntrySummaries } from "../content/entry-summaries";
+import { peekEntrySummaries, trackEntrySummaries } from "../content/entry-summaries";
 import { openEntry } from "../content/entry-open";
 import { workspaceHomeTabId } from "../workspace/workspace-ids";
 import { makeGridTabId, parseGridTabId } from "../grid/grid-source";
@@ -52,6 +57,7 @@ import type {
   CollectionsPanelValues,
 } from "../surfaces/collections-panel";
 import type { Tab } from "../tabs/tab";
+import { ariaBoolean, listedWhen } from "../ui/surface-states";
 
 /** The `source` every command run from here reports under. */
 const SOURCE = "Collections";
@@ -106,7 +112,7 @@ function collectionRows(tab: Tab | null): CollectionRow[] {
     return {
       count: counts === null ? "" : String(count ?? 0),
       key: collection.key,
-      selected: collection.key === selected ? "true" : "false",
+      selected: ariaBoolean(collection.key === selected),
       title: collection.title,
       views: listSavedViews(collectionGridId(collection.key)).map((view) => ({
         key: `${collection.key}\n${view.name}`,
@@ -147,7 +153,7 @@ export function collectionsPanelValues(): CollectionsPanelValues {
         lang: locale,
         locale: locale === "" ? "" : localeLabel(locale),
         path: entry.path,
-        selected: entry.path === tab?.documentPath ? "true" : "false",
+        selected: ariaBoolean(entry.path === tab?.documentPath),
         status: entry.status,
         thumb: entry.thumb,
         title: entry.title,
@@ -166,7 +172,7 @@ export function collectionsPanelValues(): CollectionsPanelValues {
       working,
       (summaries?.length ?? 0) - entries.length,
     ),
-    entriesState: summaries === null ? "loading" : entries.length === 0 ? "empty" : "listed",
+    entriesState: summaries === null ? "loading" : listedWhen(entries.length > 0),
     newLabel: `New ${collection?.item ?? "entry"}`,
   };
 }
@@ -266,16 +272,9 @@ interface StandingPanel {
 }
 
 let _standing: StandingPanel | null = null;
-let _unlisten: (() => void) | null = null;
-
-/** Repaint the Navigator, which repaints this panel when it is the one showing. */
-function repaint(): void {
-  renderOnly("leftPanel");
-}
 
 /** Mount the surface into `host`, or bring the one already there up to date. */
 function mountInto(host: HTMLElement): void {
-  _unlisten ??= onEntrySummariesRead(repaint);
   if (_standing && (_standing.host !== host || !_standing.handle.connected())) {
     _standing.handle.dispose();
     _standing = null;
@@ -314,6 +313,13 @@ export function registerCollectionsPanel(): void {
     afterRender: (_ctx, host) => {
       mountInto(contentArea(host));
     },
+    /* What the lists draw that the paint does not read: the summaries as they land, and the scan's
+       counts and the shown collection, which the library keeps in `contentView`. */
+    track: () => {
+      trackEntrySummaries();
+      void contentView.revision;
+      void contentView.collection;
+    },
   });
 }
 
@@ -321,6 +327,4 @@ export function registerCollectionsPanel(): void {
 export function resetCollectionsPanel(): void {
   _standing?.handle.dispose();
   _standing = null;
-  _unlisten?.();
-  _unlisten = null;
 }

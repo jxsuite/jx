@@ -44,6 +44,7 @@ import filesPanelDoc from "./files-panel.json";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { SurfaceHandle } from "../ui/surface";
+import type { Shown } from "../ui/surface-states";
 
 registerSurface("files-panel", filesPanelDoc);
 
@@ -74,7 +75,7 @@ export interface FileRowView {
   ariaExpanded: string;
   /** The kit icon name for the row's own glyph. */
   icon: string;
-  localeState: "hidden" | "shown";
+  localeState: Shown;
   /** The declared locale's name in its own language. */
   locale: string;
 }
@@ -86,7 +87,7 @@ export interface FilesPanelValues {
    * project, the same root on one that opens from the address (`?project=`), or a tree.
    */
   view: "none" | "welcome" | "address" | "tree";
-  headerState: "hidden" | "shown";
+  headerState: Shown;
   projectName: string;
   query: string;
   /** "Show ignored files" / "Hide ignored files" — the button's name AND its tooltip. */
@@ -99,6 +100,8 @@ export interface FilesPanelValues {
   rows: FileRowView[];
   /** The row the tree's cursor is on, or `""`. */
   selectedPath: string;
+  /** The row cut and waiting for a Paste, or `""`. Drawn faded by `jx-tree-item`'s `cut`. */
+  cutPath: string;
   /** The row the reader is dragging, or `""`. */
   dragPath: string;
   /** The row a drag is currently over, or `""`. */
@@ -189,6 +192,7 @@ function project(scope: FilesPanelScope, values: FilesPanelValues): void {
   scope.padBottom = values.padBottom;
   scope.rows = values.rows;
   scope.selectedPath = values.selectedPath;
+  scope.cutPath = values.cutPath;
   scope.dragPath = values.dragPath;
   scope.dropPath = values.dropPath;
   scope.rootDrop = values.rootDrop;
@@ -199,6 +203,7 @@ function project(scope: FilesPanelScope, values: FilesPanelValues): void {
 export function emptyFilesPanelValues(): FilesPanelValues {
   return {
     currentPath: "",
+    cutPath: "",
     dragPath: "",
     dropPath: "",
     headerState: "hidden",

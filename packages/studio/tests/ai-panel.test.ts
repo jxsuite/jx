@@ -21,6 +21,7 @@ import {
 import { hintOf } from "./kit-readers";
 import { reactive } from "@vue/reactivity";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
+import type { ChatState } from "@jxsuite/ai/chat-state";
 import type { LiveMessage } from "@jxsuite/ai/messages";
 import type { SessionMeta } from "../src/services/ai-session-store";
 import type { Tab } from "../src/tabs/tab";
@@ -52,7 +53,7 @@ interface MockChatState {
   contextWarning: boolean;
   error: string | null;
   messages: LiveMessage[];
-  status: "idle" | "streaming" | "error";
+  status: ChatState;
   tokenCount: number;
   retryLast: () => void;
 }

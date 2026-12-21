@@ -2346,6 +2346,36 @@
                     {
                       "tagName": "section",
                       "attributes": {
+                        "part": "environment"
+                      },
+                      "children": [
+                        {
+                          "tagName": "h3",
+                          "attributes": {
+                            "part": "section-heading"
+                          },
+                          "textContent": "Environment"
+                        },
+                        {
+                          "tagName": "p",
+                          "attributes": {
+                            "part": "hosting-summary"
+                          },
+                          "textContent": "The variables the site's server code reads. Values that are not secret are saved in the project and written into wrangler.jsonc; secrets are saved on this machine or pushed to Cloudflare, and never into the project."
+                        },
+                        {
+                          "tagName": "div",
+                          "$description": "The mount box for the Environment section (`settings/environment-section.ts`, `surfaces/settings-environment.json`, extensions.md §13.2). The flow is handed this node by `onNodeCreated` and mounts the section into it.",
+                          "attributes": {
+                            "part": "environment-island",
+                            "role": "none"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tagName": "section",
+                      "attributes": {
                         "part": "address"
                       },
                       "children": [

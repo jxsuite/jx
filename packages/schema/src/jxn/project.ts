@@ -77,7 +77,7 @@ function readMember(reader: Reader, node: Node, config: JsonObject): void {
 
 /** Read a whole project file. */
 function readProject(reader: Reader): ProjectConfig {
-  if (classifyJxn(reader.text) === "document") {
+  if (classifyJxn(reader.text) !== "project") {
     throw new JxnError(
       `A project file declares itself: its first node, after any $ metadata, is project "<name>"`,
     );

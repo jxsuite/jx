@@ -980,7 +980,7 @@
                       },
                       "$props": {
                         "span": true,
-                        "label": "Minimum fidelity",
+                        "label": "Minimum Fidelity",
                         "description": "Below this average, the assistant reports that the clone did not match the original. A floor rather than a target: a faithful import of a complicated site still lands well under 100. Set 0 to report the score without judging it."
                       },
                       "children": [
@@ -991,7 +991,7 @@
                           },
                           "$props": {
                             "size": "sm",
-                            "label": "Minimum fidelity",
+                            "label": "Minimum Fidelity",
                             "min": "0",
                             "max": "100",
                             "value": {

@@ -987,6 +987,18 @@ describe("plugin-schema — gaps", () => {
     }
   });
 
+  test("reads a class file written in Jx Notation (spec.md §22.7)", async () => {
+    writeFileSync(join(ROOT, "Noted.class.jxn"), 'class Noted\ndescription "Written in KDL"\n');
+    try {
+      const { req, url } = getReq("/__studio/plugin-schema?src=./Noted.class.jxn");
+      const res = await callApi(req, url);
+      const body = await res.json();
+      expect(body.schema.description).toBe("Written in KDL");
+    } finally {
+      rmSync(join(ROOT, "Noted.class.jxn"), { force: true });
+    }
+  });
+
   test("a class definition with a repeated key answers as a malformed one does", async () => {
     const { req, url } = getReq("/__studio/plugin-schema?src=./Repeat.class.json");
     const res = await callApi(req, url);
@@ -1051,6 +1063,14 @@ describe("data-api delegation", () => {
     const res = await callApi(req, url);
     // The delegate answered: an unconfigured data surface is a problem document, not a result.
     expect(res.headers.get("Content-Type")).toContain("json");
+  });
+});
+
+describe("environment-api delegation", () => {
+  test("a method the environment route refuses is answered by its delegate", async () => {
+    const url = new URL("http://localhost/__studio/environment");
+    const res = await callApi(new Request(url, { method: "DELETE" }), url);
+    expect(res.status).toBe(405);
   });
 });
 

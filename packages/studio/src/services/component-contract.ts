@@ -24,9 +24,7 @@ import {
   observedAttributeFor,
 } from "@jxsuite/schema/guards";
 import type { JxStateDefinition } from "@jxsuite/schema/types";
-
-/** How an attribute's text becomes the entry's value (spec.md §16.5). */
-export type AttributeCoercion = "string" | "number" | "boolean";
+import type { AttributeCoercion } from "@jxsuite/schema/component-meta";
 
 /** What is wrong with an observed name; the empty string is nothing. */
 export type ObservedProblem = "not-lowercase" | "undeclared" | "unsettable" | "";

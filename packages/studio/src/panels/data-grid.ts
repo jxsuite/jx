@@ -28,6 +28,7 @@ import type { DialogSurfaceHandle } from "../surfaces/dialog";
 import type { PushPlanSurfaceHandle, PushPlanView } from "../surfaces/push-plan";
 import type { DataConnectionTestResult, DataPushRequest, DataPushResult } from "../types";
 import type { SectionActionsContext } from "../settings/contributed-section";
+import { shownWhen } from "../ui/surface-states";
 
 // ─── Grid opening (delegates to the grid-tab source picker) ──────────────────
 
@@ -218,14 +219,14 @@ function projectActions(sectionKey: string, selected: string | null): DataAction
   const { testResult } = actionsState;
   return {
     resultOk: testResult?.ok ? "true" : "false",
-    resultState: testResult ? "shown" : "hidden",
+    resultState: shownWhen(testResult !== null),
     resultText: testResult
       ? `${testResult.connection}: ${testResult.ok ? "connected" : (testResult.error ?? "failed")}`
       : "",
     resultTitle: testResult?.error ?? "",
     testDisabled: !selected || actionsState.testing !== null,
     testLabel: actionsState.testing ? "Testing…" : "Test Connection",
-    testState: sectionKey === "connections" ? "shown" : "hidden",
+    testState: shownWhen(sectionKey === "connections"),
   };
 }
 

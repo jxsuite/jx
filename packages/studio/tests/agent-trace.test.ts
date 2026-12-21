@@ -45,6 +45,7 @@ import type {
 import { isFunction, isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue, JxMutableNode, ProjectConfig } from "@jxsuite/schema/types";
 import type { Tab } from "../src/tabs/tab";
+import type { EditorKind } from "../src/commands/context";
 import type { StudioPlatform } from "../src/types";
 import type { CandidateDocument } from "../src/services/ai-write-report";
 import {
@@ -1085,7 +1086,7 @@ function installPlatform(
 }
 
 /** Which editor the registry fixture reports the focused pane as showing. */
-let editorKind: "canvas" | "config" = "canvas";
+let editorKind: EditorKind = "canvas";
 
 /** The suite's registry fixture, verbatim: two selection verbs and an inline `selection.delete`. */
 function installRegistryFixture(): void {

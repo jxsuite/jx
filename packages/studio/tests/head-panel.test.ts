@@ -42,7 +42,12 @@ import { activeRegistry, setActiveRegistry } from "../src/commands/active-regist
 import type { HeadLayers, SeoPreview } from "../src/panels/head-panel";
 import type { FormatFrontmatter } from "../src/format/format-host";
 import type { DirEntry } from "../src/types";
-import type { JsonObject, JxHeadEntry, JxMutableNode } from "@jxsuite/schema/types";
+import type {
+  JsonObject,
+  JxHeadEntry,
+  JxMutableNode,
+  MetaKeyAttribute,
+} from "@jxsuite/schema/types";
 
 /** Every browse and upload the panel asked the media picker for, in order. */
 const mediaCalls: string[] = [];
@@ -1132,7 +1137,13 @@ describe("frontmatter section", () => {
 
   test("without a schema, fields are inferred from the frontmatter values", async () => {
     setupContentTab(
-      { $hidden: "skip", published: false, publishDate: "2026-01-01", title: "skip" },
+      {
+        $hidden: "skip",
+        coverUrl: "/a.png",
+        published: false,
+        publishDate: "2026-01-01",
+        title: "skip",
+      },
       false,
     );
     const drawn = await draw({ tagName: "div" });
@@ -1142,6 +1153,7 @@ describe("frontmatter section", () => {
     expect(row(fm, "publishDate").querySelector('[part="row-name"]')?.textContent).toBe(
       "Publish Date",
     );
+    expect(row(fm, "coverUrl").querySelector('[part="row-name"]')?.textContent).toBe("Cover URL");
     expect(fm.querySelector('[data-prop="$hidden"]')).toBeNull();
     expect(fm.querySelector('[data-prop="title"]')).toBeNull();
   });
@@ -1390,7 +1402,7 @@ describe("the Inspector's Page tab", () => {
  * fails if the merger's precedence, its `<title>` handling or its canonical rule ever changes.
  */
 
-const meta = (attr: "name" | "property", key: string, content: string): JxHeadEntry => ({
+const meta = (attr: MetaKeyAttribute, key: string, content: string): JxHeadEntry => ({
   attributes: { [attr]: key, content },
   tagName: "meta",
 });
@@ -1859,6 +1871,38 @@ describe("layoutHeadEntries — the one layer that lives in a file", () => {
     const preview = seoPreviewFor(tab, { $layout: "./layouts/blog-post.json", tagName: "div" });
     expect(seoField(preview, "description")).toMatchObject({ donor: "Base", source: "layout" });
     expect(warningIds(preview)).not.toContain("description-missing");
+  });
+
+  test("a surface that tracked the head runs again when the layout layer lands, with no repaint asked for", async () => {
+    const { effect } = await import("../src/reactivity");
+    const { trackLayoutHead } = await import("../src/panels/head-panel");
+    const tab = seedLayout();
+    let runs = 0;
+    const runner = effect(() => {
+      trackLayoutHead();
+      runs += 1;
+    });
+    layoutHeadEntries(tab);
+    await flush();
+    runner.effect.stop();
+    expect(runs).toBeGreaterThan(1);
+    expect(layoutHeadEntries(tab).levels).toHaveLength(1);
+  });
+
+  test("and when the picker's layout listing lands", async () => {
+    const { effect } = await import("../src/reactivity");
+    const { layoutPickerEntries, trackLayoutHead } = await import("../src/panels/head-panel");
+    seedLayout();
+    invalidateLayoutPickerCache();
+    const seen: (number | null)[] = [];
+    const runner = effect(() => {
+      trackLayoutHead();
+      seen.push(layoutPickerEntries()?.length ?? null);
+    });
+    await flush();
+    runner.effect.stop();
+    expect(seen[0]).toBeNull();
+    expect(seen.at(-1)).toBeGreaterThan(0);
   });
 
   test("invalidateLayoutPickerCache drops the head too — one event, one answer", async () => {

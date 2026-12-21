@@ -190,6 +190,8 @@ export function buildWindowHandlers(window: HubWindow, hub: HubControl) {
     listOpenWindows: () => Promise.resolve(hub.listOpenWindows()),
     listPackages: () => pkg.listPackages(),
     listSecrets: () => session.listSecrets(),
+    environment: () => session.environment(),
+    remoteSecrets: wire(session.remoteSecrets),
     listStarters: () => Promise.resolve(listStarters()),
     locateFile: wire(session.locateFile),
     newWindow: wire(async () => {

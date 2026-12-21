@@ -1,9 +1,9 @@
 {
   "dependencies": {
     "@bgotink/kdl": "0.4.2",
-    "@webref/css": "^8.8.3",
+    "@webref/css": "^8.8.4",
     "@webref/elements": "^2.9.2",
-    "@webref/idl": "^3.88.2",
+    "@webref/idl": "^3.88.3",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1"
   },
@@ -25,6 +25,8 @@
     "./guards": "./src/guards.ts",
     "./locale": "./src/locale.ts",
     "./reference-view": "./src/reference-view.ts",
+    "./server-actions": "./src/server-actions.ts",
+    "./state-entry": "./src/state-entry.ts",
     "./intl": "./src/intl.ts",
     "./media-type": "./src/media-type.ts",
     "./which": "./src/which.ts",
@@ -78,7 +80,7 @@
     "upgrade": "bun update --latest && bun install"
   },
   "type": "module",
-  "version": "8.4.1",
+  "version": "9.1.0",
   "devDependencies": {
     "json-schema-to-ts": "^3.1.1"
   }

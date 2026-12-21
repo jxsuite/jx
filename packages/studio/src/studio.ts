@@ -18,8 +18,6 @@ import { getPanel } from "./panels/panel-registry";
 import {
   initShellRefs,
   projectState,
-  registerRenderer,
-  render,
   requireProjectState,
   requireShellRef,
   toolbarEl,
@@ -31,6 +29,7 @@ import {
   invalidateLayoutCacheFor,
 } from "./site-context";
 import { documentBase } from "./canvas/canvas-origin";
+import { invalidatePageIndexFor } from "./canvas/page-index";
 
 import {
   PRIMARY_PANE,
@@ -128,6 +127,7 @@ import {
   loadProject as _loadProject,
   openProject as _openProject,
   findHomePage,
+  fileMoveDeps,
   loadDirectory,
   loadProjectDirectories,
   openFileInPane,
@@ -265,12 +265,7 @@ import { showToastNotices, wireActionReports } from "./account/action-flow";
 import { isActionRequired } from "./platform-errors";
 import { hydrateProjectList } from "./project-list";
 import { addRecentProject, hydrateRecentProjects, removeRecentProject } from "./recent-projects";
-import {
-  hydrateSettings,
-  onSettingsChanged,
-  settingsSettled,
-  watchRemoteSettings,
-} from "./services/settings/kernel";
+import { hydrateSettings, settingsSettled, watchRemoteSettings } from "./services/settings/kernel";
 import { initWelcome } from "./surfaces/welcome";
 import {
   openProjectPickerModal,
@@ -284,7 +279,7 @@ import {
   renderPropertiesPanel,
 } from "./panels/properties-panel";
 import { liveElementCommands, setContextMenuNavigate } from "./editor/context-menu";
-import { registerSeoCommands, renderSeoModal } from "./panels/seo-modal";
+import { registerSeoCommands } from "./panels/seo-modal";
 import { ensurePopoverRevealWatch, setOpenPopover } from "./canvas/popover-state";
 import { setOpenDialog } from "./canvas/dialog-state";
 import { registerA11yCommands } from "./services/a11y-report";
@@ -315,6 +310,7 @@ import { registerContentViewCommands } from "./browse/library-commands";
 import { registerSearchCommands } from "./panels/search-panel";
 import { invalidateSearchIndex } from "./services/project-search";
 import { registerFileFormatCommands } from "./format/convert-file";
+import { registerFileMoveCommands } from "./files/file-move";
 import { registerPublishCommands } from "./publish/publish-commands";
 import { registerGridViewCommands } from "./grid/grid-panel";
 import { registerRedirectsCommands } from "./grid/redirects-grid";
@@ -1037,14 +1033,6 @@ leftPanelMod.mount({
   webdata,
 });
 
-// Register all renderers with the store so render()/renderOnly() work
-// Register remaining renderers for render()/renderOnly() compat during migration
-registerRenderer("leftPanel", () => leftPanelMod.render());
-registerRenderer("canvas", () => renderCanvas());
-registerRenderer("rightPanel", () => rightPanelMod.render());
-registerRenderer("seoModal", renderSeoModal);
-registerRenderer("chatPanel", () => chatPanelMod.render());
-registerRenderer("overlays", () => overlaysPanel.render());
 renderStatusbar();
 // The status bar mounts the jump bar too: the focused pane's breadcrumb trail is its DOCUMENT
 // Field, and the only breadcrumb in the shell.
@@ -1130,6 +1118,9 @@ function ensureFsSync() {
          editor, an agent) must drop it, or the next canvas render frames the page with the copy
          read before the change. Dropped only; the pane redraws on its own next render. */
       invalidateLayoutCacheFor(paths);
+      /* The page index reads each page's `$translationKey` once, so a page changed on disk is read
+         again (`$page.alternates`, studio.md §4.1). */
+      invalidatePageIndexFor(paths);
     },
     onContentChange: reloadCleanTab,
     // A component rewritten on disk reaches every canvas frame that defined it.
@@ -1157,7 +1148,7 @@ if (!_projectParam) {
   // The desktop app (and other non-?project= hosts) load their project over RPC, so the ?project= branch
   // Below — which is the only place that calls platform.activate() — is skipped. Kick off activate()
   // Here UNCONDITIONALLY so this window's canvasUrl is fetched on boot (the canvas iframe
-  // Needs it); a render() once it resolves lets ensureHost rebuild against it if it differs from
+  // Needs it); a canvas render once it resolves lets ensureHost rebuild against it if it differs from
   // The default (see iframe-host ensureHost's canvasUrl-changed rebuild).
   const _bootPlatform = getPlatform();
   // oxlint-disable-next-line unicorn/prefer-top-level-await -- fire-and-forget: must not block the initial render
@@ -1172,7 +1163,7 @@ if (!_projectParam) {
       }
     })
     .then(() => {
-      render();
+      renderCanvas();
     });
 }
 
@@ -1187,9 +1178,9 @@ if (_projectParam) {
       key: "startup.projectParam",
       source: "Startup",
     });
-    render();
+    renderCanvas();
   } else {
-    render();
+    renderCanvas();
     const platform = getPlatform();
     // oxlint-disable-next-line unicorn/prefer-top-level-await -- deliberate fire-and-forget: project probing must not block the initial render
     void (async () => {
@@ -1263,7 +1254,6 @@ if (_projectParam) {
             if (unread) {
               await showUnreadProjectFile();
             }
-            render();
             renderLeftPanel();
             return;
           }
@@ -1325,7 +1315,6 @@ if (_projectParam) {
             activeTab.value.session.ui.canvasMode = "stylebook";
           }
 
-          render();
           // Opening a file is stated by the tab strip and the status bar's DOCUMENT field.
         }
         /* This window may now write its session (§14.8). The `?file=` branch above opens inline and
@@ -1349,7 +1338,7 @@ if (_projectParam) {
   // Normal mode: probe for project at server root
   // oxlint-disable-next-line unicorn/prefer-top-level-await -- deliberate fire-and-forget: the shell renders first
   void loadProjectAndFollowDocuments();
-  render();
+  renderCanvas();
   ensureFsSync();
 }
 
@@ -1358,15 +1347,12 @@ if (_projectParam) {
 // oxlint-disable-next-line unicorn/prefer-top-level-await -- deliberate fire-and-forget: hydration must not block initial render
 void hydrateRecentProjects().then(() => {
   toolbarPanel.render();
-  render();
 });
 
 // Hydrate the platform's project catalogue (dev server sites, cloud projects), then refresh the
 // Welcome screen, which reads it synchronously. No-op on platforms without listProjects.
 // oxlint-disable-next-line unicorn/prefer-top-level-await -- deliberate fire-and-forget: hydration must not block initial render
-void hydrateProjectList().then(() => {
-  render();
-});
+void hydrateProjectList();
 
 // An AppImage that moved since it registered .jxn says so; no other host has anything to say.
 // oxlint-disable-next-line unicorn/prefer-top-level-await -- deliberate fire-and-forget: a notice must not block the first render
@@ -1378,25 +1364,14 @@ void checkJxnRegistration();
 void hydrateAccountStatus().then(() => {
   // After the status: the platform's one-time notices ride on it (desktop.md §10.4).
   showToastNotices();
-  render();
 });
 
-// Hydrate user settings (AI connection parameters) from the backend store, then re-render so
-// Key-gated surfaces (assistant gate, New Project Import/Agent tabs) see the stored key.
+/* Hydrate user settings (AI connection parameters) from the backend store. A setting changing
+   repaints, wherever the change came from — this window's Preferences, or hydration landing after
+   boot: the kernel holds a reactive revision, and a key-gated surface (the assistant's setup
+   notice) reads it inside its own effect, so nothing here repaints anything. */
 // oxlint-disable-next-line unicorn/prefer-top-level-await -- deliberate fire-and-forget: hydration must not block initial render
-void hydrateSettings().then(() => {
-  render();
-});
-
-/*
- * A setting changing repaints, wherever the change came from — this window's Preferences, or
- * hydration landing after boot. Key-gated surfaces (the assistant's setup notice, the New Project
- * gates, the Accounts list) read the store on the render path rather than caching a copy, so this
- * one subscription is what keeps every one of them honest.
- */
-onSettingsChanged(() => {
-  render();
-});
+void hydrateSettings();
 
 /*
  * Another window changing a setting is news this one wants. Nothing is lost without it — a patch
@@ -1459,9 +1434,7 @@ async function openProject(target: ProjectOpenTarget = "thisWindow"): Promise<Pr
       return "cancelled";
     }
     // The catalogue may have gained an entry; refresh it before navigating into the project.
-    void hydrateProjectList().then(() => {
-      render();
-    });
+    void hydrateProjectList();
     void openRecentProject(picked.root);
     return "opened";
   }
@@ -1668,7 +1641,6 @@ async function openRecentProject(root: string) {
     // List, and refresh the dropdown + welcome screen.
     removeRecentProject(root);
     toolbarPanel.render();
-    render();
     // `fail` raises the Problem, so this path does NOT also notify: an operation with an Activity
     // Entry reports once (`studio-ui-guidelines.md` §13.3 rule 3).
     activity.log(errorMessage(error));
@@ -1935,6 +1907,7 @@ registerPreferencesCommands(commandRegistry);
 registerContentViewCommands(commandRegistry);
 registerSearchCommands(commandRegistry);
 registerFileFormatCommands(commandRegistry);
+registerFileMoveCommands(commandRegistry, fileMoveDeps());
 registerContentCommands(commandRegistry);
 registerAddNewCommands(commandRegistry);
 registerMediaCommands(commandRegistry);
@@ -1946,9 +1919,7 @@ registerNewProjectCommands(commandRegistry);
 registerAddRepositoryCommands(commandRegistry, {
   onAdded: (root) => {
     // The catalogue gained an entry; refresh it before navigating into the project.
-    void hydrateProjectList().then(() => {
-      render();
-    });
+    void hydrateProjectList();
     void openRecentProject(root);
   },
 });

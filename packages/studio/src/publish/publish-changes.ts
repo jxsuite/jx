@@ -29,6 +29,7 @@
  * @docs studio/publish
  */
 
+import { environmentGaps } from "../settings/environment-section";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { flushAllCollab } from "../collab/collab-session";
 import { getPlatform, hasPlatform } from "../platform";
@@ -49,6 +50,8 @@ import {
 } from "./source-control";
 import type { GitFileStatus } from "../types";
 import type { PublishDestination } from "./publish-ids";
+import type { AriaBoolean } from "../ui/surface-states";
+import { ariaBoolean } from "../ui/surface-states";
 
 export { reviewBranchName } from "./protected-branch";
 
@@ -104,7 +107,7 @@ export interface DestinationChoice {
    * `"true"` for the chosen one. A string, because `jx-action-button`'s `checked` is the radio
    * segment's `"true"`/`"false"`: a boolean draws neither the selection nor the radio role.
    */
-  checked: "true" | "false";
+  checked: AriaBoolean;
   disabled: boolean;
   /** Why it is disabled, or `""`. Drawn as the card's hint. */
   reason: string;
@@ -185,7 +188,7 @@ export function destinationChoices(chosen: PublishDestination): DestinationChoic
   const refusal = reviewRefusal();
   return [
     {
-      checked: chosen === "live" ? "true" : "false",
+      checked: ariaBoolean(chosen === "live"),
       disabled: false,
       label: "Publish live",
       note: liveNote(),
@@ -193,7 +196,7 @@ export function destinationChoices(chosen: PublishDestination): DestinationChoic
       value: "live",
     },
     {
-      checked: chosen === "review" ? "true" : "false",
+      checked: ariaBoolean(chosen === "review"),
       disabled: refusal !== "",
       label: "Send for review",
       note: reviewNote(),
@@ -260,7 +263,7 @@ export function publishBlocker(destination: PublishDestination, includeAll = fal
 
 /** One check, as a row draws it. */
 export interface PublishCheck {
-  key: "deploy" | "build";
+  key: "deploy" | "build" | "environment";
   /** `done`, `todo`, `unknown` (not asked), `running` or `failed`. */
   state: "done" | "todo" | "unknown" | "running" | "failed";
   text: string;
@@ -336,6 +339,16 @@ export function publishChecks(): PublishCheck[] {
           text: "Everything this project needs to ship is in place.",
         },
   );
+  // Read by Hosting's Environment section (extensions.md §13.2); unknown until it has been read.
+  const { missing } = environmentGaps;
+  if (missing !== null && missing.length > 0) {
+    checks.push({
+      command: "",
+      key: "environment",
+      state: "todo",
+      text: `Cloudflare is missing ${missing.length === 1 ? "a secret" : "secrets"} the site reads: ${missing.join(", ")}.`,
+    });
+  }
   if (canCheckBuild()) {
     const current =
       shell.publish.build.for === changeSignature() || shell.publish.build.state === "running";

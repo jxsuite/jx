@@ -4,7 +4,7 @@ import { documentStyleText } from "@jxsuite/runtime";
 
 import { registerUi } from "../src/index.ts";
 import { onAreaKeydown, onAreaPointerDown, onAreaPointerUp } from "../src/behaviors/color-area.ts";
-import type { ColorAreaState } from "../src/behaviors/color-area.ts";
+import type { Axis, ColorAreaState } from "../src/behaviors/color-area.ts";
 
 const tick = () =>
   new Promise((r) => {
@@ -43,7 +43,7 @@ async function area(attrs: Record<string, string> = {}): Promise<JxColorArea> {
 }
 
 const track = (el: Element) => el.querySelector<HTMLElement>('[part="track"]')!;
-const axis = (el: Element, which: "x" | "y") =>
+const axis = (el: Element, which: Axis) =>
   el.querySelector<HTMLInputElement>(`input[part="${which}"]`)!;
 const above = (el: Element) => el.parentElement!;
 

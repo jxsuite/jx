@@ -12,6 +12,7 @@
  * @docs studio/editing/writing
  */
 
+import { isModuleScript, isRunnableScript } from "@jxsuite/schema/document-scripts";
 import { isString, isTemplateString } from "@jxsuite/schema/guards";
 import { htmlToJx, isBlockTag } from "./html-to-jx";
 import { DROPPED_TAGS, keepAttribute, neutralizeCopied, startsMarkup } from "./paste-policy";
@@ -250,15 +251,20 @@ function cleanAttributes(element: JxElement) {
 
 /**
  * A script copied as source. Its attributes are cleaned like any element's, and its code is kept
- * byte for byte, since a zero-width space inside code changes what it does. That leaves no way to
- * neutralise a `${`, which Jx reads as a binding, so an inline script holding one is left out. So
- * is one whose `src` the cleaning removed, which would be an empty element.
+ * byte for byte, since a zero-width space inside code changes what it does. The code of a script
+ * that runs is never a template (`spec.md` §23.2), so a `${` in it is JavaScript's and stays. Three
+ * are left out: a data block holding a `${`, whose text would be read as a binding and has no way
+ * to be neutralised; an inline module script, which a document reads as one of its own modules
+ * rather than as an element of the page; and one whose `src` the cleaning removed, which would be
+ * an empty element.
  *
  * @param {JxElement} node
  * @returns {JxElement[]}
  */
 function cleanScript(node: JxElement): JxElement[] {
-  if (isTemplateString(node.textContent)) {
+  // Read through a widened copy: a guard's narrowing of `node` itself would leave nothing below.
+  const script: unknown = node;
+  if (isModuleScript(script) || (!isRunnableScript(script) && isTemplateString(node.textContent))) {
     return [];
   }
   const kept: JxElement = { ...node };

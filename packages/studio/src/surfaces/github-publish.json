@@ -67,7 +67,7 @@
           "tagName": "jx-field",
           "$props": {
             "span": true,
-            "label": "Repository name"
+            "label": "Repository Name"
           },
           "attributes": {
             "part": "row",

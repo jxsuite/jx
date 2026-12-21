@@ -16,7 +16,13 @@ const BASIC: ShellOptions = { base: "/", runtimeUrl: "/__jx_live__/runtime.js" }
 const DEFAULT_DOC: JxDocument = { children: ["Hi"], tagName: "main" };
 
 function page(doc: JxDocument = DEFAULT_DOC): ComposedPage {
-  return { dir: "ltr", doc, head: [], lang: "en" };
+  return {
+    dir: "ltr",
+    doc,
+    head: [],
+    lang: "en",
+    route: { _pathParams: {}, sourcePath: "pages/index.json", urlPattern: "/" },
+  };
 }
 
 /** The payload as the browser would see it, between the JSON block's own tags. */

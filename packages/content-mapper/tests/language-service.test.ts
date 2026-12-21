@@ -11,7 +11,7 @@ import { Fixture, LanguageServer, SLOW, buildMapper, position } from "./fixture"
 
 const SOURCE = [
   "div {",
-  '  script #"""',
+  '  script type=module #"""',
   "    export const double = (state: State) => state.count * 2;",
   "    export function greet(state: State, event: Event) {",
   "      state.count += 1;",
@@ -534,7 +534,7 @@ function alone(name: string, source: string): Alone {
 describe("an editor on a document whose entry is a server function under its own name", () => {
   const SERVED = [
     "div {",
-    '  script timing=server #"""',
+    '  script type=module timing=server #"""',
     "    export async function user(args: { id: number }) {",
     '      return { name: "a", id: args.id };',
     "    }",
@@ -569,7 +569,7 @@ describe("an editor on a document whose entry is a server function under its own
 describe("an editor on a document whose element declares a name of the state around it", () => {
   const SHADOWED = [
     "div {",
-    '  script "export const double = (state: State) => state.count * 2;"',
+    '  script type=module "export const double = (state: State) => state.count * 2;"',
     "  state {",
     "    count 0",
     '    label "x"',

@@ -475,6 +475,18 @@
               "label": "The project file"
             },
             {
+              "path": "framework/site/environment",
+              "label": "Environment variables and secrets"
+            },
+            {
+              "path": "framework/site/email",
+              "label": "Sending email"
+            },
+            {
+              "path": "framework/site/commerce",
+              "label": "Taking payments"
+            },
+            {
               "path": "framework/site/routing",
               "label": "Routing"
             },

@@ -11,6 +11,8 @@
  * @docs extending/ui-kit
  */
 
+import type { ToggleState } from "@jxsuite/runtime/css";
+
 export interface DialogState {
   open: boolean;
   dismissible: boolean;
@@ -63,7 +65,7 @@ function emit(host: HTMLElement | null, name: string): void {
  * element's `open` state is read from that event. Dispatched only when the platform's own is not
  * coming, so a browser never sees two.
  */
-function syntheticToggle(dialog: HTMLDialogElement, newState: "open" | "closed"): void {
+function syntheticToggle(dialog: HTMLDialogElement, newState: ToggleState): void {
   if (typeof ToggleEvent !== "undefined") {
     return;
   }
