@@ -164,6 +164,10 @@ export interface CommandDeps {
   focusInspectorTab: (tabId: string) => void;
   /** F6 / ⇧F6 — move focus to the next (or previous) shell region. */
   cycleRegion: (direction: 1 | -1) => void;
+  /** F8 — move focus to the first control in the notification stack. */
+  focusNotifications: () => boolean;
+  /** Whether a notification is on screen, which is when F8 has somewhere to go. */
+  hasNotifications: () => boolean;
 }
 
 /** A dependency set whose verbs do nothing — what the CI checks load the records with. */
@@ -188,6 +192,8 @@ export function noopCommandDeps(): CommandDeps {
     focusPanel: () => {},
     focusInspectorTab: () => {},
     cycleRegion: () => {},
+    focusNotifications: () => false,
+    hasNotifications: () => true,
   };
 }
 
@@ -261,7 +267,7 @@ export function defaultCommands(deps: CommandDeps): AnyCommand[] {
       level: "document",
       icon: "floppy-disk",
       keybinding: "mod+s",
-      menus: ["commandbar/primary", "statusbar/document", "palette"],
+      menus: ["commandbar/primary", "palette"],
       group: "1_file",
       undo: "none",
       when: documentOpen,
@@ -290,7 +296,7 @@ export function defaultCommands(deps: CommandDeps): AnyCommand[] {
       level: "document",
       icon: "arrow-square-out",
       keybinding: "mod+shift+o",
-      menus: ["commandbar/primary", "statusbar/document", "palette"],
+      menus: ["commandbar/primary", "palette"],
       group: "2_output",
       /* Drawn whenever a project is open and disabled with its reason when it cannot act, because a
          control the author can hover is discoverable and an absent one is not. studio.md §10.1's
@@ -368,7 +374,7 @@ export function defaultCommands(deps: CommandDeps): AnyCommand[] {
       level: "selection",
       keyScope: "canvas",
       keybinding: "mod+d",
-      menus: ["blockbar", "context/element", "context/layer", "outline/row", "palette"],
+      menus: ["blockbar", "context/element", "outline/row", "palette"],
       group: "3_structure",
       undo: "document",
       when: hasSelection,
@@ -442,7 +448,7 @@ export function defaultCommands(deps: CommandDeps): AnyCommand[] {
       level: "selection",
       keyScope: "canvas",
       keybinding: ["delete", "backspace"],
-      menus: ["blockbar", "context/element", "context/layer", "outline/row", "palette"],
+      menus: ["blockbar", "context/element", "outline/row", "palette"],
       group: "9_danger",
       destructive: true,
       undo: "document",
@@ -565,11 +571,12 @@ export function defaultCommands(deps: CommandDeps): AnyCommand[] {
     // ── Project ──
     {
       id: "project.open",
+      icon: "folder-open",
       title: "Open Project…",
       category: "Project",
       level: "project",
       keybinding: "mod+o",
-      menus: ["commandbar/overflow", "statusbar/project", "palette"],
+      menus: ["commandbar/overflow", "palette"],
       group: "1_file",
       when: (ctx: CommandContext) => ctx.capability.openProject,
       requires: "a host that can open a project from a dialog",
@@ -603,7 +610,7 @@ export function defaultCommands(deps: CommandDeps): AnyCommand[] {
       title: "Open Recent…",
       category: "Project",
       level: "project",
-      menus: ["commandbar/overflow", "statusbar/project", "palette"],
+      menus: ["commandbar/overflow", "palette"],
       group: "1_file",
       run: () => deps.openPalette("projects"),
     },
@@ -630,6 +637,20 @@ export function defaultCommands(deps: CommandDeps): AnyCommand[] {
       menus: ["palette"],
       group: "4_docks",
       run: () => deps.cycleRegion(-1),
+    },
+    {
+      id: "view.focusNotifications",
+      title: "Focus Notifications",
+      category: "View",
+      level: "application",
+      keybinding: "f8",
+      menus: ["palette"],
+      group: "4_docks",
+      enablement: () => deps.hasNotifications(),
+      requires: "a notification on screen",
+      run: () => {
+        deps.focusNotifications();
+      },
     },
   ];
   return commands;

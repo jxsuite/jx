@@ -63,7 +63,7 @@ import {
 import { openQuickSearch } from "../panels/quick-search";
 import { inspectorTab } from "../panels/right-panel";
 import { requestClose } from "../panels/tab-strip";
-import { isPopoverOpen, layerHost } from "../ui/layers";
+import { focusToastStack, inToastLayer, isPopoverOpen, layerHost } from "../ui/layers";
 import { openDialogSurface } from "../surfaces/dialog";
 import {
   DOCK_IDS,
@@ -76,7 +76,7 @@ import {
 } from "../shell";
 import { REGION_FOR_FOCUS, resolveRegion } from "../ui/regions";
 import { getPlatform, hasPlatform } from "../platform";
-import { notify } from "../services/notify";
+import { notify, toasts } from "../services/notify";
 import { panelFocusRoster } from "../panels/navigator-panels";
 import { clipboardCommands, pasteNode } from "./context-menu";
 import {
@@ -848,7 +848,7 @@ export function canvasCommands(pointer: () => ShortcutPointerContext): AnyComman
          focusing a pane has no control at all and needs the key. */
       keyScope: "canvas",
       level: "document",
-      menus: ["statusbar/zoom", "palette"],
+      menus: ["palette"],
       requires: "an open document",
       run: (ctx) => zoomReset(ctx),
       title: "Reset Zoom",
@@ -864,7 +864,7 @@ export function canvasCommands(pointer: () => ShortcutPointerContext): AnyComman
       keybinding: ["mod+=", "mod++", "mod+shift++"],
       keyScope: "canvas",
       level: "document",
-      menus: ["statusbar/zoom", "palette"],
+      menus: ["palette"],
       requires: "an open document",
       run: (ctx) => zoomBy(ctx, ZOOM_STEP, redraw),
       title: "Zoom In",
@@ -878,7 +878,7 @@ export function canvasCommands(pointer: () => ShortcutPointerContext): AnyComman
       keybinding: "mod+-",
       keyScope: "canvas",
       level: "document",
-      menus: ["statusbar/zoom", "palette"],
+      menus: ["palette"],
       requires: "an open document",
       run: (ctx) => zoomBy(ctx, 1 / ZOOM_STEP, redraw),
       title: "Zoom Out",
@@ -927,6 +927,8 @@ export function registerStudioCommands(
     defaultCommands({
       closeDocument,
       cycleRegion,
+      focusNotifications: focusToastStack,
+      hasNotifications: () => toasts.length > 0,
       deleteSelection,
       duplicateSelection,
       focusInspectorTab: (tabId) => focusInspectorTab(registry, tabId),
@@ -969,6 +971,11 @@ export function registerStudioCommands(
  * through `commands/run-reported.ts`, so a record that refuses its arguments, a gate that closed
  * between the check and the run, or a `run` body that throws is a Problems row under "Keyboard"
  * rather than an exception out of the keydown listener.
+ *
+ * A key pressed inside the toast layer resolves against `global` alone, unless a modal is open (the
+ * modal stack still wins). `shell.focusRegion` stays `"pane"` after a focus move it did not make,
+ * so a press on a toast's button would otherwise resolve against the canvas stack: Enter would run
+ * `selection.insertSibling` and its `preventDefault` would cancel the button's own activation.
  */
 function dispatchKey(registry: CommandRegistry, event: KeyboardEvent): string | undefined {
   /* Bare Escape with a popover up is the platform's, which closes the popover as the key's default
@@ -984,7 +991,10 @@ function dispatchKey(registry: CommandRegistry, event: KeyboardEvent): string | 
   ) {
     return undefined;
   }
-  const commandId = registry.handleKeyEvent(event, keyScopeStack(registry.context()));
+  const ctx = registry.context();
+  const scopes =
+    inToastLayer(event.target) && !ctx.modal.open ? (["global"] as const) : keyScopeStack(ctx);
+  const commandId = registry.handleKeyEvent(event, scopes);
   if (commandId) {
     event.preventDefault();
   }
