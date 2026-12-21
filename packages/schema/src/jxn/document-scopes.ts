@@ -12,6 +12,7 @@
  *
  * @docs framework/concepts/type-checking
  */
+import { isRunnableScript } from "../document-scripts.ts";
 import { classifyFunctionEntries } from "../function-role";
 import type { FunctionRole } from "../function-role";
 import { isFunctionDef, isJsonObject, isNumber, isRef, isString } from "../guards";
@@ -47,7 +48,7 @@ export interface Site {
 }
 
 /** Members of a document that hold no element and no handler. */
-const NOT_WALKED: ReadonlySet<string> = new Set(["$defs", "$script", "state", "style"]);
+const NOT_WALKED: ReadonlySet<string> = new Set(["$defs", "state", "style"]);
 
 /** The interfaces a lookup reads, declared empty so that a project without the DOM library has them. */
 export const EVENT_GLOBALS = [
@@ -67,11 +68,11 @@ export function rootSite(doc: JsonObject): Site {
 /**
  * The site of a value one step down.
  *
- * @param site The site of `parent`.
- * @param parent The value stepped from.
- * @param key The member of `parent` stepped into.
- * @param child The value there.
- * @param pointer Where `child` is.
+ * @param site - The site of `parent`.
+ * @param parent - The value stepped from.
+ * @param key - The member of `parent` stepped into.
+ * @param child - The value there.
+ * @param pointer - Where `child` is.
  */
 export function siteInto(
   site: Site,
@@ -98,8 +99,8 @@ export function siteInto(
 /**
  * Visit every object of a document that can hold a handler or a scope, with what surrounds it.
  *
- * @param doc The document.
- * @param visit Called for the root, then for each object below it, parents first.
+ * @param doc - The document.
+ * @param visit - Called for the root, then for each object below it, parents first.
  */
 export function eachSite(
   doc: JsonObject,
@@ -180,9 +181,9 @@ export function heritageOf(around: string, shadowed: readonly string[]): string 
 /**
  * What a path reads off a value's type, or `any` where the type does not say.
  *
- * @param base The type the path starts from.
- * @param path The members to read, outermost first.
- * @param object Whether `base` is an interface, which is never `null`.
+ * @param base - The type the path starts from.
+ * @param path - The members to read, outermost first.
+ * @param object - Whether `base` is an interface, which is never `null`.
  */
 function typeAlong(base: string, path: readonly string[], object = false): string {
   let type = base;
@@ -230,8 +231,8 @@ function listType(row: Row, nameOf: (scope: StateScope) => string): string {
 /**
  * The type of one item of a map's list.
  *
- * @param row The map.
- * @param nameOf What a scope's interface is called where this is written.
+ * @param row - The map.
+ * @param nameOf - What a scope's interface is called where this is written.
  */
 export function itemType(row: Row, nameOf: (scope: StateScope) => string): string {
   const list = listType(row, nameOf);
@@ -307,9 +308,9 @@ function startsHere(element: JsonObject, name: string): boolean {
  * own. Its `target` is the element too where the two cannot differ: nothing inside it is an
  * element, or the event does not bubble.
  *
- * @param element The element the handler is on.
- * @param key The binding, such as `onclick`.
- * @param site What surrounds the element.
+ * @param element - The element the handler is on.
+ * @param key - The binding, such as `onclick`.
+ * @param site - What surrounds the element.
  */
 export function eventType(element: JsonObject, key: string, site: Site): string {
   const tag = element.tagName;
@@ -336,8 +337,8 @@ export interface EventLines {
 /**
  * How a body's event is written.
  *
- * @param event Its type.
- * @param params The names the body is called with, `state` first.
+ * @param event - Its type.
+ * @param params - The names the body is called with, `state` first.
  */
 export function eventLines(event: string, params: readonly string[]): EventLines {
   if (event === "any") {
@@ -376,7 +377,7 @@ interface Binding {
  * body, a template, the script, another reference) may be called with something that is no event,
  * so it is left out, and its parameters stay `any`.
  *
- * @param doc The document.
+ * @param doc - The document.
  * @returns The type by the pointer to each function's entry.
  */
 export function boundEvents(doc: JsonObject): Map<string, string> {
@@ -502,9 +503,9 @@ function readRef(ref: string): Pick<RefSite, "path" | "prefix"> | null {
  * read, because a `${` in data is text. A `$ref` is read wherever it is written, since nothing else
  * is spelled that way, and one that names a file, a definition or the window is left out.
  *
- * @param node The object, as `eachSite` visits it.
- * @param pointer Where it is.
- * @param site What surrounds it.
+ * @param node - The object, as `eachSite` visits it.
+ * @param pointer - Where it is.
+ * @param site - What surrounds it.
  * @returns Both, in the order the object holds them.
  */
 export function expressionsAt(node: JsonObject, pointer: string, site: Site): Expressions {
@@ -573,6 +574,9 @@ export function expressionsAt(node: JsonObject, pointer: string, site: Site): Ex
       }
     } else if (element && (key === "attributes" || key === "$props") && isJsonObject(value)) {
       members(value, at);
+    } else if (element && key === "textContent" && isRunnableScript(node)) {
+      // A script's code is not a template (`spec.md` §23.2): its `${` is JavaScript's.
+      continue;
     } else if (element && !handler && !key.startsWith("$") && key !== "tagName") {
       template(value, at);
     }

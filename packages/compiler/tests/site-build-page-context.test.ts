@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { buildSite } from "../src/site/site-build.ts";
-import type { JsonObject } from "@jxsuite/schema/types";
+import type { JsonObject, MetaKeyAttribute } from "@jxsuite/schema/types";
 
 const DIR = resolve(import.meta.dir, "__test-site-page-context__");
 const OUT = resolve(DIR, "dist");
@@ -21,7 +21,7 @@ function write(path: string, text: string): void {
 
 const page = (rel: string, doc: JsonObject) => write(`pages/${rel}`, JSON.stringify(doc));
 const html = (rel: string) => readFileSync(resolve(OUT, rel), "utf8");
-const meta = (name: "name" | "property", key: string, content: string) => ({
+const meta = (name: MetaKeyAttribute, key: string, content: string) => ({
   attributes: { content, [name]: key },
   tagName: "meta",
 });

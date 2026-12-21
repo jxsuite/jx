@@ -1,0 +1,7 @@
+[test]
+# A class file is the module it carries (spec.md §22.7): the plugin lets a test import one.
+preload = ["@jxsuite/compiler/bun-plugin"]
+coverageReporter = ["text", "lcov"]
+coverageSkipTestFiles = true
+coveragePathIgnorePatterns = ["**/tests/**", "./result/**", "../../packages/**"]
+coverageThreshold = { lines = 1.0, functions = 1.0 }

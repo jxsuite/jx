@@ -45,6 +45,7 @@ void mock.module("../src/canvas/canvas-live-render.js", () => ({
 const formatIntents: { command: string; token?: string }[] = [];
 let caretPath: (string | number)[] | null = null;
 void mock.module("../src/canvas/iframe-host.js", () => ({
+  resumeCanvasCaret: () => false,
   requestTemplateEval: () => Promise.resolve(null),
   flushCanvasEdits: () => Promise.resolve(),
   commitActiveEditSession: () => {},

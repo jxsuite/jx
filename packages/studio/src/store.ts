@@ -9,7 +9,6 @@
 
 // ─── Re-exports from state.ts ────────────────────────────────────────────────
 
-import { isFunction, isNonNullObject } from "@jxsuite/schema/guards";
 import { INPUT_DEBOUNCE } from "./ui/timing";
 import type { JxPath } from "./state";
 import type { Tab, TabUi } from "./tabs/tab";
@@ -116,7 +115,7 @@ const _styleDebounceTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 /**
  * @param {string} prop
- * @param {number | undefined} ms Debounce delay; `undefined` takes the standard input debounce.
+ * @param {number | undefined} ms - Debounce delay; `undefined` takes the standard input debounce.
  * @param {(...args: unknown[]) => void} fn
  */
 export function debouncedStyleCommit<A extends unknown[]>(
@@ -147,88 +146,6 @@ export function cancelStyleDebounce(prop: string) {
 // Subtree renderer); re-exported here so existing `from "../store"` imports keep working.
 export { stripEventHandlers } from "./utils/strip-events";
 
-// ─── Render orchestration ────────────────────────────────────────────────────
-
-const _renderers = new Map<string, () => void>();
-
-/** Whether a renderer's return value is a thenable — an `async` renderer that is still painting. */
-function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return (isNonNullObject(value) || isFunction(value)) && "then" in value && isFunction(value.then);
-}
-
-/**
- * How many registered renderers are mid-paint right now.
- *
- * Condition 1 of the `probe.idle()` predicate (`services/idle.ts`, studio.md §13.5). A renderer is
- * declared `() => void`, but TypeScript happily assigns an `async` function to that type, so a
- * renderer that awaits keeps repainting long after `render()` returned. Counting the returned
- * thenable is what makes "no queued lit render" an answerable question instead of an assumption —
- * the alternative is a sleep, and a sleep cannot name what it is waiting for.
- */
-let _rendersInFlight = 0;
-
-/** Renderers currently mid-paint — zero when the shell's DOM has caught up with its state. */
-export function rendersInFlight(): number {
-  return _rendersInFlight;
-}
-
-/** Run one renderer, counting it as in-flight until it returns (or its promise settles). */
-function runRenderer(name: string, fn: () => void) {
-  _rendersInFlight += 1;
-  const done = () => {
-    _rendersInFlight -= 1;
-  };
-  let pending: PromiseLike<unknown> | null = null;
-  try {
-    const result = fn();
-    if (isThenable(result)) {
-      pending = result;
-    }
-  } catch (error) {
-    console.error(`Renderer "${name}" failed:`, error);
-  }
-  if (!pending) {
-    done();
-    return;
-  }
-  pending.then(done, (error) => {
-    console.error(`Renderer "${name}" failed:`, error);
-    done();
-  });
-}
-
-/**
- * Register a named renderer. Called at module import time by each module.
- *
- * @param {string} name
- * @param {() => void} fn
- */
-export function registerRenderer(name: string, fn: () => void) {
-  _renderers.set(name, fn);
-}
-
-/** Call all registered renderers (full repaint). */
-export function render() {
-  for (const [name, fn] of _renderers.entries()) {
-    runRenderer(name, fn);
-  }
-}
-
-/**
- * Call specific renderers by name.
- *
- * @param {...string} names
- */
-export function renderOnly(...names: string[]) {
-  for (const name of names) {
-    const fn = _renderers.get(name);
-    if (!fn) {
-      continue;
-    }
-    runRenderer(name, fn);
-  }
-}
-
 // ─── Session dispatch ──────────────────────────────────────────────────────
 
 /* **Every dispatcher below takes the tab it writes, and none of them can find one on its own.**
@@ -248,8 +165,8 @@ export function renderOnly(...names: string[]) {
 /**
  * Dispatch a session-only state update (selection, hover, ui) into `tab`.
  *
- * @param {Tab | null} tab — the tab this update is about. `null` is a no-op.
- * @param {object} patch — partial session object, e.g. { ui: { zoom: 2 } }
+ * @param {Tab | null} tab - The tab this update is about. `null` is a no-op.
+ * @param {object} patch - Partial session object, e.g. { ui: { zoom: 2 } }
  */
 export function updateSession(
   tab: Tab | null,
@@ -284,7 +201,7 @@ export function updateSession(
 /**
  * Update a single UI field on `tab`.
  *
- * @param {Tab | null} tab — the tab this field belongs to. `null` is a no-op.
+ * @param {Tab | null} tab - The tab this field belongs to. `null` is a no-op.
  * @param {K} field
  * @param {TabUi[K]} value
  */
@@ -297,7 +214,7 @@ export function updateUi<K extends keyof TabUi>(tab: Tab | null, field: K, value
 /**
  * Update `tab`'s canvas async state (status, scope, error).
  *
- * @param {Tab | null} tab — the tab whose stage produced this state. `null` is a no-op.
+ * @param {Tab | null} tab - The tab whose stage produced this state. `null` is a no-op.
  * @param {Partial<Tab["session"]["canvas"]>} patch
  */
 export function updateCanvas(tab: Tab | null, patch: Partial<Tab["session"]["canvas"]>) {

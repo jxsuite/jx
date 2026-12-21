@@ -46,7 +46,7 @@ void mock.module("../src/services/monaco-lazy", () => ({
   setProjectSchemasForMonaco: () => {},
 }));
 
-const { applyChromeTheme, CHROME_THEMES, monacoTheme, setChromeTheme, shell } =
+const { applyChromeTheme, CHROME_THEMES, MONACO_FONT_FAMILY, monacoTheme, setChromeTheme, shell } =
   await import("../src/shell");
 
 /**
@@ -120,6 +120,13 @@ describe("the palette moves with the stamp", () => {
       .split(",")
       .map((part) => part.trim());
     expect(light).not.toBe(dark);
+  });
+});
+
+describe("MONACO_FONT_FAMILY", () => {
+  test("is the kit's mono stack, as a string Monaco can measure", () => {
+    expect(MONACO_FONT_FAMILY).toBe(String(themeTokens["--jx-font-mono"]));
+    expect(MONACO_FONT_FAMILY).not.toContain("var(");
   });
 });
 

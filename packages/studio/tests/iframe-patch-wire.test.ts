@@ -28,6 +28,8 @@ let captured: { forwardOps: JxDocOp[]; tabId: string | null } | null = null;
 /** How many ready hosts the fake bridge reports having fanned the patch out to. */
 let readyHosts = 1;
 void mock.module("../src/canvas/iframe-host", () => ({
+  commitActiveEditSession: () => {},
+  resumeCanvasCaret: () => false,
   requestTemplateEval: () => Promise.resolve(null),
   revealCanvasPath: () => Promise.resolve(null),
   flushCanvasEdits: () => Promise.resolve(),
@@ -154,19 +156,45 @@ describe("parent → iframe patch wire format", () => {
 });
 
 describe("a document's own script and the patch wire (`spec.md` §23.2)", () => {
-  /** A transaction that wrote the root's `$script`, alone or beside `more`. */
+  /** A tab some pane shows, whose first root child is its client module script. */
+  function scriptedTab(): Tab {
+    closeAllTabs();
+    return openTab({
+      document: {
+        children: [
+          { attributes: { type: "module" }, tagName: "script", textContent: "export {};" },
+          { tagName: "p", textContent: "hi" },
+        ],
+        tagName: "div",
+      },
+      documentPath: "/p/index.json",
+      id: "wire-script-tab",
+    });
+  }
+
+  /** A transaction that wrote the module script's text, alone or beside `more`. */
   function scriptEdit(more: TransactionRecord["docOps"] = []): TransactionRecord {
     return {
       docOps: [
         {
-          forward: { key: "$script", op: "set-key", path: [], value: { client: "export {};" } },
-          inverse: { key: "$script", op: "set-key", path: [], value: undefined },
+          forward: {
+            key: "textContent",
+            op: "set-key",
+            path: ["children", 0],
+            value: "export const a = 1;",
+          },
+          inverse: {
+            key: "textContent",
+            op: "set-key",
+            path: ["children", 0],
+            value: "export {};",
+          },
         },
         ...more,
       ],
       fmOps: [],
       invertible: true,
-      ops: [{ isEvent: false, key: "$script", op: "set-prop", path: [] }],
+      ops: [{ isEvent: false, key: "textContent", op: "set-prop", path: ["children", 0] }],
     };
   }
 
@@ -177,7 +205,7 @@ describe("a document's own script and the patch wire (`spec.md` §23.2)", () => 
     const record = scriptEdit();
 
     // No host is asked, so no missing host can escalate the edit into a render either.
-    expect(() => applyPatchBatch(showingTab(), record.ops, record)).not.toThrow();
+    expect(() => applyPatchBatch(scriptedTab(), record.ops, record)).not.toThrow();
 
     expect(captured).toBeNull();
     expect(canvasPerf.patchedOps).toBe(0);
@@ -188,27 +216,36 @@ describe("a document's own script and the patch wire (`spec.md` §23.2)", () => 
     captured = null;
     const record = scriptEdit([
       {
-        forward: { key: "title", op: "set-key", path: ["children", 0], value: "new" },
-        inverse: { key: "title", op: "set-key", path: ["children", 0], value: "old" },
+        forward: { key: "title", op: "set-key", path: ["children", 1], value: "new" },
+        inverse: { key: "title", op: "set-key", path: ["children", 1], value: "old" },
       },
     ]);
 
-    applyPatchBatch(showingTab(), record.ops, record);
+    applyPatchBatch(scriptedTab(), record.ops, record);
 
     expect(captured!.forwardOps).toEqual([
-      { key: "title", op: "set-key", path: ["children", 0], value: "new" },
+      { key: "title", op: "set-key", path: ["children", 1], value: "new" },
     ]);
   });
 
-  test("a `$script` key anywhere but the root is an ordinary property", () => {
+  test("the text of any node but a module script is an ordinary property", () => {
     captured = null;
-    const forward: JxDocOp = { key: "$script", op: "set-key", path: ["children", 0], value: "x" };
-    applyPatchBatch(showingTab(), [{ key: "$script", op: "set-prop", path: ["children", 0] }], {
-      docOps: [{ forward, inverse: { ...forward, value: undefined } }],
-      fmOps: [],
-      invertible: true,
-      ops: [{ key: "$script", op: "set-prop", path: ["children", 0] }],
-    });
+    const forward: JxDocOp = {
+      key: "textContent",
+      op: "set-key",
+      path: ["children", 1],
+      value: "x",
+    };
+    applyPatchBatch(
+      scriptedTab(),
+      [{ key: "textContent", op: "set-prop", path: ["children", 1] }],
+      {
+        docOps: [{ forward, inverse: { ...forward, value: undefined } }],
+        fmOps: [],
+        invertible: true,
+        ops: [{ key: "textContent", op: "set-prop", path: ["children", 1] }],
+      },
+    );
     expect(captured!.forwardOps).toEqual([forward]);
   });
 

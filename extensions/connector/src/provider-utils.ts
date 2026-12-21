@@ -12,7 +12,7 @@ import { syncTables } from "./ddl.ts";
 import type { D1Database } from "@cloudflare/workers-types";
 import type { Dialect } from "kysely";
 import type { JsonObject } from "@jxsuite/schema/types";
-import type { SqlDialectKind } from "./columns.ts";
+import type { SqlDialect } from "@jxsuite/schema/format-registry";
 import type { DynamicDatabase } from "./query.ts";
 import type { ConnectionDef, DeploySchemaResult, TableDef, TestConnectionResult } from "./types.ts";
 
@@ -36,7 +36,7 @@ export type HostEnv = Readonly<Record<string, HostEnvValue | undefined>>;
 
 /** The static capability surface of a connector provider implementation. */
 export interface ConnectorProvider {
-  kind: SqlDialectKind;
+  kind: SqlDialect;
   dialect: (connection: ConnectionDef, env: HostEnv) => Dialect | Promise<Dialect>;
   deploySchema: (
     tables: Record<string, TableDef>,
@@ -52,14 +52,14 @@ export interface ConnectorProvider {
  * Run the additive schema sync over a dialect, always destroying the Kysely instance.
  *
  * @param {Dialect} dialect
- * @param {SqlDialectKind} kind
+ * @param {SqlDialect} kind
  * @param {Record<string, TableDef>} tables
  * @param {{ dryRun?: boolean }} [options]
  * @returns {Promise<DeploySchemaResult>}
  */
 export async function deployWithDialect(
   dialect: Dialect,
-  kind: SqlDialectKind,
+  kind: SqlDialect,
   tables: Record<string, TableDef>,
   options: { dryRun?: boolean } = {},
 ): Promise<DeploySchemaResult> {

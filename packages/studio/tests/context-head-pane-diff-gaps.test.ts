@@ -260,7 +260,7 @@ function recordDocumentListeners(log: Registration[]): () => void {
 
 describe("the element menu binds nothing on the document", () => {
   /** Capture-phase keydown registrations on the document. */
-  function keyBindings(log: Registration[], op: "add" | "remove"): Registration[] {
+  function keyBindings(log: Registration[], op: Registration["op"]): Registration[] {
     return log.filter(
       (entry) => entry.op === op && entry.type === "keydown" && entry.capture === true,
     );

@@ -7,7 +7,11 @@
  * @license MIT
  */
 
-import type { ProjectBlock, StudioHints } from "@jxsuite/schema/format-registry";
+import type {
+  EnvironmentVariable,
+  ProjectBlock,
+  StudioHints,
+} from "@jxsuite/schema/format-registry";
 import type {
   JsonObject,
   JsonValue as SchemaJsonValue,
@@ -38,12 +42,21 @@ export interface ErrorBody {
   detail?: SchemaJsonValue;
 }
 
+/** A sort order. */
+export type SortDirection = "asc" | "desc";
+
+/** Where a component comes from: the project itself, or an npm dependency (imports.md §2). */
+export type ComponentSource = "jx" | "npm";
+
 // ─── Filesystem ──────────────────────────────────────────────────────────────
+
+/** What a directory entry is. */
+export type DirEntryType = "file" | "directory";
 
 export interface DirEntry {
   name: string;
   path: string;
-  type: "file" | "directory";
+  type: DirEntryType;
   size?: number;
   modified?: string;
   /**
@@ -55,9 +68,12 @@ export interface DirEntry {
   version?: string;
 }
 
+/** What happened to a watched path, by chokidar's names. */
+export type FsEventType = "add" | "change" | "unlink" | "addDir" | "unlinkDir";
+
 /** A filesystem change pushed from the backend (project-relative, forward-slashed path). */
 export interface FsEvent {
-  type: "add" | "change" | "unlink" | "addDir" | "unlinkDir";
+  type: FsEventType;
   path: string;
   isDir: boolean;
 }
@@ -285,7 +301,7 @@ export interface ComponentMeta {
   /** The custom-element tags the component's own tree renders (`componentMetaFrom`'s `uses`). */
   uses?: string[];
   /** `"npm"` for a dependency's element (imports.md §2); `"jx"` or absent for a project component. */
-  source?: "jx" | "npm";
+  source?: ComponentSource;
   /** The dependency that declares the element (imports.md §2). */
   package?: string;
   /** The declaring module's path inside the package, from its manifest (imports.md §2). */
@@ -345,6 +361,16 @@ export interface ExtensionsInfo {
     path: string;
     state?: boolean;
     stateDefaults?: JsonObject;
+    /**
+     * The `$studio.stateAction` hint: one action the Data panel offers on an entry of the class,
+     * posting `{ entry, test: true }` to `post` on the dev server (specs/extensions.md §10).
+     */
+    stateAction?: { label: string; post: string; icon?: string };
+    /**
+     * The `$studio.handler` hint: an entry of the class is an event handler the Logic tab binds,
+     * and `label` is its quick action for `event` (specs/extensions.md §10).
+     */
+    handler?: { event: string; label: string };
   }[];
 }
 
@@ -430,7 +456,7 @@ export interface ProjectSchemasResponse {
 export interface DataConnectorInfo {
   /** Backing-service identifier (`d1`, `supabase`, `sqlite`, ...). */
   provider: string;
-  /** SQL dialect family (`"sqlite"` | `"postgres"`). */
+  /** SQL dialect family (`"sqlite"` | `"postgres"`), or `"commerce"` for a payment provider. */
   kind?: string;
   /** Dev-server stand-in provider (specs/extensions.md §12), when the class declares one. */
   local?: string;
@@ -519,7 +545,7 @@ export interface DataRowsQuery {
   offset?: number;
   /** Column to order by (must exist on the table). */
   orderBy?: string;
-  dir?: "asc" | "desc";
+  dir?: SortDirection;
 }
 
 /** Column metadata from backend introspection. */
@@ -570,6 +596,34 @@ export interface SecretsListResponse {
 /** Response of the secrets-set route — the resulting NAMES, never values. */
 export interface SecretsSetResponse {
   ok: boolean;
+  names: string[];
+}
+
+// ─── Environment (extensions.md §13.2) ───────────────────────────────────────
+
+/** One environment variable the project's server code reads; declared once, in the schema. */
+export type { EnvironmentVariable } from "@jxsuite/schema/format-registry";
+
+/** The deployment a project's secrets belong to: a Worker, or a Pages project. */
+export interface RemoteSecretsTarget {
+  kind: "pages" | "workers";
+  name: string;
+}
+
+/** Response of the environment route: every variable the project needs, sorted by name. */
+export interface EnvironmentResponse {
+  vars: EnvironmentVariable[];
+}
+
+/** The Cloudflare connection Studio holds, sent with each remote-secrets call and never stored. */
+export interface CloudflareAuth {
+  token: string;
+  accountId: string;
+}
+
+/** Response of the remote-secrets routes: the deployment meant, and its secret NAMES. */
+export interface RemoteSecretsResponse {
+  target: RemoteSecretsTarget;
   names: string[];
 }
 
@@ -709,8 +763,11 @@ export interface ImportProgressEvent {
  */
 export type BreakpointRounding = "nearest" | "down" | "up";
 
+/** Which declared breakpoints an import keeps: all of them, an evenly spaced few, or named widths. */
+export type BreakpointMode = "all" | "limit" | "explicit";
+
 export interface ImportBreakpointPolicy {
-  mode: "all" | "limit" | "explicit";
+  mode: BreakpointMode;
   /** `limit` only — how many to keep, evenly spaced across the declared range. */
   count?: number;
   /** `explicit` only — the widths the project should have, in CSS pixels. */

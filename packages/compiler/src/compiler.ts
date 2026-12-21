@@ -20,11 +20,14 @@ import {
   DEFAULT_LIT_HTML_SRC,
   DEFAULT_REACTIVITY_SRC,
   compileStyles,
+  createDroppedStyleReport,
   escapeHtml,
   isDynamic,
   pageImportMap,
   tagNameToClassName,
   assertExpressionRules,
+  takeDroppedReactiveStyles,
+  carryStyleHandles,
 } from "./shared.ts";
 
 import { emitElementModule } from "./targets/compile-element.ts";
@@ -134,7 +137,11 @@ export async function compile(sourcePath: string | JxDocument, opts: CompileOpti
     raw = sourcePath;
   }
   // Function bodies as JavaScript before anything analyses them (spec.md §23.1).
-  raw = erasedDocument(raw, isString(sourcePath) ? sourcePath : "the document");
+  const unerased = raw;
+  raw = erasedDocument(unerased, isString(sourcePath) ? sourcePath : "the document");
+  // The erased copy is a new tree that keeps none of the style handles minted before this call.
+  // Carry them over, so a slot child keeps the class its rule names.
+  carryStyleHandles(unerased, raw);
 
   // Route 0: a class document (`$prototype: "Class"`, whatever the file is called) → JS class module
   if (isClassDef(raw)) {
@@ -245,7 +252,13 @@ function pageTargetOverrides(opts: CompileOptions): PageTargetOverrides {
  * @param {string} [out]
  */
 export async function runCli(src: string, out?: string) {
+  takeDroppedReactiveStyles();
   const result = await compile(src);
+  const dropped = createDroppedStyleReport();
+  dropped.note(src);
+  for (const message of dropped.messages()) {
+    console.warn(message);
+  }
   const { writeFileSync, mkdirSync } = await import("node:fs");
   const { dirname, join } = await import("node:path");
   if (out) {

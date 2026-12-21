@@ -61,7 +61,10 @@ void mock.module("../src/resolve.ts", () => ({
     return new Response("ran", { status: 200 });
   },
   projectAssetMounts: () => Promise.resolve([]),
+  // No class is named here, so a page's build-time entries are left for the runtime as before.
+  projectClassSrc: () => Promise.resolve(),
   projectMediaType: () => Promise.resolve(null),
+  resolveEntryBody: () => Promise.resolve(Response.json(null)),
 }));
 
 const {

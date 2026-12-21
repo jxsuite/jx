@@ -21,8 +21,8 @@ export const EXPRESSION_PROBLEM_SOURCE = "Expressions";
 /**
  * File every chosen-tag defect in `doc` as a Problem, replacing whatever this source filed before.
  *
- * @param doc The document to check.
- * @param path The document's project-relative path, for the Problem's file column.
+ * @param doc - The document to check.
+ * @param path - The document's project-relative path, for the Problem's file column.
  * @returns How many findings were filed.
  */
 export function reportExpressionProblems(doc: JxElement, path?: string): number {

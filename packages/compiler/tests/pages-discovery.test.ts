@@ -6,7 +6,7 @@ import {
   resolveRouteCollisions,
 } from "../src/site/pages-discovery";
 import { buildProjectExtensionRegistry } from "../src/site/format-host";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isJsonObject } from "@jxsuite/schema/guards";
 import type { JxDocument } from "@jxsuite/schema/types";
@@ -122,6 +122,52 @@ describe("discoverPages", () => {
 });
 
 // ─── readPageDocument ───────────────────────────────────────────────────────
+
+describe("discoverPages — symlinks", () => {
+  test("walks a linked directory as the directory it points at", async () => {
+    setup();
+    mkdirSync(join(FIXTURES, "_shared", "story"), { recursive: true });
+    writeFileSync(
+      join(FIXTURES, "_shared", "story", "index.json"),
+      JSON.stringify({ tagName: "div" }),
+    );
+    symlinkSync("_shared", join(FIXTURES, "stories"));
+    const routes = await discoverPages(FIXTURES);
+    expect(routes.map((r) => r.urlPattern)).toEqual(["/stories/story"]);
+    cleanup();
+  });
+
+  test("routes a linked page file", async () => {
+    setup();
+    mkdirSync(join(FIXTURES, "_shared"), { recursive: true });
+    writeFileSync(join(FIXTURES, "_shared", "about.json"), JSON.stringify({ tagName: "div" }));
+    symlinkSync("_shared/about.json", join(FIXTURES, "about.json"));
+    const routes = await discoverPages(FIXTURES);
+    expect(routes.map((r) => r.urlPattern)).toEqual(["/about"]);
+    cleanup();
+  });
+
+  test("skips a dangling link", async () => {
+    setup();
+    writeFileSync(join(FIXTURES, "index.json"), JSON.stringify({ tagName: "div" }));
+    symlinkSync("missing", join(FIXTURES, "gone"));
+    symlinkSync("missing.json", join(FIXTURES, "gone.json"));
+    const routes = await discoverPages(FIXTURES);
+    expect(routes.map((r) => r.urlPattern)).toEqual(["/"]);
+    cleanup();
+  });
+
+  test("skips a link back into a directory the walk is inside", async () => {
+    setup();
+    mkdirSync(join(FIXTURES, "blog"), { recursive: true });
+    writeFileSync(join(FIXTURES, "blog", "post.json"), JSON.stringify({ tagName: "div" }));
+    symlinkSync("..", join(FIXTURES, "blog", "up"));
+    symlinkSync(".", join(FIXTURES, "blog", "self"));
+    const routes = await discoverPages(FIXTURES);
+    expect(routes.map((r) => r.urlPattern)).toEqual(["/blog/post"]);
+    cleanup();
+  });
+});
 
 describe("readPageDocument", () => {
   test("throws naming the extension and the extensions-based fix when no registry handles it", async () => {

@@ -22,7 +22,12 @@
  */
 
 import { projectConfigPath } from "../tabs/tab";
-import { canonicalizeLocale, isWellFormedLocale, localeLabel } from "@jxsuite/schema/locale";
+import {
+  canonicalizeLocale,
+  isWellFormedLocale,
+  localeLabel,
+  resolveI18n,
+} from "@jxsuite/schema/locale";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { notify } from "../services/notify";
 import { projectState } from "../store";
@@ -46,6 +51,13 @@ import type { ProjectConfigPatch } from "../site-context";
 interface Form {
   pending: string;
   error: string;
+  /**
+   * The `i18n.origins` map taken out of the file when the author left `origin` routing, given back
+   * if they return to it before the section goes away. Out of the file because the build refuses
+   * the map under any other mode (site-architecture.md §13.8); kept here so trying a prefix mode
+   * and coming back does not mean typing every origin again.
+   */
+  parkedOrigins?: Record<string, string>;
 }
 
 const forms = new WeakMap<HTMLElement, Form>();
@@ -101,6 +113,7 @@ const CLEAR_I18N: ProjectConfigPatch = { i18n: undefined };
 export const LOCALE_ROUTINGS: readonly { value: LocaleRouting; label: string }[] = [
   { label: "Prefix every locale but the default", value: "prefix-except-default" },
   { label: "Prefix every locale", value: "prefix-always" },
+  { label: "Publish each locale at its own origin", value: "origin" },
 ];
 
 /**
@@ -113,6 +126,41 @@ export const LOCALE_ROUTINGS: readonly { value: LocaleRouting; label: string }[]
 function declaredLocales(): string[] {
   const raw = config().i18n?.locales;
   return Array.isArray(raw) ? raw.filter((tag): tag is string => typeof tag === "string") : [];
+}
+
+/**
+ * The origin `i18n.origins` gives `tag`, as written, or `""`.
+ *
+ * Matched canonically, as `resolveI18n` matches it, so an origin keyed `"ES"` shows on the row the
+ * author wrote as `es`.
+ */
+function originOf(tag: string): string {
+  const origins = config().i18n?.origins ?? {};
+  const key = Object.keys(origins).find((k) => canonicalizeLocale(k) === canonicalizeLocale(tag));
+  return key === undefined ? "" : (origins[key] ?? "");
+}
+
+/**
+ * `i18n.origins` without `tag`'s entry, or undefined when nothing is left.
+ *
+ * Both writers that take an origin away go through this: clearing a field and removing a language.
+ * A removed language's origin left behind is a key `resolveI18n` refuses as "not one of
+ * i18n.locales", which would break the build of a project whose author only deleted a row.
+ */
+function originsWithout(tag: string): Record<string, string> | undefined {
+  const kept = Object.entries(config().i18n?.origins ?? {}).filter(
+    ([key]) => canonicalizeLocale(key) !== canonicalizeLocale(tag),
+  );
+  return kept.length === 0 ? undefined : Object.fromEntries(kept);
+}
+
+/** The block with `origins` replaced, and dropped rather than written empty. */
+function withOrigins(
+  i18n: NonNullable<ProjectConfig["i18n"]>,
+  origins?: Record<string, string>,
+): NonNullable<ProjectConfig["i18n"]> {
+  const { origins: _previous, ...rest } = i18n;
+  return origins === undefined ? rest : { ...rest, origins };
 }
 
 /** Whether `tag` names a language the project already declares, whatever case it was written in. */
@@ -202,8 +250,12 @@ function view(container: HTMLElement): LocalesView {
     defaultLocale: i18n?.defaultLocale ?? locales[0] ?? "",
     error,
     localeOptions: locales.map((tag) => ({ label: localeLabel(tag), value: tag })),
-    locales: locales.map((tag) => ({ label: localeLabel(tag), tag })),
+    locales: locales.map((tag) => ({ label: localeLabel(tag), origin: originOf(tag), tag })),
     pending,
+    /* Read from the resolver the build runs, so this section never accepts a block the build
+       rejects without saying so — an origin missing, malformed or shared included
+       (site-architecture.md §13.8). */
+    problems: resolveI18n(config()).errors.join(" "),
     refusal: pendingRefusal(container),
     routing: i18n?.routing ?? "prefix-except-default",
     routings: LOCALE_ROUTINGS.map((mode) => ({ label: mode.label, value: mode.value })),
@@ -244,12 +296,58 @@ function remove(container: HTMLElement, tag: string): void {
   const orphaned =
     current?.defaultLocale !== undefined &&
     canonicalizeLocale(current.defaultLocale) === canonicalizeLocale(tag);
-  const i18n: NonNullable<ProjectConfig["i18n"]> = { ...current };
+  const i18n: NonNullable<ProjectConfig["i18n"]> = withOrigins({ ...current }, originsWithout(tag));
   if (orphaned) {
     i18n.defaultLocale = kept[0]!;
   }
   i18n.locales = kept;
   void persist(container, { i18n });
+}
+
+/**
+ * Give `tag` an origin, or take it away when the field is cleared.
+ *
+ * Written as typed, trimmed, rather than normalized: `resolveI18n` serializes it for the build and
+ * says under the section what it refuses, and an origin rewritten on save would be an edit the
+ * author did not make.
+ */
+function setOrigin(container: HTMLElement, tag: string, value: string): void {
+  const origin = value.trim();
+  const others = originsWithout(tag);
+  const origins = origin === "" ? others : { ...others, [tag]: origin };
+  void persist(container, { i18n: withOrigins({ ...config().i18n }, origins) });
+}
+
+/**
+ * The block under `routing`, with `i18n.origins` parked or given back.
+ *
+ * The map is read by `origin` routing alone and is a build error under any other mode, so leaving
+ * the mode takes it out of the file — kept, the next build would fail over a key the author can no
+ * longer see, since the origin fields are drawn only under the mode that reads them. Returning to
+ * the mode puts the parked map back when the file has none of its own.
+ */
+function withRouting(
+  container: HTMLElement,
+  routing: LocaleRouting,
+): NonNullable<ProjectConfig["i18n"]> {
+  const i18n = { ...config().i18n, routing };
+  const state = form(container);
+  if (routing !== "origin") {
+    if (i18n.origins !== undefined) {
+      state.parkedOrigins = i18n.origins;
+    }
+    return withOrigins(i18n);
+  }
+  if (i18n.origins !== undefined || state.parkedOrigins === undefined) {
+    return i18n;
+  }
+  /* Only the languages still declared: one removed meanwhile has no row to clear its origin from,
+     and its key would be the build's "not one of i18n.locales" with no field to answer it. */
+  const declared = new Set(declaredLocales().map((tag) => canonicalizeLocale(tag)));
+  const kept = Object.entries(state.parkedOrigins).filter(([key]) =>
+    declared.has(canonicalizeLocale(key)),
+  );
+  return withOrigins(i18n, kept.length === 0 ? undefined : Object.fromEntries(kept));
 }
 
 /**
@@ -277,7 +375,7 @@ function actions(container: HTMLElement): LocalesActions {
         if (routing === undefined) {
           return;
         }
-        void persist(container, { i18n: { ...config().i18n, routing } });
+        void persist(container, { i18n: withRouting(container, routing) });
       },
       edit: (value: string) => {
         /* Every keystroke, with no verdict check in front of it. The lit form re-rendered only when
@@ -289,6 +387,9 @@ function actions(container: HTMLElement): LocalesActions {
       },
       remove: (tag: string) => {
         remove(container, tag);
+      },
+      setOrigin: (tag: string, value: string) => {
+        setOrigin(container, tag, value);
       },
     };
     bound.set(container, acts);

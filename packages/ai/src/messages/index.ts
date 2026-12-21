@@ -32,6 +32,7 @@ export type { RepairReport } from "./repair.ts";
 export type {
   Block,
   ChatMessage,
+  ConversationRole,
   JsonArray,
   JsonObject,
   JsonValue,
@@ -44,7 +45,6 @@ export type {
   OpenAITool,
   OpenAIToolCall,
   Provenance,
-  ProviderFamily,
   ReasoningBlock,
   Role,
   SystemBlock,

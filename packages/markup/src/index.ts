@@ -9,5 +9,8 @@
  * @license MIT
  */
 
+export { clipboardToJx } from "./clipboard-to-jx";
+export type { ClipboardContent } from "./clipboard-to-jx";
 export { htmlToJx } from "./html-to-jx";
+export type { HtmlToJxOptions } from "./html-to-jx";
 export { markdownToHtml } from "./md-html";

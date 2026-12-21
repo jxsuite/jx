@@ -22,8 +22,8 @@
  * call `studio-ui-guidelines.md` §9.4 leaves on this side of the seam.
  *
  * **Every control the flow has to reach again is announced, never queried.** `format.link`'s button
- * is the link panel's anchor and ⌥↑ needs the toolbar itself; both are recorded here as the runtime
- * creates them, so no pass re-finds a node it drew.
+ * is the link panel's anchor and Focus Block Actions needs the toolbar itself; both are recorded
+ * here as the runtime creates them, so no pass re-finds a node it drew.
  *
  * @docs studio/interface/canvas
  * @docs studio/editing/writing
@@ -38,6 +38,7 @@ import blockActionBarDoc from "./block-action-bar.json";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { JxElement } from "@jxsuite/schema/types";
 import { rectOf } from "../utils/geometry";
+import type { Shown } from "../ui/surface-states";
 
 registerSurface("block-action-bar", blockActionBarDoc);
 
@@ -94,7 +95,7 @@ export interface BlockBarView {
   pills: BlockBarPill[];
   hasPills: boolean;
   /** The row stepper of the repeater the selection is, or stands in (studio.md §4.5). */
-  rowState: "shown" | "hidden";
+  rowState: Shown;
   /** "Row 3 of 24". */
   rowLabel: string;
   /** The stepper's tooltip: the label, and how many rows the canvas draws. */
@@ -102,7 +103,7 @@ export interface BlockBarView {
   rowPrevDisabled: boolean;
   rowNextDisabled: boolean;
   /** The case picker of a selected `$switch`. */
-  caseState: "shown" | "hidden";
+  caseState: Shown;
   /** "Case: open". */
   caseLabel: string;
   caseHint: string;
@@ -143,7 +144,7 @@ export interface BlockBarActions {
   openRowsMenu: (anchor: HTMLElement) => void;
   /** Open the list of a `$switch`'s cases, under the case picker. */
   openCaseMenu: (anchor: HTMLElement) => void;
-  /** Escape: leave the bar for wherever the keyboard came from. */
+  /** Escape: hand the keyboard back to where it came from (studio.md §8.2.8). */
   leaveBar: () => void;
   /** Apply the URL now in the link field. */
   applyLink: (href: string) => void;
@@ -273,8 +274,8 @@ export interface BlockBarSurface {
 /**
  * Mount the bar into the layer slot the flow owns.
  *
- * @param host The `popover` layer slot; the document clears it, so nothing else may draw there.
- * @param actions What each control does.
+ * @param host - The `popover` layer slot; the document clears it, so nothing else may draw there.
+ * @param actions - What each control does.
  */
 export function mountBlockActionBar(host: HTMLElement, actions: BlockBarActions): BlockBarSurface {
   const buttons = new Map<string, HTMLElement>();

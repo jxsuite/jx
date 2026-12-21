@@ -12,6 +12,7 @@ import type {
   TokenDetailView,
   TokenRowView,
 } from "./settings-css-vars";
+import type { Shown } from "../ui/surface-states";
 
 const PICKER = [
   { label: "Dark", value: "--dark" },
@@ -41,7 +42,7 @@ function token(name: string, value: string, state: Partial<TokenRowView>): Token
     addLabel: "Add an override",
     addOptions: PICKER,
     addPick: "",
-    addState: "none",
+    addState: "hidden",
     chipLabel: "",
     chipState: "none",
     chipSwatch: "",
@@ -50,7 +51,7 @@ function token(name: string, value: string, state: Partial<TokenRowView>): Token
     currentFlag: "false",
     label: name,
     name,
-    overrideState: "none",
+    overrideState: "hidden",
     overrides: [],
     previewFont: "",
     previewState: "none",
@@ -76,8 +77,8 @@ function group(id: string, title: string, state: Partial<GroupView>): GroupView 
     layout: "rows",
     nameHint: "--name",
     nameLabel: "Name",
-    noticeState: "none",
-    schemeState: "none",
+    noticeState: "hidden",
+    schemeState: "hidden",
     title,
     tokens: [],
     valueHint: "value",
@@ -110,7 +111,7 @@ const DETAIL: TokenDetailView = {
 function section(
   groups: GroupView[],
   detail: TokenDetailView,
-  detailState: "none" | "shown",
+  detailState: Shown,
   error: string,
 ): CssVarsScope {
   const scope: CssVarsScope = reactive<CssVarsScope>({
@@ -220,7 +221,7 @@ export const specimen = defineSpecimen<CssVarsScope>({
           group(held.id, held.title, { layout: held.layout, schemeState: held.schemeState }),
         ),
         DETAIL,
-        "none",
+        "hidden",
         "",
       ),
   },

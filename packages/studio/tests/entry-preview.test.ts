@@ -3,7 +3,8 @@
  * specs/studio.md §22.4): over a collection's page in Edit, which entry the page is drawn with, by
  * title, and a step through the rest.
  */
-import { flush, installMockPlatform, resetStudioState } from "./harness";
+import { enableContentExtension, flush, installMockPlatform, resetStudioState } from "./harness";
+import { refreshFormats } from "../src/format/format-host";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { CommandArgValues } from "../src/commands/command-args";
 import type { JsonValue, JxPathsDef } from "@jxsuite/schema/types";
@@ -29,6 +30,7 @@ const {
   resetEntryPreview,
 } = await import("../src/content/entry-preview");
 const { invalidateParamValues } = await import("../src/page-params");
+const { setWorkingLanguage } = await import("../src/i18n/working-language");
 const { closeAllTabs, openTab } = await import("../src/workspace/workspace");
 
 const POSTS: JsonValue[] = [
@@ -66,6 +68,7 @@ beforeEach(() => {
   ran.length = 0;
   closeAllTabs();
   resetEntryPreview();
+  enableContentExtension();
   document.body.innerHTML = "";
   host = document.createElement("div");
   document.body.append(host);
@@ -73,6 +76,7 @@ beforeEach(() => {
 
 afterEach(() => {
   resetEntryPreview();
+  refreshFormats();
 });
 
 describe("which pages carry the bar", () => {
@@ -161,6 +165,45 @@ describe("what the bar says", () => {
       note: "No entry to preview yet",
       status: "note",
     });
+  });
+});
+
+/* The entries a page is offered are scoped by the working language where its path names none
+   (studio.md §20.6), so a list kept across a change would step through the last language's. */
+describe("a changed working language", () => {
+  afterEach(() => {
+    setWorkingLanguage("");
+  });
+
+  test("reads the entries again, in the new language", async () => {
+    const asked: (JsonValue | undefined)[] = [];
+    installMockPlatform({
+      resolveClass: (body) => {
+        asked.push(body.$locale);
+        return Promise.resolve([{ data: {}, id: `${String(body.$locale)}-post` }]);
+      },
+    });
+    resetStudioState({
+      isSiteProject: true,
+      projectConfig: { i18n: { defaultLocale: "en", locales: ["en", "es"] } },
+    });
+    invalidateParamValues();
+    invalidateEntryPreview();
+    setWorkingLanguage("es");
+    const tab = pageTab();
+    entryPreviewView("primary", tab);
+    await flush(6);
+    expect(entryPreviewView("primary", tab).options).toEqual([
+      { label: "es-post", value: "es-post" },
+    ]);
+
+    setWorkingLanguage("en");
+    expect(entryPreviewView("primary", tab).status).toBe("note");
+    await flush(6);
+    expect(entryPreviewView("primary", tab).options).toEqual([
+      { label: "en-post", value: "en-post" },
+    ]);
+    expect(asked).toEqual(["es", "en"]);
   });
 });
 

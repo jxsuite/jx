@@ -15,10 +15,12 @@
  * @module prototype-resolver
  */
 
+import { realpathSync } from "node:fs";
 import { dirname } from "node:path";
 import { isJsonObject, isPrototypeDef, isString } from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
-import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
+import { projectFilePath } from "@jxsuite/schema/project-file/node";
+import type { ExtensionRegistry, FormatEntry } from "@jxsuite/schema/extension-registry";
 import type {
   JsonValue,
   JxDocument,
@@ -30,6 +32,7 @@ import type {
 import { buildInitialScope, externalClassConfig, isExternalClassDef } from "../shared.ts";
 import { fetchAtBuildTime } from "./build-time-request.ts";
 import type { BuildRequestCache } from "./build-time-request.ts";
+import { createNodeFormatIO } from "./format-host.ts";
 import { instantiateAndResolve, loadClass, locateClass } from "./external-class.ts";
 import type { ClassRoute, ExternalClassConfig } from "./external-class.ts";
 import type { ProjectSections } from "./project-sections.ts";
@@ -57,6 +60,46 @@ interface PrototypeProjectContext {
    * request a layout names is sent once. Absent, every entry is fetched on its own.
    */
   requestCache?: BuildRequestCache;
+}
+
+/**
+ * The class a state entry declares for itself: its own `$src`, else the document's `imports` entry
+ * for its `$prototype` (project `imports` already merged in). Absent when it declares none, so the
+ * enabled manifest class of that name applies (spec.md §12.5).
+ */
+function declaredClassSrc(
+  def: JxPrototypeDef,
+  imports: Record<string, string>,
+): string | undefined {
+  return def.$src ?? imports[def.$prototype];
+}
+
+/**
+ * Whether an entry resolves to the manifest class `entry`, so its `lower` capability may rewrite it
+ * (specs/extensions.md §3 and §8.3). An entry declaring no class does. One that declares a class
+ * does only when that class is the manifest descriptor itself (same real path), because an
+ * `imports` entry or `$src` naming another file wins over the manifest class. A declared class that
+ * does not resolve is not the manifest class. Paths resolve the way the registry resolved the
+ * manifest class: page-relative, then the project, then the host.
+ */
+function lowersToManifestClass(
+  def: JxPrototypeDef,
+  imports: Record<string, string>,
+  entry: FormatEntry,
+  route: ClassRoute,
+  projectRoot: string,
+): boolean {
+  const src = declaredClassSrc(def, imports);
+  if (src === undefined) {
+    return true;
+  }
+  try {
+    const base = route.sourcePath ?? projectFilePath(projectRoot);
+    const declared = createNodeFormatIO(projectRoot).resolvePath(base, src);
+    return realpathSync(declared) === realpathSync(entry.classPath);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -140,12 +183,18 @@ export async function resolvePrototypes(
     // Only resolve timing: "compiler" (or unset timing with a class mapping). Timing: "server"
     // And timing: "client" stay for their pipelines — but a registry class with a `lower`
     // Capability compiles away here into a core-shape def (specs/extensions.md §8.3): dynamic
-    // Data becomes a plain reactive fetch with no extension code shipped to the browser.
+    // Data becomes a plain reactive fetch with no extension code shipped to the browser. `lower`
+    // Runs only for an entry that resolves to the manifest class: the entry's `$src` or an
+    // `imports` entry naming another class wins over the manifest class (extensions.md §3).
     if (def.timing && def.timing !== "compiler") {
       const entry = projectContext.registry?.byName(def.$prototype);
-      if (entry?.capabilities.lower) {
+      if (
+        entry?.capabilities.lower &&
+        lowersToManifestClass(def, doc.imports ?? {}, entry, route, projectRoot)
+      ) {
         try {
           const lowered = await entry.call("lower", def, {
+            key,
             projectConfig: projectContext.config,
             root: projectRoot,
             route,
@@ -269,4 +318,61 @@ function buildConfig(
   };
   config._document = { route, state };
   return config;
+}
+
+/**
+ * The project `state` entries a registry class lowers, lowered as the project file declares them.
+ *
+ * `$site` carries the project's state as written, and every page ships it (compiler.md §8.1). An
+ * entry a class lowers must not ship that way, because lowering is what keeps its configuration on
+ * the server: an email message's recipients, a connection's sender. So `$site` takes the lowered
+ * value in its place, lowered under the project file's own path, which is where the entry is
+ * declared (extensions.md §8.3). Any other entry stays as written.
+ *
+ * @param {string} projectRoot - Absolute path to the project root
+ * @param {ProjectConfig} config - The project configuration, whose `state` is lowered
+ * @param {PrototypeProjectContext} projectContext - The project context, with its registry
+ * @returns {Promise<Record<string, JxStateDefinition>>} The lowered entries, by state key
+ */
+export function lowerSiteState(
+  projectRoot: string,
+  config: ProjectConfig,
+  projectContext: PrototypeProjectContext,
+): Promise<Record<string, JxStateDefinition>> {
+  // One build reads one config object, so its pages share one lowering.
+  let lowering = siteLowerings.get(config);
+  if (lowering === undefined) {
+    lowering = lowerSiteEntries(projectRoot, config, projectContext);
+    siteLowerings.set(config, lowering);
+  }
+  return lowering;
+}
+
+/** Each config's lowered `$site` entries, while the config object lives. */
+const siteLowerings = new WeakMap<ProjectConfig, Promise<Record<string, JxStateDefinition>>>();
+
+/** {@link lowerSiteState}, uncached. */
+async function lowerSiteEntries(
+  projectRoot: string,
+  config: ProjectConfig,
+  projectContext: PrototypeProjectContext,
+): Promise<Record<string, JxStateDefinition>> {
+  const { registry } = projectContext;
+  const lowerable = Object.entries(config.state ?? {}).filter(
+    ([, def]) =>
+      isPrototypeDef(def) &&
+      def.timing !== undefined &&
+      def.timing !== "compiler" &&
+      registry?.byName(def.$prototype)?.capabilities.lower !== undefined,
+  );
+  if (lowerable.length === 0) {
+    return {};
+  }
+  const site: JxDocument = { imports: config.imports ?? {}, state: Object.fromEntries(lowerable) };
+  return resolvePrototypes(
+    site,
+    { sourcePath: projectFilePath(projectRoot) },
+    projectRoot,
+    projectContext,
+  );
 }

@@ -170,6 +170,34 @@ describe("commitEntryTextField", () => {
     expect(md.doc.content.frontmatter.subtitle).toBe("A note");
   });
 
+  test("writes one value inside a list the page draws, keeping the rest of the field", () => {
+    const md = markdownEntry({
+      specs: [
+        { label: "Sizes", value: "6x8" },
+        { label: "Siding", value: "Wood" },
+      ],
+    });
+    expect(commitEntryTextField(md, "specs.1.value", "Vinyl")).toBe(true);
+    expect(md.doc.content.frontmatter.specs).toEqual([
+      { label: "Sizes", value: "6x8" },
+      { label: "Siding", value: "Vinyl" },
+    ]);
+    undo(md);
+    expect(md.doc.content.frontmatter.specs).toEqual([
+      { label: "Sizes", value: "6x8" },
+      { label: "Siding", value: "Wood" },
+    ]);
+  });
+
+  test("a path that names nothing, an unchanged value or a non-text value is not written", () => {
+    const md = markdownEntry({ specs: [{ count: 2, label: "Sizes" }] });
+    expect(commitEntryTextField(md, "specs.4.label", "x")).toBe(false);
+    expect(commitEntryTextField(md, "specs.0.missing", "x")).toBe(false);
+    expect(commitEntryTextField(md, "gone.0.label", "x")).toBe(false);
+    expect(commitEntryTextField(md, "specs.0.count", "3")).toBe(false);
+    expect(commitEntryTextField(md, "specs.0.label", "Sizes")).toBe(false);
+  });
+
   test("an unchanged value, or a field that is not text, is not written", () => {
     const md = markdownEntry({ order: 3, tags: ["a"], title: "Hello" });
     const before = md.history.snapshots.length;

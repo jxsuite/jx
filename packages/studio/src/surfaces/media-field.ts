@@ -23,6 +23,7 @@ import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import mediaFieldDoc from "./media-field.json";
 import type { SurfaceHandle } from "../ui/surface";
+import type { Shown } from "../ui/surface-states";
 
 registerSurface("media-field", mediaFieldDoc);
 
@@ -33,7 +34,7 @@ export interface MediaFieldView {
   /** What the field holds: the authored value, never the preview URL. */
   value: string;
   /** Whether a preview stands beside the field. Only an image value has one. */
-  thumbState: "hidden" | "shown";
+  thumbState: Shown;
   /** The preview's URL, which is a realm-resolved projection of the value rather than the value. */
   thumbSrc: string;
 }

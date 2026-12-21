@@ -305,3 +305,10 @@ describe("chipSummary", () => {
     expect(chipSummary(null)).toBe("null");
   });
 });
+
+describe("chipSummary reads pointers as paths (§6.8)", () => {
+  test("an escaped pointer reads as its name and a deep one as its path", () => {
+    expect(chipSummary({ $ref: "#/state/a~1b" })).toBe("a/b");
+    expect(chipSummary({ $ref: "#/state/nav/data/sections" })).toBe("nav › data › sections");
+  });
+});

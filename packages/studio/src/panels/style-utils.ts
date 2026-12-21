@@ -129,7 +129,7 @@ export function allConditionsPass(entry: Pick<CssMetaEntry, "$show">, styles: Jx
  * document now and re-projects the moment the section record moves, so closing an auto-opened
  * section re-opened it in the same frame.
  *
- * @param {JxMutableNode} node @param {Record<string, boolean>} currentSections
+ * @param {JxMutableNode} node - @param {Record<string, boolean>} currentSections
  */
 export function autoOpenSections(node: JxMutableNode, currentSections: Record<string, boolean>) {
   const style = node.style || {};
@@ -289,7 +289,7 @@ export function getFontVars() {
      that read only the document offered a component none of its project's fonts. The value is what
      the token's OWN declaration says; a token that aliases another (`--font-ui: var(--font-body)`)
      is followed by whoever draws it. Only scalars are taken: an object is a nested rule. */
-  const style = getEffectiveStyle(activeTab.value?.doc.document?.style);
+  const style = getEffectiveStyle(activeTab.value?.doc.document.style);
   const vars = [];
   for (const [k, v] of Object.entries(style)) {
     if (k.startsWith("--font") && (isString(v) || isNumber(v))) {

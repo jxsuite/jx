@@ -267,10 +267,11 @@ function partOf(def: JxElement | string): string {
  * clear it — which is the difference between this seam and a Navigator panel's, where lit's comment
  * markers have to survive. `panels/right-panel.ts` hands it over once, for the life of the window.
  *
- * @param container The Inspector's `properties` tab body.
- * @param values The projection to begin with.
- * @param actions What each control does.
- * @param onControlHost Called for every lit-owned control host the document draws, as it is drawn.
+ * @param container - The Inspector's `properties` tab body.
+ * @param values - The projection to begin with.
+ * @param actions - What each control does.
+ * @param onControlHost - Called for every lit-owned control host the document draws, as it is
+ *   drawn.
  */
 export function mountContentSurface(
   container: HTMLElement,

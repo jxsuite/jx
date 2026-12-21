@@ -29,17 +29,7 @@ import { isSpliceablePath } from "../tabs/selection";
 
 import type { AnyCommand } from "./registry";
 import type { CommandContext } from "./context";
-
-/**
- * Which dock {@link CommandDeps.toggleDock} addresses.
- *
- * The Command Bar draws three toggles, but only two come through this verb: the Bottom dock's is
- * `shell.ts`'s `view.toggleBottomDock`, which writes `shell.docks.bottom` directly now that the
- * dock is on the shell record. `"bottom"` survives in the union only because
- * `editor/shortcuts.ts`'s `toggleShellDock` still carries the branch that used to route ⌘J to the
- * Assistant — HANDOFF: that branch is now unreachable, and it goes with this member.
- */
-export type DockId = "navigator" | "inspector" | "bottom";
+import type { PanelDock } from "./levels";
 
 /**
  * Palette modes, echoed as a removable chip in the input.
@@ -124,12 +114,24 @@ export interface CommandDeps {
   undo: () => void;
   redo: () => void;
   openInBrowser: () => void | Promise<void>;
+  /**
+   * The phrase that blocks Open in Browser now, or `undefined` when it can act. Injected because
+   * the answer reads the active tab, the project and the platform, none of which this module may
+   * import.
+   */
+  openInBrowserBlocked: () => string | null;
   buildSite: () => void | Promise<void>;
   closeDocument: () => void;
   duplicateSelection: () => void;
   deleteSelection: () => void;
   selectParent: () => void;
-  toggleDock: (dock: DockId) => void;
+  /**
+   * Flip one dock. The Command Bar draws three toggles, but only two come through this verb: the
+   * Bottom dock's is `shell.ts`'s `view.toggleBottomDock`, which writes `shell.docks.bottom`
+   * directly. `editor/shortcuts.ts`'s `toggleShellDock` still carries a `"bottom"` branch that used
+   * to route ⌘J to the Assistant — HANDOFF: that branch is now unreachable.
+   */
+  toggleDock: (dock: PanelDock) => void;
   toggleZen: () => void;
   openPalette: (mode: PaletteMode) => void;
   openProject: () => void | Promise<void>;
@@ -171,6 +173,7 @@ export function noopCommandDeps(): CommandDeps {
     undo: () => {},
     redo: () => {},
     openInBrowser: () => {},
+    openInBrowserBlocked: () => null,
     buildSite: () => {},
     closeDocument: () => {},
     duplicateSelection: () => {},
@@ -187,6 +190,9 @@ export function noopCommandDeps(): CommandDeps {
     cycleRegion: () => {},
   };
 }
+
+/** What the generated command reference prints for Open in Browser: the sentence with no state. */
+const OPEN_IN_BROWSER_REQUIRES = "a page, component or layout to preview";
 
 /** A document is open and editable — the precondition most document-level verbs share. */
 const documentOpen = (ctx: CommandContext) => ctx.document.open;
@@ -286,12 +292,14 @@ export function defaultCommands(deps: CommandDeps): AnyCommand[] {
       keybinding: "mod+shift+o",
       menus: ["commandbar/primary", "palette"],
       group: "2_output",
-      when: (ctx) => ctx.project.isSite,
-      enablement: documentOpen,
-      /* "To preview", not "a built page to open". Nothing is built on the way here any more: the
-         working tree is rendered at a page's real route, and a component or a layout is run on its
-         own (§4.5), so what this waits for is a document rather than an output file. */
-      requires: "a page, component or layout to preview",
+      /* Drawn whenever a project is open and disabled with its reason when it cannot act, because a
+         control the author can hover is discoverable and an absent one is not. studio.md §10.1's
+         table is the contract for the reasons. */
+      when: (ctx) => ctx.project.open,
+      enablement: () => deps.openInBrowserBlocked() === null,
+      get requires() {
+        return deps.openInBrowserBlocked() ?? OPEN_IN_BROWSER_REQUIRES;
+      },
       run: () => deps.openInBrowser(),
     },
     {
@@ -650,8 +658,8 @@ export function panelFocusCommands(deps: CommandDeps): AnyCommand[] {
     menus: ["palette"],
     group: "4_docks",
     requires: "an open project",
-    // The panel's OWN `when` composes in, so a declared-but-unbuilt surface (Search, Problems)
-    // Has no palette row — the record exists, the affordance does not.
+    // The panel's OWN `when` composes in, so a panel gated by context (Languages, in a project
+    // Written in one language) has no palette row — the record exists, the affordance does not.
     when: (ctx: CommandContext) => ctx.project.open && (panel.when?.(ctx) ?? true),
     run: () => deps.focusPanel(panel.id),
   }));

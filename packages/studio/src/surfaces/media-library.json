@@ -195,6 +195,13 @@
       "height": "100%",
       "objectFit": "cover"
     },
+    "& [part=\"thumb-font\"]": {
+      "fontFamily": "var(--jx-specimen-family, system-ui), system-ui, sans-serif",
+      "fontSize": "32px",
+      "lineHeight": "1",
+      "color": "var(--fg)",
+      "whiteSpace": "nowrap"
+    },
     "& [part=\"tile-name\"]": {
       "overflow": "hidden",
       "textOverflow": "ellipsis",
@@ -291,6 +298,15 @@
       "fontSize": "var(--jx-text-md)",
       "fontWeight": "600",
       "overflowWrap": "anywhere"
+    },
+    "& [part=\"detail-file\"]": {
+      "margin": "0",
+      "color": "var(--fg-dim)",
+      "fontSize": "var(--jx-text-xs)",
+      "overflowWrap": "anywhere"
+    },
+    "& [part=\"detail-file\"]:empty": {
+      "display": "none"
     },
     "& [part=\"facts\"]": {
       "margin": "0",
@@ -1156,7 +1172,7 @@
                           "aria-selected": "${$map.item.selected}",
                           "tabindex": "${$map.item.tabindex}",
                           "data-file": "${$map.item.file}",
-                          "title": "${$map.item.name}"
+                          "title": "${$map.item.hint}"
                         },
                         "onclick": {
                           "$prototype": "Function",
@@ -1292,6 +1308,24 @@
                                         }
                                       ]
                                     }
+                                  },
+                                  "font": {
+                                    "tagName": "div",
+                                    "attributes": {
+                                      "part": "thumb-font",
+                                      "aria-hidden": "true",
+                                      "style": "${$map.item.fontFamily}"
+                                    },
+                                    "children": [
+                                      {
+                                        "tagName": "style",
+                                        "textContent": "${$map.item.fontFace}"
+                                      },
+                                      {
+                                        "tagName": "span",
+                                        "textContent": "${$map.item.fontSample}"
+                                      }
+                                    ]
                                   },
                                   "pending": {
                                     "tagName": "span",
@@ -1461,7 +1495,7 @@
                                 "part": "specimen-line",
                                 "data-size": "32"
                               },
-                              "textContent": "Aa"
+                              "textContent": "${state.previewSample}"
                             },
                             {
                               "tagName": "p",
@@ -1495,6 +1529,13 @@
                     "part": "detail-name"
                   },
                   "textContent": "${state.detailName}"
+                },
+                {
+                  "tagName": "p",
+                  "attributes": {
+                    "part": "detail-file"
+                  },
+                  "textContent": "${state.detailFile}"
                 },
                 {
                   "tagName": "p",

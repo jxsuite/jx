@@ -121,16 +121,16 @@ The page needs the posts as data it can render:
 1. Click **Data** on the Navigator rail to open the **Data** panel, then click the **+ Add…** picker.
 2. Pick **ContentCollection**, listed with the sources your project's imports and extensions provide.
 3. Rename the new entry to `posts` (type the name and press :kbd[Enter]).
-4. Set **contentType** to `posts`, and add a **sort** rule on the `date` field with order `desc`, so the newest post lists first.
+4. Set **Content Type** (`contentType`) to `posts`, and add a **Sort** rule on the `date` field with order `desc`, so the newest post lists first.
 
-![The Data panel editing a ContentCollection entry with contentType posts and a date sort rule](https://jxsuite.com/content/docs/images/blog-collection-state.png)
+![The Data panel editing a ContentCollection entry with Content Type posts and a date sort rule](https://jxsuite.com/content/docs/images/blog-collection-state.png)
 
 Open the **Data** panel and you should see `posts` worth `Array(3)`, which is your three entries, live. Filters, limits, and the other sources are covered in **[Data sources](/docs/studio/logic/data-sources)**.
 
 ## 11. Repeat the card for every post
 
 1. Right-click the article, on the canvas or in **Outline**, and choose **Repeat…**.
-2. In the dialog, set **Items source** to `posts`.
+2. In the dialog, set **Items Source** to `posts`.
 3. Click **Create Repeater**.
 
 ![The Repeat dialog with posts chosen as the items source](https://jxsuite.com/content/docs/images/blog-repeat-dialog.png)

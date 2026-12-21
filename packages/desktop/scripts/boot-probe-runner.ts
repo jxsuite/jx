@@ -50,8 +50,8 @@ const NOT_THE_APP = /(?:chrome-sandbox|chrome_crashpad_handler|uninstall|\.so(?:
 /**
  * Find the unpacked application electron-builder left.
  *
- * @param artifactsDir `packages/desktop/artifacts`.
- * @param platform The OS the application was packaged for.
+ * @param artifactsDir - `packages/desktop/artifacts`.
+ * @param platform - The OS the application was packaged for.
  */
 export function locateApp(artifactsDir: string, platform: string = process.platform): LocatedApp {
   const pattern =
@@ -68,9 +68,9 @@ export function locateApp(artifactsDir: string, platform: string = process.platf
 /**
  * The environment a probe launch runs in: its own profile, and a welcome window.
  *
- * @param base The caller's environment.
- * @param tmpDir A scratch directory this launch owns.
- * @param platform The OS being launched on.
+ * @param base - The caller's environment.
+ * @param tmpDir - A scratch directory this launch owns.
+ * @param platform - The OS being launched on.
  */
 export function probeEnvironment(
   base: NodeJS.ProcessEnv,
@@ -108,8 +108,8 @@ const realKillDeps: KillDeps = {
 /**
  * The command that photographs the screen, or null where there is no tool.
  *
- * @param platform The OS.
- * @param file Where the image goes.
+ * @param platform - The OS.
+ * @param file - Where the image goes.
  */
 export function screenshotCommand(platform: string, file: string): string[] | null {
   if (platform === "darwin") {
@@ -124,9 +124,9 @@ export function screenshotCommand(platform: string, file: string): string[] | nu
 /**
  * End a process and everything it started.
  *
- * @param pid The process id.
- * @param platform The OS.
- * @param deps Its process calls.
+ * @param pid - The process id.
+ * @param platform - The OS.
+ * @param deps - Its process calls.
  */
 export function killTree(
   pid: number,
@@ -184,7 +184,7 @@ function readReport(path: string): BootReport | null {
 /**
  * Launch, wait, judge.
  *
- * @param options The command, its environment, and the report to read.
+ * @param options - The command, its environment, and the report to read.
  */
 export async function runBootProbe(options: RunOptions): Promise<RunResult> {
   const { command, env, reportPath, timeoutMs = 120_000 } = options;

@@ -91,6 +91,7 @@ import {
 } from "../files/media-record";
 import { xmpFormatOf } from "@jxsuite/site/xmp-containers";
 import { onProjectMediaChange, projectMediaFiles } from "../ui/media-picker";
+import { loadFontInfo, peekFontInfo } from "../files/font-meta";
 import { openMenu } from "../surfaces/menu";
 import {
   canDuplicateMedia,
@@ -133,7 +134,9 @@ import type { MediaRecord } from "../files/media-record";
 import type { MediaFileKind } from "../files/media-upload";
 import type { ProjectMediaFile } from "../ui/media-picker";
 import type {
+  FileInputRole,
   MediaFilterRow,
+  MediaLibraryMode,
   MediaLibrarySurfaceHandle,
   MediaLibraryView,
   MediaTileRow,
@@ -145,6 +148,8 @@ import type { Tab } from "../tabs/tab";
 import type { CanvasSurface } from "../canvas/canvas-surface";
 import type * as FileOpsModule from "../files/file-ops";
 import type * as FilesModule from "../files/files";
+import { ariaBoolean, shownWhen } from "../ui/surface-states";
+import type { Axis } from "@jxsuite/ui/behaviors/color-area";
 
 /** The canvas mode the Media home tab draws under (`workspace/workspace-ids.ts`). */
 export const MEDIA_HOME_MODE = "media-home";
@@ -185,7 +190,7 @@ const homeChoice: LibraryChoice = { filter: "all", query: "", sort: "newest", se
 
 /** A file the commands asked to open the picker for, once the input that opens it exists. */
 interface PendingPicker {
-  role: "upload" | "replace";
+  role: FileInputRole;
   /** For a replace: the file it replaces, which must be the selection when the input appears. */
   file: string | null;
 }
@@ -335,7 +340,7 @@ function filterAnswers(): FilterAnswers {
 // ─── Mounts ──────────────────────────────────────────────────────────────────
 
 interface LibraryMount {
-  mode: "manage" | "pick";
+  mode: MediaLibraryMode;
   /** Pick mode for a field that holds a picture: only images are offered. */
   images: boolean;
   choice: LibraryChoice;
@@ -534,15 +539,22 @@ function libraryFiles(mount: LibraryMount): LibraryListing {
     listing === null ? null : mount.images ? listing.filter((f) => f.isImage) : listing;
   const files = (listed ?? []).map((file) => {
     const meta = peekMediaMeta(file.file);
-    return {
+    const model: LibraryMediaFile = {
       bytes: meta?.bytes ?? null,
       file: file.file,
       kind: file.kind,
       modified: meta?.modified ?? null,
       name: file.name,
     };
+    return Object.assign(model, fontTitle(file.file));
   });
   return { files, listed };
+}
+
+/** The title a font file has been read to carry, as the model's optional member. */
+function fontTitle(file: string): { title?: string } {
+  const info = peekFontInfo(file);
+  return info ? { title: info.title } : {};
 }
 
 /** The filters a mount offers: an image picker has only images to filter. */
@@ -584,6 +596,7 @@ export function selectedEntry(mount: {
     kind: entry.kind,
     modified: null,
     name: entry.name,
+    ...fontTitle(entry.file),
   };
   const answers = filterAnswers();
   return passesFilter(modelled, filter, answers) &&
@@ -686,22 +699,45 @@ function libraryView(mount: LibraryMount): MediaLibraryView {
     gridState = files.length === 0 ? "empty" : "nomatch";
   }
 
+  /* Titles are what the grid shows, sorts and searches fonts by, so every font is read as soon as
+     it is listed rather than as its tile scrolls into view. */
+  for (const file of files) {
+    if (file.kind === "font" && peekFontInfo(file.file) === undefined) {
+      void loadFontInfo(file.file).then(() => scheduleRedraw(mount));
+    }
+  }
+
   const entry = selectedEntry(mount);
   const stop = visible.some((file) => file.file === choice.selected)
     ? choice.selected
     : (visible[0]?.file ?? null);
   const tiles: MediaTileRow[] = visible.map((file) => {
     const isImage = file.kind === "image";
+    const visibleNow = mount.visible.has(file.file);
+    // Drawn once the file has been read: until then there are no letters known to be in it.
+    const font = visibleNow ? peekFontInfo(file.file) : null;
+    const specimen = font ? specimenOf(file.file) : null;
+    let thumbState: MediaTileRow["thumbState"] = "glyph";
+    if (isImage) {
+      thumbState = visibleNow ? "image" : "pending";
+    } else if (specimen) {
+      thumbState = "font";
+    }
     return {
       caption: mediaMetaSummary(peekMediaMeta(file.file)) || KIND_WORD[file.kind],
       file: file.file,
       glyph: KIND_GLYPH[file.kind],
       key: file.file,
-      name: file.name,
-      selected: file.file === choice.selected ? "true" : "false",
+      // The whole of a title the tile cuts short, and the name on disk it stands in for.
+      hint: file.title ? `${file.title} (${file.name})` : file.name,
+      fontFace: specimen?.fontFace ?? "",
+      fontFamily: specimen?.specimenFamily ?? "",
+      fontSample: specimen?.sample ?? "",
+      name: file.title ?? file.name,
+      selected: ariaBoolean(file.file === choice.selected),
       tabindex: file.file === stop ? "0" : "-1",
-      thumbSrc: isImage && mount.visible.has(file.file) ? previewFileSrc(file.file) : "",
-      thumbState: isImage ? (mount.visible.has(file.file) ? "image" : "pending") : "glyph",
+      thumbSrc: isImage && visibleNow ? previewFileSrc(file.file) : "",
+      thumbState,
     };
   });
 
@@ -712,7 +748,7 @@ function libraryView(mount: LibraryMount): MediaLibraryView {
         count: String(count),
         key: tagFilterKey(tag),
         label: tag,
-        pressed: tagFilterKey(tag).toLowerCase() === choice.filter.toLowerCase() ? "true" : "false",
+        pressed: ariaBoolean(tagFilterKey(tag).toLowerCase() === choice.filter.toLowerCase()),
       }))
     : [];
   let countingLabel: string;
@@ -729,14 +765,14 @@ function libraryView(mount: LibraryMount): MediaLibraryView {
   }
   return {
     countingLabel,
-    dropActive: mount.dropActive ? "true" : "false",
+    dropActive: ariaBoolean(mount.dropActive),
     filters: filters.map((filter) => {
       const count = counts[filter.key];
       return {
         count: count === null ? "" : String(count),
         key: filter.key,
         label: mount.images && filter.key === "image" ? "All images" : filter.label,
-        pressed: filter.key === choice.filter ? "true" : "false",
+        pressed: ariaBoolean(filter.key === choice.filter),
       };
     }),
     gridState,
@@ -749,7 +785,7 @@ function libraryView(mount: LibraryMount): MediaLibraryView {
     sort: choice.sort,
     sortOptions: MEDIA_SORTS.map((sort) => ({ label: sort.label, value: sort.key })),
     tagFilters,
-    tagsState: tagFilters.length > 0 ? "shown" : "hidden",
+    tagsState: shownWhen(tagFilters.length > 0),
     tiles,
     title,
     titleId: `media-library-title-${mount.region.replaceAll(/[^\w-]/g, "-")}`,
@@ -889,12 +925,14 @@ function detailView(
   | "detailHint"
   | "selectedFile"
   | "detailName"
+  | "detailFile"
   | "detailFacts"
   | "detailRef"
   | "previewKind"
   | "previewSrc"
   | "previewGlyph"
   | "previewFontFace"
+  | "previewSample"
   | "previewSpecimen"
   | "previewSpecimenFamily"
   | "replaceAccept"
@@ -907,6 +945,7 @@ function detailView(
   if (entry === null) {
     return {
       detailFacts: "",
+      detailFile: "",
       detailHint:
         mount.mode === "pick" ? "Choose a file to use it." : "Select a file to see its details.",
       detailName: "",
@@ -915,6 +954,7 @@ function detailView(
       previewFontFace: "",
       previewGlyph: "",
       previewKind: "glyph",
+      previewSample: "",
       previewSpecimen: "",
       previewSpecimenFamily: "",
       previewSrc: "",
@@ -948,16 +988,20 @@ function detailView(
   const specimen =
     previewKind === "font"
       ? specimenOf(entry.file)
-      : { fontFace: "", specimen: "", specimenFamily: "" };
+      : { fontFace: "", sample: "", specimen: "", specimenFamily: "" };
+  const font = previewKind === "font" ? peekFontInfo(entry.file) : null;
   return {
     detailFacts: factsLine(entry.file, meta),
+    // The file's own name, which Rename edits, when the heading above says something else.
+    detailFile: font ? entry.name : "",
     detailHint: "",
-    detailName: entry.name,
+    detailName: font?.title ?? entry.name,
     detailRef: entry.ref,
     detailState: "shown",
     previewFontFace: specimen.fontFace,
     previewGlyph: KIND_GLYPH[entry.kind],
     previewKind,
+    previewSample: specimen.sample,
     previewSpecimen: specimen.specimen,
     previewSpecimenFamily: specimen.specimenFamily,
     previewSrc: previewKind === "glyph" ? "" : previewFileSrc(entry.file),
@@ -1247,7 +1291,7 @@ function actionsFor(mount: LibraryMount) {
     gridHost: (element: HTMLElement) => {
       mount.grid = element;
     },
-    inputHost: (element: HTMLInputElement, role: "upload" | "replace") => {
+    inputHost: (element: HTMLInputElement, role: FileInputRole) => {
       mount.inputs[role].add(element);
       scheduleSweep(mount);
       const pending = _pendingPicker;
@@ -1307,7 +1351,7 @@ function actionsFor(mount: LibraryMount) {
         editRecord(mount, (record) => ({ ...record, focus }));
       }
     },
-    setFocusAxis: (axis: "x" | "y", value: string) => {
+    setFocusAxis: (axis: Axis, value: string) => {
       editRecord(mount, (record) => ({
         ...record,
         focus: focusWithAxis(record.focus, axis, value) ?? record.focus,
@@ -1517,7 +1561,7 @@ const tileFiles = new WeakMap<Element, string>();
 
 /** Build a mount and wire its observer. */
 function createMount(
-  mode: "manage" | "pick",
+  mode: MediaLibraryMode,
   choice: LibraryChoice,
   region: string,
   paneId: string | null,

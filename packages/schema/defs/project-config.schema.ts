@@ -1,4 +1,7 @@
+// oxlint-disable unicorn/no-thenable -- `then` is the JSON Schema conditional keyword, not a promise
+import { ENV_NAME_PATTERN } from "../src/guards.ts";
 import { LANGUAGE_TAG_PATTERN } from "../src/locale.ts";
+import { staticStyleValueSchema } from "./style-object.schema";
 
 /**
  * The RFC 9110 §15.4 redirection statuses a static host can express. 303 preserves the "see other,
@@ -348,6 +351,44 @@ export const projectConfigSchema = {
       },
       type: "object",
     },
+    env: {
+      additionalProperties: {
+        additionalProperties: false,
+        properties: {
+          description: {
+            description: "What the variable is for, shown beside it in Studio's Environment page.",
+            type: "string",
+          },
+          secret: {
+            default: false,
+            description:
+              "A secret: its value never enters this file. It lives in .dev.vars locally and in " +
+              "the host's secret store once deployed.",
+            type: "boolean",
+          },
+          value: {
+            description:
+              "The value of a variable that is not secret. A Cloudflare build writes it to " +
+              "wrangler.jsonc as a var.",
+            type: "string",
+          },
+        },
+        if: { properties: { secret: { const: true } }, required: ["secret"] },
+        then: { not: { required: ["value"] } },
+        type: "object",
+      },
+      description:
+        "Environment variables the project's server code reads (extensions.md §13.2), keyed by " +
+        "name. A secret has a name here and never a value.",
+      examples: [
+        {
+          EMAIL_FROM: { value: "hello@example.com" },
+          STRIPE_SECRET_KEY: { description: "Stripe API key", secret: true },
+        },
+      ],
+      propertyNames: { pattern: ENV_NAME_PATTERN },
+      type: "object",
+    },
     extensions: {
       description:
         "Extension packages: bare package names (resolved project-first through the package " +
@@ -479,9 +520,22 @@ export const projectConfigSchema = {
           items: { pattern: LANGUAGE_TAG_PATTERN, type: "string" },
           type: "array",
         },
+        origins: {
+          additionalProperties: { type: "string" },
+          description:
+            'With routing "origin", the origin each locale is published on, keyed by its tag: ' +
+            "a scheme, a host and an optional port, with no path, query or fragment " +
+            "(WHATWG URL Standard). Every declared locale needs one and no two may share one; " +
+            "project `url`, when set, must be the default locale's. Read by no other routing mode.",
+          examples: [{ en: "https://example.com", fr: "https://fr.example.com" }],
+          type: "object",
+        },
         routing: {
-          description: "Locale routing strategy.",
-          enum: ["prefix-except-default", "prefix-always"],
+          description:
+            "Locale routing strategy. `prefix-except-default` leaves the default locale " +
+            "unprefixed, `prefix-always` prefixes every locale, and `origin` publishes each " +
+            "locale at its own origin (see `origins`), building one site root per locale.",
+          enum: ["prefix-except-default", "prefix-always", "origin"],
           type: "string",
         },
       },
@@ -556,7 +610,7 @@ export const projectConfigSchema = {
     },
     style: {
       additionalProperties: {
-        oneOf: [{ type: "string" }, { type: "number" }, { $ref: "#/$defs/StyleObject" }],
+        oneOf: [staticStyleValueSchema, { type: "number" }, { $ref: "#/$defs/StyleObject" }],
       },
       description:
         "Global CSS styles applied to the <body> element. " +

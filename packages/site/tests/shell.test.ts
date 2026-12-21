@@ -16,7 +16,13 @@ const BASIC: ShellOptions = { base: "/", runtimeUrl: "/__jx_live__/runtime.js" }
 const DEFAULT_DOC: JxDocument = { children: ["Hi"], tagName: "main" };
 
 function page(doc: JxDocument = DEFAULT_DOC): ComposedPage {
-  return { dir: "ltr", doc, head: [], lang: "en" };
+  return {
+    dir: "ltr",
+    doc,
+    head: [],
+    lang: "en",
+    route: { _pathParams: {}, sourcePath: "pages/index.json", urlPattern: "/" },
+  };
 }
 
 /** The payload as the browser would see it, between the JSON block's own tags. */
@@ -88,6 +94,19 @@ describe("pageShell", () => {
     expect(html).toContain("import { Jx, setResolveToken }");
     expect(html).toContain('setResolveToken("tok-123");');
     expect(html.indexOf("setResolveToken(")).toBeLessThan(html.indexOf("await Jx("));
+  });
+
+  test("a localized page sets its locale for the resolve proxy before the render", () => {
+    const html = pageShell({ ...page(), locale: "es" }, { ...BASIC, resolveToken: "tok" });
+    expect(html).toContain("import { Jx, setResolveToken, setResolveLocale }");
+    expect(html).toContain('setResolveLocale("es");');
+    expect(html.indexOf("setResolveLocale(")).toBeLessThan(html.indexOf("await Jx("));
+  });
+
+  // With no resolver there is no proxy to post a locale to; with no locale there is nothing to set.
+  test("no locale setter without a resolver, or without a locale", () => {
+    expect(pageShell({ ...page(), locale: "es" }, BASIC)).not.toContain("setResolveLocale");
+    expect(pageShell(page(), { ...BASIC, resolveToken: "tok" })).not.toContain("setResolveLocale");
   });
 
   test("no eraser loader unless the host serves an eraser", () => {

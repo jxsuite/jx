@@ -18,10 +18,14 @@ import type {
   ProjectBlock,
   StudioHints,
 } from "@jxsuite/schema/format-registry";
-import { isJsonObject } from "@jxsuite/schema/guards";
+import { parseScriptSpecifier } from "@jxsuite/schema/document-scripts";
+import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import { parseClassFile } from "@jxsuite/schema/jxn";
 import { parseJson } from "@jxsuite/schema/parse";
 import type { JsonObject, JsonValue, ProjectConfig } from "@jxsuite/schema/types";
 import { projectFilePath } from "@jxsuite/schema/project-file/node";
+
+import { scriptModuleImporter } from "./script-importer.ts";
 
 export type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
 export type { FormatRegistry, FormatEntry } from "@jxsuite/schema/format-registry";
@@ -119,10 +123,41 @@ export function resolveFromProject(projectRoot: string, specifier: string): stri
   return createRequire(resolve(projectRoot, "package.json")).resolve(specifier);
 }
 
+/**
+ * Import a class's own module (spec.md §22.7), bundled from the class file it stands in. One
+ * importer for the process, so a module is bundled once for as long as its text stays the same.
+ */
+const importOwnModule = scriptModuleImporter<ImplementationExport>(
+  /* SAFETY: import() resolves to a module namespace, whose members are its exports, which is what
+     ImplementationExport names; the export a host takes is checked callable before it is used. */
+  (path) => import(pathToFileURL(path).href) as Promise<ImplementationExport>,
+);
+
+/**
+ * Import a class implementation: a class's own module by its `jx-script:` specifier, anything else
+ * as {@link importImplementation} does.
+ *
+ * @param path - A `jx-script:` specifier, or the absolute path of an implementation module.
+ * @param projectRoot - The project root a class's own module bundles against.
+ */
+export function importClassImplementation(
+  path: string,
+  projectRoot: string,
+): Promise<ImplementationExport> {
+  const own = parseScriptSpecifier(path);
+  return own
+    ? importOwnModule(resolve(projectRoot, own.path), projectRoot, own.side)
+    : importImplementation(path);
+}
+
 /** Create a node FormatHostIO rooted at a project (bare specifiers resolve from its node_modules). */
 export function createNodeFormatIO(projectRoot: string): FormatHostIO {
   return {
-    importModule: (path) => importImplementation(path),
+    importModule: (path) => importClassImplementation(path, projectRoot),
+    loadClass: async (path) =>
+      /* SAFETY: either spelling reads to a JSON object or throws, naming the file (parseClassFile
+         refuses anything else), and a class descriptor's members are JSON by the class schema. */
+      parseClassFile(readFileSync(path, "utf8"), path) as JsonObject,
     loadJson: async (path) => parseJson(readFileSync(path, "utf8"), path),
     resolvePath: (base, ref) => {
       if (ref.startsWith("./") || ref.startsWith("../")) {
@@ -275,6 +310,48 @@ export interface ExtensionsPayloadClass {
   state?: boolean;
   /** The descriptor's `$studio.stateDefaults` hint (specs/extensions.md §10), when it is an object. */
   stateDefaults?: JsonObject;
+  /** The descriptor's `$studio.stateAction` hint (specs/extensions.md §10), when it is well formed. */
+  stateAction?: StateAction;
+  /** The descriptor's `$studio.handler` hint (specs/extensions.md §10), when it is well formed. */
+  handler?: HandlerHint;
+}
+
+/** An entry of a class is an event handler: the Logic tab binds it (specs/extensions.md §10). */
+export interface HandlerHint {
+  /** The event its quick action binds. */
+  event: string;
+  /** The quick action's label. */
+  label: string;
+}
+
+/** A `$studio.handler` hint as the payload carries it, or undefined for one that is malformed. */
+export function handlerOf(hint: JsonValue | undefined): HandlerHint | undefined {
+  return isJsonObject(hint) && isString(hint.event) && isString(hint.label)
+    ? { event: hint.event, label: hint.label }
+    : undefined;
+}
+
+/** One action the Data panel offers on a state entry of a class (specs/extensions.md §10). */
+export interface StateAction {
+  label: string;
+  /** The mount path the studio posts `{ entry, test: true }` to. */
+  post: string;
+  icon?: string;
+}
+
+/** A `$studio.stateAction` hint as the payload carries it, or undefined for one that is malformed. */
+export function stateActionOf(hint: JsonValue | undefined): StateAction | undefined {
+  if (!isJsonObject(hint) || !isString(hint.label) || !isString(hint.post)) {
+    return undefined;
+  }
+  if (!hint.post.startsWith("/_jx/")) {
+    return undefined;
+  }
+  const action: StateAction = { label: hint.label, post: hint.post };
+  if (isString(hint.icon)) {
+    action.icon = hint.icon;
+  }
+  return action;
 }
 
 /** One extension package on the studio wire (the formats route's `extensions` sibling array). */
@@ -343,6 +420,14 @@ export function buildExtensionsPayload(registry: ExtensionRegistry): ExtensionsP
         }
         if (isJsonObject(stateDefaults)) {
           payloadClass.stateDefaults = stateDefaults;
+        }
+        const stateAction = stateActionOf(cls.studio?.stateAction);
+        if (stateAction) {
+          payloadClass.stateAction = stateAction;
+        }
+        const handler = handlerOf(cls.studio?.handler);
+        if (handler) {
+          payloadClass.handler = handler;
         }
         return payloadClass;
       }),

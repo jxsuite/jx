@@ -26,7 +26,13 @@ afterEach(() => {
 describe("reportModuleAdvice (spec.md §23.2)", () => {
   test("a document naming a package, the kit and its own script files nothing", () => {
     const filedCount = reportModuleAdvice({
-      $script: { client: "export const bump = () => {}" },
+      children: [
+        {
+          attributes: { type: "module" },
+          tagName: "script",
+          textContent: "export const bump = () => {}",
+        },
+      ],
       state: {
         bump: { $prototype: "Function", $src: "#client" },
         debounce: { $prototype: "Function", $src: "npm:lodash-es" },
@@ -70,7 +76,13 @@ describe("reportModuleAdvice (spec.md §23.2)", () => {
 
   test("a $lazy entry in a script that loads with the page is told it defers nothing", () => {
     reportModuleAdvice({
-      $script: { client: "export const bump = () => {}; export const chart = () => {}" },
+      children: [
+        {
+          attributes: { type: "module" },
+          tagName: "script",
+          textContent: "export const bump = () => {}; export const chart = () => {}",
+        },
+      ],
       state: {
         bump: { $prototype: "Function", $src: "#client" },
         chart: { $lazy: true, $prototype: "Function", $src: "#client" },
@@ -78,5 +90,47 @@ describe("reportModuleAdvice (spec.md §23.2)", () => {
       tagName: "my-chart",
     });
     expect(filed().map((record) => record.key)).toEqual(["module.lazy-shares-script.state/chart"]);
+  });
+
+  test("a module script the build would refuse is an error, on the file and in its place", () => {
+    const script = (text: string) => ({
+      attributes: { type: "module" },
+      tagName: "script",
+      textContent: text,
+    });
+    const count = reportModuleAdvice(
+      {
+        children: [
+          script("export const a = 1;"),
+          script("export const b = 2;"),
+          { children: [script("export const c = 3;")], tagName: "section" },
+        ],
+        tagName: "my-counter",
+      },
+      "components/counter.jxn",
+    );
+    expect(count).toBe(2);
+    const records = filed();
+    expect(records.map((record) => record.key)).toEqual([
+      "module.module-script.children/1",
+      "module.module-script.children/2/children/0",
+    ]);
+    expect(records.map((record) => record.severity)).toEqual(["error", "error"]);
+    expect(records[0]?.message).toBe(
+      "A document has one client module script, and this is a second one",
+    );
+    expect(records[1]?.path).toBe("components/counter.jxn");
+    expect(records[1]?.detail).toBe("The build refuses this document until it is fixed.");
+  });
+
+  test("a problem filed for a document with no file carries no path", () => {
+    reportModuleAdvice({
+      children: [
+        { attributes: { type: "module" }, tagName: "script", textContent: "export {};" },
+        { attributes: { type: "module" }, tagName: "script", textContent: "export {};" },
+      ],
+      tagName: "my-counter",
+    });
+    expect(filed()[0]?.path).toBeUndefined();
   });
 });

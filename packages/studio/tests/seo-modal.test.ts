@@ -23,7 +23,7 @@ import {
   resetWorkspaceWithTab,
 } from "./harness";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { initShellRefs, registerRenderer } from "../src/store";
+import { initShellRefs } from "../src/store";
 import { REFUSAL, publishRefusing } from "./refusing-registry";
 import { initLayers } from "../src/ui/layers";
 import { activeTab, closeAllTabs } from "../src/workspace/workspace";
@@ -161,10 +161,6 @@ function render(): void {
 beforeEach(() => {
   setShell();
   installMockPlatform();
-  // The layout layer of the merged head arrives asynchronously and repaints through this name.
-  // Registered for EVERY test rather than inside the one that first needed it: a suite where
-  // `--test-name-pattern` changes the result is a suite that is asserting test order.
-  registerRenderer("seoModal", renderSeoModal);
   invalidateLayoutCache();
   invalidateLayoutHeadCache();
 });
@@ -333,7 +329,7 @@ describe("the favicon row", () => {
     click(row("og:image").querySelector('[part="browse"]')!);
     await flush(8);
     const item = document.querySelector<HTMLElement>(
-      '#layer-popover jx-popover[part="media-browser"] [part="row"]',
+      'jx-dialog[part="seo"] [part="overlay-slot"] jx-popover[part="media-browser"] [part="row"]',
     );
     expect(item?.dataset.path).toBe("/hero.jpg");
     click(item!);

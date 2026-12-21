@@ -21,7 +21,8 @@
     "strict": true,
     "strictNullChecks": true,
     "target": "ESNext",
-    "types": ["bun-types"]
+    "types": ["bun-types"],
+    "allowArbitraryExtensions": true
   },
   /* `packages/desktop` is checked by its OWN config (`packages/desktop/tsconfig.json`), which CI runs
      as a second step. It is excluded here because it does not yet pass the two strictest flags

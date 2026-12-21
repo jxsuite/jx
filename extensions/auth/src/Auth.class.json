@@ -43,6 +43,23 @@
     },
 
     "methods": {
+      "env": {
+        "role": "env",
+        "$prototype": "Function",
+        "access": "public",
+        "scope": "static",
+        "identifier": "env",
+        "timing": ["compiler", "server"],
+        "parameters": [
+          {
+            "identifier": "sectionValue",
+            "type": { "type": "object" },
+            "description": "The project.json `auth` section value"
+          }
+        ],
+        "returnType": { "type": "array" },
+        "description": "The environment variables the section reads: its signing secret and each social provider's credentials, by name (extensions.md §13.2)"
+      },
       "projectData": {
         "role": "projectData",
         "$prototype": "Function",

@@ -20,6 +20,8 @@ import { errorMessage } from "@jxsuite/schema/parse";
 import { candidatePaths, contentTypeFor, normalizeRequestPath } from "./paths.ts";
 import { ComposeError, composeRoute, readProjectConfig, routeTable } from "./compose.ts";
 import type { PageRoute, SiteIO } from "./compose.ts";
+import { bakeComposedState } from "./bake-state.ts";
+import type { EntryResolver } from "./bake-state.ts";
 import { pageShell, problemShell } from "./shell.ts";
 import type { ShellOptions } from "./shell.ts";
 import type { JsonValue, JxDocument, ProjectConfig } from "@jxsuite/schema/types";
@@ -57,6 +59,13 @@ export interface ServeOptions {
    */
   mediaType?: (path: string) => Promise<string | null>;
   fallback?: (requestPath: string) => Promise<Response | null>;
+  /**
+   * Resolves a page's build-time class entries on the host's side, before the page is shelled
+   * (`bake-state.ts`): for a host that gives the runtime no resolver credential, so the page
+   * arrives with the values a build would have baked rather than entries the browser cannot
+   * resolve. An entry the host cannot answer is reported on the page by name.
+   */
+  resolveEntry?: EntryResolver;
 }
 
 /** Headers every response from this origin carries, whatever it is serving. */
@@ -123,7 +132,7 @@ export async function serveSite(
     }
   }
 
-  const page = await composeSafely(io, context, pathname, options.shell);
+  const page = await composeSafely(io, context, pathname, options);
   if (page) {
     return page;
   }
@@ -135,7 +144,7 @@ export async function serveSite(
 
   /* The project's own 404, at 404 — the same thing a built site serves, because a reader who
      mistypes a URL should see the site's answer and not ours. */
-  const notFound = await composeSafely(io, context, "/404", options.shell);
+  const notFound = await composeSafely(io, context, "/404", options);
   if (notFound) {
     return new Response(await notFound.text(), {
       headers: siteHeaders("text/html; charset=utf-8"),
@@ -152,22 +161,22 @@ function isJsonPath(path: string): boolean {
   return JSON_PATH.test(path);
 }
 
-/** The key a document's own modules are under, as a JSON file spells it. */
-const SCRIPT_KEY = '"$script"';
+/** The key a server module script carries (`"timing": "server"`), as a JSON file spells it. */
+const TIMING_KEY = '"timing"';
 
 /**
- * A `.json` file as a reader may have it: a document's server module left out (`spec.md` §23.2),
- * and every other file exactly the bytes it is.
+ * A `.json` file as a reader may have it: a document's server module script left out (`spec.md`
+ * §23.2), and every other file exactly the bytes it is.
  *
- * A file is parsed only when its text names `$script`, so an ordinary one is never read as
- * anything, and one that does not parse is served as it is: what is wrong with it is the author's
- * to see, and it holds no module this could have found.
+ * A file is parsed only when its text names `timing`, so an ordinary one is never read as anything,
+ * and one that does not parse is served as it is: what is wrong with it is the author's to see, and
+ * it holds no module this could have found.
  *
- * @param bytes The file.
+ * @param bytes - The file.
  */
 function jsonForReader(bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> | string {
   const text = new TextDecoder().decode(bytes);
-  if (!text.includes(SCRIPT_KEY)) {
+  if (!text.includes(TIMING_KEY)) {
     return bytes;
   }
   let value: JsonValue;
@@ -181,8 +190,8 @@ function jsonForReader(bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> 
   if (!isJsonObject(value)) {
     return bytes;
   }
-  /* SAFETY: every member of `JxDocument` is optional and `withoutServerScript` reads only
-     `$script`, through optional access, so any JSON object is a document as far as it looks. */
+  /* SAFETY: every member of `JxDocument` is optional and `withoutServerScript` reads only the
+     root's `children`, through a list check, so any JSON object is a document as far as it looks. */
   const document = value as JxDocument;
   const stripped = withoutServerScript(document);
   return stripped === document ? bytes : JSON.stringify(stripped);
@@ -203,9 +212,9 @@ function jsonForReader(bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> 
  * server's canvas origin answers the same way, with its own headers. The document's server module
  * is left out, as it is from a `.json` document (`spec.md` §23.2).
  *
- * @param bytes The file.
- * @param path Its path, which names it in an error.
- * @param headers The headers for a response of a media type.
+ * @param bytes - The file.
+ * @param path - Its path, which names it in an error.
+ * @param headers - The headers for a response of a media type.
  */
 export function jxnAsJson(
   bytes: Uint8Array<ArrayBuffer>,
@@ -227,7 +236,7 @@ async function composeSafely(
   io: SiteIO,
   context: SiteContext,
   pathname: string,
-  shell: ShellOptions,
+  options: ServeOptions,
 ): Promise<Response | null> {
   let page;
   try {
@@ -244,7 +253,16 @@ async function composeSafely(
   if (!page) {
     return null;
   }
-  return new Response(pageShell(page, shell), {
+  if (options.resolveEntry) {
+    const failures = await bakeComposedState(page, options.resolveEntry);
+    if (failures.length > 0) {
+      return new Response(problemShell(failures.join(" ")), {
+        headers: siteHeaders("text/html; charset=utf-8"),
+        status: 500,
+      });
+    }
+  }
+  return new Response(pageShell(page, options.shell), {
     headers: siteHeaders("text/html; charset=utf-8"),
   });
 }

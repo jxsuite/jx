@@ -140,3 +140,11 @@ export const RUNTIME: CaptureRuntime = {
 
 /** The shot-contract fixture manifests, relative to the repository root. */
 export const FIXTURES = "scripts/screenshots/fixtures/contract";
+
+// ─── Languages ────────────────────────────────────────────────────────────────
+
+/**
+ * A site in four languages, one of them right to left: the shape of a project whose translation
+ * teams each keep their own pages and entries (specs/studio.md §20.6).
+ */
+export const FOUR_LANGUAGES = { defaultLocale: "en", locales: ["en", "es", "bn", "ar"] };

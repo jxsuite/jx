@@ -25,7 +25,7 @@ import {
 } from "../files/asset-versions";
 import { activeTab } from "../workspace/workspace";
 import type { AssetContext } from "./asset-resolve";
-import type { ContentSectionEntry } from "../types";
+import type { AssetSpace, ContentSectionEntry } from "../types";
 
 /* Re-exported so callers that want both halves import one module. The pure ones are defined next
    door precisely so the iframe can reach them WITHOUT reaching any of the above. */
@@ -52,7 +52,7 @@ export function projectLocales(): string[] {
  */
 export function assetContextFor(
   documentPath: string | null | undefined,
-  over?: { space?: "site" | "repo" | undefined; fileBaseUrl?: string | undefined },
+  over?: { space?: AssetSpace | undefined; fileBaseUrl?: string | undefined },
 ): AssetContext | null {
   const space = over?.space ?? "site";
   const mount = contentMountFor(
@@ -134,7 +134,7 @@ export function previewAssetSrcFor(value: string, documentPath: string | null | 
  * under.
  */
 export interface HostAssetDeclarations {
-  space?: "site" | "repo" | undefined;
+  space?: AssetSpace | undefined;
   fileBaseUrl: string;
 }
 

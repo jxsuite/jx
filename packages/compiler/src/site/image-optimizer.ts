@@ -17,6 +17,7 @@ import {
 } from "@jxsuite/compiler-binding";
 
 import type { ImageQuality } from "@jxsuite/compiler-binding";
+import type { ImageService } from "@jxsuite/schema/types";
 
 export interface ImageVariant {
   width: number; // Pixel width of the variant
@@ -51,13 +52,18 @@ export interface ImageConfig {
    * undecodable candidate rather than falling back.
    */
   picture?: boolean;
-  service?: "build" | "cloudflare";
+  service?: ImageService;
   /**
    * Hostnames whose remote (https) images are routed through the optimization pipeline. Cloudflare
    * service only — allowlisted remote sources get /cdn-cgi/image transform srcsets (the zone must
    * permit resizing from the remote origin); everything else is left untouched.
    */
   remoteDomains?: string[];
+  /**
+   * The widest a social image (`og:image`, `twitter:image`) is published at; 0 leaves it as written
+   * (site-architecture.md §8.4.4). A site build always has one; a direct caller may not.
+   */
+  socialWidth?: number;
 }
 
 const OPTIMIZED_DIR = "images/_optimized";

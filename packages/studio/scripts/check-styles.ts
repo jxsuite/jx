@@ -235,8 +235,8 @@ function jsonRingFindings(
  * sibling selector, that declares one that is not a removal. A document needs no allowance, because
  * its restore sits beside the suppression.
  *
- * @param rel Repo-relative path, for the finding
- * @param source The document's raw text, so a finding carries the line of the suppressing key
+ * @param rel - Repo-relative path, for the finding
+ * @param source - The document's raw text, so a finding carries the line of the suppressing key
  */
 export function checkJsonFocusRings(rel: string, source: string): Finding[] {
   const findings: Finding[] = [];
@@ -610,10 +610,10 @@ export function scanHex(rel: string, source: string): ScanFindings {
 /**
  * A `font-size` in px under {@link MIN_FONT_PX} on one line, as findings.
  *
- * @param rel Repo-relative path, for the finding
- * @param line The line number the text is on
- * @param text The line, with `var(--x, #hex)` fallbacks already dropped
- * @param re `FONT_PX_RE` for CSS, `JSON_FONT_PX_RE` for a document's style block
+ * @param rel - Repo-relative path, for the finding
+ * @param line - The line number the text is on
+ * @param text - The line, with `var(--x, #hex)` fallbacks already dropped
+ * @param re - `FONT_PX_RE` for CSS, `JSON_FONT_PX_RE` for a document's style block
  */
 export function undersizedText(rel: string, line: number, text: string, re: RegExp): Finding[] {
   const out: Finding[] = [];
@@ -645,7 +645,7 @@ export function undersizedText(rel: string, line: number, text: string, re: RegE
  * produce two definitions of one name rather than a collision anybody notices. The kit's component
  * documents are outside this scan.
  *
- * @param source A stylesheet, or a surface document's raw text
+ * @param source - A stylesheet, or a surface document's raw text
  * @returns Each name and the line it is defined on
  */
 export function keyframeNames(source: string): [string, number][] {
@@ -682,8 +682,8 @@ export function keyframeNames(source: string): [string, number][] {
  * own prose is data or commentary, not chrome styling, and flagging it would make the gate
  * something to switch off.
  *
- * @param rel Repo-relative path, for the finding
- * @param source The document's raw text, so a finding carries the line it is on
+ * @param rel - Repo-relative path, for the finding
+ * @param source - The document's raw text, so a finding carries the line it is on
  */
 export function scanJsonStyle(rel: string, source: string): ScanFindings {
   const errors: Finding[] = [];
@@ -777,8 +777,9 @@ export function jsonStyleBlocks(source: string): { line: number; text: string }[
  *
  * A document should name none — the kit's elements carry `part` and the document styles them
  * through it (`ui.md` §3.1) — so this exists to make an exception VISIBLE rather than to support
- * one. A name here is held to the same orphan rule as one emitted by a lit template: give it a rule
- * in a stylesheet, or it is a surface opting out of the design system.
+ * one, and `check-surface-purity.ts` refuses one outside a platform contract. A name here is held
+ * to the same orphan rule as one emitted by a lit template: give it a rule in a stylesheet, or it
+ * is a surface opting out of the design system.
  *
  * A token carrying a `${…}` is dropped, because a computed name is not a name this gate can check.
  */
@@ -799,7 +800,7 @@ export function surfaceClasses(source: string): [string, number][] {
 }
 
 /**
- * Every class a surface document's own style block DEFINES a rule for.
+ * Every class a surface document's own style block SELECTS, with the line of the key it appears in.
  *
  * A document's style object is a stylesheet: its keys are selectors, and `"&
  * .tabulator-cell.jx-grid-cell--dirty"` declares a rule exactly as a `.css` file would. The orphan
@@ -807,21 +808,29 @@ export function surfaceClasses(source: string): [string, number][] {
  * only `styles/*.css` and the `css` templates in TypeScript — and reported six live grid state
  * classes as unstyled while the rules for them sat in `surfaces/grid-panel.json`. An island's state
  * vocabulary is the case that surfaces it: the document styles what its island writes, so the
- * definition and the emission are in different files by construction.
+ * definition and the emission are in different files by construction. `check-surface-purity.ts`
+ * reads the same list to refuse a selector on a class no contract owns.
  */
-export function surfaceDefinedClasses(source: string): string[] {
-  const found: string[] = [];
+export function surfaceSelectedClasses(source: string): [string, number][] {
+  const found: [string, number][] = [];
   for (const block of jsonStyleBlocks(source)) {
-    for (const [, key] of block.text.matchAll(/"((?:[^"\\]|\\.)*)"\s*:/g)) {
+    for (const match of block.text.matchAll(/"((?:[^"\\]|\\.)*)"\s*:/g)) {
+      const [, key] = match;
       if (!key || !key.includes(".")) {
         continue;
       }
+      const line = block.line + block.text.slice(0, match.index).split("\n").length - 1;
       for (const [, name] of key.matchAll(SELECTOR_CLASS_RE)) {
-        found.push(name!);
+        found.push([name!, line]);
       }
     }
   }
   return found;
+}
+
+/** Every class a surface document's own style block selects; see {@link surfaceSelectedClasses}. */
+export function surfaceDefinedClasses(source: string): string[] {
+  return surfaceSelectedClasses(source).map(([name]) => name);
 }
 
 /* --------------------------------------------------------------------- source-text scanning --- */
@@ -1629,7 +1638,7 @@ export interface StyleCheckResult {
   guidelineTokens: Finding[];
 }
 
-function isVendorClass(name: string): boolean {
+export function isVendorClass(name: string): boolean {
   return VENDOR_CLASS_PREFIXES.some((p) => name.startsWith(p));
 }
 

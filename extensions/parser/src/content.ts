@@ -14,7 +14,7 @@ import type {
   JsonValue,
   ProjectConfig,
 } from "@jxsuite/schema/types";
-import { entriesOf } from "./content-data.ts";
+import { entriesForLocale, entriesOf } from "./content-data.ts";
 import type { ContentSectionData } from "./content-data.ts";
 import { parseComparable } from "./dates.ts";
 import type { ContentLoaderEntry } from "./types.ts";
@@ -329,7 +329,11 @@ export class ContentCollection {
        together, so a sort interleaves them. A type that does not exist adds nothing. */
     const entries: ContentLoaderEntry[] = [];
     for (const type of Array.isArray(contentType) ? contentType : [contentType ?? ""]) {
-      entries.push(...((await entriesOf(_project?.content, type)) ?? []));
+      /* Scoped to the route's language per type, before the query, so `limit: 5` is five posts
+         in this page's language rather than five drawn from every translation (§13.3). An
+         unlocalized type listed beside a localized one keeps all its entries. */
+      const own = (await entriesOf(_project?.content, type)) ?? [];
+      entries.push(...entriesForLocale(own, _document?.route?.locale));
     }
     if (entries.length === 0) {
       return [];
@@ -398,21 +402,12 @@ export class ContentEntry {
     }
 
     /*
-     * Scoped to the route's language, exactly as `resolvePaths` scopes an expansion and for the
-     * same reason: two translations of one entry share an id (site-architecture.md §13.3), so an
-     * unscoped lookup answers with whichever language was loaded first. Under `/fr-ca/…` that is
-     * the English copy, rendered on a page whose `<html lang>` and every `hreflang` say French —
-     * a defect no error reports and every reader of the other language sees.
-     *
-     * Applied only when the entries actually carry a locale: an unlocalized collection is not in
-     * one language, and filtering it by the route's would empty it.
+     * Scoped to the route's language, as `resolvePaths` scopes an expansion: two translations of
+     * one entry share an id (site-architecture.md §13.3), so an unscoped lookup answers with
+     * whichever language was loaded first. Under `/fr-ca/…` that is the English copy, rendered on
+     * a page whose `<html lang>` and every `hreflang` say French.
      */
-    const wanted = _document?.route?.locale;
-    const localized = entries.some((e: ContentLoaderEntry) => e._meta?.locale !== undefined);
-    const scoped =
-      localized && isString(wanted)
-        ? entries.filter((e: ContentLoaderEntry) => e._meta?.locale === wanted)
-        : entries;
+    const scoped = entriesForLocale(entries, _document?.route?.locale);
 
     /*
      * A page that names no `id` is bound to the entry its URL belongs to. That is how a content

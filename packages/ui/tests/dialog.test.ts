@@ -2,9 +2,10 @@ import "./with-dom.ts";
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { getNestedStyle } from "@jxsuite/schema/guards";
 
+import { documentStyleText } from "@jxsuite/runtime";
 import { documents } from "../src/documents.ts";
 import { registerUi } from "../src/index.ts";
-import { close, onCommand, showModal } from "../src/behaviors/dialog.ts";
+import { close, onCommand, overlaySlotFor, showModal } from "../src/behaviors/dialog.ts";
 import type { DialogState } from "../src/behaviors/dialog.ts";
 
 const tick = () =>
@@ -258,7 +259,7 @@ describe("jx-dialog", () => {
        reader's content is a DIRECT child of `[part="body"]`, which is what the padding rule
        expects. The other five are ordinary elements — three `$switch` containers for the footer's
        buttons, whose `display: contents` rule still has something to address, and the plain
-       `[part="overlay-slot"]` div that specs/ui.md §7 gives a popover opened from inside a modal
+       `[part="overlay-slot"]` div that specs/ui.md §6 gives a popover opened from inside a modal
        dialog. Measured in Chrome 152: the body box is 383x66 and holds the paragraph itself. */
     const el = await dialog({ headline: "Save?", "secondary-label": "Discard" }, "Are you sure?");
     expect(el.querySelectorAll("slot").length).toBe(0);
@@ -344,5 +345,86 @@ describe("jx-dialog", () => {
         Object.defineProperty(globalThis, "ToggleEvent", original);
       }
     }
+  });
+});
+
+describe("jx-dialog fade", () => {
+  const style = documents["jx-dialog"].style ?? {};
+  const rule = (key: string) => getNestedStyle(style, key) ?? {};
+  const OPEN = '& > [part="dialog"][open]';
+
+  test("fades the dialog and its backdrop: exit in the base rules, entry in the open rules, and no display in @starting-style", () => {
+    const base = rule('& > [part="dialog"]');
+    for (const value of [base, getNestedStyle(base, "&::backdrop") ?? {}]) {
+      const transition = String(value["transition"]);
+      expect(transition).toContain("opacity var(--jx-dur-1) var(--jx-ease-in)");
+      expect(transition).toContain("display var(--jx-dur-1) allow-discrete");
+      expect(transition).toContain("overlay var(--jx-dur-1) allow-discrete");
+      expect(value["opacity"]).toBe("0");
+    }
+    for (const entry of [rule(OPEN), rule(`${OPEN}::backdrop`)]) {
+      const transition = String(entry["transition"]);
+      expect(transition).toContain("opacity var(--jx-dur-2) var(--jx-ease-out)");
+      expect(transition).toContain("display var(--jx-dur-2) allow-discrete");
+      expect(transition).toContain("overlay var(--jx-dur-2) allow-discrete");
+      expect(entry["opacity"]).toBe("1");
+    }
+    const starting = rule("@starting-style");
+    expect(Object.keys(starting)).toEqual([OPEN, `${OPEN}::backdrop`]);
+    const serialized = JSON.stringify(starting);
+    expect(serialized.includes("display")).toBe(false);
+    expect(serialized.includes('"opacity":"0"')).toBe(true);
+  });
+
+  test("emits the starting style after the open rule it overrides", async () => {
+    const el = await dialog();
+    const css = documentStyleText();
+    const lines = css.split("\n");
+    const open = lines.findIndex((l) => l.includes('[part="dialog"][open] {'));
+    const start = lines.findIndex((l) => l.includes("@starting-style"));
+    expect(open).toBeGreaterThan(-1);
+    expect(start).toBeGreaterThan(open);
+    expect(css).toContain('[part="dialog"][open]::backdrop');
+    expect(el.isConnected).toBe(true);
+  });
+});
+
+describe("overlaySlotFor", () => {
+  const slotOf = (el: Element) =>
+    inner(el).querySelector<HTMLElement>(':scope > [part="overlay-slot"]');
+
+  test("answers the open dialog's overlay slot for a node inside it, and null outside it or while it is closed", async () => {
+    const el = await dialog();
+    const button = document.createElement("button");
+    el.append(button);
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    expect(overlaySlotFor(button)).toBeNull();
+    showModal(el);
+    expect(overlaySlotFor(button)).toBe(slotOf(el)!);
+    expect(overlaySlotFor(outside)).toBeNull();
+    expect(overlaySlotFor(null)).toBeNull();
+    close(el);
+    expect(overlaySlotFor(button)).toBeNull();
+  });
+
+  test("walks past a closed jx-dialog to the open one around it, and never into a nested dialog's slot", async () => {
+    const outer = await dialog();
+    const nested = document.createElement("jx-dialog");
+    const button = document.createElement("button");
+    nested.append(button);
+    outer.append(nested);
+    await tick();
+    showModal(outer);
+    expect(overlaySlotFor(button)).toBe(slotOf(outer)!);
+    showModal(nested);
+    expect(overlaySlotFor(button)).toBe(slotOf(nested)!);
+    expect(slotOf(nested)).not.toBe(slotOf(outer));
+    // A host that has not rendered yet has no inner dialog, so it is skipped too.
+    const bare = document.createElement("jx-dialog");
+    const control = document.createElement("button");
+    bare.append(control);
+    document.body.append(bare);
+    expect(overlaySlotFor(control)).toBeNull();
   });
 });

@@ -50,6 +50,8 @@ import {
   emitRequestFetch,
   emitServerCall,
   escapeHtml,
+  escapeTextContent,
+  scriptCode,
   isMutating,
   isRefObject,
   isPureTypeDef,
@@ -93,6 +95,7 @@ import {
   isNumber,
   isPrototypeDef,
   isServerFnDef,
+  isServerRequestDef,
   isString,
   isTagExpression,
   tagNameCandidates,
@@ -357,6 +360,13 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
       continue;
     }
 
+    // A server `Request` (spec.md §11.3): null until the site worker's route answers, as below
+    if (isServerRequestDef(def)) {
+      stateEntries.push([key, null]);
+      serverCalls.push(emitServerCall(key, def, { serverBaseUrl }));
+      continue;
+    }
+
     if (isPrototypeDef(def)) {
       refuseBuiltInCompilerTiming(key, def);
       // $prototype: "LocalStorage" / "SessionStorage"
@@ -568,7 +578,8 @@ function buildClientNode(
       bindAttrs.push(`:text-content="${key}"`);
       addRefBinding(bindings, key, tc.$ref);
       needsBind = true;
-    } else if (isTemplateString(tc)) {
+    } else if (isTemplateString(tc) && scriptCode(def) === null) {
+      // A script's code is not a template (spec.md §23.2): it is written as it stands below.
       const key = `_t${counter.t}`;
       counter.t += 1;
       bindAttrs.push(`:text-content="${key}"`);
@@ -766,11 +777,11 @@ function buildClientNode(
   // A content property is the element's text (spec.md §8.1); a bound one keeps its `:prop` above.
   const contentText = contentPropertyText(source, tag, nextContext.scope);
   if (source.textContent !== undefined && !needsBind) {
-    const value = resolveStaticValue(source.textContent, nextContext.scope);
-    inner = value == null ? "" : escapeHtml(String(value));
+    const value = scriptCode(source) ?? resolveStaticValue(source.textContent, nextContext.scope);
+    inner = value == null ? "" : escapeTextContent(tag, String(value));
   } else if (source.textContent !== undefined && needsBind) {
-    const value = resolveStaticValue(source.textContent, nextContext.scope);
-    inner = value == null ? "" : escapeHtml(String(value));
+    const value = scriptCode(source) ?? resolveStaticValue(source.textContent, nextContext.scope);
+    inner = value == null ? "" : escapeTextContent(tag, String(value));
   } else if (source.innerHTML) {
     // ResolveStaticValue may return null if innerHTML contains `${` from rendered content
     // (e.g., code examples) that isn't an actual template expression. Fall back to raw value.
@@ -1260,7 +1271,7 @@ function mapRefsToLit(str: string) {
  * `$map.item` becomes the callback's `item`, and a `state.$map.item` the author wrote is left to
  * read the published context, rather than losing its `$map.` to `state.item`.
  *
- * @param body The handler body source.
+ * @param body - The handler body source.
  */
 function bareMapRefsToLit(body: string): string {
   return body.replaceAll(/(?<![\w$.])\$map\./gu, "");
@@ -1273,7 +1284,7 @@ function bareMapRefsToLit(body: string): string {
  * @param {[string, string][]} computedEntries
  * @param {[string, string][]} bindEntries
  * @param {[string, any][]} onEntries
- * @param {Set<string>} stateCallables Keys of callable string-body entries, assigned to `state`
+ * @param {Set<string>} stateCallables - Keys of callable string-body entries, assigned to `state`
  *   before the init blocks; their `on` entry delegates to that function.
  * @param {string[]} initBlocks
  * @param {string[]} serverCalls

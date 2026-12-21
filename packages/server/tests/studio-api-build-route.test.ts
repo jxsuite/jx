@@ -175,7 +175,7 @@ describe("POST /__studio/build — the reply", () => {
   test("never wipes the output directory out from under the pages being served", async () => {
     const { req, url } = buildReq();
     await callApi(req, url, SITE, null);
-    expect(buildCalls[0]?.options).toEqual({ clean: false, verbose: false });
+    expect(buildCalls[0]?.options).toEqual({ clean: false, localeRoots: false, verbose: false });
   });
 
   test("reports build errors in the payload at 200, beside the counts and the origin", async () => {

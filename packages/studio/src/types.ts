@@ -54,8 +54,12 @@ import type {
   SecretsSetResponse,
   StarterInfo,
   UploadResult,
+  CloudflareAuth,
+  EnvironmentResponse,
+  RemoteSecretsResponse,
 } from "@jxsuite/protocol";
 import type { ProjectStateClient } from "@jxsuite/protocol/project-state-frames";
+import type { ScriptSide } from "@jxsuite/schema/document-scripts";
 
 export type {
   AiModelInfo,
@@ -115,6 +119,10 @@ export type {
   KeyValuePatch,
   SecretsSetResponse,
   StarterInfo,
+  CloudflareAuth,
+  EnvironmentResponse,
+  EnvironmentVariable,
+  RemoteSecretsResponse,
 } from "@jxsuite/protocol";
 
 /** Repository-access onboarding state returned by `StudioPlatform.getAccountStatus`. */
@@ -286,6 +294,9 @@ export interface SitePreviewResult extends SiteBuildResult {
   reused?: boolean;
 }
 
+/** The URL space a canvas origin answers for media: published site URLs, or project-relative paths. */
+export type AssetSpace = "site" | "repo";
+
 /**
  * One request to a format class's capability (`POST /__studio/format`, or the desktop RPC of the
  * same name): `parse` reads `source` into a Jx document, `serialize` writes `doc` back out as text,
@@ -309,7 +320,7 @@ export interface StudioPlatform {
    * server under the studio namespace), the iframe host uses it; otherwise the host falls back to
    * the default dev-server path. Not keyed on `id`.
    */
-  canvasUrl?: string;
+  canvasUrl?: string | undefined;
   /**
    * Base URL the canvas fetches PROJECT FILES from — component `$ref`s, `$src` modules, images.
    *
@@ -346,7 +357,7 @@ export interface StudioPlatform {
    * be `"repo"` space, because what decides it is what answers `GET /hero.jpg` on the document the
    * canvas is running in.
    */
-  assetSpace?: "site" | "repo";
+  assetSpace?: AssetSpace;
   /**
    * What this backend will accept as an upload, when it says.
    *
@@ -518,6 +529,13 @@ export interface StudioPlatform {
    */
   packageVersions?: () => Promise<PackageVersionInfo[]>;
   /**
+   * Ask the backend to start its package service ahead of an operation, so the first add, remove or
+   * version update does not also pay its start-up. Fire-and-forget: it resolves at once, never
+   * rejects, and nothing waits on it. Optional: a backend whose package operations run in-process
+   * (the dev server, the desktop) has nothing to start and omits it.
+   */
+  warmPackages?: () => void;
+  /**
    * Rewrite the version range of each named package (preserving its dependencies/devDependencies
    * placement) and install. Used by the @jxsuite bump and per-dependency updates.
    */
@@ -587,6 +605,12 @@ export interface StudioPlatform {
   dataConnections?: () => Promise<DataConnectionsResponse>;
   /** Probe one connection through the backend's connector registry. */
   dataConnectionTest?: (connection: string) => Promise<DataConnectionTestResult>;
+  /**
+   * Run a class's `$studio.stateAction` on one state entry: post `{ entry, test: true }` to the
+   * mount path `post` (specs/extensions.md §10) and hand back the status and the JSON answer. Only
+   * a backend that serves the project's mounts has it.
+   */
+  stateAction?: (post: string, entry: string) => Promise<StateActionAnswer>;
   /** Additive schema push; `dryRun` compiles the plan without applying it. */
   dataPush?: (opts?: { connection?: string; dryRun?: boolean }) => Promise<DataPushResult>;
   /** Page a table's rows with introspected column metadata. */
@@ -598,14 +622,29 @@ export interface StudioPlatform {
   listSecrets?: () => Promise<string[]>;
   /** Write/remove secrets in the backend store (.dev.vars locally); names-only response. */
   setSecrets?: (req: KeyValuePatch) => Promise<SecretsSetResponse>;
+  /** Every env var the project's server code reads, with who needs it (extensions.md §13.2). */
+  environment?: () => Promise<EnvironmentResponse>;
+  /** The deployed Worker's or Pages project's secret NAMES, read with Studio's CF connection. */
+  remoteSecrets?: (auth: CloudflareAuth) => Promise<RemoteSecretsResponse>;
+  /** Set/remove the deployment's secrets; values go one way, and the answer is names. */
+  setRemoteSecrets?: (auth: CloudflareAuth, patch: KeyValuePatch) => Promise<RemoteSecretsResponse>;
   fetchPluginSchema: (src: string, prototype?: string, base?: string) => Promise<JsonValue>;
   /**
    * Resolve a class-prototype config through the backend's `/__jx_resolve__` pipeline (with the
    * project's content types loaded) and return the parsed result. Used by the tab-bar's dynamic
    * route-param picker to enumerate ContentCollection entries. Optional: platforms without a
-   * resolve backend omit it and the picker falls back to a plain fetch.
+   * resolve backend omit it and the picker falls back to a plain fetch. The body is posted as the
+   * caller built it: the caller adds the working language as `$locale` (studio.md §20.6), so a
+   * platform forwards it and adds nothing of its own.
    */
   resolveClass?: (body: JsonObject) => Promise<JsonValue>;
+  /**
+   * Whether the canvas may run a `timing: "server"` function through the runtime's
+   * `/__jx_server__`. Absent means the host's answer is `resolveClass`'s presence, which is true of
+   * every host that has both; `false` is a host that resolves classes but executes no project JS
+   * (the cloud), whose server functions then read "Runs on the live page".
+   */
+  serverFunctions?: false;
   gitStatus: () => Promise<GitStatusResult>;
   gitBranches: () => Promise<GitBranchesResult>;
   gitLog: (limit?: number) => Promise<GitLogEntry[]>;
@@ -685,7 +724,7 @@ export interface StudioPlatform {
    * button over `pickDirectory`. `"repo"`: owner / repository-name / visibility fields. Every
    * backend sets one — a project is never written to a destination the user did not choose.
    */
-  createDestination: "path" | "repo";
+  createDestination: CreateProjectDestination["kind"];
   createProject: (opts: {
     name: string;
     description?: string;
@@ -981,7 +1020,7 @@ export interface FunctionEditDef {
   path?: JxPath;
   eventKey?: string;
   /** Which of the document's own modules, for `type: "script"` (`spec.md` §23.2). */
-  side?: "client" | "server";
+  side?: ScriptSide;
   key?: string;
   body?: string;
   parameters?: string[];
@@ -1046,4 +1085,10 @@ export type FileTypeState = "unregistered" | "registered" | "stale";
 export interface FileTypeRegistration {
   register: () => Promise<FileTypeReport>;
   state: () => Promise<FileTypeState>;
+}
+
+/** What a mount answered a state action with: its status, and its JSON body (null when none). */
+export interface StateActionAnswer {
+  status: number;
+  body: JsonValue;
 }

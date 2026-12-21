@@ -1,5 +1,82 @@
 # Changelog
 
+## [9.1.0](https://github.com/jxsuite/jx/compare/schema-v9.0.0...schema-v9.1.0) (2026-12-21)
+
+
+### Features
+
+* @jxsuite/email sends a message declared as state through Cloudflare Email Sending ([#956](https://github.com/jxsuite/jx/issues/956)) ([03d0f90](https://github.com/jxsuite/jx/commit/03d0f9013bc491b14d29819f2cca297181177053))
+* a mount receives the state entries of the classes its stateClasses names ([#954](https://github.com/jxsuite/jx/issues/954)) ([1135104](https://github.com/jxsuite/jx/commit/11351041b45afab813d8fa9a55550d6280fc69f5))
+* a Request at timing "server" sends a call to another service as data ([#953](https://github.com/jxsuite/jx/issues/953)) ([b5668d6](https://github.com/jxsuite/jx/commit/b5668d640e543a2d00e429be6b05306d7ebc965d))
+* **commerce:** a verified payment runs its connection's hooks, such as a SendEmail receipt ([#960](https://github.com/jxsuite/jx/issues/960)) ([8717d9e](https://github.com/jxsuite/jx/commit/8717d9ea3547891d487c49cbe7b68b873a4b21cf))
+* **commerce:** checkout priced from content, opened through a Stripe provider extension ([#958](https://github.com/jxsuite/jx/issues/958)) ([b36e210](https://github.com/jxsuite/jx/commit/b36e210c4bc8dfbb9386de447b2c67f4f4207b3f))
+* **compiler:** a class file is its module to imports, the worker and tsc ([#965](https://github.com/jxsuite/jx/issues/965)) ([8866db5](https://github.com/jxsuite/jx/commit/8866db508e7790bc187ea1f3ecc432a006adb173))
+* declare a project's env, write it to wrangler.jsonc, set Cloudflare secrets from Studio ([#952](https://github.com/jxsuite/jx/issues/952)) ([d664335](https://github.com/jxsuite/jx/commit/d664335df0323f5c65425bb39c6e5bd75fe88bd5))
+* **schema:** write a class descriptor as a .class.jxn file with its own module ([#951](https://github.com/jxsuite/jx/issues/951)) ([b1bb0f1](https://github.com/jxsuite/jx/commit/b1bb0f1fafafba322e574003c9d1e91cd4df0136))
+* **studio:** email is sent, bound and edited from Studio through two generic class hints ([#957](https://github.com/jxsuite/jx/issues/957)) ([4ea2a6c](https://github.com/jxsuite/jx/commit/4ea2a6c227c4fb8eebe128857b3df89e3ce5545e))
+
+## [9.0.0](https://github.com/jxsuite/jx/compare/schema-v8.5.0...schema-v9.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942))
+
+### Features
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945)) ([801f850](https://github.com/jxsuite/jx/commit/801f8503913d6b7a4ed8b9fc9abf1d706c768057))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942)) ([6f377af](https://github.com/jxsuite/jx/commit/6f377aff65ae7803dc5e9ea77a946815b2a05ffe))
+
+## [8.5.0](https://github.com/jxsuite/jx/compare/schema-v8.4.1...schema-v8.5.0) (2026-12-15)
+
+
+### Features
+
+* **compiler:** report each reactive style declaration a built page lacks ([#837](https://github.com/jxsuite/jx/issues/837)) ([41820c9](https://github.com/jxsuite/jx/commit/41820c98154a2424c98e2fa20c2b87e2abcf260a))
+
+## [8.4.1](https://github.com/jxsuite/jx/compare/schema-v8.4.0...schema-v8.4.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **compiler:** publish a resized og:image instead of the full-size original ([#927](https://github.com/jxsuite/jx/issues/927)) ([de79934](https://github.com/jxsuite/jx/commit/de7993411b65b6eabf45b972dc7dd38764def00a))
+
+## [8.4.0](https://github.com/jxsuite/jx/compare/schema-v8.3.0...schema-v8.4.0) (2026-12-10)
+
+
+### Features
+
+* **i18n:** publish each language on its own origin ([#905](https://github.com/jxsuite/jx/issues/905)) ([a2c98f0](https://github.com/jxsuite/jx/commit/a2c98f03250a7fc211cbf1653f57de7a6045b4de))
+
+## [8.3.0](https://github.com/jxsuite/jx/compare/schema-v8.2.1...schema-v8.3.0) (2026-12-04)
+
+
+### Features
+
+* **compiler:** classify an inline Function body by use before body text ([#789](https://github.com/jxsuite/jx/issues/789)) ([236e58b](https://github.com/jxsuite/jx/commit/236e58bba5db4b5ba1af771a8cebcb9c77c5e309))
+* **connector:** expand include for table-to-content references on every read path ([#820](https://github.com/jxsuite/jx/issues/820)) ([43f1647](https://github.com/jxsuite/jx/commit/43f16470a35beae2986474c185fbe1795f455852))
+* **schema:** a state entry's $type is the type the checker reads ([#828](https://github.com/jxsuite/jx/issues/828)) ([056ec1d](https://github.com/jxsuite/jx/commit/056ec1d696942ec0a845c3acc61c2c8efff5a573))
+* **schema:** declare FormData fields and Blob parts and type per prototype ([#815](https://github.com/jxsuite/jx/issues/815)) ([72942bd](https://github.com/jxsuite/jx/commit/72942bd2283cfcfc879d73eb5fd4756608d146e1))
+* **schema:** discover npm Custom Elements Manifest components through one shared scan ([#810](https://github.com/jxsuite/jx/issues/810)) ([e720cc4](https://github.com/jxsuite/jx/commit/e720cc48e4bfafcc529790c3bd407653d7b8ccea))
+* **schema:** judge every number literal and key collision at every reader of a Jx document ([#819](https://github.com/jxsuite/jx/issues/819)) ([32fbe8e](https://github.com/jxsuite/jx/commit/32fbe8e179f47bbfbab13881c6d5079b58955d1e))
+* **schema:** list exactly the keys the core project schema declares in schema.md 3.2 ([#814](https://github.com/jxsuite/jx/issues/814)) ([43350aa](https://github.com/jxsuite/jx/commit/43350aa6a35590c70d4c3af036e1fa99ae554941))
+* **schema:** one predicate decides a pure type definition in both tiers ([#792](https://github.com/jxsuite/jx/issues/792)) ([e18d32d](https://github.com/jxsuite/jx/commit/e18d32d2f40fa978fed1809b2c2c4454c4d38ea0))
+* **schema:** refuse relationship pointers into non-referenceable sections ([#808](https://github.com/jxsuite/jx/issues/808)) ([c7df40e](https://github.com/jxsuite/jx/commit/c7df40e243ae01060d20c39de6e83aacb2962881))
+* **schema:** refuse unknown operators, nested mutation and misplaced event refs at build ([#831](https://github.com/jxsuite/jx/issues/831)) ([1c11b09](https://github.com/jxsuite/jx/commit/1c11b09d9af338fb0899b7a6ac19a1f69966d8d0))
+* **schema:** warn when a chosen tag reads a value its document writes ([#833](https://github.com/jxsuite/jx/issues/833)) ([8d50e69](https://github.com/jxsuite/jx/commit/8d50e692d9e04b593ea881eaf6daf112c896f080))
+* **server:** read a class's returnType through one extractor for both Studio hosts ([#827](https://github.com/jxsuite/jx/issues/827)) ([d3fa0f9](https://github.com/jxsuite/jx/commit/d3fa0f98cf9b37c962447e9f8e79a285ab5904b2))
+* **server:** send a registered format's declared media type from every server ([#812](https://github.com/jxsuite/jx/issues/812)) ([91b934c](https://github.com/jxsuite/jx/commit/91b934c7c99333fcb4438b8a017ddb0f10311a86))
+* **site:** a page index and a page-less site context ([#883](https://github.com/jxsuite/jx/issues/883)) ([4e7d4d4](https://github.com/jxsuite/jx/commit/4e7d4d46fbb5acf599934ebc3459346b15e0fbde))
+* **studio:** edit a component's observed attributes from the Logic tab ([#863](https://github.com/jxsuite/jx/issues/863)) ([654a2bb](https://github.com/jxsuite/jx/commit/654a2bb0b43009caf738d3ca0493c308115f638b))
+
+
+### Bug Fixes
+
+* **compiler:** content a computed-children template splices in stays literal ([#790](https://github.com/jxsuite/jx/issues/790)) ([62ee31b](https://github.com/jxsuite/jx/commit/62ee31b3870718cbe8bba0f8f554af9af21ceeba))
+* **compiler:** require server.module at build preflight, before dist/ is cleaned ([#807](https://github.com/jxsuite/jx/issues/807)) ([ed3625e](https://github.com/jxsuite/jx/commit/ed3625ef99260f70c3244ae98a02be94b72b04f4))
+* **schema:** refuse padded language tags and key the redirect policy by REDIRECT_STATUSES ([#760](https://github.com/jxsuite/jx/issues/760)) ([b5d93d9](https://github.com/jxsuite/jx/commit/b5d93d99cf7e5bcc73f40c8f5b3a3c6323a6bccf))
+
 ## [8.2.1](https://github.com/jxsuite/jx/compare/schema-v8.2.0...schema-v8.2.1) (2026-11-23)
 
 

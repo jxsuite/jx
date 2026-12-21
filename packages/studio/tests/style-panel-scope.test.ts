@@ -8,16 +8,21 @@ import type { UsageState } from "../src/services/references";
 /**
  * The scope chip's affected count, against a host that CAN answer.
  *
- * Separate from `style-panel.test.ts` because it mocks `services/references` wholesale: the count
- * behind a project-wide warning is the one number in the panel that comes from outside the
- * document, and the rule it has to obey — "unknown", never a confident zero — is only testable by
- * driving every state the query can be in.
+ * Separate from `style-panel.test.ts` because it replaces the usage queries in
+ * `services/references`: the count behind a project-wide warning is the one number in the panel
+ * that comes from outside the document, and the rule it has to obey — "unknown", never a confident
+ * zero — is only testable by driving every state the query can be in.
  */
 
 let usage: UsageState | null = null;
 const loadMock = mock(async () => usage ?? { status: "unsupported" as const });
 
+// The real module is spread so every other export stays real.
+// Other modules import `invalidateUsages` and its siblings through this path.
+// A double that omits one fails with "Export named ... not found" wherever that import runs.
+const realReferences = await import("../src/services/references");
 void mock.module("../src/services/references", () => ({
+  ...realReferences,
   loadUsages: loadMock,
   peekUsages: () => usage,
   usageFiles: (result: { files: unknown[] }) => result.files,

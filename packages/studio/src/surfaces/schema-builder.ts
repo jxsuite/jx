@@ -31,6 +31,7 @@ import builderDoc from "./schema-builder.json";
 
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 import type { DefsFieldView } from "./settings-defs";
+import type { ToggleState } from "@jxsuite/runtime/css";
 
 registerSurface("schema-builder", builderDoc);
 
@@ -42,7 +43,7 @@ export interface SchemaBuilderView {
   /** The content types a reference field can point at. Empty draws no target picker. */
   targets: SurfaceOption[];
   /** Whether the foot of the list is offering the add button or the add form. */
-  addState: "closed" | "open";
+  addState: ToggleState;
   addName: string;
   addType: string;
   addFormat: string;

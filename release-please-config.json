@@ -139,6 +139,36 @@
       "component": "feed",
       "bump-minor-pre-major": true
     },
+    "extensions/email": {
+      "release-type": "node",
+      "component": "email",
+      "bump-minor-pre-major": true
+    },
+    "extensions/commerce": {
+      "release-type": "node",
+      "component": "commerce",
+      "bump-minor-pre-major": true
+    },
+    "extensions/commerce-stripe": {
+      "release-type": "node",
+      "component": "commerce-stripe",
+      "bump-minor-pre-major": true
+    },
+    "extensions/commerce-square": {
+      "release-type": "node",
+      "component": "commerce-square",
+      "bump-minor-pre-major": true
+    },
+    "extensions/commerce-paypal": {
+      "release-type": "node",
+      "component": "commerce-paypal",
+      "bump-minor-pre-major": true
+    },
+    "extensions/commerce-authorizenet": {
+      "release-type": "node",
+      "component": "commerce-authorizenet",
+      "bump-minor-pre-major": true
+    },
     "packages/catalog": {
       "release-type": "node",
       "component": "catalog",

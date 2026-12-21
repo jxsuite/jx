@@ -13,8 +13,8 @@ import type { Stats } from "node:fs";
 const ABSENT = new Set(["ENOENT", "ENOTDIR"]);
 
 /**
- * @param root The absolute folder path.
- * @param stat `statSync`, replaceable by a test.
+ * @param root - The absolute folder path.
+ * @param stat - `statSync`, replaceable by a test.
  * @returns True only when the filesystem says the path does not exist. A permission error, which
  *   the Mac App Store sandbox gives for a folder it has not granted, is not absence.
  */

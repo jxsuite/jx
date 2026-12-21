@@ -31,6 +31,7 @@ import { mountSurface, registerSurface } from "../ui/surface";
 import gridPanelDoc from "./grid-panel.json";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { SurfaceHandle } from "../ui/surface";
+import type { Shown } from "../ui/surface-states";
 
 registerSurface("grid-panel", gridPanelDoc);
 
@@ -46,6 +47,8 @@ export interface GridPanelView {
   /** "Save", or "Save (3)" — the dirty count is part of the name, not a badge beside it. */
   saveLabel: string;
   saveDisabled: boolean;
+  /** The grid's own edit controls are off while its save runs. */
+  editDisabled: boolean;
   refreshDisabled: boolean;
   /** Whether the source can take a new row, and whether it can lose one. */
   canInsert: boolean;
@@ -54,12 +57,12 @@ export interface GridPanelView {
   viewLabel: string;
   /** What the filter box holds. Part of the saved view, so it survives a tab switch. */
   filter: string;
-  groupState: "hidden" | "shown";
+  groupState: Shown;
   /** "Grouped by Status · 3 groups" — the grouping is invisible in the rows, so the toolbar says it. */
   groupNote: string;
   /** Whether saving this source rewrites frontmatter. */
-  lossyState: "hidden" | "shown";
-  pagerState: "hidden" | "shown";
+  lossyState: Shown;
+  pagerState: Shown;
   /** "51–100" for the page on screen. */
   pageRange: string;
   prevDisabled: boolean;
@@ -106,6 +109,7 @@ function project(scope: GridPanelScope, view: GridPanelView): void {
   scope.view = view.view;
   scope.saveLabel = view.saveLabel;
   scope.saveDisabled = view.saveDisabled;
+  scope.editDisabled = view.editDisabled;
   scope.refreshDisabled = view.refreshDisabled;
   scope.canInsert = view.canInsert;
   scope.canDelete = view.canDelete;
@@ -168,6 +172,7 @@ export function mountGridPanelSurface(
     refresh: actions.refresh,
     refreshDisabled: false,
     save: actions.save,
+    editDisabled: false,
     saveDisabled: true,
     saveLabel: "Save",
     setFilter: actions.setFilter,

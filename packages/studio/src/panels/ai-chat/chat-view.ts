@@ -51,6 +51,7 @@ import type { CommandRegistry } from "../../commands/registry";
 import type { ImportRunRecord } from "../../services/import-run";
 import type { ChatChipView, ChatCommandView, ChatRowView } from "../../surfaces/ai-chat";
 import type { KeyedLabel } from "../../ui/surface";
+import { shownWhen } from "../../ui/surface-states";
 
 // ─── Helpers (moved from ai-panel.ts) ────────────────────────────────────────
 
@@ -195,7 +196,7 @@ export interface CommandButtonOptions {
  *
  * @param {string} id
  * @param {CommandButtonOptions} [opts]
- * @param {CommandRegistry | null} [registry] The registry to ask; the active one by default.
+ * @param {CommandRegistry | null} [registry] - The registry to ask; the active one by default.
  * @returns {ChatCommandView | null}
  */
 export function projectCommand(
@@ -504,7 +505,7 @@ export function projectChip(tc: LiveToolCall, handlers: AskHandlers = {}): ChatC
     mark: outcome === "ok" ? "✓" : "✗",
     options: (ask?.options ?? []).map((option) => ({ key: option, label: option })),
     outcome,
-    outcomeState: outcome === "pending" || outcome === "unanswered" ? "hidden" : "shown",
+    outcomeState: shownWhen(outcome !== "pending" && outcome !== "unanswered"),
     outcomeText: text,
     question: ask?.question ?? "",
     tool: tc.name,

@@ -42,6 +42,7 @@ import { isNonNullObject, isNumber, isString } from "@jxsuite/schema/guards";
 import type { NotifyOptions } from "./notify";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import type { JxAttributeValue, JxElement } from "@jxsuite/schema/types";
+import type { FindingSeverity } from "@jxsuite/schema/overlays";
 
 /** WCAG success criteria these checks bind to, by the id ATAG B.3.1 asks a report to carry. */
 export type A11yCriterion =
@@ -65,7 +66,7 @@ export interface A11yFinding {
   /** What to do about it. */
   detail: string;
   /** How bad: an `error` must be fixed to be conformant, a `warn` is very probably wrong. */
-  severity: "error" | "warn";
+  severity: FindingSeverity;
   /**
    * A command that repairs it, when one exists (ATAG B.3.2).
    *
@@ -85,7 +86,7 @@ export interface A11yFinding {
  * name no document can have — so the wording check below never once ran on a submit image.
  *
  * @param {JxElement} node
- * @param {string} tag The node's lowercased tag name.
+ * @param {string} tag - The node's lowercased tag name.
  * @returns {boolean}
  */
 function isImage(node: JxElement, tag: string): boolean {
@@ -452,7 +453,7 @@ export const A11Y_PROBLEM_SOURCE = "Accessibility";
  * kept its record id — the same shape `reportRedirectProblems` uses, for the same reason.
  *
  * @param {JxElement} doc
- * @param {string} [path] The document's path, so a Problem row can open the file it is about.
+ * @param {string} [path] - The document's path, so a Problem row can open the file it is about.
  * @returns {number} How many Problems were filed, including the unchecked-coverage ones.
  */
 export function reportA11yProblems(doc: JxElement, path?: string): number {

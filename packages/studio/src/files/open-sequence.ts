@@ -22,6 +22,7 @@
  * @docs studio/projects/dependencies
  */
 
+import { setCutEntry } from "./file-move";
 import type { ProjectConfig } from "@jxsuite/schema/types";
 import { resetSavedScripts } from "../canvas/canvas-scripts";
 import { loadFormats, refreshExtensionUi, refreshFormats } from "../format/format-host";
@@ -29,7 +30,7 @@ import { ensureDependenciesInstalled } from "../packages/ensure-deps";
 import { getPlatform } from "../platform";
 import { autoSyncProjectOnOpen } from "../packages/pull-package-sync";
 import { disarmPreviewOverlay } from "../preview/preview-overlay";
-import { cleanupSourceControl } from "../publish/source-control";
+import { armRemoteWatch, cleanupSourceControl } from "../publish/source-control";
 import { resetProjectShell } from "../shell";
 import { resetContentStore } from "../project-state/store";
 import { stopProjectStateSync } from "../project-state/subscription";
@@ -136,6 +137,8 @@ export async function enterProject({
   }
   resetProjectRegistries(platform);
   resetIgnoreCache();
+  // A cut belongs to the project it was made in.
+  setCutEntry(null);
   resetAssetVersions();
   resetSavedScripts();
   setProjectState(state);
@@ -181,6 +184,7 @@ export async function loadOpenedProject({
 }: LoadOpenedProjectOptions): Promise<LoadOpenedProjectResult> {
   onPhase?.("Sync with the remote");
   await autoSyncProjectOnOpen();
+  armRemoteWatch();
   onPhase?.("Install dependencies");
   const installed = await ensureDependenciesInstalled();
   if (installed) {

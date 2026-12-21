@@ -28,6 +28,9 @@ export const HARNESS_ROUTE = "/__jx_live__/harness/";
  */
 export const HARNESS_QUERY_MAX = 8192;
 
+/** What a harness runs on its own: a component, or a layout. */
+export type HarnessKind = "component" | "layout";
+
 /** A harness address, and whether its test values had to be left out of it. */
 export interface HarnessAddress {
   /** The origin-relative address: path, then the `props` query when there is one. */
@@ -44,8 +47,8 @@ export interface HarnessAddress {
  * than truncated: half a JSON object is not a smaller set of values, and the document still runs
  * with its defaults.
  *
- * @param documentPath The document's project path, e.g. `components/user-card.json`.
- * @param props The test values to carry, when the document is a component that has any.
+ * @param documentPath - The document's project path, e.g. `components/user-card.json`.
+ * @param props - The test values to carry, when the document is a component that has any.
  */
 export function harnessAddress(
   documentPath: string,

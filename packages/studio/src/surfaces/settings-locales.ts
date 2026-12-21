@@ -25,13 +25,21 @@ import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import localesDoc from "./settings-locales.json";
 import type { SurfaceHandle, SurfaceOption, TaggedLabel } from "../ui/surface";
+import type { Listed } from "../ui/surface-states";
+import { listedWhen } from "../ui/surface-states";
 
 registerSurface("settings-locales", localesDoc);
+
+/** One declared language's row. */
+export interface LocaleRow extends TaggedLabel {
+  /** The origin `i18n.origins` gives it as written, or `""`; edited only under `origin` routing. */
+  origin: string;
+}
 
 /** What the section shows — the flow's projection of `project.json` and of the form beside it. */
 export interface LocalesView {
   /** Each declared language: the tag as the author wrote it, and the name it calls itself. */
-  locales: TaggedLabel[];
+  locales: LocaleRow[];
   localeOptions: SurfaceOption[];
   routings: SurfaceOption[];
   defaultLocale: string;
@@ -42,6 +50,12 @@ export interface LocalesView {
   refusal: string;
   /** What the last write failed with, or `""`. */
   error: string;
+  /**
+   * What `resolveI18n` refuses in the block as it stands, one sentence after another, or `""` — the
+   * build's own words, so a configuration Studio accepted is never one the build rejects without
+   * the section having said so first.
+   */
+  problems: string;
 }
 
 /** Everything the reader can do here. Each one is a write the flow decides and makes. */
@@ -51,6 +65,8 @@ export interface LocalesActions {
   edit: (value: string) => void;
   chooseDefault: (value: string) => void;
   chooseRouting: (value: string) => void;
+  /** Set one locale's origin; `""` removes it. */
+  setOrigin: (tag: string, value: string) => void;
 }
 
 /** What the document discriminates on. Derived here, so the flow never has to spell it. */
@@ -60,12 +76,15 @@ interface LocalesFlags {
    * none. A list that simply rendered empty says nothing, and this is the one section where "no
    * languages" is the ordinary state of a monolingual project rather than a failure.
    */
-  listState: "empty" | "listed";
+  listState: Listed;
   /** Both pickers are disabled with nothing to pick — the empty case, said to the controls. */
   noLocales: boolean;
   /** The tag field's own refusal state, beside the sentence it draws under itself. */
   invalid: boolean;
   hasError: boolean;
+  hasProblems: boolean;
+  /** Under `origin` routing each row offers its locale's origin field (site-architecture.md §13.8). */
+  originRouting: boolean;
 }
 
 export interface LocalesScope extends LocalesView, LocalesActions, LocalesFlags {}
@@ -83,9 +102,11 @@ function derive(view: LocalesView): LocalesView & LocalesFlags {
   return {
     ...view,
     hasError: view.error !== "",
+    hasProblems: view.problems !== "",
     invalid: view.refusal !== "",
-    listState: view.locales.length === 0 ? "empty" : "listed",
+    listState: listedWhen(view.locales.length > 0),
     noLocales: view.locales.length === 0,
+    originRouting: view.routing === "origin",
   };
 }
 
@@ -96,9 +117,10 @@ function derive(view: LocalesView): LocalesView & LocalesFlags {
  * is what makes an edit reconcile the row that changed instead of rebuilding the form under the
  * reader's caret.
  *
- * @param {HTMLElement} host The section container the registry handed the renderer.
- * @param {LocalesView} view What to show.
- * @param {LocalesActions} actions What the reader may do — read once, when the surface is mounted.
+ * @param {HTMLElement} host - The section container the registry handed the renderer.
+ * @param {LocalesView} view - What to show.
+ * @param {LocalesActions} actions - What the reader may do — read once, when the surface is
+ *   mounted.
  */
 export function renderLocalesSurface(
   host: HTMLElement,

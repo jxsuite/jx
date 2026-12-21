@@ -9,7 +9,7 @@
  */
 import { flush, installMockPlatform, resetStudioState } from "./harness";
 import { beforeEach, describe, expect, test } from "bun:test";
-import { registerRenderer, setProjectState } from "../src/store";
+import { setProjectState } from "../src/store";
 import { getPanel, resetPanels } from "../src/panels/panel-registry";
 import { closeAllTabs, workspace } from "../src/workspace/workspace";
 import { createCommandRegistry } from "../src/commands/registry";
@@ -87,7 +87,6 @@ async function paint(): Promise<void> {
   const draw = () => {
     record.afterRender!({ deps: NO_DEPS, doc: null, rerender: draw }, host);
   };
-  registerRenderer("leftPanel", draw);
   draw();
   await flush(10);
 }

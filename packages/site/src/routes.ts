@@ -126,7 +126,7 @@ const PATTERN_SYNTAX = /[:*?+(){}]/;
  * URLPattern({ pathname })` does. The check is string rules rather than a `URLPattern` call because
  * the hosts that run it (Node releases among them) do not all ship one.
  *
- * @param relativePath A page path, accepting the same forms as {@link fileToRoute}.
+ * @param relativePath - A page path, accepting the same forms as {@link fileToRoute}.
  */
 export function routePatternProblem(relativePath: string): string | null {
   const segments = routePath(relativePath).split("/").filter(Boolean);
@@ -191,8 +191,8 @@ export function dynamicRouteParams(documentPath?: string | null): string[] {
  * passes them, so `index.json.bak` or a stray `notes.txt` beside the pages is not listed as one. A
  * caller that does not know them (no format registry) gets the name rule alone.
  *
- * @param relativePath A page path, `pages/…` or relative to `pages/`.
- * @param pageExtensions The extensions the build routes, lower-case with their dot (`.json`,
+ * @param relativePath - A page path, `pages/…` or relative to `pages/`.
+ * @param pageExtensions - The extensions the build routes, lower-case with their dot (`.json`,
  *   `.md`). Omitted, the extension is not judged.
  */
 export function isRoutedPageFile(relativePath: string, pageExtensions?: Iterable<string>): boolean {

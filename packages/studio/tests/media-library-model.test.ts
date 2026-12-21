@@ -300,3 +300,12 @@ describe("focal point helpers", () => {
     expect(focusWithAxis(null, "y", "abc")).toBeNull();
   });
 });
+
+describe("a font's title", () => {
+  test("is searched alongside the file name", () => {
+    const font = { name: "nwpStKy2.woff2", title: "Source Sans 3" };
+    expect(matchesQuery(font, "source sans")).toBe(true);
+    expect(matchesQuery(font, "nwpst")).toBe(true);
+    expect(matchesQuery(font, "serif")).toBe(false);
+  });
+});

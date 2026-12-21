@@ -13,9 +13,11 @@ import {
   flush,
   installMockPlatform,
   mountOverlayLayers,
+  pressDialog,
   resetStudioState,
   topDialog,
 } from "./harness";
+import type { DialogButton } from "./harness";
 import { childNode, createMockCollabHub, waitForCollab } from "./collab-mock";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -132,11 +134,11 @@ function fakeHost() {
 }
 
 /** Answer the conflict question with one of its three buttons. */
-async function answer(button: "confirm" | "secondary" | "cancel") {
+async function answer(button: DialogButton) {
   await flush();
   const dialog = topDialog();
   expect(dialog?.getAttribute("headline")).toBe("index.json Changed on Disk");
-  dialog!.dispatchEvent(new Event(button));
+  pressDialog(button);
 }
 
 /** Whether the conflict question is up. */

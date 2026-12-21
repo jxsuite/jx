@@ -36,7 +36,7 @@ function getProjectConfig() {
   return loadProjectConfig(TMP).config;
 }
 
-/** @param {string} relPath @param {string | JsonObject} content - Text, or JSON to serialize */
+/** @param {string} relPath - @param {string | JsonObject} content - Text, or JSON to serialize */
 function writeFile(relPath: string, content: string | JsonObject) {
   const abs = resolve(TMP, relPath);
   mkdirSync(resolve(abs, ".."), { recursive: true });

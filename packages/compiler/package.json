@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/compiler",
-  "version": "11.1.2",
+  "version": "12.1.0",
   "description": "Jx static HTML compiler, island detector, and site builder",
   "license": "MIT",
   "repository": {
@@ -27,6 +27,9 @@
     ".": "./src/compiler.ts",
     "./asset-mounts": "./src/site/asset-mounts.ts",
     "./format-host": "./src/site/format-host.ts",
+    "./environment": "./src/site/environment.ts",
+    "./server-request": "./src/site/server-request.ts",
+    "./state-class-entries": "./src/site/state-class-entries.ts",
     "./project-sections": "./src/site/project-sections.ts",
     "./schema-command": "./src/site/schema-command.ts",
     "./context-injection": "./src/site/context-injection.ts",
@@ -39,6 +42,7 @@
     "./db-push": "./src/site/db-push.ts",
     "./section-push": "./src/site/section-push.ts",
     "./document-scripts": "./src/site/document-scripts.ts",
+    "./script-importer": "./src/site/script-importer.ts",
     "./pack": "./src/targets/compile-pack.ts",
     "./bundler": "./src/site/bundler.ts",
     "./bun-plugin": "./src/site/bun-plugin.ts"
@@ -62,7 +66,7 @@
     "@jxsuite/runtime": "workspace:^",
     "@jxsuite/schema": "workspace:^",
     "@jxsuite/site": "workspace:^",
-    "@vue/reactivity": "3.5.46",
+    "@vue/reactivity": "3.5.48",
     "esbuild": "^0.28.2",
     "lit-html": "^3.3.3"
   },

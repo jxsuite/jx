@@ -128,8 +128,8 @@ function isShowing(menu: MenuElement): boolean {
  * submenu returned the caret to wherever the document happened to leave it, and a mousedown on the
  * row a submenu hangs off light-dismissed the submenu as an outside click.
  *
- * @param menu The panel to show.
- * @param source The element it is being opened from, if any.
+ * @param menu - The panel to show.
+ * @param source - The element it is being opened from, if any.
  */
 export function showMenu(menu: MenuElement, source?: Element | null): void {
   if (!isShowing(menu)) {
@@ -313,7 +313,7 @@ export function onMenuKeydown(_state: MenuState, event: KeyboardEvent): void {
  * rule is back in force for whatever shows the panel next.
  *
  * @param {MenuState} state
- * @param {Event} event The platform's ToggleEvent
+ * @param {Event} event - The platform's ToggleEvent
  */
 export function onMenuBeforeToggle(state: MenuState, event: Event): void {
   const menu = menuOf(event);
@@ -334,7 +334,7 @@ export function onMenuBeforeToggle(state: MenuState, event: Event): void {
  * whatever submenus were open and clear the parent row's expanded state.
  *
  * @param {MenuState} state
- * @param {Event} event The platform's ToggleEvent
+ * @param {Event} event - The platform's ToggleEvent
  */
 export function onMenuToggle(state: MenuState, event: Event): void {
   const menu = menuOf(event);
@@ -378,7 +378,7 @@ function floorOf(menu: HTMLElement): number {
  * the first row of the deepest open submenu takes it — and a submenu left with no rows at all is
  * closed, its parent row taking the caret instead.
  *
- * @param {HTMLElement} menu The root menu
+ * @param {HTMLElement} menu - The root menu
  */
 export function ensureCaret(menu: HTMLElement): void {
   if (menu.contains(document.activeElement)) {

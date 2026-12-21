@@ -54,7 +54,12 @@ import type {
 import type { ContentSectionEntry } from "../../types";
 import type { EntryFields } from "../../content/entry-fields";
 import type { JxDocumentValue, JxMutableNode } from "@jxsuite/schema/types";
+import { errorMessage } from "@jxsuite/schema/parse";
 import { isJsonPrimitive, isNonNullObject, isString } from "@jxsuite/schema/guards";
+import { parseJsonDocument, serializeJson } from "@jxsuite/schema/json-layout";
+import type { JsonLayout } from "@jxsuite/schema/json-layout";
+import { notify } from "../../services/notify";
+import { localeOfPath, resolveI18n } from "@jxsuite/schema/locale";
 
 /** The synthetic identity column: the entry's project path. Editable only on pending inserts. */
 export const PATH_FIELD = "__path";
@@ -64,6 +69,63 @@ interface EntryRecord {
   document: JxMutableNode;
   rawText: string;
   formatName: string;
+  /** The layout a JSON entry was read in, which its save writes it back in. */
+  layout?: JsonLayout;
+}
+
+/** The format name a JSON entry is recorded under: no format class claims `.json`. */
+const JSON_FORMAT = "json";
+
+/** Whether a path is a JSON entry, which is read as a document and not through a format class. */
+function isJsonPath(path: string): boolean {
+  return path.endsWith(".json");
+}
+
+/** A JSON entry's own keys: the document minus its `$`-prefixed ones. */
+function jsonFields(document: EntryFields): EntryFields {
+  const fields: EntryFields = {};
+  for (const [key, value] of Object.entries(document)) {
+    if (!key.startsWith("$")) {
+      fields[key] = value;
+    }
+  }
+  return fields;
+}
+
+/**
+ * Read one entry file. A `.json` entry IS its document, parsed with its layout so a save can keep
+ * it; anything else goes through the format registry, the path the editor tabs use.
+ */
+async function readEntryRecord(path: string, text: string): Promise<EntryRecord> {
+  if (isJsonPath(path)) {
+    const parsed = parseJsonDocument(text);
+    return {
+      document: parsed.document,
+      formatName: JSON_FORMAT,
+      frontmatter: jsonFields(parsed.document),
+      layout: parsed.layout,
+      rawText: text,
+    };
+  }
+  const parsed = await parseSourceForPath(path, text);
+  return {
+    document: parsed.document,
+    formatName: parsed.format.name,
+    frontmatter: parsed.frontmatter,
+    rawText: text,
+  };
+}
+
+/** An entry the source could not read, and why. */
+export interface UnreadableEntry {
+  path: string;
+  error: string;
+}
+
+/** A collection's grid source, which also says which of its entries it could not read. */
+export interface CollectionSource extends GridSource {
+  /** The entries the last load left out because they would not parse. */
+  unreadable: () => readonly UnreadableEntry[];
 }
 
 interface CollectionInfo {
@@ -188,7 +250,7 @@ async function fileRecordIds(info: CollectionInfo): Promise<string[] | null> {
 
 /**
  * Entry ids of a collection (file stems, or a file-backed collection's record ids), used by
- * relationship cell editors and the Site panel's counts.
+ * relationship cell editors.
  */
 export async function listCollectionEntryIds(typeName: string): Promise<string[]> {
   await loadFormats().catch(() => {}); // Extension resolution needs the format registry.
@@ -205,6 +267,29 @@ export async function listCollectionEntryIds(typeName: string): Promise<string[]
     const base = path.split("/").pop() ?? path;
     return base.slice(0, base.length - info.ext.length);
   });
+}
+
+/**
+ * The language each entry of a collection is written in, one per entry in the order
+ * {@link listCollectionEntryIds} lists them, `null` for an entry in no locale folder; used by the
+ * Site panel's counts, which count under the working language (studio.md §20.6).
+ *
+ * A file-backed collection's records are rows of one file, which no locale folder holds, so each is
+ * `null`: listed under every language, as an unlocalized collection's entries are.
+ */
+export async function listCollectionEntryLocales(typeName: string): Promise<(string | null)[]> {
+  await loadFormats().catch(() => {}); // Extension resolution needs the format registry.
+  const info = collectionInfo(typeName);
+  if (!info) {
+    return [];
+  }
+  const recordIds = await fileRecordIds(info);
+  if (recordIds !== null) {
+    return recordIds.map(() => null);
+  }
+  const { i18n } = resolveI18n(projectState?.projectConfig ?? {});
+  const files = await listCollectionFiles(info);
+  return files.map((path) => localeOfPath(path, i18n));
 }
 
 /** Bounded-concurrency map that preserves item order. */
@@ -310,8 +395,30 @@ export async function reloadHoldAwareGrids(): Promise<void> {
   await Promise.all(reloads);
 }
 
+/**
+ * Raise the one Problem naming every entry a source could not read. Keyed by the source, so the two
+ * surfaces over one collection (its grid and the Content home) file one row, and a clean reload
+ * leaves it to be dismissed rather than re-raising it.
+ */
+function reportUnreadable(sourceId: string, failed: readonly UnreadableEntry[]): void {
+  const [first] = failed;
+  if (!first) {
+    return;
+  }
+  notify.error(
+    `Could not read ${failed.length} ${failed.length === 1 ? "entry" : "entries"} of ${sourceId}.`,
+    {
+      detail: failed.map((entry) => `${entry.path} — ${entry.error}`).join("\n"),
+      key: `grid.unreadable:${sourceId}`,
+      path: first.path,
+      source: "Data",
+      tier: "problem",
+    },
+  );
+}
+
 /** Shared engine for frontmatter-file sources (collections, pages). */
-function createEntryFileSource(opts: EntryFileSourceOptions): GridSource {
+function createEntryFileSource(opts: EntryFileSourceOptions): CollectionSource {
   const source = buildEntryFileSource(opts);
   if (opts.holdDef) {
     holdAwareSources.add(source);
@@ -319,8 +426,9 @@ function createEntryFileSource(opts: EntryFileSourceOptions): GridSource {
   return source;
 }
 
-function buildEntryFileSource(opts: EntryFileSourceOptions): GridSource {
+function buildEntryFileSource(opts: EntryFileSourceOptions): CollectionSource {
   const entries = new Map<string, EntryRecord>();
+  let unreadable: UnreadableEntry[] = [];
   let loadPromise: Promise<void> | null = null;
   let columnsCache: GridColumn[] | null = null;
 
@@ -351,18 +459,14 @@ function buildEntryFileSource(opts: EntryFileSourceOptions): GridSource {
        * a hundred-entry collection was thirteen sequential round trips; thirty-two wide, the
        * first batch carries a third of it.
        */
+      const failed: UnreadableEntry[] = [];
       const loaded = await mapLimit(files, 32, async (path): Promise<EntryRecord | null> => {
         try {
-          const text = await platform.readFile(path);
-          const parsed = await parseSourceForPath(path, text);
-          return {
-            document: parsed.document,
-            formatName: parsed.format.name,
-            frontmatter: parsed.frontmatter,
-            rawText: text,
-          };
-        } catch {
-          // Unparseable entry — leave it out rather than failing the whole grid.
+          return await readEntryRecord(path, await platform.readFile(path));
+        } catch (error) {
+          // An unparseable entry is left out rather than failing the whole grid, and SAID: a
+          // Collection that lists fewer entries than it holds, silently, is the lie §16 ends.
+          failed.push({ error: errorMessage(error), path });
           return null;
         }
       });
@@ -372,6 +476,8 @@ function buildEntryFileSource(opts: EntryFileSourceOptions): GridSource {
           entries.set(path, record);
         }
       }
+      unreadable = failed.toSorted((a, b) => a.path.localeCompare(b.path));
+      reportUnreadable(opts.id, unreadable);
     })();
     return loadPromise;
   };
@@ -465,6 +571,27 @@ function buildEntryFileSource(opts: EntryFileSourceOptions): GridSource {
         frontmatter[patch.field] = patch.value;
       }
     }
+    if (entry.formatName === JSON_FORMAT) {
+      // A JSON entry is its document: a cleared cell drops the key, and the file keeps its layout.
+      const next: EntryFields = { ...entry.document };
+      for (const patch of patches) {
+        if (patch.value === null) {
+          delete next[patch.field];
+        } else {
+          next[patch.field] = patch.value;
+        }
+      }
+      const text = serializeJson(next, entry.layout ?? null);
+      markLocalWrite(path, text);
+      await platform.writeFile(path, text);
+      entries.set(path, {
+        ...entry,
+        document: next,
+        frontmatter: jsonFields(next),
+        rawText: text,
+      });
+      return;
+    }
     const doc = entry.document;
     const fullDoc = { ...frontmatter, ...doc, children: doc.children ?? [] };
     // The entry's own text, so only the patched keys are re-spelled.
@@ -478,6 +605,7 @@ function buildEntryFileSource(opts: EntryFileSourceOptions): GridSource {
   };
 
   return {
+    unreadable: () => unreadable,
     backingPaths: () => new Map([...entries.keys()].map((path) => [path, path])),
     capabilities: { delete: true, insert: true, remotePaging: false, remoteSort: false },
 
@@ -579,20 +707,17 @@ function buildEntryFileSource(opts: EntryFileSourceOptions): GridSource {
               frontmatter[field] = value;
             }
           }
-          const text = await formatSerialize(
-            formatName,
-            { ...frontmatter, children: [] },
-            { frontmatter: Object.keys(frontmatter).length > 0, mode: "roundtrip" },
-          );
+          const text =
+            formatName === JSON_FORMAT
+              ? serializeJson(frontmatter, null)
+              : await formatSerialize(
+                  formatName,
+                  { ...frontmatter, children: [] },
+                  { frontmatter: Object.keys(frontmatter).length > 0, mode: "roundtrip" },
+                );
           markLocalWrite(path, text);
           await platform.writeFile(path, text);
-          const parsed = await parseSourceForPath(path, text);
-          entries.set(path, {
-            document: parsed.document,
-            formatName: parsed.format.name,
-            frontmatter: parsed.frontmatter,
-            rawText: text,
-          });
+          entries.set(path, await readEntryRecord(path, text));
           result.inserts.push({ newKey: path, ok: true, tempKey: insert.tempKey });
         } catch (error) {
           result.inserts.push({
@@ -654,7 +779,7 @@ function buildEntryFileSource(opts: EntryFileSourceOptions): GridSource {
 }
 
 /** Create the grid source for one content collection. */
-export function createCollectionSource(typeName: string): GridSource {
+export function createCollectionSource(typeName: string): CollectionSource {
   const requireInfo = (): CollectionInfo => {
     const info = collectionInfo(typeName);
     if (!info) {
@@ -668,6 +793,10 @@ export function createCollectionSource(typeName: string): GridSource {
     id: makeGridTabId({ kind: "collection", name: typeName }),
     insertFormatName: (path) => {
       const info = requireInfo();
+      // `json` is the one built-in format and no format class claims it: it is written as itself.
+      if (info.def.format === "json") {
+        return JSON_FORMAT;
+      }
       return (
         (info.def.format ? formatByName(info.def.format)?.name : undefined) ??
         formatForPath(path)?.name ??

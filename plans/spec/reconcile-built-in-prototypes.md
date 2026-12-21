@@ -6,7 +6,6 @@ claims:
   - spec.md#12.5
 requires:
   - spec/request-url-params
-  - extensions/local-imports-precedence
   - spec/web-api-prototype-parity-readable-stream
 workspaces:
   - packages/schema
@@ -55,7 +54,7 @@ The census missed two things, and both change what the rewrite can say.
 **Prerequisites.**
 
 - `plan:spec/request-url-params` owns the `Request` row's phrase "HTTP fetch with reactive URL params" and removes "except `Request`'s URL params (§11.1)" from §12.1's marker. This plan keeps that row's description exactly as that plan leaves it.
-- `plan:extensions/local-imports-precedence` makes `$src`, then `imports`, then the manifest class hold at every `timing`, lowering included. Until it lands, the order §12.5 states is false on `resolvePrototypes`' lowering branch.
+- extensions.md §3 now makes `$src`, then `imports`, then the manifest class hold at every `timing`, lowering included (landed), so the order §12.5 states is true on `resolvePrototypes`' lowering branch.
 - `plan:spec/web-api-prototype-parity-readable-stream` decides whether `ReadableStream` is a built-in at all (its recommendation: remove it from `BUILT_IN_PROTOTYPES`, the runtime and §11.2). §12.1's list cannot be written until that is settled, and its integration contract already says this plan's table does not list the name. It also edits `BUILT_IN_PROTOTYPES` in `defs/external-class-def.schema.ts`, which this plan moves, and §12.1's marker, which this plan replaces, and it adds the runtime test "every built-in prototype but Function and Array resolves without the unknown-prototype warning", which this plan reuses as its drift test instead of writing a second one.
 
 ## Outcome
@@ -89,7 +88,7 @@ The census missed two things, and both change what the rewrite can say.
 
 ## Implementation
 
-One pull request, after `plan:spec/request-url-params`, `plan:extensions/local-imports-precedence` and `plan:spec/web-api-prototype-parity-readable-stream` have landed.
+One pull request, after `plan:spec/request-url-params` and `plan:spec/web-api-prototype-parity-readable-stream` have landed.
 
 1. **`packages/schema/src/guards.ts`.** Move `BUILT_IN_PROTOTYPES` here from `defs/external-class-def.schema.ts`, with the members `plan:spec/web-api-prototype-parity-readable-stream` leaves it (12 names under its recommended remove, 13 if it keeps `ReadableStream`), `as const`, next to `isPrototypeDef`. Add `export function isBuiltInPrototype(name: unknown): boolean` returning `typeof name === "string" && (BUILT_IN_PROTOTYPES as readonly string[]).includes(name)`. Its doc comment says the list is spec.md §12.1's, and that `Array` is reserved although it names the §10 children node. In `defs/external-class-def.schema.ts`, replace the declaration with `export { BUILT_IN_PROTOTYPES } from "../src/guards.ts";`, following `defs/expression-node.schema.ts`, which imports from `../src/intl.ts`. `defs/index.ts` is unchanged. The constant moves because `guards.ts` is what the runtime already imports, and the defs module would bring a schema object into the browser runtime for one array.
 2. **`packages/runtime/src/runtime.ts`.** Import `isBuiltInPrototype` from `@jxsuite/schema/guards`, beside the guards already imported.
@@ -131,7 +130,7 @@ Run `bun test --isolate --coverage` from `packages/schema`, `packages/runtime` a
 - Replace `explicit imports override built-in prototype mappings`, whose `MarkdownFile` names nothing, with `an imports entry or an extension class named like a built-in is not consulted`:
   - `imports: { Set: "./Multiplier.class.json" }`, and `state: { s: { $prototype: "Set", a: 4, b: 9 }, r: { $prototype: "Request", url: "/x", timing: "client" } }`.
   - `projectContext.registry` is a stub, cast `as never` as `connector-mounts.test.ts` casts its config, whose `byName` returns `{ classPath: <Multiplier>, capabilities: { lower: true }, call: mock() }` for any name. The route is `{ sourcePath: join(FIXTURES, "page.json") }`.
-  - After the call, both entries equal their pre-call copies, and `call` was not invoked. Before the change `s` resolves through `imports` to `36`, and `r` is lowered (with `plan:extensions/local-imports-precedence` landed, an entry declaring no class still lowers), so the case fails.
+  - After the call, both entries equal their pre-call copies, and `call` was not invoked. Before the change `s` resolves through `imports` to `36`, and `r` is lowered (an entry declaring no class still lowers, per extensions.md §3), so the case fails.
 - `a bare MarkdownCollection resolves through the enabled @jxsuite/parser extension`: reuse the two-post fixture of "resolves MarkdownCollection via explicit imports", with no `imports`.
   - With `registry: await buildProjectExtensionRegistry(dir, { extensions: ["@jxsuite/parser"] } as never)` (from `../src/site/format-host`), `posts` becomes an array of 2.
   - With a registry built from `{ extensions: [] }`, `posts` still has `$prototype: "MarkdownCollection"`.
@@ -213,7 +212,7 @@ Run `bun test --isolate --coverage` from `packages/schema`, `packages/runtime` a
 - **`docs/framework/concepts/timing.md`** (`spec:` `spec.md#11.3`), line 82: "and the content prototypes (`MarkdownFile`, `MarkdownCollection`, `ContentCollection`) use it by design:" becomes "and the content classes of the `@jxsuite/parser` extension (`Markdown`, `MarkdownCollection`, `ContentCollection`) are built for it. With that extension in your project's `extensions`, a build resolves them by name:".
 - **No change**, and the pull request says so, to the other pages `docs:sync` names:
   - the nine pages whose `code:` lists `runtime.ts` (`runtime-host.md`, `docs.md`, `overlays.md`, `props-and-scope.md`, `reactivity.md`, `styling.md`, `components.md`, `color-schemes.md`, `elements.md`), none of which describes prototype resolution;
-  - `docs/extending/extensions/anatomy.md` and `capabilities.md`, whose `code:` gains `prototype-resolver.ts` from `plan:extensions/local-imports-precedence`, and whose name-visibility and `lower` text stays true;
+  - `docs/extending/extensions/anatomy.md` and `capabilities.md`, whose `code:` already lists `prototype-resolver.ts`, and whose name-visibility and `lower` text stays true;
   - `docs/framework/concepts/state.md` (`spec.md#5`) and `functions.md` (`spec.md#5.3`), which name no content class.
 
   `docs/extending/extensions/first-party.md` already lists the parser's classes as extension classes.

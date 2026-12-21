@@ -119,4 +119,39 @@ describe("htmlToJx", () => {
     const result = htmlToJx('<div style="color:red"></div>');
     expect(result).toStrictEqual([{ style: { color: "red" }, tagName: "div" }]);
   });
+
+  test("the space between two inline elements is dropped by default", () => {
+    expect(htmlToJx("<p><b>a</b> <i>b</i></p>")).toEqual([
+      {
+        children: [
+          { tagName: "b", textContent: "a" },
+          { tagName: "i", textContent: "b" },
+        ],
+        tagName: "p",
+      },
+    ]);
+  });
+
+  test("preserveInlineSpace keeps the space between inline siblings", () => {
+    expect(htmlToJx("<p><b>a</b> <i>b</i></p>", { preserveInlineSpace: true })).toEqual([
+      {
+        children: [{ tagName: "b", textContent: "a" }, " ", { tagName: "i", textContent: "b" }],
+        tagName: "p",
+      },
+    ]);
+  });
+
+  test("preserveInlineSpace still drops indentation beside a block or at an edge", () => {
+    const options = { preserveInlineSpace: true };
+    expect(htmlToJx("<div>\n  <p>Text</p>\n</div>", options)).toEqual([
+      { children: [{ tagName: "p", textContent: "Text" }], tagName: "div" },
+    ]);
+    expect(htmlToJx("<p> <b>a</b> </p>", options)).toEqual([
+      { children: [{ tagName: "b", textContent: "a" }], tagName: "p" },
+    ]);
+    expect(htmlToJx("<b>a</b>\n<div>x</div>", options)).toEqual([
+      { tagName: "b", textContent: "a" },
+      { tagName: "div", textContent: "x" },
+    ]);
+  });
 });

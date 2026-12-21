@@ -96,8 +96,52 @@ describe("compileStyles — the project block is the site builder's", () => {
     );
     expect(sheetOf(built)).toBe("body { padding: 4px }");
     const dropped = takeDroppedReactiveStyles();
-    expect(dropped).toHaveLength(2);
-    expect(dropped[0]).toContain("`--tint: ${state.tint}` on `:root`");
-    expect(dropped[1]).toContain("`color: #/state/fg` on `.card`");
+    expect(dropped).toEqual([
+      {
+        origin: "project",
+        path: [],
+        property: "--tint",
+        selector: ":root",
+        source: "${state.tint}",
+      },
+      {
+        origin: "project",
+        path: [],
+        property: "color",
+        selector: ".card",
+        source: "#/state/fg",
+      },
+    ]);
+  });
+
+  test("a $ref at the top of the project block is recorded, and emits nothing", () => {
+    takeDroppedReactiveStyles();
+    const built = compileStyles(
+      { children: [], tagName: "div" },
+      {},
+      { color: { $ref: "#/state/fg" } },
+    );
+    expect(built).toBe("");
+    expect(takeDroppedReactiveStyles()).toEqual([
+      { origin: "project", path: [], property: "color", selector: "body", source: "#/state/fg" },
+    ]);
+  });
+
+  test("a $ref inside a breakpoint is recorded with the breakpoint's key", () => {
+    takeDroppedReactiveStyles();
+    compileStyles(
+      { children: [], tagName: "div" },
+      { "--md": "(min-width: 768px)" },
+      { "@--md": { color: { $ref: "#/state/fg" } } },
+    );
+    expect(takeDroppedReactiveStyles()).toEqual([
+      {
+        origin: "project",
+        path: ["@--md"],
+        property: "color",
+        selector: "body",
+        source: "#/state/fg",
+      },
+    ]);
   });
 });

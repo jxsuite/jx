@@ -54,8 +54,8 @@ export interface NavigatorDockOptions {
   /**
    * A panel's content box, announced once per panel as it is created.
    *
-   * @param panelId The panel the box belongs to
-   * @param host The empty `[part="content"]`
+   * @param panelId - The panel the box belongs to
+   * @param host - The empty `[part="content"]`
    */
   onContent: (panelId: string, host: HTMLElement) => void;
 }

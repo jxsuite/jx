@@ -47,6 +47,14 @@ describe("the frame", () => {
     });
   }
 
+  test("the frame's handles are parts and the frame writes no class", async () => {
+    const built = await frame();
+    for (const id of ["resize-left", "resize-bottom", "resize-right"]) {
+      expect(built.querySelector(`#${id}`)?.getAttribute("part"), id).toBe("dock-handle");
+    }
+    expect(built.querySelectorAll("#app[class], #app [class]").length).toBe(0);
+  });
+
   /* The three the drifted fixture had lost, called out as a group: two dozen files agreeing on a
      frame is exactly what nobody was doing, and these are what it cost. */
   test("has the three hosts the old hand-written fixture had silently dropped", async () => {

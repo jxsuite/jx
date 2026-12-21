@@ -98,7 +98,7 @@ function unindented(line: string, deeper: string | undefined): string | null {
 /**
  * Format a function body.
  *
- * @param body The body as written.
+ * @param body - The body as written.
  * @returns The body formatted. As written, with why, where it does not parse, and as written with
  *   nothing to say where its lines cannot be told from a string's.
  */
@@ -120,7 +120,7 @@ export async function formatBody(body: string): Promise<FormattedCode> {
 /**
  * Format a document's script, which is a module.
  *
- * @param script The module as written.
+ * @param script - The module as written.
  * @returns The module formatted, without the newline a file ends with, which a string has no use
  *   for. As written, with why, where it does not parse.
  */

@@ -186,56 +186,56 @@
 #bottom-dock:empty {
   display: none;
 }
-/* Collapsed sidebars */
-#app.left-collapsed {
+/* Collapsed docks: `src/shell.ts`'s applyDockLayout() writes one boolean attribute per dock */
+#app[data-left-collapsed] {
   --panel-w-left: 0px;
 }
-#app.left-collapsed #left-panel,
-#app.left-collapsed #resize-left {
+#app[data-left-collapsed] #left-panel,
+#app[data-left-collapsed] #resize-left {
   display: none;
 }
-#app.right-collapsed {
+#app[data-right-collapsed] {
   --panel-w-right: 0px;
 }
-#app.right-collapsed #right-panel,
-#app.right-collapsed #resize-right {
+#app[data-right-collapsed] #right-panel,
+#app[data-right-collapsed] #resize-right {
   display: none;
 }
 /* A side dock the active workspace's frame hides, by the same mechanism as an author's collapse
-   but without touching the dock record: `src/shell.ts`'s applyDockLayout() stamps the class from
-   `shell.frameHidden`, so the dock returns at the size and in the state the author left it. */
-#app.nav-hidden {
+   but without touching the dock record: `src/shell.ts`'s applyDockLayout() stamps the attribute
+   from `shell.frameHidden`, so the dock returns at the size and in the state the author left it. */
+#app[data-nav-hidden] {
   --panel-w-left: 0px;
 }
-#app.nav-hidden #left-panel,
-#app.nav-hidden #resize-left {
+#app[data-nav-hidden] #left-panel,
+#app[data-nav-hidden] #resize-left {
   display: none;
 }
-#app.insp-hidden {
+#app[data-insp-hidden] {
   --panel-w-right: 0px;
 }
-#app.insp-hidden #right-panel,
-#app.insp-hidden #resize-right {
+#app[data-insp-hidden] #right-panel,
+#app[data-insp-hidden] #resize-right {
   display: none;
 }
-#app.bottom-collapsed {
+#app[data-bottom-collapsed] {
   --dock-h-bottom: 0px;
 }
-#app.bottom-collapsed #bottom-dock,
-#app.bottom-collapsed #resize-bottom {
+#app[data-bottom-collapsed] #bottom-dock,
+#app[data-bottom-collapsed] #resize-bottom {
   display: none;
 }
-/* The rail column, out of the grid. `src/shell.ts`'s applyDockLayout() stamps the class from the
-   active workspace's preset: the rail is Design's, and every other workspace gives its 56px to the
-   pane. The column is zero rather than removed so every named line below keeps its place. */
-#app.rail-hidden {
+/* The rail column, out of the grid. `src/shell.ts`'s applyDockLayout() stamps the attribute from
+   the active workspace's preset: the rail is Design's, and every other workspace gives its 56px to
+   the pane. The column is zero rather than removed so every named line below keeps its place. */
+#app[data-rail-hidden] {
   grid-template-columns: [rail] 0px [nav] var(--panel-w-left) [pane] 1fr [insp] var(--panel-w-right);
 }
-#app.rail-hidden #activity-bar {
+#app[data-rail-hidden] #activity-bar {
   display: none;
 }
 /* Every pane's document tab strip, out of the cell. `src/shell.ts`'s applyDockLayout() stamps the
-   class from the active workspace's preset (`tabStrip`): Design and Content draw strips, and
+   attribute from the active workspace's preset (`tabStrip`): Design and Content draw strips, and
    Media, Styles and Publish draw their home surface alone, with the pane context bar's Back
    control leading out of anything opened beside it. The strip stays mounted underneath, so
    returning to a workspace with strips repaints nothing. A DERIVED pane's strip is the exception,
@@ -243,7 +243,7 @@
    its trailing ✕ (Close Side Pane) is a lens's only visible exit, since a lens's context bar draws
    neither the preset menu nor a Back control. Derived panes follow the author into every
    workspace, so hiding that row would leave a pane nobody can name or close. */
-#app.tabs-hidden #pane-grid [data-pane-id] > [part="strip"]:not(:has([part="derivation"])) {
+#app[data-tabs-hidden] #pane-grid [data-pane-id] > [part="strip"]:not(:has([part="derivation"])) {
   display: none;
 }
 /* ⑫ Status bar Four fields in the shell's own level order, separated by a rule rather than by a
@@ -262,30 +262,37 @@
   border-top: 1px solid var(--border);
 }
 /* The two column handles span the stage AND the bottom dock, so the grab target is the dock's full
-   height rather than stopping at the floor of the canvas. */
-.resize-handle {
+   height rather than stopping at the floor of the canvas. Thickness, stacking and position are
+   `jx-split`'s own (ui.md §5.5); a declaration here would out-weigh them. */
+#resize-left,
+#resize-right {
   grid-row: 2 / 4;
-  width: 5px;
   margin-left: -3px;
   margin-right: -2px;
-  z-index: 10;
-  position: relative;
+}
+/* The Bottom dock's handle, on the row axis. Its thickness and cursor are the element's
+   `[orientation="horizontal"]` rule. */
+#resize-bottom {
+  grid-row: 3;
+  grid-column: pane;
+  align-self: start;
+  margin: -3px 0 -2px;
 }
 /* The docks' handles at REST: invisible, as they have always been — the panel's own 1px border is
    the line a reader sees, and the element's 5px `--jx-border` bar beside it read as a second,
    thicker one. The id is not decoration: the element's own rule is `[data-jx="…"]` (0,1,0), the
-   same weight as a bare class, and the runtime adopts it (`adoptedStyleSheets` cascade after every
-   linked sheet), so a `.resize-handle` override tied it and lost on order. One id heavier,
-   (1,1,0), is what holds. */
-#app > .resize-handle {
+   same weight as a bare `[part]`, and the runtime adopts it (`adoptedStyleSheets` cascade after
+   every linked sheet), so a bare `[part]` override would tie it and lose on order. One id and one
+   attribute, (1,1,0), is what holds. */
+#app > [part="dock-handle"] {
   background: transparent;
 }
-/* And LIT on hover and through a drag, at the same weight as the rest rule — because an
-   id-prefixed rest rule also outranks the element's own `:hover`/`[data-dragging]` (0,2,1), so the
-   look has to be restated here or the handle would never light. `[data-dragging]` rather than
-   `.dragging`: the element mirrors its own gesture as an attribute and writes no class. */
-#app > .resize-handle:hover,
-#app > .resize-handle[data-dragging] {
+/* And LIT on hover and through a drag, restated at (1,2,0) — because the rest rule's (1,1,0)
+   outranks the element's own `:hover`/`[data-dragging]` (0,2,0), so the look has to be restated
+   here or the handle would never light. `[data-dragging]` rather than `.dragging`: the element
+   mirrors its own gesture as an attribute and writes no class. */
+#app > [part="dock-handle"]:hover,
+#app > [part="dock-handle"][data-dragging] {
   background: var(--accent, #3b82f6);
   opacity: 0.5;
 }
