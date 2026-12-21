@@ -531,6 +531,11 @@ interface FieldPlan {
   /** What a KEYSTROKE is worth here: nothing (commit on leaving) or a debounced write. */
   live: "none" | "debounce";
   write?: (value: string) => void;
+  /**
+   * A commit equal to {@link value}. Nothing changes in the document, but a field that is showing a
+   * refusal of the value typed before has something to take back.
+   */
+  unchanged?: () => void;
   check?: (checked: boolean) => void;
   press?: (action: string) => void;
   cell?: (row: string, cell: string, value: string) => void;
@@ -658,11 +663,20 @@ function nameField(S: SignalsPanelState, name: string): SignalFieldView {
        * had won — and an empty name did the same. The expansion follows the rename so the editor
        * you are typing in is still the one on screen afterwards.
        */
+      /*
+       * Typing the entry's own name back after a refusal is a commit equal to the projection, which
+       * `commitNow` drops before any writer runs. It still ends the refusal, so it repaints here.
+       */
+      unchanged: () => {
+        if (renameError?.name === name) {
+          renameError = null;
+          repaint();
+        }
+      },
       write: (v: string) => {
         const next = v.trim();
         if (next === name) {
-          /* Putting the name back is not a rename, but it still ends the refusal, and the paint
-             below is what takes the red line off the field. */
+          /* The name padded with spaces is not a rename either, and ends the refusal the same way. */
           renameError = null;
         } else if (!next) {
           renameError = { message: "A name is required.", name };
@@ -2262,7 +2276,11 @@ function commitNow(signal: string, fieldKey: string, value: string): void {
   clearTimeout(timers.get(key));
   timers.delete(key);
   const plan = plans.get(key);
-  if (!plan?.write || value === plan.value) {
+  if (!plan?.write) {
+    return;
+  }
+  if (value === plan.value) {
+    plan.unchanged?.();
     return;
   }
   plan.write(value);

@@ -158,6 +158,29 @@ describe("the rename field's own name", () => {
     expect(alertText(panel)).toBe("");
   });
 
+  test("typing the exact original name back clears a standing refusal", async () => {
+    // What a person does in the browser: type a taken name, leave the field, see the red line,
+    // Then type the entry's own name back exactly and leave again. That commit equals the value the
+    // Field was rendered with, so no writer runs, and the refusal still has to go.
+    const { panel } = await openRename();
+    await commitName(panel, "$b");
+    expect(alertText(panel)).toBe('"$b" is already defined by this document.');
+
+    await commitName(panel, "$a");
+    expect(alertText(panel)).toBe("");
+    const nameField = editorFor(panel, "$a").querySelector('[part="field"][data-prop="Name"]');
+    expect(nameField?.querySelector('[part="field-error"]')?.textContent.trim() ?? "").toBe("");
+    expect(Object.keys(activeTab.value?.doc.document.state ?? {})).toEqual(["$a", "$b"]);
+  });
+
+  test("an empty name refused and then put back exactly clears too", async () => {
+    const { panel } = await openRename();
+    await commitName(panel, "");
+    expect(alertText(panel)).toBe("A name is required.");
+    await commitName(panel, "$a");
+    expect(alertText(panel)).toBe("");
+  });
+
   test("it leaves the document exactly as it found it — no second entry, no reorder", async () => {
     const { panel } = await openRename();
     await commitName(panel, " $a ");
