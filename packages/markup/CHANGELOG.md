@@ -1,5 +1,79 @@
 # Changelog
 
+## [2.0.1](https://github.com/jxsuite/jx/compare/markup-v2.0.0...markup-v2.0.1) (2026-12-21)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.1.0
+
+## [2.0.0](https://github.com/jxsuite/jx/compare/markup-v1.2.1...markup-v2.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945))
+
+### Features
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945)) ([801f850](https://github.com/jxsuite/jx/commit/801f8503913d6b7a4ed8b9fc9abf1d706c768057))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.0.0
+
+## [1.2.1](https://github.com/jxsuite/jx/compare/markup-v1.2.0...markup-v1.2.1) (2026-12-15)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.5.0
+
+## [1.2.0](https://github.com/jxsuite/jx/compare/markup-v1.1.0...markup-v1.2.0) (2026-12-11)
+
+
+### Features
+
+* **studio:** keep script elements when pasting HTML source ([#919](https://github.com/jxsuite/jx/issues/919)) ([8e34e5f](https://github.com/jxsuite/jx/commit/8e34e5f53d33bfa35779f92e872a9a159f81dcbb))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.4.1
+
+## [1.1.0](https://github.com/jxsuite/jx/compare/markup-v1.0.17...markup-v1.1.0) (2026-12-10)
+
+
+### Features
+
+* **studio:** a paste into a paragraph keeps the formatting the copy carries ([#912](https://github.com/jxsuite/jx/issues/912)) ([89bb675](https://github.com/jxsuite/jx/commit/89bb6754bb0529c0f935bbbb888dc077a16cddf5))
+* **studio:** paste HTML source and rendered HTML as Jx elements ([#911](https://github.com/jxsuite/jx/issues/911)) ([71c0ed3](https://github.com/jxsuite/jx/commit/71c0ed37b9be33c1da43edfd75bb5707e34b6b64))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.4.0
+
+## [1.0.17](https://github.com/jxsuite/jx/compare/markup-v1.0.16...markup-v1.0.17) (2026-12-04)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 8.3.0
+
 ## [1.0.16](https://github.com/jxsuite/jx/compare/markup-v1.0.15...markup-v1.0.16) (2026-11-23)
 
 

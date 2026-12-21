@@ -6,10 +6,24 @@
  * adapter's fallthrough to static assets (compiler.md §6.3).
  */
 
+import { fileURLToPath } from "node:url";
 import { withBase } from "@jxsuite/schema/asset-paths";
 import { localeNegotiationMiddleware } from "../site/locale-negotiation.ts";
 import type { ResolvedI18n } from "../site/i18n.ts";
 import type { JxDocumentValue } from "@jxsuite/schema/types";
+import type { SiteServerEntry } from "../site/server-request.ts";
+
+/**
+ * Where the worker imports the server `Request` runner from: the compiler's own module, by path, so
+ * a project needs no dependency for it (spec.md §11.3). Resolved through the package's own export,
+ * which names the same file whether the compiler runs from source or from its bundle.
+ */
+export function serverRequestModule(): string {
+  return fileURLToPath(import.meta.resolve("@jxsuite/compiler/server-request")).replaceAll(
+    "\\",
+    "/",
+  );
+}
 
 /**
  * The route prefix the site worker registers its server functions under, and a compiled page or
@@ -64,7 +78,8 @@ export interface SiteConnectorSpec {
  * Used when `build.adapter` is set in project.json. Returns null if no entries or mounts are
  * provided.
  *
- * @param {{ exportName: string; src: string }[]} entries - Resolved server entries
+ * @param {SiteServerEntry[]} entries - Resolved server entries: module exports, and server
+ *   `Request`s the worker inlines
  * @param {object} [opts]
  * @param {string} [opts.baseUrl] - Base path for server endpoints. Default is `'/_jx/server'`
  * @param {string | null} [opts.adapter] - Deployment adapter: `"cloudflare-workers"`,
@@ -76,7 +91,7 @@ export interface SiteConnectorSpec {
  * @returns {string | null} Complete worker/server source string, or null
  */
 export function compileSiteServer(
-  entries: { exportName: string; src: string }[],
+  entries: SiteServerEntry[],
   opts: {
     baseUrl?: string;
     adapter?: string | null;
@@ -102,13 +117,32 @@ export function compileSiteServer(
     return null;
   }
 
-  const imports = entries
-    .map(({ exportName, src }) => `import { ${exportName} } from '${src}'`)
+  const moduleImports = entries.flatMap(({ exportName, src, request }) =>
+    request ? [] : [`import { ${exportName} } from '${src}'`],
+  );
+  // A server Request is its definition, inlined: the worker sends it with `env` (spec.md §11.3).
+  const requestRunners = entries.flatMap(({ exportName, request }) =>
+    request
+      ? [
+          `const ${exportName} = (args, env) => jxRunServerRequest(${JSON.stringify(request)}, args, env)`,
+        ]
+      : [],
+  );
+  const imports = [
+    ...moduleImports,
+    ...(requestRunners.length > 0
+      ? [
+          `import { runServerRequest as jxRunServerRequest } from ${JSON.stringify(serverRequestModule())}`,
+        ]
+      : []),
+    ...requestRunners,
+  ].join("\n");
+
+  const mountBlock = buildMountBlock(mounts, connectors, entries);
+
+  const routes = entries
+    .map(({ exportName, request }) => buildRoute(exportName, baseUrl, request !== undefined))
     .join("\n");
-
-  const mountBlock = buildMountBlock(mounts, connectors);
-
-  const routes = entries.map(({ exportName }) => buildRoute(exportName, baseUrl)).join("\n");
 
   // Workers static assets and Pages advanced mode (_worker.js) both route every request
   // Through the worker — unmatched paths must fall through to the ASSETS binding.
@@ -145,9 +179,15 @@ export default app
  *
  * @param {SiteMountSpec[]} mounts
  * @param {SiteConnectorSpec[]} connectors
+ * @param {readonly SiteServerEntry[]} [entries] - The server entries, each published as an action
+ *   under the keys of the state entries it serves, before any mount (extensions.md §11)
  * @returns {{ imports: string; routes: string }}
  */
-function buildMountBlock(mounts: SiteMountSpec[], connectors: SiteConnectorSpec[]) {
+function buildMountBlock(
+  mounts: SiteMountSpec[],
+  connectors: SiteConnectorSpec[],
+  entries: readonly SiteServerEntry[] = [],
+) {
   if (mounts.length === 0) {
     return { imports: "", routes: "" };
   }
@@ -164,6 +204,7 @@ function buildMountBlock(mounts: SiteMountSpec[], connectors: SiteConnectorSpec[
   const lines: string[] = [
     "// Extension server mounts (specs/extensions.md §11): one shared ctx, mounted in order.",
     "const jxCtx = {}",
+    ...actionLines(entries),
     `const jxConnectors = { ${connectors
       .map((c) => `${JSON.stringify(c.provider)}: ${c.className}`)
       .join(", ")} }`,
@@ -178,6 +219,16 @@ function buildMountBlock(mounts: SiteMountSpec[], connectors: SiteConnectorSpec[
   }
 
   return { imports: `\n${importLines.join("\n")}`, routes: `${lines.join("\n")}\n` };
+}
+
+/** Publish each server entry on the shared context under its state keys, for mounts to run. */
+function actionLines(entries: readonly SiteServerEntry[]): string[] {
+  const pairs = entries.flatMap(({ exportName, stateKeys = [] }) =>
+    stateKeys.map(
+      (key) => `[${JSON.stringify(key)}, async (args, env) => { await ${exportName}(args, env) }]`,
+    ),
+  );
+  return pairs.length === 0 ? [] : [`jxCtx.actions = new Map([${pairs.join(", ")}])`];
 }
 
 /** The subtree every extension mount lives under (`extension-registry.ts` enforces it). */
@@ -220,8 +271,21 @@ ${uses}
 `;
 }
 
-/** @param {string} exportName @param {string} baseUrl */
-function buildRoute(exportName: string, baseUrl: string) {
+/**
+ * One `POST` route. A server `Request` that its upstream refused answers 502 `Upstream error`, with
+ * the cause in the worker's log only, as a function's failure answers 500 `Server error`.
+ *
+ * @param {string} exportName - The function, and the route's last segment
+ * @param {string} baseUrl - The server-function prefix
+ * @param {boolean} [isRequest] - Whether it is a server `Request`
+ */
+function buildRoute(exportName: string, baseUrl: string, isRequest = false) {
+  const failure = isRequest
+    ? `const status = e?.status === 502 ? 502 : 500
+    console.error('jx: server request ${exportName} failed:', e)
+    return c.json({ ok: false, error: status === 502 ? 'Upstream error' : 'Server error' }, status)`
+    : `console.error('jx: server function ${exportName} threw:', e)
+    return c.json({ ok: false, error: 'Server error' }, 500)`;
   return `
 app.post('${baseUrl}/${exportName}', async (c) => {
   if (!/^application\\/([\\w.-]+\\+)?json\\b/i.test(c.req.header('content-type') ?? '')) {
@@ -231,8 +295,7 @@ app.post('${baseUrl}/${exportName}', async (c) => {
   try {
     return c.json((await ${exportName}(args, c.env)) ?? null)
   } catch (e) {
-    console.error('jx: server function ${exportName} threw:', e)
-    return c.json({ ok: false, error: 'Server error' }, 500)
+    ${failure}
   }
 })`;
 }

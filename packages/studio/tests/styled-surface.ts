@@ -43,7 +43,7 @@ async function definedClasses(): Promise<Set<string>> {
  * Class names `rel` puts in the DOM that no stylesheet defines — allow-listed ones included, so a
  * caller sees a name it is responsible for even while the gate is still tolerating it.
  *
- * @param rel Package-relative path, e.g. `src/panels/statement-editor.ts`.
+ * @param rel - Package-relative path, e.g. `src/panels/statement-editor.ts`.
  */
 export async function unstyledClassesOf(rel: string): Promise<string[]> {
   const defined = await definedClasses();

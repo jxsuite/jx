@@ -161,6 +161,7 @@ describe("getEffectiveImports", () => {
           { name: "ContentEntry", path: "/ext/parser/ContentEntry.class.json" },
           { name: "Markdown", path: "/ext/parser/Markdown.class.json" },
           { name: "NotAClass", path: "/ext/parser/readme.md" },
+          { name: "Pager", path: "/ext/parser/Pager.class.jxn" },
         ],
         contributions: [],
         name: "@jxsuite/parser",
@@ -179,6 +180,8 @@ describe("getEffectiveImports", () => {
       ContentEntry: "./mine/ContentEntry.class.json",
       // The first extension to declare a name keeps it.
       Markdown: "/ext/parser/Markdown.class.json",
+      // A class file in Jx Notation is a class file too.
+      Pager: "/ext/parser/Pager.class.jxn",
     });
   });
 });

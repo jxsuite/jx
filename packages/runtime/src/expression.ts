@@ -520,7 +520,7 @@ let activeCalls = 0;
  * {@link CALL_DEPTH_EXCEEDED} when {@link MAX_CALL_DEPTH} invocations are already in flight, and
  * restores the count when `run` returns or throws.
  *
- * @param run The invocation's body
+ * @param run - The invocation's body
  * @returns {T} What `run` returned
  */
 export function withCallDepth<T>(run: () => T): T {
@@ -541,8 +541,8 @@ export function withCallDepth<T>(run: () => T): T {
  * left undefined. Parameters come from a document that is not schema-validated at runtime, so an
  * entry that names nothing (null, or an object without a `name`) binds nothing.
  *
- * @param parameters The declared parameters, in call order
- * @param argValues The values the call passed, in the same order
+ * @param parameters - The declared parameters, in call order
+ * @param argValues - The values the call passed, in the same order
  * @returns {Record<string, JxScopeValue>} Name to value, for the body's `$args` refs
  */
 export function bindFormulaArgs(
@@ -567,9 +567,9 @@ export function bindFormulaArgs(
  * The scope callable a named formula lowers to: positional arguments are bound onto the declared
  * parameters, and every invocation counts toward {@link MAX_CALL_DEPTH}.
  *
- * @param node The formula's expression body
- * @param parameters The declared parameters, in call order
- * @param state The scope the body reads
+ * @param node - The formula's expression body
+ * @param parameters - The declared parameters, in call order
+ * @param state - The scope the body reads
  * @returns {Function} The positional callable
  */
 export function formulaCallable(
@@ -587,7 +587,7 @@ export function formulaCallable(
  * Whether a state entry is a callable (spec §19.4c, §20.3): a named formula, or a structured body
  * with a non-empty `parameters` list.
  *
- * @param def A state entry as the document wrote it
+ * @param def - A state entry as the document wrote it
  * @returns {boolean}
  */
 export function isCallableEntry(def: JxStateDefinition): boolean {
@@ -628,7 +628,7 @@ function collectStateRefKeys(value: JsonValue | undefined, out: Set<string>): vo
  * `#/state/<key>` pointer. Each strongly connected component with a cycle yields one shortest path
  * from its first key back to itself, and the result is ordered by each path's first key.
  *
- * @param defs A scope's state entries
+ * @param defs - A scope's state entries
  * @returns {string[][]} One path per cycle, such as `["b", "a", "b"]`; empty when acyclic
  * @docs framework/concepts/expressions
  */
@@ -1037,11 +1037,11 @@ export function isAssignmentOperator(op: string) {
  * Store an already-resolved right-hand side through an assignment node's writable target. The
  * statement engine calls it with the settled value of an awaited `call` (spec §20.2).
  *
- * @param node The assignment node (`=`, `+=`, `-=`, `*=`, `/=`)
- * @param rhs The resolved right-hand side
- * @param state The scope
- * @param event The event, for `event#/` targets
- * @param iterCtx Iteration and argument bindings
+ * @param node - The assignment node (`=`, `+=`, `-=`, `*=`, `/=`)
+ * @param rhs - The resolved right-hand side
+ * @param state - The scope
+ * @param event - The event, for `event#/` targets
+ * @param iterCtx - Iteration and argument bindings
  */
 export function applyAssignment(
   node: JxExpressionNode,

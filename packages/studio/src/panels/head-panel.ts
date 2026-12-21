@@ -31,7 +31,8 @@ import { isNativeDocumentPath } from "@jxsuite/schema/jxn";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { withPageDescription } from "@jxsuite/site/head-merger";
 import { layoutLevels } from "@jxsuite/site/layout";
-import { projectState, renderOnly, updateSession } from "../store";
+import { projectState, updateSession } from "../store";
+import { shallowRef } from "../reactivity";
 import type { DirEntry, JsonValue } from "../types";
 import { activeTab } from "../workspace/workspace";
 import { runActiveReported } from "../commands/run-reported";
@@ -75,6 +76,7 @@ import type {
   JxDocument,
   JxHeadEntry,
   JxMutableNode,
+  MetaKeyAttribute,
 } from "@jxsuite/schema/types";
 import type { Tab } from "../tabs/tab";
 import type * as MediaPickerModule from "../ui/media-picker";
@@ -88,10 +90,11 @@ import type {
 } from "../surfaces/panel-page";
 import type { SurfaceOption } from "../ui/surface";
 import type { SeoWarningView } from "../surfaces/seo";
+import { listedWhen } from "../ui/surface-states";
 
 interface MetaField {
   label: string;
-  attr: "name" | "property";
+  attr: MetaKeyAttribute;
   key: string;
   multiline?: boolean;
   media?: boolean;
@@ -100,7 +103,7 @@ interface MetaField {
 // ─── Layout picker ──────────────────────────────────────────────────────────
 
 /** @type {{ name: string; path: string }[] | null} */
-let layoutEntries: { name: string; path: string }[] | null = null;
+const layoutEntries = shallowRef<{ name: string; path: string }[] | null>(null);
 
 /**
  * List `layouts/` now and keep the answer as the picker's cache.
@@ -110,10 +113,11 @@ let layoutEntries: { name: string; path: string }[] | null = null;
  * only, because a layout is resolved as JSON.
  */
 export async function listLayoutEntries(): Promise<{ name: string; path: string }[]> {
+  let entries: { name: string; path: string }[];
   try {
     const platform = getPlatform();
     const listing = await platform.listDirectory("layouts");
-    layoutEntries = listing
+    entries = listing
       .filter((f: DirEntry) => f.type === "file" && isNativeDocumentPath(f.name))
       .map((f: DirEntry) => ({
         name: f.name
@@ -123,14 +127,14 @@ export async function listLayoutEntries(): Promise<{ name: string; path: string 
         path: `./layouts/${f.name}`,
       }));
   } catch {
-    layoutEntries = [];
+    entries = [];
   }
-  return layoutEntries;
+  layoutEntries.value = entries;
+  return entries;
 }
 
 async function loadLayoutEntries() {
   await listLayoutEntries();
-  renderOnly("rightPanel", "seoModal");
 }
 
 /**
@@ -139,7 +143,7 @@ async function loadLayoutEntries() {
  * how a preview ends up attributing a deleted layout's description to the open page.
  */
 export function invalidateLayoutPickerCache() {
-  layoutEntries = null;
+  layoutEntries.value = null;
   invalidateLayoutHeadCache();
 }
 
@@ -154,10 +158,21 @@ export function invalidateLayoutPickerCache() {
  * @returns {{ name: string; path: string }[] | null}
  */
 export function layoutPickerEntries(): { name: string; path: string }[] | null {
-  if (layoutEntries === null) {
+  const entries = layoutEntries.value;
+  if (entries === null) {
     void loadLayoutEntries();
   }
-  return layoutEntries;
+  return entries;
+}
+
+/**
+ * Subscribe the running effect to the layout listing and to the effective layout's head landing.
+ * Reads nothing else and starts no read, so the Inspector and the Search appearance modal can track
+ * what the Page tab draws without asking for it.
+ */
+export function trackLayoutHead(): void {
+  void layoutEntries.value;
+  void _layoutHead.value;
 }
 
 // ─── Field definitions ───────────────────────────────────────────────────
@@ -200,7 +215,7 @@ export const RESERVED_FM_KEYS = new Set(["title"]);
  * the head's empty one), and only one of them reaches the browser. A layout's or component's
  * `description` is data the build does not read, so it stays an ordinary field.
  *
- * @param tab The document whose fields are listed.
+ * @param tab - The document whose fields are listed.
  */
 export function reservedFmKeys(tab: Tab | null): ReadonlySet<string> {
   return isPageDocument(tab) ? new Set([...RESERVED_FM_KEYS, "description"]) : RESERVED_FM_KEYS;
@@ -210,7 +225,7 @@ export function reservedFmKeys(tab: Tab | null): ReadonlySet<string> {
  * A page's description, from wherever the build reads it: a `<meta name="description">` in its own
  * `$head` when it has one (stated last, it wins), else its `description` property.
  *
- * @param doc The head-bearing view of the document (`buildHeadDoc` for a Markdown page).
+ * @param doc - The head-bearing view of the document (`buildHeadDoc` for a Markdown page).
  */
 export function pageDescription(doc: JxMutableNode): string {
   const meta = findMetaEntry(doc.$head ?? [], "name", "description");
@@ -226,8 +241,8 @@ export function pageDescription(doc: JxMutableNode): string {
  * and its `$head` states none, else the head's meta (a page with neither gets the meta, as before).
  * An empty value removes it.
  *
- * @param doc The head-bearing view of the document.
- * @param value The new description, already trimmed.
+ * @param doc - The head-bearing view of the document.
+ * @param value - The new description, already trimmed.
  */
 export function setPageDescription(doc: JxMutableNode, value: string): void {
   if (!findMetaEntry(doc.$head ?? [], "name", "description") && isString(doc.description)) {
@@ -256,11 +271,11 @@ type HeadSlot = JxHeadEntry | null | undefined;
  * Find a `$head` meta entry by attribute match.
  *
  * @param {JxHeadEntry[]} head
- * @param {"name" | "property"} attr
+ * @param {MetaKeyAttribute} attr
  * @param {string} key
  * @returns {JxHeadEntry | undefined}
  */
-export function findMetaEntry(head: readonly HeadSlot[], attr: "name" | "property", key: string) {
+export function findMetaEntry(head: readonly HeadSlot[], attr: MetaKeyAttribute, key: string) {
   return head.find((e): e is JxHeadEntry => e?.tagName === "meta" && e.attributes?.[attr] === key);
 }
 
@@ -304,13 +319,13 @@ export function isManagedEntry(entry: HeadSlot) {
  * Upsert or remove a meta entry in `doc.$head`.
  *
  * @param {JxMutableNode} doc
- * @param {"name" | "property"} attr
+ * @param {MetaKeyAttribute} attr
  * @param {string} key
  * @param {string} content
  */
 export function upsertMeta(
   doc: JxMutableNode,
-  attr: "name" | "property",
+  attr: MetaKeyAttribute,
   key: string,
   content: string,
 ) {
@@ -472,7 +487,7 @@ const NOT_SUPPLIED: ResolvedHeadField = { donor: null, source: "none", value: ""
  */
 function metaContentIn(
   head: readonly HeadSlot[],
-  attr: "name" | "property",
+  attr: MetaKeyAttribute,
   key: string,
 ): string | null {
   let found: string | null = null;
@@ -492,13 +507,13 @@ function metaContentIn(
  * which is what the browser gets.
  *
  * @param {HeadLayers} layers
- * @param {"name" | "property"} attr
+ * @param {MetaKeyAttribute} attr
  * @param {string} key
  * @returns {ResolvedHeadField}
  */
 export function resolveMetaField(
   layers: HeadLayers,
-  attr: "name" | "property",
+  attr: MetaKeyAttribute,
   key: string,
 ): ResolvedHeadField {
   const page = metaContentIn(layers.page, attr, key);
@@ -654,7 +669,7 @@ export const SEO_PROBLEM_SOURCE = "Search appearance";
  * surfaces name the same thing.
  *
  * @param {SeoPreview} preview
- * @param {string} [path] The document's path, so a row can open the file it is about.
+ * @param {string} [path] - The document's path, so a row can open the file it is about.
  * @returns {number} How many Problems were filed.
  */
 export function reportSeoProblems(preview: SeoPreview, path?: string): number {
@@ -715,7 +730,7 @@ function hasTitleEntry(layers: HeadLayers): boolean {
  * `head-merger.ts`. "Missing" is decided on the MERGED value, so a page that inherits a description
  * from the site is never told it has none — the defect site-architecture.md §8.6 names by name.
  *
- * @param {SeoPreview} preview — `warnings` is ignored; this computes it.
+ * @param {SeoPreview} preview - `warnings` is ignored; this computes it.
  * @param {HeadLayers} layers
  * @returns {SeoWarningView[]}
  */
@@ -854,14 +869,19 @@ export function buildSeoPreview(layers: HeadLayers, ctx: SeoPreviewContext): Seo
  * `probe.idle()`'s platform source already accounts for it — no new in-flight declaration.
  */
 
-let _layoutHeadPath: string | null = null;
-let _layoutLevels: HeadLayoutLevel[] = [];
+/**
+ * The layout chain read for one path. Reactive: the Page tab and the Search appearance modal read
+ * it.
+ */
+const _layoutHead = shallowRef<{ levels: HeadLayoutLevel[]; path: string | null }>({
+  levels: [],
+  path: null,
+});
 let _layoutHeadPending: string | null = null;
 
 /** Drop the cached layout head, so the next preview re-reads the file. */
 export function invalidateLayoutHeadCache(): void {
-  _layoutHeadPath = null;
-  _layoutLevels = [];
+  _layoutHead.value = { levels: [], path: null };
   _layoutHeadPending = null;
 }
 
@@ -902,12 +922,11 @@ async function loadLayoutHead(path: string): Promise<void> {
     return;
   }
   _layoutHeadPending = null;
-  _layoutHeadPath = path;
-  _layoutLevels = levels;
-  // Search appearance shows the merged head, and the layout layer arrives asynchronously. A modal
-  // Left off this list renders the page's own head with the layout layer missing — which reads as
-  // "you have no description" on a page that inherits one.
-  renderOnly("seoModal");
+  /* Search appearance shows the merged head, and the layout layer arrives asynchronously. The modal
+     and the Page tab read this value inside their own effects, so landing it repaints them; left
+     unread, the page's own head would render with the layout layer missing — which reads as "you
+     have no description" on a page that inherits one. */
+  _layoutHead.value = { levels, path };
 }
 
 /**
@@ -940,7 +959,7 @@ export interface LayoutHead {
  * lands. Showing nothing briefly is the honest state — the alternative is attributing the layout's
  * entries to the page.
  *
- * @param {Tab | null} tab — the tab whose document the entries are being resolved FOR.
+ * @param {Tab | null} tab - The tab whose document the entries are being resolved FOR.
  * @param {string | false} [docLayout]
  * @returns {LayoutHead}
  */
@@ -950,8 +969,9 @@ export function layoutHeadEntries(tab: Tab | null, docLayout?: string | false): 
     return { levels: [], name: null };
   }
   const name = layoutDisplayName(path);
-  if (path === _layoutHeadPath) {
-    return { levels: _layoutLevels, name };
+  const head = _layoutHead.value;
+  if (path === head.path) {
+    return { levels: head.levels, name };
   }
   void loadLayoutHead(path);
   return { levels: [], name };
@@ -960,9 +980,9 @@ export function layoutHeadEntries(tab: Tab | null, docLayout?: string | false): 
 /**
  * The preview for the document the card is showing.
  *
- * @param {Tab | null} tab — the tab the card was drawn for; its route and its layout, not the
+ * @param {Tab | null} tab - The tab the card was drawn for; its route and its layout, not the
  *   focused pane's.
- * @param {JxMutableNode} doc — the head-bearing view of the document (`buildHeadDoc` for content).
+ * @param {JxMutableNode} doc - The head-bearing view of the document (`buildHeadDoc` for content).
  * @returns {SeoPreview}
  */
 export function seoPreviewFor(tab: Tab | null, doc: JxMutableNode): SeoPreview {
@@ -1061,7 +1081,7 @@ export function buildHeadDoc(
  * pane's; resolving `activeTab.value` here once let an edit in one pane retitle the document in the
  * other.
  *
- * @param {Tab | null} tab The document to commit into.
+ * @param {Tab | null} tab - The document to commit into.
  * @param {() => void} rerender
  * @param {(doc: JxMutableNode) => void} fn
  */
@@ -1692,7 +1712,7 @@ function view(ctx: PagePanelContext): PagePanelView {
     addValue: _addValue,
     customCount: String(entries.length),
     customEntries: entries,
-    customState: entries.length === 0 ? "empty" : "listed",
+    customState: listedWhen(entries.length > 0),
     sections,
     tagOptions: TAG_OPTIONS,
   };
@@ -1911,8 +1931,8 @@ const ACTIONS: PagePanelActions = {
 /**
  * Draw the panel into `host`, or bring the one already there up to date.
  *
- * @param {HTMLElement} host The panel's content area.
- * @param {PagePanelContext} ctx What the panel is drawn against.
+ * @param {HTMLElement} host - The panel's content area.
+ * @param {PagePanelContext} ctx - What the panel is drawn against.
  */
 export function renderPagePanel(host: HTMLElement, ctx: PagePanelContext): void {
   if (host !== _host) {

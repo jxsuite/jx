@@ -71,10 +71,10 @@ const REPAIR_COMMAND: Record<PopoverFix, string> = {
  * the author was told about the last block and never heard about the earlier one. The first
  * occurrence keeps the bare key, so nothing already distinct moves.
  *
- * @param seen How many keys of each shape this run has filed already, mutated in place.
- * @param prefix The report half filing it, `popover` or `dialog`.
- * @param rule The defect's rule id.
- * @param path The node the defect is about.
+ * @param seen - How many keys of each shape this run has filed already, mutated in place.
+ * @param prefix - The report half filing it, `popover` or `dialog`.
+ * @param rule - The defect's rule id.
+ * @param path - The node the defect is about.
  * @returns The key to file it under.
  */
 function problemKey(
@@ -92,8 +92,8 @@ function problemKey(
 /**
  * File every popover defect in `doc` as a Problem, replacing whatever this source filed before.
  *
- * @param doc The document to check.
- * @param path The document's project-relative path, for the Problem's file column.
+ * @param doc - The document to check.
+ * @param path - The document's project-relative path, for the Problem's file column.
  * @returns How many findings were filed.
  */
 export function reportPopoverProblems(doc: JxElement, path?: string): number {
@@ -333,7 +333,7 @@ export function popoverCommands(): AnyCommand[] {
  * the running app are two different code paths, and a record in one and not the other is a command
  * CI counts and the app cannot run.
  *
- * @param registry The registry to register into.
+ * @param registry - The registry to register into.
  */
 export function registerPopoverCommands(registry: CommandRegistry): void {
   registry.registerAll(popoverCommands());

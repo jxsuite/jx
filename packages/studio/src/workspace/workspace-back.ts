@@ -61,8 +61,8 @@ const SOURCE_MODE = "source";
  * to: a workspace that draws a strip (its strip is the way between documents), a tab of another
  * workspace, and a workspace's home itself.
  *
- * @param tab The tab a pane is showing
- * @param id The workspace on screen
+ * @param tab - The tab a pane is showing
+ * @param id - The workspace on screen
  */
 export function backTargetOf(
   tab: Tab | null,
@@ -116,8 +116,8 @@ export interface WorkspaceBackDeps {
 /**
  * Go back from what `paneId` shows to its workspace's home. `false` when there is nowhere to go.
  *
- * @param paneId The pane whose Back control was pressed
- * @param deps The close and the view switch
+ * @param paneId - The pane whose Back control was pressed
+ * @param deps - The close and the view switch
  */
 export async function goBack(paneId: string, deps: WorkspaceBackDeps): Promise<boolean> {
   const tab = tabOfPane(paneId);
@@ -149,7 +149,7 @@ export async function goBack(paneId: string, deps: WorkspaceBackDeps): Promise<b
  * one), which the platform closes on Escape, and which a cancelled Escape would leave standing over
  * a view that had gone.
  *
- * @param deps The close and the view switch
+ * @param deps - The close and the view switch
  */
 export function workspaceBackCommands(deps: WorkspaceBackDeps): AnyCommand[] {
   return [

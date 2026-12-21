@@ -34,6 +34,8 @@ const revealed: JxPath[] = [];
 const countAsks: JxPath[] = [];
 
 void mock.module("../src/canvas/iframe-host", () => ({
+  commitActiveEditSession: () => {},
+  resumeCanvasCaret: () => false,
   flushCanvasEdits: () => Promise.resolve(),
   getEditBarAnchorRect: () => ({ height: 20, left: 30, top: 200, width: 100 }),
   getEditSnapshot: () => ({ editing: false, editingProp: null, snapshot: null }),

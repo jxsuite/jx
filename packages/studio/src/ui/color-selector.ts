@@ -30,7 +30,7 @@ import { isNumber, isString } from "@jxsuite/schema/guards";
 import { activeTab } from "../workspace/workspace";
 import { getEffectiveStyle } from "../site-context";
 import { resolveTokenValue, tokenRefName } from "../style/token-ref";
-import { kebabToLabel } from "../utils/studio-utils";
+import { keyToLabel } from "../utils/labels";
 
 /**
  * One colour the project has named, as a swatch reads it — the palette a Style or Content `color`
@@ -56,11 +56,11 @@ export interface ColorTokenView {
  * "Primary Blue". A token named `--color` alone has nothing left after the prefix, and falls back
  * to its own name rather than announcing itself as the empty string.
  *
- * @param {string} name The custom property's name, with its leading dashes.
+ * @param {string} name - The custom property's name, with its leading dashes.
  * @returns {string}
  */
 function varToLabel(name: string): string {
-  return kebabToLabel(name.replace(/^--color-?/, "")) || name;
+  return keyToLabel(name.replace(/^--color-?/, "")) || name;
 }
 
 /**
@@ -77,7 +77,7 @@ export function colorTokens(): ColorTokenView[] {
   /* `getEffectiveStyle` answers with an object whatever it is given — the site's, the document's,
      the two merged, or an empty one — so there is no absent case to guard, and the guard that used
      to stand here was a branch no test could reach because nothing could produce it. */
-  const style = getEffectiveStyle(activeTab.value?.doc.document?.style);
+  const style = getEffectiveStyle(activeTab.value?.doc.document.style);
   const tokens: ColorTokenView[] = [];
   for (const [name, value] of Object.entries(style)) {
     if (name.startsWith("--color") && (isString(value) || isNumber(value))) {
@@ -100,14 +100,14 @@ export function colorTokens(): ColorTokenView[] {
  * Empty for a literal, which draws itself, and for a reference the style cannot resolve — a token a
  * stylesheet defines, or an alias loop — where the field's own fallback is the right one.
  *
- * @param {string} value The row's value as the field holds it.
+ * @param {string} value - The row's value as the field holds it.
  * @returns {string} The colour to draw, or the empty string.
  */
 export function resolvedColor(value: string): string {
   if (tokenRefName(value) === null) {
     return "";
   }
-  const style = getEffectiveStyle(activeTab.value?.doc.document?.style);
+  const style = getEffectiveStyle(activeTab.value?.doc.document.style);
   const resolved = resolveTokenValue(style, value);
   return resolved === undefined ? "" : String(resolved);
 }

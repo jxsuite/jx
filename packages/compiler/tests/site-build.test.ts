@@ -32,13 +32,13 @@ import {
 
 const TMP = resolve(import.meta.dir, "__test-site__");
 
-/** @param {string} path @param {JsonValue} obj */
+/** @param {string} path - @param {JsonValue} obj */
 function writeJSON(path: string, obj: JsonValue) {
   mkdirSync(resolve(TMP, ...path.split("/").slice(0, -1)), { recursive: true });
   writeFileSync(resolve(TMP, path), JSON.stringify(obj, null, 2), "utf8");
 }
 
-/** @param {string} path @param {string} content */
+/** @param {string} path - @param {string} content */
 function writePlain(path: string, content: string) {
   mkdirSync(resolve(TMP, ...path.split("/").slice(0, -1)), { recursive: true });
   writeFileSync(resolve(TMP, path), content, "utf8");
@@ -1284,6 +1284,31 @@ describe("buildSite — cloudflare images service", () => {
     // The worker is still emitted (wrangler "main" requires it) but carries no image code
     const worker = readFileSync(resolve(CF_IMG_TMP, "dist/worker.js"), "utf8");
     expect(worker).not.toContain("/_jx/image");
+  });
+
+  it("writes the project's env values into wrangler.jsonc as vars (extensions.md §13.2)", async () => {
+    await setupProject("cloudflare-workers");
+    const configPath = resolve(CF_IMG_TMP, "project.json");
+    const config: JsonValue = JSON.parse(readFileSync(configPath, "utf8"));
+    const withEnv: JsonObject = { env: { FROM: { value: "hi@test.com" }, KEY: { secret: true } } };
+    if (isJsonObject(config)) {
+      Object.assign(withEnv, config, { env: withEnv.env });
+    }
+    writeFileSync(configPath, JSON.stringify(withEnv));
+    writeFileSync(resolve(CF_IMG_TMP, "wrangler.jsonc"), '{\n\t// mine\n\t"name": "cf"\n}\n');
+    const result = await buildSite(CF_IMG_TMP, { verbose: true });
+    expect(result.errors).toHaveLength(0);
+    const wrangler = readFileSync(resolve(CF_IMG_TMP, "wrangler.jsonc"), "utf8");
+    expect(wrangler).toContain("// mine");
+    expect(wrangler).toContain('"FROM": "hi@test.com"');
+    expect(wrangler).not.toContain("KEY");
+  });
+
+  it("a wrangler.jsonc that cannot be read is a build error naming it", async () => {
+    await setupProject("cloudflare-workers");
+    mkdirSync(resolve(CF_IMG_TMP, "wrangler.jsonc"));
+    const result = await buildSite(CF_IMG_TMP, { verbose: false });
+    expect(result.errors.join("\n")).toContain("Error updating wrangler.jsonc");
   });
 });
 

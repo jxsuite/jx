@@ -14,6 +14,8 @@ import {
   compileStyles,
   createCompileContext,
   escapeHtml,
+  escapeTextContent,
+  scriptCode,
   PREFORMATTED_TAGS,
   pureSchemeOf,
   resolveStaticTagName,
@@ -160,8 +162,8 @@ function compileNode(
  */
 function buildStaticInner(def: JxMutableNode, tag: string, context: CompileContext): string {
   if (def.textContent !== undefined) {
-    const value = resolveStaticValue(def.textContent, context.scope);
-    return value == null ? "" : escapeHtml(String(value));
+    const value = scriptCode(def) ?? resolveStaticValue(def.textContent, context.scope);
+    return value == null ? "" : escapeTextContent(tag, String(value));
   }
   if (def.innerHTML) {
     // An expanded instance's markup is finished HTML, never a template (`isExpandedInstance`).

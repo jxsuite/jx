@@ -41,8 +41,8 @@ afterEach(() => {
  * A mounted `jx-field`, with attributes written before it connects and the control slotted the way
  * a consumer writes it.
  *
- * @param {Record<string, string>} [attrs] Attributes to set before connecting
- * @param {string} [markup] Light-DOM children: the control, and anything for the help slot
+ * @param {Record<string, string>} [attrs] - Attributes to set before connecting
+ * @param {string} [markup] - Light-DOM children: the control, and anything for the help slot
  * @returns {Promise<JxField>} The connected element, after its first render and its mount
  */
 async function row(attrs: Record<string, string> = {}, markup = ""): Promise<JxField> {
@@ -69,8 +69,8 @@ type NamedControl = HTMLElement & { labelledby: string; describedby: string };
 /**
  * The first slotted kit control of one tag, typed by the naming props its definition observes.
  *
- * @param {Element} root The row to search
- * @param {"jx-checkbox" | "jx-textfield"} tag A kit control whose document declares both props
+ * @param {Element} root - The row to search
+ * @param {"jx-checkbox" | "jx-textfield"} tag - A kit control whose document declares both props
  * @returns {NamedControl} The control (unchecked for absence, like the inline casts it replaced)
  */
 function namedControl(root: Element, tag: "jx-checkbox" | "jx-textfield"): NamedControl {

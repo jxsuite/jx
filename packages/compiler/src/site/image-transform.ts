@@ -35,7 +35,7 @@ import {
   isString,
   isTemplateString,
 } from "@jxsuite/schema/guards";
-import { propertyAttrText } from "../shared.ts";
+import { propertyAttrText, slottedChildren } from "../shared.ts";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { extractXmp, xmpFormatOf } from "@jxsuite/site/xmp-containers";
 import { readMediaRecord } from "@jxsuite/site/xmp-packet";
@@ -44,6 +44,13 @@ import type { AssetMount } from "@jxsuite/schema/asset-paths";
 import type { ImageConfig, ImageManifest, ImageVariant } from "./image-optimizer.ts";
 import type { JxAttributeValue, JxDocument, JxMutableNode, JxStyle } from "@jxsuite/schema/types";
 import type { CacheManifest } from "./image-cache.ts";
+import type { SlottedChild } from "../shared.ts";
+
+/**
+ * What a template position may hold: an element definition, a `$slotted` child, or a text, number,
+ * boolean or empty child, which carries no image and is skipped by `templateChildren`.
+ */
+type TemplateChild = JxMutableNode | SlottedChild | string | number | boolean | null | undefined;
 
 /**
  * The local sources the variant pass takes: the extensions of the formats the compiler's native
@@ -83,7 +90,7 @@ let dimensionsWarned = false;
  * @param {ImageMetaCache} metaCache
  * @returns {Promise<{ width: number | null; height: number | null; hash: string }>}
  */
-async function resolveCfMeta(absoluteSrc: string, metaCache: ImageMetaCache) {
+export async function resolveCfMeta(absoluteSrc: string, metaCache: ImageMetaCache) {
   let meta = metaCache.get(absoluteSrc);
   if (!meta) {
     const hash = contentHash(absoluteSrc);
@@ -160,7 +167,7 @@ function srcsetSafe(src: string) {
  * @param {CacheManifest} cache
  * @returns {Promise<ImageManifest>}
  */
-async function resolveManifest(
+export async function resolveManifest(
   absoluteSrc: string,
   src: string,
   config: ImageConfig,
@@ -425,16 +432,17 @@ async function walkAndTransform(
 
 /**
  * The element definitions under a node: its `children`, a repeater's `map` template wherever the
- * repeater sits (the whole `children` value or one child among siblings), and every `$switch` case.
- * A row and a case are rendered later, by a module, from this same definition, so an `<img>` in one
- * is decided here or nowhere (site-architecture.md §9.2.7).
+ * repeater sits (the whole `children` value or one child among siblings), every `$switch` case, and
+ * the `$slotted` children of a page-level instance. A row and a case are rendered later, by a
+ * module, from this same definition, so an `<img>` in one is decided here or nowhere
+ * (site-architecture.md §9.2.7).
  *
  * @param {JxMutableNode | JxDocument} node
  * @returns {JxMutableNode[]}
  */
 function templateChildren(node: JxMutableNode | JxDocument): JxMutableNode[] {
   const found: JxMutableNode[] = [];
-  const visit = (child: JxMutableNode["children"] | JxMutableNode | string | null) => {
+  const visit = (child: TemplateChild) => {
     // Text children carry no images, and a non-object child (an authored `null`) is skipped.
     if (!isNodeObject(child)) {
       return;
@@ -455,6 +463,11 @@ function templateChildren(node: JxMutableNode | JxDocument): JxMutableNode[] {
   const cases: Record<string, JxMutableNode> = node.cases ?? {};
   for (const branch of Object.values(cases)) {
     visit(branch);
+  }
+  // A page-level instance keeps the children written inside it as `$slotted` (#830).
+  // The page's target compiles them after this pass, so they are visited here exactly as `children` are.
+  for (const child of slottedChildren(node) ?? []) {
+    visit(child);
   }
   return found;
 }

@@ -56,7 +56,7 @@ const list = JSON.parse(readFileSync(resolve(root, "icons/list.json"), "utf8")) 
  * A kit document or stylebook page as the JSON tree it was read from, for the walkers below that
  * visit every key rather than the ones the document interfaces name.
  *
- * @param {JxDocument} doc A `components/*.json` import or a parsed stylebook page
+ * @param {JxDocument} doc - A `components/*.json` import or a parsed stylebook page
  * @returns {JsonObject} The same object
  */
 function jsonOf(doc: JxDocument): JsonObject {
@@ -69,7 +69,7 @@ function jsonOf(doc: JxDocument): JsonObject {
 /**
  * The `parameters` a state entry declares, when it is an object that declares any.
  *
- * @param {JxStateDefinition} entry One `state` entry
+ * @param {JxStateDefinition} entry - One `state` entry
  * @returns {JsonValue | undefined} Its `parameters`, or undefined
  */
 function parametersOf(entry: JxStateDefinition): JsonValue | undefined {
@@ -80,7 +80,7 @@ function parametersOf(entry: JxStateDefinition): JsonValue | undefined {
  * The icon names a stylebook page lists in `state.names`, refusing a list that holds anything but
  * names rather than letting it pass unread.
  *
- * @param {JxDocument} page A stylebook page
+ * @param {JxDocument} page - A stylebook page
  * @returns {string[]} The names, empty when the page lists none
  */
 function namesOf(page: JxDocument): string[] {
@@ -180,7 +180,7 @@ function* styleValues(style: JxStyle | JxStyle[string]): Generator<string> {
 /**
  * The state keys a document binds to an `on*` key, anywhere in its tree.
  *
- * @param node The document or subtree.
+ * @param node - The document or subtree.
  * @returns {Set<string>} The state key names, without their pointer prefix.
  */
 function handlerKeys(node: JsonValue, out = new Set<string>()): Set<string> {
@@ -228,7 +228,7 @@ const NAME_PROPS = ["label", "labelledby", "describedby"] as const;
 /**
  * Every `dispatchEvent` node in a function body, wherever it nests.
  *
- * @param node A function body or any subtree of one.
+ * @param node - A function body or any subtree of one.
  * @yields {JsonObject} One node carrying a string `dispatchEvent`
  */
 function* dispatchNodes(node: JsonValue): Generator<JsonObject> {
@@ -473,7 +473,7 @@ describe("the kit ships no CSS class", () => {
   /**
    * Every `class` a document writes, however it is spelled.
    *
-   * @param node The document or subtree.
+   * @param node - The document or subtree.
    * @yields {[string, string]} A label for messages, and the class value.
    */
   function* classAttributes(node: JsonValue, path = "root"): Generator<[string, string]> {
@@ -532,7 +532,7 @@ describe("the kit keeps its principles (ui.md §2)", () => {
    * Every key path in a document, so a `$shadow` anywhere — root, child, nested definition — is
    * found rather than only one at the top.
    *
-   * @param node The document or subtree.
+   * @param node - The document or subtree.
    * @yields {string} The path of each `$shadow` key.
    */
   function* shadowKeys(node: JsonValue, path = "root"): Generator<string> {
@@ -566,7 +566,7 @@ describe("the kit keeps its principles (ui.md §2)", () => {
    * Every entry under a `style` object, however deeply nested, so a nested selector or at-rule
    * cannot hide a key. `$`-prefixed keys are prose and skipped.
    *
-   * @param node The document or subtree.
+   * @param node - The document or subtree.
    * @yields {[string, string, unknown]} The path, key and value of each style entry.
    */
   function* styleEntries(node: JsonValue, path = "root"): Generator<[string, string, JsonValue]> {

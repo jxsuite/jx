@@ -16,17 +16,15 @@
  * @license MIT
  */
 
+import type { AiProviderFamily } from "@jxsuite/protocol/types";
 import type { JsonValue, ToolResult } from "../core-types.ts";
 import type { JSONSchema } from "../tools.ts";
 
 export type { JsonArray, JsonObject, JsonValue } from "../core-types.ts";
 
-/** The provider families a block can come from, and that an adapter projects onto. */
-export type ProviderFamily = "openai-compat" | "anthropic";
-
 /** Which provider produced a block, for a block that must only be replayed to that provider. */
 export interface Provenance {
-  readonly family: ProviderFamily;
+  readonly family: AiProviderFamily;
   /** The model that produced it; null only for data migrated from the v1 shape. */
   readonly model: string | null;
   /**
@@ -79,14 +77,17 @@ export interface ToolResultBlock {
 /** Provider data the model has no neutral word for, kept for that provider alone. */
 export interface OpaqueBlock {
   readonly type: "opaque";
-  readonly family: ProviderFamily;
+  readonly family: AiProviderFamily;
   readonly data: JsonValue;
 }
 
 export type Block = TextBlock | ReasoningBlock | ToolCallBlock | ToolResultBlock | OpaqueBlock;
 
+/** The two parties to a conversation: the person, and the model answering. */
+export type ConversationRole = "user" | "assistant";
+
 /** `system` is the v1 passthrough: a message any consumer may push, sent as it is. */
-export type Role = "user" | "assistant" | "tool" | "system";
+export type Role = ConversationRole | "tool" | "system";
 
 /** What a synthetic message is, for a message the harness rather than the model wrote. */
 export type MessageKind =
@@ -103,7 +104,7 @@ export interface MessageMeta {
   readonly origin?: "model" | "harness" | "user";
   readonly kind?: MessageKind;
   readonly model?: string;
-  readonly family?: ProviderFamily;
+  readonly family?: AiProviderFamily;
   readonly incomplete?: "error" | "truncated" | "length";
   readonly turnId?: string;
   /** A host's own facts, under reverse-DNS keys such as `com.jxsuite.studio/ledger`. */

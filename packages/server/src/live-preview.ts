@@ -39,22 +39,34 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { serveSite, siteContext, siteHeaders } from "@jxsuite/site/serve";
 import { pageShell, problemShell } from "@jxsuite/site/shell";
 import type { ShellOptions } from "@jxsuite/site/shell";
 import { SERVABLE_ROOTS } from "@jxsuite/site/paths";
 import { buildSiteStyleCSS } from "@jxsuite/site/site-style";
 import type { AssetIO, SiteContext, SiteTree } from "@jxsuite/site/serve";
+import type { EntryResolver } from "@jxsuite/site/bake-state";
 import { ComposeError, readProjectConfig } from "@jxsuite/site/compose";
 import type { DocumentParser, SiteIO } from "@jxsuite/site/compose";
 import { buildProjectExtensionRegistry } from "@jxsuite/compiler/format-host";
 import { isNonNullObject } from "@jxsuite/schema/guards";
-import { projectMediaType, handleResolve, handleServerFunction } from "./resolve.ts";
+import {
+  projectClassSrc,
+  projectMediaType,
+  handleResolve,
+  handleServerFunction,
+  resolveEntryBody,
+} from "./resolve.ts";
+import type { ResolveBody } from "./resolve.ts";
 import { createSseHub } from "./sse.ts";
 import type { SseHub } from "./sse.ts";
 import { LIVE_NAMESPACE, PREVIEW_CLIENT_JS } from "./preview-client.ts";
 import { HARNESS_KEY_PARAM, composeHarness, harnessTarget } from "./preview-harness.ts";
 import { HARNESS_ROUTE } from "@jxsuite/protocol/preview-harness";
+import { problemMessage } from "@jxsuite/protocol/problem";
+import type { FailureBody } from "@jxsuite/protocol/problem";
+import type { JsonValue } from "@jxsuite/schema/types";
 import { handleJxMounts } from "./jx-mounts.ts";
 import { hostIsLoopbackOrAbsent, loopbackGate, originHostGate, secretsMatch } from "./net-guard.ts";
 import { problem } from "./problem.ts";
@@ -380,9 +392,9 @@ function takeHarnessGrant(entry: Running, address: string): boolean {
  * and no key is either the opener's first fetch, which is sent on to the keyed address, or somebody
  * else's writing, which renders the component with its defaults.
  *
- * @param entry The running origin.
- * @param projectRoot The project it serves.
- * @param url The request's address. Its path is read as SENT, not decoded: the harness normalizes
+ * @param entry - The running origin.
+ * @param projectRoot - The project it serves.
+ * @param url - The request's address. Its path is read as SENT, not decoded: the harness normalizes
  *   it the way every other read on this origin does, and decoding twice would turn `%252e` into a
  *   dot.
  */
@@ -558,8 +570,70 @@ async function handle(entry: Running, projectRoot: string, req: Request): Promis
   const { assets, io } = makeIO(projectRoot, paths);
   return serveSite(pathname, io, assets, context, {
     mediaType: (path) => projectMediaType(projectRoot, path),
+    resolveEntry: entryResolver(projectRoot),
     shell: shellOptions(entry),
   });
+}
+
+/**
+ * The state-entry keys the resolver must not hand a class as config, beyond the `$`-keys
+ * {@link resolveEntryBody} takes off itself: the rest of spec.md §12.3's reserved set.
+ */
+const ENTRY_RESERVED: ReadonlySet<string> = new Set(["timing", "default", "description"]);
+
+/**
+ * A page's build-time class entries, resolved here before the page is shelled
+ * (`@jxsuite/site/bake-state`), the way a build resolves them.
+ *
+ * The runtime could resolve each one through `/__jx_resolve__`, and did, but it posts an entry with
+ * no page around it: its class saw an empty route, so a `ContentEntry` whose `id` is
+ * `#/$params/slug` read no slug, resolved to `null`, and a dynamic route like `pages/posts/[slug]`
+ * rendered with no entry and none of its images. Resolved here, each entry sees the route the page
+ * was composed for and every entry resolved before it, which is what a build hands it as
+ * `_document`.
+ *
+ * An entry whose class this host cannot name (no `$src`, and no enabled extension provides its
+ * `$prototype`) is left for the runtime, as before.
+ */
+function entryResolver(projectRoot: string): EntryResolver {
+  return async (def, page) => {
+    const $src = def.$src ?? (await projectClassSrc(projectRoot, def.$prototype));
+    if ($src === undefined) {
+      return null;
+    }
+    const body: ResolveBody = {
+      // A relative `$src` resolves against the declaring page's directory, as in a build.
+      $base: pathToFileURL(join(projectRoot, page.route.sourcePath)).href,
+      $src,
+    };
+    for (const [key, value] of Object.entries(def)) {
+      if (key !== "$src" && key !== "$base" && !ENTRY_RESERVED.has(key)) {
+        /* SAFETY: a composed page's state was parsed out of the project's documents, so each
+           member of one of its entries is JSON. */
+        body[key] = value as ResolveBody[string];
+      }
+    }
+    const answer = await resolveEntryBody(body, projectRoot, projectRoot, page);
+    if (!answer.ok) {
+      throw new Error(await answerMessage(answer));
+    }
+    /* SAFETY: a resolved answer is the class's value, which `resolveEntryBody` serializes with
+       `Response.json`. */
+    return { value: (await answer.json()) as JsonValue };
+  };
+}
+
+/** What a refused resolve says about itself: a problem's `detail`, or its plain-text body. */
+async function answerMessage(answer: Response): Promise<string> {
+  const text = await answer.text();
+  let body: FailureBody = text;
+  try {
+    /* SAFETY: the text parsed as JSON. */
+    body = JSON.parse(text) as JsonValue;
+  } catch {
+    // Not JSON: a plain-text refusal is its own message.
+  }
+  return problemMessage(body, answer.status);
 }
 
 /**

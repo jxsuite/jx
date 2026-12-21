@@ -380,9 +380,9 @@ function stick(element: HTMLElement, threshold: number): void {
  * The host is CLEARED first: this document is the whole of what the assistant shows, and whatever
  * was in the container belongs to a render that is over.
  *
- * @param {HTMLElement} host The assistant's persistent container.
- * @param {AiChatView} view What to draw to begin with.
- * @param {AiChatActions} actions What each control does. Read once, when the scope is made.
+ * @param {HTMLElement} host - The assistant's persistent container.
+ * @param {AiChatView} view - What to draw to begin with.
+ * @param {AiChatActions} actions - What each control does. Read once, when the scope is made.
  * @returns {AiChatSurface}
  */
 export function mountAiChatSurface(

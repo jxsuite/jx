@@ -114,7 +114,7 @@ function liveDefs(): Record<string, JsonValue> {
 /**
  * Parse `project.json` text this suite controls.
  *
- * @param text A committed `project.json`, or a JSON object literal written in this file.
+ * @param text - A committed `project.json`, or a JSON object literal written in this file.
  */
 function parseConfig(text: string): ProjectConfig {
   /* SAFETY: a committed project.json is held to project.schema.json by `bun run

@@ -37,6 +37,7 @@ import type { ExtensionCatalogMeta } from "@jxsuite/catalog";
 import type { ExtensionSectionInfo } from "@jxsuite/protocol";
 import { EXTENSION_MANIFEST } from "@jxsuite/schema/extension-registry";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import { parseClassObject } from "@jxsuite/schema/jxn";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 import { deltaSize, pointerDelta } from "./check-schema-freshness.ts";
 import { headingsOf } from "./docs/lib/headings.ts";
@@ -190,7 +191,10 @@ export function buildCatalog(root = "."): ExtensionCatalogMeta[] {
       if (!existsSync(classPath)) {
         throw new Error(`${manifestPath}: class descriptor ${ref} does not exist at ${classPath}`);
       }
-      const descriptor = readJsonObject(classPath);
+      // A descriptor is either spelling (spec.md §22.7); a `.class.jxn` reads to the same object.
+      const descriptor = classPath.endsWith(".class.jxn")
+        ? parseClassObject(readFileSync(classPath, "utf8"), classPath)
+        : readJsonObject(classPath);
       const { format, project } = descriptor;
       if (isJsonObject(project) && isString(project.key)) {
         const section: ExtensionSectionInfo = { key: project.key };

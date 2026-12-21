@@ -164,7 +164,7 @@ export interface ProjectServerHandle {
    * things the shell must know are not answers to anything it asked: a file changed on disk, or
    * another window wants this one raised.
    *
-   * @param winId Deliver only to sockets stashed with this window id; omit for every socket.
+   * @param winId - Deliver only to sockets stashed with this window id; omit for every socket.
    * @returns How many sockets the message reached — 0 means nothing is listening yet.
    */
   push: (method: string, params?: RpcPushParams, winId?: string | null) => number;
@@ -179,7 +179,7 @@ export interface ProjectServerHandle {
 /**
  * Create and start a shared project server bound to loopback.
  *
- * @param options See {@link CreateProjectServerOptions}.
+ * @param options - See {@link CreateProjectServerOptions}.
  * @returns A handle with the bound url/wsUrl, the rpcToken, the canvas iframe URL, and stop().
  */
 export async function createProjectServer(

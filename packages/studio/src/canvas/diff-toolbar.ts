@@ -43,6 +43,7 @@ import { announce } from "../services/announce";
 import { workspace } from "../workspace/workspace";
 import { mountDiffToolbarSurface } from "../surfaces/diff-toolbar";
 import type { DiffToolbarSurfaceHandle, DiffToolbarView } from "../surfaces/diff-toolbar";
+import { ariaBoolean, shownWhen } from "../ui/surface-states";
 
 /**
  * Where each pane's toolbar draws, and the document standing in it.
@@ -257,19 +258,19 @@ export function diffToolbarView(paneId: string): DiffToolbarView {
           : `${index + 1} of ${total}`;
   const showing = diffViewOf(paneId);
   return {
-    codeChecked: showing === "code" ? "true" : "false",
+    codeChecked: ariaBoolean(showing === "code"),
     countLabel,
-    degraded: !code && map?.degraded === true ? "shown" : "hidden",
+    degraded: shownWhen(!code && map?.degraded === true),
     nextDisabled: index >= total - 1,
     prevDisabled: index <= 0,
-    rootKeys: !code && map !== null && map.rootKeys.length > 0 ? "shown" : "hidden",
+    rootKeys: shownWhen(!code && map !== null && map.rootKeys.length > 0),
     rootKeysTitle: `Changed: ${map?.rootKeys.join(", ") ?? ""}`,
-    stepper: total === 0 ? "hidden" : "shown",
+    stepper: shownWhen(total !== 0),
     /* Drawn from RENDERABILITY, never from whether a change map exists: the map is only computed by
        the Visual branch, so Code entered first (or after a non-document change) has none while the
        file still has a visual half to go back to. specs/studio.md §21.3. */
     viewMode: renderable ? "choice" : "static",
-    visualChecked: showing === "visual" ? "true" : "false",
+    visualChecked: ariaBoolean(showing === "visual"),
   };
 }
 

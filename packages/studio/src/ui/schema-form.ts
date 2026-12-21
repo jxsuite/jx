@@ -39,6 +39,8 @@
  * mount, updated rather than rebuilt on every repaint (specs/extensions.md §9.1).
  */
 
+import { stateRef } from "./state-pointer";
+import { keyToLabel, keyToPhrase, propLabel } from "../utils/labels";
 import {
   isBoolean,
   isJsonObject,
@@ -58,6 +60,7 @@ import {
   effectiveSlotMode,
   hasStashedSlotValue,
   slotModeSeed,
+  stateRefOptions,
   stashSlotValue,
   switchSlotMode,
 } from "./dynamic-slot";
@@ -80,6 +83,7 @@ import type { SurfaceOption } from "./surface";
 export interface JsonSchema {
   /** One JSON Schema type, or a union of them (`["object", "boolean"]`). */
   type?: string | string[];
+  title?: string;
   properties?: Record<string, JsonSchema>;
   required?: string[];
   description?: string;
@@ -319,11 +323,19 @@ function isBindableField(ps: JsonSchema): boolean {
   return ps.format !== "json-schema" && ps.type !== "object" && ps.type !== "array";
 }
 
-/** Every pointer this form's host says a value may come from. */
+/** The route-param pointers this form's host says a value may come from. */
+function paramRowsFor(ctx: SchemaFormContext): SurfaceOption[] {
+  return (ctx.params ?? []).map((name) => ({
+    label: `$params/${name}`,
+    value: `#/$params/${name}`,
+  }));
+}
+
+/** Every pointer this form's host says a value may come from: its state entries, then params. */
 function refSourcesFor(ctx: SchemaFormContext): SurfaceOption[] {
   return [
-    ...(ctx.signals ?? []).map((name) => ({ label: name, value: `#/state/${name}` })),
-    ...(ctx.params ?? []).map((name) => ({ label: `$params/${name}`, value: `#/$params/${name}` })),
+    ...(ctx.signals ?? []).map((name) => ({ label: name, value: stateRef(name) })),
+    ...paramRowsFor(ctx),
   ];
 }
 
@@ -477,10 +489,10 @@ export function resetSchemaForms(): void {
 /**
  * Mount (or update) a schema-driven form and hand back the element it lives in.
  *
- * @param {string} formKey Stable identity for this form — the same key updates the standing mount
+ * @param {string} formKey - Stable identity for this form — the same key updates the standing mount
  *   instead of building a second one, which is what keeps the caret in a field across a repaint.
  * @param {JsonSchema} schema
- * @param {JsonObject} value The record being edited
+ * @param {JsonObject} value - The record being edited
  * @param {RenderFormOptions} opts
  * @returns {HTMLElement} The form's own host, for a lit caller to place in its tree
  */
@@ -1039,7 +1051,7 @@ function imageAltRow(prop: string, args: DeriveArgs): SchemaFormFieldView {
   }
   return {
     ...row,
-    label: `${args.opts.ui?.[prop]?.label ?? prop} alt text`,
+    label: `${args.opts.ui?.[prop]?.label ?? keyToLabel(prop)} alt text`,
     value: isString(alt) ? alt : "",
   };
 }
@@ -1072,7 +1084,7 @@ function deriveField(prop: string, ps: JsonSchema, args: DeriveArgs): SchemaForm
   const laddered = sources.length > 0 && isBindableField(ps) && !overrideName;
 
   const row: SchemaFormFieldView = {
-    addLabel: `Add ${prop}`,
+    addLabel: `Add ${keyToPhrase(prop)}`,
     checked: false,
     chips: [],
     description: ps.description ?? "",
@@ -1086,7 +1098,7 @@ function deriveField(prop: string, ps: JsonSchema, args: DeriveArgs): SchemaForm
     invalid: error !== "",
     key: prop,
     kind: "text",
-    label: opts.ui?.[prop]?.label ?? prop,
+    label: opts.ui?.[prop]?.label ?? propLabel(ps, prop),
     max: "",
     min: "",
     mono: false,
@@ -1129,7 +1141,10 @@ function deriveField(prop: string, ps: JsonSchema, args: DeriveArgs): SchemaForm
       plan.debounceMs = 0;
       row.kind = "pointer";
       row.value = isRef(current) ? current.$ref : "";
-      row.options = sources.map((s) => ({ label: s.label, value: s.value }));
+      row.options = [
+        ...stateRefOptions(ctx.signals ?? [], { held: row.value }),
+        ...paramRowsFor(ctx),
+      ];
       row.hasOptions = row.options.length > 0;
       return row;
     }
@@ -1404,7 +1419,7 @@ function deriveRow(
     ),
     field: prop,
     key,
-    removeLabel: `Remove ${prop} ${Number(key) + 1}`,
+    removeLabel: `Remove ${keyToPhrase(prop)} ${Number(key) + 1}`,
   };
 }
 
@@ -1424,7 +1439,7 @@ function deriveCell(
     id,
     key: cellKey,
     kind: "text",
-    label: cellKey,
+    label: propLabel(cellSchema, cellKey),
     options: [],
     row: rowKey,
     value: "",

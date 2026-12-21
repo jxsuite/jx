@@ -86,7 +86,6 @@ describe("what is offered", () => {
       "state",
       "style",
       "attributes",
-      "script",
       "main",
       "p",
       "-",

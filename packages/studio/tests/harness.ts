@@ -39,6 +39,7 @@ import type {
 } from "../src/types";
 import type { IframeToParent, ParentToIframe } from "../src/canvas/iframe-protocol";
 import { setPreviewRealmFactory } from "../src/preview-realm/client";
+import { setExtensions } from "../src/format/format-host";
 import { inProcessRealm } from "./preview-realm-double";
 
 /* A frame cannot load `canvas.html` under happy-dom, so every suite's previews are drawn by the
@@ -201,6 +202,9 @@ function dirEntriesFor(files: Map<string, string>, dir: string): DirEntry[] {
   }
   return [...seen.values()];
 }
+
+/** How a host operation a test scripts onto the mock platform turns out. */
+export type MockOutcome = "works" | "fails";
 
 /** A registered mock platform and the in-memory state behind it. */
 export interface InstalledMockPlatform {
@@ -488,6 +492,14 @@ export function topDialog(): HTMLElement | null {
   return dialogs.at(-1) ?? null;
 }
 
+/** A `jx-dialog` button, named by the event it dispatches on the dialog element. */
+export type DialogButton = "confirm" | "secondary" | "cancel";
+
+/** Press one of the topmost dialog's buttons by dispatching the event that button fires. */
+export function pressDialog(button: DialogButton): void {
+  topDialog()?.dispatchEvent(new Event(button));
+}
+
 /** The prompt's field control — the native input the kit's field draws inside itself. */
 function promptField(dialog: HTMLElement): HTMLInputElement | null {
   return dialog.querySelector<HTMLInputElement>('jx-textfield [part="input"]');
@@ -687,7 +699,7 @@ export function npDismiss(): void {
  * reconciler builds — `part="stage"`, stamped, registered — and nothing else.
  *
  * @param {string} [paneId]
- * @param {ParentNode} [parent] Where to attach. Defaults to `document.body`.
+ * @param {ParentNode} [parent] - Where to attach. Defaults to `document.body`.
  * @returns {CanvasSurface}
  */
 export function standUpPaneGrid(paneId = "primary", parent: ParentNode = document.body) {
@@ -857,4 +869,27 @@ export function pause(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
+}
+
+/** Where {@link enableContentExtension}'s ContentCollection is served, as the payload names it. */
+export const CONTENT_COLLECTION_CLASS = "/ext/parser/src/ContentCollection.class.json";
+
+/**
+ * Enable the content extension as a platform reports it, so Studio finds `ContentCollection` and
+ * `ContentEntry` where the build does: in an enabled extension's manifest (spec.md §12.5). Studio
+ * names no extension's class itself. Undo it with `refreshFormats()`.
+ */
+export function enableContentExtension(): void {
+  setExtensions([
+    {
+      classes: [
+        { name: "Markdown", path: "/ext/parser/src/Markdown.class.json" },
+        { name: "ContentCollection", path: CONTENT_COLLECTION_CLASS },
+        { name: "ContentEntry", path: "/ext/parser/src/ContentEntry.class.json" },
+      ],
+      contributions: [],
+      name: "@jxsuite/parser",
+      specifier: "@jxsuite/parser",
+    },
+  ]);
 }

@@ -31,7 +31,7 @@ const UNWRITABLE_IN_LINES = /(?!\n)\p{Cc}|[\p{Zl}\p{Zp}‎‏‪-‮⁦-⁩﻿]/
  * The child names an element reads as something other than a child, so a tag by one of these needs
  * `$element`.
  */
-const RESERVED_TAGS = new Set(["-", "attributes", "script", "state", "style"]);
+const RESERVED_TAGS = new Set(["-", "attributes", "state", "style"]);
 
 const isObject = (value: JsonValue | undefined): value is JsonObject => isJsonObject(value);
 
@@ -102,9 +102,9 @@ function multiline(value: string, indent: string): string | null {
  * A string holding a backslash is raw whenever it can be, so a person editing it does not have to
  * know that KDL's `\s` is a space.
  *
- * @param value The string.
- * @param indent Where a multi-line form would sit.
- * @param where The JSON Pointer, which a refusal names.
+ * @param value - The string.
+ * @param indent - Where a multi-line form would sit.
+ * @param where - The JSON Pointer, which a refusal names.
  */
 function writeString(value: string, indent: string, where: string): string {
   if (!isWellFormed(value)) {
@@ -432,39 +432,17 @@ function isPlainAttribute(key: string, spelled: string | null): spelled is strin
 }
 
 /**
- * A document's `$script` as the `script` nodes of its root element (`spec.md` §23.2), or null when
- * it holds anything a `script` node cannot say and so has to be a plain `$script` block.
- */
-function writeScripts(scripts: JsonValue, indent: string): string[] | null {
-  const sides = isObject(scripts) ? Object.entries(scripts) : [];
-  const lines: string[] = [];
-  for (const [side, text] of sides) {
-    if ((side !== "client" && side !== "server") || !isString(text)) {
-      return null;
-    }
-    const timing = side === "server" ? "timing=server " : "";
-    lines.push(`${indent}script ${timing}${writeString(text, indent, `/$script/${side}`)}`);
-  }
-  return lines.length > 0 ? lines : null;
-}
-
-/**
  * An element.
  *
- * @param element The element.
- * @param indent Where it sits.
- * @param where Its JSON Pointer.
- * @param scripts The document's `script` nodes, which only its root element holds.
+ * @param element - The element.
+ * @param indent - Where it sits.
+ * @param where - Its JSON Pointer.
  */
-function writeElement(
-  element: JsonObject,
-  indent: string,
-  where: string,
-  scripts: string[] = [],
-): string[] {
+export function writeElement(element: JsonObject, indent: string, where: string): string[] {
   const parts = [writeHead(element, indent, where)];
   const inner = indent + INDENT;
-  const blocks: string[] = [...scripts];
+  const blocks: string[] = [];
+  const isScript = element.tagName === "script";
   const leftoverAttributes: JsonObject = {};
   let textPositional: string | null = null;
   for (const [key, value] of Object.entries(element)) {
@@ -485,12 +463,16 @@ function writeElement(
     } else if (key === "attributes" && isObject(value)) {
       for (const [name, item] of Object.entries(value)) {
         const spelled = scalar(item, indent, down(at, name));
-        if (isPlainAttribute(name, spelled)) {
+        // On a script, `timing=` is the module's side, so a `timing` attribute is spelled out.
+        if (isPlainAttribute(name, spelled) && !(isScript && name === "timing")) {
           parts.push(`${writeName(name, at)}=${spelled}`);
         } else {
           leftoverAttributes[name] = item;
         }
       }
+    } else if (isScript && key === "timing" && value === "server") {
+      // A module script's side (`spec.md` §23.2): HTML gives a script no `timing` attribute.
+      parts.push("timing=server");
     } else if (key === "state") {
       blocks.push(...writeValue("state", value, inner, at));
     } else if (key === "style" && isObject(value)) {
@@ -603,8 +585,8 @@ function readDocument(text: string): JxnReading {
 /**
  * Write a document.
  *
- * @param document The document.
- * @param previous The file it is replacing. Everything that still means the same keeps its exact
+ * @param document - The document.
+ * @param previous - The file it is replacing. Everything that still means the same keeps its exact
  *   text, comments and blank lines included. Without one, the whole file is canonical.
  * @throws {JxnError} When it holds what Jx Notation cannot spell, naming the JSON Pointer.
  */
@@ -621,14 +603,8 @@ function writeCanonical(document: JxDocument): string {
   const source = document;
   const lines = ["/- kdl-version 2"];
   const root: JsonObject = {};
-  const hasRoot = Object.keys(source).some((key) => !key.startsWith("$"));
-  let scripts: string[] = [];
   for (const [key, value] of Object.entries(source)) {
-    // A script is written inside the root element, so a document with none keeps the plain block.
-    const written = key === "$script" && hasRoot ? writeScripts(value, INDENT) : null;
-    if (written) {
-      scripts = written;
-    } else if (key === "$head" && Array.isArray(value)) {
+    if (key === "$head" && Array.isArray(value)) {
       lines.push(...writeHeadBlock(value, INDENT));
     } else if (key === "$head") {
       // Not a list, so not rows. The annotation is what stops it being read as them.
@@ -640,7 +616,7 @@ function writeCanonical(document: JxDocument): string {
     }
   }
   if (Object.keys(root).length > 0) {
-    lines.push("", ...writeElement(root, "", "", scripts));
+    lines.push("", ...writeElement(root, "", ""));
   }
   return `${lines.join("\n")}\n`;
 }

@@ -22,7 +22,7 @@ registerSurface("shell", shellDoc);
 /**
  * Render the frame into `host`, and resolve once its cells exist.
  *
- * @param host Where `#app` goes — the theme wrapper at boot.
+ * @param host - Where `#app` goes — the theme wrapper at boot.
  */
 export function mountShellSurface(host: HTMLElement): Promise<SurfaceHandle> {
   return mountSurface("shell", {}, host);

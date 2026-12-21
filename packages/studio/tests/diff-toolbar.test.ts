@@ -37,6 +37,8 @@ let measureThrows = false;
 const revealed: [Identified, ReadonlyPath][] = [];
 
 void mock.module("../src/canvas/iframe-host.js", () => ({
+  commitActiveEditSession: () => {},
+  resumeCanvasCaret: () => false,
   requestTemplateEval: () => Promise.resolve(null),
   flushCanvasEdits: () => Promise.resolve(),
   hostForCanvas: () => hostResult,

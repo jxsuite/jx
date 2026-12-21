@@ -1,6 +1,8 @@
 import { flush, installMockPlatform, resetStudioState } from "./harness";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { notifyModule } from "./notify-mock";
+import type { NotifyCall } from "./notify-mock";
+import { activities, resetActivities } from "../src/panels/activity-panel";
 import { closeAllTabs, openTab } from "../src/workspace/workspace";
 import { canRedo, canUndo, redo, undo } from "../src/tabs/transact";
 import type { GridController } from "../src/grid/grid-controller";
@@ -15,6 +17,8 @@ import { reportForeignChange } from "../src/project-state/foreign";
 
 const confirmCalls: string[] = [];
 let confirmResult = true;
+const calls: NotifyCall[] = [];
+/** The sentences recorded so far, in order. */
 const statusCalls: string[] = [];
 let progressOpens = 0;
 
@@ -37,11 +41,19 @@ void mock.module("../src/ui/progress-modal.js", () => ({
 // `notify` is NOT mocked: it is a reactive store with no I/O, so the honest assertion is what the
 // Controller actually recorded, in the tier it recorded it in.
 void mock.module("../src/services/notify.js", () =>
-  notifyModule((call) => statusCalls.push(call.message)),
+  notifyModule((call) => {
+    calls.push(call);
+    statusCalls.push(call.message);
+  }),
 );
 
-const { createGridController, getGridController, ROW_KEY_FIELD, setGridSavedListener } =
-  await import("../src/grid/grid-controller");
+const {
+  createGridController,
+  getGridController,
+  ROW_KEY_FIELD,
+  SAVE_ACTIVITY_DELAY_MS,
+  setGridSavedListener,
+} = await import("../src/grid/grid-controller");
 
 interface StubOptions {
   commit?: (batch: GridEditBatch) => Promise<CommitResult> | CommitResult;
@@ -115,6 +127,8 @@ beforeEach(() => {
   closeAllTabs();
   confirmCalls.length = 0;
   statusCalls.length = 0;
+  calls.length = 0;
+  resetActivities();
   confirmResult = true;
   progressOpens = 0;
 });
@@ -338,24 +352,213 @@ describe("save", () => {
     expect(statusCalls.at(-1)).toContain("1 failed");
   });
 
-  test("shows a progress modal for larger batches and a save error toast on throw", async () => {
-    installMockPlatform();
-    const source = stubSource({
-      commit: () => {
-        throw new Error("io");
-      },
+  describe("a save that runs long", () => {
+    /** A stand-in clock, typed as the global it replaces. */
+    const stubSetTimeout = (
+      stand: (callback: () => void, ms?: number) => ReturnType<typeof setTimeout>,
+    ): typeof setTimeout =>
+      /* SAFETY: the stand-in implements the one call shape the controller uses, a callback and a delay. */
+      stand as typeof setTimeout;
+
+    /** Make the activity timer fire at once. Returns the restore function. */
+    const fireTimersNow = () => {
+      const real = globalThis.setTimeout;
+      globalThis.setTimeout = stubSetTimeout((fn, ms) => {
+        if (ms === SAVE_ACTIVITY_DELAY_MS) {
+          fn();
+          return real(() => {}, 0);
+        }
+        return real(fn, ms);
+      });
+      return () => {
+        globalThis.setTimeout = real;
+      };
+    };
+
+    const sixInserts = (controller: GridController) => {
+      controller.buffer.group(() => {
+        for (let i = 0; i < 6; i++) {
+          controller.buffer.insertRow({ title: `Row ${i}` });
+        }
+      });
+    };
+
+    test("a save still running after SAVE_ACTIVITY_DELAY_MS is a Data activity and opens no modal", async () => {
+      installMockPlatform();
+      let release: (() => void) | undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const base = stubSource();
+      const source = stubSource({
+        commit: async (batch) => {
+          await held;
+          return {
+            cells: [],
+            deletes: [],
+            inserts: batch.inserts.map((i) => ({ ok: true, tempKey: i.tempKey })),
+          };
+        },
+      });
+      void base;
+      const controller = createGridController(openGridTab(), source);
+      await controller.load();
+      sixInserts(controller);
+      const restore = fireTimersNow();
+      const saving = controller.save();
+      restore();
+      await flush();
+      expect(activities).toHaveLength(1);
+      expect(activities[0]!.title).toBe("Save test");
+      expect(activities[0]!.source).toBe("Data");
+      expect(activities[0]!.state).toBe("running");
+      expect(activities[0]!.steps[0]).toMatchObject({
+        label: "Write 6 change(s)",
+        state: "running",
+      });
+      expect(progressOpens).toBe(0);
+      release!();
+      await saving;
+      expect(activities[0]!.state).toBe("done");
+      expect(activities[0]!.status).toBe("Saved 6 change(s).");
+      expect(calls.some((c) => c.message.startsWith("Saved"))).toBeFalse();
+      // The structural commit reloaded rows after the write step.
+      expect(activities[0]!.steps.map((s) => s.label)).toEqual([
+        "Write 6 change(s)",
+        "Reload rows",
+      ]);
     });
-    const controller = createGridController(openGridTab(), source);
-    await controller.load();
-    controller.buffer.group(() => {
-      for (let i = 0; i < 6; i++) {
-        controller.buffer.insertRow({ title: `Row ${i}` });
+
+    test("a fast save opens no entry and toasts as before", async () => {
+      installMockPlatform();
+      const controller = createGridController(openGridTab(), stubSource());
+      await controller.load();
+      controller.buffer.setCell("a", "title", "X");
+      await controller.save();
+      expect(activities).toHaveLength(0);
+      expect(statusCalls.at(-1)).toBe("Saved 1 change(s).");
+    });
+
+    test("a slow save that throws fails its entry into one keyed Problem", async () => {
+      installMockPlatform();
+      const source = stubSource({
+        commit: () => {
+          throw new Error("io");
+        },
+      });
+      const controller = createGridController(openGridTab(), source);
+      await controller.load();
+      sixInserts(controller);
+      const restore = fireTimersNow();
+      try {
+        await controller.save();
+      } finally {
+        restore();
+      }
+      expect(activities[0]!.state).toBe("failed");
+      expect(activities[0]!.log).toEqual(["io"]);
+      expect(controller.state.saving).toBeFalse();
+      sixInserts(controller);
+      expect(controller.buffer.isLocked()).toBeFalse();
+    });
+
+    test("a fast failure raises the same Problem without an entry", async () => {
+      installMockPlatform();
+      const source = stubSource({
+        commit: () => {
+          throw new Error("io");
+        },
+      });
+      const controller = createGridController(openGridTab(), source);
+      await controller.load();
+      controller.buffer.setCell("a", "title", "X");
+      await controller.save();
+      await controller.save();
+      expect(activities).toHaveLength(0);
+      const errors = calls.filter((c) => c.severity === "error");
+      expect(errors).toHaveLength(2);
+      for (const call of errors) {
+        expect(call.message).toBe("Could not save the grid.");
+        expect(call.options).toMatchObject({
+          action: "file.save",
+          key: "grid.save",
+          source: "Data",
+        });
+        expect(call.options.detail).toContain("io");
       }
     });
-    await controller.save();
-    expect(progressOpens).toBe(1);
-    expect(statusCalls.at(-1)).toContain("Could not save the grid");
-    expect(controller.state.saving).toBeFalse();
+
+    test("a slow partial commit logs one line per refused change", async () => {
+      installMockPlatform();
+      const source = stubSource({
+        commit: () => ({
+          cells: [{ error: "locked", field: "title", ok: false, rowKey: "a" }],
+          deletes: [{ ok: false, rowKey: "b" }],
+          inserts: [{ ok: false, tempKey: "t" }],
+        }),
+      });
+      const controller = createGridController(openGridTab(), source);
+      await controller.load();
+      controller.buffer.setCell("a", "title", "X");
+      controller.buffer.deleteRow("b");
+      controller.buffer.insertRow({ title: "N" });
+      const restore = fireTimersNow();
+      try {
+        await controller.save();
+      } finally {
+        restore();
+      }
+      const lines = ["a · title: locked", "New row: Save failed", "b: Save failed"];
+      expect(activities[0]!.state).toBe("failed");
+      expect(activities[0]!.log).toEqual(lines);
+      const error = calls.find((c) => c.severity === "error")!;
+      expect(error.options.detail).toBe(lines.join("\n"));
+      expect(error.options.key).toBe("grid.save");
+    });
+
+    test("the buffer is locked for exactly the span of the commit", async () => {
+      installMockPlatform();
+      let release: (() => void) | undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let fail = false;
+      const source = stubSource({
+        commit: async (batch) => {
+          await held;
+          if (fail) {
+            throw new Error("io");
+          }
+          return {
+            cells: batch.cells.map((c) => ({ field: c.field, ok: true, rowKey: c.rowKey })),
+            deletes: [],
+            inserts: [],
+          };
+        },
+      });
+      const tab = openGridTab();
+      const controller = createGridController(tab, source);
+      await controller.load();
+      controller.buffer.setCell("a", "title", "X");
+      expect(canUndo(tab)).toBeTrue();
+      const saving = controller.save();
+      expect(controller.buffer.isLocked()).toBeTrue();
+      controller.buffer.setCell("b", "title", "Y");
+      expect(controller.buffer.cellState("b", "title")).toBe("clean");
+      expect(controller.replaceAll("One", "Z")).toBe(0);
+      expect(canUndo(tab)).toBeFalse();
+      release!();
+      await saving;
+      expect(controller.buffer.isLocked()).toBeFalse();
+      controller.buffer.setCell("b", "title", "Y");
+      expect(controller.buffer.cellState("b", "title")).toBe("dirty");
+
+      fail = true;
+      await controller.save();
+      expect(controller.buffer.isLocked()).toBeFalse();
+      controller.buffer.setCell("a", "title", "Q");
+      expect(controller.buffer.cellState("a", "title")).toBe("dirty");
+    });
   });
 });
 

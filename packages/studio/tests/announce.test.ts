@@ -6,10 +6,11 @@
 import "./harness";
 import { afterEach, describe, expect, test } from "bun:test";
 import { announce, resetAnnouncer } from "../src/services/announce";
+import type { Politeness } from "../src/services/announce";
 import { notify, resetNotifications } from "../src/services/notify";
 
 /** The text a region is holding, after the clear-then-set turn. */
-async function spoken(politeness: "assertive" | "polite"): Promise<string> {
+async function spoken(politeness: Politeness): Promise<string> {
   await new Promise((resolve) => {
     setTimeout(resolve, 1);
   });

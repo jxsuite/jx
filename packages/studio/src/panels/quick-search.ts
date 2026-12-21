@@ -417,7 +417,7 @@ export function initQuickSearch(ctx?: QuickCtx) {
  * `"picker"`, the pill's segments pass theirs), so the bare call is the "open a page…" gesture an
  * empty state offers — and that has to land on files rather than on a list of modes.
  *
- * @param mode Which mode to open in. `"picker"` (⌘K) lists the modes until something is typed.
+ * @param mode - Which mode to open in. `"picker"` (⌘K) lists the modes until something is typed.
  */
 export function openQuickSearch(mode: PaletteMode = "files") {
   _open = true;
@@ -802,7 +802,10 @@ function rowIcon(row: PaletteRow): string {
 }
 
 /** What a row prints at its right edge: its chord, a recent badge, or nothing. */
-function rowTrailing(row: PaletteRow, showingRecent: boolean): "chord" | "recent" | "none" {
+type RowTrailing = "chord" | "recent" | "none";
+
+/** The {@link RowTrailing} for one row. */
+function rowTrailing(row: PaletteRow, showingRecent: boolean): RowTrailing {
   if ((row.kind === "command" || row.kind === "mode") && row.chord) {
     return "chord";
   }
@@ -867,7 +870,7 @@ export interface PaletteRowProjection {
   detail: string;
   icon: string;
   disabled: boolean;
-  trailing: "chord" | "recent" | "none";
+  trailing: RowTrailing;
   chord: string;
 }
 

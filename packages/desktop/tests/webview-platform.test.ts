@@ -89,6 +89,8 @@ const responses = new Map<string, JsonValue>(
     dataDeleteRow: { ok: true },
     listSecrets: { names: ["MAIN_URL"] },
     setSecrets: { names: ["MAIN_URL"], ok: true },
+    environment: { vars: [] },
+    remoteSecrets: { names: ["K"], target: { kind: "workers", name: "w" } },
     // Build Site — compile, then open the OUTPUT on the origin the backend names.
     buildSite: { errors: [], files: 12, routes: 4, url: "http://127.0.0.1:45678" },
     // View: Open in Browser — no build, and the reply says whether a tab already took the route.
@@ -642,6 +644,14 @@ describe("chromium desktop platform", () => {
       names: ["MAIN_URL"],
       ok: true,
     });
+  });
+
+  test("environment members reach their RPCs", async () => {
+    const auth = { accountId: "a", token: "t" };
+    expect(await platform.environment!()).toEqual({ vars: [] });
+    const listed = await platform.remoteSecrets!(auth);
+    const set = await platform.setRemoteSecrets!(auth, { set: { K: "v" } });
+    expect([listed.names, set.names]).toEqual([["K"], ["K"]]);
   });
 
   test("locateFile returns path", async () => {

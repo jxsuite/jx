@@ -20,6 +20,7 @@
  */
 
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
+import { isModuleScript } from "@jxsuite/schema/document-scripts";
 import { isMappedArray, isString } from "@jxsuite/schema/guards";
 import { drawsManyNodes } from "../utils/edit-display";
 import { parentElementPath, projectState } from "../store";
@@ -29,6 +30,7 @@ import { canvasModeOfPane, surfacesShowingTab } from "./canvas-surface";
 import { toRaw } from "../reactivity";
 import { postEntryStateToHosts, postPatchToHosts } from "./iframe-host";
 import { writesEntryOnCanvas } from "../content/content-collections";
+import { drawnEntryPage } from "./live-entry";
 import { canvasPerf, recordEscalation, SPAN_PATCH_BATCH, timeSpan } from "./canvas-perf";
 import { setPatchConsumer } from "../tabs/patch-ops";
 
@@ -293,13 +295,15 @@ function replaceVerdict(tab: Tab, path: JxPath): string | null {
 }
 
 /**
- * True for a write of the document's own script: the root's `$script`.
+ * True for a write to one of the document's own modules: a member of a module script (`spec.md`
+ * §23.2).
  *
- * The canvas draws a script as its document was last saved (`canvas-scripts.ts`), so typing one
- * changes nothing a frame shows, and its text is nothing a frame is sent.
+ * The canvas draws a script as its document was last saved (`canvas-scripts.ts`), and draws the
+ * module script itself as nothing, so typing one changes nothing a frame shows, and its text is
+ * nothing a frame is sent.
  */
-function isScriptEdit(path: JxPath, key: string): boolean {
-  return path.length === 0 && key === "$script";
+function isScriptEdit(tab: Tab, path: JxPath): boolean {
+  return isModuleScript(getNodeAtPath(tab.doc.document, path));
 }
 
 /**
@@ -340,7 +344,7 @@ function opVerdict(tab: Tab, op: JxPatchOp): string | null {
       // Event bindings are stripped from design/edit renders — editing them is a canvas no-op.
       // So is the script of a document that has a file, which the canvas draws as last saved.
       // Other property changes re-render the node's subtree in place.
-      return op.isEvent || (isScriptEdit(op.path, op.key) && Boolean(tab.documentPath))
+      return op.isEvent || (isScriptEdit(tab, op.path) && Boolean(tab.documentPath))
         ? null
         : replaceVerdict(tab, op.path);
     }
@@ -434,6 +438,10 @@ export function classifyOps(tab: Tab, ops: JxPatchOp[]): PatchVerdict {
   if (stages) {
     return stages;
   }
+  // The entry's body is nowhere in the frame, so its paths would land on the page's own nodes.
+  if (drawnEntryPage(tab)?.body === false) {
+    return reject("entry-body-not-drawn");
+  }
   // A `set-text` on a node whose CHILDREN are replaced in the same batch is subsumed by that
   // Subtree re-render (the iframe folds every forward op into the shadow doc first, then the
   // Trailing children re-render draws the node from the final state — see iframe-patch.ts). This is
@@ -473,7 +481,7 @@ export function classifyOps(tab: Tab, ops: JxPatchOp[]): PatchVerdict {
  *
  * @param {Tab} tab
  * @param {JxPatchOp[]} ops
- * @param {TransactionRecord} [record] Value-carrying ops, used by the iframe host.
+ * @param {TransactionRecord} [record] - Value-carrying ops, used by the iframe host.
  */
 export function applyPatchBatch(tab: Tab, _ops: JxPatchOp[], record?: TransactionRecord) {
   // The canvas renders inside the iframe — the parent has no DOM to mutate. Post the value-carrying
@@ -484,7 +492,7 @@ export function applyPatchBatch(tab: Tab, _ops: JxPatchOp[], record?: Transactio
   timeSpan(SPAN_PATCH_BATCH, () => {
     const recorded = (record?.docOps ?? []).map((pair) => pair.forward);
     const forwardOps = recorded.filter(
-      (op) => !(op.op === "set-key" && isScriptEdit(op.path, op.key)),
+      (op) => !(op.op === "set-key" && isScriptEdit(tab, op.path)),
     );
     // Nothing but the script moved, and that is the saved file's to show: no frame has work to do.
     if (recorded.length > 0 && forwardOps.length === 0) {
@@ -535,6 +543,11 @@ export function classifyFields(tab: Tab, fmOps: readonly JxFmOp[]): PatchVerdict
   }
   if (fmOps.some((op) => op.field === "$layout")) {
     return reject("fields-move-the-layout");
+  }
+  // A list filtered by the changed field has to be asked for again, which a redraw does.
+  const queried = drawnEntryPage(tab)?.queried;
+  if (queried && fmOps.some((op) => queried.has(op.field))) {
+    return reject("fields-filter-a-list");
   }
   return stagesVerdict(tab, reject) ?? { patchable: true, reason: "" };
 }

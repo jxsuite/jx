@@ -108,7 +108,7 @@ Re-verified against `d4cecc34` on 2026-09-27.
 - **Decided:** the only prerequisite is spec.md §11.2 (the landed compiled Request fetch).
   - That plan fixes the effect this one extends. Without it a compiled `urlParams` change would start one racing fetch per keystroke, and its §11.2 paragraph is the one this plan amends.
   - No edge to `plan:spec/web-api-prototype-parity`. A whole-`$ref` to a `URLSearchParams` entry reads the literal definition object in compiled output until that plan lowers the prototype, but §11.2's marker already discloses that gap, and nothing in this plan's text or code waits on it.
-  - No edge to `plan:spec/timing-values-in-built-sites`. Its `buildRequest` reads a `Request` at build time, and that plan's integration contract says this plan appends `urlParams` there. Neither needs the other: Implementation step 9 does it if that plan landed first, and the integration contract below binds it otherwise.
+  - No edge to the build-time `Request` work (`spec.md` §11.3). Its `buildRequest` reads a `Request` at build time, and that work's integration contract says this plan appends `urlParams` there. Neither needs the other: Implementation step 9 does it if that plan landed first, and the integration contract below binds it otherwise.
 
 ## Implementation
 
@@ -177,7 +177,7 @@ Re-verified against `d4cecc34` on 2026-09-27.
    - A private `requestUrlText(url)` returns the pointer of a `$ref` and the string otherwise.
    - `defHint` and `resolveDefaultForCanvas` print through it.
    - `dataFields` omits the URL text field when `url` is a `$ref`.
-9. **Only if `packages/compiler/src/site/build-time-request.ts` exists** (`plan:spec/timing-values-in-built-sites` landed first): `buildRequest` builds its URL with `requestUrl`.
+9. **Only if `packages/compiler/src/site/build-time-request.ts` exists** (the build-time `Request` work, `spec.md` §11.3, landed first): `buildRequest` builds its URL with `requestUrl`.
    - The base is its resolved `url`.
    - The params are `resolveStaticValue(def.urlParams, scope)` for a whole `$ref`, or the map with each value through `resolveStaticValue` (`shared.ts`).
    - An `undefined` result throws that function's existing "does not resolve at build time" error.
@@ -189,7 +189,7 @@ Re-verified against `d4cecc34` on 2026-09-27.
 - **The rule.** `@jxsuite/runtime` exports `requestUrl(url, params)`, the one definition of a `Request`'s URL. It returns `undefined` for "do not fetch" and takes `null` params as "none".
 - **The compiler exports.** `packages/compiler/src/shared.ts` exports `REQUEST_URL_HELPER`, `requestUrlHelperSource()` and `requestNeedsUrlHelper(def)`. A target that emits a `Request` block for which the predicate holds must emit the helper once in its preamble; the drift test then covers it with no new case.
 - **The emitter.** `emitRequestFetch`'s signature is unchanged, and so is the order spec.md §11.2 (the landed compiled Request fetch) fixed. Every read, `urlParams` included, is on the `const url` line.
-- **For `plan:spec/timing-values-in-built-sites`.** If this lands first, that plan's `buildRequest` builds its URL as step 9 describes (`requestUrl` over `resolveStaticValue`d values), so a `urlParams` entry fetches the same URL at either timing, and its §11.3 paragraph names `urlParams` beside `url`, `method`, `headers` and `body`.
+- **For the build-time `Request` work (`spec.md` §11.3).** If this lands first, its `buildRequest` builds its URL as step 9 describes (`requestUrl` over `resolveStaticValue`d values), so a `urlParams` entry fetches the same URL at either timing, and its §11.3 paragraph names `urlParams` beside `url`, `method`, `headers` and `body`.
 - **Reads that may be pending.** Every compiled `$ref` read on the `const url` line is optional past its first member, as `readPath` is.
 - **Studio.** The Data panel shows a `$ref` `url` as its pointer, and edits neither it nor `urlParams`.
 - **For `plan:spec/web-api-prototype-parity`.** Its compiled `URLSearchParams` lowering must yield the query string the interpreter's `computed` yields. A whole-`$ref` `urlParams` then reads it in compiled output with no change here.
@@ -306,7 +306,7 @@ If that file does not exist yet, create it with the same module-scope `Ajv2020` 
     > Parameters are serialized in key order with `URLSearchParams` encoding. An array sends its parameter once per item, `null` leaves the parameter out, and any other value is sent as its text. An `undefined` value, or a whole `$ref` that resolves to `undefined`, holds the fetch, as a `url` that interpolates `undefined` does. The query joins one `url` already carries with `&`, or starts one with `?`, and precedes any `#` fragment; a name `url` already carries is repeated rather than replaced, and an empty query leaves `url` as it is. Every value is read inside the fetch's effect, so a change re-fetches, with the `debounce` and abort §11.2 defines. A `manual` entry never fetches, so it reads neither.
 - **§11.2**, in the paragraph spec.md §11.2 (the landed compiled Request fetch) adds. Its first sentence becomes: "A `Request` entry that is not `manual` fetches inside an effect, so a `${…}` template or a `$ref` in its `url`, or any value its `urlParams` reads (§11.1), re-fetches when the state it reads changes; nothing is fetched while `url` interpolates `undefined` or a `urlParams` value is `undefined`." The rest of the paragraph is unchanged.
 - **§12.1 marker.** Delete ", except `Request`'s URL params (§11.1)". The sentence then reads "…resolve in the interpreter; their compiled lowering is §11.2's." The marker stays Partial, and the `Request` row is untouched.
-- **§11.3, only with step 9.** The `"compiler"` `Request` paragraph `plan:spec/timing-values-in-built-sites` added lists `urlParams` beside `url`, `method`, `headers` and `body`.
+- **§11.3, only with step 9.** The `"compiler"` `Request` paragraph that `spec.md` §11.3 gained lists `urlParams` beside `url`, `method`, `headers` and `body`.
 - **Fragment:** `bun run spec:change spec.md minor -m "A Request's urlParams, a map of literals, references and templates or one reference to an object or query string, is appended to its url as a query string in both tiers and re-fetches when a value it reads changes, and url itself may be a reference."`
 
 **schema.md §3.1 marker**, written for either landing order:
@@ -335,7 +335,7 @@ If that file does not exist yet, create it with the same module-scope `Ajv2020` 
 
 - deletes this file;
 - removes `spec/request-url-params` from the `requires` of `plans/spec/reconcile-built-in-prototypes.md` and `plans/schema/generator-inventory.md`;
-- rewrites every `plan:spec/request-url-params` mention left in `plans/` (those two files, `plans/schema/prototype-property-declarations.md` if it is still open, `plans/spec/web-api-prototype-parity.md`, and `plans/spec/timing-values-in-built-sites.md` if it is still open, whose integration contract then says its own `buildRequest` calls `requestUrl`);
+- rewrites every `plan:spec/request-url-params` mention left in `plans/` (those two files, `plans/schema/prototype-property-declarations.md` if it is still open, `plans/spec/web-api-prototype-parity.md`);
 - re-reads both dependents against the integration contract.
 
 ## Acceptance

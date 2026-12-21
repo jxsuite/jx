@@ -24,7 +24,9 @@ import {
   frameScopeStack,
   serializeKey,
   shouldForwardKey,
+  shouldReportPanKey,
   startKeyForwarding,
+  startPanKeyReport,
 } from "../src/canvas/iframe-keys";
 import { appCommandSet } from "../src/commands/app-commands";
 import { createCommandRegistry } from "../src/commands/registry";
@@ -32,14 +34,14 @@ import { chordsInScopes } from "../src/commands/keymap";
 import { emptyContext } from "../src/commands/context";
 import type { ForwardTable } from "../src/canvas/iframe-keys";
 import type { IframeChannel } from "../src/canvas/iframe-channel";
-import type { IframeToParent, ParentToIframe } from "../src/canvas/iframe-protocol";
+import type { IframeToParent, ParentToIframe, SyncedChord } from "../src/canvas/iframe-protocol";
 
 function key(init: KeyboardEventInit): KeyboardEvent {
   return new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
 }
 
 /** A table with the given chords, on a non-mac platform (so `ctrl` is `mod`). */
-function table(...chords: { chord: string; scope: "caret" | "canvas" | "global" }[]): ForwardTable {
+function table(...chords: SyncedChord[]): ForwardTable {
   return { chords, mac: false };
 }
 
@@ -231,6 +233,92 @@ describe("startKeyForwarding", () => {
   });
 });
 
+describe("shouldReportPanKey", () => {
+  const space = (init: KeyboardEventInit = {}) => key({ key: " ", ...init });
+
+  test("is reported in Design, Stylebook and Diff with no session", () => {
+    for (const mode of ["design", "stylebook", "git-diff"]) {
+      expect(shouldReportPanKey(space(), false, mode)).toBe(true);
+    }
+  });
+
+  test("a caret session, Edit and a page input keep Space", () => {
+    expect(shouldReportPanKey(space(), true, "design")).toBe(false);
+    expect(shouldReportPanKey(space(), false, "edit")).toBe(false);
+    const input = document.createElement("input");
+    document.body.append(input);
+    const e = space();
+    input.dispatchEvent(e);
+    expect(shouldReportPanKey(e, false, "design")).toBe(false);
+    input.remove();
+  });
+
+  test("a modified, other or prevented key is not the pan's", () => {
+    expect(shouldReportPanKey(space({ ctrlKey: true }), false, "design")).toBe(false);
+    expect(shouldReportPanKey(space({ metaKey: true }), false, "design")).toBe(false);
+    expect(shouldReportPanKey(space({ altKey: true }), false, "design")).toBe(false);
+    expect(shouldReportPanKey(key({ key: "a" }), false, "design")).toBe(false);
+    const prevented = space();
+    prevented.preventDefault();
+    expect(shouldReportPanKey(prevented, false, "design")).toBe(false);
+  });
+});
+
+describe("startPanKeyReport", () => {
+  const down = () => key({ key: " " });
+  const up = () => new KeyboardEvent("keyup", { bubbles: true, cancelable: true, key: " " });
+
+  test("posts held once per press, prevents every repeat, and posts the release", () => {
+    const posts: IframeToParent[] = [];
+    const stop = startPanKeyReport(recordingChannel(posts));
+    const first = down();
+    const repeat = down();
+    document.body.dispatchEvent(first);
+    document.body.dispatchEvent(repeat);
+    document.body.dispatchEvent(up());
+    expect(first.defaultPrevented && repeat.defaultPrevented).toBe(true);
+    expect(posts).toEqual([
+      { held: true, kind: "panKey" },
+      { held: false, kind: "panKey" },
+    ]);
+    stop();
+  });
+
+  test("the frame's blur releases a reported hold", () => {
+    const posts: IframeToParent[] = [];
+    const stop = startPanKeyReport(recordingChannel(posts));
+    document.body.dispatchEvent(down());
+    window.dispatchEvent(new Event("blur"));
+    expect(posts.at(-1)).toEqual({ held: false, kind: "panKey" });
+    stop();
+  });
+
+  test("an unreported release posts nothing, and another key's release is ignored", () => {
+    const posts: IframeToParent[] = [];
+    const stop = startPanKeyReport(recordingChannel(posts), document, () => true);
+    document.body.dispatchEvent(down());
+    document.body.dispatchEvent(up());
+    window.dispatchEvent(new Event("blur"));
+    expect(posts).toEqual([]);
+    stop();
+    const live: IframeToParent[] = [];
+    const stop2 = startPanKeyReport(recordingChannel(live));
+    document.body.dispatchEvent(down());
+    document.body.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: "a" }));
+    expect(live).toEqual([{ held: true, kind: "panKey" }]);
+    stop2();
+  });
+
+  test("teardown removes the listeners", () => {
+    const posts: IframeToParent[] = [];
+    const stop = startPanKeyReport(recordingChannel(posts));
+    stop();
+    document.body.dispatchEvent(down());
+    window.dispatchEvent(new Event("blur"));
+    expect(posts).toEqual([]);
+  });
+});
+
 // ─── The parity test ──────────────────────────────────────────────────────────
 
 describe("the frame's table is the app's keymap", () => {
@@ -270,6 +358,12 @@ describe("the frame's table is the app's keymap", () => {
     }
   });
 
+  test("alt+f10 is forwarded with a caret and without one", () => {
+    const f10 = () => key({ altKey: true, key: "F10" });
+    expect(shouldForwardKey(f10(), live, true)).toBe(true);
+    expect(shouldForwardKey(f10(), live, false)).toBe(true);
+  });
+
   test("Escape stays with the page mid-sentence, and selects the parent without a caret", () => {
     /* `pane.backToHome` holds bare Escape globally, for the views beside a strip-less home, none of
        which is a canvas frame. Projected into the table it would have the frame cancel Escape
@@ -282,6 +376,13 @@ describe("the frame's table is the app's keymap", () => {
     const everything = chordsInScopes(registry.keymap, FRAME_KEY_SCOPES);
     expect(everything).toContainEqual({ chord: "escape", scope: "global" });
     expect(chords).not.toContainEqual({ chord: "escape", scope: "global" });
+  });
+
+  test("Escape is the editing host's under a caret and structure's without one", () => {
+    const escape = () => key({ key: "Escape" });
+    expect(shouldForwardKey(escape(), live, true)).toBe(false);
+    expect(shouldForwardKey(escape(), live, false)).toBe(true);
+    expect(chords.filter((c) => c.scope === "caret").map((c) => c.chord)).not.toContain("escape");
   });
 
   test("the four format verbs with chords are caret-scoped, so a sentence keeps its clipboard", () => {

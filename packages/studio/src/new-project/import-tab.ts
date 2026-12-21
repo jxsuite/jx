@@ -29,12 +29,8 @@ import { IMPORT_MAX_BREAKPOINTS } from "@jxsuite/protocol";
 
 import { MAX_IMPORT_DEPTH, setPendingImportBrief } from "../services/import-seed";
 import type { ImportBrief } from "../services/import-seed";
-
-/** The three answers the Breakpoints control offers. */
-type BreakpointMode = "all" | "limit" | "explicit";
-
-/** How a kept width matches one the site declared. */
-type BreakpointRounding = "nearest" | "down" | "up";
+import type { BreakpointMode, BreakpointRounding } from "@jxsuite/protocol/types";
+import type { BreakpointValueControl } from "../surfaces/new-project";
 
 export interface ImportTabCtx {
   /** The wizard's shared name/directory state (the import destination slug). */
@@ -330,7 +326,7 @@ export interface ImportView {
   breakpointMode: string;
   breakpointModes: { value: string; label: string }[];
   /** Which value control the chosen mode takes: a count, a width list, or neither. */
-  breakpointValue: "count" | "widths" | "none";
+  breakpointValue: BreakpointValueControl;
   breakpointCount: string;
   maxBreakpoints: string;
   breakpointWidths: string;

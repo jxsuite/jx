@@ -2,29 +2,48 @@ import { fromHtml } from "hast-util-from-html";
 import { whitespace } from "hast-util-whitespace";
 import { find, html } from "property-information";
 import { isString } from "@jxsuite/schema/guards";
+import { BLOCK_TAGS } from "./paste-policy.ts";
 
 import type { Properties, RootContent } from "hast";
 import type { JxElement } from "@jxsuite/schema/types";
+
+export interface HtmlToJxOptions {
+  /**
+   * Keep a whitespace-only text node that stands between two inline siblings. A browser draws the
+   * space in `<b>a</b> <i>b</i>`, so dropping it joins the words. The default drops every
+   * whitespace-only node, which is right for the indentation between block elements, and it is what
+   * Markdown's raw HTML takes.
+   */
+  preserveInlineSpace?: boolean;
+}
 
 /**
  * Convert an HTML string into an array of Jx tree nodes.
  *
  * @param {string} htmlString
+ * @param {HtmlToJxOptions} options
  * @returns {(JxElement | string)[]}
  */
-export function htmlToJx(htmlString: string) {
+export function htmlToJx(htmlString: string, options: HtmlToJxOptions = {}) {
   const hast = fromHtml(htmlString, { fragment: true });
-  return convertHastChildren(hast.children);
+  return convertHastChildren(hast.children, options);
 }
 
 /**
  * @param {RootContent[]} children
+ * @param {HtmlToJxOptions} options
  * @returns {(JxElement | string)[]}
  */
-function convertHastChildren(children: RootContent[]) {
+function convertHastChildren(children: RootContent[], options: HtmlToJxOptions) {
   const result: (JxElement | string)[] = [];
-  for (const child of children) {
-    const converted = convertHastNode(child);
+  for (const [index, child] of children.entries()) {
+    if (child.type === "text" && whitespace(child)) {
+      if (options.preserveInlineSpace && isInlineSpace(children, index)) {
+        result.push(child.value);
+      }
+      continue;
+    }
+    const converted = convertHastNode(child, options);
     if (converted != null) {
       result.push(converted);
     }
@@ -33,14 +52,46 @@ function convertHastChildren(children: RootContent[]) {
 }
 
 /**
+ * A whitespace-only node is a space only between two siblings, and neither of them a block: at the
+ * edge of a block, or next to one, it is indentation.
+ *
+ * @param {RootContent[]} children
+ * @param {number} index
+ * @returns {boolean}
+ */
+function isInlineSpace(children: RootContent[], index: number) {
+  const before = children[index - 1];
+  const after = children[index + 1];
+  return before !== undefined && after !== undefined && !isBlock(before) && !isBlock(after);
+}
+
+/**
  * @param {RootContent} node
+ * @returns {boolean}
+ */
+function isBlock(node: RootContent) {
+  return node.type === "element" && BLOCK_TAGS.has(node.tagName);
+}
+
+/**
+ * Whether an element name is one a browser lays out as a block (see {@link BLOCK_TAGS}).
+ *
+ * @param {string} tagName
+ * @returns {boolean}
+ */
+export function isBlockTag(tagName: string) {
+  return BLOCK_TAGS.has(tagName);
+}
+
+/**
+ * Whitespace-only text is decided by the caller, which sees its siblings; this converts the rest.
+ *
+ * @param {RootContent} node
+ * @param {HtmlToJxOptions} options
  * @returns {JxElement | string | null}
  */
-function convertHastNode(node: RootContent) {
+function convertHastNode(node: RootContent, options: HtmlToJxOptions) {
   if (node.type === "text") {
-    if (whitespace(node)) {
-      return null;
-    }
     return node.value;
   }
 
@@ -57,10 +108,11 @@ function convertHastNode(node: RootContent) {
       }
     }
 
-    const kids = convertHastChildren(node.children);
+    const kids = convertHastChildren(node.children, options);
 
-    if (kids.length === 1 && isString(kids[0])) {
-      [el.textContent] = kids;
+    const [onlyKid] = kids;
+    if (kids.length === 1 && isString(onlyKid)) {
+      el.textContent = onlyKid;
     } else if (kids.length > 0) {
       el.children = kids;
     }

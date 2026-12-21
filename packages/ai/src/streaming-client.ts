@@ -24,7 +24,7 @@ import {
 import { problemTypeForStatus } from "./gateway/problem.ts";
 import type { OpenAICompatQuirks } from "./gateway/types.ts";
 import { toOpenAIMessages, toOpenAITools } from "./messages/openai.ts";
-import type { ProviderFamily, SystemBlock, ToolSpec, WireMessage } from "./messages/types.ts";
+import type { SystemBlock, ToolSpec, WireMessage } from "./messages/types.ts";
 import { chatCompletionsBody } from "./providers/body.ts";
 
 /* Re-exported so `./streaming-client`, the subpath a backend already imports, carries the cache
@@ -162,7 +162,7 @@ export interface StreamErrorEvent {
 export interface StreamStartEvent {
   type: "stream_start";
   wire: 2;
-  family: ProviderFamily;
+  family: AiProviderFamily;
   model: string;
   /** The provider's id for the request, when it gave one. */
   requestId?: string;

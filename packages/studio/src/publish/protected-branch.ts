@@ -108,8 +108,8 @@ export interface RefusedPushOptions {
  * When a push failed because the remote's branch rules refuse it, offer to push the commit to a new
  * branch and open a pull request from it into the branch that refused it, and do it.
  *
- * @param output What the push threw, as its message: git's own output on both local hosts.
- * @param options `refresh` re-reads git's status once the branch exists (the caller's, so this
+ * @param output - What the push threw, as its message: git's own output on both local hosts.
+ * @param options - `refresh` re-reads git's status once the branch exists (the caller's, so this
  *   module imports none of source control); `summary` is the commit's, when the caller has it,
  *   otherwise the last commit's is used, for the branch name and the pull request's title.
  * @returns `null` when the failure was not such a refusal, which the caller reports as it would any

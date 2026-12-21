@@ -15,6 +15,8 @@
  * - `$page.locale`, `$page.dir`: the page's own `$lang`, else the route's, and its writing direction
  *   (§13.4).
  * - `$page.alternates`: this page in every language it exists in (§13.5).
+ * - Under `origin` routing, `$site.url` is the page's own locale's origin and every URL above is the
+ *   published one rather than the route table's (§13.8).
  * - `$page.pagination`: where a paged route's page sits in its list (§4.3).
  *
  * The page's own facts come from the caller ({@link PageFacts}), read from the page before a layout
@@ -48,7 +50,13 @@ import type {
   JxStateObject,
   ProjectConfig,
 } from "@jxsuite/schema/types";
-import { localeDirection, localeLabel, localeOfRoute } from "@jxsuite/schema/locale";
+import {
+  localeDirection,
+  localeLabel,
+  localeOfRoute,
+  publishedRoute,
+  publishedUrl,
+} from "@jxsuite/schema/locale";
 import type { ResolvedI18n, TranslationMember } from "@jxsuite/schema/locale";
 import { readPageFacts } from "./layout.ts";
 import type { PageFacts } from "./layout.ts";
@@ -229,9 +237,16 @@ export function injectContext(
   translations: readonly TranslationMember[] = [],
   page: PageFacts = readPageFacts(doc),
 ) {
+  /*
+   * Under `origin` routing the route table is prefixed and what ships is not (§13.8), so every URL
+   * this state holds is the published one: `$site.url` is the origin this page is served from —
+   * what a template building an absolute URL from it means — and the page's own URLs are paths on
+   * it. Under every other mode `published` is null and everything below is the route as written.
+   */
+  const published = publishedRoute(route.urlPattern, i18n);
   injectSiteContext(
     doc,
-    projectConfig,
+    published === null ? projectConfig : { ...projectConfig, url: published.origin },
     i18n,
     rebaseImport === null ? null : (src) => rebaseImport(src, route),
   );
@@ -256,17 +271,23 @@ export function injectContext(
    * from the route rather than from `$page.locale`, because a document whose `$lang` disagrees with
    * its directory is still served from that directory.
    */
-  const alternates = translations.map((member) => ({
-    code: member.locale,
-    current: member.urlPattern === route.urlPattern,
-    dir: localeDirection(member.locale),
-    label: localeLabel(member.locale),
-    url: member.urlPattern,
-  }));
+  /* Each other member is absolute on its own origin: a site-absolute link would resolve on the wrong
+     host. */
+  const routeLocale = published?.locale ?? null;
+  const alternates = translations.map((member) => {
+    const target = publishedRoute(member.urlPattern, i18n);
+    return {
+      code: member.locale,
+      current: member.urlPattern === route.urlPattern,
+      dir: localeDirection(member.locale),
+      label: localeLabel(member.locale),
+      url: target === null ? member.urlPattern : target.origin + target.path,
+    };
+  });
   const pageState: JxStateObject = {
     params: route._pathParams ?? {},
     title: page.title ?? projectConfig.name ?? "Jx Site",
-    url: route.urlPattern,
+    url: published?.path ?? route.urlPattern,
   };
   const description = pageDescription(page.head ?? []);
   if (description !== undefined) {
@@ -278,16 +299,21 @@ export function injectContext(
   if (route.pagination) {
     const { first, itemCount, last, next, number, pageCount, pageSize, pages, prev } =
       route.pagination;
+    const publish = (url: string) => publishedUrl(url, routeLocale, i18n);
     pageState.pagination = {
-      first,
+      first: publish(first),
       itemCount,
-      last,
-      next,
+      last: publish(last),
+      next: next === null ? null : publish(next),
       number,
       pageCount,
       pageSize,
-      pages: pages.map(({ current, number: n, url }) => ({ current, number: n, url })),
-      prev,
+      pages: pages.map(({ current, number: n, url }) => ({
+        current,
+        number: n,
+        url: publish(url),
+      })),
+      prev: prev === null ? null : publish(prev),
     };
   }
   if (pageLang !== undefined) {

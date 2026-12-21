@@ -138,7 +138,7 @@ function operable(state: ComboboxState): boolean {
  * dismissal treats a popover's invoker subtree as part of the panel, so naming the host is what
  * keeps a press on the input, or on the chevron, from dismissing the list it just opened.
  *
- * @param host The `jx-combobox` element.
+ * @param host - The `jx-combobox` element.
  */
 export function openList(host: HTMLElement): void {
   const panel = panelOf(host);
@@ -166,8 +166,8 @@ export function closeList(host: HTMLElement): void {
  * is a bordered box with nothing in it, and an `aria-expanded` field over an empty listbox is a
  * panel a reader would have to Escape out of without ever seeing it.
  *
- * @param state The element's reactive scope.
- * @param host The `jx-combobox` element.
+ * @param state - The element's reactive scope.
+ * @param host - The `jx-combobox` element.
  * @returns Whether the list was shown.
  */
 function showList(state: ComboboxState, host: HTMLElement): boolean {
@@ -184,7 +184,7 @@ function showList(state: ComboboxState, host: HTMLElement): boolean {
  * Compared through {@link rowFor}, so the row is found in whatever case the reader typed it, and a
  * disabled row is not a landing — the caret could not have arrowed onto it either.
  *
- * @param state The element's reactive scope.
+ * @param state - The element's reactive scope.
  * @returns The index of that row, or -1.
  */
 export function landingIndex(state: ComboboxState): number {
@@ -199,9 +199,9 @@ export function landingIndex(state: ComboboxState): number {
  * `-1` in means "nothing is highlighted", and the first step from there lands on an end rather than
  * beside one: down goes to the first row, up to the last. `-1` out means there is nowhere to go.
  *
- * @param rows The rows as they are drawn.
- * @param from The index the caret is on, or -1.
- * @param step +1 or -1.
+ * @param rows - The rows as they are drawn.
+ * @param from - The index the caret is on, or -1.
+ * @param step - +1 or -1.
  * @returns The index to move to, or -1 when no row can take the caret.
  */
 export function nextIndex(rows: ComboboxRow[], from: number, step: number): number {
@@ -223,8 +223,8 @@ export function nextIndex(rows: ComboboxRow[], from: number, step: number): numb
  * to decide. Only `value` is compared: `label` is what a row DRAWS, and a list whose labels were
  * also accepted would make two strings commit the same row and neither of them what is stored.
  *
- * @param rows The rows as they are drawn.
- * @param text The text in the field.
+ * @param rows - The rows as they are drawn.
+ * @param text - The text in the field.
  * @returns The row, or null when no row holds that value.
  */
 export function rowFor(rows: ComboboxRow[], text: string): ComboboxRow | null {
@@ -236,9 +236,9 @@ export function rowFor(rows: ComboboxRow[], text: string): ComboboxRow | null {
  * Take a row: its value into the field, the list closed, the caret back where the reader was, and
  * one `input`/`change` pair from the element.
  *
- * @param state The element's reactive scope.
- * @param host The `jx-combobox` element.
- * @param row The row to commit.
+ * @param state - The element's reactive scope.
+ * @param host - The `jx-combobox` element.
+ * @param row - The row to commit.
  */
 function commitRow(state: ComboboxState, host: HTMLElement, row: ComboboxRow): void {
   const value = String(row.value);
@@ -258,8 +258,8 @@ function commitRow(state: ComboboxState, host: HTMLElement, row: ComboboxRow): v
  * collide. A document cannot mint it: the closed operator set has no counter and no identity, which
  * is the sidecar case specs/ui.md §3.2 sanctions.
  *
- * @param state The element's reactive scope.
- * @param _host The `jx-combobox` element.
+ * @param state - The element's reactive scope.
+ * @param _host - The `jx-combobox` element.
  */
 export function mountCombobox(state: ComboboxState, _host: HTMLElement): void {
   minted += 1;
@@ -270,8 +270,8 @@ export function mountCombobox(state: ComboboxState, _host: HTMLElement): void {
 /**
  * The reader typing: the text becomes the value, nothing is highlighted, and the list opens.
  *
- * @param state The element's reactive scope.
- * @param event The control's own `input`, which goes on to bubble out of the element unchanged.
+ * @param state - The element's reactive scope.
+ * @param event - The control's own `input`, which goes on to bubble out of the element unchanged.
  */
 export function onComboboxInput(state: ComboboxState, event: Event): void {
   const host = comboboxOf(event);
@@ -290,8 +290,8 @@ export function onComboboxInput(state: ComboboxState, event: Event): void {
  * A list light-dismissed by a click outside, or closed with Escape, moves this exactly as a call to
  * {@link closeList} does — which is why `open` is mirrored rather than written.
  *
- * @param state The element's reactive scope.
- * @param event The platform's ToggleEvent, from the panel.
+ * @param state - The element's reactive scope.
+ * @param event - The platform's ToggleEvent, from the panel.
  */
 export function onComboboxToggle(state: ComboboxState, event: Event): void {
   const opening = "newState" in event && event.newState === "open";
@@ -305,8 +305,8 @@ export function onComboboxToggle(state: ComboboxState, event: Event): void {
  * The chevron: open the list on the row the field already holds, or close it when it is already
  * open.
  *
- * @param state The element's reactive scope.
- * @param event The click.
+ * @param state - The element's reactive scope.
+ * @param event - The click.
  */
 export function onComboboxButton(state: ComboboxState, event: Event): void {
   const host = comboboxOf(event);
@@ -326,8 +326,8 @@ export function onComboboxButton(state: ComboboxState, event: Event): void {
 /**
  * A row was activated — by a click, or by Enter through {@link onComboboxKeydown}.
  *
- * @param state The element's reactive scope.
- * @param event The row's own bubbling `select`, whose detail is its value.
+ * @param state - The element's reactive scope.
+ * @param event - The row's own bubbling `select`, whose detail is its value.
  */
 export function onComboboxPick(state: ComboboxState, event: Event): void {
   const host = comboboxOf(event);
@@ -349,8 +349,8 @@ export function onComboboxPick(state: ComboboxState, event: Event): void {
  * the event stops at the control and the element dispatches one of its own instead — never both,
  * because two `change` events for one edit are two undo entries for one gesture.
  *
- * @param state The element's reactive scope.
- * @param event The control's `change`.
+ * @param state - The element's reactive scope.
+ * @param event - The control's `change`.
  */
 export function onComboboxCommit(state: ComboboxState, event: Event): void {
   const host = comboboxOf(event);

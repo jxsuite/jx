@@ -649,6 +649,16 @@ describe("the Value Source ladder", () => {
     expect(offered.map((el) => el.dataset.commandId)).toEqual(["literal", "template"]);
   });
 
+  test("in the project stylesheet, style rows offer Fixed value only", async () => {
+    // The project's style becomes the site stylesheet before any state exists (spec.md §9.3).
+    const tab = setupTab({ display: "flex" });
+    tab.documentPath = "project.json";
+    const c = await renderPanel();
+    const source = sourceChip(row(c, "display"))!;
+    const offered = await openList(source);
+    expect(offered.map((el) => el.dataset.commandId)).toEqual(["literal"]);
+  });
+
   test("switching to Mixed text seeds a state-based template string", async () => {
     resetStudioState();
     const doc: JxMutableNode = {
@@ -1390,6 +1400,27 @@ describe("keyword and font lists", () => {
     await settle();
     expect(selectedNode().style?.textTransform).toBe("lowercase");
     expect(input(scope)!.value).toBe("lowercase");
+  });
+
+  test("a keyword option is labelled in words, and any other value by itself", async () => {
+    const tab = setupTab({ transform: "none", textDecoration: "none" });
+    tab.session.ui.styleSections = { effects: true, typography: true };
+    const c = await renderPanel();
+    const labels = async (prop: string) => {
+      const scope = row(c, prop);
+      await keywordRows(scope);
+      return Object.fromEntries(
+        [...scope!.querySelectorAll<HTMLElement>("jx-option")].map((el) => [
+          el.getAttribute("value"),
+          el.getAttribute("label"),
+        ]),
+      );
+    };
+    const transform = await labels("transform");
+    expect(transform["translateX(0)"]).toBe("translateX(0)");
+    expect(transform["none"]).toBe("None");
+    const decoration = await labels("textDecoration");
+    expect(decoration["line-through"]).toBe("Line Through");
   });
 
   test("the field stays free text — an enum is a list of suggestions, not a whitelist", async () => {

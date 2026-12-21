@@ -39,7 +39,7 @@ Installs are strict, and an install that fails changes nothing:
 - **Only packages from the npm registry can be added.** A Git URL, a local folder or a `workspace:` version is refused before anything is installed.
 - **Only the public registry is used.** Studio does not read `.npmrc`, so a private package (a company scope, GitHub Packages, a registry mirror) fails with a message naming the registry and the answer it gave. Install those from a terminal.
 
-In the cloud editor nothing is installed, because a cloud project has no `node_modules`. Adding, removing or updating a package still updates `package.json` and `package-lock.json` together, so the lockfile you commit is always in step, and your build installs from it.
+In the cloud editor nothing is installed, because a cloud project has no `node_modules`. Adding, removing or updating a package still updates `package.json` and `package-lock.json` together, so the lockfile you commit is always in step, and your build installs from it. Opening the Dependencies section starts the cloud's package service in the background, so your first change does not wait for it to start. A project created from a starter already has a `package-lock.json`, so that first change resolves only the package you changed rather than every dependency. A cloud project that has only a `bun.lock` gets its `package-lock.json` in the background, when you open it, instead of during your first package change; the change shows in Source Control like any other edit, ready to commit.
 
 ## Two contexts
 

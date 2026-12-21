@@ -634,7 +634,7 @@
                       "slot": "heading",
                       "hidden": "${$map.item.hasMarks ? null : ''}",
                       "title": "${$map.item.tally}",
-                      "aria-label": "${$map.item.tally}"
+                      "role": "img"
                     },
                     "children": [
                       {

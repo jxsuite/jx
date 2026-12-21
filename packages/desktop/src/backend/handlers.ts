@@ -124,8 +124,8 @@ function wireUnconditional<P>(
 /**
  * Build the map for one window.
  *
- * @param window The window the handlers answer for.
- * @param hub The hub that owns it.
+ * @param window - The window the handlers answer for.
+ * @param hub - The hub that owns it.
  */
 export function buildWindowHandlers(window: HubWindow, hub: HubControl) {
   const { session } = window;
@@ -190,6 +190,8 @@ export function buildWindowHandlers(window: HubWindow, hub: HubControl) {
     listOpenWindows: () => Promise.resolve(hub.listOpenWindows()),
     listPackages: () => pkg.listPackages(),
     listSecrets: () => session.listSecrets(),
+    environment: () => session.environment(),
+    remoteSecrets: wire(session.remoteSecrets),
     listStarters: () => Promise.resolve(listStarters()),
     locateFile: wire(session.locateFile),
     newWindow: wire(async () => {

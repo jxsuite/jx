@@ -1,0 +1,16 @@
+{
+  /* `bun run typecheck`'s program: tsconfig.json plus the content mapper. A class file in Jx Notation
+     carries its own TypeScript (spec.md §22.7), so the program reads every one it includes through
+     the mapper, and a test importing one sees its types. Starting the mapper takes
+     `--runExternalCode`, which `bun run typecheck` passes after building it from the tree's own
+     source.
+
+     It is a file of its own, not a key in tsconfig.json, because TypeScript accepts that flag only on
+     the command line (TS6266) and refuses a config naming a mapper without it (TS18068). Every other
+     tool that opens tsconfig.json without the flag would fail: the type-aware lint
+     (oxlint-tsgolint 7.1 reads `contentMappers` and has no way to pass the flag) and an editor
+     not yet trusted to run external code. docs/framework/concepts/type-checking.md gives projects
+     the same advice. */
+  "extends": "./tsconfig.json",
+  "contentMappers": [{ "extensions": [".jxn"], "package": "@jxsuite/content-mapper" }]
+}

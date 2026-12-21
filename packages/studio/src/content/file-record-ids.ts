@@ -62,9 +62,9 @@ function jsonIds(text: string, stem: string): string[] {
 /**
  * The record ids a collection file holds.
  *
- * @param path The file's project-relative path; its extension says how to read it.
- * @param text The file's text.
- * @param idField The collection's declared `idField`, if any.
+ * @param path - The file's project-relative path; its extension says how to read it.
+ * @param text - The file's text.
+ * @param idField - The collection's declared `idField`, if any.
  * @returns The ids in file order, or `[]` for a file kind that holds no records Studio reads.
  */
 export function fileRecordIds(path: string, text: string, idField?: string): string[] {

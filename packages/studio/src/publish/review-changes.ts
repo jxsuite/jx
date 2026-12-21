@@ -200,8 +200,8 @@ function firstSentence(tag: ReviewTag, subject: Subject): string {
 /**
  * One changed file as Review changes states it.
  *
- * @param file The status row.
- * @param i18n The project's resolved `i18n`, which names a page in a locale folder.
+ * @param file - The status row.
+ * @param i18n - The project's resolved `i18n`, which names a page in a locale folder.
  */
 export function reviewItem(file: GitFileStatus, i18n: ResolvedI18n | null = null): ReviewItem {
   const tag = reviewTag(file.status);
@@ -245,8 +245,8 @@ function rankOf(path: string): number {
  * Every change, in the order a reviewer reads a site: pages, then entries, components, templates,
  * styles, media and the project's other files. Within a kind, git's order is kept.
  *
- * @param files The status rows.
- * @param i18n The project's resolved `i18n`.
+ * @param files - The status rows.
+ * @param i18n - The project's resolved `i18n`.
  */
 export function reviewItems(
   files: readonly GitFileStatus[],
@@ -262,8 +262,8 @@ export function reviewItems(
  * The change Review changes shows: the one the author picked while it is still changed, else the
  * first. Null when there is nothing to review.
  *
- * @param items The changes, in list order.
- * @param picked The path the author last picked, or null.
+ * @param items - The changes, in list order.
+ * @param picked - The path the author last picked, or null.
  */
 export function selectedReviewItem(
   items: readonly ReviewItem[],

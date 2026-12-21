@@ -6,6 +6,8 @@ import { describe, expect, test } from "bun:test";
 import {
   adapterNeedsWrangler,
   applyBindingFragments,
+  applyWranglerVars,
+  readJsonc,
   buildWranglerJsonc,
   updateWranglerConfig,
 } from "../scaffold";
@@ -153,10 +155,75 @@ describe("applyBindingFragments", () => {
     expect(JSON.parse(blocked.content).vars).toBe("user-scalar");
   });
 
-  test("empty fragments and comment-bearing JSONC are left untouched", () => {
+  test("empty fragments, and text that is not JSONC, are left untouched", () => {
     expect(applyBindingFragments("{}", [])).toEqual({ content: "{}", patched: false });
-    const jsonc = '// hand-tuned\n{\n\t"name": "keep"\n}\n';
-    const result = applyBindingFragments(jsonc, [{ d1_databases: [{ binding: "DB" }] }]);
-    expect(result).toEqual({ content: jsonc, patched: false });
+    const broken = '{ "name": "keep"';
+    const result = applyBindingFragments(broken, [{ d1_databases: [{ binding: "DB" }] }]);
+    expect(result).toEqual({ content: broken, patched: false });
+  });
+
+  test("comments outside the keys it writes survive (extensions.md §13.2)", () => {
+    const jsonc = [
+      "// hand-tuned",
+      "{",
+      '\t"name": "keep", // the Worker',
+      "\t/* routes come later */",
+      '\t"compatibility_flags": ["nodejs_compat",],',
+      "}",
+      "",
+    ].join("\n");
+    const { content, patched } = applyBindingFragments(jsonc, [
+      { send_email: [{ name: "EMAIL" }] },
+    ]);
+    expect(patched).toBe(true);
+    expect(content).toContain("// hand-tuned");
+    expect(content).toContain('"name": "keep", // the Worker');
+    expect(content).toContain("/* routes come later */");
+    expect(readJsonc(content)).toEqual({
+      compatibility_flags: ["nodejs_compat"],
+      name: "keep",
+      send_email: [{ name: "EMAIL" }],
+    });
+  });
+
+  test("send_email entries are keyed by name", () => {
+    const existing = JSON.stringify({
+      send_email: [{ destination_address: "a@b.c", name: "EMAIL" }],
+    });
+    const { content } = applyBindingFragments(existing, [
+      { send_email: [{ allowed_sender_addresses: ["x@y.z"], name: "EMAIL" }] },
+    ]);
+    expect(JSON.parse(content).send_email).toEqual([
+      { allowed_sender_addresses: ["x@y.z"], destination_address: "a@b.c", name: "EMAIL" },
+    ]);
+  });
+
+  test("a fragment that changes nothing leaves the text as it was", () => {
+    const existing = '{\n\t"send_email": [{ "name": "EMAIL" }] // mail\n}\n';
+    const result = applyBindingFragments(existing, [{ send_email: [{ name: "EMAIL" }] }]);
+    expect(result).toEqual({ content: existing, patched: false });
+  });
+});
+
+describe("applyWranglerVars", () => {
+  test("the project's values win, and a var added by hand stays", () => {
+    const existing = '{\n\t// vars\n\t"vars": { "MINE": "keep", "FROM": "old" }\n}\n';
+    const { content, patched } = applyWranglerVars(existing, { FROM: "new@example.com" });
+    expect(patched).toBe(true);
+    expect(content).toContain("// vars");
+    expect(readJsonc(content)).toEqual({ vars: { FROM: "new@example.com", MINE: "keep" } });
+  });
+
+  test("adds vars to a file without them, and starts one when there is none", () => {
+    const { content } = applyWranglerVars('{\n\t"name": "site"\n}\n', { A: "1" });
+    expect(readJsonc(content)).toEqual({ name: "site", vars: { A: "1" } });
+    expect(readJsonc(applyWranglerVars(null, { A: "1" }).content)).toEqual({ vars: { A: "1" } });
+  });
+
+  test("no vars, a file that is not JSONC, or one that already holds them change nothing", () => {
+    expect(applyWranglerVars("{}", {})).toEqual({ content: "{}", patched: false });
+    expect(applyWranglerVars("[1]", { A: "1" })).toEqual({ content: "[1]", patched: false });
+    const same = '{ "vars": { "A": "1" } }';
+    expect(applyWranglerVars(same, { A: "1" })).toEqual({ content: same, patched: false });
   });
 });

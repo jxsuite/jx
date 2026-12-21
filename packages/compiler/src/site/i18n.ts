@@ -13,11 +13,16 @@
  */
 
 import { siteAbsoluteUrl } from "@jxsuite/schema/asset-paths";
-import { canonicalizeLocale, localeDirection, translationSets } from "@jxsuite/schema/locale";
+import {
+  canonicalizeLocale,
+  localeDirection,
+  publishedRoute,
+  translationSets,
+} from "@jxsuite/schema/locale";
 import type { ResolvedI18n, TextDirection, TranslationRoute } from "@jxsuite/schema/locale";
 import type { TranslationMember } from "@jxsuite/site/context";
 
-import { servedRoute } from "./static-host.ts";
+import { isNotFoundRoute, servedRoute } from "./static-host.ts";
 
 /*
  * `resolveI18n` and the two types beside it live in `@jxsuite/schema/locale` rather than here.
@@ -81,6 +86,81 @@ export function unprefixedRoutes(
     }
   }
   return offenders;
+}
+
+/**
+ * Routes with no origin to be published on, under `origin` routing.
+ *
+ * The mode publishes each locale's tree at that locale's origin (site-architecture.md §13.8), so a
+ * page outside every tree is published nowhere. Unlike {@link unprefixedRoutes} this is an error
+ * rather than a warning: under `prefix-always` the stray page is still served, as the default
+ * locale; here there is no site root it would land in.
+ *
+ * Read after {@link localizedNotFoundRoutes}, which has already given the shared `/404` a route in
+ * every locale that lacks one, so the not-found page is never reported.
+ *
+ * @param {readonly { urlPattern: string }[]} routes
+ * @param {ResolvedI18n | null} i18n
+ * @returns {string[]} Offending URL patterns, in route order
+ */
+export function unpublishedRoutes(
+  routes: readonly { urlPattern: string }[],
+  i18n: ResolvedI18n | null,
+): string[] {
+  if (i18n?.origins === undefined) {
+    return [];
+  }
+  return routes.flatMap(({ urlPattern }) =>
+    publishedRoute(urlPattern, i18n) !== null ? [] : [urlPattern],
+  );
+}
+
+/**
+ * The route table with the shared not-found page given a route in every locale, under `origin`
+ * routing.
+ *
+ * `pages/404.*` is the one page outside the locale tree the mode accepts, because every origin
+ * needs a not-found page and an author with one design for it should not have to copy the file N
+ * times. But a page is compiled for a locale: its `<html lang>`, its `$site.url`, and the links in
+ * it that the build publishes onto origins (site-architecture.md §13.8) all depend on which one. A
+ * single compile copied into every root would tell a Spanish reader the page is English, and point
+ * its "home" link at `/en/`, a path no origin serves. So the shared page becomes `/<tag>/404` for
+ * each locale with no `pages/<tag>/404` of its own, and from there on is an ordinary page of that
+ * locale. A locale's own not-found page is left as it is: it is the more specific claim.
+ *
+ * Every other mode, and a site with no shared not-found page, is returned as it is.
+ *
+ * @template {{ urlPattern: string }} T - The build's route type, kept whole on every copy
+ * @param {T[]} routes
+ * @param {ResolvedI18n | null} i18n
+ * @returns {T[]}
+ */
+export function localizedNotFoundRoutes<T extends { urlPattern: string }>(
+  routes: T[],
+  i18n: ResolvedI18n | null,
+): T[] {
+  if (i18n?.origins === undefined) {
+    return routes;
+  }
+  const owned = new Set(
+    routes.flatMap(({ urlPattern }) => {
+      const published = publishedRoute(urlPattern, i18n);
+      return published !== null && isNotFoundRoute(published.path) ? [published.locale] : [];
+    }),
+  );
+  const localized: T[] = [];
+  for (const route of routes) {
+    if (!isNotFoundRoute(route.urlPattern)) {
+      localized.push(route);
+      continue;
+    }
+    for (const locale of i18n.locales) {
+      if (!owned.has(locale)) {
+        localized.push({ ...route, urlPattern: `/${locale.toLowerCase()}${route.urlPattern}` });
+      }
+    }
+  }
+  return localized;
 }
 
 /**
@@ -151,6 +231,10 @@ export interface PageLocaleContext {
  * Reciprocity is automatic: every member of a set lists every member **including itself**, which is
  * what the annotation is specified to do and what validators check for.
  *
+ * Under `origin` routing each `href` is on its member's own origin rather than on `siteUrl`
+ * (site-architecture.md §13.8), and `x-default` on the default locale's: the origins are already
+ * absolute, so the set is built even where `siteUrl` would be empty.
+ *
  * @param {readonly TranslationRoute[]} routes - Concrete routes only
  * @param {ResolvedI18n | null} i18n
  * @param {string} siteUrl - Absolute site URL; alternates must be absolute
@@ -165,9 +249,16 @@ export function localeAlternates(
   trailingSlash?: string,
 ): Map<string, LocaleAlternate[]> {
   const out = new Map<string, LocaleAlternate[]>();
-  if (i18n === null || siteUrl === "") {
+  if (i18n === null || (siteUrl === "" && i18n.origins === undefined)) {
     return out;
   }
+  /* A member's absolute URL: on its locale's origin when it has one, else on the site's. */
+  const hrefOf = (urlPattern: string) => {
+    const published = publishedRoute(urlPattern, i18n);
+    return published === null
+      ? siteAbsoluteUrl(servedRoute(urlPattern, trailingSlash), siteUrl)
+      : siteAbsoluteUrl(servedRoute(published.path, trailingSlash), published.origin);
+  };
 
   /* Built once per set rather than once per member: every member advertises the same list. */
   const built = new Map<readonly TranslationMember[], LocaleAlternate[]>();
@@ -177,16 +268,10 @@ export function localeAlternates(
     }
     let alternates = built.get(members);
     if (alternates === undefined) {
-      alternates = members.map((m) => ({
-        href: siteAbsoluteUrl(servedRoute(m.urlPattern, trailingSlash), siteUrl),
-        hreflang: m.locale,
-      }));
+      alternates = members.map((m) => ({ href: hrefOf(m.urlPattern), hreflang: m.locale }));
       const fallback = members.find((m) => m.locale === i18n.defaultLocale);
       if (fallback !== undefined) {
-        alternates.push({
-          href: siteAbsoluteUrl(servedRoute(fallback.urlPattern, trailingSlash), siteUrl),
-          hreflang: "x-default",
-        });
+        alternates.push({ href: hrefOf(fallback.urlPattern), hreflang: "x-default" });
       }
       built.set(members, alternates);
     }

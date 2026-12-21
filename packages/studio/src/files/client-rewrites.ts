@@ -91,8 +91,9 @@ function dirOf(abs: string): string {
 /** The tag a component file's name gives it, as the hosts derive it (`deriveTag`). */
 export function tagForPath(path: string): string {
   const base = path.slice(path.lastIndexOf("/") + 1);
-  if (base.endsWith(".class.json")) {
-    return base.slice(0, -".class.json".length);
+  const classFile = /\.class\.(?:json|jxn)$/u.exec(base);
+  if (classFile) {
+    return base.slice(0, classFile.index);
   }
   const dot = base.lastIndexOf(".");
   return dot > 0 ? base.slice(0, dot) : base;

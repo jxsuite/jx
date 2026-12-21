@@ -41,7 +41,7 @@ export const WORKER_OUTDIR = resolve(import.meta.dir, "..", "dist", "workers");
  * because a `files` entry cannot subtract. That last rule is the one npm sees, and nothing else
  * would notice its absence — check-studio-package.ts (rule 5) holds `files` to it.
  *
- * @param release What the release build adds — `studioReleaseOptions` from build-config.ts, i.e.
+ * @param release - What the release build adds — `studioReleaseOptions` from build-config.ts, i.e.
  *   minification. The dev server calls this with nothing, so its workers stay readable on the same
  *   rule as its watcher's bundles; `scripts/build.ts` passes the release options.
  * @returns {Promise<void>} Resolves once all three workers are written

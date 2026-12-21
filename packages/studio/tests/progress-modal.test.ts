@@ -11,6 +11,7 @@
  * `.progress-modal` to find any more, and the fixed card, its `sp-underlay` scrim and the `z-index:
  * 1000` that card needed to climb out from under it all belong to `jx-dialog` now.
  */
+import { join } from "node:path";
 import { flush, pointer } from "./harness";
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { initLayers, isModalOpen } from "../src/ui/layers";
@@ -234,5 +235,27 @@ describe("showProgressModal", () => {
     expect(card()).toBeNull();
     expect(problems).toHaveLength(0);
     expect(activities[0]?.state).toBe("done");
+  });
+});
+
+describe("call sites", () => {
+  test("only the four dependency-install modules open the blocking modal", async () => {
+    const root = join(import.meta.dir, "..");
+    const callers: string[] = [];
+    for await (const path of new Bun.Glob("src/**/*.ts").scan({ cwd: root })) {
+      if (path === "src/ui/progress-modal.ts") {
+        continue;
+      }
+      const text = await Bun.file(join(root, path)).text();
+      if (text.includes("showProgressModal(")) {
+        callers.push(path);
+      }
+    }
+    expect(callers.toSorted()).toEqual([
+      "src/packages/ensure-deps.ts",
+      "src/packages/jxsuite-update.ts",
+      "src/packages/pull-package-sync.ts",
+      "src/settings/dependencies-editor.ts",
+    ]);
   });
 });

@@ -7,8 +7,13 @@
  * project.
  */
 
-/** A project file, a document, or something that cannot be read as either. */
-export type JxnKind = "document" | "project" | "unreadable";
+/** A project file, a class file, a document, or something that cannot be read as any of them. */
+export type JxnKind = "class" | "document" | "project" | "unreadable";
+
+/** The kind a file's first node declares: a project file or a class file, or else a document. */
+function declaredKind(name: string): JxnKind {
+  return name === "class" || name === "project" ? name : "document";
+}
 
 /** Bytes no text file holds, which is how a binary that happens to be named `.jxn` shows itself. */
 const BINARY = /\0/u;
@@ -21,7 +26,7 @@ class Scanner {
   index: number;
   readonly text: string;
 
-  /** @param text The file. */
+  /** @param text - The file. */
   constructor(text: string) {
     this.text = text;
     this.index = text.codePointAt(0) === 0xfe_ff ? 1 : 0;
@@ -149,9 +154,10 @@ class Scanner {
 }
 
 /**
- * Tell a project file from a document, from the first node that is not `$` metadata.
+ * Tell a project file and a class file from a document, from the first node that is not `$`
+ * metadata.
  *
- * @param text The file.
+ * @param text - The file.
  */
 export function classifyJxn(text: string): JxnKind {
   if (BINARY.test(text)) {
@@ -176,7 +182,7 @@ export function classifyJxn(text: string): JxnKind {
         return scanner.startsWith('"') || scanner.startsWith("#") ? "document" : "unreadable";
       }
       if (!name.startsWith("$")) {
-        return name === "project" ? "project" : "document";
+        return declaredKind(name);
       }
       scanner.index += name.length;
       if (!scanner.skipNode()) {

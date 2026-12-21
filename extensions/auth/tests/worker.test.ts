@@ -340,6 +340,29 @@ describe("Auth.deploySchema (push seam)", () => {
   });
 });
 
+describe("Auth.env", () => {
+  test("names the signing secret and each provider's credentials (extensions.md §13.2)", () => {
+    expect(
+      Auth.env({ providers: { github: {}, "my-idp": { clientSecretEnv: "IDP_KEY" } } }),
+    ).toEqual([
+      { description: "Signs session cookies", name: "BETTER_AUTH_SECRET", secret: true },
+      { description: "github OAuth client id", name: "GITHUB_CLIENT_ID", secret: false },
+      { description: "github OAuth client secret", name: "GITHUB_CLIENT_SECRET", secret: true },
+      { description: "my-idp OAuth client id", name: "MY_IDP_CLIENT_ID", secret: false },
+      { description: "my-idp OAuth client secret", name: "IDP_KEY", secret: true },
+    ]);
+  });
+
+  test("a section with its own secret name, or none at all", () => {
+    expect(Auth.env({ secretEnv: "SIGNING" })).toEqual([
+      { description: "Signs session cookies", name: "SIGNING", secret: true },
+    ]);
+    expect(Auth.env(null)).toEqual([
+      { description: "Signs session cookies", name: "BETTER_AUTH_SECRET", secret: true },
+    ]);
+  });
+});
+
 describe("Auth.projectData", () => {
   test("exposes the section value (copy) as _project.auth", () => {
     const section = { redirects: { afterSignIn: "/app" } };

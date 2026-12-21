@@ -34,7 +34,7 @@ export interface BackendIo {
 /**
  * The site import's options.
  *
- * @param chromePath The browser puppeteer drives, or null when there is none: the app is whole
+ * @param chromePath - The browser puppeteer drives, or null when there is none: the app is whole
  *   without one, and the import is the one thing that says why it cannot run.
  */
 export function importOptions(chromePath: string | null): ImportApiOptions {
@@ -56,7 +56,7 @@ export function importOptions(chromePath: string | null): ImportApiOptions {
 /**
  * Start the backend over `io`.
  *
- * @param io Its channel and environment.
+ * @param io - Its channel and environment.
  * @returns The hub, so a caller can stop it.
  */
 export function startBackend(io: BackendIo): WindowHub {

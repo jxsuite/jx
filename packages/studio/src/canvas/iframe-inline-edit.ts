@@ -50,12 +50,13 @@ import { parseJxPath, serializeJxPath } from "./path-mapping";
 import type { IframeChannel } from "./iframe-channel";
 import type {
   ApplyFormatIntent,
+  InlineFormatCommand,
   IframeToParent,
   ParentToIframe,
   SelectionSnapshot,
   SerializableRect,
 } from "./iframe-protocol";
-import type { DocPos } from "./iframe-position";
+import type { DocPos, DocRange } from "./iframe-position";
 import { isString } from "@jxsuite/schema/guards";
 import type { JxPath } from "../state";
 import type { TagTitles } from "../utils/edit-display";
@@ -72,9 +73,6 @@ type EditRangeReplaceMsg = Extract<IframeToParent, { kind: "editRangeReplace" }>
 
 /** The commit a prop-bound session posts for its instance's `$props` value. */
 type EditCommitPropMsg = Extract<IframeToParent, { kind: "editCommitProp" }>;
-
-/** The toolbar commands that toggle an inline tag (every intent but `link` and `insertData`). */
-type InlineFormatCommand = Exclude<ApplyFormatIntent["command"], "link" | "insertData">;
 
 /** Toolbar command → inline tag (mirrors the parent's old `cmdToTag`, now iframe-side). */
 const CMD_TO_TAG = {
@@ -119,6 +117,25 @@ function ownerInstanceOf(el: HTMLElement): HTMLElement | null {
     cur = cur.parentElement;
   }
   return null;
+}
+
+/**
+ * Make a component's prop-bound text the editing host of the entry field the instance draws it from
+ * (`data-jx-entry-props`, studio.md §22.5), and answer whether it is one.
+ */
+function tagEntryProp(el: HTMLElement, host: HTMLElement, prop: string): boolean {
+  const entry = (host.dataset.jxEntryProps ?? "")
+    .split("&")
+    .map((part) => part.split("|"))
+    .find(([name]) => name === prop);
+  const [, field, prefix = "", suffix = ""] = entry ?? [];
+  if (!field) {
+    return false;
+  }
+  el.dataset.jxEntryField = field;
+  el.dataset.jxEntryPrefix = decodeURIComponent(prefix);
+  el.dataset.jxEntrySuffix = decodeURIComponent(suffix);
+  return true;
 }
 
 /** Locate the rendered element for a document path via its stamped `data-jx-path`. */
@@ -513,6 +530,9 @@ export function startIframeInlineEdit(
   const activateProp = (el: HTMLElement): boolean => {
     const prop = el.dataset.jxBoundProp;
     const host = ownerInstanceOf(el);
+    if (prop && host && tagEntryProp(el, host, prop)) {
+      return activateField(el);
+    }
     const hostPathRaw = host?.dataset.jxPath;
     if (!prop || !host || !hostPathRaw) {
       return false;
@@ -536,11 +556,29 @@ export function startIframeInlineEdit(
     if (!field) {
       return false;
     }
+    /* A component prop may draw the field between words of its own, which are not the field's. */
+    const prefix = el.dataset.jxEntryPrefix ?? "";
+    const suffix = el.dataset.jxEntrySuffix ?? "";
+    const drawn = el.textContent;
     channel.post({ field, kind: "editStart", path: [] });
     enterPlainSession(el, [], (_path, value, inPlace) => {
-      if (!inPlace) {
-        channel.post({ field, kind: "editCommitField", value });
+      if (inPlace) {
+        return;
       }
+      if (
+        value.length < prefix.length + suffix.length ||
+        !value.startsWith(prefix) ||
+        !value.endsWith(suffix)
+      ) {
+        // The words around the field were typed over: there is no value to read back.
+        el.textContent = drawn;
+        return;
+      }
+      channel.post({
+        field,
+        kind: "editCommitField",
+        value: value.slice(prefix.length, value.length - suffix.length),
+      });
     });
     return true;
   };
@@ -650,7 +688,16 @@ export function startIframeInlineEdit(
   const onMouseUp = () => cacheRange();
   const onKeyUp = () => cacheRange();
   // Capture-phase blur: cache the range before focus moves out (the bubbling blur fires too late).
-  const onBlurCapture = () => cacheRange();
+  /* The caret as it stood when focus left, in document coordinates, with the text of the block it
+     was in. Focus Block Actions' Escape asks for it back (`resumeCaret`, studio.md §8.2.8). */
+  let parked: { range: DocRange; text: string } | null = null;
+  const onBlurCapture = () => {
+    cacheRange();
+    const range = root.capture();
+    if (range) {
+      parked = { range, text: elementForPath(container, range.anchor.path)?.textContent ?? "" };
+    }
+  };
 
   /**
    * The editing host. Activation is now purely a consequence of where the caret is — there is no
@@ -671,6 +718,8 @@ export function startIframeInlineEdit(
         stopEditing();
       }
     },
+    // `editCommit` and `editEnd` are already queued ahead of this on the channel.
+    onDismiss: (path) => channel.post({ kind: "caretDismissed", path }),
     onCommitTick: () => commitActiveBlock(),
     // Backspace at a block's start and Delete at its end are the same join, approached from either
     // Side. The neighbour is resolved HERE because document order lives in the rendered DOM.
@@ -678,6 +727,7 @@ export function startIframeInlineEdit(
     onMergeForward: (at) => postMerge(at.path, 1),
     onReplaceRange: (from, to, text) => postRangeReplace(from, to, text),
     onFieldActivate: activateField,
+    onMediaPick: (field) => channel.post({ field, kind: "editPickEntryImage" }),
     onPropActivate: activateProp,
     onSelectionChange: () => onSelectionChange(),
     onSplit: () => splitActiveBlock(),
@@ -718,6 +768,40 @@ export function startIframeInlineEdit(
   doc.addEventListener("keyup", onKeyUp, true);
   doc.addEventListener("blur", onBlurCapture, true);
 
+  /**
+   * Put the keyboard back in the canvas after the block action bar (studio.md §8.2.8). The parked
+   * caret returns to the selected block when that block still has the text the caret left, which
+   * carries it through Move Up, Move Down and formatting; a different block gets its start; a node
+   * that cannot hold a caret ends any session and keeps focus with none.
+   */
+  const resumeCaret = (path: (string | number)[] | null) => {
+    if (!editingAllowed()) {
+      return;
+    }
+    const was = parked;
+    parked = null;
+    container.focus({ preventScroll: true });
+    const el = path ? elementForPath(container, path) : null;
+    if (path && el && isEditableBlock(el)) {
+      const at = was?.range;
+      if (at && was.text === el.textContent) {
+        const single = serializeJxPath(at.anchor.path) === serializeJxPath(at.head.path);
+        const next = single ? { anchor: { ...at.anchor, path }, head: { ...at.head, path } } : at;
+        if (root.restore(next)) {
+          return;
+        }
+      }
+      root.placeCaret({ offset: 0, path });
+      return;
+    }
+    root.forget();
+    if (isEditing()) {
+      stopEditing();
+    }
+    doc.getSelection()?.removeAllRanges();
+    container.blur();
+  };
+
   const off = channel.onMessage((msg) => {
     if (msg.kind === "applyFormat") {
       applyFormatIntent(msg.intent);
@@ -729,6 +813,10 @@ export function startIframeInlineEdit(
          refuses when no caret session is live, which is the same refusal the record's `requires`
          sentence states. */
       openSlashMenu({ anchored: false });
+      return;
+    }
+    if (msg.kind === "resumeCaret") {
+      resumeCaret(msg.path);
       return;
     }
     if (msg.kind === "flushEdits") {
@@ -798,6 +886,7 @@ export function startIframeInlineEdit(
     off();
     clearHighlight();
     lastNonEmptyRange = null;
+    parked = null;
     if (isEditing()) {
       stopEditing();
     }

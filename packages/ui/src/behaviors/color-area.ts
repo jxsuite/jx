@@ -58,11 +58,14 @@ export interface ColorAreaState {
   disabled: boolean;
 }
 
+/** One axis of a two-dimensional control or position. */
+export type Axis = "x" | "y";
+
 /** Which state key each axis writes. `x` is saturation and `y` is brightness. */
 const AXIS_KEY = { x: "saturation", y: "brightness" } as const;
 
 /** The axis a key belongs to when nothing cancels it. */
-const KEY_AXIS: ReadonlyMap<string, "x" | "y"> = new Map([
+const KEY_AXIS: ReadonlyMap<string, Axis> = new Map([
   ["ArrowDown", "y"],
   ["ArrowLeft", "x"],
   ["ArrowRight", "x"],
@@ -84,7 +87,7 @@ function trackOf(host: HTMLElement): HTMLElement | null {
 }
 
 /** The axis a node is, read off its own `part`; null for anything that is neither range. */
-function axisOf(node: EventTarget | null): "x" | "y" | null {
+function axisOf(node: EventTarget | null): Axis | null {
   if (!(node instanceof Element)) {
     return null;
   }
@@ -101,8 +104,8 @@ function stepOf(state: ColorAreaState): number {
 /**
  * Say the value moved, from the HOST, in the platform's own names.
  *
- * @param host The element.
- * @param names Which of `input` and `change` to dispatch, in order.
+ * @param host - The element.
+ * @param names - Which of `input` and `change` to dispatch, in order.
  */
 function announce(host: HTMLElement, ...names: string[]): void {
   for (const name of names) {
@@ -113,12 +116,12 @@ function announce(host: HTMLElement, ...names: string[]): void {
 /**
  * Write one axis, snapped to the grid and held inside 0-100.
  *
- * @param state The element's reactive scope.
- * @param axis Which axis.
- * @param value The value before snapping.
+ * @param state - The element's reactive scope.
+ * @param axis - Which axis.
+ * @param value - The value before snapping.
  * @returns Whether the write moved anything, so a no-op key dispatches nothing.
  */
-function writeAxis(state: ColorAreaState, axis: "x" | "y", value: number): boolean {
+function writeAxis(state: ColorAreaState, axis: Axis, value: number): boolean {
   const key = AXIS_KEY[axis];
   const next = snapToStep(value, stepOf(state), 0, 100);
   if (state[key] === next) {
@@ -134,8 +137,8 @@ function writeAxis(state: ColorAreaState, axis: "x" | "y", value: number): boole
  * The native event is stopped here. See the file's header: two controls holding half a coordinate
  * each cannot both be `e.target` for one value.
  *
- * @param state The element's reactive scope.
- * @param event The range's own input event.
+ * @param state - The element's reactive scope.
+ * @param event - The range's own input event.
  */
 export function onAreaAxisInput(state: ColorAreaState, event: Event): void {
   const host = hostOf(event);
@@ -153,8 +156,8 @@ export function onAreaAxisInput(state: ColorAreaState, event: Event): void {
 /**
  * The inner range's `change`: the same stop, and the commit re-said from the host.
  *
- * @param state The element's reactive scope.
- * @param event The range's own change event.
+ * @param state - The element's reactive scope.
+ * @param event - The range's own change event.
  */
 export function onAreaAxisChange(state: ColorAreaState, event: Event): void {
   const host = hostOf(event);
@@ -176,8 +179,8 @@ export function onAreaAxisChange(state: ColorAreaState, event: Event): void {
  * announcement run exactly as they would on any range. Everything this does handle is cancelled, so
  * the two never both act on one press.
  *
- * @param state The element's reactive scope.
- * @param event The keydown, from either range.
+ * @param state - The element's reactive scope.
+ * @param event - The keydown, from either range.
  */
 export function onAreaKeydown(state: ColorAreaState, event: KeyboardEvent): void {
   const host = hostOf(event);
@@ -205,9 +208,9 @@ export function onAreaKeydown(state: ColorAreaState, event: KeyboardEvent): void
 /**
  * Read a pointer coordinate into both axes.
  *
- * @param state The element's reactive scope.
- * @param host The element.
- * @param event The pointer event.
+ * @param state - The element's reactive scope.
+ * @param host - The element.
+ * @param event - The pointer event.
  * @returns Whether anything moved.
  */
 function fromPointer(state: ColorAreaState, host: HTMLElement, event: PointerEvent): boolean {
@@ -230,8 +233,8 @@ function fromPointer(state: ColorAreaState, host: HTMLElement, event: PointerEve
  * A pointer went down on the square: take the value, take the capture, and put the caret on the
  * horizontal range so the keyboard carries on from where the pointer stopped.
  *
- * @param state The element's reactive scope.
- * @param event The pointer event.
+ * @param state - The element's reactive scope.
+ * @param event - The pointer event.
  */
 export function onAreaPointerDown(state: ColorAreaState, event: PointerEvent): void {
   const host = hostOf(event);
@@ -259,8 +262,8 @@ export function onAreaPointerDown(state: ColorAreaState, event: PointerEvent): v
 /**
  * The drag itself. Nothing happens without a pointer down first, so a hover moves no colour.
  *
- * @param state The element's reactive scope.
- * @param event The pointer event.
+ * @param state - The element's reactive scope.
+ * @param event - The pointer event.
  */
 export function onAreaPointerMove(state: ColorAreaState, event: PointerEvent): void {
   const host = hostOf(event);
@@ -280,8 +283,8 @@ export function onAreaPointerMove(state: ColorAreaState, event: PointerEvent): v
  * value is still the reader choosing it. Nothing is read out of the scope: every value the gesture
  * produced was written on the way here.
  *
- * @param _state The element's reactive scope, unread.
- * @param event The pointer event.
+ * @param _state - The element's reactive scope, unread.
+ * @param event - The pointer event.
  */
 export function onAreaPointerUp(_state: ColorAreaState, event: PointerEvent): void {
   const host = hostOf(event);

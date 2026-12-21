@@ -122,20 +122,24 @@ When functions grow complex, or need an `import`, write them as a module the com
 ```json
 {
   "tagName": "my-counter",
-  "$script": {
-    "client": "export function increment(state) {\n  state.count++;\n}\n\nexport function decrement(state) {\n  state.count = Math.max(0, state.count - 1);\n}\n"
-  },
   "state": {
     "count": 0,
     "increment": { "$prototype": "Function", "$src": "#client" },
     "decrement": { "$prototype": "Function", "$src": "#client" }
-  }
+  },
+  "children": [
+    {
+      "tagName": "script",
+      "attributes": { "type": "module" },
+      "textContent": "export function increment(state) {\n  state.count++;\n}\n\nexport function decrement(state) {\n  state.count = Math.max(0, state.count - 1);\n}\n"
+    }
+  ]
 }
 ```
 
 The first parameter is always `state`, the component's reactive scope. `this` is never used.
 
-The script is TypeScript, and the component is still one file. `jx build` bundles it per component, and Studio's canvas and Live Preview import it in the browser. In a [`.jxn` component](/docs/framework/concepts/jxn-files#a-documents-script) the module is plain multi-line text with no escaping. A module several components share is a `.js` or `.ts` file, named by its path in `$src`. See [Functions and modules](/docs/framework/concepts/functions#modules).
+The module script is TypeScript, and the component is still one file. It is never drawn as an element: `jx build` bundles it per component and writes no `<script>` for it, and Studio's canvas and Live Preview import it in the browser. In a [`.jxn` component](/docs/framework/concepts/jxn-files#a-documents-script) the module is plain multi-line text with no escaping. A module several components share is a `.js` or `.ts` file, named by its path in `$src`. See [Functions and modules](/docs/framework/concepts/functions#modules).
 
 ## Custom elements
 

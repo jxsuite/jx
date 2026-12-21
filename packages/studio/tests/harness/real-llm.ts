@@ -39,7 +39,7 @@ const DEFAULT_MODEL = "gpt-5.4";
  * @param {ProjectConfig} [opts.projectConfig] - Project.json, for prompt context.
  * @param {{ name?: string; tag?: string; path?: string }[]} [opts.components] - Component list.
  * @param {string} [opts.projectRoot] - Absolute root, for prompt context + file-write tools.
- * @param {(relPath: string, content: string) => Promise<void>} [opts.saveFile] -
+ * @param {(relPath: string, content: string) => Promise<void>} [opts.saveFile]
  *   Create_component/create_page sink.
  * @param {string} [opts.model] - Override JX_AI_MODEL.
  */

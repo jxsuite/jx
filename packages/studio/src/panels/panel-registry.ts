@@ -33,7 +33,7 @@ import { projectState } from "../store";
 import { shell } from "../shell";
 import { activeTab } from "../workspace/workspace";
 import { developerPanelsShown } from "../settings/developer-panels";
-import type { Level } from "../commands/levels";
+import type { Level, PanelDock } from "../commands/levels";
 import type { CommandContext } from "../commands/context";
 import type { JxMutableNode, JxStateDefinition } from "@jxsuite/schema/types";
 import type { JxPath } from "../state";
@@ -42,17 +42,6 @@ import type { nothing, TemplateResult } from "lit-html";
 import type { mountSignalsPanel } from "./signals-panel";
 import type webdataJson from "../../data/webdata.json";
 import type { DockDeclaration } from "../commands/budget";
-
-/**
- * The three docks that host panels.
- *
- * A panel's dock is where its BODY is drawn. Every rail button opens the NAVIGATOR, so a record
- * outside it is `rail: false` and is addressed by name instead — `view.setBottomTab` for the four
- * Bottom-dock tabs. The two were briefly independent, for Problems alone, and the cost was a
- * per-dock branch in three separate places plus a left-hand control that opened something along the
- * bottom. The Inspector has no records yet.
- */
-export type PanelDock = "navigator" | "inspector" | "bottom";
 
 /**
  * What a Navigator panel is handed that its own module cannot import.
@@ -132,7 +121,7 @@ export interface PanelRecord {
   /**
    * The rail button's visible text, for a title too long to sit under the glyph.
    *
-   * The stacked label box is 48px at `--jx-text-xs` (10px), and "Source Control" is 71px, so the
+   * The stacked label box is 48px at `--jx-text-xs` (11px), and "Source Control" is 71px, so the
    * kit's ellipsis drew it as "Source …". Absent: the rail prints `title`. It must be a LEADING
    * part of `title`, because the button's accessible name stays the title and the words on screen
    * must be inside it (WCAG 2.5.3 Label in Name; best practice is that they lead it).
@@ -172,7 +161,10 @@ export interface PanelRecord {
    * you have chosen where to put anything.
    */
   requiresDocument?: string;
-  /** Hide entirely — for a surface that does not exist yet. Default: always present. */
+  /**
+   * Hide entirely in a context that cannot use the panel (Languages, in one language). Default:
+   * always present.
+   */
   when?: (ctx: CommandContext) => boolean;
   /** The rail badge, e.g. Source Control's changed-file count. `null`/`0` renders nothing. */
   badge?: (ctx: CommandContext) => number | string | null;
@@ -184,6 +176,13 @@ export interface PanelRecord {
    * that caused them, so adding a panel cannot forget to drain the previous one's registrations.
    */
   afterRender?: (ctx: NavigatorPanelContext, host: HTMLElement) => void;
+  /**
+   * Read, inside the Navigator's effect, the reactive state this panel's body draws but does not
+   * read during its own paint — a module cache that fills asynchronously, a revision its owner
+   * bumps. It is what makes the panel repaint because a value changed, rather than because a caller
+   * repainted it by name (studio-ui-guidelines.md §9.3). Only the panel showing is asked.
+   */
+  track?: (doc: NavigatorDocument | null) => void;
 }
 
 /**
@@ -356,8 +355,8 @@ export function railPanelSet(): PanelRecord[] {
  * counts, observed rather than written down. `commands/budget.ts` no longer carries a copy.
  *
  * `when` is deliberately NOT applied: the budget caps what the shell may GROW to, not what happens
- * to be visible in one context. Search is registered and hidden today, and it still spends its rail
- * slot — which is the point, because its arrival must not silently push the rail to five.
+ * to be visible in one context. A rail panel its `when` hides still spends its rail slot, so its
+ * arrival must not silently push the rail past its budget.
  */
 export function railDeclarations(): DockDeclaration[] {
   const railable = railablePanels();

@@ -1,6 +1,7 @@
 // oxlint-disable typescript/await-thenable -- bun test .resolves/.rejects matchers are typed `void` but return real Promises at runtime; the await is required.
 import type * as Electron from "electron";
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
+import type { DirEntryType } from "@jxsuite/protocol/types";
 import type { BackendMessage, ShellMessage } from "../src/shared/protocol";
 import { FILE_TYPE_CHANNELS, SHELL_CHANNELS } from "../src/shared/bridge";
 import {
@@ -414,7 +415,7 @@ describe("windows", () => {
 describe("dialogs", () => {
   /** Ask for a dialog and return what the app answered the backend with. */
   async function ask(
-    kind: "directory" | "file",
+    kind: DirEntryType,
     fake: FakeElectron,
     backend: Started["backend"],
   ): Promise<ShellMessage | undefined> {
@@ -1158,7 +1159,7 @@ describe("a Mac App Store build, which the App Sandbox lets into a folder only a
   /** Make the first backend say it is listening, then ask for a folder the way Studio does. */
   function ask(
     app: Awaited<ReturnType<typeof sandboxed>>,
-    kind: "directory" | "file",
+    kind: DirEntryType,
     pick: { bookmarks?: string[]; filePaths: string[] },
   ) {
     app.backends.at(-1)?.emit({ type: "ready" });

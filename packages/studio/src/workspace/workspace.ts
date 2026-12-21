@@ -6,6 +6,7 @@ import { ensureCollab, rekeyCollab } from "../collab/collab-session";
 import { createTab, disposeTab } from "../tabs/tab";
 import { noteBufferClosed } from "../project-state/buffer";
 import { projectState } from "../state";
+import { notify } from "../services/notify";
 import {
   argsSchema,
   booleanArg,
@@ -23,6 +24,7 @@ import type { GitDiffState } from "../types";
 import type { JxMutableNode, JxStyle, ProjectConfig } from "@jxsuite/schema/types";
 import type { FormatFrontmatter } from "../format/format-host";
 import type { ComputedRef } from "@vue/reactivity";
+import type { HarnessKind } from "@jxsuite/protocol/preview-harness";
 
 interface FileEntry {
   name: string;
@@ -114,7 +116,7 @@ export type PaneDerivation =
   | {
       kind: "companion";
       sourcePaneId: string;
-      preset: "layout" | "component";
+      preset: HarnessKind;
       /** The follow's memo: the path this derivation last resolved to. */
       resolved: string | null;
       status: DerivationStatus;
@@ -386,7 +388,7 @@ export function focusOtherPane() {
  * the tab it is carrying — the gesture points at a chip, not at whatever the keyboard is in — and
  * `⌘\` and `pane.splitRight` call it bare, which is the focused tab as it has always been.
  *
- * @param {string} [tabId] The tab to move; defaults to the focused pane's active tab.
+ * @param {string} [tabId] - The tab to move; defaults to the focused pane's active tab.
  * @returns {Pane | null} The pane the tab landed in, or null when the split was refused
  */
 export function splitRight(tabId?: string): Pane | null {
@@ -439,7 +441,7 @@ export function splitRight(tabId?: string): Pane | null {
  * closed: the state is unreachable, and {@link addPane} would not mint the duplicate even if it
  * were. {@link MAX_PANES} is therefore satisfied by construction — there are two ids in play.
  *
- * @param {string} paneId The pane to answer "beside" for.
+ * @param {string} paneId - The pane to answer "beside" for.
  * @returns {Pane}
  * @docs studio/interface/tabs
  */
@@ -481,7 +483,7 @@ export function paneBeside(paneId: string): Pane {
  * `activeTabId` — promotes whichever document is on top, which after `⌘\` is the page, not the
  * layout the author was keeping. A gesture that empties a derivation of its meaning ends it.
  *
- * @param {string} paneId The pane the receiving pane sits beside.
+ * @param {string} paneId - The pane the receiving pane sits beside.
  * @returns {Pane}
  */
 export function receivingPane(paneId: string): Pane {
@@ -546,7 +548,7 @@ function addPane(paneId: string): Pane {
  * Both callers happened to guard; the function did not. It does now, and the helper is gone,
  * because the rule wanted one home rather than two.
  *
- * @param {string} paneId The pane to collapse. `PRIMARY_PANE` collapses the other one.
+ * @param {string} paneId - The pane to collapse. `PRIMARY_PANE` collapses the other one.
  */
 export function closePane(paneId: string) {
   if (workspace.panes.length < 2) {
@@ -892,7 +894,7 @@ export function clearPaneActiveTab(paneId: string) {
  * default is still to move the focus, so no existing caller changes behaviour.
  *
  * @param {string} tabId
- * @param {{ cycling?: boolean; focus?: boolean }} [opts] — `cycling` suppresses MRU promotion (see
+ * @param {{ cycling?: boolean; focus?: boolean }} [opts] - `cycling` suppresses MRU promotion (see
  *   {@link cycleTab}); `focus: false` leaves the keyboard in the pane it is in.
  */
 function setActiveTab(tabId: string, opts: { cycling?: boolean; focus?: boolean } = {}) {
@@ -1118,7 +1120,7 @@ export function setTabPinned(tabId: string, pinned: boolean) {
  * so a drag can never interleave a pinned tab with an unpinned one.
  *
  * @param {string} tabId
- * @param {number} toIndex — the index in the pane's order the tab should end up at
+ * @param {number} toIndex - The index in the pane's order the tab should end up at
  */
 export function moveTab(tabId: string, toIndex: number) {
   const tab = workspace.tabs.get(tabId);
@@ -1127,6 +1129,52 @@ export function moveTab(tabId: string, toIndex: number) {
     return;
   }
   pane.tabOrder = reorderWithinPane(pane, tabId, toIndex);
+}
+
+/**
+ * Where `moveTab` would put `tabId` after stepping past its neighbour along the strip the author
+ * sees (the tabs in scope, which is what the strip draws), or `null` when there is no such tab, it
+ * is not drawn, or the step leaves it where it is (an end of the strip, or the pinned boundary).
+ * `studio-ui-guidelines.md` §8.2's route without a drag for reordering a strip.
+ *
+ * A hidden tab keeps its slot in `pane.tabOrder`, so stepping one slot in that order could pass a
+ * tab nobody sees and leave the strip exactly as it was. The neighbour's own index is the target: a
+ * left step lands before it, and a right step (whose removal shifts it one left) lands after it.
+ *
+ * @param {string | null} tabId
+ * @param {-1 | 1} step
+ * @returns {number | null} The `toIndex` `moveTab` takes.
+ */
+export function tabStepTarget(tabId: string | null, step: -1 | 1): number | null {
+  const pane = tabId ? paneOfTab(tabId) : undefined;
+  if (!tabId || !pane) {
+    return null;
+  }
+  const shown = pane.tabOrder.filter((id) => _tabScope(id));
+  const at = shown.indexOf(tabId);
+  const neighbour = at === -1 ? undefined : shown[at + step];
+  if (neighbour === undefined) {
+    return null;
+  }
+  const target = pane.tabOrder.indexOf(neighbour);
+  return reorderWithinPane(pane, tabId, target)[target] === tabId ? target : null;
+}
+
+/**
+ * Move a tab one slot along its own strip, under the clamp a same-strip drop uses and without
+ * promoting a preview tab (only the cross-pane landing does).
+ *
+ * @param {string | null} tabId
+ * @param {-1 | 1} step
+ * @returns {boolean} Whether the tab moved.
+ */
+export function moveTabBy(tabId: string | null, step: -1 | 1): boolean {
+  const target = tabStepTarget(tabId, step);
+  if (!tabId || target === null) {
+    return false;
+  }
+  moveTab(tabId, target);
+  return true;
 }
 
 /**
@@ -1153,6 +1201,21 @@ function reorderWithinPane(pane: Pane, tabId: string, toIndex: number): string[]
   const upper = tab.pinned ? boundary : without.length;
   const at = Math.min(Math.max(toIndex, lower), upper);
   return [...without.slice(0, at), tabId, ...without.slice(at)];
+}
+
+/**
+ * Report a command-driven tab move through `notify`, one toast replaced by the next move. The
+ * position is counted among the tabs the strip draws, the same list {@link tabStepTarget} steps.
+ */
+function notifyTabMoved(tabId: string) {
+  const pane = paneOfTab(tabId);
+  if (pane) {
+    const shown = pane.tabOrder.filter((id) => _tabScope(id));
+    notify.success(`Moved the tab to position ${shown.indexOf(tabId) + 1} of ${shown.length}`, {
+      key: "tab-move",
+      source: "Tabs",
+    });
+  }
 }
 
 /**
@@ -1276,7 +1339,7 @@ export function takeClosedTabPath(): string | undefined {
 /**
  * Walk the MRU list by `step` and activate what it lands on, without reordering it.
  *
- * @param {number} step — +1 for `⌃Tab`, -1 for `⌃⇧Tab`
+ * @param {number} step - +1 for `⌃Tab`, -1 for `⌃⇧Tab`
  * @returns {string | undefined} The id activated, or undefined with fewer than two tabs
  */
 export function cycleTab(step: number): string | undefined {
@@ -1616,6 +1679,44 @@ export function tabCommands(deps: TabCommandDeps): AnyCommand[] {
         const tab = id ? workspace.tabs.get(id) : null;
         if (id && tab) {
           setTabPinned(id, !tab.pinned);
+        }
+      },
+    },
+    {
+      id: "document.moveTabLeft",
+      title: "Move Tab Left",
+      category: "Document",
+      level: "document",
+      keybinding: "mod+shift+pageup",
+      menus: ["context/tab", "palette"],
+      group: "3_arrange",
+      when: (ctx) => ctx.document.open,
+      enablement: () => tabStepTarget(workspace.activeTabId, -1) !== null,
+      requires: "a tab with room to its left in its own group: pinned tabs stay ahead of the rest",
+      undo: "none",
+      run: () => {
+        const id = workspace.activeTabId;
+        if (id && moveTabBy(id, -1)) {
+          notifyTabMoved(id);
+        }
+      },
+    },
+    {
+      id: "document.moveTabRight",
+      title: "Move Tab Right",
+      category: "Document",
+      level: "document",
+      keybinding: "mod+shift+pagedown",
+      menus: ["context/tab", "palette"],
+      group: "3_arrange",
+      when: (ctx) => ctx.document.open,
+      enablement: () => tabStepTarget(workspace.activeTabId, 1) !== null,
+      requires: "a tab with room to its right in its own group: pinned tabs stay ahead of the rest",
+      undo: "none",
+      run: () => {
+        const id = workspace.activeTabId;
+        if (id && moveTabBy(id, 1)) {
+          notifyTabMoved(id);
         }
       },
     },

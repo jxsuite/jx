@@ -2415,6 +2415,20 @@ describe("custom attributes section", () => {
     expect(kvKeys(section(c, "__custom")!)).toEqual(["title2"]);
   });
 
+  test("attribute rows use metadata labels and keep abbreviations uppercase", async () => {
+    openDoc(
+      {
+        children: [{ attributes: { "aria-label": "x", tabindex: "0" }, tagName: "div" }],
+        tagName: "div",
+      },
+      ["children", 0],
+    );
+    const c = await renderPanel();
+    const name = (attr: string) => row(c, attr).querySelector('[part="row-name"]')?.textContent;
+    expect(name("aria-label")).toBe("ARIA Label");
+    expect(name("tabindex")).toBe("Tab Index");
+  });
+
   test("the remove button takes the attribute away immediately", async () => {
     openDoc({ children: [{ attributes: { "data-x": "1" }, tagName: "div" }], tagName: "div" }, [
       "children",
@@ -2751,5 +2765,87 @@ describe("popovertarget control", () => {
     openDoc(popoverDoc(), ["children", 3]);
     const c = await renderPanel();
     expect(c.querySelector('[data-prop="popovertarget"]')).toBeNull();
+  });
+});
+
+// ─── From data… addresses the pointer grammar (studio.md §6.8) ───────────────
+
+describe("From data… addresses the pointer grammar (§6.8)", () => {
+  function pointerDoc(title: JsonValue | undefined): JxMutableNode {
+    return {
+      children: [{ $props: title === undefined ? {} : { title }, tagName: "my-card" }],
+      state: {
+        "a/b": { default: "slashed" },
+        nav: { default: { data: { sections: [1, 2] } } },
+      },
+      tagName: "div",
+    };
+  }
+
+  test("a signal named a/b is offered by name and written escaped", async () => {
+    registerCard();
+    openDoc(pointerDoc({ $ref: "#/state/nav" }), ["children", 0]);
+    const c = await renderPanel();
+    const picker = control(c, "title");
+    expect(options(picker)).toContain("#/state/a~1b");
+    expect([...picker.querySelectorAll("option")].map((o) => o.textContent.trim())).toContain(
+      "a/b",
+    );
+    commit(picker, "#/state/a~1b");
+    expect(firstChild().$props!.title).toEqual({ $ref: "#/state/a~1b" });
+  });
+
+  test("an escaped pointer reads back as its name in the chip", async () => {
+    registerCard();
+    openDoc(pointerDoc({ $ref: "#/state/a~1b" }), ["children", 0]);
+    const c = await renderPanel();
+    expect(control(c, "title").value).toBe("#/state/a~1b");
+    expect(chip(c, "title")?.textContent).toBe("a/b");
+  });
+
+  test("the canvas scope adds the paths below an entry, and picking one writes it", async () => {
+    registerCard();
+    const tab = openDoc(pointerDoc({ $ref: "#/state/nav" }), ["children", 0]);
+    tab.session.canvas.scope = { nav: { data: { sections: [1, 2] } } };
+    const c = await renderPanel();
+    const picker = control(c, "title");
+    expect(options(picker)).toContain("#/state/nav/data/sections");
+    expect(
+      [...picker.querySelectorAll("option")].some((o) =>
+        o.textContent.trim().startsWith("nav › data › sections"),
+      ),
+    ).toBe(true);
+    commit(picker, "#/state/nav/data/sections");
+    expect(firstChild().$props!.title).toEqual({
+      $ref: "#/state/nav/data/sections",
+    });
+  });
+
+  test("a deep binding's chip names the path, and a held path past the walk is a row", async () => {
+    registerCard();
+    const held = "#/state/nav/data/sections/length";
+    const tab = openDoc(pointerDoc({ $ref: held }), ["children", 0]);
+    tab.session.canvas.scope = { nav: { data: { sections: [1, 2] } } };
+    const c = await renderPanel();
+    expect(chip(c, "title")?.textContent).toBe("nav › data › sections › length");
+    expect(control(c, "title").value).toBe(held);
+  });
+
+  test("a scope assigned after the first render adds the path rows", async () => {
+    registerCard();
+    const tab = openDoc(pointerDoc({ $ref: "#/state/nav" }), ["children", 0]);
+    const c = await renderPanel();
+    expect(options(control(c, "title"))).not.toContain("#/state/nav/data");
+    tab.session.canvas.scope = { nav: { data: { sections: [1, 2] } } };
+    await renderPanel();
+    expect(options(control(c, "title"))).toContain("#/state/nav/data");
+  });
+
+  test("de-escalating a deep binding restores the default at its path", async () => {
+    registerCard();
+    openDoc(pointerDoc({ $ref: "#/state/nav/data" }), ["children", 0]);
+    const c = await renderPanel();
+    await chooseValueSource(c, "title", "literal");
+    expect(firstChild().$props!.title).toBe(JSON.stringify({ sections: [1, 2] }));
   });
 });

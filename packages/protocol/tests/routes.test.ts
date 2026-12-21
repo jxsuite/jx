@@ -119,6 +119,22 @@ describe("STUDIO_ROUTES", () => {
     expect(STUDIO_ROUTES.extensionCatalog.degradation).not.toContain(".json");
   });
 
+  test("class resolution and class schemas are optional routes naming their PAL members", () => {
+    expect(STUDIO_ROUTES.resolveClass).toMatchObject({
+      method: "POST",
+      optional: true,
+      path: "/__studio/resolve",
+    });
+    expect(STUDIO_ROUTES.resolveClass.summary).toContain("backs resolveClass");
+    expect(STUDIO_ROUTES.pluginSchema).toMatchObject({
+      method: "GET",
+      optional: true,
+      path: "/__studio/plugin-schema",
+    });
+    expect(STUDIO_ROUTES.pluginSchema.summary).toContain("{schema, error?}");
+    expect(STUDIO_ROUTES.pluginSchema.summary).toContain("backs fetchPluginSchema");
+  });
+
   test("the project-schemas route serves pre-bundled entry documents", () => {
     expect(STUDIO_ROUTES.projectSchemas.path).toBe("/__studio/project-schemas");
     expect(STUDIO_ROUTES.projectSchemas.method).toBe("GET");

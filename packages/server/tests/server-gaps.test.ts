@@ -281,6 +281,15 @@ describe("createDevServer", () => {
       expect(await res.text()).toContain("Missing $src");
     });
 
+    test("serves the same pipeline at the protocol's POST /__studio/resolve", async () => {
+      const res = await fetch(`${base}/__studio/resolve`, {
+        body: JSON.stringify({}),
+        method: "POST",
+      });
+      expect(res.status).toBe(400);
+      expect(await res.text()).toContain("Missing $src");
+    });
+
     test("routes POST /__jx_server__ to handleServerFunction", async () => {
       const res = await fetch(`${base}/__jx_server__`, {
         body: JSON.stringify({}),

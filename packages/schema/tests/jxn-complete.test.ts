@@ -184,7 +184,6 @@ describe("the block of an element", () => {
       "state",
       "style",
       "attributes",
-      "script",
       "div",
       "p",
       "-",
@@ -264,14 +263,14 @@ describe("the block of an element", () => {
     expect(labels("div {\n  state {\n    (export)load {\n      |\n    }\n  }\n}")).toEqual([]);
   });
 
-  test("reads `script` in the root alone", () => {
-    expect(labels("div {\n  script |\n}")).toEqual(["timing=server"]);
+  test("offers what a script takes to be a module script, wherever it stands", () => {
+    expect(labels("div {\n  script type=|\n}")).toEqual(["module"]);
     expect(labels("div {\n  script timing=|\n}")).toEqual(["server"]);
     expect(labels('div {\n  script timing="|"\n}')).toEqual(["server"]);
-    expect(labels("div {\n  script timing=server |\n}")).toEqual([]);
+    expect(labels("div {\n  p {\n    script type=|\n  }\n}")).toEqual(["module"]);
     expect(labels("div {\n  script other=|\n}")).toEqual([]);
-    expect(labels("div {\n  script {\n    |\n  }\n}")).toEqual([]);
-    expect(labels("div {\n  p {\n    script |\n  }\n}")).toEqual([]);
+    // On any other element, `type` and `timing` are attributes, which are free.
+    expect(labels("div {\n  p timing=|\n}")).toEqual([]);
   });
 });
 
@@ -572,7 +571,6 @@ describe("a schema that says less", () => {
       "state",
       "style",
       "attributes",
-      "script",
       "-",
       "$array",
       "$element",

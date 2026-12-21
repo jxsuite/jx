@@ -9,7 +9,7 @@ import type { IframeToParent, ParentToIframe } from "../src/canvas/iframe-protoc
 
 /*
  * A document's own script in the frame (`spec.md` §23.2). The document arrives naming a module by
- * its `jx-script:` specifier and carrying no `$script`; the module's text arrives beside it, and
+ * its `jx-script:` specifier and carrying no module text; the module's text arrives beside it, and
  * the frame has it loaded by the time an entry reads it.
  */
 

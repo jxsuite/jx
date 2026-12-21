@@ -10,7 +10,7 @@ import { expect, mock, test } from "bun:test";
 import { notifyModule } from "./notify-mock";
 import { nothing } from "lit-html";
 import { hasPlatform, getPlatform } from "../src/platform";
-import { renderOnly, setProjectState } from "../src/store";
+import { setProjectState } from "../src/store";
 import { shell } from "../src/shell";
 import type { PaneContextCtx } from "../src/panels/pane-context";
 import type { JxPath } from "../src/state";
@@ -63,9 +63,9 @@ document.body.innerHTML = `
     <div id="tab-strip"></div>
     <div id="activity-bar"></div>
     <div id="left-panel"></div>
-    <div id="resize-left" class="resize-handle"></div>
+    <div id="resize-left" part="dock-handle"></div>
     <div class="pane-stage" data-jx-region="pane.primary"></div>
-    <div id="resize-right" class="resize-handle"></div>
+    <div id="resize-right" part="dock-handle"></div>
     <div id="right-panel"></div>
     <div id="statusbar"></div>
   </div>
@@ -128,6 +128,7 @@ void mock.module("../src/panels/block-action-bar.ts", () => ({
   initBlockActionBar: mock(() => {}),
   // The inline-format family, composed into the app-wide registry by the bootstrap. A mock that
   // Stops at the exports one caller uses fails the boot at IMPORT time.
+  blockBarCommands: mock(() => []),
   formatCommands: mock(() => []),
   isEditChromeTarget: mock(() => false),
   registerSelectionCommands: mock(() => {}),
@@ -245,7 +246,6 @@ test("the files tab renders through studio's left-panel wiring", async () => {
   installMockPlatform();
   setProjectState(null);
   shell.leftTab = "files";
-  renderOnly("leftPanel");
   await rafTurn();
   await flush();
   const leftPanel = document.querySelector("#left-panel")!;

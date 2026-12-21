@@ -32,6 +32,7 @@ import { mountSurface, registerSurface } from "../ui/surface";
 import entryEditorDoc from "./entry-editor.json";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { SurfaceHandle } from "../ui/surface";
+import type { Shown } from "../ui/surface-states";
 
 registerSurface("entry-editor", entryEditorDoc);
 
@@ -53,7 +54,7 @@ export interface EntryEditorView {
   /** The collection's name, in the chip beside it. */
   collection: string;
   /** Whether the collection's rules offer a switch: one boolean field. */
-  holdSwitch: "hidden" | "shown";
+  holdSwitch: Shown;
   /** Whether the switch is on. */
   holdOn: boolean;
   /** The word beside the switch: its rule's label. */
@@ -61,12 +62,12 @@ export interface EntryEditorView {
   /** The switch's tooltip: what being held does, in `content/hold-state.ts`'s one sentence. */
   holdHint: string;
   /** Whether the sentence under the header is drawn — only while a rule holds the entry. */
-  noteState: "hidden" | "shown";
+  noteState: Shown;
   note: string;
   /** The `empty` stage's first sentence, naming the document it is about. */
   emptyLine: string;
   /** Whether the entry is a record of a file (a CSV row), which draws its place and its neighbours. */
-  recordNav: "hidden" | "shown";
+  recordNav: Shown;
   /** Its place among the file's records: "3 of 11". */
   place: string;
   previousDisabled: boolean;
