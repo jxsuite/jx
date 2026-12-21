@@ -280,7 +280,10 @@ script type=module timing=server #"""
       }
     }
 
-    /** What a hook is handed: the event, with its amount also in major units as `total`. */
+    /**
+     * What a hook is handed: the event, with its amount also in major units as `total`, and the
+     * products it bought.
+     */
     function hookArguments(event: CommerceEvent): JsonObject {
       const args: JsonObject = { id: event.id, type: event.type };
       for (const field of ["orderId", "currency", "email"] as const) {
@@ -288,6 +291,9 @@ script type=module timing=server #"""
         if (value !== undefined) {
           args[field] = value;
         }
+      }
+      if (event.products !== undefined) {
+        args.products = [...event.products];
       }
       if (event.amount !== undefined) {
         args.amount = event.amount;

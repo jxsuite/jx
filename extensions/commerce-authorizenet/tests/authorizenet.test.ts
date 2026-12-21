@@ -107,7 +107,13 @@ describe("createCheckout", () => {
       customer: { email: "buyer@example.com" },
       lineItems: {
         lineItem: [
-          { itemId: "shed", name: "Garden shed", quantity: "2", unitPrice: "42.50" },
+          {
+            description: "shed",
+            itemId: "shed",
+            name: "Garden shed",
+            quantity: "2",
+            unitPrice: "42.50",
+          },
           {
             itemId: "A bag with a name longer than t",
             name: "A bag with a name longer than t",
@@ -116,9 +122,12 @@ describe("createCheckout", () => {
           },
         ],
       },
-      order: { description: "pages/shop.json#/state/buy" },
+      order: { description: "Garden shed; A bag with a name longer than thirty-one" },
       transactionType: "authCaptureTransaction",
     });
+    const lines = objectAt(transaction, "lineItems").lineItem;
+    const shed = Array.isArray(lines) && isJsonObject(lines[0]) ? lines[0] : {};
+    expect(Object.keys(shed)).toEqual(["itemId", "name", "description", "quantity", "unitPrice"]);
     expect(request.hostedPaymentSettings).toEqual({
       setting: [
         {
@@ -131,8 +140,41 @@ describe("createCheckout", () => {
             urlText: "Continue",
           }),
         },
+        {
+          settingName: "hostedPaymentCustomerOptions",
+          settingValue: JSON.stringify({
+            addPaymentProfile: false,
+            requiredEmail: true,
+            showEmail: true,
+          }),
+        },
+        {
+          settingName: "hostedPaymentBillingAddressOptions",
+          settingValue: JSON.stringify({ required: true, show: true }),
+        },
       ],
     });
+  });
+
+  test("a long product id is whole in its line's description", async () => {
+    const product = "garden-shed-with-loft-and-workbench-0042";
+    const items = [{ amount: 39_850, name: "Garden shed with loft", product, quantity: 1 }];
+    await AuthorizeNet.createCheckout({ ...INPUT, items }, connectionOf("test"), ENV);
+    const body: JsonObject = JSON.parse(sent[0]?.body ?? "{}");
+    const transaction = objectAt(
+      objectAt(body, "getHostedPaymentPageRequest"),
+      "transactionRequest",
+    );
+    expect(objectAt(transaction, "lineItems").lineItem).toEqual([
+      {
+        description: product,
+        itemId: product.slice(0, 31),
+        name: "Garden shed with loft",
+        quantity: "1",
+        unitPrice: "398.50",
+      },
+    ]);
+    expect(transaction.order).toEqual({ description: "Garden shed with loft" });
   });
 
   test("a live connection talks to production and posts to the production form", async () => {
@@ -177,12 +219,18 @@ function notification(eventType: string, payload: JsonObject = {}): string {
   return JSON.stringify({ eventType, notificationId: "N1", payload });
 }
 
+/** Authorize.Net's answer to getTransactionDetails, describing a captured payment. */
+function details(transaction: JsonObject): string {
+  return JSON.stringify({ messages: { message: [], resultCode: "Ok" }, transaction });
+}
+
 describe("verifyWebhook", () => {
   test("reads a captured payment Authorize.Net signed, in either hex case", async () => {
     const body = notification("net.authorize.payment.authcapture.created", {
       authAmount: 85.99,
       id: "60123",
     });
+    answerWith(200, details({}));
     const expected: CommerceEvent = {
       amount: 8599,
       currency: "usd",
@@ -201,6 +249,92 @@ describe("verifyWebhook", () => {
       method: "POST",
     });
     expect(await AuthorizeNet.verifyWebhook(request, connectionOf("test"), ENV)).toEqual(expected);
+  });
+
+  test("reads a captured payment back for its email and the products its lines carry", async () => {
+    const connection = connectionOf("test");
+    const body = notification("net.authorize.payment.authcapture.created", {
+      authAmount: 398.5,
+      id: "60124",
+    });
+    answerWith(
+      200,
+      details({
+        customer: { email: "buyer@example.com" },
+        lineItems: [
+          { description: "barn-1", itemId: "barn-1" },
+          { itemId: "no-description" },
+          { description: "", itemId: "empty" },
+          "not a line",
+          { description: "barn-2", itemId: "barn-2" },
+        ],
+      }),
+    );
+    expect(await AuthorizeNet.verifyWebhook(signed(body), connection, ENV)).toEqual({
+      amount: 39_850,
+      currency: "usd",
+      email: "buyer@example.com",
+      id: "N1",
+      orderId: "60124",
+      products: ["barn-1", "barn-2"],
+      type: "checkout.completed",
+    });
+    const request: JsonObject = JSON.parse(sent[0]?.body ?? "{}");
+    expect(request).toEqual({
+      getTransactionDetailsRequest: {
+        merchantAuthentication: { name: "login", transactionKey: "tkey" },
+        transId: "60124",
+      },
+    });
+    expect(sent[0]?.url).toBe("https://apitest.authorize.net/xml/v1/request.api");
+
+    answerWith(
+      200,
+      details({ customer: { email: "" }, lineItems: { lineItem: { description: "barn-3" } } }),
+    );
+    expect(await AuthorizeNet.verifyWebhook(signed(body), connection, ENV)).toMatchObject({
+      products: ["barn-3"],
+    });
+    answerWith(
+      200,
+      details({ customer: {}, lineItems: { lineItem: [{ description: "barn-4" }] } }),
+    );
+    const wrapped = await AuthorizeNet.verifyWebhook(signed(body), connection, ENV);
+    expect(wrapped).toMatchObject({ products: ["barn-4"] });
+    expect(wrapped).not.toHaveProperty("email");
+  });
+
+  test("a payment Authorize.Net will not describe fails the notification, to be sent again", async () => {
+    const connection = connectionOf("test");
+    const body = notification("net.authorize.payment.authcapture.created", { id: "60125" });
+    answerWith(
+      200,
+      JSON.stringify({
+        messages: { message: [{ text: "The record cannot be found." }], resultCode: "Error" },
+      }),
+    );
+    expect(AuthorizeNet.verifyWebhook(signed(body), connection, ENV)).rejects.toThrow(
+      "Authorize.Net did not describe the payment: The record cannot be found.",
+    );
+    answerWith(503, "down");
+    expect(AuthorizeNet.verifyWebhook(signed(body), connection, ENV)).rejects.toThrow(
+      "no reason given",
+    );
+    answerWith(200, JSON.stringify({ messages: { resultCode: "Ok" } }));
+    expect(AuthorizeNet.verifyWebhook(signed(body), connection, ENV)).rejects.toThrow(
+      "did not describe the payment",
+    );
+  });
+
+  test("a captured payment with no transaction id is not read back", async () => {
+    const body = notification("net.authorize.payment.authcapture.created", { authAmount: 1 });
+    expect(await AuthorizeNet.verifyWebhook(signed(body), connectionOf("test"), ENV)).toEqual({
+      amount: 100,
+      currency: "usd",
+      id: "N1",
+      type: "checkout.completed",
+    });
+    expect(sent).toEqual([]);
   });
 
   test("normalizes a fraud decline, other types, and sparse notifications", async () => {

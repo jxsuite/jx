@@ -347,6 +347,8 @@ script type=module #"""
       amount?: number;
       currency?: string;
       email?: string;
+      /** The ids of the content products the payment bought, when the provider reports them. */
+      products?: string[];
     }
 
     /** What a commerce provider class answers. */
