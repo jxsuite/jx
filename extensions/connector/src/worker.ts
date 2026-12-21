@@ -613,7 +613,9 @@ function readJsonBody(request: Request): Promise<JsonValue> {
   if (!JSON_MEDIA_TYPE.test(request.headers.get("content-type") ?? "")) {
     return Promise.resolve(null);
   }
-  return request.json().catch(() => null);
+  /* SAFETY: `Body.json()` is `JSON.parse` of the body text, a JSON value by construction; the
+     workers types declare it `unknown` where the DOM types declare it `any`. */
+  return (request.json() as Promise<JsonValue>).catch(() => null);
 }
 
 /** Parse a JSON query param, throwing a wire-friendly error on malformed input. */
