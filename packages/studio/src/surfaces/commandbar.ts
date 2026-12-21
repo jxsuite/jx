@@ -784,8 +784,11 @@ function fit(): void {
   for (const button of root.querySelectorAll<HTMLElement>(
     '[part="primary"] jx-button[data-command-id]',
   )) {
-    const widths = button.dataset.fit === "icon" ? _iconWidths : _labelWidths;
-    widths.set(button.dataset.commandId!, rectOf(button).width + CLUSTER_GAP);
+    const id = button.dataset.commandId;
+    if (id) {
+      const widths = button.dataset.fit === "icon" ? _iconWidths : _labelWidths;
+      widths.set(id, rectOf(button).width + CLUSTER_GAP);
+    }
   }
   const units = primaryUnits(_projected);
   const measured = _fit.iconOnly ? _iconWidths : _labelWidths;
@@ -909,8 +912,9 @@ function studioMenuRows(registry: CommandRegistry): MenuRowProjection[] {
     registry.forPlacement("commandbar/primary").filter((command) => yielded.has(command.id)),
   );
   const rest = menuRowsOf(registry, registry.forPlacement("commandbar/overflow"));
-  if (given.length > 0 && rest.length > 0) {
-    rest[0]!.dividerAbove = true;
+  const [first] = rest;
+  if (given.length > 0 && first) {
+    first.dividerAbove = true;
   }
   return [...given, ...rest];
 }

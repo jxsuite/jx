@@ -6,7 +6,7 @@
     "extensions/parser": 36,
     "packages/ai": 18,
     "packages/collab": 19,
-    "packages/compiler": 41,
+    "packages/compiler": 40,
     "packages/desktop": 1,
     "packages/import": 53,
     "packages/protocol": 60,
@@ -14,7 +14,7 @@
     "packages/schema": 22,
     "packages/server": 52,
     "packages/site": 6,
-    "packages/studio": 250,
+    "packages/studio": 249,
     "packages/ui": 26
   }
 }
