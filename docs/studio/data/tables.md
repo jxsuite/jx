@@ -70,7 +70,7 @@ Rows never pass through your project files. Pages talk to the tables live. In th
 - **Table entry**: one row by **ID**. The ID can be a fixed value, a `${…}` expression, or the current route's parameter, which is how a detail page like `pages/posts/[id].json` fetches exactly the row its URL names.
 - **Table insert**, **update**, and **delete**: write actions, made to be wired to a form's submit event. After a successful write, every query on the page refreshes itself.
 
-A detail page needs its list of addresses before it can be built. Give it `"$paths": { "table": "posts" }` and the build writes one page per row, reading the table through the connection as declared; the **resolving with** popover offers the same ids, so you can preview any row. In Jx Cloud the popover offers no ids for a table, because a cloud session holds none of your database credentials; the build and the desktop app list them.
+A detail page needs its list of addresses before it can be built. Give it `"$paths": { "table": "posts" }` and the build writes one page per row, reading the table through the connection as declared; the **resolving with** popover offers the same ids, so you can preview any row. Jx Cloud lists them only for a connection that needs no credentials: it does not store database credentials yet, so a Cloudflare D1 or Supabase table offers no ids there and says why, and a SQLite table offers none because its database is a file on your machine. The build and the desktop app list every table.
 
 Filtering, sorting, and paging all happen in the database rather than in the browser, so a query with a limit fetches only that many rows.
 

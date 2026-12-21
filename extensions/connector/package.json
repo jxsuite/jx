@@ -27,6 +27,7 @@
     "./sqlite": "./src/sqlite.ts",
     "./table-state": "./src/table-state.ts",
     "./table-node": "./src/table-node.ts",
+    "./paths-access": "./src/paths-access.ts",
     "./table-shared": "./src/table-shared.ts",
     "./table-actions": "./src/table-actions.ts",
     "./table-insert": "./src/table-insert.ts",

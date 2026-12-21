@@ -17,11 +17,13 @@
  * `whereOwner` (row scoping) per the connector types contract. Kysely instances are memoized per
  * connection inside the mount closure — one per isolate, since the generated worker mounts at
  * module init. Runs on Workers, Bun, and node: no framework, no node imports, no `new Function`.
- * `Data.resolvePaths` is the one node-only capability: it is never reached in a Worker and loads
- * its reader on demand.
+ * `Data.resolvePaths` reads its rows with a node-only reader it loads on demand, after a pure check
+ * of what the table's connection needs (paths-access.ts), so a Worker host gets a refusal that
+ * names the reason rather than a failed import.
  */
 
-import { isJsonObject } from "@jxsuite/schema/guards";
+import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import { assertPathsAccess } from "./paths-access.ts";
 import { Kysely } from "kysely";
 import { fromStorage, newRowId, planTable, toStorage, typedId } from "./columns.ts";
 import { expandIncludes, includeFields } from "./include.ts";
@@ -227,10 +229,21 @@ export const Data = {
 
   /**
    * Static `resolvePaths` capability, discriminator `table` (specs/extensions.md §8): one route per
-   * row of a data table. The one node-only capability: it is never reached inside a Worker, and the
-   * node reader loads through an opaque specifier so the generated worker bundle never follows it.
+   * row of a data table. Every host reaches it, a Worker included, and it first checks what the
+   * table's connection needs (`assertPathsAccess`): a connection whose credentials the host's `env`
+   * does not carry, or a SQLite file in a Worker with no disk, is refused before anything is
+   * opened. Only then does the node reader load, through an opaque specifier so the generated
+   * worker bundle never follows it.
    */
   async resolvePaths(pathsDef: TablePathsSource, ctx: TablePathsContext) {
+    if (isString(pathsDef.table) && pathsDef.table !== "") {
+      assertPathsAccess(
+        pathsDef.table,
+        ctx.projectConfig,
+        ctx.projectConfig?.data ?? ctx.data,
+        ctx.env,
+      );
+    }
     const node = await tableNode();
     return node.tablePathEntries(pathsDef, ctx);
   },

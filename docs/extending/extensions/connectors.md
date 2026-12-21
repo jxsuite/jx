@@ -8,6 +8,7 @@ code:
   - extensions/connector/src/D1.class.json
   - extensions/connector/src/Data.class.json
   - extensions/connector/src/worker.ts
+  - extensions/connector/src/paths-access.ts
   - extensions/connector/src/dialects/bun-sqlite.ts
   - extensions/connector/jx-extension.json
 ---
@@ -81,6 +82,8 @@ Pages consume tables through state classes: `TableQuery`/`TableEntry` for reads,
 ### Dynamic routes
 
 `Data.resolvePaths` answers the `table` discriminator, so a page with `"$paths": { "table": "products" }` generates one page per row. The shape is `TablePathsSource`, contributed through the connector's document fragment: `table` is required, `param` and `field` default to `id`, and `filter` takes the content filter grammar a table query takes. Rows are read through the connection as declared, with the host's environment (the process environment under `.dev.vars`), so a D1 table needs `CLOUDFLARE_API_TOKEN` and the account id wherever you build, and the dev server's local stand-in does not apply. A table keeping `timestamps` dates each route by the row's `updated_at`. The implementation loads the node reader on demand, so none of it reaches the generated worker.
+
+Before it opens anything, `Data.resolvePaths` checks what the table's connection needs (`assertPathsAccess` in `@jxsuite/connector/paths-access`). A `d1` connection needs `CLOUDFLARE_API_TOKEN` and a `supabase` connection needs the variable its `urlEnv` names; when the host's environment lacks one, it throws a `PathsAccessError` with code `credentials-required` that names the connection and the missing variables. A `sqlite` connection needs no credentials, but inside a Worker it throws with code `filesystem-required`, because there is no disk to open the file from. Every host calls the same capability, so a host that holds no secrets, such as Jx Cloud, reports the reason instead of listing rows.
 
 ### Grid support
 
