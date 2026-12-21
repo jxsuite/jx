@@ -73,7 +73,7 @@ function hasTagStyle(rootStyle: JxStyle, tag: string): boolean {
  */
 export function stylebookLayersValues(ctx: StylebookLayersCtx): StylebookLayersValues {
   const tab = activeTab.value;
-  const rootStyle: JxStyle = tab?.doc.document?.style || {};
+  const rootStyle: JxStyle = tab?.doc.document.style || {};
   const { selection } = shell.stylebook;
 
   /* The stylebook's own walk (`stylebook-doc.ts` `catalogueRows`), which the Styles panel's

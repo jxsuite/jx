@@ -87,7 +87,7 @@
     "templates:sync": "bun scripts/check-template-versions.ts --fix",
     "test:coverage": "bun test --isolate --coverage",
     "test:coverage:workspaces": "bun run --workspaces test:coverage",
-    "typecheck": "bun run --cwd packages/content-mapper build && tsc --runExternalCode",
+    "typecheck": "bun run --cwd packages/content-mapper build && tsc -p tsconfig.typecheck.json --runExternalCode",
     "typecheck:ai-worker": "tsc -p packages/ai/tsconfig.worker.json",
     "typecheck:jxn": "bun run --cwd packages/content-mapper build && tsc -p tsconfig.jxn.json --runExternalCode",
     "upgrade": "bun update --latest && bun install && bun run --workspaces --if-present upgrade",

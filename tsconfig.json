@@ -24,11 +24,6 @@
     "types": ["bun-types"],
     "allowArbitraryExtensions": true
   },
-  /* A class file in Jx Notation carries its own TypeScript (spec.md §22.7), so the program reads
-     every one it includes through the content mapper, and a test importing one sees its types.
-     Starting the mapper takes `--runExternalCode`, which `bun run typecheck` passes after building
-     it from the tree's own source. */
-  "contentMappers": [{ "extensions": [".jxn"], "package": "@jxsuite/content-mapper" }],
   /* `packages/desktop` is checked by its OWN config (`packages/desktop/tsconfig.json`), which CI runs
      as a second step. It is excluded here because it does not yet pass the two strictest flags
      above: 56 errors, all this package's own debt (see that file). Fixing them is how it joins
