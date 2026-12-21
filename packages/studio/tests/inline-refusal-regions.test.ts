@@ -60,6 +60,7 @@ const ALERT_PARTS: AlertPart[] = [
   { count: 1, document: "settings-contexts.json", part: "section-error" },
   { count: 1, document: "settings-css-vars.json", part: "section-error" },
   { count: 1, document: "settings-deploy.json", part: "section-error" },
+  { count: 1, document: "settings-environment.json", part: "section-error" },
   { count: 1, document: "settings-extensions.json", part: "section-error" },
   { count: 1, document: "settings-format.json", part: "section-error" },
   { count: 1, document: "settings-locales.json", part: "section-error" },
