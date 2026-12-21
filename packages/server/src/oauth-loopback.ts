@@ -151,7 +151,7 @@ function callbackPage(title: string, message: string): Response {
  * Create the authorizer that owns outstanding authorizations for one server.
  *
  * @param {object} [options]
- * @param {number} [options.ttlMs] Override the state lifetime (tests).
+ * @param {number} [options.ttlMs] - Override the state lifetime (tests).
  * @returns {LoopbackAuthorizer}
  */
 export function createLoopbackAuthorizer(options: { ttlMs?: number } = {}): LoopbackAuthorizer {
@@ -322,7 +322,7 @@ export interface TokenResult {
  * @param {string} params.code
  * @param {string} params.verifier
  * @param {string} params.redirectUri
- * @param {TokenFetch} [params.fetchImpl] Injectable for tests.
+ * @param {TokenFetch} [params.fetchImpl] - Injectable for tests.
  * @returns {Promise<TokenResult>}
  */
 export async function exchangeCode(params: {

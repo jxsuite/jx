@@ -1,0 +1,8 @@
+{
+  "name": "@jxsuite/commerce-authorizenet",
+  "title": "Authorize.Net",
+  "description": "Authorize.Net as a commerce provider: Accept Hosted payment forms and verified webhooks for @jxsuite/commerce",
+  "classes": {
+    "AuthorizeNet": "./src/AuthorizeNet.class.jxn"
+  }
+}

@@ -577,7 +577,7 @@
                         "$ref": "#/state/restyle/listState"
                       },
                       "cases": {
-                        "list": {
+                        "shown": {
                           "tagName": "section",
                           "attributes": {
                             "part": "restyle-list",

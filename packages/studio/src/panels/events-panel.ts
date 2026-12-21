@@ -43,10 +43,11 @@
  * @docs studio/logic/events
  */
 
+import { parseStateRef, stateRef } from "../ui/state-pointer";
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
 import { cssPartCarriers } from "@jxsuite/schema/cem-manifest";
 import { resolveShadowMode } from "@jxsuite/runtime/css";
-import { projectState, renderOnly } from "../store";
+import { projectState } from "../store";
 import { activeTab } from "../workspace/workspace";
 import { primarySelection, unifyValues } from "../tabs/selection";
 import {
@@ -73,6 +74,7 @@ import {
   hasStashedSlotValue,
   slotModeSeed,
   stashSlotValue,
+  stateRefOptions,
   switchSlotMode,
 } from "../ui/dynamic-slot";
 import { VALUE_SOURCE_LABELS, capsForPosition, slotCaps, slotMode } from "../ui/value-source";
@@ -83,13 +85,14 @@ import { showPromptDialog } from "../ui/layers";
 import { effect, effectScope } from "../reactivity";
 import {
   bindableSignalNames,
-  defaultAsString,
+  boundLiteralDefault,
   isInspectorSectionOpen,
   mapListSignalsFor,
   mapSignalsFor,
   setInspectorSection,
 } from "./properties-panel";
-import { isCustomElementDoc } from "./signals-panel";
+import { extensionStateClasses, isCustomElementDoc, mountEntrySettings } from "./signals-panel";
+import type { ExtensionStateClass } from "./signals-panel";
 import { openLogicTarget } from "./formula-workspace";
 import { emptyLogicView, mountLogicSurface } from "../surfaces/logic-panel";
 import {
@@ -119,10 +122,13 @@ import type {
   JxDocumentValue,
   JxEventBinding,
   JxFunctionDef,
+  JsonObject,
   JxMutableNode,
   JxStateDefinition,
+  RepeaterCallbackKey,
 } from "@jxsuite/schema/types";
 import type { SurfaceAction, SurfaceOption } from "../ui/surface";
+import { ariaBoolean } from "../ui/surface-states";
 
 /**
  * The events worth SUGGESTING — not the events an element may have.
@@ -170,7 +176,7 @@ function seedForHandlerMode(
     return { $expression: { operator: "=", target: null } };
   }
   const [firstFn] = functionDefs;
-  return firstFn ? { $ref: `#/state/${firstFn[0]}` } : { $ref: "" };
+  return firstFn ? { $ref: stateRef(firstFn[0]) } : { $ref: "" };
 }
 
 // ─── The Mixed contract ──────────────────────────────────────────────────────
@@ -195,7 +201,7 @@ function seedForHandlerMode(
  *
  * @param {readonly JxPath[]} targets
  * @param {string} key
- * @param {JsonValue} [value] — omitted deletes the key.
+ * @param {JsonValue} [value] - Omitted deletes the key.
  */
 function commitToTargets(targets: readonly JxPath[], key: string, value?: JsonValue): void {
   transactDoc(activeTab.value, (t) => {
@@ -252,6 +258,8 @@ interface BindingPlan {
   body: LogicBodyKind;
   paint?: (host: HTMLElement) => void;
   mountStatements?: (host: HTMLElement) => void;
+  /** Fills the host under a handler bound by name with the bound entry's own settings. */
+  paintEntry?: (host: HTMLElement) => void;
 }
 
 interface Plans {
@@ -299,7 +307,7 @@ function sourceHint(mode: SlotMode, offered: readonly SlotMode[]): string {
 /** Every pointer the From data… rung offers on a bindable position. */
 function refOptions(plan: FieldPlan): SurfaceOption[] {
   return [
-    ...plan.stateDefs.map((name) => ({ label: name, value: `#/state/${name}` })),
+    ...stateRefOptions(plan.stateDefs, isRef(plan.value) ? { held: plan.value.$ref } : {}),
     ...(plan.extraSignals ?? []),
   ];
 }
@@ -421,8 +429,16 @@ export function projectLogicPanel(): LogicView {
 
   view.state = "ready";
   const defs = doc.state || {};
+  /* A handler is a Function, an entry marked `$handler`, or an entry of a class an extension says
+     is one (`$studio.handler`, specs/extensions.md §10), such as an email message, which lowers to
+     the function that sends it. */
+  const handlerClasses = new Set(handlerClassList().map((cls) => cls.name));
   const functionDefs = Object.entries(defs).filter(
-    ([, d]) => isJsonObject(d) && (d.$prototype === "Function" || Boolean(d.$handler)),
+    ([, d]) =>
+      isJsonObject(d) &&
+      (d.$prototype === "Function" ||
+        Boolean(d.$handler) ||
+        (isString(d.$prototype) && handlerClasses.has(d.$prototype))),
   );
   // The whole selection the Logic tab wires. `[selection]` when one element is selected — which is
   // Every existing call site's behaviour, unchanged.
@@ -447,9 +463,7 @@ export function projectLogicPanel(): LogicView {
     if (!bound) {
       return undefined;
     }
-    return (
-      defaultAsString(defs[bound.startsWith("#/state/") ? bound.slice(8) : bound]) || undefined
-    );
+    return boundLiteralDefault(bound, defs);
   };
 
   // ── Repeating list ────────────────────────────────────────────────────────
@@ -458,7 +472,7 @@ export function projectLogicPanel(): LogicView {
     view.repeaterOpen = isInspectorSectionOpen("__repeater", true);
     const commit = (name: string) => (v?: JsonValue) =>
       transactDoc(activeTab.value, (t) => mutateUpdateProperty(t, selection, name, v || undefined));
-    const optional = (name: "filter" | "sort", label: string) =>
+    const optional = (name: RepeaterCallbackKey, label: string) =>
       addField(fields, `prop|${key}|${name}`, name, {
         caps: name === "filter" ? "repeaterFilter" : "repeaterSort",
         extraSignals: null,
@@ -550,6 +564,9 @@ export function projectLogicPanel(): LogicView {
       .filter((pair): pair is [string, JxEventBinding] => pair[1] !== undefined);
     view.bindings = entries.map(([evKey, evVal]) => bindingView(bindings, evKey, evVal, defs));
     view.hasBindings = entries.length > 0;
+    view.handlerActions = handlerClassList()
+      .filter(({ handler }) => handler.event !== "submit" || node.tagName === "form")
+      .map(({ handler, name }) => ({ id: name, label: handler.label }));
   }
 
   // ── The custom element's outward contract ────────────────────────────────
@@ -721,7 +738,6 @@ function bindingView(
       `event:${JSON.stringify(selection)}:${evKey}`,
       expression,
       selection,
-      () => renderOnly("rightPanel"),
     );
     const commitExpression: Parameters<typeof mountExpressionEditor>[2] = (newNode) =>
       transactDoc(activeTab.value, (t) =>
@@ -745,6 +761,25 @@ function bindingView(
         stateEntries: defs,
       });
   }
+  if (body === "ref") {
+    const bound = isRef(evVal) ? boundEntryName(evVal.$ref) : null;
+    const entry = bound === null ? undefined : defs[bound];
+    const isHandlerEntry =
+      isJsonObject(entry) &&
+      isString(entry.$prototype) &&
+      handlerClassList().some((cls) => cls.name === entry.$prototype);
+    plan.paintEntry = (host) => {
+      if (bound === null || !isHandlerEntry) {
+        host.replaceChildren();
+        return;
+      }
+      mountEntrySettings(host, bound, {
+        documentPath: tab.documentPath ?? null,
+        formKey: `logic:${bound}`,
+        rerender: renderLogicPanel,
+      });
+    };
+  }
   bindings.set(evKey, plan);
 
   return {
@@ -753,7 +788,7 @@ function bindingView(
       ? `${targets.length} selected elements bind ${evKey} differently — clearing removes it from all of them`
       : `Clear ${evKey}`,
     code: fn && !structured && isString(fn.body) ? fn.body : "",
-    codeChecked: body === "code" ? "true" : "false",
+    codeChecked: ariaBoolean(body === "code"),
     dotState: mixed ? "mixed" : "set",
     key: evKey,
     name: evKey,
@@ -761,14 +796,17 @@ function bindingView(
     openTitle: body === "expression" ? "Open in formula workspace" : "Open in editor",
     refOptions: [
       { label: "— none —", value: "" },
-      ...functionDefs.map(([fName]) => ({ label: fName, value: `#/state/${fName}` })),
+      ...functionDefs.map(([fName]) => ({
+        label: fName,
+        value: stateRef(fName),
+      })),
     ],
     refValue: isRef(evVal) ? evVal.$ref : "",
     showToggle: Boolean(fn),
     source: mode,
     sourceHint: sourceHint(mode, HANDLER_MODES),
     sourceLabel: VALUE_SOURCE_LABELS[mode],
-    statementsChecked: body === "statements" ? "true" : "false",
+    statementsChecked: ariaBoolean(body === "statements"),
     tone: mixed ? "warning" : "",
   };
 }
@@ -795,6 +833,7 @@ let watcher: EffectScope | null = null;
 const controlHosts = new Map<string, HTMLElement>();
 const expressionHosts = new Map<string, HTMLElement>();
 const statementHosts = new Map<string, HTMLElement>();
+const entryHosts = new Map<string, HTMLElement>();
 
 /** The section ids the document names, and the keys `inspectorSections` stores them under. */
 const SECTION_KEYS = new Map([
@@ -873,6 +912,7 @@ export function bindLogicPanelHost(el: HTMLElement | null): void {
           openPageAction().run();
         }
       },
+      runHandlerAction,
       removeCase: (key) => {
         const { selection } = plans;
         if (selection) {
@@ -968,9 +1008,105 @@ export function bindLogicPanelHost(el: HTMLElement | null): void {
         statementHosts.set(key, host);
         plans.bindings.get(key)?.mountStatements?.(host);
       },
+      entrySlot: (key, host) => {
+        entryHosts.set(key, host);
+        plans.bindings.get(key)?.paintEntry?.(host);
+      },
     },
   );
   watch();
+}
+
+// ─── Handler classes ─────────────────────────────────────────────────────────
+
+/** An extension state class whose entries are event handlers (`$studio.handler`). */
+type HandlerClass = ExtensionStateClass & { handler: NonNullable<ExtensionStateClass["handler"]> };
+
+/** The enabled extensions' handler classes, in manifest order. */
+function handlerClassList(): HandlerClass[] {
+  return extensionStateClasses().filter((cls): cls is HandlerClass => cls.handler !== undefined);
+}
+
+/** The state entry a `#/state/<name>` pointer names, or null for any other pointer. */
+function boundEntryName(ref: string): string | null {
+  const parsed = parseStateRef(ref);
+  return parsed && parsed.path.length === 0 ? parsed.name : null;
+}
+
+/** `base`, or `base` with the first number after it that no state entry has taken. */
+function freeStateName(doc: JxMutableNode, base: string): string {
+  let candidate = base;
+  for (let i = 1; doc.state?.[candidate] !== undefined; i += 1) {
+    candidate = `${base}${i}`;
+  }
+  return candidate;
+}
+
+/** The tags whose `name` a form submits. */
+const FORM_CONTROLS = new Set(["input", "select", "textarea"]);
+/** Input types that submit nothing a person typed. */
+const NOT_TYPED = new Set(["button", "hidden", "image", "reset", "submit"]);
+
+/**
+ * The fields a form submits, each with the rule its control already states: `required`, an email
+ * input's address format, and `maxlength`. Read from the element tree as written; a control a
+ * repeater or a component draws is not seen.
+ */
+function formFields(node: JxMutableNode, into: JsonObject = {}): JsonObject {
+  const attributes = isJsonObject(node.attributes) ? node.attributes : {};
+  const { name } = attributes;
+  const type = isString(attributes.type) ? attributes.type : "text";
+  const isControl = isString(node.tagName) && FORM_CONTROLS.has(node.tagName);
+  if (isControl && isString(name) && name !== "" && !NOT_TYPED.has(type)) {
+    const rule: JsonObject = {};
+    if (attributes.required === true || attributes.required === "") {
+      rule.required = true;
+    }
+    if (type === "email") {
+      rule.format = "email";
+    }
+    const maxLength = Number(attributes.maxlength);
+    if (Number.isInteger(maxLength) && maxLength > 0) {
+      rule.maxLength = maxLength;
+    }
+    into[name] = rule;
+  }
+  if (Array.isArray(node.children)) {
+    for (const child of node.children) {
+      if (isJsonObject(child)) {
+        // SAFETY: an object among a node's children is an element node of the same document.
+        formFields(child as JxMutableNode, into);
+      }
+    }
+  }
+  return into;
+}
+
+/**
+ * A handler class's quick action: create an entry of the class, seeded with its `stateDefaults`
+ * and, when those declare an empty `fields`, the fields the form submits, and bind it to the
+ * class's event on every selected element, in one step.
+ */
+function runHandlerAction(className: string): void {
+  const tab = activeTab.value;
+  const doc = tab?.doc.document;
+  const { selection, targets } = plans;
+  const cls = handlerClassList().find((c) => c.name === className);
+  const node = doc && selection ? getNodeAtPath(doc, selection) : null;
+  if (!tab || !doc || !node || !cls) {
+    return;
+  }
+  const name = freeStateName(doc, `$${className.charAt(0).toLowerCase()}${className.slice(1)}`);
+  const def: JsonObject = { $prototype: className, ...cls.stateDefaults };
+  if (isJsonObject(def.fields) && Object.keys(def.fields).length === 0) {
+    def.fields = formFields(node);
+  }
+  transactDoc(tab, (t) => {
+    mutateAddDef(t, name, def);
+    for (const target of targets) {
+      mutateUpdateProperty(t, target, `on${cls.handler.event}`, { $ref: stateRef(name) });
+    }
+  });
 }
 
 /** Write a handler body into the element's `key` handler. */
@@ -1047,6 +1183,14 @@ function repaintIslands(): void {
     }
     plan.mountStatements?.(host);
   }
+  for (const [key, host] of entryHosts) {
+    const plan = plans.bindings.get(key);
+    if (!plan || !host.isConnected) {
+      entryHosts.delete(key);
+      continue;
+    }
+    plan.paintEntry?.(host);
+  }
 }
 
 /**
@@ -1069,6 +1213,7 @@ function watch(): void {
         // Changes WITHIN the array.
         void tab.session.selection.map((path) => path.join("/")).join("|");
         void tab.session.ui.inspectorSections;
+        void tab.session.canvas.scope;
       }
       renderLogicPanel();
     });
@@ -1088,7 +1233,7 @@ function openSourceMenu(key: string, anchor: HTMLElement): void {
     opener: anchor,
     region: "value-source",
     rows: plan.offered.map((rung) => ({
-      checked: rung === plan.mode ? "true" : "false",
+      checked: ariaBoolean(rung === plan.mode),
       radio: true,
       destructive: false,
       disabled: false,
@@ -1141,7 +1286,7 @@ function openHandlerMenu(key: string, anchor: HTMLElement): void {
     opener: anchor,
     region: "value-source",
     rows: HANDLER_MODES.map((rung) => ({
-      checked: rung === plan.mode ? "true" : "false",
+      checked: ariaBoolean(rung === plan.mode),
       radio: true,
       destructive: false,
       disabled: false,
@@ -1187,7 +1332,7 @@ function openEventNameMenu(key: string, anchor: HTMLElement): void {
     region: "event-name",
     rows: [
       ...suggestions.map((name): MenuRowProjection => ({
-        checked: name === key ? "true" : "false",
+        checked: ariaBoolean(name === key),
         radio: true,
         destructive: false,
         disabled: false,
@@ -1370,7 +1515,7 @@ function addEventBinding(): void {
       selection,
       evName,
       functionDefs.length > 0
-        ? { $ref: `#/state/${functionDefs[0]![0]}` }
+        ? { $ref: stateRef(functionDefs[0]![0]) }
         : { $prototype: "Function", body: "", parameters: [] },
     ),
   );

@@ -1,0 +1,37 @@
+{
+  "name": "@jxsuite/email",
+  "version": "1.0.0",
+  "description": "Send email from a Jx site through Cloudflare Email Sending: a connection and messages declared as state, sent by the /_jx/email mount",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jxsuite/jx.git",
+    "directory": "extensions/email"
+  },
+  "files": [
+    "src/",
+    "jx-extension.json"
+  ],
+  "type": "module",
+  "exports": {
+    "./jx-extension.json": "./jx-extension.json",
+    "./Email.class.jxn": "./src/Email.class.jxn",
+    "./EmailConnection.class.jxn": "./src/EmailConnection.class.jxn",
+    "./SendEmail.class.jxn": "./src/SendEmail.class.jxn"
+  },
+  "publishConfig": {
+    "provenance": true
+  },
+  "scripts": {
+    "test": "bun test --isolate",
+    "test:coverage": "bun test --isolate --coverage",
+    "upgrade": "bun update --latest && bun install"
+  },
+  "dependencies": {
+    "@jxsuite/schema": "workspace:^"
+  },
+  "devDependencies": {
+    "@jxsuite/compiler": "workspace:^"
+  },
+  "jx": "./jx-extension.json"
+}

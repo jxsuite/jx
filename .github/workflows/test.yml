@@ -297,6 +297,10 @@ jobs:
           filter: blob:none
       - uses: ./.github/actions/setup-bun
       - run: bun run lint
+      # `typescript/no-non-null-assertion` is off in .oxlintrc.json, so each workspace's src/ count of
+      # `x!` is held to a ratchet instead: over budget fails, under budget prints the lower number.
+      # See scripts/check-non-null-budget.ts; `bun run nonnull:sync` lowers the committed budgets.
+      - run: bun run nonnull:check
       # Core packages must never depend on extension packages — see
       # specs/extensions.md §2 and scripts/check-dep-rules.ts.
       - run: bun scripts/check-dep-rules.ts
@@ -312,6 +316,11 @@ jobs:
       # this is green on the release PR's first run; it fires when a template gains a dependency or
       # an extra-files entry is dropped. `bun run templates:sync` fixes it.
       - run: bun run templates:check
+      # Starter lockfiles: every starter ships a lockfileVersion 3 package-lock.json that locks its
+      # declared dependencies, so a new project's first dependency edit is not a full-tree
+      # resolution. A trailing range is reported, not blocked: the release commit moves the ranges
+      # before those versions exist on npm. `bun run starters:lock:sync` regenerates them.
+      - run: bun run starters:lock:check
       # The extension catalogue is generated from every extensions/*/jx-extension.json and the
       # class descriptors it names. A new extension, a renamed section key, a reworded manifest
       # title or a package that lost its `exports["./jx-extension.json"]` all move these bytes;
@@ -369,8 +378,8 @@ jobs:
       - run: bun --cwd packages/studio scripts/check-icons.ts
       - run: bun run typecheck
       # The code inside the repository's own .jxn documents (spec.md §23.3), through the content
-      # mapper. It is a separate tsconfig because tsgolint refuses `contentMappers`, and the flag
-      # is what lets tsc start the one mapper that tsconfig names. The script builds the mapper
+      # mapper. It is a separate tsconfig because those documents are checked under looser flags than
+      # the root program, which reads only the extensions' class files through the same mapper. The script builds the mapper
       # first, so it reads the tree's own source and never a bundle left by an install.
       - run: bun run typecheck:jxn
       # packages/desktop is EXCLUDED from the root tsconfig (it does not yet pass the root's two

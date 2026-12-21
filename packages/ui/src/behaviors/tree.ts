@@ -219,8 +219,8 @@ function labelOf(item: ItemElement): string {
  * slot stood — but a host that windows wraps its `$map` output in a `role="none"` container, so
  * this walks descendants and keeps the ones whose nearest tree is this one.
  *
- * @param tree The `jx-tree` element.
- * @param options `includeDisabled` keeps rows a reader cannot act on, for the writers that must
+ * @param tree - The `jx-tree` element.
+ * @param options - `includeDisabled` keeps rows a reader cannot act on, for the writers that must
  *   still address every drawn row.
  * @returns Its own rows, in document order.
  */
@@ -252,7 +252,7 @@ export function itemsOf(
  * It is also the one moment at which a handed-off caret move can be FINISHED, which is why
  * {@link land} is called from here and from nowhere else — see its own note.
  *
- * @param tree The `jx-tree` element.
+ * @param tree - The `jx-tree` element.
  */
 export function syncTree(tree: TreeElement): void {
   const items = itemsOf(tree, { includeDisabled: true });
@@ -385,7 +385,7 @@ function watchTree(tree: HTMLElement): void {
  * declared positional arguments and the element is reachable only through the scope it was learned
  * against.
  *
- * @param scope The `jx-tree` reactive scope.
+ * @param scope - The `jx-tree` reactive scope.
  * @returns The current caret value, for the attribute that reads it.
  */
 export function applyCurrent(scope: TreeState): string {

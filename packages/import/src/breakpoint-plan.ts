@@ -21,6 +21,7 @@
  */
 
 import { IMPORT_MAX_BREAKPOINTS } from "@jxsuite/protocol/types";
+import type { BreakpointRounding } from "@jxsuite/protocol/types";
 
 /** One breakpoint: what to call it, what to emit, and the viewport width to sample it at. */
 export interface Breakpoint {
@@ -38,8 +39,7 @@ export interface Breakpoint {
   testWidth: number;
 }
 
-/** How a requested width is matched against the widths a site actually declares. */
-export type BreakpointRounding = "nearest" | "down" | "up";
+export type { BreakpointRounding } from "@jxsuite/protocol/types";
 
 /**
  * What to do with the widths a capture discovered.
@@ -84,6 +84,9 @@ export interface BreakpointPlanResult {
   fold: Map<string, string>;
 }
 
+/** Which side of its width a one-clause width query matches: `min-width` or `max-width`. */
+export type WidthQueryType = "min" | "max";
+
 /**
  * Parse a media query into a pixel width, or null when it is not a simple one-clause width query.
  *
@@ -93,9 +96,9 @@ export interface BreakpointPlanResult {
  * import reports what it could not read.
  *
  * @param {string} query - A media query's condition text
- * @returns {{ type: "min" | "max"; width: number } | null}
+ * @returns {{ type: WidthQueryType; width: number } | null}
  */
-export function parseWidthQuery(query: string): { type: "min" | "max"; width: number } | null {
+export function parseWidthQuery(query: string): { type: WidthQueryType; width: number } | null {
   const minMatch = query.match(/^\s*\(\s*min-width\s*:\s*([\d.]+)px\s*\)\s*$/);
   if (minMatch) {
     return { type: "min", width: Number(minMatch[1]) };

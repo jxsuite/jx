@@ -185,6 +185,11 @@ export interface LogicView {
   declared: LogicDeclaredView[];
   hasBindings: boolean;
   bindings: LogicBindingView[];
+  /**
+   * The quick actions an extension's handler classes offer this element (specs/extensions.md §10),
+   * such as "Send email…" on a form: each creates an entry of its class and binds it.
+   */
+  handlerActions: SurfaceAction[];
 
   hasObserved: boolean;
   observedOpen: boolean;
@@ -243,6 +248,8 @@ export interface LogicActions {
   /** Open the Style tab's Custom section. */
   openStyle: () => void;
   runEmptyAction: (id: string) => void;
+  /** Run a handler quick action, named by its class. */
+  runHandlerAction: (id: string) => void;
 }
 
 /** Where the flow's islands land. Each is announced with the key of the row it belongs to. */
@@ -253,6 +260,8 @@ export interface LogicIslands {
   expressionSlot: (key: string, host: HTMLElement) => void;
   /** A handler whose body is structured — the `statements` surface's own host. */
   statementsSlot: (key: string, host: HTMLElement) => void;
+  /** A handler bound by name: where the bound entry's own settings are drawn. */
+  entrySlot: (key: string, host: HTMLElement) => void;
 }
 
 interface LogicScope extends LogicView, LogicActions {}
@@ -269,6 +278,7 @@ export interface LogicSurface {
 export function emptyLogicView(): LogicView {
   return {
     bindings: [],
+    handlerActions: [],
     cases: [],
     conditionFields: [],
     conditionOpen: true,
@@ -327,10 +337,10 @@ function itemKey(state: JxScope | undefined): string {
  * The host is CLEARED first: this document is the whole of what the tab shows, and whatever was in
  * the container belongs to a render that is over.
  *
- * @param {HTMLElement} host The Inspector's `events` tab container.
- * @param {LogicView} view The first projection.
- * @param {LogicActions} actions What a control does; read once, when the surface is mounted.
- * @param {LogicIslands} islands Where the expression editors and statement editors land.
+ * @param {HTMLElement} host - The Inspector's `events` tab container.
+ * @param {LogicView} view - The first projection.
+ * @param {LogicActions} actions - What a control does; read once, when the surface is mounted.
+ * @param {LogicIslands} islands - Where the expression editors and statement editors land.
  * @returns {LogicSurface}
  */
 export function mountLogicSurface(
@@ -354,7 +364,12 @@ export function mountLogicSurface(
         return;
       }
       const part = partOf(def);
-      if (part !== "control-host" && part !== "expression-host" && part !== "statements-host") {
+      if (
+        part !== "control-host" &&
+        part !== "expression-host" &&
+        part !== "statements-host" &&
+        part !== "entry-host"
+      ) {
         return;
       }
       /* Read out of the node's own `$map` scope rather than off the element. A node is announced
@@ -365,6 +380,8 @@ export function mountLogicSurface(
         islands.controlSlot(key, element);
       } else if (part === "expression-host") {
         islands.expressionSlot(key, element);
+      } else if (part === "entry-host") {
+        islands.entrySlot(key, element);
       } else {
         islands.statementsSlot(key, element);
       }

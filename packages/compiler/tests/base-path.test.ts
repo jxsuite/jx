@@ -16,7 +16,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { JsonValue } from "@jxsuite/schema/types";
-import { rebaseDocument, rewriteCssUrls, rewriteHtmlBase } from "../src/site/base-path";
+import {
+  rebaseDocument,
+  rewriteCssUrls,
+  rewriteHtmlBase,
+  rewriteHtmlUrls,
+  rewriteMarkdownUrls,
+} from "../src/site/base-path";
 import { buildSite } from "../src/site/site-build";
 
 // ─── The HTML pass ───────────────────────────────────────────────────────────
@@ -136,6 +142,49 @@ describe("rewriteHtmlBase", () => {
 });
 
 // ─── The document pass ───────────────────────────────────────────────────────
+
+/* The same places the base-path rewrite reaches, under any map: how `origin` routing publishes a
+   page's links onto its locale's origin (site-architecture.md §13.8). */
+describe("rewriteHtmlUrls", () => {
+  const map = (url: string) => (url.startsWith("/es/") ? url.slice(3) : url);
+
+  test("passes every URL-bearing place through the map, and leaves the rest", () => {
+    const html =
+      '<a href="/es/about/">a</a><img srcset="/es/a.png 1x, /b.png 2x" style="background:url(/es/c.png)">' +
+      '<style>.x{background:url("/es/d.png")}</style>' +
+      '<script type="importmap">{"imports":{"x":"/es/x.js"}}</script>' +
+      '<meta property="og:url" content="/es/about/"><meta name="description" content="/es/ prose">';
+    const out = rewriteHtmlUrls(html, map);
+    expect(out).toContain('href="/about/"');
+    expect(out).toContain('srcset="/a.png 1x, /b.png 2x"');
+    expect(out).toContain("url(/c.png)");
+    expect(out).toContain('url("/d.png")');
+    expect(out).toContain('"x":"/x.js"');
+    expect(out).toContain('content="/about/">');
+    expect(out).toContain('content="/es/ prose"');
+  });
+});
+
+describe("rewriteMarkdownUrls", () => {
+  const map = (url: string) => (url.startsWith("/es/") ? url.slice(3) : url);
+
+  test("maps inline link and image destinations, with or without a title or brackets", () => {
+    expect(rewriteMarkdownUrls('[a](/es/x/) ![b](/es/i.png "t") [c](</es/y z/>)', map)).toBe(
+      '[a](/x/) ![b](/i.png "t") [c](</y z/>)',
+    );
+  });
+
+  test("maps reference definitions and raw HTML", () => {
+    expect(rewriteMarkdownUrls('[r]: /es/r/\n<a href="/es/h/">h</a>', map)).toBe(
+      '[r]: /r/\n<a href="/h/">h</a>',
+    );
+  });
+
+  test("leaves fenced code, fragments and other URLs as written", () => {
+    const md = "```\n[a](/es/x/)\n```\n[f](#main) [o](https://e.example/es/z/)";
+    expect(rewriteMarkdownUrls(md, map)).toBe(md);
+  });
+});
 
 describe("rebaseDocument", () => {
   const definition = () => ({

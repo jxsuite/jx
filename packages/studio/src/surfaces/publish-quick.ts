@@ -18,6 +18,7 @@ import publishQuickDoc from "./publish-quick.json";
 import type { DestinationChoice } from "../publish/publish-changes";
 import type { PublishDestination } from "../publish/publish-ids";
 import type { ReviewTag } from "../publish/review-changes";
+import type { Listed } from "../ui/surface-states";
 
 registerSurface("publish-quick", publishQuickDoc);
 
@@ -40,7 +41,7 @@ export interface QuickChangeRow {
 export interface PublishQuickView {
   /** "5 changes ready". */
   countLine: string;
-  listState: "listed" | "empty";
+  listState: Listed;
   rows: QuickChangeRow[];
   hasMore: boolean;
   /** "+ 2 more". */

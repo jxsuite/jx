@@ -142,8 +142,8 @@ ${boot ? `${boot}\n` : ""}    ${scriptTag(url(STUDIO_ENTRY))}
  * which is precisely the shape jx-platform's `(?:src|href)="\./…"` residual-ref guard could not
  * see.
  *
- * @param html The package's own `canvas.html`, read by the caller.
- * @param base Where the asset tree is mounted. Defaults to {@link IN_PLACE}.
+ * @param html - The package's own `canvas.html`, read by the caller.
+ * @param base - Where the asset tree is mounted. Defaults to {@link IN_PLACE}.
  * @returns The document with its entry url rebased.
  * @throws {Error} When the entry reference is absent — a silent miss here is a canvas that 404s at
  *   boot.

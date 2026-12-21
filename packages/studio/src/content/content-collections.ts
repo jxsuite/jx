@@ -247,9 +247,9 @@ export interface ContentCacheDrops {
  * template page's `$paths` (the index) and an entry's title or status (the summaries), so those are
  * dropped by path.
  *
- * @param paths The project-relative paths the batch touched, or `undefined` after a gap, when any
+ * @param paths - The project-relative paths the batch touched, or `undefined` after a gap, when any
  *   path may have changed.
- * @param structural Whether the batch added, removed or renamed anything.
+ * @param structural - Whether the batch added, removed or renamed anything.
  */
 export function contentCacheDrops(
   paths: readonly string[] | undefined,

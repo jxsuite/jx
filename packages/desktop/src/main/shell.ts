@@ -31,8 +31,8 @@ export interface ShellArgs {
 /**
  * The value of a `--jx-<name>=<value>` switch, or null when it is absent.
  *
- * @param argv The process argv.
- * @param name The switch's name, without the `--jx-` prefix.
+ * @param argv - The process argv.
+ * @param name - The switch's name, without the `--jx-` prefix.
  */
 export function switchValue(argv: readonly string[], name: string): string | null {
   const prefix = `--jx-${name}=`;
@@ -46,8 +46,8 @@ export function switchValue(argv: readonly string[], name: string): string | nul
  * Studio is one page plus same-origin reloads, and anything else (a page Open in Browser runs, a
  * docs link) belongs in the user's browser.
  *
- * @param target Where the page is going.
- * @param origin The window's server origin.
+ * @param target - Where the page is going.
+ * @param origin - The window's server origin.
  */
 export function isShellNavigation(target: string, origin: string): boolean {
   try {
@@ -62,7 +62,7 @@ export function isShellNavigation(target: string, origin: string): boolean {
  * desktop's URL handlers can run anything, and a page has no business reaching them through
  * Studio.
  *
- * @param target The URL the page tried to open.
+ * @param target - The URL the page tried to open.
  */
 export function isExternalLink(target: string): boolean {
   try {
@@ -82,8 +82,8 @@ export interface WindowExtras {
 /**
  * The window's construction options; exported so the test pins the security-relevant ones.
  *
- * @param args The window's icon and the preload every window of the shell shares.
- * @param extras What differs per window.
+ * @param args - The window's icon and the preload every window of the shell shares.
+ * @param extras - What differs per window.
  */
 export function shellWindowOptions(
   args: Pick<ShellArgs, "icon" | "preload">,
@@ -309,7 +309,7 @@ export interface MenuActions {
 /**
  * Install the application menu for `platform`: macOS's, or none at all.
  *
- * @param actions The File menu's actions, when the shell has windows to open.
+ * @param actions - The File menu's actions, when the shell has windows to open.
  */
 export function installApplicationMenu(
   electron: typeof Electron,
@@ -391,8 +391,8 @@ export interface StudioWindowSpec extends WindowExtras {
  * unsaved-changes prompt cannot differ between windows. Split from loading so a caller can hold the
  * window before the page arrives: a raise request can follow an open request by a message.
  *
- * @param electron The Electron API.
- * @param spec What distinguishes this window.
+ * @param electron - The Electron API.
+ * @param spec - What distinguishes this window.
  */
 export function createStudioWindow(
   electron: typeof Electron,

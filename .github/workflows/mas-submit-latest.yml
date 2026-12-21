@@ -1,0 +1,55 @@
+# Submits the newest desktop release's Mac App Store build when it could not be submitted at
+# release time. Apple takes one version at a time, so a release that arrives while an earlier one is
+# in review stays in TestFlight (mas-publish.yml), and nothing else would come back for it.
+# `scripts/mas-submit.ts --latest` does nothing unless the version on `main` has a processed build
+# and no decision yet. specs/desktop.md §7.7 is the contract.
+name: Submit the waiting Mac App Store build
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mas-submit-latest
+  cancel-in-progress: false
+
+jobs:
+  mas-submit-latest:
+    name: Submit to App Review
+    if: github.repository == 'jxsuite/jx' && vars.MAS_SUBMIT != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # `scripts/mas-submit.ts` imports nothing outside Node, so no install.
+      - name: Set up Bun
+        uses: ./.github/actions/setup-bun
+        with:
+          install: "false"
+
+      - name: Submit to App Review
+        env:
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          RELEASE_TYPE: ${{ vars.MAS_RELEASE_TYPE || 'MANUAL' }}
+          MAS_ENCRYPTION: ${{ vars.MAS_ENCRYPTION }}
+        run: |
+          set -euo pipefail
+          if [ -z "$APPLE_API_KEY_BASE64" ]; then
+            echo "::warning::App Store Connect API key not configured; nothing to submit."
+            exit 0
+          fi
+          export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY_ID}.p8"
+          printf '%s' "$APPLE_API_KEY_BASE64" | base64 --decode > "$APPLE_API_KEY_PATH"
+          trap 'rm -f "$APPLE_API_KEY_PATH"' EXIT
+          args=(--latest --release-type "$RELEASE_TYPE")
+          if [ -n "${MAS_ENCRYPTION:-}" ]; then args+=(--encryption "$MAS_ENCRYPTION"); fi
+          bun scripts/mas-submit.ts "${args[@]}"

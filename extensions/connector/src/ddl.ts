@@ -14,12 +14,13 @@
 import { sql } from "kysely";
 import { idDataType, planTable } from "./columns.ts";
 import type { ColumnDefinitionBuilder, CreateTableBuilder, Kysely } from "kysely";
-import type { ColumnSpec, SqlDialectKind, TablePlan } from "./columns.ts";
+import type { ColumnSpec, TablePlan } from "./columns.ts";
+import type { SqlDialect } from "@jxsuite/schema/format-registry";
 import type { DynamicDatabase } from "./query.ts";
 import type { DeploySchemaResult, TableDef } from "./types.ts";
 
 export interface SyncOptions {
-  dialect: SqlDialectKind;
+  dialect: SqlDialect;
   /** Compile statements without executing them. */
   dryRun?: boolean;
 }
@@ -209,7 +210,7 @@ export async function syncTables(
 function buildCreateTable(
   db: Kysely<DynamicDatabase>,
   plan: TablePlan,
-  dialect: SqlDialectKind,
+  dialect: SqlDialect,
   keyInline: (col: ColumnSpec) => boolean,
 ): CreateTableBuilder<string, string> {
   let builder: CreateTableBuilder<string, string> = db.schema.createTable(plan.table);
@@ -311,7 +312,7 @@ function referenceDrift(
 /** Existing foreign keys (table → column → target table); null when the catalog is unreadable. */
 async function foreignKeys(
   db: Kysely<DynamicDatabase>,
-  dialect: SqlDialectKind,
+  dialect: SqlDialect,
 ): Promise<Map<string, Map<string, string>> | null> {
   try {
     const query =
@@ -342,10 +343,7 @@ async function foreignKeys(
 }
 
 /** Names of existing indexes (dialect-specific catalog queries; Kysely has no index introspection). */
-async function indexNames(
-  db: Kysely<DynamicDatabase>,
-  dialect: SqlDialectKind,
-): Promise<Set<string>> {
+async function indexNames(db: Kysely<DynamicDatabase>, dialect: SqlDialect): Promise<Set<string>> {
   try {
     const query =
       dialect === "postgres"

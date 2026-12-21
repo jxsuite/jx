@@ -30,6 +30,7 @@ import pagePanelDoc from "./panel-page.json";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
+import type { Listed } from "../ui/surface-states";
 
 registerSurface("panel-page", pagePanelDoc);
 
@@ -145,7 +146,7 @@ export interface PagePanelView {
   /** How many custom tags there are, as the text the count draws. */
   customCount: string;
   /** `empty` draws the teaching sentence, `listed` draws {@link PagePanelView.customEntries}. */
-  customState: "empty" | "listed";
+  customState: Listed;
   customEntries: PageTagRow[];
   /** The add form's three halves, held as state so a repaint cannot take a draft away. */
   addTag: string;
@@ -240,9 +241,9 @@ const mounts = new WeakMap<HTMLElement, Mounted>();
  * and a document binds each value on its own effect and skips a write equal to what the control
  * already holds (specs/studio-ui-guidelines.md §9.3). There is no window left to withhold.
  *
- * @param {HTMLElement} host The panel's content area.
- * @param {PagePanelView} view What to show.
- * @param {PagePanelActions} actions What the reader may do — read once, when the surface is
+ * @param {HTMLElement} host - The panel's content area.
+ * @param {PagePanelView} view - What to show.
+ * @param {PagePanelActions} actions - What the reader may do — read once, when the surface is
  *   mounted.
  */
 export function renderPagePanelSurface(
@@ -296,7 +297,7 @@ export function renderPagePanelSurface(
  * Take the panel out of `host`, if it is there — the Inspector's Page tab with no document open.
  * Idempotent: a host with no mount is left as it is.
  *
- * @param {HTMLElement} host The panel's content area.
+ * @param {HTMLElement} host - The panel's content area.
  */
 export function unmountPagePanelSurface(host: HTMLElement): void {
   const existing = mounts.get(host);

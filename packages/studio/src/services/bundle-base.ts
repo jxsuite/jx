@@ -34,7 +34,7 @@ let base: string | undefined;
  * Record the calling ENTRY's own URL. Call as `setBundleBase(import.meta.url)`, first statement
  * after the imports, from `src/studio.ts` or `src/canvas/iframe-entry.ts` only.
  *
- * @param entryUrl The entry module's `import.meta.url`.
+ * @param entryUrl - The entry module's `import.meta.url`.
  */
 export function setBundleBase(entryUrl: string): void {
   // Directory, not file: `new URL("./", <file url>)` strips the last segment.
@@ -48,7 +48,7 @@ export function setBundleBase(entryUrl: string): void {
  * unset base means an entry did not run, and a URL invented here would 404 somewhere the user
  * cannot see.
  *
- * @param path Bundle-relative path, e.g. `workers/json.worker.js` or `../canvas.html`.
+ * @param path - Bundle-relative path, e.g. `workers/json.worker.js` or `../canvas.html`.
  * @returns Absolute URL.
  * @throws {Error} When no entry has called {@link setBundleBase}.
  */

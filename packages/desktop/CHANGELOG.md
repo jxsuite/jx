@@ -1,5 +1,197 @@
 # Changelog
 
+## [11.1.0](https://github.com/jxsuite/jx/compare/desktop-v11.0.0...desktop-v11.1.0) (2026-12-21)
+
+
+### Features
+
+* @jxsuite/email sends a message declared as state through Cloudflare Email Sending ([#956](https://github.com/jxsuite/jx/issues/956)) ([03d0f90](https://github.com/jxsuite/jx/commit/03d0f9013bc491b14d29819f2cca297181177053))
+* declare a project's env, write it to wrangler.jsonc, set Cloudflare secrets from Studio ([#952](https://github.com/jxsuite/jx/issues/952)) ([d664335](https://github.com/jxsuite/jx/commit/d664335df0323f5c65425bb39c6e5bd75fe88bd5))
+* **schema:** write a class descriptor as a .class.jxn file with its own module ([#951](https://github.com/jxsuite/jx/issues/951)) ([b1bb0f1](https://github.com/jxsuite/jx/commit/b1bb0f1fafafba322e574003c9d1e91cd4df0136))
+* **server:** payment hooks run server functions; design visitor-connected accounts (§13.4) ([#961](https://github.com/jxsuite/jx/issues/961)) ([d6e2da8](https://github.com/jxsuite/jx/commit/d6e2da81900f3df7e5aad1c6f9b9e2d783ce395e))
+
+
+### Bug Fixes
+
+* **server:** resolve a live preview page's build-time entries with its route ([#948](https://github.com/jxsuite/jx/issues/948)) ([f39c2b5](https://github.com/jxsuite/jx/commit/f39c2b590d16db7ede2a4248eb1eaaa1af1f37ec))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 12.1.0
+    * @jxsuite/create bumped to 2.1.0
+    * @jxsuite/protocol bumped to 8.1.0
+    * @jxsuite/schema bumped to 9.1.0
+    * @jxsuite/server bumped to 10.1.0
+    * @jxsuite/starters bumped to 6.1.0
+    * @jxsuite/studio bumped to 15.1.0
+  * devDependencies
+    * @jxsuite/server bumped to 10.1.0
+    * @jxsuite/ui bumped to 0.22.0
+
+## [11.0.0](https://github.com/jxsuite/jx/compare/desktop-v10.3.1...desktop-v11.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942))
+
+### Features
+
+* a document's own modules are script elements ([#945](https://github.com/jxsuite/jx/issues/945)) ([801f850](https://github.com/jxsuite/jx/commit/801f8503913d6b7a4ed8b9fc9abf1d706c768057))
+* **runtime:** adopt ai-deslop 0.8 and name every shared string vocabulary once ([#942](https://github.com/jxsuite/jx/issues/942)) ([6f377af](https://github.com/jxsuite/jx/commit/6f377aff65ae7803dc5e9ea77a946815b2a05ffe))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 12.0.0
+    * @jxsuite/create bumped to 2.0.0
+    * @jxsuite/protocol bumped to 8.0.0
+    * @jxsuite/schema bumped to 9.0.0
+    * @jxsuite/server bumped to 10.0.0
+    * @jxsuite/starters bumped to 6.0.0
+    * @jxsuite/studio bumped to 15.0.0
+  * devDependencies
+    * @jxsuite/server bumped to 10.0.0
+    * @jxsuite/ui bumped to 0.21.0
+
+## [10.3.1](https://github.com/jxsuite/jx/compare/desktop-v10.3.0...desktop-v10.3.1) (2026-12-15)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 11.5.0
+    * @jxsuite/create bumped to 1.8.13
+    * @jxsuite/protocol bumped to 7.3.0
+    * @jxsuite/schema bumped to 8.5.0
+    * @jxsuite/server bumped to 9.8.0
+    * @jxsuite/starters bumped to 5.5.0
+    * @jxsuite/studio bumped to 14.4.0
+  * devDependencies
+    * @jxsuite/server bumped to 9.8.0
+    * @jxsuite/ui bumped to 0.20.0
+
+## [10.3.0](https://github.com/jxsuite/jx/compare/desktop-v10.2.0...desktop-v10.3.0) (2026-12-11)
+
+
+### Features
+
+* **studio:** pull updates from the header and Publish, and merge diverged branches ([#928](https://github.com/jxsuite/jx/issues/928)) ([0a72d05](https://github.com/jxsuite/jx/commit/0a72d0567a3cb39f9bb7be68aa2701b13a28f560))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 11.4.0
+    * @jxsuite/create bumped to 1.8.12
+    * @jxsuite/protocol bumped to 7.2.0
+    * @jxsuite/schema bumped to 8.4.1
+    * @jxsuite/server bumped to 9.7.0
+    * @jxsuite/starters bumped to 5.4.1
+    * @jxsuite/studio bumped to 14.3.0
+  * devDependencies
+    * @jxsuite/server bumped to 9.7.0
+    * @jxsuite/ui bumped to 0.19.0
+
+## [10.2.0](https://github.com/jxsuite/jx/compare/desktop-v10.1.2...desktop-v10.2.0) (2026-12-10)
+
+
+### Features
+
+* **desktop:** submit the waiting Mac App Store build on a schedule ([#909](https://github.com/jxsuite/jx/issues/909)) ([870d9b3](https://github.com/jxsuite/jx/commit/870d9b3d4378af4f9d9244d7c4ff1a87511d04ee))
+* **i18n:** publish each language on its own origin ([#905](https://github.com/jxsuite/jx/issues/905)) ([a2c98f0](https://github.com/jxsuite/jx/commit/a2c98f03250a7fc211cbf1653f57de7a6045b4de))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 11.3.0
+    * @jxsuite/create bumped to 1.8.11
+    * @jxsuite/protocol bumped to 7.1.2
+    * @jxsuite/schema bumped to 8.4.0
+    * @jxsuite/server bumped to 9.6.0
+    * @jxsuite/starters bumped to 5.4.0
+    * @jxsuite/studio bumped to 14.2.0
+  * devDependencies
+    * @jxsuite/server bumped to 9.6.0
+    * @jxsuite/ui bumped to 0.18.0
+
+## [10.1.2](https://github.com/jxsuite/jx/compare/desktop-v10.1.1...desktop-v10.1.2) (2026-12-08)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 11.2.2
+    * @jxsuite/create bumped to 1.8.10
+    * @jxsuite/protocol bumped to 7.1.1
+    * @jxsuite/server bumped to 9.5.0
+    * @jxsuite/starters bumped to 5.3.1
+    * @jxsuite/studio bumped to 14.1.1
+  * devDependencies
+    * @jxsuite/server bumped to 9.5.0
+
+## [10.1.1](https://github.com/jxsuite/jx/compare/desktop-v10.1.0...desktop-v10.1.1) (2026-12-07)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 11.2.1
+    * @jxsuite/server bumped to 9.4.1
+  * devDependencies
+    * @jxsuite/server bumped to 9.4.1
+
+## [10.1.0](https://github.com/jxsuite/jx/compare/desktop-v10.0.0...desktop-v10.1.0) (2026-12-04)
+
+
+### Features
+
+* **compiler:** gate every section-owner contribution on one non-empty predicate ([#767](https://github.com/jxsuite/jx/issues/767)) ([461f53a](https://github.com/jxsuite/jx/commit/461f53a42242238d54bff3931fdac2c3b8efdc88))
+* **connector:** expand include for table-to-content references on every read path ([#820](https://github.com/jxsuite/jx/issues/820)) ([43f1647](https://github.com/jxsuite/jx/commit/43f16470a35beae2986474c185fbe1795f455852))
+* **desktop:** add a boot probe that reports what a packaged window's adapter asks of its backend ([#765](https://github.com/jxsuite/jx/issues/765)) ([a8f230e](https://github.com/jxsuite/jx/commit/a8f230ee1a7aabeadc328c62c3b4862354f0af0e))
+* **desktop:** keep Git for HTTPS remotes only in the Mac App Store build ([#764](https://github.com/jxsuite/jx/issues/764)) ([bb4c3a3](https://github.com/jxsuite/jx/commit/bb4c3a3306cd1bbff9a98377398f067ef8fa2823))
+* **desktop:** keep the GitHub token in the launcher ([#802](https://github.com/jxsuite/jx/issues/802)) ([d702784](https://github.com/jxsuite/jx/commit/d70278410ec01662e419ea23c4499174c45011a7))
+* **desktop:** lock the user stores across processes ([#766](https://github.com/jxsuite/jx/issues/766)) ([d71ec08](https://github.com/jxsuite/jx/commit/d71ec0867cbc165adfb3304efca2ddac7c5ce37b))
+* **desktop:** record the Mac App Store build's export compliance from a variable ([#744](https://github.com/jxsuite/jx/issues/744)) ([8b4a45e](https://github.com/jxsuite/jx/commit/8b4a45e355727d5811f2e11d408ebd510f3c8433))
+* **desktop:** the backend formats and lints function bodies in its own process ([#774](https://github.com/jxsuite/jx/issues/774)) ([21da4b4](https://github.com/jxsuite/jx/commit/21da4b4a9957e5340c597bc60d108da437c91d11))
+* **schema:** discover npm Custom Elements Manifest components through one shared scan ([#810](https://github.com/jxsuite/jx/issues/810)) ([e720cc4](https://github.com/jxsuite/jx/commit/e720cc48e4bfafcc529790c3bd407653d7b8ccea))
+* **schema:** judge every number literal and key collision at every reader of a Jx document ([#819](https://github.com/jxsuite/jx/issues/819)) ([32fbe8e](https://github.com/jxsuite/jx/commit/32fbe8e179f47bbfbab13881c6d5079b58955d1e))
+* **server:** read a class's returnType through one extractor for both Studio hosts ([#827](https://github.com/jxsuite/jx/issues/827)) ([d3fa0f9](https://github.com/jxsuite/jx/commit/d3fa0f98cf9b37c962447e9f8e79a285ab5904b2))
+* **server:** send a registered format's declared media type from every server ([#812](https://github.com/jxsuite/jx/issues/812)) ([91b934c](https://github.com/jxsuite/jx/commit/91b934c7c99333fcb4438b8a017ddb0f10311a86))
+
+
+### Bug Fixes
+
+* **desktop:** stage the live preview's runtime so Open in Browser renders ([#886](https://github.com/jxsuite/jx/issues/886)) ([34ce9b0](https://github.com/jxsuite/jx/commit/34ce9b07db9e9ae52dfc36a497667d7d0db74ca2))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 11.2.0
+    * @jxsuite/create bumped to 1.8.9
+    * @jxsuite/protocol bumped to 7.1.0
+    * @jxsuite/schema bumped to 8.3.0
+    * @jxsuite/server bumped to 9.4.0
+    * @jxsuite/starters bumped to 5.3.0
+    * @jxsuite/studio bumped to 14.1.0
+  * devDependencies
+    * @jxsuite/server bumped to 9.4.0
+    * @jxsuite/ui bumped to 0.17.0
+
 ## [10.0.0](https://github.com/jxsuite/jx/compare/desktop-v9.5.0...desktop-v10.0.0) (2026-11-23)
 
 

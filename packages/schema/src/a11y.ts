@@ -18,7 +18,7 @@
 import { isJsonObject, isNodeObject, isNonNullObject, isRef, isString } from "./guards";
 import { attrs, labelOf, tagOf } from "./overlays";
 import type { JxElement } from "../types";
-import type { PopoverPath } from "./overlays";
+import type { FindingSeverity, PopoverPath } from "./overlays";
 
 export type A11yRule =
   | "interactive-unnamed"
@@ -41,7 +41,7 @@ export interface A11yDefect {
   /** Why it is wrong and what to do instead. */
   detail: string;
   /** `error` fails a conformance check; `warn` is very probably not what was meant. */
-  severity: "error" | "warn";
+  severity: FindingSeverity;
   /** The WCAG 2.2 success criterion the rule stands on, e.g. `4.1.2`. */
   criterion: WcagCriterion;
 }
@@ -270,7 +270,7 @@ function defect(
   message: string,
   detail: string,
   criterion: WcagCriterion,
-  severity: "error" | "warn" = "error",
+  severity: FindingSeverity = "error",
 ): A11yDefect {
   return {
     criterion,
@@ -690,7 +690,7 @@ function activedescendantNotFocusable(visit: Ancestry): A11yDefect | null {
 /**
  * Every accessibility defect in a document, in document order.
  *
- * @param doc The document (or element definition, or fragment) to judge.
+ * @param doc - The document (or element definition, or fragment) to judge.
  */
 export function findA11yDefects(doc: JxElement): A11yDefect[] {
   const visits = [...walkAncestry(doc)];

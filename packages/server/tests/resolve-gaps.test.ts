@@ -276,7 +276,7 @@ describe("handleResolve — gaps", () => {
       resolve(import.meta.dir, ".."),
     );
     expect(res.status).toBe(400);
-    expect(await res.text()).toContain("requires a .class.json");
+    expect(await res.text()).toContain("requires a .class.json or .class.jxn");
   });
 
   test("returns 400 for unresolvable bare specifier", async () => {
@@ -448,6 +448,45 @@ describe("handleResolve — gaps", () => {
     } finally {
       rmSync(external, { force: true, recursive: true });
     }
+  });
+
+  test("resolves a .class.jxn implemented by its own module (spec.md §22.7)", async () => {
+    const root = join(FIXTURES, "own-module");
+    mkdirSync(root, { recursive: true });
+    writeFileSync(join(root, "package.json"), JSON.stringify({ name: "own", type: "module" }));
+    writeFileSync(join(root, "twice.ts"), "export const twice = (n: number): number => n * 2;\n");
+    writeFileSync(
+      join(root, "Doubler.class.jxn"),
+      [
+        "class Doubler",
+        'script type=module timing=server #"""',
+        '    import { twice } from "./twice.ts";',
+        "    export class Doubler {",
+        "      n: number;",
+        "      constructor(config: { n: number }) { this.n = config.n; }",
+        "      resolve(): number { return twice(this.n); }",
+        "    }",
+        '    """#',
+        "",
+      ].join("\n"),
+    );
+    const res = await handleResolve(
+      resolveReq({ $prototype: "Doubler", $src: "./Doubler.class.jxn", n: 21 }),
+      root,
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toBe(42);
+
+    writeFileSync(
+      join(root, "Lone.class.jxn"),
+      'class Lone\nscript type=module "export const x = 1;"\n',
+    );
+    const lone = await handleResolve(
+      resolveReq({ $prototype: "Lone", $src: "./Lone.class.jxn" }),
+      root,
+    );
+    expect(lone.status).toBe(500);
+    expect(await lone.text()).toContain('not found in "its own module"');
   });
 
   test("rejects a .class.json whose $implementation escapes the project root", async () => {

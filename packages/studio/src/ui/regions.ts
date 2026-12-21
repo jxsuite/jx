@@ -372,7 +372,7 @@ export const NAVIGATOR_STATEMENTS_REGION = "navigator/statements";
  * The Navigator's stays a constant because its host has ONE slot (`expandedSignal`), and deriving
  * an id there would be inventing a distinction the surface does not have.
  *
- * @param {string} eventKey The handler's property key — `onClick`, `onInput`.
+ * @param {string} eventKey - The handler's property key — `onClick`, `onInput`.
  * @returns {string}
  */
 export function inspectorStatementsRegion(eventKey: string): string {
@@ -394,6 +394,9 @@ export function bottomPanelRegion(panelId: string): string {
   return `dock.bottom/panel:${panelId}`;
 }
 
+/** The four fixed layer hosts, by name. Also the `kind` half of every overlay region id. */
+export type LayerKind = "popover" | "modal" | "dialog" | "toast";
+
 /**
  * The overlay instance each layer host contributes: a modal IS a dialog, a popover IS a menu.
  *
@@ -401,13 +404,12 @@ export function bottomPanelRegion(panelId: string): string {
  * the whole live region, which is what a shot crops and what a focus move lands in. An individual
  * toast is a row inside it and is addressed by nothing — it is not a surface a user navigates to.
  */
-export const OVERLAY_INSTANCE: Readonly<Record<"popover" | "modal" | "dialog" | "toast", string>> =
-  {
-    dialog: "dialog",
-    modal: "dialog",
-    popover: "menu",
-    toast: "toasts",
-  };
+export const OVERLAY_INSTANCE: Readonly<Record<LayerKind, string>> = {
+  dialog: "dialog",
+  modal: "dialog",
+  popover: "menu",
+  toast: "toasts",
+};
 
 /**
  * Region id for an overlay slot.
@@ -416,10 +418,7 @@ export const OVERLAY_INSTANCE: Readonly<Record<"popover" | "modal" | "dialog" | 
  * so naming a slot names its region. Without one it is the bare instance, which resolves to the
  * topmost open overlay of that kind.
  */
-export function overlayRegion(
-  layer: "popover" | "modal" | "dialog" | "toast",
-  id?: string,
-): string {
+export function overlayRegion(layer: LayerKind, id?: string): string {
   const instance = OVERLAY_INSTANCE[layer];
   return id ? `overlay.${instance}:${id}` : `overlay.${instance}`;
 }

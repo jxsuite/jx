@@ -5,6 +5,7 @@ import { openFile, parseSourceForPath, saveFile } from "../src/files/file-ops";
 import { activeTab, closeTab, openTab } from "../src/workspace/workspace";
 import { openMediaTab } from "../src/media/media-open";
 import { mockFormatAction, seedMarkdownFormat } from "./format-fixture";
+import { EXPRESSION_PROBLEM_SOURCE } from "../src/services/expression-report";
 import { MODULE_PROBLEM_SOURCE } from "../src/services/module-report";
 import { problems, resetNotifications } from "../src/services/notify";
 import { isString } from "@jxsuite/schema/guards";
@@ -373,6 +374,42 @@ describe("saveFile", () => {
     const advice = problems.filter((record) => record.source === MODULE_PROBLEM_SOURCE);
     expect(advice.map((record) => [record.severity, record.key, record.path])).toEqual([
       ["info", "module.relative-src.state/bump", "components/my-counter.json"],
+    ]);
+    resetNotifications();
+  });
+
+  test("saving a document files its tag-expression warnings", async () => {
+    registerPartialPlatform({ writeFile: async () => {} });
+    openTab({
+      document: {
+        children: [
+          {
+            tagName: {
+              $expression: {
+                initial: "div",
+                operator: "?:",
+                target: { $ref: "#/state/href" },
+                value: "a",
+              },
+            },
+          },
+        ],
+        state: {
+          go: { $expression: { operator: "=", target: { $ref: "#/state/href" }, value: "/x" } },
+          href: "",
+        },
+        tagName: "div",
+      },
+      documentPath: "pages/link.json",
+      id: "test-tag-expression",
+    });
+    activeTab.value!.doc.dirty = true;
+
+    await saveFile();
+
+    const filed = problems.filter((record) => record.source === EXPRESSION_PROBLEM_SOURCE);
+    expect(filed.map((record) => [record.severity, record.path])).toEqual([
+      ["warn", "pages/link.json"],
     ]);
     resetNotifications();
   });

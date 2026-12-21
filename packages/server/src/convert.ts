@@ -1,6 +1,7 @@
 /**
  * `jx convert`: move a document between `.json` and `.jxn`, with every reference repaired, and the
- * project file between `project.json` and `project.jxn` (site-architecture.md §2.3).
+ * project file between `project.json` and `project.jxn` (site-architecture.md §2.3). A class file
+ * converts the same way, between `.class.json` and `.class.jxn` (spec.md §22.7).
  *
  * It is a rename, because that is what makes it safe: writing a new file beside the old one would
  * leave every `$ref` to it dangling, and the refactor pass is what repairs them. A project file is
@@ -15,7 +16,14 @@ import { readFile, rename, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { buildProjectExtensionRegistry } from "@jxsuite/compiler/format-host";
 import { loadProjectConfig } from "@jxsuite/compiler/site-loader";
-import { countJxnComments, parseJxn, serializeJxn } from "@jxsuite/schema/jxn";
+import {
+  countJxnComments,
+  isClassFilePath,
+  parseClassFile,
+  parseJxn,
+  serializeClass,
+  serializeJxn,
+} from "@jxsuite/schema/jxn";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { errorMessage, parseJxDocument } from "@jxsuite/schema/parse";
 import {
@@ -23,11 +31,8 @@ import {
   parseProjectSource,
   serializeProjectFile,
 } from "@jxsuite/schema/project-file";
-import type { ProjectConfig } from "@jxsuite/schema/types";
+import type { DocumentNotation, ProjectConfig } from "@jxsuite/schema/types";
 import { applyRename } from "./refactor/index.ts";
-
-/** The formats a document can move between. */
-export type ConvertTarget = "json" | "jxn";
 
 /** What was asked. */
 export interface ConvertOptions {
@@ -35,7 +40,7 @@ export interface ConvertOptions {
   dropComments: boolean;
   /** Say what would happen, and change nothing. */
   dryRun: boolean;
-  to: ConvertTarget;
+  to: DocumentNotation;
 }
 
 /** What happened to one file. */
@@ -78,9 +83,7 @@ function expand(path: string): string[] {
     if (entry.isDirectory()) {
       return expand(child);
     }
-    return /\.(?:json|jxn)$/iu.test(entry.name) && !entry.name.endsWith(".class.json")
-      ? [child]
-      : [];
+    return /\.(?:json|jxn)$/iu.test(entry.name) ? [child] : [];
   });
 }
 
@@ -133,9 +136,6 @@ async function refusal(
   if (ext !== ".json" && ext !== ".jxn") {
     return `${ext || "this file"} is not a native document format`;
   }
-  if (path.endsWith(".class.json")) {
-    return "a class descriptor stays JSON";
-  }
   if (ext === `.${options.to}`) {
     return `already .${options.to}`;
   }
@@ -150,16 +150,22 @@ async function refusal(
 }
 
 /** The path a file has once converted. */
-function targetOf(path: string, to: ConvertTarget): string {
+function targetOf(path: string, to: DocumentNotation): string {
   return join(dirname(path), `${basename(path, extname(path))}.${to}`);
 }
 
 /** The file's text in the other format. */
-async function converted(root: string, path: string, to: ConvertTarget): Promise<string> {
+async function converted(root: string, path: string, to: DocumentNotation): Promise<string> {
   const text = await readFile(path, "utf8");
   if (isProjectFileAt(root, path)) {
     // Canonical form: the comments a `.jxn` had are what `--drop-comments` agreed to lose.
     return serializeProjectFile(parseProjectSource(text, path), null, targetOf(path, to));
+  }
+  if (isClassFilePath(path)) {
+    // A class is a class by its name, since a `.class.json` may leave `$prototype` out.
+    return to === "jxn"
+      ? serializeClass(parseClassFile(text, path))
+      : `${JSON.stringify(parseClassFile(text, path), null, 2)}\n`;
   }
   return to === "jxn"
     ? serializeJxn(parseJxDocument(text, path))
@@ -169,9 +175,9 @@ async function converted(root: string, path: string, to: ConvertTarget): Promise
 /**
  * Convert documents in a project.
  *
- * @param root The project root.
- * @param paths Files and directories, relative to the root.
- * @param options What was asked.
+ * @param root - The project root.
+ * @param paths - Files and directories, relative to the root.
+ * @param options - What was asked.
  */
 export async function convertDocuments(
   root: string,
@@ -225,7 +231,7 @@ export interface ConvertArgs extends ConvertOptions {
 /**
  * Read `jx convert`'s arguments.
  *
- * @param argv The arguments after the command.
+ * @param argv - The arguments after the command.
  * @returns What was asked, or null when it does not say.
  */
 export function parseConvertArgs(argv: readonly string[]): ConvertArgs | null {
@@ -262,8 +268,8 @@ export function parseConvertArgs(argv: readonly string[]): ConvertArgs | null {
 /**
  * Run `jx convert`.
  *
- * @param argv The arguments after the command.
- * @param print Where the report goes.
+ * @param argv - The arguments after the command.
+ * @param print - Where the report goes.
  * @returns The exit code: 1 when anything was left unconverted.
  */
 export async function runConvert(

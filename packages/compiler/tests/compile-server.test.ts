@@ -1,7 +1,11 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { compileSiteServer, serverRoutePrefix } from "../src/targets/compile-server";
+import {
+  compileSiteServer,
+  serverRequestModule,
+  serverRoutePrefix,
+} from "../src/targets/compile-server";
 
 // ─── compileSiteServer ────────────────────────────────────────────────────
 
@@ -112,6 +116,35 @@ describe("compileSiteServer", () => {
  * The worker is compiled, written beside this file (where `hono` resolves), loaded, and asked. A
  * source-text assertion cannot tell a gate registered after the routes from one registered before.
  */
+describe("a server Request in the worker", () => {
+  const request = {
+    $prototype: "Request" as const,
+    timing: "server" as const,
+    url: "https://api.example.com/q?k=${env.KEY}",
+  };
+
+  test("is inlined and run by the compiler's own runner, imported by path", () => {
+    const source = compileSiteServer([{ exportName: "quote", request, src: "" }], {
+      adapter: "cloudflare-workers",
+    });
+    expect(source).toContain(
+      `import { runServerRequest as jxRunServerRequest } from ${JSON.stringify(serverRequestModule())}`,
+    );
+    expect(serverRequestModule()).toEndWith("/src/site/server-request.ts");
+    expect(source).toContain(
+      `const quote = (args, env) => jxRunServerRequest(${JSON.stringify(request)}, args, env)`,
+    );
+    expect(source).toContain("app.post('/_jx/server/quote'");
+    expect(source).toContain("'Upstream error'");
+    expect(source).not.toContain("import { quote }");
+  });
+
+  test("a worker with functions only imports no runner", () => {
+    const source = compileSiteServer([{ exportName: "fn", src: "./fn.js" }]);
+    expect(source).not.toContain("jxRunServerRequest");
+  });
+});
+
 describe("the request gate", () => {
   const TMP = resolve(import.meta.dir, "__test-request-gate__");
   interface Worker {

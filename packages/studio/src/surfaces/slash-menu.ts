@@ -171,11 +171,11 @@ function activeIdOf(view: SlashMenuView): string {
 /**
  * Open the panel.
  *
- * @param {SlashMenuView} view What it shows to begin with.
- * @param {SlashMenuActions} actions What each gesture does.
- * @param {Element | null} [anchor] The element it was opened from, when the caller has one in this
- *   realm. It becomes the popover's invoker, so the platform restores focus to it on close and a
- *   press on it does not light-dismiss the panel its own click is about to open.
+ * @param {SlashMenuView} view - What it shows to begin with.
+ * @param {SlashMenuActions} actions - What each gesture does.
+ * @param {Element | null} [anchor] - The element it was opened from, when the caller has one in
+ *   this realm. It becomes the popover's invoker, so the platform restores focus to it on close and
+ *   a press on it does not light-dismiss the panel its own click is about to open.
  * @returns {SlashMenuSurface}
  */
 export function openSlashMenuSurface(

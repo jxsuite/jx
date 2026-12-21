@@ -36,9 +36,6 @@ export const JXN_ANNOTATIONS: ReadonlySet<string> = new Set([
   "server",
 ]);
 
-/** A child node name that means something other than an element. */
-const RESERVED_CHILDREN = new Set(["attributes", "script", "state", "style"]);
-
 /**
  * Where single tokens are, by JSON Pointer (`spec.md` §23.3).
  *
@@ -281,42 +278,6 @@ function readServer(reader: Reader, node: Node, pointer: string): JsonObject {
   return entry;
 }
 
-/** The `$script` objects made from `script` nodes, which a second `script` node may add a side to. */
-const SCRIPT_BLOCKS = new WeakSet<JsonObject>();
-
-/**
- * A `script` node of the root element: one of the document's two modules (`spec.md` §23.2).
- *
- * @param reader The read.
- * @param node The `script` node.
- * @param element The root element, which gains `$script.client` or `$script.server`.
- */
-function readScript(reader: Reader, node: Node, element: JsonObject): void {
-  const named: JsonObject = {};
-  for (const entry of properties(node)) {
-    const key = nameOf(entry);
-    setKey(named, key, valueOf(reader, entry), reader, entry);
-    if (key !== "timing" || named[key] !== "server") {
-      throw failure(reader, entry, "A script takes timing=server, and nothing else");
-    }
-  }
-  const values = positionals(reader, node);
-  const [text] = values;
-  if (values.length !== 1 || !isString(text) || childrenOf(node).length > 0) {
-    throw failure(reader, node, "A script holds one string, which is the text of its module");
-  }
-  const side = Object.hasOwn(named, "timing") ? "server" : "client";
-  let scripts = element.$script;
-  if (!isJsonObject(scripts) || !SCRIPT_BLOCKS.has(scripts)) {
-    scripts = {};
-    SCRIPT_BLOCKS.add(scripts);
-    setKey(element, "$script", scripts, reader, node);
-  }
-  setKey(scripts, side, text, reader, node);
-  mark(reader, `/$script/${side}`, node);
-  markValue(reader, `/$script/${side}`, positionalEntries(node)[0]);
-}
-
 /** Record where each value of a list written on one line is, under the index it has in the list. */
 function markItems(reader: Reader, pointer: string, node: Node): void {
   for (const [index, entry] of (reader.tokens ? positionalEntries(node) : []).entries()) {
@@ -327,10 +288,10 @@ function markItems(reader: Reader, pointer: string, node: Node): void {
 /**
  * The items of a block made of `-` nodes.
  *
- * @param reader The file being read.
- * @param kids The block.
- * @param pointer Where the list is.
- * @param before How many items the list holds ahead of the block, written on the node's own line.
+ * @param reader - The file being read.
+ * @param kids - The block.
+ * @param pointer - Where the list is.
+ * @param before - How many items the list holds ahead of the block, written on the node's own line.
  */
 function readItems(
   reader: Reader,
@@ -531,7 +492,7 @@ function readDotMember(reader: Reader, key: string, kid: Node, pointer: string):
 }
 
 /** An element. */
-function readElement(reader: Reader, node: Node, pointer: string): JsonObject {
+export function readElement(reader: Reader, node: Node, pointer: string): JsonObject {
   const element: JsonObject = {};
   const name = node.getName();
   const tag = annotationOf(reader, node);
@@ -602,7 +563,12 @@ function readElementEntries(
       throw failure(reader, entry, "A function has a block form: (fn)name, on a line of its own");
     }
     const value = valueOf(reader, entry);
-    if (key.startsWith(".") || key.startsWith("$")) {
+    if (key === "timing" && element.tagName === "script") {
+      // A module script's side (`spec.md` §23.2): HTML gives a script no `timing` attribute.
+      setKey(element, key, value, reader, entry);
+      mark(reader, `${pointer}/timing`, entry);
+      markValue(reader, `${pointer}/timing`, entry);
+    } else if (key.startsWith(".") || key.startsWith("$")) {
       const member = key.startsWith(".") ? key.slice(1) : key;
       setKey(element, member, value, reader, entry);
       mark(reader, `${pointer}/${token(member)}`, entry);
@@ -646,18 +612,6 @@ function readElementChild(
     }
     // `(on)` has done its job by saying this is a handler, and what it holds is a JSON block.
     setKey(element, name, readValue(reader, kid, member(name)), reader, kid);
-  } else if (name === "script") {
-    if (pointer !== "") {
-      throw failure(
-        reader,
-        kid,
-        `"script" is the document's module, and is written in its root element. A <script> element is $element "script"`,
-      );
-    }
-    if (tag !== null) {
-      throw failure(reader, kid, `(${tag}) cannot annotate a script`);
-    }
-    readScript(reader, kid, element);
   } else if (name === "state") {
     setKey(element, "state", readValue(reader, kid, member("state")), reader, kid);
   } else if (name === "style") {
@@ -677,9 +631,6 @@ function readElementChild(
   } else if (name.startsWith("$") && name !== "$array" && name !== "$element") {
     setKey(element, name, readValue(reader, kid, member(name)), reader, kid);
   } else {
-    if (RESERVED_CHILDREN.has(name)) {
-      throw failure(reader, kid, `"${name}" is reserved here`);
-    }
     children.push(readChild(reader, kid, `${pointer}/children/${children.length}`));
   }
 }
@@ -687,8 +638,8 @@ function readElementChild(
 /**
  * Read a file's `$head`, whose rows are elements, as a project file's are.
  *
- * @param reader The read.
- * @param node The `$head` node.
+ * @param reader - The read.
+ * @param node - The `$head` node.
  */
 export function readHead(reader: Reader, node: Node): JsonValue {
   return childrenOf(node).map((kid, index) => {
@@ -704,7 +655,7 @@ export function readHead(reader: Reader, node: Node): JsonValue {
  * before anything asks what it means (desktop.md §7.8). A file that parses here may still not be a
  * valid document; that is `parseJxn`'s answer.
  *
- * @param text The file.
+ * @param text - The file.
  * @returns The reason with its line and column, or null.
  */
 export function kdlProblem(text: string): string | null {
@@ -777,8 +728,8 @@ function readDocument(reader: Reader): JxDocument {
 /**
  * Read a `.jxn` document.
  *
- * @param text The file.
- * @param path Its path, when an error should name it.
+ * @param text - The file.
+ * @param path - Its path, when an error should name it.
  * @returns The same `JxDocument` a `.json` spelling of it would give.
  * @throws {JxnError} When it is not one, naming the line and column where it can.
  */
@@ -793,7 +744,7 @@ export function parseJxn(text: string, path?: string): JxDocument {
 /**
  * Read a `.jxn` document, and where in the file each part of it came from.
  *
- * @param text The file.
+ * @param text - The file.
  * @throws {JxnError} When it is not one.
  */
 export function parseJxnWithSpans(text: string) {
@@ -804,7 +755,7 @@ export function parseJxnWithSpans(text: string) {
 /**
  * Read a `.jxn` document, and where the single tokens a type checker reads were written.
  *
- * @param text The file.
+ * @param text - The file.
  * @throws {JxnError} When it is not one.
  */
 export function parseJxnWithTokens(text: string) {

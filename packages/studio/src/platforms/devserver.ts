@@ -34,9 +34,13 @@ import type {
   RenameResult,
   KeyValuePatch,
   SecretsSetResponse,
+  CloudflareAuth,
+  EnvironmentResponse,
+  RemoteSecretsResponse,
   SiteBuildResult,
   SitePreviewResult,
   StarterInfo,
+  StateActionAnswer,
   StudioPlatform,
 } from "../types";
 import { problemDetail, problemMessage } from "@jxsuite/protocol";
@@ -73,6 +77,11 @@ import type {
 } from "@jxsuite/protocol/project-state";
 import type { CfProxyEnvelope } from "./cloud";
 import type { UploadResult } from "@jxsuite/protocol";
+
+/** What `POST /__studio/activate` answers that Studio reads: the project origin's canvas document. */
+interface ActivateReply {
+  canvasUrl?: string | null;
+}
 
 /** Parse a fetch Response body as JSON, asserting the expected shape at the boundary. */
 async function readJson<T>(res: Response): Promise<T> {
@@ -134,10 +143,10 @@ const SSE_BLOCK_END = /\r\n\r\n|\n\n|\r\r/;
  * later one goes to `listener`, and the end of the stream ends the subscription. Resolves with the
  * answer; rejects when the stream ends before it.
  *
- * @param body The stream's bytes.
- * @param isCurrent Whether this is still the adapter's subscription: one a later subscribe replaced
- *   delivers nothing more and reports no end.
- * @param listener Where the later frames and the end go.
+ * @param body - The stream's bytes.
+ * @param isCurrent - Whether this is still the adapter's subscription: one a later subscribe
+ *   replaced delivers nothing more and reports no end.
+ * @param listener - Where the later frames and the end go.
  */
 function readProjectStream(
   body: ReadableStream<Uint8Array>,
@@ -238,6 +247,36 @@ interface DataRowWrite {
 export function createDevServerPlatform() {
   let _projectRoot = "";
   /**
+   * The live preview overlay route, naming the project the overlay belongs to (`?root=`): the
+   * server refuses an overlay that names none, or a project other than the active one
+   * (`project-state.md` §11.3).
+   */
+  const previewOverlayUrl = (): string => {
+    const query = new URLSearchParams();
+    query.set(PROJECT_ROOT_PARAM, _projectRoot);
+    return `/__studio/preview/overlay?${query}`;
+  };
+  /**
+   * Report an overlay the server refused. Logged rather than thrown: an overlay is a preview aid,
+   * and a throw would fail the save that publishes it. The refusal still has to be visible, because
+   * the preview then shows the saved bytes with nothing else to explain the difference.
+   */
+  const reportOverlayRefusal = async (res: Response, target: string): Promise<void> => {
+    if (res.ok) {
+      return;
+    }
+    const body = await readJson<ErrorBody>(res).catch((): ErrorBody => ({}));
+    console.error(
+      `The preview overlay for ${target} was refused: ${problemMessage(body, res.status)}`,
+    );
+  };
+  /**
+   * The canvas document on this tab's own project origin, as the server answered the last
+   * activation (specs/server.md §3.5); undefined until then, and when the server has no Studio
+   * directory to serve it from, in which case the canvas loads from the shell's own origin.
+   */
+  let _canvasUrl: string | undefined;
+  /**
    * The in-flight `activate()` for the current root, so a query whose answer depends on the
    * server's project binding can await it.
    *
@@ -306,6 +345,8 @@ export function createDevServerPlatform() {
         `Could not open ${root}: ${problemDetail(body) ?? `activation failed (${res.status})`}`,
       );
     }
+    const answer = await readJson<ActivateReply>(res).catch(() => null);
+    _canvasUrl = answer?.canvasUrl || undefined;
   }
 
   /**
@@ -340,6 +381,29 @@ export function createDevServerPlatform() {
       return _projectRoot;
     }
     return `${_projectRoot}/${r}`;
+  }
+
+  /** List, or with a patch set, the deployment's secrets through `/__studio/cf/secrets`. */
+  async function remoteSecretsCall(
+    auth: CloudflareAuth,
+    patch?: KeyValuePatch,
+  ): Promise<RemoteSecretsResponse> {
+    const init: RequestInit = {
+      headers: { "X-CF-Account": auth.accountId, "X-CF-Token": auth.token },
+    };
+    if (patch) {
+      init.method = "PUT";
+      init.body = JSON.stringify(patch);
+    }
+    const res = await fetch(
+      `/__studio/cf/secrets?dir=${encodeURIComponent(serverPath("."))}`,
+      init,
+    );
+    const data = await readJson<RemoteSecretsResponse & ErrorBody>(res);
+    if (!res.ok) {
+      throw new Error(problemDetail(data) ?? "Cloudflare secrets request failed");
+    }
+    return data;
   }
 
   /**
@@ -487,6 +551,14 @@ export function createDevServerPlatform() {
 
   return {
     id: "devserver",
+
+    /**
+     * The canvas document on this tab's project origin: every authored URL the canvas loads
+     * resolves against an origin that means this project alone, whatever another tab activated.
+     */
+    get canvasUrl() {
+      return _canvasUrl;
+    },
 
     /* New projects go where the user says — the server refuses a create without a destination
        rather than defaulting to its own root, which is the jx checkout when serving this
@@ -650,8 +722,8 @@ export function createDevServerPlatform() {
     /**
      * Upload a binary file (image, video, font, etc.).
      *
-     * @param {string} path — project-relative destination path
-     * @param {File | Blob | ArrayBuffer} data — file content
+     * @param {string} path - Project-relative destination path
+     * @param {File | Blob | ArrayBuffer} data - File content
      */
     async uploadFile(path: string, data: string | File | Blob | ArrayBuffer) {
       const res = await fetch(
@@ -963,7 +1035,7 @@ export function createDevServerPlatform() {
      * Given an absolute file path, walk up to find the nearest project file's folder. Returns {
      * sitePath, projectConfig } or { sitePath: null }.
      *
-     * @param {string} filePath — absolute system path
+     * @param {string} filePath - Absolute system path
      * @throws {Error} When the folder holds both project files, which the person has to resolve.
      */
     async resolveSiteContext(filePath: string) {
@@ -998,7 +1070,7 @@ export function createDevServerPlatform() {
 
     /**
      * @param {string} query
-     * @param {string[]} [extensions] — extra extensions beyond .json (from the format registry)
+     * @param {string[]} [extensions] - Extra extensions beyond .json (from the format registry)
      */
     async searchFiles(query: string, extensions: string[] = []) {
       const exts = ["json", ...extensions.map((e: string) => e.replace(/^\./, ""))];
@@ -1079,6 +1151,20 @@ export function createDevServerPlatform() {
     },
 
     /** Probe one connection through the backend's connector registry. */
+    async stateAction(post: string, entry: string): Promise<StateActionAnswer> {
+      /* The dev server dispatches `/_jx/*` to the active project's mounts, as a built site's worker
+         does, so the action reaches the same mount a page of the site would. */
+      const res = await fetch(post, {
+        body: JSON.stringify({ entry, test: true }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+      /* SAFETY: what a mount answers is any JSON, which is what JsonValue says; a body that is not
+         JSON is no answer, read as null. */
+      const body = (await res.json().catch(() => null)) as JsonValue;
+      return { body, status: res.status };
+    },
+
     async dataConnectionTest(connection: string): Promise<DataConnectionTestResult> {
       const res = await fetch(
         `/__studio/data/connections/test?dir=${encodeURIComponent(serverPath("."))}`,
@@ -1203,10 +1289,33 @@ export function createDevServerPlatform() {
       return data;
     },
 
+    /** Every env var the project's server code reads (extensions.md §13.2). */
+    async environment(): Promise<EnvironmentResponse> {
+      const res = await fetch(`/__studio/environment?dir=${encodeURIComponent(serverPath("."))}`);
+      const data = await readJson<EnvironmentResponse & ErrorBody>(res);
+      if (!res.ok) {
+        throw new Error(problemDetail(data) ?? "Failed to read the environment");
+      }
+      return data;
+    },
+
+    /** The deployment's secret NAMES, read with Studio's Cloudflare connection. */
+    async remoteSecrets(auth: CloudflareAuth): Promise<RemoteSecretsResponse> {
+      return remoteSecretsCall(auth);
+    },
+
+    /** Set/remove the deployment's secrets; the answer is names. */
+    async setRemoteSecrets(
+      auth: CloudflareAuth,
+      patch: KeyValuePatch,
+    ): Promise<RemoteSecretsResponse> {
+      return remoteSecretsCall(auth, patch);
+    },
+
     /**
      * Invoke a format capability (parse/serialize) server-side.
      *
-     * @param payload — { format, action, source?, doc?, options? }
+     * @param payload - { format, action, source?, doc?, options? }
      */
     async formatAction(payload: Parameters<NonNullable<StudioPlatform["formatAction"]>>[0]) {
       const res = await fetch("/__studio/format", {
@@ -1473,20 +1582,29 @@ export function createDevServerPlatform() {
       return await readJson<SitePreviewResult>(res);
     },
 
+    /**
+     * Publish one document's unsaved bytes. Awaits the activation like every project-bound call, so
+     * an overlay published before the server is bound still names the activated project.
+     */
     async setPreviewOverlay(path: string, contents: string) {
-      await fetch("/__studio/preview/overlay", {
+      await _activation;
+      const res = await fetch(previewOverlayUrl(), {
         body: JSON.stringify({ contents, path }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
+      await reportOverlayRefusal(res, path);
     },
 
+    /** Retract one document's overlay, or every overlay of the project when no path is named. */
     async clearPreviewOverlay(path?: string) {
-      await fetch("/__studio/preview/overlay", {
+      await _activation;
+      const res = await fetch(previewOverlayUrl(), {
         body: JSON.stringify(path === undefined ? {} : { path }),
         headers: { "Content-Type": "application/json" },
         method: "DELETE",
       });
+      await reportOverlayRefusal(res, path ?? "every document");
     },
 
     /**

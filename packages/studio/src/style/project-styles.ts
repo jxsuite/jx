@@ -30,6 +30,7 @@ import { varDisplayName } from "../utils/studio-utils";
 
 import type { JxStyle } from "@jxsuite/schema/types";
 import type { CanvasMode } from "../canvas/iframe-protocol";
+import type { ColorScheme } from "@jxsuite/runtime/css";
 
 /** What the surface is called, everywhere a reader sees it. One definition site. */
 export const PROJECT_STYLES_TITLE = "Project Styles";
@@ -218,7 +219,7 @@ export interface TokenContext {
   label: string;
   kind: TokenContextKind;
   /** Present only when `kind` is `"scheme"`. */
-  scheme?: "light" | "dark";
+  scheme?: ColorScheme;
 }
 
 /**
@@ -309,7 +310,7 @@ export function readTokenOverride(
  * @param {JxStyle} style
  * @param {TokenContext} context
  * @param {string} token
- * @param {string} value — empty clears
+ * @param {string} value - Empty clears
  */
 export function writeTokenOverride(
   style: JxStyle,

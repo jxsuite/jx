@@ -207,9 +207,9 @@ function partOf(def: JxElement | string): string {
 /**
  * Create the form's surface, mounted into a host of its own.
  *
- * @param {SchemaFormView} view The rows to begin with.
- * @param {SchemaFormActions} actions What each control does.
- * @param {ControlHostSink} onControlHost Called for every registered-control host the document
+ * @param {SchemaFormView} view - The rows to begin with.
+ * @param {SchemaFormActions} actions - What each control does.
+ * @param {ControlHostSink} onControlHost - Called for every registered-control host the document
  *   draws, as it is drawn, with the id the flow put on it.
  * @returns {SchemaFormSurface}
  */

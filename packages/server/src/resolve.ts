@@ -2,22 +2,27 @@
 
 import { eraseClass } from "@jxsuite/erase";
 import { siteBasePath } from "@jxsuite/schema/asset-paths";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
-import { errorMessage, parseClassDef } from "@jxsuite/schema/parse";
-import { isScriptSpecifier } from "@jxsuite/schema/document-scripts";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { errorMessage } from "@jxsuite/schema/parse";
+import { classImplementation, isScriptSpecifier } from "@jxsuite/schema/document-scripts";
+import { canonicalizeLocale, resolveI18n, servedLocaleOfPath } from "@jxsuite/schema/locale";
 import { mediaTypeForPath } from "@jxsuite/schema/media-type";
-import { isJxnPath } from "@jxsuite/schema/jxn";
+import { isClassFilePath, isJxnPath, parseClassFile } from "@jxsuite/schema/jxn";
 import { isFunction, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { projectDevEnv } from "./dev-vars.ts";
 import { containedPath } from "./net-guard.ts";
 import { serverScriptAddress, serverScriptImporter } from "./server-script.ts";
-import { buildProjectExtensionRegistry } from "@jxsuite/compiler/format-host";
+import {
+  buildProjectExtensionRegistry,
+  importClassImplementation,
+} from "@jxsuite/compiler/format-host";
 import { loadProjectSections } from "@jxsuite/compiler/project-sections";
 import { loadAssetMounts } from "@jxsuite/compiler/asset-mounts";
 import type { AssetMount } from "@jxsuite/schema/asset-paths";
 import type { DynamicMethod } from "@jxsuite/runtime/types";
+import type { EntryContext } from "@jxsuite/site/bake-state";
 import type { ProjectSections } from "@jxsuite/compiler/project-sections";
 import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
 import type {
@@ -29,6 +34,8 @@ import type {
   ProjectConfig,
 } from "@jxsuite/schema/types";
 import type { ProjectDevEnv } from "./dev-vars.ts";
+import type { SiteServerEntry } from "@jxsuite/compiler/server-request";
+import { answerServerRequest, findServerRequest } from "./server-request.ts";
 import { problem } from "./problem.ts";
 import { parseProjectSource } from "@jxsuite/schema/project-file";
 import { isSameStamp, projectFileStamp } from "@jxsuite/schema/project-file/node";
@@ -87,7 +94,7 @@ interface ProjectEntry {
 }
 
 /** A value the resolve proxy hands a class constructor under one config key. */
-type ConfigValue = JsonValue | ProjectContext | undefined;
+type ConfigValue = JsonValue | ProjectContext | EntryContext | undefined;
 
 /**
  * The `config` a class is constructed with: the request's own members, plus the injected project
@@ -122,11 +129,13 @@ type ServerFunction = (
   env: ProjectDevEnv,
 ) => ServerFunctionResult | Promise<ServerFunctionResult>;
 
-interface ResolveBody {
+export interface ResolveBody {
   $src?: string;
   $prototype?: string;
   $export?: string;
   $base?: string;
+  /** The editor's working language, for a document whose path names none (server.md §3.2). */
+  $locale?: JsonValue;
   [key: string]: JsonValue | undefined;
 }
 
@@ -134,6 +143,8 @@ interface ServerFunctionBody {
   $src?: string;
   $export?: string;
   $base?: string;
+  /** A server `Request`'s state key, in the document at `$base` (spec.md §11.3). */
+  $state?: string;
   arguments?: JsonObject;
   [key: string]: JsonValue | undefined;
 }
@@ -213,6 +224,28 @@ function pathOfUrl(url: URL, urlPath: string, root: string, projectRoot: string)
     return resolve(fsPath);
   }
   return resolve(root, `.${urlPath}`);
+}
+
+/**
+ * The project-relative path of the document a `$base` names, by the rule {@link baseDirectory} reads
+ * it with: the path a page's served locale is read off (`pages/es/videos.json`). `""` when there is
+ * no `$base`, or when it names a document outside the project, whose path says nothing about the
+ * project's locales: a `../es/x.json` would otherwise read as Spanish.
+ *
+ * @param {string | undefined} $base - The document URL the caller sent
+ * @param {string} root - The root a site URL names a path under
+ * @param {string} projectRoot - The active project
+ * @returns {string} A `/`-separated project-relative path, or `""`
+ */
+function documentPathInProject($base: string | undefined, root: string, projectRoot: string) {
+  if (!$base) {
+    return "";
+  }
+  const rel = relative(projectRoot, documentFile(new URL($base), root, projectRoot));
+  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    return "";
+  }
+  return rel.split(sep).join("/");
 }
 
 /**
@@ -410,12 +443,55 @@ export async function handleResolve(
   } catch {
     return problem("invalidRequest", "Invalid JSON body");
   }
+  return resolveEntryBody(body, root, activeProjectRoot);
+}
 
-  const { $src, $prototype, $export: xport, $base, ...members } = body;
+/**
+ * The class an enabled extension's manifest provides under `name`, as a descriptor path: what a
+ * bare `$prototype` with no `$src` names, as the build's manifest lookup reads it. Undefined when
+ * no enabled extension provides one, or there is no project at `projectRoot`.
+ *
+ * @param {string} projectRoot
+ * @param {string} name - The entry's `$prototype`
+ */
+export async function projectClassSrc(
+  projectRoot: string,
+  name: string,
+): Promise<string | undefined> {
+  const project = await loadProjectEntry(projectRoot);
+  return project?.registry.byName(name)?.classPath;
+}
+
+/**
+ * Construct the class one `$prototype` entry names and answer with its value: the pipeline behind
+ * POST `/__jx_resolve__`, for a host that holds the entry itself.
+ *
+ * The runtime posts an entry with no page around it, so its class sees an empty route and state. A
+ * host that composed the page (the live preview, resolving a page's build-time entries before it is
+ * shelled) passes `document` instead: the route with its parameters and the state resolved so far,
+ * which is what a build hands a class as `_document`. Without it a `ContentEntry` whose `id` is
+ * `#/$params/slug` reads no slug and resolves to `null`.
+ *
+ * @param {ResolveBody} body - The entry's own members, with `$src` and an optional `$base`
+ * @param {string} root
+ * @param {string | null} [activeProjectRoot]
+ * @param {EntryContext} [document] - The page the entry belongs to, when the caller has it
+ * @returns {Promise<Response>} The value as JSON, or a problem naming why it did not resolve
+ */
+export async function resolveEntryBody(
+  body: ResolveBody,
+  root: string,
+  activeProjectRoot: string | null = null,
+  document?: EntryContext,
+): Promise<Response> {
+  const { $src, $prototype, $export: xport, $base, $locale, ...members } = body;
   const config: ResolveConfig = members;
   if (!$src) {
     return problem("invalidRequest", "Missing $src");
   }
+  const projectRoot = activeProjectRoot || root;
+  const project = await loadProjectEntry(projectRoot);
+  const { i18n } = resolveI18n(project?.config ?? {});
 
   let moduleAbsPath;
   let docDir: string | null = null;
@@ -434,12 +510,29 @@ export async function handleResolve(
     } else {
       // Npm/bare specifier — the project's own install, never the server's (a class package is an
       // Extension of the project, specs/extensions.md §3, and the build resolves it the same way).
-      const projectRoot = activeProjectRoot || root;
       moduleAbsPath = createRequire(resolve(projectRoot, "package.json")).resolve($src);
       trustedResolution = true;
     }
   } catch (error) {
     return new Response(`Cannot resolve $src "${$src}": ${errorMessage(error)}`, { status: 400 });
+  }
+
+  /* The language the editor is working in, for a document whose path names none: a layout, a
+     component, or a body posted with no `$base`, such as Studio's `$paths` parameter picker. A tag
+     the project does not declare is refused rather than ignored: answering unscoped would draw
+     every translation at once, which is the defect the locale exists to prevent. The cloud
+     session's resolver refuses the same bodies, so a body means one thing on every host, and in
+     the same order: after `$src` resolves, so a body wrong in both ways is answered for its `$src`
+     on either. */
+  let workingLocale: string | null = null;
+  if ($locale !== undefined) {
+    workingLocale = canonicalizeLocale($locale);
+    if (workingLocale === null || !i18n?.locales.includes(workingLocale)) {
+      return problem(
+        "invalidRequest",
+        `$locale ${JSON.stringify($locale)} is not one of the project's declared locales`,
+      );
+    }
   }
 
   // Rebase relative config paths from doc-relative to CWD-relative
@@ -451,34 +544,49 @@ export async function handleResolve(
     }
   }
 
-  // .class.json: read schema, follow $implementation to the real JS module
-  if (moduleAbsPath.endsWith(".class.json")) {
+  // A class file (.class.json, or .class.jxn, spec.md §22.7): read it, and follow what implements it
+  if (isClassFilePath(moduleAbsPath)) {
     try {
       const content = readFileSync(moduleAbsPath, "utf8");
-      const classDef = parseClassDef(content, moduleAbsPath);
+      const classDef = parseClassFile(content, moduleAbsPath);
 
       // Inject project context for classes that need it
-      const projectRoot = activeProjectRoot || root;
       const projectCtx = await projectContext(projectRoot);
       if (projectCtx) {
         config._project = projectCtx;
       }
-      config._document = { route: { _pathParams: {} }, state: {} };
+      /* The route's locale, which a `ContentEntry` or `ContentCollection` scopes a `{locale}` type
+         by (site-architecture.md §13.3). The page's own language wins over the working one:
+         `pages/es/x.json` is served in Spanish whatever the editor last picked. */
+      const locale =
+        servedLocaleOfPath(documentPathInProject($base, root, projectRoot), i18n) ?? workingLocale;
+      config._document = document ?? {
+        route: { _pathParams: {}, ...(locale !== null && { locale }) },
+        state: {},
+      };
 
-      if (classDef.$implementation) {
-        // Hybrid mode: redirect to the JS implementation
-        const implPath = resolve(dirname(moduleAbsPath), classDef.$implementation);
-        // A trusted (bare-specifier) class file names its own sibling implementation; only a
-        // Project-local relative $src is held to the root-escape guard.
-        if (!trustedResolution && !isImportable(implPath, root, activeProjectRoot)) {
-          return problem("pathOutsideProject", "$implementation escapes the project root");
+      const impl = classImplementation(classDef, moduleAbsPath);
+      if (impl) {
+        // Hybrid mode: redirect to the JS implementation, or to the class's own module
+        let mod: ModuleNamespace;
+        if (impl.kind === "own") {
+          // The module is text inside the class file, which the checks above let this host read.
+          mod = await importClassImplementation(impl.specifier, projectRoot);
+        } else {
+          const implPath = resolve(dirname(moduleAbsPath), impl.ref);
+          // A trusted (bare-specifier) class file names its own sibling implementation; only a
+          // Project-local relative $src is held to the root-escape guard.
+          if (!trustedResolution && !isImportable(implPath, root, activeProjectRoot)) {
+            return problem("pathOutsideProject", "$implementation escapes the project root");
+          }
+          mod = await importModule(implPath);
         }
         const exportName = xport ?? classDef.title ?? $prototype;
-        const mod = await importModule(implPath);
         const ExportedClass =
           exportName === undefined ? undefined : (mod[exportName] ?? mod.default?.[exportName]);
         if (!isExportedFunction(ExportedClass)) {
-          return new Response(`Export "${exportName}" not found in "${classDef.$implementation}"`, {
+          const where = impl.kind === "own" ? "its own module" : impl.ref;
+          return new Response(`Export "${exportName}" not found in "${where}"`, {
             status: 500,
           });
         }
@@ -504,10 +612,10 @@ export async function handleResolve(
     }
   }
 
-  // Non-Function $prototype must use .class.json as entrypoint
+  // Non-Function $prototype must use a class file as entrypoint
   return new Response(
-    `Non-Function $prototype "${$prototype}" requires a .class.json $src, got "${$src}". ` +
-      `Wrap the class in a .class.json schema with $implementation.`,
+    `Non-Function $prototype "${$prototype}" requires a .class.json or .class.jxn $src, got ` +
+      `"${$src}". Wrap the class in a class file with $implementation, or its own module.`,
     { status: 400 },
   );
 }
@@ -538,7 +646,10 @@ export async function handleServerFunction(req: Request, root: string, projectRo
     return problem("invalidRequest", "Invalid JSON body");
   }
 
-  const { $src, $export: xport, $base, arguments: args = {} } = body;
+  const { $src, $export: xport, $base, $state, arguments: args = {} } = body;
+  if ($state) {
+    return proxyServerRequest($state, $base, args, root, projectRoot);
+  }
   if (!$src || !xport) {
     return problem("invalidRequest", "Missing $src or $export");
   }
@@ -585,6 +696,37 @@ export async function handleServerFunction(req: Request, root: string, projectRo
     return new Response(`Export "${xport}" not found in "${$src}"`, { status: 500 });
   }
   return problem("internalError", result.message);
+}
+
+/**
+ * Answer the proxy's call of a server `Request`: the entry named `key` in the document at `$base`,
+ * or in the project's `state`, run with the development environment. The definition is read from
+ * the project, never from the request.
+ */
+async function proxyServerRequest(
+  key: string,
+  $base: string | undefined,
+  args: JsonObject,
+  root: string,
+  projectRoot: string,
+): Promise<Response> {
+  if (!$base) {
+    return problem("invalidRequest", "A server Request call needs $base, the document's address");
+  }
+  let documentPath: string;
+  try {
+    documentPath = documentFile(new URL($base), root, projectRoot);
+  } catch (error) {
+    return problem("invalidRequest", `Cannot resolve $base: ${errorMessage(error)}`);
+  }
+  if (!isImportable(documentPath, root, projectRoot)) {
+    return new Response(`$base "${$base}" escapes the project root`, { status: 403 });
+  }
+  const found = findServerRequest(documentPath, key, projectRoot);
+  if (!found.ok) {
+    return found.response;
+  }
+  return answerServerRequest(found.def, args, projectDevEnv(projectRoot));
 }
 
 /** What {@link callServerExport} answers: the function's value, or the stage that failed and why. */
@@ -639,6 +781,49 @@ export async function callServerExport(
 }
 
 /**
+ * Run a server function the build collected (`SiteServerEntry`), as the site worker would: a `./`
+ * path resolves against the root, a document's own server script (`jx-script:pages/x.json#server`,
+ * spec.md §23.2) from that document, any other specifier through the project's own `package.json`.
+ * It applies no containment check, because the module path comes from the build and never from a
+ * request. `jx dev`'s stand-in route and the dev mounts' published actions both run entries through
+ * it.
+ *
+ * @param {string} root - Absolute project root
+ * @param {SiteServerEntry} entry - A function entry; a server `Request` is sent, not run, here
+ * @param {JsonObject} args
+ * @param {ProjectDevEnv} env
+ * @returns {Promise<ServerExportResult>}
+ */
+export async function runSiteServerExport(
+  root: string,
+  entry: SiteServerEntry,
+  args: JsonObject,
+  env: ProjectDevEnv,
+): Promise<ServerExportResult> {
+  let module: string | (() => Promise<ModuleNamespace>);
+  if (isScriptSpecifier(entry.src)) {
+    // A document's own server script (spec.md §23.2), which the build named by its project path.
+    const address = serverScriptAddress(entry.src);
+    if (address.kind !== "path") {
+      const message = `"${entry.src}" names no server script of a document in this project`;
+      return { message, ok: false, stage: "import" };
+    }
+    const documentPath = resolve(root, address.path);
+    module = () => importServerScript(documentPath, root);
+  } else {
+    try {
+      module =
+        entry.src.startsWith("./") || entry.src.startsWith("../")
+          ? resolve(root, entry.src)
+          : createRequire(resolve(root, "package.json")).resolve(entry.src);
+    } catch (error) {
+      return { message: errorMessage(error), ok: false, stage: "import" };
+    }
+  }
+  return callServerExport(module, entry.exportName, args, env);
+}
+
+/**
  * Whether an export is a function. Every function is callable, constructible or both, which is all
  * the narrowed type claims; which of the two a proxy needs is that proxy's own contract.
  */
@@ -657,26 +842,32 @@ async function importModule(path: string): Promise<ModuleNamespace> {
  * Import the server module a document carries (spec.md §23.2), as its namespace object. One
  * importer for every dev host in the process, so a script is imported once whichever route asks.
  *
- * @param documentPath Absolute path of the document. The caller has checked it may be read.
- * @param projectRoot The project the document belongs to.
+ * @param documentPath - Absolute path of the document. The caller has checked it may be read.
+ * @param projectRoot - The project the document belongs to.
  */
 export const importServerScript = serverScriptImporter(importModule);
 
-/** What a constructed class answers with: its `resolve()` result, else its `value`, else itself. */
+/**
+ * What a constructed class answers with: its `resolve()` result, else its `value`, else itself; a
+ * function answers `null`.
+ */
 async function instanceResult(
   instance: ResolvableInstance,
 ): Promise<ExportedValue | ResolvableInstance> {
   if (isFunction(instance.resolve)) {
     return await instance.resolve();
   }
-  return "value" in instance ? instance.value : instance;
+  const value = "value" in instance ? instance.value : instance;
+  /* A value that is a function, such as an event handler a class gives the canvas, is no JSON: it
+     answers null, which binds nothing, rather than failing the whole resolve. */
+  return isFunction(value) ? null : value;
 }
 
 /**
  * Whether a class document's `$defs.constructor` is its own constructor definition, rather than the
  * `Object.prototype.constructor` function every object parsed from JSON inherits.
  *
- * @param rawCtor What `$defs.constructor` reads as
+ * @param rawCtor - What `$defs.constructor` reads as
  */
 function isCtorDef(
   rawCtor: NonNullable<JxClassDef["$defs"]>["constructor"],

@@ -179,7 +179,7 @@ function aiGateOpen(): boolean {
  * Open the New Project modal. Returns a promise that resolves with the created project info (or
  * null if cancelled).
  *
- * @param {{ tab?: NewProjectTab }} [options] Which source tab to open on; defaults to Starters.
+ * @param {{ tab?: NewProjectTab }} [options] - Which source tab to open on; defaults to Starters.
  * @returns {Promise<{ root: string; config: object } | null>}
  */
 export function openNewProjectModal(options?: { tab?: NewProjectTab }): Promise<{

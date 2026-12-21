@@ -92,6 +92,8 @@ const KEY_LABELS = new Map<string, string>([
   ["tab", "Tab"],
   ["delete", "Delete"],
   ["backspace", "Backspace"],
+  ["pageup", "PgUp"],
+  ["pagedown", "PgDn"],
 ]);
 
 /**
@@ -364,7 +366,7 @@ export interface Keymap {
 /**
  * Build an empty keymap.
  *
- * @param options.mac Whether to format chords with mac glyphs. Defaults to platform detection.
+ * @param options.mac - Whether to format chords with mac glyphs. Defaults to platform detection.
  */
 /** Which layer a live claim came from — the whole of the precedence rule is this one field. */
 interface Claim {

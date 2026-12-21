@@ -116,8 +116,8 @@ function standingIn(container: HTMLElement): boolean {
 /**
  * Draw the checklist into `container`, or leave the one already there alone.
  *
- * @param container The element the Activity tab's template paints for it.
- * @param deps The checklist's projection and its one callback.
+ * @param container - The element the Activity tab's template paints for it.
+ * @param deps - The checklist's projection and its one callback.
  */
 export function mountDeployChecklistSurface(
   container: HTMLElement,

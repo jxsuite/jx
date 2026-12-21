@@ -1,68 +1,13 @@
 import { installMockPlatform } from "./harness";
 import { beforeEach, describe, expect, test } from "bun:test";
 import {
-  distributePageIntoLayout,
   invalidateLayoutCache,
   invalidateLayoutCacheFor,
   resolveLayoutDoc,
 } from "../src/site-context";
-import type { JxMutableNode } from "@jxsuite/schema/types";
 
 beforeEach(() => {
   invalidateLayoutCache();
-});
-
-describe("distributePageIntoLayout", () => {
-  test("fills default/named/fallback slots and merges page-level config", () => {
-    /* SAFETY: The leading null child stands in for hand-edited JSON, which fillSlots skips through
-       its isNonNullObject guard; every other member is a well-formed JxMutableNode. */
-    const layoutDoc = {
-      attributes: { lang: "en" },
-      $media: { "--m": "x" },
-      children: [
-        null,
-        { tagName: "slot" },
-        { attributes: { name: "side" }, tagName: "slot" },
-        {
-          attributes: { name: "empty" },
-          children: [{ tagName: "span", textContent: "fallback" }],
-          tagName: "slot",
-        },
-        { children: [{ attributes: { name: "deep" }, tagName: "slot" }], tagName: "section" },
-      ],
-      state: { a: 1 },
-      style: { color: "red" },
-      tagName: "div",
-    } as JxMutableNode;
-
-    const pageDoc: JxMutableNode = {
-      attributes: { dir: "ltr" },
-      $media: { "--n": "y" },
-      children: [
-        { tagName: "p", textContent: "main" },
-        { attributes: { slot: "side" }, tagName: "aside", textContent: "sidebar" },
-      ],
-      state: { b: 2 },
-      style: { margin: "0" },
-      tagName: "div",
-    };
-
-    const merged = distributePageIntoLayout(layoutDoc, pageDoc);
-
-    // Page-level blocks merged onto the layout.
-    expect(merged.state).toEqual({ a: 1, b: 2 });
-    expect(merged.$media).toEqual({ "--m": "x", "--n": "y" });
-    expect(merged.style).toEqual({ color: "red", margin: "0" });
-    expect(merged.attributes).toEqual({ dir: "ltr", lang: "en" });
-
-    const flat = JSON.stringify(merged);
-    // Default slot received the page's default child.
-    expect(flat).toContain("main");
-    // Named slot received the page's slotted child.
-    expect(flat).toContain("sidebar");
-    // Unmatched named slot fell back to its own children.
-    expect(flat).toContain("fallback");
-  });
 });
 
 describe("resolveLayoutDoc", () => {

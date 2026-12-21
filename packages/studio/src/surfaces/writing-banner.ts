@@ -13,6 +13,7 @@ import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import writingBannerDoc from "./writing-banner.json";
 import type { SurfaceHandle } from "../ui/surface";
+import type { Shown } from "../ui/surface-states";
 
 registerSurface("writing-banner", writingBannerDoc);
 
@@ -24,7 +25,7 @@ export interface WritingBannerView {
   /** "Design the post page", or "Edit the Base template in Design" when the entry has no page. */
   actionLabel: string;
   /** Whether there is a template to open at all. */
-  actionState: "hidden" | "shown";
+  actionState: Shown;
 }
 
 export interface WritingBannerActions {
@@ -43,9 +44,9 @@ interface WritingBannerScope extends WritingBannerView, WritingBannerActions {}
 /**
  * Mount the banner into `host`, the empty node the canvas stage drew for it.
  *
- * @param host The stage's `writing-banner` host.
- * @param view What it says.
- * @param actions What its button does.
+ * @param host - The stage's `writing-banner` host.
+ * @param view - What it says.
+ * @param actions - What its button does.
  */
 export function mountWritingBannerSurface(
   host: HTMLElement,

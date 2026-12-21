@@ -1522,6 +1522,33 @@ describe("compileClient — timing server entries", () => {
     expect(js).toContain('if (_seq === _jxSeq) console.error("Jx server function loadItem:", e);');
   });
 
+  test("a server Request calls its state key's route, and ships none of its definition", () => {
+    const { files } = compileClient(
+      {
+        children: [{ tagName: "p", textContent: "${state.quote}" }],
+        state: {
+          quote: {
+            $prototype: "Request",
+            arguments: { zip: { $ref: "#/state/zip" } },
+            headers: { Authorization: "Bearer ${env.QUOTE_KEY}" },
+            timing: "server",
+            url: "https://api.example.com/quote?zip=${args.zip}",
+          },
+          zip: "17601",
+        },
+        tagName: "div",
+      },
+      { title: "T" },
+    );
+    const js = files[0]!.content;
+    expect(js).toContain('__jxServerCall("/_jx/server/quote", { zip: state.zip })');
+    expect(js).toContain("quote: null,");
+    expect(js).toContain('console.error("Jx server request quote:", e)');
+    // Neither the upstream, its headers nor the variable's name reaches the page.
+    expect(js).not.toContain("api.example.com");
+    expect(js).not.toContain("QUOTE_KEY");
+  });
+
   test("serverBaseUrl prefixes the route", () => {
     const { files } = compileClient(
       { children: [], state: { stats: entry("siteStats") }, tagName: "div" },
@@ -2250,5 +2277,38 @@ describe("compileClient — a page-level instance's $props (spec.md §13.3)", ()
       },
     );
     expect(module.split('state["act"] =').length).toBe(2);
+  });
+
+  test("a compiler-timed Request outside a site build is a compile error", () => {
+    const doc = {
+      children: [],
+      state: { data: { $prototype: "Request", timing: "compiler", url: "https://x.test/d" } },
+      tagName: "div",
+    };
+    expect(() => compileClient(doc, { title: "Test" })).toThrow(
+      'state entry "data": a timing "compiler" Request resolves only in a site build',
+    );
+  });
+
+  test("a compiler-timed LocalStorage is a compile error", () => {
+    const doc = {
+      children: [],
+      state: { store: { $prototype: "LocalStorage", key: "k", timing: "compiler" } },
+      tagName: "div",
+    };
+    expect(() => compileClient(doc, { title: "Test" })).toThrow(
+      'state entry "store" ($prototype "LocalStorage"): has no build-time value; ' +
+        'remove "timing" or use "client"',
+    );
+  });
+
+  test("a client-timed Request compiles as before", () => {
+    const doc = {
+      children: [],
+      state: { data: { $prototype: "Request", timing: "client", url: "/api/d" } },
+      tagName: "div",
+    };
+    const { files } = compileClient(doc, { title: "Test" });
+    expect(files[0]!.content).toContain("fetch(");
   });
 });

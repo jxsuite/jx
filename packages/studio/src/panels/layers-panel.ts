@@ -129,6 +129,7 @@ import type {
   OutlineToolView,
   OutlineValues,
 } from "../surfaces/panel-outline";
+import { ariaBoolean, shownWhen } from "../ui/surface-states";
 
 // ─── What a row says ─────────────────────────────────────────────────────────
 
@@ -655,8 +656,8 @@ function expandOutlineRow(key: string, expanded: boolean): void {
  * the one step that silently does not — which is also what puts the tab stop on the revealed row,
  * rather than leaving the reader FOCUSED on one row while Tab comes back to another.
  *
- * @param {string} from The row the caret is on
- * @param {string} keyName The key the element could not perform
+ * @param {string} from - The row the caret is on
+ * @param {string} keyName - The key the element could not perform
  */
 function moveOutlineCaret(from: string, keyName: string): void {
   const index = outlineIndexOfKey(from);
@@ -750,8 +751,8 @@ function outlineRowLabel(row: OutlineRow): string {
  * paint: this runs once per key rather than once per frame, and {@link outlineRowView} is still
  * called for the window alone.
  *
- * @param {string} from The row the caret is on
- * @param {string} char The character typed, lowercased
+ * @param {string} from - The row the caret is on
+ * @param {string} char - The character typed, lowercased
  */
 function typeaheadOutlineCaret(from: string, char: string): void {
   const start = outlineIndexOfKey(from);
@@ -858,7 +859,7 @@ function editCancel(): void {
  * (`panels/outline-expansion.ts`); the content mode's hidden root is the one row that is open
  * whatever the record says, because there is no row to open it by.
  *
- * @param {JxMutableNode} doc @param {string} mode @param {Record<string, boolean>} open
+ * @param {JxMutableNode} doc - @param {string} mode @param {Record<string, boolean>} open
  */
 function buildOutlineRows(
   doc: JxMutableNode,
@@ -1071,7 +1072,7 @@ function outlineRowView(
   const { badge, badgeKind, badgeTitle } = rowBadge(row);
   const { $title: _ignored, ...withoutTitle } = node;
   return {
-    actions: showActions ? "shown" : "hidden",
+    actions: shownWhen(showActions),
     badge,
     badgeKind,
     badgeTitle,
@@ -1087,7 +1088,7 @@ function outlineRowView(
        and write no `aria-expanded`, and what makes `ArrowRight` on a row with nothing under it do
        nothing instead of stepping onto the row below. The chevron used to be a second field saying
        the same three things. */
-    expanded: expandable ? (isOpen ? "true" : "false") : "",
+    expanded: expandable ? ariaBoolean(isOpen) : "",
     indent: `${indentWidth(depth) + INDENT_BASE}px`,
     jxPath: JSON.stringify(path),
     key,
@@ -1098,7 +1099,7 @@ function outlineRowView(
     overflow: overflow.length > 0 ? "true" : "false",
     placeholder: outlineLabel(withoutTitle) || displayTagName(node.tagName) || "div",
     posInSet: String(row.posInSet),
-    selected: selected ? "true" : "false",
+    selected: ariaBoolean(selected),
     setSize: String(row.setSize),
   };
 }

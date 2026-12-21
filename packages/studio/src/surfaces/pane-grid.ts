@@ -30,6 +30,7 @@ import paneGridDoc from "./pane-grid.json";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { SurfaceHandle } from "../ui/surface";
+import type { Shown } from "../ui/surface-states";
 
 registerSurface("pane-grid", paneGridDoc);
 
@@ -85,7 +86,7 @@ export interface PaneGridRow {
   /** The pane id. The repeater's key, and what every action is addressed with. */
   id: string;
   /** `"shown"` for every row but the first. The `$switch` the leading splitter hangs off. */
-  split: "hidden" | "shown";
+  split: Shown;
   /** `pane.<id>` — stamped on the STAGE, because that is what the shots crop. */
   region: string;
   /** `pane.<id>/tabs` — stamped on the strip host. */
@@ -205,10 +206,10 @@ function paneOf(state: JxScope | undefined): string {
  * The host is CLEARED first: `#pane-grid` belongs to this document alone, and anything already in
  * it is a previous mount that a project switch forgot to take down.
  *
- * @param {HTMLElement} host `#pane-grid`.
- * @param {PaneGridRow[]} rows What to draw on the first paint.
- * @param {PaneGridSplit} split The splitter's constants, and where it opens.
- * @param {PaneGridActions} actions What to tell the flow about. Read once.
+ * @param {HTMLElement} host - `#pane-grid`.
+ * @param {PaneGridRow[]} rows - What to draw on the first paint.
+ * @param {PaneGridSplit} split - The splitter's constants, and where it opens.
+ * @param {PaneGridActions} actions - What to tell the flow about. Read once.
  * @returns {PaneGridSurface}
  */
 export function mountPaneGridSurface(

@@ -22,6 +22,7 @@ import type {
 } from "@jxsuite/ai/streaming-client";
 import { isFunction, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import type { JsonObject } from "@jxsuite/schema/types";
+import type { EditorKind } from "../src/commands/context";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 
 let nextRounds: StreamEvent[][] = [];
@@ -133,7 +134,7 @@ const { writesForTurn } = await import("../src/services/ai-writes");
 const { pendingAsk } = await import("./harness/ask");
 
 /** Which editor the registry fixture reports the focused pane as showing. */
-let editorKind: "canvas" | "config" = "canvas";
+let editorKind: EditorKind = "canvas";
 
 /**
  * A registry over the LIVE workspace, so the assistant's bridge (`services/ai-command-tools.ts`)

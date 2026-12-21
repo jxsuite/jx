@@ -288,8 +288,8 @@ async function quiet(page: Page, idleTime: number): Promise<void> {
 /**
  * Observe one route at one viewport.
  *
- * @param page A page in a context of its own, so nothing is cached from an earlier observation.
- * @param origin The origin the build is served from.
+ * @param page - A page in a context of its own, so nothing is cached from an earlier observation.
+ * @param origin - The origin the build is served from.
  * @returns The record and the screenshot's PNG bytes.
  */
 export async function observe(

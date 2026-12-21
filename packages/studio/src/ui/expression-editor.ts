@@ -32,6 +32,8 @@
  *
  * @docs studio/logic/formulas
  */
+import { stateRefOptions } from "./dynamic-slot";
+import { stateRefLabel } from "./state-pointer";
 import { PURE_METHOD_OPS } from "@jxsuite/runtime/expression";
 import { MUTATING_OPERATORS, PURE_OPERATORS } from "@jxsuite/schema/expressions";
 import {
@@ -413,7 +415,7 @@ export function expressionHint(node: ExpressionValue | undefined) {
   const { target } = fields;
   const targetOp = fieldsOf(target)?.operator;
   const targetLabel = isRef(target)
-    ? target.$ref.replace("#/state/", "")
+    ? stateRefLabel(target.$ref)
     : isString(targetOp)
       ? `(${targetOp}…)`
       : String(target ?? "?");
@@ -611,10 +613,10 @@ interface OperandSlot {
 /**
  * Emit one operand row, and — when it holds an expression — the rows of that expression under it.
  *
- * @param walk The walk in progress.
- * @param operand What the slot currently holds.
- * @param commit What replacing it means.
- * @param slot Everything about the slot itself.
+ * @param walk - The walk in progress.
+ * @param operand - What the slot currently holds.
+ * @param commit - What replacing it means.
+ * @param slot - Everything about the slot itself.
  */
 function walkOperand(
   walk: Walk,
@@ -623,7 +625,6 @@ function walkOperand(
   slot: OperandSlot,
 ): void {
   const { allowEventRef, extraRefs, stateDefs } = walk.opts;
-  const stateRefs = stateDefs.map((k) => `#/state/${k}`);
   // Shown as written: a malformed (non-string) pointer is coerced the way the picker would show it.
   const refValue = String(fieldsOf(operand)?.$ref ?? "");
   const plan: RowPlan = {
@@ -651,7 +652,7 @@ function walkOperand(
         ? [{ id: "event", label: "Event", rows: EVENT_REFS.map((r) => ({ label: r, value: r })) }]
         : []),
     ],
-    refOptions: stateRefs.map((r) => ({ label: r.replace("#/state/", ""), value: r })),
+    refOptions: stateRefOptions(stateDefs, { held: refValue }),
     removable: Boolean(slot.removable),
     title: slot.title ?? "",
     value: refValue,
@@ -659,7 +660,7 @@ function walkOperand(
 
   /* Nothing to pick and nothing already picked: a picker whose only entry is a disabled "No state
      defined" is a dead end. Say what a binding IS instead, in the shell's one empty-state voice. */
-  const nothingToBind = stateRefs.length === 0 && !extraRefs?.length && !allowEventRef && !refValue;
+  const nothingToBind = stateDefs.length === 0 && !extraRefs?.length && !allowEventRef && !refValue;
 
   if (slot.mustBeRef) {
     walk.plans.set(slot.key, plan);
@@ -1225,7 +1226,7 @@ export function mountExpressionEditor(
 /**
  * Draw ONE operand slot into `host` — statement position, where there is no operator to pick.
  *
- * @param opts The editor's options, plus what to call the slot in its own label.
+ * @param opts - The editor's options, plus what to call the slot in its own label.
  */
 export function mountOperandEditor(
   host: HTMLElement,

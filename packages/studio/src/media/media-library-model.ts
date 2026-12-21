@@ -24,12 +24,15 @@
 
 import type { MediaFileKind } from "../files/media-upload";
 import type { FocalPoint, MediaRecord } from "@jxsuite/site/xmp-packet";
+import type { Axis } from "@jxsuite/ui/behaviors/color-area";
 
 /** One file as the library lists it. */
 export interface LibraryMediaFile {
   /** The project-relative path on disk: the file's identity everywhere in the library. */
   file: string;
   name: string;
+  /** What a font file calls itself, shown and sorted in place of its name. */
+  title?: string;
   kind: MediaFileKind;
   /** Bytes, from the listing; `null` when the host did not say. */
   bytes: number | null;
@@ -168,7 +171,7 @@ export function passesFilter(
  * or `content/`, so a one-letter search for "b" or "c" kept the whole library and looked broken.
  */
 export function matchesQuery(
-  file: Pick<LibraryMediaFile, "name">,
+  file: Pick<LibraryMediaFile, "name" | "title">,
   query: string,
   record?: MediaRecord,
 ): boolean {
@@ -176,6 +179,7 @@ export function matchesQuery(
   return (
     needle === "" ||
     file.name.toLowerCase().includes(needle) ||
+    (file.title?.toLowerCase().includes(needle) ?? false) ||
     (record !== undefined &&
       (record.alt.toLowerCase().includes(needle) ||
         record.tags.some((tag) => tag.toLowerCase().includes(needle))))
@@ -209,7 +213,10 @@ export function visibleMedia(
 function compareBy(sort: MediaSortKey, a: LibraryMediaFile, b: LibraryMediaFile): number {
   switch (sort) {
     case "name": {
-      return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+      return (a.title ?? a.name).localeCompare(b.title ?? b.name, undefined, {
+        numeric: true,
+        sensitivity: "base",
+      });
     }
     case "size": {
       // Largest first, because the question a size sort answers is "what is heavy"; unknown last.
@@ -365,7 +372,7 @@ export function focusAt(x: number, width: number, y: number, height: number): Fo
  */
 export function focusWithAxis(
   focus: FocalPoint | null,
-  axis: "x" | "y",
+  axis: Axis,
   text: string,
 ): FocalPoint | null {
   const trimmed = text.trim();

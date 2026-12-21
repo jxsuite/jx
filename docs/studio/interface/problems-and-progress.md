@@ -4,6 +4,7 @@ description: "How Studio tells you what happened: toasts that retire themselves,
 spec: studio.md#16
 code:
   - packages/studio/src/services/notify.ts
+  - packages/studio/src/services/expression-report.ts
   - packages/studio/src/panels/bottom-dock.ts
   - packages/studio/src/panels/problems-panel.ts
   - packages/studio/src/commands/run-reported.ts
@@ -45,7 +46,7 @@ Toasts are for outcomes you don't have to act on. Anything you _do_ have to act 
 
 A Problem is something that must be fixed, kept on a list until it is. Failed saves, validation errors, a render that didn't work and a push that was refused all land here with the file they came from.
 
-A command that refuses also lands here, whichever surface you ran it from: a menu row, a keyboard shortcut, a palette entry, a status bar item or a Retry button on another Problem. The row names the command and what it needed, and it is grouped under the surface that ran it (**Keyboard**, **Palette**, **Command Bar**, **Context Menu**, **Problems**), so a shortcut that does nothing is a row you can read rather than a key that went quiet.
+A command that refuses also lands here, whichever surface you ran it from: a menu row, a keyboard shortcut, a palette entry, a status bar item or a Retry button on another Problem. The row names the command and what it needed, and it is grouped under the surface that ran it (**Keyboard**, **Palette**, **Command Bar**, **Context Menu**, **Problems**), so a shortcut that does nothing is a row you can read rather than a key that went quiet. A shortcut whose command is greyed out is the exception: it does nothing and files nothing, because the greyed control and the palette already say why.
 
 Open the list two ways, both showing the same rows:
 
@@ -75,7 +76,9 @@ Some Problems are about the document rather than about Studio. Saving a file che
 
 Where the fix is mechanical the row carries a **Fix** button that performs it in one step you can undo with one press: moving `display` into `:popover-open`, removing attributes that do nothing where they are, writing `popover="auto"`. Where it is not, the row is a sentence with no button, because a button that does not do what it says is worse than none. Which panel a control should point at is your decision, not something Studio can guess.
 
-A save also files advice under **Modules**. A function whose **Source** is a relative path to a script file gets a note that the module could be the document's [own script](/docs/studio/logic/code#a-documents-script), and a function marked to load late gets one when the script it is in loads with the page anyway. These rows are advice about a document that is right as it stands. They carry no **Fix** button, and they go away when the next save finds nothing to say.
+Saving also checks every element whose tag is chosen by a formula, and files a warning under **Expressions** when the same file writes the value that choice reads. The row has no **Fix** button, because which write is wrong is your decision.
+
+A save also files advice under **Modules**. A function whose **Source** is a relative path to a script file gets a note that the module could be the document's [own script](/docs/studio/logic/code#a-documents-script), and a function marked to load late gets one when the script it is in loads with the page anyway. These rows are advice about a document that is right as it stands. They carry no **Fix** button, and they go away when the next save finds nothing to say. The one error filed under **Modules** is a module script the build would refuse: a second client or server script, or one nested inside another element instead of at the top of the page.
 
 You can run the same check on demand: press :kbd[⌘K] and choose **Check Popovers**. **Check Accessibility** is its neighbor and files under **Accessibility** instead, with the WCAG criterion behind each finding; the rules it applies are listed on the [Accessibility](/docs/framework/concepts/accessibility) page, and `jx validate` applies the same ones. Both are also tools of the [AI assistant](/docs/studio/ai): ask it to check the open page and it runs the same command, reads back the rows it filed, and can fix what it finds in the same request.
 
@@ -107,7 +110,7 @@ There is no **Diff** tab here. Reviewing a change is a **Diff** editor on a docu
 
 ## Activity
 
-**Activity** is where a long operation lives while it runs: an install, a clone, a publish, an import. Each one is a row showing:
+**Activity** is where a long operation lives while it runs: an install, a clone, a publish, an import, a grid save that takes more than a moment. Operations that are usually instant, like saving a grid or scanning the Library, only get a row once they've run long enough to notice, so quick ones don't push older records off the list. Each one is a row showing:
 
 - what it is, who's running it, and how long it's taken;
 - **a status line** of what it's doing right now;

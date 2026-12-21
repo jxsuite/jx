@@ -10,7 +10,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isString } from "@jxsuite/schema/guards";
 import { serializeJxn } from "@jxsuite/schema/jxn";
-import type { JsonObject, JxDocument } from "@jxsuite/schema/types";
+import type { JsonObject, JxDocument, JxElement } from "@jxsuite/schema/types";
 import { createServerFunctionMiddleware } from "../src/dev.ts";
 import type { ServerEntry } from "../src/dev.ts";
 import { handleServerFunction } from "../src/resolve.ts";
@@ -30,11 +30,21 @@ function write(path: string, content: JxDocument | string): void {
   writeFileSync(file, text, "utf8");
 }
 
+/** A document's server module script (spec.md §23.2). */
+function serverScript(text: string): JxElement {
+  return { attributes: { type: "module" }, tagName: "script", textContent: text, timing: "server" };
+}
+
+/** A document's client module script (spec.md §23.2). */
+function clientScript(text: string): JxElement {
+  return { attributes: { type: "module" }, tagName: "script", textContent: text };
+}
+
 /** A page whose one server function answers with what it was called with. */
 function page(marker: string): JxDocument {
   return {
-    $script: {
-      server: `import { stamp } from "./lib/stamp.ts";
+    children: [
+      serverScript(`import { stamp } from "./lib/stamp.ts";
 
 interface Asked {
   limit: number;
@@ -43,8 +53,8 @@ interface Asked {
 export async function history(args: Asked, env: Record<string, string>) {
   return stamp({ marker: "${marker}", limit: args.limit, secret: env.JX_SCRIPT_SECRET });
 }
-`,
-    },
+`),
+    ],
     state: {
       history: { $export: "history", $src: "#server", arguments: { limit: 3 }, timing: "server" },
     },
@@ -77,21 +87,25 @@ beforeAll(() => {
   );
   write("pages/index.json", page("PAGE"));
   write("pages/client-only.json", {
-    $script: { client: "export const here = 1;\n" },
+    children: [clientScript("export const here = 1;\n")],
     tagName: "main",
   });
   write("pages/compiled.json", {
-    $script: {
-      server: "enum Size {\n  Small,\n}\nexport async function size() {\n  return Size.Small;\n}\n",
-    },
+    children: [
+      serverScript(
+        "enum Size {\n  Small,\n}\nexport async function size() {\n  return Size.Small;\n}\n",
+      ),
+    ],
     tagName: "main",
   });
   write("pages/broken-import.json", {
-    $script: { server: 'import { gone } from "./lib/gone.ts";\nexport const go = () => gone;\n' },
+    children: [
+      serverScript('import { gone } from "./lib/gone.ts";\nexport const go = () => gone;\n'),
+    ],
     tagName: "main",
   });
   write("components/my card/card.jxn", {
-    $script: { server: 'export async function card() {\n  return { marker: "CARD" };\n}\n' },
+    children: [serverScript('export async function card() {\n  return { marker: "CARD" };\n}\n')],
     state: { card: { $export: "card", $src: "#server", timing: "server" } },
     tagName: "my-card",
   });
@@ -242,10 +256,10 @@ describe("the /__jx_server__ proxy and a document's server script", () => {
       "Cannot read pages/missing.json for its server script",
     );
     expect(await failureOf("pages/client-only.json")).toContain(
-      "pages/client-only.json has no server script",
+      "pages/client-only.json has no server module script",
     );
     expect(await failureOf("pages/compiled.json")).toContain(
-      "pages/compiled.json/$script/server: `enum` is TypeScript that has to be compiled",
+      "pages/compiled.json/children/0/textContent: `enum` is TypeScript that has to be compiled",
     );
     expect(await failureOf("pages/broken-import.json")).toContain("gone.ts");
     expect(leftBehind()).toEqual([]);
@@ -263,7 +277,7 @@ describe("the /__jx_server__ proxy and a document's server script", () => {
 describe("serverScriptImporter", () => {
   test("imports a script once while its text stays the same, however many ask at once", async () => {
     write("once/doc.json", {
-      $script: { server: "export const n = 1;\n" },
+      children: [serverScript("export const n = 1;\n")],
       tagName: "div",
     });
     const paths: string[] = [];
@@ -283,7 +297,7 @@ describe("serverScriptImporter", () => {
     expect(third).toBe(first);
     expect(paths).toHaveLength(1);
 
-    write("once/doc.json", { $script: { server: "export const n = 2;\n" }, tagName: "div" });
+    write("once/doc.json", { children: [serverScript("export const n = 2;\n")], tagName: "div" });
     const edited = await importScript(document, ROOT);
     expect(edited.n).toBe(2);
     expect(paths).toHaveLength(2);
@@ -292,7 +306,7 @@ describe("serverScriptImporter", () => {
 
   test("tries again after a failure, since the fix may be in a file the script imports", async () => {
     write("retry/doc.json", {
-      $script: { server: 'export { late } from "./late.ts";\n' },
+      children: [serverScript('export { late } from "./late.ts";\n')],
       tagName: "div",
     });
     const importScript = serverScriptImporter(
@@ -337,7 +351,7 @@ describe("jx dev's stand-in for the worker and a document's server script", () =
     expect(response?.status).toBe(500);
     const answer = await response!.json();
     expect(answer.ok).toBe(false);
-    expect(answer.error).toContain("pages/compiled.json/$script/server");
+    expect(answer.error).toContain("pages/compiled.json/children/0/textContent");
   });
 
   test("an entry naming no document's server script is an error, and nothing runs", async () => {

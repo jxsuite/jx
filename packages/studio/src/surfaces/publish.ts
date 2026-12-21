@@ -245,7 +245,7 @@ function derive(view: PublishView): PublishFlags {
 /**
  * Open the publish panel. The handle's `ready` resolves once the dialog is showing.
  *
- * @param options What to draw, and every decision a control can ask the flow for.
+ * @param options - What to draw, and every decision a control can ask the flow for.
  * @returns The handle the flow updates and closes.
  */
 export function openPublishSurface(options: PublishSurfaceOptions): PublishSurfaceHandle {

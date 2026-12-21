@@ -1471,9 +1471,12 @@ function pathFlag(value: string): string {
   return value.startsWith("/") ? value : resolve(import.meta.dir, value);
 }
 
+/** Which build of a comparison a trace is of: the baseline, or the change. */
+type SideLabel = "base" | "head";
+
 /** One traced build: its Studio URL and the Chrome session that drives it. */
 interface Side {
-  label: "base" | "head";
+  label: SideLabel;
   url: string;
   cdp: Cdp;
   chrome: ReturnType<typeof Bun.spawn>;
@@ -1739,9 +1742,9 @@ interface MappedSource {
 function hotSources(
   scenario: string,
   c: ABComparison,
-  runs: Record<"base" | "head", { metrics: RepMetrics; mapped: MappedSource[] }[]>,
+  runs: Record<SideLabel, { metrics: RepMetrics; mapped: MappedSource[] }[]>,
 ): string {
-  const nearest = (side: "base" | "head", target: number) =>
+  const nearest = (side: SideLabel, target: number) =>
     runs[side].toSorted(
       (a, b) => Math.abs(a.metrics[c.metric] - target) - Math.abs(b.metrics[c.metric] - target),
     )[0]?.mapped ?? [];

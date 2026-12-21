@@ -165,7 +165,7 @@ export async function renderStylebookMode(
   const registry = componentRegistry;
   const specimensPending = loadStylebookSpecimens(registry);
 
-  const effectiveMedia = getEffectiveMedia(tab?.doc.document?.$media);
+  const effectiveMedia = getEffectiveMedia(tab?.doc.document.$media);
   const { sizeBreakpoints, baseWidth } = parseMediaEntries(effectiveMedia);
   const hasMedia = sizeBreakpoints.length > 0;
 
@@ -256,9 +256,9 @@ export async function renderStylebookMode(
     components: registry,
     specimens,
     customizedOnly: Boolean(customizedOnly),
-    effectiveHead: getEffectiveHead(tab?.doc.document?.$head),
+    effectiveHead: getEffectiveHead(tab?.doc.document.$head),
     effectiveMedia,
-    effectiveStyle: getEffectiveStyle(tab?.doc.document?.style),
+    effectiveStyle: getEffectiveStyle(tab?.doc.document.style),
     filter,
     meta: stylebookMeta,
     projectRoot: projectState?.projectRoot ?? null,

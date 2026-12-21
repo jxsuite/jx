@@ -18,6 +18,7 @@ import {
   groupByDate,
   groupByFolder,
   isLibraryLayout,
+  filenameDate,
   libraryDate,
   libraryLocales,
   projectLocales,
@@ -396,14 +397,11 @@ describe("filterLibrary", () => {
       { ...files[0]!, locale: "fr-CA", name: "ca.json", path: "pages/fr-ca/ca.json" },
       files[1]!,
     ];
-    expect(filterLibrary(localized, { collection: "pages", locale: "fr", query: "" })).toHaveLength(
-      1,
-    );
-    expect(
-      filterLibrary(localized, { collection: "pages", locale: "fr-CA", query: "" }).map(
-        (f) => f.name,
-      ),
-    ).toEqual(["ca.json"]);
+    // `fr` never admits `fr-CA`; the file in no language is listed under every one (§20.6).
+    const paths = (locale: string) =>
+      filterLibrary(localized, { collection: "pages", locale, query: "" }).map((f) => f.path);
+    expect(paths("fr")).toEqual(["pages/fr/index.json", files[1]!.path]);
+    expect(paths("fr-CA")).toEqual(["pages/fr-ca/ca.json", files[1]!.path]);
   });
 
   test("stacks with the other two rather than replacing them", () => {
@@ -613,5 +611,22 @@ describe("grouping", () => {
   test("a file at the root is in the root folder", () => {
     expect(folderOf("README.md")).toBe(".");
     expect(folderOf("pages/blog/a.md")).toBe("pages/blog");
+  });
+});
+
+describe("filenameDate", () => {
+  const base = {
+    collection: "posts",
+    ext: ".md",
+    media: false,
+    modified: "2026-10-06T12:00:00Z",
+    path: "content/posts/x.md",
+    type: ".md",
+  };
+
+  test("is the filename's date prefix and never the modified time", () => {
+    expect(filenameDate({ ...base, name: "2026-06-14-slow.md" })).toBe("2026-06-14");
+    expect(filenameDate({ ...base, name: "slow.md" })).toBeNull();
+    expect(libraryDate({ ...base, name: "slow.md" })).not.toBeNull();
   });
 });

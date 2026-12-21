@@ -23,6 +23,7 @@ import {
   summaryTone,
   toggleEntry,
 } from "./signals-panel-fixture";
+import { resetWorkspaceWithTab } from "./harness";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { dataTreeRows, paintDataTree, resetDataRowExpansion } from "../src/panels/data-explorer";
 import { activeTab } from "../src/workspace/workspace";
@@ -480,5 +481,37 @@ describe("the value tree", () => {
     renderDataTreeSurface(container, rows, { showMore: () => {} });
     await settle();
     expect(container.querySelector('[part="row"]')).not.toBeNull();
+  });
+});
+
+describe("the Data panel's record tracks what the canvas reports", () => {
+  test("its track reads the refreshing flag, the scope and the binding report", async () => {
+    const { effect } = await import("../src/reactivity");
+    const { getPanel, resetPanels } = await import("../src/panels/panel-registry");
+    const { registerDataPanel } = await import("../src/panels/data-explorer");
+    const { bumpLivePreviews } = await import("../src/services/live-preview-revision");
+    resetPanels();
+    registerDataPanel();
+    const record = getPanel("data")!;
+    const tab = resetWorkspaceWithTab();
+    const doc = {
+      canvas: tab.session.canvas,
+      document: tab.doc.document,
+      mode: tab.doc.mode,
+      selection: tab.session.selection,
+      ui: tab.session.ui,
+    };
+    let runs = 0;
+    const runner = effect(() => {
+      record.track?.(doc);
+      runs += 1;
+    });
+    tab.session.canvas.refreshing = true;
+    tab.session.canvas.scope = { posts: [] };
+    tab.session.canvas.bindings = { bindings: [], entries: {} };
+    bumpLivePreviews();
+    record.track?.(null);
+    runner.effect.stop();
+    expect(runs).toBe(5);
   });
 });

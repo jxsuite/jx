@@ -81,7 +81,7 @@ const watched = new WeakMap<HTMLElement, MutationObserver>();
  * `syncTabs` writes only attributes and properties, never children, so nothing it does can feed
  * this observer back into itself.
  *
- * @param host The `jx-tabs` element.
+ * @param host - The `jx-tabs` element.
  */
 function watchTabs(host: HTMLElement): void {
   if (watched.has(host)) {
@@ -130,7 +130,7 @@ function ownsNode(host: HTMLElement, node: EventTarget | null): boolean {
  * stands where the slot stood — but a surface may still wrap one, so this walks descendants and
  * keeps the ones whose nearest tablist is this one. That is also what excludes a nested strip's.
  *
- * @param host The `jx-tabs` element.
+ * @param host - The `jx-tabs` element.
  * @returns Its own tabs, in document order.
  */
 export function tabsOf(host: HTMLElement): TabElement[] {
@@ -145,10 +145,10 @@ function valueOf(tab: TabElement): string {
 /**
  * Move the roving caret to `index`, wrapping at both ends.
  *
- * @param tabs The strip's tabs.
- * @param index Where to put the caret; out of range wraps.
- * @param host The strip, when a roving container holds it: the caret is then remembered, because it
- *   moved without the selection and a parked strip has nowhere else to keep it.
+ * @param tabs - The strip's tabs.
+ * @param index - Where to put the caret; out of range wraps.
+ * @param host - The strip, when a roving container holds it: the caret is then remembered, because
+ *   it moved without the selection and a parked strip has nowhere else to keep it.
  * @returns The tab that took it, or null when there are none.
  */
 export function focusTab(tabs: TabElement[], index: number, host?: TabsElement): TabElement | null {
@@ -175,8 +175,8 @@ export function focusTab(tabs: TabElement[], index: number, host?: TabsElement):
  * writes equal values into a reactive proxy, which triggers nothing. That matters because it runs
  * inside a render effect.
  *
- * @param host The `jx-tabs` element.
- * @param stop The stop a roving container wrote on the strip; read off the element when omitted.
+ * @param host - The `jx-tabs` element.
+ * @param stop - The stop a roving container wrote on the strip; read off the element when omitted.
  */
 export function syncTabs(host: TabsElement, stop: string = stopOf(host)): void {
   const tabs = tabsOf(host);
@@ -218,7 +218,7 @@ export function syncTabs(host: TabsElement, stop: string = stopOf(host)): void {
  * `$src` function only its declared positional arguments and the element is reachable only through
  * the scope it was learned against.
  *
- * @param scope The `jx-tabs` reactive scope.
+ * @param scope - The `jx-tabs` reactive scope.
  * @returns The current selection, for the attribute that reads it.
  */
 export function applySelection(scope: TabsState): string {
@@ -262,7 +262,7 @@ export function onTabsMount(scope: TabsState, event: Event): void {
  * is already current says nothing, so it dispatches nothing.
  *
  * @param {TabsState} scope
- * @param {Event} event The tab's `select`
+ * @param {Event} event - The tab's `select`
  */
 export function onTabsSelect(scope: TabsState, event: Event): void {
   const host = hostOf(event);

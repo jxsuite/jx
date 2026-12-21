@@ -53,7 +53,7 @@ export interface TrustStoreOptions {
  * they have been working in. Only an ABSENT file seeds: a file that exists and cannot be read reads
  * as empty, which asks again rather than trusting anything by accident.
  *
- * @param options Where it lives and what it seeds from.
+ * @param options - Where it lives and what it seeds from.
  */
 export function openTrustStore(options: TrustStoreOptions = {}): TrustStore {
   const { file = configFile(STORE_NAME), recents = readRecents } = options;

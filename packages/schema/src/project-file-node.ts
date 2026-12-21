@@ -64,7 +64,7 @@ function isDeniedHere(path: string): boolean {
  * a link to `/dev/zero` would never end. It is opened without blocking and read only if it is an
  * ordinary file of a sane size.
  *
- * @param path The candidate.
+ * @param path - The candidate.
  * @returns Its text; "" when it is there and cannot be read, which `classifyProjectFile` reads as
  *   unreadable, so a walk stops and says so rather than opening some ancestor instead; and null
  *   when it is not there or is not a file.
@@ -97,7 +97,7 @@ export const NODE_PROJECT_WALK_IO: ProjectWalkIo = { dirname, join, readText: re
 /**
  * Which project file a folder holds.
  *
- * @param root The folder.
+ * @param root - The folder.
  * @returns Its name; "conflict" when the folder holds both; null when it holds neither.
  */
 export function projectFileNameIn(root: string): ProjectFileName | "conflict" | null {
@@ -108,7 +108,7 @@ export function projectFileNameIn(root: string): ProjectFileName | "conflict" | 
  * The project file's path in a folder: whichever of the two names it holds, or a new project's name
  * when it holds neither, which is where a project file would be written.
  *
- * @param root The folder.
+ * @param root - The folder.
  * @throws {ProjectFileConflictError} When the folder holds both, which no host may choose between.
  */
 export function projectFilePath(root: string): string {
@@ -131,7 +131,7 @@ export interface ProjectFileStamp {
  * A cache compares both, because converting a project changes which file it is and need not change
  * the time.
  *
- * @param root The folder.
+ * @param root - The folder.
  * @returns Null when the folder holds no project file, or holds both, which is no project to serve
  *   until the person editing it chooses.
  */
@@ -148,8 +148,8 @@ export function projectFileStamp(root: string): ProjectFileStamp | null {
 /**
  * Whether a cached stamp still describes the file.
  *
- * @param cached What the cache holds.
- * @param stamp What the folder holds now.
+ * @param cached - What the cache holds.
+ * @param stamp - What the folder holds now.
  */
 export function isSameStamp(
   cached: ProjectFileStamp | undefined,
@@ -165,7 +165,7 @@ export function isSameStamp(
  * land on a page by that name, uses {@link findEnclosingProjectOnDisk}. A folder holding both files
  * holds one, and reading it reports the conflict.
  *
- * @param root The folder.
+ * @param root - The folder.
  */
 export function hasProjectFile(root: string): boolean {
   return projectFileNameIn(root) !== null;
@@ -174,8 +174,8 @@ export function hasProjectFile(root: string): boolean {
 /**
  * Find the nearest project at or above a folder.
  *
- * @param startDirectory Where to begin.
- * @param stopAt The last folder to check; the filesystem's root without one.
+ * @param startDirectory - Where to begin.
+ * @param stopAt - The last folder to check; the filesystem's root without one.
  */
 export function findEnclosingProjectOnDisk(
   startDirectory: string,
@@ -187,7 +187,7 @@ export function findEnclosingProjectOnDisk(
 /**
  * Read a folder's project file.
  *
- * @param root The folder.
+ * @param root - The folder.
  * @returns What it holds or what is wrong with it, a folder holding both files included, or null
  *   when it has none.
  */

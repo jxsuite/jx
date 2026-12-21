@@ -1233,7 +1233,7 @@ describe("Logic tab — the custom element's outward contract", () => {
 
   test("CSS Properties is present without custom properties, and a row opens the Style tab's Custom section", async () => {
     const c = await logic(widgetDoc({ style: { color: "blue" } }), [[]]);
-    expect(section(c, "cssprops")!.textContent).toContain("No custom properties yet");
+    expect(section(c, "cssprops")!.textContent).toContain("Custom properties a page may override.");
     activeTab.value!.session.ui.activeSelector = ":hover";
     press(section(c, "cssprops")!.querySelector('[part="open-style"]'));
     await flush(6);
@@ -1276,7 +1276,7 @@ describe("Logic tab — the custom element's outward contract", () => {
 
   test("a shadow component with no parts shows the empty message", async () => {
     const c = await logic(widgetDoc({ attributes: {}, children: [{ tagName: "span" }] }), [[]]);
-    expect(section(c, "cssparts")!.textContent).toContain("No parts yet");
+    expect(section(c, "cssparts")!.textContent).toContain("Parts a page may style with ::part().");
   });
 
   test("a part list is split, the root's own part is not listed, and a row selects its element on the Content tab", async () => {
@@ -1367,5 +1367,48 @@ describe("Logic tab — a repeater inside a repeater", () => {
       (o) => o.getAttribute("value"),
     );
     expect(options).toEqual(["#/state/trips"]);
+  });
+});
+
+// ─── From data… addresses the pointer grammar (studio.md §6.8) ───────────────
+
+describe("Logic tab — Items addresses the pointer grammar (§6.8)", () => {
+  const itemOptions = (c: HTMLElement) =>
+    [...row(c, "items")!.querySelectorAll('[part="select"] [part="option"]')].map((o) =>
+      o.getAttribute("value"),
+    );
+  const entryDoc = (): JxMutableNode => ({
+    children: {
+      $prototype: "Array",
+      items: { $ref: "#/state/entry" },
+      map: { tagName: "li" },
+    },
+    state: { entry: { default: {} }, "a/b": { default: [] } },
+    tagName: "ul",
+  });
+
+  test("lists entry › $children from the scope, and writes the pointer picked", async () => {
+    const tab = resetWorkspaceWithTab(entryDoc());
+    tab.session.canvas.scope = { entry: { $children: [1, 2] }, "a/b": [] };
+    tab.session.selection = [["children", 0]];
+    host = document.createElement("div");
+    document.body.append(host);
+    bindLogicPanelHost(host);
+    await flush(6);
+    const c = host;
+    expect(itemOptions(c)).toEqual(
+      expect.arrayContaining(["#/state/entry/$children", "#/state/a~1b"]),
+    );
+    commit(row(c, "items")!.querySelector('[part="select"]'), "#/state/entry/$children");
+    await settle();
+    expect(repeaterNow().items).toEqual({ $ref: "#/state/entry/$children" });
+  });
+
+  test("a scope assigned after the first render adds the path rows", async () => {
+    const c = await logic(entryDoc());
+    expect(itemOptions(c)).not.toContain("#/state/entry/$children");
+    activeTab.value!.session.canvas.scope = { entry: { $children: [1] } };
+    await settle();
+    expect(itemOptions(c)).toContain("#/state/entry/$children");
   });
 });

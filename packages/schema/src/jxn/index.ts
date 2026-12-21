@@ -5,6 +5,15 @@
  *
  * @docs framework/concepts/jxn-files
  */
+export {
+  isClassFilePath,
+  isClassJxnPath,
+  parseClass,
+  parseClassFile,
+  parseClassObject,
+  parseClassWithSpans,
+  serializeClass,
+} from "./class.ts";
 export { classifyJxn } from "./classify.ts";
 export {
   isJxnPath,
@@ -17,15 +26,9 @@ export { JxnError } from "./errors.ts";
 export type { JxnSpan } from "./errors.ts";
 export { countJxnComments, lintJxn } from "./lint.ts";
 export type { JxnWarning } from "./lint.ts";
-export {
-  JXN_ANNOTATIONS,
-  kdlProblem,
-  parseJxn,
-  parseJxnWithSpans,
-  parseJxnWithTokens,
-} from "./parse.ts";
+export { JXN_ANNOTATIONS, kdlProblem, parseJxnWithSpans, parseJxnWithTokens } from "./parse.ts";
 export type { JxnTokens } from "./parse.ts";
 export { reconcileJxn } from "./reconcile.ts";
 export type { JxnReader, JxnReading } from "./reconcile.ts";
-export { serializeJxn } from "./serialize.ts";
+export { parseJxn, serializeJxn } from "./notation.ts";
 export { parseProject, parseProjectWithSpans, serializeProject } from "./project.ts";

@@ -197,7 +197,7 @@ function resolveBaseClass(ext: JxClassDef["extends"]) {
 }
 
 /** A `$ref` to a class document: the file's base name is the local name the class extends. */
-const CLASS_DOCUMENT_REF = /([A-Za-z0-9_]+)\.class\.json/;
+const CLASS_DOCUMENT_REF = /([A-Za-z0-9_]+)\.class\.(?:json|jxn)/u;
 
 /**
  * The import a `$ref` base class needs, or `null` when `extends` names a global class, an
@@ -220,7 +220,7 @@ function baseClassImport(ext: JxClassDef["extends"]): string | null {
     return null;
   }
   const [path = ""] = ext.$ref.split("#");
-  const modulePath = path.replace(/\.class\.json$/, ".js");
+  const modulePath = path.replace(/\.class\.(?:json|jxn)$/u, ".js");
   const specifier = /^(?:\.{0,2}\/|[a-z][a-z0-9+.-]*:)/i.test(modulePath)
     ? modulePath
     : `./${modulePath}`;

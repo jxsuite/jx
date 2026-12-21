@@ -225,10 +225,10 @@ function joined(pieces: readonly StringPiece[]): StringPiece[] {
 /**
  * The runs of a string's value, in order, each beside the source it was written as.
  *
- * @param source The file.
- * @param span The string's token: a bare word, or everything from its first `#` or quote to its
+ * @param source - The file.
+ * @param span - The string's token: a bare word, or everything from its first `#` or quote to its
  *   last.
- * @param value What the parser read the token as.
+ * @param value - What the parser read the token as.
  * @returns Runs whose text spells `value`. An empty value has none.
  */
 export function stringPieces(source: string, span: JxnSpan, value: string): StringPiece[] {

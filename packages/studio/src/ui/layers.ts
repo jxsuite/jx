@@ -3,8 +3,9 @@
  * The overlay layers — the only sanctioned way to open a popover, modal, dialog or toast in Studio.
  *
  * Everything renders into one of the four fixed hosts declared in index.html (#layer-popover,
- * #layer-modal, #layer-dialog, #layer-toast), bound once at boot by initLayers(). Native browser
- * dialogs (`prompt`, `confirm`, `alert`) are not permitted anywhere in Studio
+ * #layer-modal, #layer-dialog, #layer-toast), bound once at boot by initLayers(), except a popover
+ * opened from inside an open `jx-dialog`, which renders in that dialog's overlay slot. Native
+ * browser dialogs (`prompt`, `confirm`, `alert`) are not permitted anywhere in Studio
  * (studio-ui-guidelines.md §8.7) — use `showPromptDialog`, `showConfirmDialog`, or
  * `showSaveDiscardDialog`.
  *
@@ -14,6 +15,7 @@
  */
 import { isFunction, isString } from "@jxsuite/schema/guards";
 import { render, nothing } from "lit-html";
+import { overlaySlotFor } from "@jxsuite/ui/behaviors/dialog";
 import { overlayRegion, REGION_ATTR } from "./regions";
 import { openDialogSurface } from "../surfaces/dialog";
 import { mountSurface, registerSurface } from "./surface";
@@ -22,14 +24,13 @@ import { dismiss, toasts } from "../services/notify";
 import { activeRegistry } from "../commands/active-registry";
 import { runReported } from "../commands/run-reported";
 import { effect, effectScope, reactive } from "../reactivity";
-import type { DialogSurfaceOptions } from "../surfaces/dialog";
+import type { DialogSize, DialogSurfaceOptions } from "../surfaces/dialog";
 import type { Notification, Severity } from "../services/notify";
 import type { EffectScope } from "@vue/reactivity";
 import type { SurfaceHandle, SurfaceOption } from "./surface";
 import type { TemplateResult } from "lit-html";
-
-/** The four fixed layer hosts, by name. Also the `kind` half of every overlay region id. */
-export type LayerKind = "popover" | "modal" | "dialog" | "toast";
+import type { LayerKind } from "./regions";
+import type { SelectionExtent } from "@jxsuite/ui/behaviors/textfield";
 
 /* Null until `initLayers()` runs, and still null afterwards for a page without that host element. */
 let _popoverLayer: HTMLElement | null = null;
@@ -230,6 +231,9 @@ export function showAlertDialog(
   });
 }
 
+/** The answer a Save / Discard / Cancel dialog resolves to. */
+export type SaveDiscardChoice = "save" | "discard" | "cancel";
+
 /**
  * Show a three-way Save / Discard / Cancel dialog. Resolves "save", "discard", or "cancel"
  * (dismiss/close counts as cancel).
@@ -237,7 +241,7 @@ export function showAlertDialog(
  * @param {string} headline
  * @param {string | import("lit-html").TemplateResult} message
  * @param {{ saveLabel?: string; discardLabel?: string; cancelLabel?: string }} [opts]
- * @returns {Promise<"save" | "discard" | "cancel">}
+ * @returns {Promise<SaveDiscardChoice>}
  */
 export function showSaveDiscardDialog(
   headline: string,
@@ -247,11 +251,11 @@ export function showSaveDiscardDialog(
     discardLabel?: string;
     cancelLabel?: string;
   } = {},
-): Promise<"save" | "discard" | "cancel"> {
+): Promise<SaveDiscardChoice> {
   const { saveLabel = "Save", discardLabel = "Discard", cancelLabel = "Cancel" } = opts;
   return new Promise((resolve) => {
     let settled = false;
-    const done = (value: "save" | "discard" | "cancel") => {
+    const done = (value: SaveDiscardChoice) => {
       if (settled) {
         return;
       }
@@ -339,7 +343,7 @@ export interface PromptDialogOptions {
   /** Placeholder shown while the field is empty. Read on every render, so it may follow the choice. */
   placeholder?: string | (() => string);
   /** How much of the pre-filled value to select once the field takes focus. */
-  select?: "all" | "stem" | "none";
+  select?: SelectionExtent;
   /**
    * Validate the raw field value. Return an empty string when valid, or a message to show as
    * negative help text (which also blocks confirmation). Defaults to "must not be blank".
@@ -364,7 +368,7 @@ export interface PromptDialogOptions {
   /** Monospaced, for a format whose columns line up in the file it was copied from. */
   mono?: boolean;
   /** The dialog's width — a paste box wants more than a name does. */
-  size?: "sm" | "md" | "lg";
+  size?: DialogSize;
 }
 
 /**
@@ -497,21 +501,36 @@ const _namedSlots = new Map<string, HTMLElement>();
  * indistinguishable to anything matching on `sp-popover[open]`, and each now answers to its own
  * id.
  *
+ * A popover-layer slot asked for with an `opener` inside an open `jx-dialog` is mounted in that
+ * dialog's `[part="overlay-slot"]`, because a modal makes everything outside its own subtree inert
+ * and neither the top layer nor a popover's `source` changes that (specs/ui.md section 6). A cached
+ * slot that left the document with its dialog is replaced, and a connected one moves to the
+ * container asked for.
+ *
  * @param {LayerKind} layer
  * @param {string} id
+ * @param {{ opener?: Element | null }} [options]
  * @returns {HTMLElement}
  */
-export function getLayerSlot(layer: LayerKind, id: string) {
+export function getLayerSlot(
+  layer: LayerKind,
+  id: string,
+  options: { opener?: Element | null } = {},
+) {
   const key = `${layer}:${id}`;
+  const container = (layer === "popover" && overlaySlotFor(options.opener)) || layerHost(layer);
   let slot = _namedSlots.get(key);
-  if (slot && slot.parentElement) {
+  if (slot?.isConnected) {
+    if (slot.parentElement !== container) {
+      container.append(slot);
+    }
     return slot;
   }
 
   slot = document.createElement("div");
   slot.style.pointerEvents = "auto";
   slot.setAttribute(REGION_ATTR, overlayRegion(layer, id));
-  layerHost(layer).append(slot);
+  container.append(slot);
   _namedSlots.set(key, slot);
   return slot;
 }

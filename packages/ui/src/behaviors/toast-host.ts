@@ -71,7 +71,7 @@ function hostOf(event: Event): HTMLElement | null {
  * toast contributes nothing, because a control inside a `display: none` toast is a stop on the way
  * to nowhere.
  *
- * @param host The `jx-toast-host` element.
+ * @param host - The `jx-toast-host` element.
  * @returns The focusable controls of every open toast in it.
  */
 export function focusablesIn(host: HTMLElement): HTMLElement[] {
@@ -92,7 +92,7 @@ function holdsFocus(host: HTMLElement): boolean {
  * The host door as well as the hotkey's: an application with its own command for "go to
  * notifications" calls this and gets the same round trip, Escape included.
  *
- * @param host The `jx-toast-host` element.
+ * @param host - The `jx-toast-host` element.
  * @returns True when there was something to focus.
  */
 export function focusStack(host: HTMLElement): boolean {
@@ -117,7 +117,7 @@ export function focusStack(host: HTMLElement): boolean {
  * puts it when an element holding it is hidden, and the reader's next Tab starts from the top
  * rather than from a toast that is no longer there.
  *
- * @param host The `jx-toast-host` element.
+ * @param host - The `jx-toast-host` element.
  * @returns True when focus was returned to a remembered element.
  */
 export function returnFocus(host: HTMLElement): boolean {
@@ -148,8 +148,8 @@ function tell(host: HTMLElement, name: string): void {
  * are what the pointer can land on, and only a bubbling event carries the news up to the stack that
  * owns them.
  *
- * @param state The host's reactive state.
- * @param event The `pointerover` or `focusin`.
+ * @param state - The host's reactive state.
+ * @param event - The `pointerover` or `focusin`.
  */
 export function onStackHold(_state: ToastHostState, event: Event): void {
   const host = hostOf(event);
@@ -165,8 +165,8 @@ export function onStackHold(_state: ToastHostState, event: Event): void {
  * settles — without it, crossing the stack with the pointer would restart every clock in it once
  * per toast.
  *
- * @param state The host's reactive state.
- * @param event The `pointerout` or `focusout`.
+ * @param state - The host's reactive state.
+ * @param event - The `pointerout` or `focusout`.
  */
 export function onStackRelease(_state: ToastHostState, event: Event): void {
   const host = hostOf(event);
@@ -181,8 +181,8 @@ export function onStackRelease(_state: ToastHostState, event: Event): void {
  * Only when the caret was inside the toast that closed, or has already fallen to the document:
  * closing an older toast while the reader is answering a newer one must not move them at all.
  *
- * @param state The host's reactive state.
- * @param event The `close` bubbling up from a toast.
+ * @param state - The host's reactive state.
+ * @param event - The `close` bubbling up from a toast.
  */
 export function onStackClose(_state: ToastHostState, event: Event): void {
   const host = hostOf(event);
@@ -206,8 +206,8 @@ export function onStackClose(_state: ToastHostState, event: Event): void {
  * carrying a modifier is left alone, so a host may claim `F8` without taking `Ctrl+F8` from the
  * browser or the reader's own assistive software.
  *
- * @param state The host's reactive state.
- * @param host The element itself.
+ * @param state - The host's reactive state.
+ * @param host - The element itself.
  */
 export function onHostMount(state: ToastHostState, host: HTMLElement): void {
   /* The document, the shadow root, or — for a detached host — its topmost ancestor: every one of
@@ -236,7 +236,7 @@ export function onHostMount(state: ToastHostState, host: HTMLElement): void {
 /**
  * Take the key back when the stack leaves the document.
  *
- * @param state The host's reactive state.
+ * @param state - The host's reactive state.
  */
 export function onHostUnmount(state: ToastHostState): void {
   listeners.get(state)?.();

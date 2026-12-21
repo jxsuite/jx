@@ -57,6 +57,7 @@ import type {
   ContextsView,
 } from "../surfaces/settings-contexts";
 import type { ProjectConfig } from "@jxsuite/schema/types";
+import type { TokenContextKind } from "../style/project-styles";
 
 /** The `$media` key the base width lives under. Not a query — a number of CSS pixels. */
 const BASE_KEY = "--";
@@ -67,14 +68,11 @@ const NEW_BREAKPOINT_QUERY = "(max-width: 768px)";
 /** What a new feature query starts as — a real query, so the row is valid the moment it exists. */
 const NEW_FEATURE_QUERY = "(prefers-reduced-motion: reduce)";
 
-/** The three kinds of context, in the order they are defined and rendered. */
-export type ContextKind = "size" | "scheme" | "feature";
-
 /** One `$media` entry, classified. */
 export interface ContextEntry {
   key: string;
   query: string;
-  kind: ContextKind;
+  kind: TokenContextKind;
 }
 
 /** A `$media` map, split: the base width, and every other entry classified. */
@@ -92,9 +90,9 @@ export interface ContextSplit {
  * Deriving it from the query rather than storing it is what keeps the on-disk format unchanged.
  *
  * @param {string} query
- * @returns {ContextKind}
+ * @returns {TokenContextKind}
  */
-export function contextKindOf(query: string): ContextKind {
+export function contextKindOf(query: string): TokenContextKind {
   if (isSchemeQuery(query)) {
     return "scheme";
   }
@@ -144,7 +142,7 @@ export function contextKeyOf(name: string): string {
 
 /** A group's fixed half: its words, and what its add button creates. */
 interface GroupSpec {
-  kind: ContextKind;
+  kind: TokenContextKind;
   label: string;
   desc: string;
   addLabel: string;

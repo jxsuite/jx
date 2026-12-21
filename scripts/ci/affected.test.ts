@@ -296,6 +296,10 @@ describe("edges package.json cannot see", () => {
     expect(flagsFor("examples/components/todo-app.json")).toEqual(["compiler"]);
   });
 
+  test("an example component the parity suite mounts retests the runtime as well", () => {
+    expect(flagsFor("examples/components/user-card.json")).toEqual(["compiler", "runtime"]);
+  });
+
   test("a schema.md edit retests schema alone, and another spec retests nothing", () => {
     expect(flagsFor("specs/schema.md")).toEqual(["schema"]);
     expect(flagsFor("specs/compiler.md")).toEqual([]);

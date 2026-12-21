@@ -117,7 +117,7 @@ No root field is required. A root `tagName` containing a hyphen makes the docume
 "itemCount": "${state.items.length} items"
 ```
 
-**4. Function**: `$prototype: "Function"`, with an inline `body`, or a `$src` naming the document's own script (`#client`), a module file, or an npm package:
+**4. Function**: `$prototype: "Function"`, with an inline `body`, or a `$src` naming the document's own module script (`#client`, from a `script type="module"` child of the root element), a module file, or an npm package:
 
 ```json
 "increment": { "$prototype": "Function", "body": "state.count++" },

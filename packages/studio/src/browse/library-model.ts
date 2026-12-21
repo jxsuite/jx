@@ -28,6 +28,7 @@ import { LOCALE_PLACEHOLDER } from "@jxsuite/schema/asset-paths";
 import { projectState } from "../store";
 import { notedListing } from "../files/asset-versions";
 import { localDay } from "../utils/local-day";
+import { inWorkingLanguage } from "../i18n/working-language";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { isString } from "@jxsuite/schema/guards";
 import { resolveI18n, servedLocaleOfPath } from "@jxsuite/schema/locale";
@@ -120,8 +121,8 @@ function namesOneFile(source: string): boolean {
  * A localized source is walked from the directory above its `{locale}` segment, which the walk
  * descends into on its own. A file-backed source is a file, not a directory to walk.
  *
- * @param projectDirs The conventional directories present at the project root.
- * @param config The project configuration whose `content` section declares the collections.
+ * @param projectDirs - The conventional directories present at the project root.
+ * @param config - The project configuration whose `content` section declares the collections.
  */
 export function libraryScanDirs(
   projectDirs: readonly string[],
@@ -172,9 +173,9 @@ export function libraryScanDirs(
  * `pages/` is a page only when it carries one of them, so `index.json.bak` beside the home page is
  * a file in the folder rather than a second page (it publishes nothing).
  *
- * @param path The project-relative file.
- * @param pageExtensions The extensions the build routes (`routedPageExtensions`); omitted, a page's
- *   extension is not judged.
+ * @param path - The project-relative file.
+ * @param pageExtensions - The extensions the build routes (`routedPageExtensions`); omitted, a
+ *   page's extension is not judged.
  */
 export function entryCollectionOf(path: string, pageExtensions?: readonly string[]): string | null {
   const key = collectionKeyOfPath(path);
@@ -318,7 +319,10 @@ export interface LibraryFilter {
   /** The collection key to keep: `pages`, or a declared collection's name. */
   collection: string;
   query: string;
-  /** A canonical tag, or "" for every language. Never a label — the labels are not unique. */
+  /**
+   * A canonical tag, or "" for every language. Never a label — the labels are not unique. A file in
+   * no language is kept under every one (`inWorkingLanguage`, studio.md §20.6).
+   */
   locale?: string;
 }
 
@@ -334,9 +338,9 @@ export function filterLibrary(
       (f) => f.name.toLowerCase().includes(query) || f.path.toLowerCase().includes(query),
     );
   }
-  const locale = filter.locale?.trim();
-  if (locale) {
-    result = result.filter((f) => f.locale === locale);
+  const locale = filter.locale?.trim() ?? "";
+  if (locale !== "") {
+    result = result.filter((f) => inWorkingLanguage(f.locale, locale));
   }
   return result;
 }
@@ -376,10 +380,16 @@ const DATE_PREFIX = /^(\d{4}-\d{2}-\d{2})/;
  * rather than being parked on today — the Calendar says how many it could not date.
  */
 export function libraryDate(file: LibraryFile): string | null {
-  const prefix = DATE_PREFIX.exec(file.name);
-  if (prefix) {
-    return prefix[1]!;
-  }
+  return filenameDate(file) ?? modifiedDay(file);
+}
+
+/** The `YYYY-MM-DD` a file's name starts with, or null: authored, where a modified time is not. */
+export function filenameDate(file: LibraryFile): string | null {
+  return DATE_PREFIX.exec(file.name)?.[1] ?? null;
+}
+
+/** The day a file was last modified, or null when the platform reported none. */
+function modifiedDay(file: LibraryFile): string | null {
   if (file.modified) {
     // The day it was modified where the reader is, not in UTC (`utils/local-day.ts`).
     const day = localDay(new Date(file.modified));
@@ -391,8 +401,8 @@ export function libraryDate(file: LibraryFile): string | null {
 }
 
 /**
- * The locales this project DECLARES, canonical and in declaration order — the value space of the
- * Content home's language facet and of `content.setLocale`'s `enum`.
+ * The locales this project DECLARES, canonical and in declaration order — the order every language
+ * list the Content home draws is in.
  *
  * Read at call time rather than cached: `projectState` is a plain binding replaced wholesale on a
  * project switch, so a cached list would describe the project before last.

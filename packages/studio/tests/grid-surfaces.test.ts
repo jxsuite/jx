@@ -46,6 +46,7 @@ const GRID_VIEW: GridPanelView = {
   canInsert: false,
   countLabel: "0 rows",
   countState: "total",
+  editDisabled: false,
   error: "",
   filter: "",
   groupNote: "",
@@ -307,6 +308,7 @@ describe("a popover surface owns its own slot", () => {
       setGroup: NOTHING,
       setSortDir: NOTHING,
       setSortField: NOTHING,
+      moveColumn: NOTHING,
       toggleColumn: NOTHING,
     };
     if (onDismissed) {
@@ -332,6 +334,38 @@ describe("a popover surface owns its own slot", () => {
       null,
     );
   }
+
+  test("a panel anchored inside an open jx-dialog mounts in its overlay slot, and closes with it", async () => {
+    const dialogHost = document.createElement("jx-dialog");
+    const inner = document.createElement("dialog");
+    inner.setAttribute("part", "dialog");
+    inner.setAttribute("open", "");
+    const anchor = document.createElement("button");
+    const overlay = document.createElement("div");
+    overlay.setAttribute("part", "overlay-slot");
+    inner.append(anchor, overlay);
+    dialogHost.append(inner);
+    document.body.append(dialogHost);
+    const dismissed: string[] = [];
+    const handle = openPopoverSurface({
+      anchor,
+      name: "grid-views",
+      onDismissed: () => dismissed.push("dismissed"),
+      scope: {},
+      slot: "routed",
+    });
+    expect(handle.host.parentElement).toBe(overlay);
+    expect(layerHost("popover").contains(handle.host)).toBe(false);
+    await handle.ready;
+    await flush(2);
+    expect(handle.isOpen()).toBe(true);
+
+    inner.removeAttribute("open");
+    inner.dispatchEvent(new Event("close"));
+    dialogHost.remove();
+    expect(handle.isOpen()).toBe(false);
+    expect(dismissed).toEqual([]);
+  });
 
   test("a second panel is not torn down by the first one's dismissal", async () => {
     const first = open();
@@ -393,7 +427,19 @@ describe("a popover surface owns its own slot", () => {
        disposed document is what this guard exists to drop. */
     expect(() =>
       handle.update({
-        columns: [{ field: "a", title: "A", visible: true }],
+        columns: [
+          {
+            downDisabled: true,
+            downHint: "",
+            downLabel: "",
+            field: "a",
+            title: "A",
+            upDisabled: true,
+            upHint: "",
+            upLabel: "",
+            visible: true,
+          },
+        ],
         dirOptions: [],
         fieldOptions: [],
         groupField: "",

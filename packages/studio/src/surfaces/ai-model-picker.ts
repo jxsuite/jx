@@ -41,6 +41,9 @@ export interface ModelPickerRow {
 /** How wide the control is drawn. Two hosts, two shapes, and no class between them. */
 export type ModelPickerWidth = "compact" | "fill";
 
+/** The kit control size a model picker draws at. */
+export type ModelPickerSize = "sm" | "md";
+
 /** What the picker says right now. Every field is the flow's, never a state it derives. */
 export interface ModelPickerView {
   /** The rows to offer, in order, already including any placeholder the flow wants shown. */
@@ -52,7 +55,7 @@ export interface ModelPickerView {
   /** Why the last listing did not finish. Empty draws no retry button. */
   failure: string;
   /** The kit control size, `"sm"` or `"md"` — the host's to set. */
-  size: "sm" | "md";
+  size: ModelPickerSize;
   /** Which of the two shapes to draw. */
   width: ModelPickerWidth;
 }
@@ -91,8 +94,8 @@ function derive(view: ModelPickerView): ModelPickerView & ModelPickerFlags {
  * There is no teardown, deliberately: a controller lives as long as the surface that made it, and
  * the host it owns is the thing lit takes in and out of the page.
  *
- * @param {ModelPickerView} view What the picker offers to begin with.
- * @param {ModelPickerActions} actions What a pick and a retry do.
+ * @param {ModelPickerView} view - What the picker offers to begin with.
+ * @param {ModelPickerActions} actions - What a pick and a retry do.
  * @returns {ModelPickerSurface}
  */
 export function createModelPickerSurface(

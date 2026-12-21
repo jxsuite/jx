@@ -2447,6 +2447,24 @@ describe("compileElement — timing server entries", () => {
     timing: "server",
   });
 
+  test("a server Request is called by its state key and is not fetched in the browser", async () => {
+    const result = await compileElement({
+      children: [],
+      state: {
+        quote: {
+          $prototype: "Request",
+          timing: "server",
+          url: "https://api.example.com/quote?k=${env.QUOTE_KEY}",
+        },
+      },
+      tagName: "test-server-request",
+    });
+    const { content } = result.files[0]!;
+    expect(content).toContain('__jxServerCall("/_jx/server/quote", {})');
+    expect(content).not.toContain("api.example.com");
+    expect(content).not.toContain("QUOTE_KEY");
+  });
+
   test("calls in connectedCallback after the props merge and the Request fetches, collecting the effect", async () => {
     const result = await compileElement({
       children: [{ tagName: "span", textContent: "${state.hit?.n}" }],
@@ -2954,5 +2972,20 @@ describe("compileElement — external $switch cases", () => {
     const { files } = await compileElement({ tagName: "x-plain" });
     expect(files[0]!.content).not.toContain("_jxSwitch");
     expect(files[0]!.content).not.toContain("@jx-case-loader");
+  });
+
+  test("a compiler-timed Request outside a site build is a compile error", async () => {
+    let message = "";
+    try {
+      await compileElement({
+        state: { data: { $prototype: "Request", timing: "compiler", url: "https://x.test/d" } },
+        tagName: "x-timed",
+      });
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).toBe(
+      'state entry "data": a timing "compiler" Request resolves only in a site build',
+    );
   });
 });

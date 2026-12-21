@@ -25,7 +25,7 @@ import type { JxPath } from "../state";
  * `applyCanvasPopoverOpen` locating one to flip — and a second copy of an escaping rule is a second
  * chance to get an escape wrong.
  *
- * @param serialized A path already through {@link serializeJxPath}.
+ * @param serialized - A path already through {@link serializeJxPath}.
  * @returns The attribute selector, without a leading tag or combinator.
  */
 export function jxPathSelector(serialized: string): string {

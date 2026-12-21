@@ -3,6 +3,7 @@ title: "Data panel"
 description: "Declare what a page or component knows and watch it resolve: values, computed entries, data sources and functions, each row beside its live value."
 code:
   - packages/studio/src/panels/signals-panel.ts
+  - packages/studio/src/services/state-action.ts
   - packages/studio/src/panels/data-explorer.ts
   - packages/studio/src/surfaces/panel-signals.ts
   - packages/studio/src/surfaces/panel-data.ts
@@ -57,10 +58,12 @@ A file with nothing declared yet says so and offers **Add a value**, which creat
    - **Computed**: a value derived from other entries, recalculated automatically.
    - **Fetch from a URL**, **LocalStorage**, **SessionStorage**, **IndexedDB**, **Cookie**, **Set**, **Map**, **FormData**: the built-in data sources, covered in **[Data sources](/docs/studio/logic/data-sources)**.
    - **From a module…**: a data source provided by a JavaScript module you point at.
-   - Any sources your project imports or its extensions provide (for example **ContentCollection**) appear next.
+   - Any sources your project imports or its extensions provide (for example **ContentCollection**) appear next. An extension's class is left out when your project or this page imports a class of the same name, because the name resolves to the import.
    - **Expression**: a named formula, covered in **[Formulas and expressions](/docs/studio/logic/formulas)**.
    - **Function**: a reusable piece of behavior, covered in **[Statements](/docs/studio/logic/statements)** and **[Code editing](/docs/studio/logic/code)**.
 3. The new entry appears with a placeholder name and its row open, so rename it first.
+
+An entry of an extension's class opens to the settings its class describes, such as an email message's recipients and body. Some classes add one action button beside the settings, such as **Send test** on an email message. It runs against the saved page through the dev server and says what happened on the line under it. Save the page first, because the button runs what is on disk.
 
 ## Rename and delete
 

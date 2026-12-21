@@ -93,11 +93,11 @@ export function npmErrorLine(output: string): string {
 /**
  * Attempt every package in order; never stop early.
  *
- * @param packages What to publish, dependencies first.
- * @param registry Where to publish.
- * @param log A line of progress.
- * @param holds For a package directory, the directories that must be on npm before it is attempted
- *   (`loaderHolds`). Every other package is attempted whatever happened before it.
+ * @param packages - What to publish, dependencies first.
+ * @param registry - Where to publish.
+ * @param log - A line of progress.
+ * @param holds - For a package directory, the directories that must be on npm before it is
+ *   attempted (`loaderHolds`). Every other package is attempted whatever happened before it.
  */
 export function publishAll(
   packages: readonly ReleasedPackage[],
@@ -211,7 +211,7 @@ export const ADDON_PACKAGES_DIR = "packages/compiler-binding/npm";
  * rule every other package follows: a version npm is told to depend on must already be there. A
  * directory without a manifest is not a package and is left out.
  *
- * @param root The repository root.
+ * @param root - The repository root.
  */
 export function addonPackageDirs(root: string): string[] {
   const base = join(root, ADDON_PACKAGES_DIR);
@@ -233,7 +233,7 @@ export function addonPackageDirs(root: string): string[] {
  * build that has an image in it. `@jxsuite/compiler@9.0.1` went out exactly so (run 43544518046),
  * as npm's `latest`, with none of its eight platform packages on npm.
  *
- * @param addonDirs The platform package directories of this run (`addonPackageDirs`).
+ * @param addonDirs - The platform package directories of this run (`addonPackageDirs`).
  */
 export function loaderHolds(addonDirs: readonly string[]): Map<string, readonly string[]> {
   return new Map(LOADER_PACKAGES.map((loader) => [loader, addonDirs]));

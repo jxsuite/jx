@@ -58,6 +58,7 @@ const notified = mock((_message: string) => {});
 void mock.module("../src/services/notify.js", () => notifyModule((call) => notified(call.message)));
 
 const { initShortcuts, registerStudioCommands } = await import("../src/editor/shortcuts");
+const { copyNode } = await import("../src/editor/context-menu");
 const { canvasViewForMode, editorKindForMode, keyScopeStack } =
   await import("../src/commands/context");
 const { createCommandRegistry, CommandUnavailableError } = await import("../src/commands/registry");
@@ -355,6 +356,11 @@ describe("⌘V over the configuration document", () => {
   });
 
   test("still pastes into an ordinary page (the control)", async () => {
+    // A paste reads a node only as Studio's own copy wrote it, so the node is copied first.
+    const source = resetWorkspaceWithTab({ children: [COPIED], tagName: "div" });
+    source.session.selection = [["children", 0]];
+    await copyNode();
+
     const tab = resetWorkspaceWithTab({
       children: [{ tagName: "p", textContent: "one" }],
       tagName: "div",
@@ -377,6 +383,7 @@ describe("canvas verbs over a non-canvas editor", () => {
     "edit.copy",
     "edit.cut",
     "edit.paste",
+    "edit.pastePlain",
     "selection.insertSibling",
     "selection.selectPrevious",
     "selection.selectNext",

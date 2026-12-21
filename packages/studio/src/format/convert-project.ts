@@ -10,6 +10,8 @@
  * schema-checked up front; a file that cannot be converted is listed as skipped, with the reason,
  * and the rest still go. Nothing is half-decided at the moment the dialog opens.
  *
+ * **The project file goes too**, last, between `project.json` and `project.jxn`.
+ *
  * **It is not atomic, and does not pretend to be.** A failure part-way leaves the files before it
  * converted and the files after it alone, every reference repaired as far as it went. Both
  * notations are read everywhere, so a half-converted project is a working one; running the
@@ -22,6 +24,13 @@
  */
 
 import { isString } from "@jxsuite/schema/guards";
+import {
+  parseProjectSource,
+  pickProjectFileName,
+  serializeProjectFile,
+} from "@jxsuite/schema/project-file";
+import type { ProjectFileName } from "@jxsuite/schema/project-file";
+import type { JxMutableNode } from "@jxsuite/schema/types";
 import type { NativeExt } from "./default-format";
 import { applyConversion, buildPlan } from "./convert-file";
 import type { ConversionPlan } from "./convert-file";
@@ -59,10 +68,18 @@ export interface BranchCheck {
   current: string;
 }
 
+/** The project file's move between its two names. */
+export interface ProjectFileMove {
+  from: ProjectFileName;
+  to: ProjectFileName;
+}
+
 /** Everything the reader is told before confirming. */
 export interface ProjectConversionPlan {
   target: NativeExt;
   files: ProjectConversionFile[];
+  /** The project file's conversion, or null when it is already in the target notation or cannot. */
+  projectFile: ProjectFileMove | null;
   skipped: ProjectConversionSkip[];
   /** Documents already in the target notation. */
   alreadyTarget: number;
@@ -75,6 +92,8 @@ export interface ProjectConversionPlan {
 export interface FormatCensus {
   json: number;
   jxn: number;
+  /** The project file's notation, or null when the folder holds neither name or both. */
+  projectFile?: NativeExt | null;
 }
 
 /** The lowercase extension of a path including its dot, or `""`. */
@@ -115,6 +134,59 @@ export async function scanNativeDocuments(): Promise<string[]> {
   };
   await Promise.all(DOCUMENT_FOLDERS.map((folder) => walk(folder)));
   return found.toSorted();
+}
+
+/** The notation of the project file at the root, or null when there is not exactly one. */
+export async function scanProjectFile(): Promise<NativeExt | null> {
+  const { getPlatform } = await import("../platform");
+  let names: string[];
+  try {
+    const entries = await getPlatform().listDirectory(".");
+    names = entries.filter((entry) => entry.type === "file").map((entry) => entry.name);
+  } catch {
+    return null;
+  }
+  const picked = pickProjectFileName((name) => names.includes(name));
+  if (picked === null || picked === "conflict") {
+    return null;
+  }
+  return picked === "project.jxn" ? ".jxn" : ".json";
+}
+
+/**
+ * The project file's text in the target notation.
+ *
+ * @throws {Error} When it does not read, Jx Notation cannot spell it, or `.json` would lose its
+ *   comments.
+ */
+async function projectFileText(source: string, move: ProjectFileMove): Promise<string> {
+  const { countJxnComments, isJxnPath } = await import("@jxsuite/schema/jxn");
+  if (isJxnPath(move.from)) {
+    const comments = countJxnComments(source);
+    if (comments > 0) {
+      throw new Error(`It has ${comments} comment(s), and JSON has nowhere to keep them.`);
+    }
+  }
+  return serializeProjectFile(parseProjectSource(source, move.from), null, move.to);
+}
+
+/** Judge the project file against a target: its move, why it cannot, or neither. */
+async function planProjectFile(
+  target: NativeExt,
+): Promise<{ move: ProjectFileMove | null; skip: ProjectConversionSkip | null }> {
+  const current = await scanProjectFile();
+  if (current === null || current === target) {
+    return { move: null, skip: null };
+  }
+  const { getPlatform } = await import("../platform");
+  const move: ProjectFileMove = { from: `project${current}`, to: `project${target}` };
+  try {
+    await projectFileText(await getPlatform().readFile(move.from), move);
+    return { move, skip: null };
+  } catch (error) {
+    const { errorMessage } = await import("@jxsuite/schema/parse");
+    return { move: null, skip: { path: move.from, reason: errorMessage(error) } };
+  }
 }
 
 /**
@@ -198,11 +270,14 @@ export async function planProjectConversion(
   const alreadyTarget = convertible.filter((path) => extensionOf(path) === target).length;
   const todo = convertible.filter((path) => extensionOf(path) !== target);
 
+  const projectFile = await planProjectFile(target);
+  const moving = new Set(projectFile.move === null ? todo : [...todo, projectFile.move.from]);
+
   const { workspace } = await import("../workspace/workspace");
   const { commitTabBuffers } = await import("../services/monaco-buffer");
   const dirty: string[] = [];
   for (const tab of workspace.tabs.values()) {
-    if (tab.documentPath !== null && todo.includes(tab.documentPath)) {
+    if (tab.documentPath !== null && moving.has(tab.documentPath)) {
       await commitTabBuffers(tab);
       if (tab.doc.dirty) {
         dirty.push(tab.documentPath);
@@ -211,7 +286,7 @@ export async function planProjectConversion(
   }
 
   const files: ProjectConversionFile[] = [];
-  const skipped: ProjectConversionSkip[] = [];
+  const skipped: ProjectConversionSkip[] = projectFile.skip === null ? [] : [projectFile.skip];
   let done = 0;
   await inBatches(todo, 8, async (path) => {
     const targetPath = `${path.slice(0, path.length - extensionOf(path).length)}${target}`;
@@ -242,6 +317,7 @@ export async function planProjectConversion(
     branches: await checkBranches(),
     dirty: dirty.toSorted(),
     files: files.toSorted((a, b) => a.path.localeCompare(b.path)),
+    projectFile: projectFile.move,
     skipped: skipped.toSorted((a, b) => a.path.localeCompare(b.path)),
     target,
   };
@@ -250,6 +326,8 @@ export async function planProjectConversion(
 /** What a run did. */
 export interface ProjectConversionResult {
   converted: number;
+  /** Whether the project file moved to its other name. */
+  projectFileConverted: boolean;
   failed: { path: string; message: string; detail: string }[];
   refsUpdated: number;
   filesChanged: number;
@@ -276,12 +354,45 @@ export async function runProjectConversion(
     converted: 0,
     failed: [],
     filesChanged: 0,
+    projectFileConverted: false,
     refsUpdated: 0,
   };
+  const { getPlatform } = await import("../platform");
+  const { errorMessage } = await import("@jxsuite/schema/parse");
+  const platform = getPlatform();
   let done = 0;
   for (const file of plan.files) {
+    /* Read again. The moves before this one repaired the references in this file, and the bytes the
+       plan rendered still name the old paths: writing those would undo the repair. */
+    let current: string;
+    try {
+      current = await platform.readFile(file.path);
+    } catch (error) {
+      result.failed.push({
+        detail: errorMessage(error),
+        message: `Could not read ${file.path}.`,
+        path: file.path,
+      });
+      done += 1;
+      onProgress?.(done, plan.files.length, file.path);
+      continue;
+    }
+    const fresh =
+      current === file.original
+        ? file.plan
+        : await buildPlan(file.path, current, plan.target, { references: false });
+    if (fresh.blocker !== null) {
+      result.failed.push({
+        detail: fresh.blocker,
+        message: `Could not convert ${file.path}.`,
+        path: file.path,
+      });
+      done += 1;
+      onProgress?.(done, plan.files.length, file.path);
+      continue;
+    }
     const tabOpen = [...workspace.tabs.values()].some((tab) => tab.documentPath === file.path);
-    const applied = await applyConversion(file.path, file.plan, file.original, tabOpen);
+    const applied = await applyConversion(file.path, fresh, current, tabOpen);
     if (applied.ok) {
       result.converted += 1;
       result.refsUpdated += applied.report.references?.refsUpdated ?? 0;
@@ -292,5 +403,66 @@ export async function runProjectConversion(
     done += 1;
     onProgress?.(done, plan.files.length, file.path);
   }
+  // Last, so that it is read with every reference the moves above repaired in it.
+  if (plan.projectFile !== null) {
+    try {
+      await convertProjectFile(plan.projectFile);
+      result.projectFileConverted = true;
+    } catch (error) {
+      result.failed.push({
+        detail: errorMessage(error),
+        message: `Could not convert ${plan.projectFile.from}.`,
+        path: plan.projectFile.from,
+      });
+    }
+  }
   return result;
+}
+
+/**
+ * Move the project file to its other name: the text is written to the old path, then renamed, so a
+ * folder never holds both. Studio then follows it: which file is the project's, the configuration
+ * document, and an open tab.
+ */
+async function convertProjectFile(move: ProjectFileMove): Promise<void> {
+  const { getPlatform } = await import("../platform");
+  const { markLocalMutation, markLocalWrite } = await import("../files/fs-events");
+  const platform = getPlatform();
+  const original = await platform.readFile(move.from);
+  const text = await projectFileText(original, move);
+  markLocalMutation(move.to);
+  markLocalWrite(move.from, text);
+  const { writeOverRead } = await import("../files/based-writes");
+  await writeOverRead(move.from, original, text);
+  let report;
+  try {
+    report = await platform.renameFile(move.from, move.to);
+  } catch (error) {
+    markLocalWrite(move.from, original);
+    await writeOverRead(move.from, text, original);
+    throw error;
+  }
+
+  const { learnProjectFileName } = await import("../files/project-file-name");
+  const { adoptProjectConfig, resetProjectConfigDocument } = await import("../tabs/project-config");
+  resetProjectConfigDocument();
+  await learnProjectFileName(platform);
+  const config = parseProjectSource(text, move.to);
+
+  const { workspace, openTab, renameTab } = await import("../workspace/workspace");
+  if (workspace.tabs.has(move.from)) {
+    const { formatForPath } = await import("./format-host");
+    renameTab(move.from, move.to, move.to);
+    /* SAFETY: the `project.json` tab's root is the configuration object itself, which the Tab type
+       calls a node (`tabs/project-config.ts`'s `configOf`). */
+    openTab({
+      document: structuredClone(config) as JxMutableNode,
+      documentPath: move.to,
+      id: move.to,
+      sourceFormat: formatForPath(move.to)?.name ?? null,
+    });
+  }
+  await adoptProjectConfig(config, text);
+  const { settleRename } = await import("../files/files");
+  await settleRename(move.from, move.to, report);
 }

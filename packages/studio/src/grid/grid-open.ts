@@ -25,6 +25,7 @@ import type { GridSource } from "./grid-source";
 import type { GridOpenSurfaceHandle, GridSourceGroup } from "../surfaces/grid-open";
 import type { Tab } from "../tabs/tab";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
+import { listedWhen } from "../ui/surface-states";
 
 /**
  * Open (or activate) a `.csv` file as a grid tab.
@@ -164,7 +165,7 @@ function sourceGroups(
         id: makeGridTabId({ connection: conn.name, kind: "data", table }),
         label: table,
       })),
-      state: conn.tables.length === 0 ? "empty" : "listed",
+      state: listedWhen(conn.tables.length > 0),
       title: `Data · ${conn.name}`,
     })),
   ];

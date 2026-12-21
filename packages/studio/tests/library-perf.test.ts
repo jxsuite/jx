@@ -41,9 +41,9 @@ const {
   renderLibraryMode,
   resetContentView,
   setLibraryLayout,
-  setLibraryLocale,
   setLibrarySearch,
 } = await import("../src/browse/library-pane");
+const { setWorkingLanguage } = await import("../src/i18n/working-language");
 const { PREVIEW_CACHE_LIMIT } = await import("../src/browse/library-preview");
 const { openTab, closeAllTabs } = await import("../src/workspace/workspace");
 
@@ -177,7 +177,7 @@ beforeEach(() => {
   invalidateLibrary();
   resetContentView();
   setLibraryLayout("cards");
-  setLibraryLocale("");
+  setWorkingLanguage("");
   setLibrarySearch("");
   install();
 });
@@ -335,7 +335,7 @@ describe(`${PAGE_COUNT} pages, the Pages collection`, () => {
     expect(librarySource().files().length).toBe(PAGE_COUNT);
     expect(cards()).toBe(40);
 
-    setLibraryLocale("fr");
+    setWorkingLanguage("fr");
     await flush();
     expect(cards()).toBe(40);
     expect(

@@ -1,8 +1,10 @@
 import "./with-dom.ts";
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { buildScope, renderNode } from "@jxsuite/runtime";
-import { installMockPlatform, resetStudioState } from "./harness";
+import { enableContentExtension, installMockPlatform, resetStudioState } from "./harness";
+import { refreshFormats } from "../src/format/format-host";
 import { invalidateParamValues } from "../src/page-params";
+import { setWorkingLanguage } from "../src/i18n/working-language";
 import { renderCheck } from "../src/services/render-critic";
 import type { JxDocument } from "@jxsuite/schema/types";
 import type { CandidateDocument, RenderVerdict } from "../src/services/ai-write-report";
@@ -22,19 +24,21 @@ function checkCandidate(doc: CandidateDocument): Promise<RenderVerdict> {
 describe("a document whose data is a lookup", () => {
   const realFetch = globalThis.fetch;
   let answers: ((response: Response) => void)[];
-  let bodies: { slug?: string }[];
+  let bodies: { slug?: string; $locale?: string }[];
 
   beforeEach(() => {
     answers = [];
     bodies = [];
     invalidateParamValues();
+    // A dynamic route's first entry comes from the enabled extension's ContentCollection.
+    enableContentExtension();
     const handler = mock(
       (_input: RequestInfo | URL, init?: RequestInit) =>
         new Promise<Response>((respond) => {
           answers.push(respond);
           /* SAFETY: every body here is the runtime's own lookup, whose config carries the entry's
              `slug` as these documents wrote it; a test reading a different shape fails its assertion. */
-          bodies.push(JSON.parse(String(init?.body)) as { slug?: string });
+          bodies.push(JSON.parse(String(init?.body)) as { slug?: string; $locale?: string });
         }),
     );
     globalThis.fetch = Object.assign(handler, { preconnect: realFetch.preconnect });
@@ -42,6 +46,7 @@ describe("a document whose data is a lookup", () => {
 
   afterEach(() => {
     globalThis.fetch = realFetch;
+    refreshFormats();
   });
 
   /** A page reading one collection, as the build would hand it the resolved value. */
@@ -59,6 +64,28 @@ describe("a document whose data is a lookup", () => {
       });
     }
   };
+
+  /* The check is of the render the author sees, and the canvas draws a layout's list in the
+     working language (studio.md §20.6). Set on every check, since the setting is realm-wide. */
+  test("asks in the working language, and in none under All languages", async () => {
+    resetStudioState({ projectConfig: { i18n: { defaultLocale: "en", locales: ["en", "es"] } } });
+    setWorkingLanguage("es");
+    try {
+      const scoped = renderCheck(pageReading("${state.posts.length} posts"));
+      await started();
+      answers.shift()!(Response.json([]));
+      await scoped;
+      setWorkingLanguage("");
+      const every = renderCheck(pageReading("${state.posts.length} posts"));
+      await started();
+      answers.shift()!(Response.json([]));
+      await every;
+      expect(bodies.map((body) => body.$locale ?? null)).toEqual(["es", null]);
+    } finally {
+      setWorkingLanguage("");
+      resetStudioState();
+    }
+  });
 
   test("is not refused for reading the data, unguarded, as the build lets it", async () => {
     const check = renderCheck(pageReading("${state.posts.length} posts, ${state.posts[0].title}"));

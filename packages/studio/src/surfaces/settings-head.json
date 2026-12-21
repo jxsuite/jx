@@ -624,7 +624,7 @@
                           {
                             "tagName": "jx-field",
                             "$props": {
-                              "label": "Script body",
+                              "label": "Script Body",
                               "span": true
                             },
                             "attributes": {
@@ -693,7 +693,7 @@
                       "style": {
                         "tagName": "jx-field",
                         "$props": {
-                          "label": "Style body",
+                          "label": "Style Body",
                           "span": true
                         },
                         "attributes": {
