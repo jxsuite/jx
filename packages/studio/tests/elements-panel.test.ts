@@ -585,13 +585,13 @@ describe("Insert panel — component scope", () => {
   const card: ComponentEntry = {
     path: "components/card.json",
     props: [],
-    source: "project",
+    source: "jx",
     tagName: "my-card",
   };
   const hero: ComponentEntry = {
     path: "components/hero.json",
     props: [],
-    source: "project",
+    source: "jx",
     tagName: "my-hero",
   };
   const page = (doc: JxMutableNode) =>
