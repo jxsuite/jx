@@ -47,7 +47,7 @@ Add a `count` to state, a button, and an `onclick` that increments it, and you'v
 
 ## 5. Commit and publish
 
-When you're happy, switch to the **Publish** workspace (:kbd[⌘5], or the last tab in the Command Bar). **Review changes** lists what you changed: check the files to include, write a summary, and click the button under it, which commits and pushes. If the project has no remote yet, **Create GitHub repository** makes one and pushes to it for you.
+When you're happy, switch to the **Publish** workspace (:kbd[⌘5], or the last tab in the Command Bar). **Review changes** lists what you changed: check the files to include, write a summary, and click the button under it, which commits and pushes. If the project has no remote yet, commit your changes first, then **Create GitHub Repository** makes one and pushes to it for you.
 
 ![The publish card in Review changes: the destination, the summary and the publish button](https://jxsuite.com/content/docs/images/git-commit.png)
 

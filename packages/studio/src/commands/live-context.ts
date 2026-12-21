@@ -91,6 +91,7 @@ export interface LiveContextSources {
 function capabilities(platform: StudioPlatform | null): CommandContext["capability"] {
   const has = (key: keyof StudioPlatform) => isFunction(platform?.[key]);
   return {
+    addRepository: has("listRepos") && has("importProject"),
     dataRows: has("dataRows"),
     fileTypes: fileTypeRegistration(platform) !== null,
     // The real member now, not the `codeService` stand-in it was minted against: the usage query is
@@ -136,6 +137,9 @@ export function createLiveContext(sources: LiveContextSources): () => CommandCon
     ctx.project.isMultilingual =
       (resolveI18n(project?.projectConfig ?? {}).i18n?.locales.length ?? 0) > 1;
     ctx.git.ahead = shell.git.status?.ahead ?? 0;
+    // A host that reports no array has no remote to name: `remoteStep` reads it the same way.
+    const remotes: unknown = shell.git.status?.remotes;
+    ctx.git.hasRemote = Array.isArray(remotes) && remotes.length > 0;
     ctx.git.behind = shell.git.status?.behind ?? 0;
     ctx.git.dirtyCount = shell.git.status?.files.length ?? 0;
     ctx.workspace.id = shell.workspace;

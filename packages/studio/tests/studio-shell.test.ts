@@ -116,6 +116,10 @@ document.body.innerHTML = `
 let toolbarCtx: any = null;
 let paneCtx: any = null;
 let welcomeCtx: any = null;
+interface AddRepositoryDeps {
+  onAdded?: (root: string) => void;
+}
+let addRepositoryDeps: AddRepositoryDeps | null = null;
 let blockBarCtx: any = null;
 let canvasRenderCtx: any = null;
 let canvasPatcherCtx: any = null;
@@ -128,8 +132,8 @@ const scheduleCanvasRenderMock = mock((_paneId?: string) => {});
 const renderCanvasMock = mock(() => {});
 let consumePatchedReturn = false;
 const consumePatchedMock = mock((_doc: JxMutableNode, _paneId?: string) => consumePatchedReturn);
-let newProjectResult: { root: string } | null = null;
-let addRepoResult: { root: string } | null = null;
+const newProjectResult: { root: string } | null = null;
+const addRepoResult: { root: string } | null = null;
 let pickerEnabled = false;
 let pickerResult: { root: string } | null = null;
 
@@ -305,6 +309,9 @@ void mock.module("../src/new-project/add-repo-modal.ts", () => ({
   openProjectPickerModal: mock(async () => pickerResult),
   platformSupportsAddRepo: mock(() => true),
   platformUsesRepoPicker: mock(() => pickerEnabled),
+  registerAddRepositoryCommands: mock((_registry: CommandRegistry, deps?: AddRepositoryDeps) => {
+    addRepositoryDeps = deps ?? null;
+  }),
 }));
 
 // Capture the left-panel mount ctx (setGitDiffState / renderCanvas / cloneRepository arrows).
@@ -1496,41 +1503,11 @@ describe("project open delegates", () => {
     expect(statusMessages).toHaveLength(0);
   });
 
-  test("welcome openNewProject does nothing when the modal is cancelled", async () => {
-    newProjectResult = null;
-    await welcomeCtx.openNewProject();
-    expect(statusMessages).toHaveLength(0);
-  });
-
-  test("welcome openNewProject delegates to the wizard, which adopts its own result", async () => {
-    /* Adoption is now `openNewProjectModal`'s own job (new-project-modal.ts's `finishCreated` →
-       `adoptCreatedProject`) rather than this handler's — covered by new-project-modal.test.ts and
-       project-adoption.test.ts. This module mocks `openNewProjectModal` wholesale, so there is
-       nothing further for studio.ts's welcome handler to observe or do with the result. */
-    newProjectResult = { root: "/new/site" };
-    try {
-      await welcomeCtx.openNewProject();
-    } finally {
-      newProjectResult = null;
-    }
-    expect(statusMessages).toHaveLength(0);
-  });
-
-  test("welcome addExistingRepo does nothing when the modal is cancelled", async () => {
-    addRepoResult = null;
-    await welcomeCtx.addExistingRepo();
-    expect(statusMessages).toHaveLength(0);
-  });
-
-  test("welcome addExistingRepo opens the imported repo", async () => {
-    addRepoResult = { root: "/added/repo" };
-    try {
-      // AddExistingRepo fires openRecentProject without awaiting it; poll for completion.
-      await welcomeCtx.addExistingRepo();
-      await waitFor(() => recentProjectOpened());
-    } finally {
-      addRepoResult = null;
-    }
+  test("onAdded refreshes the catalogue and opens the added repository", async () => {
+    expect(addRepositoryDeps?.onAdded).toBeTypeOf("function");
+    // The record fires `onAdded` without awaiting the open; poll for completion.
+    addRepositoryDeps!.onAdded!("/added/repo");
+    await waitFor(() => recentProjectOpened());
     expect(platform.projectRoot).toBe("/added/repo");
     expect(statusMessages).toHaveLength(0);
   });
@@ -1569,12 +1546,6 @@ describe("wiring arrows", () => {
       featureQueries: [],
       sizeBreakpoints: [],
     });
-  });
-
-  test("welcome openProject delegates to the platform open flow", async () => {
-    const before = state.calls.filter((c) => c[0] === "openProject").length;
-    await welcomeCtx.openProject();
-    expect(state.calls.filter((c) => c[0] === "openProject").length).toBe(before + 1);
   });
 
   test("tab bar exposes downloadFile and uploadFile; canvas render ctx exposes the git-diff hooks", () => {
@@ -1954,12 +1925,9 @@ describe("source control wiring", () => {
 
   test("clone-repository delegates report unsupported platforms", async () => {
     const { runCloneRepository } = await import("../src/publish/source-control");
-    // The in-memory platform has no gitClone, so both delegates hit the unsupported guard.
+    // The in-memory platform has no gitClone, so the delegate hits the unsupported guard.
     runCloneRepository();
     await flush();
-    expect(statusMessages.at(-1)).toBe("Cloning is not supported on this platform.");
-    statusMessages.length = 0;
-    await welcomeCtx.cloneRepository();
     expect(statusMessages.at(-1)).toBe("Cloning is not supported on this platform.");
   });
 });
@@ -2196,7 +2164,7 @@ describe("multi-window project routing", () => {
     test("a target is not needed to open into this window — the default is where you are", async () => {
       // The toolbar button and the welcome screen call the same private function with no argument.
       const bindingPicks = state.calls.filter((c) => c[0] === "openProject").length;
-      await welcomeCtx.openProject();
+      await toolbarCtx.openProject();
       expect(state.calls.filter((c) => c[0] === "openProject")).toHaveLength(bindingPicks + 1);
     });
   });

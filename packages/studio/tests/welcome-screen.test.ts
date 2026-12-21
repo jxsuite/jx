@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { JsonValue } from "@jxsuite/schema/types";
 import type { AccountNotice } from "../src/types";
+import type { AnyCommand } from "../src/commands/registry";
 import { INSTALL_URL, JOIN_OFFER } from "./shared-fixtures";
 
 const {
@@ -20,6 +21,12 @@ const {
   renderWelcome,
   shortenPath,
 } = await import("../src/surfaces/welcome");
+const { problems, resetNotifications } = await import("../src/services/notify");
+const { createCommandRegistry } = await import("../src/commands/registry");
+const { makeContext } = await import("../src/commands/context");
+const { setActiveRegistry } = await import("../src/commands/active-registry");
+const { canOpenProject, getPlatform } = await import("../src/platform");
+const { isFunction } = await import("@jxsuite/schema/guards");
 const { hydrateProjectList, resetProjectList } = await import("../src/project-list");
 const projectOpeningModule = await import("../src/project-opening");
 const { beginProjectOpening, isOpeningProject } = projectOpeningModule;
@@ -45,9 +52,73 @@ function makeCtx(): Ctx {
   };
 }
 
+/**
+ * The registry the bootstrap would publish, holding the four Start records. Each stand-in keeps the
+ * real record's title, icon and `when`, and runs the test's spy where the real one runs its flow.
+ */
+function startRegistry(ctx: Ctx, refuse = false) {
+  const platform = getPlatform();
+  const reg = createCommandRegistry({
+    getContext: () =>
+      makeContext({
+        capability: {
+          addRepository: isFunction(platform.listRepos) && isFunction(platform.importProject),
+          gitClone: isFunction(platform.gitClone),
+          openProject: canOpenProject(platform),
+        },
+      }),
+  });
+  const record = (
+    id: string,
+    title: string,
+    icon: string,
+    run: () => void,
+    when?: AnyCommand["when"],
+  ): AnyCommand => ({
+    category: "Project",
+    icon,
+    id,
+    level: "application",
+    run,
+    title,
+    when: when ?? (() => true),
+  });
+  reg.registerAll([
+    record("project.new", "New Project…", "plus", () => {
+      if (refuse) {
+        throw new RangeError("the wizard refused");
+      }
+      ctx.openNewProject();
+    }),
+    record(
+      "project.open",
+      "Open Project…",
+      "folder-open",
+      () => ctx.openProject(),
+      (c) => c.capability.openProject,
+    ),
+    record(
+      "git.clone",
+      "Clone Git Repository…",
+      "download-simple",
+      () => ctx.cloneRepository(),
+      (c) => c.capability.gitClone,
+    ),
+    record(
+      "project.addRepository",
+      "Add Existing Repository…",
+      "cube",
+      () => ctx.addExistingRepo(),
+      (c) => c.capability.addRepository,
+    ),
+  ]);
+  return reg;
+}
+
 /** Draw the pane into a fresh host and let the surface mount, reconcile and connect. */
-async function renderScreen(ctx: Ctx): Promise<HTMLElement> {
-  initWelcome(ctx);
+async function renderScreen(ctx: Ctx, publish = true): Promise<HTMLElement> {
+  initWelcome({ openRecentProject: ctx.openRecentProject });
+  setActiveRegistry(publish ? startRegistry(ctx) : null);
   const host = document.createElement("div");
   document.body.append(host);
   renderWelcome(host);
@@ -103,6 +174,7 @@ function seedRecents(entries: { name: string; root: string; timestamp: number }[
 }
 
 beforeEach(() => {
+  resetNotifications();
   localStorage.removeItem(RECENT_KEY);
   resetProjectList();
   resetAccountStatus();
@@ -111,6 +183,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   disposeWelcome();
+  setActiveRegistry(null);
   document.body.replaceChildren();
   await flush();
 });
@@ -180,6 +253,65 @@ describe("renderWelcome — start commands", () => {
     expect(btns[2]!.textContent).toContain("Clone Git Repository…");
     pointer(btns[2]!, "click");
     expect(ctx.cloneRepository).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("renderWelcome — the Start list is the records", () => {
+  test("the Start list is the four records, titled and iconed by the registry", async () => {
+    installMockPlatform({
+      gitClone: async () => ({ ok: true, root: "/cloned" }),
+      importProject: () => Promise.resolve({ root: "octocat/site@main" }),
+      listRepos: () => Promise.resolve([]),
+    });
+    const host = await renderScreen(makeCtx());
+    expect(actions(host).map((button) => button.textContent.trim())).toEqual([
+      "New Project…",
+      "Open Project…",
+      "Clone Git Repository…",
+      "Add Existing Repository…",
+    ]);
+  });
+
+  test("a record whose `when` fails is not listed", async () => {
+    delete installMockPlatform().platform.openProject;
+    const host = await renderScreen(makeCtx());
+    expect(actions(host).map((button) => button.textContent.trim())).toEqual(["New Project…"]);
+  });
+
+  test("a tile runs its record, and a refusal is filed under Welcome", async () => {
+    const ctx = makeCtx();
+    const host = await renderScreen(ctx);
+    const [newBtn, openBtn] = actions(host);
+    pointer(newBtn!, "click");
+    pointer(openBtn!, "click");
+    expect(ctx.openNewProject).toHaveBeenCalledTimes(1);
+    expect(ctx.openProject).toHaveBeenCalledTimes(1);
+    // A record refused after the list was drawn is filed in Problems, not swallowed.
+    setActiveRegistry(startRegistry(ctx, true));
+    await flush();
+    pointer(actions(host)[0]!, "click");
+    await flush();
+    expect(problems.map((record) => [record.source, record.message])).toEqual([
+      ["Welcome", "the wizard refused"],
+    ]);
+  });
+
+  test("no registry, no tiles and no throw", async () => {
+    const host = await renderScreen(makeCtx(), false);
+    expect(actions(host)).toHaveLength(0);
+  });
+
+  test("the tiles appear when the registry is published after the pane mounted", async () => {
+    const ctx = makeCtx();
+    const host = await renderScreen(ctx, false);
+    expect(actions(host)).toHaveLength(0);
+    setActiveRegistry(startRegistry(ctx));
+    await flush();
+    await flush();
+    expect(actions(host).map((button) => button.textContent.trim())).toEqual([
+      "New Project…",
+      "Open Project…",
+    ]);
   });
 });
 
