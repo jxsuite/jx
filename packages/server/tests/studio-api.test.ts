@@ -1959,6 +1959,23 @@ describe("format endpoints", () => {
     expect(await res.json()).toEqual({ entries: [{ slug: "a" }] });
   });
 
+  test("POST /__studio/paths hands the working locale to the resolver", async () => {
+    const url = new URL("http://localhost/__studio/paths");
+    const req = new Request(url, {
+      body: JSON.stringify({
+        dir: FMT_DIR,
+        locale: "xx",
+        paths: { param: "slug", values: ["a"] },
+      }),
+      method: "POST",
+    });
+    const res = await callApi(req, url, FMT_DIR);
+    expect(res.status).toBe(500);
+    expect(JSON.stringify(await res.json())).toContain(
+      String.raw`locale \"xx\" is not one of the project's declared locales`,
+    );
+  });
+
   test("POST /__studio/paths without paths is invalid-request", async () => {
     const url = new URL("http://localhost/__studio/paths");
     const req = new Request(url, { body: JSON.stringify({ dir: FMT_DIR }), method: "POST" });

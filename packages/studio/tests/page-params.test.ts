@@ -280,6 +280,11 @@ describe("loadParamLabels", () => {
     expect(await loadParamLabels("l4", { param: "lang", values: ["en", "fr"] })).toEqual({});
     expect(await loadParamLabels("l5", [{ id: "x" }])).toEqual({});
     expect(await loadParamLabels("l6", null)).toEqual({});
+    // A blank or non-string content type names no collection to read titles from.
+    expect(await loadParamLabels("l6b", { contentType: "" })).toEqual({});
+    /* SAFETY: a hand-written document can hold any JSON where the type says string; the read must
+       refuse it rather than trust the declared shape. */
+    expect(await loadParamLabels("l6c", { contentType: 7 } as never)).toEqual({});
   });
 
   test("a failing collection read leaves the values called by themselves", async () => {
