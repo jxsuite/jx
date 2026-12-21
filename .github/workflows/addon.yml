@@ -27,13 +27,14 @@ on:
 
 jobs:
   build:
-    name: ${{ matrix.triple }}
+    name: ${{ matrix.cross && format('{0} + {1}', matrix.triple, matrix.cross) || matrix.triple }}
     strategy:
       fail-fast: false
       matrix:
         # `probe` is where the built addon can be run: `host` on a runner of the leg's own
         # platform, `alpine` in a musl container, `none` for a cross-compiled CPU no runner here
-        # executes (those two are built from the same sources as a leg that is probed).
+        # executes (those are built from the same sources as a leg that is probed). A leg may also
+        # build a `cross` triple for `cross-target` on the same runner; that addon is never probed.
         include:
           - {
               triple: linux-x64-gnu,
@@ -59,8 +60,20 @@ jobs:
               target: aarch64-unknown-linux-musl,
               probe: alpine,
             }
-          - { triple: darwin-x64, os: macos-latest, target: x86_64-apple-darwin, probe: none }
-          - { triple: darwin-arm64, os: macos-latest, target: aarch64-apple-darwin, probe: host }
+          # Both macOS triples come from ONE leg. Hosted macOS runners are arm64 only now, scarce,
+          # and GitHub gives up on a queued job after about fifteen minutes ("The job was not
+          # acquired by Runner of type hosted even after multiple attempts"). With one leg per
+          # triple, a release needed two of them, and four releases lost one (runs 47377702691,
+          # 47858034295, 49653547602, 50832438623). darwin-x64 was already cross-compiled on that
+          # arm64 runner and never run, so building it here as the leg's `cross` gives up nothing.
+          - {
+              triple: darwin-arm64,
+              os: macos-latest,
+              target: aarch64-apple-darwin,
+              probe: host,
+              cross: darwin-x64,
+              cross-target: x86_64-apple-darwin,
+            }
           - {
               triple: win32-x64-msvc,
               os: windows-latest,
@@ -85,7 +98,7 @@ jobs:
           install: "false"
       - uses: ./.github/actions/setup-rust
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.target }} ${{ matrix.cross-target }}
           # The runner's release is in the key: this job's id is `build`, like the desktop lanes'
           # that compile on a newer Ubuntu, and their cached build scripts do not run on 22.04.
           cache-key: ${{ matrix.os }}-${{ matrix.triple }}
@@ -113,4 +126,13 @@ jobs:
         with:
           name: addon-${{ matrix.triple }}
           path: packages/compiler-binding/jx-compiler.${{ matrix.triple }}.node
+          if-no-files-found: error
+      - if: matrix.cross
+        shell: bash
+        run: bun packages/compiler-binding/scripts/build.ts --target ${{ matrix.cross-target }} --as ${{ matrix.cross }}
+      - if: matrix.cross
+        uses: actions/upload-artifact@v7
+        with:
+          name: addon-${{ matrix.cross }}
+          path: packages/compiler-binding/jx-compiler.${{ matrix.cross }}.node
           if-no-files-found: error
