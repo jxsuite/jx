@@ -9,6 +9,7 @@
 
 import type {
   EnvironmentVariable,
+  PathParams,
   ProjectBlock,
   StudioHints,
 } from "@jxsuite/schema/format-registry";
@@ -16,6 +17,7 @@ import type {
   JsonObject,
   JsonValue as SchemaJsonValue,
   JxMutableNode,
+  JxPathsDef,
 } from "@jxsuite/schema/types";
 
 /**
@@ -23,6 +25,26 @@ import type {
  * schema's precise recursive JSON model.
  */
 export type JsonValue = SchemaJsonValue | undefined;
+
+// ─── Route parameters ────────────────────────────────────────────────────────
+
+/** `POST /__studio/paths`: a page's `$paths` value, expanded by the site build's own resolver. */
+export interface ResolvePathsRequest {
+  /** The `$paths` value (an array or an object). */
+  paths: JxPathsDef;
+  /** The page's project-relative path; its locale scopes a localized collection. */
+  page?: string;
+  /**
+   * The working language (studio.md §20.6), for a page whose path names no language: the language a
+   * `$locale` names to the class resolver. The page's own language wins over it.
+   */
+  locale?: string;
+}
+
+/** The expanded entries: one route-parameter object each, `_meta` included. */
+export interface ResolvePathsResult {
+  entries: PathParams[];
+}
 
 // ─── Errors ──────────────────────────────────────────────────────────────────
 

@@ -119,6 +119,13 @@ describe("STUDIO_ROUTES", () => {
     expect(STUDIO_ROUTES.extensionCatalog.degradation).not.toContain(".json");
   });
 
+  test("the paths route is an optional POST that names resolvePaths", () => {
+    expect(STUDIO_ROUTES.paths.path).toBe("/__studio/paths");
+    expect(STUDIO_ROUTES.paths.method).toBe("POST");
+    expect(STUDIO_ROUTES.paths.summary).toContain("resolvePaths");
+    expect(STUDIO_ROUTES.paths.degradation).toContain("value list");
+  });
+
   test("class resolution and class schemas are optional routes naming their PAL members", () => {
     expect(STUDIO_ROUTES.resolveClass).toMatchObject({
       method: "POST",

@@ -48,6 +48,8 @@ import type {
   ProjectListEntry,
   ProjectSchemasResponse,
   RecentProjectEntry,
+  ResolvePathsRequest,
+  ResolvePathsResult,
   ReferencesResult,
   RenameResult,
   KeyValuePatch,
@@ -631,13 +633,20 @@ export interface StudioPlatform {
   fetchPluginSchema: (src: string, prototype?: string, base?: string) => Promise<JsonValue>;
   /**
    * Resolve a class-prototype config through the backend's `/__jx_resolve__` pipeline (with the
-   * project's content types loaded) and return the parsed result. Used by the tab-bar's dynamic
-   * route-param picker to enumerate ContentCollection entries. Optional: platforms without a
-   * resolve backend omit it and the picker falls back to a plain fetch. The body is posted as the
+   * project's content types loaded) and return the parsed result. Bakes a dynamic page's
+   * param-bound state for preview (`resolveParamBoundState`) and reads the titles the tab-bar's
+   * route-param picker names a content collection's values by. Optional: platforms without a
+   * resolve backend omit it and the canvas falls back to a plain fetch. The body is posted as the
    * caller built it: the caller adds the working language as `$locale` (studio.md §20.6), so a
    * platform forwards it and adds nothing of its own.
    */
   resolveClass?: (body: JsonObject) => Promise<JsonValue>;
+  /**
+   * Expand a page's `$paths` with the site build's own resolver (`POST /__studio/paths`). The
+   * route-parameter picker's source for every extension `$paths` source; the core shapes resolve in
+   * the studio itself. Optional: a backend without the route offers values for those alone.
+   */
+  resolvePaths?: (request: ResolvePathsRequest) => Promise<ResolvePathsResult>;
   /**
    * Whether the canvas may run a `timing: "server"` function through the runtime's
    * `/__jx_server__`. Absent means the host's answer is `resolveClass`'s presence, which is true of

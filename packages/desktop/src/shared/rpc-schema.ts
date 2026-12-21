@@ -22,6 +22,8 @@ import type {
 import type { FormatActionRequest, SiteBuildResult } from "@jxsuite/studio/types";
 import type { FormatEntry } from "@jxsuite/schema/format-registry";
 import type {
+  ResolvePathsRequest,
+  ResolvePathsResult,
   AppInfo,
   CodeServiceResult,
   ComponentMeta,
@@ -403,6 +405,10 @@ export interface StudioRPC {
       formatAction: {
         params: FormatActionRequest;
         response: JxMutableNode | string;
+      };
+      resolvePaths: {
+        params: ResolvePathsRequest;
+        response: ResolvePathsResult;
       };
       // Data surface + secrets — desktop twins of /__studio/data/* + /__studio/secrets
       // (@jxsuite/protocol shapes; names-only secrets, owner-console row CRUD)

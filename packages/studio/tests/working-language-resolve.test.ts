@@ -2,11 +2,11 @@
  * The working language on every class resolve Studio posts (studio.md §20.6).
  *
  * What the cases defend: each door that posts a class entry (the canvas's repeater bake, its
- * route-bound bake, and the `$paths` picker through the platform and through the plain fetch) sends
- * the working language as `$locale` while one is chosen, and sends none under All languages or on a
- * project in one language, since a backend refuses a `$locale` the project does not declare. And a
- * changed language asks again: the bake and the picker are cached, and a cache that did not know
- * the language would go on answering with the last one's lists.
+ * route-bound bake, and the `$paths` picker's titles and its expansion request) sends the working
+ * language as `$locale` while one is chosen, and sends none under All languages or on a project in
+ * one language, since a backend refuses a `$locale` the project does not declare. And a changed
+ * language asks again: the bake and the picker are cached, and a cache that did not know the
+ * language would go on answering with the last one's lists.
  */
 import {
   CONTENT_COLLECTION_CLASS,
@@ -19,12 +19,27 @@ import { FOUR_LANGUAGES } from "./shared-fixtures";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { setWorkingLanguage, withWorkingLanguage } from "../src/i18n/working-language";
 import { bakeRepeaterSources, invalidateRepeaterSources } from "../src/canvas/repeater-sources";
-import { invalidateParamValues, loadParamValues, resolveParamBoundState } from "../src/page-params";
+import {
+  invalidateParamValues,
+  loadParamLabels,
+  loadParamValues,
+  resolveParamBoundState,
+} from "../src/page-params";
 import { documentBase } from "../src/canvas/canvas-origin";
 import type { JsonObject, JsonValue, JxMutableNode } from "@jxsuite/schema/types";
+import type { ResolvePathsRequest, ResolvePathsResult } from "@jxsuite/protocol/types";
 
 /** The bodies the backend was asked to resolve, oldest first. */
 let asked: JsonObject[] = [];
+
+/** The `$paths` expansions the backend was asked for, oldest first. */
+let expanded: ResolvePathsRequest[] = [];
+
+/** The backend's `$paths` expansion: one entry named for the language it was asked in. */
+function expandPaths(request: ResolvePathsRequest): Promise<ResolvePathsResult> {
+  expanded.push(request);
+  return Promise.resolve({ entries: [{ slug: `${request.locale ?? "every"}-entry` }] });
+}
 
 /** Where the canvas is served: a real origin, so a page's URL can be formed under it. */
 const CANVAS_URL = "http://localhost:5173/canvas.html";
@@ -36,6 +51,7 @@ function installResolver(): void {
       asked.push(body);
       return Promise.resolve([{ data: {}, id: `${String(body.$locale ?? "every")}-entry` }]);
     },
+    resolvePaths: expandPaths,
   });
 }
 
@@ -45,6 +61,7 @@ beforeEach(() => {
   invalidateRepeaterSources();
   invalidateParamValues();
   asked = [];
+  expanded = [];
   installResolver();
   enableContentExtension();
 });
@@ -145,12 +162,27 @@ describe("the route-bound bake", () => {
 });
 
 describe("the $paths picker", () => {
-  /* Posted as the page posts its own entry, with its URL as `$base`: the backend reads the
-     language from the page's path first, so the candidates are the entries the page can find. */
-  test("posts the working language with the page's URL as $base", async () => {
+  /* The values are the backend's expansion, asked with the page and the working language: the
+     backend reads the language from the page's path first, as the resolve proxy reads `$base`. */
+  test("asks for the values with the page and the working language", async () => {
     setWorkingLanguage("es");
     const values = await loadParamValues("pages/videos/[slug].json", { contentType: "videos" });
     expect(values).toEqual({ slug: ["es-entry"] });
+    expect(expanded).toEqual([
+      { locale: "es", page: "pages/videos/[slug].json", paths: { contentType: "videos" } },
+    ]);
+  });
+
+  test("names no language under All languages", async () => {
+    await loadParamValues("pages/videos/[slug].json", { contentType: "videos" });
+    expect(expanded[0]).not.toHaveProperty("locale");
+  });
+
+  /* The titles are read as the page reads its own entry (studio.md §20.6): with its URL as
+     `$base` and the working language as `$locale`. */
+  test("reads the titles with the working language and the page's URL as $base", async () => {
+    setWorkingLanguage("es");
+    await loadParamLabels("pages/videos/[slug].json", { contentType: "videos" });
     expect(asked[0]).toEqual({
       $base: new URL("pages/videos/[slug].json", documentBase()).href,
       $locale: "es",
@@ -160,26 +192,26 @@ describe("the $paths picker", () => {
     });
   });
 
-  /* The review's case: an unprefixed page under `prefix-except-default` is served in English, so
-     it is the page's URL, not the working language alone, that decides which slugs it is offered. */
-  test("names the page under prefix-except-default, so its own language wins", async () => {
+  test("names the page under prefix-except-default, so its own language can win", async () => {
     resetStudioState({
       projectConfig: { i18n: { ...FOUR_LANGUAGES, routing: "prefix-except-default" } },
       projectRoot: "site",
     });
     installResolver();
     setWorkingLanguage("es");
-    await loadParamValues("pages/videos/[slug].json", { contentType: "videos" });
+    await loadParamLabels("pages/videos/[slug].json", { contentType: "videos" });
     expect(asked[0]?.$locale).toBe("es");
     expect(String(asked[0]?.$base)).toBe(
       new URL("pages/videos/[slug].json", documentBase("site")).href,
     );
+    expect(expanded[0]?.page).toBe("pages/videos/[slug].json");
   });
 
   test("posts no $base for a block that names no page", async () => {
     setWorkingLanguage("es");
-    await loadParamValues(null, { contentType: "videos" });
+    await loadParamLabels(null, { contentType: "videos" });
     expect(asked[0]).not.toHaveProperty("$base");
+    expect(expanded[0]).not.toHaveProperty("page");
   });
 
   test("posts no $base when the document base cannot be formed", async () => {
@@ -190,9 +222,10 @@ describe("the $paths picker", () => {
         asked.push(body);
         return Promise.resolve([]);
       },
+      resolvePaths: expandPaths,
     });
     setWorkingLanguage("es");
-    await loadParamValues("pages/videos/[slug].json", { contentType: "videos" });
+    await loadParamLabels("pages/videos/[slug].json", { contentType: "videos" });
     expect(asked[0]).not.toHaveProperty("$base");
     expect(asked[0]?.$locale).toBe("es");
   });
@@ -204,31 +237,18 @@ describe("the $paths picker", () => {
     await loadParamValues("pages/videos/[slug].json", paths);
     setWorkingLanguage("");
     const every = await loadParamValues("pages/videos/[slug].json", paths);
-    expect(asked.map((body) => body.$locale ?? null)).toEqual(["es", null]);
+    expect(expanded.map((request) => request.locale ?? null)).toEqual(["es", null]);
     expect(every).toEqual({ slug: ["every-entry"] });
   });
 
-  test("posts it through the plain fetch on a platform with no resolveClass", async () => {
+  test("reads no titles on a platform with no resolveClass", async () => {
     // The harness platform has no `resolveClass` of its own.
-    installMockPlatform({ canvasUrl: CANVAS_URL });
+    installMockPlatform({ canvasUrl: CANVAS_URL, resolvePaths: expandPaths });
     setWorkingLanguage("bn");
-    const posted: string[] = [];
-    const realFetch = globalThis.fetch;
-    globalThis.fetch = Object.assign(
-      async (_resource: RequestInfo | URL, init?: RequestInit) => {
-        posted.push(String(init?.body));
-        return Response.json([{ data: {}, id: "bn-entry" }]);
-      },
-      { preconnect: realFetch.preconnect },
-    );
-    try {
-      const values = await loadParamValues("pages/videos/[slug].json", { contentType: "videos" });
-      expect(values).toEqual({ slug: ["bn-entry"] });
-      expect(posted).toHaveLength(1);
-      expect(posted[0]).toContain('"$locale":"bn"');
-      expect(posted[0]).toContain('"$base":');
-    } finally {
-      globalThis.fetch = realFetch;
-    }
+    const paths = { contentType: "videos" };
+    expect(await loadParamLabels("pages/videos/[slug].json", paths)).toEqual({});
+    expect(await loadParamValues("pages/videos/[slug].json", paths)).toEqual({
+      slug: ["bn-entry"],
+    });
   });
 });

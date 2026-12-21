@@ -14,6 +14,8 @@
  * the project's JSON components (desktop.md §10.2). Class resolution is not omitted either:
  * `resolveClass` and `fetchPluginSchema` ask the session's `/resolve` and `/plugin-schema` routes,
  * which resolve the classes the platform bundles over the session's own tree (desktop.md §10.1).
+ * Nor is `$paths` expansion: `resolvePaths` asks the session's `/paths` route, which runs the
+ * build's own resolver over the same tree.
  */
 
 import { negotiateCollab } from "@jxsuite/collab/negotiate";
@@ -63,7 +65,13 @@ import type {
   StudioPlatform,
 } from "../types";
 import { problemDetail, problemSlug } from "@jxsuite/protocol";
-import type { ReadFilesRequest, ReadFilesResult, UploadResult } from "@jxsuite/protocol";
+import type {
+  ReadFilesRequest,
+  ReadFilesResult,
+  ResolvePathsRequest,
+  ResolvePathsResult,
+  UploadResult,
+} from "@jxsuite/protocol";
 import {
   CLOUD_EVENTS_PATH,
   createCloudProjectStateClient,
@@ -1546,6 +1554,29 @@ export function createCloudPlatform(project: CloudProject | null): StudioPlatfor
     async resolveClass(body: JsonObject) {
       const res = await postJson("/resolve", body);
       return okJson<JsonValue>(res, `Class resolution failed: ${res.status}`);
+    },
+
+    /**
+     * Expand a page's `$paths` on the session — the dev server's `POST /__studio/paths`, served
+     * under this session's base path as `POST /paths`, with the same body (`paths`, the page's
+     * project-relative path as `page`, and the working language as `locale` while one is chosen)
+     * and the same `{ entries }` answer, `_meta` included. The session runs the build's own
+     * resolver over its tree, so a `{ table }` source is expanded from the project's data as `jx
+     * build` expands it.
+     *
+     * Throws on a failed answer with the backend's own sentence, as the dev server adapter does:
+     * the picker catches it, offers no values, and asks again on its next read.
+     */
+    async resolvePaths(request: ResolvePathsRequest) {
+      const res = await api("/paths", {
+        body: JSON.stringify(request),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+      return okJson<ResolvePathsResult>(
+        res,
+        `Route parameters could not be resolved: ${res.status}`,
+      );
     },
 
     /* A class resolves here, but a `timing: "server"` function does not run: the session executes

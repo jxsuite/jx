@@ -4,10 +4,13 @@
  *
  * A page like `pages/products/[sku].json` declares its candidate values in a `$paths` block
  * (site-architecture.md §4.3). At build time the compiler expands those into concrete routes
- * (`resolvePathEntries` in `@jxsuite/compiler`); in the studio the same shapes are resolved live so
- * the author can pick one value to render. The chosen values are substituted into the canvas render
- * document (`substitutePreviewParams`), and `canvasPageRoute` gives the page's context injection
- * the route the build gives the matching built page (§4.1).
+ * (`resolvePathEntries` in `@jxsuite/compiler`); in the studio the core shapes are resolved live,
+ * and every extension source is expanded by the backend with that same resolver
+ * (`StudioPlatform.resolvePaths`), so the author can pick one value to render. A content
+ * collection's values are named by their entries' titles, read through the canvas's own class
+ * pipeline. The chosen values are substituted into the canvas render document
+ * (`substitutePreviewParams`), and `canvasPageRoute` gives the page's context injection the route
+ * the build gives the matching built page (§4.1).
  */
 
 import { routeForPage } from "@jxsuite/site/page-index";
@@ -32,6 +35,8 @@ import type {
   JxStateDefinition,
 } from "@jxsuite/schema/types";
 
+import type { PathParams } from "@jxsuite/schema/format-registry";
+import type { ResolvePathsRequest } from "@jxsuite/protocol/types";
 /** Param name → candidate values, in `$paths` declaration order. */
 export type ParamValues = Record<string, string[]>;
 
@@ -194,46 +199,6 @@ async function resolveParamValues(
     return { labels: {}, values: out };
   }
 
-  // Content type-based: { contentType: "blog", param: "slug", field: "id" } — an open extension
-  // Discriminator member on JxPathsDef, so narrow to string. Resolved through the backend's
-  // ContentCollection pipeline (the same one the canvas's ContentEntry uses), so every offered
-  // Value is guaranteed to resolve in preview.
-  if ("contentType" in pathsDef && isString(pathsDef.contentType) && pathsDef.contentType) {
-    const param = pathsDef.param ?? "slug";
-    const field = pathsDef.field ?? "id";
-    /* Posted as the page posts its own entry (studio.md §20.6): with the page's URL as `$base` and
-       the working language as `$locale` (resolveStateEntry adds it). The backend reads the language
-       from the page's path first, so the candidates are the entries the page's `ContentEntry` can
-       find: `pages/es/[slug].json` is offered Spanish slugs whatever the working language is, and an
-       unprefixed page under `prefix-except-default` the default language's. A picker scoped by the
-       working language alone would offer slugs the page then draws as nothing. */
-    const base = documentPath ? pageBase(documentPath) : null;
-    const resolved = await resolveStateEntry(
-      { $prototype: "ContentCollection", contentType: pathsDef.contentType },
-      undefined,
-      base ?? undefined,
-    );
-    const out = { [param]: [] } satisfies ParamValues;
-    const labels: Record<string, string> = {};
-    if (!Array.isArray(resolved)) {
-      return { labels: { [param]: labels }, values: out };
-    }
-    /* SAFETY: a resolved ContentCollection is its entries array, each `{ id, data }` (the parser's
-       ContentLoaderEntry after the JSON hop). Off-shape entries stay harmless: a primitive reads as
-       having no id and is skipped, and a null throws on `.id`, which loadParamValues catches and
-       degrades to an empty result. */
-    const entries = resolved as ResolvedContentEntry[];
-    for (const entry of entries) {
-      const value = field === "id" ? entry.id : (entry.data?.[field] ?? entry.id);
-      pushValue(out, param, value);
-      const title = entryTitle(entry.data);
-      if (title && value !== null && value !== undefined && value !== "") {
-        labels[String(value)] ??= title;
-      }
-    }
-    return { labels: { [param]: labels }, values: out };
-  }
-
   // Explicit values: { values: ["en", "fr"], param: "lang" }
   if ("values" in pathsDef && Array.isArray(pathsDef.values)) {
     const param = pathsDef.param ?? "value";
@@ -262,7 +227,86 @@ async function resolveParamValues(
     return { labels: {}, values: out };
   }
 
-  return { labels: {}, values: {} };
+  // Any other object is an extension source (the parser's `contentType`, the connector's `table`):
+  // The backend runs the build's own expansion, so no discriminator is mirrored here. A backend
+  // Without the route offers nothing for it.
+  const { resolvePaths } = getPlatform();
+  if (!resolvePaths) {
+    return { labels: {}, values: {} };
+  }
+  const request: ResolvePathsRequest = { paths: pathsDef };
+  if (documentPath) {
+    request.page = documentPath;
+  }
+  // The working language, as a class entry carries it as `$locale` (studio.md §20.6).
+  const language = workingLanguage();
+  if (language) {
+    request.locale = language;
+  }
+  const { entries } = await resolvePaths(request);
+  const out: ParamValues = {};
+  for (const entry of entries) {
+    for (const [param, value] of Object.entries(entry)) {
+      if (param !== "_meta") {
+        pushValue(out, param, value);
+      }
+    }
+  }
+  return { labels: await contentLabels(pathsDef, documentPath), values: out };
+}
+
+/**
+ * What a content collection's values are called, for a `$paths` block that enumerates one: the
+ * entry's title (`titleFieldOf`), read through the canvas's own class pipeline. The values come
+ * from the backend's expansion; only their names come from here, so a platform without
+ * `resolveClass`, a class the enabled extensions do not provide, or a read that fails, leaves the
+ * values called by themselves.
+ *
+ * Posted as the page posts its own entry (studio.md §20.6): with the page's URL as `$base` and the
+ * working language as `$locale` (resolveStateEntry adds it), so the titles are the ones of the
+ * entries the page's `ContentEntry` finds.
+ *
+ * @param {JxPathsDef} pathsDef
+ * @param {string | null | undefined} documentPath
+ * @returns {Promise<ParamLabels>}
+ */
+async function contentLabels(
+  pathsDef: JxPathsDef,
+  documentPath: string | null | undefined,
+): Promise<ParamLabels> {
+  if (Array.isArray(pathsDef) || !("contentType" in pathsDef) || !getPlatform().resolveClass) {
+    return {};
+  }
+  const { contentType } = pathsDef;
+  if (!isString(contentType) || !contentType) {
+    return {};
+  }
+  const param = pathsDef.param ?? "slug";
+  const field = pathsDef.field ?? "id";
+  const labels: Record<string, string> = {};
+  try {
+    const base = documentPath ? pageBase(documentPath) : null;
+    const resolved = await resolveStateEntry(
+      { $prototype: "ContentCollection", contentType },
+      undefined,
+      base ?? undefined,
+    );
+    if (!Array.isArray(resolved)) {
+      return { [param]: labels };
+    }
+    /* SAFETY: a resolved ContentCollection is its entries array, each `{ id, data }`; an off-shape
+       entry reads as having no id or title and is skipped, and a null throws below. */
+    for (const entry of resolved as ResolvedContentEntry[]) {
+      const value = field === "id" ? entry.id : (entry.data?.[field] ?? entry.id);
+      const title = entryTitle(entry.data);
+      if (title && value !== null && value !== undefined && value !== "") {
+        labels[String(value)] ??= title;
+      }
+    }
+  } catch {
+    return {};
+  }
+  return { [param]: labels };
 }
 
 /** An entry's title, by the field Content lists it by, or null when it has none. */
@@ -493,9 +537,9 @@ function eachParamNames(each: JsonObject | JsonValue[]): string[] {
 /**
  * @param {ParamValues} out
  * @param {string} param
- * @param {JsonValue | undefined} value
+ * @param {JsonValue | PathParams[string]} value
  */
-function pushValue(out: ParamValues, param: string, value: JsonValue | undefined) {
+function pushValue(out: ParamValues, param: string, value: JsonValue | PathParams[string]) {
   if (value === null || value === undefined || value === "") {
     return;
   }

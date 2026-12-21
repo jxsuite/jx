@@ -17,9 +17,13 @@
  * `whereOwner` (row scoping) per the connector types contract. Kysely instances are memoized per
  * connection inside the mount closure — one per isolate, since the generated worker mounts at
  * module init. Runs on Workers, Bun, and node: no framework, no node imports, no `new Function`.
+ * `Data.resolvePaths` reads its rows with a node-only reader it loads on demand, after a pure check
+ * of what the table's connection needs (paths-access.ts), so a Worker host gets a refusal that
+ * names the reason rather than a failed import.
  */
 
-import { isJsonObject } from "@jxsuite/schema/guards";
+import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import { assertPathsAccess } from "./paths-access.ts";
 import { Kysely } from "kysely";
 import { fromStorage, newRowId, planTable, toStorage, typedId } from "./columns.ts";
 import { expandIncludes, includeFields } from "./include.ts";
@@ -43,7 +47,13 @@ import type {
   TableDef,
 } from "./types.ts";
 import type { ValidationIssue } from "./validate.ts";
+import type { TablePathsContext, TablePathsSource, tablePathEntries } from "./table-node.ts";
 import { DEFAULT_PERMISSIONS } from "./types.ts";
+
+/** The node-only reader `resolvePaths` loads on demand. */
+interface TableNodeModule {
+  tablePathEntries: typeof tablePathEntries;
+}
 
 /** The provider surface the data mount needs (a slice of ConnectorProvider). */
 export interface DataMountProvider {
@@ -216,7 +226,36 @@ export const Data = {
   projectData(sectionValue: Record<string, TableDef> | null | undefined) {
     return { ...sectionValue };
   },
+
+  /**
+   * Static `resolvePaths` capability, discriminator `table` (specs/extensions.md §8): one route per
+   * row of a data table. Every host reaches it, a Worker included, and it first checks what the
+   * table's connection needs (`assertPathsAccess`): a connection whose credentials the host's `env`
+   * does not carry, or a SQLite file in a Worker with no disk, is refused before anything is
+   * opened. Only then does the node reader load, through an opaque specifier so the generated
+   * worker bundle never follows it.
+   */
+  async resolvePaths(pathsDef: TablePathsSource, ctx: TablePathsContext) {
+    if (isString(pathsDef.table) && pathsDef.table !== "") {
+      assertPathsAccess(
+        pathsDef.table,
+        ctx.projectConfig,
+        ctx.projectConfig?.data ?? ctx.data,
+        ctx.env,
+      );
+    }
+    const node = await tableNode();
+    return node.tablePathEntries(pathsDef, ctx);
+  },
 };
+
+/** Import the node-only reader through an opaque specifier (bundlers must not follow it). */
+async function tableNode(): Promise<TableNodeModule> {
+  const specifier = "./table-node.ts";
+  /* SAFETY: the opaque specifier is the literal "./table-node.ts" sibling, whose exports include
+     `tablePathEntries` with exactly the type imported above. */
+  return (await import(specifier)) as TableNodeModule;
+}
 
 // ─── Authorization ────────────────────────────────────────────────────────────
 
@@ -574,7 +613,9 @@ function readJsonBody(request: Request): Promise<JsonValue> {
   if (!JSON_MEDIA_TYPE.test(request.headers.get("content-type") ?? "")) {
     return Promise.resolve(null);
   }
-  return request.json().catch(() => null);
+  /* SAFETY: `Body.json()` is `JSON.parse` of the body text, a JSON value by construction; the
+     workers types declare it `unknown` where the DOM types declare it `any`. */
+  return (request.json() as Promise<JsonValue>).catch(() => null);
 }
 
 /** Parse a JSON query param, throwing a wire-friendly error on malformed input. */

@@ -27,7 +27,7 @@ Extensions run real code in three privileged places: the build, the dev server, 
 }
 ```
 
-The same rule extends to everything derived from config: schema fragments describe name fields, `projectData` results expose the section under `_project.<key>` without secrets, and mount `options` are inlined into the generated worker as identifiers plus the content a mount references, `projectData` output that holds no secret. Secret _values_ reach extension code exclusively through the `env` argument of capability calls (`mount` handlers, `dialect`, `deploySchema`, `testConnection`) at request or invocation time.
+The same rule extends to everything derived from config: schema fragments describe name fields, `projectData` results expose the section under `_project.<key>` without secrets, and mount `options` are inlined into the generated worker as identifiers plus the content a mount references, `projectData` output that holds no secret. Secret _values_ reach extension code exclusively through the `env` argument of capability calls (`mount` handlers, `dialect`, `deploySchema`, `testConnection`, `resolvePaths`) at request or invocation time.
 
 Where the values actually live:
 

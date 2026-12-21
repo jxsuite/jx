@@ -92,7 +92,7 @@ A dynamic route's `$paths` value is dispatched to the section class whose `resol
 { "$paths": { "contentType": "blog", "param": "slug" } }
 ```
 
-dispatches to `Content.resolvePaths(pathsDef, { data, projectConfig, root })`, which returns one route-param object per entry (`[{ "slug": "hello-world" }, …]`). Hosts dispatch purely on which discriminator key is present: no central switch statement, no extension aware of any other. The contributed `$paths` shape is also what your document fragment unions into the paths schema resource, so editors validate it. See [Routing](/docs/framework/site/routing) for the authoring side.
+dispatches to `Content.resolvePaths(pathsDef, { data, projectConfig, root, locale, env })`, which returns one route-param object per entry (`[{ "slug": "hello-world" }, …]`). Hosts dispatch purely on which discriminator key is present: no central switch statement, no extension aware of any other. The contributed `$paths` shape is also what your document fragment unions into the paths schema resource, so editors validate it. `env` carries the host's environment, which is where a source that reads a database finds its credentials. Studio's **resolving with** popover asks its backend to run the same expansion, so a discriminator you register is offered there with no Studio code. See [Routing](/docs/framework/site/routing) for the authoring side.
 
 ## Publishing files: `assets`
 

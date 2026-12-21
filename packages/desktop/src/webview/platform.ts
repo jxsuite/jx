@@ -14,6 +14,7 @@ import type {
 } from "@jxsuite/studio/types";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 import type {
+  ResolvePathsRequest,
   DataRowDelete,
   DataRowInsert,
   DataRowsQuery,
@@ -949,6 +950,10 @@ export function createDesktopPlatform() {
 
     async formatAction(payload: FormatActionRequest) {
       return request("formatAction", payload);
+    },
+
+    async resolvePaths(req: ResolvePathsRequest) {
+      return request("resolvePaths", req);
     },
 
     async addPackage(name: string) {

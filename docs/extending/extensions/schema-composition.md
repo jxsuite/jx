@@ -86,7 +86,7 @@ Top-level section keys combine via `allOf` + `unevaluatedProperties: false`. In 
 
 Each `$defs` key is a slug of the embedded resource's `$id`: `https://jxsuite.com/schema/project/core/v2` becomes `project-core-v2`.
 
-`document.schema.json` is the same move for documents: the core document schema embedded as `#/$defs/v1` and referenced through `"allOf": [{ "$ref": "#/$defs/v1" }]`, with the paths union resource re-embedded as the union of extension-contributed `$paths` shapes (the parser contributes `ContentPathsSource` from its document fragment).
+`document.schema.json` is the same move for documents: the core document schema embedded as `#/$defs/v1` and referenced through `"allOf": [{ "$ref": "#/$defs/v1" }]`, with the paths union resource re-embedded as the union of extension-contributed `$paths` shapes (the parser contributes `ContentPathsSource` and the connector `TablePathsSource`, each from its document fragment).
 
 The project file binds via `"$schema": "./project.schema.json"`.
 

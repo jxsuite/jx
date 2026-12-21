@@ -1916,6 +1916,47 @@ describe("class resolution", () => {
     expect(String(failed)).toContain("No project is open");
   });
 
+  test("resolvePaths posts the request to the session's /paths and answers its entries", async () => {
+    const entries = [{ _meta: { mtime: "2026-01-01T00:00:00.000Z" }, sku: "a-1" }, { sku: "b-2" }];
+    const calls = mockFetch({ "/paths": { body: { entries } } });
+    const p = createCloudPlatform(PROJECT);
+    const request = {
+      locale: "fr",
+      page: "pages/products/[sku].json",
+      paths: { param: "sku", table: "products" },
+    };
+    expect(await p.resolvePaths?.(request)).toEqual({ entries });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(`${CLOUD_SESSION_BASE}/paths`);
+    expect(calls[0]?.init?.method).toBe("POST");
+    expect(calls[0]?.init?.credentials).toBe("include");
+    expect(new Headers(calls[0]?.init?.headers).get("content-type")).toBe("application/json");
+    expect(sentJson(calls[0]?.init)).toEqual(request);
+  });
+
+  test("resolvePaths throws with the status, and the backend's sentence when it sends one", async () => {
+    // A platform that predates the route: the picker catches this and offers no values.
+    stubFetch(() => Promise.resolve(new Response("", { status: 404 })));
+    const p = createCloudPlatform(PROJECT);
+    const request = { paths: { table: "products" } };
+    const missing = await p.resolvePaths?.(request).catch((error: Error) => error);
+    expect(missing).toMatchObject({
+      message: "Route parameters could not be resolved: 404",
+      status: 404,
+    });
+
+    mockFetch({ "/paths": { status: 500, body: { error: "no such table: products" } } });
+    const failed = await p.resolvePaths?.(request).catch((error: Error) => error);
+    expect(failed).toMatchObject({ message: "no such table: products", status: 500 });
+  });
+
+  test("resolvePaths needs a session", async () => {
+    const failed = await createCloudPlatform(null)
+      .resolvePaths?.({ paths: { table: "products" } })
+      .catch((error: Error) => error);
+    expect(String(failed)).toContain("No project is open");
+  });
+
   test("fetchPluginSchema asks the session's /plugin-schema and unwraps { schema }", async () => {
     const schema = { properties: { contentType: { type: "string" } }, type: "object" };
     const calls = mockFetch({ "/plugin-schema": { body: { schema } } });

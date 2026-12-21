@@ -15,6 +15,7 @@
     "TableDelete": "./src/TableDelete.class.json"
   },
   "schemas": {
-    "project": "./schemas/project.fragment.schema.json"
+    "project": "./schemas/project.fragment.schema.json",
+    "document": "./schemas/document.fragment.schema.json"
   }
 }

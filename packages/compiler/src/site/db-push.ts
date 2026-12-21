@@ -82,11 +82,7 @@ export async function dbPush(
     );
   }
 
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    ...readDevVars(projectRoot),
-    JX_PROJECT_ROOT: projectRoot,
-  };
+  const env = projectEnv(projectRoot);
 
   const results: ConnectionPushResult[] = [];
   const fragments: JsonObject[] = [];
@@ -170,6 +166,17 @@ export async function dbPush(
 /** Find the connector class serving a provider id. */
 function connectorByProvider(entries: FormatEntry[], provider: string): FormatEntry | undefined {
   return entries.find((entry) => entry.connector?.provider === provider);
+}
+
+/**
+ * The environment a connector or a `$paths` source reads its credentials from: the process
+ * environment under the project's `.dev.vars`, naming the project root.
+ *
+ * @param {string} projectRoot
+ * @returns {Record<string, string | undefined>}
+ */
+export function projectEnv(projectRoot: string): NodeJS.ProcessEnv {
+  return { ...process.env, ...readDevVars(projectRoot), JX_PROJECT_ROOT: projectRoot };
 }
 
 /**
