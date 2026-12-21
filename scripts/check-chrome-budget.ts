@@ -6,8 +6,8 @@
 // Chrome is earned by frequency, and a cap is the only version of that rule that survives contact
 // With a deadline. Studio's toolbar was the counter-example: it once stripped every primary
 // Label below a breakpoint rather than concede there were too many controls, so the fix for "one
-// More button" had been "make them all anonymous". A crowded bar now gives up whole commands to the
-// Studio menu instead. Under this check the fix is to retire a control
+// More button" had been "make them all anonymous". A crowded bar now drops its words only when it
+// Measures that they do not fit, then gives up whole commands to the Studio menu. Under this check the fix is to retire a control
 // To `commandbar/overflow`, where it keeps its name, its chord and its palette row.
 //
 // Run in the CI `checks` job: `bun scripts/check-chrome-budget.ts`

@@ -561,31 +561,73 @@ describe("the ⬢ Studio menu", () => {
   });
 });
 
-// ─── Label stripping, and what a crowded bar gives up ─────────────────────────
+// ─── What a crowded bar gives up: the words, then whole commands ─────────────
 
 describe("fitPrimary", () => {
-  const widths = [66, 134, 130];
-  test("keeps every unit while the slack is not negative", () => {
-    expect(toolbar.fitPrimary(widths, 3, 0)).toBe(3);
+  // Save; Undo and Redo; Open in Browser.
+  const labelled = [66, 134, 130];
+  const icons = [28, 56, 28];
+  const words = { iconOnly: false, kept: 3 };
+  const fit = (current: { iconOnly: boolean; kept: number }, slack: number) =>
+    toolbar.fitPrimary(labelled, icons, current, slack);
+
+  test("keeps every word while the slack is not negative", () => {
+    expect(fit(words, 0)).toEqual(words);
   });
-  test("gives up the last unit first, and as many as the shortfall needs", () => {
-    expect(toolbar.fitPrimary(widths, 3, -80)).toBe(2);
-    expect(toolbar.fitPrimary(widths, 3, -250)).toBe(1);
-    expect(toolbar.fitPrimary(widths, 3, -400)).toBe(0);
+
+  test("drops every word before it drops a command", () => {
+    expect(fit(words, -1)).toEqual({ iconOnly: true, kept: 3 });
+    // 330 drawn, 330 - 218 = 112 left: exactly the three units as icons.
+    expect(fit(words, -218)).toEqual({ iconOnly: true, kept: 3 });
   });
+
+  test("gives up the last unit first once the icons do not fit, and as many as the shortfall needs", () => {
+    expect(fit(words, -219)).toEqual({ iconOnly: true, kept: 2 });
+    expect(fit({ iconOnly: true, kept: 3 }, -20)).toEqual({ iconOnly: true, kept: 2 });
+    expect(fit({ iconOnly: true, kept: 3 }, -60)).toEqual({ iconOnly: true, kept: 1 });
+    expect(fit({ iconOnly: true, kept: 3 }, -112)).toEqual({ iconOnly: true, kept: 0 });
+  });
+
   test("takes a unit back only with room for it and the margin", () => {
-    expect(toolbar.fitPrimary(widths, 2, 137)).toBe(2);
-    expect(toolbar.fitPrimary(widths, 2, 138)).toBe(3);
+    // Two units as icons draw 84; the third needs 28 + 8.
+    expect(fit({ iconOnly: true, kept: 2 }, 35)).toEqual({ iconOnly: true, kept: 2 });
+    expect(fit({ iconOnly: true, kept: 2 }, 36)).toEqual({ iconOnly: true, kept: 3 });
+  });
+
+  test("takes the words back only with room for all of them and the margin", () => {
+    // The icons draw 112; the words need 330 + 8.
+    expect(fit({ iconOnly: true, kept: 3 }, 225)).toEqual({ iconOnly: true, kept: 3 });
+    expect(fit({ iconOnly: true, kept: 3 }, 226)).toEqual(words);
+    // From one unit, straight back to the words when the bar is wide enough at once.
+    expect(fit({ iconOnly: true, kept: 1 }, 400)).toEqual(words);
+  });
+
+  test("with nothing in the cluster, the words are kept", () => {
+    expect(toolbar.fitPrimary([], [], { iconOnly: false, kept: 0 }, -50)).toEqual({
+      iconOnly: false,
+      kept: 0,
+    });
   });
 });
 
-describe("the Command Bar document keeps its labels", () => {
+describe("the Command Bar document hides words only for a command drawn icon-only", () => {
   const style = JSON.stringify(commandbarDoc.style);
 
-  test("no rule in the document hides a primary button's words", () => {
+  test("no breakpoint hides a primary button's words", () => {
     expect(style).not.toContain("@container");
-    // A selector naming a text or label part, whose own block sets `display: none`.
-    expect(style).not.toMatch(/\[part=\\"(?:text|label)\\"\][^{}]*\{[^{}]*"display":"none"/);
+  });
+
+  test("every rule that hides a text or label part is scoped to data-fit=icon", () => {
+    for (const [selector, rule] of Object.entries(commandbarDoc.style)) {
+      if (
+        /\[part="(?:text|label)"\]/.test(selector) &&
+        JSON.stringify(rule).includes('"display":"none"')
+      ) {
+        for (const branch of selector.split(",")) {
+          expect(branch).toContain('[data-fit="icon"]');
+        }
+      }
+    }
   });
 
   test("the pill is the only cluster that shrinks", () => {
@@ -597,13 +639,17 @@ describe("the Command Bar document keeps its labels", () => {
 });
 
 describe("a crowded bar", () => {
-  const WIDTHS = new Map<string, number>([
+  const LABELLED = new Map<string, number>([
     ["file.save", 64],
     ["edit.redo", 64],
     ["edit.undo", 66],
     ["view.openInBrowser", 128],
     ["git.pull", 96],
   ]);
+  /** Every glyph-only button draws this box. */
+  const ICON = 26;
+  /** `CLUSTER_GAP` in the adapter. */
+  const GAP = 2;
 
   const frame = async () => {
     await new Promise<void>((resolve) => {
@@ -615,26 +661,39 @@ describe("a crowded bar", () => {
     await flush();
   };
 
-  /** Give the happy-dom bar the boxes a browser would. */
-  function lay(pill: number, overflow = 0): void {
+  const buttons = () => [
+    ...root.querySelectorAll<HTMLElement>('[part="primary"] jx-button[data-command-id]'),
+  ];
+
+  /**
+   * Give the happy-dom bar the boxes a browser would: each button its width as drawn, and the pill
+   * whatever is left of `room` (the bar's width beyond the pill's floor) after the cluster, so the
+   * pill grows as the cluster shrinks; below the floor, the bar overflows.
+   */
+  function lay(room: number): void {
+    let cluster = 0;
+    for (const button of buttons()) {
+      const width =
+        button.dataset["fit"] === "icon" ? ICON : LABELLED.get(button.dataset["commandId"]!);
+      if (width !== undefined) {
+        stubRect(button, { width });
+        cluster += width + GAP;
+      }
+    }
+    const left = room - cluster;
     Object.defineProperty(root, "clientWidth", { configurable: true, value: 1000 });
-    Object.defineProperty(root, "scrollWidth", { configurable: true, value: 1000 + overflow });
-    stubRect(root.querySelector('[part="center"]')!, { width: pill });
+    Object.defineProperty(root, "scrollWidth", {
+      configurable: true,
+      value: 1000 + Math.max(0, -left),
+    });
+    stubRect(root.querySelector('[part="center"]')!, { width: 200 + Math.max(0, left) });
     for (const spacer of root.querySelectorAll('[part="spacer"]')) {
       stubRect(spacer, { width: 0 });
     }
-    for (const button of root.querySelectorAll<HTMLElement>("[data-command-id]")) {
-      const width = WIDTHS.get(button.dataset["commandId"]!);
-      if (width !== undefined) {
-        stubRect(button, { width });
-      }
-    }
   }
 
-  const barIds = () =>
-    [...root.querySelectorAll<HTMLElement>('[part="primary"] jx-button')].map(
-      (b) => b.dataset["commandId"],
-    );
+  const barIds = () => buttons().map((b) => b.dataset["commandId"]);
+  const fits = () => buttons().map((b) => b.dataset["fit"]);
 
   const site = () => {
     stageProject();
@@ -645,28 +704,65 @@ describe("a crowded bar", () => {
     openTestTab("pages/index.json");
   };
 
-  async function crowd(
-    observers: ReturnType<typeof installResizeObserver>,
-    pill: number,
-    over = 0,
-  ) {
-    await mountBar();
-    lay(pill, over);
-    observers.resize(root);
-    await frame();
+  /** Resize to `room` and let the fit measure, redraw and measure again until it stops moving. */
+  async function settle(observers: ReturnType<typeof installResizeObserver>, room: number) {
+    for (let pass = 0; pass < 4; pass += 1) {
+      lay(room);
+      observers.resize(root);
+      await frame();
+    }
   }
 
-  test("a narrow bar sends Open in Browser to the top of the Studio menu, and the rest keep their labels", async () => {
+  async function crowd(observers: ReturnType<typeof installResizeObserver>, room: number) {
+    await mountBar();
+    await settle(observers, room);
+  }
+
+  const menuIds = () => menuRows().map((row) => row.dataset["commandId"]);
+
+  // Labelled: Save 66, Undo and Redo 134, Open in Browser 130 (330). Icons: 28, 56, 28 (112).
+
+  test("a bar with room draws every command with its words", async () => {
     const observers = installResizeObserver();
     try {
       site();
-      await crowd(observers, 120);
-      expect(barIds()).toEqual(["file.save", "edit.undo", "edit.redo"]);
-      for (const title of ["Save", "Redo", "Undo"]) {
-        expect(printedOf(btn(title))).toContain(title);
+      await crowd(observers, 400);
+      expect(barIds()).toEqual(["file.save", "edit.undo", "edit.redo", "view.openInBrowser"]);
+      expect(fits()).toEqual(["label", "label", "label", "label"]);
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("a bar too narrow for the words draws every command as its icon, named and tipped", async () => {
+    const observers = installResizeObserver();
+    try {
+      site();
+      await crowd(observers, 200);
+      expect(barIds()).toEqual(["file.save", "edit.undo", "edit.redo", "view.openInBrowser"]);
+      expect(fits()).toEqual(["icon", "icon", "icon", "icon"]);
+      for (const title of ["Save", "Undo", "Redo", "Open in Browser"]) {
+        // The accessible name and the tooltip still carry the words.
+        expect(hintOf(btn(title))).toContain(title);
       }
       await openStudioMenu();
-      const ids = menuRows().map((row) => row.dataset["commandId"]);
+      for (const id of ["file.save", "edit.undo", "edit.redo", "view.openInBrowser"]) {
+        expect(rowFor(id)).toBeUndefined();
+      }
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("a bar too narrow for the icons sends Open in Browser to the top of the Studio menu", async () => {
+    const observers = installResizeObserver();
+    try {
+      site();
+      await crowd(observers, 90);
+      expect(barIds()).toEqual(["file.save", "edit.undo", "edit.redo"]);
+      expect(fits()).toEqual(["icon", "icon", "icon"]);
+      await openStudioMenu();
+      const ids = menuIds();
       expect(ids[0]).toBe("view.openInBrowser");
       expect(
         rowFor("view.openInBrowser")!.querySelector('[slot="value"]')?.textContent.trim(),
@@ -685,14 +781,10 @@ describe("a crowded bar", () => {
     const observers = installResizeObserver();
     try {
       site();
-      await crowd(observers, 0, 50);
+      await crowd(observers, 30);
       expect(barIds()).toEqual(["file.save"]);
       await openStudioMenu();
-      expect(
-        menuRows()
-          .map((row) => row.dataset["commandId"])
-          .slice(0, 3),
-      ).toEqual(["edit.undo", "edit.redo", "view.openInBrowser"]);
+      expect(menuIds().slice(0, 3)).toEqual(["edit.undo", "edit.redo", "view.openInBrowser"]);
     } finally {
       observers.restore();
     }
@@ -715,14 +807,11 @@ describe("a crowded bar", () => {
     const observers = installResizeObserver();
     try {
       pullable();
-      await crowd(observers, 0);
+      await crowd(observers, 60);
       expect(barIds()).toEqual(["git.pull", "file.save"]);
+      expect(fits()).toEqual(["icon", "icon"]);
       await openStudioMenu();
-      expect(
-        menuRows()
-          .map((row) => row.dataset["commandId"])
-          .slice(0, 3),
-      ).toEqual(["edit.undo", "edit.redo", "view.openInBrowser"]);
+      expect(menuIds().slice(0, 3)).toEqual(["edit.undo", "edit.redo", "view.openInBrowser"]);
     } finally {
       observers.restore();
     }
@@ -732,14 +821,10 @@ describe("a crowded bar", () => {
     const observers = installResizeObserver();
     try {
       pullable();
-      await crowd(observers, 0, 100);
+      await crowd(observers, 20);
       expect(barIds()).toEqual([]);
       await openStudioMenu();
-      expect(
-        menuRows()
-          .map((row) => row.dataset["commandId"])
-          .slice(0, 2),
-      ).toEqual(["git.pull", "file.save"]);
+      expect(menuIds().slice(0, 2)).toEqual(["git.pull", "file.save"]);
     } finally {
       observers.restore();
     }
@@ -754,7 +839,7 @@ describe("a crowded bar", () => {
         project: { open: true, isSite: true },
       });
       openTestTab("pages/index.json");
-      await crowd(observers, 0, 50);
+      await crowd(observers, 30);
       await openStudioMenu();
       const undo = rowFor("edit.undo")!;
       expect(undo.getAttribute("aria-disabled")).toBe("true");
@@ -764,29 +849,30 @@ describe("a crowded bar", () => {
     }
   });
 
-  test("widening gives a command back, and not before there is room for it", async () => {
+  test("widening gives a command back, then the words, and neither before there is room", async () => {
     const observers = installResizeObserver();
     try {
       site();
-      await crowd(observers, 120);
+      await crowd(observers, 90);
       await openStudioMenu();
       expect(rowFor("view.openInBrowser")).toBeDefined();
-      lay(330);
-      observers.resize(root);
-      await frame();
-      expect(rowFor("view.openInBrowser")).toBeDefined();
+      await settle(observers, 119);
       expect(barIds()).not.toContain("view.openInBrowser");
-      lay(340);
-      observers.resize(root);
-      await frame();
+      expect(rowFor("view.openInBrowser")).toBeDefined();
+      await settle(observers, 120);
       expect(barIds()).toContain("view.openInBrowser");
       expect(rowFor("view.openInBrowser")).toBeUndefined();
+      expect(fits()).toEqual(["icon", "icon", "icon", "icon"]);
+      await settle(observers, 337);
+      expect(fits()).toEqual(["icon", "icon", "icon", "icon"]);
+      await settle(observers, 338);
+      expect(fits()).toEqual(["label", "label", "label", "label"]);
     } finally {
       observers.restore();
     }
   });
 
-  test("a host with no box keeps every command", async () => {
+  test("a host with no box keeps every command with its words", async () => {
     const observers = installResizeObserver();
     try {
       site();
@@ -795,6 +881,7 @@ describe("a crowded bar", () => {
       observers.resize(root);
       await frame();
       expect(barIds()).toEqual(["file.save", "edit.undo", "edit.redo", "view.openInBrowser"]);
+      expect(fits()).toEqual(["label", "label", "label", "label"]);
     } finally {
       observers.restore();
     }
@@ -805,13 +892,9 @@ describe("a crowded bar", () => {
     try {
       stageProject();
       ctx = makeContext({ project: { open: true, isSite: true } });
-      await mountBar();
-      Object.defineProperty(root, "clientWidth", { configurable: true, value: 1000 });
-      Object.defineProperty(root, "scrollWidth", { configurable: true, value: 1000 });
-      lay(120);
-      observers.resize(root);
-      await frame();
-      // Only Open in Browser is projected, and it is already alone: nothing yet to measure against.
+      await crowd(observers, 20);
+      // Only Open in Browser is projected, and as an icon it does not fit: it has left.
+      expect(barIds()).toEqual([]);
       ctx = makeContext({
         document: { open: true, canRedo: true, canUndo: true, dirty: true },
         project: { open: true, isSite: true },
@@ -819,12 +902,11 @@ describe("a crowded bar", () => {
       openTestTab("pages/index.json");
       toolbar.render();
       await frame();
+      // The three new commands have no icon width yet, so every command is drawn to be measured.
       expect(barIds().toSorted()).toEqual(
         ["edit.undo", "edit.redo", "file.save", "view.openInBrowser"].toSorted(),
       );
-      lay(120);
-      observers.resize(root.querySelector('[part="primary"]')!);
-      await frame();
+      await settle(observers, 90);
       expect(barIds()).toEqual(["file.save", "edit.undo", "edit.redo"]);
       await openStudioMenu();
       expect(rowFor("view.openInBrowser")).toBeDefined();
@@ -856,10 +938,13 @@ describe("a crowded bar", () => {
     try {
       site();
       await mountBar();
-      lay(120);
-      toolbar.render();
-      await frame();
+      for (let pass = 0; pass < 3; pass += 1) {
+        lay(90);
+        toolbar.render();
+        await frame();
+      }
       expect(barIds()).toEqual(["file.save", "edit.undo", "edit.redo"]);
+      expect(fits()).toEqual(["icon", "icon", "icon"]);
     } finally {
       globalThis.ResizeObserver = original;
     }

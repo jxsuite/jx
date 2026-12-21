@@ -6,10 +6,12 @@
  * CI otherwise, which is what turns "we should keep the toolbar small" from a code-review opinion
  * into a build error.
  *
- * The cap is not arbitrary. The toolbar once hid every label below a breakpoint rather than concede
- * it was crowded, and an unlabelled icon is a control the user has to hover to identify; a crowded
- * bar now gives up whole commands to the Studio menu (studio-ui-guidelines.md §12.2). A hard number
- * is what makes "retire this control, keep its name and its chord" the cheap option.
+ * The cap is not arbitrary. The toolbar once hid every label below a fixed breakpoint rather than
+ * concede it was crowded, and an unlabelled icon is a control the user has to hover to identify; a
+ * crowded bar now drops its words only when it measures that they do not fit, and gives up whole
+ * commands to the Studio menu when even the icons do not (studio-ui-guidelines.md §12.2). A hard
+ * number is what keeps the labelled bar fitting an ordinary window, and what makes "retire this
+ * control, keep its name and its chord" the cheap option.
  *
  * The dock/tab sets used to be a flat declaration — written out by hand from the shell redesign's
  * region table, because `registerPanel()` did not exist. It does now, so the two `rail/*` rows are
