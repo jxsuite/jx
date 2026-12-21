@@ -8,6 +8,7 @@ code:
   - extensions/connector/src/D1.class.json
   - extensions/connector/src/Data.class.json
   - extensions/connector/src/worker.ts
+  - extensions/connector/src/paths-access.ts
   - extensions/connector/src/dialects/bun-sqlite.ts
   - extensions/connector/jx-extension.json
 ---
@@ -42,12 +43,12 @@ The D1 provider class, `extensions/connector/src/D1.class.json`, declares:
 
 The block grants nothing by itself. Behavior attaches through static capability methods declared in `$defs.methods` by `role`:
 
-| Role             | Signature                                                                   | Consumers                  |
-| ---------------- | --------------------------------------------------------------------------- | -------------------------- |
-| `dialect`        | `(connection, env) → Kysely Dialect`                                        | data mounts, auth, deploy  |
-| `deploySchema`   | `(tables, connection, { env, dryRun }) → { statements, applied, warnings }` | `jx db push`, Studio push  |
-| `bindings`       | `(connection) → wrangler config fragment`                                   | scaffolding, `jx db push`  |
-| `testConnection` | `(connection, env) → { ok, error? }`                                        | Studio connections UI, CLI |
+| Role             | Signature                                                                   | Consumers                          |
+| ---------------- | --------------------------------------------------------------------------- | ---------------------------------- |
+| `dialect`        | `(connection, env) → Kysely Dialect`                                        | data mounts, auth, deploy          |
+| `deploySchema`   | `(tables, connection, { env, dryRun }) → { statements, applied, warnings }` | `jx db push`, Studio push          |
+| `bindings`       | `(connection) → wrangler config fragment`                                   | `jx db push`                       |
+| `testConnection` | `(connection, env) → { ok, error? }`                                        | Studio data grid (connection test) |
 
 All four are `scope: "static"` with `timing: ["compiler", "server"]`, so hosts import the implementation and call them without constructing an instance; browser hosts round-trip through the dev server. `env` is where secret values arrive at call time; the `connection` definition itself carries identifiers and env-var names only ([Security and secrets](/docs/extending/extensions/security)).
 
@@ -77,6 +78,12 @@ The extension also owns two [project sections](/docs/extending/extensions/projec
 ### State classes and lowering
 
 Pages consume tables through state classes: `TableQuery`/`TableEntry` for reads, `TableInsert`/`TableUpdate`/`TableDelete` for form-friendly writes. In compiled sites these **lower** to core defs, so no extension code ships to the browser: queries become plain `Request` fetches against `/_jx/data`, and actions become inline `Function` handlers. Read-after-write rides the `_v` convention: lowered queries append `_v=${(state._v || 0)}` to their URL and successful writes bump `state._v`, re-running every query effect on the page.
+
+### Dynamic routes
+
+`Data.resolvePaths` answers the `table` discriminator, so a page with `"$paths": { "table": "products" }` generates one page per row. The shape is `TablePathsSource`, contributed through the connector's document fragment: `table` is required, `param` and `field` default to `id`, and `filter` takes the content filter grammar a table query takes. Rows are read through the connection as declared, with the host's environment (the process environment under `.dev.vars`), so a D1 table needs `CLOUDFLARE_API_TOKEN` and the account id wherever you build, and the dev server's local stand-in does not apply. A table keeping `timestamps` dates each route by the row's `updated_at`. The implementation loads the node reader on demand, so none of it reaches the generated worker.
+
+Before it opens anything, `Data.resolvePaths` checks what the table's connection needs (`assertPathsAccess` in `@jxsuite/connector/paths-access`). A `d1` connection needs `CLOUDFLARE_API_TOKEN` and a `supabase` connection needs the variable its `urlEnv` names; when the host's environment lacks one, it throws a `PathsAccessError` with code `credentials-required` that names the connection and the missing variables. A `sqlite` connection needs no credentials, but inside a Worker it throws with code `filesystem-required`, because there is no disk to open the file from. Every host calls the same capability, so a host that holds no secrets, such as Jx Cloud, reports the reason instead of listing rows.
 
 ### Grid support
 

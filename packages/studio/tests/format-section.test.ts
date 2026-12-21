@@ -76,6 +76,16 @@ async function answerConfirm(confirmed: boolean): Promise<void> {
   await flush(4);
 }
 
+/**
+ * Flushes until `done` holds, for at most 50 rounds: a conversion started from the section's button
+ * hands the test no promise, and its reads and writes take more rounds on a loaded runner.
+ */
+async function until(done: () => boolean): Promise<void> {
+  for (let i = 0; i < 50 && !done(); i += 1) {
+    await flush();
+  }
+}
+
 beforeEach(() => {
   resetProjectConfigDocument();
   resetWorkspaceWithTab();
@@ -157,7 +167,7 @@ describe("the Document format section", () => {
     expect(text).toContain("1 other branch holds commits");
     expect(text).toContain("feat");
     await answerConfirm(true);
-    await flush(8);
+    await until(() => projectState?.projectConfig?.defaults?.format === "jxn");
     expect(state.files.has("pages/a.jxn")).toBe(true);
     expect(state.files.has("pages/a.json")).toBe(false);
     expect(projectState?.projectConfig?.defaults?.format).toBe("jxn");
@@ -186,7 +196,7 @@ describe("the project file", () => {
     }
     expect(topDialog()?.textContent).toContain("project.json becomes project.jxn");
     await answerConfirm(true);
-    await flush(8);
+    await until(() => problems.at(-1)?.message.includes("left as they were") === true);
     expect(state.files.has("project.jxn")).toBe(true);
     expect(state.files.has("project.json")).toBe(false);
     expect(projectState?.projectConfig?.defaults?.format).toBe("jxn");

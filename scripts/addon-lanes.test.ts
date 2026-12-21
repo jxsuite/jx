@@ -16,14 +16,17 @@ const workflow = (name: string) =>
   readFileSync(join(import.meta.dir, "../.github/workflows", name), "utf8");
 const publish = workflow("publish.yml");
 const addon = workflow("addon.yml");
+// A leg builds its own triple and, optionally, a `cross` triple on the same runner (never probed).
 const legs = [
-  ...addon.matchAll(/triple: ([\w-]+),\s+os: ([\w.-]+),\s+target: ([\w-]+),\s+probe: (\w+)/g),
-].map(([, triple, os, target, probe]) => ({
-  os: os ?? "",
-  probe: probe ?? "",
-  target: target ?? "",
-  triple: triple ?? "",
-}));
+  ...addon.matchAll(
+    /triple: ([\w-]+),\s+os: ([\w.-]+),\s+target: ([\w-]+),\s+probe: (\w+)(?:,\s+cross: ([\w-]+),\s+cross-target: ([\w-]+))?/g,
+  ),
+].flatMap(([, triple, os, target, probe, cross, crossTarget]) => {
+  const own = { os: os ?? "", probe: probe ?? "", target: target ?? "", triple: triple ?? "" };
+  return cross
+    ? [own, { os: own.os, probe: "none", target: crossTarget ?? "", triple: cross }]
+    : [own];
+});
 
 test("the matrix has one leg per released triple, and no other", () => {
   expect(legs.map((leg) => leg.triple).toSorted()).toEqual([...RELEASE_TRIPLES].toSorted());
@@ -56,10 +59,20 @@ test("the release and a pull request build through the one workflow", () => {
   expect(workflow("test.yml")).toContain("uses: ./.github/workflows/addon.yml");
 });
 
-test("the publish job packages the addons before it publishes, and stops when a leg failed", () => {
+test("the publish job packages the addons before it publishes, and stops unless every leg succeeded", () => {
   const packaged = publish.indexOf("scripts/addon-packages.ts addon-artifacts");
   const published = publish.indexOf("scripts/publish-released.ts --issue-body");
   expect(packaged).toBeGreaterThan(-1);
   expect(published).toBeGreaterThan(packaged);
-  expect(publish).toContain("needs.addon.result != 'failure'");
+  // A leg GitHub found no runner for is `cancelled`, not `failure` (run 50832438623).
+  expect(publish).toContain(
+    "if: ${{ !cancelled() && (needs.addon.result == 'success' || needs.addon.result == 'skipped') }}",
+  );
+  expect(publish).not.toContain("needs.addon.result != 'failure'");
+});
+
+test("both macOS triples are built by one leg, so a release waits for one macOS runner", () => {
+  const macos = legs.filter((leg) => leg.os.startsWith("macos"));
+  expect(macos.map((leg) => leg.triple).toSorted()).toEqual(["darwin-arm64", "darwin-x64"]);
+  expect([...addon.matchAll(/os: macos-/g)]).toHaveLength(1);
 });

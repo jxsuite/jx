@@ -234,6 +234,20 @@
     "& [part=\"install\"]": {
       "color": "var(--accent)",
       "textDecoration": "underline"
+    },
+    "& [part=\"name-failure\"]:empty, & [part=\"destination-failure\"][role]:empty": {
+      "$description": "A refusal line is permanent: it is mounted before the refusal and out of flow while it is empty, never `display: none`, which would take the region out of the accessibility tree, so the sentence is announced when it arrives (studio-ui-guidelines.md §13.2).",
+      "position": "absolute",
+      "top": "0",
+      "left": "0",
+      "width": "0",
+      "height": "0",
+      "overflow": "hidden",
+      "margin": "0",
+      "padding": "0",
+      "border": "0",
+      "clipPath": "inset(50%)",
+      "pointerEvents": "none"
     }
   },
   "children": [
@@ -1172,27 +1186,14 @@
                   ]
                 },
                 {
-                  "tagName": "div",
+                  "$description": "Permanent and polite: the line exists before the refusal and is out of flow while empty, so the sentence is announced when it arrives (studio-ui-guidelines.md §13.2).",
+                  "tagName": "p",
                   "attributes": {
-                    "part": "name-failure-slot",
-                    "role": "none"
+                    "part": "name-failure",
+                    "role": "status",
+                    "aria-live": "polite"
                   },
-                  "style": {
-                    "display": "contents"
-                  },
-                  "$switch": {
-                    "$ref": "#/state/hasNameError"
-                  },
-                  "cases": {
-                    "true": {
-                      "tagName": "p",
-                      "attributes": {
-                        "part": "name-failure",
-                        "role": "alert"
-                      },
-                      "textContent": "${state.nameError}"
-                    }
-                  }
+                  "textContent": "${state.nameError}"
                 },
                 {
                   "tagName": "div",
@@ -1562,27 +1563,14 @@
                   ]
                 },
                 {
-                  "tagName": "div",
+                  "$description": "Permanent and polite: the line exists before the refusal and is out of flow while empty, so the sentence is announced when it arrives (studio-ui-guidelines.md §13.2).",
+                  "tagName": "p",
                   "attributes": {
-                    "part": "destination-failure-slot",
-                    "role": "none"
+                    "part": "destination-failure",
+                    "role": "status",
+                    "aria-live": "polite"
                   },
-                  "style": {
-                    "display": "contents"
-                  },
-                  "$switch": {
-                    "$ref": "#/state/hasDestinationError"
-                  },
-                  "cases": {
-                    "true": {
-                      "tagName": "p",
-                      "attributes": {
-                        "part": "destination-failure",
-                        "role": "alert"
-                      },
-                      "textContent": "${state.destinationError}"
-                    }
-                  }
+                  "textContent": "${state.destinationError}"
                 },
                 {
                   "tagName": "p",

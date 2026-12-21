@@ -15,6 +15,7 @@ import {
   buildInitialScope,
   createCompileContext,
   emitRequestFetch,
+  requestNeedsUrlHelper,
   evaluateStaticTemplate,
   srcImportBinding,
 } from "../src/shared";
@@ -168,6 +169,95 @@ describe("srcImportBinding", () => {
 // ── emitRequestFetch (issue #109, shared by both targets) ───────────────────
 
 describe("emitRequestFetch", () => {
+  const MAP: JxPrototypeDef = {
+    $prototype: "Request",
+    url: "/api/u",
+    urlParams: {
+      id: { $ref: "#/state/userId" },
+      q: "${state.q}",
+      sort: "date",
+      tag: ["a", "b"],
+    },
+  };
+
+  test("lowers each urlParams value inside the url line", () => {
+    const out = emitRequestFetch("r", MAP);
+
+    expect(out).toContain(
+      'const url = __jxRequestUrl("/api/u", { id: state.userId, q: (state.q), sort: "date", tag: ["a","b"] });',
+    );
+    expect(out).toContain("if (url === undefined) return;");
+    expect(out.indexOf("if (url === undefined)")).toBeLessThan(
+      out.indexOf("new AbortController()"),
+    );
+  });
+
+  test("rebases urlParams reads onto this.state", () => {
+    const out = emitRequestFetch("r", MAP, { statePrefix: "this.state" });
+
+    expect(out).toContain("this.state.userId");
+    expect(out).toContain("(this.state.q)");
+    expect(out).not.toMatch(/(?<!this\.)\bstate\./);
+  });
+
+  test("lowers a mixed template, a quoted key and the other ref schemes", () => {
+    const out = emitRequestFetch("r", {
+      $prototype: "Request",
+      url: "/api/${state.x}",
+      urlParams: {
+        a: "id-${state.x}",
+        b: { $ref: "b" },
+        d: { $ref: "document#/d" },
+        deep: { $ref: "#/state/user/id" },
+        odd: { $ref: "#/state/a/x-y" },
+        p: { $ref: "parent#/p" },
+        "page-size": 10,
+        w: { $ref: "window#/w" },
+        "x y": { $ref: "#/state/x~1y" },
+      },
+    });
+
+    expect(out).toContain("a: `id-${state.x}`");
+    expect(out).toContain('"page-size": 10');
+    expect(out).toContain("p: state.p");
+    expect(out).toContain("w: window.w");
+    expect(out).toContain("d: document.d");
+    expect(out).toContain("b: (state.b ?? null)");
+    expect(out).toContain("deep: state.user?.id");
+    expect(out).toContain('odd: state.a?.["x-y"]');
+    expect(out).toContain('"x y": state["x/y"]');
+    expect(out).toContain("__jxRequestUrl(`/api/${state.x}`,");
+  });
+
+  test("a whole reference urlParams and a reference url lower to accessors", () => {
+    expect(
+      emitRequestFetch("r", { $prototype: "Request", url: { $ref: "#/state/endpoint" } }),
+    ).toContain("__jxRequestUrl(state.endpoint, null)");
+    expect(
+      emitRequestFetch("r", {
+        $prototype: "Request",
+        url: "/api",
+        urlParams: { $ref: "#/state/filters" },
+      }),
+    ).toContain('__jxRequestUrl("/api", state.filters)');
+  });
+
+  test("passes a malformed urlParams through as written", () => {
+    // A hand-edited document can hold any value here; the schema refuses it.
+    const def: JxPrototypeDef = JSON.parse(
+      '{"$prototype":"Request","url":"/api","urlParams":"a=1"}',
+    );
+    expect(emitRequestFetch("r", def)).toContain('__jxRequestUrl("/api", "a=1")');
+  });
+
+  test("requestNeedsUrlHelper", () => {
+    expect(requestNeedsUrlHelper(MAP)).toBe(true);
+    expect(requestNeedsUrlHelper({ $prototype: "Request", url: { $ref: "#/state/e" } })).toBe(true);
+    expect(requestNeedsUrlHelper({ ...MAP, manual: true })).toBe(false);
+    expect(requestNeedsUrlHelper({ $prototype: "Request", url: "/a" })).toBe(false);
+    expect(requestNeedsUrlHelper({ $prototype: "Request", url: "/a/${state.x}" })).toBe(false);
+  });
+
   test("defaults to the client target's module-scope shape", () => {
     const out = emitRequestFetch("leads", { $prototype: "Request", url: "/api/leads" });
 

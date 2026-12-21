@@ -108,15 +108,13 @@ export interface SchemaFormFieldView {
   multiline: boolean;
   /** The native input type of the text control: `date` for a `format: "date"` field, else `text`. */
   inputType: string;
-  /** Why this value is refused (§16.1's inline tier). Empty draws nothing. */
+  /**
+   * Why this value is refused (§16.1's inline tier), said from a line that is always mounted. Empty
+   * says nothing.
+   */
   error: string;
-  /** Whether there is a refusal to announce. A document branches on a flag, never on a length. */
-  hasError: boolean;
   /** The row's value is refused: the kit shades the label and the help sentence. */
   invalid: boolean;
-  /** `×3` from three refusals up; empty below two. */
-  errorCount: string;
-  hasCount: boolean;
   /** Whether the value ladder is on offer here at all. */
   hasChip: boolean;
   /** The rung's name in the ladder's own vocabulary — "Fixed value", "From data…". */

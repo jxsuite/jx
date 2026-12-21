@@ -21,6 +21,7 @@ import {
 } from "../src/page-params";
 import { childArray } from "@jxsuite/schema/doc-ops";
 import { isJsonObject } from "@jxsuite/schema/guards";
+import type { PathParams } from "@jxsuite/schema/format-registry";
 import type { JsonObject, JsonValue, JxMutableNode } from "@jxsuite/schema/types";
 
 /** One `state` entry of a document, which every entry these tests read is: a JSON object. */
@@ -106,62 +107,78 @@ describe("loadParamValues", () => {
     expect(values).toEqual({ slug: ["hello", "world"] });
   });
 
-  test("contentType shape resolves entries via the platform and maps the field", async () => {
-    const calls: JsonObject[] = [];
+  test("an extension source is expanded by the platform's resolvePaths and grouped per param", async () => {
     installMockPlatform({
-      resolveClass: async (body) => {
-        calls.push(body);
-        return [
-          { data: { sku: "mini-trencher" }, id: "Mini Trencher" },
-          { data: {}, id: "No Sku" },
-          { data: { sku: "kubota-u35" }, id: "Kubota" },
-        ];
+      resolvePaths: async () => ({
+        entries: [
+          { _meta: { mtime: "2026-01-01" }, sku: "mini-trencher" },
+          { sku: "kubota-u35" },
+          { sku: "mini-trencher" },
+          { sku: "" },
+        ],
+      }),
+    });
+    expect(await loadParamValues("p4", { contentType: "product", param: "sku" })).toEqual({
+      sku: ["mini-trencher", "kubota-u35"],
+    });
+  });
+
+  test("_meta never becomes a param", async () => {
+    installMockPlatform({
+      resolvePaths: async () => ({ entries: [{ _meta: { mtime: "x" }, id: "a" }] }),
+    });
+    expect(await loadParamValues("p4m", { table: "products" })).toEqual({ id: ["a"] });
+  });
+
+  test("the document path reaches resolvePaths as page", async () => {
+    const requests: unknown[] = [];
+    installMockPlatform({
+      resolvePaths: async (request) => {
+        requests.push(request);
+        return { entries: [] };
       },
     });
-
-    const values = await loadParamValues("p4", {
-      contentType: "product",
-      field: "sku",
-      param: "sku",
-    });
-    expect(values).toEqual({ sku: ["mini-trencher", "No Sku", "kubota-u35"] });
-    expect(calls).toEqual([
-      { $prototype: "ContentCollection", $src: CONTENT_COLLECTION_CLASS, contentType: "product" },
+    await loadParamValues("pages/fr/blog/[slug].json", { contentType: "blog" });
+    await loadParamValues(null, { table: "products" });
+    expect(requests).toEqual([
+      { page: "pages/fr/blog/[slug].json", paths: { contentType: "blog" } },
+      { paths: { table: "products" } },
     ]);
   });
 
-  test("contentType shape offers nothing when no enabled extension provides ContentCollection", async () => {
-    setExtensions([]);
-    try {
-      const calls: JsonObject[] = [];
-      installMockPlatform({
-        resolveClass: async (body) => {
-          calls.push(body);
-          return [{ data: {}, id: "unseen" }];
-        },
-      });
-      expect(await loadParamValues("p4-none", { contentType: "product" })).toEqual({ slug: [] });
-      expect(calls).toEqual([]);
-    } finally {
-      refreshFormats();
-    }
-  });
-
-  test("contentType shape defaults to param=slug / field=id", async () => {
+  test("core shapes never call resolvePaths", async () => {
+    let calls = 0;
     installMockPlatform({
-      resolveClass: async () => [
-        { data: {}, id: "first" },
-        { data: {}, id: "second" },
-      ],
+      resolvePaths: async () => {
+        calls += 1;
+        return { entries: [] };
+      },
     });
-    expect(await loadParamValues("p5", { contentType: "docs" })).toEqual({
-      slug: ["first", "second"],
-    });
+    await loadParamValues("c1", { values: ["a"] });
+    await loadParamValues("c2", [{ id: "a" }]);
+    expect(calls).toBe(0);
   });
 
-  test("non-array resolution result yields an empty candidate list", async () => {
-    installMockPlatform({ resolveClass: async () => ({ error: "nope" }) });
-    expect(await loadParamValues("p6", { contentType: "product" })).toEqual({ slug: [] });
+  test("without resolvePaths an extension source offers nothing", async () => {
+    installMockPlatform();
+    expect(await loadParamValues("p5", { contentType: "docs" })).toEqual({});
+  });
+
+  test("a rejected resolvePaths is not cached, so the next call retries", async () => {
+    let calls = 0;
+    installMockPlatform({
+      resolvePaths: async () => {
+        calls += 1;
+        if (calls === 1) {
+          throw new Error("offline");
+        }
+        return { entries: [{ id: "a" }] };
+      },
+    });
+    const failed = await loadParamValues("p6", { table: "t" });
+    const retried = await loadParamValues("p6", { table: "t" });
+    expect(failed).toEqual({});
+    expect(retried).toEqual({ id: ["a"] });
   });
 
   test("$ref shape reads a JSON array via the platform readFile", async () => {
@@ -195,9 +212,9 @@ describe("loadParamValues", () => {
   test("results are cached per (documentPath, $paths) and invalidated explicitly", async () => {
     let callCount = 0;
     installMockPlatform({
-      resolveClass: async () => {
+      resolvePaths: async () => {
         callCount += 1;
-        return [{ data: {}, id: "only" }];
+        return { entries: [{ id: "only" }] };
       },
     });
     const def = { contentType: "product" };
@@ -216,47 +233,90 @@ describe("loadParamValues", () => {
 });
 
 describe("loadParamLabels", () => {
-  test("a content type's values are called by their entries' titles", async () => {
+  /** A platform whose backend expands `entries` and whose collection resolves to `collection`. */
+  function platformWith(entries: PathParams[], collection: JsonValue) {
     let reads = 0;
     installMockPlatform({
       resolveClass: async () => {
         reads += 1;
-        return [
-          { data: { title: "  Designing for Slowness " }, id: "designing" },
-          { data: { Name: "Espresso Tiramisu" }, id: "tiramisu" },
-          { data: { title: "" }, id: "untitled" },
-          { data: { title: "Duplicate" }, id: "designing" },
-          { id: "bare" },
-          { data: { title: "No id" } },
-        ];
+        return collection;
       },
+      resolvePaths: async () => ({ entries }),
     });
+    return () => reads;
+  }
+
+  test("a content type's values are called by their entries' titles", async () => {
+    const reads = platformWith(
+      [{ slug: "designing" }, { slug: "tiramisu" }],
+      [
+        { data: { title: "  Designing for Slowness " }, id: "designing" },
+        { data: { Name: "Espresso Tiramisu" }, id: "tiramisu" },
+        { data: { title: "" }, id: "untitled" },
+        { data: { title: "Duplicate" }, id: "designing" },
+        { id: "bare" },
+        { data: { title: "No id" } },
+      ],
+    );
     const def = { contentType: "posts" };
     expect(await loadParamLabels("l1", def)).toEqual({
       slug: { designing: "Designing for Slowness", tiramisu: "Espresso Tiramisu" },
     });
     // The values and the labels are one read.
-    expect(await loadParamValues("l1", def)).toEqual({
-      slug: ["designing", "tiramisu", "untitled", "bare"],
-    });
-    expect(reads).toBe(1);
+    expect(await loadParamValues("l1", def)).toEqual({ slug: ["designing", "tiramisu"] });
+    expect(reads()).toBe(1);
   });
 
   test("a value read from another field is still called by its entry's title", async () => {
-    installMockPlatform({
-      resolveClass: async () => [{ data: { sku: "a-1", title: "Anvil" }, id: "anvil" }],
-    });
+    platformWith([{ sku: "a-1" }], [{ data: { sku: "a-1", title: "Anvil" }, id: "anvil" }]);
     expect(
       await loadParamLabels("l2", { contentType: "product", field: "sku", param: "sku" }),
     ).toEqual({ sku: { "a-1": "Anvil" } });
   });
 
   test("an unreadable collection, and every other shape, has no labels", async () => {
-    installMockPlatform({ resolveClass: async () => ({ error: "nope" }) });
+    platformWith([{ slug: "a" }], { error: "nope" });
     expect(await loadParamLabels("l3", { contentType: "posts" })).toEqual({ slug: {} });
     expect(await loadParamLabels("l4", { param: "lang", values: ["en", "fr"] })).toEqual({});
     expect(await loadParamLabels("l5", [{ id: "x" }])).toEqual({});
     expect(await loadParamLabels("l6", null)).toEqual({});
+    // A blank or non-string content type names no collection to read titles from.
+    expect(await loadParamLabels("l6b", { contentType: "" })).toEqual({});
+    /* SAFETY: a hand-written document can hold any JSON where the type says string; the read must
+       refuse it rather than trust the declared shape. */
+    expect(await loadParamLabels("l6c", { contentType: 7 } as never)).toEqual({});
+  });
+
+  test("a failing collection read leaves the values called by themselves", async () => {
+    installMockPlatform({
+      resolveClass: async () => {
+        throw new Error("down");
+      },
+      resolvePaths: async () => ({ entries: [{ slug: "a" }] }),
+    });
+    expect(await loadParamLabels("l7", { contentType: "posts" })).toEqual({});
+    expect(await loadParamValues("l7", { contentType: "posts" })).toEqual({ slug: ["a"] });
+  });
+
+  test("the collection's class path comes from the enabled extensions, and none means no labels", async () => {
+    const bodies: JsonObject[] = [];
+    installMockPlatform({
+      resolveClass: async (body) => {
+        bodies.push(body);
+        return [{ data: { title: "A" }, id: "a" }];
+      },
+      resolvePaths: async () => ({ entries: [{ slug: "a" }] }),
+    });
+    await loadParamLabels("l8", { contentType: "posts" });
+    expect(bodies[0]?.$src).toBe(CONTENT_COLLECTION_CLASS);
+    setExtensions([]);
+    try {
+      expect(await loadParamLabels("l9", { contentType: "posts" })).toEqual({ slug: {} });
+      expect(await loadParamValues("l9", { contentType: "posts" })).toEqual({ slug: ["a"] });
+      expect(bodies).toHaveLength(1);
+    } finally {
+      refreshFormats();
+    }
   });
 });
 
@@ -513,14 +573,14 @@ describe("paged $paths", () => {
     );
     expect(values).toEqual({ page: ["1"], tag: ["a", "b"] });
     // The default names of each shape are read without resolving the source.
-    installMockPlatform({ resolveClass: async () => [] });
+    installMockPlatform({ resolvePaths: async () => ({ entries: [] }) });
     expect(
       await loadParamValues(
         "pages/[slug]/[page].json",
         { ...paginate, each: { contentType: "post" } },
         { state: { posts } },
       ),
-    ).toEqual({ page: ["1"], slug: [] });
+    ).toEqual({ page: ["1"] });
     const none = await loadParamValues(
       "pages/[x]/[y]/[page].json",
       { ...paginate, each: [{ x: "1", y: "2" }] },

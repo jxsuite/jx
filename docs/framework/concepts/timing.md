@@ -175,7 +175,7 @@ A `Request` can be build-time data too. With `timing: "compiler"`, the build fet
 }
 ```
 
-The URL must be absolute, because there is no page address during a build, and it may use `${…}` over build-time values such as `$page.params`. If the request fails, answers with an error status, returns something other than JSON or takes longer than 30 seconds, the build stops and names the entry. No other Web-API prototype has a build-time value, so the build refuses one marked `"compiler"`. Studio's preview fetches the same entry live, in the browser.
+The URL must be absolute, because there is no page address during a build, and it may use `${…}` or a `$ref` over build-time values such as `$page.params`. `urlParams` is added to it the same way the browser adds it. If the request fails, answers with an error status, returns something other than JSON or takes longer than 30 seconds, the build stops and names the entry. No other Web-API prototype has a build-time value, so the build refuses one marked `"compiler"`. Studio's preview fetches the same entry live, in the browser.
 
 ## Leaving timing out
 

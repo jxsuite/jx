@@ -4,6 +4,7 @@ description: "How Studio tells you what happened: toasts that retire themselves,
 spec: studio.md#16
 code:
   - packages/studio/src/services/notify.ts
+  - packages/studio/src/ui/schema-form.ts
   - packages/studio/src/ui/layers.ts
   - packages/studio/src/surfaces/toasts.json
   - packages/studio/src/services/expression-report.ts
@@ -141,9 +142,8 @@ Either way the operation leaves an Activity entry behind, so dismissing the dial
 
 When you type a value Studio won't accept, the reason appears **directly under that control**, in red, and stays there as long as the value does. You never have to look somewhere else in the window to find out what was wrong with something you typed here.
 
-- **Checked when you commit, not while you type.** A field waits until you leave it or press :kbd[Enter] before it objects, so nothing goes red in the middle of a word.
+- **It doesn't talk over your typing.** Some fields check a value as you type it and others once you commit it. Either way a screen reader reads the message at your next pause, not over the letters you are typing.
 - **A form you haven't touched shows nothing.** Opening a panel never paints its empty required fields red.
-- **A repeat is counted.** Refuse the same value twice and a small **×2** joins the message, so "it just said no again" is distinguishable from "that message is still there from last time".
 
 Some forms hold the old value while you fix the new one; others apply what you type and report afterward. Whichever it is, the message is at the field.
 
@@ -153,7 +153,7 @@ A field in the Content tab keeps what you are typing even if the same value chan
 
 ## What the status bar does instead
 
-The status bar along the bottom carries **ambient state only**, three fields in scope order (your project, then the document, then the selection) and, at the far right, the focused pane's zoom controls. It's the project name and branch, how many people are editing alongside you, and the [jump bar](/docs/studio/interface#the-jump-bar): a breadcrumb trail from the open file down to the element you have selected. Every item is clickable and runs a command: the peer count opens what's happening in this document, the problem count opens the list, and a crumb selects its element.
+The status bar along the bottom carries **ambient state only**, three fields in scope order (your project, then the document, then the selection) and, at the far right, the focused pane's zoom controls. It's the project name and branch, how many people are editing alongside you, and the [jump bar](/docs/studio/interface#the-jump-bar): a breadcrumb trail from the open file down to the element you have selected. Every item that can act is clickable and runs a command: the peer count opens what's happening in this document, the problem count opens the list, and a crumb selects its element.
 
 The selection field carries what a trail can't state: **3 selected** when more than one element is picked, or the style rule the Style panel is editing. The trail names the _primary_ element, the one the Inspector and the block action bar are pointed at, and the count is what stops it reading as though it described everything you have selected.
 

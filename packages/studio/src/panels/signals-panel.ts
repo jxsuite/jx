@@ -180,7 +180,7 @@ export interface SignalDef {
   timing?: string;
   description?: string;
   fields?: JsonObject;
-  url?: string;
+  url?: string | { $ref: string };
   method?: string;
   key?: string;
   database?: string;
@@ -203,8 +203,13 @@ export interface SignalDef {
  * A collision used to be a silent no-op: the field kept the typed name, the document kept the old
  * one, and nothing said which had won. The shell redesign asked for "collision-checked rename with
  * a visible error", and half of that had shipped.
+ *
+ * `typed` is what the author entered, and the Name field shows it while the refusal stands, so the
+ * red line sits under the text it refuses. Drawing the entry's own name back into the field instead
+ * broke the way out: typing that name again left the control's value where it was when focus
+ * arrived, so the browser fired no `change`, nothing committed, and the refusal never cleared.
  */
-let renameError: { name: string; message: string } | null = null;
+let renameError: { name: string; message: string; typed: string } | null = null;
 
 /** Track which functions have the advanced param editor open. */
 const advancedParamOpen = new Set<string>();
@@ -380,7 +385,7 @@ export function defHint(_name: string, def: SignalDef | null | undefined) {
     return `=${def.$compute.length > 20 ? `${def.$compute.slice(0, 20)}...` : def.$compute}`;
   }
   if (def.$prototype === "Request") {
-    return `${def.method || "GET"} ${(def.url || "").slice(0, 20)}`;
+    return `${def.method || "GET"} ${requestUrlText(def.url).slice(0, 20)}`;
   }
   if (def.$prototype === "LocalStorage" || def.$prototype === "SessionStorage") {
     return def.key || "";
@@ -471,7 +476,7 @@ export function resolveDefaultForCanvas(
   }
   // Request → URL hint
   if (def.$prototype === "Request") {
-    return `⟳ ${def.url || "fetch"}`;
+    return `⟳ ${requestUrlText(def.url) || "fetch"}`;
   }
   // Storage → use default or key
   if (def.$prototype === "LocalStorage" || def.$prototype === "SessionStorage") {
@@ -637,7 +642,9 @@ function selectField(
 
 /** The rename field, which every category starts with. */
 function nameField(S: SignalsPanelState, name: string): SignalFieldView {
-  const message = renameError?.name === name ? renameError.message : "";
+  const refused = renameError?.name === name ? renameError : null;
+  const message = refused?.message ?? "";
+  const shown = refused?.typed ?? name;
   return field(
     {
       error: message,
@@ -647,11 +654,11 @@ function nameField(S: SignalsPanelState, name: string): SignalFieldView {
       label: "Name",
       prop: "Name",
       signal: name,
-      value: name,
+      value: shown,
     },
     {
       live: "none",
-      value: name,
+      value: shown,
       /*
        * Every refusal SAYS SO. A collision silently kept the old name while the field showed the
        * new one, so the panel and the document disagreed and only the canvas could tell you which
@@ -661,13 +668,17 @@ function nameField(S: SignalsPanelState, name: string): SignalFieldView {
       write: (v: string) => {
         const next = v.trim();
         if (next === name) {
+          /* Putting the name back is not a rename, but it still ends the refusal, and the paint
+             below is what takes the red line off the field. */
           renameError = null;
-          return;
-        }
-        if (!next) {
-          renameError = { message: "A name is required.", name };
+        } else if (!next) {
+          renameError = { message: "A name is required.", name, typed: v };
         } else if (S.document.state?.[next]) {
-          renameError = { message: `"${next}" is already defined by this document.`, name };
+          renameError = {
+            message: `"${next}" is already defined by this document.`,
+            name,
+            typed: v,
+          };
         } else {
           renameError = null;
           setDataRowExpanded(name, false);
@@ -954,6 +965,11 @@ function computedFields(name: string, def: SignalDef): SignalFieldView[] {
   return out;
 }
 
+/** A Request's `url` as text: the pointer of a `$ref`, the string otherwise. */
+function requestUrlText(url: string | { $ref: string } | undefined): string {
+  return isRef(url) ? url.$ref : (url ?? "");
+}
+
 /**
  * The timings a `Request`'s Timing select lists: `client`, `compiler` (fetched once while the site
  * builds) and `server`. A stored value none of those names stays listed, so an entry's timing is
@@ -972,8 +988,22 @@ function dataFields(S: SignalsPanelState, name: string, def: SignalDef): SignalF
   const proto = def.$prototype;
 
   if (proto === "Request") {
+    /* A `$ref` url is shown as its pointer and edited in Code view, so no text field offers it as a
+       string that would replace the binding. */
+    const urlField = isRef(def.url)
+      ? [
+          field({
+            key: "url",
+            kind: "note",
+            label: "URL",
+            prop: "url",
+            signal: name,
+            value: requestUrlText(def.url),
+          }),
+        ]
+      : [textField(name, "url", "URL", def.url || "", (v) => patch({ url: v }))];
     return [
-      textField(name, "url", "URL", def.url || "", (v) => patch({ url: v })),
+      ...urlField,
       selectField(
         name,
         "method",

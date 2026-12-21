@@ -67,7 +67,7 @@ An entry of an extension's class opens to the settings its class describes, such
 
 ## Rename and delete
 
-- To rename, edit the **Name** field at the top of an entry's editor. The change commits when you press :kbd[Enter] or leave the field. A name that is empty, or that the document already uses, is refused and the reason appears under the field. The document keeps the name it had. Everything that referred to the old name keeps its old reference, so rename before you wire an entry into formulas and events.
+- To rename, edit the **Name** field at the top of an entry's editor. The change commits when you press :kbd[Enter] or leave the field. A name that is empty, or that the document already uses, is refused and the reason appears under the field, with what you typed still in it. The document keeps the name it had. Type a free name, or put the old one back, and the reason goes away. Everything that referred to the old name keeps its old reference, so rename before you wire an entry into formulas and events.
 - To delete, click the trash icon on the entry's row.
 
 ## Plain values

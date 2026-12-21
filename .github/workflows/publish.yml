@@ -43,10 +43,15 @@ jobs:
 
   publish:
     needs: addon
-    # `skipped` is the ordinary case (a release without the compiler). A FAILED addon leg stops the
-    # whole publish, because a compiler published without the platform packages it names installs
-    # everywhere and encodes images nowhere; re-run the failed leg, then this job.
-    if: ${{ !cancelled() && needs.addon.result != 'failure' }}
+    # `skipped` is the ordinary case (a release without the compiler). Any other result than
+    # `success` stops the whole publish, because a compiler published without the platform packages
+    # it names installs everywhere and encodes images nowhere; re-run the leg, then this job.
+    #
+    # `cancelled` counts. GitHub cancels a leg it found no runner for, and the guard used to be
+    # `!= 'failure'`, so the publish went ahead with its packaging steps (which ask for `success`)
+    # skipped: `@jxsuite/compiler@12.1.0` and `@jxsuite/compiler-binding@0.4.0` reached npm with no
+    # platform packages at all (run 50832438623), and a fresh `npm install` cannot build with them.
+    if: ${{ !cancelled() && (needs.addon.result == 'success' || needs.addon.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

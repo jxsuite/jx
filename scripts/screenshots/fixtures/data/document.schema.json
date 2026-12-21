@@ -93,6 +93,9 @@
         },
         {
           "$ref": "#/$defs/ext-parser-document-v1/$defs/ContentPathsSource"
+        },
+        {
+          "$ref": "#/$defs/ext-connector-document-v1/$defs/TablePathsSource"
         }
       ]
     },
@@ -1080,6 +1083,58 @@
         "ExternalClassDef": {
           "description": "An external class / data source. $prototype is a constructor name (not \"Function\"). When $prototype is not in the built-in registry, $src is required. All state entries are reactive by default. Properties that one built-in alone reads are declared for that prototype only (allOf).",
           "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "$prototype": {
+                    "const": "Request"
+                  }
+                },
+                "required": [
+                  "$prototype"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "urlParams": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/v1/$defs/RefObject"
+                      },
+                      {
+                        "additionalProperties": {
+                          "anyOf": [
+                            {
+                              "type": [
+                                "string",
+                                "number",
+                                "boolean",
+                                "null"
+                              ]
+                            },
+                            {
+                              "$ref": "#/$defs/v1/$defs/RefObject"
+                            },
+                            {
+                              "items": {
+                                "type": [
+                                  "string",
+                                  "number",
+                                  "boolean"
+                                ]
+                              },
+                              "type": "array"
+                            }
+                          ]
+                        },
+                        "type": "object"
+                      }
+                    ],
+                    "description": "Query parameters appended to url: a map of parameter names to literals, $refs or ${} templates, or one $ref to an object or query string."
+                  }
+                }
+              }
+            },
             {
               "if": {
                 "properties": {
@@ -29820,6 +29875,42 @@
           "required": [
             "contentType"
           ]
+        }
+      }
+    },
+    "ext-connector-document-v1": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "Connector document fragment",
+      "description": "Document-schema fragment contributed by @jxsuite/connector: the data-table `$paths` source shape unioned into the document paths resource.",
+      "$defs": {
+        "TablePathsSource": {
+          "description": "Data-table $paths source: expands a dynamic route from the rows of a table in the project.json `data` section.",
+          "type": "object",
+          "properties": {
+            "table": {
+              "description": "Name of a table, a key of the project.json `data` section.",
+              "type": "string"
+            },
+            "param": {
+              "description": "Route parameter to fill from each row (default \"id\").",
+              "type": "string"
+            },
+            "field": {
+              "description": "Column providing the parameter value (default \"id\"); a reference field names its target row's id.",
+              "type": "string"
+            },
+            "filter": {
+              "description": "Rows to include, in the content filter grammar TableQuery takes.",
+              "type": [
+                "array",
+                "object"
+              ]
+            }
+          },
+          "required": [
+            "table"
+          ],
+          "additionalProperties": false
         }
       }
     }

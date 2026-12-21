@@ -46,6 +46,11 @@
       "SectionData": {
         "type": "object",
         "description": "Map of table name → table definition, stored as _project.data"
+      },
+      "PathEntries": {
+        "type": "array",
+        "items": { "type": "object", "additionalProperties": true },
+        "description": "One route-parameter object per row, with an optional _meta.mtime"
       }
     },
 
@@ -71,6 +76,46 @@
         ],
         "returnType": { "$ref": "#/$defs/returnTypes/SectionData" },
         "description": "Expose the table definitions under _project.data (rows stay in the database; reads go through TableQuery/TableEntry or /_jx/data)"
+      },
+      "resolvePaths": {
+        "role": "resolvePaths",
+        "$prototype": "Function",
+        "access": "public",
+        "scope": "static",
+        "identifier": "resolvePaths",
+        "discriminator": "table",
+        "timing": ["compiler", "server"],
+        "parameters": [
+          {
+            "identifier": "pathsDef",
+            "type": {
+              "type": "object",
+              "properties": {
+                "table": { "type": "string" },
+                "param": { "type": "string", "default": "id" },
+                "field": { "type": "string", "default": "id" },
+                "filter": { "type": ["array", "object"] }
+              },
+              "required": ["table"]
+            },
+            "description": "The $paths value carrying the table discriminator"
+          },
+          {
+            "identifier": "ctx",
+            "type": {
+              "type": "object",
+              "properties": {
+                "data": { "type": "object" },
+                "projectConfig": { "type": "object" },
+                "root": { "type": "string" },
+                "env": { "type": "object" }
+              }
+            },
+            "description": "Host context: { data, projectConfig, root, env } where env is the host's environment (the connection's credentials)"
+          }
+        ],
+        "returnType": { "$ref": "#/$defs/returnTypes/PathEntries" },
+        "description": "Expand a data-table $paths source into one route-param object per row (param and field default to \"id\"), dated by updated_at"
       },
       "mount": {
         "role": "mount",

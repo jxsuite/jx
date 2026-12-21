@@ -15,10 +15,12 @@
  * @docs framework/concepts/timing
  */
 
-import { isString } from "@jxsuite/schema/guards";
+import { isRef, isString, isTemplateString } from "@jxsuite/schema/guards";
 import type { JsonValue, JxPrototypeDef } from "@jxsuite/schema/types";
-import type { JxScope } from "@jxsuite/runtime/types";
-import { evaluateStaticTemplate, isTemplateString } from "../shared.ts";
+import { requestUrl } from "@jxsuite/runtime/request-url";
+import type { RequestUrlValue } from "@jxsuite/runtime/request-url";
+import type { JxScope, JxScopeValue } from "@jxsuite/runtime/types";
+import { resolveRefValue, resolveStaticValue } from "../shared.ts";
 
 /** How long a build waits for a `Request`'s answer before it fails the build. */
 export const BUILD_REQUEST_TIMEOUT_MS = 30_000;
@@ -42,15 +44,15 @@ export interface BuildRequest {
  * @param def - A `$prototype: "Request"` entry
  * @param scope - The build-time scope a `url` template reads (`$site`, `$page`, constants)
  * @returns The URL, the fetch options and the cache key
- * @throws {Error} When the entry is `manual`, its `url` does not resolve, or the result is not an
- *   absolute `http:` or `https:` URL
+ * @throws {Error} When the entry is `manual`, its `url` or `urlParams` does not resolve, or the
+ *   result is not an absolute `http:` or `https:` URL
  */
 export function buildRequest(def: JxPrototypeDef, scope: JxScope | null): BuildRequest {
-  const { body: rawBody, headers, manual, method = "GET", url: template } = def;
+  const { body: rawBody, headers, manual, method = "GET" } = def;
   if (manual) {
     throw new Error("a manual Request has no build-time value");
   }
-  const url = resolveUrl(template, scope);
+  const url = resolveUrl(def, scope);
   let protocol: string;
   try {
     ({ protocol } = new URL(url));
@@ -73,16 +75,38 @@ export function buildRequest(def: JxPrototypeDef, scope: JxScope | null): BuildR
 }
 
 /**
- * The URL a `Request` names, with a template evaluated against the build-time scope. A template
- * that reads a runtime-only value, or that still reads `undefined`, does not resolve at build
- * time.
+ * The URL a `Request` names, its `url` and `urlParams` read against the build-time scope and joined
+ * by the interpreter's own rule (spec.md §11.1). A template or `$ref` that reads a runtime-only
+ * value, or that still reads `undefined`, does not resolve at build time.
  */
-function resolveUrl(raw: string | undefined, scope: JxScope | null): string {
-  const url = raw !== undefined && isTemplateString(raw) ? evaluateStaticTemplate(raw, scope) : raw;
-  if (!isString(url) || url === "" || url.includes("undefined")) {
+function resolveUrl(def: JxPrototypeDef, scope: JxScope | null): string {
+  const { url: raw, urlParams } = def;
+  let params: RequestUrlValue = null;
+  if (isRef(urlParams)) {
+    params = scope ? asUrlValue(resolveRefValue(urlParams.$ref, scope)) : undefined;
+  } else if (urlParams !== undefined) {
+    params = Object.fromEntries(
+      Object.entries(urlParams).map(([name, value]) => {
+        const resolved = asUrlValue(resolveStaticValue(value, scope));
+        // A template that throws evaluates to `null`, which would leave the parameter out: it has
+        // Not resolved, so it holds the request as an `undefined` value does.
+        return [name, resolved === null && isTemplateString(value) ? undefined : resolved];
+      }),
+    );
+  }
+  const url = requestUrl(asUrlValue(resolveStaticValue(raw, scope)), params);
+  if (url === undefined) {
     throw new Error(`Request url ${JSON.stringify(raw ?? null)} does not resolve at build time`);
   }
   return url;
+}
+
+/** A value read from the build-time scope, as {@link requestUrl} takes it. */
+function asUrlValue(value: JxScopeValue): RequestUrlValue {
+  /* SAFETY: a build-time scope holds JSON values, the class results the resolver assigned and the
+     `$site`/`$page` context; `requestUrl` reads only strings, arrays, maps and `undefined`, and
+     sends any other value as its text, as the interpreter does. */
+  return value as RequestUrlValue;
 }
 
 /**

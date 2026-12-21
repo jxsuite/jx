@@ -477,8 +477,9 @@ describe("the value editor", () => {
     expect(docState().$b).toEqual({ default: 2 });
 
     editor = editorFor(panel, "$a");
-    const alert = fieldRow(editor, "Name").querySelector('[role="alert"]');
-    expect(alert?.textContent.trim()).toBe('"$b" is already defined by this document.');
+    const line = fieldRow(editor, "Name").querySelector('[part="field-error"]');
+    expect(line?.getAttribute("role")).toBe("status");
+    expect(line?.textContent.trim()).toBe('"$b" is already defined by this document.');
     expect(marked(fieldRow(editor, "Name"), "invalid")).toBe(true);
   });
 
@@ -488,7 +489,9 @@ describe("the value editor", () => {
     await commitText(control(editor, "Name", "text"), "   ");
     expect(docState().$a).toEqual({ default: 1 });
     expect(
-      fieldRow(editorFor(panel, "$a"), "Name").querySelector('[role="alert"]')?.textContent.trim(),
+      fieldRow(editorFor(panel, "$a"), "Name")
+        .querySelector('[part="field-error"]')
+        ?.textContent.trim(),
     ).toBe("A name is required.");
   });
 
@@ -502,7 +505,30 @@ describe("the value editor", () => {
     // The editor followed the rename rather than collapsing out from under the caret…
     expect(marked(entryRow(panel, "$c"), "expanded")).toBe(true);
     // …and the refusal it replaced is gone.
-    expect(editorFor(panel, "$c").querySelector('[role="alert"]')).toBeNull();
+    expect(
+      [...editorFor(panel, "$c").querySelectorAll('[part="field-error"]')].map((el) =>
+        el.textContent.trim(),
+      ),
+    ).not.toContain('"$b" is already defined by this document.');
+    for (const line of editorFor(panel, "$c").querySelectorAll('[part="field-error"]')) {
+      expect(line.textContent.trim()).toBe("");
+    }
+  });
+
+  test("putting back the unchanged name clears the refusal on that commit", async () => {
+    // The red line goes on the commit's own paint. Nothing here re-draws the panel after the commit.
+    const { panel } = await drawSignals({ $a: { default: 1 }, $b: { default: 2 } });
+    await openEntry(panel, "$a");
+    await commitText(control(editorFor(panel, "$a"), "Name", "text"), "$b");
+    const alertOf = (): string | undefined =>
+      fieldRow(editorFor(panel, "$a"), "Name")
+        .querySelector('[part="field-error"]')
+        ?.textContent.trim();
+    expect(alertOf()).toBe('"$b" is already defined by this document.');
+
+    await commitText(control(editorFor(panel, "$a"), "Name", "text"), "  $a  ");
+    expect(docState().$a).toEqual({ default: 1 });
+    expect(alertOf()).toBe("");
   });
 
   test("the type picker updates the entry", async () => {
@@ -850,6 +876,19 @@ describe("the data-source editors", () => {
       "server",
     ]);
     expect(offered.value).toBe("client");
+  });
+
+  test("Request: a $ref url is not offered as a text field", async () => {
+    const { panel } = await drawSignals({
+      $req: { $prototype: "Request", method: "GET", timing: "client", url: { $ref: "#/state/e" } },
+    });
+    const editor = await openEntry(panel, "$req");
+    expect(() => control(editor, "URL", "text")).toThrow();
+    expect(fieldRow(editor, "url").textContent).toContain("#/state/e");
+    await pick(control(editor, "Method", "select"), "POST");
+    await pick(control(editorFor(panel, "$req"), "Timing", "select"), "server");
+    expect(docState().$req!.method).toBe("POST");
+    expect(docState().$req!.url).toEqual({ $ref: "#/state/e" });
   });
 
   test("LocalStorage: key commits; the default parses JSON or keeps the raw string", async () => {
