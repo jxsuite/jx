@@ -12,6 +12,7 @@ import {
   resolveRef,
   setTemplateErrorHandler,
 } from "../src/runtime";
+import { isJsonObject } from "@jxsuite/schema/guards";
 import type { JsonValue, JxDocument, JxElement } from "@jxsuite/schema/types";
 import type { JxPath } from "../src/types.ts";
 import { adoptedCSS, elementCSS } from "./style-text.ts";
@@ -569,6 +570,169 @@ describe("Request prototype gaps", () => {
     await wait(30);
     expect(urls).toEqual(["http://api.test/?q=b"]);
     expect(state.result).toBe("done");
+  });
+
+  test("urlParams: a reference, a template and literals build the query, and a change re-fetches", async () => {
+    const urls: string[] = [];
+    stubFetch((url) => {
+      urls.push(url);
+      return jsonResponse({});
+    });
+    const state = await buildScope({
+      state: {
+        userId: { default: 1 },
+        q: { default: "x" },
+        result: {
+          $prototype: "Request",
+          url: "/api/u",
+          urlParams: {
+            id: { $ref: "#/state/userId" },
+            q: "${state.q}",
+            sort: "date",
+            tag: ["a", "b"],
+          },
+        },
+      },
+    });
+    await wait(5);
+    expect(urls).toEqual(["/api/u?id=1&q=x&sort=date&tag=a&tag=b"]);
+    state.userId = 2;
+    await wait(5);
+    expect(urls.at(-1)).toBe("/api/u?id=2&q=x&sort=date&tag=a&tag=b");
+  });
+
+  test("an undefined param holds the fetch until it resolves; null drops the param", async () => {
+    const urls: string[] = [];
+    stubFetch((url) => {
+      urls.push(url);
+      return jsonResponse({});
+    });
+    const state = await buildScope({
+      state: {
+        user: { default: null },
+        result: {
+          $prototype: "Request",
+          url: "/api/u",
+          urlParams: { id: { $ref: "#/state/user/id" } },
+        },
+      },
+    });
+    await wait(5);
+    expect(urls).toEqual([]);
+    state.user = { id: 3 };
+    await wait(5);
+    expect(urls).toEqual(["/api/u?id=3"]);
+    state.user = { id: null };
+    await wait(5);
+    expect(urls.at(-1)).toBe("/api/u");
+  });
+
+  test("a whole reference reads an object, nested changes included, and a URLSearchParams entry", async () => {
+    const urls: string[] = [];
+    stubFetch((url) => {
+      urls.push(url);
+      return jsonResponse({});
+    });
+    const state = await buildScope({
+      state: {
+        filters: { default: { cat: "a" } },
+        byObject: { $prototype: "Request", url: "/o", urlParams: { $ref: "#/state/filters" } },
+        qs: { $prototype: "URLSearchParams", z: "9" },
+        byString: { $prototype: "Request", url: "/s", urlParams: { $ref: "#/state/qs" } },
+      },
+    });
+    await wait(5);
+    expect(urls).toContain("/o?cat=a");
+    expect(urls).toContain("/s?z=9");
+    const { filters } = state;
+    if (isJsonObject(filters)) {
+      filters.cat = "b";
+    }
+    await wait(5);
+    expect(urls.at(-1)).toBe("/o?cat=b");
+  });
+
+  test("a literal query string in urlParams is appended as written", async () => {
+    const urls: string[] = [];
+    stubFetch((url) => {
+      urls.push(url);
+      return jsonResponse({});
+    });
+    // The schema accepts only a map or a $ref for urlParams.
+    // A hand-edited document can still write the query string literally, and it is read as one.
+    await buildScope(
+      JSON.parse(
+        '{"state":{"result":{"$prototype":"Request","url":"/s","urlParams":"q=1&tag=a"}}}',
+      ),
+    );
+    await wait(5);
+    expect(urls).toEqual(["/s?q=1&tag=a"]);
+  });
+
+  test("a reference url resolves and re-fetches when its entry changes", async () => {
+    const urls: string[] = [];
+    stubFetch((url) => {
+      urls.push(url);
+      return jsonResponse({});
+    });
+    const state = await buildScope({
+      state: {
+        endpoint: { default: "/one" },
+        result: { $prototype: "Request", url: { $ref: "#/state/endpoint" } },
+      },
+    });
+    await wait(5);
+    state.endpoint = "/two";
+    await wait(5);
+    expect(urls).toEqual(["/one", "/two"]);
+  });
+
+  test("a urlParams change inside the debounce restarts it", async () => {
+    const urls: string[] = [];
+    stubFetch((url) => {
+      urls.push(url);
+      return jsonResponse({});
+    });
+    const state = await buildScope({
+      state: {
+        q: { default: "a" },
+        result: {
+          $prototype: "Request",
+          debounce: 10,
+          url: "/s",
+          urlParams: { q: { $ref: "#/state/q" } },
+        },
+      },
+    });
+    state.q = "b";
+    await wait(30);
+    expect(urls).toEqual(["/s?q=b"]);
+  });
+
+  test("a urlParams change aborts the fetch it replaces", async () => {
+    const signals: AbortSignal[] = [];
+    const { preconnect } = fetch;
+    globalThis.fetch = Object.assign(
+      (_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.signal) {
+          signals.push(init.signal);
+        }
+        return jsonResponse({});
+      },
+      { preconnect },
+    );
+    const state = await buildScope({
+      state: {
+        q: { default: "a" },
+        result: { $prototype: "Request", url: "/s", urlParams: { q: { $ref: "#/state/q" } } },
+      },
+    });
+    await wait(5);
+    state.q = "b";
+    await wait(5);
+    expect(signals).toHaveLength(2);
+    expect(signals[0]?.aborted).toBe(true);
+    expect(signals[1]?.aborted).toBe(false);
   });
 });
 
