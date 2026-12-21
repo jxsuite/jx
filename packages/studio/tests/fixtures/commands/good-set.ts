@@ -31,7 +31,7 @@ export function defaultCommandSet(): AnyCommand[] {
       title: "Open Project…",
       category: "Project",
       level: "project",
-      menus: ["statusbar/project", "commandbar/overflow"],
+      menus: ["commandbar/overflow", "palette"],
       run: () => {},
     },
   ];
