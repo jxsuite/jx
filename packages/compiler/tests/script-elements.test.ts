@@ -18,7 +18,10 @@ const ROOT = resolve(import.meta.dir, "__test-script-elements__");
 const CODE = "window.__seen = `${location.href}`; // CLASSIC";
 
 /** A classic inline script holding {@link CODE}. */
-const classic = (code = CODE): JxHeadEntry & JxElement => ({ tagName: "script", textContent: code });
+const classic = (code = CODE): JxHeadEntry & JxElement => ({
+  tagName: "script",
+  textContent: code,
+});
 
 function write(relPath: string, content: JxDocument | ProjectConfig): void {
   const abs = resolve(ROOT, relPath);
