@@ -25,6 +25,7 @@ import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import i18nDoc from "./panel-i18n.json";
 import type { SurfaceHandle } from "../ui/surface";
+import type { EmptyStateActionView } from "../panels/empty-state";
 
 registerSurface("panel-i18n", i18nDoc);
 
@@ -72,8 +73,10 @@ export interface I18nLocaleHead {
 /** What the panel says the surface should be showing right now. */
 export interface I18nValues {
   mode: I18nMode;
-  /** Whether the monolingual body's one action can run — `settings.open`, through the registry. */
-  settingsDisabled: boolean;
+  /** The monolingual body's one action, drawn from the `settings.open` record. */
+  settingsAction: EmptyStateActionView;
+  /** Whether that record is declared and visible, so the button is drawn at all. */
+  hasSettingsAction: boolean;
   /** The one sentence above the grid: its size, and what is outstanding in it. */
   summary: string;
   /** The directories the scan could not read, joined, or `""` when it read all of them. */
@@ -108,7 +111,8 @@ export interface I18nSurfaceHandle {
  */
 interface I18nScope {
   mode: I18nMode;
-  settingsDisabled: boolean;
+  settingsAction: EmptyStateActionView;
+  hasSettingsAction: boolean;
   summary: string;
   incomplete: string;
   hasIncomplete: boolean;
@@ -127,8 +131,11 @@ function project(scope: I18nScope, patch: Partial<I18nValues>): void {
   if (patch.mode !== undefined) {
     scope.mode = patch.mode;
   }
-  if (patch.settingsDisabled !== undefined) {
-    scope.settingsDisabled = patch.settingsDisabled;
+  if (patch.settingsAction !== undefined) {
+    scope.settingsAction = patch.settingsAction;
+  }
+  if (patch.hasSettingsAction !== undefined) {
+    scope.hasSettingsAction = patch.hasSettingsAction;
   }
   if (patch.summary !== undefined) {
     scope.summary = patch.summary;
@@ -178,7 +185,8 @@ export function mountI18nSurface(
     rescan: actions.rescan,
     rows: [],
     runCell: actions.runCell,
-    settingsDisabled: false,
+    hasSettingsAction: false,
+    settingsAction: { disabled: false, hint: "", label: "" },
     summary: "",
     truncated: "",
   });

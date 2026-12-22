@@ -5,7 +5,12 @@ import { siteBasePath } from "@jxsuite/schema/asset-paths";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { classImplementation, isScriptSpecifier } from "@jxsuite/schema/document-scripts";
-import { canonicalizeLocale, resolveI18n, servedLocaleOfPath,localeOfRoute } from "@jxsuite/schema/locale";
+import {
+  canonicalizeLocale,
+  resolveI18n,
+  servedLocaleOfPath,
+  localeOfRoute,
+} from "@jxsuite/schema/locale";
 import { mediaTypeForPath } from "@jxsuite/schema/media-type";
 import { isClassFilePath, isJxnPath, parseClassFile } from "@jxsuite/schema/jxn";
 import { isFunction, isNonNullObject, isString } from "@jxsuite/schema/guards";

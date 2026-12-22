@@ -1233,7 +1233,7 @@ describe("Logic tab — the custom element's outward contract", () => {
 
   test("CSS Properties is present without custom properties, and a row opens the Style tab's Custom section", async () => {
     const c = await logic(widgetDoc({ style: { color: "blue" } }), [[]]);
-    expect(section(c, "cssprops")!.textContent).toContain("No custom properties yet");
+    expect(section(c, "cssprops")!.textContent).toContain("Custom properties a page may override.");
     activeTab.value!.session.ui.activeSelector = ":hover";
     press(section(c, "cssprops")!.querySelector('[part="open-style"]'));
     await flush(6);
@@ -1276,7 +1276,7 @@ describe("Logic tab — the custom element's outward contract", () => {
 
   test("a shadow component with no parts shows the empty message", async () => {
     const c = await logic(widgetDoc({ attributes: {}, children: [{ tagName: "span" }] }), [[]]);
-    expect(section(c, "cssparts")!.textContent).toContain("No parts yet");
+    expect(section(c, "cssparts")!.textContent).toContain("Parts a page may style with ::part().");
   });
 
   test("a part list is split, the root's own part is not listed, and a row selects its element on the Content tab", async () => {

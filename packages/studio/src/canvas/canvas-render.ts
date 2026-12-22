@@ -100,6 +100,7 @@ import { unreadProblemKey } from "../tabs/tab";
 import { diffModelUrisFor, modelUriFor, monacoLangForPath } from "../services/model-uri";
 import { renderWelcome } from "../surfaces/welcome";
 import { emptyState } from "../surfaces/empty-state";
+import { commandEmptyAction } from "../panels/empty-state";
 import {
   attachWritingBanner,
   detachWritingBanner,
@@ -161,7 +162,6 @@ import { dismissSlashMenu } from "../editor/slash-menu";
 import { mediaDisplayName } from "../panels/shared";
 import { tabLabel } from "../panels/tab-strip";
 import { activeRegistry } from "../commands/active-registry";
-import { runActiveReported } from "../commands/run-reported";
 import { clearProblems, notify } from "../services/notify";
 import * as overlaysPanel from "../panels/overlays";
 
@@ -1087,23 +1087,12 @@ function renderDerivationNotice(
   held: Tab | null = null,
 ): void {
   surface.wrap.style.display = "block";
-  const registry = activeRegistry();
-  const pin = registry?.get("pane.pin");
+  const pin = held ? commandEmptyAction(activeRegistry(), "pane.pin", { source: "Canvas" }) : null;
   render(
     emptyState(surface.wrap, {
       message,
       ...(held && { detail: `${tabLabel(held)} is still open here.` }),
-      ...(held &&
-        pin && {
-          actions: [
-            {
-              label: pin.title,
-              run: () => {
-                void runActiveReported(pin.id, undefined, "Canvas");
-              },
-            },
-          ],
-        }),
+      ...(pin && { actions: [pin] }),
     }),
     surface.wrap,
   );

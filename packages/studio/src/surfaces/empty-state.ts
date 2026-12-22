@@ -27,6 +27,7 @@
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import emptyStateDoc from "./empty-state.json";
+import { emptyActionView } from "../panels/empty-state";
 import type { EmptyStateSpec } from "../panels/empty-state";
 import type { SurfaceHandle } from "../ui/surface";
 
@@ -38,6 +39,7 @@ interface EmptyStateActionRow {
   id: string;
   label: string;
   disabled: boolean;
+  hint: string;
 }
 
 /**
@@ -123,11 +125,7 @@ export function createEmptyStateSurface(spec: EmptyStateSpec): EmptyStateSurface
 function project(spec: EmptyStateSpec): EmptyStateView {
   const actions = spec.actions ?? [];
   return {
-    actions: actions.map((action, index) => ({
-      disabled: Boolean(action.disabled),
-      id: String(index),
-      label: action.label,
-    })),
+    actions: actions.map((action, index) => ({ id: String(index), ...emptyActionView(action) })),
     compact: Boolean(spec.compact),
     detail: spec.detail ?? "",
     hasActions: actions.length > 0,

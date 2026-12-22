@@ -154,7 +154,9 @@ describe("formula palette — open/close", () => {
 
   test("empty entries render the empty state", async () => {
     await open([]);
-    expect(slot().querySelector('[part="empty"]')?.textContent).toContain("No entries available");
+    expect(slot().querySelector('[part="empty"]')?.textContent).toContain(
+      "Every formula and function this expression can call",
+    );
   });
 });
 

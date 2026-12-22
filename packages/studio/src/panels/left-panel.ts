@@ -34,7 +34,8 @@ import { shell } from "../shell";
 import { workingLanguageState } from "../i18n/working-language";
 
 import { navigatorPanelRegion } from "../ui/regions";
-import { openPageAction } from "./empty-state";
+import { activeRegistry } from "../commands/active-registry";
+import { commandEmptyAction, openPageAction } from "./empty-state";
 import { emptyState } from "../surfaces/empty-state";
 import { getPanel, isPanelVisible, panelContext } from "./panel-registry";
 import { registerNavigatorPanels } from "./navigator-panels";
@@ -263,8 +264,14 @@ function paintContent(): void {
  */
 function paintInto(deps: NavigatorPanelDeps, panel: PanelRecord | null, host: HTMLElement): void {
   if (!panel) {
+    const showFiles = commandEmptyAction(activeRegistry(), "panel.focus.files", {
+      source: "Navigator",
+    });
     litRender(
-      emptyState(host, { message: `No Navigator panel is registered as "${shell.leftTab}".` }),
+      emptyState(host, {
+        message: `The "${shell.leftTab}" panel is not available in this window.`,
+        ...(showFiles && { actions: [showFiles] }),
+      }),
       host,
     );
     return;

@@ -17,8 +17,8 @@
 
 import { isRef, isString, isTemplateString } from "@jxsuite/schema/guards";
 import type { JsonValue, JxPrototypeDef } from "@jxsuite/schema/types";
-import { requestUrl } from '@jxsuite/runtime/request-url';
-import type { RequestUrlValue } from '@jxsuite/runtime/request-url';
+import { requestUrl } from "@jxsuite/runtime/request-url";
+import type { RequestUrlValue } from "@jxsuite/runtime/request-url";
 import type { JxScope, JxScopeValue } from "@jxsuite/runtime/types";
 import { resolveRefValue, resolveStaticValue } from "../shared.ts";
 

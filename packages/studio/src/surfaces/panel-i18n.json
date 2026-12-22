@@ -204,39 +204,57 @@
             {
               "tagName": "div",
               "attributes": {
-                "part": "empty-actions"
+                "part": "settings-slot",
+                "role": "none"
               },
-              "children": [
-                {
-                  "tagName": "jx-button",
-                  "$props": {
-                    "size": "sm",
-                    "disabled": {
-                      "$ref": "#/state/settingsDisabled"
-                    }
-                  },
+              "style": {
+                "display": "contents"
+              },
+              "$switch": {
+                "$ref": "#/state/hasSettingsAction"
+              },
+              "cases": {
+                "true": {
+                  "tagName": "div",
                   "attributes": {
-                    "part": "settings"
-                  },
-                  "onclick": {
-                    "$prototype": "Function",
-                    "body": [
-                      {
-                        "operator": "call",
-                        "target": {
-                          "$ref": "#/state/openSettings"
-                        }
-                      }
-                    ]
+                    "part": "empty-actions"
                   },
                   "children": [
                     {
-                      "tagName": "span",
-                      "textContent": "Open project settings…"
+                      "tagName": "jx-button",
+                      "$props": {
+                        "size": "sm",
+                        "disabled": {
+                          "$ref": "#/state/settingsAction/disabled"
+                        },
+                        "hint": {
+                          "$ref": "#/state/settingsAction/hint"
+                        }
+                      },
+                      "attributes": {
+                        "part": "settings"
+                      },
+                      "onclick": {
+                        "$prototype": "Function",
+                        "body": [
+                          {
+                            "operator": "call",
+                            "target": {
+                              "$ref": "#/state/openSettings"
+                            }
+                          }
+                        ]
+                      },
+                      "children": [
+                        {
+                          "tagName": "span",
+                          "textContent": "${state.settingsAction.label}"
+                        }
+                      ]
                     }
                   ]
                 }
-              ]
+              }
             }
           ]
         },
@@ -363,7 +381,7 @@
                       "attributes": {
                         "part": "empty-message"
                       },
-                      "textContent": "There is nothing to translate yet."
+                      "textContent": "Each page and entry is listed here with its translations, one column per language."
                     },
                     {
                       "tagName": "p",

@@ -44,7 +44,8 @@ import type { PublishTab } from "../publish/publish-ids";
 const HEADING = workspaceInfo("settings").title;
 
 /** What the body says when the section that is current is registered by nobody. */
-const NO_SECTIONS = "No settings sections.";
+const NO_SECTIONS =
+  "This settings section is not available in this window. Pick another from the list.";
 
 /**
  * What left Project Settings for a workspace, in the order the footnote lists it (§17.1).

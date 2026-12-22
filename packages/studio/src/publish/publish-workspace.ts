@@ -647,18 +647,22 @@ function incomingLabel(behind: number): string {
   return behind === 1 ? "1 new update is ready to pull" : `${behind} new updates are ready to pull`;
 }
 
+/** A disabled control names its reason (studio-ui-guidelines.md §10); while git runs, that is why. */
+const BUSY_REASON = "Wait for the current git operation to finish.";
+
 /**
  * Every source-control control, projected from its record.
  *
  * Read inside the mount's effect, so the registry holder (a `shallowRef`) and the gates (which read
- * `shell.git.status`) are both tracked. `busy` folds into `disabled` here, because the adapter
- * decides and the document binds values. A count is state, so it joins the label, not the title.
+ * `shell.git.status`) are both tracked. `busy` folds into `disabled`, with {@link BUSY_REASON} as
+ * the hint, here, because the adapter decides and the document binds values. A count is state, so
+ * it joins the label, not the title.
  */
 function sourceControls(busy: boolean, status: GitStatusResult | null): SourceControls {
   const registry = activeRegistry();
   const control = (id: string, suffix = ""): CommandControlView => {
     const view = commandControl(registry, id, suffix);
-    return busy ? { ...view, disabled: true } : view;
+    return busy ? { ...view, disabled: true, hint: BUSY_REASON } : view;
   };
   return {
     clone: control("git.clone"),

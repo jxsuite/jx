@@ -134,7 +134,7 @@
               "attributes": {
                 "part": "empty"
               },
-              "textContent": "No fonts imported."
+              "textContent": "Until a family is added below, every page uses the fonts its styles already name."
             },
             "listed": {
               "tagName": "div",

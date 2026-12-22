@@ -7,6 +7,7 @@
  * region hands its box to.
  */
 import { flush } from "./harness";
+import { hintOf } from "./kit-readers";
 import { afterEach, describe, expect, test } from "bun:test";
 import { html, render, nothing } from "lit-html";
 import { createEmptyStateSurface, emptyState } from "../src/surfaces/empty-state";
@@ -95,7 +96,12 @@ describe("the empty-state document", () => {
     const ran: string[] = [];
     const box = await draw({
       actions: [
-        { disabled: true, label: "Initialize Repository", run: () => ran.push("init") },
+        {
+          disabled: true,
+          label: "Initialize Repository",
+          requires: "a folder with no repository",
+          run: () => ran.push("init"),
+        },
         { label: "Create GitHub repository", run: () => ran.push("create") },
       ],
       message: "This project is not tracked by git yet.",
@@ -103,10 +109,22 @@ describe("the empty-state document", () => {
     const buttons = [...box.querySelectorAll<HTMLElement>('[part="empty-action"]')];
     expect(buttons).toHaveLength(2);
     expect(control(buttons[0]!)!.disabled).toBe(true);
+    expect(hintOf(buttons[0]!)).toBe(
+      "Initialize Repository — requires a folder with no repository",
+    );
     expect(control(buttons[1]!)!.disabled).toBe(false);
     control(buttons[1]!)!.click();
     await flush();
     expect(ran).toEqual(["create"]);
+  });
+
+  test("an enabled action with a chord names it in its tooltip", async () => {
+    const box = await draw({
+      actions: [{ chord: "⌘O", label: "Open Project…", run: () => {} }],
+      message: "Projects are listed here.",
+    });
+    await flush();
+    expect(hintOf(part(box, "empty-action"))).toBe("Open Project… (⌘O)");
   });
 
   test("compact marks the inline variant that sits above its own add form", async () => {

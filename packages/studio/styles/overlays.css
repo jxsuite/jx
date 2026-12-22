@@ -103,14 +103,6 @@
   outline-offset: -2px;
 }
 
-/* ─── Empty state ────────────────────────────── */
-.empty-state {
-  padding: 24px;
-  text-align: center;
-  color: var(--fg-dim);
-  font-size: 13px;
-}
-
 /* Section layout in canvas */
 .sb-section {
   margin-bottom: 24px;

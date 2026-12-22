@@ -14,6 +14,7 @@
  * rendered and each kit element's own template is one `connectedCallback` later.
  */
 import { flush, installMockPlatform, resetStudioState } from "./harness";
+import { hintOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { html, nothing, render } from "lit-html";
 import {
@@ -431,15 +432,16 @@ describe("the empty states", () => {
     expect(host.textContent).toContain("written in one language");
   });
 
-  test("its action opens Settings through the registry, and is dead when nothing declares it", async () => {
+  test("its action opens Settings through the registry, and is absent when nothing declares it", async () => {
     resetStudioState({ projectConfig: { name: "Demo" }, projectRoot: "/demo" });
     const cold = await paint();
-    // `jx-button` draws the native control; `disabled` is what that control carries.
-    expect(control(cold, "settings")?.disabled).toBe(true);
+    // Nothing registers `settings.open`: the capability is absent, so there is no dead button.
+    expect(control(cold, "settings")).toBeNull();
 
-    publish([stub("settings.open", { level: "project" })]);
+    publish([stub("settings.open", { level: "project", title: "Open Project Settings" })]);
     const live = await paint();
     const action = control(live, "settings");
+    expect(part(live, "settings")?.textContent.trim()).toBe("Open Project Settings");
     expect(action?.disabled).toBe(false);
     action?.click();
     await flush();
@@ -447,10 +449,25 @@ describe("the empty states", () => {
     expect(ran).toEqual([{ args: { section: "locales" }, id: "settings.open" }]);
   });
 
+  test("its action is disabled with the record's reason when the record refuses", async () => {
+    resetStudioState({ projectConfig: { name: "Demo" }, projectRoot: "/demo" });
+    publish([
+      stub("settings.open", {
+        enablement: () => false,
+        level: "project",
+        requires: "an open project",
+        title: "Open Project Settings",
+      }),
+    ]);
+    const host = await paint();
+    expect(control(host, "settings")?.disabled).toBe(true);
+    expect(hintOf(part(host, "settings"))).toBe("Open Project Settings — requires an open project");
+  });
+
   test("a bilingual project with nothing in it says so rather than drawing an empty table", async () => {
     installMockPlatform({}, {});
     const host = await paintSettled();
-    expect(host.textContent).toContain("nothing to translate yet");
+    expect(host.textContent).toContain("Each page and entry is listed here");
     expect(part(host, "parity")).toBeNull();
   });
 });

@@ -301,7 +301,10 @@ function paintBody(): void {
   render(
     active
       ? active.render(bottomContext())
-      : emptyState(host, { message: "Nothing to show here yet." }),
+      : emptyState(host, {
+          message:
+            "Problems, long operations and the formula you are editing open here, under the page.",
+        }),
     host,
   );
   runAfterRender(host);

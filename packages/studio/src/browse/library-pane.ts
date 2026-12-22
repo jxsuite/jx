@@ -1499,13 +1499,15 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
               working === "" ? "in all" : `in ${localeLabel(working)}`
             }.`
           : kind === "empty"
-            ? `New ${collection.item} adds the first one.${otherLanguages(all.length)}`
+            ? `Use New to create the first ${collection.item}.${otherLanguages(all.length)}`
             : "",
     emptyMessage:
       kind === "nomatch"
         ? noMatchMessage(collection, view, working)
         : kind === "empty"
-          ? `No ${plural}${working === "" ? "" : ` in ${localeLabel(working)}`} yet.`
+          ? `Every ${collection.item} in this collection${
+              working === "" ? "" : ` written in ${localeLabel(working)}`
+            } is listed here.`
           : "",
     fieldsState: shownWhen(collection.kind === "collection"),
     groups: kind === "board" ? boardView(files, factsOf, boardField, boardChosen) : calendar.groups,

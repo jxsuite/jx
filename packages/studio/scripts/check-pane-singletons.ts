@@ -368,6 +368,11 @@ const FOCUS_SCOPE_SCAN = ["src/**/*.ts"];
  *   result to all specimen canvases — so two panes each showing a stylebook get the focused
  *   document's effective style. Real debt, in `src/style/live-preview.ts` rather than here; the fix
  *   is a per-host post and it is a workstream of its own.
+ * - **`src/canvas/canvas-render.ts`** — `renderDerivationNotice(surface, …)` draws "Keep This
+ *   Document" with `commandEmptyAction`, which asks the registry whether `pane.pin` is enabled.
+ *   That is the name the one-hop rule watches for, and here the answer is the same from every pane:
+ *   `pane.pin`'s enablement is `pinnablePane()`, which scans the grid and reads no focus, so the
+ *   notice an unfocused companion draws gets the answer about its own pane.
  *
  * `src/panels/jump-bar.ts` held an entry here while the address bar was drawn once PER PANE: each
  * pane's crumbs took their enablement from the registry, which resolves its context from the focus,
@@ -376,6 +381,7 @@ const FOCUS_SCOPE_SCAN = ["src/**/*.ts"];
  * and the entry is gone.
  */
 export const ALLOWED_FOCUS_IN_PANE_SCOPE = {
+  "src/canvas/canvas-render.ts": 1,
   "src/panels/editors.ts": 1,
   "src/settings/css-vars-editor.ts": 1,
 } satisfies Readonly<Record<string, number>>;

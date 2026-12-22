@@ -9,7 +9,8 @@
  * offers.
  */
 import "./with-dom.js";
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import type { CommandArgValues } from "../src/commands/command-args";
+import { beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 
 const openQuickSearch = mock(() => {});
 void mock.module("../src/panels/quick-search.js", () => ({
@@ -18,8 +19,17 @@ void mock.module("../src/panels/quick-search.js", () => ({
   openQuickSearch,
 }));
 
-const { CANVAS_VERB, clickAnythingTo, openPageAction, staleSelectionMessage } =
-  await import("../src/panels/empty-state");
+const {
+  CANVAS_VERB,
+  clickAnythingTo,
+  commandEmptyAction,
+  emptyActionView,
+  openPageAction,
+  staleSelectionMessage,
+} = await import("../src/panels/empty-state");
+const { createCommandRegistry } = await import("../src/commands/registry");
+const { emptyContext } = await import("../src/commands/context");
+const { problems, resetNotifications } = await import("../src/services/notify");
 
 beforeEach(() => {
   openQuickSearch.mockClear();
@@ -64,5 +74,98 @@ describe("openPageAction", () => {
 
   test("accepts a caller-supplied label", () => {
     expect(openPageAction("Open a layout…").label).toBe("Open a layout…");
+  });
+});
+
+describe("emptyActionView", () => {
+  test("a disabled action's hint names what it requires; an enabled one's names its chord, or nothing", () => {
+    const run = () => {};
+    expect(
+      emptyActionView({
+        disabled: true,
+        label: "Keep This Document",
+        requires: "a derived pane",
+        run,
+      }),
+    ).toEqual({
+      disabled: true,
+      hint: "Keep This Document — requires a derived pane",
+      label: "Keep This Document",
+    });
+    expect(emptyActionView({ chord: "⌘O", label: "Open Project…", run })).toEqual({
+      disabled: false,
+      hint: "Open Project… (⌘O)",
+      label: "Open Project…",
+    });
+    expect(emptyActionView({ label: "Add a value", run }).hint).toBe("");
+    // @ts-expect-error a disabled action without its reason does not type-check
+    const bad: Parameters<typeof emptyActionView>[0] = { disabled: true, label: "x", run };
+    expect(bad.label).toBe("x");
+  });
+});
+
+describe("commandEmptyAction", () => {
+  function registryWith(state: { on: boolean; visible: boolean; throws: boolean }) {
+    const ran: unknown[] = [];
+    const registry = createCommandRegistry({ getContext: emptyContext, mac: true });
+    registry.register({
+      category: "File",
+      enablement: () => state.on,
+      id: "test.open",
+      keybinding: "mod+o",
+      level: "application",
+      requires: "an open project",
+      run: (_ctx, args: CommandArgValues | undefined) => {
+        if (state.throws) {
+          throw new Error("nope");
+        }
+        ran.push(args);
+      },
+      title: "Open Project…",
+      when: () => state.visible,
+    });
+    return { ran, registry };
+  }
+
+  test("takes title, chord and requires from the record, and runs through runReported", () => {
+    resetNotifications();
+    const state = { on: true, throws: false, visible: true };
+    const { ran, registry } = registryWith(state);
+    const enabled = commandEmptyAction(registry, "test.open", { source: "Files" });
+    expect(enabled?.label).toBe("Open Project…");
+    expect(enabled?.chord).toBe(registry.keymap.formatBinding("test.open"));
+    expect(enabled?.disabled).toBeUndefined();
+    enabled?.run();
+    expect(ran).toHaveLength(1);
+
+    state.throws = true;
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    expect(() => enabled?.run()).not.toThrow();
+    quiet.mockRestore();
+    expect(problems.some((record) => record.source === "Files")).toBe(true);
+
+    state.on = false;
+    const refused = commandEmptyAction(registry, "test.open");
+    expect(refused).toMatchObject({ disabled: true, requires: "an open project" });
+    resetNotifications();
+  });
+
+  test("is null with no registry, an unknown id, or a record whose when fails", () => {
+    const { registry } = registryWith({ on: true, throws: false, visible: false });
+    expect(commandEmptyAction(null, "test.open")).toBeNull();
+    expect(commandEmptyAction(registry, "missing.id")).toBeNull();
+    expect(commandEmptyAction(registry, "test.open")).toBeNull();
+  });
+
+  test("a record with no binding carries no chord", () => {
+    const registry = createCommandRegistry({ getContext: emptyContext, mac: true });
+    registry.register({
+      category: "File",
+      id: "test.plain",
+      level: "application",
+      run: () => {},
+      title: "Plain",
+    });
+    expect(commandEmptyAction(registry, "test.plain")).not.toHaveProperty("chord");
   });
 });

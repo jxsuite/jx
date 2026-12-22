@@ -353,7 +353,7 @@ describe("def-type target", () => {
 
   test("shows the empty state — and keeps the header and its Close — when the target holds no expression", async () => {
     await openWorkspace({ defName: "missing", type: "def" });
-    expect(text("empty-message")).toContain("No expression found");
+    expect(text("empty-message")).toContain("That expression is no longer in this document");
     // The header is the shared one: a target that resolved to nothing is still a target, and
     // Taking the Close away would strand the reader in a tab they cannot leave.
     expect(text("title")).toContain("missing");

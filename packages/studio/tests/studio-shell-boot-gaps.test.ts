@@ -249,5 +249,5 @@ test("the files tab renders through studio's left-panel wiring", async () => {
   await rafTurn();
   await flush();
   const leftPanel = document.querySelector("#left-panel")!;
-  expect(leftPanel.textContent).toContain("No project loaded");
+  expect(leftPanel.textContent).toContain("Every file in a project is listed here");
 });

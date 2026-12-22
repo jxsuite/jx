@@ -2047,7 +2047,7 @@
                                   "attributes": {
                                     "part": "empty-message"
                                   },
-                                  "textContent": "No custom properties yet. A --name in this component's root style is one a page may override."
+                                  "textContent": "Custom properties a page may override. Add a --name to this component's root style to list one here."
                                 }
                               ]
                             }
@@ -2241,7 +2241,7 @@
                                   "attributes": {
                                     "part": "empty-message"
                                   },
-                                  "textContent": "No parts yet. Give an element a part attribute on the Content tab to let a page style it with ::part()."
+                                  "textContent": "Parts a page may style with ::part(). Give an element a part attribute on the Content tab to list it here."
                                 }
                               ]
                             }

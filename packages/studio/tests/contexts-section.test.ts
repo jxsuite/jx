@@ -250,8 +250,8 @@ describe("rendering", () => {
       expect(rowKeys(container, kind)).toEqual([]);
       expect(addButton(container, kind)).not.toBeNull();
     }
-    expect(container.textContent).toContain("No breakpoints yet");
-    expect(container.textContent).toContain("No colour schemes yet");
+    expect(container.textContent).toContain("Until a breakpoint is added");
+    expect(container.textContent).toContain("Until a colour scheme is added");
   });
 
   test("entries land in their own group and nowhere else", async () => {
