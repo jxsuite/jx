@@ -14,8 +14,8 @@
  * the project's JSON components (desktop.md §10.2). Class resolution is not omitted either:
  * `resolveClass` and `fetchPluginSchema` ask the session's `/resolve` and `/plugin-schema` routes,
  * which resolve the classes the platform bundles over the session's own tree (desktop.md §10.1).
- * Nor is `$paths` expansion: `resolvePaths` asks the session's `/paths` route, which runs the
- * build's own resolver over the same tree.
+ * Nor is `$paths` expansion: `resolvePaths` asks the session's `/paths` route, which expands the
+ * core shapes and content collections over the same tree and loads no extension code.
  */
 
 import { negotiateCollab } from "@jxsuite/collab/negotiate";
