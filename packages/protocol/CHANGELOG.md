@@ -1,5 +1,19 @@
 # Changelog
 
+## [8.2.0](https://github.com/jxsuite/jx/compare/protocol-v8.1.0...protocol-v8.2.0) (2026-12-22)
+
+
+### Features
+
+* **connector:** expand dynamic routes from a data table through the build's resolver ([#816](https://github.com/jxsuite/jx/issues/816)) ([224f2c1](https://github.com/jxsuite/jx/commit/224f2c1f683d302434bb675f70eae148d5830444))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.2.0
+
 ## [8.1.0](https://github.com/jxsuite/jx/compare/protocol-v8.0.0...protocol-v8.1.0) (2026-12-21)
 
 

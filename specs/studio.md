@@ -2,9 +2,9 @@
 
 ## Visual Builder for Jx Documents
 
-**Version:** 0.18.39-draft\
+**Version:** 0.18.44-draft\
 **Status:** Partial\
-**Updated:** 2026-12-21\
+**Updated:** 2026-12-22\
 **License:** MIT
 
 ---
@@ -2815,6 +2815,11 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.18.44-draft** (2026-12-22) — §20.6: the $paths picker names the working language to its resolvePaths expansion and posts its entry titles with the page's $base; every host queries the same extension capability, the cloud only for a source that needs no authentication.
+- **0.18.43-draft** (2026-12-22) — §5.6 a refused rename prints its reason in a polite line that exists before the refusal.
+- **0.18.42-draft** (2026-12-22) — §13.1: a record may answer paneRows for the pane menu; §16.2: each status bar field is ordered by the level of the state it reports, and every item that acts is a command.
+- **0.18.41-draft** (2026-12-22) — §5.5: the source-control records name no Fetch; Pull Updates is the one remote verb, and Check for Updates asks for the background fetch now.
+- **0.18.40-draft** (2026-12-22) — §5.5: every source-control control is a git command record, Create GitHub Repository refuses a project with no commit or with a remote already, and §13.4 gains git.hasRemote and capability.addRepository.
 - **0.18.39-draft** (2026-12-21) — §22.8: Publish › Hosting gains an Environment section that lists the variables the site reads and saves or pushes them, and a missing deployment secret is a publish check.
 - **0.18.38-draft** (2026-12-17) — §4.1: a module script keeps its place on the canvas with its text emptied and draws as nothing; §16.7: the script editor writes a module script's textContent; §8.2.9: a pasted script keeps a ${ in its code, and a data block holding one and an inline module script are left out.
 - **0.18.37-draft** (2026-12-17) — A tab moves along its strip by Move Tab Left and Move Tab Right under the pinned clamp a drag uses, and a Files-tree entry moves by Cut and Paste through the predicate a drop reads.
@@ -3151,4 +3156,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/studio` Specification v0.18.39-draft_
+_`@jxsuite/studio` Specification v0.18.44-draft_

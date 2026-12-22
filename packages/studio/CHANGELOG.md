@@ -1,5 +1,43 @@
 # Changelog
 
+## [15.2.0](https://github.com/jxsuite/jx/compare/studio-v15.1.0...studio-v15.2.0) (2026-12-22)
+
+
+### Features
+
+* **connector:** expand dynamic routes from a data table through the build's resolver ([#816](https://github.com/jxsuite/jx/issues/816)) ([224f2c1](https://github.com/jxsuite/jx/commit/224f2c1f683d302434bb675f70eae148d5830444))
+* **runtime:** build a Request's query string from urlParams in both tiers ([#835](https://github.com/jxsuite/jx/issues/835)) ([d1af3b2](https://github.com/jxsuite/jx/commit/d1af3b22f51655ce583ef111c8ca7dd8fc4bc3df))
+* **studio:** collapse Command Bar labels to icons before yielding whole commands to the Studio menu ([#836](https://github.com/jxsuite/jx/issues/836)) ([4330928](https://github.com/jxsuite/jx/commit/433092863f12ac0c91b66a24a7f18ae479abd83e))
+* **studio:** draw every context/pane record in the pane menu and retire unread placements ([#854](https://github.com/jxsuite/jx/issues/854)) ([03ef099](https://github.com/jxsuite/jx/commit/03ef099404702071f251b6e567bfc8cdc045ad1a))
+* **studio:** draw source-control controls and the Start list from command records ([#844](https://github.com/jxsuite/jx/issues/844)) ([842a031](https://github.com/jxsuite/jx/commit/842a0317c5b5f8db4b1e5caa1ace3b1d3b81bb2e))
+* **studio:** name the form row and provenance chip in one part vocabulary ([#839](https://github.com/jxsuite/jx/issues/839)) ([66b60a6](https://github.com/jxsuite/jx/commit/66b60a6b5104b65c9b5ca15a9a9c4d4423ebd21d))
+* **studio:** render the notification stack as a jx-toast-host of jx-toast ([#869](https://github.com/jxsuite/jx/issues/869)) ([1ae13ee](https://github.com/jxsuite/jx/commit/1ae13ee303a076542ebdb3060c8784bd73db0517))
+* **studio:** say an inline refusal politely from a region that exists first ([#843](https://github.com/jxsuite/jx/issues/843)) ([6a9cfb2](https://github.com/jxsuite/jx/commit/6a9cfb28632521ae01b4bc8759ad482b75e6b895))
+* **studio:** say what each empty region is for and why a disabled action is disabled ([#845](https://github.com/jxsuite/jx/issues/845)) ([5375a14](https://github.com/jxsuite/jx/commit/5375a1446232d6c13004097f03d36ee3c367b2c1))
+* **studio:** section the Insert palette's components by the focused document ([#800](https://github.com/jxsuite/jx/issues/800)) ([bb9f70a](https://github.com/jxsuite/jx/commit/bb9f70aa115e21974206556f8b43b025f5c4c733))
+
+
+### Bug Fixes
+
+* **studio:** show a $ref-bound custom attribute as bound in the Content tab ([#978](https://github.com/jxsuite/jx/issues/978)) ([25465e7](https://github.com/jxsuite/jx/commit/25465e76b84f76810298749d87d146af97dab12b))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 1.0.2
+    * @jxsuite/collab bumped to 1.0.2
+    * @jxsuite/create bumped to 2.1.1
+    * @jxsuite/erase bumped to 0.4.2
+    * @jxsuite/formulas bumped to 0.0.47
+    * @jxsuite/markup bumped to 2.0.2
+    * @jxsuite/protocol bumped to 8.2.0
+    * @jxsuite/runtime bumped to 10.2.0
+    * @jxsuite/schema bumped to 9.2.0
+    * @jxsuite/site bumped to 5.0.2
+    * @jxsuite/ui bumped to 0.23.0
+
 ## [15.1.0](https://github.com/jxsuite/jx/compare/studio-v15.0.0...studio-v15.1.0) (2026-12-21)
 
 

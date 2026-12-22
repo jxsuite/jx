@@ -2,9 +2,9 @@
 
 ## Platform Abstraction, Project Loading, and Component Scoping
 
-**Version:** 0.8.13-draft\
+**Version:** 0.8.16-draft\
 **Status:** Partial\
-**Updated:** 2026-12-10\
+**Updated:** 2026-12-22\
 **License:** MIT
 
 ---
@@ -1174,6 +1174,9 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.8.16-draft** (2026-12-22) — §10.1: the cloud adapter expands $paths on the session (resolvePaths over /paths), which runs the bundled extension classes' own resolvePaths with no env, so a source needing authentication answers 422 with the reason and secrets management is deferred.
+- **0.8.15-draft** (2026-12-22) — §3.1 and §5.4: resolvePaths is the optional member behind the route-parameter picker, and resolveClass bakes the canvas state a chosen parameter binds.
+- **0.8.14-draft** (2026-12-22) — The Insert palette lists the components the focused document references apart from the rest of the project, under one All Components section when no document is open, and follows the active tab and pane.
 - **0.8.13-draft** (2026-12-10) — §7.7: a scheduled lane submits the newest release's Mac App Store build once an earlier version is out of the queue.
 - **0.8.12-draft** (2026-12-08) — Packages capability row and cloud adapter: warmPackages? posts the session's /packages/warm when the Dependencies section opens, fire-and-forget.
 - **0.8.11-draft** (2026-12-08) — §10.1: the cloud adapter resolves classes and describes their settings on the session (resolveClass over /resolve, fetchPluginSchema over /plugin-schema, which answers null only for a definitive answer and throws a transient failure) and declares that it runs no server function (serverFunctions: false).
@@ -1304,4 +1307,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx Studio Desktop Architecture Specification v0.8.13-draft_
+_Jx Studio Desktop Architecture Specification v0.8.16-draft_

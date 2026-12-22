@@ -1,5 +1,13 @@
 # Changelog
 
+## [9.2.0](https://github.com/jxsuite/jx/compare/schema-v9.1.0...schema-v9.2.0) (2026-12-22)
+
+
+### Features
+
+* **connector:** expand dynamic routes from a data table through the build's resolver ([#816](https://github.com/jxsuite/jx/issues/816)) ([224f2c1](https://github.com/jxsuite/jx/commit/224f2c1f683d302434bb675f70eae148d5830444))
+* **runtime:** build a Request's query string from urlParams in both tiers ([#835](https://github.com/jxsuite/jx/issues/835)) ([d1af3b2](https://github.com/jxsuite/jx/commit/d1af3b22f51655ce583ef111c8ca7dd8fc4bc3df))
+
 ## [9.1.0](https://github.com/jxsuite/jx/compare/schema-v9.0.0...schema-v9.1.0) (2026-12-21)
 
 

@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/email",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Send email from a Jx site through Cloudflare Email Sending: a connection and messages declared as state, sent by the /_jx/email mount",
   "license": "MIT",
   "repository": {

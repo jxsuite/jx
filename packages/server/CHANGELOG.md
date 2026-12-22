@@ -1,5 +1,35 @@
 # Changelog
 
+## [10.2.0](https://github.com/jxsuite/jx/compare/server-v10.1.0...server-v10.2.0) (2026-12-22)
+
+
+### Features
+
+* **connector:** expand dynamic routes from a data table through the build's resolver ([#816](https://github.com/jxsuite/jx/issues/816)) ([224f2c1](https://github.com/jxsuite/jx/commit/224f2c1f683d302434bb675f70eae148d5830444))
+* **studio:** say what each empty region is for and why a disabled action is disabled ([#845](https://github.com/jxsuite/jx/issues/845)) ([5375a14](https://github.com/jxsuite/jx/commit/5375a1446232d6c13004097f03d36ee3c367b2c1))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 1.0.2
+    * @jxsuite/catalog bumped to 0.2.1
+    * @jxsuite/collab bumped to 1.0.2
+    * @jxsuite/compiler bumped to 12.2.0
+    * @jxsuite/create bumped to 2.1.1
+    * @jxsuite/erase bumped to 0.4.2
+    * @jxsuite/import bumped to 1.0.2
+    * @jxsuite/protocol bumped to 8.2.0
+    * @jxsuite/runtime bumped to 10.2.0
+    * @jxsuite/schema bumped to 9.2.0
+    * @jxsuite/site bumped to 5.0.2
+    * @jxsuite/starters bumped to 6.2.0
+  * devDependencies
+    * @jxsuite/auth bumped to 1.1.1
+    * @jxsuite/connector bumped to 1.1.0
+    * @jxsuite/parser bumped to 6.0.2
+
 ## [10.1.0](https://github.com/jxsuite/jx/compare/server-v10.0.0...server-v10.1.0) (2026-12-21)
 
 

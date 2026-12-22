@@ -1,6 +1,6 @@
 {
-  "parser": "^6.0.1",
-  "compiler": "^12.1.0",
-  "runtime": "^10.1.0",
-  "server": "^10.1.0"
+  "parser": "^6.0.2",
+  "compiler": "^12.2.0",
+  "runtime": "^10.2.0",
+  "server": "^10.2.0"
 }

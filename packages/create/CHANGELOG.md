@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.1.1](https://github.com/jxsuite/jx/compare/create-v2.1.0...create-v2.1.1) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.2.0
+    * @jxsuite/starters bumped to 6.2.0
+
 ## [2.1.0](https://github.com/jxsuite/jx/compare/create-v2.0.0...create-v2.1.0) (2026-12-21)
 
 

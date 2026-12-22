@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/jxsuite/jx/compare/compiler-binding-v0.4.0...compiler-binding-v0.4.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **ci:** hold the npm publish unless every addon leg succeeded ([#979](https://github.com/jxsuite/jx/issues/979)) ([d003467](https://github.com/jxsuite/jx/commit/d003467ea4e6b3121264ecc2a74eb9ad8b5bb4be))
+
 ## [0.4.0](https://github.com/jxsuite/jx/compare/compiler-binding-v0.3.0...compiler-binding-v0.4.0) (2026-12-21)
 
 

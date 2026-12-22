@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/runtime",
-  "version": "10.1.0",
+  "version": "10.2.0",
   "description": "Serializable reactive web component runtime",
   "license": "MIT",
   "repository": {

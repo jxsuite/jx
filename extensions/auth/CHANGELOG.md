@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.1.1](https://github.com/jxsuite/jx/compare/auth-v1.1.0...auth-v1.1.1) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/connector bumped to 1.1.0
+    * @jxsuite/schema bumped to 9.2.0
+
 ## [1.1.0](https://github.com/jxsuite/jx/compare/auth-v1.0.0...auth-v1.1.0) (2026-12-21)
 
 

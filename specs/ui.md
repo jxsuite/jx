@@ -2,9 +2,9 @@
 
 ## Interface Elements Authored as Jx Documents
 
-**Version:** 0.1.86\
+**Version:** 0.1.87\
 **Status:** Implemented\
-**Updated:** 2026-12-11\
+**Updated:** 2026-12-22\
 **License:** MIT\
 **Applies to:** `packages/ui/`, `packages/studio/src/surfaces/`
 
@@ -514,6 +514,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.1.87** (2026-12-22) — §5.3 jx-field's invalid takes the label from warning when a row carries both.
 - **0.1.86** (2026-12-11) — Studio's notification stack is a jx-toast-host of jx-toast elements, silent because notify() announces every record, with each toast's clock and close replacing the shell's own timers; the jx-popover row says a panel shown from a source is anchored to it, with measured coordinates as the fallback. The kit graduates to Implemented.
 - **0.1.85-draft** (2026-12-11) — §6 is implemented: jx-menu at every level and jx-dialog with its backdrop fade in and out through starting-style and allow-discrete transitions on display and overlay; a popover opened from a control inside an open jx-dialog renders in its overlay slot, found by overlaySlotFor and used by Studio's getLayerSlot, openMenu and openPopoverSurface; the text names the --show and --close commands jx-dialog answers.
 - **0.1.84-draft** (2026-12-10) — §3.1 is implemented on the surface side: Studio's dock handles and Insert palette cards are addressed by part, a box a host adopts by id is addressed by that id, a state a host writes onto a surface node is an attribute, a surface style selects a class only on third-party or island markup, and check-surface-purity refuses any other class in a surface.
@@ -604,4 +605,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx UI Kit Specification v0.1.86_
+_Jx UI Kit Specification v0.1.87_

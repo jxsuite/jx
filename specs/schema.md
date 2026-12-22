@@ -2,9 +2,9 @@
 
 ## JSON Schema 2020-12 Meta-Schema Generator
 
-**Version:** 0.4.21-draft\
+**Version:** 0.4.22-draft\
 **Status:** Partial\
-**Updated:** 2026-12-21\
+**Updated:** 2026-12-22\
 **License:** MIT
 
 ---
@@ -262,6 +262,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.4.22-draft** (2026-12-22) — ExternalClassDef declares a Request's urlParams, a map of parameters or one reference, bound to the Request prototype alone.
 - **0.4.21-draft** (2026-12-21) — §3.2: project.json gains the env key, the environment variables the project's server code reads (extensions.md §13.2).
 - **0.4.20-draft** (2026-12-10) — §3.2 lists i18n.origins among the i18n block's sub-keys (site-architecture.md §13.8).
 - **0.4.19-draft** (2026-12-04) — §3.4 judges an integer however it is spelt and any literal outside a double's range, §3.5 refuses two keys that differ only by normalization form, every reader of a Jx document, a project.json or a class definition crosses the parse boundary, and jx validate reports a file that fails it as an issue naming the file.
@@ -303,4 +304,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/schema` Specification v0.4.21-draft_
+_`@jxsuite/schema` Specification v0.4.22-draft_

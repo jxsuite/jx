@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.1.0](https://github.com/jxsuite/jx/compare/commerce-v1.0.0...commerce-v1.1.0) (2026-12-22)
+
+
+### Features
+
+* **commerce:** sell from a deposit field, and Authorize.Net reports what a payment bought ([#973](https://github.com/jxsuite/jx/issues/973)) ([0ba76c3](https://github.com/jxsuite/jx/commit/0ba76c381dac381be1488c5f5d4d0ded88b37420))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.2.0
+  * devDependencies
+    * @jxsuite/compiler bumped to 12.2.0
+
 ## 1.0.0 (2026-12-21)
 
 
