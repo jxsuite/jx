@@ -2,9 +2,9 @@
 
 ## Extension Packages, Schema Composition, and the Capability Contract
 
-**Version:** 0.5.36-draft\
+**Version:** 0.5.39-draft\
 **Status:** Partial\
-**Updated:** 2026-12-21\
+**Updated:** 2026-12-22\
 **License:** MIT
 
 Supersedes v1 ("Format-Extension Classes and the Capability Contract"). The format-class contract from v1 survives unchanged (§6–§8); v2 adds the package layer around it: extension packages, manifest-driven registration, JSON-Schema composition, project sections, server mounts, and the studio settings vocabulary. The relationships vocabulary has a companion spec: [relationships.md](./relationships.md).
@@ -878,6 +878,9 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.5.39-draft** (2026-12-22) — §8 and §5.3: resolvePaths receives the route locale and the host env, a source that throws is a build error naming its route, the studio route-parameter picker expands every registered $paths discriminator through its backend, and the connector registers the table discriminator, dated by updated_at.
+- **0.5.38-draft** (2026-12-22) — §8: extensions define dynamic routes and every platform queries them through the same resolvePaths capability, the cloud only for a source that needs no authentication (secrets management is deferred); the route-parameter picker names the working language after the page's own; and the connector declares which table connections need credentials, refusing them before anything is opened with PathsAccessError (credentials-required, or filesystem-required for SQLite in a Worker).
+- **0.5.37-draft** (2026-12-22) — §13.3: a checkout of a product whose entry has no price answers 409, a commerce event carries the products it bought to the hooks, and Authorize.Net carries each product's id on its line, requires the payer's email and billing address, and reads a captured payment back for them.
 - **0.5.36-draft** (2026-12-21) — §13.3: the email and commerce extensions' classes are .class.jxn files carrying their own code; the status line and the RFC 2104 and ISO 4217 evidence name those files.
 - **0.5.35-draft** (2026-12-21) — §13.3: the email extension's classes are .class.jxn files carrying their own code; the status line and the RFC 5322 and RFC 2047 evidence name those files.
 - **0.5.34-draft** (2026-12-21) — §11, §12: a mount or connector class carrying its own module may omit server.module or connector.module, and the site worker imports that module by its jx-script: specifier.
@@ -953,4 +956,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx Extensions Specification v0.5.36-draft_
+_Jx Extensions Specification v0.5.39-draft_

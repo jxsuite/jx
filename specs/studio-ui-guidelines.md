@@ -1,8 +1,8 @@
 # Jx Studio UI/UX Interface Guidelines
 
-**Version:** 0.9.23-draft\
+**Version:** 0.9.30-draft\
 **Status:** Partial\
-**Updated:** 2026-12-17\
+**Updated:** 2026-12-22\
 **Applies to:** `packages/studio/`
 
 ---
@@ -1190,6 +1190,13 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.9.30-draft** (2026-12-22) — §11 is implemented: every empty region says what it is for, a result is distinguished from an empty region, an empty-state action that runs a command takes its title, chord and requires from the record, and a disabled action carries its reason as the button's hint; §10's and §12.4's markers drop what this closes.
+- **0.9.29-draft** (2026-12-22) — §12.2: a crowded Command Bar draws every primary command as its icon alone, keeping its name and tooltip, and only when the icons still do not fit gives up whole commands, last group first, to the top of the Studio menu with their names and chords.
+- **0.9.28-draft** (2026-12-22) — §13.2 an inline error is said from a polite live region that exists before the refusal, the kit field's own or a line the surface keeps mounted, an error wins a row's label over a warning, and the repeat counter is gone; §8.7 names the prompt's error region, its four layer hosts and the modal keyboard stand-down.
+- **0.9.27-draft** (2026-12-22) — §12.1: the pane menu draws every context/pane record through a per-pane answer, the block bar's format cluster reads its placement, and the status bar and outline rows leave the matrix because the bar reports state and the outline's menu is the element menu.
+- **0.9.26-draft** (2026-12-22) — §4.1 and §4.2 name the form row and the provenance chip by the parts the surfaces draw (row, row-label, row-name, chip-slot, chip with its data-state, dots and dot); the Content tab's section headings tally every chip state as the Style tab's do, and the chip keeps a border in forced colours.
+- **0.9.25-draft** (2026-12-22) — §12.5: the Publish workspace's source-control controls and the welcome screen's Start list draw every control from its command record, §12.3 and §12.4 no longer name the Source Control panel, and §12.4 keeps the git family, commit included, out of the assistant's tools.
+- **0.9.24-draft** (2026-12-22) — §12.5: the records the Publish workspace draws are Pull Updates and Check for Updates, with no Fetch.
 - **0.9.23-draft** (2026-12-17) — Every drag-and-drop move has a route without one: Cut and Paste move a Files-tree entry, Move Tab Left and Right reorder a strip, statement cards and a grid's column list gain Move up and Move down, and the drag indicators are named as the data-dragging and data-drop attributes the elements style.
 - **0.9.22-draft** (2026-12-15) — Label Conventions (§2.3) is implemented: one helper generates every label from a key, keeps abbreviations uppercase and names framework keys, schema-driven forms and content grid columns use it, and a test holds hand-written field labels to Title Case.
 - **0.9.21-draft** (2026-12-15) — §8.3 Escape at the canvas editing host commits the block's text, dismisses the caret and leaves that block selected; an open slash menu, an IME composition and a prop-bound session keep their own Escape.
