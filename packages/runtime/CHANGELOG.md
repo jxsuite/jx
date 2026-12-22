@@ -1,5 +1,21 @@
 # Changelog
 
+## [10.2.0](https://github.com/jxsuite/jx/compare/runtime-v10.1.0...runtime-v10.2.0) (2026-12-22)
+
+
+### Features
+
+* **runtime:** build a Request's query string from urlParams in both tiers ([#835](https://github.com/jxsuite/jx/issues/835)) ([d1af3b2](https://github.com/jxsuite/jx/commit/d1af3b22f51655ce583ef111c8ca7dd8fc4bc3df))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.2.0
+  * devDependencies
+    * @jxsuite/erase bumped to 0.4.2
+
 ## [10.1.0](https://github.com/jxsuite/jx/compare/runtime-v10.0.0...runtime-v10.1.0) (2026-12-21)
 
 

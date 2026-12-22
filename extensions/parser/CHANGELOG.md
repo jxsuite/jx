@@ -1,5 +1,17 @@
 # Changelog
 
+## [6.0.2](https://github.com/jxsuite/jx/compare/parser-v6.0.1...parser-v6.0.2) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/markup bumped to 2.0.2
+    * @jxsuite/schema bumped to 9.2.0
+  * devDependencies
+    * @jxsuite/runtime bumped to 10.2.0
+
 ## [6.0.1](https://github.com/jxsuite/jx/compare/parser-v6.0.0...parser-v6.0.1) (2026-12-21)
 
 

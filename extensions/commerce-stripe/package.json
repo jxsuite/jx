@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/commerce-stripe",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Stripe for @jxsuite/commerce: Checkout Sessions and verified webhooks, with fetch and WebCrypto only",
   "license": "MIT",
   "repository": {

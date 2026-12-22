@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.1.0](https://github.com/jxsuite/jx/compare/connector-v1.0.1...connector-v1.1.0) (2026-12-22)
+
+
+### Features
+
+* **connector:** expand dynamic routes from a data table through the build's resolver ([#816](https://github.com/jxsuite/jx/issues/816)) ([224f2c1](https://github.com/jxsuite/jx/commit/224f2c1f683d302434bb675f70eae148d5830444))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.2.0
+
 ## [1.0.1](https://github.com/jxsuite/jx/compare/connector-v1.0.0...connector-v1.0.1) (2026-12-21)
 
 

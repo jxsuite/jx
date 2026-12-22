@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/commerce",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Take payments from a Jx site: a connection and checkout buttons declared as state, priced from content, opened by the /_jx/commerce mount",
   "license": "MIT",
   "repository": {

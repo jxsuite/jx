@@ -1,5 +1,33 @@
 # Changelog
 
+## [11.2.0](https://github.com/jxsuite/jx/compare/desktop-v11.1.0...desktop-v11.2.0) (2026-12-22)
+
+
+### Features
+
+* **connector:** expand dynamic routes from a data table through the build's resolver ([#816](https://github.com/jxsuite/jx/issues/816)) ([224f2c1](https://github.com/jxsuite/jx/commit/224f2c1f683d302434bb675f70eae148d5830444))
+
+
+### Bug Fixes
+
+* **ci:** pin only a complete desktop release, and let STORE_SUBMIT=false skip the Store lane ([#975](https://github.com/jxsuite/jx/issues/975)) ([d44704f](https://github.com/jxsuite/jx/commit/d44704f9702d652ede160f23fdd7039284ed3cf8))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 12.2.0
+    * @jxsuite/create bumped to 2.1.1
+    * @jxsuite/protocol bumped to 8.2.0
+    * @jxsuite/schema bumped to 9.2.0
+    * @jxsuite/server bumped to 10.2.0
+    * @jxsuite/starters bumped to 6.2.0
+    * @jxsuite/studio bumped to 15.2.0
+  * devDependencies
+    * @jxsuite/server bumped to 10.2.0
+    * @jxsuite/ui bumped to 0.23.0
+
 ## [11.1.0](https://github.com/jxsuite/jx/compare/desktop-v11.0.0...desktop-v11.1.0) (2026-12-21)
 
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.23.0](https://github.com/jxsuite/jx/compare/ui-v0.22.0...ui-v0.23.0) (2026-12-22)
+
+
+### Features
+
+* **runtime:** build a Request's query string from urlParams in both tiers ([#835](https://github.com/jxsuite/jx/issues/835)) ([d1af3b2](https://github.com/jxsuite/jx/commit/d1af3b22f51655ce583ef111c8ca7dd8fc4bc3df))
+* **studio:** say an inline refusal politely from a region that exists first ([#843](https://github.com/jxsuite/jx/issues/843)) ([6a9cfb2](https://github.com/jxsuite/jx/commit/6a9cfb28632521ae01b4bc8759ad482b75e6b895))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 10.2.0
+    * @jxsuite/schema bumped to 9.2.0
+
 ## [0.22.0](https://github.com/jxsuite/jx/compare/ui-v0.21.0...ui-v0.22.0) (2026-12-21)
 
 

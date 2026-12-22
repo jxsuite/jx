@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/import",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Clone a live website into a Jx project",
   "license": "MIT",
   "repository": {

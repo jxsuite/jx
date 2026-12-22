@@ -1,5 +1,31 @@
 # Changelog
 
+## [12.2.0](https://github.com/jxsuite/jx/compare/compiler-v12.1.0...compiler-v12.2.0) (2026-12-22)
+
+
+### Features
+
+* **connector:** expand dynamic routes from a data table through the build's resolver ([#816](https://github.com/jxsuite/jx/issues/816)) ([224f2c1](https://github.com/jxsuite/jx/commit/224f2c1f683d302434bb675f70eae148d5830444))
+* **runtime:** build a Request's query string from urlParams in both tiers ([#835](https://github.com/jxsuite/jx/issues/835)) ([d1af3b2](https://github.com/jxsuite/jx/commit/d1af3b22f51655ce583ef111c8ca7dd8fc4bc3df))
+* **studio:** draw source-control controls and the Start list from command records ([#844](https://github.com/jxsuite/jx/issues/844)) ([842a031](https://github.com/jxsuite/jx/commit/842a0317c5b5f8db4b1e5caa1ace3b1d3b81bb2e))
+* **studio:** say what each empty region is for and why a disabled action is disabled ([#845](https://github.com/jxsuite/jx/issues/845)) ([5375a14](https://github.com/jxsuite/jx/commit/5375a1446232d6c13004097f03d36ee3c367b2c1))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler-binding bumped to 0.4.1
+    * @jxsuite/create bumped to 2.1.1
+    * @jxsuite/erase bumped to 0.4.2
+    * @jxsuite/runtime bumped to 10.2.0
+    * @jxsuite/schema bumped to 9.2.0
+    * @jxsuite/site bumped to 5.0.2
+  * devDependencies
+    * @jxsuite/auth bumped to 1.1.1
+    * @jxsuite/connector bumped to 1.1.0
+    * @jxsuite/parser bumped to 6.0.2
+
 ## [12.1.0](https://github.com/jxsuite/jx/compare/compiler-v12.0.0...compiler-v12.1.0) (2026-12-21)
 
 

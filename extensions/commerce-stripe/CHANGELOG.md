@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.1](https://github.com/jxsuite/jx/compare/commerce-stripe-v1.0.0...commerce-stripe-v1.0.1) (2026-12-22)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/commerce bumped to 1.1.0
+    * @jxsuite/schema bumped to 9.2.0
+  * devDependencies
+    * @jxsuite/compiler bumped to 12.2.0
+    * @jxsuite/parser bumped to 6.0.2
+
 ## 1.0.0 (2026-12-21)
 
 
