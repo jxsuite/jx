@@ -109,7 +109,7 @@ describe("manifest edge cases", () => {
       "/packages/add": { body: { error: "branch is read-only" }, status: 403 },
     });
     const p = createCloudPlatform(PROJECT);
-    expect(p.addPackage("hono")).rejects.toThrow(/read-only/);
+    await expect(p.addPackage("hono")).rejects.toThrow(/read-only/);
   });
 });
 
@@ -130,7 +130,7 @@ describe("project probing and directory listing", () => {
       { name: "index.md", path: "pages/index.md", type: "file" },
     ]);
     expect(calls[0]?.url).toBe(`${CLOUD_SESSION_BASE}/files?dir=pages`);
-    expect(p.listDirectory("nope")).rejects.toThrow(/no such dir/);
+    await expect(p.listDirectory("nope")).rejects.toThrow(/no such dir/);
   });
 });
 
@@ -138,13 +138,13 @@ describe("file write/delete failures", () => {
   test("writeFile surfaces the backend error", async () => {
     mockFetch({ "/file": { body: { error: "disk full" }, status: 507 } });
     const p = createCloudPlatform(PROJECT);
-    expect(p.writeFile("a.md", "x")).rejects.toThrow(/disk full/);
+    await expect(p.writeFile("a.md", "x")).rejects.toThrow(/disk full/);
   });
 
   test("deleteFile throws on non-404 failures", async () => {
     mockFetch({ "/file?path=locked.md": { body: { error: "protected path" }, status: 403 } });
     const p = createCloudPlatform(PROJECT);
-    expect(p.deleteFile("locked.md")).rejects.toThrow(/protected path/);
+    await expect(p.deleteFile("locked.md")).rejects.toThrow(/protected path/);
   });
 });
 
@@ -710,7 +710,7 @@ describe("cfConnect fallbacks", () => {
           origin: location.origin,
         }),
       );
-      expect(pending).rejects.toThrow(/could not be confirmed/);
+      await expect(pending).rejects.toThrow(/could not be confirmed/);
       await drain();
       expect(w.popup.close).toHaveBeenCalled();
       expect(w.armed.size).toBe(0);

@@ -548,7 +548,7 @@ describe("buildScope — .class.json $src", () => {
 
 describe("resolveExternalPrototype — .class.json enforcement", () => {
   test("throws when non-Function $src does not end in .class.json", async () => {
-    expect(
+    await expect(
       resolvePrototype({ $prototype: "MyClass", $src: "./my-class.js" }, {}, "$mc"),
     ).rejects.toThrow(".class.json");
   });

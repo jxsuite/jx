@@ -273,7 +273,9 @@ describe("buildSite with the connector extension", () => {
         "utf8",
       );
       writeFileSync(resolve(staticDir, "pages/index.json"), JSON.stringify({ tagName: "main" }));
-      expect(buildSite(staticDir, {})).rejects.toThrow(/dynamic section\(s\) "data".*adapter/s);
+      await expect(buildSite(staticDir, {})).rejects.toThrow(
+        /dynamic section\(s\) "data".*adapter/s,
+      );
     } finally {
       rmSync(staticDir, { force: true, recursive: true });
     }
@@ -850,7 +852,9 @@ describe("dbPush", () => {
   });
 
   test("--connection validates the name and readDevVars parses the file", async () => {
-    expect(dbPush(TMP, { connection: "ghost" })).rejects.toThrow('Unknown connection "ghost"');
+    await expect(dbPush(TMP, { connection: "ghost" })).rejects.toThrow(
+      'Unknown connection "ghost"',
+    );
     const vars = readDevVars(TMP);
     expect(vars).toEqual({ CLOUDFLARE_ACCOUNT_ID: "acct", CLOUDFLARE_API_TOKEN: "tok" });
     expect(readDevVars(`${TMP}/nope`)).toEqual({});
@@ -873,7 +877,7 @@ describe("dbPush", () => {
         JSON.stringify({ extensions: ["@jxsuite/connector"], name: "Empty" }),
         "utf8",
       );
-      expect(dbPush(emptyDir, {})).rejects.toThrow('no "connections" section');
+      await expect(dbPush(emptyDir, {})).rejects.toThrow('no "connections" section');
     } finally {
       rmSync(emptyDir, { force: true, recursive: true });
     }
@@ -893,7 +897,7 @@ describe("dbPush", () => {
         }),
         "utf8",
       );
-      expect(dbPush(noProviderDir, {})).rejects.toThrow(
+      await expect(dbPush(noProviderDir, {})).rejects.toThrow(
         'Connection "main" names provider "not-a-real-provider"',
       );
     } finally {

@@ -157,7 +157,7 @@ writeFileSync(path, released.source, "utf8");
 const fmt = Bun.spawnSync(["bunx", "oxfmt", path], { cwd: ROOT });
 if (fmt.exitCode !== 0) {
   console.error(fmt.stderr.toString() || fmt.stdout.toString());
-  process.exit(fmt.exitCode);
+  process.exit(fmt.exitCode ?? 1);
 }
 
 if (released.raised && base) {

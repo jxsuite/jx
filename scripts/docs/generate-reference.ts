@@ -31,5 +31,5 @@ for (const [relPath, generate] of Object.entries(PAGES)) {
 const fmt = Bun.spawnSync(["bunx", "oxfmt", ...written], { cwd: ROOT });
 if (fmt.exitCode !== 0) {
   console.error(fmt.stderr.toString() || fmt.stdout.toString());
-  process.exit(fmt.exitCode);
+  process.exit(fmt.exitCode ?? 1);
 }

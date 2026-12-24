@@ -193,7 +193,7 @@ describe("actions for other mounts", () => {
   test("an action refuses fields its message's rules refuse, as a send request does", async () => {
     const actions = await published();
     const receipt = actions["pages/contact.json#/state/receipt"];
-    expect(receipt?.({ email: "nope" }, {})).rejects.toThrow();
+    await expect(receipt?.({ email: "nope" }, {})).rejects.toThrow();
   });
 
   test("an action with no credentials writes to the dev outbox, and fails in a worker", async () => {
@@ -201,7 +201,7 @@ describe("actions for other mounts", () => {
     const notify = actions["pages/api.json#/state/notify"];
     await notify?.({}, { JX_PROJECT_ROOT: ROOT });
     expect(readdirSync(join(ROOT, ".jx", "outbox")).length).toBeGreaterThan(0);
-    expect(notify?.({}, {})).rejects.toThrow("has no credentials in this environment");
+    await expect(notify?.({}, {})).rejects.toThrow("has no credentials in this environment");
   });
 
   test("a visitor's request cannot send a server-only message, though a test send can", async () => {

@@ -117,7 +117,7 @@ describe("Cloudflare API wrappers", () => {
       code: "action_required",
     });
     withCfApi({ "/accounts": refusal });
-    expect(listAccounts()).rejects.toBe(refusal);
+    await expect(listAccounts()).rejects.toBe(refusal);
   });
 
   test("getPagesProject returns null when the project does not exist", async () => {

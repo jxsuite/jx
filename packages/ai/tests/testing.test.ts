@@ -70,7 +70,7 @@ describe("gatewayConformanceCases", () => {
           new Response("data: {}\n\n", { headers: { "Content-Type": "text/event-stream" } }),
         ),
     };
-    expect(start!.run(gateway)).rejects.toThrow(
+    await expect(start!.run(gateway)).rejects.toThrow(
       'expected the X-Jx-AI-Wire response header to say 2; got "absent"',
     );
   });
@@ -79,7 +79,7 @@ describe("gatewayConformanceCases", () => {
     const [models] = gatewayConformanceCases({ wire: [1, 2] }).slice(-1);
     await models!.run(referenceGateway());
     // A gateway that advertises less than the host declared fails the case, by name.
-    expect(models!.run(referenceGateway([1]))).rejects.toThrow(
+    await expect(models!.run(referenceGateway([1]))).rejects.toThrow(
       "gateway conformance: expected wire to list [1,2]; got [1]",
     );
   });
@@ -90,7 +90,7 @@ describe("gatewayConformanceCases", () => {
       ...referenceGateway(),
       chat: () => Promise.resolve(new Response("no", { status: 500 })),
     };
-    expect(first!.run(gateway)).rejects.toThrow(
+    await expect(first!.run(gateway)).rejects.toThrow(
       "expected a 200 once the stream has begun; got 500",
     );
   });
@@ -101,7 +101,7 @@ describe("gatewayConformanceCases", () => {
       ...referenceGateway(),
       chat: () => Promise.resolve(new Response("data: {}\n\n", { status: 200 })),
     };
-    expect(first!.run(gateway)).rejects.toThrow("expected a text/event-stream response");
+    await expect(first!.run(gateway)).rejects.toThrow("expected a text/event-stream response");
   });
 });
 
@@ -134,7 +134,7 @@ describe("fakeUpstream", () => {
 
   it("rejects a call past the last fixture, as a provider that has gone away does", async () => {
     const upstream = fakeUpstream([]);
-    expect(upstream("https://a.test/")).rejects.toThrow("no fixture left");
+    await expect(upstream("https://a.test/")).rejects.toThrow("no fixture left");
   });
 
   it("fails the read after the bytes it was told to deliver", async () => {
@@ -143,7 +143,7 @@ describe("fakeUpstream", () => {
     const reader = response.body!.getReader();
     const first = await reader.read();
     expect(new TextDecoder().decode(first.value)).toBe("data");
-    expect(reader.read()).rejects.toThrow("connection reset");
+    await expect(reader.read()).rejects.toThrow("connection reset");
   });
 });
 

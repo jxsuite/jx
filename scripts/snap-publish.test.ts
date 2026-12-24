@@ -173,9 +173,9 @@ describe("publishSnaps", () => {
     expect(result.lines[0]).toContain("invalid macaroon");
   });
 
-  test("a missing file throws before the store is contacted", () => {
+  test("a missing file throws before the store is contacted", async () => {
     const cli = fakeCli([]);
-    expect(
+    await expect(
       publishSnaps(cli, { channels: "stable", files: [join(dir, "nope.snap")], now: NOW }),
     ).rejects.toThrow("No such file");
     expect(cli.calls).toEqual([]);

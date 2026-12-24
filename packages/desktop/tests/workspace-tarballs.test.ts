@@ -127,6 +127,16 @@ describe("packWorkspace", () => {
     ).toThrow("Packing /ws/parser produced no tarball:\nprepare failed");
   });
 
+  test("a packer ended by a signal is an error even when it left a tarball behind", () => {
+    const destination = tempDir();
+    expect(() =>
+      packWorkspace("/ws/parser", destination, (_dir, into) => {
+        writeFileSync(join(into, "partial.tgz"), "");
+        return { exitCode: null, output: "killed\n" };
+      }),
+    ).toThrow("Packing /ws/parser produced no tarball:\nkilled");
+  });
+
   test("a packer that succeeds without writing a tarball is an error too", () => {
     // An older tarball already in the directory must not be taken for this one.
     const destination = tempDir();

@@ -234,7 +234,7 @@ describe("fetchAvailableModels", () => {
 
   test("throws on a failed response and does not cache the failure", async () => {
     fetchImpl = async () => new Response("nope", { status: 500 });
-    expect(fetchAvailableModels()).rejects.toThrow("HTTP 500");
+    await expect(fetchAvailableModels()).rejects.toThrow("HTTP 500");
 
     fetchImpl = async () => Response.json({ models: [{ id: "ok" }] }, { status: 200 });
     const models = await fetchAvailableModels();

@@ -103,10 +103,10 @@ describe("getAuthMigrations", () => {
   });
 
   test("unknown connections and providers are clear errors", async () => {
-    expect(getAuthMigrations({ connection: "ghost" }, projectConfig, env)).rejects.toThrow(
+    await expect(getAuthMigrations({ connection: "ghost" }, projectConfig, env)).rejects.toThrow(
       /unknown connection "ghost"/i,
     );
-    expect(
+    await expect(
       getAuthMigrations({}, { connections: { odd: { provider: "acme" } } }, env),
     ).rejects.toThrow(/unknown provider "acme"/);
   });
@@ -140,7 +140,7 @@ describe("createJxAuth + getSessionContext", () => {
   });
 
   test("a missing secret fails closed naming the env var", async () => {
-    expect(createJxAuth(section, projectConfig, { JX_PROJECT_ROOT: TMP })).rejects.toThrow(
+    await expect(createJxAuth(section, projectConfig, { JX_PROJECT_ROOT: TMP })).rejects.toThrow(
       /BETTER_AUTH_SECRET/,
     );
   });

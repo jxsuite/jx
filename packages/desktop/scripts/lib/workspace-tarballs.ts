@@ -83,8 +83,14 @@ export function pinToTarballs(manifest: Manifest, tarballs: ReadonlyMap<string, 
   return pinned;
 }
 
-/** How a workspace is packed: `bun pm pack`, as the publish job does, by default. */
-export type Packer = (dir: string, destination: string) => { exitCode: number; output: string };
+/**
+ * How a workspace is packed: `bun pm pack`, as the publish job does, by default. A `null` exit code
+ * means a signal ended the packer, which is a failure like any non-zero one.
+ */
+export type Packer = (
+  dir: string,
+  destination: string,
+) => { exitCode: number | null; output: string };
 
 const bunPack: Packer = (dir, destination) => {
   const proc = Bun.spawnSync(["bun", "pm", "pack", "--destination", destination, "--quiet"], {

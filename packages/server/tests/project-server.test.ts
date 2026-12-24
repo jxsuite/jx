@@ -367,7 +367,7 @@ describe("token / Origin / Host auth", () => {
   });
 
   test("WS upgrade without token is 403 (closes)", async () => {
-    expect(openWs("?win=one")).rejects.toThrow();
+    await expect(openWs("?win=one")).rejects.toThrow();
   });
 
   test("WS upgrade with token connects and dispatches", async () => {

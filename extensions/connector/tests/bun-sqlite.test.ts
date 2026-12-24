@@ -63,7 +63,7 @@ describe("createBunSqliteDialect", () => {
       await trx.insertInto("t").values({ id: "discarded" }).execute();
       throw new Error("boom");
     });
-    expect(failed).rejects.toThrow("boom");
+    await expect(failed).rejects.toThrow("boom");
     // Give the rollback a tick before asserting.
     await failed.catch(() => {});
 
@@ -77,7 +77,9 @@ describe("createBunSqliteDialect", () => {
     const driver = dialect.createDriver();
     const uninitialized = driver.acquireConnection();
     const connection = await uninitialized;
-    expect(connection.executeQuery(CompiledQuery.raw("select 1"))).rejects.toThrow("before init()");
+    await expect(connection.executeQuery(CompiledQuery.raw("select 1"))).rejects.toThrow(
+      "before init()",
+    );
 
     await driver.init();
     const ready = await driver.acquireConnection();

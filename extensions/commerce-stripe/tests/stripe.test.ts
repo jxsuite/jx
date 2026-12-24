@@ -110,10 +110,10 @@ describe("createCheckout", () => {
   });
 
   test("refuses a key of the other mode", async () => {
-    expect(
+    await expect(
       Stripe.createCheckout(INPUT, connectionOf("test"), { STRIPE_SECRET_KEY: "sk_live_abc" }),
     ).rejects.toThrow("STRIPE_SECRET_KEY is a live key, and the connection is in test mode");
-    expect(
+    await expect(
       Stripe.createCheckout(INPUT, connectionOf("live"), { STRIPE_SECRET_KEY: "sk_test_abc" }),
     ).rejects.toThrow("STRIPE_SECRET_KEY is a test key, and the connection is in live mode");
     const live = await Stripe.createCheckout(INPUT, connectionOf("live"), {
@@ -125,15 +125,15 @@ describe("createCheckout", () => {
   test("reports Stripe's refusal, and an answer with no URL", async () => {
     const env = { STRIPE_SECRET_KEY: "sk_test_abc" };
     answerWith(400, JSON.stringify({ error: { message: "No such price: 'price_1'" } }));
-    expect(Stripe.createCheckout(INPUT, connectionOf("test"), env)).rejects.toThrow(
+    await expect(Stripe.createCheckout(INPUT, connectionOf("test"), env)).rejects.toThrow(
       "Stripe refused the checkout: No such price: 'price_1'",
     );
     answerWith(500, "down");
-    expect(Stripe.createCheckout(INPUT, connectionOf("test"), env)).rejects.toThrow(
+    await expect(Stripe.createCheckout(INPUT, connectionOf("test"), env)).rejects.toThrow(
       "Stripe refused the checkout: no reason given",
     );
     answerWith(200, JSON.stringify({ id: "cs_1" }));
-    expect(Stripe.createCheckout(INPUT, connectionOf("test"), env)).rejects.toThrow(
+    await expect(Stripe.createCheckout(INPUT, connectionOf("test"), env)).rejects.toThrow(
       "Stripe answered with no checkout URL",
     );
   });
@@ -210,7 +210,7 @@ describe("verifyWebhook", () => {
   });
 
   test("needs the signing secret", async () => {
-    expect(Stripe.verifyWebhook(signed(COMPLETED), connectionOf("test"), {})).rejects.toThrow(
+    await expect(Stripe.verifyWebhook(signed(COMPLETED), connectionOf("test"), {})).rejects.toThrow(
       "STRIPE_WEBHOOK_SECRET is not set",
     );
   });

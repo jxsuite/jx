@@ -558,7 +558,9 @@ describe("buildSite with content sections", () => {
     writeFileSync(resolve(TMP2, "pages/index.json"), JSON.stringify({ tagName: "div" }));
 
     try {
-      expect(buildSite(TMP2, { verbose: false })).rejects.toThrow("migrate-project-extensions");
+      await expect(buildSite(TMP2, { verbose: false })).rejects.toThrow(
+        "migrate-project-extensions",
+      );
     } finally {
       rmSync(TMP2, { force: true, recursive: true });
     }

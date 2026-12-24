@@ -65,7 +65,7 @@ if (!dry) {
   const fmt = Bun.spawnSync(["bunx", "oxfmt", ...paths], { cwd: ROOT });
   if (fmt.exitCode !== 0) {
     console.error(fmt.stderr.toString() || fmt.stdout.toString());
-    process.exit(fmt.exitCode);
+    process.exit(fmt.exitCode ?? 1);
   }
 }
 console.log(`spec release${dry ? " (dry)" : ""}: ${released.length} fragment(s) minted:`);

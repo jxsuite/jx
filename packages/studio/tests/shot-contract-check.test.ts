@@ -579,7 +579,9 @@ describe("loadCommandTable", () => {
   });
 
   test("a module declaring none of the three exports is an error, not an empty projection", async () => {
-    expect(loadCommandTable(["packages/studio/src/commands/budget.ts"])).rejects.toHaveProperty(
+    await expect(
+      loadCommandTable(["packages/studio/src/commands/budget.ts"]),
+    ).rejects.toHaveProperty(
       "message",
       "packages/studio/src/commands/budget.ts exports none of defaultCommandSet(), seedIds() or " +
         "AUTOMATION_COMMANDS",

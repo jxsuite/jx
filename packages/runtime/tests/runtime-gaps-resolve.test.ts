@@ -157,7 +157,7 @@ describe("resolveFunction $src branches", () => {
         bad: { $export: "nope", $prototype: "Function", $src: SERVER_SRC },
       },
     };
-    expect(buildScope(doc, {}, "")).rejects.toThrow('export "nope" not found');
+    await expect(buildScope(doc, {}, "")).rejects.toThrow('export "nope" not found');
   });
 });
 
@@ -286,8 +286,8 @@ describe("resolveClassJson hybrid", () => {
     expect(posts.length).toBe(1);
   });
 
-  test("non-.class.json $src throws", () => {
-    expect(
+  test("non-.class.json $src throws", async () => {
+    await expect(
       resolvePrototype({ $prototype: "X", $src: "./thing.js" }, reactive({}), "v", BASE),
     ).rejects.toThrow("requires a .class.json or .class.jxn $src");
   });
