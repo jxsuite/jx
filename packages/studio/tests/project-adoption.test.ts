@@ -21,8 +21,8 @@ import {
 const assistant = { id: "assistant:local:t1", kind: "assistant", turnId: "t1" } as const;
 
 describe("project-adoption", () => {
-  test("adoptProject throws an actionable error while no adopter is registered", () => {
-    expect(adoptProject("/somewhere")).rejects.toThrow("adoption is not available");
+  test("adoptProject throws an actionable error while no adopter is registered", async () => {
+    await expect(adoptProject("/somewhere")).rejects.toThrow("adoption is not available");
   });
 
   test("adoptProject delegates to the registered adopter", async () => {
@@ -32,11 +32,11 @@ describe("project-adoption", () => {
     expect(adopter).toHaveBeenCalledWith("/projects/new-site");
   });
 
-  test("adopter failures propagate to the caller", () => {
+  test("adopter failures propagate to the caller", async () => {
     setProjectAdopter(async () => {
       throw new Error("disk on fire");
     });
-    expect(adoptProject("/x")).rejects.toThrow("disk on fire");
+    await expect(adoptProject("/x")).rejects.toThrow("disk on fire");
   });
 });
 

@@ -199,7 +199,7 @@ describe("planProjectConversion", () => {
       await import("../src/format/convert-project");
     const plan = await planProjectConversion(".jxn");
     expect(plan.dirty).toEqual(["pages/about.json"]);
-    expect(runProjectConversion(plan)).rejects.toThrow("Unsaved changes");
+    await expect(runProjectConversion(plan)).rejects.toThrow("Unsaved changes");
     expect(fsCalls()).toEqual([]);
   });
 });
@@ -571,7 +571,7 @@ describe("the project file", () => {
       await import("../src/format/convert-project");
     const plan = await planProjectConversion(".jxn");
     expect(plan.dirty).toEqual(["project.json"]);
-    expect(runProjectConversion(plan)).rejects.toThrow("Unsaved changes");
+    await expect(runProjectConversion(plan)).rejects.toThrow("Unsaved changes");
     expect(fsCalls()).toEqual([]);
   });
 

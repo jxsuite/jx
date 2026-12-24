@@ -552,6 +552,6 @@ describe("addProjectLocale — the write both doors make", () => {
   test("a failed write rejects, so a caller can park it on the control that caused it", async () => {
     installMockPlatform(failing);
     resetStudioState({ projectConfig: { i18n: { locales: ["en"] } } });
-    expect(addProjectLocale("fr")).rejects.toThrow(/EROFS/);
+    await expect(addProjectLocale("fr")).rejects.toThrow(/EROFS/);
   });
 });

@@ -248,8 +248,8 @@ describe("runServerRequest", () => {
       {},
       refused.fetchImpl,
     );
-    expect(refusal).rejects.toBeInstanceOf(ServerRequestError);
-    expect(refusal).rejects.toMatchObject({
+    await expect(refusal).rejects.toBeInstanceOf(ServerRequestError);
+    await expect(refusal).rejects.toMatchObject({
       message: 'Step "token" was answered 401',
       status: 502,
     });
@@ -257,7 +257,7 @@ describe("runServerRequest", () => {
     const unreachable = fakeFetch(async () => {
       throw new Error("ECONNREFUSED");
     });
-    expect(runServerRequest(entry(), {}, {}, unreachable)).rejects.toMatchObject({
+    await expect(runServerRequest(entry(), {}, {}, unreachable)).rejects.toMatchObject({
       message: "The request could not be sent: ECONNREFUSED",
       status: 502,
     });
@@ -265,7 +265,7 @@ describe("runServerRequest", () => {
 
   test("a template outside env, args and steps fails the call", async () => {
     const { fetchImpl } = upstream(() => json({}));
-    expect(
+    await expect(
       runServerRequest(entry({ headers: { X: "${state.x}" } }), {}, {}, fetchImpl),
     ).rejects.toMatchObject({ message: "${state…} is not env, args or steps", status: 500 });
   });

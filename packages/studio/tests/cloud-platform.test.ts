@@ -216,7 +216,7 @@ describe("file operations", () => {
     });
     const platform = createCloudPlatform(PROJECT);
     expect(await platform.readFile("pages/index.md")).toBe("# Hi");
-    expect(platform.readFile("missing.md")).rejects.toThrow("No such file: missing.md");
+    await expect(platform.readFile("missing.md")).rejects.toThrow("No such file: missing.md");
   });
 
   /* Bytes, not the JSON envelope `readFile` answers. `mockFetch` only speaks JSON, so this one
@@ -236,7 +236,7 @@ describe("file operations", () => {
   test("readFileBytes surfaces the server message on failure", async () => {
     mockFetch({ "/file/bytes": { status: 404, body: { error: "No such file: gone.png" } } });
     const platform = createCloudPlatform(PROJECT);
-    expect(platform.readFileBytes!("gone.png")).rejects.toThrow("No such file: gone.png");
+    await expect(platform.readFileBytes!("gone.png")).rejects.toThrow("No such file: gone.png");
   });
 
   test("writeFile PUTs a JSON body against the session base", async () => {
@@ -635,8 +635,8 @@ describe("package operations", () => {
   test("a refused add or remove throws the service's own message", async () => {
     mockFetch({ "/packages/": { body: { error: "The registry answered 404" }, status: 500 } });
     const platform = createCloudPlatform(PROJECT);
-    expect(platform.addPackage("nope")).rejects.toThrow("The registry answered 404");
-    expect(platform.removePackage("nope")).rejects.toThrow("The registry answered 404");
+    await expect(platform.addPackage("nope")).rejects.toThrow("The registry answered 404");
+    await expect(platform.removePackage("nope")).rejects.toThrow("The registry answered 404");
   });
 
   test("setPackageVersions answers the service's result, and a refusal as a failed one", async () => {
@@ -695,7 +695,7 @@ describe("git surface", () => {
       },
     });
     const platform = createCloudPlatform(PROJECT);
-    expect(platform.gitCommit("msg")).rejects.toThrow("Remote branch moved");
+    await expect(platform.gitCommit("msg")).rejects.toThrow("Remote branch moved");
   });
 
   test("gitDiff unwraps the patch text", async () => {
@@ -918,7 +918,7 @@ describe("project catalogue", () => {
     expect(created.root).toBe("acme-org/my-site@trunk");
   });
 
-  test("createProject refuses a destination that names no repository", () => {
+  test("createProject refuses a destination that names no repository", async () => {
     const calls = mockFetch({
       "/api/v1/projects": {
         body: { owner: "octocat", name: "my-site", defaultBranch: "main" },
@@ -926,21 +926,21 @@ describe("project catalogue", () => {
     });
     const p = createCloudPlatform(null);
     // A folder destination belongs to a "path" platform; cloud writes to a repository.
-    expect(
+    await expect(
       p.createProject({
         name: "My Site",
         directory: "my-site",
         destination: { kind: "path", parent: "/home/dev/Sites" },
       }),
     ).rejects.toThrow("A destination repository is required.");
-    expect(
+    await expect(
       p.createProject({
         name: "My Site",
         directory: "my-site",
         destination: { kind: "repo", owner: "", repo: "my-site", private: false },
       }),
     ).rejects.toThrow("A destination repository is required.");
-    expect(
+    await expect(
       p.createProject({
         name: "My Site",
         directory: "my-site",
@@ -959,7 +959,7 @@ describe("project catalogue", () => {
       },
     });
     const p = createCloudPlatform(null);
-    expect(
+    await expect(
       p.createProject({
         name: "X",
         directory: "x",
@@ -982,8 +982,8 @@ describe("project-less mode (/studio)", () => {
   test("session-bound methods reject with a clear error", async () => {
     mockFetch();
     const p = createCloudPlatform(null);
-    expect(p.readFile("project.json")).rejects.toThrow(/No project is open/);
-    expect(p.gitStatus()).rejects.toThrow(/No project is open/);
+    await expect(p.readFile("project.json")).rejects.toThrow(/No project is open/);
+    await expect(p.gitStatus()).rejects.toThrow(/No project is open/);
   });
 
   test("setWindowProject reports deduped so callers stop after navigation", async () => {
@@ -1030,8 +1030,8 @@ describe("project-less mode (/studio)", () => {
   test("setWindowProject fails on a key that names nothing openable", async () => {
     mockFetch({ "/api/v1/projects": { body: [] } });
     const p = createCloudPlatform(null);
-    expect(p.setWindowProject?.("octocat/gone")).rejects.toThrow(/No project to open/);
-    expect(p.setWindowProject?.("not a root key")).rejects.toThrow(/No project to open/);
+    await expect(p.setWindowProject?.("octocat/gone")).rejects.toThrow(/No project to open/);
+    await expect(p.setWindowProject?.("not a root key")).rejects.toThrow(/No project to open/);
   });
 });
 
@@ -1127,7 +1127,7 @@ describe("identity & cloudflare surface", () => {
     ]);
 
     mockFetch({ "/api/v1/repos": { status: 401, body: { error: "sign in again" } } });
-    expect(p.listRepos?.()).rejects.toThrow(/sign in again/);
+    await expect(p.listRepos?.()).rejects.toThrow(/sign in again/);
   });
 
   test("importProject resolves the catalogue root key; failures carry the backend message", async () => {
@@ -1148,7 +1148,7 @@ describe("identity & cloudflare surface", () => {
         body: { error: "acme/plain has no readable project.json", code: "not_jx_project" },
       },
     });
-    expect(p.importProject?.({ owner: "acme", name: "plain" })).rejects.toThrow(
+    await expect(p.importProject?.({ owner: "acme", name: "plain" })).rejects.toThrow(
       /no readable project.json/,
     );
   });
@@ -1179,9 +1179,9 @@ describe("identity & cloudflare surface", () => {
     await p.importProject?.({ owner: "acme", name: "site", dir: "/" });
     expect(JSON.parse(String(calls[1]?.init?.body))).toEqual({ owner: "acme", name: "site" });
     // A folder that climbs out is refused before anything is asked.
-    expect(p.importProject?.({ owner: "acme", name: "site", dir: "../other" })).rejects.toThrow(
-      /inside the repository/,
-    );
+    await expect(
+      p.importProject?.({ owner: "acme", name: "site", dir: "../other" }),
+    ).rejects.toThrow(/inside the repository/);
     expect(calls).toHaveLength(2);
   });
 
@@ -1213,7 +1213,7 @@ describe("identity & cloudflare surface", () => {
     expect(calls[0]?.url).toBe("/api/v1/repos/acme/my%20site/projects");
 
     mockFetch({ "/projects": { status: 403, body: { error: "Resource not accessible" } } });
-    expect(p.listRepoProjects?.({ owner: "acme", name: "x" })).rejects.toThrow(
+    await expect(p.listRepoProjects?.({ owner: "acme", name: "x" })).rejects.toThrow(
       /Resource not accessible/,
     );
   });
@@ -1372,7 +1372,7 @@ describe("identity & cloudflare surface", () => {
         },
       },
     });
-    expect(p.cfAccounts?.()).rejects.toThrow(/has expired/);
+    await expect(p.cfAccounts?.()).rejects.toThrow(/has expired/);
   });
 
   test("cfSelectAccount posts the chosen account and surfaces a refusal", async () => {
@@ -1392,7 +1392,7 @@ describe("identity & cloudflare surface", () => {
         body: { code: "cf_not_connected", error: "Cloudflare not connected" },
       },
     });
-    expect(p.cfSelectAccount?.({ id: "a1" })).rejects.toThrow(/not connected/);
+    await expect(p.cfSelectAccount?.({ id: "a1" })).rejects.toThrow(/not connected/);
   });
 
   test("cfDisconnect deletes the brokered connection and surfaces a failure", async () => {
@@ -1404,7 +1404,7 @@ describe("identity & cloudflare surface", () => {
     expect(calls[0]?.init?.credentials).toBe("include");
 
     mockFetch({ "/api/v1/cf/connection": { status: 500, body: { error: "D1 unavailable" } } });
-    expect(p.cfDisconnect?.()).rejects.toThrow(/D1 unavailable/);
+    await expect(p.cfDisconnect?.()).rejects.toThrow(/D1 unavailable/);
   });
 
   test("cfApi unwraps the envelope and surfaces joined error messages", async () => {
@@ -1421,7 +1421,7 @@ describe("identity & cloudflare surface", () => {
         body: { success: false, errors: [{ message: "denied" }, { message: "scope" }] },
       },
     });
-    expect(p.cfApi?.("/accounts")).rejects.toThrow(/denied; scope/);
+    await expect(p.cfApi?.("/accounts")).rejects.toThrow(/denied; scope/);
   });
 
   test("cfConnect falls back to a full-page redirect when the popup is blocked", async () => {
@@ -1495,7 +1495,7 @@ describe("identity & cloudflare surface", () => {
           origin: location.origin,
         }),
       );
-      expect(pending).rejects.toThrow(/offline_access/);
+      await expect(pending).rejects.toThrow(/offline_access/);
     } finally {
       window.open = realOpen;
     }
@@ -1546,7 +1546,7 @@ describe("bound session surface", () => {
   test("findReferences surfaces a failure rather than answering zero", async () => {
     mockFetch({ "/references": { status: 500, body: { error: "walker exploded" } } });
     const p = createCloudPlatform(PROJECT);
-    expect(p.findReferences!({ tagName: "my-card" })).rejects.toThrow(/walker exploded/);
+    await expect(p.findReferences!({ tagName: "my-card" })).rejects.toThrow(/walker exploded/);
   });
 
   /* Each read is awaited before the fetch stub changes. Issued in the same tick, the two would be
@@ -1858,14 +1858,14 @@ describe("formats (session backend registry)", () => {
   test("formatAction surfaces backend errors and the missing-route fallback", async () => {
     mockFetch({ "/format": { status: 400, body: { error: 'Unsupported action "discover"' } } });
     const p = createCloudPlatform(PROJECT);
-    expect(p.formatAction?.({ action: "discover", format: "Markdown" })).rejects.toThrow(
+    await expect(p.formatAction?.({ action: "discover", format: "Markdown" })).rejects.toThrow(
       /Unsupported action/,
     );
 
     stubFetch(() => Promise.resolve(new Response("not found", { status: 404 })));
-    expect(p.formatAction?.({ action: "parse", format: "Markdown", source: "" })).rejects.toThrow(
-      /cannot run format actions yet/,
-    );
+    await expect(
+      p.formatAction?.({ action: "parse", format: "Markdown", source: "" }),
+    ).rejects.toThrow(/cannot run format actions yet/);
   });
 });
 
@@ -2108,7 +2108,7 @@ describe("git surface (full sweep)", () => {
     await p.gitCreateBranch("feat/x");
     await p.gitInit();
     await p.gitAddRemote("origin", "https://github.com/o/r");
-    expect(p.gitPull()).rejects.toThrow(/pull_conflict/);
+    await expect(p.gitPull()).rejects.toThrow(/pull_conflict/);
     expect(calls.filter((c) => c.init?.method === "POST").length).toBeGreaterThanOrEqual(7);
   });
 
@@ -2186,7 +2186,7 @@ describe("navigation members under a DOM", () => {
       expect(openMock).toHaveBeenCalled();
       // Unresolvable: it must fail rather than answer, because the caller reports "Opened in
       // Another window" for any call that returns.
-      expect(p.openProjectInNewWindow?.("malformed")).rejects.toThrow(/No project to open/);
+      await expect(p.openProjectInNewWindow?.("malformed")).rejects.toThrow(/No project to open/);
       expect(openMock).toHaveBeenCalledTimes(1);
     } finally {
       window.open = realOpen;
@@ -2236,7 +2236,9 @@ describe("collab capability", () => {
 
   test("rejects for a gateway speaking an envelope this build cannot parse", async () => {
     mockFetch({ "/collab": { body: { collab: true, protocols: ["jx.collab.v9"], version: 9 } } });
-    expect(createCloudPlatform(PROJECT).collab!("pages/a.md")).rejects.toThrow("jx.collab.v9");
+    await expect(createCloudPlatform(PROJECT).collab!("pages/a.md")).rejects.toThrow(
+      "jx.collab.v9",
+    );
   });
 
   test("a gateway with collaboration switched off is unavailable", async () => {
@@ -2492,11 +2494,11 @@ describe("the cloud adapter's buildSite", () => {
 
   test("a backend failure surfaces its own sentence", async () => {
     mockFetch({ "/build": { body: { detail: "This preview link has expired." }, status: 410 } });
-    expect(createCloudPlatform(PROJECT).buildSite!()).rejects.toThrow("expired");
+    await expect(createCloudPlatform(PROJECT).buildSite!()).rejects.toThrow("expired");
   });
 
   test("with no project open there is nothing to preview", async () => {
-    expect(createCloudPlatform(null).buildSite!()).rejects.toThrow("No project is open");
+    await expect(createCloudPlatform(null).buildSite!()).rejects.toThrow("No project is open");
   });
 });
 

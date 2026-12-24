@@ -298,7 +298,7 @@ describe("the cache", () => {
       throw new Error("registry exploded");
     };
     const query = { path: "components/card.json", registry: broken, root };
-    expect(findReferences(query)).rejects.toThrow("registry exploded");
+    await expect(findReferences(query)).rejects.toThrow("registry exploded");
     // The rejection was dropped from the cache, so a healthy retry is not poisoned by it.
     const healthy = await findReferences({
       path: "components/card.json",

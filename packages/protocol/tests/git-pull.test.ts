@@ -92,7 +92,7 @@ describe("pullBranch", () => {
     commit(local, "a.txt", "local\n");
     writeFileSync(join(local, "b.txt"), "draft\n");
     git(local, "add", "b.txt");
-    expect(pullBranch(run)).rejects.toEqual(new PullConflictError(["a.txt"]));
+    await expect(pullBranch(run)).rejects.toEqual(new PullConflictError(["a.txt"]));
     expect(read("a.txt")).toBe("local\n");
     expect(status()).toEqual(["M  b.txt"]);
     expect(existsSync(join(local, ".git", "MERGE_HEAD"))).toBe(false);
@@ -102,18 +102,18 @@ describe("pullBranch", () => {
     git(local, "config", "branch.main.rebase", "true");
     commit(remote, "a.txt", "remote\n");
     commit(local, "a.txt", "local\n");
-    expect(pullBranch(run)).rejects.toBeInstanceOf(PullConflictError);
+    await expect(pullBranch(run)).rejects.toBeInstanceOf(PullConflictError);
     expect(read("a.txt")).toBe("local\n");
     expect(git(local, "branch", "--show-current").trim()).toBe("main");
     git(local, "config", "pull.rebase", "false");
-    expect(pullBranch(run)).rejects.toBeInstanceOf(PullConflictError);
+    await expect(pullBranch(run)).rejects.toBeInstanceOf(PullConflictError);
     expect(status()).toEqual([]);
   });
 
   test("uncommitted work the pull would overwrite is git's own refusal, untouched", async () => {
     commit(remote, "a.txt", "remote\n");
     writeFileSync(join(local, "a.txt"), "draft\n");
-    expect(pullBranch(run)).rejects.toThrow(/overwritten/);
+    await expect(pullBranch(run)).rejects.toThrow(/overwritten/);
     expect(read("a.txt")).toBe("draft\n");
   });
 
@@ -121,13 +121,13 @@ describe("pullBranch", () => {
     commit(remote, "a.txt", "remote\n");
     commit(local, "a.txt", "local\n");
     expect(() => git(local, "pull", "--no-rebase")).toThrow();
-    expect(pullBranch(run)).rejects.toThrow(/git pull failed/);
+    await expect(pullBranch(run)).rejects.toThrow(/git pull failed/);
     expect(existsSync(join(local, ".git", "MERGE_HEAD"))).toBe(true);
   });
 
   test("a detached checkout gets git's own refusal", async () => {
     git(local, "checkout", "-q", "--detach");
-    expect(pullBranch(run)).rejects.toThrow(/git pull failed/);
+    await expect(pullBranch(run)).rejects.toThrow(/git pull failed/);
   });
 
   test("with a merge underway, only the plain pull is asked of git", async () => {

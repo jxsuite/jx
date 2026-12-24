@@ -290,10 +290,10 @@ describe("resolveDialect", () => {
   });
 
   test("unknown connections and providers are explicit errors", async () => {
-    expect(resolveDialect("ghost", projectConfig, {})).rejects.toThrow(
+    await expect(resolveDialect("ghost", projectConfig, {})).rejects.toThrow(
       'Unknown connection "ghost"',
     );
-    expect(resolveDialect("weird", projectConfig, {})).rejects.toThrow("not-a-provider");
+    await expect(resolveDialect("weird", projectConfig, {})).rejects.toThrow("not-a-provider");
   });
 
   test("the first-party provider map is keyed by provider id", () => {

@@ -150,23 +150,25 @@ describe("Workers secrets", () => {
 
   test("a bad name is refused before anything is sent", async () => {
     const cf = fakeCloudflare([]);
-    expect(setRemoteSecrets(target, { set: { "a/b": "v" } }, "t", cf.fetchImpl)).rejects.toThrow(
-      "is not a name a secret may have",
-    );
+    await expect(
+      setRemoteSecrets(target, { set: { "a/b": "v" } }, "t", cf.fetchImpl),
+    ).rejects.toThrow("is not a name a secret may have");
     expect(cf.calls).toEqual([]);
     const odd = { ...target, name: "../x" };
-    expect(listRemoteSecrets(odd, "t", cf.fetchImpl)).rejects.toThrow("is not a Cloudflare name");
+    await expect(listRemoteSecrets(odd, "t", cf.fetchImpl)).rejects.toThrow(
+      "is not a Cloudflare name",
+    );
   });
 
   test("Cloudflare's errors, or a failure that is not JSON, are reported", async () => {
     const refused = fakeCloudflare([
       { body: { errors: [{ message: "Bad token" }, "x"], success: false }, status: 403 },
     ]);
-    expect(listRemoteSecrets(target, "t", refused.fetchImpl)).rejects.toThrow(
+    await expect(listRemoteSecrets(target, "t", refused.fetchImpl)).rejects.toThrow(
       "Cloudflare API: Bad token",
     );
     const broken = fakeCloudflare([{ body: "<html>", status: 502 }]);
-    expect(listRemoteSecrets(target, "t", broken.fetchImpl)).rejects.toThrow(
+    await expect(listRemoteSecrets(target, "t", broken.fetchImpl)).rejects.toThrow(
       "Cloudflare API: HTTP 502",
     );
     const empty = fakeCloudflare([ok(null)]);
@@ -225,7 +227,7 @@ describe("environmentOf and remoteSecretsOf", () => {
     expect(vars.map((v) => v.name)).toEqual(["A"]);
     const auth = { accountId: ACCOUNT_ID, token: "t" };
     expect(await namesOf(remoteSecretsOf(ROOT, auth, null, options))).toEqual(["K"]);
-    expect(remoteSecretsOf(ROOT, { ...auth, token: "" }, null, options)).rejects.toThrow(
+    await expect(remoteSecretsOf(ROOT, { ...auth, token: "" }, null, options)).rejects.toThrow(
       "Connect Cloudflare first",
     );
   });

@@ -115,19 +115,19 @@ describe("the addon, loaded for real", () => {
       stem: "hero",
       widths: [16],
     };
-    expect(processImage({ ...request, formats: ["heic"] })).rejects.toThrow(
+    await expect(processImage({ ...request, formats: ["heic"] })).rejects.toThrow(
       'unsupported output format "heic"',
     );
-    expect(processImage({ ...request, formats: ["png"], hashes: { heic: "h" } })).rejects.toThrow(
-      'unsupported output format "heic"',
-    );
-    expect(processImage({ ...request, formats: ["avif"] })).rejects.toThrow(
+    await expect(
+      processImage({ ...request, formats: ["png"], hashes: { heic: "h" } }),
+    ).rejects.toThrow('unsupported output format "heic"');
+    await expect(processImage({ ...request, formats: ["avif"] })).rejects.toThrow(
       'no file-name hash was given for format "avif"',
     );
     const text = join(dir, "notes.png");
     writeFileSync(text, "plain text");
-    expect(imageMetadata(text)).rejects.toThrow("cannot decode image");
-    expect(processImage({ ...request, formats: ["png"], source: text })).rejects.toThrow(
+    await expect(imageMetadata(text)).rejects.toThrow("cannot decode image");
+    await expect(processImage({ ...request, formats: ["png"], source: text })).rejects.toThrow(
       "notes.png",
     );
   });

@@ -173,28 +173,28 @@ describe("createCheckout", () => {
 
   test("refuses a catalog price, refused credentials, a refused order, and no link", async () => {
     const catalog = { ...INPUT, items: [{ name: "P-1", price: "P-1", quantity: 1 }] };
-    expect(PayPal.createCheckout(catalog, connectionOf("test"), ENV)).rejects.toThrow(
+    await expect(PayPal.createCheckout(catalog, connectionOf("test"), ENV)).rejects.toThrow(
       'PayPal has no catalog prices: "P-1" must be a content product',
     );
     answers.set("/v2/checkout/orders", () =>
       Response.json({ details: [{ issue: "CURRENCY_NOT_SUPPORTED" }] }, { status: 422 }),
     );
-    expect(PayPal.createCheckout(INPUT, connectionOf("test"), ENV)).rejects.toThrow(
+    await expect(PayPal.createCheckout(INPUT, connectionOf("test"), ENV)).rejects.toThrow(
       "PayPal refused the checkout: CURRENCY_NOT_SUPPORTED",
     );
     answers.set("/v2/checkout/orders", () => Response.json({ links: "none" }));
-    expect(PayPal.createCheckout(INPUT, connectionOf("test"), ENV)).rejects.toThrow(
+    await expect(PayPal.createCheckout(INPUT, connectionOf("test"), ENV)).rejects.toThrow(
       "PayPal answered with no approval link",
     );
     resetTokens();
     answers.set("/v1/oauth2/token", () =>
       Response.json({ error_description: "Client Authentication failed" }, { status: 401 }),
     );
-    expect(PayPal.createCheckout(INPUT, connectionOf("test"), ENV)).rejects.toThrow(
+    await expect(PayPal.createCheckout(INPUT, connectionOf("test"), ENV)).rejects.toThrow(
       "PayPal refused the credentials: Client Authentication failed",
     );
     answers.set("/v1/oauth2/token", () => new Response("down", { status: 500 }));
-    expect(PayPal.createCheckout(INPUT, connectionOf("test"), ENV)).rejects.toThrow(
+    await expect(PayPal.createCheckout(INPUT, connectionOf("test"), ENV)).rejects.toThrow(
       "no reason given",
     );
   });
@@ -214,14 +214,14 @@ describe("completeCheckout", () => {
   test("refuses no order, and a capture that did not complete", async () => {
     const connection = connectionOf("test");
     for (const query of ["", "token=../x"]) {
-      expect(PayPal.completeCheckout(new URLSearchParams(query), connection, ENV)).rejects.toThrow(
-        "PayPal named no order to capture",
-      );
+      await expect(
+        PayPal.completeCheckout(new URLSearchParams(query), connection, ENV),
+      ).rejects.toThrow("PayPal named no order to capture");
     }
     answers.set("/v2/checkout/orders/ORDER1/capture", () =>
       Response.json({ details: [{ issue: "PAYER_ACTION_REQUIRED" }] }, { status: 422 }),
     );
-    expect(
+    await expect(
       PayPal.completeCheckout(new URLSearchParams("token=ORDER1"), connection, ENV),
     ).rejects.toThrow("PayPal did not capture order ORDER1: PAYER_ACTION_REQUIRED");
   });

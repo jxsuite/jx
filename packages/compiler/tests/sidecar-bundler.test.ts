@@ -702,6 +702,6 @@ describe("$lazy $src", () => {
       state: { total: { $lazy: true, $prototype: "Function", $src: "/lib/sum.js" } },
       tagName: "lazy-computed",
     };
-    expect(compileElement(doc)).rejects.toThrow(/\$lazy/);
+    await expect(compileElement(doc)).rejects.toThrow(/\$lazy/);
   });
 });

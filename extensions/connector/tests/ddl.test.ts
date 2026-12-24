@@ -253,7 +253,7 @@ describe("foreign keys", () => {
     }>`select "table" from pragma_foreign_key_list('comments')`.execute(db);
     expect(keys.rows.map((r) => r.table)).toEqual(["users"]);
     await sql`insert into users (name) values ('a')`.execute(db);
-    expect(
+    await expect(
       sql`insert into comments (id, author_id) values ('x', 99)`.execute(db),
     ).rejects.toThrow();
     await sql`insert into comments (id, author_id) values ('x', 1)`.execute(db);

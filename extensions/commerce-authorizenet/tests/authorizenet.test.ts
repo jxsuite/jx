@@ -186,22 +186,26 @@ describe("createCheckout", () => {
   test("refuses a catalog price, too many lines, and what Authorize.Net refuses", async () => {
     const connection = connectionOf("test");
     const catalog = { ...INPUT, items: [{ name: "P-1", price: "P-1", quantity: 1 }] };
-    expect(AuthorizeNet.createCheckout(catalog, connection, ENV)).rejects.toThrow(
+    await expect(AuthorizeNet.createCheckout(catalog, connection, ENV)).rejects.toThrow(
       'Authorize.Net has no catalog prices: "P-1" must be a content product',
     );
     const many = { ...INPUT, items: Array.from({ length: 31 }, () => INPUT.items[0]!) };
-    expect(AuthorizeNet.createCheckout(many, connection, ENV)).rejects.toThrow("at most 30 lines");
+    await expect(AuthorizeNet.createCheckout(many, connection, ENV)).rejects.toThrow(
+      "at most 30 lines",
+    );
     answerWith(
       200,
       JSON.stringify({
         messages: { message: [{ text: "User authentication failed" }], resultCode: "Error" },
       }),
     );
-    expect(AuthorizeNet.createCheckout(INPUT, connection, ENV)).rejects.toThrow(
+    await expect(AuthorizeNet.createCheckout(INPUT, connection, ENV)).rejects.toThrow(
       "Authorize.Net refused the checkout: User authentication failed",
     );
     answerWith(500, "down");
-    expect(AuthorizeNet.createCheckout(INPUT, connection, ENV)).rejects.toThrow("no reason given");
+    await expect(AuthorizeNet.createCheckout(INPUT, connection, ENV)).rejects.toThrow(
+      "no reason given",
+    );
   });
 });
 
@@ -313,15 +317,15 @@ describe("verifyWebhook", () => {
         messages: { message: [{ text: "The record cannot be found." }], resultCode: "Error" },
       }),
     );
-    expect(AuthorizeNet.verifyWebhook(signed(body), connection, ENV)).rejects.toThrow(
+    await expect(AuthorizeNet.verifyWebhook(signed(body), connection, ENV)).rejects.toThrow(
       "Authorize.Net did not describe the payment: The record cannot be found.",
     );
     answerWith(503, "down");
-    expect(AuthorizeNet.verifyWebhook(signed(body), connection, ENV)).rejects.toThrow(
+    await expect(AuthorizeNet.verifyWebhook(signed(body), connection, ENV)).rejects.toThrow(
       "no reason given",
     );
     answerWith(200, JSON.stringify({ messages: { resultCode: "Ok" } }));
-    expect(AuthorizeNet.verifyWebhook(signed(body), connection, ENV)).rejects.toThrow(
+    await expect(AuthorizeNet.verifyWebhook(signed(body), connection, ENV)).rejects.toThrow(
       "did not describe the payment",
     );
   });

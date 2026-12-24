@@ -82,12 +82,12 @@ describe("createD1HttpDialect", () => {
         { status: 400 },
       ),
     );
-    expect(sql`select 1`.execute(db)).rejects.toThrow("no such table: nope");
+    await expect(sql`select 1`.execute(db)).rejects.toThrow("no such table: nope");
   });
 
   test("falls back to the HTTP status when the body is not JSON", async () => {
     const { db } = makeDb(() => new Response("boom", { status: 502 }));
-    expect(sql`select 1`.execute(db)).rejects.toThrow("HTTP 502");
+    await expect(sql`select 1`.execute(db)).rejects.toThrow("HTTP 502");
   });
 
   test("supports a baseUrl override and rejects transactions", async () => {
@@ -108,7 +108,7 @@ describe("createD1HttpDialect", () => {
     await sql`select 1`.execute(db);
     expect(calls[0]).toStartWith("http://localhost:8787/client/v4/accounts/a/");
 
-    expect(
+    await expect(
       db.transaction().execute(async (trx) => {
         await sql`select 1`.execute(trx);
         throw new Error("force rollback");

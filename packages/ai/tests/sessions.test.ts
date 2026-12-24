@@ -355,10 +355,10 @@ describe("createWriteQueue", () => {
     const thrown = queue.run(() => {
       throw new Error("sync failure");
     });
-    expect(thrown).rejects.toThrow("sync failure");
+    await expect(thrown).rejects.toThrow("sync failure");
     const rejected = queue.run(() => Promise.reject(new Error("async failure")));
     const next = queue.run(() => "ran");
-    expect(rejected).rejects.toThrow("async failure");
+    await expect(rejected).rejects.toThrow("async failure");
     expect(await next).toBe("ran");
   });
 });

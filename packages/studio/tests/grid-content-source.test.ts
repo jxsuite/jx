@@ -258,7 +258,7 @@ describe("load", () => {
   test("an unknown collection surfaces as a load error", async () => {
     setup();
     const source = createCollectionSource("ghosts");
-    expect(source.rows()).rejects.toThrow('No content collection named "ghosts"');
+    await expect(source.rows()).rejects.toThrow('No content collection named "ghosts"');
   });
 });
 

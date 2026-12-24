@@ -287,7 +287,7 @@ describe("bundleSchema mechanics", () => {
     const failing = async () => {
       throw new Error("ENOENT boom");
     };
-    expect(bundleSchema(entry, failing, TMP)).rejects.toThrow(
+    await expect(bundleSchema(entry, failing, TMP)).rejects.toThrow(
       /cannot load \$ref target ".*does-not-exist\.schema\.json": ENOENT boom/,
     );
     try {

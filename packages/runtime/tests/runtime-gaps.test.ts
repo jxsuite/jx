@@ -841,9 +841,9 @@ describe("Cookie gaps", () => {
 
 describe("IndexedDB gaps", () => {
   test("throws without database/store", async () => {
-    expect(resolvePrototype({ $prototype: "IndexedDB" }, reactive({}), "idb")).rejects.toThrow(
-      "requires database and store",
-    );
+    await expect(
+      resolvePrototype({ $prototype: "IndexedDB" }, reactive({}), "idb"),
+    ).rejects.toThrow("requires database and store");
   });
 
   test("upgradeneeded creates store + indexes, success exposes getStore", async () => {

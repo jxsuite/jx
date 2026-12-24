@@ -219,7 +219,7 @@ describe("devserver platform basics", () => {
     // Server's own root, so the session would silently act on the tree the dev server serves.
     route("/__studio/activate", () => json({ error: "root not permitted", ok: false }, 403));
     const p = createDevServerPlatform();
-    expect(p.activate("/elsewhere/site")).rejects.toThrow(
+    await expect(p.activate("/elsewhere/site")).rejects.toThrow(
       "Could not open /elsewhere/site: root not permitted",
     );
   });
@@ -227,7 +227,7 @@ describe("devserver platform basics", () => {
   test("activate reports the status when the refusal carries no error body", async () => {
     route("/__studio/activate", () => textRes("nope", 500));
     const p = createDevServerPlatform();
-    expect(p.activate("/elsewhere/site")).rejects.toThrow("activation failed (500)");
+    await expect(p.activate("/elsewhere/site")).rejects.toThrow("activation failed (500)");
   });
 
   test("a refused activation from the projectRoot setter is reported, not thrown", async () => {
@@ -370,7 +370,7 @@ describe("createProject", () => {
   test("throws the server error message on failure", async () => {
     route("/__studio/create-project", () => json({ error: "directory exists" }, 400));
     const p = createDevServerPlatform();
-    expect(p.createProject({ destination: dest, directory: "x", name: "y" })).rejects.toThrow(
+    await expect(p.createProject({ destination: dest, directory: "x", name: "y" })).rejects.toThrow(
       "directory exists",
     );
   });
@@ -378,7 +378,7 @@ describe("createProject", () => {
   test("throws a generic message when the error body has no error field", async () => {
     route("/__studio/create-project", () => json({}, 500));
     const p = createDevServerPlatform();
-    expect(p.createProject({ destination: dest, directory: "x", name: "y" })).rejects.toThrow(
+    await expect(p.createProject({ destination: dest, directory: "x", name: "y" })).rejects.toThrow(
       "Failed to create project",
     );
   });
@@ -396,7 +396,7 @@ describe("createProject", () => {
     /* SAFETY: deliberately missing the required `destination`. createProject sends its options as
        `JSON.stringify(opts)` and reads none of their members, so the absence reaches the server
        unchanged, which is the refusal this test pins. */
-    expect(p.createProject(collected as CreateOptions)).rejects.toThrow(
+    await expect(p.createProject(collected as CreateOptions)).rejects.toThrow(
       "A destination folder is required.",
     );
   });
@@ -408,7 +408,7 @@ describe("file operations", () => {
   test("listDirectory throws on failure", async () => {
     route("/__studio/files", () => json({ error: "bad dir" }, 400));
     const p = createDevServerPlatform();
-    expect(p.listDirectory("nope")).rejects.toThrow("Failed to list directory: nope");
+    await expect(p.listDirectory("nope")).rejects.toThrow("Failed to list directory: nope");
   });
 
   test("readFile returns the content field", async () => {
@@ -420,14 +420,14 @@ describe("file operations", () => {
   test("readFile throws on failure", async () => {
     route("/__studio/file", () => json({ error: "missing" }, 404));
     const p = createDevServerPlatform();
-    expect(p.readFile("missing.json")).rejects.toThrow("Failed to read file: missing.json");
+    await expect(p.readFile("missing.json")).rejects.toThrow("Failed to read file: missing.json");
   });
 
   test("readFile asks with optional=1, and a null body is still a rejection", async () => {
     // A missing file is an ordinary answer on the wire (no 404 in the console), never a value.
     route("/__studio/file", () => json({ content: null, path: "missing.json" }));
     const p = createDevServerPlatform();
-    expect(p.readFile("missing.json")).rejects.toThrow(
+    await expect(p.readFile("missing.json")).rejects.toThrow(
       "Failed to read file: missing.json (not found)",
     );
     expect(callsTo("/__studio/file")[0]!.search.get("optional")).toBe("1");
@@ -456,7 +456,9 @@ describe("file operations", () => {
   test("readFileBytes throws on failure", async () => {
     route("/__studio/file/bytes", () => json({ error: "missing" }, 404));
     const p = createDevServerPlatform();
-    expect(p.readFileBytes!("nope.png")).rejects.toThrow("Failed to read file bytes: nope.png");
+    await expect(p.readFileBytes!("nope.png")).rejects.toThrow(
+      "Failed to read file bytes: nope.png",
+    );
   });
 
   test("writeFile PUTs raw content to the prefixed path", async () => {
@@ -474,7 +476,7 @@ describe("file operations", () => {
   test("writeFile throws on failure", async () => {
     route("/__studio/file", () => json({}, 500), "PUT");
     const p = createDevServerPlatform();
-    expect(p.writeFile("p.json", "{}")).rejects.toThrow("Failed to write file: p.json");
+    await expect(p.writeFile("p.json", "{}")).rejects.toThrow("Failed to write file: p.json");
   });
 
   test("uploadFile posts binary data and returns the response", async () => {
@@ -491,7 +493,7 @@ describe("file operations", () => {
   test("uploadFile throws on failure", async () => {
     route("/__studio/file/upload", () => json({}, 500), "POST");
     const p = createDevServerPlatform();
-    expect(p.uploadFile("media/x.png", "data")).rejects.toThrow("Upload failed: media/x.png");
+    await expect(p.uploadFile("media/x.png", "data")).rejects.toThrow("Upload failed: media/x.png");
   });
 
   test("deleteFile succeeds on ok and tolerates 404", async () => {
@@ -506,7 +508,7 @@ describe("file operations", () => {
   test("deleteFile throws on non-404 failure", async () => {
     route("/__studio/file", () => json({}, 500), "DELETE");
     const p = createDevServerPlatform();
-    expect(p.deleteFile("locked.json")).rejects.toThrow("Failed to delete file: locked.json");
+    await expect(p.deleteFile("locked.json")).rejects.toThrow("Failed to delete file: locked.json");
   });
 
   test("renameFile posts prefixed from/to paths", async () => {
@@ -524,7 +526,9 @@ describe("file operations", () => {
   test("renameFile throws on failure", async () => {
     route("/__studio/file/rename", () => json({}, 500));
     const p = createDevServerPlatform();
-    expect(p.renameFile("a.json", "b.json")).rejects.toThrow("Failed to rename: a.json → b.json");
+    await expect(p.renameFile("a.json", "b.json")).rejects.toThrow(
+      "Failed to rename: a.json → b.json",
+    );
   });
 
   test("renameFile prefixes the query and passes the project-relative report through", async () => {
@@ -627,10 +631,10 @@ describe("file operations", () => {
     expect(result.path).toBeNull();
   });
 
-  test("findReferences throws on failure — the caller renders unknown, never zero", () => {
+  test("findReferences throws on failure — the caller renders unknown, never zero", async () => {
     route("/__studio/references", () => json({}, 500));
     const p = createDevServerPlatform();
-    expect(p.findReferences!({ path: "a.json" })).rejects.toThrow(
+    await expect(p.findReferences!({ path: "a.json" })).rejects.toThrow(
       "Failed to find references: a.json",
     );
   });
@@ -733,7 +737,7 @@ describe("packages", () => {
   test("addPackage throws the response text on failure", async () => {
     route("/__studio/packages/add", () => textRes("registry unreachable", 502));
     const p = createDevServerPlatform();
-    expect(p.addPackage("bad")).rejects.toThrow("registry unreachable");
+    await expect(p.addPackage("bad")).rejects.toThrow("registry unreachable");
   });
 
   test("removePackage posts the name and returns the result", async () => {
@@ -748,7 +752,7 @@ describe("packages", () => {
   test("removePackage throws the response text on failure", async () => {
     route("/__studio/packages/remove", () => textRes("not installed", 400));
     const p = createDevServerPlatform();
-    expect(p.removePackage("ghost")).rejects.toThrow("not installed");
+    await expect(p.removePackage("ghost")).rejects.toThrow("not installed");
   });
 
   test("listPackages returns the list, or [] on failure", async () => {
@@ -1004,9 +1008,11 @@ describe("formats", () => {
   test("formatAction throws the server error or a generic fallback", async () => {
     route("/__studio/format", () => json({ error: "unknown format" }, 400));
     const p = createDevServerPlatform();
-    expect(p.formatAction({ action: "parse", format: "nope" })).rejects.toThrow("unknown format");
+    await expect(p.formatAction({ action: "parse", format: "nope" })).rejects.toThrow(
+      "unknown format",
+    );
     route("/__studio/format", () => json({}, 500));
-    expect(p.formatAction({ action: "parse", format: "nope" })).rejects.toThrow(
+    await expect(p.formatAction({ action: "parse", format: "nope" })).rejects.toThrow(
       "Format action failed",
     );
   });
@@ -1026,9 +1032,9 @@ describe("resolvePaths", () => {
   test("resolvePaths throws the problem detail or a fallback", async () => {
     route("/__studio/paths", () => json({ error: "no table" }, 500));
     const p = createDevServerPlatform();
-    expect(p.resolvePaths({ paths: { table: "t" } })).rejects.toThrow("no table");
+    await expect(p.resolvePaths({ paths: { table: "t" } })).rejects.toThrow("no table");
     route("/__studio/paths", () => json({}, 500));
-    expect(p.resolvePaths({ paths: { table: "t" } })).rejects.toThrow(
+    await expect(p.resolvePaths({ paths: { table: "t" } })).rejects.toThrow(
       "Route parameters could not be resolved",
     );
   });
@@ -1088,7 +1094,7 @@ describe("resolveClass", () => {
   test("throws on a non-OK response", async () => {
     route("/__jx_resolve__", () => textRes("boom", 500), "POST");
     const p = createDevServerPlatform();
-    expect(p.resolveClass!({ $src: "x" })).rejects.toThrow("Class resolution failed: 500");
+    await expect(p.resolveClass!({ $src: "x" })).rejects.toThrow("Class resolution failed: 500");
   });
 });
 
@@ -1101,7 +1107,7 @@ describe("git read operations", () => {
     const p = createDevServerPlatform();
     expect(await p.gitStatus()).toEqual(status);
     route("/__studio/git/status", () => textRes("not a git repo", 500));
-    expect(p.gitStatus()).rejects.toThrow("not a git repo");
+    await expect(p.gitStatus()).rejects.toThrow("not a git repo");
   });
 
   test("gitBranches returns branches and throws text on failure", async () => {
@@ -1109,7 +1115,7 @@ describe("git read operations", () => {
     const p = createDevServerPlatform();
     expect(await p.gitBranches()).toEqual({ branches: ["main", "dev"], current: "main" });
     route("/__studio/git/branches", () => textRes("boom", 500));
-    expect(p.gitBranches()).rejects.toThrow("boom");
+    await expect(p.gitBranches()).rejects.toThrow("boom");
   });
 
   test("gitLog forwards the limit query and throws text on failure", async () => {
@@ -1123,7 +1129,7 @@ describe("git read operations", () => {
       expect(c.search.has("limit")).toBe(false);
       return textRes("git error", 500);
     });
-    expect(p.gitLog()).rejects.toThrow("git error");
+    await expect(p.gitLog()).rejects.toThrow("git error");
   });
 
   test("gitDiff passes the path (or empty) and throws text on failure", async () => {
@@ -1137,7 +1143,7 @@ describe("git read operations", () => {
       expect(c.search.get("path")).toBe("");
       return textRes("fail", 500);
     });
-    expect(p.gitDiff()).rejects.toThrow("fail");
+    await expect(p.gitDiff()).rejects.toThrow("fail");
   });
 
   test("gitShow unwraps content, supports ref, throws text on failure", async () => {
@@ -1152,7 +1158,7 @@ describe("git read operations", () => {
       expect(c.search.has("ref")).toBe(false);
       return textRes("unknown ref", 400);
     });
-    expect(p.gitShow({ path: "a.json" })).rejects.toThrow("unknown ref");
+    await expect(p.gitShow({ path: "a.json" })).rejects.toThrow("unknown ref");
   });
 });
 
@@ -1234,7 +1240,7 @@ describe("git write operations", () => {
     test(`${name} throws body.error on failure`, async () => {
       route(path, () => json({ error: `${name} failed` }, 500));
       const p = createDevServerPlatform();
-      expect(invoke(p)).rejects.toThrow(`${name} failed`);
+      await expect(invoke(p)).rejects.toThrow(`${name} failed`);
     });
   }
 
@@ -1255,8 +1261,8 @@ describe("git write operations", () => {
     expect(await p.gitFetch()).toEqual({ fetched: true });
     route("/__studio/git/pull", () => json({ error: "merge conflict" }, 409), "POST");
     route("/__studio/git/fetch", () => json({ error: "no remote" }, 400), "POST");
-    expect(p.gitPull()).rejects.toThrow("merge conflict");
-    expect(p.gitFetch()).rejects.toThrow("no remote");
+    await expect(p.gitPull()).rejects.toThrow("merge conflict");
+    await expect(p.gitFetch()).rejects.toThrow("no remote");
   });
 
   test("gitInit posts and surfaces errors", async () => {
@@ -1264,7 +1270,7 @@ describe("git write operations", () => {
     const p = createDevServerPlatform();
     expect(await p.gitInit()).toBeUndefined();
     route("/__studio/git/init", () => json({ error: "already a repo" }, 400), "POST");
-    expect(p.gitInit()).rejects.toThrow("already a repo");
+    await expect(p.gitInit()).rejects.toThrow("already a repo");
   });
 
   test("gitAddRemote posts name and url, surfaces errors", async () => {
@@ -1275,7 +1281,7 @@ describe("git write operations", () => {
     const p = createDevServerPlatform();
     expect(await p.gitAddRemote("origin", "git@example.com:r.git")).toBeUndefined();
     route("/__studio/git/add-remote", () => json({ error: "remote exists" }, 400));
-    expect(p.gitAddRemote("origin", "x")).rejects.toThrow("remote exists");
+    await expect(p.gitAddRemote("origin", "x")).rejects.toThrow("remote exists");
   });
 });
 
@@ -1310,7 +1316,7 @@ describe("live site preview", () => {
   test("a preview that fails surfaces the reason", async () => {
     route("/__studio/preview", () => json({ error: "Not a site project" }, 400));
     const p = createDevServerPlatform();
-    expect(p.previewSite!({ route: "/" })).rejects.toThrow("Not a site project");
+    await expect(p.previewSite!({ route: "/" })).rejects.toThrow("Not a site project");
   });
 
   test("setPreviewOverlay posts the path and the bytes a save would write", async () => {
@@ -1469,13 +1475,13 @@ describe("cloudflare publish surface", () => {
   test("cfApi throws without a token and surfaces Cloudflare errors", async () => {
     clearSeededSettings();
     const p = createDevServerPlatform();
-    expect(p.cfApi("/accounts")).rejects.toThrow(/No Cloudflare API token/);
+    await expect(p.cfApi("/accounts")).rejects.toThrow(/No Cloudflare API token/);
 
     seedSettings({ "jx.cf.token": "cf_tok" });
     route("/__studio/cf/proxy", () =>
       json({ success: false, errors: [{ message: "denied" }] }, 403),
     );
-    expect(p.cfApi("/accounts")).rejects.toThrow(/denied/);
+    await expect(p.cfApi("/accounts")).rejects.toThrow(/denied/);
     clearSeededSettings();
   });
 
@@ -1517,12 +1523,14 @@ describe("collab capability", () => {
   test("a probe the server could not answer rejects and is asked again", async () => {
     const platform = createDevServerPlatform();
     route("/__studio/collab", () => json({ error: "boom" }, 500));
-    expect(platform.collab("pages/index.md")).rejects.toThrow("HTTP 500");
+    await expect(platform.collab("pages/index.md")).rejects.toThrow("HTTP 500");
     await Promise.resolve();
     route("/__studio/collab", () => {
       throw new Error("network down");
     });
-    expect(platform.collab("pages/index.md")).rejects.toThrow("Could not reach the dev server");
+    await expect(platform.collab("pages/index.md")).rejects.toThrow(
+      "Could not reach the dev server",
+    );
     await new Promise((resolve) => {
       setTimeout(resolve, 20);
     });
@@ -1580,7 +1588,7 @@ describe("collab capability", () => {
       json({ collab: true, protocols: ["jx.collab.v9"], version: 9 }),
     );
     const platform = createDevServerPlatform();
-    expect(platform.collab("pages/index.md")).rejects.toThrow("jx.collab.v9");
+    await expect(platform.collab("pages/index.md")).rejects.toThrow("jx.collab.v9");
   });
 });
 
@@ -1600,7 +1608,7 @@ describe("data surface + secrets", () => {
   test("dataConnections surfaces backend errors", async () => {
     route("/__studio/data/connections", () => json({ error: "boom" }, 500));
     const p = createDevServerPlatform();
-    expect(p.dataConnections()).rejects.toThrow("boom");
+    await expect(p.dataConnections()).rejects.toThrow("boom");
   });
 
   test("dataConnectionTest POSTs the connection name", async () => {
@@ -1640,7 +1648,7 @@ describe("data surface + secrets", () => {
     expect(callsTo("/__studio/data/push")[0]!.body).toEqual({ connection: "main", dryRun: true });
 
     route("/__studio/data/push", () => json({ error: "no such connection" }, 404));
-    expect(p.dataPush()).rejects.toThrow("no such connection");
+    await expect(p.dataPush()).rejects.toThrow("no such connection");
   });
 
   test("dataRows maps the query into params", async () => {
@@ -1666,7 +1674,7 @@ describe("data surface + secrets", () => {
   test("dataRows throws the backend error", async () => {
     route("/__studio/data/rows", () => json({ error: "Unknown table" }, 404), "GET");
     const p = createDevServerPlatform();
-    expect(p.dataRows({ table: "ghost" })).rejects.toThrow("Unknown table");
+    await expect(p.dataRows({ table: "ghost" })).rejects.toThrow("Unknown table");
   });
 
   test("row mutations use POST/PUT/DELETE on the shared path", async () => {
@@ -1693,9 +1701,11 @@ describe("data surface + secrets", () => {
     route("/__studio/data/rows", () => json({ error: "Not found" }, 404), "PUT");
     route("/__studio/data/rows", () => json({ error: "Not found" }, 404), "DELETE");
     const p = createDevServerPlatform();
-    expect(p.dataInsertRow({ table: "posts", values: {} })).rejects.toThrow("Validation failed");
-    expect(p.dataUpdateRow({ pk: 1, set: {}, table: "posts" })).rejects.toThrow("Not found");
-    expect(p.dataDeleteRow({ pk: 1, table: "posts" })).rejects.toThrow("Not found");
+    await expect(p.dataInsertRow({ table: "posts", values: {} })).rejects.toThrow(
+      "Validation failed",
+    );
+    await expect(p.dataUpdateRow({ pk: 1, set: {}, table: "posts" })).rejects.toThrow("Not found");
+    await expect(p.dataDeleteRow({ pk: 1, table: "posts" })).rejects.toThrow("Not found");
   });
 
   test("listSecrets returns names only and setSecrets PUTs the request", async () => {
@@ -1776,15 +1786,15 @@ describe("data surface + secrets", () => {
     route("/__studio/environment", () => json({ detail: "no project" }, 400), "GET");
     route("/__studio/cf/secrets", () => json({ detail: "connect" }, 401), "GET");
     const p = createDevServerPlatform();
-    expect(p.environment()).rejects.toThrow();
-    expect(p.remoteSecrets({ accountId: "", token: "" })).rejects.toThrow();
+    await expect(p.environment()).rejects.toThrow();
+    await expect(p.remoteSecrets({ accountId: "", token: "" })).rejects.toThrow();
   });
 
   test("secrets errors surface", async () => {
     route("/__studio/secrets", () => json({ error: "denied" }, 400), "GET");
     route("/__studio/secrets", () => json({ error: "bad name" }, 400), "PUT");
     const p = createDevServerPlatform();
-    expect(p.listSecrets()).rejects.toThrow("denied");
-    expect(p.setSecrets({ set: { X: "1" } })).rejects.toThrow("bad name");
+    await expect(p.listSecrets()).rejects.toThrow("denied");
+    await expect(p.setSecrets({ set: { X: "1" } })).rejects.toThrow("bad name");
   });
 });

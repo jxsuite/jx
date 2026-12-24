@@ -2587,7 +2587,7 @@ describe("compileElement: body and $src are mutually exclusive (spec.md §5.3 4d
   const build = (doc: JxDocument) => compileElement(doc);
 
   test("a state entry declaring both body and $src is a build error", async () => {
-    expect(build({ children: [], state: { go: both }, tagName: "x-both" })).rejects.toThrow(
+    await expect(build({ children: [], state: { go: both }, tagName: "x-both" })).rejects.toThrow(
       'state entry "go" declares both "body" and "$src"',
     );
   });

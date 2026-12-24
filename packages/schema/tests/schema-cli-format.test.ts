@@ -18,8 +18,8 @@ import { toError } from "../src/parse";
 type SpawnSync = typeof Bun.spawnSync;
 const realSpawnSync: SpawnSync = Bun.spawnSync;
 /* SAFETY: the CLI's oxfmt call in src/schema.ts reads only `exitCode`, `signalCode`, `stdout` and
-   `stderr` of the result, and this stand-in returns them in the shape the Nix sandbox produced,
-   including the `exitCode: null` SyncSubprocess does not admit (that shape is what is under test).
+   `stderr` of the result, and this stand-in returns them in the shape the Nix sandbox produced:
+   `exitCode: null` with the signal that ended the process (that shape is what is under test).
    Every other call is forwarded to the real spawnSync with its arguments untouched; an options-
    object call reads `undefined` at index 1, so it is forwarded too. */
 Bun.spawnSync = ((...args: Parameters<SpawnSync>) => {

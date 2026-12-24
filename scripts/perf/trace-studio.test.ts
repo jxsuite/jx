@@ -497,7 +497,7 @@ describe("commandExpression", () => {
         throw new Error("unavailable");
       },
     };
-    expect(evaluate(failing)).rejects.toThrow("unavailable");
+    await expect(evaluate(failing)).rejects.toThrow("unavailable");
   });
 
   /* On CI a hung command surfaced as `Promise was collected`, which names nothing: the inspector
@@ -506,7 +506,7 @@ describe("commandExpression", () => {
     const expression = commandExpression("view.setRightTab", { tab: "style" }, 20);
     const evaluate = new Function("__jxAutomation", `return ${expression};`);
     const hung = { run: () => new Promise(() => {}) };
-    expect(evaluate(hung)).rejects.toThrow(
+    await expect(evaluate(hung)).rejects.toThrow(
       'command "view.setRightTab" did not settle within 20 ms',
     );
   });
@@ -538,7 +538,7 @@ describe("rootedStep", () => {
     expect(await pending).toBe("x");
     expect(evaluate(stepRecordExpression("a"))).toEqual({ state: "done", message: "" });
     const failing = evaluate(rootedStep('Promise.reject(new Error("refused"))', "b"));
-    expect(failing).rejects.toThrow("refused");
+    await expect(failing).rejects.toThrow("refused");
     await Promise.resolve();
     await Promise.resolve();
     expect(evaluate(stepRecordExpression("b"))).toEqual({ state: "error", message: "refused" });

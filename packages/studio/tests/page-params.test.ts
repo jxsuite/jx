@@ -637,9 +637,9 @@ describe("resolveStateEntry", () => {
       ]);
       expect(JSON.parse(bodies[0] ?? "{}").$src).toBe("./F.class.json");
       status = 500;
-      expect(resolveStateEntry({ $prototype: "Feed", $src: "./F.class.json" })).rejects.toThrow(
-        "Class resolution failed: 500",
-      );
+      await expect(
+        resolveStateEntry({ $prototype: "Feed", $src: "./F.class.json" }),
+      ).rejects.toThrow("Class resolution failed: 500");
     } finally {
       globalThis.fetch = original;
     }

@@ -186,7 +186,7 @@ describe("an action-required refusal on the session", () => {
   test("a refused activate with no body still throws, with the fallback sentence", async () => {
     mockFetch([["/activate", { body: "<html>", status: 500 }]]);
     const p = createCloudPlatform(PROJECT);
-    expect(p.activate()).rejects.toThrow("Failed to open the project session");
+    await expect(p.activate()).rejects.toThrow("Failed to open the project session");
   });
 
   test("the legacy code is a refusal too, and its loose members are not trusted", async () => {
@@ -214,10 +214,10 @@ describe("an action-required refusal on the session", () => {
       ["/project-info", { body: null, status: 403 }],
     ]);
     const p = createCloudPlatform(PROJECT);
-    expect(p.gitCommit("msg")).rejects.toThrow(REFUSAL.detail);
-    expect(p.gitPush()).rejects.toThrow("Push failed");
-    expect(p.listDirectory("pages")).rejects.toThrow("Read only");
-    expect(p.openProject!()).rejects.toThrow();
+    await expect(p.gitCommit("msg")).rejects.toThrow(REFUSAL.detail);
+    await expect(p.gitPush()).rejects.toThrow("Push failed");
+    await expect(p.listDirectory("pages")).rejects.toThrow("Read only");
+    await expect(p.openProject!()).rejects.toThrow();
     await settle();
     expect(reports).toEqual([]);
   });
@@ -225,7 +225,7 @@ describe("an action-required refusal on the session", () => {
   test("other failures report nothing", async () => {
     mockFetch([["/git/commit", { body: { error: "Conflict" }, status: 409 }]]);
     const p = createCloudPlatform(PROJECT);
-    expect(p.gitCommit("msg")).rejects.toThrow("Conflict");
+    await expect(p.gitCommit("msg")).rejects.toThrow("Conflict");
     await settle();
     expect(reports).toEqual([]);
   });
@@ -278,7 +278,7 @@ describe("refusals outside the session", () => {
     const p = createCloudPlatform(PROJECT);
     const cloudflare = await rejectionOf(p.cfApi?.("/accounts"));
     expect(platformErrorInfo(cloudflare).code).not.toBe("action-required");
-    expect(p.cfApi?.("/zones")).rejects.toThrow();
+    await expect(p.cfApi?.("/zones")).rejects.toThrow();
   });
 
   test("cfApi in the hub sends no project header, and a body keeps its content type", async () => {
@@ -433,11 +433,11 @@ describe("performAction", () => {
     const p = createCloudPlatform(null);
     const failed = p.performAction?.(JOIN);
     relay({ reason: "Request denied", source: "jx-action", status: "error" });
-    expect(failed).rejects.toThrow("Request denied");
+    await expect(failed).rejects.toThrow("Request denied");
     await settle();
     const generic = p.performAction?.(JOIN);
     relay({ source: "jx-action", status: "error" });
-    expect(generic).rejects.toThrow("The action could not be completed");
+    await expect(generic).rejects.toThrow("The action could not be completed");
   });
 
   test("a window closed without saying is unknown, after a grace for a late relay", async () => {

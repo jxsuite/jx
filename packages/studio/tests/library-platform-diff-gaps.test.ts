@@ -267,13 +267,13 @@ describe("the dev-server adapter's buildSite", () => {
   test("a failed build throws the backend's own reason", async () => {
     serve({ error: "pages/index.json: unknown $ref" }, 500);
     const p = createDevServerPlatform();
-    expect(p.buildSite()).rejects.toThrow("pages/index.json: unknown $ref");
+    await expect(p.buildSite()).rejects.toThrow("pages/index.json: unknown $ref");
   });
 
   test("a failure that named no reason still says the build failed", async () => {
     serve({}, 500);
     const p = createDevServerPlatform();
-    expect(p.buildSite()).rejects.toThrow("The site could not be built.");
+    await expect(p.buildSite()).rejects.toThrow("The site could not be built.");
   });
 });
 

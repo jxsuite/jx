@@ -122,19 +122,19 @@ describe("createCheckout", () => {
 
   test("reports Square's refusal, and an answer with no link", async () => {
     answerWith(400, JSON.stringify({ errors: [{ code: "X", detail: "Bad location" }] }));
-    expect(Square.createCheckout(INPUT, connectionOf("test"), ENV)).rejects.toThrow(
+    await expect(Square.createCheckout(INPUT, connectionOf("test"), ENV)).rejects.toThrow(
       "Square refused the checkout: Bad location",
     );
     answerWith(400, JSON.stringify({ errors: [{ code: "INVALID_EMAIL_ADDRESS" }] }));
-    expect(Square.createCheckout(INPUT, connectionOf("test"), ENV)).rejects.toThrow(
+    await expect(Square.createCheckout(INPUT, connectionOf("test"), ENV)).rejects.toThrow(
       "Square refused the checkout: INVALID_EMAIL_ADDRESS",
     );
     answerWith(500, "down");
-    expect(Square.createCheckout(INPUT, connectionOf("test"), ENV)).rejects.toThrow(
+    await expect(Square.createCheckout(INPUT, connectionOf("test"), ENV)).rejects.toThrow(
       "no reason given",
     );
     answerWith(200, "{}");
-    expect(Square.createCheckout(INPUT, connectionOf("test"), ENV)).rejects.toThrow(
+    await expect(Square.createCheckout(INPUT, connectionOf("test"), ENV)).rejects.toThrow(
       "Square answered with no payment link",
     );
   });

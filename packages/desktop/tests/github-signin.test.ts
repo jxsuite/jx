@@ -122,7 +122,7 @@ describe("githubSignIn", () => {
 
   test("says so when no loopback server hosts the redirect", async () => {
     // Better than opening a browser at a redirect URI nothing is listening on.
-    expect(githubSignIn()).rejects.toThrow("no loopback server to redirect to");
+    await expect(githubSignIn()).rejects.toThrow("no loopback server to redirect to");
   });
 
   test("opens the provider's own page, at a literal 127.0.0.1 redirect", async () => {
@@ -143,7 +143,7 @@ describe("githubSignIn", () => {
     expect(authorizeUrl.searchParams.get("scope")).toBe("repo");
 
     authorizer.stop();
-    expect(signIn).rejects.toThrow("stopped before the sign-in completed");
+    await expect(signIn).rejects.toThrow("stopped before the sign-in completed");
   });
 
   test("a completed sign-in exchanges the code, stores the token, and answers only that it is stored", async () => {
@@ -182,7 +182,7 @@ describe("githubSignIn", () => {
     setAuthorizationHost({ authorizer, port: 4321 });
     openSucceeds = false;
 
-    expect(githubSignIn({ force: true })).rejects.toThrow("Could not open a browser");
+    await expect(githubSignIn({ force: true })).rejects.toThrow("Could not open a browser");
     await Bun.sleep(5);
     // The state is not left behind for a callback that can never arrive.
     expect(authorizer.pending()).toBe(0);

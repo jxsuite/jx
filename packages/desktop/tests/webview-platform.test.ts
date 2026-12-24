@@ -435,7 +435,9 @@ describe("chromium desktop platform", () => {
     const answer = async () => new Response("no", { status: 403 });
     globalThis.fetch = Object.assign(answer, { preconnect: originalFetch.preconnect });
     try {
-      expect(platform.resolveClass!({ $src: "x" })).rejects.toThrow("Class resolution failed: 403");
+      await expect(platform.resolveClass!({ $src: "x" })).rejects.toThrow(
+        "Class resolution failed: 403",
+      );
     } finally {
       globalThis.fetch = originalFetch;
     }

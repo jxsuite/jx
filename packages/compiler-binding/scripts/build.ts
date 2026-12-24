@@ -65,7 +65,7 @@ const built = Bun.spawnSync(cargo, {
   stdout: "inherit",
 });
 if (built.exitCode !== 0) {
-  process.exit(built.exitCode);
+  process.exit(built.exitCode ?? 1);
 }
 
 const library = triple.startsWith("win32")
