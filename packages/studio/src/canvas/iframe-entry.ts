@@ -752,8 +752,7 @@ export function startCanvasIframe(opts: {
       promotePressedRow(target, extending);
     },
   });
-  // A canvas override redraws the input. Wait for the native commit so a keystroke
-  // Neither loses the caret nor interrupts an IME composition.
+  // Wait for the native commit. Redrawing on each keystroke would interrupt composition.
   const onStateInput = (event: Event) => {
     const input = event.target;
     if (

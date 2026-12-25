@@ -681,6 +681,14 @@ describe("startCanvasIframe — patch", () => {
     pair.flush();
     const inputs = container.querySelectorAll("input");
     expect(inputs.length).toBe(3);
+    // A real browser updates the value only when the editing host allows beforeinput.
+    const typing = new InputEvent("beforeinput", {
+      bubbles: true,
+      cancelable: true,
+      data: "n",
+      inputType: "insertText",
+    });
+    expect(rendered(container, "input").dispatchEvent(typing)).toBe(true);
     for (const input of inputs) {
       input.value = "new";
       input.dispatchEvent(new Event("input", { bubbles: true }));
