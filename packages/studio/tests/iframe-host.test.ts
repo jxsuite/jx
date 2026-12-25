@@ -5838,6 +5838,34 @@ describe("commandTargetClick", () => {
     return { setActiveRegistry, tab };
   }
 
+  test("only a current direct string binding sets a canvas override", async () => {
+    const doc = {
+      children: ["q", "record/nested", "count", "computed", "unknown"].map((name) => ({
+        tagName: "input",
+        value: { $ref: `#/state/${name}` },
+      })),
+      state: { q: "old", record: { nested: "" }, count: 1, computed: { $expression: "q" } },
+      tagName: "div",
+    };
+    const { setActiveRegistry, tab } = await withRegistry(doc);
+    try {
+      const send = (gen: number, index: number, value: string) =>
+        channels[0]!.deliver({ gen, kind: "stateInput", path: ["children", index], value });
+      send(0, 0, "stale");
+      for (const index of [1, 2, 3, 4, 5]) {
+        send(1, index, "ignored");
+      }
+      expect(tab.session.ui.stateValues).toEqual({});
+      send(1, 0, "new");
+      expect(tab.session.ui.stateValues).toEqual({ q: "new" });
+      expect(doc.state.q).toBe("old");
+      send(1, 0, "");
+      expect(tab.session.ui.stateValues).toEqual({ q: "" });
+    } finally {
+      setActiveRegistry(null);
+    }
+  });
+
   const DIALOG_DOC = {
     children: [
       { attributes: { command: "show-modal", commandfor: "d" }, tagName: "button" },

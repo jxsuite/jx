@@ -41,7 +41,7 @@ import { effect, effectScope } from "../reactivity";
 import { pathsEqual, projectState } from "../store";
 import { inheritableFormulas } from "@jxsuite/runtime/expression";
 import { activeTab, focusPane, workspace } from "../workspace/workspace";
-import { panelHostingCanvas, stageContaining, tabOfContainer } from "./canvas-surface";
+import { panelHostingCanvas, stageContaining, tabOfContainer, tabOfPane } from "./canvas-surface";
 import { cloneSelection, primarySelection, toggleSelected } from "../tabs/selection";
 import { runActiveReported } from "../commands/run-reported";
 import { getNodeAtPath } from "../state";
@@ -51,7 +51,9 @@ import { formatEditableVerdicts } from "../format/constraints";
 import { formatByName } from "../format/format-host";
 import { collabState } from "../collab/collab-state";
 import { DIALOG_COMMANDS, isDialog, POPOVER_COMMANDS } from "@jxsuite/schema/dialogs";
-import { isNodeObject } from "@jxsuite/schema/guards";
+import { isNodeObject, isRef, isJsonObject, isString } from "@jxsuite/schema/guards";
+import { parseStateRef } from "../ui/state-pointer";
+import { documentStateValue, isPlainStateEntry } from "./state-values";
 import { isPopover } from "@jxsuite/schema/overlays";
 import { localeDirection } from "@jxsuite/schema/locale";
 import { workingLanguage } from "../i18n/working-language";
@@ -2524,6 +2526,41 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
         if (open || targeted(tab.session.ui.openDialog)) {
           void runActiveReported("canvas.setDialogOpen", { open, path: msg.targetPath }, "Canvas");
         }
+      }
+      return;
+    }
+    case "stateInput": {
+      const tab = hostTab(state);
+      const pane = stageContaining(state.canvasEl)?.paneId;
+      if (
+        !tab ||
+        !pane ||
+        state.stylebook ||
+        msg.gen !== state.lastRenderedGen ||
+        tabOfPane(pane)?.id !== tab.id
+      ) {
+        return;
+      }
+      // The binding belongs to the document, never to an arbitrary key sent by a frame.
+      const doc = tab.doc.document;
+      const node = getNodeAtPath(doc, msg.path);
+      if (!isNodeObject(node) || node.tagName !== "input" || !isRef(node.value)) {
+        return;
+      }
+      const ref = parseStateRef(node.value.$ref);
+      if (!ref || ref.path.length > 0 || !doc.state || !Object.hasOwn(doc.state, ref.name)) {
+        return;
+      }
+      const entry = doc.state[ref.name];
+      if (
+        isPlainStateEntry(entry) &&
+        (isString(documentStateValue(entry)) || (isJsonObject(entry) && entry.type === "string"))
+      ) {
+        void runActiveReported(
+          "canvas.setStateValue",
+          { key: ref.name, pane, value: msg.value },
+          "Canvas",
+        );
       }
       return;
     }
