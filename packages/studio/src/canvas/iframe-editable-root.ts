@@ -650,8 +650,10 @@ export function startEditableRoot(
     doc.getSelection()?.collapse(across.node, across.offset);
   };
 
+  // Input controls own their own selection. Their beforeinput never edits the
+  // Document tree, so the root must leave the native keystroke alone.
   const onBeforeInput = (e: InputEvent) => {
-    if (!editingAllowed()) {
+    if (!editingAllowed() || e.target instanceof HTMLInputElement) {
       return;
     }
     chipsBefore = null;
@@ -847,7 +849,10 @@ export function startEditableRoot(
    * counts what actually landed — including the native single-block edits the chokepoint waved
    * through, and the DOM changes a structural handler made on our behalf.
    */
-  const onInput = () => {
+  const onInput = (e: Event) => {
+    if (e.target instanceof HTMLInputElement) {
+      return;
+    }
     if (chipsBefore && activeEl) {
       const removed = removedSources(chipsBefore, chipSources(activeEl));
       if (removed.length > 0) {

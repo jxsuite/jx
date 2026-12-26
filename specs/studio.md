@@ -2,9 +2,9 @@
 
 ## Visual Builder for Jx Documents
 
-**Version:** 0.18.44-draft\
+**Version:** 0.18.45-draft\
 **Status:** Partial\
-**Updated:** 2026-12-22\
+**Updated:** 2026-12-25\
 **License:** MIT
 
 ---
@@ -396,6 +396,8 @@ The round trip is the test of all three: for any block, and for scope values tha
 **A collection the canvas could not resolve draws template rows and says so once**: one notice for the tab, however many lists the page has and however many times it is drawn. That is a host with no backend to resolve a class through, and equally a backend that refused the entry (a class it does not serve, a platform that predates the route) or did not answer in time; which entries went unresolved is read off the resolution itself, not off whether the host has a resolver. A list is a repeater or computed children (spec.md §8.4), and the collection either reads is resolved before the first render where the host can, so a converted site's computed lists are drawn with the page rather than after it. The render is held for that answer no longer than a frame holds a lookup of its own, 30 seconds: a class the backend has not resolved by then is left for the runtime to resolve as the page would, no later render waits for that answer again, and the render after it arrives draws with it.
 
 **A state value can be set for the session.** `canvas.setStateValue` takes `{ key, value }` and overrides that state entry's value on the canvas; a `null` value removes the override. The Data panel offers the same control on a row (§5.6). An override is per-tab view state: it writes nothing to the document, takes no undo entry and is not replicated. It is how a component's states are exercised without leaving the editing canvas, where no handler runs to reach them. A value is kept by state key alone, so it applies to the tab's own document and not to an entry of the same name that a layout or the project merges into the render; that is accepted, since the Data panel lists the open document's entries and those are what it sets. Only a **plain** entry can be set, one that holds a value and nothing that computes or fetches it (a literal, or a declared value with or without a `default`); the command refuses any other key and names the plain ones, since a computed entry, an expression, a function and a data source each have their value decided elsewhere. Clearing is never refused, so a value left behind by an entry that was since deleted, or since turned into one that is not plain, can still be removed, and until then it is applied to nothing, neither on the canvas nor by Open in Browser. The value is any JSON and is drawn as the entry's value whatever it holds: a string containing `${` stays a string. Setting one is a render, because it decides what the scope holds, and a render fetches nothing again. **A component's test values are these values.** A component's props are its plain entries, so the fields of the resolving-with popover (§6.2) set a prop's value through this command, the Data panel shows the same value set on the same row, and Open in Browser carries the values set on props to the harness (§10.1); there is no second store and no second verb. A value set on an entry that is not a prop stays on the canvas, since the harness hands an instance its props and nothing else.
+
+A text or search input whose `value` points directly to a plain string state entry sets the same override when the author commits the edit (native `change`). The frame sends the document path, generation and text. The host checks the binding against the current document of that pane before running `canvas.setStateValue`. Typing leaves the caret in place until commit and runs no page handler.
 
 **Open in Browser runs pages, components and layouts.** `view.openInBrowser` (§10.1) accepts a component or a layout as well as a page: the backend renders the document alone, on a route of its own, with the tab's test values (the state values set on its props, above). A component is used once on a page nobody wrote, which carries the project's `<head>`, `style`, `$elements` and `$site`/`$page` as a real page would and no layout; a layout wraps one placeholder per slot it declares. A component whose props have neither a default nor a test value still opens, with its declared defaults and a sentence naming the props that are unset. Between the editing canvas, which shows resolved data, and the browser, which runs handlers, navigation and server functions for real, Studio needs no third view (§4.2).
 
@@ -2815,6 +2817,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.18.45-draft** (2026-12-25) — §4.5 lets a bound text input set the canvas value of a plain string entry.
 - **0.18.44-draft** (2026-12-22) — §20.6: the $paths picker names the working language to its resolvePaths expansion and posts its entry titles with the page's $base; every host queries the same extension capability, the cloud only for a source that needs no authentication.
 - **0.18.43-draft** (2026-12-22) — §5.6 a refused rename prints its reason in a polite line that exists before the refusal.
 - **0.18.42-draft** (2026-12-22) — §13.1: a record may answer paneRows for the pane menu; §16.2: each status bar field is ordered by the level of the state it reports, and every item that acts is a command.
@@ -3156,4 +3159,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/studio` Specification v0.18.44-draft_
+_`@jxsuite/studio` Specification v0.18.45-draft_

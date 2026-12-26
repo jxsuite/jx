@@ -664,6 +664,46 @@ describe("startCanvasIframe — patch", () => {
   /** A fresh doc per render: an h1 child the patches target by path `["children", 0]`. */
   const freshH1 = () => ({ children: [{ children: ["Hi"], tagName: "h1" }], tagName: "div" });
 
+  test("a bound search input sends its committed text and path, never a password", async () => {
+    const { acks, container, pair } = await bootRendered(1);
+    const page = {
+      tagName: "div",
+      state: { q: "old" },
+      children: [
+        { tagName: "input", attributes: { type: "search" }, value: { $ref: "#/state/q" } },
+        { tagName: "input", attributes: { type: "password" }, value: { $ref: "#/state/q" } },
+        { tagName: "input", value: "unbound" },
+      ],
+    };
+    pair.parent.post(renderMsg(2, page));
+    pair.flush();
+    await flush();
+    pair.flush();
+    const inputs = container.querySelectorAll("input");
+    expect(inputs.length).toBe(3);
+    // A real browser updates the value only when the editing host allows beforeinput.
+    const typing = new InputEvent("beforeinput", {
+      bubbles: true,
+      cancelable: true,
+      data: "n",
+      inputType: "insertText",
+    });
+    expect(rendered(container, "input").dispatchEvent(typing)).toBe(true);
+    for (const input of inputs) {
+      input.value = "new";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    pair.flush();
+    expect(acksOf(acks, "stateInput")).toHaveLength(0);
+    for (const input of inputs) {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    pair.flush();
+    expect(acksOf(acks, "stateInput")).toEqual([
+      { gen: 2, kind: "stateInput", path: ["children", 0], value: "new" },
+    ]);
+  });
+
   /** Boot the iframe and land a render at `gen` so the shadow doc + DOM are ready to patch. */
   async function bootRendered(gen: number): Promise<{
     acks: IframeToParent[];
