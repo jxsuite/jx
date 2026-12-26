@@ -840,7 +840,7 @@ content/                         # Schemas live in project.json `content`
 
 - One directory per collection (named after the collection)
 - `format` names a **format class** provided by an extension the project enables in `extensions` (e.g. `"Markdown"`, `"Csv"` from `@jxsuite/parser`; see `extensions.md` §3 and §4). A name no enabled extension provides is refused as not a registered format class; declaring the class in `imports` does not register it. `"json"` is the only built-in. When omitted, the format is derived from the source file extension via the format registry; directory sources require an explicit `format`.
-- Remote `http(s)` sources require an explicit `format` whose class declares `"remote": true` (e.g. `Csv`). There is no implicit remote format.
+- Remote `http(s)` sources require an explicit `format` whose class declares `"remote": true` (e.g. `Csv`). There is no implicit remote format. A remote source that cannot be read fails the build; the dev server and Studio show the last copy they loaded and report the failure (`extensions.md` §8).
 - For directory-based collections, the format class's `discover` capability lists entry files; each file is one entry
 - Discovery is **recursive**: a document in a subdirectory of the source (`content/blog/2026/hello.md`) is an entry of that collection, while a co-located media file in the same subdirectory is not — an entry is a file whose extension the collection's format claims
 - For file-based collections (single CSV or JSON file as `source`), one file contains many entries

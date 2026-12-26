@@ -1,0 +1,276 @@
+# `@jxsuite/storage` Specification
+
+## Media and Content in an External Store: S3, Google Drive and WebDAV
+
+**Version:** 0.1.0-draft\
+**Status:** Partial\
+**Updated:** 2026-12-26\
+**License:** MIT
+
+Companion to [extensions.md](./extensions.md), whose admission blocks and capability roles this specification builds on. It defines how a project attaches to a store outside its repository, how files in one are named, served and optimized, and how a content collection is read from one.
+
+---
+
+## 1. Overview
+
+A project's media lives in its repository: every listing, upload, rename and preview is keyed on a path under `public/` or beside a content entry. That suits a brochure site and does not suit a photo library, or a folder a client manages. A **store** is a named connection to an S3 bucket, a Google Drive folder or a WebDAV directory. A project that declares one can:
+
+1. load content collections from it (§8);
+2. send media added in Studio to it, made smaller on the way if the author asks (§6.2, §9);
+3. use its media anywhere a page uses media (§4, §9).
+
+Four rules hold throughout:
+
+- **A document never names the service.** It holds a site path (§4), so moving to another bucket, address or delivery mode edits no document.
+- **Generated files are never shown as media.** Optimized sizes live in one reserved area that no listing returns (§6).
+- **A store that cannot be read stops a build.** It is never read as an empty one (`extensions.md` §8).
+- **The project file holds names, never secrets** (§11).
+
+## 2. Packages
+
+> **Status: Partial.** `@jxsuite/storage` holds `Storage`, the cache and the reserved area, and `@jxsuite/storage-s3` is built. `MediaFolders` and the other two provider packages do not exist, and neither built package is published.
+
+| Package                   | Provides                                                                                                                                  |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `@jxsuite/storage`        | `Storage`, which owns the `storage` section; `MediaFolders`, a content format (§8.2); the local cache and the reserved area's enforcement |
+| `@jxsuite/storage-s3`     | The `s3` provider, for any service that speaks the S3 API                                                                                 |
+| `@jxsuite/storage-drive`  | The `drive` provider                                                                                                                      |
+| `@jxsuite/storage-webdav` | The `webdav` provider                                                                                                                     |
+
+A site installs `@jxsuite/storage` and the providers it uses. A provider is a class with a `connector` block (`extensions.md` §12) whose `kind` is `"storage"`, and a third party adds one the same way. A provider reaches its service with `fetch` and WebCrypto only, with no SDK, so it runs wherever the class does.
+
+A provider implements the operations its service has: list, stat, read (whole or a range), write, move, copy and remove. It does not implement the cache, the reserved area or optimized sizes. `Storage` wraps every provider with those, so no provider can omit or vary them.
+
+## 3. The `storage` section
+
+> **Status: Partial.** `Storage` owns the section, checks it and answers its environment variables, and Settings draws each provider's keys. No build reads a store, so none stops on a definition that is wrong.
+
+`storage` is a map of store name to definition. A name is URL-safe (`^[a-z0-9][a-z0-9-]*$`), because it is part of every URL (§4).
+
+```json
+"storage": {
+  "media": {
+    "provider": "s3",
+    "bucket": "acme",
+    "endpoint": "https://account.r2.cloudflarestorage.com",
+    "prefix": "site/",
+    "accessKeyIdEnv": "S3_KEY_ID",
+    "secretAccessKeyEnv": "S3_SECRET",
+    "publicUrl": "https://media.acme.com",
+    "delivery": "store",
+    "variants": "add",
+    "maxWidth": 2560,
+    "uploads": true
+  }
+}
+```
+
+| Key         | Default   | Meaning                                                                                                                                                                                              |
+| ----------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `provider`  | required  | The `connector.provider` of an enabled class whose `kind` is `"storage"`                                                                                                                             |
+| `delivery`  | `"store"` | Who serves a file to visitors: `"store"`, from `publicUrl`; or `"site"`, from a copy in the build output. A provider with no public addresses accepts `"site"` only, and that is its default (§10.2) |
+| `publicUrl` | none      | The `https` address `prefix` is publicly readable at. Required by `delivery: "store"`                                                                                                                |
+| `variants`  | `"add"`   | Where optimized sizes are made and kept (§6)                                                                                                                                                         |
+| `maxWidth`  | none      | Widest original kept when an image is added in Studio, in pixels. Without it originals are stored as added                                                                                           |
+| `uploads`   | `false`   | Whether Studio offers this store first for new media. At most one store sets it                                                                                                                      |
+
+Every other key belongs to the provider. A provider's `connector` block carries an `entrySchema`, a JSON Schema object for its own keys, and the composed project schema (`extensions.md` §5) applies it to the entries that name that `provider`. Validation and the Settings form read the same schema. An entry that holds a key neither the section nor its provider declares is refused, so a secret pasted under a key of its own does not pass validation.
+
+A key ending in `Env` names an environment variable. `Storage` answers each one from its `env` capability (`extensions.md` §13.2), so Studio's Environment section lists what a store needs.
+
+`delivery: "store"` with no `publicUrl` is a build error that names the store and both remedies. The build does not choose the other mode, because that would change what the site publishes without anyone asking for it.
+
+## 4. Store URLs
+
+> **Status: Partial.** `@jxsuite/schema/asset-store` writes and reads a store URL. No host resolves one, reserves the prefix or reports an unknown store.
+
+A document refers to a file in a store as `/storage/<store>/<path>`, each path segment percent-encoded as `assetUrlFor` encodes one. It is a site path and not a URL with a scheme of its own, because a reference with a scheme is external to every host that reads references: it would be left out of usage counts and not repaired by a rename.
+
+- `/storage/` is reserved while the section is non-empty. A page route or a file in `public/` under the prefix of a declared store is a build error.
+- A URL naming a store the project does not declare is reported as a broken reference.
+- Two files in one folder may share a name in a service that keys files by id. The first in id order keeps the name, and each other one gains `~<id>` before its extension, so every file has one URL that does not depend on listing order.
+
+## 5. The store contract
+
+> **Status: Partial.** The contract, its cache and `loadAssetStores` are built. No host uses a store.
+
+Core packages may not import an extension, so they reach a store through a capability. The section owner declares `stores`:
+
+```
+stores(sectionValue, { projectConfig, root, env, connectors }) → AssetStore[]
+```
+
+`extensions.md` §8.7 says when a host calls it.
+
+An `AssetStore` is separate from an asset mount (`extensions.md` §8.5). A mount is a local directory answered synchronously; a store is neither.
+
+| Member                                                                | Contract                                                                                                                                                                  |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`, `urlPrefix`, `delivery`, `variants`, `maxWidth`, `uploads`    | From the section, with defaults applied                                                                                                                                   |
+| `capabilities()`                                                      | Which of `write`, `move` and `copy` the connection allows. Asked of the service, because it can depend on the folder and the account. A host offers nothing a store lacks |
+| `list(dir, cursor?)`                                                  | One page of a folder's entries, and a `cursor` when there are more. Never names the reserved area                                                                         |
+| `stat(path)`                                                          | One entry, or `null` when there is no such file. A failure to ask is an error, never `null`                                                                               |
+| `read(path, range?)`                                                  | The file's bytes, or the part in `range`                                                                                                                                  |
+| `materialize(path)`                                                   | The absolute path of a local copy of the current revision                                                                                                                 |
+| `write(path, body, { ifAbsent })`, `move`, `remove`                   | Change the store. With `ifAbsent`, a name already in use is refused. The reserved area is refused always                                                                  |
+| `publicUrl(path, revision?)`                                          | The address visitors load the file from, or `null` under `delivery: "site"`. A stored size needs no `revision`, because its name changes with its bytes                   |
+| `derived.find`, `derived.put`, `derived.materialize`, `derived.prune` | The only way to reach the reserved area (§6)                                                                                                                              |
+
+An entry carries `path`, `type`, `size`, `modified`, and a `revision` that changes whenever the bytes do. It carries `digest`, `mediaType`, `description` and `sourceId` (the service's own id) when the service has them.
+
+**The cache.** Local copies live in `.cache/storage/<store>/`, each named by a hash of its path and revision. No path from a store is ever used as a local file name, which rules out a path that climbs out of the directory, two names that differ only by case, and bytes from an older revision. A build and a dev server may share the directory; a copy is written under a temporary name and renamed into place.
+
+## 6. Optimized sizes
+
+> **Status: Pending.** Sizes are made by the site build and written to its output only (`site-architecture.md` §9.2).
+
+`variants` decides who makes the smaller sizes of an image and where they are kept:
+
+| Value     | Made                                                              | Kept                |
+| --------- | ----------------------------------------------------------------- | ------------------- |
+| `"add"`   | When the image is added in Studio; a build makes any missing ones | In the store        |
+| `"build"` | By the first build that needs them                                | In the store        |
+| `"site"`  | By the build                                                      | In the build output |
+
+### 6.1 The reserved area
+
+Everything generated is kept under `_jx/` at the root of the store:
+
+```
+_jx/variants/<sourceKey>-<W>x<H>/<stem>-<width>-<recipe>.<format>
+```
+
+`sourceKey` identifies the original's bytes: the service's content digest where it has one, otherwise a hash of path and revision. `W` and `H` are the original's dimensions after orientation. `recipe` is a hash of the format, the quality and the encoder pipeline's version.
+
+- **It is never listed.** `list` leaves `_jx/` out, and `write`, `move` and `remove` refuse a path inside it. The rule is enforced once, around every provider (§2), so Studio needs no rule for telling a generated size from an author's file.
+- **There is no manifest.** The names say what exists, so one folder listing answers it. Two machines that write at once cannot corrupt an index, and an interrupted upload leaves only sizes to make later.
+- **A size never changes.** Different bytes, or a different recipe, give a different name, so a size is stored with a one-year immutable cache lifetime.
+
+### 6.2 On add
+
+An image wider than `maxWidth` is made smaller in the browser before it is uploaded, keeping its alternative text and tags. The original is usable as soon as it is stored, and its sizes are made afterwards by the host. A host that stops before they are finished leaves the rest to the next build. A host with no encoder stores the original alone.
+
+`jx storage optimize` makes the sizes of files added to the store by other means.
+
+### 6.3 Removal
+
+Replacing, renaming or deleting an original leaves its sizes in place, because the published site uses them until its next deploy. A build never removes one, because builds of other branches share the store. `jx storage prune` lists the sizes whose original is gone and that are more than 30 days old, and removes them when confirmed.
+
+## 7. Build and delivery
+
+> **Status: Pending.** The build resolves images from `public/` and asset mounts only.
+
+|                               | `delivery: "store"`                                                            | `delivery: "site"`                                                |
+| ----------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| Images                        | `srcset` and `<picture>` name stored sizes; a missing one is made and uploaded | Sizes are copied from the store, or made, into the build output   |
+| Other media                   | `publicUrl` address, with the revision as its query                            | Copied to `/storage/<store>/<path>` in the output when referenced |
+| Fonts and social images       | Copied into the output                                                         | Copied into the output                                            |
+| A URL computed in the browser | A `_redirects` rule sends `/storage/<store>/*` to `publicUrl`                  | Not supported, and reported when the build can see one            |
+
+- A font is copied because one from another origin needs CORS headers a bucket may not send. A social image is copied because the build resizes it (`site-architecture.md` §8.4.4).
+- `variants: "site"` with `delivery: "store"` serves originals from the store and sizes from the site.
+- A referenced file that is not in the store is a build error naming the document and the path.
+- A connection that cannot write keeps new sizes in the build output, with a warning.
+- Under `images.service: "cloudflare"` (`site-architecture.md` §9.2.6) the `publicUrl` host is treated as an allowed remote source, and no sizes are stored.
+- The `publicUrl` origin joins the generated Content-Security-Policy, and gets a `preconnect` through the `head` capability.
+- A second build with nothing changed downloads no original and encodes nothing.
+
+## 8. Content from a store
+
+> **Status: Pending.** A content type's `source` is a local path or an `http(s)` URL.
+
+A content type names a store beside its source, and `source` is then a path in that store:
+
+```json
+"projects": {
+  "store": { "$ref": "#/storage/media" },
+  "source": "projects/",
+  "format": "MediaFolders"
+}
+```
+
+### 8.1 Document collections
+
+For a format that reads documents (`Markdown`, `Csv`, JSON), the documents are copied to the cache, and the collection loads from there exactly as it loads from a local directory. Media is not copied. A relative media reference in a document becomes the store URL of the file it names, and one that names no file is reported like any broken content reference.
+
+### 8.2 `MediaFolders`
+
+Each folder directly under `source` is one entry:
+
+| Field         | Value                                                                                         |
+| ------------- | --------------------------------------------------------------------------------------------- |
+| `name`        | The folder's name                                                                             |
+| `description` | The folder's description, in a service that has one                                           |
+| `photos`      | The folder's images, each with `src` (a store URL), `name`, and `description` when it has one |
+| `cover`       | The `src` of the image named `cover`, or of the first                                         |
+| `order`       | The folder's position in the service's own listing                                            |
+| `sourceId`    | The service's id for the folder, in a service that has them                                   |
+
+An optional `index.md` in the folder supplies the entry's body and overrides any of these fields, so a service with no folder descriptions can still say everything the format can. The entry id is the folder's name made URL-safe, or the field `idField` names.
+
+### 8.3 Failure
+
+A store that cannot be read fails the load, and the hosts treat it as any remote source (`extensions.md` §8): a build stops, and a host an author is working in shows the last copy it loaded.
+
+## 9. Studio
+
+> **Status: Partial.** The connection test is built. The media library and the pickers list project files only.
+
+- **Location.** The media library and every media picker offer the project and each declared store as locations, and list a store one folder and one page at a time.
+- **Adding.** An upload dialog says where the file will go, and the author can change it. The store with `uploads: true` is offered first.
+- **Changing.** Replace, rename, duplicate, delete and editing alternative text work on a store's files as they do on the project's, where the store's `capabilities` allow. A rename repairs every reference to the file.
+- **Warning.** Under `delivery: "store"` the published site uses the store's files directly, so the confirmation for a rename or a delete says that it affects the live site before the next deploy.
+- **Testing a connection.** The Settings entry reports whether the store can be read, whether a file can be added to it, and, under `delivery: "store"`, whether visitors can read a file at `publicUrl`. The test adds one small file in the reserved area and removes it. A connection that can only read passes, and the report says so. One whose files visitors cannot read fails.
+
+## 10. Providers
+
+Each provider is one class in a package of its own (§2).
+
+### 10.1 S3
+
+> **Status: Implemented.** `extensions/storage-s3`.
+
+Requests are signed with AWS Signature Version 4, which is one vendor's interface and so has no row in §12 (`standards.md` §2.2). `endpoint` selects any service with the S3 API, and the bucket is addressed by path. Without it the service is Amazon S3 in `region`, which is then required. `prefix` keeps the project in one folder of the bucket. The API does not say what a key may do, so a connection that cannot write is found by its first refusal. The bucket, or a CDN in front of it, must be publicly readable for `delivery: "store"`. A single-part ETag is used as the content digest; a multipart one is not a digest and is used as the revision only.
+
+### 10.2 Google Drive
+
+> **Status: Pending.** `@jxsuite/storage-drive` is not written.
+
+The connection is a folder id and a service account whose key is held in an environment variable. The folder is shared with the account's address.
+
+Drive has no address suitable for serving a public site, so `delivery` is always `"site"`. A service account has no storage of its own, so files can be added only to a folder on a Shared Drive. A folder in a personal Drive is read-only here: it supplies galleries and content, accepts no uploads, and keeps no optimized sizes. The connection test says which applies.
+
+### 10.3 WebDAV
+
+> **Status: Pending.** `@jxsuite/storage-webdav` is not written.
+
+The connection is a directory URL and the names of the variables holding a user name and password. Many servers have no public address; a project on one sets `delivery: "site"`.
+
+## 11. Security
+
+> **Status: Partial.** `@jxsuite/storage` and `@jxsuite/storage-s3` follow the rules that bind them. No route serves a store, and nothing renders text from one.
+
+- The section holds the names of environment variables. A definition that holds a secret's value is refused by its schema (`extensions.md` §13).
+- Secrets are read from the host's `env`, are never written to the build output or the cache, and are left out of every error message and backend answer.
+- An address in a definition is `https`. A dev or desktop host also accepts `http` on a loopback address, for a local server. Credentials are not sent on to another origin when a server redirects.
+- Text from a store (names, descriptions, documents) is content. It is escaped wherever it is rendered, and never treated as markup unless its format is a document format.
+- The dev server's store routes act only on stores the open project declares, addressed by name, and never on an address from the request.
+
+## 12. Standards Alignment
+
+External standards this specification binds itself to. Vocabulary and cell grammar: [`standards.md`](./standards.md).
+
+| Standard                                           | Class       | Binds | Evidence | Note                                                                                                                                                 |
+| -------------------------------------------------- | ----------- | ----- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [RFC 4918](https://www.rfc-editor.org/rfc/rfc4918) | **Pending** | §10.3 | —        | `gap:storage-webdav` The WebDAV methods a store needs: PROPFIND, MKCOL, MOVE, COPY and multistatus answers. Locking is not planned.                  |
+| [RFC 7523](https://www.rfc-editor.org/rfc/rfc7523) | **Pending** | §10.2 | —        | `gap:storage-drive-jwt` A service account exchanges a signed JWT for an access token, which is this grant.                                           |
+| [RFC 7617](https://www.rfc-editor.org/rfc/rfc7617) | **Pending** | §10.3 | —        | `gap:storage-webdav-basic` A WebDAV connection authenticates with Basic credentials over `https`.                                                    |
+| [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110) | **Pending** | §5    | —        | `gap:storage-conditional-write` A range read is a `Range` request and `ifAbsent` is `If-None-Match: *`; a service without the latter is asked first. |
+
+## Changelog
+
+- **0.1.0-draft** (2026-12-26) — A project attaches to an S3, Google Drive or WebDAV store: the storage section, store URLs, the store contract, the reserved area for optimized sizes, delivery, content collections and Studio.
+
+---
+
+_`@jxsuite/storage` Specification v0.1.0-draft_
