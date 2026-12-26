@@ -39,7 +39,7 @@ interface DeclaredMount {
 /** A provider's `assets` implementation: the project section it owns in, its mount list out. */
 type AssetsImpl = (
   sectionValue: JxDocumentValue | null,
-  ctx: { root: string },
+  ctx: { root: string; env?: Readonly<Record<string, string | undefined>> },
 ) => readonly (DeclaredMount | null)[] | null;
 
 /** A project that declares no extension section. */
@@ -109,6 +109,17 @@ describe("loadAssetMounts", () => {
     const { mounts } = await loadAssetMounts(registry, NO_SECTIONS, TMP);
     expect(mounts[0]!.filter).toBe(filter);
     expect(mounts[1]).toEqual({ dir: "/repo/media", urlPrefix: "/media" });
+  });
+
+  it("hands a provider the project's environment", async () => {
+    writeFileSync(join(TMP, ".dev.vars"), "MEDIA_DIR=/repo/from-env\n");
+    const registry = makeRegistry(
+      makeAssetEntry("Media", (_section, ctx) => [
+        { dir: ctx.env?.MEDIA_DIR ?? "/repo/none", urlPrefix: "/media" },
+      ]),
+    );
+    const { mounts } = await loadAssetMounts(registry, NO_SECTIONS, TMP);
+    expect(mounts).toEqual([{ dir: "/repo/from-env", urlPrefix: "/media" }]);
   });
 
   it("passes the section value and skips a section the project never declares", async () => {

@@ -20,7 +20,7 @@ export type SectionLoader = (
   root: string,
   config: ProjectConfig | undefined,
   registry: ExtensionRegistry,
-  options: { includeHeld: boolean },
+  options: { includeHeld: boolean; keepLast: boolean },
 ) => Promise<Record<string, ProjectSectionData>>;
 
 /**
@@ -77,6 +77,7 @@ export function collectionLoaderResolver(
     try {
       const sections = await loadSections(input.root, input.config, await registryFor(), {
         includeHeld: true,
+        keepLast: true,
       });
       section = sections.content;
     } catch {

@@ -280,6 +280,10 @@ export interface FormatLoadOptions {
   alerts?: JsonValue;
   /** Told of each alert marker whose type is not enabled (it stays a blockquote). */
   onUnknownAlert?: (type: string) => void;
+  /** Absolute project root directory, for a format that caches what it fetched. */
+  root?: string | undefined;
+  /** The host's environment, where a remote source finds its credentials (§13). */
+  env?: HostEnvironment | undefined;
 }
 
 /** Host context passed to a section owner's `projectData`. */
@@ -303,6 +307,15 @@ export interface ProjectDataContext {
    * production build: leaving an entry out is the default, so a host that forgets cannot leak one.
    */
   includeHeld?: boolean;
+  /**
+   * When a remote source cannot be read, answer the last copy this process loaded, or nothing, and
+   * report the failure, rather than failing the section. A host an author is working in asks for
+   * this, so one unreachable server does not take the canvas with it. Absent means a build: a
+   * source that cannot be read fails it (specs/extensions.md §8).
+   */
+  keepLast?: boolean;
+  /** The host's environment, where a remote source finds its credentials (§13). */
+  env?: HostEnvironment;
 }
 
 /**
@@ -359,6 +372,17 @@ export interface SectionContext {
   projectConfig: ProjectConfig;
   /** Absolute project root directory. */
   root: string;
+  /**
+   * The host's environment, where an owner finds its credentials (§13). What it answers is
+   * published, so no value read here may appear in it.
+   */
+  env?: HostEnvironment;
+}
+
+/** Host context passed to a section owner's `stores` (specs/extensions.md §8.7). */
+export interface StoresContext extends SectionContext {
+  /** Provider classes by provider id, as a mount receives them; the owner calls them, unread here. */
+  connectors: Readonly<Record<string, ImplementationExport | null | undefined>>;
 }
 
 /** A route of the expanded route table, as an `emit` receives it. */

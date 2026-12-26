@@ -73,7 +73,7 @@ import { negotiatesRoot } from "./locale-negotiation.ts";
 import { splitLocaleRoots } from "./locale-roots.ts";
 import { publishedRoute, publishedUrl, singleOriginI18n } from "@jxsuite/schema/locale";
 import { pageRelativePath, routePatternProblem } from "@jxsuite/site/routes";
-import { projectEnv } from "./db-push.ts";
+import { projectEnv } from "./project-env.ts";
 import { loadProjectConfig } from "./site-loader.ts";
 import type { ResolvedProjectConfig } from "./site-loader.ts";
 import {
@@ -1778,6 +1778,7 @@ export async function buildSite(
          `path` is still checked for traversal below before anything is written. */
       const emitted = await entry.call("emit", sectionValue ?? null, {
         buildTime,
+        env: projectEnv(projectRoot),
         projectConfig,
         root: projectRoot,
         routes,
@@ -2784,6 +2785,7 @@ async function collectExtensionHead(
     }
     try {
       const contributed = await entry.call("head", sectionValue ?? null, {
+        env: projectEnv(projectRoot),
         projectConfig,
         root: projectRoot,
       });

@@ -292,6 +292,7 @@ export async function projectContext(projectRoot: string): Promise<ProjectContex
   // This host draws the canvas, so entries a project holds back stay visible to authors.
   entry.context ??= loadProjectSections(projectRoot, entry.config, entry.registry, {
     includeHeld: true,
+    keepLast: true,
     lazy: true,
   }).then((sections) => ({ config: entry.config, root: projectRoot, ...sections }));
   try {
@@ -471,6 +472,7 @@ export async function resolveProjectPaths(
   try {
     entry.sections ??= loadProjectSections(projectRoot, entry.config, entry.registry, {
       includeHeld: true,
+      keepLast: true,
     });
     const sections = await entry.sections;
     // The page's own pattern and parameters reach the source, as the build hands them, so a

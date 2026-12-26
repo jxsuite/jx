@@ -331,18 +331,20 @@ describe("loadContentSection", () => {
     expect(calls[0]?.args[0]).toBe("https://example.com/feed.fake");
   });
 
-  it("warns and returns no entries when a remote load fails", async () => {
-    const warnings = captureWarnings();
+  it("fails the section when a remote load fails, keeping the cause", async () => {
+    const cause = new Error("connection refused");
     const { entry } = makeFakeEntry("RemoteFake", {
       loadImpl: () => {
-        throw new Error("connection refused");
+        throw cause;
       },
       remote: true,
     });
     const section = { feed: { format: "RemoteFake", source: "https://example.com/feed.fake" } };
-    const result = await loadContentSection(section, TMP, makeRegistry(entry));
-    expect(result.get("feed")).toEqual([]);
-    expect(warnings.some((w) => w.includes("connection refused"))).toBe(true);
+    // oxlint-disable-next-line typescript/await-thenable -- bun:test async matcher returns a Promise; type-aware engine misresolves its return type
+    await expect(loadContentSection(section, TMP, makeRegistry(entry))).rejects.toMatchObject({
+      cause,
+      message: expect.stringContaining("connection refused"),
+    });
   });
 
   it("throws unknown-format error for an unregistered extension", async () => {

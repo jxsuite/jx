@@ -9,6 +9,7 @@
  */
 
 import { createNodeFormatIO } from "./format-host.ts";
+import { projectEnv } from "./project-env.ts";
 import { isNonNullObject } from "@jxsuite/schema/guards";
 import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
 import type { FormatEntry, ProjectSectionData } from "@jxsuite/schema/format-registry";
@@ -61,20 +62,23 @@ export function sectionOwnerActive(
  * @param {string} projectRoot - Absolute path to the project root
  * @param {ProjectConfig | undefined} projectConfig - Already-loaded project config
  * @param {ExtensionRegistry} registry - The project's extension registry
- * @param {{ lazy?: boolean; includeHeld?: boolean }} [options] - `lazy`: the host serves one page
- *   at a time, so an owner may load its section on demand (specs/extensions.md §8). A build leaves
- *   it off. `includeHeld`: the host shows authors their work, so entries a project's `hold` rules
- *   match are kept, labelled (site-architecture.md §7.6). Left off, they are left out.
+ * @param {{ lazy?: boolean; includeHeld?: boolean; keepLast?: boolean }} [options] - `lazy`: the
+ *   host serves one page at a time, so an owner may load its section on demand (specs/extensions.md
+ *   §8). A build leaves it off. `includeHeld`: the host shows authors their work, so entries a
+ *   project's `hold` rules match are kept, labelled (site-architecture.md §7.6). Left off, they are
+ *   left out. `keepLast`: a remote source that cannot be read answers its last good copy instead of
+ *   failing the load.
  * @returns {Promise<ProjectSections>} Section key → projectData result
  */
 export async function loadProjectSections(
   projectRoot: string,
   projectConfig: ProjectConfig | undefined,
   registry: ExtensionRegistry,
-  options: { lazy?: boolean; includeHeld?: boolean } = {},
+  options: { lazy?: boolean; includeHeld?: boolean; keepLast?: boolean } = {},
 ): Promise<ProjectSections> {
   const sections: ProjectSections = {};
   const io = createNodeFormatIO(projectRoot);
+  const env = projectEnv(projectRoot);
   for (const entry of registry.projectContributions()) {
     const key = entry.project?.key;
     if (!key || !entry.capabilities.projectData) {
@@ -84,12 +88,14 @@ export async function loadProjectSections(
       continue;
     }
     sections[key] = await entry.call("projectData", projectConfig[key], {
+      env,
       io,
       projectConfig,
       registry,
       root: projectRoot,
       ...(options.lazy === true && { lazy: true }),
       ...(options.includeHeld === true && { includeHeld: true }),
+      ...(options.keepLast === true && { keepLast: true }),
     });
   }
   return sections;

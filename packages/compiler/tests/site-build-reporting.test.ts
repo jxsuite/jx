@@ -309,6 +309,8 @@ describe("buildSite — a head contributor with an empty section", () => {
 
   beforeAll(() => {
     scaffold(DIR, project({}));
+    // A head owner reads what its section names from the host's environment (extensions.md §8).
+    writeFileSync(resolve(DIR, ".dev.vars"), "HEAD_HREF=/from-head.xml\n");
     mkdirSync(resolve(DIR, "ext"), { recursive: true });
     mkdirSync(resolve(DIR, "pages/items"), { recursive: true });
     writeFileSync(
@@ -326,7 +328,7 @@ describe("buildSite — a head contributor with an empty section", () => {
     );
     writeFileSync(
       resolve(DIR, "ext/headprovider.js"),
-      `export class HeadProvider {\n  static head() {\n    return [{ tagName: "link", attributes: { rel: "alternate", href: "/from-head.xml" } }];\n  }\n}\n`,
+      `export class HeadProvider {\n  static head(section, ctx) {\n    return [{ tagName: "link", attributes: { rel: "alternate", href: ctx.env.HEAD_HREF ?? "/no-env.xml" } }];\n  }\n}\n`,
     );
   });
   afterAll(() => rmSync(DIR, { force: true, recursive: true }));
