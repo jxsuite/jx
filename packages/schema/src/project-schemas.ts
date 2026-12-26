@@ -74,6 +74,54 @@ export interface ProjectSchemaInputs {
    * every field's `$ref` to a pointer into one of them; omitted, the union carries no constraint.
    */
   referenceableSections?: readonly string[] | undefined;
+  /** Sections whose entries name a provider, with each enabled provider's own keys (§12). */
+  providerSections?: readonly ProviderSection[] | undefined;
+}
+
+/** One enabled provider's own keys, from its class's `connector` block (specs/extensions.md §12). */
+export interface ProviderEntrySchema {
+  /** The section whose entries name the provider (`connector.section`). */
+  section: string;
+  provider: string;
+  /** `connector.entrySchema`. Any `$ref` in it is a canonical URI, never a relative path. */
+  schema: JsonObject;
+}
+
+/** A section whose entries name a provider. */
+export interface ProviderSection {
+  section: string;
+  /** Canonical ref to the owning fragment's schema for one entry of the section. */
+  entryRef: string;
+  providers: readonly ProviderEntrySchema[];
+}
+
+/**
+ * Close a section's entries over the keys its owner and the named provider declare.
+ *
+ * The owner's fragment cannot do this itself, because it does not know which providers a project
+ * enables, and `unevaluatedProperties` cannot see a sibling branch, so the owner's entry schema is
+ * applied again here. Closing matters beyond typing errors: a secret pasted under a key nobody
+ * declares is refused rather than committed.
+ */
+function providerSectionSchema({ entryRef, providers, section }: ProviderSection): JsonObject {
+  return {
+    properties: {
+      [section]: {
+        additionalProperties: {
+          allOf: [
+            { $ref: entryRef },
+            ...providers.map(({ provider, schema }) => ({
+              if: { properties: { provider: { const: provider } }, required: ["provider"] },
+              // oxlint-disable-next-line unicorn/no-thenable -- `then` is the JSON Schema keyword
+              then: schema,
+            })),
+          ],
+          properties: { provider: { enum: providers.map(({ provider }) => provider) } },
+          unevaluatedProperties: false,
+        },
+      },
+    },
+  };
 }
 
 /**
@@ -97,7 +145,13 @@ function fieldRefConstraint(keys: readonly string[]): JsonObject | false {
 
 /** Emit the `project.schema.json` entry document for a project. */
 export function emitProjectSchema(inputs: ProjectSchemaInputs): JsonObject {
-  const { corePath, fragments, fieldSchemaRefs = [], referenceableSections } = inputs;
+  const {
+    corePath,
+    fragments,
+    fieldSchemaRefs = [],
+    providerSections = [],
+    referenceableSections,
+  } = inputs;
   return {
     $comment: GENERATED_SCHEMA_COMMENT,
     $defs: {
@@ -114,7 +168,11 @@ export function emitProjectSchema(inputs: ProjectSchemaInputs): JsonObject {
       },
     },
     $schema: "https://json-schema.org/draft/2020-12/schema",
-    allOf: [{ $ref: corePath }, ...fragments.map((ref) => ({ $ref: ref }))],
+    allOf: [
+      { $ref: corePath },
+      ...fragments.map((ref) => ({ $ref: ref })),
+      ...providerSections.map((section) => providerSectionSchema(section)),
+    ],
     type: "object",
     unevaluatedProperties: false,
   };
@@ -570,6 +628,8 @@ export interface ComposeProjectSchemasInputs {
   baseDir: string;
   /** Keys of the registry's referenceable sections; omitted, field `$ref`s are unconstrained. */
   referenceableSections?: readonly string[];
+  /** The enabled providers' own entry keys; omitted, a section's entries stay open. */
+  providerEntries?: readonly ProviderEntrySchema[];
 }
 
 /** A project's two composed entry documents, as {@link composeProjectSchemas} returns them. */
@@ -594,8 +654,15 @@ export interface ComposedProjectSchemas {
 export async function composeProjectSchemas(
   inputs: ComposeProjectSchemasInputs,
 ): Promise<ComposedProjectSchemas> {
-  const { baseDir, coreDocumentRef, coreProjectRef, extensions, loadJson, referenceableSections } =
-    inputs;
+  const {
+    baseDir,
+    coreDocumentRef,
+    coreProjectRef,
+    extensions,
+    loadJson,
+    providerEntries = [],
+    referenceableSections,
+  } = inputs;
 
   const fragments: string[] = [];
   const pathsValueRefs: string[] = [];
@@ -628,6 +695,7 @@ export async function composeProjectSchemas(
     corePath: coreProjectRef,
     fieldSchemaRefs,
     fragments,
+    providerSections: await providerSectionsOf(providerEntries, extensions, loadJson, baseDir),
     referenceableSections,
   });
   const documentEntry = emitDocumentSchema({ corePath: coreDocumentRef, pathsValueRefs });
@@ -637,6 +705,43 @@ export async function composeProjectSchemas(
     ),
     project: flattenSchema(await bundleSchema(projectEntry, loadJson, baseDir)),
   };
+}
+
+/**
+ * Group provider entry schemas by section, and find the fragment that owns each one. A section no
+ * enabled extension owns is left out: its key is already refused at the root.
+ */
+async function providerSectionsOf(
+  entries: readonly ProviderEntrySchema[],
+  extensions: readonly ExtensionFragmentRefs[],
+  loadJson: SchemaJsonLoader,
+  baseDir: string,
+): Promise<ProviderSection[]> {
+  const pending = new Map<string, ProviderEntrySchema[]>();
+  for (const entry of entries) {
+    pending.set(entry.section, [...(pending.get(entry.section) ?? []), entry]);
+  }
+  const out: ProviderSection[] = [];
+  for (const { project } of extensions) {
+    if (pending.size === 0) {
+      break;
+    }
+    if (!project) {
+      continue;
+    }
+    const { $id, properties } = await loadJson(
+      normalizeSchemaPath(`${normalizeSchemaPath(baseDir)}/${project}`),
+    );
+    for (const [section, providers] of pending) {
+      const owned = isJsonObject(properties) ? properties[section] : undefined;
+      if (isString($id) && isJsonObject(owned) && isJsonObject(owned.additionalProperties)) {
+        const pointer = `/properties/${escapePointerSegment(section)}/additionalProperties`;
+        out.push({ entryRef: `${$id}#${pointer}`, providers, section });
+        pending.delete(section);
+      }
+    }
+  }
+  return out;
 }
 
 /**

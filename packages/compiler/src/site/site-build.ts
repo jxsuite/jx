@@ -2694,7 +2694,8 @@ function buildMountSpecs(
   const connectors: SiteConnectorSpec[] = [];
   for (const entry of registry.connectors()) {
     const provider = String(entry.connector!.provider);
-    if (!usedProviders.has(provider)) {
+    // A store is read by the build and the authoring hosts; no mount opens one (§8.7).
+    if (!usedProviders.has(provider) || entry.connector?.kind === "storage") {
       continue;
     }
     const module = workerModule(entry, entry.connector!.module);

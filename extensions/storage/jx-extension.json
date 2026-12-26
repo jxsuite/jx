@@ -1,0 +1,11 @@
+{
+  "name": "@jxsuite/storage",
+  "title": "Storage",
+  "description": "External stores for media and content: S3, Google Drive or WebDAV, through one provider package each",
+  "classes": {
+    "Storage": "./src/Storage.class.json"
+  },
+  "schemas": {
+    "project": "./schemas/project.fragment.schema.json"
+  }
+}

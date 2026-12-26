@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jxsuite.com/schema/ext/storage/project/v1",
+  "title": "Storage project fragment",
+  "description": "Project-schema fragment contributed by @jxsuite/storage: the `storage` section, a map of store name to connection. A provider's own keys come from its class's `connector.entrySchema`.",
+  "type": "object",
+  "properties": {
+    "storage": {
+      "description": "Named external stores. Entries carry identifiers and env-var NAMES only; secret values live in .dev.vars locally and the platform secret store in production (specs/extensions.md §13).",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]*$" },
+      "additionalProperties": {
+        "description": "One store, addressed in documents as /storage/<name>/<path>.",
+        "type": "object",
+        "properties": {
+          "provider": {
+            "description": "The service the files are in. Each one is an extension.",
+            "type": "string"
+          },
+          "delivery": {
+            "description": "Where visitors load the files from: the store itself, at its public address, or a copy in the built site.",
+            "enum": ["store", "site"]
+          },
+          "publicUrl": {
+            "description": "The address the files are publicly readable at. Needed when visitors load them from the store.",
+            "type": "string",
+            "format": "uri"
+          },
+          "variants": {
+            "description": "When the smaller sizes of an image are made, and where they are kept.",
+            "enum": ["add", "build", "site"],
+            "default": "add"
+          },
+          "maxWidth": {
+            "description": "Widest original kept when an image is added in Studio, in pixels. Omit to keep originals as added.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "uploads": {
+            "description": "Offer this store first for new media. At most one store sets it.",
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": ["provider"]
+      }
+    }
+  }
+}

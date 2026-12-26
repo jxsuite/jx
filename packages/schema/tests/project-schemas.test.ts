@@ -487,6 +487,77 @@ describe("composeProjectSchemas (host-agnostic composition)", () => {
     expect(validate(doc("#/auth/users"))).toBe(false);
   });
 
+  describe("a section whose entries name a provider (§12)", () => {
+    const STORAGE = {
+      $id: "https://jxsuite.com/schema/ext/storage/project/v1",
+      properties: {
+        storage: {
+          additionalProperties: {
+            properties: { delivery: { enum: ["store", "site"] }, provider: { type: "string" } },
+            required: ["provider"],
+            type: "object",
+          },
+          type: "object",
+        },
+      },
+    };
+    const providerEntries = [
+      {
+        provider: "s3",
+        schema: { properties: { bucket: { type: "string" } }, required: ["bucket"] },
+        section: "storage",
+      },
+      { provider: "drive", schema: { properties: { folder: {} } }, section: "storage" },
+      { provider: "orphan", schema: {}, section: "elsewhere" },
+    ];
+    const validator = async (withStorage: boolean) => {
+      const files = new Map<string, JsonObject>([
+        ["@x/storage.json", asJson(STORAGE)],
+        ["@x/core.json", CORE_PROJECT],
+        ["@x/doc.json", CORE_DOCUMENT],
+        ["@x/content.json", EXT_PROJECT],
+      ]);
+      const { project } = await composeProjectSchemas({
+        baseDir: "",
+        coreDocumentRef: "@x/doc.json",
+        coreProjectRef: "@x/core.json",
+        extensions: [
+          { fields: undefined },
+          { project: "@x/content.json" },
+          ...(withStorage ? [{ project: "@x/storage.json" }] : []),
+        ],
+        loadJson: (path) => {
+          const file = files.get(path.replace(/^\//, ""));
+          return file ? Promise.resolve(structuredClone(file)) : Promise.reject(new Error(path));
+        },
+        providerEntries,
+      });
+      const validate = new Ajv2020({ allErrors: true, strict: false }).compile(project);
+      return (entry: JsonObject) => validate({ storage: { media: entry } });
+    };
+
+    test("takes the named provider's keys with the owner's, and no others", async () => {
+      const valid = await validator(true);
+      expect(valid({ bucket: "b", delivery: "site", provider: "s3" })).toBe(true);
+      expect(valid({ folder: "f", provider: "drive" })).toBe(true);
+      // Required by the provider, refused by the owner, and another provider's key.
+      expect(valid({ provider: "s3" })).toBe(false);
+      expect(valid({ bucket: "b", delivery: "elsewhere", provider: "s3" })).toBe(false);
+      expect(valid({ bucket: "b", folder: "f", provider: "s3" })).toBe(false);
+    });
+
+    test("refuses a secret pasted under a key nobody declares, and an unknown provider", async () => {
+      const valid = await validator(true);
+      expect(valid({ bucket: "b", provider: "s3", secretAccessKey: "hunter2" })).toBe(false);
+      expect(valid({ provider: "webdav" })).toBe(false);
+    });
+
+    test("adds nothing for a section no enabled extension owns", async () => {
+      const valid = await validator(false);
+      expect(valid({ bucket: "b", provider: "s3" })).toBe(false);
+    });
+  });
+
   test("composes self-contained entry documents with no external refs left", async () => {
     const { document, project } = await compose([
       {

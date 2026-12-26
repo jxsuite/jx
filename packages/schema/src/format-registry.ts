@@ -16,6 +16,7 @@ import { classImplementation, isClassFilePath } from "./document-scripts";
 import { isFunction, isJsonObject, isString } from "./guards";
 import { mediaTypeEssence, mediaTypeProblem, parseMediaType, servedMediaType } from "./media-type";
 import type { AssetMount } from "./asset-paths";
+import type { AssetStore } from "./asset-store";
 import type { ExtensionRegistry } from "./extension-registry";
 import type { ReferenceView } from "./reference-view";
 import type {
@@ -50,9 +51,9 @@ export const FORMAT_CAPABILITIES: readonly FormatCapability[] = [
 /**
  * All well-known static capability roles across admission blocks (specs/extensions.md §8): format
  * roles plus project-section (`projectData`, `resolvePaths`), compile-away (`lower`), build-time
- * asset emission (`emit`), `<head>` contribution (`head`), static asset mounts (`assets`),
- * server-mount (`mount`), and connector (`dialect`, `deploySchema`, `bindings`, `testConnection`)
- * roles.
+ * asset emission (`emit`), `<head>` contribution (`head`), static asset mounts (`assets`), external
+ * stores (`stores`), server-mount (`mount`), and connector (`dialect`, `deploySchema`, `bindings`,
+ * `testConnection`) roles.
  *
  * `rewrite` is the narrow sibling of `serialize`, and the two are not ranked: a format may declare
  * either, both or neither. `serialize` says "this document round-trips through me"; `rewrite` says
@@ -69,6 +70,7 @@ export type ExtensionCapability =
   | "emit"
   | "head"
   | "assets"
+  | "stores"
   | "mount"
   | "dialect"
   | "deploySchema"
@@ -84,6 +86,7 @@ export const EXTENSION_CAPABILITIES: readonly ExtensionCapability[] = [
   "emit",
   "head",
   "assets",
+  "stores",
   "mount",
   "dialect",
   "deploySchema",
@@ -179,14 +182,14 @@ export interface ServerBlock {
 export type SqlDialect = "sqlite" | "postgres";
 
 /**
- * What a connector provides: a database speaking one of the SQL dialects, or a payment provider the
- * commerce mount drives (`commerce`).
+ * What a connector provides: a database speaking one of the SQL dialects, a payment provider the
+ * commerce mount drives (`commerce`), or a store the `storage` section names (`storage`).
  */
-export type ConnectorKind = SqlDialect | "commerce";
+export type ConnectorKind = SqlDialect | "commerce" | "storage";
 
 /**
- * A class provides connections, a database's or a payment provider's, iff it carries a `connector`
- * block.
+ * A class provides connections, a database's, a payment provider's or a store's, iff it carries a
+ * `connector` block.
  */
 export interface ConnectorBlock {
   provider: string;
@@ -194,6 +197,10 @@ export interface ConnectorBlock {
   local?: string;
   /** Bare import specifier the generated site worker imports the provider class from (§12). */
   module?: string;
+  /** The project section whose entries name this provider; {@link entrySchema} applies there (§12). */
+  section?: string;
+  /** JSON Schema for the keys an entry naming this provider carries (§12). */
+  entrySchema?: JsonObject;
   /** Provider-specific settings; the block is open by design and, like its descriptor, JSON. */
   [key: string]: JsonValue | undefined;
 }
@@ -209,10 +216,26 @@ export interface DeploySchemaResult {
   warnings: string[];
 }
 
+/** A provider a section's entries may name, as a settings form draws one (specs/extensions.md §9.1). */
+export interface SectionProvider {
+  /** What an entry's `provider` holds. */
+  provider: string;
+  label: string;
+  /** `connector.entrySchema`: the provider's own keys. */
+  entrySchema: JsonObject;
+  /** Control overrides for those keys, as `$studio.settings.entry.ui` gives them. */
+  ui?: JsonObject;
+  /** Whether the class has the `testConnection` capability. */
+  testable: boolean;
+}
+
 /** Result shape of the connector `testConnection` capability (specs/extensions.md §8). */
 export interface TestConnectionResult {
   ok: boolean;
+  /** Why it failed, as a sentence for the author. */
   error?: string;
+  /** What a passing test found, when "connected" does not say it all. */
+  detail?: string;
 }
 
 /**
@@ -530,6 +553,11 @@ export interface CapabilityContracts {
   assets: {
     args: [sectionValue: JxDocumentValue | null, context: SectionContext];
     result: AssetMount[] | null;
+  };
+  /** The external stores a section declares (specs/storage.md §5). */
+  stores: {
+    args: [sectionValue: JxDocumentValue | null, context: StoresContext];
+    result: AssetStore[] | null;
   };
   /** `context` is the one shared server context per isolate; its members belong to the mounts. */
   mount: { args: [options: MountOptions, context: object]; result: MountHandler };

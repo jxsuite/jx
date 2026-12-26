@@ -190,6 +190,16 @@
         "ajv": "^8.20.0",
       },
     },
+    "extensions/storage": {
+      "name": "@jxsuite/storage",
+      "version": "0.0.0",
+      "dependencies": {
+        "@jxsuite/schema": "workspace:^",
+      },
+      "devDependencies": {
+        "ajv": "^8.20.0",
+      },
+    },
     "packages/ai": {
       "name": "@jxsuite/ai",
       "version": "1.0.2",
@@ -994,6 +1004,8 @@
     "@jxsuite/site-jxsuite.com": ["@jxsuite/site-jxsuite.com@workspace:sites/jxsuite.com"],
 
     "@jxsuite/starters": ["@jxsuite/starters@workspace:packages/starters"],
+
+    "@jxsuite/storage": ["@jxsuite/storage@workspace:extensions/storage"],
 
     "@jxsuite/studio": ["@jxsuite/studio@workspace:packages/studio"],
 

@@ -18,6 +18,7 @@ export const CLASS_METHOD_ROLES = [
   "emit",
   "head",
   "assets",
+  "stores",
   "mount",
   "dialect",
   "deploySchema",
@@ -256,13 +257,20 @@ export const connectorBlockDefSchema = {
   // (specs/extensions.md §12).
   description:
     "Connection-provider admission block (specs/extensions.md §12). A class carrying this block " +
-    "provides connections of the given provider/kind: a database, or a payment provider.",
+    "provides connections of the given provider/kind: a database, a payment provider, or a store.",
   properties: {
+    entrySchema: {
+      description:
+        "JSON Schema for the keys an entry of `section` carries when it names this provider. The " +
+        "composed project schema applies it to those entries.",
+      type: "object",
+    },
     kind: {
       description:
-        "What the provider is: the SQL dialect family a database speaks (sqlite, postgres), or " +
-        "commerce for a payment provider the commerce mount drives.",
-      enum: ["sqlite", "postgres", "commerce"],
+        "What the provider is: the SQL dialect family a database speaks (sqlite, postgres), " +
+        "commerce for a payment provider the commerce mount drives, or storage for a store the " +
+        "storage section names.",
+      enum: ["sqlite", "postgres", "commerce", "storage"],
       type: "string",
     },
     local: {
@@ -275,6 +283,11 @@ export const connectorBlockDefSchema = {
     },
     provider: {
       description: "Provider identifier (e.g. d1, supabase, sqlite).",
+      type: "string",
+    },
+    section: {
+      description:
+        "The project section whose entries name this provider, where entrySchema applies.",
       type: "string",
     },
   },

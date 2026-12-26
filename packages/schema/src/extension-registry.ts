@@ -14,6 +14,7 @@
 import { FormatEntry, FormatRegistry, classDefFrom, loadClassFile } from "./format-registry";
 import type { FormatHostIO } from "./format-registry";
 import { isJsonObject, isString } from "./guards";
+import type { ProviderEntrySchema } from "./project-schemas";
 import type { JsonObject, JsonValue } from "../types";
 
 export type {
@@ -199,6 +200,11 @@ export class ExtensionRegistry {
     return this.#classes.filter((e) => e.capabilities.assets !== undefined);
   }
 
+  /** Classes declaring a `stores` capability (external stores, §8.7), in declaration order. */
+  storeProviders(): FormatEntry[] {
+    return this.#classes.filter((e) => e.capabilities.stores !== undefined);
+  }
+
   /** Server-mount classes, sorted by `server.order` (ascending; default 100), then name. */
   serverMounts(): FormatEntry[] {
     return this.#classes
@@ -212,6 +218,24 @@ export class ExtensionRegistry {
   /** Connection-provider classes (connector block). */
   connectors(): FormatEntry[] {
     return this.#classes.filter((e) => e.connector !== null);
+  }
+
+  /**
+   * Each enabled provider's own entry keys, for composing the project schema (§5.3, §12): the
+   * connector classes that declare both a `section` and an `entrySchema`.
+   */
+  providerEntrySchemas(): ProviderEntrySchema[] {
+    return this.connectors().flatMap(({ connector }) =>
+      connector && isString(connector.section) && isJsonObject(connector.entrySchema)
+        ? [
+            {
+              provider: connector.provider,
+              schema: connector.entrySchema,
+              section: connector.section,
+            },
+          ]
+        : [],
+    );
   }
 
   /** Resolved fragment paths of the given kind, in extension declaration order. */
