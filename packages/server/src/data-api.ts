@@ -22,7 +22,7 @@ import { isAbsolute, relative, resolve } from "node:path";
 import { Kysely, sql } from "kysely";
 import { buildProjectExtensionRegistry } from "@jxsuite/compiler/format-host";
 import { pushSectionOwners } from "@jxsuite/compiler/section-push";
-import { isBoolean, isNonNullObject, isString } from "@jxsuite/schema/guards";
+import { isBoolean, isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { loadDevVars, parseDevVars, projectDevEnv } from "./dev-vars.ts";
 import type { ProjectDevEnv } from "./dev-vars.ts";
@@ -35,6 +35,7 @@ import type {
   DataColumnMeta,
   DataConnectionInfo,
   DataConnectionsResponse,
+  DataConnectionTestRequest,
   DataConnectionTestResult,
   DataConnectorInfo,
   DataPushRequest,
@@ -391,27 +392,64 @@ function connectorInfo(entry: FormatEntry, provider: string): DataConnectorInfo 
   return info;
 }
 
+/** An entry of any section, 404 when undeclared. */
+function sectionEntry(project: ProjectSections, section: string, name: string): JsonObject {
+  const entries = project.config[section];
+  const def = isJsonObject(entries) && Object.hasOwn(entries, name) ? entries[name] : undefined;
+  if (!isJsonObject(def)) {
+    throw new ApiError(404, `The project declares no "${name}" in "${section}"`);
+  }
+  return def;
+}
+
+/** The provider of an entry of another section: a class whose `connector` names that section. */
+function sectionProviderEntry(
+  registry: ExtensionRegistry,
+  section: string,
+  provider: string,
+): FormatEntry {
+  const entry = registry
+    .connectors()
+    .find(({ connector }) => connector?.section === section && connector.provider === provider);
+  if (!entry?.capabilities.testConnection) {
+    throw new ApiError(400, `No enabled extension tests a "${provider}" entry of "${section}"`);
+  }
+  return entry;
+}
+
 /**
- * Probe a connection through the registry's testConnection capability (stand-in applied).
+ * Probe a connection through its provider's testConnection capability. A database connection is
+ * tested through its local stand-in, as the dev server uses it.
  *
  * @param {string} projectRoot
- * @param {string} connection - Connection name from the `connections` section
+ * @param {string} connection - Name of an entry of the section
+ * @param {string} [section] - The section the entry is in (specs/extensions.md §12)
  * @returns {Promise<DataConnectionTestResult>}
  */
 export async function testDataConnection(
   projectRoot: string,
   connection: string,
+  section = "connections",
 ): Promise<DataConnectionTestResult> {
   const project = getProject(projectRoot);
-  const def = connectionDef(project, connection);
+  const database = section === "connections";
+  const def = database
+    ? connectionDef(project, connection)
+    : sectionEntry(project, section, connection);
   const registry = await getRegistry(projectRoot, project.config);
-  const entry = providerEntry(registry, String(def.provider ?? ""));
+  const provider = String(def.provider ?? "");
+  const entry = database
+    ? providerEntry(registry, provider)
+    : sectionProviderEntry(registry, section, provider);
   const env = projectDevEnv(projectRoot);
   // `ok` is compared with `=== true`, so only an explicit success counts.
   const result = await entry.call("testConnection", { ...def, $name: connection }, env);
   const outcome: DataConnectionTestResult = { ok: result.ok === true };
   if (result.error !== undefined) {
     outcome.error = result.error;
+  }
+  if (result.detail !== undefined) {
+    outcome.detail = result.detail;
   }
   return outcome;
 }
@@ -837,11 +875,11 @@ export async function handleDataApi(
         return Response.json(await listDataConnections(projectRoot));
       }
       case "POST /__studio/data/connections/test": {
-        const body = await jsonBody<{ connection?: string }>(req);
-        if (!body.connection) {
+        const { connection, section } = await jsonBody<Partial<DataConnectionTestRequest>>(req);
+        if (!connection) {
           throw new ApiError(400, "Missing connection");
         }
-        return Response.json(await testDataConnection(projectRoot, body.connection));
+        return Response.json(await testDataConnection(projectRoot, connection, section));
       }
       case "POST /__studio/data/push": {
         const body = await jsonBody<DataPushRequest>(req);

@@ -200,6 +200,17 @@
         "ajv": "^8.20.0",
       },
     },
+    "extensions/storage-s3": {
+      "name": "@jxsuite/storage-s3",
+      "version": "0.0.0",
+      "dependencies": {
+        "@jxsuite/schema": "workspace:^",
+        "@jxsuite/storage": "workspace:^",
+      },
+      "devDependencies": {
+        "ajv": "^8.20.0",
+      },
+    },
     "packages/ai": {
       "name": "@jxsuite/ai",
       "version": "1.0.2",
@@ -1006,6 +1017,8 @@
     "@jxsuite/starters": ["@jxsuite/starters@workspace:packages/starters"],
 
     "@jxsuite/storage": ["@jxsuite/storage@workspace:extensions/storage"],
+
+    "@jxsuite/storage-s3": ["@jxsuite/storage-s3@workspace:extensions/storage-s3"],
 
     "@jxsuite/studio": ["@jxsuite/studio@workspace:packages/studio"],
 

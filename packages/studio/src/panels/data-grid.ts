@@ -21,7 +21,12 @@ import { layerHost } from "../ui/layers";
 import { openDialogSurface } from "../surfaces/dialog";
 import { mountDataActionsSurface } from "../surfaces/data-actions";
 import { mountPushPlanSurface } from "../surfaces/push-plan";
-import { dataSurfaceAvailable, pushSchema, testConnection } from "../services/data-service";
+import {
+  connectionTestAvailable,
+  dataSurfaceAvailable,
+  pushSchema,
+  testConnection,
+} from "../services/data-service";
 import { openGridSourcePicker } from "../grid/grid-open";
 import type { DataActionsSurfaceHandle, DataActionsView } from "../surfaces/data-actions";
 import type { DialogSurfaceHandle } from "../surfaces/dialog";
@@ -37,7 +42,7 @@ export function resetDataGridState(): void {
   actionsState = { pushing: false, testResult: null, testing: null };
   closePushDialog();
   for (const mount of mounted.values()) {
-    mount.dispose();
+    mount.row.dispose();
   }
   mounted.clear();
 }
@@ -200,11 +205,17 @@ async function applyPush(): Promise<void> {
 interface ActionsState {
   /** Connection currently being tested, when any. */
   testing: string | null;
-  testResult: (DataConnectionTestResult & { connection: string }) | null;
+  testResult: (DataConnectionTestResult & { connection: string; section: string }) | null;
   pushing: boolean;
 }
 
 let actionsState: ActionsState = { pushing: false, testResult: null, testing: null };
+
+/** A mounted row, and what its section last said about itself. */
+interface ActionsMount {
+  ctx: SectionActionsContext;
+  row: DataActionsSurfaceHandle;
+}
 
 /**
  * The row mounted in each host the settings machinery has handed us.
@@ -212,52 +223,65 @@ let actionsState: ActionsState = { pushing: false, testResult: null, testing: nu
  * Keyed by the host node, because one settings pane per stage means one host per stage (§18) and a
  * module-level single would make the second pane's row replace the first's.
  */
-const mounted = new Map<HTMLElement, DataActionsSurfaceHandle>();
+const mounted = new Map<HTMLElement, ActionsMount>();
 
 /** What the row says right now, for one section and its selected entry. */
 function projectActions(sectionKey: string, selected: string | null): DataActionsView {
-  const { testResult } = actionsState;
+  const { testing } = actionsState;
+  const testResult =
+    actionsState.testResult?.section === sectionKey ? actionsState.testResult : null;
   return {
+    dataState: shownWhen(isDataSection(sectionKey)),
     resultOk: testResult?.ok ? "true" : "false",
     resultState: shownWhen(testResult !== null),
     resultText: testResult
-      ? `${testResult.connection}: ${testResult.ok ? "connected" : (testResult.error ?? "failed")}`
+      ? `${testResult.connection}: ${testResult.ok ? (testResult.detail ?? "connected") : (testResult.error ?? "failed")}`
       : "",
     resultTitle: testResult?.error ?? "",
-    testDisabled: !selected || actionsState.testing !== null,
-    testLabel: actionsState.testing ? "Testing…" : "Test Connection",
-    testState: shownWhen(sectionKey === "connections"),
+    testDisabled: !selected || testing !== null,
+    testLabel: testing ? "Testing…" : "Test Connection",
+    testState: shownWhen(sectionKey !== "data"),
   };
 }
 
+/** Whether a section is one the data routes serve: the connector's host wire contract. */
+function isDataSection(sectionKey: string): boolean {
+  return sectionKey === "connections" || sectionKey === "data";
+}
+
 /**
- * The actions renderer for a data-domain contributed section, or null when the section is not
- * data-domain or the platform lacks the data routes. Section keys "connections"/"data" are the
- * connector's host wire contract (the same literals the backend's data routes serve) — the generic
- * contributed-section renderer itself stays extension-agnostic.
+ * The actions renderer for a contributed section, or null when it has none. A data-domain section
+ * has the push and the data grid, and a section whose providers can be tested has the test; both
+ * need the platform to serve the routes behind them. The generic contributed-section renderer
+ * itself stays extension-agnostic.
  *
  * It is a MOUNT rather than a template: the returned function is handed the host the section
  * document made, and the second call for the same host projects into the row already there.
  *
  * @param {string} sectionKey
+ * @param {boolean} [testable] - Whether a provider of the section's entries can be tested
  * @returns {((host: HTMLElement, ctx: SectionActionsContext) => void) | null}
  */
 export function dataSectionActions(
   sectionKey: string,
+  testable = false,
 ): ((host: HTMLElement, ctx: SectionActionsContext) => void) | null {
-  if ((sectionKey !== "connections" && sectionKey !== "data") || !dataSurfaceAvailable()) {
+  const available = isDataSection(sectionKey)
+    ? dataSurfaceAvailable()
+    : testable && connectionTestAvailable();
+  if (!available) {
     return null;
   }
   return (host, ctx) => paintSectionActions(host, sectionKey, ctx);
 }
 
-async function runTest(connection: string, rerender: () => void): Promise<void> {
+async function runTest(section: string, connection: string, rerender: () => void): Promise<void> {
   actionsState.testing = connection;
   actionsState.testResult = null;
   rerender();
-  const result = await testConnection(connection);
+  const result = await testConnection(connection, section === "connections" ? undefined : section);
   actionsState.testing = null;
-  actionsState.testResult = { ...result, connection };
+  actionsState.testResult = { ...result, connection, section };
   rerender();
 }
 
@@ -266,29 +290,36 @@ function paintSectionActions(
   sectionKey: string,
   ctx: SectionActionsContext,
 ): void {
-  const { rerender, selected } = ctx;
+  const view = projectActions(sectionKey, ctx.selected);
   const existing = mounted.get(host);
   if (existing) {
-    existing.update(projectActions(sectionKey, selected));
+    existing.ctx = ctx;
+    existing.row.update(view);
     return;
   }
-  // On the connections section a selected entry scopes both Test and Push to that connection.
-  const target = () => (sectionKey === "connections" ? (ctx.selected ?? undefined) : undefined);
-  mounted.set(
-    host,
-    mountDataActionsSurface(host, projectActions(sectionKey, selected), {
+  /* The row is mounted once and the reader goes on selecting entries, so a press reads the context
+     of the last redraw and never the one it was mounted with. */
+  const record: ActionsMount = {
+    ctx,
+    row: mountDataActionsSurface(host, view, {
       openGrid: () => {
         void openGridSourcePicker();
       },
       push: () => {
-        void startPush(target(), rerender);
+        // On the connections section a selected entry scopes both Test and Push to that connection.
+        const { rerender, selected } = record.ctx;
+        void startPush(
+          sectionKey === "connections" ? (selected ?? undefined) : undefined,
+          rerender,
+        );
       },
       test: () => {
-        const connection = ctx.selected;
-        if (connection) {
-          void runTest(connection, rerender);
+        const { rerender, selected } = record.ctx;
+        if (selected) {
+          void runTest(sectionKey, selected, rerender);
         }
       },
     }),
-  );
+  };
+  mounted.set(host, record);
 }

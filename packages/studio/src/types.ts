@@ -605,8 +605,11 @@ export interface StudioPlatform {
   // Intentionally bypasses table permission rules; the backend boundary is the gate.
   /** List connector connections with configured state, table names, and provider metadata. */
   dataConnections?: () => Promise<DataConnectionsResponse>;
-  /** Probe one connection through the backend's connector registry. */
-  dataConnectionTest?: (connection: string) => Promise<DataConnectionTestResult>;
+  /**
+   * Probe one entry of a section whose entries name a provider, through the backend's connector
+   * registry. `section` defaults to `connections`.
+   */
+  dataConnectionTest?: (connection: string, section?: string) => Promise<DataConnectionTestResult>;
   /**
    * Run a class's `$studio.stateAction` on one state entry: post `{ entry, test: true }` to the
    * mount path `post` (specs/extensions.md §10) and hand back the status and the JSON answer. Only

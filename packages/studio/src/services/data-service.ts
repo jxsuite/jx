@@ -52,14 +52,25 @@ export async function fetchConnections(): Promise<DataConnectionsResponse | null
   return platform.dataConnections();
 }
 
-/** Probe one connection; degrades to an error result instead of throwing. */
-export async function testConnection(connection: string): Promise<DataConnectionTestResult> {
+/** True when the platform can test a connection. */
+export function connectionTestAvailable(): boolean {
+  return isFunction(platformOrNull()?.dataConnectionTest);
+}
+
+/**
+ * Probe one entry of a section whose entries name a provider; degrades to an error result instead
+ * of throwing.
+ */
+export async function testConnection(
+  connection: string,
+  section?: string,
+): Promise<DataConnectionTestResult> {
   const platform = platformOrNull();
   if (!isFunction(platform?.dataConnectionTest)) {
     return { error: "Connection tests are not supported by this backend", ok: false };
   }
   try {
-    return await platform.dataConnectionTest(connection);
+    return await platform.dataConnectionTest(connection, section);
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error), ok: false };
   }

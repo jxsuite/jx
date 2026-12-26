@@ -625,6 +625,7 @@ describe("chromium desktop platform", () => {
     const connections = await platform.dataConnections!();
     expect(connections.connections[0]!.name).toBe("main");
     expect(await platform.dataConnectionTest!("main")).toEqual({ ok: true });
+    expect(await platform.dataConnectionTest!("media", "storage")).toEqual({ ok: true });
     const push = await platform.dataPush!({ dryRun: true });
     expect(push.plan).toHaveLength(1);
     const rows = await platform.dataRows!({ limit: 50, table: "posts" });

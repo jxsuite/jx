@@ -517,7 +517,8 @@ export const STUDIO_ROUTES = {
   dataConnectionTest: route(
     "POST",
     "/__studio/data/connections/test",
-    "Probe a connection {connection} → DataConnectionTestResult (backs dataConnectionTest)",
+    "Probe an entry of a section whose entries name a provider {connection, section?} → " +
+      "DataConnectionTestResult; `section` defaults to `connections` (backs dataConnectionTest)",
     "The Test Connection action is hidden.",
   ),
   dataPush: route(
