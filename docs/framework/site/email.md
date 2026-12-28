@@ -47,6 +47,8 @@ Declare the connection once, in the project file's `state`, so every page can us
 }
 ```
 
+A form inside a component needs its message in that component's own `state`, because a component doesn't inherit project entries. Its `connection` still names the project's. Binding the form to a message the project declares fails the build.
+
 The sender's domain must be onboarded to Cloudflare Email Sending.
 
 A connection sends one of two ways:

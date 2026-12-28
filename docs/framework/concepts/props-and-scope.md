@@ -154,7 +154,7 @@ A [named formula](/docs/framework/concepts/expressions#named-formulas-and-call) 
 What crosses is deliberately narrow:
 
 - **Only pure formulas that read no project data.** The entry has `parameters`, an `$expression` that changes nothing, and reads only its arguments, globals and other inherited formulas. A formula that reads a project value such as `state.currency` stays on the page side, together with anything that calls it. Pass the value as a parameter and it crosses.
-- **Never data.** Project values, `$site` and `$page` are still invisible inside a component. A formula that formats in the page's language therefore uses the default language inside a component, unless the component is passed the language as a prop and hands it on as an argument.
+- **Never data.** Project values, `$site` and `$page` are still invisible inside a component. A formula that formats in the page's language therefore uses the default language inside a component, unless the component is passed the language as a prop and hands it on as an argument. A component whose event handler is bound to a project entry fails the build, which names the handler: declare the entry in the component's own `state`.
 - **The component's own names win.** A `state` entry or a prop with the same name as a project formula replaces it for that component.
 - **From the project, not from the page.** State declared on a page or a layout never reaches a component, so a component renders the same on every page.
 

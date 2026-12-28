@@ -2155,6 +2155,77 @@ describe("compileElement — the property bridge (spec.md §13.2, §16.2)", () =
   });
 });
 
+describe("compileElement — a handler naming project state (spec.md §13.4)", () => {
+  const projectState = {
+    "a/b": "x",
+    send: { $prototype: "SendEmail", timing: "client" },
+    shout: {
+      $expression: { operator: "+", target: { $ref: "$args/text" }, value: "!" },
+      parameters: ["text"],
+    },
+  } satisfies Record<string, JxStateDefinition>;
+  const form = (ref: string, extra: Partial<JxDocument> = {}): JxDocument => ({
+    children: [{ onsubmit: { $ref: ref }, tagName: "form" }],
+    tagName: "test-handler-scope",
+    ...extra,
+  });
+
+  test("fails, naming the handler and the entry", async () => {
+    const compiled = compileElement(form("#/state/send"), { projectState });
+    await expect(compiled).rejects.toThrow(
+      /component does not inherit project state[^]*\/children\/0\/onsubmit: "#\/state\/send"/u,
+    );
+  });
+
+  test("names every such handler, the root's and a repeater's too", async () => {
+    const doc = form("#/state/a~1b", {
+      children: [
+        {
+          $prototype: "Array",
+          items: [1],
+          map: { onclick: { $ref: "#/state/send" }, tagName: "button" },
+        },
+      ],
+      onclick: { $ref: "#/state/a~1b" },
+    });
+    const compiled = compileElement(doc, { projectState });
+    await expect(compiled).rejects.toThrow('/onclick: "#/state/a/b"');
+    await expect(compiled).rejects.toThrow('/map/onclick: "#/state/send"');
+  });
+
+  test("fails on a handler passed to a child through $props", async () => {
+    const child = { $props: { onAction: { $ref: "#/state/send" } }, tagName: "x-child" };
+    const doc = form("#/state/own", { children: [child] });
+    await expect(compileElement(doc, { projectState })).rejects.toThrow(
+      '/children/0/$props/onAction: "#/state/send"',
+    );
+    const { files } = await compileElement(
+      { ...doc, state: { send: { type: "object" } } },
+      { projectState },
+    );
+    expect(files[0]!.content).toContain(".onAction=");
+  });
+
+  test("a nested element's state does not put an entry in the component's scope", async () => {
+    const doc = form("#/state/own", {
+      children: [{ state: { send: { type: "object" } }, tagName: "div" }],
+      onclick: { $ref: "#/state/send" },
+    });
+    await expect(compileElement(doc, { projectState })).rejects.toThrow('/onclick: "#/state/send"');
+  });
+
+  test("accepts an entry the component declares or inherits, and a name the project lacks", async () => {
+    const declared = form("#/state/send", { state: { send: { type: "object" } } });
+    for (const doc of [declared, form("#/state/shout"), form("#/state/own")]) {
+      const { files } = await compileElement(doc, { projectState });
+      expect(files[0]!.content).toContain("@submit=");
+    }
+    // Outside a project there is no project entry to name.
+    const alone = await compileElement(form("#/state/send"));
+    expect(alone.files).toHaveLength(1);
+  });
+});
+
 // ─── Lifecycle hooks and observed attributes ────────────────────────────────
 
 describe("compileElement — lifecycle and observed attributes (spec.md §16.4, §16.5)", () => {
