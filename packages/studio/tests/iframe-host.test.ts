@@ -5861,6 +5861,9 @@ describe("commandTargetClick", () => {
       expect(doc.state.q).toBe("old");
       send(1, 0, "");
       expect(tab.session.ui.stateValues).toEqual({ q: "" });
+      // Typing the document's own value back clears the override instead of storing a copy of it.
+      send(1, 0, "old");
+      expect(tab.session.ui.stateValues).toEqual({});
     } finally {
       setActiveRegistry(null);
     }

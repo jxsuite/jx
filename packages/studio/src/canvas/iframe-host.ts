@@ -2552,13 +2552,15 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
         return;
       }
       const entry = doc.state[ref.name];
+      const own = documentStateValue(entry);
       if (
         isPlainStateEntry(entry) &&
-        (isString(documentStateValue(entry)) || (isJsonObject(entry) && entry.type === "string"))
+        (isString(own) || (isJsonObject(entry) && entry.type === "string"))
       ) {
+        // The document's own value clears the override, as the Data panel's field does.
         void runActiveReported(
           "canvas.setStateValue",
-          { key: ref.name, pane, value: msg.value },
+          { key: ref.name, pane, value: msg.value === own ? null : msg.value },
           "Canvas",
         );
       }
