@@ -322,6 +322,29 @@ describe("syncExtensionSettingsSections", () => {
     expect(body().querySelector('[data-prop="moderation"] [part="checkbox"]')).not.toBeNull();
   });
 
+  test("a section offers a connection test when one of its providers can be tested", async () => {
+    const provider = { entrySchema: {}, label: "S3", provider: "s3", testable: false };
+    const section = (testable: boolean) =>
+      extensionsWith([{ ...guestbookContribution, providers: [{ ...provider, testable }] }]);
+    const testButton = async (testable: boolean) => {
+      refreshFormats();
+      installMockPlatform({
+        dataConnectionTest: async () => ({ ok: true }),
+        listExtensions: async () => section(testable),
+      });
+      resetExtensionSettingsSections();
+      await syncExtensionSettingsSections();
+      setSettingsSection("overview");
+      await navLabels();
+      setSettingsSection("guestbook");
+      await navLabels();
+      await flush(8);
+      return body().querySelector('[part="test"]');
+    };
+    expect(await testButton(true)).not.toBeNull();
+    expect(await testButton(false)).toBeNull();
+  });
+
   test("a section's own intro opens the body in place of its group's sentence", async () => {
     installMockPlatform({
       listExtensions: async () =>
