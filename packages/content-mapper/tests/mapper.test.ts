@@ -214,14 +214,10 @@ const { signal } = new AbortController();
 
 /** Open a project as the compiler does, by the path of its `tsconfig`. */
 async function open(configFileName: string) {
-  const opened = await mapper.openProject?.(
+  return await mapper.openProject(
     { compilerOptions: {}, configFileName, projectHandle: "p" },
     { positionEncoding: "utf-16", signal },
   );
-  if (!opened?.project) {
-    throw new Error("The mapper remembers something for every project");
-  }
-  return { ...opened, project: opened.project };
 }
 
 /** Map one file as the compiler asks, in the encoding it agreed on. */
