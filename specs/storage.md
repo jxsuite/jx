@@ -260,12 +260,12 @@ The connection is a directory URL and the names of the variables holding a user 
 
 External standards this specification binds itself to. Vocabulary and cell grammar: [`standards.md`](./standards.md).
 
-| Standard                                           | Class       | Binds | Evidence | Note                                                                                                                                                 |
-| -------------------------------------------------- | ----------- | ----- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [RFC 4918](https://www.rfc-editor.org/rfc/rfc4918) | **Pending** | §10.3 | —        | `gap:storage-webdav` The WebDAV methods a store needs: PROPFIND, MKCOL, MOVE, COPY and multistatus answers. Locking is not planned.                  |
-| [RFC 7523](https://www.rfc-editor.org/rfc/rfc7523) | **Pending** | §10.2 | —        | `gap:storage-drive-jwt` A service account exchanges a signed JWT for an access token, which is this grant.                                           |
-| [RFC 7617](https://www.rfc-editor.org/rfc/rfc7617) | **Pending** | §10.3 | —        | `gap:storage-webdav-basic` A WebDAV connection authenticates with Basic credentials over `https`.                                                    |
-| [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110) | **Pending** | §5    | —        | `gap:storage-conditional-write` A range read is a `Range` request and `ifAbsent` is `If-None-Match: *`; a service without the latter is asked first. |
+| Standard                                           | Class       | Binds | Evidence | Note                                                                                                                                                                              |
+| -------------------------------------------------- | ----------- | ----- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [RFC 4918](https://www.rfc-editor.org/rfc/rfc4918) | **Pending** | §10.3 | —        | `gap:storage-webdav` The WebDAV methods a store needs: PROPFIND, MKCOL, MOVE, COPY and multistatus answers. Locking is not planned.                                               |
+| [RFC 7523](https://www.rfc-editor.org/rfc/rfc7523) | **Pending** | §10.2 | —        | `gap:storage-drive-jwt` A service account exchanges a signed JWT for an access token, which is this grant.                                                                        |
+| [RFC 7617](https://www.rfc-editor.org/rfc/rfc7617) | **Pending** | §10.3 | —        | `gap:storage-webdav-basic` A WebDAV connection authenticates with Basic credentials over `https`.                                                                                 |
+| [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110) | **Pending** | §5    | —        | `gap:storage-conditional-write` A range read is a `Range` request and `ifAbsent` looks the name up and then sends `If-None-Match: *`, because some services ignore the condition. |
 
 ## Changelog
 

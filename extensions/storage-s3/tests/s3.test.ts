@@ -45,6 +45,7 @@ const rejection = async <T>(action: Promise<T>) => {
 
 for (const [options, extra] of [
   [{ pageSize: 2 }, {}],
+  [{ ignoresCondition: true }, {}],
   [{ unconditional: true }, { prefix: "/site/media/", region: "us-east-1" }],
 ] as const) {
   describe(`conforms (${JSON.stringify({ ...options, ...extra })})`, () => {
@@ -184,6 +185,15 @@ describe("a refusal", () => {
     const error = await rejection(backend.write("a.txt", new Blob(["x"]), {}));
     expect(error?.code).toBe("unavailable");
   });
+});
+
+test("a name taken between the look and the write is refused, not replaced", async () => {
+  const { backend, server } = open();
+  server.answers.push(new Response(null, { status: 404 }), new Response(null, { status: 412 }));
+  const write = backend.write("a.txt", new Blob(["late"]), { ifAbsent: true });
+  const refusal = await rejection(write);
+  expect(refusal?.code).toBe("exists");
+  expect(server.objects.size).toBe(0);
 });
 
 test("a range past the end of a file is no bytes", async () => {

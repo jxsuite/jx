@@ -160,6 +160,10 @@ class S3Backend implements StoreBackend {
     const headers = { "content-type": mediaType, ...caching };
     const key = this.#key(path);
     if (options.ifAbsent) {
+      // Some services take the condition below and ignore it, so the name is always looked up first.
+      if ((await this.stat(path)) !== null) {
+        throw this.#used(path);
+      }
       const conditional = { ...headers, "if-none-match": "*" };
       const response = await this.#send("PUT", {
         body,
@@ -176,9 +180,6 @@ class S3Backend implements StoreBackend {
         throw this.#used(path);
       }
       // The service has no conditional write, so another writer can still get in between.
-      if ((await this.stat(path)) !== null) {
-        throw this.#used(path);
-      }
     }
     await this.#send("PUT", { body, headers, key });
     return await this.#written(path);

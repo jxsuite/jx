@@ -78,7 +78,7 @@ A site built on this repository already needed a one-off extension to build its 
 
 ## Acceptance
 
-- With MinIO: add a store in Settings, test it, and drop a 6000 pixel photo on the canvas. The stored original is at most `maxWidth` wide, its sizes are under `_jx/variants/`, and the picker shows one item.
+- With a local S3 server (Garage): add a store in Settings, test it, and drop a 6000 pixel photo on the canvas. The stored original is at most `maxWidth` wide, its sizes are under `_jx/variants/`, and the picker shows one item.
 - Build and preview: `<picture>` names the public address. After the photo is replaced, the earlier build still displays.
 - A rename in Studio repairs every reference. `delivery: "site"` builds with no document edited.
 - The same against an R2 bucket, a Nextcloud server and a Shared Drive.

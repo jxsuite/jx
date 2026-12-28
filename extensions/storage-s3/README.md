@@ -34,7 +34,7 @@ The key needs to list the bucket and to read, write and delete its objects. A ke
 ## Limits
 
 - A file is uploaded in one request, which Amazon S3 limits to 5 GB.
-- A rename is a copy and a removal, and a service without conditional writes is asked first whether a name is in use. Another writer can get in between.
+- A rename is a copy and a removal, and a new file's name is looked up before it is written. Where a service has no conditional writes, or ignores them as Garage does, another writer can get in between.
 
 ## Development
 

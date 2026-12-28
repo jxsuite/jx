@@ -13,6 +13,8 @@ export interface FakeOptions {
   pageSize?: number;
   /** Answer a conditional write with 501, as a service without them does. */
   unconditional?: boolean;
+  /** Take a conditional write and overwrite anyway, as Garage does. */
+  ignoresCondition?: boolean;
 }
 
 const escape = (text: string) =>
@@ -118,7 +120,7 @@ export class FakeS3 {
       this.objects.set(key, { ...from, modified: new Date() });
       return new Response("<CopyObjectResult><ETag>x</ETag></CopyObjectResult>");
     }
-    if (request.headers.get("if-none-match") === "*") {
+    if (request.headers.get("if-none-match") === "*" && !this.#options.ignoresCondition) {
       if (this.#options.unconditional) {
         return failure(501, "NotImplemented");
       }
