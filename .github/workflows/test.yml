@@ -361,10 +361,10 @@ jobs:
       # silent-catch budget were all enforced only by a human typing `bun run lint:styles`. Its unit
       # tests ran in the matrix and its rules did not, so a gate could be extended — and was, for the
       # surface documents — while never once judging the repository.
-      - run: bun --cwd packages/studio run lint:styles
+      - run: bun run --cwd packages/studio lint:styles
       # styles/tokens.css and styles/forced-colors.css are GENERATED from their .json sources. Same shape as `schema:verify`: the
       # generator owns the bytes, a reviewer reads the meaning, and a hand-edit is a red X here.
-      - run: bun --cwd packages/studio run styles:check
+      - run: bun run --cwd packages/studio styles:check
       # The hosting contract, compiled under a CONSUMER's flags rather than this repo's.
       # jx-platform sets exactOptionalPropertyTypes, verbatimModuleSyntax and isolatedModules, none
       # of which the root tsconfig sets — and two type errors in the contract were found by
@@ -646,8 +646,11 @@ jobs:
   # `paths:` filter, so it always runs and always reports — a required check on a path-filtered
   # workflow hangs pending forever instead.
   #
-  # It tests for failure/cancelled rather than requiring success, because `skipped` is the POINT
-  # of this design: a job the diff cannot reach must leave this green.
+  # It accepts `success` and `skipped` and refuses every other result. `skipped` is the POINT of
+  # this design: a job the diff cannot reach must leave this green. The rest is refused by default
+  # rather than by name, because the list of bad results is GitHub's to extend: a macOS leg no runner
+  # picked up reports `abandoned`, and a gate naming only `failure` and `cancelled` merged #982 past
+  # it. scripts/ci/gate.test.ts runs this step's script.
   ci:
     if: always()
     needs:
@@ -673,7 +676,7 @@ jobs:
         run: |
           echo "scope: $MODE — job results: $RESULTS"
           for result in $RESULTS; do
-            if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
+            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
               echo "::error::a required job reported '$result'"
               exit 1
             fi
