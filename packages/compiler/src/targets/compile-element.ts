@@ -80,6 +80,7 @@ import {
   emitRequestFetch,
   emitServerCall,
   escapeHtml,
+  assertHandlersInScope,
   inheritProjectFormulas,
   isMutating,
   isPureTypeDef,
@@ -339,6 +340,7 @@ export async function compileElement(
       throw new Error(`compileElement: tagName "${tagName}" must contain a hyphen`);
     }
     assertExpressionRules(doc);
+    assertHandlersInScope(doc, opts.projectState);
 
     const { dirname: dn } = await import("node:path");
     const currentDir = filePath ? dn(filePath) : null;

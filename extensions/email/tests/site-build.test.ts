@@ -5,7 +5,7 @@
  * §13.2, §13.3).
  */
 
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import {
   copyFileSync,
   mkdirSync,
@@ -183,5 +183,65 @@ describe("a site that sends email, built for Workers", () => {
     expect(errors.map(String).join("\n")).toContain(
       'a recipient read from a field needs a "guard"',
     );
+  });
+});
+
+describe("a form inside a component", () => {
+  const ROOT = resolve(import.meta.dir, "__test-site-build-email-component__");
+  const form = { children: [], onsubmit: { $ref: "#/state/sendLead" }, tagName: "form" };
+
+  /** Build a site whose one form is in a component, with the message where the test puts it. */
+  async function build(projectState: JsonObject, componentState: JsonObject) {
+    const files = {
+      "components/lead-form.json": {
+        children: [form],
+        state: componentState,
+        tagName: "lead-form",
+      },
+      "package.json": { name: "email-component-site", type: "module" },
+      "pages/index.json": {
+        $elements: [{ $ref: "../components/lead-form.json" }],
+        children: [{ tagName: "lead-form" }],
+        tagName: "main",
+      },
+      "project.json": {
+        build: { adapter: "cloudflare-pages", outDir: "./dist" },
+        extensions: ["@jxsuite/email"],
+        name: "Email Component Site",
+        state: {
+          mail: {
+            $prototype: "EmailConnection",
+            accountIdEnv: "ACC",
+            apiTokenEnv: "TOK",
+            from: { email: "site@example.com" },
+            timing: "client",
+            transport: "api",
+          },
+          ...projectState,
+        },
+        url: "https://example.com",
+      },
+    } satisfies Record<string, JsonObject>;
+    for (const [path, content] of Object.entries(files)) {
+      write(resolve(ROOT, path), content);
+    }
+    return await buildSite(ROOT, { verbose: false });
+  }
+
+  afterEach(() => {
+    rmSync(ROOT, { force: true, recursive: true });
+  });
+
+  test("sends a message the component declares, through the project's connection", async () => {
+    const { errors } = await build({}, { sendLead });
+    expect(errors).toEqual([]);
+    const module = readFileSync(resolve(ROOT, "dist/components/lead-form.js"), "utf8");
+    expect(module).toContain("components/lead-form.json#/state/sendLead");
+  });
+
+  test("fails the build when the message is the project's, naming the handler", async () => {
+    const { errors } = await build({ sendLead }, {});
+    expect(errors).toHaveLength(1);
+    expect(String(errors[0])).toContain('/children/0/onsubmit: "#/state/sendLead"');
   });
 });

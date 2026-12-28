@@ -83,6 +83,7 @@ import {
 import type { TagNameSlot } from "@jxsuite/schema/guards";
 import { isRunnableScript } from "@jxsuite/schema/document-scripts";
 import { joinChildren } from "./child-separator.ts";
+import { walk } from "@jxsuite/schema/overlays";
 import { resolveShadowMode, styleScopePrefix } from "./shadow.ts";
 import type { ToggleState } from "./shadow.ts";
 import {
@@ -220,6 +221,53 @@ export function assertExpressionRules(doc: ExpressionSource): void {
   if (defects.length > 0) {
     throw new Error(
       `expression rules (spec.md §19):\n${defects.map((d) => `  ${d.pointer}: ${d.message}`).join("\n")}`,
+    );
+  }
+}
+
+/**
+ * Refuse a component whose event handler names a project `state` entry it does not inherit (spec.md
+ * §13.4). The component's module would bind the event to nothing, and a prop cannot supply the
+ * handler either, since a component takes only the props it declares.
+ *
+ * Judged after {@link inheritProjectFormulas}, so a formula the component inherits is one it has. A
+ * name the project does not declare is left alone: the component's own code may put it in scope.
+ *
+ * @param doc - The component definition, with what it inherits
+ * @param projectState - `project.json` `state`
+ * @throws {Error} One line per handler, each naming its JSON Pointer
+ */
+export function assertHandlersInScope(
+  doc: JxElement | JxDocument,
+  projectState: Record<string, JxStateDefinition> | null | undefined,
+): void {
+  if (!projectState) {
+    return;
+  }
+  const own = new Set<string>();
+  const handlers: { name: string; pointer: string }[] = [];
+  for (const { node, path } of walk(doc)) {
+    for (const key of Object.keys(node.state ?? {})) {
+      own.add(key);
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (key.startsWith("on") && isRef(value) && value.$ref.startsWith("#/state/")) {
+        const [name = ""] = refSegments(value.$ref.slice("#/state/".length));
+        const pointer = [...path, key].map((part) => `/${escapeToken(String(part))}`).join("");
+        handlers.push({ name, pointer });
+      }
+    }
+  }
+  const dead = handlers.filter(({ name }) => !own.has(name) && Object.hasOwn(projectState, name));
+  if (dead.length > 0) {
+    throw new Error(
+      `a component does not inherit project state (spec.md §13.4):\n${dead
+        .map(
+          ({ name, pointer }) =>
+            `  ${pointer}: "#/state/${name}" is declared by the project; declare "${name}" in the ` +
+            "component's own state",
+        )
+        .join("\n")}`,
     );
   }
 }
