@@ -2193,6 +2193,27 @@ describe("compileElement — a handler naming project state (spec.md §13.4)", (
     await expect(compiled).rejects.toThrow('/map/onclick: "#/state/send"');
   });
 
+  test("fails on a handler passed to a child through $props", async () => {
+    const child = { $props: { onAction: { $ref: "#/state/send" } }, tagName: "x-child" };
+    const doc = form("#/state/own", { children: [child] });
+    await expect(compileElement(doc, { projectState })).rejects.toThrow(
+      '/children/0/$props/onAction: "#/state/send"',
+    );
+    const { files } = await compileElement(
+      { ...doc, state: { send: { type: "object" } } },
+      { projectState },
+    );
+    expect(files[0]!.content).toContain(".onAction=");
+  });
+
+  test("a nested element's state does not put an entry in the component's scope", async () => {
+    const doc = form("#/state/own", {
+      children: [{ state: { send: { type: "object" } }, tagName: "div" }],
+      onclick: { $ref: "#/state/send" },
+    });
+    await expect(compileElement(doc, { projectState })).rejects.toThrow('/onclick: "#/state/send"');
+  });
+
   test("accepts an entry the component declares or inherits, and a name the project lacks", async () => {
     const declared = form("#/state/send", { state: { send: { type: "object" } } });
     for (const doc of [declared, form("#/state/shout"), form("#/state/own")]) {
