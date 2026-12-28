@@ -7,7 +7,7 @@
 
 import { postMessageChannel } from "./iframe-channel";
 import { rectOf } from "../utils/geometry";
-import { displayTagName, isNonNullObject } from "@jxsuite/schema/guards";
+import { displayTagName, isNodeObject, isNonNullObject, isRef } from "@jxsuite/schema/guards";
 import {
   applyCanvasDialogOpen,
   applyCanvasPopoverOpen,
@@ -752,6 +752,28 @@ export function startCanvasIframe(opts: {
       promotePressedRow(target, extending);
     },
   });
+  // Wait for the native commit. Redrawing on each keystroke would interrupt composition.
+  const onStateInput = (event: Event) => {
+    const input = event.target;
+    if (
+      !isEditableMode(currentMode) ||
+      !shadowDoc ||
+      !(input instanceof HTMLInputElement) ||
+      (input.type !== "text" && input.type !== "search")
+    ) {
+      return;
+    }
+    const stamp = stampedPathOf(input);
+    if (stamp === undefined) {
+      return;
+    }
+    const path = parseJxPath(stamp);
+    const node = getNodeAtPath(shadowDoc, path);
+    if (isNodeObject(node) && node.tagName === "input" && isRef(node.value)) {
+      channel.post({ gen: renderedGen, kind: "stateInput", path, value: input.value });
+    }
+  };
+  container.addEventListener("change", onStateInput, true);
   // Report clicks that land on LAYOUT chrome. The interaction wiring above only knows about
   // `[data-jx-path]` nodes, and layout chrome has none — so this is the listener that makes "My
   // Site" in the header answer a click at all. It runs in CAPTURE alongside the interaction click
@@ -1564,6 +1586,7 @@ export function startCanvasIframe(opts: {
     container.removeEventListener("load", onImageLoad, true);
     stopAutoScroll();
     heightObserver?.disconnect();
+    container.removeEventListener("change", onStateInput, true);
     container.ownerDocument.removeEventListener("click", onLayoutClick, true);
     container.ownerDocument.removeEventListener("wheel", onWheel);
     container.ownerDocument.removeEventListener("dragenter", onNativeDragOver, true);

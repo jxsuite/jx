@@ -799,6 +799,8 @@ export const FRAME_CAPABILITIES: readonly FrameCapability[] = [
 
 /** Messages the canvas iframe sends back to the editor (parent). */
 export type IframeToParent =
+  /** A committed text edit. The host resolves the binding from its own copy of the page (§4.5). */
+  | { kind: "stateInput"; gen: number; path: (string | number)[]; value: string }
   /*
    * The frame has booted. `capabilities` names what THIS build of the frame understands beyond the
    * protocol it shipped with (studio.md §4.5): the frame bundle is prebuilt, a message kind the

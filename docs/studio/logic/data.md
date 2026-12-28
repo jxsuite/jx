@@ -138,6 +138,8 @@ Nothing you click on the editing canvas runs, so a state the page only reaches t
 2. Choose or type the value to draw. A flag offers `true` and `false`, a value with **Options** offers those, and anything else is a text field, read as the entry's own type (a number for a number, JSON for a list or an object).
 3. The canvas re-renders with that value. Nothing is fetched again.
 
+You can also edit a text or search input on the canvas when its `value` points directly to a plain string entry such as `#/state/q`. Type the value and move focus out of the input. The **On canvas** field and other bindings update together. This leaves the saved value alone and runs no page handlers.
+
 The row now shows the value you set, in the accent color with an `=` in front, and gains a **Use the document's value** button. A long value is cut short in the row, so rest the pointer on it to read it whole. Click the button, or pick the first choice in the **On canvas** field, to go back. Setting the value the document already holds goes back too, since there is nothing to set.
 
 A value set this way is part of your editing session, like the row you last clicked in a list. It is never written to the file, so it does not mark the document as changed and there is nothing to undo. Only plain values have the field: a computed value, an expression, a function and a data source get their value from somewhere else.
