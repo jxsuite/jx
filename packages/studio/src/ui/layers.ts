@@ -579,8 +579,8 @@ const TOAST_VARIANT: Readonly<Record<Severity, ToastVariant>> = {
 };
 
 let _toastScope: EffectScope | null = null;
-/** Toast id → when it started settling in. Cleared by its own timer. */
-const _toastEntering = new Set<string>();
+/** Entry timers belong to the live toast rows, independently of their rest times. */
+const _toastEntering = new Map<string, ReturnType<typeof setTimeout>>();
 /** Toast ids whose settle window has already been armed, so a resting toast never re-arms one. */
 const _toastSettled = new Set<string>();
 
@@ -634,12 +634,20 @@ export function toastsAreHeld(): boolean {
  * lets {@link toastsAreHeld} hold one open forever without `probeIdle()` waiting forever with it.
  */
 export function overlayIdleBlockers(): readonly string[] {
-  return [..._toastEntering].map((id) => `overlay: toast ${id} settling in`);
+  return [..._toastEntering.keys()].map((id) => `overlay: toast ${id} settling in`);
+}
+
+function cancelSettle(id: string): void {
+  const timer = _toastEntering.get(id);
+  if (timer !== undefined) {
+    clearTimeout(timer);
+    _toastEntering.delete(id);
+  }
 }
 
 /** Take a toast away: its settle window ends with it, and the store drops the record. */
 function retireToast(id: string): void {
-  _toastEntering.delete(id);
+  cancelSettle(id);
   dismiss(id);
 }
 
@@ -647,15 +655,17 @@ function retireToast(id: string): void {
  * Give a newly-arrived toast its settle window, the account `overlayIdleBlockers` reads. The rest
  * period is the element's own clock (`timeout`), not a timer here.
  */
-function trackSettle(record: Notification): void {
-  if (_toastSettled.has(record.id)) {
+function trackSettle({ id }: Notification): void {
+  if (_toastSettled.has(id)) {
     return;
   }
-  _toastSettled.add(record.id);
+  _toastSettled.add(id);
   const settle = reducedMotion() ? 0 : TOAST_ENTER_MS;
   if (settle > 0) {
-    _toastEntering.add(record.id);
-    setTimeout(() => _toastEntering.delete(record.id), settle);
+    _toastEntering.set(
+      id,
+      setTimeout(() => _toastEntering.delete(id), settle),
+    );
   }
 }
 
@@ -763,6 +773,8 @@ export function mountToastHost(): void {
       }
       for (const id of _toastSettled) {
         if (!live.has(id)) {
+          // Key replacement, eviction and direct dismissal bypass the element's close event.
+          cancelSettle(id);
           _toastSettled.delete(id);
         }
       }
@@ -778,7 +790,9 @@ export function mountToastHost(): void {
 export function unmountToastHost(): void {
   _toastScope?.stop();
   _toastScope = null;
-  _toastEntering.clear();
+  for (const id of _toastEntering.keys()) {
+    cancelSettle(id);
+  }
   _toastSettled.clear();
   const pending = _toastMount;
   _toastMount = null;

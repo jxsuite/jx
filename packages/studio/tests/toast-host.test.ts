@@ -21,7 +21,7 @@ import {
   TOAST_ENTER_MS,
   unmountToastHost,
 } from "../src/ui/layers";
-import { notify, resetNotifications, toasts } from "../src/services/notify";
+import { dismiss, notify, resetNotifications, toasts } from "../src/services/notify";
 import { setActiveRegistry } from "../src/commands/active-registry";
 import { createCommandRegistry } from "../src/commands/registry";
 import { emptyContext, makeContext } from "../src/commands/context";
@@ -359,8 +359,10 @@ describe("lifetime", () => {
   });
 
   test("unmounting cancels every pending timer and clears the layer", async () => {
-    notify.info("brief", { timeoutMs: 10 });
+    // Keep the rest timer pending through the first render, even on a slow runner.
+    notify.info("brief", { timeoutMs: 4000 });
     await flush();
+    expect(host().querySelectorAll("jx-toast")).toHaveLength(1);
     unmountToastHost();
     expect(host().querySelectorAll("jx-toast")).toHaveLength(0);
     expect(overlayIdleBlockers()).toEqual([]);
@@ -374,6 +376,35 @@ describe("lifetime", () => {
 describe("overlayIdleBlockers", () => {
   test("is empty when nothing is on screen", () => {
     expect(overlayIdleBlockers()).toEqual([]);
+  });
+
+  test("dismissing a notification directly clears its settle window", async () => {
+    const media = answerMediaQueries(false);
+    try {
+      const record = notify.info("syncing", { timeoutMs: 0 });
+      await Promise.resolve();
+      expect(overlayIdleBlockers()).toHaveLength(1);
+      dismiss(record.id);
+      await Promise.resolve();
+      expect(overlayIdleBlockers()).toEqual([]);
+    } finally {
+      media.mockRestore();
+    }
+  });
+
+  test("only the replacement of a keyed toast can block idle", async () => {
+    const media = answerMediaQueries(false);
+    try {
+      notify.info("syncing", { key: "sync", timeoutMs: 0 });
+      await Promise.resolve();
+      const next = notify.success("synced", { key: "sync", timeoutMs: 0 });
+      await Promise.resolve();
+      const blockers = overlayIdleBlockers();
+      expect(blockers).toHaveLength(1);
+      expect(blockers[0]).toContain(next.id);
+    } finally {
+      media.mockRestore();
+    }
   });
 
   test("names a settling toast, then stops — a RESTING toast is not a blocker", async () => {
