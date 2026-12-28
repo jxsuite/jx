@@ -704,6 +704,17 @@ describe("startCanvasIframe — patch", () => {
     ]);
   });
 
+  test("an input the document did not draw sends nothing when it commits", async () => {
+    // Layout chrome and a component's own internals carry no path, so no binding can be looked up.
+    const { acks, container, pair } = await bootRendered(1);
+    const input = document.createElement("input");
+    input.value = "typed";
+    container.append(input);
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    pair.flush();
+    expect(acksOf(acks, "stateInput")).toHaveLength(0);
+  });
+
   /** Boot the iframe and land a render at `gen` so the shadow doc + DOM are ready to patch. */
   async function bootRendered(gen: number): Promise<{
     acks: IframeToParent[];
