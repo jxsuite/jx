@@ -2,18 +2,12 @@
 status: ready
 disposition: implement
 claims:
-  - storage.md#2
   - storage.md#5
   - storage.md#6
   - storage.md#6.2
   - storage.md#6.3
-  - storage.md#10.3
   - storage.md#11
 requires: []
-gaps:
-  - storage-conditional-write
-  - storage-webdav
-  - storage-webdav-basic
 workspaces:
   - packages/schema
   - packages/protocol
@@ -29,7 +23,7 @@ size: L
 
 ## Context
 
-`storage.md` §2, §5, §6 and §11 are `Partial`, §3, §4, §7 to §9, §10.1 and §10.2 are `Implemented` and the rest is `Pending`. Today a project's media can only live in its repository: listing, upload, rename and preview are keyed on a path under `public/` or beside a content entry (`packages/studio/src/files/media-paths.ts`, `packages/studio/src/ui/media-picker.ts`), and an asset mount is strictly a local directory resolved synchronously (`packages/schema/src/asset-paths.ts`).
+`storage.md` §5, §6 and §11 are `Partial` and the rest is `Implemented`. Today a project's media can only live in its repository: listing, upload, rename and preview are keyed on a path under `public/` or beside a content entry (`packages/studio/src/files/media-paths.ts`, `packages/studio/src/ui/media-picker.ts`), and an asset mount is strictly a local directory resolved synchronously (`packages/schema/src/asset-paths.ts`).
 
 A site built on this repository already needed a one-off extension to build its project pages from a Drive folder, and met three gaps. No `env` or `root` reached a remote loader; a failed remote load became an empty collection; and downloads had to be written into `public/`. The first two are closed (`extensions.md` §8).
 
@@ -37,7 +31,6 @@ A site built on this repository already needed a one-off extension to build its 
 
 - `storage.md` §2 to §11 → Implemented, and the spec graduates.
 - `@jxsuite/storage`, `@jxsuite/storage-s3`, `@jxsuite/storage-drive` and `@jxsuite/storage-webdav` ship.
-- The remaining `storage-` standards gaps close.
 
 ## Decisions
 
@@ -62,7 +55,7 @@ A site built on this repository already needed a one-off extension to build its 
 ## Tests
 
 - One conformance suite, run against an in-memory provider and every real one: paging, conditional write, move, ranges, and that no listing names `_jx/`.
-- AWS's published Signature Version 4 vectors; the Drive JWT verified by node's own RSA with a key made for each run; WebDAV multistatus answers recorded from Nextcloud and Apache.
+- AWS's published Signature Version 4 vectors; the Drive JWT verified by node's own RSA with a key made for each run; WebDAV multistatus answers recorded from Apache and rclone, and one in the form Nextcloud answers in.
 - Build snapshots for both delivery modes. A second build makes no encode and downloads no original, and an unreachable store fails the build.
 - No secret value appears in the output, a route's answer or a log.
 
@@ -92,6 +85,6 @@ A site built on this repository already needed a one-off extension to build its 
 | ST1.7  | Studio browsing: routes, `mediaStores`, library, picker, thumbnails, canvas                             | §9             | done  |
 | ST1.8  | Studio writing: destination, shrinking, background sizes, replace, rename, delete, usage                | §9             | done  |
 | ST1.9  | `storage-drive`, and the site with the one-off extension moved onto it                                  | §10.2          | done  |
-| ST1.10 | `storage-webdav`                                                                                        | §10.3          | open  |
+| ST1.10 | `storage-webdav`                                                                                        | §10.3          | done  |
 | ST1.11 | `jx storage optimize` and `prune`, with their Settings actions; the closing pass over §11               | §6, §11        | open  |
 | ST1.12 | An image's focal point, applied by the build and offered in Studio                                      | none           | open  |

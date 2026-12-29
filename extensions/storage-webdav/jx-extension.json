@@ -1,0 +1,8 @@
+{
+  "name": "@jxsuite/storage-webdav",
+  "title": "WebDAV storage",
+  "description": "WebDAV as a storage provider: a directory on Nextcloud, ownCloud, Apache or another WebDAV server, for @jxsuite/storage",
+  "classes": {
+    "WebDAV": "./src/WebDAV.class.json"
+  }
+}

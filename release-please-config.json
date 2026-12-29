@@ -184,6 +184,11 @@
       "component": "storage-s3",
       "bump-minor-pre-major": true
     },
+    "extensions/storage-webdav": {
+      "release-type": "node",
+      "component": "storage-webdav",
+      "bump-minor-pre-major": true
+    },
     "packages/catalog": {
       "release-type": "node",
       "component": "catalog",

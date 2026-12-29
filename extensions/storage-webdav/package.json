@@ -1,0 +1,42 @@
+{
+  "name": "@jxsuite/storage-webdav",
+  "version": "0.0.0",
+  "description": "WebDAV for @jxsuite/storage: a directory on Nextcloud, ownCloud, Apache or another WebDAV server, with fetch only",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jxsuite/jx.git",
+    "directory": "extensions/storage-webdav"
+  },
+  "files": [
+    "src/",
+    "dist",
+    "jx-extension.json"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/webdav.ts",
+    "./jx-extension.json": "./jx-extension.json",
+    "./WebDAV.class.json": "./src/WebDAV.class.json"
+  },
+  "publishConfig": {
+    "provenance": true
+  },
+  "scripts": {
+    "prepare": "bun build src/webdav.ts --outdir=dist --format=esm --target=node",
+    "build": "bun run prepare",
+    "test": "bun test --isolate",
+    "test:coverage": "bun test --isolate --coverage",
+    "upgrade": "bun update --latest && bun install"
+  },
+  "dependencies": {
+    "@jxsuite/schema": "workspace:^",
+    "@jxsuite/storage": "workspace:^"
+  },
+  "devDependencies": {
+    "@jxsuite/compiler": "workspace:^",
+    "@jxsuite/parser": "workspace:^",
+    "ajv": "^8.20.0"
+  },
+  "jx": "./jx-extension.json"
+}

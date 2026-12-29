@@ -847,6 +847,7 @@
   "@jxsuite/storage" = copyPathToStore ./extensions/storage;
   "@jxsuite/storage-drive" = copyPathToStore ./extensions/storage-drive;
   "@jxsuite/storage-s3" = copyPathToStore ./extensions/storage-s3;
+  "@jxsuite/storage-webdav" = copyPathToStore ./extensions/storage-webdav;
   "@jxsuite/studio" = copyPathToStore ./packages/studio;
   "@jxsuite/test-support" = copyPathToStore ./packages/test-support;
   "@jxsuite/ui" = copyPathToStore ./packages/ui;

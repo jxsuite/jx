@@ -13,6 +13,7 @@
   "extensions/storage": "0.0.0",
   "extensions/storage-drive": "0.0.0",
   "extensions/storage-s3": "0.0.0",
+  "extensions/storage-webdav": "0.0.0",
   "packages/ai": "1.0.2",
   "packages/catalog": "0.2.1",
   "packages/collab": "1.0.2",
