@@ -123,5 +123,27 @@
       }
     ],
     "title": "Search"
+  },
+  {
+    "description": "External stores for media and content: S3, Google Drive or WebDAV, through one provider package each",
+    "docs": "/docs/extending/extensions/first-party#jxsuitestorage-external-stores",
+    "name": "@jxsuite/storage",
+    "sections": [
+      {
+        "key": "storage",
+        "title": "Storage"
+      }
+    ],
+    "title": "Storage"
+  },
+  {
+    "description": "S3 as a storage provider: Amazon S3, Cloudflare R2, MinIO, Backblaze B2 and others, for @jxsuite/storage",
+    "docs": "/docs/extending/extensions/first-party#jxsuitestorage-s3-s3",
+    "name": "@jxsuite/storage-s3",
+    "sections": [],
+    "title": "S3 storage",
+    "requires": [
+      "@jxsuite/storage"
+    ]
   }
 ]

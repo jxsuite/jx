@@ -169,6 +169,16 @@
       "component": "commerce-authorizenet",
       "bump-minor-pre-major": true
     },
+    "extensions/storage": {
+      "release-type": "node",
+      "component": "storage",
+      "bump-minor-pre-major": true
+    },
+    "extensions/storage-s3": {
+      "release-type": "node",
+      "component": "storage-s3",
+      "bump-minor-pre-major": true
+    },
     "packages/catalog": {
       "release-type": "node",
       "component": "catalog",

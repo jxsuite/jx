@@ -698,7 +698,7 @@ JPEG has no alpha channel, so where `jpeg` is listed and the source has transpar
 
 ### 7.3 Eligibility
 
-`shouldSkip` and `isAllowedRemote` (`image-transform.ts`) implement `site-architecture.md` §9.2.3: the first holds the allowlist of local raster extensions, the second the Cloudflare service's rule for remote sources. `resolveImagePath` resolves a local source through an extension asset mount first ([extensions.md §8.5](./extensions.md)), then as `site-architecture.md` §9.3 says.
+`shouldSkip` and `isAllowedRemote` (`image-transform.ts`) implement `site-architecture.md` §9.2.3: the first holds the allowlist of local raster extensions, the second the Cloudflare service's rule for remote sources. `resolveImagePath` resolves a local source through an extension asset mount first ([extensions.md §8.5](./extensions.md)), then as `site-architecture.md` §9.3 says. A source in an external store is answered by `StoreMedia` (`store-media.ts`) instead, which implements `storage.md` §7: it looks for stored sizes named by `variantRecipe` at the widths `variantWidths` expects, both in `image-optimizer.ts`, and encodes through `resolveManifest` only when one is missing.
 
 ### 7.4 Per-Image Overrides
 
@@ -721,7 +721,7 @@ JPEG has no alpha channel, so where `jpeg` is listed and the source has transpar
 In `site-build`, the pipeline integrates at step 6 (per-route compilation):
 
 1. Cache loaded if `projectConfig.images.optimize === true` and `images.service` is `"build"`; in `"cloudflare"` mode a per-build dimension memo is used instead
-2. For each page, `transformImageNodes()` is called with the page document, the `images` config, the project root, the variant cache (`null` unless the build service is on), the dimension memo (Cloudflare service) and the extension asset mounts. It runs whatever `optimize` says, because the loading attributes and the focal point do not depend on it
+2. For each page, `transformImageNodes()` is called with the page document, the `images` config, the project root, the variant cache (`null` unless the build service is on), the dimension memo (Cloudflare service), the extension asset mounts and the project's external stores. It runs whatever `optimize` says, because the loading attributes and the focal point do not depend on it
 3. Cache saved to disk after all routes are compiled (`"build"` mode only); stale entries are pruned first when every route compiled without errors, then the variants of every entry this build resolved are copied into `dist/images/_optimized/`
 
 > **Status: Implemented.** `image-optimizer.ts`, `image-transform.ts` and `image-cache.ts` in `packages/compiler/src/site/` provide the pipeline, driven from `site-build`. Encoding is done by the compiler's native core (§14), which a project installs with the compiler and needs nothing else for.

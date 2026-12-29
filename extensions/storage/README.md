@@ -2,13 +2,15 @@
 
 > Attach a Jx project to a store outside its repository: an S3 bucket, a Google Drive folder or a WebDAV directory.
 
-This package is private until the site build supports stores. The specification is [specs/storage.md](../../specs/storage.md).
+The specification is [specs/storage.md](../../specs/storage.md).
 
 ## Overview
 
 One class, declared in `jx-extension.json`:
 
-- **`Storage`** owns the `storage` section of `project.json`, a map of store name to definition. Its `stores` role answers one `AssetStore` (`@jxsuite/schema/asset-store`) for each, and its `env` role names the variables their definitions read.
+- **`Storage`** owns the `storage` section of `project.json`, a map of store name to definition. Its `stores` role answers one `AssetStore` (`@jxsuite/schema/asset-store`) for each, its `env` role names the variables their definitions read, and its `head` role connects a page to a store's public address early.
+
+What a site gets from it is in [External stores](https://jxsuite.com/docs/framework/site/external-stores).
 
 Around every provider it adds what a provider must not vary:
 

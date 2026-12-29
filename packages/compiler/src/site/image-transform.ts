@@ -44,6 +44,7 @@ import type { AssetMount } from "@jxsuite/schema/asset-paths";
 import type { ImageConfig, ImageManifest, ImageVariant } from "./image-optimizer.ts";
 import type { JxAttributeValue, JxDocument, JxMutableNode, JxStyle } from "@jxsuite/schema/types";
 import type { CacheManifest } from "./image-cache.ts";
+import type { StoreFile, StoreMedia } from "./store-media.ts";
 import type { SlottedChild } from "../shared.ts";
 
 /**
@@ -71,6 +72,24 @@ const ENCODED_AS_WRITTEN = new Set([".avif"]);
  */
 const REMOTE_SKIP_EXTENSIONS = new Set([".svg", ".gif"]);
 const EXTERNAL_PREFIXES = ["http://", "https://", "data:", "//"];
+
+/** The build's external stores, and the document this pass is reading, as an error should name it. */
+export interface StoreScope {
+  media: StoreMedia;
+  document: string;
+}
+
+/** What one walk over a document carries from node to node. */
+interface ImagePass {
+  config: ImageConfig;
+  projectRoot: string;
+  /** Variant cache (build service); null under Cloudflare. */
+  cache: CacheManifest | null;
+  metaCache: ImageMetaCache;
+  imageRefs: Map<string, ImageManifest>;
+  mounts: readonly AssetMount[];
+  stores: StoreScope | null;
+}
 
 /** Per-build memo of original image dimensions + content hash (cloudflare mode). */
 export type ImageMetaCache = Map<
@@ -165,6 +184,7 @@ function srcsetSafe(src: string) {
  * @param {ImageConfig} config
  * @param {string} projectRoot
  * @param {CacheManifest} cache
+ * @param {string} [stem] - What the variants are named after; the source file's own name otherwise
  * @returns {Promise<ImageManifest>}
  */
 export async function resolveManifest(
@@ -173,8 +193,9 @@ export async function resolveManifest(
   config: ImageConfig,
   projectRoot: string,
   cache: CacheManifest,
+  stem: string = basename(absoluteSrc, extname(absoluteSrc)),
 ) {
-  const key = cacheKey(absoluteSrc, config);
+  const key = cacheKey(absoluteSrc, config, stem);
   const cached = getCached(cache, key);
 
   if (cached) {
@@ -185,9 +206,9 @@ export async function resolveManifest(
   }
 
   if (!cached) {
-    console.log(`    Optimizing ${basename(absoluteSrc)}...`);
+    console.log(`    Optimizing ${basename(src)}...`);
   }
-  const manifest = await processImage(absoluteSrc, getImageCacheDir(projectRoot), config);
+  const manifest = await processImage(absoluteSrc, getImageCacheDir(projectRoot), config, stem);
   setCached(cache, key, src, manifest);
   return manifest;
 }
@@ -314,7 +335,8 @@ function focusPosition(absolute: string): string | null {
 /**
  * Give an `<img>` its file's focal point as `object-position`. The author's own `objectPosition`
  * wins, a style written as something other than an object is left alone, and a bound, remote or
- * inline `src` names no file to read.
+ * inline `src` names no file to read. Neither does one in an external store, whose original a build
+ * does not download to look (specs/storage.md §7).
  */
 function applyFocalPoint(
   node: JxMutableNode | JxDocument,
@@ -364,6 +386,7 @@ export function literalReplacement(text: string): string {
  * @param {CacheManifest | null} cache - Variant cache (build mode); unused in cloudflare mode
  * @param {ImageMetaCache} [metaCache] - Dimension/hash memo (cloudflare mode)
  * @param {readonly AssetMount[]} [mounts] - Extension asset mounts (extensions.md §8.5)
+ * @param {StoreScope | null} [stores] - The project's external stores (specs/storage.md §7)
  * @returns {Promise<{ imageRefs: Map<string, ImageManifest> }>}
  */
 export async function transformImageNodes(
@@ -373,34 +396,28 @@ export async function transformImageNodes(
   cache: CacheManifest | null,
   metaCache?: ImageMetaCache,
   mounts: readonly AssetMount[] = [],
+  stores: StoreScope | null = null,
 ) {
   const imageRefs = new Map<string, ImageManifest>();
-  const meta = metaCache ?? new Map();
-  await walkAndTransform(doc, config, projectRoot, cache, meta, imageRefs, mounts);
+  await walkAndTransform(doc, {
+    cache,
+    config,
+    imageRefs,
+    metaCache: metaCache ?? new Map(),
+    mounts,
+    projectRoot,
+    stores,
+  });
   return { imageRefs };
 }
 
 async function walkAndTransform(
   node: JxMutableNode | JxDocument,
-  config: ImageConfig,
-  projectRoot: string,
-  cache: CacheManifest | null,
-  metaCache: ImageMetaCache,
-  imageRefs: Map<string, ImageManifest>,
-  mounts: readonly AssetMount[],
+  pass: ImagePass,
   containerWidth: number | null = null,
 ) {
   if (node.tagName === "img") {
-    const wrapped = await transformImgNode(
-      node,
-      config,
-      projectRoot,
-      cache,
-      metaCache,
-      imageRefs,
-      mounts,
-      containerWidth,
-    );
+    const wrapped = await transformImgNode(node, pass, containerWidth);
     // Wrapping rewrote this node into a `<picture>` whose children this pass just authored.
     // Descending into them would find the `<img>` and wrap it again, forever.
     if (wrapped) {
@@ -412,12 +429,7 @@ async function walkAndTransform(
   if (isString(node.innerHTML) && node.innerHTML.includes("<img")) {
     node.innerHTML = await transformInnerHtmlImages(
       node.innerHTML,
-      config,
-      projectRoot,
-      cache,
-      metaCache,
-      imageRefs,
-      mounts,
+      pass,
       // The node holding the content is the innermost container of every image in it.
       containerWidthOf(node, containerWidth),
     );
@@ -426,7 +438,7 @@ async function walkAndTransform(
   // Every descendant is bounded by the narrowest literal max-width or width above it.
   const inner = containerWidthOf(node, containerWidth);
   for (const child of templateChildren(node)) {
-    await walkAndTransform(child, config, projectRoot, cache, metaCache, imageRefs, mounts, inner);
+    await walkAndTransform(child, pass, inner);
   }
 }
 
@@ -509,23 +521,13 @@ interface ResolvedVariants {
  *
  * @param {JxAttributeValue | undefined} src - The `src` as written, which may be bound or absent
  * @param {boolean} optedOut - `data-no-optimize` or an authored `srcset` is present
- * @param {ImageConfig} config
- * @param {string} projectRoot
- * @param {CacheManifest | null} cache
- * @param {ImageMetaCache} metaCache
- * @param {Map<string, ImageManifest>} imageRefs
- * @param {readonly AssetMount[]} mounts
+ * @param {ImagePass} pass
  * @returns {Promise<ResolvedVariants | null>}
  */
 async function resolveVariants(
   src: JxAttributeValue | undefined,
   optedOut: boolean,
-  config: ImageConfig,
-  projectRoot: string,
-  cache: CacheManifest | null,
-  metaCache: ImageMetaCache,
-  imageRefs: Map<string, ImageManifest>,
-  mounts: readonly AssetMount[],
+  { cache, config, imageRefs, metaCache, mounts, projectRoot, stores }: ImagePass,
 ): Promise<ResolvedVariants | null> {
   // Bound ($ref) or missing srcs cannot be optimized at build time.
   if (!isString(src) || optedOut) {
@@ -542,6 +544,11 @@ async function resolveVariants(
     return { dims: null, sources: [], srcset: buildCloudflareSrcset(src, config, Infinity, null) };
   }
 
+  const stored = await stores?.media.file(src, stores.document);
+  if (stores && stored) {
+    return await resolveStoreVariants(stored, stores.media, config, metaCache);
+  }
+
   const absoluteSrc = resolveImagePath(src, projectRoot, mounts);
   if (!existsSync(absoluteSrc)) {
     return null;
@@ -550,10 +557,7 @@ async function resolveVariants(
   if (config.service === "cloudflare") {
     // Cloudflare negotiates the format itself (`format=auto`), so there is nothing for a
     // `<picture>` to choose between.
-    const meta = await resolveCfMeta(absoluteSrc, metaCache);
-    const srcset = buildCloudflareSrcset(src, config, meta.width ?? Infinity, meta.hash);
-    const dims = meta.width && meta.height ? { height: meta.height, width: meta.width } : null;
-    return { dims, sources: [], srcset };
+    return describeCloudflare(src, await resolveCfMeta(absoluteSrc, metaCache), config);
   }
 
   // An AVIF source is already in the best format every variant would be converted to.
@@ -566,7 +570,57 @@ async function resolveVariants(
     manifest = await resolveManifest(absoluteSrc, src, config, projectRoot, cache!);
     imageRefs.set(absoluteSrc, manifest);
   }
+  return describeVariants(manifest, config);
+}
 
+/**
+ * {@link resolveVariants} for an image in an external store (specs/storage.md §7).
+ *
+ * Under Cloudflare the store's public address is a remote source like an allowed one, and its
+ * revision breaks the cache. A store with no public address is copied into the site, and its image
+ * is then a local one.
+ */
+async function resolveStoreVariants(
+  file: StoreFile,
+  media: StoreMedia,
+  config: ImageConfig,
+  metaCache: ImageMetaCache,
+): Promise<ResolvedVariants | null> {
+  if (config.service === "cloudflare") {
+    const url = await media.publish(file);
+    if (file.store.delivery === "store") {
+      return {
+        dims: null,
+        sources: [],
+        srcset: buildCloudflareSrcset(url, config, Infinity, null),
+      };
+    }
+    const meta = await resolveCfMeta(await file.store.materialize(file.entry.path), metaCache);
+    return describeCloudflare(url, meta, config);
+  }
+  return ENCODED_AS_WRITTEN.has(extname(file.entry.path).toLowerCase())
+    ? null
+    : describeVariants(await media.image(file, config), config);
+}
+
+/** The markup for a file of the site that Cloudflare resizes. */
+function describeCloudflare(
+  src: string,
+  { hash, height, width }: Awaited<ReturnType<typeof resolveCfMeta>>,
+  config: ImageConfig,
+): ResolvedVariants {
+  return {
+    dims: width && height ? { height, width } : null,
+    sources: [],
+    srcset: buildCloudflareSrcset(src, config, width ?? Infinity, hash),
+  };
+}
+
+/** The markup for an image whose variants exist, wherever they are kept. */
+function describeVariants(
+  manifest: Pick<ImageManifest, "variants" | "original">,
+  config: ImageConfig,
+): ResolvedVariants {
   /*
    * The project's own formats, best-compression first. A format the project did not ask for is not
    * offered even if a stale manifest happens to hold variants of it, and one this order does not
@@ -759,14 +813,10 @@ function liftImageProperties(
 
 async function transformImgNode(
   node: JxMutableNode | JxDocument,
-  config: ImageConfig,
-  projectRoot: string,
-  cache: CacheManifest | null,
-  metaCache: ImageMetaCache,
-  imageRefs: Map<string, ImageManifest>,
-  mounts: readonly AssetMount[],
+  pass: ImagePass,
   containerWidth: number | null = null,
 ): Promise<boolean> {
+  const { config, mounts, projectRoot } = pass;
   if (!node.attributes) {
     node.attributes = {};
   }
@@ -779,12 +829,7 @@ async function transformImgNode(
         attrs.src,
         // An image that already carries a candidate list is its author's, as in the innerHTML half.
         attrs["data-no-optimize"] !== undefined || attrs.srcset !== undefined,
-        config,
-        projectRoot,
-        cache,
-        metaCache,
-        imageRefs,
-        mounts,
+        pass,
       )
     : null;
 
@@ -878,25 +923,16 @@ const SIZES_ATTR_RE = /(?:^|\s)sizes="[^"]*"/i;
  * §9.2.2).
  *
  * @param {string} html
- * @param {ImageConfig} config
- * @param {string} projectRoot
- * @param {CacheManifest | null} cache
- * @param {ImageMetaCache} metaCache
- * @param {Map<string, ImageManifest>} imageRefs
- * @param {readonly AssetMount[]} mounts
+ * @param {ImagePass} pass
  * @param {number | null} containerWidth - The bound of the node holding this HTML
  * @returns {Promise<string>}
  */
 async function transformInnerHtmlImages(
   html: string,
-  config: ImageConfig,
-  projectRoot: string,
-  cache: CacheManifest | null,
-  metaCache: ImageMetaCache,
-  imageRefs: Map<string, ImageManifest>,
-  mounts: readonly AssetMount[],
+  pass: ImagePass,
   containerWidth: number | null,
 ) {
+  const { config } = pass;
   const replacements: { match: string; replacement: string }[] = [];
 
   for (const m of html.matchAll(IMG_TAG_RE)) {
@@ -913,12 +949,7 @@ async function transformInnerHtmlImages(
                inside a `<picture>`: its sources are the candidate list, whether an author wrote
                them or the node half did while prerendering the component this markup came from. */
             DATA_NO_OPT_RE.test(attrs) || hasAttr(attrs, "srcset") || insidePicture(html, m.index),
-            config,
-            projectRoot,
-            cache,
-            metaCache,
-            imageRefs,
-            mounts,
+            pass,
           )
         : null;
 

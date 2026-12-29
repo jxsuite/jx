@@ -85,3 +85,20 @@ describe("Storage.env", () => {
     expect(Storage.env(null)).toEqual([]);
   });
 });
+
+test("the head connects early to each address visitors load media from", () => {
+  const link = {
+    attributes: { href: "https://media.example", rel: "preconnect" },
+    tagName: "link",
+  };
+  expect(
+    Storage.head({
+      again: { provider: "s3", publicUrl: "https://media.example/other" },
+      copied: { delivery: "site", provider: "s3", publicUrl: "https://unused.example" },
+      drive: { provider: "drive" },
+      media: { provider: "s3", publicUrl: "https://media.example/site" },
+      wrong: { provider: "s3", publicUrl: "media" },
+    }),
+  ).toEqual([link]);
+  expect(Storage.head(null)).toEqual([]);
+});

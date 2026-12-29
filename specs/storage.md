@@ -28,7 +28,7 @@ Four rules hold throughout:
 
 ## 2. Packages
 
-> **Status: Partial.** `@jxsuite/storage` holds `Storage`, the cache and the reserved area, and `@jxsuite/storage-s3` is built. `MediaFolders` and the other two provider packages do not exist, and neither built package is published.
+> **Status: Partial.** `@jxsuite/storage` holds `Storage`, the cache and the reserved area, and `@jxsuite/storage-s3` is built. `MediaFolders` and the other two provider packages do not exist.
 
 | Package                   | Provides                                                                                                                                  |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -43,7 +43,7 @@ A provider implements the operations its service has: list, stat, read (whole or
 
 ## 3. The `storage` section
 
-> **Status: Partial.** `Storage` owns the section, checks it and answers its environment variables, and Settings draws each provider's keys. No build reads a store, so none stops on a definition that is wrong.
+> **Status: Implemented.** `Storage` (`extensions/storage/src/storage.ts`) owns the section, checks it and answers its environment variables, and Settings draws each provider's keys.
 
 `storage` is a map of store name to definition. A name is URL-safe (`^[a-z0-9][a-z0-9-]*$`), because it is part of every URL (§4).
 
@@ -82,17 +82,17 @@ A key ending in `Env` names an environment variable. `Storage` answers each one 
 
 ## 4. Store URLs
 
-> **Status: Partial.** `@jxsuite/schema/asset-store` writes and reads a store URL. No host resolves one, reserves the prefix or reports an unknown store.
+> **Status: Partial.** The site build resolves a store URL, reserves the prefix and reports an unknown store. The dev server and the desktop app do not serve one.
 
-A document refers to a file in a store as `/storage/<store>/<path>`, each path segment percent-encoded as `assetUrlFor` encodes one. It is a site path and not a URL with a scheme of its own, because a reference with a scheme is external to every host that reads references: it would be left out of usage counts and not repaired by a rename.
+A document refers to a file in a store as `/storage/<store>/<path>`, each path segment percent-encoded, quotes and parentheses included, so that the URL can stand in a CSS `url()`. It is a site path and not a URL with a scheme of its own, because a reference with a scheme is external to every host that reads references: it would be left out of usage counts and not repaired by a rename.
 
 - `/storage/` is reserved while the section is non-empty. A page route or a file in `public/` under the prefix of a declared store is a build error.
-- A URL naming a store the project does not declare is reported as a broken reference.
+- A URL naming a store the project does not declare is reported as a broken reference, unless `public/storage/` holds the file it names.
 - Two files in one folder may share a name in a service that keys files by id. The first in id order keeps the name, and each other one gains `~<id>` before its extension, so every file has one URL that does not depend on listing order.
 
 ## 5. The store contract
 
-> **Status: Partial.** The contract, its cache and `loadAssetStores` are built. No host uses a store.
+> **Status: Partial.** The contract, its cache and `loadAssetStores` are built, and the site build uses them. No other host does.
 
 Core packages may not import an extension, so they reach a store through a capability. The section owner declares `stores`:
 
@@ -122,7 +122,7 @@ An entry carries `path`, `type`, `size`, `modified`, and a `revision` that chang
 
 ## 6. Optimized sizes
 
-> **Status: Pending.** Sizes are made by the site build and written to its output only (`site-architecture.md` §9.2).
+> **Status: Partial.** The site build makes sizes and keeps them as `variants` says. Studio makes none when a file is added, and there is no `jx storage` command.
 
 `variants` decides who makes the smaller sizes of an image and where they are kept:
 
@@ -133,6 +133,8 @@ An entry carries `path`, `type`, `size`, `modified`, and a `revision` that chang
 | `"site"`  | By the build                                                      | In the build output |
 
 ### 6.1 The reserved area
+
+> **Status: Implemented.** `extensions/storage/src/variants.ts`, filled by `packages/compiler/src/site/store-media.ts`.
 
 Everything generated is kept under `_jx/` at the root of the store:
 
@@ -148,32 +150,42 @@ _jx/variants/<sourceKey>-<W>x<H>/<stem>-<width>-<recipe>.<format>
 
 ### 6.2 On add
 
+> **Status: Pending.** An image is added to a store by other means, and the next build makes its sizes.
+
 An image wider than `maxWidth` is made smaller in the browser before it is uploaded, keeping its alternative text and tags. The original is usable as soon as it is stored, and its sizes are made afterwards by the host. A host that stops before they are finished leaves the rest to the next build. A host with no encoder stores the original alone.
 
 `jx storage optimize` makes the sizes of files added to the store by other means.
 
 ### 6.3 Removal
 
+> **Status: Partial.** Nothing removes a size. `jx storage prune` does not exist.
+
 Replacing, renaming or deleting an original leaves its sizes in place, because the published site uses them until its next deploy. A build never removes one, because builds of other branches share the store. `jx storage prune` lists the sizes whose original is gone and that are more than 30 days old, and removes them when confirmed.
 
 ## 7. Build and delivery
 
-> **Status: Pending.** The build resolves images from `public/` and asset mounts only.
+> **Status: Implemented.** `packages/compiler/src/site/store-media.ts`, driven from `site-build.ts`.
 
 |                               | `delivery: "store"`                                                            | `delivery: "site"`                                                |
 | ----------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
 | Images                        | `srcset` and `<picture>` name stored sizes; a missing one is made and uploaded | Sizes are copied from the store, or made, into the build output   |
 | Other media                   | `publicUrl` address, with the revision as its query                            | Copied to `/storage/<store>/<path>` in the output when referenced |
-| Fonts and social images       | Copied into the output                                                         | Copied into the output                                            |
+| Fonts                         | Copied into the output                                                         | Copied into the output                                            |
+| Social images                 | A resized copy, kept and served as any other size                              | A resized copy in the output                                      |
 | A URL computed in the browser | A `_redirects` rule sends `/storage/<store>/*` to `publicUrl`                  | Not supported, and reported when the build can see one            |
 
-- A font is copied because one from another origin needs CORS headers a bucket may not send. A social image is copied because the build resizes it (`site-architecture.md` §8.4.4).
+- A reference is published wherever it is written: in a document's elements and styles, in a component's module, in the head, and in markup rendered from data. What the build writes for others to complete, such as a script, page data or a feed, keeps the store URL, which the `_redirects` rule answers under `delivery: "store"`. Under `"site"` the files such text names are copied.
+- A font is copied because one from another origin needs CORS headers a bucket may not send. It goes to `/assets/`, because a host that reads `_redirects` sends all of `/storage/<store>/` to the store.
+- A social image always gets a copy of its own when `images.optimize` is on, even one within `images.socialWidth` (`site-architecture.md` §8.4.4). The copy's name and folder say its size, so a later build can state it without downloading the original.
+- The `_redirects` rule is temporary (302), because the address behind a store's name may change, and follows the project's own rules, `public/_redirects` included. A host that ignores the file does not answer a URL computed in the browser.
 - `variants: "site"` with `delivery: "store"` serves originals from the store and sizes from the site.
 - A referenced file that is not in the store is a build error naming the document and the path.
 - A connection that cannot write keeps new sizes in the build output, with a warning.
 - Under `images.service: "cloudflare"` (`site-architecture.md` §9.2.6) the `publicUrl` host is treated as an allowed remote source, and no sizes are stored.
 - The `publicUrl` origin joins the generated Content-Security-Policy, and gets a `preconnect` through the `head` capability.
-- A second build with nothing changed downloads no original and encodes nothing.
+- A second build with nothing changed encodes nothing. It downloads no original of an optimized image either, on any machine, unless `variants` is `"site"`: the originals are then read again on a machine whose `.cache/` is empty.
+- A build that uses more than a few files of one folder lists the folder instead of asking for each.
+- An image's own focal point (`site-architecture.md` §9.2.8) is not applied, because reading it would download the original.
 
 ## 8. Content from a store
 

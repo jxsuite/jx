@@ -1,4 +1,8 @@
-/** The `Storage` section-owner class: a project's named external stores (specs/storage.md §3). */
+/**
+ * The `Storage` section-owner class: a project's named external stores (specs/storage.md §3).
+ *
+ * @docs framework/site/external-stores
+ */
 
 import { STORE_NAME, StoreError } from "@jxsuite/schema/asset-store";
 import type { AssetStore } from "@jxsuite/schema/asset-store";
@@ -8,7 +12,7 @@ import type {
   StoresContext,
 } from "@jxsuite/schema/format-registry";
 import { isFunction, isJsonObject, isString } from "@jxsuite/schema/guards";
-import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
+import type { JsonObject, JsonValue, JxHeadEntry } from "@jxsuite/schema/types";
 import type { StorageProvider, StoreConnection } from "./provider.ts";
 import { settingsOf } from "./settings.ts";
 import { ProviderStore } from "./store.ts";
@@ -75,6 +79,25 @@ export class Storage {
       );
     }
     return stores;
+  }
+
+  /**
+   * A `preconnect` to each origin visitors load media from, so the first picture on a page does not
+   * wait for the connection as well (§7).
+   *
+   * @param {JsonValue | null} sectionValue - The project.json `storage` section value
+   * @returns {JxHeadEntry[]}
+   */
+  static head(sectionValue: JsonValue | null): JxHeadEntry[] {
+    const origins = definitions(sectionValue).flatMap(([, { delivery, publicUrl }]) =>
+      delivery !== "site" && isString(publicUrl) && URL.canParse(publicUrl)
+        ? [new URL(publicUrl).origin]
+        : [],
+    );
+    return [...new Set(origins)].map((href) => ({
+      attributes: { href, rel: "preconnect" },
+      tagName: "link",
+    }));
   }
 
   /**

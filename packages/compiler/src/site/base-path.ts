@@ -107,7 +107,7 @@ export function rewriteCssUrls(css: string, base: string): string {
 export type UrlMap = (url: string) => string;
 
 /** {@link rewriteCssUrls} under any {@link UrlMap}. */
-function mapCssUrls(css: string, map: UrlMap): string {
+export function mapCssUrls(css: string, map: UrlMap): string {
   return css.replaceAll(CSS_URL_RE, (match, quote: string, inner: string) => {
     const raw = inner.trim();
     const escaped = ENTITY_QUOTE_RE.exec(raw);
@@ -205,13 +205,13 @@ export function rewriteHtmlUrls(html: string, map: UrlMap): string {
 }
 
 /** One element node: its `attributes`, then the element properties written beside `tagName`. */
-function rebaseNode(node: JxElement | JxMutableNode, base: string): void {
+function mapNode(node: JxElement | JxMutableNode, map: UrlMap): void {
   const tag = isString(node.tagName) ? node.tagName.toLowerCase() : "";
   const { attributes } = node;
   if (isNonNullObject(attributes)) {
     for (const [name, value] of Object.entries(attributes)) {
       if (isString(value)) {
-        attributes[name] = rewriteAttrValue(tag, "", name, value, (url) => withBase(base, url));
+        attributes[name] = rewriteAttrValue(tag, "", name, value, map);
       }
     }
   }
@@ -222,39 +222,39 @@ function rebaseNode(node: JxElement | JxMutableNode, base: string): void {
     const lower = name.toLowerCase();
     const value = node[name];
     if (isString(value) && (URL_ATTRS.has(lower) || SRCSET_ATTRS.has(lower))) {
-      node[name] = rewriteAttrValue(tag, "", lower, value, (url) => withBase(base, url));
+      node[name] = rewriteAttrValue(tag, "", lower, value, map);
     }
   }
   // Markup a node carries as text is HTML like any other, optimized pictures included.
   if (isString(node.innerHTML)) {
-    node.innerHTML = rewriteHtmlBase(node.innerHTML, base);
+    node.innerHTML = rewriteHtmlUrls(node.innerHTML, map);
   }
 }
 
 /** A node, then everything it can render: children, a repeater's template, `$switch` cases. */
-function rebaseTree(def: JxMutableNode[string], base: string): void {
+function mapTree(def: JxMutableNode[string], map: UrlMap): void {
   if (!isNonNullObject(def) || Array.isArray(def)) {
     return;
   }
   if (isMappedArray(def)) {
-    rebaseTree(def.map, base);
+    mapTree(def.map, map);
     return;
   }
   /* SAFETY: a non-array object in a document's element tree that is not a repeater is an element
      node, which is all the tree holds besides strings. */
   const node = def as JxMutableNode;
-  rebaseNode(node, base);
+  mapNode(node, map);
   const { cases, children } = node;
   if (Array.isArray(children)) {
     for (const child of children) {
-      rebaseTree(child, base);
+      mapTree(child, map);
     }
   } else {
-    rebaseTree(children, base);
+    mapTree(children, map);
   }
   if (isNonNullObject(cases)) {
     for (const caseNode of Object.values(cases)) {
-      rebaseTree(caseNode, base);
+      mapTree(caseNode, map);
     }
   }
 }
@@ -277,8 +277,18 @@ function rebaseTree(def: JxMutableNode[string], base: string): void {
  */
 export function rebaseDocument(doc: JxDocument | JxElement, base: string): void {
   if (base !== "") {
-    rebaseTree(doc, base);
+    mapDocumentUrls(doc, (url) => withBase(base, url));
   }
+}
+
+/**
+ * {@link rebaseDocument} under any {@link UrlMap}, over the same places.
+ *
+ * @param {JxDocument | JxElement} doc - Mutated
+ * @param {UrlMap} map - Answers each URL with the one to ship; returns its input to leave it alone
+ */
+export function mapDocumentUrls(doc: JxDocument | JxElement, map: UrlMap): void {
+  mapTree(doc, map);
 }
 
 /** A fenced code block: its text is code, not links, and is shipped as written. */

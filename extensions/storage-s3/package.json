@@ -1,7 +1,6 @@
 {
   "name": "@jxsuite/storage-s3",
   "version": "0.0.0",
-  "private": true,
   "description": "S3 for @jxsuite/storage: Amazon S3, Cloudflare R2, MinIO and Backblaze B2, with fetch and WebCrypto only",
   "license": "MIT",
   "repository": {
@@ -35,6 +34,7 @@
     "@jxsuite/storage": "workspace:^"
   },
   "devDependencies": {
+    "@jxsuite/compiler": "workspace:^",
     "ajv": "^8.20.0"
   },
   "jx": "./jx-extension.json"

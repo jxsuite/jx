@@ -487,6 +487,10 @@
               "label": "Taking payments"
             },
             {
+              "path": "framework/site/external-stores",
+              "label": "External stores"
+            },
+            {
               "path": "framework/site/routing",
               "label": "Routing"
             },

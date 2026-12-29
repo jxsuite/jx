@@ -36,6 +36,8 @@ export interface CspSources {
   scriptOrigins: Set<string>;
   styleOrigins: Set<string>;
   imgOrigins: Set<string>;
+  /** Origins audio and video load from; empty leaves them to `default-src`. */
+  mediaOrigins: Set<string>;
   fontOrigins: Set<string>;
   frameOrigins: Set<string>;
 }
@@ -45,6 +47,7 @@ export function emptyCspSources(): CspSources {
     fontOrigins: new Set(),
     frameOrigins: new Set(),
     imgOrigins: new Set(),
+    mediaOrigins: new Set(),
     scriptHashes: new Set(),
     scriptOrigins: new Set(),
     styleOrigins: new Set(),
@@ -332,6 +335,10 @@ export function buildCspHeaders(
     "script-src": list(["'self'", ...[...sources.scriptHashes].toSorted()], sources.scriptOrigins),
     "style-src": list(["'self'", "'unsafe-inline'"], sources.styleOrigins),
   };
+
+  if (sources.mediaOrigins.size > 0) {
+    directives["media-src"] = list(["'self'"], sources.mediaOrigins);
+  }
 
   if (config.reportUri !== undefined && config.reportUri !== "") {
     directives["report-to"] = "csp-endpoint";

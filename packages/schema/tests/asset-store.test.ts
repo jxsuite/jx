@@ -53,6 +53,12 @@ describe("store URLs", () => {
     expect(parseStoreUrl(url)).toEqual({ path: "Spring 2026/50% off #1?.jpg", store: "media" });
   });
 
+  test("survive a CSS url() and a quoted attribute", () => {
+    const url = storeUrl("media", "it's (1).jpg");
+    expect(url).toBe("/storage/media/it%27s%20%281%29.jpg");
+    expect(parseStoreUrl(url)).toEqual({ path: "it's (1).jpg", store: "media" });
+  });
+
   test("ignore a query and a hash", () => {
     expect(parseStoreUrl("/storage/media/a.jpg?v=1#top")).toEqual({
       path: "a.jpg",

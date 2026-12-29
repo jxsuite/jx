@@ -150,7 +150,7 @@ Processed: an `<img>`, placed by hand or inside Markdown content, with a static,
 
 Skipped automatically:
 
-- External URLs (`http://`, `https://`, `//`, `data:`)
+- External URLs (`http://`, `https://`, `//`, `data:`), though not a file in an [external store](/docs/framework/site/external-stores), which is processed like a local one
 - SVGs and GIFs, animated or not
 - AVIF files, which are already in the format the build would convert them to
 - Dynamic `src` values (template expressions or bindings)

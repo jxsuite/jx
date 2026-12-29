@@ -132,10 +132,15 @@ export function getImageCacheDir(projectRoot: string): string {
  *
  * @param {string} srcPath - Absolute path to source image
  * @param {ImageConfig} config
+ * @param {string} [stem] - What the variants are named after; the source file's own name otherwise
  * @returns {string}
  */
-export function cacheKey(srcPath: string, config: ImageConfig) {
-  return `${contentHash(srcPath)}:${configHash(config)}:${basename(srcPath, extname(srcPath))}`;
+export function cacheKey(
+  srcPath: string,
+  config: ImageConfig,
+  stem: string = basename(srcPath, extname(srcPath)),
+) {
+  return `${contentHash(srcPath)}:${configHash(config)}:${stem}`;
 }
 
 // ─── Load / save ─────────────────────────────────────────────────────────────

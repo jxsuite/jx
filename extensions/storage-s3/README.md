@@ -2,7 +2,7 @@
 
 > S3 as a storage provider for `@jxsuite/storage`: Amazon S3, Cloudflare R2, MinIO, Backblaze B2 and any other service with the S3 API.
 
-This package is private until the site build supports stores. The specification is [specs/storage.md](../../specs/storage.md) §10.1.
+The specification is [specs/storage.md](../../specs/storage.md) §10.1.
 
 ## Overview
 

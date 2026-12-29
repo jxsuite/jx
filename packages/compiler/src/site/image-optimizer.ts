@@ -22,7 +22,7 @@ import type { ImageService } from "@jxsuite/schema/types";
 export interface ImageVariant {
   width: number; // Pixel width of the variant
   format: string; // "webp", "avif", "jpeg", "png"
-  outputPath: string; // Relative path from outDir (e.g.
+  outputPath: string; // Site-absolute path from outDir, or the absolute URL of a stored size
   absolutePath: string; // Absolute filesystem path to the generated file
 }
 
@@ -132,6 +132,45 @@ export function qualityFor(quality: ImageConfig["quality"], format: string): num
 }
 
 /**
+ * What decides a variant's bytes besides its source and its width: the pipeline that encodes it,
+ * its format and that format's quality.
+ */
+function recipeOf(format: string, quality: number): string {
+  return `${PIPELINE_VERSION}:${format}:${quality}`;
+}
+
+/**
+ * The recipe an external store files a size under (specs/storage.md §6.1). It carries no hash of
+ * the source, because the store already keeps each original's sizes in a folder of their own.
+ *
+ * @param {string} format - The format the variant was asked for in
+ * @param {number} quality - The quality that format is encoded at
+ * @returns {string} 8-character hex hash
+ */
+export function variantRecipe(format: string, quality: number): string {
+  return createHash("md5").update(recipeOf(format, quality)).digest("hex").slice(0, 8);
+}
+
+/**
+ * The widths the encoder writes for a source: the configured ones no wider than it, and its own
+ * width when it is narrower than the widest of them. The encoder's `ladder` (`jx_media`) decides
+ * this; it is answered here too so that a build can tell which of a store's sizes are missing
+ * without fetching the image.
+ *
+ * @param {number} sourceWidth
+ * @param {readonly number[]} configured
+ * @returns {number[]} Ascending
+ */
+export function variantWidths(sourceWidth: number, configured: readonly number[]): number[] {
+  const ceiling = configured.length === 0 ? sourceWidth : Math.max(...configured);
+  const widths = new Set(configured.filter((width) => width > 0 && width <= sourceWidth));
+  if (sourceWidth < ceiling || widths.size === 0) {
+    widths.add(sourceWidth);
+  }
+  return [...widths].toSorted((a, b) => a - b);
+}
+
+/**
  * The hash in a variant's file name: the source's bytes, the pipeline that encoded them, and the
  * format and quality they were encoded at.
  *
@@ -147,7 +186,7 @@ export function qualityFor(quality: ImageConfig["quality"], format: string): num
  */
 export function variantHash(srcPath: string, format: string, quality: number) {
   return createHash("md5")
-    .update(`${contentHash(srcPath)}:${PIPELINE_VERSION}:${format}:${quality}`)
+    .update(`${contentHash(srcPath)}:${recipeOf(format, quality)}`)
     .digest("hex")
     .slice(0, 8);
 }
@@ -180,12 +219,14 @@ export function configHash(config: ImageConfig) {
  * @param {string} srcPath - Absolute path to source image
  * @param {string} cacheImgDir - Absolute path to the image cache directory
  * @param {ImageConfig} config
+ * @param {string} [stem] - What the variants are named after; the source file's own name otherwise
  * @returns {Promise<ImageManifest>}
  */
 export async function processImage(
   srcPath: string,
   cacheImgDir: string,
   config: ImageConfig,
+  stem: string = basename(srcPath, extname(srcPath)),
 ): Promise<ImageManifest> {
   const optimizedDir = resolve(cacheImgDir, "_optimized");
   const quality: ImageQuality = {};
@@ -206,7 +247,7 @@ export async function processImage(
     outDir: optimizedDir,
     quality,
     source: srcPath,
-    stem: basename(srcPath, extname(srcPath)),
+    stem,
     widths: config.widths,
   });
   return {
@@ -243,10 +284,16 @@ export function buildSrcset(variants: ImageVariant[], format: string) {
  * inside a candidate URL but not at its end, and is encoded too, so no file name can end a
  * candidate early. The file on disk keeps its name: a server decodes the path back to it.
  *
- * @param {string} outputPath - A variant's `outputPath`, as written to disk
+ * A size kept in an external store is named by the address visitors load it from, which is a URL
+ * already.
+ *
+ * @param {string} outputPath - A variant's `outputPath`, as written to disk, or its absolute URL
  * @returns {string}
  */
 export function variantUrl(outputPath: string) {
+  if (/^https?:\/\//.test(outputPath)) {
+    return outputPath;
+  }
   return outputPath
     .split("/")
     .map((segment) => encodeURIComponent(segment))
