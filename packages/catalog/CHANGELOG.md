@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0](https://github.com/jxsuite/jx/compare/catalog-v0.2.1...catalog-v0.3.0) (2026-12-29)
+
+
+### Features
+
+* **compiler:** build a site's media from an external store ([#994](https://github.com/jxsuite/jx/issues/994)) ([2f12906](https://github.com/jxsuite/jx/commit/2f12906de55ccb1746c550e822f0dcdb2f677976))
+* **schema:** describe stored sizes and store delivery ([2f12906](https://github.com/jxsuite/jx/commit/2f12906de55ccb1746c550e822f0dcdb2f677976))
+* **storage-s3:** publish the S3 storage provider ([2f12906](https://github.com/jxsuite/jx/commit/2f12906de55ccb1746c550e822f0dcdb2f677976))
+* **storage:** publish the storage extension ([2f12906](https://github.com/jxsuite/jx/commit/2f12906de55ccb1746c550e822f0dcdb2f677976))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 8.3.0
+
 ## [0.2.1](https://github.com/jxsuite/jx/compare/catalog-v0.2.0...catalog-v0.2.1) (2026-12-22)
 
 

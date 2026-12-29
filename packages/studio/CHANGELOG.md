@@ -1,5 +1,49 @@
 # Changelog
 
+## [15.3.0](https://github.com/jxsuite/jx/compare/studio-v15.2.0...studio-v15.3.0) (2026-12-29)
+
+
+### Features
+
+* **compiler:** make an added image's sizes for its store at once ([b7d3975](https://github.com/jxsuite/jx/commit/b7d3975b520b39426d7b8876e357b0f558117ad8))
+* **desktop:** list an external store and serve its files ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+* **desktop:** read, write, remove and rename the files of a store ([b7d3975](https://github.com/jxsuite/jx/commit/b7d3975b520b39426d7b8876e357b0f558117ad8))
+* **parser:** load content collections from an external store ([#995](https://github.com/jxsuite/jx/issues/995)) ([0f78004](https://github.com/jxsuite/jx/commit/0f7800462e784c764843468e97ccca57cbd4806d))
+* **protocol:** add the optional media store listing route ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+* **schema:** add the external store contract and the storage extension core ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+* **server:** list an external store and serve its files ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+* **server:** read, write, remove and rename the files of a store ([b7d3975](https://github.com/jxsuite/jx/commit/b7d3975b520b39426d7b8876e357b0f558117ad8))
+* **storage:** make content entries from folders of photos ([0f78004](https://github.com/jxsuite/jx/commit/0f7800462e784c764843468e97ccca57cbd4806d))
+* **studio:** add files to an external store and change them ([#998](https://github.com/jxsuite/jx/issues/998)) ([b7d3975](https://github.com/jxsuite/jx/commit/b7d3975b520b39426d7b8876e357b0f558117ad8))
+* **studio:** browse an external store's media in the library and pickers ([#997](https://github.com/jxsuite/jx/issues/997)) ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+* **studio:** connect and test S3 stores in project settings ([#992](https://github.com/jxsuite/jx/issues/992)) ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+
+
+### Bug Fixes
+
+* **compiler:** fail the build when a remote content source cannot be read ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+* **protocol:** write a renamed store file's URL safe for a CSS url() ([b7d3975](https://github.com/jxsuite/jx/commit/b7d3975b520b39426d7b8876e357b0f558117ad8))
+* **studio:** arrow keys in an open select move its list and not the canvas ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+* **studio:** cancel stale toast timers ([#986](https://github.com/jxsuite/jx/issues/986)) ([c5306c9](https://github.com/jxsuite/jx/commit/c5306c9a4953b38e2a277550770500136d82df13))
+* **studio:** sync bound canvas inputs ([#987](https://github.com/jxsuite/jx/issues/987)) ([9b286da](https://github.com/jxsuite/jx/commit/9b286dadaa4302022cc7af4c76baf1e5b23857e9))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 1.0.3
+    * @jxsuite/collab bumped to 1.0.3
+    * @jxsuite/create bumped to 2.1.2
+    * @jxsuite/erase bumped to 0.4.3
+    * @jxsuite/formulas bumped to 0.0.48
+    * @jxsuite/markup bumped to 2.0.3
+    * @jxsuite/protocol bumped to 8.3.0
+    * @jxsuite/runtime bumped to 10.2.1
+    * @jxsuite/schema bumped to 9.3.0
+    * @jxsuite/site bumped to 5.0.3
+    * @jxsuite/ui bumped to 0.24.0
+
 ## [15.2.0](https://github.com/jxsuite/jx/compare/studio-v15.1.0...studio-v15.2.0) (2026-12-22)
 
 
