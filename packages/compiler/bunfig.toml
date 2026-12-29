@@ -41,6 +41,8 @@ coveragePathIgnorePatterns = [
   "**/jx-class-*/**",
   # The bundles the bundler-backend parity test writes to a temp directory and imports.
   "**/jx-bundler-backend-*/**",
+  # The fake storage provider the `jx storage` tests write to a temp project, for the command to load.
+  "**/jx-storage-command-*/**",
   # The loader for the native addon, gated by packages/compiler-binding's own run, at 99%.
   "../compiler-binding/**",
   "../../extensions/**",
