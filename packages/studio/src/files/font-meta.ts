@@ -9,7 +9,7 @@
  */
 
 import { getPlatform } from "../platform";
-import { normalizeProjectPath, previewFileSrc } from "./media-paths";
+import { normalizeProjectPath, previewFileSrc, storeFileRef } from "./media-paths";
 import { parseFont } from "./font-parse";
 import type { FontInfo } from "./font-parse";
 
@@ -23,7 +23,7 @@ export function peekFontInfo(path: string): FontInfo | null | undefined {
 /** The file's bytes: through the platform where it can, else from where a preview loads them. */
 async function fontBytes(path: string): Promise<ArrayBuffer> {
   const platform = getPlatform();
-  if (platform.readFileBytes) {
+  if (platform.readFileBytes && !storeFileRef(path)) {
     return platform.readFileBytes(path);
   }
   const response = await fetch(previewFileSrc(path));

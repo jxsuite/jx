@@ -1605,6 +1605,29 @@ describe("data surface + secrets", () => {
     expect(call!.search.get("dir")).toBe("examples/site-demo");
   });
 
+  test("listMediaStore asks for one page of a folder, and says why it could not", async () => {
+    route("/__studio/storage/list", () => json({ cursor: "3", entries: [] }));
+    route("/__studio/activate", () => json({ ok: true }));
+    const p = createDevServerPlatform();
+    p.projectRoot = "examples/site-demo";
+    const page = await p.listMediaStore({ cursor: "2", dir: "a b", store: "media" });
+    expect(page).toEqual({ cursor: "3", entries: [] });
+    await p.listMediaStore({ dir: "", store: "media" });
+    const [second, first] = callsTo("/__studio/storage/list").map(({ search }) => search);
+    expect(Object.fromEntries(second!)).toEqual({
+      cursor: "2",
+      dir: "examples/site-demo",
+      folder: "a b",
+      store: "media",
+    });
+    expect(first!.has("cursor")).toBe(false);
+
+    route("/__studio/storage/list", () => json({ detail: "The key was refused." }, 502));
+    await expect(p.listMediaStore({ dir: "", store: "media" })).rejects.toThrow("refused");
+    route("/__studio/storage/list", () => json({}, 502));
+    await expect(p.listMediaStore({ dir: "", store: "media" })).rejects.toThrow('store "media"');
+  });
+
   test("dataConnections surfaces backend errors", async () => {
     route("/__studio/data/connections", () => json({ error: "boom" }, 500));
     const p = createDevServerPlatform();

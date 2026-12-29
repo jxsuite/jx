@@ -2240,7 +2240,13 @@ describe("pick mode", () => {
   test("selectedEntry refuses a file an image picker does not offer", () => {
     expect(
       selectedEntry({
-        choice: { filter: "all", query: "", selected: "public/media/clip.mp4", sort: "newest" },
+        choice: {
+          filter: "all",
+          location: null,
+          query: "",
+          selected: "public/media/clip.mp4",
+          sort: "newest",
+        },
         images: true,
       }),
     ).toBeNull();

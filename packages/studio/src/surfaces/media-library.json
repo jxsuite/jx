@@ -109,6 +109,54 @@
     "& [part=\"search\"]": {
       "width": "220px"
     },
+    "& [part=\"crumbs\"]": {
+      "display": "flex",
+      "flexWrap": "wrap",
+      "alignItems": "center",
+      "gap": "var(--jx-space-1)",
+      "padding": "var(--jx-space-2) var(--jx-space-4) 0"
+    },
+    "& [part=\"crumb\"]": {
+      "border": "none",
+      "background": "none",
+      "padding": "2px var(--jx-space-1)",
+      "borderRadius": "var(--radius)",
+      "color": "var(--fg-dim)",
+      "font": "inherit",
+      "cursor": "pointer"
+    },
+    "& [part=\"crumb\"]:hover": {
+      "background": "var(--hover-bg)"
+    },
+    "& [part=\"crumb\"]:focus-visible": {
+      "outline": "var(--jx-focus-ring)",
+      "outlineOffset": "-2px"
+    },
+    "& [part=\"crumb\"][aria-current=\"page\"]": {
+      "color": "var(--fg)",
+      "fontWeight": "600"
+    },
+    "& [part=\"crumb\"]:not(:first-of-type)::before": {
+      "content": "\"/\"",
+      "marginRight": "var(--jx-space-2)",
+      "color": "var(--fg-dim)",
+      "fontWeight": "400"
+    },
+    "& [part=\"locations\"]": {
+      "display": "flex",
+      "flexDirection": "column",
+      "gap": "2px"
+    },
+    "& [part=\"more-row\"]": {
+      "display": "flex",
+      "alignItems": "center",
+      "justifyContent": "space-between",
+      "gap": "var(--jx-space-3)",
+      "padding": "var(--jx-space-2) var(--jx-space-4)",
+      "borderTop": "1px solid var(--border)",
+      "color": "var(--fg-dim)",
+      "fontSize": "var(--jx-text-xs)"
+    },
     "& [part=\"sort\"]": {
       "width": "130px"
     },
@@ -548,6 +596,89 @@
       },
       "children": [
         {
+          "$description": "Where the library looks: the project, or an external store it declares (`specs/storage.md` §9). Not drawn for a project with no store, whose media has one place to be.",
+          "tagName": "div",
+          "attributes": {
+            "part": "locations-slot",
+            "role": "none"
+          },
+          "style": {
+            "display": "contents"
+          },
+          "$switch": {
+            "$ref": "#/state/locationsState"
+          },
+          "cases": {
+            "shown": {
+              "tagName": "div",
+              "attributes": {
+                "part": "locations",
+                "role": "group",
+                "aria-labelledby": "${state.titleId}-locations"
+              },
+              "children": [
+                {
+                  "tagName": "h2",
+                  "attributes": {
+                    "part": "filters-heading",
+                    "id": "${state.titleId}-locations"
+                  },
+                  "textContent": "Location"
+                },
+                {
+                  "$prototype": "Array",
+                  "items": {
+                    "$ref": "#/state/locations"
+                  },
+                  "key": {
+                    "$ref": "$map/item/key"
+                  },
+                  "map": {
+                    "tagName": "button",
+                    "attributes": {
+                      "part": "filter",
+                      "type": "button",
+                      "aria-pressed": "${$map.item.pressed}",
+                      "data-location": "${$map.item.key}"
+                    },
+                    "onclick": {
+                      "$prototype": "Function",
+                      "body": [
+                        {
+                          "operator": "call",
+                          "target": {
+                            "$ref": "#/state/openLocation"
+                          },
+                          "value": [
+                            {
+                              "$ref": "$map/item/key"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "children": [
+                      {
+                        "tagName": "span",
+                        "attributes": {
+                          "part": "filter-label"
+                        },
+                        "textContent": "${$map.item.label}"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "hidden": {
+              "tagName": "span",
+              "attributes": {
+                "hidden": ""
+              }
+            }
+          }
+        },
+        {
           "tagName": "h2",
           "attributes": {
             "part": "filters-heading"
@@ -783,55 +914,141 @@
               }
             },
             {
-              "tagName": "label",
+              "tagName": "div",
               "attributes": {
-                "part": "upload",
-                "title": "${state.uploadHint}"
+                "part": "upload-slot",
+                "role": "none"
+              },
+              "style": {
+                "display": "contents"
+              },
+              "$switch": {
+                "$ref": "#/state/uploadState"
+              },
+              "cases": {
+                "shown": {
+                  "tagName": "label",
+                  "attributes": {
+                    "part": "upload",
+                    "title": "${state.uploadHint}"
+                  },
+                  "children": [
+                    {
+                      "tagName": "input",
+                      "attributes": {
+                        "part": "upload-input",
+                        "type": "file",
+                        "multiple": true,
+                        "accept": "${state.uploadAccept}"
+                      },
+                      "onchange": {
+                        "$prototype": "Function",
+                        "body": [
+                          {
+                            "operator": "call",
+                            "target": {
+                              "$ref": "#/state/upload"
+                            },
+                            "value": [
+                              {
+                                "$ref": "event#/target"
+                              }
+                            ]
+                          }
+                        ],
+                        "description": "The picker itself, so the destination in the label's tooltip is visible BEFORE the files are chosen. The flow takes the element rather than the file list because a file input that is not cleared refuses the same file twice."
+                      }
+                    },
+                    {
+                      "tagName": "jx-icon",
+                      "attributes": {
+                        "part": "upload-glyph",
+                        "aria-hidden": "true"
+                      },
+                      "$props": {
+                        "name": "upload-simple"
+                      }
+                    },
+                    {
+                      "tagName": "span",
+                      "textContent": "Upload"
+                    }
+                  ]
+                },
+                "hidden": {
+                  "tagName": "span",
+                  "attributes": {
+                    "hidden": ""
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "tagName": "div",
+          "attributes": {
+            "part": "crumbs-slot",
+            "role": "none"
+          },
+          "style": {
+            "display": "contents"
+          },
+          "$switch": {
+            "$ref": "#/state/crumbsState"
+          },
+          "cases": {
+            "shown": {
+              "tagName": "nav",
+              "attributes": {
+                "part": "crumbs",
+                "aria-label": "Folder"
               },
               "children": [
                 {
-                  "tagName": "input",
-                  "attributes": {
-                    "part": "upload-input",
-                    "type": "file",
-                    "multiple": true,
-                    "accept": "${state.uploadAccept}"
+                  "$prototype": "Array",
+                  "items": {
+                    "$ref": "#/state/crumbs"
                   },
-                  "onchange": {
-                    "$prototype": "Function",
-                    "body": [
-                      {
-                        "operator": "call",
-                        "target": {
-                          "$ref": "#/state/upload"
-                        },
-                        "value": [
-                          {
-                            "$ref": "event#/target"
-                          }
-                        ]
-                      }
-                    ],
-                    "description": "The picker itself, so the destination in the label's tooltip is visible BEFORE the files are chosen. The flow takes the element rather than the file list because a file input that is not cleared refuses the same file twice."
-                  }
-                },
-                {
-                  "tagName": "jx-icon",
-                  "attributes": {
-                    "part": "upload-glyph",
-                    "aria-hidden": "true"
+                  "key": {
+                    "$ref": "$map/item/dir"
                   },
-                  "$props": {
-                    "name": "upload-simple"
+                  "map": {
+                    "tagName": "button",
+                    "attributes": {
+                      "part": "crumb",
+                      "type": "button",
+                      "aria-current": "${$map.item.current}",
+                      "data-dir": "${$map.item.dir}"
+                    },
+                    "onclick": {
+                      "$prototype": "Function",
+                      "body": [
+                        {
+                          "operator": "call",
+                          "target": {
+                            "$ref": "#/state/openCrumb"
+                          },
+                          "value": [
+                            {
+                              "$ref": "$map/item/dir"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "textContent": "${$map.item.label}"
                   }
-                },
-                {
-                  "tagName": "span",
-                  "textContent": "Upload"
                 }
               ]
+            },
+            "hidden": {
+              "tagName": "span",
+              "attributes": {
+                "hidden": ""
+              }
             }
-          ]
+          }
         },
         {
           "tagName": "div",
@@ -858,7 +1075,7 @@
                     "part": "empty",
                     "role": "status"
                   },
-                  "textContent": "Reading the project's media…"
+                  "textContent": "Reading media…"
                 },
                 "counting": {
                   "tagName": "p",
@@ -944,6 +1161,98 @@
                         {
                           "tagName": "span",
                           "textContent": "Upload"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "note": {
+                  "tagName": "div",
+                  "attributes": {
+                    "part": "empty"
+                  },
+                  "children": [
+                    {
+                      "tagName": "jx-icon",
+                      "attributes": {
+                        "part": "empty-glyph",
+                        "aria-hidden": "true"
+                      },
+                      "$props": {
+                        "name": "image"
+                      }
+                    },
+                    {
+                      "tagName": "p",
+                      "attributes": {
+                        "part": "empty-title"
+                      },
+                      "textContent": "${state.emptyTitle}"
+                    },
+                    {
+                      "tagName": "p",
+                      "attributes": {
+                        "part": "empty-detail"
+                      },
+                      "textContent": "${state.emptyDetail}"
+                    }
+                  ]
+                },
+                "failed": {
+                  "tagName": "div",
+                  "attributes": {
+                    "part": "empty"
+                  },
+                  "children": [
+                    {
+                      "tagName": "jx-icon",
+                      "attributes": {
+                        "part": "empty-glyph",
+                        "aria-hidden": "true"
+                      },
+                      "$props": {
+                        "name": "image"
+                      }
+                    },
+                    {
+                      "tagName": "p",
+                      "attributes": {
+                        "part": "empty-title"
+                      },
+                      "textContent": "${state.emptyTitle}"
+                    },
+                    {
+                      "tagName": "p",
+                      "attributes": {
+                        "part": "empty-detail"
+                      },
+                      "textContent": "${state.emptyDetail}"
+                    },
+                    {
+                      "tagName": "jx-button",
+                      "attributes": {
+                        "part": "retry"
+                      },
+                      "$props": {
+                        "size": "sm",
+                        "variant": "secondary"
+                      },
+                      "onclick": {
+                        "$prototype": "Function",
+                        "body": [
+                          {
+                            "operator": "call",
+                            "target": {
+                              "$ref": "#/state/retryFolder"
+                            },
+                            "value": []
+                          }
+                        ]
+                      },
+                      "children": [
+                        {
+                          "tagName": "span",
+                          "textContent": "Try again"
                         }
                       ]
                     }
@@ -1373,6 +1682,75 @@
               }
             }
           ]
+        },
+        {
+          "$description": "A store is read a page at a time. The row is under the scrolling grid rather than at its end, so a folder whose first page holds no media still offers the next.",
+          "tagName": "div",
+          "attributes": {
+            "part": "more-slot",
+            "role": "none"
+          },
+          "style": {
+            "display": "contents"
+          },
+          "$switch": {
+            "$ref": "#/state/moreState"
+          },
+          "cases": {
+            "shown": {
+              "tagName": "div",
+              "attributes": {
+                "part": "more-row"
+              },
+              "children": [
+                {
+                  "tagName": "span",
+                  "attributes": {
+                    "part": "more-note",
+                    "role": "status"
+                  },
+                  "textContent": "${state.moreNote}"
+                },
+                {
+                  "tagName": "jx-button",
+                  "attributes": {
+                    "part": "more"
+                  },
+                  "$props": {
+                    "size": "sm",
+                    "variant": "secondary",
+                    "disabled": {
+                      "$ref": "#/state/moreBusy"
+                    }
+                  },
+                  "onclick": {
+                    "$prototype": "Function",
+                    "body": [
+                      {
+                        "operator": "call",
+                        "target": {
+                          "$ref": "#/state/showMore"
+                        },
+                        "value": []
+                      }
+                    ]
+                  },
+                  "children": [
+                    {
+                      "tagName": "span",
+                      "textContent": "${state.moreLabel}"
+                    }
+                  ]
+                }
+              ]
+            },
+            "hidden": {
+              "tagName": "span",
+              "attributes": {
+                "hidden": ""
+              }
+            }
+          }
         }
       ]
     },
@@ -1445,7 +1823,7 @@
                               {
                                 "operator": "call",
                                 "target": {
-                                  "$ref": "#/state/measure"
+                                  "$ref": "#/state/measurePreview"
                                 },
                                 "value": [
                                   {
@@ -2200,42 +2578,63 @@
                       },
                       "children": [
                         {
-                          "tagName": "label",
+                          "tagName": "div",
                           "attributes": {
-                            "part": "replace",
-                            "title": "Replace ${state.detailName} everywhere it is used"
+                            "part": "replace-slot",
+                            "role": "none"
                           },
-                          "children": [
-                            {
-                              "tagName": "input",
+                          "style": {
+                            "display": "contents"
+                          },
+                          "$switch": {
+                            "$ref": "#/state/writable"
+                          },
+                          "cases": {
+                            "yes": {
+                              "tagName": "label",
                               "attributes": {
-                                "part": "replace-input",
-                                "type": "file",
-                                "accept": "${state.replaceAccept}"
+                                "part": "replace",
+                                "title": "Replace ${state.detailName} everywhere it is used"
                               },
-                              "onchange": {
-                                "$prototype": "Function",
-                                "body": [
-                                  {
-                                    "operator": "call",
-                                    "target": {
-                                      "$ref": "#/state/replace"
-                                    },
-                                    "value": [
+                              "children": [
+                                {
+                                  "tagName": "input",
+                                  "attributes": {
+                                    "part": "replace-input",
+                                    "type": "file",
+                                    "accept": "${state.replaceAccept}"
+                                  },
+                                  "onchange": {
+                                    "$prototype": "Function",
+                                    "body": [
                                       {
-                                        "$ref": "event#/target"
+                                        "operator": "call",
+                                        "target": {
+                                          "$ref": "#/state/replace"
+                                        },
+                                        "value": [
+                                          {
+                                            "$ref": "event#/target"
+                                          }
+                                        ]
                                       }
-                                    ]
+                                    ],
+                                    "description": "Replace writes the chosen file over this one's path, so every reference keeps resolving and now shows the new bytes (studio.md §9.3). The element rather than the list, so the input can be cleared."
                                   }
-                                ],
-                                "description": "Replace writes the chosen file over this one's path, so every reference keeps resolving and now shows the new bytes (studio.md §9.3). The element rather than the list, so the input can be cleared."
-                              }
+                                },
+                                {
+                                  "tagName": "span",
+                                  "textContent": "Replace"
+                                }
+                              ]
                             },
-                            {
+                            "no": {
                               "tagName": "span",
-                              "textContent": "Replace"
+                              "attributes": {
+                                "hidden": ""
+                              }
                             }
-                          ]
+                          }
                         },
                         {
                           "tagName": "jx-button",
@@ -2316,32 +2715,53 @@
                           }
                         },
                         {
-                          "tagName": "jx-button",
+                          "tagName": "div",
                           "attributes": {
-                            "part": "rename"
+                            "part": "rename-slot",
+                            "role": "none"
                           },
-                          "$props": {
-                            "size": "sm",
-                            "variant": "secondary"
+                          "style": {
+                            "display": "contents"
                           },
-                          "onclick": {
-                            "$prototype": "Function",
-                            "body": [
-                              {
-                                "operator": "call",
-                                "target": {
-                                  "$ref": "#/state/rename"
-                                },
-                                "value": []
-                              }
-                            ]
+                          "$switch": {
+                            "$ref": "#/state/writable"
                           },
-                          "children": [
-                            {
+                          "cases": {
+                            "yes": {
+                              "tagName": "jx-button",
+                              "attributes": {
+                                "part": "rename"
+                              },
+                              "$props": {
+                                "size": "sm",
+                                "variant": "secondary"
+                              },
+                              "onclick": {
+                                "$prototype": "Function",
+                                "body": [
+                                  {
+                                    "operator": "call",
+                                    "target": {
+                                      "$ref": "#/state/rename"
+                                    },
+                                    "value": []
+                                  }
+                                ]
+                              },
+                              "children": [
+                                {
+                                  "tagName": "span",
+                                  "textContent": "Rename"
+                                }
+                              ]
+                            },
+                            "no": {
                               "tagName": "span",
-                              "textContent": "Rename"
+                              "attributes": {
+                                "hidden": ""
+                              }
                             }
-                          ]
+                          }
                         },
                         {
                           "tagName": "div",
@@ -2394,32 +2814,53 @@
                           }
                         },
                         {
-                          "tagName": "jx-button",
+                          "tagName": "div",
                           "attributes": {
-                            "part": "delete"
+                            "part": "delete-slot",
+                            "role": "none"
                           },
-                          "$props": {
-                            "size": "sm",
-                            "variant": "negative"
+                          "style": {
+                            "display": "contents"
                           },
-                          "onclick": {
-                            "$prototype": "Function",
-                            "body": [
-                              {
-                                "operator": "call",
-                                "target": {
-                                  "$ref": "#/state/remove"
-                                },
-                                "value": []
-                              }
-                            ]
+                          "$switch": {
+                            "$ref": "#/state/writable"
                           },
-                          "children": [
-                            {
+                          "cases": {
+                            "yes": {
+                              "tagName": "jx-button",
+                              "attributes": {
+                                "part": "delete"
+                              },
+                              "$props": {
+                                "size": "sm",
+                                "variant": "negative"
+                              },
+                              "onclick": {
+                                "$prototype": "Function",
+                                "body": [
+                                  {
+                                    "operator": "call",
+                                    "target": {
+                                      "$ref": "#/state/remove"
+                                    },
+                                    "value": []
+                                  }
+                                ]
+                              },
+                              "children": [
+                                {
+                                  "tagName": "span",
+                                  "textContent": "Delete"
+                                }
+                              ]
+                            },
+                            "no": {
                               "tagName": "span",
-                              "textContent": "Delete"
+                              "attributes": {
+                                "hidden": ""
+                              }
                             }
-                          ]
+                          }
                         }
                       ]
                     }

@@ -99,6 +99,54 @@
       },
       "children": [
         {
+          "$description": "Where the panel looks: the project, or an external store (`specs/storage.md` §9). Not drawn for a project that declares none.",
+          "tagName": "div",
+          "attributes": {
+            "part": "location-slot",
+            "role": "none"
+          },
+          "style": {
+            "display": "contents"
+          },
+          "$switch": {
+            "$ref": "#/state/locationsState"
+          },
+          "cases": {
+            "shown": {
+              "tagName": "jx-select",
+              "attributes": {
+                "part": "location"
+              },
+              "$props": {
+                "label": "Location",
+                "size": "sm",
+                "options": {
+                  "$ref": "#/state/locations"
+                },
+                "value": {
+                  "$ref": "#/state/location"
+                }
+              },
+              "onchange": {
+                "$prototype": "Function",
+                "body": [
+                  {
+                    "operator": "call",
+                    "target": {
+                      "$ref": "#/state/openLocation"
+                    },
+                    "value": [
+                      {
+                        "$ref": "event#/target/value"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
           "tagName": "jx-textfield",
           "attributes": {
             "part": "filter"
@@ -231,6 +279,16 @@
                                   ]
                                 }
                               ]
+                            }
+                          },
+                          "folder": {
+                            "tagName": "jx-icon",
+                            "attributes": {
+                              "part": "row-folder",
+                              "aria-hidden": "true"
+                            },
+                            "$props": {
+                              "name": "folder"
                             }
                           }
                         }

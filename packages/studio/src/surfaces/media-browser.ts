@@ -47,7 +47,8 @@ export interface MediaBrowserRow {
   /** The project-relative file, which is the key every measurement is stored under. */
   file: string;
   name: string;
-  thumbState: Shown;
+  /** `folder` is a row that opens one, and its `path` ends in a slash. */
+  thumbState: Shown | "folder";
   thumbSrc: string;
   captionState: Shown;
   /** "1200 × 800 · 84 KB", or the half of it that is known. */
@@ -60,6 +61,11 @@ export interface MediaBrowserView {
   x: number;
   y: number;
   filter: string;
+  /** The Location select: drawn when the project declares a store to look in. */
+  locationsState: Shown;
+  locations: { label: string; value: string }[];
+  /** The store shown, or `""` for the project. */
+  location: string;
   rowsState: Listed;
   rows: MediaBrowserRow[];
   /** What stands in for the list when nothing matches. */
@@ -74,6 +80,8 @@ export interface MediaBrowserView {
 /** What a control asks the flow to do. */
 export interface MediaBrowserActions {
   setFilter: (value: string) => void;
+  /** Look in the project (`""`) or at the root of a store. */
+  openLocation: (store: string) => void;
   pick: (path: string) => void;
   /** A thumbnail finished decoding at that size. The flow decides whether it is news. */
   measure: (file: string, width: number, height: number) => void;
@@ -96,6 +104,9 @@ function project(scope: MediaBrowserScope, view: MediaBrowserView): void {
   scope.x = view.x;
   scope.y = view.y;
   scope.filter = view.filter;
+  scope.locationsState = view.locationsState;
+  scope.locations = view.locations;
+  scope.location = view.location;
   scope.rowsState = view.rowsState;
   scope.rows = view.rows;
   scope.emptyLabel = view.emptyLabel;
@@ -122,9 +133,13 @@ export function openMediaBrowserSurface(
     browseAllLabel: view.browseAllLabel,
     emptyLabel: view.emptyLabel,
     filter: view.filter,
+    location: view.location,
+    locations: view.locations,
+    locationsState: view.locationsState,
     measure: actions.measure,
     moreLabel: view.moreLabel,
     moreState: view.moreState,
+    openLocation: actions.openLocation,
     pick: actions.pick,
     rows: view.rows,
     rowsState: view.rowsState,

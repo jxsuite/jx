@@ -234,6 +234,7 @@ const PASSTHROUGH: [string, string][] = [
   ["jxResolve", "session.jxResolve"],
   ["jxServerFunction", "session.jxServerFunction"],
   ["listDirectory", "session.listDirectory"],
+  ["mediaStoreList", "session.mediaStoreList"],
   ["locateFile", "session.locateFile"],
   ["openExternal", "session.openExternal"],
   ["previewSite", "session.previewSite"],

@@ -54,7 +54,8 @@
       "default": "./src/serve.node.ts"
     },
     "./file-response": "./src/file-response.ts",
-    "./packages-service": "./src/packages-service.ts"
+    "./packages-service": "./src/packages-service.ts",
+    "./storage": "./src/storage-api.ts"
   },
   "publishConfig": {
     "provenance": true

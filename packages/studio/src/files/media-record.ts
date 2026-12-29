@@ -25,7 +25,7 @@
 
 import { errorMessage } from "@jxsuite/schema/parse";
 import { getPlatform, hasPlatform } from "../platform";
-import { normalizeProjectPath } from "./media-paths";
+import { normalizeProjectPath, storeFileRef } from "./media-paths";
 import { peekMediaMeta } from "./media-meta";
 import { forgetVersions, noteLocalWrite, versionOf } from "./asset-versions";
 import { markLocalWrite } from "./fs-events";
@@ -133,7 +133,8 @@ interface Holder {
 }
 
 function holderOf(path: string): Holder | null {
-  const format = xmpFormatOf(path);
+  // A store's files are not read for what they carry: each would be a download of the original.
+  const format = storeFileRef(path) ? null : xmpFormatOf(path);
   const read = byteReader();
   return format === null || read === undefined ? null : { format, read };
 }

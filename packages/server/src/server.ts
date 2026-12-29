@@ -52,6 +52,7 @@ import type { ProjectServerHandle } from "./project-server.ts";
 import { handleImportApi } from "./import-api.ts";
 import { isJxnPath } from "@jxsuite/schema/jxn";
 import { jxnAsJson } from "@jxsuite/site/serve";
+import { serveStoreFile } from "./storage-api.ts";
 import { problem } from "./problem.ts";
 
 import { resolveNpmPath } from "./npm-path.ts";
@@ -524,6 +525,10 @@ export async function createDevServer(options: {
       // Such as an external content source's co-located images. They resolve here exactly as they
       // Will once the site is built, so dev and production render the same URLs.
       if (activeProjectRoot) {
+        const storeRes = await serveStoreFile(url, activeProjectRoot);
+        if (storeRes) {
+          return storeRes;
+        }
         const mountRes = await serveProjectFile(
           path,
           activeProjectRoot,

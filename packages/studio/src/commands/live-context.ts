@@ -42,8 +42,14 @@ import type { CommandContext } from "./context";
 import { canOpenProject } from "../platform";
 import type { StudioPlatform } from "../types";
 
-/** Elements that own the keyboard while focused. Matches the old listener's target test exactly. */
-const TEXT_ENTRY = "input, textarea, select, [contenteditable=true]";
+/**
+ * Elements that own the keyboard while focused.
+ *
+ * `option` is a `jx-select` that is open: its list is drawn in the page, and the browser focuses
+ * the option rather than the select. Without it, the arrows meant for the list moved the canvas
+ * selection.
+ */
+const TEXT_ENTRY = "input, textarea, select, option, [contenteditable=true]";
 
 /**
  * Whether a parent-realm text control has focus.

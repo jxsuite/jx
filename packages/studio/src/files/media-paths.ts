@@ -42,6 +42,9 @@ import { withRevision, withVersion } from "../canvas/asset-resolve";
 import { localRevisionOf, versionOf } from "./asset-versions";
 import { loopbackAssetSrc } from "../canvas/canvas-origin";
 import { projectState } from "../store";
+import { STORAGE_SECTION_KEY, STORE_URL_ROOT } from "@jxsuite/schema/asset-store";
+import type { StoreRef } from "@jxsuite/schema/asset-store";
+import { isJsonObject } from "@jxsuite/schema/guards";
 import type { AssetMount } from "@jxsuite/schema/asset-paths";
 import type { ContentSectionEntry } from "../types";
 
@@ -61,6 +64,23 @@ export function dirName(path: string): string {
   const normalized = normalizeProjectPath(path);
   const slash = normalized.lastIndexOf("/");
   return slash === -1 ? "." : normalized.slice(0, slash);
+}
+
+/**
+ * The store and path a file key names, or null for a project path (specs/storage.md §4).
+ *
+ * A store's file is keyed by its site URL without the leading slash: `storage/<store>/<path>`. The
+ * project must declare the store, so a project's own `storage/` folder stays a project folder.
+ */
+export function storeFileRef(file: string): StoreRef | null {
+  const [root, store, ...rest] = normalizeProjectPath(file).split("/");
+  if (`/${root}/` !== STORE_URL_ROOT || store === undefined || rest.length === 0) {
+    return null;
+  }
+  const section = projectState?.projectConfig?.[STORAGE_SECTION_KEY];
+  return isJsonObject(section) && Object.hasOwn(section, store)
+    ? { path: rest.join("/"), store }
+    : null;
 }
 
 /** The open project's content sections, or null when no project (or no `content:`) is loaded. */

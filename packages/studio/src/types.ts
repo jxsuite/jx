@@ -48,7 +48,9 @@ import type {
   ProjectListEntry,
   ProjectSchemasResponse,
   RecentProjectEntry,
+  MediaStoreListRequest,
   ResolvePathsRequest,
+  StoreListing,
   ResolvePathsResult,
   ReferencesResult,
   RenameResult,
@@ -650,6 +652,11 @@ export interface StudioPlatform {
    * the studio itself. Optional: a backend without the route offers values for those alone.
    */
   resolvePaths?: (request: ResolvePathsRequest) => Promise<ResolvePathsResult>;
+  /**
+   * One page of a folder of an external store the project declares (`GET /__studio/storage/list`).
+   * Optional: without it the media library and the pickers offer the project's own files only.
+   */
+  listMediaStore?: (request: MediaStoreListRequest) => Promise<StoreListing>;
   /**
    * Whether the canvas may run a `timing: "server"` function through the runtime's
    * `/__jx_server__`. Absent means the host's answer is `resolveClass`'s presence, which is true of

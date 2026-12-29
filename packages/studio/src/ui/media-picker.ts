@@ -14,6 +14,9 @@
  * Site panel's Media section, both pickers and the search-appearance dialog all read that one
  * listing, so "what media does this project have" cannot have two answers in two choosers.
  *
+ * **The browser looks at one location at a time**: the project, or a folder of an external store
+ * (`media/media-backend.ts`), which it reads a page at a time.
+ *
  * **This module is the flow, not the markup.** Both surfaces are Jx documents now; what is left
  * here is which files count as media, what a row's caption says, how long a keystroke waits before
  * it becomes a document write, and what a pick commits. Callers that used to interpolate a template
@@ -60,7 +63,19 @@ import {
   seedMediaMeta,
 } from "../files/media-meta";
 import { invalidateFontInfo } from "../files/font-meta";
-import { mediaSiteUrl, previewFileSrc } from "../files/media-paths";
+import { baseName, mediaSiteUrl, storeFileRef } from "../files/media-paths";
+import {
+  mediaStores,
+  onStoresChanged,
+  openStoreFolder,
+  pickLocation,
+  readMoreOf,
+  rememberPickLocation,
+  storeFolder,
+  thumbFileSrc,
+} from "../media/media-backend";
+import type { MediaLocation } from "../media/media-backend";
+import { STORE_THUMB_PARAM, parseStoreUrl } from "@jxsuite/schema/asset-store";
 import { notedListing } from "../files/asset-versions";
 import type { MediaFileKind } from "../files/media-upload";
 import type {
@@ -357,19 +372,112 @@ let _browserOptions: MediaPickOptions = {};
 /** Where the panel was opened, kept so a filter keystroke does not move it. */
 let _browserOrigin = { x: 0, y: 0 };
 
+/** What the panel offers from where it is looking. */
+interface BrowserSource {
+  files: readonly ProjectMediaFile[];
+  /** Rows that open a folder rather than pick a file, the way up first. */
+  folders: MediaBrowserRow[];
+  /** What stands in for the list when there is nothing to offer. */
+  emptyLabel: string;
+  /** Whether the store has another page to read. */
+  more: boolean;
+}
+
+/** A row that opens a folder. Its `path` ends in a slash, which no file's site URL does. */
+function folderRow(path: string, name: string): MediaBrowserRow {
+  return {
+    caption: "",
+    captionState: "hidden",
+    file: path,
+    key: path,
+    name,
+    path,
+    thumbSrc: "",
+    thumbState: "folder",
+  };
+}
+
+/** Where the panel looks: a store's folder, or `null` for the project. */
+let _browserLocation: MediaLocation | null = null;
+
+/** The files and folders of the location the panel shows, before the search narrows them. */
+function browserSource(): BrowserSource {
+  const kind = _browserOptions.images ? "images" : "media";
+  const offered = (files: readonly ProjectMediaFile[]) =>
+    _browserOptions.images ? files.filter((m) => m.isImage) : files;
+  if (_browserLocation === null) {
+    /* An empty project says so, rather than "No matches" over a search nobody typed: the Upload
+       beside the field and the row below are what to do about it. */
+    return {
+      emptyLabel: `No ${kind} in this project yet`,
+      files: offered(mediaListing.value.files),
+      folders: [],
+      more: false,
+    };
+  }
+  const { dir, store } = _browserLocation;
+  const folder = storeFolder(_browserLocation);
+  const up = dir.includes("/") ? dir.slice(0, dir.lastIndexOf("/")) : "";
+  const above =
+    dir === ""
+      ? []
+      : [folderRow(folderPath(store, up), `Up to ${up === "" ? store : baseName(up)}`)];
+  let emptyLabel = folder.more ? `No ${kind} so far` : `No ${kind} in this folder`;
+  if (folder.status === "loading") {
+    emptyLabel = "Reading the folder…";
+  } else if (folder.error !== "") {
+    emptyLabel = folder.error;
+  }
+  return {
+    emptyLabel,
+    files: offered(folder.files),
+    folders: [
+      ...above,
+      ...folder.folders.map(({ location, name }) =>
+        folderRow(folderPath(store, location.dir), name),
+      ),
+    ],
+    more: folder.more,
+  };
+}
+
+/** A folder's `path` in a row: read back by {@link openedFolder}. */
+function folderPath(store: string, dir: string): string {
+  return dir === "" ? `${store}/` : `${store}/${dir}/`;
+}
+
+/** The location a folder row names, or `null` for a file's site URL. */
+function openedFolder(path: string): MediaLocation | null {
+  if (!path.endsWith("/")) {
+    return null;
+  }
+  const slash = path.indexOf("/");
+  return { dir: path.slice(slash + 1, -1), store: path.slice(0, slash) };
+}
+
+/** Look somewhere else, from the start of its list and with no search. */
+function lookIn(location: MediaLocation | null): void {
+  if (location !== null) {
+    openStoreFolder(location);
+  }
+  rememberPickLocation(location);
+  _browserLocation = location;
+  _browserFilter = "";
+  _browserLimit = BROWSE_LIMIT;
+  _browser?.update(browserView());
+}
+
 /** What the panel shows for the filter that stands now. */
 function browserView(): MediaBrowserView {
   const query = _browserFilter.toLowerCase();
-  const offered = _browserOptions.images
-    ? mediaListing.value.files.filter((m) => m.isImage)
-    : mediaListing.value.files;
+  const source = browserSource();
   const filtered = query
-    ? offered.filter(
+    ? source.files.filter(
         (m) => m.ref.toLowerCase().includes(query) || m.name.toLowerCase().includes(query),
       )
-    : offered;
+    : source.files;
   const listed = filtered.slice(0, _browserLimit);
-  const rows: MediaBrowserRow[] = listed.map((m) => {
+  const files: MediaBrowserRow[] = listed.map((m) => {
     const caption = mediaMetaSummary(peekMediaMeta(m.file));
     return {
       caption,
@@ -378,29 +486,37 @@ function browserView(): MediaBrowserView {
       key: m.file,
       name: m.name,
       path: m.ref,
-      thumbSrc: m.isImage ? previewFileSrc(m.file) : "",
+      thumbSrc: m.isImage ? thumbFileSrc(m.file) : "",
       thumbState: shownWhen(m.isImage),
     };
   });
+  const rows = [
+    ...source.folders.filter((row) => row.name.toLowerCase().includes(query)),
+    ...files,
+  ];
+  const stores = mediaStores();
+  const unlisted = filtered.length - _browserLimit;
   return {
     browseAllLabel: _browserOptions.images ? "Browse all images…" : "Browse all media…",
-    /* An empty project says so, rather than "No matches" over a search nobody typed: the Upload
-       beside the field and the row below are what to do about it. */
-    emptyLabel:
-      offered.length > 0
-        ? "No matches"
-        : _browserOptions.images
-          ? "No images in this project yet"
-          : "No media in this project yet",
+    emptyLabel: source.files.length > 0 ? "No matches" : source.emptyLabel,
     filter: _browserFilter,
-    moreLabel: `Show ${Math.min(filtered.length - _browserLimit, BROWSE_LIMIT)} more`,
-    moreState: shownWhen(filtered.length > _browserLimit),
+    location: _browserLocation?.store ?? "",
+    locations: [
+      { label: "Project", value: "" },
+      ...stores.map((store) => ({ label: store, value: store })),
+    ],
+    locationsState: shownWhen(stores.length > 0),
+    moreLabel: unlisted > 0 ? `Show ${Math.min(unlisted, BROWSE_LIMIT)} more` : "Show more",
+    moreState: shownWhen(unlisted > 0 || source.more),
     rows,
     rowsState: listedWhen(rows.length > 0),
     x: _browserOrigin.x,
     y: _browserOrigin.y,
   };
 }
+
+/** Stops hearing about store pages; set while the panel is open. */
+let _stopStores: (() => void) | null = null;
 
 /** Take the panel down. Idempotent, and it forgets what a pick would have committed. */
 function dismissMediaPickerPopover() {
@@ -409,6 +525,8 @@ function dismissMediaPickerPopover() {
   _browserCommit = null;
   _browserFilter = "";
   _browserLimit = BROWSE_LIMIT;
+  _stopStores?.();
+  _stopStores = null;
   open?.close();
 }
 
@@ -425,6 +543,10 @@ let _sizeRepaint = 0;
  * because the measurement has not changed.
  */
 function noteImageSize(file: string, width: number, height: number) {
+  if (storeFileRef(file)) {
+    // A store's thumbnail is a smaller copy, whose size is not the file's.
+    return;
+  }
   if (!recordImageSize(file, width, height)) {
     if (!mediaMetaSettled(file)) {
       // An SVG's decode is not its size: the file says what it is, read once.
@@ -461,8 +583,13 @@ export function showMediaPickerPopover(
 ) {
   dismissMediaPickerPopover();
   void loadMediaCache().then(() => _browser?.update(browserView()));
+  _stopStores = onStoresChanged(() => _browser?.update(browserView()));
   _browserCommit = onCommit;
   _browserOptions = options;
+  _browserLocation = pickLocation();
+  if (_browserLocation !== null) {
+    openStoreFolder(_browserLocation);
+  }
   const box = rectOf(anchorEl);
   /* Where it opens, once. `jx-popover` clamps a freshly shown panel into the viewport itself, so
      nothing here measures the panel or flips it above a low anchor — that was the layer-div
@@ -480,19 +607,33 @@ export function showMediaPickerPopover(
         }
       },
       dismissed: () => {
+        _stopStores?.();
+        _stopStores = null;
         _browser = null;
         _browserCommit = null;
         _browserFilter = "";
         _browserLimit = BROWSE_LIMIT;
       },
       measure: noteImageSize,
+      openLocation: (store: string) => lookIn(store === "" ? null : { dir: "", store }),
       pick: (path: string) => {
+        const folder = openedFolder(path);
+        if (folder !== null) {
+          lookIn(folder);
+          return;
+        }
         const commit = _browserCommit;
         dismissMediaPickerPopover();
         commit?.(path);
       },
       showMore: () => {
         _browserLimit += BROWSE_LIMIT;
+        if (_browserLocation !== null) {
+          const { files, more } = browserSource();
+          if (more && files.length <= _browserLimit) {
+            readMoreOf(_browserLocation);
+          }
+        }
         _browser?.update(browserView());
       },
       setFilter: (value: string) => {
@@ -574,9 +715,10 @@ const _fields = new WeakMap<HTMLElement, FieldEntry>();
 /** What the control draws for a value. */
 function fieldView(prop: string, value: string): MediaFieldView {
   const isImage = IMAGE_EXTENSIONS.has(extensionOf(value));
+  const thumb = parseStoreUrl(value) ? `${value}?${STORE_THUMB_PARAM}` : value;
   return {
     label: keyToLabel(prop),
-    thumbSrc: isImage && value ? previewAssetSrc(value) : "",
+    thumbSrc: isImage && value ? previewAssetSrc(thumb) : "",
     thumbState: shownWhen(isImage && value !== ""),
     value,
   };

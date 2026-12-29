@@ -566,6 +566,9 @@ describe("the media browser", () => {
         browseAllLabel: "Browse all media…",
         emptyLabel: "No matches",
         filter: "",
+        location: "",
+        locations: [],
+        locationsState: "hidden",
         moreLabel: "",
         moreState: "hidden",
         rows: [],
@@ -576,6 +579,7 @@ describe("the media browser", () => {
       {
         browseAll: () => {},
         measure: () => {},
+        openLocation: () => {},
         pick: () => {},
         setFilter: () => {},
         showMore: () => {},

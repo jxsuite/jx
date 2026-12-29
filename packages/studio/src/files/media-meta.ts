@@ -31,7 +31,7 @@
 
 import { isNumber } from "@jxsuite/schema/guards";
 import { getPlatform } from "../platform";
-import { baseName, dirName, normalizeProjectPath } from "./media-paths";
+import { baseName, dirName, normalizeProjectPath, storeFileRef } from "./media-paths";
 import { notedListing } from "./asset-versions";
 import { extensionOf, mediaKind } from "./media-types";
 import type { AssetKind } from "./media-types";
@@ -74,6 +74,12 @@ const measured = new Map<string, { width: number; height: number }>();
  * file once rather than on every paint that finds no dimensions: most SVGs declare none at all.
  */
 const svgRead = new Set<string>();
+
+/**
+ * What a store's listing said about each file. Kept through {@link invalidateMediaMeta}, which is
+ * about the project's files: a store's folder is not listed again because one of those changed.
+ */
+const storeEntries = new Map<string, DirEntry>();
 
 function isSvg(path: string): boolean {
   return extensionOf(path) === ".svg";
@@ -141,7 +147,7 @@ async function readSvgSize(path: string): Promise<void> {
  */
 export function mediaMetaSettled(path: string): boolean {
   const key = normalizeProjectPath(path);
-  return settled.has(key) && (!isSvg(key) || svgRead.has(key));
+  return settled.has(key) && (!isSvg(key) || svgRead.has(key) || storeFileRef(key) !== null);
 }
 
 /** Build a meta record from a path and whatever the listing knew about it. */
@@ -175,7 +181,8 @@ export function peekMediaMeta(path: string): MediaMeta | null {
  *
  * Only file entries are recorded, and an entry never overwrites a settled record: the listing that
  * arrives second is not more truthful than the one that arrived first, and replacing the record
- * would drop measured dimensions from the object templates are already holding.
+ * would drop measured dimensions from the object templates are already holding. A store's folder is
+ * the exception: it is read again each time it is opened, and the later reading is the newer.
  */
 export function seedMediaMeta(entries: Iterable<DirEntry>): void {
   for (const entry of entries) {
@@ -183,7 +190,10 @@ export function seedMediaMeta(entries: Iterable<DirEntry>): void {
       continue;
     }
     const path = normalizeProjectPath(entry.path);
-    if (!settled.has(path)) {
+    if (storeFileRef(path)) {
+      storeEntries.set(path, entry);
+      settled.set(path, metaFrom(path, entry));
+    } else if (!settled.has(path)) {
       settled.set(path, metaFrom(path, entry));
     }
   }
@@ -201,6 +211,12 @@ export async function loadMediaMeta(path: string): Promise<MediaMeta> {
   const done = settled.get(key);
   if (done && mediaMetaSettled(key)) {
     return done;
+  }
+  if (storeFileRef(key)) {
+    // No project folder to list and no text to read: what its own listing said is all there is.
+    const meta = metaFrom(key, storeEntries.get(key));
+    settled.set(key, meta);
+    return meta;
   }
   const running = inFlight.get(key);
   if (running) {
