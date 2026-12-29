@@ -48,6 +48,18 @@ export interface ResolvePathsResult {
   entries: PathParams[];
 }
 
+// ─── Media in an external store ───────────────────────────────────────────────
+
+/** `GET /__studio/storage/list`: one page of one folder of a store the project declares. */
+export interface MediaStoreListRequest {
+  /** The store's name in `project.json`. */
+  store: string;
+  /** The folder's path in the store; `""` is the root. */
+  dir: string;
+  /** What the previous page answered, for the next one. */
+  cursor?: string;
+}
+
 // ─── Errors ──────────────────────────────────────────────────────────────────
 
 /**
@@ -74,7 +86,7 @@ export type ComponentSource = "jx" | "npm";
 
 // ─── Filesystem ──────────────────────────────────────────────────────────────
 
-export type { DirEntryType } from "@jxsuite/schema/asset-store";
+export type { DirEntryType, StoreEntry, StoreListing } from "@jxsuite/schema/asset-store";
 
 export interface DirEntry {
   name: string;

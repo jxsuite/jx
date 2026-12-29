@@ -45,6 +45,7 @@ import {
   serveContained,
   serveProjectFile,
 } from "./net-guard.ts";
+import { serveStoreFile } from "./storage-api.ts";
 import { problem } from "./problem.ts";
 import { createLoopbackAuthorizer, OAUTH_CALLBACK_PATH } from "./oauth-loopback.ts";
 import type { LoopbackAuthorizer } from "./oauth-loopback.ts";
@@ -403,6 +404,10 @@ export async function createProjectServer(
       const staticGate = originHostGate(req, "embeddable");
       if (staticGate) {
         return staticGate;
+      }
+      const storeRes = await serveStoreFile(url, root);
+      if (storeRes) {
+        return storeRes;
       }
       const fileRes = await serveProjectFile(normPath, root, await projectAssetMounts(root));
       if (fileRes) {

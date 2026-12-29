@@ -76,7 +76,13 @@ import type {
   WriteResult,
 } from "@jxsuite/protocol/project-state";
 import type { CfProxyEnvelope } from "./cloud";
-import type { ResolvePathsRequest, ResolvePathsResult, UploadResult } from "@jxsuite/protocol";
+import type {
+  MediaStoreListRequest,
+  ResolvePathsRequest,
+  ResolvePathsResult,
+  StoreListing,
+  UploadResult,
+} from "@jxsuite/protocol";
 
 /** What `POST /__studio/activate` answers that Studio reads: the project origin's canvas document. */
 interface ActivateReply {
@@ -1137,6 +1143,20 @@ export function createDevServerPlatform() {
     },
 
     // ─── Data surface + secrets (owner console over /__studio/data/* + /__studio/secrets) ──
+
+    /** One page of a folder of an external store (GET /__studio/storage/list). */
+    async listMediaStore({ store, dir, cursor }: MediaStoreListRequest): Promise<StoreListing> {
+      const params = new URLSearchParams({ dir: serverPath("."), folder: dir, store });
+      if (cursor !== undefined) {
+        params.set("cursor", cursor);
+      }
+      const res = await fetch(`/__studio/storage/list?${params}`);
+      if (!res.ok) {
+        const data = await readJson<ErrorBody>(res);
+        throw new Error(problemDetail(data) ?? `The store "${store}" could not be read`);
+      }
+      return await readJson<StoreListing>(res);
+    },
 
     /** Connector connections with configured state, table names, and provider metadata. */
     async dataConnections(): Promise<DataConnectionsResponse> {

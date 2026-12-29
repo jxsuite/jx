@@ -14,6 +14,7 @@ import type {
 } from "@jxsuite/studio/types";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 import type {
+  MediaStoreListRequest,
   ResolvePathsRequest,
   DataConnectionTestRequest,
   DataRowDelete,
@@ -881,6 +882,10 @@ export function createDesktopPlatform() {
     },
 
     // ─── Data surface + secrets (owner console; names-only secrets) ────────────
+
+    async listMediaStore(req: MediaStoreListRequest) {
+      return request("mediaStoreList", req);
+    },
 
     async dataConnections() {
       return request("dataConnections", {});

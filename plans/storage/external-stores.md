@@ -93,7 +93,7 @@ A site built on this repository already needed a one-off extension to build its 
 | ST1.4  | `storage-s3`, the connection test and the Settings section                                              | §10.1          | done  |
 | ST1.5  | Build: stored sizes, both delivery modes, redirects, CSP                                                | §6.1, §7       | done  |
 | ST1.6  | Content: `store` on a content type, document mirroring, `MediaFolders`                                  | §8             | done  |
-| ST1.7  | Studio browsing: routes, `mediaStores`, library, picker, thumbnails, canvas                             | §9             | open  |
+| ST1.7  | Studio browsing: routes, `mediaStores`, library, picker, thumbnails, canvas                             | §9             | done  |
 | ST1.8  | Studio writing: destination, shrinking, background sizes, replace, rename, delete, usage                | §6.2, §9       | open  |
 | ST1.9  | `storage-drive`, and the site with the one-off extension moved onto it                                  | §10.2          | open  |
 | ST1.10 | `storage-webdav`                                                                                        | §10.3          | open  |

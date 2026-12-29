@@ -368,7 +368,7 @@ describe("caret, focus and modal", () => {
     expect(context().caret.active).toBe(true);
   });
 
-  test.each(["input", "textarea", "select"])(
+  test.each(["input", "textarea", "select", "option"])(
     "a focused %s owns the keyboard exactly as a canvas caret does",
     (tag) => {
       const el = document.createElement(tag);

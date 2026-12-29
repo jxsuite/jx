@@ -143,6 +143,7 @@ export function buildWindowHandlers(window: HubWindow, hub: HubControl) {
       return result;
     }),
     dataConnections: () => session.dataConnections(),
+    mediaStoreList: wire(session.mediaStoreList),
     dataConnectionTest: wire(session.dataConnectionTest),
     dataDeleteRow: wire(session.dataDeleteRow),
     dataInsertRow: wire(session.dataInsertRow),

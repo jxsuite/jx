@@ -253,6 +253,12 @@ export function encodeStorePath(path: string): string {
     .join("/");
 }
 
+/**
+ * The query parameter that asks an editing host for a small picture of a store's file. Its value is
+ * the revision the asker last saw, or empty. A built site never carries one.
+ */
+export const STORE_THUMB_PARAM = "thumb";
+
 /** The store and path a site URL names. */
 export interface StoreRef {
   store: string;

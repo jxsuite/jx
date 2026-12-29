@@ -28,6 +28,7 @@ import { projectCommitArgs, projectRelativePath, readGitPrefix } from "@jxsuite/
 import { PROJECT_RENAME_PATH, PROJECT_ROOT_PARAM } from "@jxsuite/protocol/project-state-frames";
 import { handleEnvironmentApi } from "./environment-api.ts";
 import { handleDataApi } from "./data-api.ts";
+import { handleStorageApi } from "./storage-api.ts";
 import { containedPath } from "./net-guard.ts";
 import { startSitePreview } from "./site-preview.ts";
 import {
@@ -473,6 +474,12 @@ export async function handleStudioApi(
   const dataRes = await handleDataApi(req, url, root, activeProjectRoot);
   if (dataRes) {
     return dataRes;
+  }
+
+  // Folders of an external store, for the media library (storage.md §9).
+  const storageRes = await handleStorageApi(req, url, root, activeProjectRoot);
+  if (storageRes) {
+    return storageRes;
   }
 
   // Environment variables and the deployment's secrets, by name (extensions.md §13.2).

@@ -129,6 +129,8 @@ void mock.module("@jxsuite/server/resolve", () => ({
   // Lane; a whole-module mock has to keep the export alive or its importers fail to link.
   projectAssetMounts: mock(() => Promise.resolve([])),
   projectMediaType: mock(() => Promise.resolve(null)),
+  // The store listing and `/storage/` files find a project's external stores through this one.
+  projectStores: mock(() => Promise.resolve([])),
   withProjectMediaType: mock((res: Response) => Promise.resolve(res)),
   // The data mount builds its content references from the project context, so jx-mounts links it.
   projectContext: mock(() => Promise.resolve(null)),

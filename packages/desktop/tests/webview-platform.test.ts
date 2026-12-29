@@ -82,6 +82,7 @@ const responses = new Map<string, JsonValue>(
     // Data surface + secrets (desktop twins of /__studio/data/* + /__studio/secrets)
     dataConnections: { connections: [{ isDefault: true, name: "main" }] },
     dataConnectionTest: { ok: true },
+    mediaStoreList: { entries: [] },
     dataPush: { applied: false, plan: [{ kind: "createTable", summary: "Create" }] },
     dataRows: { columns: [{ name: "id", pk: true, type: "text" }], rows: [], total: 0 },
     dataInsertRow: { row: { id: "n" } },
@@ -626,6 +627,7 @@ describe("chromium desktop platform", () => {
     expect(connections.connections[0]!.name).toBe("main");
     expect(await platform.dataConnectionTest!("main")).toEqual({ ok: true });
     expect(await platform.dataConnectionTest!("media", "storage")).toEqual({ ok: true });
+    expect(await platform.listMediaStore!({ dir: "", store: "media" })).toEqual({ entries: [] });
     const push = await platform.dataPush!({ dryRun: true });
     expect(push.plan).toHaveLength(1);
     const rows = await platform.dataRows!({ limit: 50, table: "posts" });

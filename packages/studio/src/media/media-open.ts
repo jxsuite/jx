@@ -25,6 +25,8 @@ import { getPlatform, hasPlatform } from "../platform";
 import { notify } from "../services/notify";
 import { collabReadOnly } from "../collab/collab-session";
 import { toRaw } from "../reactivity";
+import { storeFileRef } from "../files/media-paths";
+import { storeWriteRefused } from "./media-backend";
 import { MEDIA_MODE } from "./media-pane";
 import { IMAGE_MODE } from "./image-editor";
 import { editRefusal, isEditableExtension } from "./image-format";
@@ -46,6 +48,10 @@ export function isViewableMedia(path: string): boolean {
  * `.webp`, say) is {@link withdrawRefusedEditor}'s.
  */
 export function mediaTabModes(path: string): string[] {
+  if (storeFileRef(path)) {
+    // Neither alternate can save: Studio does not write to a store.
+    return [MEDIA_MODE];
+  }
   if (extensionOf(path) === ".svg") {
     return [MEDIA_MODE, "source"];
   }
@@ -151,14 +157,18 @@ export function canDuplicateMedia(): boolean {
 }
 
 /**
- * Whether a collaborator with read access to this file's session is the one asking to write it, and
- * if so say so. Asks the PATH's own tab, as {@link openImageEditor} does: a record's context
- * describes the focused tab, which may be another file.
+ * Whether a media file may not be written, and if so say so: it is in an external store, or a
+ * collaborator with read access to this file's session is the one asking. Asks the PATH's own tab,
+ * as {@link openImageEditor} does: a record's context describes the focused tab, which may be
+ * another file.
  *
  * @param path - The file.
  * @param done - How the sentence ends: "renamed", "duplicated".
  */
 export function mediaWriteRefused(path: string, done: string): boolean {
+  if (storeWriteRefused(path, done)) {
+    return true;
+  }
   const tab = workspace.tabs.get(path);
   if (!tab || !collabReadOnly(tab)) {
     return false;

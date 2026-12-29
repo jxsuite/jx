@@ -7,6 +7,7 @@ spec:
   - studio.md#9.3
   - studio.md#9.5
   - studio.md#22.6
+  - storage.md#9
 code:
   - packages/studio/src/files/media-upload.ts
   - packages/studio/src/files/media-meta.ts
@@ -18,6 +19,7 @@ code:
   - packages/studio/src/files/media-paths.ts
   - packages/studio/src/files/media-usage.ts
   - packages/studio/src/media/media-library.ts
+  - packages/studio/src/media/media-backend.ts
   - packages/studio/src/media/media-library-model.ts
   - packages/studio/src/media/media-commands.ts
   - packages/studio/src/surfaces/media-library.ts
@@ -99,6 +101,18 @@ Like alt text, the focal point is kept inside the file, as an IPTC **image regio
 When you build the site, every image whose file has a focal point gets it as its `object-position`, unless you set `object-position` on that image yourself. [Editing the image](#edit-an-image) moves the point with the picture: it turns and mirrors with it, and a crop that leaves the point out removes it.
 
 This is the picture's own description, kept with the file. The text a page shows is still the `alt` on each image element, which you set in the Inspector, because the same picture can mean different things in different places. When you place a picture on a page, by dropping a file on the canvas or dragging it from the Site panel, the new image starts with the file's alt text, which you can then change for that page. Changing it there does not change the file.
+
+## Files in an external store
+
+A project can keep media outside the repository, in an [external store](/docs/framework/site/external-stores) such as an S3 bucket. When it does, a **Location** list appears above the filters, with **Project** and each store by name.
+
+Choose a store and the grid shows its top folder. Double-click a folder, or press :kbd[Enter] on it, to open it, and use the path above the grid to go back up. A very large folder arrives in parts: **Show more** reads the next one. The filters and the search look at what has been read of the folder you have open.
+
+Every media picker has the same **Location** choice, and opens where you last looked.
+
+A store's files can be selected, opened in the viewer and used on a page, and the details pane says which documents use one. Studio doesn't upload to a store or change its files yet, and doesn't read their alt text, tags or focal points. Use your storage service's own tools to add and rename files there.
+
+If a store can't be read, the grid says why and offers **Try again**.
 
 ## Upload into the Media workspace
 

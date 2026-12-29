@@ -83,8 +83,29 @@ export type FileInputRole = "upload" | "replace";
 /** A yes/no flag the document matches on as a string. */
 export type MediaFlag = "yes" | "no";
 
+/** One step of the path to the store folder shown. */
+export interface MediaCrumb {
+  label: string;
+  /** The folder it opens; `""` is the store's root. */
+  dir: string;
+  /** `aria-current`: `page` on the folder shown. */
+  current: "page" | "false";
+}
+
 /** Everything the document draws, as one value. */
 export interface MediaLibraryView {
+  /** The Location section: drawn when the project declares a store to look in. */
+  locationsState: Shown;
+  locations: MediaFilterRow[];
+  crumbsState: Shown;
+  crumbs: MediaCrumb[];
+  /** Upload is drawn where an upload can land: in the project, not in a store. */
+  uploadState: Shown;
+  /** The row under the grid that reads a store folder's next page. */
+  moreState: Shown;
+  moreLabel: string;
+  moreBusy: boolean;
+  moreNote: string;
   region: string;
   mode: MediaLibraryMode;
   dropActive: AriaBoolean;
@@ -102,7 +123,8 @@ export interface MediaLibraryView {
   uploadAccept: string;
   /** Where an upload lands, said before the files are chosen: "Upload into public/media/". */
   uploadHint: string;
-  gridState: "loading" | "counting" | "empty" | "nomatch" | "listed";
+  /** `note` is an empty store folder, which offers no Upload; `failed` one that was not read. */
+  gridState: "loading" | "counting" | "empty" | "note" | "failed" | "nomatch" | "listed";
   countingLabel: string;
   emptyTitle: string;
   emptyDetail: string;
@@ -137,6 +159,8 @@ export interface MediaLibraryView {
   editable: MediaFlag;
   /** Whether the host can copy the selected file: `media.duplicate` gates on the same capability. */
   duplicable: MediaFlag;
+  /** Whether Studio can change the file: not one in a store. */
+  writable: MediaFlag;
   usageState: Shown;
   usageHeadline: string;
   usageFiles: MediaUsageRow[];
@@ -164,6 +188,14 @@ export interface MediaLibraryView {
 
 /** What a control asks the flow to do. */
 export interface MediaLibraryActions {
+  /** Look in the project (`""`) or at the root of a store. */
+  openLocation: (store: string) => void;
+  /** Open a folder of the store shown. */
+  openCrumb: (dir: string) => void;
+  /** Read a store folder that could not be read again. */
+  retryFolder: () => void;
+  /** Read the store folder's next page. */
+  showMore: () => void;
   setFilter: (key: string) => void;
   setQuery: (value: string) => void;
   setSort: (value: string) => void;
@@ -181,7 +213,10 @@ export interface MediaLibraryActions {
   /** A right-click on a tile in manage mode: select it and open its actions at the pointer. */
   contextMenu: (file: string, x: number, y: number) => void;
   key: (key: string, ctrl: boolean) => void;
+  /** A tile's thumbnail loaded, which for a store's file may be a smaller copy. */
   measure: (file: string, width: number, height: number) => void;
+  /** The detail pane's preview loaded: the file itself. */
+  measurePreview: (file: string, width: number, height: number) => void;
   copyRef: () => void;
   openDocument: (path: string) => void;
   replace: (input: HTMLInputElement) => void;
@@ -239,6 +274,16 @@ interface MediaLibraryScope
 export function emptyMediaLibraryView(): MediaLibraryView {
   return {
     countingLabel: "",
+    crumbs: [],
+    crumbsState: "hidden",
+    locations: [],
+    locationsState: "hidden",
+    moreBusy: false,
+    moreLabel: "",
+    moreNote: "",
+    moreState: "hidden",
+    uploadState: "shown",
+    writable: "no",
     detailFacts: "",
     detailHint: "",
     detailName: "",

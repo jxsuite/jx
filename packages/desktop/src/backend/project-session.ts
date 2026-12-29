@@ -22,6 +22,7 @@ import {
   testDataConnection,
   updateDataRow,
 } from "@jxsuite/server/data";
+import { listMediaStore } from "@jxsuite/server/storage";
 import { applyRename, createFsWatcher, findReferences } from "@jxsuite/server/refactor";
 import { startSitePreview } from "@jxsuite/server/site-preview";
 import { scanFiles } from "@jxsuite/server/fs-glob";
@@ -76,6 +77,7 @@ import type {
   CloudflareAuth,
   EnvironmentResponse,
   RemoteSecretsResponse,
+  MediaStoreListRequest,
   ResolvePathsRequest,
   ResolvePathsResult,
 } from "@jxsuite/protocol";
@@ -1533,6 +1535,11 @@ export function createProjectSession(
     return testDataConnection(requireRoot(), params.connection, params.section);
   }
 
+  /** One page of a folder of an external store (the twin of /__studio/storage/list). */
+  function mediaStoreList(params: MediaStoreListRequest) {
+    return listMediaStore(requireRoot(), params);
+  }
+
   function dataPush(params: DataPushRequest) {
     return pushDataSchema(requireRoot(), params);
   }
@@ -1642,6 +1649,7 @@ export function createProjectSession(
     jxResolve,
     jxServerFunction,
     dataConnections,
+    mediaStoreList,
     dataConnectionTest,
     dataPush,
     dataRows,

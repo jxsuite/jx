@@ -72,6 +72,7 @@ describe("without a project root", () => {
     expect(() => bare.dataConnections()).toThrow("No project open");
     expect(() => bare.dataConnectionTest({ connection: "main" })).toThrow("No project open");
     expect(() => bare.dataPush({})).toThrow("No project open");
+    expect(() => bare.mediaStoreList({ dir: "", store: "media" })).toThrow("No project open");
     expect(() => bare.dataRows({ table: "notes" })).toThrow("No project open");
     expect(() => bare.dataInsertRow({ table: "notes", values: {} })).toThrow("No project open");
     expect(() => bare.dataUpdateRow({ pk: 1, set: {}, table: "notes" })).toThrow("No project open");

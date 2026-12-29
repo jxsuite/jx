@@ -22,7 +22,9 @@ import type {
 import type { FormatActionRequest, SiteBuildResult } from "@jxsuite/studio/types";
 import type { FormatEntry } from "@jxsuite/schema/format-registry";
 import type {
+  MediaStoreListRequest,
   ResolvePathsRequest,
+  StoreListing,
   ResolvePathsResult,
   AppInfo,
   CodeServiceResult,
@@ -416,6 +418,10 @@ export interface StudioRPC {
       dataConnections: {
         params: void;
         response: DataConnectionsResponse;
+      };
+      mediaStoreList: {
+        params: MediaStoreListRequest;
+        response: StoreListing;
       };
       dataConnectionTest: {
         params: DataConnectionTestRequest;

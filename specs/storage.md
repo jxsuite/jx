@@ -92,7 +92,7 @@ A document refers to a file in a store as `/storage/<store>/<path>`, each path s
 
 ## 5. The store contract
 
-> **Status: Partial.** The contract, its cache and `loadAssetStores` are built. The site build uses them for media and for content, and the dev server for content. Neither the dev server nor Studio shows a store's media.
+> **Status: Partial.** The contract, its cache and `loadAssetStores` are built. The site build uses them for media and for content, and the dev server and the desktop app for content, for listings and for showing a file (§9). Studio adds and changes no file in a store yet.
 
 Core packages may not import an extension, so they reach a store through a capability. The section owner declares `stores`:
 
@@ -242,9 +242,12 @@ A store that cannot be read fails the load, and so does a store the project does
 
 ## 9. Studio
 
-> **Status: Partial.** The connection test is built. The media library and the pickers list project files only.
+> **Status: Partial.** The connection test and browsing are built: `packages/server/src/storage-api.ts`, `packages/studio/src/media/media-backend.ts`. Studio adds and changes no file in a store, so **Adding**, **Changing** and **Warning** below are still to come, and a store's file has no alternative text, tags or focal point in Studio.
 
-- **Location.** The media library and every media picker offer the project and each declared store as locations, and list a store one folder and one page at a time.
+- **Location.** The media library and every media picker offer the project and each declared store as locations. A store is listed one folder and one page at a time, folders first, because a bucket is too large to read whole. The filters, their counts and the search answer for what has been read of the open folder, and the library says when that is part of it. **Unused** and **Missing alt text** ask about every file, so a store has neither.
+- **Listing.** `mediaStoreList` (`GET /__studio/storage/list`) answers one page of one folder as `AssetStore.list` gives it, with the cursor of the next. The reserved area is never in it. It is optional: on a host without it Studio offers no stores. A store that cannot be read is an error that names the store and the reason, never an empty folder.
+- **Showing a file.** The dev server, the project origin and the desktop app answer `/storage/<store>/<path>` for a declared store from a local copy, under either delivery mode, so the canvas and Studio's previews show a file at the address a document writes. A store the project does not declare falls through to `public/`. An HTML, XML or SVG file is served with a `sandbox` policy, because its bytes come from outside the project and would otherwise run on the host's origin.
+- **Thumbnails.** The same address with `?thumb=<revision>` answers the smallest size stored for the image (§6), or the original when none is. The answer may be kept for good when the revision is the file's current one, and is revalidated otherwise.
 - **Adding.** An upload dialog says where the file will go, and the author can change it. The store with `uploads: true` is offered first.
 - **Changing.** Replace, rename, duplicate, delete and editing alternative text work on a store's files as they do on the project's, where the store's `capabilities` allow. A rename repairs every reference to the file.
 - **Warning.** Under `delivery: "store"` the published site uses the store's files directly, so the confirmation for a rename or a delete says that it affects the live site before the next deploy.

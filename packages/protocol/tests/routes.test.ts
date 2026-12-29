@@ -170,6 +170,12 @@ describe("STUDIO_ROUTES", () => {
     expect(STUDIO_ROUTES.dataPush.summary).toContain("DataPushStep");
   });
 
+  test("a store's folders are optional: without them the project's own files are offered", () => {
+    expect(STUDIO_ROUTES.mediaStoreList.optional).toBe(true);
+    expect(STUDIO_ROUTES.mediaStoreList.path).toBe("/__studio/storage/list");
+    expect(STUDIO_ROUTES.mediaStoreList.summary).toContain("backs listMediaStore");
+  });
+
   test("row routes share one path across GET/POST/PUT/DELETE", () => {
     expect(STUDIO_ROUTES.dataRows.path).toBe("/__studio/data/rows");
     expect(STUDIO_ROUTES.dataInsertRow.path).toBe(STUDIO_ROUTES.dataRows.path);

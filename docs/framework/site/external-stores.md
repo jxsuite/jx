@@ -7,6 +7,7 @@ spec:
   - storage.md#6.1
   - storage.md#7
   - storage.md#8
+  - storage.md#9
   - storage.md#10.1
 code:
   - extensions/storage/src/storage.ts
@@ -23,7 +24,7 @@ A site's media normally lives in the project, under `public/` or beside the cont
 Today a store is an S3 bucket: Amazon S3, Cloudflare R2, Backblaze B2, or any other service with the S3 API.
 
 :::doc-warning
-Studio connects a store and tests the connection, but doesn't list a store's files in the media library yet, and its canvas can't show them. Add files with your storage service's own tools and write their addresses by hand. The built site shows them.
+Studio shows a store's files and lets you use them, but doesn't add, rename or delete them yet. Do that with your storage service's own tools.
 :::
 
 ## Enable the extensions
@@ -65,7 +66,9 @@ You can do the same in Studio, under **Settings › Storage**. **Test Connection
 
 ## Use a file
 
-Write `/storage/`, the store's name, and the file's path in it:
+In Studio, choose the store under **Location** in the [Media workspace](/docs/studio/projects/media#files-in-an-external-store) or in any media picker, open the folder, and pick the file.
+
+In a file, write `/storage/`, the store's name, and the file's path in it:
 
 ```json
 {

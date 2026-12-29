@@ -21,6 +21,12 @@
  * background once while a library is mounted (two files at a time) and kept until a file's bytes
  * change; their counts stay blank until every file that can hold a record has been read.
  *
+ * **A library looks at one location**: the project, or a folder of an external store it declares
+ * (`media/media-backend.ts`, specs/storage.md §9). A store's folder is read a page at a time, so
+ * its counts wait for the last page, and the two sweeps, Unused and the records, are the project's
+ * alone: over a store each would be a request per file. Studio reads a store and does not write to
+ * one, so Upload and the verbs that change a file are not drawn there.
+ *
  * **Unused is asked for, never assumed.** The sweep starts the first time the filter is chosen,
  * runs one query at a time, stops when no library shows the filter any more, and the count stays
  * blank until the last answer is in. A file whose query failed is never counted as unused, and a
@@ -75,7 +81,21 @@ import {
   peekMediaMeta,
   recordImageSize,
 } from "../files/media-meta";
-import { baseName, dirName, previewFileSrc } from "../files/media-paths";
+import { baseName, dirName, previewFileSrc, storeFileRef } from "../files/media-paths";
+import {
+  locationOfFile,
+  mediaStores,
+  onStoresChanged,
+  openStoreFolder,
+  pickLocation,
+  readMoreOf,
+  rememberPickLocation,
+  resetMediaStores,
+  storeFolder,
+  storeWriteRefused,
+  thumbFileSrc,
+} from "./media-backend";
+import type { MediaFolder, MediaLocation, StoreFolder } from "./media-backend";
 import { forgetVersions } from "../files/asset-versions";
 import { loadMediaUsages, peekMediaUsages } from "../files/media-usage";
 import {
@@ -174,8 +194,10 @@ const KIND_WORD: Readonly<Record<MediaFileKind, string>> = {
 
 // ─── What the reader chose ───────────────────────────────────────────────────
 
-/** A library's own choices: the filter, the search, the sort and the selection. */
+/** A library's own choices: where it looks, the filter, the search, the sort and the selection. */
 interface LibraryChoice {
+  /** The store folder it shows, or `null` for the project's own media. */
+  location: MediaLocation | null;
   filter: MediaFilterKey;
   query: string;
   sort: MediaSortKey;
@@ -186,7 +208,13 @@ interface LibraryChoice {
  * The Media home's choices, shared by every pane that shows it and written by `media.browse`, so a
  * command can say "show me the unused images" without knowing which pane will draw the answer.
  */
-const homeChoice: LibraryChoice = { filter: "all", query: "", sort: "newest", selected: null };
+const homeChoice: LibraryChoice = {
+  filter: "all",
+  location: null,
+  query: "",
+  selected: null,
+  sort: "newest",
+};
 
 /** A file the commands asked to open the picker for, once the input that opens it exists. */
 interface PendingPicker {
@@ -423,7 +451,9 @@ function listen(): void {
       scheduleRedraw(mount);
     }
   });
+  const stopStores = onStoresChanged(redrawAll);
   _unsubscribe = () => {
+    stopStores();
     stopListing();
     stopUsages();
     stopRecords();
@@ -525,6 +555,30 @@ function disposeMount(mount: LibraryMount): void {
 
 // ─── The projection ──────────────────────────────────────────────────────────
 
+/** The store folder a choice looks at, or `null` for the project (or a store since removed). */
+function folderOf(choice: LibraryChoice): StoreFolder | null {
+  return choice.location !== null && mediaStores().includes(choice.location.store)
+    ? storeFolder(choice.location)
+    : null;
+}
+
+/** The files a choice's location holds, or `null` while they are still being read. */
+function filesAt(choice: LibraryChoice): readonly ProjectMediaFile[] | null {
+  const folder = folderOf(choice);
+  if (folder === null) {
+    return projectMediaFiles();
+  }
+  return folder.status === "loading" ? null : folder.files;
+}
+
+/** The folders a mount lists above its files, in name order, narrowed by the search. */
+function foldersOf(mount: LibraryMount): MediaFolder[] {
+  const listed = folderOf(mount.choice)?.folders ?? [];
+  return listed
+    .filter((folder) => matchesQuery(folder, mount.choice.query))
+    .toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+
 /** The listing a mount offers, as read, and as the model reads it. */
 interface LibraryListing {
   /** `null` while the listing is still being read. */
@@ -534,7 +588,7 @@ interface LibraryListing {
 
 /** The listing as the model reads it, narrowed to images for an image picker. */
 function libraryFiles(mount: LibraryMount): LibraryListing {
-  const listing = projectMediaFiles();
+  const listing = filesAt(mount.choice);
   const listed =
     listing === null ? null : mount.images ? listing.filter((f) => f.isImage) : listing;
   const files = (listed ?? []).map((file) => {
@@ -559,10 +613,12 @@ function fontTitle(file: string): { title?: string } {
 
 /** The filters a mount offers: an image picker has only images to filter. */
 function offeredFilters(mount: LibraryMount): typeof MEDIA_FILTERS {
+  // Both are answered by asking about every file, which a store's folder is not read for.
+  const swept = folderOf(mount.choice) === null;
   return MEDIA_FILTERS.filter(
     (filter) =>
-      (filter.key !== "unused" || usagesSupported()) &&
-      (filter.key !== "missing-alt" || mediaRecordsSupported()) &&
+      (filter.key !== "unused" || (swept && usagesSupported())) &&
+      (filter.key !== "missing-alt" || (swept && mediaRecordsSupported())) &&
       (!mount.images ||
         filter.key === "image" ||
         filter.key === "missing-alt" ||
@@ -586,7 +642,7 @@ export function selectedEntry(mount: {
   if (selected === null) {
     return null;
   }
-  const entry = projectMediaFiles()?.find((file) => file.file === selected) ?? null;
+  const entry = filesAt(mount.choice)?.find((file) => file.file === selected) ?? null;
   if (entry === null || (mount.images && !entry.isImage)) {
     return null;
   }
@@ -612,6 +668,25 @@ interface EmptyTexts {
 }
 
 function emptyTexts(mount: LibraryMount, total: number): EmptyTexts {
+  const folder = folderOf(mount.choice);
+  if (folder?.status === "failed") {
+    return {
+      emptyDetail: folder.error,
+      emptyTitle: `“${mount.choice.location?.store}” could not be read`,
+    };
+  }
+  if (folder?.more) {
+    return {
+      emptyDetail: "Only part of this folder has been read. Show more to look further.",
+      emptyTitle: "Nothing to show yet",
+    };
+  }
+  if (folder && total === 0) {
+    return {
+      emptyDetail: "Files added to the store are listed here the next time the folder is opened.",
+      emptyTitle: mount.images ? "No images in this folder" : "No media in this folder",
+    };
+  }
   if (total === 0) {
     return {
       emptyDetail: `Upload files or drop them anywhere here. They are saved under ${mount.uploadDir}/, and anything already under public/ or a collection's images/ folder is listed here too.`,
@@ -645,7 +720,7 @@ function emptyTexts(mount: LibraryMount, total: number): EmptyTexts {
     };
   }
   return {
-    emptyDetail: `${total} ${total === 1 ? "file" : "files"} in the project, none of them ${mediaFilterLabel(filter).toLowerCase()}.`,
+    emptyDetail: `${total} ${total === 1 ? "file" : "files"} ${folder ? "here" : "in the project"}, none of them ${mediaFilterLabel(filter).toLowerCase()}.`,
     emptyTitle: `No ${mediaFilterLabel(filter).toLowerCase()}`,
   };
 }
@@ -653,18 +728,21 @@ function emptyTexts(mount: LibraryMount, total: number): EmptyTexts {
 /** Everything the document draws for one mount. */
 function libraryView(mount: LibraryMount): MediaLibraryView {
   const { choice } = mount;
+  const folder = folderOf(choice);
+  const folders = foldersOf(mount);
   const { files, listed } = libraryFiles(mount);
   const answers = filterAnswers();
   const counts = filterCounts(files, answers);
   const filters = offeredFilters(mount);
-  const tags = mediaRecordsSupported() ? tagCounts(files, answers) : [];
+  const taggable = folder === null && mediaRecordsSupported();
+  const tags = taggable ? tagCounts(files, answers) : [];
   /* A filter the mount does not offer (a stored "video" in an image picker) reads as its first. A
      tag filter is offered while its tag is carried, and while the sweep that would say so runs. */
   const chosenTag = tagOfFilter(choice.filter);
   const offered =
     chosenTag === null
       ? filters.some((f) => f.key === choice.filter)
-      : mediaRecordsSupported() &&
+      : taggable &&
         (!answers.recordsSettled ||
           tags.some(({ tag }) => tag.toLowerCase() === chosenTag.toLowerCase()));
   if (!offered) {
@@ -679,7 +757,7 @@ function libraryView(mount: LibraryMount): MediaLibraryView {
   /* The sweeps are over the WHOLE listing, never this mount's: their answers are shared by every
      mount, and an image picker's narrowed list would leave the Media home's Unused without its
      videos. */
-  const listing = projectMediaFiles();
+  const listing = folder === null ? projectMediaFiles() : null;
   if (choice.filter === "unused" && listing !== null) {
     void sweepUnused(listing);
   }
@@ -695,23 +773,39 @@ function libraryView(mount: LibraryMount): MediaLibraryView {
     (isRecordFilter(choice.filter) && !answers.recordsSettled)
   ) {
     gridState = "counting";
-  } else if (files.length === 0 || visible.length === 0) {
-    gridState = files.length === 0 ? "empty" : "nomatch";
+  } else if (folder?.status === "failed") {
+    gridState = "failed";
+  } else if (visible.length === 0 && folders.length === 0) {
+    gridState = folder && files.length === 0 ? "note" : files.length === 0 ? "empty" : "nomatch";
   }
 
   /* Titles are what the grid shows, sorts and searches fonts by, so every font is read as soon as
      it is listed rather than as its tile scrolls into view. */
   for (const file of files) {
-    if (file.kind === "font" && peekFontInfo(file.file) === undefined) {
+    if (folder === null && file.kind === "font" && peekFontInfo(file.file) === undefined) {
       void loadFontInfo(file.file).then(() => scheduleRedraw(mount));
     }
   }
 
   const entry = selectedEntry(mount);
-  const stop = visible.some((file) => file.file === choice.selected)
-    ? choice.selected
-    : (visible[0]?.file ?? null);
-  const tiles: MediaTileRow[] = visible.map((file) => {
+  const keys = [...folders, ...visible].map(({ file }) => file);
+  const stop = keys.find((key) => key === choice.selected) ?? keys[0] ?? null;
+  const folderTiles: MediaTileRow[] = folders.map(({ file, name }) => ({
+    caption: "Folder",
+    file,
+    fontFace: "",
+    fontFamily: "",
+    fontSample: "",
+    glyph: "folder",
+    hint: name,
+    key: file,
+    name,
+    selected: ariaBoolean(file === choice.selected),
+    tabindex: file === stop ? "0" : "-1",
+    thumbSrc: "",
+    thumbState: "glyph",
+  }));
+  const fileTiles: MediaTileRow[] = visible.map((file) => {
     const isImage = file.kind === "image";
     const visibleNow = mount.visible.has(file.file);
     // Drawn once the file has been read: until then there are no letters known to be in it.
@@ -736,21 +830,22 @@ function libraryView(mount: LibraryMount): MediaLibraryView {
       name: file.title ?? file.name,
       selected: ariaBoolean(file.file === choice.selected),
       tabindex: file.file === stop ? "0" : "-1",
-      thumbSrc: isImage && visibleNow ? previewFileSrc(file.file) : "",
+      thumbSrc: isImage && visibleNow ? thumbFileSrc(file.file) : "",
       thumbState,
     };
   });
 
   const title =
     mount.images && choice.filter === "image" ? "Images" : mediaFilterLabel(choice.filter);
-  const tagFilters: MediaFilterRow[] = answers.recordsSettled
-    ? tags.map(({ tag, count }) => ({
-        count: String(count),
-        key: tagFilterKey(tag),
-        label: tag,
-        pressed: ariaBoolean(tagFilterKey(tag).toLowerCase() === choice.filter.toLowerCase()),
-      }))
-    : [];
+  const tagFilters: MediaFilterRow[] =
+    answers.recordsSettled && taggable
+      ? tags.map(({ tag, count }) => ({
+          count: String(count),
+          key: tagFilterKey(tag),
+          label: tag,
+          pressed: ariaBoolean(tagFilterKey(tag).toLowerCase() === choice.filter.toLowerCase()),
+        }))
+      : [];
   let countingLabel: string;
   if (isRecordFilter(choice.filter)) {
     countingLabel =
@@ -769,7 +864,8 @@ function libraryView(mount: LibraryMount): MediaLibraryView {
     filters: filters.map((filter) => {
       const count = counts[filter.key];
       return {
-        count: count === null ? "" : String(count),
+        // Part of a folder is not a count of it.
+        count: count === null || folder?.more ? "" : String(count),
         key: filter.key,
         label: mount.images && filter.key === "image" ? "All images" : filter.label,
         pressed: ariaBoolean(filter.key === choice.filter),
@@ -779,21 +875,74 @@ function libraryView(mount: LibraryMount): MediaLibraryView {
     mode: mount.mode,
     query: choice.query,
     region: mount.region,
-    searchPlaceholder: mediaRecordsSupported()
-      ? "Search by name, alt text or tag"
-      : "Search by name…",
+    // A store's files are found by name alone: nothing has read what is inside them.
+    searchPlaceholder:
+      folder === null && mediaRecordsSupported()
+        ? "Search by name, alt text or tag"
+        : "Search by name…",
     sort: choice.sort,
     sortOptions: MEDIA_SORTS.map((sort) => ({ label: sort.label, value: sort.key })),
     tagFilters,
     tagsState: shownWhen(tagFilters.length > 0),
-    tiles,
+    tiles: [...folderTiles, ...fileTiles],
     title,
     titleId: `media-library-title-${mount.region.replaceAll(/[^\w-]/g, "-")}`,
     uploadAccept: mount.images ? "image/*" : uploadAccept(),
     uploadHint: `Upload into ${mount.uploadDir}/`,
+    ...locationView(choice, folder),
     ...emptyTexts(mount, files.length),
     ...detailView(mount, entry),
     ...recordView(entry, tags),
+  };
+}
+
+/** The key of the project's own row among the locations; no store can have it for a name. */
+const PROJECT_LOCATION = "";
+
+/** The locations offered, the folders above the one shown, and whether it has another page. */
+function locationView(
+  { location }: LibraryChoice,
+  folder: StoreFolder | null,
+): Pick<
+  MediaLibraryView,
+  | "locationsState"
+  | "locations"
+  | "crumbsState"
+  | "crumbs"
+  | "uploadState"
+  | "moreState"
+  | "moreLabel"
+  | "moreBusy"
+  | "moreNote"
+> {
+  const stores = mediaStores();
+  const shown = folder === null ? null : location;
+  const steps = shown === null || shown.dir === "" ? [] : shown.dir.split("/");
+  const row = (key: string, label: string): MediaFilterRow => ({
+    count: "",
+    key,
+    label,
+    pressed: ariaBoolean(key === (shown?.store ?? PROJECT_LOCATION)),
+  });
+  return {
+    crumbs:
+      shown === null
+        ? []
+        : [shown.store, ...steps].map((label, index) => ({
+            current: index === steps.length ? "page" : "false",
+            dir: steps.slice(0, index).join("/"),
+            label,
+          })),
+    crumbsState: shownWhen(shown !== null),
+    locations: [row(PROJECT_LOCATION, "Project"), ...stores.map((store) => row(store, store))],
+    locationsState: shownWhen(stores.length > 0),
+    moreBusy: folder?.reading ?? false,
+    moreLabel: folder?.reading ? "Reading…" : "Show more",
+    moreNote: folder?.error
+      ? `The next page could not be read: ${folder.error}`
+      : `${folder?.files.length ?? 0} files read so far`,
+    moreState: shownWhen(folder?.status === "ready" && folder.more),
+    uploadState: shownWhen(folder === null),
   };
 }
 
@@ -835,6 +984,13 @@ function recordView(
   };
   if (entry === null || entry.kind !== "image") {
     return { ...none, recordState: "hidden" };
+  }
+  if (storeFileRef(entry.file)) {
+    return {
+      ...none,
+      recordNote: "Alt text and tags are not read from a file in a store.",
+      recordState: "unsupported",
+    };
   }
   if (!mediaRecordsSupported()) {
     return {
@@ -938,6 +1094,7 @@ function detailView(
   | "replaceAccept"
   | "editable"
   | "duplicable"
+  | "writable"
   | "usageState"
   | "usageHeadline"
   | "usageFiles"
@@ -946,8 +1103,11 @@ function detailView(
     return {
       detailFacts: "",
       detailFile: "",
-      detailHint:
-        mount.mode === "pick" ? "Choose a file to use it." : "Select a file to see its details.",
+      detailHint: mount.choice.selected?.endsWith("/")
+        ? "Double-click the folder, or press Enter, to open it."
+        : mount.mode === "pick"
+          ? "Choose a file to use it."
+          : "Select a file to see its details.",
       detailName: "",
       detailRef: "",
       detailState: "none",
@@ -961,6 +1121,7 @@ function detailView(
       replaceAccept: "",
       editable: "no",
       duplicable: "no",
+      writable: "no",
       selectedFile: "",
       usageFiles: [],
       usageHeadline: "",
@@ -1007,7 +1168,8 @@ function detailView(
     previewSrc: previewKind === "glyph" ? "" : previewFileSrc(entry.file),
     replaceAccept: replaceAccept(entry.file),
     editable: canEditImage(entry.file) ? "yes" : "no",
-    duplicable: canDuplicateMedia() ? "yes" : "no",
+    duplicable: canDuplicateMedia() && !storeFileRef(entry.file) ? "yes" : "no",
+    writable: storeFileRef(entry.file) ? "no" : "yes",
     selectedFile: entry.file,
     ...usageOf(usage),
   };
@@ -1045,6 +1207,23 @@ function openPicker(input: HTMLInputElement): void {
   }
 }
 
+/**
+ * Look somewhere else: the project (`null`), or a folder of a store, which is read afresh. The
+ * search goes, since it was about the place being left.
+ */
+function lookAt(mount: LibraryMount, location: MediaLocation | null): void {
+  if (location !== null) {
+    openStoreFolder(location);
+  }
+  mount.choice.location = location;
+  mount.choice.query = "";
+  mount.choice.selected = null;
+  if (mount.mode === "pick") {
+    rememberPickLocation(location);
+  }
+  redrawAll();
+}
+
 /** Select `file` in a mount; the repaint says so to a pick dialog's footer. */
 function select(mount: LibraryMount, file: string | null): void {
   mount.choice.selected = file;
@@ -1079,6 +1258,9 @@ async function uploadInto(mount: LibraryMount, files: FileList | File[]): Promis
  * @returns Whether it was deleted.
  */
 export async function deleteMediaFile(path: string): Promise<boolean> {
+  if (storeWriteRefused(path, "deleted")) {
+    return false;
+  }
   const name = path.split("/").pop() ?? path;
   const { confirmFileDelete } = await fileOpsModule();
   if (!(await confirmFileDelete({ name, path }))) {
@@ -1184,7 +1366,7 @@ export async function renameMediaFile(path: string): Promise<string | null> {
     return null;
   }
   const to = joinDir(dir, entered);
-  const measured = peekMediaMeta(path);
+  const size = peekMediaMeta(path);
   try {
     const report = await commitRename(path, to);
     if (homeChoice.selected === path) {
@@ -1193,8 +1375,8 @@ export async function renameMediaFile(path: string): Promise<string | null> {
     await announceMediaChanged(dir);
     /* The announcement drops every measurement, and a viewer already showing the picture will not
        load it again to measure it. A rename changes no bytes, so what was true of them still is. */
-    if (measured?.width != null && measured.height != null) {
-      recordImageSize(to, measured.width, measured.height);
+    if (size?.width != null && size.height != null) {
+      recordImageSize(to, size.width, size.height);
     }
     notifyMoveOutcome(renameStatus(entered, report), report, to);
     return to;
@@ -1233,6 +1415,7 @@ export async function duplicateMediaFile(path: string): Promise<string | null> {
  * name does not match has to go.
  */
 function landOnNewFile(file: string): void {
+  homeChoice.location = null;
   homeChoice.selected = file;
   if (!matchesQuery({ name: baseName(file) }, homeChoice.query)) {
     homeChoice.query = "";
@@ -1240,6 +1423,16 @@ function landOnNewFile(file: string): void {
   for (const { mount } of _panes.values()) {
     mount.reveal = file;
     mount.revealFocus = true;
+  }
+}
+
+/** Fold a loaded picture's own size into what is known about its file. */
+function measured(file: string, width: number, height: number): void {
+  if (recordImageSize(file, width, height)) {
+    redrawAll();
+  } else if (!mediaMetaSettled(file)) {
+    // An SVG's decode is not its size: the file says what it is, read once.
+    void loadMediaMeta(file).then(redrawAll);
   }
 }
 
@@ -1269,7 +1462,7 @@ function actionsFor(mount: LibraryMount) {
       }
     },
     dragOver: () => {
-      if (!mount.dropActive) {
+      if (!mount.dropActive && folderOf(mount.choice) === null) {
         mount.dropActive = true;
         redraw(mount);
       }
@@ -1277,7 +1470,13 @@ function actionsFor(mount: LibraryMount) {
     drop: (files: FileList | null) => {
       mount.dropActive = false;
       redraw(mount);
-      if (files?.length) {
+      if (files?.length && folderOf(mount.choice) !== null) {
+        notify.warn("Files cannot be added to a store here.", {
+          detail: "Choose Project under Location to upload into the project.",
+          key: "media.store.drop",
+          source: "Media",
+        });
+      } else if (files?.length) {
         void uploadInto(mount, files);
       }
     },
@@ -1306,11 +1505,25 @@ function actionsFor(mount: LibraryMount) {
     },
     key: (key: string, ctrl: boolean) => moveSelection(mount, key, ctrl),
     measure: (file: string, width: number, height: number) => {
-      if (recordImageSize(file, width, height)) {
-        redrawAll();
-      } else if (!mediaMetaSettled(file)) {
-        // An SVG's decode is not its size: the file says what it is, read once.
-        void loadMediaMeta(file).then(redrawAll);
+      // A store's thumbnail is a smaller copy, whose size is not the file's.
+      if (!storeFileRef(file)) {
+        measured(file, width, height);
+      }
+    },
+    measurePreview: measured,
+    openLocation: (store: string) =>
+      lookAt(mount, store === PROJECT_LOCATION ? null : { dir: "", store }),
+    openCrumb: (dir: string) => {
+      const { location } = mount.choice;
+      if (location !== null) {
+        lookAt(mount, { dir, store: location.store });
+      }
+    },
+    retryFolder: () => lookAt(mount, mount.choice.location),
+    showMore: () => {
+      const { location } = mount.choice;
+      if (location !== null) {
+        readMoreOf(location);
       }
     },
     openDocument: (path: string) => {
@@ -1462,6 +1675,7 @@ function showTileMenu(mount: LibraryMount, file: string, x: number, y: number): 
   if (!entry) {
     return;
   }
+  const writable = !storeFileRef(file);
   _tileMenu?.close();
   const row = (
     id: string,
@@ -1477,6 +1691,33 @@ function showTileMenu(mount: LibraryMount, file: string, x: number, y: number): 
     title,
     ...extra,
   });
+  /** The verbs that change the file, which a store's file is not offered. */
+  const changeRows = (): MenuRowProjection[] => [
+    row(
+      "rename",
+      "Rename…",
+      () => {
+        void renameMediaFile(file);
+      },
+      { dividerAbove: true },
+    ),
+    ...(canDuplicateMedia()
+      ? [
+          row("duplicate", "Duplicate", () => {
+            void duplicateMediaFile(file);
+          }),
+        ]
+      : []),
+    row("replace", "Replace…", () => requestMediaReplace(file)),
+    row(
+      "delete",
+      "Delete",
+      () => {
+        void deleteMediaFile(file);
+      },
+      { destructive: true, dividerAbove: true },
+    ),
+  ];
   _tileMenu = openMenu({
     label: `${entry.name} actions`,
     onClosed: (handle) => {
@@ -1490,35 +1731,17 @@ function showTileMenu(mount: LibraryMount, file: string, x: number, y: number): 
       row("open", "Open in Viewer", () => openMediaTab(file)),
       ...(canEditImage(file) ? [row("edit", "Edit Image", () => openImageEditor(file))] : []),
       row("copy-url", "Copy Site URL", () => copySiteUrl(entry)),
-      row(
-        "rename",
-        "Rename…",
-        () => {
-          void renameMediaFile(file);
-        },
-        { dividerAbove: true },
-      ),
-      ...(canDuplicateMedia()
-        ? [
-            row("duplicate", "Duplicate", () => {
-              void duplicateMediaFile(file);
-            }),
-          ]
-        : []),
-      row("replace", "Replace…", () => requestMediaReplace(file)),
-      row(
-        "delete",
-        "Delete",
-        () => {
-          void deleteMediaFile(file);
-        },
-        { destructive: true, dividerAbove: true },
-      ),
+      ...(writable ? changeRows() : []),
     ],
   });
 }
 
 function activate(mount: LibraryMount, file: string): void {
+  const folder = foldersOf(mount).find((each) => each.file === file);
+  if (folder) {
+    lookAt(mount, folder.location);
+    return;
+  }
   if (mount.mode === "pick") {
     const entry = selectedEntry(mount);
     if (entry) {
@@ -1538,22 +1761,20 @@ function moveSelection(mount: LibraryMount, key: string, ctrl: boolean): void {
     query: mount.choice.query,
     sort: mount.choice.sort,
   });
-  const index = visible.findIndex((file) => file.file === mount.choice.selected);
+  const keys = [...foldersOf(mount), ...visible].map((each) => each.file);
+  const { selected } = mount.choice;
+  const index = selected === null ? -1 : keys.indexOf(selected);
   const columns = mount.grid ? gridColumns(rectOf(mount.grid).width) : 1;
   const next =
-    index === -1
-      ? visible.length > 0
-        ? 0
-        : null
-      : gridStep(index, key, columns, visible.length, ctrl);
-  const target = next === null ? undefined : visible[next];
-  if (!target) {
+    index === -1 ? (keys.length > 0 ? 0 : null) : gridStep(index, key, columns, keys.length, ctrl);
+  const target = next === null ? undefined : keys[next];
+  if (target === undefined) {
     return;
   }
-  select(mount, target.file);
+  select(mount, target);
   /* A focus move is the one thing a flow may reach into its document for; the tile is the one the
      surface announced, not a node found by selector. */
-  mount.tiles.get(target.file)?.focus();
+  mount.tiles.get(target)?.focus();
 }
 
 /** The file each tile node stands for, as the surface announced it. */
@@ -1736,6 +1957,7 @@ export function applyMediaBrowse(request: MediaBrowseRequest): void {
   }
   if (request.select !== undefined) {
     homeChoice.selected = request.select;
+    homeChoice.location = locationOfFile(request.select);
     // Shown whatever filter was in force: a file asked for by name must be on screen.
     if (homeChoice.filter !== "all") {
       homeChoice.filter = "all";
@@ -1750,6 +1972,11 @@ export function applyMediaBrowse(request: MediaBrowseRequest): void {
  * created. The caller has opened the home.
  */
 export function requestMediaUpload(): void {
+  if (homeChoice.location !== null) {
+    // An upload lands in the project, so the project is what the home shows it in.
+    homeChoice.location = null;
+    redrawAll();
+  }
   /* The first input still in the document, across panes: the empty state's own Upload is dropped
      when the first file lands, and the toolbar's is the one that stays. */
   const input =
@@ -1768,6 +1995,9 @@ export function requestMediaUpload(): void {
  * it. The caller has opened the home.
  */
 export function requestMediaReplace(path: string): void {
+  if (storeWriteRefused(path, "replaced")) {
+    return;
+  }
   applyMediaBrowse({ select: path });
   let input: HTMLInputElement | null = null;
   for (const pane of _panes.values()) {
@@ -1820,8 +2050,10 @@ export function closeMediaPickDialog(): void {
  */
 export function openMediaPickDialog(request: MediaPickRequest): void {
   closeMediaPickDialog();
+  const location = pickLocation();
   const choice: LibraryChoice = {
     filter: request.images ? "image" : "all",
+    location,
     query: "",
     selected: null,
     sort: "newest",
@@ -1880,6 +2112,7 @@ export function resetMediaLibrary(): void {
     detachMediaLibrary(paneId);
   }
   homeChoice.filter = "all";
+  homeChoice.location = null;
   homeChoice.query = "";
   homeChoice.selected = null;
   homeChoice.sort = "newest";
@@ -1888,5 +2121,6 @@ export function resetMediaLibrary(): void {
   resetUnused();
   resetRecordSweep();
   resetMediaRecords();
+  resetMediaStores();
   _saving.clear();
 }

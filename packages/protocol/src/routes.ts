@@ -502,6 +502,15 @@ export const STUDIO_ROUTES = {
     "Studio falls back to a direct GitHub API call with the user's token.",
   ),
 
+  // ─── Media in an external store (specs/storage.md §9) ─────────────────────
+  mediaStoreList: route(
+    "GET",
+    "/__studio/storage/list",
+    "One page of a folder of a store the project declares ?store=&folder=&cursor= → StoreListing " +
+      "{entries, cursor?}; generated sizes are never named (backs listMediaStore)",
+    "The media library and the pickers offer the project's own files only.",
+  ),
+
   // ─── Data surface (connector domain owner console) ───────────────────────
   // These routes intentionally bypass table permission rules — the backend boundary
   // (dev-server loopback/token, cloud collaboration permission) is the gate

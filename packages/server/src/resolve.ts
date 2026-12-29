@@ -25,6 +25,8 @@ import {
 } from "@jxsuite/compiler/format-host";
 import { loadProjectSections } from "@jxsuite/compiler/project-sections";
 import { loadAssetMounts } from "@jxsuite/compiler/asset-mounts";
+import { loadAssetStores } from "@jxsuite/compiler/asset-stores";
+import type { LoadedStores } from "@jxsuite/compiler/asset-stores";
 import { resolvePathEntries } from "@jxsuite/compiler/pages-discovery";
 import { projectEnv } from "@jxsuite/compiler/db-push";
 import { documentUrlPattern, dynamicRouteParams } from "@jxsuite/site/routes";
@@ -432,6 +434,20 @@ export async function withProjectMediaType(
 export async function projectAssetMounts(projectRoot: string): Promise<AssetMount[]> {
   const entry = await loadProjectEntry(projectRoot);
   return entry?.mounts ?? [];
+}
+
+/**
+ * The external stores a project declares (specs/storage.md §5), opened on each ask: opening one
+ * contacts no service, and its credentials come from `.dev.vars`, which changes on its own.
+ *
+ * @param {string} projectRoot
+ * @returns {Promise<LoadedStores>}
+ */
+export async function projectStores(projectRoot: string): Promise<LoadedStores> {
+  const entry = await loadProjectEntry(projectRoot);
+  return entry
+    ? loadAssetStores(entry.registry, entry.config, projectRoot)
+    : { errors: [], stores: [] };
 }
 
 /**
