@@ -137,6 +137,16 @@
     "title": "Storage"
   },
   {
+    "description": "Google Drive as a storage provider: a folder shared with a service account, for @jxsuite/storage",
+    "docs": "/docs/extending/extensions/first-party#jxsuitestorage-drive-google-drive",
+    "name": "@jxsuite/storage-drive",
+    "sections": [],
+    "title": "Google Drive storage",
+    "requires": [
+      "@jxsuite/storage"
+    ]
+  },
+  {
     "description": "S3 as a storage provider: Amazon S3, Cloudflare R2, MinIO, Backblaze B2 and others, for @jxsuite/storage",
     "docs": "/docs/extending/extensions/first-party#jxsuitestorage-s3-s3",
     "name": "@jxsuite/storage-s3",

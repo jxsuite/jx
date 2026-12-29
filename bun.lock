@@ -200,6 +200,19 @@
         "ajv": "^8.20.0",
       },
     },
+    "extensions/storage-drive": {
+      "name": "@jxsuite/storage-drive",
+      "version": "0.0.0",
+      "dependencies": {
+        "@jxsuite/schema": "workspace:^",
+        "@jxsuite/storage": "workspace:^",
+      },
+      "devDependencies": {
+        "@jxsuite/compiler": "workspace:^",
+        "@jxsuite/parser": "workspace:^",
+        "ajv": "^8.20.0",
+      },
+    },
     "extensions/storage-s3": {
       "name": "@jxsuite/storage-s3",
       "version": "0.0.0",
@@ -1019,6 +1032,8 @@
     "@jxsuite/starters": ["@jxsuite/starters@workspace:packages/starters"],
 
     "@jxsuite/storage": ["@jxsuite/storage@workspace:extensions/storage"],
+
+    "@jxsuite/storage-drive": ["@jxsuite/storage-drive@workspace:extensions/storage-drive"],
 
     "@jxsuite/storage-s3": ["@jxsuite/storage-s3@workspace:extensions/storage-s3"],
 

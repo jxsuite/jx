@@ -17,11 +17,12 @@ code:
   - extensions/commerce-authorizenet/jx-extension.json
   - extensions/storage/jx-extension.json
   - extensions/storage-s3/jx-extension.json
+  - extensions/storage-drive/jx-extension.json
 ---
 
 # First-party extensions
 
-Thirteen extensions ship with Jx, and they are deliberately unprivileged: each is wired through the same manifest, admission blocks, and capability roles available to any third-party package. They are both the batteries most projects start with and the reference implementations to crib from when you build your own. They also reach a project the way yours would: as a dependency the project installs. Neither the desktop app nor the dev server ships one or resolves one for a project that lacks it, so Studio's Extensions section offers each as install-then-enable. This page maps what each one contributes; follow the links for the mechanics.
+Fourteen extensions ship with Jx, and they are deliberately unprivileged: each is wired through the same manifest, admission blocks, and capability roles available to any third-party package. They are both the batteries most projects start with and the reference implementations to crib from when you build your own. They also reach a project the way yours would: as a dependency the project installs. Neither the desktop app nor the dev server ships one or resolves one for a project that lacks it, so Studio's Extensions section offers each as install-then-enable. This page maps what each one contributes; follow the links for the mechanics.
 
 | Package                          | Sections              | Formats       | Server mounts              | Connector providers      |
 | -------------------------------- | --------------------- | ------------- | -------------------------- | ------------------------ |
@@ -38,6 +39,7 @@ Thirteen extensions ship with Jx, and they are deliberately unprivileged: each i
 | `@jxsuite/commerce-authorizenet` | —                     | —             | —                          | Authorize.Net (commerce) |
 | `@jxsuite/storage`               | `storage`             | MediaFolders  | —                          | —                        |
 | `@jxsuite/storage-s3`            | —                     | —             | —                          | S3 (storage)             |
+| `@jxsuite/storage-drive`         | —                     | —             | —                          | Google Drive (storage)   |
 
 ## @jxsuite/parser: content and Markdown
 
@@ -159,6 +161,12 @@ User-level docs: [External stores](/docs/framework/site/external-stores).
 The first storage provider: a class with a `connector` block of kind `storage` and provider `s3`. It signs requests with `fetch` and WebCrypto, with no SDK, and `endpoint` points it at any service with the S3 API. A third-party provider is a package shaped the same way, and `@jxsuite/storage/conformance` is a test suite it can run against itself.
 
 User-level docs: [External stores](/docs/framework/site/external-stores).
+
+## @jxsuite/storage-drive: Google Drive
+
+The `drive` provider reads and fills a folder that is shared with a Google service account. It signs the account's token request with WebCrypto and has no SDK. Drive has no address fit to serve a public site, so the class sets `publicUrls = false`, and its files are always copied into the site.
+
+User-level docs: [A Google Drive folder](/docs/framework/site/external-stores#a-google-drive-folder).
 
 ## How they depend on each other
 

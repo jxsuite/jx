@@ -18,6 +18,7 @@ import type { FormatRegistry } from "@jxsuite/schema/format-registry";
 import { storeOpener } from "@jxsuite/compiler/asset-stores";
 import { makeStoreSizes } from "@jxsuite/compiler/store-sizes";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import { mediaTypeForPath } from "@jxsuite/schema/media-type";
 import { errorMessage } from "@jxsuite/schema/parse";
 import type { JsonValue } from "@jxsuite/schema/types";
 import { join } from "node:path";
@@ -31,7 +32,7 @@ import type {
   StoreListing,
 } from "@jxsuite/protocol";
 import { resolveProjectRoot } from "./data-api.ts";
-import { fileResponse } from "./file-response.ts";
+import { fileResponse, hostMediaType } from "./file-response.ts";
 import { problem } from "./problem.ts";
 import { applyRename } from "./refactor/apply.ts";
 import type { RenameReport } from "./refactor/apply.ts";
@@ -135,9 +136,12 @@ export async function writeMediaStoreFile(
   body: Blob,
 ): Promise<StoreEntry | null> {
   const store = await openStore(projectRoot, name);
+  /* By the name and not by the body's own type: a store may serve the file to visitors with the type
+     it is given here, the desktop app sends none, and Bun calls every request's body plain text. */
+  const mediaType = mediaTypeForPath(path) ?? hostMediaType(path);
   let entry: StoreEntry;
   try {
-    entry = await store.write(path, body, { ifAbsent });
+    entry = await store.write(path, body, { ifAbsent, mediaType });
   } catch (error) {
     if (ifAbsent && error instanceof StoreError && error.code === "exists") {
       return null;

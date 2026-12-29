@@ -17,6 +17,7 @@ Extension packages extend the Jx framework the same way any third-party develope
 | [`@jxsuite/commerce-authorizenet`](./commerce-authorizenet) | Authorize.Net as a commerce provider: Accept Hosted payment forms and verified webhooks    |
 | [`@jxsuite/storage`](./storage)                             | External stores for media and content (`storage`), addressed as `/storage/<name>/<path>`   |
 | [`@jxsuite/storage-s3`](./storage-s3)                       | S3 as a storage provider: Amazon S3, Cloudflare R2, Backblaze B2 and others                |
+| [`@jxsuite/storage-drive`](./storage-drive)                 | Google Drive as a storage provider: a folder shared with a service account                 |
 
 ## Rules
 

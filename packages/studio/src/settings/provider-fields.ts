@@ -26,14 +26,22 @@ function named(
   return providers.find(({ provider }) => provider === name);
 }
 
-/** The keys a provider declares. */
+/** The keys a provider declares. `false` for one is a key of the section's it has no use for. */
 function propertiesOf(provider: SectionProvider | undefined): JsonObject {
   const properties = provider?.entrySchema.properties;
   return isJsonObject(properties) ? properties : {};
 }
 
+/** A provider's keys, then the section's, without any the provider refuses. */
+function combined(own: JsonObject, shared: JsonObject): JsonObject {
+  // The provider's come first in order, and stand where both describe a key.
+  const all = { ...own, ...shared, ...own };
+  return Object.fromEntries(Object.entries(all).filter(([, schema]) => schema !== false));
+}
+
 /**
- * One entry's form: the provider as a choice, that provider's keys, then the section's own.
+ * One entry's form: the provider as a choice, that provider's keys, then the section's own. A key
+ * both describe is drawn as the provider has it, and one the provider sets to `false` is left out.
  *
  * @param {JsonSchema} schema - The section's schema for an entry
  * @param {FieldUi} ui - The section's control overrides
@@ -56,13 +64,13 @@ export function providerForm(
   /* SAFETY: a provider's `entrySchema` and `ui` come from its class descriptor, whose vocabulary
      (extensions.md §9.1, §12) is the one the section's own descriptor is read with; the form engine
      degrades a member it cannot read to its default control. */
-  const own = propertiesOf(chosen) as Record<string, JsonSchema>;
+  const keys = combined(propertiesOf(chosen), shared as JsonObject) as Record<string, JsonSchema>;
   // SAFETY: as above.
   const ownUi = (chosen?.ui ?? {}) as FieldUi;
   return {
     schema: {
       ...schema,
-      properties: { provider: provider ?? { type: "string" }, ...own, ...shared },
+      properties: { provider: provider ?? { type: "string" }, ...keys },
       required: [
         ...(schema.required ?? []),
         ...(Array.isArray(required) ? required.filter((key) => isString(key)) : []),
@@ -73,8 +81,8 @@ export function providerForm(
 }
 
 /**
- * The keys an entry holds only for the provider it stops naming. They mean nothing to the next one,
- * and the project schema refuses a key nobody declares.
+ * The keys an entry must lose when it names another provider: those that were only the last one's,
+ * and those the next one refuses. The project schema accepts neither.
  *
  * @param {JsonObject} entry - The entry as it stands
  * @param {JsonValue | undefined} next - The provider it is about to name
@@ -88,8 +96,10 @@ export function leftoverKeys(
   schema: JsonSchema,
   providers: readonly SectionProvider[],
 ): string[] {
-  const kept = { ...schema.properties, ...propertiesOf(named(providers, next)) };
-  return Object.keys(propertiesOf(named(providers, entry.provider))).filter(
-    (key) => key in entry && !(key in kept),
+  const last = propertiesOf(named(providers, entry.provider));
+  const refused = propertiesOf(named(providers, next));
+  const kept = { ...schema.properties, ...refused };
+  return Object.keys(entry).filter(
+    (key) => refused[key] === false || (key in last && !(key in kept)),
   );
 }

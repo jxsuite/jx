@@ -33,7 +33,7 @@ Use `fetch` and WebCrypto only. The same module helps with the rest:
 - `parseXml` reads an XML answer.
 - `testStore(provider, connection, env)` is the whole of a provider's `testConnection`.
 
-Run `storeConformance` from `@jxsuite/storage/conformance` in the provider's own test suite. `tests/memory-provider.ts` is the smallest working provider, and [`@jxsuite/storage-s3`](../storage-s3) a complete one.
+Run `storeConformance` from `@jxsuite/storage/conformance` in the provider's own test suite. `tests/memory-provider.ts` is the smallest working provider, and [`@jxsuite/storage-s3`](../storage-s3) a complete one. A service with no address fit to serve a public site sets `publicUrls = false`, as [`@jxsuite/storage-drive`](../storage-drive) does.
 
 ## Development
 

@@ -1,0 +1,76 @@
+{
+  "$schema": "https://jxsuite.com/schema/class/v1",
+  "$prototype": "Class",
+  "title": "Drive",
+  "description": "A Google Drive folder that is shared with a service account",
+  "$implementation": "./drive.js",
+  "connector": {
+    "provider": "drive",
+    "kind": "storage",
+    "section": "storage",
+    "entrySchema": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The folder's address in your browser, or its id. Share the folder with the service account's email address."
+        },
+        "serviceAccountKeyEnv": {
+          "type": "string",
+          "description": "The whole contents of the JSON key file Google gave you for the service account. Kept outside the project file, which holds only the name of the variable it is stored in."
+        },
+        "delivery": {
+          "type": "string",
+          "enum": ["site"],
+          "description": "Drive has no address fit to serve a public site, so files are always copied into the site."
+        },
+        "publicUrl": false
+      },
+      "required": ["folder", "serviceAccountKeyEnv"]
+    }
+  },
+  "$studio": {
+    "settings": {
+      "label": "Google Drive",
+      "entry": {
+        "ui": {
+          "serviceAccountKeyEnv": {
+            "control": "secret",
+            "label": "Service account key"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "methods": {
+      "testConnection": {
+        "role": "testConnection",
+        "$prototype": "Function",
+        "access": "public",
+        "scope": "static",
+        "identifier": "testConnection",
+        "timing": ["compiler", "server"],
+        "parameters": [
+          {
+            "identifier": "connection",
+            "type": {
+              "type": "object"
+            }
+          },
+          {
+            "identifier": "env",
+            "type": {
+              "type": "object"
+            }
+          }
+        ],
+        "returnType": {
+          "type": "object"
+        },
+        "description": "Read the folder, and add a file and remove it where the folder allows that: { ok, error?, detail? }"
+      }
+    }
+  }
+}

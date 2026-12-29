@@ -1,0 +1,8 @@
+{
+  "name": "@jxsuite/storage-drive",
+  "title": "Google Drive storage",
+  "description": "Google Drive as a storage provider: a folder shared with a service account, for @jxsuite/storage",
+  "classes": {
+    "Drive": "./src/Drive.class.json"
+  }
+}

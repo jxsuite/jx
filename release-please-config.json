@@ -174,6 +174,11 @@
       "component": "storage",
       "bump-minor-pre-major": true
     },
+    "extensions/storage-drive": {
+      "release-type": "node",
+      "component": "storage-drive",
+      "bump-minor-pre-major": true
+    },
     "extensions/storage-s3": {
       "release-type": "node",
       "component": "storage-s3",
