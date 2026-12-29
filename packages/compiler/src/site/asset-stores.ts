@@ -11,7 +11,13 @@ import type { StoresContext } from "@jxsuite/schema/format-registry";
 import { errorMessage } from "@jxsuite/schema/parse";
 import type { ProjectConfig } from "@jxsuite/schema/types";
 import { projectEnv } from "./project-env.ts";
-import { sectionOwnerActive } from "./project-sections.ts";
+import { sectionOwnerActive } from "./section-active.ts";
+
+/** The stores a project declares, and what is wrong with the definitions that gave none. */
+export interface LoadedStores {
+  stores: AssetStore[];
+  errors: string[];
+}
 
 /**
  * Gather every store the project's extensions declare. Gated like `assets` (specs/extensions.md
@@ -23,13 +29,13 @@ import { sectionOwnerActive } from "./project-sections.ts";
  * @param {ExtensionRegistry} registry - The project's extension registry
  * @param {ProjectConfig} projectConfig
  * @param {string} projectRoot - Absolute project root
- * @returns {Promise<{ stores: AssetStore[]; errors: string[] }>}
+ * @returns {Promise<LoadedStores>}
  */
 export async function loadAssetStores(
   registry: ExtensionRegistry,
   projectConfig: ProjectConfig,
   projectRoot: string,
-): Promise<{ stores: AssetStore[]; errors: string[] }> {
+): Promise<LoadedStores> {
   const errors: string[] = [];
   const byName = new Map<string, AssetStore>();
   const owners = registry
@@ -65,4 +71,25 @@ export async function loadAssetStores(
     }
   }
   return { errors, stores: [...byName.values()] };
+}
+
+/**
+ * Opens a store by name for a section that reads content from one (specs/extensions.md §8). The
+ * stores are loaded once, by the first ask.
+ *
+ * @param {() => Promise<LoadedStores>} load
+ * @returns {(name: string) => Promise<AssetStore>}
+ */
+export function storeOpener(load: () => Promise<LoadedStores>) {
+  let loading: Promise<LoadedStores> | undefined;
+  return async (name: string): Promise<AssetStore> => {
+    loading ??= load();
+    const { errors, stores } = await loading;
+    const store = stores.find((each) => each.name === name);
+    if (!store) {
+      const refused = errors.length > 0 ? `: ${errors.join("; ")}` : "";
+      throw new Error(`project.json declares no usable store named "${name}"${refused}`);
+    }
+    return store;
+  };
 }

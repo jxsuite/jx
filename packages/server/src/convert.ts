@@ -64,7 +64,8 @@ function collectionRoots(config: ProjectConfig): string[] {
   const content = isJsonObject(config.content) ? Object.values(config.content) : [];
   return content.flatMap((definition) => {
     const source = isJsonObject(definition) ? definition.source : null;
-    if (!isString(source)) {
+    // A `source` beside `store` is a path in an external store, and no file here.
+    if (!isString(source) || (isJsonObject(definition) && definition.store !== undefined)) {
       return [];
     }
     const [fixed = ""] = /^[^{*]*/u.exec(source) ?? [];

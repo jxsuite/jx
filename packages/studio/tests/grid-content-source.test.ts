@@ -90,6 +90,18 @@ describe("collection resolution", () => {
     expect(collectionInfo("nope")).toBeNull();
   });
 
+  test("a collection in an external store is no directory this grid reads", () => {
+    resetStudioState({
+      projectConfig: {
+        content: {
+          posts: { format: "Markdown", source: "posts/", store: { $ref: "#/storage/media" } },
+        },
+      },
+    });
+    expect(collectionInfo("posts")).toBeNull();
+    expect(collectionDirs()).toEqual([]);
+  });
+
   test("collectionDirs lists directory-backed collections only", () => {
     setup();
     expect(collectionDirs()).toEqual([

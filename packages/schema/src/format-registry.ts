@@ -16,7 +16,7 @@ import { classImplementation, isClassFilePath } from "./document-scripts";
 import { isFunction, isJsonObject, isString } from "./guards";
 import { mediaTypeEssence, mediaTypeProblem, parseMediaType, servedMediaType } from "./media-type";
 import type { AssetMount } from "./asset-paths";
-import type { AssetStore } from "./asset-store";
+import type { AssetStore, StoreEntry } from "./asset-store";
 import type { ExtensionRegistry } from "./extension-registry";
 import type { ReferenceView } from "./reference-view";
 import type {
@@ -115,6 +115,8 @@ export interface FormatBlock {
   documentKinds?: FormatDocumentKind[];
   exportTarget?: boolean;
   remote?: boolean;
+  /** `load` reads a path in an external store itself, through {@link FormatLoadOptions.store}. */
+  store?: boolean;
 }
 
 /** How Studio edits a format's document: as prose content, or as a component tree. */
@@ -307,6 +309,15 @@ export interface FormatLoadOptions {
   root?: string | undefined;
   /** The host's environment, where a remote source finds its credentials (§13). */
   env?: HostEnvironment | undefined;
+  /** The store `source` is a path in, for a format that declares `store: true` (storage.md §8). */
+  store?: AssetStore | undefined;
+  /**
+   * Beside `store`: loads one of its documents through the format that claims the document's
+   * extension, with the media it refers to already made into store URLs.
+   */
+  loadDocument?: ((file: StoreEntry) => Promise<ContentLoaderEntry>) | undefined;
+  /** Beside `store`: whether the content type's `exclude` hides a path, relative to `source`. */
+  excluded?: ((path: string) => boolean) | undefined;
 }
 
 /** Host context passed to a section owner's `projectData`. */
@@ -339,6 +350,11 @@ export interface ProjectDataContext {
   keepLast?: boolean;
   /** The host's environment, where a remote source finds its credentials (§13). */
   env?: HostEnvironment;
+  /**
+   * The external store the project declares by this name (storage.md §5). Rejects, saying why, when
+   * there is none or its definition is refused. Nothing is opened until it is asked for.
+   */
+  openStore?: (name: string) => Promise<AssetStore>;
 }
 
 /**
@@ -747,6 +763,8 @@ export class FormatEntry {
   readonly documentKinds: FormatDocumentKind[];
   readonly exportTarget: boolean;
   readonly remote: boolean;
+  /** Whether `load` reads an external store itself (specs/extensions.md §7). */
+  readonly store: boolean;
   readonly studio: StudioHints | null;
   readonly project: ProjectBlock | null;
   readonly server: ServerBlock | null;
@@ -771,6 +789,7 @@ export class FormatEntry {
     this.documentKinds = format?.documentKinds ?? [];
     this.exportTarget = format?.exportTarget === true;
     this.remote = format?.remote === true;
+    this.store = format?.store === true;
     this.studio = classDef.$studio ?? null;
     this.project = classDef.project ?? null;
     this.server = classDef.server ?? null;

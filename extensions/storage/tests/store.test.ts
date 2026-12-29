@@ -325,3 +325,15 @@ test("a name with nothing usable in it still makes a size", async () => {
   const { variants } = await store.derived.put(source, { height: 1, width: 1 }, [size(1)]);
   expect(variants[0]!.path).toEndWith("/image-1-a1b2c3.webp");
 });
+
+test("a listed entry is copied without being asked about again", async () => {
+  const { backend, store } = open();
+  await backend.write("a.txt", file("hello"), {});
+  const { entries } = await store.list("");
+  const [entry] = entries;
+  backend.calls.length = 0;
+  expect(readFileSync(await store.materialize(entry!), "utf8")).toBe("hello");
+  expect(backend.calls).toEqual(["read a.txt"]);
+  const folder = { ...entry!, type: "directory" as const };
+  expect(await rejection(store.materialize(folder))).toBe("not-found");
+});

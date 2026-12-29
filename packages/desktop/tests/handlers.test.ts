@@ -207,6 +207,7 @@ describe("listDirectory", () => {
           news: { source: "../news/{locale}/" },
           nosource: { format: "Markdown" },
           prices: { source: "../prices.csv" },
+          stored: { source: "../secret", store: { $ref: "#/storage/media" } },
         },
       }),
     );

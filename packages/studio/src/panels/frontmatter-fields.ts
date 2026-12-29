@@ -283,7 +283,7 @@ export function projectFmField(
   }
 
   /* Both spellings. `"uri-reference"` is the one the SPEC uses and the one the content loader keys
-     its asset rewrite on (`rewriteEntryAssets`), so a schema written against the spec got a plain
+     its asset rewrite on (`rewriteEntryRefs`), so a schema written against the spec got a plain
      text box here while the same field got a media picker in the properties panel — which reads
      `inferInputType`, and that has always accepted it. */
   if (isMediaFormat(entry.format)) {

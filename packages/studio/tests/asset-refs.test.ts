@@ -6,7 +6,7 @@
  * one of these answers must survive the rebuild byte for byte. It is expressed against
  * `resolveAssetRef` rather than against the document walk it used to run through, because the walk
  * is gone — a walk sees only LITERAL values, and the canvas now resolves every reference at render
- * time, bound ones included. The rules mirror `rewriteEntryAssets` in
+ * time, bound ones included. The rules mirror `rewriteEntryRefs` in
  * extensions/parser/src/content-loader.ts, and the cases are written against the CONTRACT (relative
  * and inside the collection → mounted; everything else untouched) so a divergence shows up here.
  *
@@ -75,6 +75,11 @@ describe("contentMountFor", () => {
     expect(
       contentMountFor("./content/posts/hello.md", { posts: { source: "content/posts" } }),
     ).toEqual(MOUNT);
+  });
+
+  test("a collection in an external store has no mount", () => {
+    const stored = { posts: { source: "content/posts", store: { $ref: "#/storage/media" } } };
+    expect(contentMountFor("content/posts/hello.md", stored)).toBeNull();
   });
 
   test("a document outside every collection has no mount", () => {

@@ -176,6 +176,7 @@ describe("sourceCollections", () => {
           broken: "not an object",
           docs: { source: "./content/{locale}/docs/" },
           people: { source: "data/people.csv" },
+          photos: { source: "content/blog/", store: { $ref: "#/storage/media" } },
           remote: { source: "https://example.com/feed.csv" },
           top: { source: "./content/*/docs/?.md" },
           unsourced: { format: "Markdown" },

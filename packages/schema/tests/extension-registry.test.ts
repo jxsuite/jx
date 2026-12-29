@@ -232,6 +232,22 @@ describe("buildExtensionRegistry", () => {
     expect(fromUndefined.extensions).toHaveLength(0);
   });
 
+  test("a format that reads stores is found by name, claiming no extension", async () => {
+    const files = standardFiles();
+    files.set("/nm/@acme/albums/jx-extension.json", {
+      classes: { Albums: "./Albums.class.json" },
+      name: "@acme/albums",
+    });
+    files.set("/nm/@acme/albums/Albums.class.json", {
+      ...MD_CLASS,
+      format: { documentKinds: ["content"], extensions: [], store: true },
+      title: "Albums",
+    });
+    files.set(`bare:@acme/albums/${EXTENSION_MANIFEST}`, "/nm/@acme/albums/jx-extension.json");
+    const reg = await buildExtensionRegistry(["@acme/albums"], makeIO(files), BASE);
+    expect(reg.formats.byName("Albums")?.store).toBe(true);
+  });
+
   test("format view dispatches by extension and enforces format conflicts", async () => {
     const files = standardFiles();
     const reg = await buildExtensionRegistry(["./local-ext"], makeIO(files), BASE);

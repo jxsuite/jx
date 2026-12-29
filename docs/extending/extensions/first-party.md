@@ -36,7 +36,7 @@ Thirteen extensions ship with Jx, and they are deliberately unprivileged: each i
 | `@jxsuite/commerce-square`       | —                     | —             | —                          | Square (commerce)        |
 | `@jxsuite/commerce-paypal`       | —                     | —             | —                          | PayPal (commerce)        |
 | `@jxsuite/commerce-authorizenet` | —                     | —             | —                          | Authorize.Net (commerce) |
-| `@jxsuite/storage`               | `storage`             | —             | —                          | —                        |
+| `@jxsuite/storage`               | `storage`             | MediaFolders  | —                          | —                        |
 | `@jxsuite/storage-s3`            | —                     | —             | —                          | S3 (storage)             |
 
 ## @jxsuite/parser: content and Markdown
@@ -146,7 +146,8 @@ User-level docs: [Taking payments](/docs/framework/site/commerce#providers).
 Media kept outside the repository, and the reference for a section owner that drives connector classes of its own kind (`kind: "storage"`).
 
 - **Section**: `storage`, a map of store name to definition. A provider's `entrySchema` describes its own keys, and the composed project schema applies it to the entries that name that provider.
-- **Classes**: `Storage`, whose `stores` capability answers one store object per entry. The build reaches a store only through that contract.
+- **Format**: `MediaFolders`, a [content format](/docs/framework/site/external-stores#a-page-for-each-photo-folder) that reads a store itself (`"store": true`) and claims no file extension.
+- **Classes**: `Storage`, whose `stores` capability answers one store object per entry. Hosts reach a store only through that contract.
 - **Head and env**: its `head` role connects a page to a store's public address early, and its `env` role names the variables each definition reads.
 - **What it adds to every provider**: a local cache, optimized sizes, and the reserved folder they are kept in. A provider supplies none of that and can't change it.
 - **Studio settings**: the **Storage** section (`layout: "map"`), with **Test Connection**.

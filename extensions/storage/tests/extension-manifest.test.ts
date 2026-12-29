@@ -30,7 +30,10 @@ test("the manifest is valid and names files the package exports", () => {
   for (const path of Object.values(pkg.exports)) {
     expect(existsSync(resolve(ROOT, path))).toBe(true);
   }
-  expect(Object.values(manifest.classes!)).toEqual([pkg.exports["./Storage.class.json"]!]);
+  expect(Object.values(manifest.classes!)).toEqual([
+    pkg.exports["./Storage.class.json"]!,
+    pkg.exports["./MediaFolders.class.json"]!,
+  ]);
   expect(manifest.schemas!.project).toBe(pkg.exports["./schemas/project.fragment.schema.json"]);
 });
 

@@ -248,6 +248,14 @@ describe("refusals", () => {
     expect(row?.problem).toContain("content collection");
   });
 
+  test("a collection in an external store holds no page back", async () => {
+    const blog = { source: "pages/blog/", store: { $ref: "#/storage/media" } };
+    write("project.json", JSON.stringify({ content: { blog }, name: "Fixture" }));
+    write("pages/blog/a.json", JSON.stringify({ tagName: "main" }));
+    const [row] = await convertDocuments(root, ["pages/blog/a.json"], OPTIONS);
+    expect(row?.problem).toBeNull();
+  });
+
   test("a file that does not read stays where it is, and says why", async () => {
     write("pages/a.json", "{ not json");
     const [row] = await convertDocuments(root, ["pages/a.json"], OPTIONS);

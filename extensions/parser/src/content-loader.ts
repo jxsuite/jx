@@ -8,8 +8,9 @@
  * ContentLoaderEntry[].
  *
  * There are no implicit format defaults: a content type either names a format class provided by an
- * enabled extension via its `format` key, or its source extension must match a registered format.
- * Remote http(s) sources require an explicit `format` whose class declares `format.remote: true`.
+ * enabled extension via its `format` key, or its source extension must match a registered format. A
+ * type that names a `store` reads from it (store-source.ts). Remote http(s) sources require an
+ * explicit `format` whose class declares `format.remote: true`.
  *
  * Runs with `timing: ["compiler", "server"]` only (node `fs` on the code path, like
  * Markdown.discover).
@@ -28,7 +29,9 @@ import {
 } from "@jxsuite/schema/asset-paths";
 import { localeUrlPrefix, resolveI18n } from "@jxsuite/schema/locale";
 import { parseRelationshipPointer } from "@jxsuite/schema/reference-view";
+import { storeUrl } from "@jxsuite/schema/asset-store";
 import type { AssetMount } from "@jxsuite/schema/asset-paths";
+import type { AssetStore, StoreEntry } from "@jxsuite/schema/asset-store";
 import type {
   FormatDiscoverOptions,
   FormatEntry,
@@ -44,10 +47,11 @@ import type {
   ContentTypeSchemaField,
   JsonObject,
   JsonValue,
-  JxElement,
   ProjectConfig,
 } from "@jxsuite/schema/types";
 import { normalizeAlerts } from "./alerts.ts";
+import { isNonRelativeRef, rewriteBodyRefs, rewriteEntryRefs } from "./asset-refs.ts";
+import type { AssetRewriter, RefReporter } from "./asset-refs.ts";
 import { rewriteLinks } from "./content-links.ts";
 import type { FileOutcome, LinkIndex } from "./content-links.ts";
 import {
@@ -63,8 +67,16 @@ import type { RouteSpec } from "./content-routes.ts";
 import { compileExclude, compileHold, compileWhere } from "./content-rules.ts";
 import type { ExcludeMatcher, HoldPredicate, WherePredicate } from "./content-rules.ts";
 import { coerceEntryDates, toInstant } from "./dates.ts";
-import type { ContentNodes } from "./inert.ts";
 import type { ContentLoaderEntry, ContentTypeDef, LinkMode } from "./types.ts";
+import {
+  StoreReferences,
+  mirrorDocuments,
+  storeLocaleSource,
+  storeNameOf,
+  storeSourceOf,
+  withinSource,
+} from "./store-source.ts";
+import type { StoreDocuments } from "./store-source.ts";
 import { walkFiles } from "./walk.ts";
 import { entriesForLocale, entriesOf } from "./content-data.ts";
 import type { ContentSectionData } from "./content-data.ts";
@@ -244,20 +256,6 @@ export function localeSource(root: string, source: string, locale: string): stri
   return source.split(LOCALE_PLACEHOLDER).join(locale);
 }
 
-/** Node keys whose value is a media reference the rewrite may remap. */
-const ASSET_KEYS = ["src", "poster"] as const;
-
-/** A value that is already a URL, a template, or a fragment — never a content-relative file. */
-function isNonRelativeRef(value: string): boolean {
-  return (
-    value === "" ||
-    value.startsWith("/") ||
-    value.startsWith("#") ||
-    value.includes("${") ||
-    /^[a-z][\w+.-]*:/i.test(value)
-  );
-}
-
 /** Document extensions: an entry of a collection is never an asset of it. */
 const DOCUMENT_EXTENSIONS = new Set([".md", ".markdown", ".mdx"]);
 
@@ -308,7 +306,8 @@ function mountFilterFor(def: ContentTypeDef | undefined): ((path: string) => boo
  * downloads) have a stable site URL even when the source lives outside the project root. A
  * `{locale}` source yields one mount per declared locale whose directory exists, at
  * `/content/<type>/<locale>`. Single-file and remote sources get no mount — a lone file's siblings
- * are not its collection. A type whose name is not URL-safe yields none and is reported.
+ * are not its collection, and a type that reads a store publishes nothing itself. A type whose name
+ * is not URL-safe yields none and is reported.
  *
  * @param {ContentSection} section - The project.json `content` section value
  * @param {string} root - Absolute project root directory
@@ -331,8 +330,14 @@ export function contentAssetMounts(
     if (!isNonNullObject(contentTypeDef)) {
       continue;
     }
-    const { source } = contentTypeDef;
-    if (!source || source.startsWith("http://") || source.startsWith("https://")) {
+    const { source, store } = contentTypeDef;
+    // A store's files have URLs of their own (specs/storage.md §4).
+    if (
+      !source ||
+      store !== undefined ||
+      source.startsWith("http://") ||
+      source.startsWith("https://")
+    ) {
       continue;
     }
     /* The name is a path segment of every mount the type would get, plain or per-locale, so it is
@@ -379,9 +384,6 @@ export function contentAssetMounts(
   return mounts;
 }
 
-/** Why a content-relative reference was left as written. */
-type RefProblem = "missing" | "refused";
-
 /**
  * The site path a published-address reference names, or null when it is not one of this
  * collection's own.
@@ -425,7 +427,7 @@ function rewriteRef(
   value: string,
   entryDir: string,
   mount: AssetMount,
-  onProblem: (value: string, problem: RefProblem) => void,
+  onProblem: RefReporter,
   siteUrl?: string,
 ): string | null {
   if (isNonRelativeRef(value)) {
@@ -459,46 +461,9 @@ function siteUrlOf(projectConfig: ProjectConfig | undefined): string | undefined
   return isString(url) ? url : undefined;
 }
 
-/** Rewrite media references on one node and its children, in place. */
-function rewriteNodeAssets(
-  node: JxElement | string | ContentNodes | undefined,
-  entryDir: string,
-  mount: AssetMount,
-  onProblem: (value: string, problem: RefProblem) => void,
-  siteUrl?: string,
-) {
-  if (Array.isArray(node)) {
-    for (const child of node) {
-      rewriteNodeAssets(child, entryDir, mount, onProblem, siteUrl);
-    }
-    return;
-  }
-  if (!isNonNullObject(node)) {
-    return;
-  }
-  const { attributes } = node;
-  for (const key of ASSET_KEYS) {
-    // The node's own property first, then its attribute of the same name.
-    for (const holder of [node, attributes]) {
-      const value = holder?.[key];
-      if (holder && isString(value)) {
-        const rewritten = rewriteRef(value, entryDir, mount, onProblem, siteUrl);
-        if (rewritten) {
-          holder[key] = rewritten;
-        }
-      }
-    }
-  }
-  const { children } = node;
-  if (Array.isArray(children)) {
-    for (const child of children) {
-      rewriteNodeAssets(child, entryDir, mount, onProblem, siteUrl);
-    }
-  }
-}
-
 /**
- * Remap an entry's content-relative asset references onto the content type's mount.
+ * What the references of one file become: the content-relative ones, moved onto the content type's
+ * mount.
  *
  * Markdown that says `![…](../images/hero.png)` reads correctly in any editor and, after this pass,
  * renders as `/content/<type>/images/hero.png` everywhere the entry is used. Frontmatter is
@@ -508,78 +473,10 @@ function rewriteNodeAssets(
  *
  * A reference written as the asset's published address under the project's own `url` is remapped
  * too, when it names a file of this collection that is on disk ({@link ownSiteRef}).
- *
- * @param {ContentLoaderEntry[]} entries - Entries loaded from one source file (mutated in place)
- * @param {string} filePath - Absolute path of that source file
- * @param {AssetMount} mount - The content type's asset mount
- * @param {string} typeName - Content type name, for warnings
- * @param {ContentTypeSchema} [schema] - Content type schema, for `uri-reference` fields
- * @param {string} [siteUrl] - The project's `url`, for references written as a published address
  */
-export function rewriteEntryAssets(
-  entries: ContentLoaderEntry[],
-  filePath: string,
-  mount: AssetMount,
-  typeName: string,
-  schema?: ContentTypeSchema,
-  siteUrl?: string,
-) {
+function mountRewriter(filePath: string, mount: AssetMount, siteUrl?: string): AssetRewriter {
   const entryDir = dirname(filePath);
-  /* A field's schema is project.json data, so one that is not an object (a `null` left by an edit)
-     declares nothing rather than failing the load. */
-  const uriFields = Object.entries(schema?.properties ?? {}).flatMap(([field, def]) =>
-    isNonNullObject(def) &&
-    (def.format === "uri-reference" || def.items?.format === "uri-reference")
-      ? [field]
-      : [],
-  );
-
-  for (const entry of entries) {
-    const onProblem = assetProblemReporter(typeName, entry);
-    rewriteBodyAssets(entry, filePath, mount, typeName, siteUrl);
-
-    for (const field of uriFields) {
-      const value = entry.data[field];
-      if (isString(value)) {
-        entry.data[field] = rewriteRef(value, entryDir, mount, onProblem, siteUrl) ?? value;
-      } else if (Array.isArray(value)) {
-        entry.data[field] = value.map((item) =>
-          isString(item) ? (rewriteRef(item, entryDir, mount, onProblem, siteUrl) ?? item) : item,
-        );
-      }
-    }
-  }
-}
-
-/** The warning for one asset reference an entry makes that its collection will not publish. */
-function assetProblemReporter(typeName: string, entry: ContentLoaderEntry) {
-  return (value: string, problem: RefProblem) =>
-    console.warn(
-      problem === "missing"
-        ? `Content type "${typeName}": entry "${entry.id}" references missing asset "${value}"`
-        : `Content type "${typeName}": entry "${entry.id}" references "${value}", which the ` +
-            `collection does not publish (it is excluded, hidden or a document), so the ` +
-            `reference is left as written`,
-    );
-}
-
-/**
- * The body half of {@link rewriteEntryAssets}: remap the media references in an entry's `$children`
- * onto the mount. Separate because a body loaded later (a lazily loaded collection's deferred
- * entry) gets this pass on its own, after its frontmatter had the other half at load.
- */
-function rewriteBodyAssets(
-  entry: ContentLoaderEntry,
-  filePath: string,
-  mount: AssetMount,
-  typeName: string,
-  siteUrl?: string,
-) {
-  const entryDir = dirname(filePath);
-  const onProblem = assetProblemReporter(typeName, entry);
-  for (const child of entry.$children ?? []) {
-    rewriteNodeAssets(child, entryDir, mount, onProblem, siteUrl);
-  }
+  return (value, onProblem) => rewriteRef(value, entryDir, mount, onProblem, siteUrl);
 }
 
 // ─── Content Config ───────────────────────────────────────────────────────────
@@ -670,6 +567,8 @@ export interface RemoteAccess {
   env?: HostEnvironment | undefined;
   /** Answer a failed source's last good copy, or nothing, instead of failing the load. */
   keepLast?: boolean | undefined;
+  /** Opens a store the project declares. */
+  openStore?: ProjectDataContext["openStore"] | undefined;
 }
 
 /** What {@link loadSectionType} loads one content type of a section with. */
@@ -706,7 +605,11 @@ export async function loadSectionType(
   }
   const deferral = onDeferred ? { deferBody: true, onDeferred } : {};
   const typeSource = contentTypeDef.source;
+  const storeName = storeNameOf(name, contentTypeDef);
   if (!isString(typeSource) || !typeSource.includes(LOCALE_PLACEHOLDER)) {
+    if (storeName !== null) {
+      return await loadStoreType(name, contentTypeDef, storeName, source);
+    }
     return await loadContentType(name, contentTypeDef, root, formats, {
       includeHeld,
       mount: mounts.get(name),
@@ -730,15 +633,23 @@ export async function loadSectionType(
   }
   const all: ContentLoaderEntry[] = [];
   for (const locale of locales) {
-    const localized = { ...contentTypeDef, source: localeSource(root, typeSource, locale) };
-    const entries = await loadContentType(name, localized, root, formats, {
-      includeHeld,
-      locale,
-      mount: mounts.get(`${name}/${locale}`),
-      projectConfig,
-      remote,
-      ...deferral,
-    });
+    const entries =
+      storeName === null
+        ? await loadContentType(
+            name,
+            { ...contentTypeDef, source: localeSource(root, typeSource, locale) },
+            root,
+            formats,
+            {
+              includeHeld,
+              locale,
+              mount: mounts.get(`${name}/${locale}`),
+              projectConfig,
+              remote,
+              ...deferral,
+            },
+          )
+        : await loadStoreType(name, contentTypeDef, storeName, source, locale);
     for (const entry of entries) {
       entry._meta = { ...entry._meta, locale };
     }
@@ -800,6 +711,7 @@ const KNOWN_TYPE_KEYS = [
   "route",
   "schema",
   "source",
+  "store",
   "where",
 ] as const;
 
@@ -938,6 +850,8 @@ interface FinishContext {
   schema: ContentTypeSchema | undefined;
   rules: TypeRules;
   mount: AssetMount | undefined;
+  /** Set when the files are copies of a store's documents. */
+  mirror?: StoreMirror | undefined;
   projectConfig: ProjectConfig | undefined;
   locale: string | undefined;
   /** Extensions of the collection's entry files, for link resolution. */
@@ -1033,15 +947,9 @@ function finishEntries(files: LoadedFile[], ctx: FinishContext): ContentLoaderEn
         entry._meta = { ...entry._meta, path: file.rel };
       }
     }
-    if (ctx.mount) {
-      rewriteEntryAssets(
-        file.entries,
-        file.filePath,
-        ctx.mount,
-        name,
-        ctx.schema,
-        siteUrlOf(ctx.projectConfig),
-      );
+    const rewrite = rewriterFor(file.filePath, ctx);
+    if (rewrite) {
+      rewriteEntryRefs(file.entries, rewrite, name, ctx.schema);
     }
   }
   const entries = kept.flatMap((file) => file.entries);
@@ -1113,6 +1021,14 @@ function finishEntries(files: LoadedFile[], ctx: FinishContext): ContentLoaderEn
   return entries;
 }
 
+/** What a file's media references become, or undefined when nothing publishes them. */
+function rewriterFor(filePath: string, ctx: FinishContext): AssetRewriter | undefined {
+  if (ctx.mirror) {
+    return ctx.mirror.references.rewriter(folderInStore(filePath, ctx.mirror.documents.dir));
+  }
+  return ctx.mount && mountRewriter(filePath, ctx.mount, siteUrlOf(ctx.projectConfig));
+}
+
 /**
  * Hand each entry that was loaded without its body to `onDeferred`, with what completes it.
  *
@@ -1150,8 +1066,9 @@ function deferBodies(kept: LoadedFile[], ctx: FinishContext, links?: LinkIndex):
         Reflect.deleteProperty(entry, key);
       }
       Object.assign(entry, completed);
-      if (ctx.mount) {
-        rewriteBodyAssets(entry, file.filePath, ctx.mount, ctx.name, siteUrlOf(ctx.projectConfig));
+      const rewrite = rewriterFor(file.filePath, ctx);
+      if (rewrite) {
+        rewriteBodyRefs(entry, rewrite, ctx.name);
       }
       if (links && file.rel !== null) {
         const broken: BrokenLink[] = [];
@@ -1356,26 +1273,29 @@ function buildLinkIndex(
   }
 
   const onDisk = (path: string) => resolve(sourceRoot!, path);
+  const onStore = ctx.mirror && storeLinks(ctx.mirror);
   return {
     asset: (path) => {
-      const absolute = onDisk(path);
-      if (!ctx.mount || !existsSync(absolute) || statSync(absolute).isDirectory()) {
+      const url = onStore ? onStore.url(path) : mountedUrl(onDisk(path), ctx.mount);
+      if (url === undefined) {
         return;
       }
       const pattern = rules.exclude.excludedBy(path);
       if (pattern !== undefined) {
         return { unpublished: `excluded by "${pattern}"` };
       }
-      const url = assetUrlFor([ctx.mount], absolute);
       return url === null ? { unpublished: "the collection does not serve a file there" } : { url };
     },
     entryExtensions: ctx.entryExtensions,
     excludedBy: (path) => rules.exclude.excludedBy(path),
     excludesDir: (path) => rules.exclude.excludesDir(path),
-    exists: (path) => existsSync(onDisk(path)),
+    exists: (path) => (onStore ? onStore.exists(path) : existsSync(onDisk(path))),
     files,
     indexes,
     isDirectory: (path) => {
+      if (onStore) {
+        return onStore.isDirectory(path);
+      }
       try {
         return statSync(onDisk(path)).isDirectory();
       } catch {
@@ -1384,6 +1304,25 @@ function buildLinkIndex(
     },
     localePrefix: localePrefixOf(ctx),
     trailingSlash: trailingSlashOf(ctx.projectConfig),
+  };
+}
+
+/** Where a mount serves a file: null when it refuses to, and undefined when there is no file. */
+function mountedUrl(absolute: string, mount: AssetMount | undefined): string | null | undefined {
+  if (!mount || !existsSync(absolute) || statSync(absolute).isDirectory()) {
+    return undefined;
+  }
+  return assetUrlFor([mount], absolute);
+}
+
+/** What a link in a store's document finds, from the listing its collection was loaded by. */
+function storeLinks({ documents, store }: StoreMirror) {
+  const { files, folders } = documents.tree;
+  const at = (path: string) => (documents.source === "." ? path : `${documents.source}/${path}`);
+  return {
+    exists: (path: string) => files.has(at(path)) || folders.has(at(path)),
+    isDirectory: (path: string) => folders.has(at(path)),
+    url: (path: string) => (files.has(at(path)) ? storeUrl(store.name, at(path)) : undefined),
   };
 }
 
@@ -1455,6 +1394,39 @@ interface LoadOptions {
   includeHeld?: boolean | undefined;
   /** What a remote source is read with, and what its failure means. */
   remote?: RemoteAccess | undefined;
+  /** Set when the project root here is a copy of a store's documents. */
+  mirror?: StoreMirror | undefined;
+}
+
+/** The tags a content type's directives may name: its `$elements`, by tag or by reference. */
+function directiveOptionsOf(def: ContentTypeDef): FormatLoadOptions["directiveOptions"] {
+  return def.$elements?.length
+    ? {
+        // A tag name as written, or the `$ref` of an element reference; anything else names nothing.
+        allowedNames: def.$elements.flatMap((e) =>
+          isString(e) ? [e] : isNonNullObject(e) && e.$ref ? [e.$ref] : [],
+        ),
+      }
+    : undefined;
+}
+
+/** The format class a type names, or undefined when it names none; "json" is native. */
+function namedFormat(
+  name: string,
+  { format }: ContentTypeDef,
+  registry: FormatRegistry,
+): FormatEntry | undefined {
+  if (!format || format === "json") {
+    return undefined;
+  }
+  const entry = registry.byName(format);
+  if (!entry) {
+    throw new Error(
+      `Content type "${name}": format "${format}" is not a registered format class. ` +
+        `Enable an extension providing it in project.json "extensions", e.g. "@jxsuite/parser".`,
+    );
+  }
+  return entry;
 }
 
 /**
@@ -1478,13 +1450,14 @@ async function loadContentType(
   if (!source) {
     return [];
   }
-  const { mount, projectConfig, locale, deferBody, onDeferred, includeHeld } = options;
+  const { mount, projectConfig, locale, deferBody, onDeferred, includeHeld, mirror } = options;
   const { schema } = contentTypeDef;
   const rules = compileTypeRules(name, contentTypeDef);
   const finishContext = (extra: Partial<FinishContext>): FinishContext => ({
     entryExtensions: new Set<string>(),
     includeHeld,
     locale,
+    mirror,
     mount,
     name,
     projectConfig,
@@ -1494,27 +1467,13 @@ async function loadContentType(
     ...extra,
   });
 
-  // Derive directive allowedNames from content type $elements (tag names from npm packages)
-  const directiveOptions = contentTypeDef.$elements?.length
-    ? {
-        // A tag name as written, or the `$ref` of an element reference; anything else names nothing.
-        allowedNames: contentTypeDef.$elements.flatMap((e) =>
-          isString(e) ? [e] : isNonNullObject(e) && e.$ref ? [e.$ref] : [],
-        ),
-      }
-    : undefined;
-
-  // Resolve the format class: explicit `format` (an extension class name) wins; "json" is native
-  const formatName = contentTypeDef.format;
-  let entry: FormatEntry | undefined;
-  if (formatName && formatName !== "json") {
-    entry = registry.byName(formatName);
-    if (!entry) {
-      throw new Error(
-        `Content type "${name}": format "${formatName}" is not a registered format class. ` +
-          `Enable an extension providing it in project.json "extensions", e.g. "@jxsuite/parser".`,
-      );
-    }
+  const directiveOptions = directiveOptionsOf(contentTypeDef);
+  let entry = namedFormat(name, contentTypeDef, registry);
+  if (entry?.store) {
+    throw new Error(
+      `Content type "${name}": format "${entry.name}" reads an external store, so the type needs ` +
+        `"store": { "$ref": "#/storage/<name>" } beside "source".`,
+    );
   }
 
   // Remote URL source — requires an explicit remote-capable format (no implicit fallback)
@@ -1553,18 +1512,19 @@ async function loadContentType(
   const relOf = (file: string) => (sourceRoot === undefined ? null : relativeTo(sourceRoot, file));
 
   // JSON — the native built-in
-  if (formatName === "json" || (!entry && ext === ".json")) {
+  if (contentTypeDef.format === "json" || (!entry && ext === ".json")) {
     const loaded: LoadedFile[] = [];
     for (const filePath of discoverJSONFiles(resolvedSource, rules.exclude)) {
       const rel = relOf(filePath);
       try {
         const fileEntries = loadJSONEntries(filePath);
-        stampSourceMtime(fileEntries, filePath);
+        stampMtime(fileEntries, filePath, mirror);
         loaded.push({ entries: fileEntries, filePath, rel });
       } catch (error) {
         throw unreadableFile(name, rel ?? filePath, error);
       }
     }
+    await learnReferences(loaded, mirror, schema);
     return finishEntries(
       loaded,
       finishContext({ entryExtensions: new Set([".json"]), sourceRoot }),
@@ -1621,7 +1581,7 @@ async function loadContentType(
     } catch (error) {
       throw unreadableFile(name, rel ?? filePath, error);
     }
-    stampSourceMtime(fileEntries, filePath);
+    stampMtime(fileEntries, filePath, mirror);
     loaded.push({ entries: fileEntries, filePath, rel });
   }
   if (loaded.length === 0 && !rules.exclude.empty) {
@@ -1631,6 +1591,7 @@ async function loadContentType(
     );
   }
 
+  await learnReferences(loaded, mirror, schema);
   return finishEntries(
     loaded,
     finishContext({
@@ -1644,18 +1605,233 @@ async function loadContentType(
   );
 }
 
+/** A store's documents on disk, and the store they are copies from. */
+interface StoreMirror {
+  store: AssetStore;
+  documents: StoreDocuments;
+  references: StoreReferences;
+}
+
+/** The folder of the store a copied document is in. */
+function folderInStore(filePath: string, dir: string): string {
+  const folder = relativeTo(dir, dirname(filePath)) ?? "";
+  return folder === "." ? "" : folder;
+}
+
+/** Before the entries' references are rewritten: which of the files they name the store has. */
+async function learnReferences(
+  files: readonly LoadedFile[],
+  mirror: StoreMirror | undefined,
+  schema: ContentTypeSchema | undefined,
+): Promise<void> {
+  if (mirror) {
+    const { dir } = mirror.documents;
+    await mirror.references.learn(
+      files.map(({ entries, filePath }) => ({ entries, folder: folderInStore(filePath, dir) })),
+      schema,
+    );
+  }
+}
+
+/** Date entries by their source file: the store's date for it, when the file is a copy. */
+function stampMtime(
+  entries: ContentLoaderEntry[],
+  filePath: string,
+  mirror: StoreMirror | undefined,
+): void {
+  if (!mirror) {
+    stampSourceMtime(entries, filePath);
+    return;
+  }
+  const path = relativeTo(mirror.documents.dir, filePath) ?? "";
+  const modified = mirror.documents.tree.files.get(path)?.modified;
+  if (modified) {
+    const mtime = toInstant(new Date(modified));
+    for (const entry of entries) {
+      entry._meta = { mtime, ...entry._meta };
+    }
+  }
+}
+
+/**
+ * Load a content type that reads an external store (specs/storage.md §8).
+ *
+ * A format that reads stores is handed the store. Any other reads documents, which are copied to
+ * disk and loaded as a local collection is.
+ *
+ * Bodies are never left for later here: what they refer to is asked of the store, once, for the
+ * whole collection.
+ */
+async function loadStoreType(
+  name: string,
+  def: ContentTypeDef,
+  storeName: string,
+  { formats, includeHeld, projectConfig, remote = {}, root }: SectionTypeSource,
+  locale?: string,
+): Promise<ContentLoaderEntry[]> {
+  const rules = compileTypeRules(name, def);
+  const { schema } = def;
+  const format = namedFormat(name, def, formats) ?? undefined;
+  const written = storeSourceOf(name, def.source);
+  const label = `"${written === "" ? "/" : written}" in store "${storeName}"`;
+  const key = JSON.stringify([root, name, storeName, written, def.format, locale]);
+  const directiveOptions = directiveOptionsOf(def);
+
+  const open = async () => {
+    if (!remote.openStore) {
+      throw new Error("this host opens no stores");
+    }
+    const store = await remote.openStore(storeName);
+    return {
+      source: locale === undefined ? written : await storeLocaleSource(store, written, locale),
+      store,
+    };
+  };
+
+  if (format?.store) {
+    const entries = await keepingLast(name, label, remote, lastRemoteEntries, key, async () => {
+      const { source, store } = await open();
+      const references = new StoreReferences(store, source, rules.exclude);
+      const loadDocument = async (file: StoreEntry): Promise<ContentLoaderEntry> => {
+        const ext = extname(file.path).toLowerCase();
+        const reader = formats.byExtension(ext, "load");
+        if (!reader) {
+          throw unknownFormatError(file.path, ext);
+        }
+        let document: ContentLoaderEntry | undefined;
+        try {
+          [document] = await reader.call("load", await store.materialize(file), {
+            directiveOptions,
+            schema,
+            ...(rules.alerts !== undefined && { alerts: rules.alerts }),
+          });
+        } catch (error) {
+          throw unreadableFile(name, file.path, error);
+        }
+        if (!document) {
+          throw new Error(`"${file.path}" holds no entry`);
+        }
+        document.id = withinSource(source, file.path) ?? file.path;
+        const slash = file.path.lastIndexOf("/");
+        const folder = slash === -1 ? "" : file.path.slice(0, slash);
+        await references.learn([{ entries: [document], folder }], schema);
+        rewriteEntryRefs([document], references.rewriter(folder), name, schema);
+        return document;
+      };
+      return await format.call("load", source, {
+        directiveOptions,
+        excluded: (path) => rules.exclude.excludedBy(path) !== undefined,
+        loadDocument,
+        root,
+        schema,
+        store,
+        ...(remote.env !== undefined && { env: remote.env }),
+        ...(rules.idField !== undefined && { idField: rules.idField }),
+      });
+    });
+    return finishEntries(
+      [{ entries: structuredClone(entries ?? []), filePath: label, rel: null }],
+      {
+        entryExtensions: new Set(),
+        includeHeld,
+        locale,
+        mount: undefined,
+        name,
+        projectConfig,
+        rules,
+        schema,
+        sourceRoot: undefined,
+      },
+    );
+  }
+
+  if (!format && def.format !== "json" && extname(written) === "") {
+    throw unknownFormatError(
+      label,
+      `content type "${name}" (directory sources need an explicit "format")`,
+    );
+  }
+  let offline = remote.keepLast === true;
+  const copied = await keepingLast(name, label, remote, lastMirrors, key, async () => {
+    const { source, store } = await open();
+    const documents = await mirrorDocuments({
+      exclude: rules.exclude,
+      extensions: format?.extensions ?? [".json"],
+      key: [name, locale],
+      root,
+      source,
+      store,
+    });
+    offline = false;
+    return { documents, store };
+  });
+  if (!copied) {
+    return [];
+  }
+  const { documents, store } = copied;
+  const source = documents.source === "." ? "" : documents.source;
+  return await loadContentType(name, { ...def, source: documents.source }, documents.dir, formats, {
+    includeHeld,
+    locale,
+    mirror: {
+      documents,
+      references: new StoreReferences(store, source, rules.exclude, {
+        offline,
+        tree: documents.tree,
+      }),
+      store,
+    },
+    projectConfig,
+  });
+}
+
 /**
  * The entries each remote source last answered in this process, for a host that asks for
  * `keepLast`. Held as copies: the loader and the relationship pass both write into entries.
  */
 const lastRemoteEntries = new Map<string, ContentLoaderEntry[]>();
 
+/** The copy of a store's documents each content type last loaded from, for the same hosts. */
+const lastMirrors = new Map<string, Pick<StoreMirror, "documents" | "store">>();
+
 /**
- * Load a remote source. One that cannot be read fails the load, because an empty collection is
- * indistinguishable from a collection with nothing in it and a build would publish it. A host an
- * author is working in passes `keepLast`, and gets the last copy instead (or nothing, before there
- * is one), with the failure reported.
+ * Read a source outside the project. One that cannot be read fails the load, because an empty
+ * collection is indistinguishable from a collection with nothing in it and a build would publish
+ * it. A host an author is working in passes `keepLast`, and gets what was last read instead (or
+ * undefined, before there is any), with the failure reported.
+ *
+ * @param {string} name - The content type
+ * @param {string} source - The source, as a message names it
  */
+async function keepingLast<Loaded>(
+  name: string,
+  source: string,
+  access: RemoteAccess,
+  last: Map<string, Loaded>,
+  key: string,
+  read: () => Promise<Loaded>,
+): Promise<Loaded | undefined> {
+  let loaded: Loaded;
+  try {
+    loaded = await read();
+  } catch (error) {
+    const message = `Content type "${name}": cannot load ${source}: ${errorMessage(error)}`;
+    if (access.keepLast !== true) {
+      throw new Error(message, { cause: error });
+    }
+    const kept = last.get(key);
+    console.warn(
+      `${message}; ${kept ? "showing the last copy that loaded" : "showing no entries"}.`,
+    );
+    return kept;
+  }
+  if (access.keepLast === true) {
+    last.set(key, loaded);
+  }
+  return loaded;
+}
+
+/** Load a remote source: what is kept is never what is handed out, which the loader writes into. */
 async function loadRemoteSource(
   name: string,
   format: FormatEntry,
@@ -1664,24 +1840,10 @@ async function loadRemoteSource(
   loadOptions: FormatLoadOptions,
 ): Promise<ContentLoaderEntry[]> {
   const key = JSON.stringify([loadOptions.root, format.name, source, loadOptions.idField]);
-  let entries: ContentLoaderEntry[];
-  try {
-    entries = await format.call("load", source, loadOptions);
-  } catch (error) {
-    const message = `Content type "${name}": cannot load "${source}": ${errorMessage(error)}`;
-    if (access.keepLast !== true) {
-      throw new Error(message, { cause: error });
-    }
-    const last = lastRemoteEntries.get(key);
-    console.warn(
-      `${message}; ${last ? "showing the last copy that loaded" : "showing no entries"}.`,
-    );
-    return structuredClone(last ?? []);
-  }
-  if (access.keepLast === true) {
-    lastRemoteEntries.set(key, structuredClone(entries));
-  }
-  return entries;
+  const entries = await keepingLast(name, `"${source}"`, access, lastRemoteEntries, key, () =>
+    format.call("load", source, loadOptions),
+  );
+  return structuredClone(entries ?? []);
 }
 
 /**
@@ -2252,7 +2414,7 @@ export class Content {
       formats: ctx.registry.formats,
       includeHeld: ctx.includeHeld,
       projectConfig: ctx.projectConfig,
-      remote: { env: ctx.env, keepLast: ctx.keepLast },
+      remote: { env: ctx.env, keepLast: ctx.keepLast, openStore: ctx.openStore },
       root: ctx.root,
       section: sectionValue ?? {},
     };

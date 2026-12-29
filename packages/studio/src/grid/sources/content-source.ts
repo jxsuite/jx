@@ -146,7 +146,8 @@ function contentSection(): Record<string, ContentSectionEntry> {
 /** Resolve a content type's definition, source dir, and entry extension from project config. */
 export function collectionInfo(typeName: string): CollectionInfo | null {
   const def = contentSection()[typeName];
-  if (!def?.source) {
+  // Entries in an external store are not files this grid can read or write.
+  if (!def?.source || def.store !== undefined) {
     return null;
   }
   const dir = def.source.replace(/^\.\//, "").replace(/\/$/, "");
@@ -163,6 +164,9 @@ export function collectionInfo(typeName: string): CollectionInfo | null {
 export function collectionDirs(): { name: string; dir: string }[] {
   return Object.entries(contentSection())
     .filter(([, def]) => {
+      if (def.store !== undefined) {
+        return false;
+      }
       const source = def.source?.replace(/^\.\//, "") ?? "";
       return source !== "" && !/\.[a-z0-9]+$/i.test(source);
     })

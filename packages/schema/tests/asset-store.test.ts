@@ -2,10 +2,13 @@ import { describe, expect, test } from "bun:test";
 import {
   StoreError,
   cleanStorePath,
+  eachStoreRequest,
   isReservedStorePath,
+  listStoreFolder,
   parseStoreUrl,
   storeUrl,
 } from "../src/asset-store";
+import type { AssetStore, StoreEntry } from "../src/asset-store";
 
 describe("cleanStorePath", () => {
   test("keeps an addressable path, dropping one trailing slash", () => {
@@ -87,4 +90,44 @@ test("StoreError carries a code and its cause", () => {
   const cause = new Error("socket closed");
   const error = new StoreError("unavailable", "no answer", { cause });
   expect(error).toMatchObject({ cause, code: "unavailable", name: "StoreError" });
+});
+
+test("a folder is listed to its last page", async () => {
+  const entry = (path: string): StoreEntry => ({
+    modified: "",
+    path,
+    revision: "1",
+    size: 1,
+    type: "file",
+  });
+  const asked: (string | undefined)[] = [];
+  const list: AssetStore["list"] = async (dir, cursor) => {
+    asked.push(cursor);
+    return await Promise.resolve(
+      cursor === undefined
+        ? { cursor: "2", entries: [entry(`${dir}/a`)] }
+        : { entries: [entry(`${dir}/b`)] },
+    );
+  };
+  // SAFETY: listing is all this reads of a store.
+  const entries = await listStoreFolder({ list } as AssetStore, "in");
+  expect(entries.map(({ path }) => path)).toEqual(["in/a", "in/b"]);
+  expect(asked).toEqual([undefined, "2"]);
+});
+
+test("requests go out a few at a time and are answered in order", async () => {
+  let open = 0;
+  let most = 0;
+  const answers = await eachStoreRequest(
+    Array.from({ length: 20 }, (_, i) => i),
+    async (item) => {
+      open += 1;
+      most = Math.max(most, open);
+      await Bun.sleep(item % 3);
+      open -= 1;
+      return item * 2;
+    },
+  );
+  expect(answers).toEqual(Array.from({ length: 20 }, (_, i) => i * 2));
+  expect(most).toBe(8);
 });

@@ -40,6 +40,8 @@ export type LinkMode = "warn" | "error" | "ignore";
  */
 export interface ContentTypeDef {
   source?: string;
+  /** The external store `source` is a path in, as `{ "$ref": "#/storage/<name>" }` (storage.md §8). */
+  store?: JsonValue;
   format?: string;
   schema?: ContentTypeSchema;
   $elements?: (string | { $ref: string })[];

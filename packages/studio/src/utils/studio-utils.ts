@@ -36,7 +36,7 @@ export interface FieldControlMeta {
  * True when a schema `format` names a MEDIA reference.
  *
  * Two spellings, and both are real. `"uri-reference"` is JSON Schema's own and the one the spec
- * uses — it is what the content loader keys its asset rewrite on (`rewriteEntryAssets`) and what a
+ * uses — it is what the content loader keys its asset rewrite on (`rewriteEntryRefs`) and what a
  * schema written against the documentation says. `"image"` is Studio's own shorthand, used by
  * component props and settings schemas.
  *

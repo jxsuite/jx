@@ -3,6 +3,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { StoreError, encodeStorePath } from "@jxsuite/schema/asset-store";
+import { isString } from "@jxsuite/schema/guards";
 import type {
   AssetStore,
   DerivedStore,
@@ -97,7 +98,8 @@ export class FakeStore implements AssetStore {
     return Promise.resolve(this.files.has(path) ? this.#entry(path) : null);
   }
 
-  materialize(path: string) {
+  materialize(file: string | StoreEntry) {
+    const path = isString(file) ? file : file.path;
     this.calls.push(`get ${path}`);
     return Promise.resolve(this.#local(path));
   }

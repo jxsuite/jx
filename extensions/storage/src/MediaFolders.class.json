@@ -1,0 +1,51 @@
+{
+  "$schema": "https://jxsuite.com/schema/class/v1",
+  "$prototype": "Class",
+  "title": "MediaFolders",
+  "description": "Content format for a folder of photo folders in an external store: each subfolder is an entry with its name, its photos and a cover",
+  "$implementation": "./media-folders.js",
+  "format": {
+    "extensions": [],
+    "documentKinds": ["content"],
+    "store": true
+  },
+  "$defs": {
+    "returnTypes": {
+      "ContentLoaderEntries": {
+        "type": "array",
+        "description": "Content entries: { id, data, body }"
+      }
+    },
+    "methods": {
+      "load": {
+        "role": "load",
+        "$prototype": "Function",
+        "access": "public",
+        "scope": "static",
+        "identifier": "load",
+        "timing": ["compiler", "server"],
+        "parameters": [
+          {
+            "identifier": "source",
+            "type": { "type": "string" },
+            "description": "A path in the store; empty for its root"
+          },
+          {
+            "identifier": "options",
+            "type": {
+              "type": "object",
+              "properties": {
+                "store": { "type": "object" },
+                "loadDocument": { "type": "object" },
+                "excluded": { "type": "object" }
+              }
+            },
+            "description": "Host options: the store to read, and what loads an index.md from it"
+          }
+        ],
+        "returnType": { "$ref": "#/$defs/returnTypes/ContentLoaderEntries" },
+        "description": "One entry for each folder directly under a path in a store"
+      }
+    }
+  }
+}

@@ -68,6 +68,16 @@ describe("directory membership", () => {
     expect(collectionForDirectory("aaXaaX/docs", cfg)).toBeNull();
   });
 
+  test("a source in an external store is no folder or file of the project", () => {
+    const store = { $ref: "#/storage/media" };
+    const cfg = config({
+      posts: { ...MD, store },
+      prices: { format: "Csv", source: "./content/prices.csv", store },
+    });
+    expect(collectionForDirectory("content/posts", cfg)).toBeNull();
+    expect(collectionForFile("content/prices.csv", cfg)).toBeNull();
+  });
+
   test("a file-backed source's folder is an ordinary folder", () => {
     const cfg = config({ products: { format: "Csv", source: "./content/catalog.csv" } });
     expect(collectionForDirectory("content", cfg)).toBeNull();

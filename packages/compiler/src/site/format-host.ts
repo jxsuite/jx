@@ -446,7 +446,8 @@ export function buildExtensionsPayload(registry: ExtensionRegistry): ExtensionsP
           cls.project === null &&
           cls.server === null &&
           cls.connector === null &&
-          cls.extensions.length === 0;
+          cls.extensions.length === 0 &&
+          !cls.store;
         const payloadClass: ExtensionsPayloadClass = { name: cls.name, path: cls.classPath };
         if (isState) {
           payloadClass.state = true;

@@ -88,6 +88,11 @@ function declaredLocales(config: ProjectConfig | null): string[] | null {
   return locales.length > 0 ? [...locales] : null;
 }
 
+/** A collection's `source` as a project path, or undefined for one in an external store, or none. */
+function localSource({ source, store }: ContentSectionEntry): string | undefined {
+  return store === undefined && source !== "" ? source : undefined;
+}
+
 /**
  * Whether `source` names a single file rather than a directory.
  *
@@ -198,8 +203,8 @@ export function collectionForDirectory(
   let best: CollectionMatch | null = null;
   let bestWeight = -1;
   for (const [name, def] of Object.entries(contentSection(resolved))) {
-    const { source } = def;
-    if (source === undefined || source === "" || isFileBacked(source)) {
+    const source = localSource(def);
+    if (source === undefined || isFileBacked(source)) {
       continue;
     }
     const weight = sourceWeight(source);
@@ -246,8 +251,8 @@ export function collectionForFile(
   const target = normalize(path);
   const lower = target.toLowerCase();
   for (const [name, def] of Object.entries(contentSection(resolved))) {
-    const { source } = def;
-    if (source === undefined || source === "" || !isFileBacked(source)) {
+    const source = localSource(def);
+    if (source === undefined || !isFileBacked(source)) {
       continue;
     }
     const src = normalize(source).toLowerCase();

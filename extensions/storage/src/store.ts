@@ -23,6 +23,7 @@ import type {
   StoreVariants,
   StoreWriteOptions,
 } from "@jxsuite/schema/asset-store";
+import { isString } from "@jxsuite/schema/guards";
 import { mediaTypeForPath } from "@jxsuite/schema/media-type";
 import { StoreCache } from "./cache.ts";
 import type { StoreBackend } from "./provider.ts";
@@ -101,9 +102,10 @@ export class ProviderStore implements AssetStore {
     return await this.#open().read(this.#path(path), range);
   }
 
-  async materialize(path: string): Promise<string> {
-    const clean = this.#path(path);
-    const entry = await this.#open().stat(clean);
+  async materialize(file: string | StoreEntry): Promise<string> {
+    const listed = isString(file) ? null : file;
+    const clean = this.#path(isString(file) ? file : file.path);
+    const entry = listed ?? (await this.#open().stat(clean));
     if (entry?.type !== "file") {
       throw new StoreError("not-found", `Store "${this.name}" has no file "${clean}".`);
     }

@@ -595,7 +595,7 @@ async function resolveStoreVariants(
         srcset: buildCloudflareSrcset(url, config, Infinity, null),
       };
     }
-    const meta = await resolveCfMeta(await file.store.materialize(file.entry.path), metaCache);
+    const meta = await resolveCfMeta(await file.store.materialize(file.entry), metaCache);
     return describeCloudflare(url, meta, config);
   }
   return ENCODED_AS_WRITTEN.has(extname(file.entry.path).toLowerCase())
