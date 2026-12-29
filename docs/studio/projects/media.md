@@ -104,7 +104,7 @@ This is the picture's own description, kept with the file. The text a page shows
 
 ## Files in an external store
 
-A project can keep media outside the repository, in an [external store](/docs/framework/site/external-stores) such as an S3 bucket or a Google Drive folder. When it does, a **Location** list appears above the filters, with **Project** and each store by name.
+A project can keep media outside the repository, in an [external store](/docs/framework/site/external-stores) such as an S3 bucket, a Google Drive folder or a WebDAV directory. When it does, a **Location** list appears above the filters, with **Project** and each store by name.
 
 Choose a store and the grid shows its top folder. Double-click a folder, or press :kbd[Enter] on it, to open it, and use the path above the grid to go back up. A very large folder arrives in parts: **Show more** reads the next one. The filters and the search look at what has been read of the folder you have open.
 

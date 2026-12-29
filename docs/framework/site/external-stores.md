@@ -1,6 +1,6 @@
 ---
 title: "External stores"
-description: "Keep a site's photos and files in an S3 bucket or a Google Drive folder, use them anywhere on the site, and let the build make their sizes."
+description: "Keep a site's photos and files in an S3 bucket, a Google Drive folder or a WebDAV server, and use them anywhere on the site."
 spec:
   - storage.md#3
   - storage.md#4
@@ -11,12 +11,14 @@ spec:
   - storage.md#9
   - storage.md#10.1
   - storage.md#10.2
+  - storage.md#10.3
 code:
   - extensions/storage/src/storage.ts
   - extensions/storage/src/media-folders.ts
   - extensions/parser/src/store-source.ts
   - extensions/storage-s3/src/s3.ts
   - extensions/storage-drive/src/drive.ts
+  - extensions/storage-webdav/src/webdav.ts
   - packages/compiler/src/site/store-media.ts
   - packages/compiler/src/site/store-sizes.ts
 ---
@@ -29,10 +31,11 @@ A store is one of these:
 
 - An S3 bucket: Amazon S3, Cloudflare R2, Backblaze B2, or any other service with the S3 API.
 - A [Google Drive folder](#a-google-drive-folder), which suits photos a client adds themselves.
+- A [WebDAV directory](#a-webdav-directory): Nextcloud, ownCloud, Apache, or another server that speaks WebDAV.
 
 ## Enable the extensions
 
-Add `@jxsuite/storage` and the package for your service to the project, and list them in `extensions`. For Google Drive, the second one is `@jxsuite/storage-drive`:
+Add `@jxsuite/storage` and the package for your service to the project, and list them in `extensions`. For Google Drive the second one is `@jxsuite/storage-drive`, and for WebDAV it is `@jxsuite/storage-webdav`:
 
 ```json
 {
@@ -114,6 +117,34 @@ A few things work differently from a bucket:
 - A `/` in a name becomes `-` in the address, so `Kitchen/Bath` is `Kitchen-Bath`.
 - Google Docs, Sheets and shortcuts are left out, because they have no file to copy.
 - A file you delete in Studio goes to the trash in Drive, where you can restore it for 30 days.
+
+## A WebDAV directory
+
+```json
+{
+  "storage": {
+    "photos": {
+      "provider": "webdav",
+      "url": "https://cloud.example.com/remote.php/dav/files/USER/Website",
+      "usernameEnv": "WEBDAV_USER",
+      "passwordEnv": "WEBDAV_PASSWORD",
+      "delivery": "site"
+    }
+  }
+}
+```
+
+- `url` is the directory's WebDAV address, which is often not the one in your browser. For Nextcloud it is `/remote.php/dav/files/`, your user name, and the folder's path. The directory has to exist already.
+- `usernameEnv` and `passwordEnv` are the **names** of the variables that hold the user name and password. Use an app password instead of your own where the server offers them, as Nextcloud does under **Settings › Security**. If your account has two-factor sign-in, you need one.
+- `delivery` is `"site"` here because most WebDAV servers ask every visitor to sign in. If yours also serves the same files publicly, leave `delivery` out and set `publicUrl` to that address.
+
+The address has to use `https`, except for a server on your own machine. The server has to accept a user name and password sent the Basic way, which most do.
+
+A few things work differently from a bucket:
+
+- Each folder is listed whole. A folder with thousands of files can take a while to open.
+- A renamed or moved photo gets new optimized sizes, because WebDAV has no way to say that it's still the same picture.
+- Your server decides how a deleted file is treated. Nextcloud keeps it in **Deleted files**, and Apache removes it for good.
 
 ## Use a file
 
@@ -225,7 +256,7 @@ Each folder in `projects/` is one entry with these fields:
 
 The entry's id is the folder's name in URL form, so `Smith Kitchen` is `smith-kitchen`. Set `idField` to use another field.
 
-S3 has no folder descriptions. To add one, put an `index.md` in the folder. Its frontmatter adds or replaces fields, and its text becomes the entry's body:
+S3 and WebDAV have no folder descriptions. To add one, put an `index.md` in the folder. Its frontmatter adds or replaces fields, and its text becomes the entry's body:
 
 ```md
 ---

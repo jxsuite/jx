@@ -18,11 +18,12 @@ code:
   - extensions/storage/jx-extension.json
   - extensions/storage-s3/jx-extension.json
   - extensions/storage-drive/jx-extension.json
+  - extensions/storage-webdav/jx-extension.json
 ---
 
 # First-party extensions
 
-Fourteen extensions ship with Jx, and they are deliberately unprivileged: each is wired through the same manifest, admission blocks, and capability roles available to any third-party package. They are both the batteries most projects start with and the reference implementations to crib from when you build your own. They also reach a project the way yours would: as a dependency the project installs. Neither the desktop app nor the dev server ships one or resolves one for a project that lacks it, so Studio's Extensions section offers each as install-then-enable. This page maps what each one contributes; follow the links for the mechanics.
+Fifteen extensions ship with Jx, and they are deliberately unprivileged: each is wired through the same manifest, admission blocks, and capability roles available to any third-party package. They are both the batteries most projects start with and the reference implementations to crib from when you build your own. They also reach a project the way yours would: as a dependency the project installs. Neither the desktop app nor the dev server ships one or resolves one for a project that lacks it, so Studio's Extensions section offers each as install-then-enable. This page maps what each one contributes; follow the links for the mechanics.
 
 | Package                          | Sections              | Formats       | Server mounts              | Connector providers      |
 | -------------------------------- | --------------------- | ------------- | -------------------------- | ------------------------ |
@@ -40,6 +41,7 @@ Fourteen extensions ship with Jx, and they are deliberately unprivileged: each i
 | `@jxsuite/storage`               | `storage`             | MediaFolders  | —                          | —                        |
 | `@jxsuite/storage-s3`            | —                     | —             | —                          | S3 (storage)             |
 | `@jxsuite/storage-drive`         | —                     | —             | —                          | Google Drive (storage)   |
+| `@jxsuite/storage-webdav`        | —                     | —             | —                          | WebDAV (storage)         |
 
 ## @jxsuite/parser: content and Markdown
 
@@ -167,6 +169,12 @@ User-level docs: [External stores](/docs/framework/site/external-stores).
 The `drive` provider reads and fills a folder that is shared with a Google service account. It signs the account's token request with WebCrypto and has no SDK. Drive has no address fit to serve a public site, so the class sets `publicUrls = false`, and its files are always copied into the site.
 
 User-level docs: [A Google Drive folder](/docs/framework/site/external-stores#a-google-drive-folder).
+
+## @jxsuite/storage-webdav: WebDAV
+
+The `webdav` provider reads and fills a directory on a WebDAV server, such as Nextcloud, ownCloud or Apache. It sends plain WebDAV requests with a user name and password, and nothing that only one server understands.
+
+User-level docs: [A WebDAV directory](/docs/framework/site/external-stores#a-webdav-directory).
 
 ## How they depend on each other
 

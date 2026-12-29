@@ -22,13 +22,18 @@ export interface SendOptions {
   retry?: boolean;
   /** The wait before the second attempt; each later one is four times longer. */
   delayMs?: number;
-  /** How long to wait for an answer. */
+  /** How long to wait for an answer. Without it, a request with a body may take as long as it does. */
   answerMs?: number;
   /**
    * Whether an answer means the service is busy, for one that says so with a status of its own.
    * Read a clone of the body: the caller is given the last answer.
    */
   busy?: (response: Response) => Promise<boolean>;
+  /**
+   * Whether a redirect is an answer the caller reads, such as a server naming a folder's own
+   * address. It is never followed.
+   */
+  redirect?: (target: URL) => boolean;
 }
 
 /** Wait. */
@@ -38,9 +43,9 @@ function pause(ms: number): Promise<void> {
   });
 }
 
-/** Whether the service is busy or failing, rather than refusing. */
+/** Whether the service is busy or failing, rather than refusing: 501 and 507 do not pass by waiting. */
 function isTransient(status: number): boolean {
-  return status === 429 || (status >= 500 && status !== 501);
+  return status === 429 || (status >= 500 && status !== 501 && status !== 507);
 }
 
 /**
@@ -61,7 +66,7 @@ export async function sendRequest(
   build: () => StoreRequest | Promise<StoreRequest>,
   options: SendOptions = {},
 ): Promise<Response> {
-  const { answerMs = ANSWER_MS, busy, delayMs = FIRST_DELAY_MS, retry = true } = options;
+  const { answerMs, busy, delayMs = FIRST_DELAY_MS, redirect, retry = true } = options;
   for (let attempt = 1; ; attempt += 1) {
     const last = !retry || attempt === ATTEMPTS;
     const request = await build();
@@ -69,7 +74,12 @@ export async function sendRequest(
     try {
       const response = await answer(request, answerMs);
       if (response.status >= 300 && response.status < 400 && response.status !== 304) {
-        throw redirected(store, request.url, response.headers.get("location"));
+        const location = response.headers.get("location");
+        const target = location === null ? null : URL.parse(location, request.url);
+        if (target && redirect?.(target)) {
+          return response;
+        }
+        throw redirected(store, request.url, target);
       }
       if (last || !(isTransient(response.status) || (await busy?.(response)))) {
         return response;
@@ -94,13 +104,15 @@ export async function sendRequest(
 }
 
 /** One attempt. The time limit is on being answered, not on the download that follows. */
-async function answer({ url, ...init }: StoreRequest, limit: number): Promise<Response> {
+async function answer({ url, ...init }: StoreRequest, answerMs?: number): Promise<Response> {
   const abort = new AbortController();
-  const timer = init.body
-    ? undefined
-    : setTimeout(() => {
-        abort.abort(new Error(`no answer in ${limit / 1000} seconds`));
-      }, limit);
+  const limit = answerMs ?? (init.body ? undefined : ANSWER_MS);
+  const timer =
+    limit === undefined
+      ? undefined
+      : setTimeout(() => {
+          abort.abort(new Error(`no answer in ${limit / 1000} seconds`));
+        }, limit);
   try {
     return await fetch(url, { ...init, redirect: "manual", signal: abort.signal });
   } finally {
@@ -108,9 +120,7 @@ async function answer({ url, ...init }: StoreRequest, limit: number): Promise<Re
   }
 }
 
-function redirected(store: string, from: string, location: string | null): StoreError {
-  const target =
-    location === null || !URL.canParse(location, from) ? null : new URL(location, from);
+function redirected(store: string, from: string, target: URL | null): StoreError {
   return new StoreError(
     "config",
     `Store "${store}": ${new URL(from).host} answers with a redirect` +

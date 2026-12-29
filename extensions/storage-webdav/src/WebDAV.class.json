@@ -1,0 +1,78 @@
+{
+  "$schema": "https://jxsuite.com/schema/class/v1",
+  "$prototype": "Class",
+  "title": "WebDAV",
+  "description": "A directory on a WebDAV server, such as Nextcloud, ownCloud or Apache",
+  "$implementation": "./webdav.js",
+  "connector": {
+    "provider": "webdav",
+    "kind": "storage",
+    "section": "storage",
+    "entrySchema": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "description": "The directory's WebDAV address, such as https://cloud.example.com/remote.php/dav/files/USER/Website for Nextcloud."
+        },
+        "usernameEnv": {
+          "type": "string",
+          "description": "Kept outside the project file, which holds only the name of the variable it is stored in."
+        },
+        "passwordEnv": {
+          "type": "string",
+          "description": "Use an app password where the server offers them. Kept outside the project file, which holds only the name of the variable it is stored in."
+        }
+      },
+      "required": ["url", "usernameEnv", "passwordEnv"]
+    }
+  },
+  "$studio": {
+    "settings": {
+      "label": "WebDAV",
+      "entry": {
+        "ui": {
+          "usernameEnv": {
+            "control": "secret",
+            "label": "User name"
+          },
+          "passwordEnv": {
+            "control": "secret",
+            "label": "Password"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "methods": {
+      "testConnection": {
+        "role": "testConnection",
+        "$prototype": "Function",
+        "access": "public",
+        "scope": "static",
+        "identifier": "testConnection",
+        "timing": ["compiler", "server"],
+        "parameters": [
+          {
+            "identifier": "connection",
+            "type": {
+              "type": "object"
+            }
+          },
+          {
+            "identifier": "env",
+            "type": {
+              "type": "object"
+            }
+          }
+        ],
+        "returnType": {
+          "type": "object"
+        },
+        "description": "Read the directory, add a file and remove it, and read it at the public address: { ok, error?, detail? }"
+      }
+    }
+  }
+}

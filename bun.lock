@@ -226,6 +226,19 @@
         "ajv": "^8.20.0",
       },
     },
+    "extensions/storage-webdav": {
+      "name": "@jxsuite/storage-webdav",
+      "version": "0.0.0",
+      "dependencies": {
+        "@jxsuite/schema": "workspace:^",
+        "@jxsuite/storage": "workspace:^",
+      },
+      "devDependencies": {
+        "@jxsuite/compiler": "workspace:^",
+        "@jxsuite/parser": "workspace:^",
+        "ajv": "^8.20.0",
+      },
+    },
     "packages/ai": {
       "name": "@jxsuite/ai",
       "version": "1.0.2",
@@ -1036,6 +1049,8 @@
     "@jxsuite/storage-drive": ["@jxsuite/storage-drive@workspace:extensions/storage-drive"],
 
     "@jxsuite/storage-s3": ["@jxsuite/storage-s3@workspace:extensions/storage-s3"],
+
+    "@jxsuite/storage-webdav": ["@jxsuite/storage-webdav@workspace:extensions/storage-webdav"],
 
     "@jxsuite/studio": ["@jxsuite/studio@workspace:packages/studio"],
 

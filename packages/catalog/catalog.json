@@ -155,5 +155,15 @@
     "requires": [
       "@jxsuite/storage"
     ]
+  },
+  {
+    "description": "WebDAV as a storage provider: a directory on Nextcloud, ownCloud, Apache or another WebDAV server, for @jxsuite/storage",
+    "docs": "/docs/extending/extensions/first-party#jxsuitestorage-webdav-webdav",
+    "name": "@jxsuite/storage-webdav",
+    "sections": [],
+    "title": "WebDAV storage",
+    "requires": [
+      "@jxsuite/storage"
+    ]
   }
 ]

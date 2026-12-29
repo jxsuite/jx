@@ -79,6 +79,22 @@ test("a redirect is not followed, and says where the service answers", async () 
   expect(bare?.message).toContain("answers with a redirect, and");
 });
 
+test("a redirect the caller reads is its answer", async () => {
+  const redirect = ({ pathname }: URL) => pathname === "/x/";
+  plan(status(301, { location: "/x/" }), status(301, { location: "/y/" }));
+  const folder = await send({ redirect });
+  expect(folder.status).toBe(301);
+  const elsewhere = await refusal(send({ redirect }));
+  expect(elsewhere?.code).toBe("config");
+});
+
+test("a service with no room left is not asked again", async () => {
+  plan(status(507));
+  const full = await send();
+  expect(full.status).toBe(507);
+  expect(asked).toBe(1);
+});
+
 test("a service that cannot be reached is named", async () => {
   const error = await refusal(send({}, "http://localhost:1/x"));
   expect(error?.code).toBe("unavailable");
@@ -88,6 +104,18 @@ test("a service that cannot be reached is named", async () => {
 test("a service that does not answer in time is not waited for", async () => {
   plan(() => new Promise(() => {}));
   const error = await refusal(send({ answerMs: 20, retry: false }));
+  expect(error?.message).toContain("no answer in 0.02 seconds");
+});
+
+test("a request with a body has a time limit only when it is given one", async () => {
+  const body = new Blob(["x"]);
+  const slow = () => new Promise<Response>(() => {});
+  plan(slow);
+  const asking = sendRequest("media", () => ({ body, headers: {}, method: "POST", url }), {
+    answerMs: 20,
+    retry: false,
+  });
+  const error = await refusal(asking);
   expect(error?.message).toContain("no answer in 0.02 seconds");
 });
 

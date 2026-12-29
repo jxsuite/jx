@@ -18,6 +18,7 @@ Extension packages extend the Jx framework the same way any third-party develope
 | [`@jxsuite/storage`](./storage)                             | External stores for media and content (`storage`), addressed as `/storage/<name>/<path>`   |
 | [`@jxsuite/storage-s3`](./storage-s3)                       | S3 as a storage provider: Amazon S3, Cloudflare R2, Backblaze B2 and others                |
 | [`@jxsuite/storage-drive`](./storage-drive)                 | Google Drive as a storage provider: a folder shared with a service account                 |
+| [`@jxsuite/storage-webdav`](./storage-webdav)               | WebDAV as a storage provider: a directory on Nextcloud, ownCloud, Apache and others        |
 
 ## Rules
 
