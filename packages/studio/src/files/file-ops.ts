@@ -26,6 +26,7 @@ import { isMediaFile } from "./media-upload";
 import { IMAGE_MODE, imageEditorDirty, saveImage } from "../media/image-editor";
 import { canvasModeOfTab } from "../canvas/canvas-surface";
 import { loadMediaUsages } from "./media-usage";
+import { liveSiteWarning } from "./store-files";
 import { showConfirmDialog } from "../ui/layers";
 import { locateDocument } from "../services/code-services";
 import { errorMessage } from "@jxsuite/schema/parse";
@@ -610,6 +611,11 @@ async function usageLine(path: string, verb: UsageVerb): Promise<string> {
   return usageWarning(state, verb) ?? "";
 }
 
+/** The sentences there are, as one paragraph. */
+function sentences(...parts: string[]): string {
+  return parts.filter((part) => part !== "").join(" ");
+}
+
 /**
  * Confirm deleting a file, stating what it breaks and what survives.
  *
@@ -618,15 +624,17 @@ async function usageLine(path: string, verb: UsageVerb): Promise<string> {
  */
 export async function confirmFileDelete(file: { name: string; path: string }): Promise<boolean> {
   const consequence = await usageLine(file.path, "delete");
-  const question = `Delete ${file.name}? This cannot be undone.`;
+  const question = sentences(
+    `Delete ${file.name}? This cannot be undone.`,
+    liveSiteWarning(file.path, "delete"),
+  );
   // `showDialog`'s generic widens to unknown through the confirm wrapper; the dialog only ever
   // Resolves true/false, and Boolean() is the narrowing that says so without a cast.
   return Boolean(
-    await showConfirmDialog(
-      "Delete File",
-      consequence === "" ? question : `${question} ${consequence}`,
-      { confirmLabel: "Delete", destructive: true },
-    ),
+    await showConfirmDialog("Delete File", sentences(question, consequence), {
+      confirmLabel: "Delete",
+      destructive: true,
+    }),
   );
 }
 
@@ -644,6 +652,6 @@ export async function renamePromptMessage(
   path: string,
   verb: "rename" | "convert" = "rename",
 ): Promise<string | undefined> {
-  const consequence = await usageLine(path, verb);
-  return consequence === "" ? undefined : consequence;
+  const message = sentences(await usageLine(path, verb), liveSiteWarning(path, "rename"));
+  return message === "" ? undefined : message;
 }

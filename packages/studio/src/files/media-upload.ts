@@ -28,7 +28,17 @@ import { invalidateUsages } from "../services/references";
 import { activeTab } from "../workspace/workspace";
 import { forgetVersions, noteLocalWrite, notedListing } from "./asset-versions";
 import { markLocalWrite } from "./fs-events";
+import { storeUrl } from "@jxsuite/schema/asset-store";
+import { baseName, storeDirRef, storeFileRef } from "./media-paths";
+import type { StoreDir } from "./media-paths";
 import { canHoldMediaRecord, carryMediaRecord, forgetMediaRecord } from "./media-record";
+import {
+  addStoreFile,
+  loadStoreInfo,
+  readMediaBytes,
+  storeUploadDir,
+  writeMediaBytes,
+} from "./store-files";
 import { renameRefusal } from "./new-file-name";
 import { IMAGE_EXTENSIONS, MEDIA_EXTENSIONS, extensionOf, mediaKind } from "./media-types";
 import type { AssetKind } from "./media-types";
@@ -50,6 +60,23 @@ function formatBytes(bytes: number): string {
     unit += 1;
   }
   return `${unit === 0 ? value : Number(value.toFixed(1))} ${units[unit]}`;
+}
+
+/**
+ * Whether a file is over the limit the backend DECLARES, saying so when it is. Studio must not
+ * invent one: a limit it made up is a file the user cannot upload for no reason anyone can name. A
+ * declared one is different, since refusing here saves the round trip and can say the number.
+ */
+function isTooLarge(file: File): boolean {
+  const maxBytes = hasPlatform() ? getPlatform().assetCapabilities?.maxUploadBytes : undefined;
+  if (maxBytes === undefined || file.size <= maxBytes) {
+    return false;
+  }
+  notify.error(`${file.name} is too large.`, {
+    detail: `This backend accepts at most ${formatBytes(maxBytes)}; that file is ${formatBytes(file.size)}.`,
+    source: "Media",
+  });
+  return true;
 }
 
 /** What Studio itself offers, before any backend narrows it. */
@@ -141,6 +168,23 @@ export function uploadDirFor(documentPath: string | null): string {
 }
 
 /**
+ * Where an upload nobody chose a folder for goes: the store the project sends its uploads to
+ * (specs/storage.md §9), else {@link uploadDirFor}'s folder of the project.
+ */
+export function uploadDestination(documentPath: string | null): string {
+  return storeUploadDir(documentPath) ?? uploadDirFor(documentPath);
+}
+
+/** A destination as a sentence names it: a project folder, or a folder of a store. */
+export function uploadPlace(dir: string): string {
+  const to = storeDirRef(dir);
+  if (to === null) {
+    return `${dir}/`;
+  }
+  return to.dir === "" ? `the store “${to.store}”` : `${to.dir}/ in the store “${to.store}”`;
+}
+
+/**
  * Whether `dir` is a folder {@link uploadDirFor} answers: `public/media`, or a collection's
  * `content/<collection>/images`. An upload creates these on its own, so they are the folders a
  * media delete takes away again once it has emptied them (`media/media-library.ts`).
@@ -171,6 +215,20 @@ export function assetRef(destPath: string): string {
 }
 
 /**
+ * `name`, then `name-1`, `name-2` and so on, with the number before the extension.
+ *
+ * @yields {string} The next name to try
+ */
+function* numberedNames(name: string): Generator<string, never> {
+  yield name;
+  const ext = extensionOf(name);
+  const base = ext ? name.slice(0, -ext.length) : name;
+  for (let i = 1; ; i++) {
+    yield `${base}-${i}${ext}`;
+  }
+}
+
+/**
  * A filename that doesn't collide with `taken`, suffixing `-1`, `-2`, … before the extension. Never
  * overwrites existing media (the previous behaviour clobbered silently). Compared without regard to
  * case: APFS and NTFS take `Hero.jpg` for `hero.jpg`, so a name that differs only in case is a name
@@ -178,17 +236,12 @@ export function assetRef(destPath: string): string {
  */
 export function uniqueName(name: string, taken: ReadonlySet<string>): string {
   const lower = new Set([...taken].map((entry) => entry.toLowerCase()));
-  if (!lower.has(name.toLowerCase())) {
-    return name;
+  const names = numberedNames(name);
+  let candidate = names.next().value;
+  while (lower.has(candidate.toLowerCase())) {
+    candidate = names.next().value;
   }
-  const ext = extensionOf(name);
-  const base = ext ? name.slice(0, -ext.length) : name;
-  for (let i = 1; ; i++) {
-    const candidate = `${base}-${i}${ext}`;
-    if (!lower.has(candidate.toLowerCase())) {
-      return candidate;
-    }
-  }
+  return candidate;
 }
 
 /** Join a directory and a filename, treating `.` (project root) as no prefix. */
@@ -275,13 +328,58 @@ function keepListable(files: File[], only: UploadOnly): File[] {
   return kept;
 }
 
+/** `file` as a store keeps it: no wider than the store's `maxWidth`. */
+async function fitForStore(store: string, file: File): Promise<File> {
+  const info = await loadStoreInfo(store);
+  if (info?.maxWidth === undefined) {
+    return file;
+  }
+  const { shrinkImage } = await import("../media/image-shrink");
+  const { file: fitted, kept } = await shrinkImage(file, info.maxWidth);
+  if (kept !== "") {
+    notify.warn(`${file.name} was added at its full size.`, {
+      detail: `The store “${store}” keeps images at most ${info.maxWidth} pixels wide. ${kept}`,
+      source: "Media",
+    });
+  }
+  return fitted;
+}
+
+/** Add files to a folder of a store, each made to fit it unless `asIs`. */
+async function addToStore(
+  files: readonly File[],
+  to: StoreDir,
+  { asIs, source }: { asIs: boolean; source: string },
+): Promise<UploadedAsset[]> {
+  const uploaded: UploadedAsset[] = [];
+  for (const file of files) {
+    try {
+      const fitted = asIs ? file : await fitForStore(to.store, file);
+      if (!isTooLarge(fitted)) {
+        const entry = await addStoreFile(to, numberedNames(file.name), fitted);
+        const path = `storage/${to.store}/${entry.path}`;
+        uploaded.push({
+          kind: mediaKind(file),
+          name: baseName(path),
+          path,
+          ref: storeUrl(to.store, entry.path),
+        });
+      }
+    } catch (error) {
+      notify.error(`Could not upload ${file.name}.`, { detail: errorMessage(error), source });
+    }
+  }
+  return uploaded;
+}
+
 /**
- * Upload files into the project and report what landed.
+ * Upload files into the project, or into a store it declares, and report what landed.
  *
- * `opts.dir` names the destination explicitly (the file tree's target folder, the Manage view's
- * active category); without it the destination follows the active document via {@link uploadDirFor}.
- * Names are made collision-free against a single listing of the destination. A file that fails to
- * upload is reported and skipped — the rest of the batch still lands.
+ * `opts.dir` names the destination explicitly (the file tree's target folder, the folder the Media
+ * workspace shows); without it the destination follows the active document via
+ * {@link uploadDestination}. In the project, names are made collision-free against a single listing
+ * of the destination; a store is asked for each name as it is written. A file that fails to upload
+ * is reported and skipped — the rest of the batch still lands.
  */
 export async function uploadAssets(
   files: Iterable<File>,
@@ -289,6 +387,8 @@ export async function uploadAssets(
     dir?: string;
     /** The destination holds a file already, so a listing that fails says nothing about it. */
     dirExists?: boolean;
+    /** Bytes the store holds already, which are not made to fit it again. */
+    asIs?: boolean;
     only?: UploadOnly;
     quiet?: boolean;
     source?: string;
@@ -301,8 +401,14 @@ export async function uploadAssets(
     return [];
   }
   const platform = getPlatform();
-  const dir = opts.dir ?? uploadDirFor(activeTab.value?.documentPath ?? null);
+  const dir = opts.dir ?? uploadDestination(activeTab.value?.documentPath ?? null);
   const source = opts.source ?? "Media";
+  const store = storeDirRef(dir);
+  if (store !== null) {
+    const added = await addToStore(list, store, { asIs: opts.asIs === true, source });
+    await settleUploads(added, dir, opts.quiet === true);
+    return added;
+  }
 
   let taken: Set<string>;
   try {
@@ -321,18 +427,9 @@ export async function uploadAssets(
     taken = new Set(); // Directory doesn't exist yet — the backend mkdir -p's on write.
   }
 
-  /* A DECLARED limit, or none. Studio must not invent one: a limit it made up is a file the user
-     cannot upload for no reason anyone can name. A declared one is different — refusing here saves
-     the round trip and lets the refusal say the number. */
-  const maxBytes = hasPlatform() ? getPlatform().assetCapabilities?.maxUploadBytes : undefined;
-
   const uploaded: UploadedAsset[] = [];
   for (const file of list) {
-    if (maxBytes !== undefined && file.size > maxBytes) {
-      notify.error(`${file.name} is too large.`, {
-        detail: `This backend accepts at most ${formatBytes(maxBytes)}; that file is ${formatBytes(file.size)}.`,
-        source: "Media",
-      });
+    if (isTooLarge(file)) {
       continue;
     }
     const name = uniqueName(file.name, taken);
@@ -357,18 +454,28 @@ export async function uploadAssets(
     }
   }
 
-  if (uploaded.length > 0) {
-    // `quiet` is a caller with its own sentence: one toast per write, and "uploaded" is not always it.
-    if (opts.quiet !== true) {
-      notify.success(
-        uploaded.length === 1
-          ? `Uploaded ${uploaded[0]!.name} to ${dir}/`
-          : `Uploaded ${uploaded.length} files to ${dir}/`,
-      );
-    }
-    await mediaChangedHandler?.(dir);
-  }
+  await settleUploads(uploaded, dir, opts.quiet === true);
   return uploaded;
+}
+
+/**
+ * Say where a batch went and announce it. `quiet` is a caller with its own sentence: one toast per
+ * write, and "uploaded" is not always it.
+ */
+async function settleUploads(
+  uploaded: readonly UploadedAsset[],
+  dir: string,
+  quiet: boolean,
+): Promise<void> {
+  const [first] = uploaded;
+  if (first === undefined) {
+    return;
+  }
+  if (!quiet) {
+    const what = uploaded.length === 1 ? first.name : `${uploaded.length} files`;
+    notify.success(`Uploaded ${what} to ${uploadPlace(dir)}`);
+  }
+  await mediaChangedHandler?.(dir);
 }
 
 /** `bytes` as text when `writeFile` can put the same bytes back: valid UTF-8, with no BOM to lose. */
@@ -424,11 +531,7 @@ export async function duplicateAsset(
   const source = opts.source ?? "Media";
   let bytes: ArrayBuffer;
   try {
-    const platform = getPlatform();
-    if (platform.readFileBytes === undefined) {
-      throw new Error("This backend cannot read a file's raw bytes.");
-    }
-    bytes = await platform.readFileBytes(path);
+    bytes = await readMediaBytes(path);
   } catch (error) {
     notify.error(`Could not duplicate ${name}.`, {
       detail: errorMessage(error),
@@ -439,6 +542,7 @@ export async function duplicateAsset(
   }
   const text = opts.document === true ? strictUtf8(bytes) : null;
   const [copy] = await uploadAssets([new File([bytes], duplicateName(name))], {
+    asIs: true,
     dir: parentDir(path),
     dirExists: true,
     quiet: true,
@@ -556,12 +660,11 @@ export async function replaceAsset(
     });
     return false;
   }
-  const maxBytes = hasPlatform() ? getPlatform().assetCapabilities?.maxUploadBytes : undefined;
-  if (maxBytes !== undefined && file.size > maxBytes) {
-    notify.error(`${file.name} is too large.`, {
-      detail: `This backend accepts at most ${formatBytes(maxBytes)}; that file is ${formatBytes(file.size)}.`,
-      source: "Media",
-    });
+  const store = storeFileRef(path);
+  // The Image editor's size is the one its reader chose, and it carries the record itself.
+  const fitted =
+    store === null || opts.carry === false ? file : await fitForStore(store.store, file);
+  if (isTooLarge(fitted)) {
     return false;
   }
   /* Studio's own write, marked BEFORE it happens (§3.4): the watcher's echo of it is absorbed rather
@@ -569,11 +672,13 @@ export async function replaceAsset(
      bytes are still the old ones, so no listing in flight can vouch the old version afterwards. */
   /* The file's alt text and tags describe the picture, not these bytes: where the new file has none
      of its own (a canvas re-encode never does), the old file's are written into it (§22.6). */
-  const upload = opts.carry === false ? file : await withCarriedRecord(path, file);
-  markLocalWrite(path, upload);
+  const upload = opts.carry === false ? fitted : await withCarriedRecord(path, fitted);
+  if (store === null) {
+    markLocalWrite(path, upload);
+  }
   let written: string;
   try {
-    ({ path: written } = await getPlatform().uploadFile(path, upload));
+    ({ path: written } = await writeMediaBytes(path, upload));
   } catch (error) {
     notify.error(`Could not replace ${name}.`, {
       detail: errorMessage(error),

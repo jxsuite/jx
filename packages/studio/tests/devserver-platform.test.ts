@@ -1628,6 +1628,41 @@ describe("data surface + secrets", () => {
     await expect(p.listMediaStore({ dir: "", store: "media" })).rejects.toThrow('store "media"');
   });
 
+  test("a store's files are read and changed over their own routes", async () => {
+    route("/__studio/activate", () => json({ ok: true }));
+    route("/__studio/storage/info", () => json({ delivery: "store" }));
+    route("/__studio/storage/move", () => json({ ok: true }));
+    const entry = { path: "a b.jpg", revision: "2" };
+    let answer = () => new Response("bytes");
+    route("/__studio/storage/file", () => answer());
+    const p = createDevServerPlatform();
+    p.projectRoot = "examples/site-demo";
+    const { describe: info, move, read, remove, write } = p.mediaStoreFiles;
+    const at = { path: "a b.jpg", store: "media" };
+    expect(await info("media")).toMatchObject({ delivery: "store" });
+    expect(await move({ from: "a.jpg", store: "media", to: "b.jpg" })).toMatchObject({ ok: true });
+    expect(new TextDecoder().decode(await read(at))).toBe("bytes");
+    answer = () => json({ ok: true });
+    await remove(at);
+    answer = () => json(entry);
+    const data = new Blob(["x"]);
+    expect(await write(at, data)).toMatchObject(entry);
+    expect(await write({ ...at, ifAbsent: true }, data)).toMatchObject(entry);
+    const files = callsTo("/__studio/storage/file");
+    expect(files.map(({ search }) => search.get("new")).filter(Boolean)).toEqual(["1"]);
+    for (const { search } of files) {
+      expect(search.get("path")).toBe("a b.jpg");
+      expect(search.get("dir")).toBe("examples/site-demo");
+    }
+
+    // A name in use is an answer when a new file was asked for, and a failure otherwise.
+    answer = () => json({ detail: "The name is taken." }, 409);
+    expect(await write({ ...at, ifAbsent: true }, data)).toBeNull();
+    await expect(write(at, data)).rejects.toThrow("The name is taken.");
+    answer = () => json({}, 502);
+    await expect(read(at)).rejects.toThrow();
+  });
+
   test("dataConnections surfaces backend errors", async () => {
     route("/__studio/data/connections", () => json({ error: "boom" }, 500));
     const p = createDevServerPlatform();

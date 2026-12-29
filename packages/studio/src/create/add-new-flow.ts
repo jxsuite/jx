@@ -49,7 +49,7 @@ import {
   writeNewFile,
 } from "../files/files";
 import { slugify } from "../files/new-file-name";
-import { DEFAULT_MEDIA_DIR, uploadAccept, uploadAssets } from "../files/media-upload";
+import { uploadAccept, uploadAssets } from "../files/media-upload";
 import { commitProjectConfig } from "../tabs/project-config";
 import { convertibleSelection, convertSelectionToComponent } from "../editor/convert-to-component";
 import { invalidateLayoutPickerCache, listLayoutEntries } from "../panels/head-panel";
@@ -441,7 +441,7 @@ async function perform(
 ): Promise<AddNewResult | null> {
   if (creation.kind === "media") {
     // Only what the Media workspace lists: the browse that follows selects the first file by path.
-    const uploaded = await uploadAssets(files, { dir: DEFAULT_MEDIA_DIR, only: "media" });
+    const uploaded = await uploadAssets(files, { dir: creation.dir, only: "media" });
     if (uploaded.length === 0) {
       return null;
     }
@@ -449,7 +449,7 @@ async function perform(
     announce(wrote);
     // Then: the Media workspace, with what arrived selected so its detail pane describes it (§9.1.1).
     void runActiveReported("media.browse", { select: uploaded[0]!.path }, SOURCE);
-    return { kind: "media", path: DEFAULT_MEDIA_DIR, wrote };
+    return { kind: "media", path: creation.dir, wrote };
   }
   if (creation.kind === "collection") {
     return performCollection(creation);

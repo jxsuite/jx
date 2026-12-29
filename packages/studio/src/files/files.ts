@@ -54,6 +54,8 @@ import { SETTINGS } from "../services/settings/definitions";
 import { readStoredSetting, setSetting } from "../services/settings/kernel";
 import { registerPanel } from "../panels/panel-registry";
 import { isImage, uploadAccept, uploadAssets } from "./media-upload";
+import { storeFileRef } from "./media-paths";
+import { moveStoreFile } from "./store-files";
 import { isCollabPath } from "../collab/collab-state";
 import {
   draggable,
@@ -2278,11 +2280,14 @@ export async function settleRename(from: string, to: string, report: RenameResul
   invalidateUsages();
   // A cut entry that moved or took a new name is no longer where the cut said.
   forgetCut(from);
-  const fromDir = parentDirOf(from);
-  const toDir = parentDirOf(to);
-  await loadDirectory(fromDir);
-  if (toDir !== fromDir) {
-    await loadDirectory(toDir);
+  // A store's folders are not in the tree.
+  if (storeFileRef(from) === null) {
+    const fromDir = parentDirOf(from);
+    const toDir = parentDirOf(to);
+    await loadDirectory(fromDir);
+    if (toDir !== fromDir) {
+      await loadDirectory(toDir);
+    }
   }
   const state = requireProjectState();
   if (state.selectedPath === from) {
@@ -2312,6 +2317,12 @@ export async function settleRename(from: string, to: string, report: RenameResul
  * @returns What the refactor pass rewrote.
  */
 export async function commitRename(from: string, to: string): Promise<RenameResult> {
+  if (storeFileRef(from) !== null) {
+    const moved = await moveStoreFile(from, to);
+    rekeyTabs(from, to);
+    await settleRename(from, to, moved);
+    return moved;
+  }
   markLocalMutation(from, to);
   let report: RenameResult;
   try {

@@ -82,7 +82,7 @@ A key ending in `Env` names an environment variable. `Storage` answers each one 
 
 ## 4. Store URLs
 
-> **Status: Partial.** The site build resolves a store URL, reserves the prefix and reports an unknown store. The dev server and the desktop app do not serve one.
+> **Status: Partial.** The site build resolves a store URL, reserves the prefix and reports an unknown store, and an editing host serves one (§9). No provider yet keys its files by id.
 
 A document refers to a file in a store as `/storage/<store>/<path>`, each path segment percent-encoded, quotes and parentheses included, so that the URL can stand in a CSS `url()`. It is a site path and not a URL with a scheme of its own, because a reference with a scheme is external to every host that reads references: it would be left out of usage counts and not repaired by a rename.
 
@@ -92,7 +92,7 @@ A document refers to a file in a store as `/storage/<store>/<path>`, each path s
 
 ## 5. The store contract
 
-> **Status: Partial.** The contract, its cache and `loadAssetStores` are built. The site build uses them for media and for content, and the dev server and the desktop app for content, for listings and for showing a file (§9). Studio adds and changes no file in a store yet.
+> **Status: Partial.** The contract, its cache and `loadAssetStores` are built. The site build uses them for media and for content, and the dev server and the desktop app for content and for Studio (§9). No host calls `derived.prune` yet (§6.3).
 
 Core packages may not import an extension, so they reach a store through a capability. The section owner declares `stores`:
 
@@ -122,7 +122,7 @@ An entry carries `path`, `type`, `size`, `modified`, and a `revision` that chang
 
 ## 6. Optimized sizes
 
-> **Status: Partial.** The site build makes sizes and keeps them as `variants` says. Studio makes none when a file is added, and there is no `jx storage` command.
+> **Status: Partial.** The site build and an editing host make sizes and keep them as `variants` says. There is no `jx storage` command.
 
 `variants` decides who makes the smaller sizes of an image and where they are kept:
 
@@ -150,9 +150,9 @@ _jx/variants/<sourceKey>-<W>x<H>/<stem>-<width>-<recipe>.<format>
 
 ### 6.2 On add
 
-> **Status: Pending.** An image is added to a store by other means, and the next build makes its sizes.
+> **Status: Partial.** An image added in Studio is made smaller (`packages/studio/src/media/image-shrink.ts`) and gets its sizes (`packages/compiler/src/site/store-sizes.ts`). `jx storage optimize` does not exist.
 
-An image wider than `maxWidth` is made smaller in the browser before it is uploaded, keeping its alternative text and tags. The original is usable as soon as it is stored, and its sizes are made afterwards by the host. A host that stops before they are finished leaves the rest to the next build. A host with no encoder stores the original alone.
+A PNG, JPEG or WebP image wider than `maxWidth` is made that wide in the browser before it is uploaded, keeping its alternative text, tags and focal point. One the browser cannot make smaller, such as an animated image, is added whole, and Studio says why. The original is usable as soon as it is stored. Under `variants: "add"` the host then makes its sizes, one image at a time, from the same settings and by the same code as a build, so the next build finds them all. A host that stops before they are finished, or a size that fails, is left to the next build. A host with no encoder stores the original alone.
 
 `jx storage optimize` makes the sizes of files added to the store by other means.
 
@@ -242,14 +242,16 @@ A store that cannot be read fails the load, and so does a store the project does
 
 ## 9. Studio
 
-> **Status: Partial.** The connection test and browsing are built: `packages/server/src/storage-api.ts`, `packages/studio/src/media/media-backend.ts`. Studio adds and changes no file in a store, so **Adding**, **Changing** and **Warning** below are still to come, and a store's file has no alternative text, tags or focal point in Studio.
+> **Status: Implemented.** `packages/server/src/storage-api.ts` answers for the host; `packages/studio/src/files/store-files.ts` reads and changes a file, and `packages/studio/src/media/media-backend.ts` holds the folders shown.
 
 - **Location.** The media library and every media picker offer the project and each declared store as locations. A store is listed one folder and one page at a time, folders first, because a bucket is too large to read whole. The filters, their counts and the search answer for what has been read of the open folder, and the library says when that is part of it. **Unused** and **Missing alt text** ask about every file, so a store has neither.
 - **Listing.** `mediaStoreList` (`GET /__studio/storage/list`) answers one page of one folder as `AssetStore.list` gives it, with the cursor of the next. The reserved area is never in it. It is optional: on a host without it Studio offers no stores. A store that cannot be read is an error that names the store and the reason, never an empty folder.
 - **Showing a file.** The dev server, the project origin and the desktop app answer `/storage/<store>/<path>` for a declared store from a local copy, under either delivery mode, so the canvas and Studio's previews show a file at the address a document writes. A store the project does not declare falls through to `public/`. An HTML, XML or SVG file is served with a `sandbox` policy, because its bytes come from outside the project and would otherwise run on the host's origin.
 - **Thumbnails.** The same address with `?thumb=<revision>` answers the smallest size stored for the image (§6), or the original when none is. The answer may be kept for good when the revision is the file's current one, and is revalidated otherwise.
-- **Adding.** An upload dialog says where the file will go, and the author can change it. The store with `uploads: true` is offered first.
-- **Changing.** Replace, rename, duplicate, delete and editing alternative text work on a store's files as they do on the project's, where the store's `capabilities` allow. A rename repairs every reference to the file.
+- **Reading and changing a file.** `mediaStoreInfo` (`GET /__studio/storage/info`) answers a store's `capabilities`, `delivery` and `maxWidth`. `mediaStoreRead`, `mediaStoreWrite` and `mediaStoreDelete` (`GET`, `PUT` and `DELETE /__studio/storage/file`) carry a file's raw bytes, and `mediaStoreMove` (`POST /__studio/storage/move`) renames one. They are optional together: on a host without them Studio shows a store's files and changes none. A store's file never goes through the project's own file routes, which a host records as changes to the project.
+- **Adding.** An upload goes to the place the library shows: a folder of a store, or the project. Where nothing is shown (a field's **Upload**, a drop on the canvas, **Add new › Media**) it goes to the store with `uploads: true` when there is one, into a folder named after the collection for a document of a content collection, and otherwise into the project. The Upload control names the destination beforehand and the confirmation names it afterwards. A name in use gains a number, and the store decides whether a name is free in the write itself, because a folder may be too large to list and others add to it.
+- **Changing.** Replace, rename, duplicate, delete, the Image editor and editing alternative text and tags work on a store's files as they do on the project's, each offered only once the store has said its `capabilities` allow it. A rename keeps the file in its store and folder, never takes a name in use, and repairs every reference to the file. A replacement is made no wider than `maxWidth`; a duplicate is the bytes as they are. The focal point is not offered, because a build does not apply it (§7).
+- **Alternative text and tags** are read for the selected file only: each read is a download of the original.
 - **Warning.** Under `delivery: "store"` the published site uses the store's files directly, so the confirmation for a rename or a delete says that it affects the live site before the next deploy.
 - **Testing a connection.** The Settings entry reports whether the store can be read, whether a file can be added to it, and, under `delivery: "store"`, whether visitors can read a file at `publicUrl`. The test adds one small file in the reserved area and removes it. A connection that can only read passes, and the report says so. One whose files visitors cannot read fails.
 
@@ -279,7 +281,7 @@ The connection is a directory URL and the names of the variables holding a user 
 
 ## 11. Security
 
-> **Status: Partial.** `@jxsuite/storage` and `@jxsuite/storage-s3` follow the rules that bind them. No route serves a store, and nothing renders text from one.
+> **Status: Partial.** `@jxsuite/storage` and `@jxsuite/storage-s3` follow the rules that bind them. The rules for text from a store have had no closing pass.
 
 - The section holds the names of environment variables. A definition that holds a secret's value is refused by its schema (`extensions.md` §13).
 - Secrets are read from the host's `env`, are never written to the build output or the cache, and are left out of every error message and backend answer.

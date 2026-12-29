@@ -48,7 +48,12 @@ import type {
   ProjectListEntry,
   ProjectSchemasResponse,
   RecentProjectEntry,
+  StoreRef,
+  MediaStoreInfo,
   MediaStoreListRequest,
+  MediaStoreMoveRequest,
+  MediaStoreWriteRequest,
+  StoreEntry,
   ResolvePathsRequest,
   StoreListing,
   ResolvePathsResult,
@@ -314,6 +319,18 @@ export interface FormatActionRequest {
   /** The document to serialize, merged with its frontmatter. */
   doc?: JxMutableNode | undefined;
   options?: { mode?: string | undefined; frontmatter?: boolean | undefined } | undefined;
+}
+
+/** What a host does with the files of an external store the project declares (storage.md §9). */
+export interface MediaStoreFiles {
+  /** What the store allows and how it is set up. */
+  describe: (store: string) => Promise<MediaStoreInfo>;
+  read: (request: StoreRef) => Promise<ArrayBuffer>;
+  /** Answers the file as stored, or null when `ifAbsent` was asked for and the name is in use. */
+  write: (request: MediaStoreWriteRequest, data: Blob) => Promise<StoreEntry | null>;
+  remove: (request: StoreRef) => Promise<void>;
+  /** Rename a file and rewrite the project's references to it. */
+  move: (request: MediaStoreMoveRequest) => Promise<RenameResult>;
 }
 
 export interface StudioPlatform {
@@ -657,6 +674,12 @@ export interface StudioPlatform {
    * Optional: without it the media library and the pickers offer the project's own files only.
    */
   listMediaStore?: (request: MediaStoreListRequest) => Promise<StoreListing>;
+  /**
+   * The files of an external store, read and changed (`/__studio/storage/{info,file,move}`).
+   * Separate from the file members, whose paths name files of the project. Optional: without it
+   * Studio shows a store's files and changes none of them.
+   */
+  mediaStoreFiles?: MediaStoreFiles;
   /**
    * Whether the canvas may run a `timing: "server"` function through the runtime's
    * `/__jx_server__`. Absent means the host's answer is `resolveClass`'s presence, which is true of

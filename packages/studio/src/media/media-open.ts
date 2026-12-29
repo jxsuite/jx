@@ -18,14 +18,21 @@
  * @docs studio/projects/media
  */
 
-import { isFunction } from "@jxsuite/schema/guards";
 import { activateTab, openTab, workspace } from "../workspace/workspace";
 import { extensionOf, isMediaFile } from "../files/media-upload";
-import { getPlatform, hasPlatform } from "../platform";
 import { notify } from "../services/notify";
 import { collabReadOnly } from "../collab/collab-session";
 import { toRaw } from "../reactivity";
 import { storeFileRef } from "../files/media-paths";
+import {
+  canChangeMedia,
+  canReadMediaBytes,
+  loadStoreInfo,
+  readMediaBytes,
+  storeAllows,
+  storeForbids,
+} from "../files/store-files";
+import type { StoreCapabilities } from "@jxsuite/schema/asset-store";
 import { storeWriteRefused } from "./media-backend";
 import { MEDIA_MODE } from "./media-pane";
 import { IMAGE_MODE } from "./image-editor";
@@ -48,14 +55,15 @@ export function isViewableMedia(path: string): boolean {
  * `.webp`, say) is {@link withdrawRefusedEditor}'s.
  */
 export function mediaTabModes(path: string): string[] {
-  if (storeFileRef(path)) {
-    // Neither alternate can save: Studio does not write to a store.
+  const store = storeFileRef(path);
+  if (store !== null && storeForbids(store.store, "write")) {
     return [MEDIA_MODE];
   }
-  if (extensionOf(path) === ".svg") {
+  // A store's file is no document, so its text has nothing to save it.
+  if (extensionOf(path) === ".svg" && store === null) {
     return [MEDIA_MODE, "source"];
   }
-  if (isEditableExtension(path) && hasPlatform() && isFunction(getPlatform().readFileBytes)) {
+  if (isEditableExtension(path) && canReadMediaBytes(path)) {
     return [MEDIA_MODE, IMAGE_MODE];
   }
   return [MEDIA_MODE];
@@ -113,13 +121,18 @@ async function withdrawRefusedEditor(tab: Tab, path: string): Promise<void> {
   if (!tab.capabilities.modes.includes(IMAGE_MODE)) {
     return;
   }
-  let bytes: Uint8Array;
-  try {
-    bytes = new Uint8Array(await getPlatform().readFileBytes!(path));
-  } catch {
-    return;
+  const store = storeFileRef(path);
+  const info = store === null ? null : await loadStoreInfo(store.store);
+  let refusal: string | null;
+  if (store !== null && info?.capabilities.write === false) {
+    refusal = `The store “${store.store}” does not let Studio change its files.`;
+  } else {
+    try {
+      refusal = editRefusal(path, new Uint8Array(await readMediaBytes(path)));
+    } catch {
+      return;
+    }
   }
-  const refusal = editRefusal(path, bytes);
   /* Through the workspace's own face of the tab: `openTab` hands back the raw object, and a write to
      that changes the value without telling the Editor control. It also answers a tab the read
      outlived, which has nothing left to withdraw from. */
@@ -141,7 +154,7 @@ async function withdrawRefusedEditor(tab: Tab, path: string): Promise<void> {
  * focused tab), so it is the flow's refusal there.
  */
 export function canEditImage(path: string): boolean {
-  if (!mediaTabModes(path).includes(IMAGE_MODE)) {
+  if (!canChangeMedia(path) || !mediaTabModes(path).includes(IMAGE_MODE)) {
     return false;
   }
   const tab = workspace.tabs.get(path);
@@ -149,24 +162,35 @@ export function canEditImage(path: string): boolean {
 }
 
 /**
- * Whether this host can copy a media file: a copy needs its raw bytes (studio.md §9.3), and a
- * backend that cannot read them is not offered Duplicate rather than offered it and then refused.
+ * Whether a media file can be copied: a copy needs its raw bytes (studio.md §9.3), and a backend
+ * that cannot read them is not offered Duplicate rather than offered it and then refused.
  */
-export function canDuplicateMedia(): boolean {
-  return hasPlatform() && isFunction(getPlatform().readFileBytes);
+export function canDuplicateMedia(path: string): boolean {
+  return canReadMediaBytes(path) && canChangeMedia(path);
+}
+
+/** Whether a media file can take another name: a store may write files and not move them. */
+export function canRenameMedia(path: string): boolean {
+  const store = storeFileRef(path);
+  return store === null || storeAllows(store.store, "move");
 }
 
 /**
- * Whether a media file may not be written, and if so say so: it is in an external store, or a
+ * Whether a media file may not be written, and if so say so: its store does not allow it, or a
  * collaborator with read access to this file's session is the one asking. Asks the PATH's own tab,
  * as {@link openImageEditor} does: a record's context describes the focused tab, which may be
  * another file.
  *
  * @param path - The file.
  * @param done - How the sentence ends: "renamed", "duplicated".
+ * @param need - What the change asks of a store.
  */
-export function mediaWriteRefused(path: string, done: string): boolean {
-  if (storeWriteRefused(path, done)) {
+export function mediaWriteRefused(
+  path: string,
+  done: string,
+  need: keyof StoreCapabilities = "write",
+): boolean {
+  if (storeWriteRefused(path, done, need)) {
     return true;
   }
   const tab = workspace.tabs.get(path);

@@ -233,6 +233,11 @@ function shouldSkip(src: string) {
   return !RASTER_EXTENSIONS.has(extension) && !ENCODED_AS_WRITTEN.has(extension);
 }
 
+/** Whether the encoder makes smaller sizes of a file with this name. */
+export function hasImageSizes(path: string): boolean {
+  return RASTER_EXTENSIONS.has(extname(path).toLowerCase());
+}
+
 /**
  * Check if a remote src is eligible for cloudflare-service optimization: an https URL whose
  * hostname is in the project's `images.remoteDomains` allowlist. Content data (e.g. CSV columns)

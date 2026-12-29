@@ -251,9 +251,9 @@ describe("a store's file key", () => {
     const svg = "storage/media/logo.svg";
     expect(peekMediaMeta(svg)?.bytes).toBe(2048);
     expect(mediaMetaSettled(svg)).toBe(true);
-    // The project's listing moving drops what was known; the store's own listing still says it.
+    // The project's listing moving says nothing about the store's files.
     invalidateMediaCache();
-    expect(peekMediaMeta(svg)).toBeNull();
+    expect(peekMediaMeta(svg)?.bytes).toBe(2048);
     expect(await loadMediaMeta(svg)).toMatchObject({ bytes: 2048, name: "logo.svg" });
     expect(await loadMediaMeta("storage/media/elsewhere.jpg")).toMatchObject({ bytes: null });
     expect(canHoldMediaRecord("storage/media/a.jpg")).toBe(false);
@@ -446,7 +446,7 @@ describe("the library", () => {
     expect(text("facts")).toContain("2 KB");
     expect(text("url-value")).toBe("/storage/media/a%20deck.jpg");
     expect(text("usage-headline")).toContain("1");
-    expect(text("record-slot")).toContain("not read from a file in a store");
+    expect(text("record-slot")).toContain("only in a store that Studio may write to");
     for (const verb of ["replace", "rename", "duplicate", "delete", "edit-image"]) {
       expect(all(verb), verb).toEqual([]);
     }
@@ -493,7 +493,7 @@ describe("the library", () => {
     dragEvent(part("media-library"), "drop", dropped);
     await settle();
     expect(state.calls.some(([call]) => call === "uploadFile")).toBe(false);
-    expect(toasts.at(-1)?.message).toBe("Files cannot be added to a store here.");
+    expect(toasts.at(-1)?.message).toBe("Files cannot be added to this store.");
   });
 
   test("the commands that write are refused by name, and Upload returns to the project", async () => {

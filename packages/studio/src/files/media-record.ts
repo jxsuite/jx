@@ -24,8 +24,8 @@
  */
 
 import { errorMessage } from "@jxsuite/schema/parse";
-import { getPlatform, hasPlatform } from "../platform";
 import { normalizeProjectPath, storeFileRef } from "./media-paths";
+import { canReadMediaBytes, readMediaBytes, writeMediaBytes } from "./store-files";
 import { peekMediaMeta } from "./media-meta";
 import { forgetVersions, noteLocalWrite, versionOf } from "./asset-versions";
 import { markLocalWrite } from "./fs-events";
@@ -63,19 +63,18 @@ let epoch = 0;
 const UNSUPPORTED: MediaRecordState = { status: "unsupported" };
 const PENDING: MediaRecordState = { status: "pending" };
 
-/** The host's byte reader, without which no record can be read or written. */
-function byteReader(): ((path: string) => Promise<ArrayBuffer>) | undefined {
-  return hasPlatform() ? getPlatform().readFileBytes : undefined;
-}
-
-/** Whether the host can read a file's bytes, without which no record can be read or written. */
+/**
+ * Whether the host can read the project's files as bytes, without which no record of theirs can be
+ * read or written.
+ */
 export function mediaRecordsSupported(): boolean {
-  return byteReader() !== undefined;
+  // Any project path answers for all of them.
+  return canReadMediaBytes("public");
 }
 
 /** Whether a file can hold a record at all, on this host. */
 export function canHoldMediaRecord(path: string): boolean {
-  return holderOf(path) !== null;
+  return formatOf(path) !== null;
 }
 
 /** The listing's description of the file's bytes, or `null` when it has none yet. */
@@ -126,17 +125,9 @@ export function peekMediaRecord(path: string): MediaRecordState {
   return freshEntry(normalizeProjectPath(path))?.state ?? PENDING;
 }
 
-/** What a file needs to hold a record: a format with a place for one, and a way to read it. */
-interface Holder {
-  format: XmpFormat;
-  read: (path: string) => Promise<ArrayBuffer>;
-}
-
-function holderOf(path: string): Holder | null {
-  // A store's files are not read for what they carry: each would be a download of the original.
-  const format = storeFileRef(path) ? null : xmpFormatOf(path);
-  const read = byteReader();
-  return format === null || read === undefined ? null : { format, read };
+/** The format a file's record is kept in: null without a place for one, or a way to read it. */
+function formatOf(path: string): XmpFormat | null {
+  return canReadMediaBytes(path) ? xmpFormatOf(path) : null;
 }
 
 /** Read the record from bytes already in hand. */
@@ -146,8 +137,8 @@ function recordFrom(format: XmpFormat, bytes: Uint8Array): MediaRecord {
 
 /** Read a file's record, or join the read in flight. Never rejects. */
 export function loadMediaRecord(path: string): Promise<MediaRecordState> {
-  const holder = holderOf(path);
-  if (holder === null) {
+  const format = formatOf(path);
+  if (format === null) {
     return Promise.resolve(UNSUPPORTED);
   }
   const key = normalizeProjectPath(path);
@@ -164,8 +155,8 @@ export function loadMediaRecord(path: string): Promise<MediaRecordState> {
   const pending = (async (): Promise<MediaRecordState> => {
     let state: MediaRecordState;
     try {
-      const bytes = new Uint8Array(await holder.read(key));
-      state = { record: recordFrom(holder.format, bytes), status: "ready" };
+      const bytes = new Uint8Array(await readMediaBytes(key));
+      state = { record: recordFrom(format, bytes), status: "ready" };
     } catch (error) {
       state = { error: errorMessage(error), status: "failed" };
     }
@@ -206,8 +197,8 @@ export function withMediaRecord(
  * @returns `null` on success, else the reason, which the caller reports.
  */
 export async function saveMediaRecord(path: string, record: MediaRecord): Promise<string | null> {
-  const holder = holderOf(path);
-  if (holder === null) {
+  const format = formatOf(path);
+  if (format === null) {
     return "This file's format cannot hold alt text or tags.";
   }
   const key = normalizeProjectPath(path);
@@ -218,8 +209,8 @@ export async function saveMediaRecord(path: string, record: MediaRecord): Promis
   };
   let bytes: Uint8Array<ArrayBuffer>;
   try {
-    const current = new Uint8Array(await holder.read(key));
-    if (sameMediaRecord(recordFrom(holder.format, current), next)) {
+    const current = new Uint8Array(await readMediaBytes(key));
+    if (sameMediaRecord(recordFrom(format, current), next)) {
       entries.set(key, { stamp: stampOf(key), state: { record: next, status: "ready" } });
       announce();
       return null;
@@ -230,9 +221,11 @@ export async function saveMediaRecord(path: string, record: MediaRecord): Promis
   }
   /* Studio's own write, marked before it happens (§3.4), exactly as a Replace is: the watcher's echo
      is absorbed, and the path's content version is forgotten while the bytes are still the old. */
-  markLocalWrite(key, bytes);
+  if (storeFileRef(key) === null) {
+    markLocalWrite(key, bytes);
+  }
   try {
-    const { path: written } = await getPlatform().uploadFile(key, bytes.buffer);
+    const { path: written } = await writeMediaBytes(key, bytes.buffer);
     forgetVersions([key, written]);
     if (written !== key) {
       return `The backend stored the file as ${written} instead of rewriting it.`;
@@ -286,12 +279,12 @@ export async function carryMediaRecord(
   path: string,
   next: Uint8Array<ArrayBuffer>,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const holder = holderOf(path);
-  if (holder === null) {
+  const format = formatOf(path);
+  if (format === null) {
     return next;
   }
   const old = await loadMediaRecord(path);
-  return old.status === "ready" ? mergeInto(holder.format, next, old.record) : next;
+  return old.status === "ready" ? mergeInto(format, next, old.record) : next;
 }
 
 /**

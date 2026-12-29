@@ -477,7 +477,10 @@ export async function handleStudioApi(
   }
 
   // Folders of an external store, for the media library (storage.md §9).
-  const storageRes = await handleStorageApi(req, url, root, activeProjectRoot);
+  const storageRes = await handleStorageApi(req, url, root, {
+    activeProjectRoot,
+    formats: getFormatRegistry,
+  });
   if (storageRes) {
     return storageRes;
   }

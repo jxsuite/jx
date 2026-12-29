@@ -588,7 +588,7 @@ describe("media", () => {
   test("drop, then Upload, into public/media/", async () => {
     const { done } = await open({ kind: "media" });
     expect(part("name")).toBeNull();
-    expect(saved()).toBe("Saved under public/media/. No folder to choose.");
+    expect(saved()).toBe("Saved in public/media/. No folder to choose.");
     const drop = part("drop")!;
     drop.dispatchEvent(new Event("dragover", { bubbles: true }));
     await settle(undefined, 10);
@@ -600,7 +600,7 @@ describe("media", () => {
     drop.dispatchEvent(event);
     await settle(undefined, 10);
     expect(part("drop-summary")?.textContent).toBe("hero.png");
-    expect(saved()).toBe("1 file will be saved under public/media/.");
+    expect(saved()).toBe("1 file will be saved in public/media/.");
     await confirm();
     const result = await done;
     expect(result).toEqual({
@@ -968,7 +968,7 @@ describe("media, dropped", () => {
   test("before anything is chosen, only the saved line names the folder", async () => {
     await open({ kind: "media" });
     expect(part("drop-summary")?.textContent ?? "").toBe("");
-    expect(saved()).toBe("Saved under public/media/. No folder to choose.");
+    expect(saved()).toBe("Saved in public/media/. No folder to choose.");
   });
 });
 

@@ -5,7 +5,7 @@
  */
 import { authorized } from "./_authorized";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { isString } from "@jxsuite/schema/guards";
@@ -21,6 +21,48 @@ import { installWorkspaceExtension } from "@jxsuite/test-support/install-extensi
  * process lives — and beside this file, that leftover dirtied the repo and tripped docs:verify.
  */
 const TMP = join(tmpdir(), `jx-data-session-${process.pid}`);
+
+/** An extension of the project's own, whose store is the directory `bucket/`. */
+function installShelf(): void {
+  const put = (path: string, content: string) => writeFileSync(join(TMP, path), content);
+  mkdirSync(join(TMP, "shelf"));
+  mkdirSync(join(TMP, "bucket"));
+  mkdirSync(join(TMP, "pages"));
+  put(
+    "shelf/jx-extension.json",
+    JSON.stringify({ classes: { Shelf: "./Shelf.class.json" }, name: "shelf" }),
+  );
+  put(
+    "shelf/Shelf.class.json",
+    JSON.stringify({
+      $defs: { methods: { stores: { identifier: "stores", role: "stores", scope: "static" } } },
+      $implementation: "./shelf.js",
+      $prototype: "Class",
+      project: { key: "storage" },
+      title: "Shelf",
+    }),
+  );
+  put(
+    "shelf/shelf.js",
+    `import { renameSync, rmSync } from "node:fs";
+    const at = (path) => ${JSON.stringify(join(TMP, "bucket"))} + "/" + path;
+    const file = (path) => ({ modified: "", path, revision: "1", size: 1, type: "file" });
+    export class Shelf {
+      static stores(section) {
+        return Object.keys(section).map((name) => ({
+          name, delivery: "site", variants: "site",
+          capabilities: async () => ({ copy: true, move: true, write: true }),
+          list: async () => ({ entries: [] }),
+          materialize: async (path) => at(path),
+          move: async (from, to) => { renameSync(at(from), at(to)); return file(to); },
+          remove: async (path) => rmSync(at(path)),
+          write: async (path, body) => { await Bun.write(at(path), body); return file(path); },
+        }));
+      }
+    }`,
+  );
+  put("pages/index.json", JSON.stringify({ attributes: { src: "/storage/media/a.jpg" } }));
+}
 
 let session: ProjectSession;
 
@@ -40,14 +82,16 @@ beforeAll(() => {
             schema: { properties: { body: { type: "string" } }, type: "object" },
           },
         },
-        extensions: ["@jxsuite/connector"],
+        extensions: ["@jxsuite/connector", "./shelf"],
         name: "Desktop Data Fixture",
+        storage: { media: {} },
       },
       null,
       2,
     ),
     "utf8",
   );
+  installShelf();
   writeFileSync(resolve(TMP, ".dev.vars"), "SEEDED=1\n", "utf8");
   session = createProjectSession(authorized(TMP));
 });
@@ -84,6 +128,21 @@ describe("without a project root", () => {
       "No project open",
     );
     void bare.dispose();
+  });
+});
+
+describe("the files of a store", () => {
+  test("are described, written, read, renamed with their references, and removed", async () => {
+    const data = Buffer.from("photo").toString("base64");
+    expect(await session.mediaStoreInfo({ store: "media" })).toMatchObject({ delivery: "site" });
+    const entry = await session.mediaStoreWrite({ data, path: "a.jpg", store: "media" });
+    expect(entry?.path).toBe("a.jpg");
+    expect(await session.mediaStoreRead({ path: "a.jpg", store: "media" })).toEqual({ data });
+    const report = await session.mediaStoreMove({ from: "a.jpg", store: "media", to: "b.jpg" });
+    expect(report.references.refsUpdated).toBe(1);
+    expect(readFileSync(join(TMP, "pages/index.json"), "utf8")).toContain("/storage/media/b.jpg");
+    await session.mediaStoreDelete({ path: "b.jpg", store: "media" });
+    expect(existsSync(join(TMP, "bucket/b.jpg"))).toBe(false);
   });
 });
 

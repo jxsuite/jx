@@ -277,9 +277,29 @@ export function recordImageSize(path: string, width: number, height: number): bo
 
 /** Drop every cached record and measurement. Called wherever the media listing is invalidated. */
 export function invalidateMediaMeta(): void {
-  settled.clear();
-  measured.clear();
-  svgRead.clear();
+  for (const held of [settled, measured, svgRead]) {
+    for (const path of held.keys()) {
+      // A store's folder is not listed again, so nothing would say these again.
+      if (storeFileRef(path) === null) {
+        held.delete(path);
+      }
+    }
+  }
+}
+
+/** Forget one file of a store, whose bytes were replaced or which is gone. */
+export function forgetStoreFileMeta(path: string): void {
+  const key = normalizeProjectPath(path);
+  storeEntries.delete(key);
+  settled.delete(key);
+  measured.delete(key);
+}
+
+/** Forget every store's files: another project may give a store of its own the same name. */
+export function resetStoreFileMeta(): void {
+  for (const path of storeEntries.keys()) {
+    forgetStoreFileMeta(path);
+  }
 }
 
 /** `84 KB`, `1.2 MB`, `903 B` — one significant fraction, because this is a caption. */

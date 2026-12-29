@@ -174,6 +174,16 @@ describe("STUDIO_ROUTES", () => {
     expect(STUDIO_ROUTES.mediaStoreList.optional).toBe(true);
     expect(STUDIO_ROUTES.mediaStoreList.path).toBe("/__studio/storage/list");
     expect(STUDIO_ROUTES.mediaStoreList.summary).toContain("backs listMediaStore");
+    const files = [
+      STUDIO_ROUTES.mediaStoreRead,
+      STUDIO_ROUTES.mediaStoreWrite,
+      STUDIO_ROUTES.mediaStoreDelete,
+    ];
+    expect(files.map(({ method }) => method)).toEqual(["GET", "PUT", "DELETE"]);
+    expect(new Set(files.map(({ path }) => path)).size).toBe(1);
+    for (const route of [...files, STUDIO_ROUTES.mediaStoreInfo, STUDIO_ROUTES.mediaStoreMove]) {
+      expect(route.optional).toBe(true);
+    }
   });
 
   test("row routes share one path across GET/POST/PUT/DELETE", () => {

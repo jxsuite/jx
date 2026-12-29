@@ -22,7 +22,12 @@ import type {
 import type { FormatActionRequest, SiteBuildResult } from "@jxsuite/studio/types";
 import type { FormatEntry } from "@jxsuite/schema/format-registry";
 import type {
+  StoreRef,
+  MediaStoreInfo,
   MediaStoreListRequest,
+  MediaStoreMoveRequest,
+  MediaStoreWriteRequest,
+  StoreEntry,
   ResolvePathsRequest,
   StoreListing,
   ResolvePathsResult,
@@ -422,6 +427,27 @@ export interface StudioRPC {
       mediaStoreList: {
         params: MediaStoreListRequest;
         response: StoreListing;
+      };
+      mediaStoreInfo: {
+        params: { store: string };
+        response: MediaStoreInfo;
+      };
+      mediaStoreRead: {
+        params: StoreRef;
+        // Base64, as `readFileBytes` answers.
+        response: { data: string };
+      };
+      mediaStoreWrite: {
+        params: MediaStoreWriteRequest & { data: string };
+        response: StoreEntry | null;
+      };
+      mediaStoreDelete: {
+        params: StoreRef;
+        response: void;
+      };
+      mediaStoreMove: {
+        params: MediaStoreMoveRequest;
+        response: RenameReport;
       };
       dataConnectionTest: {
         params: DataConnectionTestRequest;

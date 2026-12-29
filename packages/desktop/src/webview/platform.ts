@@ -10,6 +10,7 @@ import type {
   ImportSiteOptions,
   RecentProjectEntry,
   FormatActionRequest,
+  MediaStoreFiles,
   StudioPlatform,
 } from "@jxsuite/studio/types";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
@@ -886,6 +887,20 @@ export function createDesktopPlatform() {
     async listMediaStore(req: MediaStoreListRequest) {
       return request("mediaStoreList", req);
     },
+
+    mediaStoreFiles: {
+      describe: (store) => request("mediaStoreInfo", { store }),
+      move: (req) => request("mediaStoreMove", req),
+      async read(req) {
+        const { data } = await request("mediaStoreRead", req);
+        /* SAFETY: `base64ToBytes` always allocates a fresh, unshared ArrayBuffer. */
+        return base64ToBytes(data).buffer as ArrayBuffer;
+      },
+      remove: (req) => request("mediaStoreDelete", req),
+      async write(req, data) {
+        return await request("mediaStoreWrite", { ...req, data: await toBase64(data) });
+      },
+    } satisfies MediaStoreFiles,
 
     async dataConnections() {
       return request("dataConnections", {});

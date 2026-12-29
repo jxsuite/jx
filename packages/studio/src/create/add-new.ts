@@ -29,7 +29,7 @@ import { isJsonObject } from "@jxsuite/schema/guards";
 import { seedEntry } from "../content/entry-model";
 import { slugify, validateNewFileName } from "../files/new-file-name";
 import { customElementNameProblem, deriveTagName } from "./element-name";
-import { DEFAULT_MEDIA_DIR } from "../files/media-upload";
+import { uploadDestination, uploadPlace } from "../files/media-upload";
 import { itemNoun } from "../content/content-collections";
 import type {
   ContentTypeSchema,
@@ -789,18 +789,19 @@ export function deriveCreation(
     }
     default: {
       const files = options.files ?? 0;
+      const dir = uploadDestination(null);
       return {
         content: { doc: {}, format: null },
-        dir: DEFAULT_MEDIA_DIR,
+        dir,
         ext: "",
         extraWrites: [],
         fileName: "",
         kind,
-        path: DEFAULT_MEDIA_DIR,
+        path: dir,
         saved:
           files === 0
-            ? `Saved under ${DEFAULT_MEDIA_DIR}/. No folder to choose.`
-            : `${files === 1 ? "1 file" : `${files} files`} will be saved under ${DEFAULT_MEDIA_DIR}/.`,
+            ? `Saved in ${uploadPlace(dir)}. No folder to choose.`
+            : `${files === 1 ? "1 file" : `${files} files`} will be saved in ${uploadPlace(dir)}.`,
       };
     }
   }

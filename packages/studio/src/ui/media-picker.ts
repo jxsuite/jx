@@ -74,7 +74,7 @@ import {
   storeFolder,
   thumbFileSrc,
 } from "../media/media-backend";
-import type { MediaLocation } from "../media/media-backend";
+import type { StoreDir } from "../files/media-paths";
 import { STORE_THUMB_PARAM, parseStoreUrl } from "@jxsuite/schema/asset-store";
 import { notedListing } from "../files/asset-versions";
 import type { MediaFileKind } from "../files/media-upload";
@@ -398,7 +398,7 @@ function folderRow(path: string, name: string): MediaBrowserRow {
 }
 
 /** Where the panel looks: a store's folder, or `null` for the project. */
-let _browserLocation: MediaLocation | null = null;
+let _browserLocation: StoreDir | null = null;
 
 /** The files and folders of the location the panel shows, before the search narrows them. */
 function browserSource(): BrowserSource {
@@ -447,7 +447,7 @@ function folderPath(store: string, dir: string): string {
 }
 
 /** The location a folder row names, or `null` for a file's site URL. */
-function openedFolder(path: string): MediaLocation | null {
+function openedFolder(path: string): StoreDir | null {
   if (!path.endsWith("/")) {
     return null;
   }
@@ -456,7 +456,7 @@ function openedFolder(path: string): MediaLocation | null {
 }
 
 /** Look somewhere else, from the start of its list and with no search. */
-function lookIn(location: MediaLocation | null): void {
+function lookIn(location: StoreDir | null): void {
   if (location !== null) {
     openStoreFolder(location);
   }
