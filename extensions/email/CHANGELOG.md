@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.0.2](https://github.com/jxsuite/jx/compare/email-v1.0.1...email-v1.0.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **compiler:** refuse a component handler bound to a project entry it does not inherit ([#993](https://github.com/jxsuite/jx/issues/993)) ([c992ed4](https://github.com/jxsuite/jx/commit/c992ed49eddb13b90bb9e9d09ac617d71af3c21e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.3.0
+  * devDependencies
+    * @jxsuite/compiler bumped to 12.3.0
+
 ## [1.0.1](https://github.com/jxsuite/jx/compare/email-v1.0.0...email-v1.0.1) (2026-12-22)
 
 

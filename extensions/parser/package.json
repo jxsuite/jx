@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/parser",
-  "version": "6.0.2",
+  "version": "6.1.0",
   "description": "Jx markdown parser and external class integration",
   "license": "MIT",
   "repository": {

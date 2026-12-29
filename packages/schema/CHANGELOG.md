@@ -1,5 +1,29 @@
 # Changelog
 
+## [9.3.0](https://github.com/jxsuite/jx/compare/schema-v9.2.0...schema-v9.3.0) (2026-12-29)
+
+
+### Features
+
+* **compiler:** build a site's media from an external store ([#994](https://github.com/jxsuite/jx/issues/994)) ([2f12906](https://github.com/jxsuite/jx/commit/2f12906de55ccb1746c550e822f0dcdb2f677976))
+* **desktop:** list an external store and serve its files ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+* **parser:** load content collections from an external store ([#995](https://github.com/jxsuite/jx/issues/995)) ([0f78004](https://github.com/jxsuite/jx/commit/0f7800462e784c764843468e97ccca57cbd4806d))
+* **protocol:** add the optional media store listing route ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+* **schema:** add the external store contract and the storage extension core ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+* **schema:** describe stored sizes and store delivery ([2f12906](https://github.com/jxsuite/jx/commit/2f12906de55ccb1746c550e822f0dcdb2f677976))
+* **server:** list an external store and serve its files ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+* **storage-s3:** publish the S3 storage provider ([2f12906](https://github.com/jxsuite/jx/commit/2f12906de55ccb1746c550e822f0dcdb2f677976))
+* **storage:** make content entries from folders of photos ([0f78004](https://github.com/jxsuite/jx/commit/0f7800462e784c764843468e97ccca57cbd4806d))
+* **storage:** publish the storage extension ([2f12906](https://github.com/jxsuite/jx/commit/2f12906de55ccb1746c550e822f0dcdb2f677976))
+* **studio:** browse an external store's media in the library and pickers ([#997](https://github.com/jxsuite/jx/issues/997)) ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+* **studio:** connect and test S3 stores in project settings ([#992](https://github.com/jxsuite/jx/issues/992)) ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+
+
+### Bug Fixes
+
+* **compiler:** fail the build when a remote content source cannot be read ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+* **studio:** arrow keys in an open select move its list and not the canvas ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+
 ## [9.2.0](https://github.com/jxsuite/jx/compare/schema-v9.1.0...schema-v9.2.0) (2026-12-22)
 
 

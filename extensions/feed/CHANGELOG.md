@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.22](https://github.com/jxsuite/jx/compare/feed-v0.5.21...feed-v0.5.22) (2026-12-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.3.0
+
 ## [0.5.21](https://github.com/jxsuite/jx/compare/feed-v0.5.20...feed-v0.5.21) (2026-12-22)
 
 

@@ -1,5 +1,35 @@
 # Changelog
 
+## [8.3.0](https://github.com/jxsuite/jx/compare/protocol-v8.2.0...protocol-v8.3.0) (2026-12-29)
+
+
+### Features
+
+* **compiler:** make an added image's sizes for its store at once ([b7d3975](https://github.com/jxsuite/jx/commit/b7d3975b520b39426d7b8876e357b0f558117ad8))
+* **desktop:** list an external store and serve its files ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+* **desktop:** read, write, remove and rename the files of a store ([b7d3975](https://github.com/jxsuite/jx/commit/b7d3975b520b39426d7b8876e357b0f558117ad8))
+* **protocol:** add the optional media store listing route ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+* **schema:** add the external store contract and the storage extension core ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+* **server:** list an external store and serve its files ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+* **server:** read, write, remove and rename the files of a store ([b7d3975](https://github.com/jxsuite/jx/commit/b7d3975b520b39426d7b8876e357b0f558117ad8))
+* **studio:** add files to an external store and change them ([#998](https://github.com/jxsuite/jx/issues/998)) ([b7d3975](https://github.com/jxsuite/jx/commit/b7d3975b520b39426d7b8876e357b0f558117ad8))
+* **studio:** browse an external store's media in the library and pickers ([#997](https://github.com/jxsuite/jx/issues/997)) ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+* **studio:** connect and test S3 stores in project settings ([#992](https://github.com/jxsuite/jx/issues/992)) ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+
+
+### Bug Fixes
+
+* **compiler:** fail the build when a remote content source cannot be read ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+* **protocol:** write a renamed store file's URL safe for a CSS url() ([b7d3975](https://github.com/jxsuite/jx/commit/b7d3975b520b39426d7b8876e357b0f558117ad8))
+* **studio:** arrow keys in an open select move its list and not the canvas ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.3.0
+
 ## [8.2.0](https://github.com/jxsuite/jx/compare/protocol-v8.1.0...protocol-v8.2.0) (2026-12-22)
 
 
