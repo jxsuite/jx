@@ -447,7 +447,7 @@ export interface StudioRPC {
       };
       mediaStoreMove: {
         params: MediaStoreMoveRequest;
-        response: RenameResult;
+        response: RenameReport;
       };
       dataConnectionTest: {
         params: DataConnectionTestRequest;
