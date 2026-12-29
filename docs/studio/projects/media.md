@@ -110,13 +110,19 @@ Choose a store and the grid shows its top folder. Double-click a folder, or pres
 
 Every media picker has the same **Location** choice, and opens where you last looked.
 
-A store's files can be selected, opened in the viewer and used on a page, and the details pane says which documents use one. Studio doesn't upload to a store or change its files yet, and doesn't read their alt text, tags or focal points. Use your storage service's own tools to add and rename files there.
+**Upload**, or a drop on the grid, adds to the folder you have open. A photo wider than the store's own limit is made smaller first, and its optimized sizes are made in the background and never listed. You can replace, rename, duplicate, edit and delete a store's files, and write their alt text and tags, as you do for the project's own. A store whose key can only read offers none of this. Focal points aren't available for a store's files yet.
+
+:::doc-warning
+Your published site may load files straight from the store. Renaming or deleting one then affects the live site at once, and Studio says so before you confirm. A store's files aren't in source control, so there is no way back from Studio.
+:::
+
+If a store is set to take the project's uploads, a media field's **Upload**, a drop on the canvas and **Add new › Media** send files there instead of into the project. The message after each upload says where it went.
 
 If a store can't be read, the grid says why and offers **Try again**.
 
 ## Upload into the Media workspace
 
-Click **Upload** in the Media workspace's toolbar, or drop files anywhere on it. Uploads land in `public/media/`; the Upload button's tooltip names that folder before you press it, and there is no folder to choose. The first file you upload is selected once it arrives and scrolled into view, wherever the sort puts it, so the details pane shows what you added. **Add new › Media** (:kbd[⌘N]) uploads to the same place and then shows you the Media workspace with the upload selected.
+Click **Upload** in the Media workspace's toolbar, or drop files anywhere on it. Uploads land in `public/media/`, or in the store folder you have open; the Upload button's tooltip names that folder before you press it, and there is no folder to choose. The first file you upload is selected once it arrives and scrolled into view, wherever the sort puts it, so the details pane shows what you added. **Add new › Media** (:kbd[⌘N]) uploads to the same place and then shows you the Media workspace with the upload selected.
 
 Only the kinds of file the workspace lists are uploaded: images, video, audio, PDFs and fonts. Drop a text file or a spreadsheet along with your pictures and Studio skips it and says which files it left out, rather than adding something you would never see here.
 
@@ -203,7 +209,7 @@ An image you can edit offers a second editor next to **Media** in the pane's **E
 ![The Image editor: a photo with crop handles around it, and the orientation, size, quality and tone controls beside it](https://jxsuite.com/content/docs/images/image-editor.png)
 
 :::doc-warning
-Saving overwrites the file and keeps no backup. There is no undo after a save, so source control is how you get the original back. The editor says this beside the **Save** button, with the file's path.
+Saving overwrites the file and keeps no backup. There is no undo after a save, so source control is how you get the original back, except for a file in an external store. The editor says this beside the **Save** button, with the file's path.
 :::
 
 Everything you do is a pending edit until you save, shown over the real picture:

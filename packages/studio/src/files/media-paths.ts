@@ -83,6 +83,19 @@ export function storeFileRef(file: string): StoreRef | null {
     : null;
 }
 
+/** A folder of a store; `dir` is `""` at its root. */
+export interface StoreDir {
+  store: string;
+  dir: string;
+}
+
+/** The store folder a directory key names, with or without a trailing slash, or null. */
+export function storeDirRef(dir: string): StoreDir | null {
+  // Any name in it answers, so the folder is asked about as the folder of a file.
+  const ref = storeFileRef(`${normalizeProjectPath(dir)}/x`);
+  return ref === null ? null : { dir: ref.path.slice(0, -"/x".length), store: ref.store };
+}
+
 /** The open project's content sections, or null when no project (or no `content:`) is loaded. */
 function contentSections(): Record<string, ContentSectionEntry> | null {
   const content = projectState?.projectConfig?.content;

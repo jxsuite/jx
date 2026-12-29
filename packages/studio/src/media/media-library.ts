@@ -25,7 +25,7 @@
  * (`media/media-backend.ts`, specs/storage.md §9). A store's folder is read a page at a time, so
  * its counts wait for the last page, and the two sweeps, Unused and the records, are the project's
  * alone: over a store each would be a request per file. Studio reads a store and does not write to
- * one, so Upload and the verbs that change a file are not drawn there.
+ * one. Upload and the verbs that change a file are drawn there while the store allows them.
  *
  * **Unused is asked for, never assumed.** The sweep starts the first time the filter is chosen,
  * runs one query at a time, stops when no library shows the filter any more, and the count stays
@@ -33,16 +33,17 @@
  * host with no reference index draws no Unused filter at all: a confident zero is the one answer a
  * delete must never be prompted by.
  *
- * **Uploads with no context land in `public/media/`** (`DEFAULT_MEDIA_DIR`): the Media home has no
- * document, so it always does. The pick dialog answers a field of the active document, so it
- * uploads where that document's own uploads go (`uploadDirFor`: a collection entry keeps its media
- * in `content/<c>/images/`). Either way the destination is named on the Upload label before the
- * drop, only files the listing will show are uploaded, and the first upload is selected at once, so
- * the detail pane describes it, and its tile scrolls into view, the moment the re-read listing has
- * it. **Replace** is the one overwrite (`replaceAsset`), offered only files of the replaced one's
- * own type; **Rename** keeps the file's folder and format and refuses a name already taken, and
- * **Duplicate** copies the bytes on disk to a new name beside it (both studio.md §9.3); **Delete**
- * goes through the same confirmation as every delete, which states the usage line
+ * **An upload goes where the library looks**: into the folder of a store it shows, and otherwise
+ * into the project. There an upload with no context lands in `public/media/` (`DEFAULT_MEDIA_DIR`):
+ * the Media home has no document, so its uploads do. The pick dialog answers a field of the active
+ * document, so it uploads where that document's own uploads go (`uploadDirFor`: a collection entry
+ * keeps its media in `content/<c>/images/`). Either way the destination is named on the Upload
+ * label before the drop, only files the listing will show are uploaded, and the first upload is
+ * selected at once, so the detail pane describes it, and its tile scrolls into view, the moment the
+ * re-read listing has it. **Replace** is the one overwrite (`replaceAsset`), offered only files of
+ * the replaced one's own type; **Rename** keeps the file's folder and format and refuses a name
+ * already taken, and **Duplicate** copies the bytes on disk to a new name beside it (both studio.md
+ * §9.3); **Delete** goes through the same confirmation as every delete, which states the usage line
  * (`files/file-ops.ts`), and a delete that empties an upload destination (`public/media/`, a
  * collection's `images/`) takes the folder the upload created with it.
  *
@@ -73,7 +74,9 @@ import {
   uploadAccept,
   uploadAssets,
   uploadDirFor,
+  uploadPlace,
 } from "../files/media-upload";
+import { canChangeMedia, removeStoreFile, storeAllows } from "../files/store-files";
 import {
   loadMediaMeta,
   mediaMetaSettled,
@@ -85,6 +88,7 @@ import { baseName, dirName, previewFileSrc, storeFileRef } from "../files/media-
 import {
   locationOfFile,
   mediaStores,
+  namesBeside,
   onStoresChanged,
   openStoreFolder,
   pickLocation,
@@ -95,7 +99,8 @@ import {
   storeWriteRefused,
   thumbFileSrc,
 } from "./media-backend";
-import type { MediaFolder, MediaLocation, StoreFolder } from "./media-backend";
+import type { StoreDir } from "../files/media-paths";
+import type { MediaFolder, StoreFolder } from "./media-backend";
 import { forgetVersions } from "../files/asset-versions";
 import { loadMediaUsages, peekMediaUsages } from "../files/media-usage";
 import {
@@ -116,6 +121,7 @@ import { openMenu } from "../surfaces/menu";
 import {
   canDuplicateMedia,
   canEditImage,
+  canRenameMedia,
   mediaWriteRefused,
   openImageEditor,
   openMediaTab,
@@ -197,7 +203,7 @@ const KIND_WORD: Readonly<Record<MediaFileKind, string>> = {
 /** A library's own choices: where it looks, the filter, the search, the sort and the selection. */
 interface LibraryChoice {
   /** The store folder it shows, or `null` for the project's own media. */
-  location: MediaLocation | null;
+  location: StoreDir | null;
   filter: MediaFilterKey;
   query: string;
   sort: MediaSortKey;
@@ -571,6 +577,23 @@ function filesAt(choice: LibraryChoice): readonly ProjectMediaFile[] | null {
   return folder.status === "loading" ? null : folder.files;
 }
 
+/** The folder a mount shows, which is where its uploads go: a folder of a store, or its own. */
+function uploadDirOf(mount: LibraryMount): string {
+  const { location } = mount.choice;
+  if (location === null || folderOf(mount.choice) === null) {
+    return mount.uploadDir;
+  }
+  return joinDir(`storage/${location.store}`, location.dir).replace(/\/$/, "");
+}
+
+/** Whether files can be added where a choice looks. */
+function canAddTo(choice: LibraryChoice): boolean {
+  return (
+    folderOf(choice) === null ||
+    (choice.location !== null && storeAllows(choice.location.store, "write"))
+  );
+}
+
 /** The folders a mount lists above its files, in name order, narrowed by the search. */
 function foldersOf(mount: LibraryMount): MediaFolder[] {
   const listed = folderOf(mount.choice)?.folders ?? [];
@@ -683,13 +706,15 @@ function emptyTexts(mount: LibraryMount, total: number): EmptyTexts {
   }
   if (folder && total === 0) {
     return {
-      emptyDetail: "Files added to the store are listed here the next time the folder is opened.",
+      emptyDetail: canAddTo(mount.choice)
+        ? `Upload files or drop them anywhere here. They are saved in ${uploadPlace(uploadDirOf(mount))}.`
+        : "Files added to the store are listed here the next time the folder is opened.",
       emptyTitle: mount.images ? "No images in this folder" : "No media in this folder",
     };
   }
   if (total === 0) {
     return {
-      emptyDetail: `Upload files or drop them anywhere here. They are saved under ${mount.uploadDir}/, and anything already under public/ or a collection's images/ folder is listed here too.`,
+      emptyDetail: `Upload files or drop them anywhere here. They are saved under ${uploadPlace(mount.uploadDir)}, and anything already under public/ or a collection's images/ folder is listed here too.`,
       emptyTitle: mount.images ? "No images yet" : "No media yet",
     };
   }
@@ -888,7 +913,7 @@ function libraryView(mount: LibraryMount): MediaLibraryView {
     title,
     titleId: `media-library-title-${mount.region.replaceAll(/[^\w-]/g, "-")}`,
     uploadAccept: mount.images ? "image/*" : uploadAccept(),
-    uploadHint: `Upload into ${mount.uploadDir}/`,
+    uploadHint: `Upload into ${uploadPlace(uploadDirOf(mount))}`,
     ...locationView(choice, folder),
     ...emptyTexts(mount, files.length),
     ...detailView(mount, entry),
@@ -901,7 +926,7 @@ const PROJECT_LOCATION = "";
 
 /** The locations offered, the folders above the one shown, and whether it has another page. */
 function locationView(
-  { location }: LibraryChoice,
+  choice: LibraryChoice,
   folder: StoreFolder | null,
 ): Pick<
   MediaLibraryView,
@@ -915,6 +940,7 @@ function locationView(
   | "moreBusy"
   | "moreNote"
 > {
+  const { location } = choice;
   const stores = mediaStores();
   const shown = folder === null ? null : location;
   const steps = shown === null || shown.dir === "" ? [] : shown.dir.split("/");
@@ -942,7 +968,7 @@ function locationView(
       ? `The next page could not be read: ${folder.error}`
       : `${folder?.files.length ?? 0} files read so far`,
     moreState: shownWhen(folder?.status === "ready" && folder.more),
-    uploadState: shownWhen(folder === null),
+    uploadState: shownWhen(canAddTo(choice)),
   };
 }
 
@@ -969,11 +995,13 @@ function recordView(
   | "focusLeft"
   | "focusTop"
   | "focusSet"
+  | "focusState"
 > {
   const none = {
     altText: "",
     focusLeft: "50%",
     focusSet: "no" as const,
+    focusState: "hidden" as const,
     focusTop: "50%",
     focusX: "",
     focusY: "",
@@ -985,14 +1013,14 @@ function recordView(
   if (entry === null || entry.kind !== "image") {
     return { ...none, recordState: "hidden" };
   }
-  if (storeFileRef(entry.file)) {
+  if (!canChangeMedia(entry.file)) {
     return {
       ...none,
-      recordNote: "Alt text and tags are not read from a file in a store.",
+      recordNote: "Alt text and tags can be edited only in a store that Studio may write to.",
       recordState: "unsupported",
     };
   }
-  if (!mediaRecordsSupported()) {
+  if (storeFileRef(entry.file) === null && !mediaRecordsSupported()) {
     return {
       ...none,
       recordNote: "This backend cannot read a file's bytes, so alt text and tags cannot be edited.",
@@ -1025,6 +1053,8 @@ function recordView(
     altText: state.record.alt,
     focusLeft: `${focusPercent(focus?.x ?? 0.5)}%`,
     focusSet: focus === null ? "no" : "yes",
+    // A build does not read a store's originals, so a focal point set there would move nothing.
+    focusState: shownWhen(storeFileRef(entry.file) === null),
     focusTop: `${focusPercent(focus?.y ?? 0.5)}%`,
     focusX: focus === null ? "" : focusPercent(focus.x),
     focusY: focus === null ? "" : focusPercent(focus.y),
@@ -1094,6 +1124,7 @@ function detailView(
   | "replaceAccept"
   | "editable"
   | "duplicable"
+  | "renamable"
   | "writable"
   | "usageState"
   | "usageHeadline"
@@ -1121,6 +1152,7 @@ function detailView(
       replaceAccept: "",
       editable: "no",
       duplicable: "no",
+      renamable: "no",
       writable: "no",
       selectedFile: "",
       usageFiles: [],
@@ -1168,8 +1200,9 @@ function detailView(
     previewSrc: previewKind === "glyph" ? "" : previewFileSrc(entry.file),
     replaceAccept: replaceAccept(entry.file),
     editable: canEditImage(entry.file) ? "yes" : "no",
-    duplicable: canDuplicateMedia() && !storeFileRef(entry.file) ? "yes" : "no",
-    writable: storeFileRef(entry.file) ? "no" : "yes",
+    duplicable: canDuplicateMedia(entry.file) ? "yes" : "no",
+    renamable: canRenameMedia(entry.file) ? "yes" : "no",
+    writable: canChangeMedia(entry.file) ? "yes" : "no",
     selectedFile: entry.file,
     ...usageOf(usage),
   };
@@ -1211,7 +1244,7 @@ function openPicker(input: HTMLInputElement): void {
  * Look somewhere else: the project (`null`), or a folder of a store, which is read afresh. The
  * search goes, since it was about the place being left.
  */
-function lookAt(mount: LibraryMount, location: MediaLocation | null): void {
+function lookAt(mount: LibraryMount, location: StoreDir | null): void {
   if (location !== null) {
     openStoreFolder(location);
   }
@@ -1234,7 +1267,7 @@ async function uploadInto(mount: LibraryMount, files: FileList | File[]): Promis
   /* Only files this library will list (a drop ignores `accept`): an image picker takes pictures, and
      the home takes what `MEDIA_EXTENSIONS` names, so what is selected next is always on screen. */
   const uploaded = await uploadAssets([...files], {
-    dir: mount.uploadDir,
+    dir: uploadDirOf(mount),
     only: mount.images ? "image" : "media",
   });
   const [first] = uploaded;
@@ -1266,11 +1299,16 @@ export async function deleteMediaFile(path: string): Promise<boolean> {
   if (!(await confirmFileDelete({ name, path }))) {
     return false;
   }
+  const inStore = storeFileRef(path) !== null;
   const { markLocalMutation } = await import("../files/fs-events");
   try {
-    markLocalMutation(path);
-    const { deletePath } = await import("../files/based-writes");
-    await deletePath(path);
+    if (inStore) {
+      await removeStoreFile(path);
+    } else {
+      markLocalMutation(path);
+      const { deletePath } = await import("../files/based-writes");
+      await deletePath(path);
+    }
   } catch (error) {
     notify.error(`Could not delete ${name}.`, {
       detail: errorMessage(error),
@@ -1295,7 +1333,7 @@ export async function deleteMediaFile(path: string): Promise<boolean> {
     homeChoice.selected = null;
   }
   const dir = dirName(path);
-  const pruned = await pruneEmptiedDestination(dir, markLocalMutation);
+  const pruned = !inStore && (await pruneEmptiedDestination(dir, markLocalMutation));
   // A pruned folder is gone, so the Files tree re-reads the folder that held it.
   await announceMediaChanged(pruned ? dirName(dir) : dir);
   notify.success(`Deleted ${name}`);
@@ -1343,13 +1381,14 @@ async function pruneEmptiedDestination(
  * @returns The new path, or `null` when nothing was renamed.
  */
 export async function renameMediaFile(path: string): Promise<string | null> {
-  if (mediaWriteRefused(path, "renamed")) {
+  if (mediaWriteRefused(path, "renamed", "move")) {
     return null;
   }
   const name = baseName(path);
   const dir = dirName(path);
   const { commitRename, listRenameSiblings, notifyMoveOutcome, renameStatus } = await filesModule();
-  const taken = await listRenameSiblings(path, "Media");
+  const taken =
+    storeFileRef(path) === null ? await listRenameSiblings(path, "Media") : namesBeside(path);
   if (taken === null) {
     return null;
   }
@@ -1415,7 +1454,7 @@ export async function duplicateMediaFile(path: string): Promise<string | null> {
  * name does not match has to go.
  */
 function landOnNewFile(file: string): void {
-  homeChoice.location = null;
+  homeChoice.location = locationOfFile(file);
   homeChoice.selected = file;
   if (!matchesQuery({ name: baseName(file) }, homeChoice.query)) {
     homeChoice.query = "";
@@ -1462,7 +1501,7 @@ function actionsFor(mount: LibraryMount) {
       }
     },
     dragOver: () => {
-      if (!mount.dropActive && folderOf(mount.choice) === null) {
+      if (!mount.dropActive && canAddTo(mount.choice)) {
         mount.dropActive = true;
         redraw(mount);
       }
@@ -1470,9 +1509,10 @@ function actionsFor(mount: LibraryMount) {
     drop: (files: FileList | null) => {
       mount.dropActive = false;
       redraw(mount);
-      if (files?.length && folderOf(mount.choice) !== null) {
-        notify.warn("Files cannot be added to a store here.", {
-          detail: "Choose Project under Location to upload into the project.",
+      if (files?.length && !canAddTo(mount.choice)) {
+        notify.warn("Files cannot be added to this store.", {
+          detail:
+            "Studio may not write to it. Choose Project under Location to upload into the project.",
           key: "media.store.drop",
           source: "Media",
         });
@@ -1662,6 +1702,11 @@ function copySiteUrl(entry: ProjectMediaFile): void {
  */
 let _tileMenu: MenuHandle | null = null;
 
+/** `rows` with a line above the first. */
+function dividedAbove([first, ...rest]: MenuRowProjection[]): MenuRowProjection[] {
+  return first === undefined ? [] : [{ ...first, dividerAbove: true }, ...rest];
+}
+
 /**
  * A right-click on a tile: select it, then offer the detail pane's actions at the pointer.
  *
@@ -1675,7 +1720,6 @@ function showTileMenu(mount: LibraryMount, file: string, x: number, y: number): 
   if (!entry) {
     return;
   }
-  const writable = !storeFileRef(file);
   _tileMenu?.close();
   const row = (
     id: string,
@@ -1691,17 +1735,16 @@ function showTileMenu(mount: LibraryMount, file: string, x: number, y: number): 
     title,
     ...extra,
   });
-  /** The verbs that change the file, which a store's file is not offered. */
+  /** The verbs that change the file, each while the place that holds it allows it. */
   const changeRows = (): MenuRowProjection[] => [
-    row(
-      "rename",
-      "Rename…",
-      () => {
-        void renameMediaFile(file);
-      },
-      { dividerAbove: true },
-    ),
-    ...(canDuplicateMedia()
+    ...(canRenameMedia(file)
+      ? [
+          row("rename", "Rename…", () => {
+            void renameMediaFile(file);
+          }),
+        ]
+      : []),
+    ...(canDuplicateMedia(file)
       ? [
           row("duplicate", "Duplicate", () => {
             void duplicateMediaFile(file);
@@ -1731,7 +1774,7 @@ function showTileMenu(mount: LibraryMount, file: string, x: number, y: number): 
       row("open", "Open in Viewer", () => openMediaTab(file)),
       ...(canEditImage(file) ? [row("edit", "Edit Image", () => openImageEditor(file))] : []),
       row("copy-url", "Copy Site URL", () => copySiteUrl(entry)),
-      ...(writable ? changeRows() : []),
+      ...(canChangeMedia(file) ? dividedAbove(changeRows()) : []),
     ],
   });
 }
@@ -1972,8 +2015,8 @@ export function applyMediaBrowse(request: MediaBrowseRequest): void {
  * created. The caller has opened the home.
  */
 export function requestMediaUpload(): void {
-  if (homeChoice.location !== null) {
-    // An upload lands in the project, so the project is what the home shows it in.
+  if (!canAddTo(homeChoice)) {
+    // The project always takes one, and the home then shows it there.
     homeChoice.location = null;
     redrawAll();
   }

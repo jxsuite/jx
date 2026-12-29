@@ -6,7 +6,6 @@
  * validates as project configuration. "What the dialog says is what it writes" is only worth
  * something if what it writes is a document the build will take.
  */
-import { resetStudioState } from "./harness";
 import { describe, expect, test } from "bun:test";
 import {
   collectionPageBody,
@@ -30,6 +29,7 @@ import {
   templateForLocale,
   urlSegments,
 } from "../src/create/add-new";
+import { installMockPlatform, resetStudioState } from "./harness";
 import { isJsonObject } from "@jxsuite/schema/guards";
 import { validateDocOrNull, validateProjectConfig } from "../src/services/jx-validate";
 import type { CreationContext, TakenLookup } from "../src/create/add-new";
@@ -418,19 +418,39 @@ describe("entries", () => {
   });
 });
 
+describe("media, for a project that sends its uploads to a store", () => {
+  test("names the store", () => {
+    const unused = () => Promise.reject(new Error("not asked"));
+    installMockPlatform({
+      mediaStoreFiles: {
+        describe: unused,
+        move: unused,
+        read: unused,
+        remove: unused,
+        write: unused,
+      },
+    });
+    resetStudioState({ projectConfig: { name: "Demo", storage: { photos: { uploads: true } } } });
+    const creation = deriveCreation("media", "", {}, CTX);
+    expect(creation.dir).toBe("storage/photos");
+    expect(creation.saved).toBe("Saved in the store “photos”. No folder to choose.");
+    resetStudioState();
+  });
+});
+
 describe("media", () => {
   test("names no file and says where uploads go; refuses until files are chosen", () => {
     const empty = deriveCreation("media", "", {}, CTX);
     expect(empty.path).toBe("public/media");
-    expect(empty.saved).toBe("Saved under public/media/. No folder to choose.");
+    expect(empty.saved).toBe("Saved in public/media/. No folder to choose.");
     expect(creationProblem(empty, "", {}, CTX, NOTHING_TAKEN)).toBe(
       "Drop files here, or browse for them.",
     );
     expect(deriveCreation("media", "", { files: 1 }, CTX).saved).toBe(
-      "1 file will be saved under public/media/.",
+      "1 file will be saved in public/media/.",
     );
     const two = deriveCreation("media", "", { files: 2 }, CTX);
-    expect(two.saved).toBe("2 files will be saved under public/media/.");
+    expect(two.saved).toBe("2 files will be saved in public/media/.");
     expect(creationProblem(two, "", { files: 2 }, CTX, NOTHING_TAKEN)).toBe("");
     expect(directoriesToList(two)).toEqual([]);
   });

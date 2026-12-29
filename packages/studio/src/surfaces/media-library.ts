@@ -159,7 +159,9 @@ export interface MediaLibraryView {
   editable: MediaFlag;
   /** Whether the host can copy the selected file: `media.duplicate` gates on the same capability. */
   duplicable: MediaFlag;
-  /** Whether Studio can change the file: not one in a store. */
+  /** Whether the file can take another name: always, unless its store does not move files. */
+  renamable: MediaFlag;
+  /** Whether Studio can change the file: always, unless its store does not allow writes. */
   writable: MediaFlag;
   usageState: Shown;
   usageHeadline: string;
@@ -184,6 +186,8 @@ export interface MediaLibraryView {
   focusLeft: string;
   focusTop: string;
   focusSet: MediaFlag;
+  /** Whether the focal point is offered: a build applies one to the project's own files. */
+  focusState: Shown;
 }
 
 /** What a control asks the flow to do. */
@@ -309,9 +313,11 @@ export function emptyMediaLibraryView(): MediaLibraryView {
     searchPlaceholder: "",
     editable: "no",
     duplicable: "no",
+    renamable: "no",
     altText: "",
     focusLeft: "50%",
     focusSet: "no",
+    focusState: "hidden",
     focusTop: "50%",
     focusX: "",
     focusY: "",

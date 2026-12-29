@@ -6,8 +6,8 @@
  * only through a project's registry.
  */
 
-import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { isString } from "@jxsuite/schema/guards";
 import type { JsonObject } from "@jxsuite/schema/types";
@@ -15,7 +15,12 @@ import { createProjectServer } from "../src/project-server.ts";
 import type { ProjectServerHandle } from "../src/project-server.ts";
 import { projectStores } from "../src/resolve.ts";
 import { createDevServer } from "../src/server.ts";
-import { handleStorageApi, listMediaStore, serveStoreFile } from "../src/storage-api.ts";
+import {
+  handleStorageApi,
+  listMediaStore,
+  serveStoreFile,
+  storeSizesMade,
+} from "../src/storage-api.ts";
 
 const TMP = resolve(import.meta.dir, "__test-storage-api__");
 const PROJECT = join(TMP, "project");
@@ -28,7 +33,7 @@ function write(path: string, content: string | JsonObject) {
 
 /** A store over a directory: `sizes/<name>` holds an image's one stored size. */
 const STORE = `
-import { existsSync } from "node:fs";
+import { existsSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { StoreError } from "@jxsuite/schema/asset-store";
 const FILES = ${JSON.stringify(join(TMP, "bucket"))};
@@ -37,6 +42,22 @@ export class Shelf {
   static stores(section, { env }) {
     return Object.entries(section).map(([name, def]) => ({
       name,
+      delivery: "store",
+      ...(def.maxWidth && { maxWidth: def.maxWidth }),
+      variants: def.variants ?? "site",
+      capabilities: async () => ({ copy: false, move: true, write: !def.readOnly }),
+      write: async (path, body, { ifAbsent }) => {
+        if (def.readOnly) throw new StoreError("denied", "The key may not write.");
+        if (ifAbsent && existsSync(join(FILES, path))) throw new StoreError("exists", "taken");
+        await Bun.write(join(FILES, path), body);
+        return file(path, def.revision ?? "r2");
+      },
+      move: async (from, to) => {
+        if (existsSync(join(FILES, to))) throw new StoreError("exists", "taken");
+        renameSync(join(FILES, from), join(FILES, to));
+        return file(to, "r2");
+      },
+      remove: async (path) => rmSync(join(FILES, path)),
       list: async (dir, cursor) => {
         if (def.broken) throw new StoreError(def.broken, "The bucket refused the key.");
         if (def.crash) throw new Error("out of memory");
@@ -51,7 +72,7 @@ export class Shelf {
         if (path === "vanished.jpg") return file(path);
         return existsSync(join(FILES, path)) ? file(path) : null;
       },
-      materialize: async (entry) => join(FILES, entry.path),
+      materialize: async (entry) => join(FILES, entry.path ?? entry),
       derived: {
         find: async ({ path }) =>
           path === "photos/a.jpg"
@@ -75,7 +96,10 @@ beforeAll(async () => {
     storage: {
       crash: { crash: true },
       denied: { broken: "denied" },
-      media: {},
+      locked: { readOnly: true },
+      media: { maxWidth: 2560 },
+      replaced: { variants: "add" },
+      sized: { revision: "r1", variants: "add" },
     },
   });
   write("project/.dev.vars", "SHELF_NOTE=note.txt\n");
@@ -117,6 +141,9 @@ afterAll(() => {
   void dev.stop(true);
   rmSync(TMP, { force: true, recursive: true });
 });
+
+const OPTIONS = { formats: () => Promise.reject(new Error("no formats")) };
+const bucket = (path: string) => join(TMP, "bucket", path);
 
 const served = (path: string) => serveStoreFile(new URL(path, "http://localhost"), PROJECT);
 
@@ -215,13 +242,132 @@ test("the list route refuses with the store's own reason", async () => {
   const crashed = await listed("store=crash");
   expect(crashed.status).toBe(500);
   const outside = new URL("http://localhost/__studio/storage/list?store=media&dir=../..");
-  const escaped = await handleStorageApi(new Request(outside), outside, PROJECT);
+  const escaped = await handleStorageApi(new Request(outside), outside, PROJECT, OPTIONS);
   expect(escaped?.status).toBe(400);
 });
 
 test("other paths and methods are not this module's", async () => {
   const url = new URL("http://localhost/__studio/storage/list");
-  expect(await handleStorageApi(new Request(url, { method: "POST" }), url, PROJECT)).toBeNull();
+  expect(
+    await handleStorageApi(new Request(url, { method: "POST" }), url, PROJECT, OPTIONS),
+  ).toBeNull();
   const other = new URL("http://localhost/__studio/files");
-  expect(await handleStorageApi(new Request(other), other, PROJECT)).toBeNull();
+  expect(await handleStorageApi(new Request(other), other, PROJECT, OPTIONS)).toBeNull();
+});
+
+/** Ask one of the file routes, as Studio does. */
+async function asked(path: string, init: RequestInit = {}) {
+  return await fetch(new URL(`/__studio/storage/${path}`, dev.url), init);
+}
+
+test("the info route says what a store allows and how it is set up", async () => {
+  const media = await asked("info?store=media");
+  expect(await media.json()).toEqual({
+    capabilities: { copy: false, move: true, write: true },
+    delivery: "store",
+    maxWidth: 2560,
+  });
+  const locked = await asked("info?store=locked");
+  const info = await locked.json();
+  expect(info.capabilities.write).toBe(false);
+  expect(info).not.toHaveProperty("maxWidth");
+});
+
+test("a file is written, read back and removed; a name in use is kept when asked", async () => {
+  const query = "file?store=media&path=new%2Fpier.jpg";
+  const put = (url: string, body: string) => asked(url, { body, method: "PUT" });
+  const first = await put(`${query}&new=1`, "pier");
+  expect(await first.json()).toMatchObject({ path: "new/pier.jpg", revision: "r2" });
+  const second = await put(`${query}&new=1`, "other");
+  expect(second.status).toBe(409);
+  expect(readFileSync(bucket("new/pier.jpg"), "utf8")).toBe("pier");
+  await put(query, "over");
+  const read = await asked(query);
+  expect(await read.text()).toBe("over");
+  // Bytes for the editor, never a page of its origin.
+  expect(read.headers.get("content-type")).toBe("application/octet-stream");
+  expect(read.headers.get("cache-control")).toBe("no-store");
+  const removed = await asked(query, { method: "DELETE" });
+  expect(removed.ok).toBe(true);
+  expect(existsSync(bucket("new/pier.jpg"))).toBe(false);
+  const gone = await asked(query);
+  expect(gone.status).toBe(500);
+});
+
+test("a request with a member missing, or that the store refuses, says so", async () => {
+  const pathless = await asked("file?store=media");
+  expect(pathless.status).toBe(400);
+  const refused = await asked("file?store=locked&path=a.jpg", { body: "x", method: "PUT" });
+  expect(refused.status).toBe(502);
+  const refusal = await refused.json();
+  expect(refusal.detail).toBe("The key may not write.");
+  for (const body of ["not json", JSON.stringify({ from: "a.jpg", store: "media" })]) {
+    const res = await asked("move", { body, method: "POST" });
+    expect(res.status).toBe(400);
+  }
+});
+
+/** Rename a file of `media` over the route. */
+async function moved(from: string, to: string) {
+  return await asked("move", {
+    body: JSON.stringify({ from, store: "media", to }),
+    method: "POST",
+  });
+}
+
+test("a rename moves the file and rewrites every reference to it", async () => {
+  write("bucket/old name.jpg", "photo");
+  write("project/pages/index.json", {
+    children: [{ attributes: { src: "/storage/media/old%20name.jpg" }, tagName: "img" }],
+    tagName: "main",
+  });
+  const res = await moved("old name.jpg", "pier (1).jpg");
+  const report = await res.json();
+  expect(report).toMatchObject({
+    from: "storage/media/old name.jpg",
+    ok: true,
+    references: { filesChanged: 1, refsUpdated: 1 },
+    to: "storage/media/pier (1).jpg",
+  });
+  expect(existsSync(bucket("pier (1).jpg"))).toBe(true);
+  expect(readFileSync(join(PROJECT, "pages/index.json"), "utf8")).toContain(
+    "/storage/media/pier%20%281%29.jpg",
+  );
+  const taken = await moved("pier (1).jpg", "logo.svg");
+  expect(taken.status).toBe(409);
+});
+
+test("a rename stands when the references could not be read, and says so", async () => {
+  write("bucket/b.jpg", "photo");
+  const url = new URL("http://localhost/__studio/storage/move");
+  const req = new Request(url, {
+    body: JSON.stringify({ from: "b.jpg", store: "media", to: "c.jpg" }),
+    method: "POST",
+  });
+  const res = await handleStorageApi(req, url, PROJECT, OPTIONS);
+  expect(await res?.json()).toMatchObject({
+    errors: [{ error: "no formats", path: "storage/media/c.jpg" }],
+    ok: true,
+  });
+  expect(existsSync(bucket("c.jpg"))).toBe(true);
+});
+
+test("sizes that cannot be made are left to the build, and the file stays", async () => {
+  const warned = spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const put = (store: string) =>
+      asked(`file?store=${store}&path=c.webp`, { body: "not a picture", method: "PUT" });
+    // The double answers another revision when asked again, so a newer file has taken its place.
+    await put("replaced");
+    await storeSizesMade();
+    expect(warned).not.toHaveBeenCalled();
+    const added = await put("sized");
+    expect(added.ok).toBe(true);
+    await storeSizesMade();
+    expect(String(warned.mock.calls[0]?.[0])).toContain(
+      "The sizes of /storage/sized/c.webp were not made",
+    );
+  } finally {
+    warned.mockRestore();
+  }
 });

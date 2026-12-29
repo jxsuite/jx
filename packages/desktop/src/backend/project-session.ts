@@ -22,7 +22,14 @@ import {
   testDataConnection,
   updateDataRow,
 } from "@jxsuite/server/data";
-import { listMediaStore } from "@jxsuite/server/storage";
+import {
+  describeMediaStore,
+  listMediaStore,
+  moveMediaStoreFile,
+  readMediaStoreFile,
+  removeMediaStoreFile,
+  writeMediaStoreFile,
+} from "@jxsuite/server/storage";
 import { applyRename, createFsWatcher, findReferences } from "@jxsuite/server/refactor";
 import { startSitePreview } from "@jxsuite/server/site-preview";
 import { scanFiles } from "@jxsuite/server/fs-glob";
@@ -77,7 +84,10 @@ import type {
   CloudflareAuth,
   EnvironmentResponse,
   RemoteSecretsResponse,
+  StoreRef,
   MediaStoreListRequest,
+  MediaStoreMoveRequest,
+  MediaStoreWriteRequest,
   ResolvePathsRequest,
   ResolvePathsResult,
 } from "@jxsuite/protocol";
@@ -1540,6 +1550,29 @@ export function createProjectSession(
     return listMediaStore(requireRoot(), params);
   }
 
+  function mediaStoreInfo(params: { store: string }) {
+    return describeMediaStore(requireRoot(), params.store);
+  }
+
+  /** Base64, as `readFileBytes` answers: the transport carries JSON. */
+  async function mediaStoreRead(params: StoreRef): Promise<{ data: string }> {
+    const bytes = await readFile(await readMediaStoreFile(requireRoot(), params));
+    return { data: bytes.toString("base64") };
+  }
+
+  function mediaStoreWrite({ data, ...request }: MediaStoreWriteRequest & { data: string }) {
+    const body = new Blob([Buffer.from(data, "base64")]);
+    return writeMediaStoreFile(requireRoot(), request, body);
+  }
+
+  function mediaStoreDelete(params: StoreRef) {
+    return removeMediaStoreFile(requireRoot(), params);
+  }
+
+  function mediaStoreMove(params: MediaStoreMoveRequest) {
+    return moveMediaStoreFile(requireRoot(), params, getFormatRegistry);
+  }
+
   function dataPush(params: DataPushRequest) {
     return pushDataSchema(requireRoot(), params);
   }
@@ -1650,6 +1683,11 @@ export function createProjectSession(
     jxServerFunction,
     dataConnections,
     mediaStoreList,
+    mediaStoreInfo,
+    mediaStoreRead,
+    mediaStoreWrite,
+    mediaStoreDelete,
+    mediaStoreMove,
     dataConnectionTest,
     dataPush,
     dataRows,

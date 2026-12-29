@@ -176,6 +176,7 @@ import {
   resetSitePanel,
 } from "./panels/site-panel";
 import { setMediaChangedHandler } from "./files/media-upload";
+import { storeDirRef } from "./files/media-paths";
 import { applyFileDrop } from "./editor/file-drop-action";
 import {
   assistantCommands,
@@ -655,11 +656,14 @@ setFileDropHandler(applyFileDrop);
 // Every upload surface routes through uploadAssets(); refresh the three caches that list project
 // Files afterwards. Injected here because all three modules import from media-upload.
 setMediaChangedHandler(async (dir, overwritten) => {
-  invalidateMediaCache();
-  invalidateLibrary();
-  invalidateSiteIndex();
-  await loadDirectory(dir);
-  renderLeftPanel();
+  // A store's folder is in none of them: `media/media-backend.ts` hears of its changes itself.
+  if (storeDirRef(dir) === null) {
+    invalidateMediaCache();
+    invalidateLibrary();
+    invalidateSiteIndex();
+    await loadDirectory(dir);
+    renderLeftPanel();
+  }
   /* Bytes replaced IN PLACE change no listing, so nothing above redraws what was already drawn from
      them. Every pane draws again, and its asset resolver now carries the path's repaint key. */
   if (overwritten !== undefined) {

@@ -5,6 +5,7 @@ spec:
   - storage.md#3
   - storage.md#4
   - storage.md#6.1
+  - storage.md#6.2
   - storage.md#7
   - storage.md#8
   - storage.md#9
@@ -15,6 +16,7 @@ code:
   - extensions/parser/src/store-source.ts
   - extensions/storage-s3/src/s3.ts
   - packages/compiler/src/site/store-media.ts
+  - packages/compiler/src/site/store-sizes.ts
 ---
 
 # External stores
@@ -22,10 +24,6 @@ code:
 A site's media normally lives in the project, under `public/` or beside the content that uses it. A large photo library doesn't belong in a repository. The `@jxsuite/storage` extension connects the project to a **store** outside it, and pages use the store's files as if they were the site's own.
 
 Today a store is an S3 bucket: Amazon S3, Cloudflare R2, Backblaze B2, or any other service with the S3 API.
-
-:::doc-warning
-Studio shows a store's files and lets you use them, but doesn't add, rename or delete them yet. Do that with your storage service's own tools.
-:::
 
 ## Enable the extensions
 
@@ -62,6 +60,11 @@ Each entry of `storage` is one store. You choose its name:
 - `accessKeyIdEnv` and `secretAccessKeyEnv` are the **names** of the variables that hold the key. The values never go in the project file. Put them in `.dev.vars` on your machine and in your build host's settings. See [Environment variables and secrets](/docs/framework/site/environment).
 - `publicUrl` is the address visitors can read the same files at. With a `prefix`, it includes that folder.
 
+Two more settings are about adding files in Studio:
+
+- `"uploads": true` sends new media to this store unless you choose another place. Only one store can have it.
+- `maxWidth` is the widest a photo is kept, in pixels. Studio makes a wider PNG, JPEG or WebP smaller before it uploads it. Leave it out to keep originals as they are.
+
 You can do the same in Studio, under **Settings › Storage**. **Test Connection** says whether the store can be read, whether files can be added, and whether visitors can load a file from `publicUrl`.
 
 ## Use a file
@@ -83,6 +86,12 @@ Percent-encode a space or another special character, as in any URL: `/storage/me
 
 The build fails if a file a page uses isn't in the store, if the store can't be reached, or if a page names a store you haven't declared. Nothing else can be published under `/storage/<name>/`.
 
+## Add and change files
+
+In the [Media workspace](/docs/studio/projects/media#files-in-an-external-store) you can upload to a store, and replace, rename, duplicate, edit and delete what it holds. A rename updates every page that uses the file. If the key can only read, Studio offers none of these.
+
+You can also use your storage service's own tools. Studio lists what they added the next time you open the folder.
+
 ## Choose who serves the files
 
 | `delivery`          | What visitors load                                                                                                         |
@@ -93,17 +102,18 @@ The build fails if a file a page uses isn't in the store, if the store can't be 
 With `"store"`, the build also writes a `_redirects` rule, so an address your own script puts together in the browser still works on hosts that read that file (Cloudflare and Netlify). With `"site"` the build can only copy files it can see named, and it warns about an address that is completed in the browser.
 
 :::doc-warning
-With `"delivery": "store"` your published site uses the bucket directly. Deleting or replacing a file there changes the live site before you deploy again.
+With `"delivery": "store"` your published site uses the bucket directly. Deleting, renaming or replacing a file there changes the live site before you deploy again. Studio says so before it renames or deletes one.
 :::
 
 ## Optimized sizes
 
 Images from a store get the same responsive sizes as [any other image](/docs/framework/site/images). `variants` says where those sizes are kept:
 
-| `variants`           | Where sizes are kept                                                                                           |
-| -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `"add"` or `"build"` | In the store. The first build that needs a size makes and uploads it, and later builds on any machine reuse it |
-| `"site"`             | In `dist/`, made by the build as for local images                                                              |
+| `variants`        | When sizes are made, and where they are kept                                                                   |
+| ----------------- | -------------------------------------------------------------------------------------------------------------- |
+| `"add"` (default) | In the store, as soon as you add an image in Studio. A build makes any that are missing                        |
+| `"build"`         | In the store. The first build that needs a size makes and uploads it, and later builds on any machine reuse it |
+| `"site"`          | In `dist/`, made by the build as for local images                                                              |
 
 Stored sizes go in a folder called `_jx` at the root of the store. Leave that folder alone: it's never treated as part of your library, and a published page may be using what is in it. Replacing a photo makes new sizes under new names and leaves the old ones, so an earlier deploy keeps working.
 

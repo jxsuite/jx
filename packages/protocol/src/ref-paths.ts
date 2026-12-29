@@ -19,6 +19,7 @@
 
 import { BUILD_LANES, projectPathsForSiteUrl, siteUrlForPath } from "@jxsuite/schema/asset-paths";
 import type { AssetLane, AssetMount } from "@jxsuite/schema/asset-paths";
+import { STORE_URL_ROOT, encodeStorePath } from "@jxsuite/schema/asset-store";
 import { isString } from "@jxsuite/schema/guards";
 import type { JsonValue } from "@jxsuite/schema/types";
 
@@ -319,7 +320,12 @@ function rewriteSiteUrl(core: string, suffix: string, ctx: RemapCtx): string | n
     if (targetNew === targetOld) {
       continue;
     }
-    const url = siteUrlForPath(relativeChain(ctx.root, targetNew), mounts, AUTHORED_LANES);
+    const path = relativeChain(ctx.root, targetNew);
+    /* A file of an external store is written the way every store URL is (specs/storage.md §4): it may
+       stand in a CSS `url()`, which a quote or a parenthesis would end. */
+    const url = core.startsWith(STORE_URL_ROOT)
+      ? `/${encodeStorePath(path)}`
+      : siteUrlForPath(path, mounts, AUTHORED_LANES);
     if (url === null) {
       continue;
     }

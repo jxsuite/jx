@@ -7,7 +7,12 @@
  * @license MIT
  */
 
-import type { DirEntryType } from "@jxsuite/schema/asset-store";
+import type {
+  DirEntryType,
+  StoreCapabilities,
+  StoreDelivery,
+  StoreRef,
+} from "@jxsuite/schema/asset-store";
 import type {
   EnvironmentVariable,
   PathParams,
@@ -60,6 +65,28 @@ export interface MediaStoreListRequest {
   cursor?: string;
 }
 
+/** `GET /__studio/storage/info`: what a store lets Studio do, and how it is set up. */
+export interface MediaStoreInfo {
+  capabilities: StoreCapabilities;
+  /** `store` when the published site loads the store's files directly. */
+  delivery: StoreDelivery;
+  /** Widest original kept when an image is added, in pixels; absent keeps originals as added. */
+  maxWidth?: number;
+}
+
+/** `PUT /__studio/storage/file`: where the bytes go. */
+export interface MediaStoreWriteRequest extends StoreRef {
+  /** Leave a file that already has the name as it is, and answer null. */
+  ifAbsent?: boolean;
+}
+
+/** `POST /__studio/storage/move`. */
+export interface MediaStoreMoveRequest {
+  store: string;
+  from: string;
+  to: string;
+}
+
 // ─── Errors ──────────────────────────────────────────────────────────────────
 
 /**
@@ -86,7 +113,7 @@ export type ComponentSource = "jx" | "npm";
 
 // ─── Filesystem ──────────────────────────────────────────────────────────────
 
-export type { DirEntryType, StoreEntry, StoreListing } from "@jxsuite/schema/asset-store";
+export type { DirEntryType, StoreEntry, StoreListing, StoreRef } from "@jxsuite/schema/asset-store";
 
 export interface DirEntry {
   name: string;

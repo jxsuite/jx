@@ -232,6 +232,16 @@ describe("rewriteRef — site URLs through the lanes", () => {
     expect(rewriteRef(pathRef("/images/hero.jpg"), c)).toBeNull();
   });
 
+  test("a store's file is written as every store URL is, safe inside a CSS url()", () => {
+    const c = ctx({
+      newAbs: "/p/storage/media/pier (1)'s.jpg",
+      oldAbs: "/p/storage/media/old name.jpg",
+    });
+    expect(rewriteRef(pathRef("/storage/media/old%20name.jpg?v=2"), c)).toBe(
+      "/storage/media/pier%20%281%29%27s.jpg?v=2",
+    );
+  });
+
   test("a mount is read and re-emitted through its own prefix", () => {
     const c = ctx({ mounts, newAbs: "/p/assets/media/b.png", oldAbs: "/p/assets/media/a.png" });
     expect(rewriteRef(pathRef("/m/a.png"), c)).toBe("/m/b.png");

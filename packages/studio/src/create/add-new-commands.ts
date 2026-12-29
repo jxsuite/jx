@@ -106,7 +106,7 @@ export function describe(result: AddNewResult): string {
       return `Created the ${result.path.replace(/^content\//, "")} collection, writing ${result.wrote.join(", ")}.`;
     }
     default: {
-      return `Uploaded ${result.wrote.length === 1 ? "1 file" : `${result.wrote.length} files`} to public/media/.`;
+      return `Uploaded ${result.wrote.length === 1 ? "1 file" : `${result.wrote.length} files`} to ${result.path}/.`;
     }
   }
 }

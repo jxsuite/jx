@@ -510,6 +510,40 @@ export const STUDIO_ROUTES = {
       "{entries, cursor?}; generated sizes are never named (backs listMediaStore)",
     "The media library and the pickers offer the project's own files only.",
   ),
+  mediaStoreInfo: route(
+    "GET",
+    "/__studio/storage/info",
+    "What a store allows and how it is set up ?store= → MediaStoreInfo {capabilities, delivery, " +
+      "maxWidth?} (backs mediaStoreFiles.describe)",
+    "Studio shows a store's files and changes none of them.",
+  ),
+  mediaStoreRead: route(
+    "GET",
+    "/__studio/storage/file",
+    "A store file's bytes ?store=&path= → the file, never cached (backs mediaStoreFiles.read)",
+    "Studio shows a store's files and changes none of them.",
+  ),
+  mediaStoreWrite: route(
+    "PUT",
+    "/__studio/storage/file",
+    "Write a store file from the raw body ?store=&path=&new=1 → StoreEntry; with new=1 a name in " +
+      "use is a 409 conflict. An image's sizes are made afterwards (backs mediaStoreFiles.write)",
+    "Studio shows a store's files and changes none of them.",
+  ),
+  mediaStoreDelete: route(
+    "DELETE",
+    "/__studio/storage/file",
+    "Remove a store file ?store=&path= → {ok}; its sizes stay for the published site (backs " +
+      "mediaStoreFiles.remove)",
+    "Studio shows a store's files and changes none of them.",
+  ),
+  mediaStoreMove: route(
+    "POST",
+    "/__studio/storage/move",
+    "Rename a store file {store, from, to} and rewrite the project's references to it → " +
+      "RenameResult (backs mediaStoreFiles.move)",
+    "Studio shows a store's files and changes none of them.",
+  ),
 
   // ─── Data surface (connector domain owner console) ───────────────────────
   // These routes intentionally bypass table permission rules — the backend boundary

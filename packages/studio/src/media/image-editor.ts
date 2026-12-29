@@ -24,7 +24,8 @@
 import { isNumber } from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { effect, effectScope, reactive, toRaw } from "../reactivity";
-import { getPlatform, hasPlatform } from "../platform";
+import { storeFileRef } from "../files/media-paths";
+import { canReadMediaBytes, readMediaBytes } from "../files/store-files";
 import { projectState } from "../store";
 import { notify } from "../services/notify";
 import { announce } from "../services/announce";
@@ -241,16 +242,14 @@ async function ensureSource(session: ImageSession, path: string): Promise<void> 
   const { generation } = session;
   session.status = "loading";
   session.message = "Reading the image…";
-  const platform = hasPlatform() ? getPlatform() : null;
-  const read = platform?.readFileBytes;
-  if (read === undefined) {
+  if (!canReadMediaBytes(path)) {
     session.status = "refused";
     session.message = "This backend cannot hand Studio a file's raw bytes, so it cannot edit one.";
     return;
   }
   let bytes: Uint8Array<ArrayBuffer>;
   try {
-    bytes = new Uint8Array(await read.call(platform, path));
+    bytes = new Uint8Array(await readMediaBytes(path));
   } catch (error) {
     if (session.generation === generation) {
       session.status = "refused";
@@ -393,6 +392,13 @@ function projectWidths(): readonly number[] {
 /** The ratio picker's rows, built once: the options never change, so the list is never redrawn. */
 const ASPECT_OPTIONS = ASPECTS.map(({ id, label }) => ({ label, value: id }));
 
+/** How to get a picture back once a save has written over it. */
+function originalNote(path: string): string {
+  return storeFileRef(path) === null
+    ? "Source control is how to get the original back."
+    : "A store's files are not in source control, so only the store itself may have an earlier version.";
+}
+
 /** The projection for one pane. Pure over the session and the pane. */
 function viewOf(pane: ImagePane, session: ImageSession): ImageEditorView {
   const path = pane.tab.documentPath ?? "";
@@ -455,7 +461,7 @@ function viewOf(pane: ImagePane, session: ImageSession): ImageEditorView {
     saving: session.saving,
     src: session.source?.url ?? "",
     status: session.status,
-    warning: `Save overwrites ${path} and keeps no backup. Source control is how to get the original back.`,
+    warning: `Save overwrites ${path} and keeps no backup. ${originalNote(path)}`,
     width: String(out.width),
   };
 }

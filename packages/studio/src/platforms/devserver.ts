@@ -33,6 +33,7 @@ import type {
   ReferencesResult,
   RenameResult,
   KeyValuePatch,
+  MediaStoreFiles,
   SecretsSetResponse,
   CloudflareAuth,
   EnvironmentResponse,
@@ -77,7 +78,9 @@ import type {
 } from "@jxsuite/protocol/project-state";
 import type { CfProxyEnvelope } from "./cloud";
 import type {
+  MediaStoreInfo,
   MediaStoreListRequest,
+  StoreEntry,
   ResolvePathsRequest,
   ResolvePathsResult,
   StoreListing,
@@ -387,6 +390,25 @@ export function createDevServerPlatform() {
       return _projectRoot;
     }
     return `${_projectRoot}/${r}`;
+  }
+
+  /**
+   * Ask one of the external store routes, and throw what it said when it refused. `mayConflict` is
+   * a caller to whom a name in use is an answer.
+   */
+  async function storeRoute(
+    route: string,
+    query: Record<string, string>,
+    init: RequestInit = {},
+    mayConflict = false,
+  ): Promise<Response> {
+    const params = new URLSearchParams({ dir: serverPath("."), ...query });
+    const res = await fetch(`/__studio/storage/${route}?${params}`, init);
+    if (!res.ok && !(mayConflict && res.status === 409)) {
+      const data = await readJson<ErrorBody>(res);
+      throw new Error(problemDetail(data) ?? "The store did not answer as expected.");
+    }
+    return res;
   }
 
   /** List, or with a patch set, the deployment's secrets through `/__studio/cf/secrets`. */
@@ -1157,6 +1179,38 @@ export function createDevServerPlatform() {
       }
       return await readJson<StoreListing>(res);
     },
+
+    /** The files of an external store (`/__studio/storage/{info,file,move}`). */
+    mediaStoreFiles: {
+      async describe(store) {
+        const res = await storeRoute("info", { store });
+        return await readJson<MediaStoreInfo>(res);
+      },
+      async move(request) {
+        const res = await storeRoute(
+          "move",
+          {},
+          {
+            body: JSON.stringify(request),
+            headers: { "Content-Type": "application/json" },
+            method: "POST",
+          },
+        );
+        return await readJson<RenameResult>(res);
+      },
+      async read({ path, store }) {
+        const res = await storeRoute("file", { path, store });
+        return await res.arrayBuffer();
+      },
+      async remove({ path, store }) {
+        await storeRoute("file", { path, store }, { method: "DELETE" });
+      },
+      async write({ ifAbsent = false, path, store }, data) {
+        const query = ifAbsent ? { new: "1", path, store } : { path, store };
+        const res = await storeRoute("file", query, { body: data, method: "PUT" }, ifAbsent);
+        return res.status === 409 ? null : await readJson<StoreEntry>(res);
+      },
+    } satisfies MediaStoreFiles,
 
     /** Connector connections with configured state, table names, and provider metadata. */
     async dataConnections(): Promise<DataConnectionsResponse> {

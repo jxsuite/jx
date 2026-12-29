@@ -1,9 +1,10 @@
 /**
- * Storage-api — an external store as an editing host shows it (specs/storage.md §9): one page of a
- * folder for the media library, and a file's bytes at its site URL for the canvas and previews.
+ * Storage-api — an external store as an editing host shows and changes it (specs/storage.md §9):
+ * one page of a folder for the media library, a file's bytes at its site URL for the canvas and
+ * previews, and the writes Studio makes to a file.
  *
  * The server is core and never imports a storage extension: every store is opened through the
- * project's registry ({@link projectStores}). Neither answer names a credential.
+ * project's registry ({@link projectStores}). No answer names a credential.
  */
 
 import {
@@ -13,12 +14,27 @@ import {
   storeUrl,
 } from "@jxsuite/schema/asset-store";
 import type { AssetStore, StoreEntry, StoreErrorCode } from "@jxsuite/schema/asset-store";
+import type { FormatRegistry } from "@jxsuite/schema/format-registry";
 import { storeOpener } from "@jxsuite/compiler/asset-stores";
+import { makeStoreSizes } from "@jxsuite/compiler/store-sizes";
+import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
-import type { MediaStoreListRequest, ProblemTypeName, StoreListing } from "@jxsuite/protocol";
+import type { JsonValue } from "@jxsuite/schema/types";
+import { join } from "node:path";
+import type {
+  StoreRef,
+  MediaStoreInfo,
+  MediaStoreListRequest,
+  MediaStoreMoveRequest,
+  MediaStoreWriteRequest,
+  ProblemTypeName,
+  StoreListing,
+} from "@jxsuite/protocol";
 import { resolveProjectRoot } from "./data-api.ts";
 import { fileResponse } from "./file-response.ts";
 import { problem } from "./problem.ts";
+import { applyRename } from "./refactor/apply.ts";
+import type { RenameReport } from "./refactor/apply.ts";
 import { projectStores } from "./resolve.ts";
 
 /** The problem type each refusal is reported as. */
@@ -40,20 +56,138 @@ function storeProblem(cause: unknown): Response {
   );
 }
 
+/** A declared store, opened. */
+async function openStore(projectRoot: string, name: string): Promise<AssetStore> {
+  const open = storeOpener(() => projectStores(projectRoot));
+  try {
+    return await open(name);
+  } catch (error) {
+    // Undeclared, or a definition its extension refused: the message says which.
+    throw new StoreError("config", errorMessage(error));
+  }
+}
+
 /** One page of a folder of a declared store. */
 export async function listMediaStore(
   projectRoot: string,
   request: MediaStoreListRequest,
 ): Promise<StoreListing> {
-  const open = storeOpener(() => projectStores(projectRoot));
-  let store: AssetStore;
-  try {
-    store = await open(request.store);
-  } catch (error) {
-    // Undeclared, or a definition its extension refused: the message says which.
-    throw new StoreError("config", errorMessage(error));
+  const store = await openStore(projectRoot, request.store);
+  return await store.list(request.dir, request.cursor);
+}
+
+/** What a declared store lets Studio do, and how it is set up. */
+export async function describeMediaStore(
+  projectRoot: string,
+  name: string,
+): Promise<MediaStoreInfo> {
+  const store = await openStore(projectRoot, name);
+  const info: MediaStoreInfo = {
+    capabilities: await store.capabilities(),
+    delivery: store.delivery,
+  };
+  if (store.maxWidth !== undefined) {
+    info.maxWidth = store.maxWidth;
   }
-  return store.list(request.dir, request.cursor);
+  return info;
+}
+
+/** The absolute path of a local copy of a store's file, as the store has it now. */
+export async function readMediaStoreFile(projectRoot: string, request: StoreRef): Promise<string> {
+  const store = await openStore(projectRoot, request.store);
+  return await store.materialize(request.path);
+}
+
+/** The images whose sizes are still being made, one after another: encoding fills every core. */
+let sizing: Promise<void> = Promise.resolve();
+
+/**
+ * Make an added image's sizes once everything added before it has its own. Nobody waits for them:
+ * the original is usable already, and a build makes whichever are missing.
+ */
+function queueSizes(store: AssetStore, entry: StoreEntry, projectRoot: string): void {
+  const before = sizing;
+  sizing = (async () => {
+    await before;
+    try {
+      await makeStoreSizes(store, entry, projectRoot);
+    } catch (error) {
+      console.warn(
+        `The sizes of ${storeUrl(store.name, entry.path)} were not made, so the next build ` +
+          `makes them: ${errorMessage(error)}`,
+      );
+    }
+  })();
+}
+
+/** Resolves when every size queued so far is made, for a host that is about to stop. */
+export async function storeSizesMade(): Promise<void> {
+  await sizing;
+}
+
+/**
+ * Write a file of a store, making its sizes afterwards. Answers null when `ifAbsent` was asked for
+ * and the name is in use.
+ */
+export async function writeMediaStoreFile(
+  projectRoot: string,
+  { ifAbsent = false, path, store: name }: MediaStoreWriteRequest,
+  body: Blob,
+): Promise<StoreEntry | null> {
+  const store = await openStore(projectRoot, name);
+  let entry: StoreEntry;
+  try {
+    entry = await store.write(path, body, { ifAbsent });
+  } catch (error) {
+    if (ifAbsent && error instanceof StoreError && error.code === "exists") {
+      return null;
+    }
+    throw error;
+  }
+  queueSizes(store, entry, projectRoot);
+  return entry;
+}
+
+/** Remove a file of a store. Its sizes stay, for the published site (specs/storage.md §6.3). */
+export async function removeMediaStoreFile(projectRoot: string, request: StoreRef): Promise<void> {
+  const store = await openStore(projectRoot, request.store);
+  await store.remove(request.path);
+}
+
+/**
+ * Rename a file of a store, then rewrite the project's references to it. The rename has happened by
+ * the time references are read, so a pass that fails is part of the answer and not a failed
+ * rename.
+ */
+export async function moveMediaStoreFile(
+  projectRoot: string,
+  request: MediaStoreMoveRequest,
+  formats: () => Promise<FormatRegistry>,
+): Promise<RenameReport> {
+  const store = await openStore(projectRoot, request.store);
+  const entry = await store.move(request.from, request.to);
+  queueSizes(store, entry, projectRoot);
+  // The engine reads a store's file as the project path its site URL would be.
+  const key = (path: string) => `storage/${store.name}/${path}`;
+  const from = key(request.from);
+  const to = key(entry.path);
+  try {
+    return await applyRename({
+      absFrom: join(projectRoot, from),
+      absTo: join(projectRoot, to),
+      registry: await formats(),
+      root: projectRoot,
+    });
+  } catch (error) {
+    return {
+      errors: [{ error: errorMessage(error), path: to }],
+      from,
+      isDir: false,
+      ok: true,
+      references: { files: [], filesChanged: 0, refsUpdated: 0 },
+      to,
+    };
+  }
 }
 
 /** Types a browser runs as a document of the serving origin when it is navigated to. */
@@ -123,19 +257,103 @@ export async function serveStoreFile(url: URL, projectRoot: string): Promise<Res
   }
 }
 
-/** Serve `/__studio/storage/*`; null for any other path. */
-export async function handleStorageApi(
+/** A move as its body asks for it, or null when a member is missing. */
+function moveRequestOf(body: JsonValue): MediaStoreMoveRequest | null {
+  if (!isJsonObject(body)) {
+    return null;
+  }
+  const { from, store, to } = body;
+  return isString(from) && isString(store) && isString(to) ? { from, store, to } : null;
+}
+
+/** The rows of `/__studio/storage/*`, once the project they act on is known. */
+async function answer(
   req: Request,
   url: URL,
-  root: string,
-  activeProjectRoot: string | null = null,
+  projectRoot: string,
+  formats: (projectRoot: string) => Promise<FormatRegistry>,
 ): Promise<Response | null> {
-  if (url.pathname !== "/__studio/storage/list" || req.method !== "GET") {
+  const row = `${req.method} ${url.pathname.slice(STORAGE_ROUTES.length)}`;
+  if (row === "POST move") {
+    /* SAFETY: `json()` resolves to exactly the JSON type, and rejects on anything else. */
+    const body = (await req.json().catch(() => null)) as JsonValue;
+    const request = moveRequestOf(body);
+    return request === null
+      ? problem("invalidRequest", "Expected store, from and to")
+      : Response.json(await moveMediaStoreFile(projectRoot, request, () => formats(projectRoot)));
+  }
+  if (!ROWS.has(row)) {
     return null;
   }
   const store = url.searchParams.get("store");
   if (!store) {
     return problem("invalidRequest", "Missing store");
+  }
+  if (row === "GET list") {
+    /* `folder`, because `dir` is the project directory on every route that takes one. */
+    const request: MediaStoreListRequest = { dir: url.searchParams.get("folder") ?? "", store };
+    const cursor = url.searchParams.get("cursor");
+    if (cursor) {
+      request.cursor = cursor;
+    }
+    return Response.json(await listMediaStore(projectRoot, request));
+  }
+  if (row === "GET info") {
+    return Response.json(await describeMediaStore(projectRoot, store));
+  }
+  const path = url.searchParams.get("path");
+  if (!path) {
+    return problem("invalidRequest", "Missing path");
+  }
+  if (row === "PUT file") {
+    const ifAbsent = url.searchParams.get("new") === "1";
+    const entry = await writeMediaStoreFile(
+      projectRoot,
+      { ifAbsent, path, store },
+      await req.blob(),
+    );
+    return entry === null
+      ? problem("conflict", `Store "${store}" already has a file "${path}".`)
+      : Response.json(entry);
+  }
+  if (row === "DELETE file") {
+    await removeMediaStoreFile(projectRoot, { path, store });
+    return Response.json({ ok: true });
+  }
+  const res = await fileResponse(await readMediaStoreFile(projectRoot, { path, store }));
+  if (res === null) {
+    return problem("internalError", "The local copy of this file is gone; ask again");
+  }
+  res.headers.set("Cache-Control", "no-store");
+  res.headers.set("Content-Type", "application/octet-stream");
+  return res;
+}
+
+const STORAGE_ROUTES = "/__studio/storage/";
+
+const ROWS: ReadonlySet<string> = new Set([
+  "GET list",
+  "GET info",
+  "GET file",
+  "PUT file",
+  "DELETE file",
+]);
+
+export interface StorageApiOptions {
+  activeProjectRoot?: string | null;
+  /** The project's formats, whose documents a rename reads for references. */
+  formats: (projectRoot: string) => Promise<FormatRegistry>;
+}
+
+/** Serve `/__studio/storage/*`; null for any other path. */
+export async function handleStorageApi(
+  req: Request,
+  url: URL,
+  root: string,
+  { activeProjectRoot = null, formats }: StorageApiOptions,
+): Promise<Response | null> {
+  if (!url.pathname.startsWith(STORAGE_ROUTES)) {
+    return null;
   }
   let projectRoot: string;
   try {
@@ -143,14 +361,8 @@ export async function handleStorageApi(
   } catch (error) {
     return problem("invalidRequest", errorMessage(error));
   }
-  /* `folder`, because `dir` is the project directory on every route that takes one. */
-  const request: MediaStoreListRequest = { dir: url.searchParams.get("folder") ?? "", store };
-  const cursor = url.searchParams.get("cursor");
-  if (cursor) {
-    request.cursor = cursor;
-  }
   try {
-    return Response.json(await listMediaStore(projectRoot, request));
+    return await answer(req, url, projectRoot, formats);
   } catch (error) {
     return storeProblem(error);
   }

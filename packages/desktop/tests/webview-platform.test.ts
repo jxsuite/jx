@@ -83,6 +83,11 @@ const responses = new Map<string, JsonValue>(
     dataConnections: { connections: [{ isDefault: true, name: "main" }] },
     dataConnectionTest: { ok: true },
     mediaStoreList: { entries: [] },
+    mediaStoreDelete: null,
+    mediaStoreInfo: { capabilities: { copy: true, move: true, write: true }, delivery: "store" },
+    mediaStoreMove: { ok: true },
+    mediaStoreRead: { data: btoa("bytes") },
+    mediaStoreWrite: { path: "a.jpg", revision: "2" },
     dataPush: { applied: false, plan: [{ kind: "createTable", summary: "Create" }] },
     dataRows: { columns: [{ name: "id", pk: true, type: "text" }], rows: [], total: 0 },
     dataInsertRow: { row: { id: "n" } },
@@ -628,6 +633,15 @@ describe("chromium desktop platform", () => {
     expect(await platform.dataConnectionTest!("main")).toEqual({ ok: true });
     expect(await platform.dataConnectionTest!("media", "storage")).toEqual({ ok: true });
     expect(await platform.listMediaStore!({ dir: "", store: "media" })).toEqual({ entries: [] });
+    const files = platform.mediaStoreFiles!;
+    const at = { path: "a.jpg", store: "media" };
+    expect(await files.describe("media")).toMatchObject({ delivery: "store" });
+    expect(new TextDecoder().decode(await files.read(at))).toBe("bytes");
+    expect(await files.write(at, new Blob(["x"]))).toMatchObject({ revision: "2" });
+    expect(await files.move({ from: "a.jpg", store: "media", to: "b.jpg" })).toMatchObject({
+      ok: true,
+    });
+    await files.remove(at);
     const push = await platform.dataPush!({ dryRun: true });
     expect(push.plan).toHaveLength(1);
     const rows = await platform.dataRows!({ limit: 50, table: "posts" });
