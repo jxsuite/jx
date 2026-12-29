@@ -137,7 +137,13 @@ export function libraryScanDirs(
      optional string `source` is read, and it is tested before use. */
   const content = (config?.content ?? {}) as Record<string, ContentSectionEntry>;
   for (const def of Object.values(content)) {
-    if (!isString(def.source) || def.source === "" || namesOneFile(def.source)) {
+    // A `source` beside `store` is a path in an external store, not a directory here.
+    if (
+      !isString(def.source) ||
+      def.source === "" ||
+      def.store !== undefined ||
+      namesOneFile(def.source)
+    ) {
       continue;
     }
     let source = normalizeDir(def.source);

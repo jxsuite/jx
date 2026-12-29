@@ -162,6 +162,7 @@ describe("project fragment", () => {
       "indexRoute",
       "links",
       "alerts",
+      "store",
     ]);
   });
 

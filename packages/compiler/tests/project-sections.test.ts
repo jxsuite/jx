@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { buildProjectExtensionRegistry } from "../src/site/format-host";
+import { FakeStore } from "./_fake-store.ts";
 import { loadProjectSections, sectionOwnerActive } from "../src/site/project-sections";
 import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
 import type { JsonObject, ProjectConfig } from "@jxsuite/schema/types";
@@ -73,8 +74,8 @@ beforeAll(async () => {
   writeFile(
     "ext/withdata.js",
     `export class WithData {
-  static projectData(sectionValue, ctx) {
-    return { root: ctx.root, section: sectionValue, sawRegistry: Boolean(ctx.registry), sawIo: Boolean(ctx.io), ...("lazy" in ctx && { lazy: ctx.lazy }), ...("includeHeld" in ctx && { includeHeld: ctx.includeHeld }), ...("keepLast" in ctx && { keepLast: ctx.keepLast }), ...(ctx.env.SECTION_KEY && { fromEnv: ctx.env.SECTION_KEY }) };
+  static async projectData(sectionValue, ctx) {
+    return { root: ctx.root, section: sectionValue, sawRegistry: Boolean(ctx.registry), sawIo: Boolean(ctx.io), ...("lazy" in ctx && { lazy: ctx.lazy }), ...("includeHeld" in ctx && { includeHeld: ctx.includeHeld }), ...("keepLast" in ctx && { keepLast: ctx.keepLast }), ...(ctx.env.OPEN && { opened: await ctx.openStore(ctx.env.OPEN).then((store) => store.name, String) }), ...(ctx.env.SECTION_KEY && { fromEnv: ctx.env.SECTION_KEY }) };
   }
 }
 `,
@@ -123,6 +124,22 @@ describe("loadProjectSections", () => {
     try {
       const sections = await loadProjectSections(TMP, projectConfig, registry);
       expect(sections.stuff).toMatchObject({ fromEnv: "from-dev-vars" });
+    } finally {
+      rmSync(resolve(TMP, ".dev.vars"));
+    }
+  });
+
+  it("opens a declared store for an owner, from the host's own or by loading them", async () => {
+    writeFile(".dev.vars", "OPEN=media\n");
+    try {
+      const store = new FakeStore(resolve(TMP, "cache"));
+      const stores = { errors: [], stores: [store] };
+      const given = await loadProjectSections(TMP, projectConfig, registry, { stores });
+      expect(given.stuff).toMatchObject({ opened: "media" });
+      const loaded = await loadProjectSections(TMP, projectConfig, registry);
+      expect(loaded.stuff).toMatchObject({
+        opened: 'Error: project.json declares no usable store named "media"',
+      });
     } finally {
       rmSync(resolve(TMP, ".dev.vars"));
     }

@@ -8,7 +8,6 @@ claims:
   - storage.md#6
   - storage.md#6.2
   - storage.md#6.3
-  - storage.md#8
   - storage.md#9
   - storage.md#10.2
   - storage.md#10.3
@@ -34,7 +33,7 @@ size: L
 
 ## Context
 
-`storage.md` §2, §4 to §6, §9 and §11 are `Partial`, §3, §7 and §10.1 are `Implemented` and the rest is `Pending`. Today a project's media can only live in its repository: listing, upload, rename and preview are keyed on a path under `public/` or beside a content entry (`packages/studio/src/files/media-paths.ts`, `packages/studio/src/ui/media-picker.ts`), and an asset mount is strictly a local directory resolved synchronously (`packages/schema/src/asset-paths.ts`).
+`storage.md` §2, §4 to §6, §9 and §11 are `Partial`, §3, §7, §8 and §10.1 are `Implemented` and the rest is `Pending`. Today a project's media can only live in its repository: listing, upload, rename and preview are keyed on a path under `public/` or beside a content entry (`packages/studio/src/files/media-paths.ts`, `packages/studio/src/ui/media-picker.ts`), and an asset mount is strictly a local directory resolved synchronously (`packages/schema/src/asset-paths.ts`).
 
 A site built on this repository already needed a one-off extension to build its project pages from a Drive folder, and met three gaps. No `env` or `root` reached a remote loader; a failed remote load became an empty collection; and downloads had to be written into `public/`. The first two are closed (`extensions.md` §8).
 
@@ -59,7 +58,7 @@ A site built on this repository already needed a one-off extension to build its 
 
 - **Contract.** `packages/schema/src/asset-store.ts` (new), the `stores` role in `format-registry.ts`, `entrySchema` on the connector block composed by `provider` in `project-schemas.ts`.
 - **Build.** Done: `packages/compiler/src/site/store-media.ts` publishes every store URL and answers an image's sizes. An image's focal point is read once a store's files can be read in part, with the alternative text and tags in the Studio writing slice, and storage.md §7 then stops excluding it.
-- **Content.** `extensions/parser/src/content-loader.ts` accepts `store`, mirrors documents into the cache and runs its directory loader over the mirror.
+- **Content.** Done: `extensions/parser/src/store-source.ts` copies documents into the cache and `content-loader.ts` runs its directory loader over the copy; `extensions/storage/src/media-folders.ts` reads photo folders. A format that reads a store itself says `store: true`.
 - **Server.** `/__studio/storage/*` in `STUDIO_ROUTES`, shared by the dev and desktop servers; `serveProjectFile` answers `/storage/` through `materialize`; `refactor/{mounts,find-refs,apply}.ts` accept store targets.
 - **Studio.** An optional `mediaStores` platform member. It must not go through `uploadFile`, because `plainWriteRoute` (`packages/studio/src/platform.ts`) turns those calls into project-state writes for files the project does not hold. One new module, `media/media-backend.ts`, is where upload, replace, duplicate, rename, delete and alternative-text writes branch; the favicon upload and `media-record.ts` move onto it. Shrinking reuses `media/image-bake.ts` and `media/image-recipe.ts`. The Test button in `panels/data-grid.ts`, hard-coded to `connections` and `data`, is generalized.
 - **Per package.** `bunfig.toml`, README, `release-please-config.json`, `.release-please-manifest.json`, `packages/catalog/catalog.json`, `docs/extending/extensions/first-party.md` and `bun.nix`, as the commerce providers do.
@@ -93,7 +92,7 @@ A site built on this repository already needed a one-off extension to build its 
 | ST1.3  | `AssetStore`, the `stores` role, `entrySchema`; `@jxsuite/storage` with the cache and the reserved area | §2, §3, §4, §5 | done  |
 | ST1.4  | `storage-s3`, the connection test and the Settings section                                              | §10.1          | done  |
 | ST1.5  | Build: stored sizes, both delivery modes, redirects, CSP                                                | §6.1, §7       | done  |
-| ST1.6  | Content: `store` on a content type, document mirroring, `MediaFolders`                                  | §8             | open  |
+| ST1.6  | Content: `store` on a content type, document mirroring, `MediaFolders`                                  | §8             | done  |
 | ST1.7  | Studio browsing: routes, `mediaStores`, library, picker, thumbnails, canvas                             | §9             | open  |
 | ST1.8  | Studio writing: destination, shrinking, background sizes, replace, rename, delete, usage                | §6.2, §9       | open  |
 | ST1.9  | `storage-drive`, and the site with the one-off extension moved onto it                                  | §10.2          | open  |

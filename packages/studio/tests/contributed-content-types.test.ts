@@ -296,6 +296,7 @@ describe("parser contribution fixture", () => {
       "indexRoute",
       "links",
       "alerts",
+      "store",
     ]);
   });
 });

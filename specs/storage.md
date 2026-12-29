@@ -28,7 +28,7 @@ Four rules hold throughout:
 
 ## 2. Packages
 
-> **Status: Partial.** `@jxsuite/storage` holds `Storage`, the cache and the reserved area, and `@jxsuite/storage-s3` is built. `MediaFolders` and the other two provider packages do not exist.
+> **Status: Partial.** `@jxsuite/storage` and `@jxsuite/storage-s3` are built. The other two provider packages do not exist.
 
 | Package                   | Provides                                                                                                                                  |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -92,7 +92,7 @@ A document refers to a file in a store as `/storage/<store>/<path>`, each path s
 
 ## 5. The store contract
 
-> **Status: Partial.** The contract, its cache and `loadAssetStores` are built, and the site build uses them. No other host does.
+> **Status: Partial.** The contract, its cache and `loadAssetStores` are built. The site build uses them for media and for content, and the dev server for content. Neither the dev server nor Studio shows a store's media.
 
 Core packages may not import an extension, so they reach a store through a capability. The section owner declares `stores`:
 
@@ -111,7 +111,7 @@ An `AssetStore` is separate from an asset mount (`extensions.md` §8.5). A mount
 | `list(dir, cursor?)`                                                  | One page of a folder's entries, and a `cursor` when there are more. Never names the reserved area                                                                         |
 | `stat(path)`                                                          | One entry, or `null` when there is no such file. A failure to ask is an error, never `null`                                                                               |
 | `read(path, range?)`                                                  | The file's bytes, or the part in `range`                                                                                                                                  |
-| `materialize(path)`                                                   | The absolute path of a local copy of the current revision                                                                                                                 |
+| `materialize(file)`                                                   | The absolute path of a local copy of the current revision. `file` is a path, or an entry a listing answered, which spares asking about it again                           |
 | `write(path, body, { ifAbsent })`, `move`, `remove`                   | Change the store. With `ifAbsent`, a name already in use is refused. The reserved area is refused always                                                                  |
 | `publicUrl(path, revision?)`                                          | The address visitors load the file from, or `null` under `delivery: "site"`. A stored size needs no `revision`, because its name changes with its bytes                   |
 | `derived.find`, `derived.put`, `derived.materialize`, `derived.prune` | The only way to reach the reserved area (§6)                                                                                                                              |
@@ -189,9 +189,9 @@ Replacing, renaming or deleting an original leaves its sizes in place, because t
 
 ## 8. Content from a store
 
-> **Status: Pending.** A content type's `source` is a local path or an `http(s)` URL.
+> **Status: Implemented.** `loadStoreType` (`extensions/parser/src/content-loader.ts`) and `MediaFolders` (`extensions/storage/src/media-folders.ts`).
 
-A content type names a store beside its source, and `source` is then a path in that store:
+A content type names a store beside its source, and `source` is then a path in that store, or the whole store when it is left out:
 
 ```json
 "projects": {
@@ -201,28 +201,44 @@ A content type names a store beside its source, and `source` is then a path in t
 }
 ```
 
+Every other option of a content type (`where`, `exclude`, `idField`, `route` and the rest, `parser.md` §9) means what it means for a local source, and `{locale}` in `source` names a folder of the store. The type publishes no mount of its own (`parser.md` §9.1), because the store's files have URLs already.
+
 ### 8.1 Document collections
 
-For a format that reads documents (`Markdown`, `Csv`, JSON), the documents are copied to the cache, and the collection loads from there exactly as it loads from a local directory. Media is not copied. A relative media reference in a document becomes the store URL of the file it names, and one that names no file is reported like any broken content reference.
+> **Status: Implemented.**
+
+For a format that reads documents (`Markdown`, `Csv`, JSON), the documents are copied to the cache, and the collection loads from there exactly as it loads from a local directory. Media is not copied. A relative media reference in a document, resolved against the document's own folder, becomes the store URL of the file it names, and one that names no file is reported like any broken content reference. It may leave `source`, and it may not leave the store. A relative link to a file under `source` that is not an entry becomes the file's store URL.
+
+The copies are in `.cache/content/`, one directory for each content type and locale, at the paths the documents have in the store. Every document is fetched before the directory changes, and one the store no longer has is removed from it. Two documents whose paths differ only in letter case are an error, because some disks hold one file for both. An entry's `_meta.mtime` is the store's date for its document.
 
 ### 8.2 `MediaFolders`
 
-Each folder directly under `source` is one entry:
+> **Status: Implemented.**
 
-| Field         | Value                                                                                         |
-| ------------- | --------------------------------------------------------------------------------------------- |
-| `name`        | The folder's name                                                                             |
-| `description` | The folder's description, in a service that has one                                           |
-| `photos`      | The folder's images, each with `src` (a store URL), `name`, and `description` when it has one |
-| `cover`       | The `src` of the image named `cover`, or of the first                                         |
-| `order`       | The folder's position in the service's own listing                                            |
-| `sourceId`    | The service's id for the folder, in a service that has them                                   |
+A format class with `"store": true` in its `format` block (`extensions.md` §7) reads the store itself. `MediaFolders` is one. Each folder directly under `source` is one entry:
 
-An optional `index.md` in the folder supplies the entry's body and overrides any of these fields, so a service with no folder descriptions can still say everything the format can. The entry id is the folder's name made URL-safe, or the field `idField` names.
+| Field         | Value                                                                                                                                                                      |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`        | The folder's name                                                                                                                                                          |
+| `description` | The folder's description, in a service that has one                                                                                                                        |
+| `photos`      | The folder's images, each with `src` (a store URL), `name` (the file's name without its extension), and `description` when it has one. Ordered by name, numbers as numbers |
+| `cover`       | The `src` of the image named `cover` or `featured`, or of the first. Absent in a folder with no image                                                                      |
+| `order`       | The folder's position in the service's own listing                                                                                                                         |
+| `sourceId`    | The service's id for the folder, in a service that has them                                                                                                                |
+
+An image is an AVIF, GIF, JPEG, PNG, SVG or WebP file directly in the folder, by the media type the service gives and otherwise by its name.
+
+An optional `index.md` in the folder supplies the entry's body and overrides any of these fields, so a service with no folder descriptions can still say everything the format can. Its `cover` and `photos` may name the folder's images by file name, and media in its body is resolved as §8.1 says. Its links are left as written.
+
+The entry id is the folder's name made URL-safe, or the field `idField` names. An entry's `_meta.mtime` is the date of the newest image or `index.md` in the folder.
 
 ### 8.3 Failure
 
-A store that cannot be read fails the load, and the hosts treat it as any remote source (`extensions.md` §8): a build stops, and a host an author is working in shows the last copy it loaded.
+> **Status: Implemented.**
+
+A store that cannot be read fails the load, and so does a store the project does not declare. The hosts treat either as they treat any remote source (`extensions.md` §8): a build stops, and a host an author is working in shows the last copy it loaded.
+
+---
 
 ## 9. Studio
 

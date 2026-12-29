@@ -338,6 +338,7 @@ describe("buildExtensionsPayload", () => {
         "indexRoute",
         "links",
         "alerts",
+        "store",
       ]);
     } finally {
       rmSync(root, { force: true, recursive: true });

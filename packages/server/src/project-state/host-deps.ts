@@ -205,7 +205,11 @@ export const sourceCollections: CollectionResolver = (input) => {
     return Promise.resolve(out);
   }
   for (const [type, def] of Object.entries(content)) {
-    if (!isJsonObject(def) || !isString(def.source) || /^[a-z][a-z0-9+.-]*:/i.test(def.source)) {
+    // Entries in an external store are no file of the project (specs/storage.md §8).
+    if (!isJsonObject(def) || def.store !== undefined || !isString(def.source)) {
+      continue;
+    }
+    if (/^[a-z][a-z0-9+.-]*:/i.test(def.source)) {
       continue;
     }
     const source = projectPath(def.source);

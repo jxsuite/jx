@@ -35,6 +35,7 @@
   },
   "devDependencies": {
     "@jxsuite/compiler": "workspace:^",
+    "@jxsuite/parser": "workspace:^",
     "ajv": "^8.20.0"
   },
   "jx": "./jx-extension.json"

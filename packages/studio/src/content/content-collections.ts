@@ -154,7 +154,7 @@ const PAGES: ContentCollection = {
 /** Every collection the Content workspace lists: Pages first, then the declared ones. */
 export function contentCollections(): ContentCollection[] {
   const declared = Object.entries(contentSection()).map(([name, def]): ContentCollection => ({
-    fileBacked: namesFile(def.source),
+    fileBacked: def.store === undefined && namesFile(def.source),
     item: itemNoun(name),
     key: name,
     kind: "collection",
@@ -171,11 +171,14 @@ export function contentCollectionKeys(): string[] {
 
 /**
  * The project-relative file a file-backed collection's entries are rows of (`./content/p.csv` →
- * `content/p.csv`), or `null` for a collection whose source is a directory, or none at all.
+ * `content/p.csv`), or `null` for a collection whose source is a directory or in an external store,
+ * or none at all.
  */
 export function collectionSourceFile(key: string): string | null {
-  const source = contentSection()[key]?.source;
-  return source !== undefined && namesFile(source) ? source.replace(/^\.\//, "") : null;
+  const { source, store } = contentSection()[key] ?? {};
+  return store === undefined && source !== undefined && namesFile(source)
+    ? source.replace(/^\.\//, "")
+    : null;
 }
 
 /** The schema a collection declares, file-backed or not, or `null` for none. */

@@ -174,9 +174,10 @@ export const formatDefSchema = {
       type: "boolean",
     },
     extensions: {
-      description: 'File extensions this format claims, with leading dot (e.g. [".md"]).',
+      description:
+        'File extensions this format claims, with leading dot (e.g. [".md"]). Empty only for a ' +
+        "format that reads a store's folders rather than files.",
       items: { pattern: String.raw`^\.`, type: "string" },
-      minItems: 1,
       type: "array",
     },
     mediaType: {
@@ -188,7 +189,16 @@ export const formatDefSchema = {
       description: "When true, the load capability accepts http(s) URLs as sources.",
       type: "boolean",
     },
+    store: {
+      description:
+        "When true, the load capability reads a path in an external store itself, through " +
+        "options.store. Any other format is given local copies of a store's documents.",
+      type: "boolean",
+    },
   },
+  // Claiming no extension is for a format that reads folders, and only a store has those to give.
+  if: { properties: { store: { const: true } }, required: ["store"] },
+  else: { properties: { extensions: { minItems: 1 } } },
   required: ["extensions"],
   type: "object",
 } as const;

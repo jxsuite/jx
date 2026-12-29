@@ -1001,6 +1001,8 @@ export interface StudioPlatform {
  */
 export interface ContentSectionEntry {
   source?: string;
+  /** Set when `source` is a path in an external store, and no path of the project (storage.md §8). */
+  store?: unknown;
   format?: string;
   schema?: ContentTypeSchema;
   /** The field a file-backed collection's records are identified by (the loader's `idField`). */

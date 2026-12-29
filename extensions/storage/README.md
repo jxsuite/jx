@@ -6,9 +6,10 @@ The specification is [specs/storage.md](../../specs/storage.md).
 
 ## Overview
 
-One class, declared in `jx-extension.json`:
+Two classes, declared in `jx-extension.json`:
 
 - **`Storage`** owns the `storage` section of `project.json`, a map of store name to definition. Its `stores` role answers one `AssetStore` (`@jxsuite/schema/asset-store`) for each, its `env` role names the variables their definitions read, and its `head` role connects a page to a store's public address early.
+- **`MediaFolders`** is a content format that reads a store itself: each folder under a content type's `source` is an entry with its name, its photos and a cover.
 
 What a site gets from it is in [External stores](https://jxsuite.com/docs/framework/site/external-stores).
 

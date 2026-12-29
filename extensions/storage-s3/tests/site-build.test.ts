@@ -49,10 +49,11 @@ function write(path: string, content: string | JsonObject) {
   writeFileSync(file, isString(content) ? content : JSON.stringify(content));
 }
 
-function project(media: JsonObject) {
+function project(media: JsonObject, content: JsonObject = {}) {
   write("project.json", {
     build: { outDir: "./dist" },
-    extensions: ["@jxsuite/storage", "@jxsuite/storage-s3"],
+    content,
+    extensions: ["@jxsuite/parser", "@jxsuite/storage", "@jxsuite/storage-s3"],
     images: { formats: ["avif", "jpeg"], widths: [320, 640] },
     name: "Bucket",
     storage: {
@@ -151,6 +152,62 @@ test("copied into the site, with no document edited", async () => {
   await buildSite(TMP);
   expect(page()).toBe(html);
   expect(originalsRead()).toEqual([]);
+});
+
+const inBucket = { $ref: "#/storage/media" };
+const content = {
+  posts: { format: "Markdown", source: "posts/", store: inBucket },
+  projects: { format: "MediaFolders", source: "projects/", store: inBucket },
+};
+
+test("pages come from documents and photo folders in the bucket", async () => {
+  project({ publicUrl: "https://media.example" }, content);
+  const entry = (contentType: string) => ({
+    $prototype: "ContentEntry",
+    contentType,
+    id: { $ref: "#/$params/slug" },
+  });
+  write("pages/projects/[slug].json", {
+    $paths: { contentType: "projects" },
+    children: [
+      { tagName: "h1", textContent: "${state.project.data.name}" },
+      { attributes: { alt: "", src: "${state.project.data.cover}" }, tagName: "img" },
+    ],
+    state: { project: entry("projects") },
+    tagName: "main",
+  });
+  write("pages/posts/[slug].json", {
+    $paths: { contentType: "posts" },
+    children: [{ children: "${state.post.$children}", tagName: "article" }],
+    state: { post: entry("posts") },
+    tagName: "main",
+  });
+  s3.put("site/projects/Smith Kitchen/1.jpg");
+  s3.put("site/projects/Smith Kitchen/cover.jpg");
+  s3.put("site/projects/Jones Deck/a.jpg");
+  s3.put("site/posts/hello.md", "# Hello\n\n![A deck](../spring/deck.jpg)\n");
+
+  const { errors } = await buildSite(TMP);
+  expect(errors).toEqual([]);
+  const read = (path: string) => readFileSync(join(TMP, "dist", path, "index.html"), "utf8");
+  const kitchen = read("projects/smith-kitchen");
+  expect(kitchen).toContain("Smith Kitchen</h1>");
+  expect(kitchen).toMatch(/https:\/\/media\.example\/_jx\/[^ ]+\/cover-320-/);
+  expect(read("projects/jones-deck")).toMatch(/\/a-320-/);
+  expect(read("posts/hello")).toMatch(/https:\/\/media\.example\/_jx\/[^ ]+\/deck-320-/);
+});
+
+test("content that cannot be read fails the build rather than leaving its pages out", async () => {
+  project({ publicUrl: "https://media.example" }, content);
+  s3.answers.push(...Array.from({ length: 20 }, () => new Response("", { status: 403 })));
+  let said = "";
+  try {
+    await buildSite(TMP);
+  } catch (error) {
+    said = String(error);
+  }
+  expect(said).toContain('Content type "posts": cannot load "posts" in store "media"');
+  expect(said).not.toContain(SECRET);
 });
 
 test("a bucket that cannot be reached fails the build", async () => {

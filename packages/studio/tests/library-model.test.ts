@@ -267,6 +267,7 @@ describe("libraryScanDirs", () => {
         none: {},
         posts: { source: "./content/posts/" },
         root: { source: "./" },
+        stored: { source: "photos/", store: { $ref: "#/storage/media" } },
       },
     };
     expect(libraryScanDirs(["pages", "content"], config)).toEqual([

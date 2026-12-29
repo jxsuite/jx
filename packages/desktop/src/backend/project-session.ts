@@ -416,7 +416,9 @@ function collectionSourceRoots(root: string): string[] {
   }
   const roots: string[] = [];
   for (const def of Object.values(content)) {
-    const source = isNonNullObject(def) && "source" in def ? def.source : null;
+    // A `source` beside `store` is a path in an external store (specs/storage.md §8).
+    const local = isNonNullObject(def) && "source" in def && !("store" in def);
+    const source = local ? def.source : null;
     if (!isString(source) || source.trim() === "") {
       continue;
     }

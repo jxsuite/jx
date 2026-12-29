@@ -47,7 +47,7 @@ The section's **value schema is not duplicated here**. It lives in the package's
 Behavior attaches through [capability methods](/docs/extending/extensions/capabilities) on the same class. The `projectData` capability turns the raw section value into loaded data:
 
 ```text
-projectData(sectionValue, { projectConfig, root, registry, io, env, lazy?, includeHeld?, keepLast? }) → unknown
+projectData(sectionValue, { projectConfig, root, registry, io, env, openStore, lazy?, includeHeld?, keepLast? }) → unknown
 ```
 
 The compiler's site build and the dev server's resolve path both call it, storing the result as `_project[<key>]` in resolved scope, so the parser's `projectData` loads content types through the format registry and pages see the entries as `config._project.content`. The auth extension's `projectData` is nearly a passthrough: it exposes the section's identifiers under `_project.auth` (never secrets).
@@ -63,6 +63,8 @@ A build reads every part of every section, so it calls `projectData` without `la
 ### Reading a remote source
 
 `env` holds the host's environment: the process environment with the project's `.dev.vars` applied over it. Store the name of a variable in the section, and read its value from `env`. The same `env` reaches `assets`, `head`, `emit` and a format's `load`. Everything these methods return is published, so never return a value you read from it.
+
+`openStore(name)` answers an [external store](/docs/framework/site/external-stores) the project declares, for a section that reads content from one. It rejects when there is no store by that name, and nothing is contacted until you ask.
 
 When a source cannot be read, throw. A build stops and shows your message, because a site published without its content is worse than a failed build. The dev server and Studio pass `keepLast: true`. You may then return the last data that loaded, or empty data if nothing has loaded yet, and log the failure.
 

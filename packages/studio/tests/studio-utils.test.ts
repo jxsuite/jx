@@ -12,7 +12,7 @@ import {
 
 /**
  * Two spellings for one thing, and both are real: `"uri-reference"` is JSON Schema's own and the
- * one the SPEC uses (it is what `rewriteEntryAssets` keys its asset rewrite on), while `"image"` is
+ * one the SPEC uses (it is what `rewriteEntryRefs` keys its asset rewrite on), while `"image"` is
  * Studio's shorthand for component props and settings schemas.
  *
  * They used to be accepted in DIFFERENT places, so which editor a field got depended on which panel

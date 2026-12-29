@@ -225,7 +225,7 @@ export function contentMountFor(
     }
   };
   for (const [name, def] of Object.entries(content)) {
-    if (!def?.source || !SAFE_CONTENT_TYPE_NAME.test(name)) {
+    if (!def?.source || def.store !== undefined || !SAFE_CONTENT_TYPE_NAME.test(name)) {
       continue;
     }
     const dir = normalizeSource(def.source);

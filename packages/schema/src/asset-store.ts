@@ -150,8 +150,11 @@ export interface AssetStore {
   /** One entry, or null when there is no such file. A failure to ask rejects. */
   stat: (path: string) => Promise<StoreEntry | null>;
   read: (path: string, range?: ByteRange) => Promise<ReadableStream<Uint8Array>>;
-  /** The absolute path of a local copy of the file's current revision. */
-  materialize: (path: string) => Promise<string>;
+  /**
+   * The absolute path of a local copy of the file's current revision. Given the entry a listing
+   * answered, it asks the service nothing it already said.
+   */
+  materialize: (file: string | StoreEntry) => Promise<string>;
   write: (path: string, body: Blob, options?: StoreWriteOptions) => Promise<StoreEntry>;
   move: (from: string, to: string) => Promise<StoreEntry>;
   remove: (path: string) => Promise<void>;
@@ -281,4 +284,35 @@ export function parseStoreUrl(url: string): StoreRef | null {
   }
   const path = cleanStorePath(decoded.slice(slash + 1));
   return path === null ? null : { path, store };
+}
+
+/** How many requests {@link eachStoreRequest} has in progress: enough to hide a round trip. */
+const REQUESTS_AT_ONCE = 8;
+
+/**
+ * Ask a store about each item, a few at a time, answering in the order asked. A folder of a
+ * thousand documents asked for all at once is refused by some services and slows the rest.
+ */
+export async function eachStoreRequest<Item, Answer>(
+  items: readonly Item[],
+  ask: (item: Item) => Promise<Answer>,
+): Promise<Answer[]> {
+  const answers: Answer[] = [];
+  for (let start = 0; start < items.length; start += REQUESTS_AT_ONCE) {
+    const some = items.slice(start, start + REQUESTS_AT_ONCE);
+    answers.push(...(await Promise.all(some.map((item) => ask(item)))));
+  }
+  return answers;
+}
+
+/** Every entry of one folder (`""` is the root), page by page. */
+export async function listStoreFolder(store: AssetStore, dir: string): Promise<StoreEntry[]> {
+  const entries: StoreEntry[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await store.list(dir, cursor);
+    entries.push(...page.entries);
+    ({ cursor } = page);
+  } while (cursor !== undefined);
+  return entries;
 }

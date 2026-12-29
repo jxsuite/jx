@@ -19,7 +19,12 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { readFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { withBase } from "@jxsuite/schema/asset-paths";
-import { STORE_URL_ROOT, parseStoreUrl, storeUrl } from "@jxsuite/schema/asset-store";
+import {
+  STORE_URL_ROOT,
+  listStoreFolder,
+  parseStoreUrl,
+  storeUrl,
+} from "@jxsuite/schema/asset-store";
 import type {
   AssetStore,
   StoreEntry,
@@ -144,7 +149,7 @@ export class StoreMedia {
       address === null
         ? storeUrl(store.name, entry.path)
         : `/assets/${store.name}-${digest(`${entry.path}\n${entry.revision}`)}${extname(entry.path)}`;
-    this.#outputs.set(decodeURIComponent(url), await store.materialize(entry.path));
+    this.#outputs.set(decodeURIComponent(url), await store.materialize(entry));
     return url;
   }
 
@@ -388,7 +393,7 @@ export class StoreMedia {
       throw new Error("a store's images are encoded only by a build with a variant cache");
     }
     const manifest = await resolveManifest(
-      await store.materialize(entry.path),
+      await store.materialize(entry),
       storeUrl(store.name, entry.path),
       config,
       projectRoot,
@@ -493,16 +498,11 @@ function collector(into: Set<string>): UrlMap {
 
 async function listFiles(store: AssetStore, dir: string): Promise<ReadonlyMap<string, StoreEntry>> {
   const files = new Map<string, StoreEntry>();
-  let cursor: string | undefined;
-  do {
-    const page = await store.list(dir, cursor);
-    for (const entry of page.entries) {
-      if (entry.type === "file") {
-        files.set(entry.path, entry);
-      }
+  for (const entry of await listStoreFolder(store, dir)) {
+    if (entry.type === "file") {
+      files.set(entry.path, entry);
     }
-    ({ cursor } = page);
-  } while (cursor !== undefined);
+  }
   return files;
 }
 

@@ -8,6 +8,7 @@ import { resetStudioState } from "./harness";
 import {
   PAGES_COLLECTION,
   collectionKeyOfPath,
+  collectionSourceFile,
   contentCacheDrops,
   contentCollection,
   contentCollectionKeys,
@@ -55,6 +56,15 @@ describe("the collections", () => {
 
   test("a source naming one file is a file-backed collection", () => {
     expect(contentCollection("products")?.fileBacked).toBe(true);
+  });
+
+  test("a file in an external store backs no collection here", () => {
+    const store = { $ref: "#/storage/media" };
+    resetStudioState({
+      projectConfig: { content: { prices: { format: "csv", source: "prices.csv", store } } },
+    });
+    expect(contentCollection("prices")?.fileBacked).toBe(false);
+    expect(collectionSourceFile("prices")).toBeNull();
   });
 
   test("an undeclared key names no collection", () => {

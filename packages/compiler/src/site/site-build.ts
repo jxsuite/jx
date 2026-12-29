@@ -666,9 +666,25 @@ export async function buildSite(
     }
   }
 
+  // ── 3a. External stores (storage.md §5) ─────────────────────────────────
+  // Declared here and contacted by the first content type or document that names
+  // One of their files.
+  const { errors: storeErrors, stores } = await loadAssetStores(
+    registry,
+    projectConfig,
+    projectRoot,
+  );
+  errors.push(...storeErrors);
+  for (const message of storeErrors) {
+    console.error(message);
+  }
+
   // ── 3b. Load extension-contributed project sections ────────────────────
   log("Loading project sections...");
-  const sections = await loadProjectSections(projectRoot, projectConfig, registry, { includeHeld });
+  const sections = await loadProjectSections(projectRoot, projectConfig, registry, {
+    includeHeld,
+    stores: { errors: storeErrors, stores },
+  });
   const sectionKeys = Object.keys(sections);
   if (sectionKeys.length > 0) {
     log(`  Loaded ${sectionKeys.length} section(s): ${sectionKeys.join(", ")}`);
@@ -693,18 +709,6 @@ export async function buildSite(
     );
   }
   const assetRefs = new Set<string>();
-
-  // ── 3d. External stores (storage.md §7) ─────────────────────────────────
-  // Declared here and contacted by the first document that names one of their files.
-  const { errors: storeErrors, stores } = await loadAssetStores(
-    registry,
-    projectConfig,
-    projectRoot,
-  );
-  errors.push(...storeErrors);
-  for (const message of storeErrors) {
-    console.error(message);
-  }
 
   // ── 4. Expand dynamic routes ────────────────────────────────────────────
   const extensionHead = await collectExtensionHead(registry, projectConfig, projectRoot);

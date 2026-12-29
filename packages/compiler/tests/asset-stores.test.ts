@@ -8,7 +8,7 @@ import { ExtensionRegistry, FormatEntry } from "@jxsuite/schema/extension-regist
 import type { ClassDefLike, StoresContext } from "@jxsuite/schema/format-registry";
 import { isJsonObject } from "@jxsuite/schema/guards";
 import type { JxDocumentValue } from "@jxsuite/schema/types";
-import { loadAssetStores } from "../src/site/asset-stores.ts";
+import { loadAssetStores, storeOpener } from "../src/site/asset-stores.ts";
 
 let root: string;
 beforeEach(() => {
@@ -114,4 +114,27 @@ test("reports a refused definition and a name two sections share, and keeps the 
     'Store conflict: "media" is declared by more than one section',
   ]);
   expect(stores.map((store) => store.name)).toEqual(["media", "other"]);
+});
+
+test("opens a store by name, loading them once, and says why one is missing", async () => {
+  const registry = registryOf(owner("First", "first", () => [{ name: "media" }]));
+  let loads = 0;
+  const open = storeOpener(async () => {
+    loads += 1;
+    const { stores } = await loadAssetStores(registry, { first: { a: 1 } }, root);
+    return { errors: ['Store "x" needs "bucket".'], stores };
+  });
+  const media = await open("media");
+  expect(media.name).toBe("media");
+  let message = "";
+  try {
+    await open("x");
+  } catch (error) {
+    message = String(error);
+  }
+  expect(message).toContain('no usable store named "x": Store "x" needs "bucket".');
+  expect(loads).toBe(1);
+
+  const none = storeOpener(() => Promise.resolve({ errors: [], stores: [] }));
+  await expect(none("x")).rejects.toThrow(/named "x"$/);
 });

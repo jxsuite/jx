@@ -134,7 +134,9 @@ export class ExtensionRegistry {
     }
 
     // The format-dispatch view; its constructor enforces (extension, capability) exclusivity.
-    this.#formats = new FormatRegistry(this.#classes.filter((e) => e.extensions.length > 0));
+    this.#formats = new FormatRegistry(
+      this.#classes.filter((e) => e.extensions.length > 0 || e.store),
+    );
   }
 
   get extensions(): readonly ExtensionInfo[] {

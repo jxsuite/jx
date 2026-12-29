@@ -6,9 +6,12 @@ spec:
   - storage.md#4
   - storage.md#6.1
   - storage.md#7
+  - storage.md#8
   - storage.md#10.1
 code:
   - extensions/storage/src/storage.ts
+  - extensions/storage/src/media-folders.ts
+  - extensions/parser/src/store-source.ts
   - extensions/storage-s3/src/s3.ts
   - packages/compiler/src/site/store-media.ts
 ---
@@ -106,6 +109,73 @@ If the key can only read, the build says so and keeps new sizes in `dist/`.
 With `images.service` set to `"cloudflare"`, no sizes are made. Cloudflare resizes the store's public address, so allow that host under _Images > Transformations > Sources_.
 
 A [focal point](/docs/framework/site/images#focal-point) saved in a file isn't read from a store yet. Set `objectPosition` on the image instead.
+
+## Content from a store
+
+A [content collection](/docs/framework/site/content-collections) can live in a store too. Name the store beside `source`, and `source` becomes a path in it:
+
+```json
+{
+  "content": {
+    "posts": {
+      "store": { "$ref": "#/storage/media" },
+      "source": "posts/",
+      "format": "Markdown",
+      "route": "/blog/{id}"
+    }
+  }
+}
+```
+
+It works with Markdown, CSV and JSON, and every other collection option means what it always does. A picture written relative to its document, such as `![A deck](../photos/deck.jpg)`, is served from the store. Leave `source` out to use the whole store.
+
+The build stops if the store can't be read, so an outage never publishes a site with its pages missing. While you work, the dev server and Studio show the last copy they loaded and report the problem in the console.
+
+:::doc-warning
+Studio previews pages built from these entries, but it can't open or edit the entries themselves. Edit them in the store.
+:::
+
+### A page for each photo folder
+
+`MediaFolders` turns folders of photos into entries, with nothing to write by hand:
+
+```json
+{
+  "content": {
+    "projects": {
+      "store": { "$ref": "#/storage/media" },
+      "source": "projects/",
+      "format": "MediaFolders"
+    }
+  }
+}
+```
+
+Each folder in `projects/` is one entry with these fields:
+
+| Field         | What it holds                                                                                                     |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `name`        | The folder's name                                                                                                 |
+| `description` | The folder's description, if the service has those                                                                |
+| `photos`      | The images in the folder, each with `src`, `name` and sometimes `description`. `photo 2` comes before `photo 10`  |
+| `cover`       | The address of the image named `cover` or `featured`, or else the first one. A folder with no images has no cover |
+| `order`       | The folder's position in the store's own listing                                                                  |
+| `sourceId`    | The service's own id for the folder, if it has one                                                                |
+
+The entry's id is the folder's name in URL form, so `Smith Kitchen` is `smith-kitchen`. Set `idField` to use another field.
+
+S3 has no folder descriptions. To add one, put an `index.md` in the folder. Its frontmatter adds or replaces fields, and its text becomes the entry's body:
+
+```md
+---
+description: Walnut cabinets and a new island.
+cover: island.jpg
+---
+
+The owners wanted **more light**.
+```
+
+To leave out folders that have no photos yet, filter on the cover: `"where": { "cover": { "$exists": true } }`.
 
 ## Related
 

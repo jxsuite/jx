@@ -1542,6 +1542,25 @@
                     "WARNING": "doc-warning"
                   }
                 ]
+              },
+              "store": {
+                "description": "The external store the entries are in, an entry of the `storage` section. `source` is then a path in that store, and the whole store when it is left out.",
+                "type": "object",
+                "properties": {
+                  "$ref": {
+                    "type": "string",
+                    "pattern": "^#/storage/[a-z0-9][a-z0-9-]*$"
+                  }
+                },
+                "required": [
+                  "$ref"
+                ],
+                "additionalProperties": false,
+                "examples": [
+                  {
+                    "$ref": "#/storage/media"
+                  }
+                ]
               }
             }
           }
