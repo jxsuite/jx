@@ -391,6 +391,7 @@ describe("image-transform", () => {
         join(TMP, "public/images/hero.png"),
         `${TMP}/.cache/images`,
         defaultConfig,
+        "hero",
       );
       // The fresh manifest replaces the stale entry under the same content/config key.
       expect(setCached).toHaveBeenCalledWith(

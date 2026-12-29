@@ -222,7 +222,7 @@ export function isReservedStorePath(path: string): boolean {
 }
 
 /**
- * The site URL of a file in a store, each segment percent-encoded as `assetUrlFor` encodes one.
+ * The site URL of a file in a store, each segment percent-encoded ({@link encodeStorePath}).
  *
  * @param {string} store - The store's name
  * @param {string} path - A cleaned path in it
@@ -232,11 +232,21 @@ export function storeUrl(store: string, path: string): string {
   return `${STORE_URL_ROOT}${store}/${encodeStorePath(path)}`;
 }
 
-/** Percent-encode a store path segment by segment, leaving its separators. */
+/**
+ * Percent-encode a store path segment by segment, leaving its separators.
+ *
+ * Quotes and parentheses are encoded too. `encodeURIComponent` leaves them, and either would end
+ * the URL early inside a CSS `url()` or a quoted attribute.
+ */
 export function encodeStorePath(path: string): string {
   return path
     .split("/")
-    .map((segment) => encodeURIComponent(segment))
+    .map((segment) =>
+      encodeURIComponent(segment).replaceAll(
+        /['()]/g,
+        (char) => `%${char.codePointAt(0)?.toString(16).toUpperCase()}`,
+      ),
+    )
     .join("/");
 }
 

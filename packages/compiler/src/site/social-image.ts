@@ -12,11 +12,11 @@
  * in a format other than JPEG and PNG, is published as a resized derivative and the meta rewritten
  * to name it.
  *
- * Only an image the build can open is touched: one under `public/` or an extension's asset mount,
- * named by a site-absolute path or by an absolute URL under the project's own `url`. A remote
- * image, a `data:` URI, a file that does not exist and one whose header the compiler cannot read
- * are left alone, because a wrong size is worse than none. The author's own `og:image:width` or
- * `og:image:height` wins unless the build replaced the file they described.
+ * Only an image the build can open is touched: one under `public/`, an extension's asset mount or
+ * an external store, named by a site-absolute path or by an absolute URL under the project's own
+ * `url`. A remote image, a `data:` URI, a file that does not exist and one whose header the
+ * compiler cannot read are left alone, because a wrong size is worse than none. The author's own
+ * `og:image:width` or `og:image:height` wins unless the build replaced the file they described.
  *
  * @docs framework/site/seo
  */
@@ -31,7 +31,8 @@ import type { AssetMount } from "@jxsuite/schema/asset-paths";
 import type { JxHeadEntry } from "@jxsuite/schema/types";
 import type { CacheManifest } from "./image-cache.ts";
 import type { ImageConfig } from "./image-optimizer.ts";
-import type { ImageMetaCache } from "./image-transform.ts";
+import type { ImageMetaCache, StoreScope } from "./image-transform.ts";
+import type { StoreFile } from "./store-media.ts";
 
 /** What the build knows about where an image named in the head may live. */
 export interface SocialImageContext {
@@ -39,6 +40,8 @@ export interface SocialImageContext {
   /** The project's `url`, whose origin and path an absolute `og:image` is read relative to. */
   siteUrl?: string | undefined;
   mounts: readonly AssetMount[];
+  /** The project's external stores (specs/storage.md §7). */
+  stores?: StoreScope | null;
   /** The image pipeline. Absent, or with `optimize` off, no image is resized. */
   images?:
     | {
@@ -154,12 +157,18 @@ interface LocalImage {
   path: string;
 }
 
+interface Size {
+  width: number;
+  height: number;
+}
+
 /** What replaces a social image: where it is published, and what is there. */
 interface Derivative {
   url: string;
-  width: number;
-  height: number;
-  type: string;
+  /** Null when the build cannot tell without fetching the file. */
+  size: Size | null;
+  /** Null for a file published as it is, whose own type and size the author may have stated. */
+  type: string | null;
 }
 
 const metaKey = (entry: JxHeadEntry) =>
@@ -167,15 +176,92 @@ const metaKey = (entry: JxHeadEntry) =>
     ? (entry.attributes?.property ?? entry.attributes?.name)
     : undefined;
 
-function localImage(entry: JxHeadEntry, context: SocialImageContext): LocalImage | null {
+const pathOf = (entry: JxHeadEntry, context: SocialImageContext): string | null => {
   const content = entry.attributes?.content;
-  const path = isString(content) ? localPath(content, context.siteUrl) : null;
+  return isString(content) ? localPath(content, context.siteUrl) : null;
+};
+
+function localImage(entry: JxHeadEntry, context: SocialImageContext): LocalImage | null {
+  const path = pathOf(entry, context);
   if (path === null) {
     return null;
   }
   const absolute = resolveImagePath(path, context.projectRoot, context.mounts);
   return existsSync(absolute) && statSync(absolute).isFile() ? { absolute, path } : null;
 }
+
+/** Cloudflare's address for a resized copy. `target` is a site path, or a remote URL. */
+function cloudflareUrl(
+  target: string,
+  extension: string,
+  width: number,
+  config: ImageConfig,
+  siteUrl: string,
+): string {
+  const options = [
+    `width=${width}`,
+    `quality=${config.quality.webp ?? 80}`,
+    "fit=scale-down",
+    // Without a `format`, Cloudflare answers in the source's own: right for JPEG and PNG alone.
+    ...(CRAWLER_EXTENSIONS.has(extension) ? [] : ["format=jpeg"]),
+  ].join(",");
+  const origin = siteUrl && new URL(siteUrl).origin;
+  const basePath = siteUrl && new URL(siteUrl).pathname.replace(/\/+$/, "");
+  return target.startsWith("/")
+    ? `${origin}/cdn-cgi/image/${options}${basePath}${target}`
+    : `${origin}/cdn-cgi/image/${options}/${target}`;
+}
+
+const siteBase = (context: SocialImageContext) => context.siteUrl?.replace(/\/+$/, "") ?? "";
+
+/**
+ * A social image in an external store. It is always published as a copy of its own when the
+ * pipeline is on, even one within the cap: the copy is kept with the image's sizes, and its name
+ * and folder say what it is, so the next build states its size without downloading the original.
+ */
+async function deriveStored(
+  file: StoreFile,
+  { media }: StoreScope,
+  context: SocialImageContext,
+): Promise<Derivative> {
+  const { images } = context;
+  const base = siteBase(context);
+  const cap = images?.config.socialWidth ?? 0;
+  const extension = extname(file.entry.path).toLowerCase();
+  const cloudflare = images?.config.service === "cloudflare";
+  const readable = BUILD_EXTENSIONS.has(extension) || (cloudflare && extension === ".avif");
+  if (images?.config.optimize && cap > 0 && readable) {
+    if (cloudflare) {
+      const target = await media.publish(file);
+      return {
+        size: null,
+        type: extension === ".png" ? "image/png" : "image/jpeg",
+        url: cloudflareUrl(target, extension, cap, images.config, base),
+      };
+    }
+    const { original, variants } = await media.image(file, {
+      ...images.config,
+      formats: ["jpeg"],
+      widths: [cap],
+    });
+    const [variant] = variants;
+    if (variant && original) {
+      const { width } = variant;
+      const url = variantUrl(variant.outputPath);
+      return {
+        size: { height: scaledHeight(original, width), width },
+        type: `image/${variant.format}`,
+        url: url.startsWith("/") ? `${base}${url}` : url,
+      };
+    }
+  }
+  const url = await media.publish(file);
+  return { size: null, type: null, url: url.startsWith("/") ? `${base}${url}` : url };
+}
+
+/** The height the encoder gives a copy: its own rounding (`scaled_height` in `jx_media`). */
+const scaledHeight = (size: Size, width: number) =>
+  Math.max(1, Math.round((size.height * width) / size.width));
 
 /**
  * The resized copy of a social image, or null when the file is published as it is: the pipeline is
@@ -205,27 +291,16 @@ async function derive(
     return null;
   }
   const width = Math.min(cap, size.width);
-  // The encoder's own rounding (`scaled_height` in `jx_media`).
-  const height = Math.max(1, Math.round((size.height * width) / size.width));
-  const base = context.siteUrl?.replace(/\/+$/, "") ?? "";
+  const height = scaledHeight(size, width);
+  const base = siteBase(context);
 
   if (cloudflare) {
     const { hash } = await resolveCfMeta(absolute, images.metaCache ?? new Map());
     const format = extension === ".png" ? "png" : "jpeg";
-    const options = [
-      `width=${width}`,
-      `quality=${config.quality.webp ?? 80}`,
-      "fit=scale-down",
-      // Without a `format`, Cloudflare answers in the source's own: right for JPEG and PNG alone.
-      ...(CRAWLER_EXTENSIONS.has(extension) ? [] : ["format=jpeg"]),
-    ].join(",");
-    const origin = base && new URL(base).origin;
-    const basePath = base && new URL(base).pathname.replace(/\/+$/, "");
     return {
-      height,
+      size: { height, width },
       type: `image/${format}`,
-      url: `${origin}/cdn-cgi/image/${options}${basePath}${variantUrl(path)}?v=${hash}`,
-      width,
+      url: `${cloudflareUrl(variantUrl(path), extension, width, config, base)}?v=${hash}`,
     };
   }
 
@@ -240,10 +315,9 @@ async function derive(
   const [variant] = manifest.variants;
   return variant
     ? {
-        height,
+        size: { height, width },
         type: `image/${variant.format}`,
         url: `${base}${variantUrl(variant.outputPath)}`,
-        width,
       }
     : null;
 }
@@ -277,7 +351,17 @@ export async function withSocialImage(
   const replaced = new Map<JxHeadEntry, Derivative>();
   for (const entry of head) {
     const key = metaKey(entry);
-    const image = isString(key) && IMAGE_METAS.has(key) ? localImage(entry, context) : null;
+    if (!isString(key) || !IMAGE_METAS.has(key)) {
+      continue;
+    }
+    const path = pathOf(entry, context);
+    const stored =
+      path && (await context.stores?.media.file(variantUrl(path), context.stores.document));
+    if (stored && context.stores) {
+      replaced.set(entry, await deriveStored(stored, context.stores, context));
+      continue;
+    }
+    const image = localImage(entry, context);
     if (image === null) {
       continue;
     }
@@ -294,7 +378,7 @@ export async function withSocialImage(
   const card = head.findLast((entry) => metaKey(entry) === "og:image");
   const stated = head.some((entry) => /^og:image:(width|height)$/.test(String(metaKey(entry))));
   const cardCopy = card && replaced.get(card);
-  let size: { width: number; height: number } | null = cardCopy ?? null;
+  let size: Size | null = cardCopy?.size ?? null;
   if (card && !cardCopy && !stated) {
     const image = localImage(card, context);
     size = image && (await readSize(image.absolute));
@@ -306,10 +390,10 @@ export async function withSocialImage(
   return head.flatMap((entry) => {
     const key = metaKey(entry);
     // The author's size and type described the file that is no longer named.
-    if (cardCopy && (key === "og:image:width" || key === "og:image:height")) {
+    if (cardCopy?.type && (key === "og:image:width" || key === "og:image:height")) {
       return [];
     }
-    if (cardCopy && key === "og:image:type") {
+    if (cardCopy?.type && key === "og:image:type") {
       return [withContent(entry, cardCopy.type)];
     }
     const copy = replaced.get(entry);

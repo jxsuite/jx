@@ -1176,7 +1176,7 @@ A link preview is drawn before the image has been fetched, so Open Graph's `og:i
 
 After the head is merged, the build looks at `<meta property="og:image">`. When the head holds neither `og:image:width` nor `og:image:height` and the image is one the build can open, it writes both after `og:image`, as the size a viewer sees (an EXIF orientation that turns the image on its side has already exchanged the two).
 
-- **Local only.** The image is read when its content is a site-absolute path (`/og/card.png`), or an absolute URL under the project's own `url` (`${state.$site.url}/og/card.png`, with that `url`'s path removed), and the file exists under `public/` or an extension's asset mount (extensions.md §8.5). A query or fragment is dropped and a percent-encoded path is decoded. A remote image, a scheme-relative URL, a `data:` URI, a path that climbs out of `public/` and a file that does not exist state no size, because a wrong size is worse than none.
+- **Local only.** The image is read when its content is a site-absolute path (`/og/card.png`), or an absolute URL under the project's own `url` (`${state.$site.url}/og/card.png`, with that `url`'s path removed), and the file exists under `public/` or an extension's asset mount (extensions.md §8.5). An image in an external store follows storage.md §7. A query or fragment is dropped and a percent-encoded path is decoded. A remote image, a scheme-relative URL, a `data:` URI, a path that climbs out of `public/` and a file that does not exist state no size, because a wrong size is worse than none.
 - **Formats.** PNG, JPEG, WebP, TIFF and BMP through the compiler's native core (§9.2), and GIF from its 10-byte header. A file whose header cannot be read (an SVG, an unknown format, no native addon for the platform) states no size and does not fail the build.
 - **The author's wins.** A head, from any of the three levels (§8.3), that already carries `og:image:width` or `og:image:height` is left exactly as written, so a card whose image is served from elsewhere declares its own. The one exception is an image the build replaces with a resized derivative, below.
 - **No new key.** Nothing in `project.json` or a page's frontmatter names a social image: `og:image` is a `$head` entry, and a layout that wants one default with a per-page override declares it as a `timing: "compiler"` state entry and templates it (§8.2).
@@ -1380,7 +1380,7 @@ Loading attributes are decided separately — see §9.2.7.
 The optimizer processes an image, as a node or inside pre-rendered `innerHTML`, whose `src` is:
 
 - A static path (a string, not a `${...}` template expression)
-- A local path (relative or `/`-prefixed) that exists on disk — resolved through an extension asset mount first ([extensions.md §8.5](./extensions.md)), then as §9.3 says
+- A local path (relative or `/`-prefixed) that exists on disk — resolved through an extension asset mount first ([extensions.md §8.5](./extensions.md)), then as §9.3 says; or a file in an external store, `/storage/<store>/<path>`, whose sizes are kept and served as [storage.md](./storage.md) §6 and §7 say
 - A raster format the native core decodes, by extension: `.jpg`, `.jpeg`, `.png`, `.webp`, `.tif`, `.tiff`, `.bmp`
 
 **Skipped automatically** — left as written, apart from loading attributes (§9.2.7) and the focal point (§9.2.8):
@@ -1466,7 +1466,7 @@ A document compiled on its own — outside a project, with no `images` config to
 A picture can name its own focal point, the point any crop of it should keep in view, in its embedded metadata: an IPTC Image Region (`Iptc4xmpExt:ImageRegion`) holding a one-vertex polygon in relative units whose role is `areaOfInterest` (`studio.md` §22.6, where Studio writes it). For every `<img>` whose `src` names a project file (resolved as §9.2.3 resolves it, mounts first) of a format that can hold XMP (JPEG, PNG, WebP or SVG), the compiler reads that point and sets it as the image's `objectPosition` (`25% 80%`), so `object-fit: cover` crops around it. This runs for every image, independent of `optimize`, and changes nothing else:
 
 - The author's own `objectPosition` wins, and a `style` that is not an object is left as written.
-- A bound (`${…}`), remote or `data:` `src` names no file, and gets nothing.
+- A bound (`${…}`), remote or `data:` `src` names no file, and gets nothing. Neither does an image in an external store (storage.md §7).
 - A file with no focal point, a missing file, and one whose metadata does not parse are drawn as they were; a picture whose metadata is damaged is still a picture, not a failed build.
 - Each file is read once per build state, keyed by its path, modified time and size.
 
@@ -1811,6 +1811,10 @@ Extension emit          → section-owner classes with an `emit` capability writ
 Copy mounted assets     → files the compiled HTML/CSS reference under an extension
                           asset mount (extensions.md §8.5), copied to their URL path;
                           unreferenced siblings and entry files stay out of dist/
+    ↓
+External stores         → the sizes and files the site carries for a store, and a
+                          _redirects rule for each store that serves its own
+                          (storage.md §7)
     ↓
 Emit dist/
     ├── index.html
@@ -2306,7 +2310,7 @@ The warnings exist because the failure is silent in the worst way: the build wri
 
 A static site cannot use nonces — a nonce must be fresh per response, and these responses are files — so hashes are the only route to a strict `script-src`. That works here because the inline scripts Jx emits are **constants**: the colour-scheme pre-paint script is one fixed IIFE, and the import map is the same object on every page of a build. A handful of hashes covers a whole site, which is what makes the policy fit in the `/*` stanza; a per-page policy would exhaust Cloudflare Pages' ~100-rule budget on any real site.
 
-Sources are collected by **scanning finished HTML** — the exact bytes about to be written — rather than by asking each emission site what it emitted. Seven places can put a `<script>` on a page, and a hash that does not match the shipped bytes is worse than no policy at all.
+Sources are collected by **scanning finished HTML** — the exact bytes about to be written — rather than by asking each emission site what it emitted. Seven places can put a `<script>` on a page, and a hash that does not match the shipped bytes is worse than no policy at all. The one origin added without being seen is an external store's public address (storage.md §7), in `img-src` and in a `media-src` written for it, because a URL a browser puts together is redirected there.
 
 The emitted policy for a site with no third-party content:
 

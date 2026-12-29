@@ -102,6 +102,8 @@ import {
 import type { StateClassEntries } from "./state-class-entries.ts";
 import type { ProjectSections } from "./project-sections.ts";
 import { collectAssetRefs, copyMountedAssets, loadAssetMounts } from "./asset-mounts.ts";
+import { loadAssetStores } from "./asset-stores.ts";
+import { StoreMedia } from "./store-media.ts";
 import type { AssetMount } from "@jxsuite/schema/asset-paths";
 import type { FormatEntry, FormatRegistry } from "@jxsuite/schema/format-registry";
 import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
@@ -225,7 +227,7 @@ import {
 } from "./client-runtime.ts";
 import { loadCache, saveCache, usedVariantPaths } from "./image-cache.ts";
 import type { ImageConfig } from "./image-optimizer.ts";
-import type { ImageMetaCache } from "./image-transform.ts";
+import type { ImageMetaCache, StoreScope } from "./image-transform.ts";
 import type {
   JsonObject,
   JsonValue,
@@ -692,6 +694,18 @@ export async function buildSite(
   }
   const assetRefs = new Set<string>();
 
+  // ── 3d. External stores (storage.md §7) ─────────────────────────────────
+  // Declared here and contacted by the first document that names one of their files.
+  const { errors: storeErrors, stores } = await loadAssetStores(
+    registry,
+    projectConfig,
+    projectRoot,
+  );
+  errors.push(...storeErrors);
+  for (const message of storeErrors) {
+    console.error(message);
+  }
+
   // ── 4. Expand dynamic routes ────────────────────────────────────────────
   const extensionHead = await collectExtensionHead(registry, projectConfig, projectRoot);
   // One build's `timing: "compiler"` `Request` fetches, shared by every page and component it serves.
@@ -751,6 +765,28 @@ export async function buildSite(
         `Images → Transformations); these URLs do not work on *.pages.dev / *.workers.dev previews.`,
     );
   }
+
+  /* Null in a project that declares no store, whose `/storage/` URLs are its own. */
+  const storeMedia =
+    stores.length > 0
+      ? new StoreMedia(stores, {
+          cache: imageCache,
+          complete: storeErrors.length === 0,
+          projectRoot,
+        })
+      : null;
+  if (storeMedia) {
+    for (const message of storeMedia.conflicts(routes.map((route) => route.urlPattern))) {
+      errors.push(message);
+      console.error(message);
+    }
+    for (const origin of storeMedia.origins()) {
+      cspSources.imgOrigins.add(origin);
+      cspSources.mediaOrigins.add(origin);
+    }
+  }
+  const storeScope = (path: string) =>
+    storeMedia && { document: relativeSource(path), media: storeMedia };
 
   // ── 5. Compile site components ──────────────────────────────────────────
   const compiledComponentTags: string[] = [];
@@ -838,7 +874,9 @@ export async function buildSite(
         imageCache,
         imageMetaCache ?? undefined,
         assetMounts,
+        storeScope(filePath ?? projectRoot),
       );
+      await storeMedia?.publishDocument(componentDoc, relativeSource(filePath ?? projectRoot));
       // Every document this build compiles is a file, so the empty key is never shared in practice.
       const key = filePath ?? "";
       const resolved = componentResolutions.get(key);
@@ -945,6 +983,7 @@ export async function buildSite(
            * reports files produced rather than writes attempted.
            */
           if (!compiledComponentTags.includes(f.tagName)) {
+            storeMedia?.mention(f.content);
             writeFileSync(resolve(componentOutDir, outName), f.content, "utf8");
             compiledComponentTags.push(f.tagName);
             fileCount += 1;
@@ -956,13 +995,16 @@ export async function buildSite(
           componentDefs.set(doc.tagName, doc);
           componentPathByTag.set(doc.tagName, componentPath);
           const componentShadow = resolveShadowMode(doc, projectConfig.defaults);
-          const css = buildComponentCSS(
+          const authoredCss = buildComponentCSS(
             doc.tagName,
             doc.style,
             doc,
             projectConfig.$media ?? {},
             componentShadow,
           );
+          const css =
+            (await storeMedia?.publishCss(authoredCss, relativeSource(componentPath))) ??
+            authoredCss;
           ownSheets.set(doc.tagName, css);
           if (componentShadow === null) {
             // Inlined into every page that uses it, and written for anything that links it.
@@ -1283,6 +1325,7 @@ export async function buildSite(
         lowerCases,
         pageCaseModules(outPath, siteRoot),
         requestCache,
+        storeScope(route.sourcePath),
       );
       siteServerEntries.push(...result.serverEntries);
 
@@ -1329,6 +1372,15 @@ export async function buildSite(
        */
       for (const assetPath of importMapAssetsInHtml(result.html)) {
         runtimeAssetsUsed.add(assetPath);
+      }
+
+      /* What the page still names in a store: its head, its styles, and markup rendered from data.
+         Before the policy is collected, so it admits what the page ends up loading. */
+      if (storeMedia) {
+        result.html = await storeMedia.publishHtml(result.html, relativeSource(route.sourcePath));
+        for (const text of [result.html, ...result.files.map((file) => file.content)]) {
+          storeMedia.mention(text);
+        }
       }
 
       // Mounted assets this page actually references — scanned from the finished HTML so a
@@ -1791,6 +1843,9 @@ export async function buildSite(
         }
         mkdirSync(dirname(target), { recursive: true });
         writeFileSync(target, file.content);
+        if (isString(file.content)) {
+          storeMedia?.mention(file.content);
+        }
         fileCount += 1;
         log(`  ${entry.name} emitted ${file.path}`);
       }
@@ -1841,6 +1896,21 @@ export async function buildSite(
     }
   }
 
+  // ── 7c(i). Files the site carries for a store (storage.md §7) ───────────
+  if (storeMedia) {
+    const copied = await storeMedia.writeFiles(outDir);
+    fileCount += copied;
+    log(`Copying ${copied} file(s) from external stores...`);
+    const problems = storeMedia.problems();
+    errors.push(...problems.errors);
+    for (const message of problems.errors) {
+      console.error(message);
+    }
+    for (const message of problems.warnings) {
+      console.warn(message);
+    }
+  }
+
   // ── 7c(ii). Copy public/ assets ─────────────────────────────────────────
   if (existsSync(publicDir)) {
     log("Copying public/ assets...");
@@ -1849,6 +1919,8 @@ export async function buildSite(
        a link to an absolute path on the build machine. */
     cpSync(publicDir, outDir, { dereference: true, recursive: true });
   }
+  // After the copy, so a project's own `public/_redirects` keeps its rules and gains these.
+  fileCount += storeMedia?.writeRedirects(outDir, basePath) ?? 0;
 
   /*
    * Steps 7d–7e finish a site ROOT: the directory a host serves at one origin. A site has one,
@@ -2105,6 +2177,8 @@ async function compilePage(
   caseModules: ReadonlyMap<string, string>,
   /** The build's shared `timing: "compiler"` `Request` fetches (spec.md §11.3). */
   requestCache: BuildRequestCache,
+  /** The project's external stores, and this page's name in an error (storage.md §7). */
+  stores: StoreScope | null,
 ) {
   /* Derived rather than passed as one more parameter: it is a pure function of
      `projectConfig.url`, which is already here, so the two cannot disagree. */
@@ -2468,6 +2542,7 @@ async function compilePage(
     mounts: assetMounts,
     projectRoot,
     siteUrl: pageSiteUrl,
+    stores,
   });
 
   // Merge project-level $media into the layout document so responsive queries are available
@@ -2494,7 +2569,10 @@ async function compilePage(
     imageCache,
     imageMetaCache ?? undefined,
     assetMounts,
+    stores,
   );
+  // The rest of what the document names, before it is compiled: the page's module says the same.
+  await stores?.media.publishDocument(layoutDoc, stores.document);
 
   // Compile the document using the existing compiler
   const compileOptions: CompileOptions = {

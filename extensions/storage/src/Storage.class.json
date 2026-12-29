@@ -44,6 +44,10 @@
         "type": "array",
         "description": "The declared stores, as specs/storage.md §5 defines one"
       },
+      "HeadEntries": {
+        "type": "array",
+        "description": "<head> entries, as a document's $head holds them"
+      },
       "EnvRequirements": {
         "type": "array",
         "description": "The environment variables the declared stores read",
@@ -84,6 +88,23 @@
         ],
         "returnType": { "$ref": "#/$defs/returnTypes/AssetStores" },
         "description": "Open every declared store. No service is contacted until one is used"
+      },
+      "head": {
+        "role": "head",
+        "$prototype": "Function",
+        "access": "public",
+        "scope": "static",
+        "identifier": "head",
+        "timing": ["compiler", "server"],
+        "parameters": [
+          {
+            "identifier": "sectionValue",
+            "type": { "type": "object" },
+            "description": "The project.json `storage` section value"
+          }
+        ],
+        "returnType": { "$ref": "#/$defs/returnTypes/HeadEntries" },
+        "description": "A preconnect to each address visitors load a store's files from"
       },
       "env": {
         "role": "env",

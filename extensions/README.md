@@ -15,6 +15,8 @@ Extension packages extend the Jx framework the same way any third-party develope
 | [`@jxsuite/commerce-square`](./commerce-square)             | Square as a commerce provider: payment links and verified webhooks                         |
 | [`@jxsuite/commerce-paypal`](./commerce-paypal)             | PayPal as a commerce provider: Orders v2, captured on return, and verified webhooks        |
 | [`@jxsuite/commerce-authorizenet`](./commerce-authorizenet) | Authorize.Net as a commerce provider: Accept Hosted payment forms and verified webhooks    |
+| [`@jxsuite/storage`](./storage)                             | External stores for media (`storage`), addressed as `/storage/<name>/<path>`               |
+| [`@jxsuite/storage-s3`](./storage-s3)                       | S3 as a storage provider: Amazon S3, Cloudflare R2, Backblaze B2 and others                |
 | [`@jxsuite/storage`](./storage)                             | External stores for media and content (`storage`); not published yet                       |
 | [`@jxsuite/storage-s3`](./storage-s3)                       | S3 as a storage provider: Amazon S3, Cloudflare R2, MinIO and others; not published yet    |
 

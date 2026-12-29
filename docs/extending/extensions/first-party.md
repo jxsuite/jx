@@ -1,6 +1,6 @@
 ---
 title: "First-party extensions"
-description: "What parser, connector, auth, search, feed, email and commerce each contribute to a Jx project: sections, formats, classes, mounts and settings."
+description: "What parser, connector, auth, search, feed, email, commerce and storage each contribute to a Jx project: sections, formats, classes, mounts and settings."
 spec:
   - extensions.md#2
 code:
@@ -15,11 +15,13 @@ code:
   - extensions/commerce-square/jx-extension.json
   - extensions/commerce-paypal/jx-extension.json
   - extensions/commerce-authorizenet/jx-extension.json
+  - extensions/storage/jx-extension.json
+  - extensions/storage-s3/jx-extension.json
 ---
 
 # First-party extensions
 
-Eleven extensions ship with Jx, and they are deliberately unprivileged: each is wired through the same manifest, admission blocks, and capability roles available to any third-party package. They are both the batteries most projects start with and the reference implementations to crib from when you build your own. They also reach a project the way yours would: as a dependency the project installs. Neither the desktop app nor the dev server ships one or resolves one for a project that lacks it, so Studio's Extensions section offers each as install-then-enable. This page maps what each one contributes; follow the links for the mechanics.
+Thirteen extensions ship with Jx, and they are deliberately unprivileged: each is wired through the same manifest, admission blocks, and capability roles available to any third-party package. They are both the batteries most projects start with and the reference implementations to crib from when you build your own. They also reach a project the way yours would: as a dependency the project installs. Neither the desktop app nor the dev server ships one or resolves one for a project that lacks it, so Studio's Extensions section offers each as install-then-enable. This page maps what each one contributes; follow the links for the mechanics.
 
 | Package                          | Sections              | Formats       | Server mounts              | Connector providers      |
 | -------------------------------- | --------------------- | ------------- | -------------------------- | ------------------------ |
@@ -34,6 +36,8 @@ Eleven extensions ship with Jx, and they are deliberately unprivileged: each is 
 | `@jxsuite/commerce-square`       | —                     | —             | —                          | Square (commerce)        |
 | `@jxsuite/commerce-paypal`       | —                     | —             | —                          | PayPal (commerce)        |
 | `@jxsuite/commerce-authorizenet` | —                     | —             | —                          | Authorize.Net (commerce) |
+| `@jxsuite/storage`               | `storage`             | —             | —                          | —                        |
+| `@jxsuite/storage-s3`            | —                     | —             | —                          | S3 (storage)             |
 
 ## @jxsuite/parser: content and Markdown
 
@@ -137,9 +141,27 @@ The `authorizenet` provider answers a form post to Authorize.Net's hosted paymen
 
 User-level docs: [Taking payments](/docs/framework/site/commerce#providers).
 
+## @jxsuite/storage: external stores
+
+Media kept outside the repository, and the reference for a section owner that drives connector classes of its own kind (`kind: "storage"`).
+
+- **Section**: `storage`, a map of store name to definition. A provider's `entrySchema` describes its own keys, and the composed project schema applies it to the entries that name that provider.
+- **Classes**: `Storage`, whose `stores` capability answers one store object per entry. The build reaches a store only through that contract.
+- **Head and env**: its `head` role connects a page to a store's public address early, and its `env` role names the variables each definition reads.
+- **What it adds to every provider**: a local cache, optimized sizes, and the reserved folder they are kept in. A provider supplies none of that and can't change it.
+- **Studio settings**: the **Storage** section (`layout: "map"`), with **Test Connection**.
+
+User-level docs: [External stores](/docs/framework/site/external-stores).
+
+## @jxsuite/storage-s3: S3
+
+The first storage provider: a class with a `connector` block of kind `storage` and provider `s3`. It signs requests with `fetch` and WebCrypto, with no SDK, and `endpoint` points it at any service with the S3 API. A third-party provider is a package shaped the same way, and `@jxsuite/storage/conformance` is a test suite it can run against itself.
+
+User-level docs: [External stores](/docs/framework/site/external-stores).
+
 ## How they depend on each other
 
-Auth depends on the connector (its dialect seam and permission types); search and feed both read what the parser loads but depend only on core; email and commerce depend only on core, and a commerce provider on commerce; all of them may depend on core packages; core packages never depend on any of them. That direction is CI-enforced, and it is what guarantees the claim these pages keep making: anything the first-party extensions do, yours can do too.
+Auth depends on the connector (its dialect seam and permission types); search and feed both read what the parser loads but depend only on core; email, commerce and storage depend only on core, a commerce provider on commerce, and a storage provider on storage; all of them may depend on core packages; core packages never depend on any of them. That direction is CI-enforced, and it is what guarantees the claim these pages keep making: anything the first-party extensions do, yours can do too.
 
 ## Related
 

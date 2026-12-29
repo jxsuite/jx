@@ -208,6 +208,7 @@
         "@jxsuite/storage": "workspace:^",
       },
       "devDependencies": {
+        "@jxsuite/compiler": "workspace:^",
         "ajv": "^8.20.0",
       },
     },

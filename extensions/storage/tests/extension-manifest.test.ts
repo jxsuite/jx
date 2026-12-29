@@ -37,7 +37,7 @@ test("the manifest is valid and names files the package exports", () => {
 test("the descriptor owns the section, and declares only methods the class has", () => {
   expect(descriptor.project?.key).toBe("storage");
   const methods = Object.entries(descriptor.$defs!.methods!);
-  expect(methods.map(([, method]) => method.role).toSorted()).toEqual(["env", "stores"]);
+  expect(methods.map(([, method]) => method.role).toSorted()).toEqual(["env", "head", "stores"]);
   for (const [name] of methods) {
     expect(Object.hasOwn(Storage, name)).toBe(true);
   }
