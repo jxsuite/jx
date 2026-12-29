@@ -352,7 +352,29 @@ function renderHeadEntry(entry: AuthoredHeadEntry) {
    */
   const raw = Array.isArray(entry.children) ? entry.children.join("") : entry.textContent;
   const content = isNonNullObject(raw) ? JSON.stringify(raw, null, 2) : (raw ?? "");
-  return `${open}${content}</${tag}>`;
+  return `${open}${headText(tag, content)}</${tag}>`;
+}
+
+/**
+ * The text of a head element as the HTML between its tags. A title is ordinary text, and it may be
+ * data a page read from its content. A script and a style are raw text, in which no character
+ * reference is read, so only a sequence that would end the element early is defused, by a backslash
+ * that changes no string, regular expression or JSON. Anything else is markup its author wrote.
+ *
+ * @param {string | undefined} tag
+ * @param {string} text
+ * @returns {string}
+ */
+function headText(tag: string | undefined, text: string): string {
+  if (tag === "title") {
+    return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+  }
+  if (tag === "script") {
+    const closed = text.replaceAll(/<\/(?=script)/giu, String.raw`<\/`);
+    // `<!--` before `<script` makes the parser read past the element's own end tag.
+    return /<script/iu.test(closed) ? closed.replaceAll("<!--", String.raw`<\!--`) : closed;
+  }
+  return tag === "style" ? text.replaceAll(/<\/(?=style)/giu, String.raw`<\/`) : text;
 }
 
 /**

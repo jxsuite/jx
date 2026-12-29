@@ -1628,6 +1628,20 @@ describe("data surface + secrets", () => {
     await expect(p.listMediaStore({ dir: "", store: "media" })).rejects.toThrow('store "media"');
   });
 
+  test("a store's optimized sizes are looked after over their own routes", async () => {
+    route("/__studio/activate", () => json({ ok: true }));
+    route("/__studio/storage/optimize", () => json({ running: false }));
+    route("/__studio/storage/prune", () => json({ paths: ["_jx/a"] }));
+    const { mediaStoreUpkeep: upkeep } = createDevServerPlatform();
+    expect(await upkeep.optimize("media")).toMatchObject({ running: false });
+    expect(await upkeep.progress("media")).toMatchObject({ running: false });
+    expect(callsTo("/__studio/storage/optimize").map(({ search }) => search.get("store"))).toEqual([
+      null,
+      "media",
+    ]);
+    expect(await upkeep.prune({ dryRun: true, store: "media" })).toEqual({ paths: ["_jx/a"] });
+  });
+
   test("a store's files are read and changed over their own routes", async () => {
     route("/__studio/activate", () => json({ ok: true }));
     route("/__studio/storage/info", () => json({ delivery: "store" }));

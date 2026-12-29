@@ -1,11 +1,13 @@
 ---
 title: "CLI commands"
-description: "Reference for bun create @jxsuite and the jx CLI: build, schema, validate, convert, format, and db push, with every flag as implemented."
+description: "Reference for bun create @jxsuite and the jx CLI: build, schema, validate, convert, format, db push and storage, with every flag."
 spec:
   - extensions.md#5.2 # generated entry documents (jx schema)
   - extensions.md#5.4 # validation (jx validate)
   - compiler.md#2.3 # jx convert, jx format
   - extensions.md#11.1 # section-owner push steps (jx db push)
+  - storage.md#6.2 # jx storage optimize
+  - storage.md#6.3 # jx storage prune
 code:
   - packages/create/index.ts
   - packages/create/cli-args.ts
@@ -17,6 +19,7 @@ code:
   - packages/compiler/src/site/validate-command.ts
   - packages/compiler/src/site/db-push.ts
   - packages/compiler/src/site/section-push.ts
+  - packages/compiler/src/site/storage-command.ts
   - packages/compiler/src/site/convert-command.ts
   - packages/server/src/convert.ts
   - packages/compiler/src/site/server-command.ts
@@ -222,6 +225,24 @@ jx db push [root] [--dry-run] [--connection <name>]
 The sync is additive-only: it creates missing tables and columns and never drops or rewrites existing ones. Per-connection output lists the tables, statements, and warnings, and each section owner adds a line of its own (`auth (section) — 12 step(s) [applied]`) with its steps and warnings. A section failure prints the whole push first, then exits 1; a missing `connections` section or an unknown connection name is an error.
 
 The CLI talks to each connection exactly as declared: a `d1` connection reaches the real D1 database (through its binding, or the D1 HTTP API with `CLOUDFLARE_API_TOKEN` plus the account and database ids). Studio's **Push Schema** button runs through the dev server, which substitutes a local stand-in for any provider that declares one, so a D1 connection pushed from Studio lands in `.jx/data/<connection>.sqlite`, while the same connection pushed from a terminal lands in D1 itself. The account tables land wherever the data tables did.
+
+## `jx storage`
+
+Look after the optimized image sizes kept in the project's [external stores](/docs/framework/site/external-stores#optimized-sizes). Credentials come from the environment merged with the project's `.dev.vars` file.
+
+```bash
+jx storage optimize [root] [--store <name>]
+jx storage prune [root] [--store <name>] [--yes]
+```
+
+`optimize` makes the sizes that images in the store lack, for files added outside Studio. `prune` lists the sizes whose image is gone and that are more than 30 days old. It removes nothing unless you add `--yes`. Publish the site before you do, because an earlier deploy may still use them.
+
+| Flag             | What it does                                                     |
+| ---------------- | ---------------------------------------------------------------- |
+| `--store <name>` | Work on one store. Without it, every store the project declares. |
+| `--yes`          | `prune` only: remove the sizes listed, which can't be undone.    |
+
+An image that can't be read is reported and the rest are still made. The command exits `1` if any image or store was left undone.
 
 ## What the scaffolded scripts run
 

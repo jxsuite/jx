@@ -26,6 +26,9 @@ import type {
   MediaStoreInfo,
   MediaStoreListRequest,
   MediaStoreMoveRequest,
+  MediaStoreOptimizeProgress,
+  MediaStorePruneRequest,
+  MediaStorePruneResult,
   MediaStoreWriteRequest,
   StoreEntry,
   ResolvePathsRequest,
@@ -448,6 +451,18 @@ export interface StudioRPC {
       mediaStoreMove: {
         params: MediaStoreMoveRequest;
         response: RenameReport;
+      };
+      mediaStoreOptimize: {
+        params: { store: string };
+        response: MediaStoreOptimizeProgress;
+      };
+      mediaStoreOptimizing: {
+        params: { store: string };
+        response: MediaStoreOptimizeProgress;
+      };
+      mediaStorePrune: {
+        params: MediaStorePruneRequest;
+        response: MediaStorePruneResult;
       };
       dataConnectionTest: {
         params: DataConnectionTestRequest;

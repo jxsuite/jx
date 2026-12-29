@@ -53,6 +53,7 @@ function installShelf(): void {
           name, delivery: "site", variants: "site",
           capabilities: async () => ({ copy: true, move: true, write: true }),
           list: async () => ({ entries: [] }),
+          derived: { prune: async () => ["_jx/a"] },
           materialize: async (path) => at(path),
           move: async (from, to) => { renameSync(at(from), at(to)); return file(to); },
           remove: async (path) => rmSync(at(path)),
@@ -143,6 +144,22 @@ describe("the files of a store", () => {
     expect(readFileSync(join(TMP, "pages/index.json"), "utf8")).toContain("/storage/media/b.jpg");
     await session.mediaStoreDelete({ path: "b.jpg", store: "media" });
     expect(existsSync(join(TMP, "bucket/b.jpg"))).toBe(false);
+  });
+
+  test("have their optimized sizes looked after", async () => {
+    expect(await session.mediaStorePrune({ dryRun: true, store: "media" })).toEqual({
+      paths: ["_jx/a"],
+    });
+    const store = { store: "media" };
+    expect(await session.mediaStoreOptimizing(store)).toMatchObject({ running: false, total: 0 });
+    // This store keeps its sizes in the site, so the pass ends by saying so.
+    await session.mediaStoreOptimize(store);
+    let pass = await session.mediaStoreOptimizing(store);
+    while (pass.running) {
+      await Bun.sleep(1);
+      pass = await session.mediaStoreOptimizing(store);
+    }
+    expect(pass.error).toContain('"variants": "site"');
   });
 });
 

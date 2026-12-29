@@ -2,11 +2,7 @@
 status: ready
 disposition: implement
 claims:
-  - storage.md#5
-  - storage.md#6
-  - storage.md#6.2
-  - storage.md#6.3
-  - storage.md#11
+  - storage.md#7
 requires: []
 workspaces:
   - packages/schema
@@ -23,7 +19,7 @@ size: L
 
 ## Context
 
-`storage.md` §5, §6 and §11 are `Partial` and the rest is `Implemented`. Today a project's media can only live in its repository: listing, upload, rename and preview are keyed on a path under `public/` or beside a content entry (`packages/studio/src/files/media-paths.ts`, `packages/studio/src/ui/media-picker.ts`), and an asset mount is strictly a local directory resolved synchronously (`packages/schema/src/asset-paths.ts`).
+`storage.md` §7 is `Partial`, for an image's focal point (below), and the rest is `Implemented`. Before this plan a project's media could only live in its repository: listing, upload, rename and preview are keyed on a path under `public/` or beside a content entry (`packages/studio/src/files/media-paths.ts`, `packages/studio/src/ui/media-picker.ts`), and an asset mount is strictly a local directory resolved synchronously (`packages/schema/src/asset-paths.ts`).
 
 A site built on this repository already needed a one-off extension to build its project pages from a Drive folder, and met three gaps. No `env` or `root` reached a remote loader; a failed remote load became an empty collection; and downloads had to be written into `public/`. The first two are closed (`extensions.md` §8).
 
@@ -46,7 +42,7 @@ A site built on this repository already needed a one-off extension to build its 
 ## Implementation
 
 - **Contract.** `packages/schema/src/asset-store.ts` (new), the `stores` role in `format-registry.ts`, `entrySchema` on the connector block composed by `provider` in `project-schemas.ts`.
-- **Build.** Done: `packages/compiler/src/site/store-media.ts` publishes every store URL and answers an image's sizes. An image's focal point has a slice of its own: the build reads it from the first bytes of the original with a ranged `read`, storage.md §7 stops excluding it, and Studio offers it for a store's file.
+- **Build.** Done: `packages/compiler/src/site/store-media.ts` publishes every store URL and answers an image's sizes. An image's focal point has a slice of its own: the build reads it from the first bytes of the original with a ranged `read`, and Studio offers it for a store's file.
 - **Content.** Done: `extensions/parser/src/store-source.ts` copies documents into the cache and `content-loader.ts` runs its directory loader over the copy; `extensions/storage/src/media-folders.ts` reads photo folders. A format that reads a store itself says `store: true`.
 - **Server.** `/__studio/storage/*` in `STUDIO_ROUTES`, shared by the dev and desktop servers; `serveProjectFile` answers `/storage/` through `materialize`; `refactor/{mounts,find-refs,apply}.ts` accept store targets.
 - **Studio.** Done: the optional `listMediaStore` and `mediaStoreFiles` platform members. They must not go through `uploadFile`, because `plainWriteRoute` (`packages/studio/src/platform.ts`) turns those calls into project-state writes for files the project does not hold. `files/store-files.ts` is where replace, duplicate, rename, delete and alternative-text writes branch, and `media/media-backend.ts` holds the folders shown. The favicon stays in `public/`, where a browser asks for it. Shrinking reuses `media/image-bake.ts` and `media/image-recipe.ts`. The Test button in `panels/data-grid.ts`, hard-coded to `connections` and `data`, is generalized.
@@ -86,5 +82,5 @@ A site built on this repository already needed a one-off extension to build its 
 | ST1.8  | Studio writing: destination, shrinking, background sizes, replace, rename, delete, usage                | §9             | done  |
 | ST1.9  | `storage-drive`, and the site with the one-off extension moved onto it                                  | §10.2          | done  |
 | ST1.10 | `storage-webdav`                                                                                        | §10.3          | done  |
-| ST1.11 | `jx storage optimize` and `prune`, with their Settings actions; the closing pass over §11               | §6, §11        | open  |
-| ST1.12 | An image's focal point, applied by the build and offered in Studio                                      | none           | open  |
+| ST1.11 | `jx storage optimize` and `prune`, with their Settings actions; the closing pass over §11               | §6, §11        | done  |
+| ST1.12 | An image's focal point, applied by the build and offered in Studio                                      | §7             | open  |

@@ -322,3 +322,21 @@ export async function listStoreFolder(store: AssetStore, dir: string): Promise<S
   } while (cursor !== undefined);
   return entries;
 }
+
+/** Every file of a store, one level of folders at a time. Never names the reserved area. */
+export async function listStoreFiles(store: AssetStore): Promise<StoreEntry[]> {
+  const files: StoreEntry[] = [];
+  let level = [""];
+  while (level.length > 0) {
+    const listed = await eachStoreRequest(level, (dir) => listStoreFolder(store, dir));
+    level = [];
+    for (const entry of listed.flat()) {
+      if (entry.type === "file") {
+        files.push(entry);
+      } else {
+        level.push(entry.path);
+      }
+    }
+  }
+  return files;
+}

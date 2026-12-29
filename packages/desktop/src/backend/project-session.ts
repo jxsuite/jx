@@ -25,7 +25,10 @@ import {
 import {
   describeMediaStore,
   listMediaStore,
+  mediaStoreProgress,
   moveMediaStoreFile,
+  optimizeMediaStore,
+  pruneMediaStore,
   readMediaStoreFile,
   removeMediaStoreFile,
   writeMediaStoreFile,
@@ -87,6 +90,7 @@ import type {
   StoreRef,
   MediaStoreListRequest,
   MediaStoreMoveRequest,
+  MediaStorePruneRequest,
   MediaStoreWriteRequest,
   ResolvePathsRequest,
   ResolvePathsResult,
@@ -1573,6 +1577,18 @@ export function createProjectSession(
     return moveMediaStoreFile(requireRoot(), params, getFormatRegistry);
   }
 
+  function mediaStoreOptimize(params: { store: string }) {
+    return optimizeMediaStore(requireRoot(), params.store);
+  }
+
+  function mediaStoreOptimizing(params: { store: string }) {
+    return Promise.resolve(mediaStoreProgress(requireRoot(), params.store));
+  }
+
+  function mediaStorePrune(params: MediaStorePruneRequest) {
+    return pruneMediaStore(requireRoot(), params);
+  }
+
   function dataPush(params: DataPushRequest) {
     return pushDataSchema(requireRoot(), params);
   }
@@ -1688,6 +1704,9 @@ export function createProjectSession(
     mediaStoreWrite,
     mediaStoreDelete,
     mediaStoreMove,
+    mediaStoreOptimize,
+    mediaStoreOptimizing,
+    mediaStorePrune,
     dataConnectionTest,
     dataPush,
     dataRows,

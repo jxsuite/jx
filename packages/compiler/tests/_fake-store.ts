@@ -29,6 +29,8 @@ export class FakeStore implements AssetStore {
   writes = true;
   /** What storing a size fails with. */
   refuses: Error | null = null;
+  /** What pruning answers. */
+  unused: string[] = [];
   pageSize = 1000;
   readonly #cache: string;
 
@@ -50,7 +52,10 @@ export class FakeStore implements AssetStore {
         this.calls.push(`size ${path}`);
         return Promise.resolve(this.#local(path));
       },
-      prune: () => Promise.resolve([]),
+      prune: ({ dryRun, olderThanDays }) => {
+        this.calls.push(`${dryRun ? "list" : "remove"} sizes older than ${olderThanDays}`);
+        return Promise.resolve(this.unused);
+      },
       put: async (source, { height, width }, files) => {
         this.calls.push(`put ${source.path}`);
         if (this.refuses) {
@@ -85,11 +90,19 @@ export class FakeStore implements AssetStore {
 
   list(dir: string, cursor?: string) {
     this.calls.push(`list ${dir}`);
-    const all = [...this.files.keys()].filter((path) => path.startsWith(`${dir}/`));
+    const prefix = dir === "" ? "" : `${dir}/`;
+    const under = [...this.files.keys()].filter((path) => path.startsWith(prefix));
+    const all = under.filter((path) => !path.slice(prefix.length).includes("/"));
+    const folders = under.flatMap((path) => {
+      const [name, ...rest] = path.slice(prefix.length).split("/");
+      return rest.length === 0 ? [] : `${prefix}${name}`;
+    });
     const start = Number(cursor ?? 0);
     const end = start + this.pageSize;
     const entries: StoreEntry[] = all.slice(start, end).map((path) => this.#entry(path));
-    entries.push({ modified: "", path: `${dir}/sub`, revision: "", size: 0, type: "directory" });
+    for (const path of start === 0 ? new Set(folders) : []) {
+      entries.push({ modified: "", path, revision: "", size: 0, type: "directory" });
+    }
     return Promise.resolve(end < all.length ? { cursor: String(end), entries } : { entries });
   }
 

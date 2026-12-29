@@ -27,6 +27,7 @@ import {
   pushSchema,
   testConnection,
 } from "../services/data-service";
+import { optimizeStoreImages, removeUnusedSizes, upkeepAvailable } from "../media/store-upkeep";
 import { openGridSourcePicker } from "../grid/grid-open";
 import type { DataActionsSurfaceHandle, DataActionsView } from "../surfaces/data-actions";
 import type { DialogSurfaceHandle } from "../surfaces/dialog";
@@ -39,7 +40,7 @@ import { shownWhen } from "../ui/surface-states";
 
 /** Reset all module UI state and close any open surfaces (test hook / project switch). */
 export function resetDataGridState(): void {
-  actionsState = { pushing: false, testResult: null, testing: null };
+  actionsState = { pushing: false, testResult: null, testing: null, upkeep: null };
   closePushDialog();
   for (const mount of mounted.values()) {
     mount.row.dispose();
@@ -207,9 +208,16 @@ interface ActionsState {
   testing: string | null;
   testResult: (DataConnectionTestResult & { connection: string; section: string }) | null;
   pushing: boolean;
+  /** What the store upkeep in progress says on its button, when there is one. */
+  upkeep: string | null;
 }
 
-let actionsState: ActionsState = { pushing: false, testResult: null, testing: null };
+let actionsState: ActionsState = {
+  pushing: false,
+  testResult: null,
+  testing: null,
+  upkeep: null,
+};
 
 /** A mounted row, and what its section last said about itself. */
 interface ActionsMount {
@@ -227,11 +235,12 @@ const mounted = new Map<HTMLElement, ActionsMount>();
 
 /** What the row says right now, for one section and its selected entry. */
 function projectActions(sectionKey: string, selected: string | null): DataActionsView {
-  const { testing } = actionsState;
+  const { testing, upkeep } = actionsState;
   const testResult =
     actionsState.testResult?.section === sectionKey ? actionsState.testResult : null;
   return {
     dataState: shownWhen(isDataSection(sectionKey)),
+    optimizeLabel: upkeep ?? OPTIMIZE_LABEL,
     resultOk: testResult?.ok ? "true" : "false",
     resultState: shownWhen(testResult !== null),
     resultText: testResult
@@ -241,8 +250,12 @@ function projectActions(sectionKey: string, selected: string | null): DataAction
     testDisabled: !selected || testing !== null,
     testLabel: testing ? "Testing…" : "Test Connection",
     testState: shownWhen(sectionKey !== "data"),
+    upkeepDisabled: !selected || upkeep !== null,
+    upkeepState: shownWhen(upkeepAvailable(sectionKey)),
   };
 }
+
+const OPTIMIZE_LABEL = "Optimize images";
 
 /** Whether a section is one the data routes serve: the connector's host wire contract. */
 function isDataSection(sectionKey: string): boolean {
@@ -285,6 +298,36 @@ async function runTest(section: string, connection: string, rerender: () => void
   rerender();
 }
 
+/**
+ * Run one piece of a store's upkeep, its button saying how far it is. The outcome takes the place
+ * of the last test's: both are one sentence about the selected store.
+ */
+async function runUpkeep(
+  connection: string,
+  ctx: Pick<SectionActionsContext, "sectionKey" | "rerender">,
+  label: string,
+  work: (show: (label: string) => boolean) => Promise<DataConnectionTestResult | null>,
+): Promise<void> {
+  /* The state is replaced when the project is, and a pass that outlived its project then has nobody
+     to report to. */
+  const state = actionsState;
+  const show = (text: string | null) => {
+    if (actionsState !== state) {
+      return false;
+    }
+    state.upkeep = text;
+    ctx.rerender();
+    return true;
+  };
+  state.testResult = null;
+  show(label);
+  const result = await work(show);
+  if (result) {
+    state.testResult = { ...result, connection, section: ctx.sectionKey };
+  }
+  show(null);
+}
+
 function paintSectionActions(
   host: HTMLElement,
   sectionKey: string,
@@ -304,6 +347,20 @@ function paintSectionActions(
     row: mountDataActionsSurface(host, view, {
       openGrid: () => {
         void openGridSourcePicker();
+      },
+      optimize: () => {
+        const { selected } = record.ctx;
+        if (selected) {
+          void runUpkeep(selected, record.ctx, "Optimizing…", (show) =>
+            optimizeStoreImages(selected, show),
+          );
+        }
+      },
+      prune: () => {
+        const { selected } = record.ctx;
+        if (selected) {
+          void runUpkeep(selected, record.ctx, OPTIMIZE_LABEL, () => removeUnusedSizes(selected));
+        }
       },
       push: () => {
         // On the connections section a selected entry scopes both Test and Push to that connection.

@@ -7,7 +7,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { RESERVED_STORE_DIR, StoreError } from "@jxsuite/schema/asset-store";
+import { RESERVED_STORE_DIR, StoreError, eachStoreRequest } from "@jxsuite/schema/asset-store";
 import type {
   DerivedStore,
   PruneOptions,
@@ -216,9 +216,7 @@ export class VariantStore implements DerivedStore {
     const paths = [...stale.values()].flat().map((variant) => variant.path);
     if (!dryRun) {
       this.#index = null;
-      for (const path of paths) {
-        await this.#open().remove(path);
-      }
+      await eachStoreRequest(paths, (path) => this.#open().remove(path));
     }
     return paths;
   }

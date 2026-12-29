@@ -4,6 +4,7 @@ import {
   cleanStorePath,
   eachStoreRequest,
   isReservedStorePath,
+  listStoreFiles,
   listStoreFolder,
   parseStoreUrl,
   storeUrl,
@@ -130,4 +131,23 @@ test("requests go out a few at a time and are answered in order", async () => {
   );
   expect(answers).toEqual(Array.from({ length: 20 }, (_, i) => i * 2));
   expect(most).toBe(8);
+});
+
+test("a store is read whole, level by level", async () => {
+  const entry = (path: string, type: StoreEntry["type"]): StoreEntry => ({
+    modified: "",
+    path,
+    revision: "1",
+    size: 1,
+    type,
+  });
+  const folders = new Map([
+    ["", [entry("a", "file"), entry("in", "directory")]],
+    ["in", [entry("in/deep", "directory"), entry("in/b", "file")]],
+    ["in/deep", [entry("in/deep/c", "file")]],
+  ]);
+  const list: AssetStore["list"] = (dir) => Promise.resolve({ entries: folders.get(dir) ?? [] });
+  // SAFETY: listing is all this reads of a store.
+  const files = await listStoreFiles({ list } as AssetStore);
+  expect(files.map(({ path }) => path)).toEqual(["a", "in/b", "in/deep/c"]);
 });

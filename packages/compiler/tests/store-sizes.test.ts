@@ -12,7 +12,7 @@ import { FakeStore } from "./_fake-store.ts";
 
 installFakeBinding();
 
-const { makeStoreSizes } = await import("../src/site/store-sizes.ts");
+const { makeStoreSizes, optimizeStore, pruneStore } = await import("../src/site/store-sizes.ts");
 const { _testResetNpmCacheBase, _testSetNpmCacheBase, loadCache } =
   await import("../src/site/image-cache.ts");
 
@@ -90,4 +90,80 @@ test("a store that refuses the sizes is reported", async () => {
   await expect(makeStoreSizes(store, await add("deck.jpg"), root)).rejects.toThrow(
     "does not let this build add files",
   );
+});
+
+test("a pass makes the sizes of every image that lacks them, in every folder", async () => {
+  await add("deck.jpg");
+  await add("spring/pier.jpg");
+  await add("spring/tour.mp4");
+  await add("spring/may/dock.jpg");
+  const said: string[] = [];
+  const first = await optimizeStore(store, root, {
+    onProgress: ({ done, made, total }) => said.push(`${done}/${total} ${made}`),
+  });
+  expect(first).toEqual({ done: 3, failures: [], made: 3, total: 3 });
+  expect(said).toEqual(["0/3 0", "1/3 1", "2/3 2", "3/3 3"]);
+  expect(Object.keys(loadCache(root).entries)).toHaveLength(3);
+
+  // Everything is there, so nothing is downloaded, asked about or encoded again.
+  processImage.mockClear();
+  store.asked();
+  expect(await optimizeStore(store, root)).toMatchObject({ made: 0, total: 3 });
+  expect(processImage).not.toHaveBeenCalled();
+  expect(store.asked().filter((call) => /^(?:get|put|stat)/.test(call))).toEqual([]);
+});
+
+test("a pass serves a store whose builds make its sizes", async () => {
+  store.variants = "build";
+  await add("deck.jpg");
+  expect(await optimizeStore(store, root)).toMatchObject({ made: 1 });
+});
+
+test("an image replaced during a pass does not get the sizes of its new bytes", async () => {
+  await add("deck.jpg");
+  const pass = optimizeStore(store, root, {
+    turn: (work) => {
+      store.files.set("deck.jpg", "other bytes");
+      return work();
+    },
+  });
+  expect(await pass).toMatchObject({ done: 1, failures: [], made: 0 });
+  expect(store.sizes.size).toBe(0);
+});
+
+test("an image that cannot be read is passed over, and a store that refuses ends the pass", async () => {
+  await add("broken.jpg");
+  await add("deck.jpg");
+  processImage.mockImplementationOnce(() =>
+    Promise.reject(new Error(`${root}/.cache/1f.jpg: not an image`)),
+  );
+  expect(await optimizeStore(store, root)).toEqual({
+    done: 2,
+    failures: [{ error: "not an image", path: "broken.jpg" }],
+    made: 1,
+    total: 2,
+  });
+  await add("other.jpg");
+  await add("more.jpg");
+  processImage.mockClear();
+  store.refuses = new StoreError("denied", "The key may not write.");
+  await expect(optimizeStore(store, root)).rejects.toThrow("does not let this build add files");
+  expect(processImage).toHaveBeenCalledTimes(1);
+});
+
+test("a pass that could keep nothing says why before it reads the store", async () => {
+  store.writes = false;
+  await expect(optimizeStore(store, root)).rejects.toThrow("does not allow this connection");
+  configure({ optimize: false });
+  await expect(optimizeStore(store, root)).rejects.toThrow('"images" settings make no sizes');
+  store.variants = "site";
+  await expect(optimizeStore(store, root)).rejects.toThrow('"variants": "site"');
+  expect(store.asked()).toEqual([]);
+});
+
+test("unused sizes are kept for thirty days", async () => {
+  store.unused = ["_jx/variants/a"];
+  expect(await pruneStore(store, true)).toEqual(store.unused);
+  await pruneStore(store, false);
+  expect(store.asked()).toEqual(["list sizes older than 30", "remove sizes older than 30"]);
 });

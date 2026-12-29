@@ -1,7 +1,7 @@
 {
   "$schema": "https://jxsuite.com/schema/v1",
   "$id": "StudioDataActions",
-  "$description": "The actions row a settings section of connections grows: test one, and for the data sections push the schema and open the rows as a grid. It is an ISLAND inside `surfaces/settings-contributed.json` — the generic contributed-section renderer stays extension-agnostic and draws an empty host, and `panels/data-grid.ts` mounts this into it — which is the seam that lets the data surface contribute verbs without the settings machinery learning what a connection is.",
+  "$description": "The actions row a settings section of connections grows: test one, for the data sections push the schema and open the rows as a grid, and for a store make the optimized sizes it lacks and remove the ones it no longer needs. It is an ISLAND inside `surfaces/settings-contributed.json` — the generic contributed-section renderer stays extension-agnostic and draws an empty host, and `panels/data-grid.ts` mounts this into it — which is the seam that lets the data surface contribute verbs without the settings machinery learning what a connection is.",
   "tagName": "div",
   "attributes": {
     "part": "data-actions"
@@ -152,6 +152,98 @@
             {
               "tagName": "span",
               "textContent": "Open Data Grid"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tagName": "span",
+      "attributes": {
+        "part": "optimize-slot",
+        "role": "none"
+      },
+      "style": {
+        "display": "contents"
+      },
+      "$switch": {
+        "$ref": "#/state/upkeepState"
+      },
+      "cases": {
+        "shown": {
+          "tagName": "jx-button",
+          "attributes": {
+            "part": "optimize"
+          },
+          "$props": {
+            "variant": "secondary",
+            "size": "sm",
+            "disabled": {
+              "$ref": "#/state/upkeepDisabled"
+            }
+          },
+          "onclick": {
+            "$prototype": "Function",
+            "body": [
+              {
+                "operator": "call",
+                "target": {
+                  "$ref": "#/state/optimize"
+                },
+                "value": []
+              }
+            ]
+          },
+          "children": [
+            {
+              "tagName": "span",
+              "textContent": "${state.optimizeLabel}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tagName": "span",
+      "attributes": {
+        "part": "prune-slot",
+        "role": "none"
+      },
+      "style": {
+        "display": "contents"
+      },
+      "$switch": {
+        "$ref": "#/state/upkeepState"
+      },
+      "cases": {
+        "shown": {
+          "tagName": "jx-button",
+          "attributes": {
+            "part": "prune"
+          },
+          "$props": {
+            "variant": "secondary",
+            "size": "sm",
+            "disabled": {
+              "$ref": "#/state/upkeepDisabled"
+            }
+          },
+          "onclick": {
+            "$prototype": "Function",
+            "body": [
+              {
+                "operator": "call",
+                "target": {
+                  "$ref": "#/state/prune"
+                },
+                "value": []
+              }
+            ]
+          },
+          "children": [
+            {
+              "tagName": "span",
+              "textContent": "Remove unused sizes…"
             }
           ]
         }

@@ -4351,9 +4351,11 @@ export function liftPropsAttributes(attributes: JxElement["attributes"]): Lifted
  * props laid over it.
  *
  * A prop for an entry declared as an object keeps the declaration and replaces its `default`, so a
- * typed entry stays typed; a bare or undeclared entry is the value itself. Shared by the inner
- * render and the host-style resolution so both read the same instance — they used to build the
- * scope separately, in two slightly different ways.
+ * typed entry stays typed; a bare or undeclared entry is the value itself. A prop is resolved
+ * before it gets here, so a string holding `${` is text and is stored as a `default`, which nothing
+ * reads as a template (compiler.md §2.2). Shared by the inner render and the host-style resolution
+ * so both read the same instance — they used to build the scope separately, in two slightly
+ * different ways.
  *
  * @param {JxElement} doc - Component definition
  * @param {Record<string, JsonValue> | null} props - Instance-specific prop values
@@ -4372,7 +4374,9 @@ export function buildInstanceScope(
     stateDefs[key] =
       isNonNullObject(existing) && !Array.isArray(existing) && "default" in existing
         ? { ...existing, default: value }
-        : value;
+        : isTemplateString(value)
+          ? { default: value }
+          : value;
   }
   return buildInitialScope(stateDefs, null, {
     roles: classifyFunctionEntries({ ...doc, state: stateDefs }),

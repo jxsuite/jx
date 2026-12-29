@@ -92,7 +92,7 @@ A document refers to a file in a store as `/storage/<store>/<path>`, each path s
 
 ## 5. The store contract
 
-> **Status: Partial.** The contract, its cache and `loadAssetStores` are built. The site build uses them for media and for content, and the dev server and the desktop app for content and for Studio (§9). No host calls `derived.prune` yet (§6.3).
+> **Status: Implemented.** `packages/schema/src/asset-store.ts`, `extensions/storage/src/store.ts` and `loadAssetStores` (`packages/compiler/src/site/asset-stores.ts`). The site build uses them for media and for content, the dev server and the desktop app for content and for Studio (§9), and the command line for the upkeep of sizes (§6.2, §6.3).
 
 Core packages may not import an extension, so they reach a store through a capability. The section owner declares `stores`:
 
@@ -122,7 +122,7 @@ An entry carries `path`, `type`, `size`, `modified`, and a `revision` that chang
 
 ## 6. Optimized sizes
 
-> **Status: Partial.** The site build and an editing host make sizes and keep them as `variants` says. There is no `jx storage` command.
+> **Status: Implemented.** `packages/compiler/src/site/store-media.ts` for a build, `packages/compiler/src/site/store-sizes.ts` for an editing host and the command line.
 
 `variants` decides who makes the smaller sizes of an image and where they are kept:
 
@@ -150,21 +150,23 @@ _jx/variants/<sourceKey>-<W>x<H>/<stem>-<width>-<recipe>.<format>
 
 ### 6.2 On add
 
-> **Status: Partial.** An image added in Studio is made smaller (`packages/studio/src/media/image-shrink.ts`) and gets its sizes (`packages/compiler/src/site/store-sizes.ts`). `jx storage optimize` does not exist.
+> **Status: Implemented.** `packages/studio/src/media/image-shrink.ts`, `makeStoreSizes` and `optimizeStore` (`packages/compiler/src/site/store-sizes.ts`), `packages/compiler/src/site/storage-command.ts`.
 
 A PNG, JPEG or WebP image wider than `maxWidth` is made that wide in the browser before it is uploaded, keeping its alternative text, tags and focal point. One the browser cannot make smaller, such as an animated image, is added whole, and Studio says why. The original is usable as soon as it is stored. Under `variants: "add"` the host then makes its sizes, one image at a time, from the same settings and by the same code as a build, so the next build finds them all. A host that stops before they are finished, or a size that fails, is left to the next build. A host with no encoder stores the original alone.
 
-`jx storage optimize` makes the sizes of files added to the store by other means.
+`jx storage optimize [root] [--store <name>]` makes the sizes of files added to the store by other means, for every store the project declares or the one named. It looks in every folder, downloads only the images that lack a size, and looks each of those up again first, so an image replaced meanwhile never has the sizes of other bytes. An image the encoder cannot read is reported and passed over; a store that cannot be read, or refuses a size, ends the pass over it. A store that keeps no sizes, or that this connection cannot add files to, is an error that says so. The command fails when any image or store was left undone. Studio offers the same pass (§9).
 
 ### 6.3 Removal
 
-> **Status: Partial.** Nothing removes a size. `jx storage prune` does not exist.
+> **Status: Implemented.** `prune` (`extensions/storage/src/variants.ts`), `pruneStore` (`packages/compiler/src/site/store-sizes.ts`), `packages/compiler/src/site/storage-command.ts`.
 
-Replacing, renaming or deleting an original leaves its sizes in place, because the published site uses them until its next deploy. A build never removes one, because builds of other branches share the store. `jx storage prune` lists the sizes whose original is gone and that are more than 30 days old, and removes them when confirmed.
+Replacing, renaming or deleting an original leaves its sizes in place, because the published site uses them until its next deploy. A build never removes one, because builds of other branches share the store. `jx storage prune [root] [--store <name>]` lists the sizes whose original is gone and that are more than 30 days old, and removes them only when run with `--yes`. Studio offers the same (§9).
+
+The age is the size's own, because a store does not say when an original went away. So a size of an image replaced yesterday is listed too when it is old enough, and a site published before then may still use it: the command and Studio both say to publish first. A size whose age the store does not give is kept.
 
 ## 7. Build and delivery
 
-> **Status: Implemented.** `packages/compiler/src/site/store-media.ts`, driven from `site-build.ts`.
+> **Status: Partial.** An image's own focal point is not applied yet. `packages/compiler/src/site/store-media.ts`, driven from `site-build.ts`.
 
 |                               | `delivery: "store"`                                                            | `delivery: "site"`                                                |
 | ----------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
@@ -185,7 +187,7 @@ Replacing, renaming or deleting an original leaves its sizes in place, because t
 - The `publicUrl` origin joins the generated Content-Security-Policy, and gets a `preconnect` through the `head` capability.
 - A second build with nothing changed encodes nothing. It downloads no original of an optimized image either, on any machine, unless `variants` is `"site"`: the originals are then read again on a machine whose `.cache/` is empty.
 - A build that uses more than a few files of one folder lists the folder instead of asking for each.
-- An image's own focal point (`site-architecture.md` §9.2.8) is not applied, because reading it would download the original.
+- An image's own focal point (`site-architecture.md` §9.2.8) is applied as a local image's is, read from the first bytes of the original so that none is downloaded for it.
 
 ## 8. Content from a store
 
@@ -253,6 +255,7 @@ A store that cannot be read fails the load, and so does a store the project does
 - **Changing.** Replace, rename, duplicate, delete, the Image editor and editing alternative text and tags work on a store's files as they do on the project's, each offered only once the store has said its `capabilities` allow it. A rename keeps the file in its store and folder, never takes a name in use, and repairs every reference to the file. A replacement is made no wider than `maxWidth`; a duplicate is the bytes as they are. The focal point is not offered, because a build does not apply it (§7).
 - **Alternative text and tags** are read for the selected file only: each read is a download of the original.
 - **Warning.** Under `delivery: "store"` the published site uses the store's files directly, so the confirmation for a rename or a delete says that it affects the live site before the next deploy.
+- **Upkeep.** A store's Settings entry offers **Optimize images** (§6.2) and **Remove unused sizes** (§6.3). `mediaStoreOptimize` (`POST /__studio/storage/optimize`) starts a pass over the store, or joins the one running, and answers at once; `mediaStoreOptimizing` (`GET` on the same path) says how far it is. The pass takes turns with the sizes of images being added, and goes on when Settings is closed. `mediaStorePrune` (`POST /__studio/storage/prune`) answers what would go for `dryRun: true` and removes it for `dryRun: false`; a request that does not say which is refused. Studio lists the images the sizes were made from and removes nothing until the author agrees. All three are optional: on a host without them Settings offers neither.
 - **Testing a connection.** The Settings entry reports whether the store can be read, whether a file can be added to it, and, under `delivery: "store"`, whether visitors can read a file at `publicUrl`. The test adds one small file in the reserved area and removes it. A connection that can only read passes, and the report says so. One whose files visitors cannot read fails.
 
 ## 10. Providers
@@ -297,12 +300,12 @@ The connection is a directory's URL and the names of the variables holding a use
 
 ## 11. Security
 
-> **Status: Partial.** `@jxsuite/storage` and the three providers follow the rules that bind them. The rules for text from a store have had no closing pass.
+> **Status: Implemented.** `extensions/storage/src/http.ts` and the three providers for credentials and addresses, `packages/server/src/storage-api.ts` for the routes. `extensions/storage-s3/tests/site-build.test.ts` builds a site from a bucket whose names and descriptions hold markup and `${`.
 
 - The section holds the names of environment variables. A definition that holds a secret's value is refused by its schema (`extensions.md` §13).
 - Secrets are read from the host's `env`, are never written to the build output or the cache, and are left out of every error message and backend answer.
 - An address in a definition is `https`. A dev or desktop host also accepts `http` on a loopback address, for a local server. Credentials are not sent on to another origin when a server redirects.
-- Text from a store (names, descriptions, documents) is content. It is escaped wherever it is rendered, and never treated as markup unless its format is a document format.
+- Text from a store (names, descriptions, documents) is content. It is escaped wherever it is rendered, and never treated as markup unless its format is a document format. A `${` in it is never a template (`compiler.md` §2.2), so a store cannot make a build or a page run code.
 - The dev server's store routes act only on stores the open project declares, addressed by name, and never on an address from the request.
 
 ## 12. Standards Alignment

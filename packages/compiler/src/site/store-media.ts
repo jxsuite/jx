@@ -475,6 +475,15 @@ export class StoreMedia {
   }
 }
 
+/** Whether a store holds every size these settings make of an image. */
+export async function hasStoredSizes(
+  { entry, store }: StoreFile,
+  config: ImageConfig,
+): Promise<boolean> {
+  const stored = await store.derived.find(entry);
+  return stored !== null && pickSizes(stored, config) !== null;
+}
+
 /**
  * A URL as written before it was put in an attribute. What replaces it needs no escaping, because
  * every character an attribute reads is percent-encoded in a store's address.

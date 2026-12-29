@@ -11,6 +11,7 @@ import type {
   RecentProjectEntry,
   FormatActionRequest,
   MediaStoreFiles,
+  MediaStoreUpkeep,
   StudioPlatform,
 } from "@jxsuite/studio/types";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
@@ -901,6 +902,12 @@ export function createDesktopPlatform() {
         return await request("mediaStoreWrite", { ...req, data: await toBase64(data) });
       },
     } satisfies MediaStoreFiles,
+
+    mediaStoreUpkeep: {
+      optimize: (store) => request("mediaStoreOptimize", { store }),
+      progress: (store) => request("mediaStoreOptimizing", { store }),
+      prune: (req) => request("mediaStorePrune", req),
+    } satisfies MediaStoreUpkeep,
 
     async dataConnections() {
       return request("dataConnections", {});
