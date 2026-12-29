@@ -65,6 +65,7 @@ import type { ExtensionsPayloadEntry } from "@jxsuite/compiler/format-host";
 import type {
   CodeServiceResult,
   ExtensionCatalogEntry,
+  DataConnectionTestRequest,
   DataPushRequest,
   DataRowDelete,
   DataRowInsert,
@@ -1526,8 +1527,8 @@ export function createProjectSession(
     return listDataConnections(requireRoot());
   }
 
-  function dataConnectionTest(params: { connection: string }) {
-    return testDataConnection(requireRoot(), params.connection);
+  function dataConnectionTest(params: DataConnectionTestRequest) {
+    return testDataConnection(requireRoot(), params.connection, params.section);
   }
 
   function dataPush(params: DataPushRequest) {

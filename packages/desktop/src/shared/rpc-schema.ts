@@ -29,6 +29,7 @@ import type {
   ComponentMeta,
   DataConnectionTestResult,
   DataConnectionsResponse,
+  DataConnectionTestRequest,
   DataPushRequest,
   DataPushResult,
   DataRowDelete,
@@ -417,7 +418,7 @@ export interface StudioRPC {
         response: DataConnectionsResponse;
       };
       dataConnectionTest: {
-        params: { connection: string };
+        params: DataConnectionTestRequest;
         response: DataConnectionTestResult;
       };
       dataPush: {

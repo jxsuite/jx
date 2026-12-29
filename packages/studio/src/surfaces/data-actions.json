@@ -1,7 +1,7 @@
 {
   "$schema": "https://jxsuite.com/schema/v1",
   "$id": "StudioDataActions",
-  "$description": "The actions row a data-domain settings section grows: test a connection, push the schema, open the rows as a grid. It is an ISLAND inside `surfaces/settings-contributed.json` — the generic contributed-section renderer stays extension-agnostic and draws an empty host, and `panels/data-grid.ts` mounts this into it — which is the seam that lets the data surface contribute verbs without the settings machinery learning what a connection is.",
+  "$description": "The actions row a settings section of connections grows: test one, and for the data sections push the schema and open the rows as a grid. It is an ISLAND inside `surfaces/settings-contributed.json` — the generic contributed-section renderer stays extension-agnostic and draws an empty host, and `panels/data-grid.ts` mounts this into it — which is the seam that lets the data surface contribute verbs without the settings machinery learning what a connection is.",
   "tagName": "div",
   "attributes": {
     "part": "data-actions"
@@ -72,60 +72,90 @@
       }
     },
     {
-      "tagName": "jx-button",
+      "tagName": "span",
       "attributes": {
-        "part": "push"
+        "part": "push-slot",
+        "role": "none"
       },
-      "$props": {
-        "variant": "secondary",
-        "size": "sm"
+      "style": {
+        "display": "contents"
       },
-      "onclick": {
-        "$prototype": "Function",
-        "body": [
-          {
-            "operator": "call",
-            "target": {
-              "$ref": "#/state/push"
-            },
-            "value": []
-          }
-        ]
+      "$switch": {
+        "$ref": "#/state/dataState"
       },
-      "children": [
-        {
-          "tagName": "span",
-          "textContent": "Push Schema"
+      "cases": {
+        "shown": {
+          "tagName": "jx-button",
+          "attributes": {
+            "part": "push"
+          },
+          "$props": {
+            "variant": "secondary",
+            "size": "sm"
+          },
+          "onclick": {
+            "$prototype": "Function",
+            "body": [
+              {
+                "operator": "call",
+                "target": {
+                  "$ref": "#/state/push"
+                },
+                "value": []
+              }
+            ]
+          },
+          "children": [
+            {
+              "tagName": "span",
+              "textContent": "Push Schema"
+            }
+          ]
         }
-      ]
+      }
     },
     {
-      "tagName": "jx-button",
+      "tagName": "span",
       "attributes": {
-        "part": "grid"
+        "part": "grid-slot",
+        "role": "none"
       },
-      "$props": {
-        "variant": "secondary",
-        "size": "sm"
+      "style": {
+        "display": "contents"
       },
-      "onclick": {
-        "$prototype": "Function",
-        "body": [
-          {
-            "operator": "call",
-            "target": {
-              "$ref": "#/state/openGrid"
-            },
-            "value": []
-          }
-        ]
+      "$switch": {
+        "$ref": "#/state/dataState"
       },
-      "children": [
-        {
-          "tagName": "span",
-          "textContent": "Open Data Grid"
+      "cases": {
+        "shown": {
+          "tagName": "jx-button",
+          "attributes": {
+            "part": "grid"
+          },
+          "$props": {
+            "variant": "secondary",
+            "size": "sm"
+          },
+          "onclick": {
+            "$prototype": "Function",
+            "body": [
+              {
+                "operator": "call",
+                "target": {
+                  "$ref": "#/state/openGrid"
+                },
+                "value": []
+              }
+            ]
+          },
+          "children": [
+            {
+              "tagName": "span",
+              "textContent": "Open Data Grid"
+            }
+          ]
         }
-      ]
+      }
     },
     {
       "tagName": "span",

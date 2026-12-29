@@ -20,7 +20,7 @@ import type {
 import { isNonNullObject } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue, JxAttributeValue, JxElement } from "@jxsuite/schema/types";
 import { Content, loadContentSection } from "../src/content-loader.ts";
-import type { ContentSection } from "../src/content-loader.ts";
+import type { ContentSection, RemoteAccess } from "../src/content-loader.ts";
 import type { ContentLoaderEntry } from "../src/types.ts";
 import { Markdown } from "../src/markdown.ts";
 
@@ -101,7 +101,14 @@ interface FakeCall {
   args: unknown[];
 }
 
-function fakeFormat(options: { remote?: boolean; discover?: string[]; fail?: boolean } = {}) {
+interface FakeOptions {
+  remote?: boolean;
+  discover?: string[];
+  /** Read on every load, so a test can take the source down and bring it back. */
+  fail?: boolean;
+}
+
+function fakeFormat(options: FakeOptions = {}) {
   const calls: FakeCall[] = [];
   const Impl = {
     discover: (...args: unknown[]) => {
@@ -146,8 +153,20 @@ function fakeFormat(options: { remote?: boolean; discover?: string[]; fail?: boo
 /* SAFETY: the section is project.json data, unvalidated. `loadContentSection` checks every option
    it reads (`idField`, `exclude`, `links`, `where`, `route`, …) and throws naming the content type,
    and the option-validation cases below hand it malformed values on purpose to pin exactly that. */
-const load = async (section: JsonObject, registry = new FormatRegistry([]), projectConfig = {}) =>
-  await loadContentSection(section as ContentSection, TMP, registry, projectConfig);
+const load = async (
+  section: JsonObject,
+  registry = new FormatRegistry([]),
+  projectConfig = {},
+  remote?: RemoteAccess,
+) =>
+  await loadContentSection(
+    section as ContentSection,
+    TMP,
+    registry,
+    projectConfig,
+    undefined,
+    remote,
+  );
 
 describe("native JSON sources", () => {
   it("a JSON file that does not parse is reported by its path", async () => {
@@ -245,15 +264,45 @@ describe("remote sources", () => {
     expect(calls[0]!.args[1]).toMatchObject({ idField: "slug" });
   });
 
-  it("a failing remote load is still a warning and an empty collection", async () => {
+  const down = {
+    feed: { format: "Fake", source: "https://example.com/down", where: { ok: true } },
+  };
+
+  it("a failing remote load fails the section, naming the type and the source", async () => {
+    const { registry } = fakeFormat({ fail: true, remote: true });
+    // oxlint-disable-next-line typescript/await-thenable -- bun:test async matcher returns a Promise; type-aware engine misresolves its return type
+    await expect(load(down, registry)).rejects.toThrow(
+      'Content type "feed": cannot load "https://example.com/down": network down',
+    );
+  });
+
+  it("hands the format the project root and the host's environment", async () => {
+    captureWarnings();
+    const { calls, registry } = fakeFormat({ remote: true });
+    await load(down, registry, {}, { env: { FEED_KEY: "k" } });
+    expect(calls[0]!.args[1]).toMatchObject({ env: { FEED_KEY: "k" }, root: TMP });
+  });
+
+  it("keepLast answers nothing before a first good load, and says so", async () => {
     const warnings = captureWarnings();
     const { registry } = fakeFormat({ fail: true, remote: true });
-    const data = await load(
-      { feed: { format: "Fake", source: "https://example.com/data", where: { ok: true } } },
-      registry,
-    );
+    const section = { feed: { format: "Fake", source: "https://example.com/never" } };
+    const data = await load(section, registry, {}, { keepLast: true });
     expect(data.get("feed")).toEqual([]);
-    expect(warnings).toContain('Content type "feed": network down');
+    expect(warnings.some((w) => w.includes("network down; showing no entries"))).toBe(true);
+  });
+
+  it("keepLast answers an untouched copy of the last good load", async () => {
+    const warnings = captureWarnings();
+    const options = { fail: false, remote: true };
+    const { registry } = fakeFormat(options);
+    const first = await load(down, registry, {}, { keepLast: true });
+    const expected = structuredClone(first.get("feed")!);
+    first.get("feed")![0]!.data.name = "edited by a consumer";
+    options.fail = true;
+    const second = await load(down, registry, {}, { keepLast: true });
+    expect(second.get("feed")).toEqual(expected);
+    expect(warnings.some((w) => w.includes("showing the last copy that loaded"))).toBe(true);
   });
 });
 

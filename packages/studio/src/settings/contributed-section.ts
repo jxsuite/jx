@@ -51,10 +51,12 @@ import { deriveSecretEnvName } from "../services/data-service";
 import { validateProjectConfig } from "../services/jx-validate";
 import { notify } from "../services/notify";
 import { REGION_ATTR } from "../ui/regions";
+import { leftoverKeys, providerForm } from "./provider-fields";
 import { settingsRegion } from "./settings-workspace";
 import { mountContributedSurface } from "../surfaces/settings-contributed";
 
-import type { JsonSchema, SchemaFormContext } from "../ui/schema-form";
+import type { SectionProvider } from "@jxsuite/schema/format-registry";
+import type { JsonSchema, RenderFormOptions, SchemaFormContext } from "../ui/schema-form";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 import type { ResolveContextOptions } from "../services/context-resolver";
 import type {
@@ -78,7 +80,7 @@ export interface SettingsContribution {
     layout?: ContributedLayout | undefined;
     entry?:
       | {
-          ui?: Record<string, { control?: string; enum?: unknown }> | undefined;
+          ui?: RenderFormOptions["ui"];
           newEntry?: JsonObject | undefined;
           /**
            * What ONE entry of a map section is called, singular and lowercase ("content type",
@@ -91,6 +93,8 @@ export interface SettingsContribution {
   };
   /** JSON Schema for one entry (map layout) or the whole section value (form layout). */
   entrySchema: JsonSchema;
+  /** The enabled providers an entry may name; its form then shows the named one's own keys. */
+  providers?: readonly SectionProvider[] | undefined;
 }
 
 /** Context handed to a host-provided section actions renderer. */
@@ -573,17 +577,25 @@ function paintForm(record: SectionMount): void {
      the form still treats as the record it should be, reading and writing named members. */
   const entry = value as JsonObject;
   const base = `/${sectionKey}/${selected}`;
+  const { providers = [] } = contribution;
+  const form = providerForm(contribution.entrySchema, ui ?? {}, providers, entry.provider);
   place(
-    mountSchemaForm(`section:${sectionKey}:${selected}`, contribution.entrySchema, entry, {
+    mountSchemaForm(`section:${sectionKey}:${selected}`, form.schema, entry, {
       context: buildContext(sectionKey, opts, selected),
       errors: diagnostics.get(base) ?? {},
       onChange: (patch) => {
+        if ("provider" in patch) {
+          const { entrySchema } = contribution;
+          for (const key of leftoverKeys(entry, patch.provider, entrySchema, providers)) {
+            delete entry[key];
+          }
+        }
         applyPatch(entry, patch);
         rerender();
         void saveProjectConfig(base, rerender);
       },
       rerender,
-      ...(ui !== undefined && { ui }),
+      ui: form.ui,
     }),
   );
 }
@@ -651,7 +663,14 @@ function actionsFor(record: SectionMount): ContributedActions {
       if (!slug || !target || target[slug]) {
         return;
       }
-      target[slug] = instantiateNewEntry(record.contribution.settings.entry?.newEntry, slug);
+      const { providers, settings } = record.contribution;
+      const entry = instantiateNewEntry(settings.entry?.newEntry, slug);
+      const [first] = providers ?? [];
+      // Started on a provider, so the form opens on the fields a connection needs.
+      if (first && !entry.provider) {
+        entry.provider = first.provider;
+      }
+      target[slug] = entry;
       selectedEntries.set(sectionKey, slug);
       newEntryOpen.delete(sectionKey);
       newEntryNames.delete(sectionKey);

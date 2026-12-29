@@ -113,6 +113,7 @@ describe("a mount disposed before it lands", () => {
     const handle = mountDataActionsSurface(
       island,
       {
+        dataState: "hidden",
         resultOk: "false",
         resultState: "hidden",
         resultText: "",

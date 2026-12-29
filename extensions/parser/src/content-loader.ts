@@ -32,7 +32,9 @@ import type { AssetMount } from "@jxsuite/schema/asset-paths";
 import type {
   FormatDiscoverOptions,
   FormatEntry,
+  FormatLoadOptions,
   FormatRegistry,
+  HostEnvironment,
   ProjectDataContext,
 } from "@jxsuite/schema/format-registry";
 import { isBoolean, isNonNullObject, isNumber, isString } from "@jxsuite/schema/guards";
@@ -611,6 +613,7 @@ export function loadContentConfig(projectRoot: string, projectConfig?: ProjectCo
  * @param {FormatRegistry} formats - Format-dispatch view of the extension registry
  * @param {ProjectConfig} [projectConfig]
  * @param {boolean} [includeHeld] - Keep entries the `hold` rules match, labelled
+ * @param {RemoteAccess} [remote] - What a remote source is read with, and what its failure means
  * @returns {Promise<Map<string, ContentLoaderEntry[]>>} Map of content type name → entries
  */
 export async function loadContentSection(
@@ -619,13 +622,22 @@ export async function loadContentSection(
   formats: FormatRegistry,
   projectConfig?: ProjectConfig,
   includeHeld?: boolean,
+  remote?: RemoteAccess,
 ): Promise<Map<string, ContentLoaderEntry[]>> {
   const contentTypes = new Map<string, ContentLoaderEntry[]>();
   const mounts = sectionMounts(section, root, projectConfig);
   for (const name of Object.keys(section)) {
     contentTypes.set(
       name,
-      await loadSectionType(name, { formats, includeHeld, mounts, projectConfig, root, section }),
+      await loadSectionType(name, {
+        formats,
+        includeHeld,
+        mounts,
+        projectConfig,
+        remote,
+        root,
+        section,
+      }),
     );
   }
   return contentTypes;
@@ -652,6 +664,14 @@ export function sectionMounts(
   );
 }
 
+/** What a host reads remote sources with, from its `projectData` context (specs/extensions.md §8). */
+export interface RemoteAccess {
+  /** The host's environment, where a format finds the credentials a source needs. */
+  env?: HostEnvironment | undefined;
+  /** Answer a failed source's last good copy, or nothing, instead of failing the load. */
+  keepLast?: boolean | undefined;
+}
+
 /** What {@link loadSectionType} loads one content type of a section with. */
 export interface SectionTypeSource {
   section: ContentSection;
@@ -664,6 +684,8 @@ export interface SectionTypeSource {
   onDeferred?: DeferredBodyHandler | undefined;
   /** Keep entries the type's `hold` rules match, labelled, rather than leaving them out. */
   includeHeld?: boolean | undefined;
+  /** What a remote source is read with, and what its failure means. */
+  remote?: RemoteAccess | undefined;
 }
 
 /**
@@ -677,7 +699,7 @@ export async function loadSectionType(
   name: string,
   source: SectionTypeSource,
 ): Promise<ContentLoaderEntry[]> {
-  const { section, root, formats, projectConfig, mounts, onDeferred, includeHeld } = source;
+  const { section, root, formats, projectConfig, mounts, onDeferred, includeHeld, remote } = source;
   const contentTypeDef = section[name];
   if (!contentTypeDef) {
     return [];
@@ -689,6 +711,7 @@ export async function loadSectionType(
       includeHeld,
       mount: mounts.get(name),
       projectConfig,
+      remote,
       ...deferral,
     });
   }
@@ -713,6 +736,7 @@ export async function loadSectionType(
       locale,
       mount: mounts.get(`${name}/${locale}`),
       projectConfig,
+      remote,
       ...deferral,
     });
     for (const entry of entries) {
@@ -1429,6 +1453,8 @@ interface LoadOptions {
   onDeferred?: DeferredBodyHandler | undefined;
   /** Keep entries the type's `hold` rules match, labelled, rather than leaving them out. */
   includeHeld?: boolean | undefined;
+  /** What a remote source is read with, and what its failure means. */
+  remote?: RemoteAccess | undefined;
 }
 
 /**
@@ -1505,18 +1531,14 @@ async function loadContentType(
           `(its format block lacks "remote": true).`,
       );
     }
-    let remote: ContentLoaderEntry[];
-    try {
-      remote = await entry.call("load", source, {
-        directiveOptions,
-        schema,
-        ...(rules.idField !== undefined && { idField: rules.idField }),
-      });
-    } catch (error) {
-      console.warn(`Content type "${name}": ${errorMessage(error)}`);
-      return [];
-    }
-    return finishEntries([{ entries: remote, filePath: source, rel: null }], finishContext({}));
+    const entries = await loadRemoteSource(name, entry, source, options.remote ?? {}, {
+      directiveOptions,
+      root: projectRoot,
+      schema,
+      ...(options.remote?.env !== undefined && { env: options.remote.env }),
+      ...(rules.idField !== undefined && { idField: rules.idField }),
+    });
+    return finishEntries([{ entries, filePath: source, rel: null }], finishContext({}));
   }
 
   const resolvedSource = resolve(projectRoot, source).split("\\").join("/");
@@ -1620,6 +1642,46 @@ async function loadContentType(
       }),
     }),
   );
+}
+
+/**
+ * The entries each remote source last answered in this process, for a host that asks for
+ * `keepLast`. Held as copies: the loader and the relationship pass both write into entries.
+ */
+const lastRemoteEntries = new Map<string, ContentLoaderEntry[]>();
+
+/**
+ * Load a remote source. One that cannot be read fails the load, because an empty collection is
+ * indistinguishable from a collection with nothing in it and a build would publish it. A host an
+ * author is working in passes `keepLast`, and gets the last copy instead (or nothing, before there
+ * is one), with the failure reported.
+ */
+async function loadRemoteSource(
+  name: string,
+  format: FormatEntry,
+  source: string,
+  access: RemoteAccess,
+  loadOptions: FormatLoadOptions,
+): Promise<ContentLoaderEntry[]> {
+  const key = JSON.stringify([loadOptions.root, format.name, source, loadOptions.idField]);
+  let entries: ContentLoaderEntry[];
+  try {
+    entries = await format.call("load", source, loadOptions);
+  } catch (error) {
+    const message = `Content type "${name}": cannot load "${source}": ${errorMessage(error)}`;
+    if (access.keepLast !== true) {
+      throw new Error(message, { cause: error });
+    }
+    const last = lastRemoteEntries.get(key);
+    console.warn(
+      `${message}; ${last ? "showing the last copy that loaded" : "showing no entries"}.`,
+    );
+    return structuredClone(last ?? []);
+  }
+  if (access.keepLast === true) {
+    lastRemoteEntries.set(key, structuredClone(entries));
+  }
+  return entries;
 }
 
 /**
@@ -1959,6 +2021,8 @@ export interface ContentStoreSource {
   projectConfig: ProjectConfig | undefined;
   /** Keep entries the type's `hold` rules match, labelled, rather than leaving them out. */
   includeHeld?: boolean | undefined;
+  /** What a remote source is read with, and what its failure means. */
+  remote?: RemoteAccess | undefined;
 }
 
 export class ContentStore extends Map<string, ContentLoaderEntry[]> implements ContentSectionData {
@@ -1990,6 +2054,7 @@ export class ContentStore extends Map<string, ContentLoaderEntry[]> implements C
       source.formats,
       source.projectConfig,
       source.includeHeld,
+      source.remote,
     );
     for (const [name, entries] of loaded) {
       store.#adopt(name, entries);
@@ -2102,7 +2167,7 @@ export class ContentStore extends Map<string, ContentLoaderEntry[]> implements C
   #loadType(name: string): Promise<void> {
     let load = this.#loads.get(name);
     if (!load) {
-      const { section, root, formats, projectConfig, includeHeld } = this.#source;
+      const { section, root, formats, projectConfig, includeHeld, remote } = this.#source;
       load = loadSectionType(name, {
         includeHeld,
         formats,
@@ -2111,6 +2176,7 @@ export class ContentStore extends Map<string, ContentLoaderEntry[]> implements C
           this.#deferred.set(entry, completeBody);
         },
         projectConfig,
+        remote,
         root,
         section,
       }).then((entries) => {
@@ -2186,6 +2252,7 @@ export class Content {
       formats: ctx.registry.formats,
       includeHeld: ctx.includeHeld,
       projectConfig: ctx.projectConfig,
+      remote: { env: ctx.env, keepLast: ctx.keepLast },
       root: ctx.root,
       section: sectionValue ?? {},
     };

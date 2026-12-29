@@ -25,7 +25,9 @@ registerSurface("data-actions", dataActionsDoc);
 
 /** Everything the row draws. */
 export interface DataActionsView {
-  /** Only the connections section can test a connection; the data section has none to name. */
+  /** The push and the data grid belong to the data sections; another section only tests. */
+  dataState: Shown;
+  /** A section whose entries are connections can test one; the data section has none to name. */
   testState: Shown;
   /** "Test Connection", or "Testing…" while one is in flight. */
   testLabel: string;
@@ -56,6 +58,7 @@ interface DataActionsScope extends DataActionsView, DataActionsCallbacks {}
 
 /** Write a projection into the scope. */
 function project(scope: DataActionsScope, view: DataActionsView): void {
+  scope.dataState = view.dataState;
   scope.testState = view.testState;
   scope.testLabel = view.testLabel;
   scope.testDisabled = view.testDisabled;
@@ -79,6 +82,7 @@ export function mountDataActionsSurface(
   actions: DataActionsCallbacks,
 ): DataActionsSurfaceHandle {
   const scope: DataActionsScope = reactive<DataActionsScope>({
+    dataState: "hidden",
     openGrid: actions.openGrid,
     push: actions.push,
     resultOk: "false",

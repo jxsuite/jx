@@ -96,6 +96,7 @@ export function deriveSettingsSection(
     contribution: {
       entrySchema,
       key,
+      providers: info.providers,
       settings: sectionSettings,
       title: label,
     },
@@ -169,9 +170,10 @@ async function runSync(): Promise<void> {
         label: derived.label,
         order: derived.order,
         render: (container) => {
-          // Data-domain sections get the Test/Push/Data-grid actions slot when the platform
-          // Implements the protocol's data routes; every other section renders actions-free.
-          const actions = dataSectionActions(derived.key);
+          // Data-domain sections get the Push/Data-grid actions, and any section whose providers
+          // Can be tested gets Test, when the platform implements the routes behind them.
+          const testable = contribution.providers?.some((provider) => provider.testable) ?? false;
+          const actions = dataSectionActions(derived.key, testable);
           const opts: ContributedSectionOptions = { formats: getFormats() };
           if (actions !== null) {
             opts.actions = actions;

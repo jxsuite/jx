@@ -232,8 +232,12 @@ describe("grid opening", () => {
  * Mount the actions row the way the settings machinery does: a host node the section document made,
  * handed to the contributor, which mounts into it and re-projects on every later call.
  */
-async function mountActions(sectionKey: string, selected: string | null): Promise<HTMLElement> {
-  const actions = dataSectionActions(sectionKey);
+async function mountActions(
+  sectionKey: string,
+  selected: string | null,
+  testable = false,
+): Promise<HTMLElement> {
+  const actions = dataSectionActions(sectionKey, testable);
   expect(actions).not.toBeNull();
   const host = document.createElement("div");
   document.body.append(host);
@@ -272,6 +276,56 @@ describe("data section actions", () => {
     // The verdict arrives after the press, so it has to announce itself.
     expect(part(host, "result")?.getAttribute("role")).toBe("status");
     none.remove();
+    host.remove();
+  });
+
+  test("another section whose providers can be tested offers Test alone, and says what it found", async () => {
+    const sections: (string | undefined)[] = [];
+    installDataPlatform({
+      overrides: {
+        dataConnectionTest: async (_connection, section) => {
+          sections.push(section);
+          return { detail: "Files can be read and added.", ok: true };
+        },
+      },
+    });
+    const host = await mountActions("storage", "media", true);
+    expect(part(host, "push")).toBeNull();
+    expect(part(host, "grid")).toBeNull();
+    control(host, "test").click();
+    await flush(3);
+    expect(sections).toEqual(["storage"]);
+    expect(textOf(host, "result")).toBe("media: Files can be read and added.");
+    // The verdict belongs to the section it was asked in.
+    const other = await mountActions("connections", "main");
+    expect(part(other, "result")).toBeNull();
+    host.remove();
+    other.remove();
+  });
+
+  test("a section is offered Test only where a provider and the platform both have it", () => {
+    installDataPlatform();
+    expect(dataSectionActions("storage")).toBeNull();
+    expect(dataSectionActions("storage", true)).not.toBeNull();
+    installMockPlatform();
+    expect(dataSectionActions("storage", true)).toBeNull();
+  });
+
+  test("Test and Push act on the entry selected since the row was mounted", async () => {
+    const calls = installDataPlatform();
+    const host = await mountActions("connections", null);
+    const actions = dataSectionActions("connections")!;
+    const ctx = { rerender: () => actions(host, ctx), sectionKey: "connections", selected: "main" };
+    ctx.rerender();
+    await flush(3);
+    control(host, "test").click();
+    await flush(3);
+    expect(calls.tests).toEqual(["main"]);
+    expect(textOf(host, "result")).toBe("main: connected");
+    control(host, "push").click();
+    await flush(4);
+    expect(calls.pushes).toEqual([{ connection: "main", dryRun: true }]);
+    await answer("cancel");
     host.remove();
   });
 

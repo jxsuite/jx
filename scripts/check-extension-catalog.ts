@@ -150,6 +150,10 @@ export function buildCatalog(root = "."): ExtensionCatalogMeta[] {
       continue;
     }
     const pkg = readJsonObject(packagePath);
+    // Never published, so a host offering it would offer an install that cannot succeed.
+    if (pkg.private === true) {
+      continue;
+    }
     const manifest = readJsonObject(manifestPath);
 
     if (!isString(manifest.name)) {

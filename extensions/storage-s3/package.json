@@ -1,0 +1,41 @@
+{
+  "name": "@jxsuite/storage-s3",
+  "version": "0.0.0",
+  "private": true,
+  "description": "S3 for @jxsuite/storage: Amazon S3, Cloudflare R2, MinIO and Backblaze B2, with fetch and WebCrypto only",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jxsuite/jx.git",
+    "directory": "extensions/storage-s3"
+  },
+  "files": [
+    "src/",
+    "dist",
+    "jx-extension.json"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/s3.ts",
+    "./jx-extension.json": "./jx-extension.json",
+    "./S3.class.json": "./src/S3.class.json"
+  },
+  "publishConfig": {
+    "provenance": true
+  },
+  "scripts": {
+    "prepare": "bun build src/s3.ts --outdir=dist --format=esm --target=node",
+    "build": "bun run prepare",
+    "test": "bun test --isolate",
+    "test:coverage": "bun test --isolate --coverage",
+    "upgrade": "bun update --latest && bun install"
+  },
+  "dependencies": {
+    "@jxsuite/schema": "workspace:^",
+    "@jxsuite/storage": "workspace:^"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0"
+  },
+  "jx": "./jx-extension.json"
+}

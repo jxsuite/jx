@@ -36,7 +36,7 @@ The parser's `Markdown.class.json` declares, verbatim:
 | `mediaType`     | `string`                             | —       | Media type; **validated**, so a malformed value fails the registry build. Sent as the `Content-Type` of your extension's files by every Jx server; its essence keys Studio's file pickers and editor language. |
 | `documentKinds` | `("page"\|"component"\|"content")[]` | `[]`    | `page`/`component` admit the extension into pages/components discovery globs; `content` admits it as a content source.                                                                                         |
 | `exportTarget`  | `boolean`                            | `false` | When true, site builds emit a serialized sidecar per page in this format (requires a `serialize` capability).                                                                                                  |
-| `remote`        | `boolean`                            | `false` | When true, the `load` capability accepts `http(s)` URLs as sources. Remote content sources **must** name a remote-capable format explicitly.                                                                   |
+| `remote`        | `boolean`                            | `false` | When true, the `load` capability accepts `http(s)` URLs as sources. Remote content sources **must** name a remote-capable format explicitly. Throw when a source cannot be read: the build stops and names it. |
 
 Two classes may claim the same extension **only with disjoint capabilities**. The registry build fails on an ambiguous `(extension, capability)` pair. They also may not declare different media types for it: the registry build fails on that too. A registry never claims `.json`.
 
@@ -83,13 +83,13 @@ A deployed site's files are typed by the host serving `dist/`.
 
 The block declares _what_ the class handles; the class's [capability methods](/docs/extending/extensions/capabilities) declare _how_. Five roles belong to the `format` block:
 
-| Role        | Signature                                                     | Consumers                                   |
-| ----------- | ------------------------------------------------------------- | ------------------------------------------- |
-| `parse`     | `(source, options?) → JxDocument`                             | compiler, server, Studio (open file)        |
-| `serialize` | `(doc, options?) → string`                                    | Studio (save), site build (export sidecars) |
-| `rewrite`   | `(source, edits) → string`                                    | the rename refactor (repair a reference)    |
-| `discover`  | `(source, { baseDir }) → string[]`                            | content loading (list entry files)          |
-| `load`      | `(path, { schema, directiveOptions }) → ContentLoaderEntry[]` | content loading (parse one source)          |
+| Role        | Signature                                                                | Consumers                                   |
+| ----------- | ------------------------------------------------------------------------ | ------------------------------------------- |
+| `parse`     | `(source, options?) → JxDocument`                                        | compiler, server, Studio (open file)        |
+| `serialize` | `(doc, options?) → string`                                               | Studio (save), site build (export sidecars) |
+| `rewrite`   | `(source, edits) → string`                                               | the rename refactor (repair a reference)    |
+| `discover`  | `(source, { baseDir }) → string[]`                                       | content loading (list entry files)          |
+| `load`      | `(path, { schema, directiveOptions, root, env }) → ContentLoaderEntry[]` | content loading (parse one source)          |
 
 A format implements the subset it needs: a read-only format can ship `parse` without `serialize` (Studio then opens files in this format read-only in structural modes); a data-only format like `Csv` needs `discover`/`load` but has no reason to be a page format.
 

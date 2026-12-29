@@ -1,0 +1,91 @@
+{
+  "$schema": "https://jxsuite.com/schema/class/v1",
+  "$prototype": "Class",
+  "title": "S3",
+  "description": "Amazon S3, Cloudflare R2, MinIO, Backblaze B2 or any other service with the S3 API",
+  "$implementation": "./s3.js",
+  "connector": {
+    "provider": "s3",
+    "kind": "storage",
+    "section": "storage",
+    "entrySchema": {
+      "type": "object",
+      "properties": {
+        "bucket": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The bucket's name."
+        },
+        "endpoint": {
+          "type": "string",
+          "format": "uri",
+          "description": "The service's S3 address, such as https://<account>.r2.cloudflarestorage.com. Leave it out for Amazon S3."
+        },
+        "region": {
+          "type": "string",
+          "description": "The bucket's region. Amazon S3 needs it; with an endpoint it defaults to \"auto\"."
+        },
+        "prefix": {
+          "type": "string",
+          "description": "A folder in the bucket to keep the project's files in. Leave it out to use the whole bucket."
+        },
+        "accessKeyIdEnv": {
+          "type": "string",
+          "description": "Kept outside the project file, which holds only the name of the variable it is stored in."
+        },
+        "secretAccessKeyEnv": {
+          "type": "string",
+          "description": "Kept outside the project file, which holds only the name of the variable it is stored in."
+        }
+      },
+      "required": ["bucket", "accessKeyIdEnv", "secretAccessKeyEnv"]
+    }
+  },
+  "$studio": {
+    "settings": {
+      "label": "S3",
+      "entry": {
+        "ui": {
+          "accessKeyIdEnv": {
+            "control": "secret",
+            "label": "Access key ID"
+          },
+          "secretAccessKeyEnv": {
+            "control": "secret",
+            "label": "Secret access key"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "methods": {
+      "testConnection": {
+        "role": "testConnection",
+        "$prototype": "Function",
+        "access": "public",
+        "scope": "static",
+        "identifier": "testConnection",
+        "timing": ["compiler", "server"],
+        "parameters": [
+          {
+            "identifier": "connection",
+            "type": {
+              "type": "object"
+            }
+          },
+          {
+            "identifier": "env",
+            "type": {
+              "type": "object"
+            }
+          }
+        ],
+        "returnType": {
+          "type": "object"
+        },
+        "description": "Read the bucket, add a file and remove it, and read it at the public address: { ok, error?, detail? }"
+      }
+    }
+  }
+}

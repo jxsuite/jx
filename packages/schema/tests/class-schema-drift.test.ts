@@ -52,10 +52,12 @@ describe("class schema ↔ format-registry drift guard", () => {
   test("the connector block declares exactly the keys a host reads", async () => {
     const defs = generateClassSchema().$defs;
     expect(Object.keys(defs.ConnectorBlockDef.properties).toSorted()).toEqual([
+      "entrySchema",
       "kind",
       "local",
       "module",
       "provider",
+      "section",
     ]);
     const { valid } = await validateClass({
       $prototype: "Class",

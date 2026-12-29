@@ -24,6 +24,7 @@ interface FakeExtension {
   classes?: Record<string, JsonObject>;
   dependencies?: Record<string, string>;
   heading?: string | null;
+  private?: boolean;
 }
 
 /** A throwaway repo root with an extensions/ tree and the first-party docs page. */
@@ -70,6 +71,9 @@ function tree(extensions: FakeExtension[]): string {
         ? { ".": "./src/index.ts" }
         : { "./jx-extension.json": "./jx-extension.json" };
     pkg.name = ext.name;
+    if (ext.private) {
+      pkg.private = true;
+    }
     writeFileSync(join(dir, "package.json"), JSON.stringify(pkg));
   }
   return root;
@@ -164,6 +168,18 @@ describe("buildCatalog", () => {
         expect(catalog[0]?.requires).toEqual(["@jxsuite/connector"]);
         // Not an edge, so the key is absent rather than an empty array.
         expect(catalog[1]).not.toHaveProperty("requires");
+      },
+    );
+  });
+
+  test("a private package is left out: nobody can install it", () => {
+    withTree(
+      [
+        { dir: "auth", name: "@jxsuite/auth" },
+        { dir: "unready", heading: null, name: "@jxsuite/unready", private: true },
+      ],
+      (root) => {
+        expect(buildCatalog(root).map((e) => e.name)).toEqual(["@jxsuite/auth"]);
       },
     );
   });

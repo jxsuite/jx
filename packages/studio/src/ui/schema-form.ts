@@ -182,7 +182,18 @@ export interface RenderFormOptions {
    * schema — fragments stay valid JSON Schema while descriptors add dynamic choices. `label` is the
    * words the row is titled with in place of the property's key.
    */
-  ui?: Record<string, { control?: string; enum?: unknown; label?: string }> | undefined;
+  ui?:
+    | Record<
+        string,
+        {
+          control?: string;
+          enum?: unknown;
+          /** The words a choice is offered in, where its value is not a word an author uses. */
+          enumLabels?: Record<string, string>;
+          label?: string;
+        }
+      >
+    | undefined;
   rerender?: (() => void) | undefined;
   /**
    * Externally-produced diagnostics, keyed by property name — §16.1's inline tier, sourced.
@@ -1226,7 +1237,7 @@ function deriveField(prop: string, ps: JsonSchema, args: DeriveArgs): SchemaForm
           : NONE;
     row.options = [
       ...(required ? [] : [{ label: "—", value: NONE }]),
-      ...enumValues.map((v) => ({ label: v, value: v })),
+      ...enumValues.map((v) => ({ label: opts.ui?.[prop]?.enumLabels?.[v] ?? v, value: v })),
     ];
     return row;
   }

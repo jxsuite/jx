@@ -16,10 +16,14 @@ import { applyBindingFragments } from "@jxsuite/create/scaffold";
 import { buildProjectExtensionRegistry } from "./format-host.ts";
 import { pushSectionOwners } from "./section-push.ts";
 import { loadProjectConfig } from "./site-loader.ts";
+import { projectEnv } from "./project-env.ts";
 import type { SectionPushResult } from "./section-push.ts";
 import type { DataPushRequest, FormatEntry } from "@jxsuite/schema/format-registry";
 import { isJsonObject } from "@jxsuite/schema/guards";
 import type { JsonObject } from "@jxsuite/schema/types";
+
+/* The environment lives beside the hosts that read it; this module keeps its public names. */
+export { projectEnv, readDevVars } from "./project-env.ts";
 
 /* `jx db push` takes the same request as the Studio data-push route, so the shape is declared once
    in @jxsuite/schema; `DbPushOptions` stays this module's public name for it. */
@@ -166,54 +170,4 @@ export async function dbPush(
 /** Find the connector class serving a provider id. */
 function connectorByProvider(entries: FormatEntry[], provider: string): FormatEntry | undefined {
   return entries.find((entry) => entry.connector?.provider === provider);
-}
-
-/**
- * The environment a connector or a `$paths` source reads its credentials from: the process
- * environment under the project's `.dev.vars`, naming the project root.
- *
- * @param {string} projectRoot
- * @returns {Record<string, string | undefined>}
- */
-export function projectEnv(projectRoot: string): NodeJS.ProcessEnv {
-  return { ...process.env, ...readDevVars(projectRoot), JX_PROJECT_ROOT: projectRoot };
-}
-
-/**
- * Parse `<root>/.dev.vars` (wrangler convention): KEY=VALUE lines, `#` comments, optional
- * single/double quotes. Kept deliberately tiny; the dev server has its own copy in
- * `@jxsuite/server` (dev-vars.ts) — the compiler cannot depend on the server package.
- *
- * @param {string} projectRoot
- * @returns {Record<string, string>}
- */
-export function readDevVars(projectRoot: string): Record<string, string> {
-  const path = resolve(projectRoot, ".dev.vars");
-  if (!existsSync(path)) {
-    return {};
-  }
-  // A later line for the same key replaces an earlier one.
-  const vars = new Map<string, string>();
-  for (const rawLine of readFileSync(path, "utf8").split("\n")) {
-    const line = rawLine.trim();
-    if (line === "" || line.startsWith("#")) {
-      continue;
-    }
-    const eq = line.indexOf("=");
-    if (eq === -1) {
-      continue;
-    }
-    const key = line.slice(0, eq).trim();
-    let value = line.slice(eq + 1).trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    if (key !== "") {
-      vars.set(key, value);
-    }
-  }
-  return Object.fromEntries(vars);
 }

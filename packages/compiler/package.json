@@ -26,6 +26,7 @@
   "exports": {
     ".": "./src/compiler.ts",
     "./asset-mounts": "./src/site/asset-mounts.ts",
+    "./asset-stores": "./src/site/asset-stores.ts",
     "./format-host": "./src/site/format-host.ts",
     "./environment": "./src/site/environment.ts",
     "./server-request": "./src/site/server-request.ts",

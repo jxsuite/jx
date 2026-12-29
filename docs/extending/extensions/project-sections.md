@@ -47,7 +47,7 @@ The section's **value schema is not duplicated here**. It lives in the package's
 Behavior attaches through [capability methods](/docs/extending/extensions/capabilities) on the same class. The `projectData` capability turns the raw section value into loaded data:
 
 ```text
-projectData(sectionValue, { projectConfig, root, registry, io, lazy?, includeHeld? }) → unknown
+projectData(sectionValue, { projectConfig, root, registry, io, env, lazy?, includeHeld?, keepLast? }) → unknown
 ```
 
 The compiler's site build and the dev server's resolve path both call it, storing the result as `_project[<key>]` in resolved scope, so the parser's `projectData` loads content types through the format registry and pages see the entries as `config._project.content`. The auth extension's `projectData` is nearly a passthrough: it exposes the section's identifiers under `_project.auth` (never secrets).
@@ -59,6 +59,12 @@ The compiler's site build and the dev server's resolve path both call it, storin
 A build reads every part of every section, so it calls `projectData` without `lazy` and gets everything at once. The dev server and Studio serve one page at a time, so they pass `lazy: true`. An owner may then return data that loads each part the first time a class asks for it, with the same shape a whole load has, plus a `complete()` method that loads the rest. An owner that ignores `lazy` returns whole data, and every host reads it unchanged.
 
 `includeHeld` says the host shows authors their work. The dev server and Studio pass `true`, and a build passes nothing unless asked. A section whose entries can be [held back](/docs/framework/site/content-collections#holding-entries-back) leaves them out unless it is `true`, before anything else reads them, so a host that forgets cannot publish one. A section with no such idea ignores it.
+
+### Reading a remote source
+
+`env` holds the host's environment: the process environment with the project's `.dev.vars` applied over it. Store the name of a variable in the section, and read its value from `env`. The same `env` reaches `assets`, `head`, `emit` and a format's `load`. Everything these methods return is published, so never return a value you read from it.
+
+When a source cannot be read, throw. A build stops and shows your message, because a site published without its content is worse than a failed build. The dev server and Studio pass `keepLast: true`. You may then return the last data that loaded, or empty data if nothing has loaded yet, and log the failure.
 
 The parser's `content` section uses this. With `lazy`, `_project.content` starts empty: a collection loads the first time it is asked for, with only its frontmatter, and an entry's Markdown body is parsed only when that entry is returned. A page that shows four case studies parses four bodies instead of every collection in the project.
 
@@ -99,7 +105,7 @@ dispatches to `Content.resolvePaths(pathsDef, { data, projectConfig, root, local
 If your section reads from directories, the `assets` capability publishes them at a site URL so the files beside its sources are reachable:
 
 ```text
-assets(sectionValue, { projectConfig, root }) → [{ urlPrefix: "/content/blog", dir: "/abs/content/blog" }]
+assets(sectionValue, { projectConfig, root, env }) → [{ urlPrefix: "/content/blog", dir: "/abs/content/blog" }]
 ```
 
 The parser returns one mount per content type with a directory source. The site build resolves those URLs for image optimization and copies the referenced files into `dist/`; the dev server serves them from the source. That is what makes a collection's co-located images work, including when the source lives outside the project. Details in [Capability methods](/docs/extending/extensions/capabilities).
@@ -132,11 +138,13 @@ The section class's `$studio` block may declare a settings section, rendered gen
 | `group`          | Which group of the settings nav lists the section: `"general"`, `"integrations"` (default) or `"advanced"` (Studio marks it _For developers_). Any other value reads as the default. |
 | `order`          | Sort position within its group.                                                                                                                                                      |
 | `layout`         | `"form"` (default) renders one form over the whole section value. `"map"` gives master-detail for `type: object` + `additionalProperties` sections: key list left, entry form right. |
-| `entry.ui`       | Per-field control overrides for the entry form: `{ "<field>": { "control": "<name>" } }`.                                                                                            |
+| `entry.ui`       | Per-field overrides for the entry form: `control` names a control, `label` titles the field, and `enumLabels` words its choices.                                                     |
 | `entry.newEntry` | Template for freshly created entries, with `${key}` substitution.                                                                                                                    |
 | `renderer`       | Escape hatch: names a Studio-registered custom section renderer. First-party extensions use the generic path.                                                                        |
 
 Everything else (field labels, types, required marks) comes from the project fragment's schema for the section, so the form stays in sync with validation for free. A field's label is its schema `title`, else its key in Title Case (`databaseId` reads "Database ID").
+
+A section whose entries name a provider, as `connections` does, can let each provider bring its own fields. A connector class that declares `section` and `entrySchema` in its [`connector` block](/docs/extending/extensions/connectors) is offered as a choice of the entry's `provider`, and the entry form then draws that class's keys beside the section's. The class's own `$studio.settings` gives the choice its `label` and the keys their `entry.ui` controls. Test Connection appears when any of the enabled providers implements `testConnection`.
 
 The parser's `Content` class shows the `map` layout: its section is a map of content types, so Studio renders a key list (add/rename/delete, slugified) beside an entry form, seeds new entries from `entry.newEntry` (`"source": "./content/${key}/"`, where `${key}` becomes the new entry's name), and swaps the `schema` field for the visual `schema-builder` control. That is the entire implementation of the [Content types](/docs/studio/projects/content-types) surface. No parser-specific Studio code exists.
 

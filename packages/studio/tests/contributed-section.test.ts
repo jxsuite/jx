@@ -376,6 +376,54 @@ describe("map layout", () => {
     expect(projectWrites(platformState)).toHaveLength(1);
   });
 
+  test("an entry that names a provider shows that provider's keys, and switching drops them", async () => {
+    const providers = [
+      {
+        entrySchema: { properties: { bucket: { type: "string" } }, required: ["bucket"] },
+        label: "Amazon S3",
+        provider: "s3",
+        testable: true,
+      },
+      {
+        entrySchema: { properties: { url: { type: "string" } } },
+        label: "WebDAV",
+        provider: "webdav",
+        testable: true,
+      },
+    ];
+    renderContributedSection(container, {
+      ...mapContribution,
+      entrySchema: {
+        properties: { delivery: { type: "string" }, provider: { type: "string" } },
+        type: "object",
+      },
+      providers,
+      settings: { layout: "map" },
+    });
+    await settle();
+    pointer(part(container, "new-open"), "click");
+    await settle();
+    setAndFire(part(container, "new-field"), "media", "input");
+    await settle();
+    pointer(part(container, "new-create"), "click");
+    await settle();
+    // It starts on a provider, so its fields are there to fill in.
+    expect(connections().media).toEqual({ provider: "s3" });
+    const picker = part(field(container, "provider"), "select");
+    expect(picker.textContent).toContain("Amazon S3");
+
+    setAndFire(part(field(container, "bucket"), "text"), "acme");
+    await flush(40);
+    expect(connections().media).toEqual({ bucket: "acme", provider: "s3" });
+
+    setAndFire(part(field(container, "provider"), "select"), "webdav");
+    await settle();
+    expect(connections().media).toEqual({ provider: "webdav" });
+    expect(container.querySelector('[data-prop="bucket"]')).toBeNull();
+    expect(container.querySelector('[data-prop="url"]')).not.toBeNull();
+    expect(container.querySelector('[data-prop="delivery"]')).not.toBeNull();
+  });
+
   test("creates slugified entries from the newEntry template with ${key} substitution", async () => {
     renderContributedSection(container, mapContribution);
     await settle();

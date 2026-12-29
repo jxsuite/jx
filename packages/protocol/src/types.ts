@@ -7,10 +7,12 @@
  * @license MIT
  */
 
+import type { DirEntryType } from "@jxsuite/schema/asset-store";
 import type {
   EnvironmentVariable,
   PathParams,
   ProjectBlock,
+  SectionProvider,
   StudioHints,
 } from "@jxsuite/schema/format-registry";
 import type {
@@ -72,8 +74,7 @@ export type ComponentSource = "jx" | "npm";
 
 // ─── Filesystem ──────────────────────────────────────────────────────────────
 
-/** What a directory entry is. */
-export type DirEntryType = "file" | "directory";
+export type { DirEntryType } from "@jxsuite/schema/asset-store";
 
 export interface DirEntry {
   name: string;
@@ -357,6 +358,11 @@ export interface ExtensionContributionInfo {
    * extension ships no fragment (or it lacks the key).
    */
   entrySchema?: SchemaJsonValue;
+  /**
+   * The enabled providers an entry of the section may name, from whichever extensions provide them
+   * (specs/extensions.md §12). Absent when the section's entries name none.
+   */
+  providers?: SectionProvider[];
 }
 
 /**
@@ -517,6 +523,13 @@ export interface DataConnectionsResponse {
 /* Result of the connection-test route: the connector `testConnection` capability's own result,
    declared once in @jxsuite/schema and relayed unchanged. */
 export type { TestConnectionResult as DataConnectionTestResult } from "@jxsuite/schema/format-registry";
+
+/** What a connection test names. */
+export interface DataConnectionTestRequest {
+  connection: string;
+  /** The project section the connection is an entry of; `connections` when omitted. */
+  section?: string;
+}
 
 /**
  * A push-plan step kind. Open string union: connector DDL kinds today, and future push-step

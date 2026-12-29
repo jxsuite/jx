@@ -23,6 +23,7 @@ import type { ExtensionRegistry } from "@jxsuite/schema/extension-registry";
 import { isFunction, isNonNullObject } from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
 import type { ProjectConfig } from "@jxsuite/schema/types";
+import { projectEnv } from "./project-env.ts";
 import { sectionOwnerActive } from "./project-sections.ts";
 
 /** What {@link copyMountedAssets} reports: files written, and URLs that resolved to nothing. */
@@ -51,6 +52,7 @@ export async function loadAssetMounts(
   const mounts: AssetMount[] = [];
   const errors: string[] = [];
   const byPrefix = new Map<string, AssetMount>();
+  const env = projectEnv(projectRoot);
 
   for (const entry of registry.assetProviders()) {
     const sectionKey = entry.project?.key;
@@ -60,6 +62,7 @@ export async function loadAssetMounts(
     }
     try {
       const declared = await entry.call("assets", sectionValue ?? null, {
+        env,
         projectConfig,
         root: projectRoot,
       });

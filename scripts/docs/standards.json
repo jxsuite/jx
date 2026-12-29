@@ -303,6 +303,12 @@
       "url": "https://www.rfc-editor.org/rfc/rfc4647"
     },
     {
+      "id": "RFC 4918",
+      "org": "IETF",
+      "title": "HTTP Extensions for Web Distributed Authoring and Versioning (WebDAV)",
+      "url": "https://www.rfc-editor.org/rfc/rfc4918"
+    },
+    {
       "id": "RFC 5005",
       "org": "IETF",
       "title": "Feed Paging and Archiving",
@@ -373,6 +379,18 @@
       "org": "IETF",
       "title": "JSON Web Token (JWT)",
       "url": "https://www.rfc-editor.org/rfc/rfc7519"
+    },
+    {
+      "id": "RFC 7523",
+      "org": "IETF",
+      "title": "JSON Web Token (JWT) Profile for OAuth 2.0 Client Authentication and Authorization Grants",
+      "url": "https://www.rfc-editor.org/rfc/rfc7523"
+    },
+    {
+      "id": "RFC 7617",
+      "org": "IETF",
+      "title": "The 'Basic' HTTP Authentication Scheme",
+      "url": "https://www.rfc-editor.org/rfc/rfc7617"
     },
     {
       "id": "RFC 7636",

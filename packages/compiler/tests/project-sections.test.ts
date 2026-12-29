@@ -74,7 +74,7 @@ beforeAll(async () => {
     "ext/withdata.js",
     `export class WithData {
   static projectData(sectionValue, ctx) {
-    return { root: ctx.root, section: sectionValue, sawRegistry: Boolean(ctx.registry), sawIo: Boolean(ctx.io), ...("lazy" in ctx && { lazy: ctx.lazy }), ...("includeHeld" in ctx && { includeHeld: ctx.includeHeld }) };
+    return { root: ctx.root, section: sectionValue, sawRegistry: Boolean(ctx.registry), sawIo: Boolean(ctx.io), ...("lazy" in ctx && { lazy: ctx.lazy }), ...("includeHeld" in ctx && { includeHeld: ctx.includeHeld }), ...("keepLast" in ctx && { keepLast: ctx.keepLast }), ...(ctx.env.SECTION_KEY && { fromEnv: ctx.env.SECTION_KEY }) };
   }
 }
 `,
@@ -108,6 +108,24 @@ describe("loadProjectSections", () => {
     expect(lazy.stuff).toMatchObject({ lazy: true });
     const built = await loadProjectSections(TMP, projectConfig, registry, { lazy: false });
     expect(built.stuff).not.toHaveProperty("lazy");
+  });
+
+  /* Only a host an author is working in may show an old copy: a build that did would publish it. */
+  it("asks owners to keep a failed source's last copy only when the host does", async () => {
+    const authoring = await loadProjectSections(TMP, projectConfig, registry, { keepLast: true });
+    expect(authoring.stuff).toMatchObject({ keepLast: true });
+    const built = await loadProjectSections(TMP, projectConfig, registry);
+    expect(built.stuff).not.toHaveProperty("keepLast");
+  });
+
+  it("hands owners the environment, with the project's .dev.vars applied", async () => {
+    writeFile(".dev.vars", "SECTION_KEY=from-dev-vars\n");
+    try {
+      const sections = await loadProjectSections(TMP, projectConfig, registry);
+      expect(sections.stuff).toMatchObject({ fromEnv: "from-dev-vars" });
+    } finally {
+      rmSync(resolve(TMP, ".dev.vars"));
+    }
   });
 
   it("returns nothing without a project config, even with contributions registered", async () => {

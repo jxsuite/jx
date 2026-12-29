@@ -15,6 +15,7 @@ import type {
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 import type {
   ResolvePathsRequest,
+  DataConnectionTestRequest,
   DataRowDelete,
   DataRowInsert,
   DataRowsQuery,
@@ -885,8 +886,12 @@ export function createDesktopPlatform() {
       return request("dataConnections", {});
     },
 
-    async dataConnectionTest(connection: string) {
-      return request("dataConnectionTest", { connection });
+    async dataConnectionTest(connection: string, section?: string) {
+      const params: DataConnectionTestRequest = { connection };
+      if (section !== undefined) {
+        params.section = section;
+      }
+      return request("dataConnectionTest", params);
     },
 
     async dataPush(opts?: { connection?: string; dryRun?: boolean }) {

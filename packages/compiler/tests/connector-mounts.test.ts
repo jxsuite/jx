@@ -340,6 +340,28 @@ describe("buildSite with the connector extension", () => {
     }
   });
 
+  test("a store's provider is never imported by the worker", async () => {
+    const dir = `${TMP}-store-provider`;
+    rmSync(dir, { force: true, recursive: true });
+    mkdirSync(resolve(dir, "pages"), { recursive: true });
+    try {
+      const store = { bucket: "acme", delivery: "site", provider: "s3" };
+      const storage = { media: { ...store, accessKeyIdEnv: "K", secretAccessKeyEnv: "S" } };
+      const extensions = [...PROJECT.extensions, "@jxsuite/storage", "@jxsuite/storage-s3"];
+      writeFileSync(
+        resolve(dir, "project.json"),
+        JSON.stringify({ ...PROJECT, extensions, storage }),
+      );
+      writeFileSync(resolve(dir, "pages/index.json"), JSON.stringify({ tagName: "main" }));
+      const result = await buildSite(dir, { clean: true });
+      expect(result.errors).toEqual([]);
+      const worker = readFileSync(resolve(dir, "dist/worker.js"), "utf8");
+      expect(worker).not.toMatch(/AWS4-HMAC-SHA256|class S3\b/);
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
   test("a connector class declaring no connector.module is a clear build error", async () => {
     const dir = `${TMP}-no-connector-module`;
     rmSync(dir, { force: true, recursive: true });

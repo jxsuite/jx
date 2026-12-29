@@ -382,6 +382,36 @@ describe("buildExtensionsPayload", () => {
     }
   });
 
+  test("a section whose entries name a provider lists the enabled ones, whoever ships them", async () => {
+    const root = mkdtempSync(join(tmpdir(), "jx-ext-payload-providers-"));
+    try {
+      installWorkspaceExtension(root, "@jxsuite/storage", "@jxsuite/storage-s3");
+      const alone = await buildProjectExtensionRegistry(root, {
+        extensions: ["@jxsuite/storage"],
+      });
+      expect(buildExtensionsPayload(alone)[0]!.contributions[0]).not.toHaveProperty("providers");
+      const registry = await buildProjectExtensionRegistry(root, {
+        extensions: ["@jxsuite/storage", "@jxsuite/storage-s3"],
+      });
+      const [storage] = buildExtensionsPayload(registry);
+      expect(storage!.contributions[0]!.providers).toEqual([
+        {
+          entrySchema: expect.objectContaining({
+            required: ["bucket", "accessKeyIdEnv", "secretAccessKeyEnv"],
+          }),
+          label: "S3",
+          provider: "s3",
+          testable: true,
+          ui: expect.objectContaining({
+            accessKeyIdEnv: { control: "secret", label: "Access key ID" },
+          }),
+        },
+      ]);
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
   test("flags plain state classes and forwards their stateDefaults hint", async () => {
     const root = mkdtempSync(join(tmpdir(), "jx-ext-payload-state-"));
     try {

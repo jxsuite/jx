@@ -1618,6 +1618,9 @@ describe("data surface + secrets", () => {
     const [call] = callsTo("/__studio/data/connections/test");
     expect(call!.method).toBe("POST");
     expect(call!.body).toEqual({ connection: "main" });
+    await p.dataConnectionTest("media", "storage");
+    const [, named] = callsTo("/__studio/data/connections/test");
+    expect(named!.body).toEqual({ connection: "media", section: "storage" });
   });
 
   test("stateAction posts a test of the entry to the mount, and hands back what it answered", async () => {

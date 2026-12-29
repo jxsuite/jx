@@ -59,6 +59,8 @@ export async function composeEntryDocuments(projectRoot: string) {
       project: ext.schemas.project && fragmentRef(projectRoot, ext, ext.schemas.project),
     })),
     loadJson: restrictedSchemaLoader(root),
+    // A section's entries take the keys of the provider they name, and no others (§12).
+    providerEntries: registry.providerEntrySchemas(),
     // The field union refuses a pointer into any other section (specs/extensions.md §9).
     referenceableSections: registry
       .referenceableSections()

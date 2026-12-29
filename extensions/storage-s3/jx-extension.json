@@ -1,0 +1,8 @@
+{
+  "name": "@jxsuite/storage-s3",
+  "title": "S3 storage",
+  "description": "S3 as a storage provider: Amazon S3, Cloudflare R2, MinIO, Backblaze B2 and others, for @jxsuite/storage",
+  "classes": {
+    "S3": "./src/S3.class.json"
+  }
+}

@@ -32,23 +32,25 @@ The D1 provider class, `extensions/connector/src/D1.class.json`, declares:
 }
 ```
 
-| Key        | Meaning                                                                                                                                                                                                                                                                                                                      |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `provider` | Identifier for the backing service (`d1`, `supabase`, `sqlite`).                                                                                                                                                                                                                                                             |
-| `kind`     | SQL dialect family: `"sqlite"` \| `"postgres"`. Consumed by dependents needing a dialect type (e.g. auth).                                                                                                                                                                                                                   |
-| `local`    | The provider whose class stands in for this one in the dev server's data mount, Studio's data routes and Studio's schema push. `"sqlite"` serves those from a local SQLite file, auto-synced on first use. Other reads, the deployed worker's included, use the connection as declared.                                      |
-| `module`   | Bare import specifier for the provider implementation. The generated site worker imports the class from it and hands it to the data mount, so a deployable build requires it once any section entry names this provider, unless the class is a `.class.jxn` file carrying its own TypeScript, which the worker then imports. |
+| Key           | Meaning                                                                                                                                                                                                                                                                                                                      |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `provider`    | Identifier for the backing service (`d1`, `supabase`, `sqlite`).                                                                                                                                                                                                                                                             |
+| `kind`        | SQL dialect family: `"sqlite"` \| `"postgres"`. Consumed by dependents needing a dialect type (e.g. auth).                                                                                                                                                                                                                   |
+| `section`     | The project section whose entries name this provider in their `provider` key. Used with `entrySchema`.                                                                                                                                                                                                                       |
+| `entrySchema` | A JSON Schema object for the provider's own keys in those entries. The composed project schema applies it to the entries that name this `provider`, and refuses any key that neither it nor the section declares.                                                                                                            |
+| `local`       | The provider whose class stands in for this one in the dev server's data mount, Studio's data routes and Studio's schema push. `"sqlite"` serves those from a local SQLite file, auto-synced on first use. Other reads, the deployed worker's included, use the connection as declared.                                      |
+| `module`      | Bare import specifier for the provider implementation. The generated site worker imports the class from it and hands it to the data mount, so a deployable build requires it once any section entry names this provider, unless the class is a `.class.jxn` file carrying its own TypeScript, which the worker then imports. |
 
 ## Connector capabilities
 
 The block grants nothing by itself. Behavior attaches through static capability methods declared in `$defs.methods` by `role`:
 
-| Role             | Signature                                                                   | Consumers                          |
-| ---------------- | --------------------------------------------------------------------------- | ---------------------------------- |
-| `dialect`        | `(connection, env) → Kysely Dialect`                                        | data mounts, auth, deploy          |
-| `deploySchema`   | `(tables, connection, { env, dryRun }) → { statements, applied, warnings }` | `jx db push`, Studio push          |
-| `bindings`       | `(connection) → wrangler config fragment`                                   | `jx db push`                       |
-| `testConnection` | `(connection, env) → { ok, error? }`                                        | Studio data grid (connection test) |
+| Role             | Signature                                                                   | Consumers                              |
+| ---------------- | --------------------------------------------------------------------------- | -------------------------------------- |
+| `dialect`        | `(connection, env) → Kysely Dialect`                                        | data mounts, auth, deploy              |
+| `deploySchema`   | `(tables, connection, { env, dryRun }) → { statements, applied, warnings }` | `jx db push`, Studio push              |
+| `bindings`       | `(connection) → wrangler config fragment`                                   | `jx db push`                           |
+| `testConnection` | `(connection, env) → { ok, error?, detail? }`                               | The Test Connection action in Settings |
 
 All four are `scope: "static"` with `timing: ["compiler", "server"]`, so hosts import the implementation and call them without constructing an instance; browser hosts round-trip through the dev server. `env` is where secret values arrive at call time; the `connection` definition itself carries identifiers and env-var names only ([Security and secrets](/docs/extending/extensions/security)).
 

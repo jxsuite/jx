@@ -174,6 +174,7 @@ describe("generateClassSchema", () => {
       "emit",
       "head",
       "assets",
+      "stores",
       "mount",
       "dialect",
       "deploySchema",

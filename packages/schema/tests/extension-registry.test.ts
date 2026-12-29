@@ -422,6 +422,35 @@ describe("ExtensionRegistry accessors", () => {
     expect(reg.emitters().map((e) => e.name)).toEqual(["Tables"]);
   });
 
+  test("storeProviders and providerEntrySchemas read what a store owner and its provider declare", async () => {
+    const files = standardFiles();
+    files.set("/nm/@acme/auth/src/Auth.class.json", {
+      ...AUTH_MOUNT_CLASS,
+      $defs: {
+        methods: {
+          ...AUTH_MOUNT_CLASS.$defs.methods,
+          stores: { identifier: "stores", role: "stores", scope: "static", timing: ["server"] },
+        },
+      },
+      connector: {
+        entrySchema: { properties: { bucket: { type: "string" } } },
+        kind: "storage",
+        provider: "acme",
+        section: "storage",
+      },
+    });
+    const reg = await buildExtensionRegistry(["@acme/data", "@acme/auth"], makeIO(files), BASE);
+    expect(reg.storeProviders().map((e) => e.name)).toEqual(["AuthMount"]);
+    // The database connector declares neither key, so it adds no entry schema.
+    expect(reg.providerEntrySchemas()).toEqual([
+      {
+        provider: "acme",
+        schema: { properties: { bucket: { type: "string" } } },
+        section: "storage",
+      },
+    ]);
+  });
+
   /*
    * `head` is separate from `emit` because the two answer different questions at different times:
    * `emit` derives files from loaded content, long after every page was written, while `head`

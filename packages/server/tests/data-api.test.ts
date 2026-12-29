@@ -239,6 +239,51 @@ describe("connections", () => {
     });
     expect(bogus!.status).toBe(400);
   });
+
+  test("tests an entry of another section through the provider that names it", async () => {
+    const service = Bun.serve({
+      fetch: (request) =>
+        request.method === "GET"
+          ? new Response("<ListBucketResult/>")
+          : new Response("<Error><Code>AccessDenied</Code></Error>", { status: 403 }),
+      port: 0,
+    });
+    const store = {
+      accessKeyIdEnv: "EXISTING_KEY",
+      bucket: "acme",
+      delivery: "site",
+      endpoint: `http://localhost:${service.port}`,
+      provider: "s3",
+      secretAccessKeyEnv: "OTHER",
+    };
+    writeFixture("stores/project.json", {
+      extensions: ["@jxsuite/storage", "@jxsuite/storage-s3", "@jxsuite/connector"],
+      name: "Stores",
+      storage: { database: { provider: "sqlite" }, media: store },
+    });
+    writeFixture("stores/.dev.vars", "EXISTING_KEY=id\nOTHER=secret\n");
+    const run = (connection: string, section = "storage") =>
+      call("POST", "/__studio/data/connections/test", {
+        body: { connection, section },
+        params: { dir: "stores" },
+      });
+    try {
+      const tested = await json<{ detail: string; ok: boolean }>(await run("media"));
+      expect(tested.ok).toBe(true);
+      expect(tested.detail).toContain("Files can be read but not added");
+      const undeclared = await run("nope");
+      expect(undeclared!.status).toBe(404);
+      const inherited = await run("constructor");
+      expect(inherited!.status).toBe(404);
+      const elsewhere = await run("media", "missing");
+      expect(elsewhere!.status).toBe(404);
+      // A provider of another section is not one of this section's.
+      const foreign = await run("database");
+      expect(foreign!.status).toBe(400);
+    } finally {
+      await service.stop(true);
+    }
+  });
 });
 
 describe("push", () => {

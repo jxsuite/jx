@@ -1165,11 +1165,14 @@ export function createDevServerPlatform() {
       return { body, status: res.status };
     },
 
-    async dataConnectionTest(connection: string): Promise<DataConnectionTestResult> {
+    async dataConnectionTest(
+      connection: string,
+      section?: string,
+    ): Promise<DataConnectionTestResult> {
       const res = await fetch(
         `/__studio/data/connections/test?dir=${encodeURIComponent(serverPath("."))}`,
         {
-          body: JSON.stringify({ connection }),
+          body: JSON.stringify({ connection, section }),
           headers: { "Content-Type": "application/json" },
           method: "POST",
         },

@@ -16,6 +16,7 @@ import type {
   FormatHostIO,
   ImplementationExport,
   ProjectBlock,
+  SectionProvider,
   StudioHints,
 } from "@jxsuite/schema/format-registry";
 import { parseScriptSpecifier } from "@jxsuite/schema/document-scripts";
@@ -299,6 +300,33 @@ export interface ExtensionsPayloadContribution {
    * project fragment (or it lacks the key).
    */
   entrySchema: JsonValue;
+  /** The enabled providers this section's entries may name (specs/extensions.md §12), when any. */
+  providers?: SectionProvider[];
+}
+
+/**
+ * The providers a section's entries may name: the connector classes that name the section, whatever
+ * extension each is from. The label and the field controls are the class's own `$studio.settings`,
+ * in the vocabulary a section owner uses (§9.1).
+ */
+function sectionProviders(registry: ExtensionRegistry, section: string): SectionProvider[] {
+  return registry.connectors().flatMap(({ capabilities, connector, name, studio }) => {
+    if (connector?.section !== section) {
+      return [];
+    }
+    const settings = isJsonObject(studio?.settings) ? studio.settings : {};
+    const provider: SectionProvider = {
+      entrySchema: connector.entrySchema ?? {},
+      label: isString(settings.label) ? settings.label : name,
+      provider: connector.provider,
+      testable: capabilities.testConnection !== undefined,
+    };
+    const ui = isJsonObject(settings.entry) ? settings.entry.ui : undefined;
+    if (isJsonObject(ui)) {
+      provider.ui = ui;
+    }
+    return [provider];
+  });
 }
 
 /** One manifest class of an extension on the studio wire. */
@@ -399,12 +427,17 @@ export function buildExtensionsPayload(registry: ExtensionRegistry): ExtensionsP
       if (!cls.project) {
         continue;
       }
-      contributions.push({
+      const contribution: ExtensionsPayloadContribution = {
         className: cls.name,
         entrySchema: fragmentProperties[cls.project.key] ?? null,
         project: cls.project,
         studio: cls.studio,
-      });
+      };
+      const providers = sectionProviders(registry, cls.project.key);
+      if (providers.length > 0) {
+        contribution.providers = providers;
+      }
+      contributions.push(contribution);
     }
     const entry: ExtensionsPayloadEntry = {
       classes: ext.classes.map((cls) => {
