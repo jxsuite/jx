@@ -1,0 +1,42 @@
+{
+  "name": "@jxsuite/storage-drive",
+  "version": "0.0.0",
+  "description": "Google Drive for @jxsuite/storage: a folder shared with a service account, with fetch and WebCrypto only",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jxsuite/jx.git",
+    "directory": "extensions/storage-drive"
+  },
+  "files": [
+    "src/",
+    "dist",
+    "jx-extension.json"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/drive.ts",
+    "./jx-extension.json": "./jx-extension.json",
+    "./Drive.class.json": "./src/Drive.class.json"
+  },
+  "publishConfig": {
+    "provenance": true
+  },
+  "scripts": {
+    "prepare": "bun build src/drive.ts --outdir=dist --format=esm --target=node",
+    "build": "bun run prepare",
+    "test": "bun test --isolate",
+    "test:coverage": "bun test --isolate --coverage",
+    "upgrade": "bun update --latest && bun install"
+  },
+  "dependencies": {
+    "@jxsuite/schema": "workspace:^",
+    "@jxsuite/storage": "workspace:^"
+  },
+  "devDependencies": {
+    "@jxsuite/compiler": "workspace:^",
+    "@jxsuite/parser": "workspace:^",
+    "ajv": "^8.20.0"
+  },
+  "jx": "./jx-extension.json"
+}

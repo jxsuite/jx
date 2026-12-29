@@ -48,6 +48,16 @@ test("a busy or failing service is asked three times, then its answer is given",
   expect(asked).toBe(3);
 });
 
+test("a service that says it is busy in its own way is asked again", async () => {
+  const busy = (response: Response) => Promise.resolve(response.status === 403);
+  plan(status(403), status(403));
+  const done = await send({ busy });
+  expect(await done.text()).toBe("done");
+  plan(status(404));
+  const refused = await send({ busy });
+  expect(refused.status).toBe(404);
+});
+
 test("a refusal, and a request that must not repeat, are asked once", async () => {
   plan(status(403));
   const refused = await send();

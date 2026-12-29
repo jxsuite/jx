@@ -24,6 +24,11 @@ export interface SendOptions {
   delayMs?: number;
   /** How long to wait for an answer. */
   answerMs?: number;
+  /**
+   * Whether an answer means the service is busy, for one that says so with a status of its own.
+   * Read a clone of the body: the caller is given the last answer.
+   */
+  busy?: (response: Response) => Promise<boolean>;
 }
 
 /** Wait. */
@@ -56,7 +61,7 @@ export async function sendRequest(
   build: () => StoreRequest | Promise<StoreRequest>,
   options: SendOptions = {},
 ): Promise<Response> {
-  const { answerMs = ANSWER_MS, delayMs = FIRST_DELAY_MS, retry = true } = options;
+  const { answerMs = ANSWER_MS, busy, delayMs = FIRST_DELAY_MS, retry = true } = options;
   for (let attempt = 1; ; attempt += 1) {
     const last = !retry || attempt === ATTEMPTS;
     const request = await build();
@@ -66,7 +71,7 @@ export async function sendRequest(
       if (response.status >= 300 && response.status < 400 && response.status !== 304) {
         throw redirected(store, request.url, response.headers.get("location"));
       }
-      if (last || !isTransient(response.status)) {
+      if (last || !(isTransient(response.status) || (await busy?.(response)))) {
         return response;
       }
       const asked = Number(response.headers.get("retry-after"));

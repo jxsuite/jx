@@ -46,11 +46,11 @@ export class Shelf {
       ...(def.maxWidth && { maxWidth: def.maxWidth }),
       variants: def.variants ?? "site",
       capabilities: async () => ({ copy: false, move: true, write: !def.readOnly }),
-      write: async (path, body, { ifAbsent }) => {
+      write: async (path, body, { ifAbsent, mediaType }) => {
         if (def.readOnly) throw new StoreError("denied", "The key may not write.");
         if (ifAbsent && existsSync(join(FILES, path))) throw new StoreError("exists", "taken");
         await Bun.write(join(FILES, path), body);
-        return file(path, def.revision ?? "r2");
+        return { ...file(path, def.revision ?? "r2"), mediaType };
       },
       move: async (from, to) => {
         if (existsSync(join(FILES, to))) throw new StoreError("exists", "taken");
@@ -292,6 +292,20 @@ test("a file is written, read back and removed; a name in use is kept when asked
   expect(existsSync(bucket("new/pier.jpg"))).toBe(false);
   const gone = await asked(query);
   expect(gone.status).toBe(500);
+});
+
+test("a store is told a file's type by its name, whatever the request says", async () => {
+  const typeOf = async (name: string) => {
+    const headers = { "content-type": "text/html" };
+    const query = `file?store=media&path=new%2F${name}`;
+    const res = await asked(query, { body: "x", headers, method: "PUT" });
+    const entry = await res.json();
+    return entry.mediaType;
+  };
+  expect(await typeOf("plan.PDF")).toBe("application/pdf");
+  expect(await typeOf("icon.svg")).toBe("image/svg+xml");
+  expect(await typeOf("notes.md")).toStartWith("text/markdown");
+  expect(await typeOf("data.unknown")).toBe("application/octet-stream");
 });
 
 test("a request with a member missing, or that the store refuses, says so", async () => {

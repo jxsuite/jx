@@ -845,6 +845,7 @@
   "@jxsuite/site-jxsuite.com" = copyPathToStore ./sites/jxsuite.com;
   "@jxsuite/starters" = copyPathToStore ./packages/starters;
   "@jxsuite/storage" = copyPathToStore ./extensions/storage;
+  "@jxsuite/storage-drive" = copyPathToStore ./extensions/storage-drive;
   "@jxsuite/storage-s3" = copyPathToStore ./extensions/storage-s3;
   "@jxsuite/studio" = copyPathToStore ./packages/studio;
   "@jxsuite/test-support" = copyPathToStore ./packages/test-support;
@@ -2761,9 +2762,9 @@
     url = "https://registry.npmjs.org/glob/-/glob-14.0.9.tgz";
     hash = "sha512-b/6Wnp44YaDWEjgsUduPeOq2X/1/ZvhRpSOwKI5+QpCtLKGpCydMXuQDcmiqFOVosTOoI+g7vXwZrmpz9bU9Lw==";
   };
-  "glob@15.0.16" = fetchurl {
-    url = "https://registry.npmjs.org/glob/-/glob-15.0.16.tgz";
-    hash = "sha512-+3WQYWXYbqfr0veqoOS5ll0bdV6FFGNG+b6uIyhQJvgt4h2z0bhuvwtO3G5TwlmTdNN2whINgJEr2cgqFkSSYw==";
+  "glob@15.0.17" = fetchurl {
+    url = "https://registry.npmjs.org/glob/-/glob-15.0.17.tgz";
+    hash = "sha512-ZClFXPgIQl/n2mIs2fLmWdbzqW73zXTxz3woo0+UkRHC+eN3HqP/y52rWgDtjjXdTJr/lG8gbExvZBAQKWvLHw==";
   };
   "glob@7.2.3" = fetchurl {
     url = "https://registry.npmjs.org/glob/-/glob-7.2.3.tgz";
@@ -4106,9 +4107,9 @@
     url = "https://registry.npmjs.org/postcss/-/postcss-8.5.34.tgz";
     hash = "sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==";
   };
-  "postgres@4.3.0" = fetchurl {
-    url = "https://registry.npmjs.org/postgres/-/postgres-4.3.0.tgz";
-    hash = "sha512-szNqTXEd4J7oYteLv420B2uDz1dVciUuS15aLjiJUdLma3vRpgxXJgX6cbYiAK8BfLmSwhhdnqe8xgC5Dsuy2w==";
+  "postgres@4.4.0" = fetchurl {
+    url = "https://registry.npmjs.org/postgres/-/postgres-4.4.0.tgz";
+    hash = "sha512-OR7jbRWqjJO0XIKDPkNF7la2bG0ANYGYsrdOsU/CuaPmU+ACp8KsUrlrRlXA6BghcImnLswCI3NZABcdguKs6w==";
   };
   "postject@1.0.0-alpha.6" = fetchurl {
     url = "https://registry.npmjs.org/postject/-/postject-1.0.0-alpha.6.tgz";

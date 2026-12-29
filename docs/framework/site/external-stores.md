@@ -1,6 +1,6 @@
 ---
 title: "External stores"
-description: "Keep a site's photos and files in an S3 bucket instead of the repository, use them anywhere on the site, and let the build make and keep their sizes."
+description: "Keep a site's photos and files in an S3 bucket or a Google Drive folder, use them anywhere on the site, and let the build make their sizes."
 spec:
   - storage.md#3
   - storage.md#4
@@ -10,11 +10,13 @@ spec:
   - storage.md#8
   - storage.md#9
   - storage.md#10.1
+  - storage.md#10.2
 code:
   - extensions/storage/src/storage.ts
   - extensions/storage/src/media-folders.ts
   - extensions/parser/src/store-source.ts
   - extensions/storage-s3/src/s3.ts
+  - extensions/storage-drive/src/drive.ts
   - packages/compiler/src/site/store-media.ts
   - packages/compiler/src/site/store-sizes.ts
 ---
@@ -23,11 +25,14 @@ code:
 
 A site's media normally lives in the project, under `public/` or beside the content that uses it. A large photo library doesn't belong in a repository. The `@jxsuite/storage` extension connects the project to a **store** outside it, and pages use the store's files as if they were the site's own.
 
-Today a store is an S3 bucket: Amazon S3, Cloudflare R2, Backblaze B2, or any other service with the S3 API.
+A store is one of these:
+
+- An S3 bucket: Amazon S3, Cloudflare R2, Backblaze B2, or any other service with the S3 API.
+- A [Google Drive folder](#a-google-drive-folder), which suits photos a client adds themselves.
 
 ## Enable the extensions
 
-Add both packages to the project and list them in `extensions`:
+Add `@jxsuite/storage` and the package for your service to the project, and list them in `extensions`. For Google Drive, the second one is `@jxsuite/storage-drive`:
 
 ```json
 {
@@ -37,7 +42,7 @@ Add both packages to the project and list them in `extensions`:
 
 ## Declare a store
 
-Each entry of `storage` is one store. You choose its name:
+Each entry of `storage` is one store. You choose its name. This one is an S3 bucket:
 
 ```json
 {
@@ -66,6 +71,49 @@ Two more settings are about adding files in Studio:
 - `maxWidth` is the widest a photo is kept, in pixels. Studio makes a wider PNG, JPEG or WebP smaller before it uploads it. Leave it out to keep originals as they are.
 
 You can do the same in Studio, under **Settings › Storage**. **Test Connection** says whether the store can be read, whether files can be added, and whether visitors can load a file from `publicUrl`.
+
+## A Google Drive folder
+
+The site reads the folder as a **service account**: a Google account for software, with an email address of its own. You share the folder with that address as you would with a person.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project or choose one, and turn on the **Google Drive API** for it.
+2. Under **IAM & Admin › Service Accounts**, create a service account. It needs no roles.
+3. Open the account, and under **Keys** add a key of type JSON. Your browser downloads a file. Some organizations block this, and an administrator has to allow it.
+4. In Google Drive, share the folder with the account's email address.
+
+Then declare the store:
+
+```json
+{
+  "storage": {
+    "photos": {
+      "provider": "drive",
+      "folder": "https://drive.google.com/drive/folders/FOLDER_ID",
+      "serviceAccountKeyEnv": "GOOGLE_SERVICE_ACCOUNT"
+    }
+  }
+}
+```
+
+- `folder` is the folder's address in your browser, or only its id.
+- `serviceAccountKeyEnv` is the **name** of the variable that holds the key: the whole contents of the JSON file, on one line. In Studio, paste the contents into **Service account key**. If your build host changes quotes or line breaks, store the file as Base64 instead.
+
+What you can do depends on where the folder is:
+
+| The folder is in    | Share it as                         | What works                                                            |
+| ------------------- | ----------------------------------- | --------------------------------------------------------------------- |
+| Someone's own Drive | Viewer                              | Reading only. Studio adds no files, and optimized sizes go in `dist/` |
+| A Shared Drive      | Content manager of the Shared Drive | Everything on this page                                               |
+
+A service account has no storage of its own, which is why it can't add files to a personal Drive. Shared Drives come with Google Workspace.
+
+A few things work differently from a bucket:
+
+- Files are always copied into the site. `delivery` is always `"site"`, and `publicUrl` isn't used.
+- Drive lets two files in a folder have the same name. The oldest keeps the name, and each other one has its id added: `deck~1AbC.jpg`.
+- A `/` in a name becomes `-` in the address, so `Kitchen/Bath` is `Kitchen-Bath`.
+- Google Docs, Sheets and shortcuts are left out, because they have no file to copy.
+- A file you delete in Studio goes to the trash in Drive, where you can restore it for 30 days.
 
 ## Use a file
 
@@ -117,7 +165,7 @@ Images from a store get the same responsive sizes as [any other image](/docs/fra
 
 Stored sizes go in a folder called `_jx` at the root of the store. Leave that folder alone: it's never treated as part of your library, and a published page may be using what is in it. Replacing a photo makes new sizes under new names and leaves the old ones, so an earlier deploy keeps working.
 
-If the key can only read, the build says so and keeps new sizes in `dist/`.
+If the store can only be read, the build says so and keeps new sizes in `dist/`.
 
 With `images.service` set to `"cloudflare"`, no sizes are made. Cloudflare resizes the store's public address, so allow that host under _Images > Transformations > Sources_.
 

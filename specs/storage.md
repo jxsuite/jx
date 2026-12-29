@@ -28,7 +28,7 @@ Four rules hold throughout:
 
 ## 2. Packages
 
-> **Status: Partial.** `@jxsuite/storage` and `@jxsuite/storage-s3` are built. The other two provider packages do not exist.
+> **Status: Partial.** `@jxsuite/storage`, `@jxsuite/storage-s3` and `@jxsuite/storage-drive` are built. `@jxsuite/storage-webdav` does not exist.
 
 | Package                   | Provides                                                                                                                                  |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -82,13 +82,13 @@ A key ending in `Env` names an environment variable. `Storage` answers each one 
 
 ## 4. Store URLs
 
-> **Status: Partial.** The site build resolves a store URL, reserves the prefix and reports an unknown store, and an editing host serves one (§9). No provider yet keys its files by id.
+> **Status: Implemented.** The site build resolves a store URL, reserves the prefix and reports an unknown store, an editing host serves one (§9), and `@jxsuite/storage-drive` names files kept by id.
 
 A document refers to a file in a store as `/storage/<store>/<path>`, each path segment percent-encoded, quotes and parentheses included, so that the URL can stand in a CSS `url()`. It is a site path and not a URL with a scheme of its own, because a reference with a scheme is external to every host that reads references: it would be left out of usage counts and not repaired by a rename.
 
 - `/storage/` is reserved while the section is non-empty. A page route or a file in `public/` under the prefix of a declared store is a build error.
 - A URL naming a store the project does not declare is reported as a broken reference, unless `public/storage/` holds the file it names.
-- Two files in one folder may share a name in a service that keys files by id. The first in id order keeps the name, and each other one gains `~<id>` before its extension, so every file has one URL that does not depend on listing order.
+- Two files in one folder may share a name in a service that keys files by id. The one created first keeps the name (the first in id order, if two were created at once), and each other one gains `~<id>` before its extension. A file added later therefore never takes a URL that a page already uses. The longer URL keeps working after the older file has gone.
 
 ## 5. The store contract
 
@@ -249,7 +249,7 @@ A store that cannot be read fails the load, and so does a store the project does
 - **Showing a file.** The dev server, the project origin and the desktop app answer `/storage/<store>/<path>` for a declared store from a local copy, under either delivery mode, so the canvas and Studio's previews show a file at the address a document writes. A store the project does not declare falls through to `public/`. An HTML, XML or SVG file is served with a `sandbox` policy, because its bytes come from outside the project and would otherwise run on the host's origin.
 - **Thumbnails.** The same address with `?thumb=<revision>` answers the smallest size stored for the image (§6), or the original when none is. The answer may be kept for good when the revision is the file's current one, and is revalidated otherwise.
 - **Reading and changing a file.** `mediaStoreInfo` (`GET /__studio/storage/info`) answers a store's `capabilities`, `delivery` and `maxWidth`. `mediaStoreRead`, `mediaStoreWrite` and `mediaStoreDelete` (`GET`, `PUT` and `DELETE /__studio/storage/file`) carry a file's raw bytes, and `mediaStoreMove` (`POST /__studio/storage/move`) renames one. They are optional together: on a host without them Studio shows a store's files and changes none. A store's file never goes through the project's own file routes, which a host records as changes to the project.
-- **Adding.** An upload goes to the place the library shows: a folder of a store, or the project. Where nothing is shown (a field's **Upload**, a drop on the canvas, **Add new › Media**) it goes to the store with `uploads: true` when there is one, into a folder named after the collection for a document of a content collection, and otherwise into the project. The Upload control names the destination beforehand and the confirmation names it afterwards. A name in use gains a number, and the store decides whether a name is free in the write itself, because a folder may be too large to list and others add to it.
+- **Adding.** An upload goes to the place the library shows: a folder of a store, or the project. Where nothing is shown (a field's **Upload**, a drop on the canvas, **Add new › Media**) it goes to the store with `uploads: true` when there is one, into a folder named after the collection for a document of a content collection, and otherwise into the project. The Upload control names the destination beforehand and the confirmation names it afterwards. A name in use gains a number, and the store decides whether a name is free in the write itself, because a folder may be too large to list and others add to it. The host names the file's media type from its extension, because a store may serve the file to visitors with the type it was given.
 - **Changing.** Replace, rename, duplicate, delete, the Image editor and editing alternative text and tags work on a store's files as they do on the project's, each offered only once the store has said its `capabilities` allow it. A rename keeps the file in its store and folder, never takes a name in use, and repairs every reference to the file. A replacement is made no wider than `maxWidth`; a duplicate is the bytes as they are. The focal point is not offered, because a build does not apply it (§7).
 - **Alternative text and tags** are read for the selected file only: each read is a download of the original.
 - **Warning.** Under `delivery: "store"` the published site uses the store's files directly, so the confirmation for a rename or a delete says that it affects the live site before the next deploy.
@@ -267,11 +267,19 @@ Requests are signed with AWS Signature Version 4, which is one vendor's interfac
 
 ### 10.2 Google Drive
 
-> **Status: Pending.** `@jxsuite/storage-drive` is not written.
+> **Status: Implemented.** `extensions/storage-drive`.
 
-The connection is a folder id and a service account whose key is held in an environment variable. The folder is shared with the account's address.
+The connection is a folder, by its address or its id, and a service account whose key file is held in an environment variable, as JSON or as Base64. The folder is shared with the account's address. The account signs a JWT and exchanges it for an access token at Google's own token address, whatever address the key file names (§12).
 
-Drive has no address suitable for serving a public site, so `delivery` is always `"site"`. A service account has no storage of its own, so files can be added only to a folder on a Shared Drive. A folder in a personal Drive is read-only here: it supplies galleries and content, accepts no uploads, and keeps no optimized sizes. The connection test says which applies.
+Drive has no address suitable for serving a public site, so `delivery` is always `"site"` and `publicUrl` is refused. A service account has no storage of its own, so files can be added only to a folder on a Shared Drive. A folder in a personal Drive is read-only here: it supplies galleries and content, accepts no uploads, and keeps no optimized sizes. The connection test says which applies.
+
+Drive keys files by id, so a path is found by listing the folders on the way to it.
+
+- **Listings.** An editing host opens a store for every request (§9), so connections to one folder share a token and their listings within a process. A listing is used again for ten seconds. Several folders are searched in one request where Drive allows it, and one by one where it does not. A change made through the connection is laid over a listing at once, because Drive's own can be a moment behind it.
+- **Names.** Two files of one name are told apart as §4 says. A character no path segment can hold, such as the `/` in `Kitchen/Bath`, becomes `-`.
+- **Left out.** Google's own documents and shortcuts hold no bytes and are not listed.
+- **Digest.** The MD5 checksum Drive answers is both the digest and the revision. A file's description and id are its `description` and `sourceId`.
+- **Writing.** A new file's id is asked for before the file is sent, so a request made again after its answer was lost adds no second file. A file over 5 MB is sent through an upload session. A removed file goes to the trash and is not destroyed.
 
 ### 10.3 WebDAV
 
@@ -281,7 +289,7 @@ The connection is a directory URL and the names of the variables holding a user 
 
 ## 11. Security
 
-> **Status: Partial.** `@jxsuite/storage` and `@jxsuite/storage-s3` follow the rules that bind them. The rules for text from a store have had no closing pass.
+> **Status: Partial.** `@jxsuite/storage`, `@jxsuite/storage-s3` and `@jxsuite/storage-drive` follow the rules that bind them. The rules for text from a store have had no closing pass.
 
 - The section holds the names of environment variables. A definition that holds a secret's value is refused by its schema (`extensions.md` §13).
 - Secrets are read from the host's `env`, are never written to the build output or the cache, and are left out of every error message and backend answer.
@@ -293,12 +301,12 @@ The connection is a directory URL and the names of the variables holding a user 
 
 External standards this specification binds itself to. Vocabulary and cell grammar: [`standards.md`](./standards.md).
 
-| Standard                                           | Class       | Binds | Evidence | Note                                                                                                                                                                              |
-| -------------------------------------------------- | ----------- | ----- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [RFC 4918](https://www.rfc-editor.org/rfc/rfc4918) | **Pending** | §10.3 | —        | `gap:storage-webdav` The WebDAV methods a store needs: PROPFIND, MKCOL, MOVE, COPY and multistatus answers. Locking is not planned.                                               |
-| [RFC 7523](https://www.rfc-editor.org/rfc/rfc7523) | **Pending** | §10.2 | —        | `gap:storage-drive-jwt` A service account exchanges a signed JWT for an access token, which is this grant.                                                                        |
-| [RFC 7617](https://www.rfc-editor.org/rfc/rfc7617) | **Pending** | §10.3 | —        | `gap:storage-webdav-basic` A WebDAV connection authenticates with Basic credentials over `https`.                                                                                 |
-| [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110) | **Pending** | §5    | —        | `gap:storage-conditional-write` A range read is a `Range` request and `ifAbsent` looks the name up and then sends `If-None-Match: *`, because some services ignore the condition. |
+| Standard                                           | Class       | Binds | Evidence                                                                                                                              | Note                                                                                                                                                                              |
+| -------------------------------------------------- | ----------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [RFC 4918](https://www.rfc-editor.org/rfc/rfc4918) | **Pending** | §10.3 | —                                                                                                                                     | `gap:storage-webdav` The WebDAV methods a store needs: PROPFIND, MKCOL, MOVE, COPY and multistatus answers. Locking is not planned.                                               |
+| [RFC 7523](https://www.rfc-editor.org/rfc/rfc7523) | **Subset**  | §10.2 | extensions/storage-drive/src/service-account.ts, extensions/storage-drive/src/client.ts, extensions/storage-drive/tests/drive.test.ts | The authorization grant (§2.1) only, signed with RS256. A service account exchanges the assertion for an access token; client authentication by JWT (§2.2) is not used.           |
+| [RFC 7617](https://www.rfc-editor.org/rfc/rfc7617) | **Pending** | §10.3 | —                                                                                                                                     | `gap:storage-webdav-basic` A WebDAV connection authenticates with Basic credentials over `https`.                                                                                 |
+| [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110) | **Pending** | §5    | —                                                                                                                                     | `gap:storage-conditional-write` A range read is a `Range` request and `ifAbsent` looks the name up and then sends `If-None-Match: *`, because some services ignore the condition. |
 
 ## Changelog
 
