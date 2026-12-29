@@ -1,5 +1,37 @@
 # Changelog
 
+## [15.3.0](https://github.com/jxsuite/jx/compare/studio-v15.2.0...studio-v15.3.0) (2026-12-29)
+
+
+### Features
+
+* **schema:** add the external store contract and the storage extension core ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+* **studio:** connect and test S3 stores in project settings ([#992](https://github.com/jxsuite/jx/issues/992)) ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+
+
+### Bug Fixes
+
+* **compiler:** fail the build when a remote content source cannot be read ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+* **studio:** cancel stale toast timers ([#986](https://github.com/jxsuite/jx/issues/986)) ([c5306c9](https://github.com/jxsuite/jx/commit/c5306c9a4953b38e2a277550770500136d82df13))
+* **studio:** sync bound canvas inputs ([#987](https://github.com/jxsuite/jx/issues/987)) ([9b286da](https://github.com/jxsuite/jx/commit/9b286dadaa4302022cc7af4c76baf1e5b23857e9))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 1.0.3
+    * @jxsuite/collab bumped to 1.0.3
+    * @jxsuite/create bumped to 2.1.2
+    * @jxsuite/erase bumped to 0.4.3
+    * @jxsuite/formulas bumped to 0.0.48
+    * @jxsuite/markup bumped to 2.0.3
+    * @jxsuite/protocol bumped to 8.3.0
+    * @jxsuite/runtime bumped to 10.2.1
+    * @jxsuite/schema bumped to 9.3.0
+    * @jxsuite/site bumped to 5.0.3
+    * @jxsuite/ui bumped to 0.24.0
+
 ## [15.2.0](https://github.com/jxsuite/jx/compare/studio-v15.1.0...studio-v15.2.0) (2026-12-22)
 
 

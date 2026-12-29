@@ -1,5 +1,16 @@
 # Changelog
 
+## [10.2.1](https://github.com/jxsuite/jx/compare/runtime-v10.2.0...runtime-v10.2.1) (2026-12-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.3.0
+  * devDependencies
+    * @jxsuite/erase bumped to 0.4.3
+
 ## [10.2.0](https://github.com/jxsuite/jx/compare/runtime-v10.1.0...runtime-v10.2.0) (2026-12-22)
 
 

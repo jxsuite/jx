@@ -1,5 +1,25 @@
 # Changelog
 
+## [8.3.0](https://github.com/jxsuite/jx/compare/protocol-v8.2.0...protocol-v8.3.0) (2026-12-29)
+
+
+### Features
+
+* **schema:** add the external store contract and the storage extension core ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+* **studio:** connect and test S3 stores in project settings ([#992](https://github.com/jxsuite/jx/issues/992)) ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+
+
+### Bug Fixes
+
+* **compiler:** fail the build when a remote content source cannot be read ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.3.0
+
 ## [8.2.0](https://github.com/jxsuite/jx/compare/protocol-v8.1.0...protocol-v8.2.0) (2026-12-22)
 
 

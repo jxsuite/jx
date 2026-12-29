@@ -1,5 +1,40 @@
 # Changelog
 
+## [10.3.0](https://github.com/jxsuite/jx/compare/server-v10.2.0...server-v10.3.0) (2026-12-29)
+
+
+### Features
+
+* **schema:** add the external store contract and the storage extension core ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+* **studio:** connect and test S3 stores in project settings ([#992](https://github.com/jxsuite/jx/issues/992)) ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+
+
+### Bug Fixes
+
+* **compiler:** fail the build when a remote content source cannot be read ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 1.0.3
+    * @jxsuite/catalog bumped to 0.2.2
+    * @jxsuite/collab bumped to 1.0.3
+    * @jxsuite/compiler bumped to 12.3.0
+    * @jxsuite/create bumped to 2.1.2
+    * @jxsuite/erase bumped to 0.4.3
+    * @jxsuite/import bumped to 1.0.3
+    * @jxsuite/protocol bumped to 8.3.0
+    * @jxsuite/runtime bumped to 10.2.1
+    * @jxsuite/schema bumped to 9.3.0
+    * @jxsuite/site bumped to 5.0.3
+    * @jxsuite/starters bumped to 6.3.0
+  * devDependencies
+    * @jxsuite/auth bumped to 1.1.2
+    * @jxsuite/connector bumped to 1.1.1
+    * @jxsuite/parser bumped to 6.1.0
+
 ## [10.2.0](https://github.com/jxsuite/jx/compare/server-v10.1.0...server-v10.2.0) (2026-12-22)
 
 

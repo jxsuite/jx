@@ -1,5 +1,34 @@
 # Changelog
 
+## [12.3.0](https://github.com/jxsuite/jx/compare/compiler-v12.2.0...compiler-v12.3.0) (2026-12-29)
+
+
+### Features
+
+* **schema:** add the external store contract and the storage extension core ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+* **studio:** connect and test S3 stores in project settings ([#992](https://github.com/jxsuite/jx/issues/992)) ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+
+
+### Bug Fixes
+
+* **compiler:** fail the build when a remote content source cannot be read ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+* **compiler:** refuse a component handler bound to a project entry it does not inherit ([#993](https://github.com/jxsuite/jx/issues/993)) ([c992ed4](https://github.com/jxsuite/jx/commit/c992ed49eddb13b90bb9e9d09ac617d71af3c21e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/create bumped to 2.1.2
+    * @jxsuite/erase bumped to 0.4.3
+    * @jxsuite/runtime bumped to 10.2.1
+    * @jxsuite/schema bumped to 9.3.0
+    * @jxsuite/site bumped to 5.0.3
+  * devDependencies
+    * @jxsuite/auth bumped to 1.1.2
+    * @jxsuite/connector bumped to 1.1.1
+    * @jxsuite/parser bumped to 6.1.0
+
 ## [12.2.0](https://github.com/jxsuite/jx/compare/compiler-v12.1.0...compiler-v12.2.0) (2026-12-22)
 
 

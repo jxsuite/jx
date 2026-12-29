@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.0.3](https://github.com/jxsuite/jx/compare/site-v5.0.2...site-v5.0.3) (2026-12-29)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 10.2.1
+    * @jxsuite/schema bumped to 9.3.0
+
 ## [5.0.2](https://github.com/jxsuite/jx/compare/site-v5.0.1...site-v5.0.2) (2026-12-22)
 
 
