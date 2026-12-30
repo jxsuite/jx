@@ -1,21 +1,19 @@
 ---
-title: "The Jx framework: your site is JSON"
+title: "The Jx framework: the web platform in one syntax"
 $head:
   - tagName: meta
     attributes:
       name: description
-      content: "Jx compiles JSON and Markdown documents into prerendered HTML:
-        file-based routing, @vue/reactivity islands, and an optional worker for
-        accounts and data."
+      content: "HTML, CSS, state, browser APIs and server functions in one document format. Prerendered pages, native custom elements, and a server when you need one."
   - tagName: meta
     attributes:
       property: og:title
-      content: Your site is JSON.
+      content: "The Jx framework: the web platform in one syntax"
   - tagName: meta
     attributes:
       property: og:description
-      content: Pages, styles, state and server logic as declarative documents.
-        Prerendered to HTML, validated by JSON Schema 2020-12, open under MIT.
+      content: Pages, styles, state, browser APIs and server logic as declarative documents,
+        checked by JSON Schema 2020-12 and open under MIT.
   - tagName: meta
     attributes:
       property: og:type
@@ -30,7 +28,7 @@ $elements:
   - $ref: ../components/site-close.json
 ---
 
-:::page-hero{props.heading="A web framework whose source is JSON" props.lead="Pages, components, styles, state and server functions are JSON and Markdown documents on disk. The compiler prerenders them to HTML, the runtime wakes the parts that move, and git holds all of it."}
+:::page-hero{props.heading="The web platform in one syntax" props.lead="Elements, styles, state, browser APIs and server functions are written in one document format, as Jx Notation or JSON. The compiler turns them into finished pages, native custom elements and a server when you need one."}
 ::cta-button{props.href="/docs/framework" props.label="Read the framework docs" props.variant="primary"}
 
 ::cta-button{props.href="https://github.com/jxsuite/jx" props.label="See the source on GitHub" props.variant="secondary" props.newTab="true"}
@@ -40,57 +38,66 @@ $elements:
 ::interactive-demo
 
 :::p{style.margin="0 0 1rem" style.maxWidth="62ch" style.fontSize="1rem" style.lineHeight="1.6" style.color="var(--color-text-secondary)" style.marginTop="1.5rem"}
-A document names DOM properties, holds its own state and carries its own styles, so there is no intermediate representation to learn or to debug. A page with nothing interactive on it emits none of this and ships no JavaScript.
+A document names DOM properties, holds its own state and carries its own styles, so there is no intermediate representation to learn or to debug. Functions are ordinary JavaScript or TypeScript, so a component can use any API the browser has.
 :::
 :::::
 
-:::::site-section{id="parts" props.heading="Four jobs in one framework" props.lead=""}
+:::::site-section{id="parts" props.heading="From a page to an application" props.lead=""}
 ::::div{style.display="grid" style.gridTemplateColumns="repeat(4, 1fr)" style.gap="2rem" style.--lg.gridTemplateColumns="1fr 1fr" style.--sm.gridTemplateColumns="1fr"}
 ::fact-item{props.title="File-based content" props.text="Content is Markdown and JSON in your repository, with schemas saying what a post must have. Review, branching and rollback are git's job. The tradeoff: an editor needs Studio or a git checkout."}
 
 ::fact-item{props.title="Reactive components" props.text="Declare state on a document and bind it into the tree. Interactive components hydrate as islands on real custom elements, with @vue/reactivity unmodified."}
 
-::fact-item{props.title="Static generation" props.text="The build prerenders every page and writes a folder: HTML, CSS, responsive images, a sitemap and redirects. A folder goes on any host."}
+::fact-item{props.title="Prerendered pages" props.text="The build writes finished HTML, CSS, responsive images, a sitemap and redirects, so a page is readable before any script runs."}
 
-::fact-item{props.title="Accounts and data" props.text="Add the auth and connector extensions and the build emits one worker beside the pages, with sessions, tables and per-table permission rules."}
+::fact-item{props.title="Accounts and data" props.text="Add the auth and connector extensions and the build emits one server beside the pages, with sessions, tables and per-table permission rules. Payments and email mount on the same server."}
 
 ::::
 :::::
 
 :::::site-section{id="accounts" props.ground="alt" props.heading="A login and a table in the project file" props.lead="Name a connection, say who may read and write each table, and pick an adapter. The build carries those declarations into the worker it writes."}
 :::div{style.maxWidth="52rem" style.minWidth="0"}
-```json
-{
-  "extensions": ["@jxsuite/connector", "@jxsuite/auth"],
-  "connections": { "main": { "provider": "d1", "binding": "DB" } },
-  "auth": { "connection": "main", "providers": { "github": {} } },
-  "data": {
-    "comments": {
-      "connection": "main",
-      "ownerField": "author_id",
-      "permissions": { "read": "public", "insert": "authenticated", "update": "owner" }
-    }
-  },
-  "build": { "adapter": "cloudflare-workers" }
+```kdl
+extensions "@jxsuite/connector" "@jxsuite/auth"
+
+connections {
+    main provider=d1 binding=DB
 }
+
+auth {
+    connection main
+    providers {
+        github {}
+    }
+}
+
+data {
+    comments {
+        connection main
+        ownerField author_id
+        permissions read=public insert=authenticated update=owner
+    }
+}
+
+build adapter=cloudflare-workers
 ```
 :::
 :::::
 
-:::::site-section{id="layers" props.heading="Ten layers, one kind of file" props.lead="Core packages never depend on an extension, and a CI rule enforces it. The first-party extensions use the same public hooks yours would."}
+:::::site-section{id="layers" props.heading="Ten layers, one format" props.lead="Core packages never depend on an extension, and a CI rule enforces it. The first-party extensions use the same public hooks yours would."}
 :::div{style.overflowX="auto"}
-| Layer   | What it covers                                                                                            |
-| ------- | --------------------------------------------------------------------------------------------------------- |
-| Routing | File-based, with `[param].json` and `[...path].json` catch-alls enumerated at build time through `$paths` |
-| Content | Markdown collections with frontmatter schemas, Jx Markdown directives, relationships                      |
-| Styling | Design tokens, breakpoints, states and selectors, a forced color-scheme contract                          |
-| Logic   | Reactive state, template expressions, declarative statements, sidecar JS modules                          |
-| Server  | `timing: "server"` state entries compile to `POST /_jx/server/<fn>`, and secrets never leave the server   |
-| Data    | D1, Supabase and SQLite connections, CRUD over `/_jx/data`, additive schema sync with `jx db push`        |
-| Auth    | Better Auth sessions, sign-in flows and per-table permission rules over `/_jx/auth`                       |
-| Search  | A build-time index over your content collections plus a headless browser client                           |
-| Assets  | A responsive image pipeline, sitemap, robots and redirects                                                |
-| Output  | Static HTML by default, with adapters for `cloudflare-workers`, `cloudflare-pages`, `node` and `bun`      |
+| Layer   | What it covers                                                                                          |
+| ------- | ------------------------------------------------------------------------------------------------------- |
+| Routing | File-based, with `[param]` and `[...path]` pages enumerated at build time through `$paths`              |
+| Content | Markdown collections with frontmatter schemas, Jx Markdown directives, relationships                    |
+| Styling | Design tokens, breakpoints, states and selectors, a forced color-scheme contract                        |
+| Logic   | Reactive state, template expressions, declarative statements, sidecar JS modules                        |
+| Server  | `timing: "server"` state entries compile to `POST /_jx/server/<fn>`, and secrets never leave the server |
+| Data    | D1, Supabase and SQLite connections, CRUD over `/_jx/data`, additive schema sync with `jx db push`      |
+| Auth    | Better Auth sessions, sign-in flows and per-table permission rules over `/_jx/auth`                     |
+| Search  | A build-time index over your content collections plus a headless browser client                         |
+| Assets  | A responsive image pipeline, sitemap, robots and redirects                                              |
+| Output  | Prerendered HTML, with server adapters for `cloudflare-workers`, `cloudflare-pages`, `node` and `bun`   |
 :::
 :::::
 
@@ -127,8 +134,9 @@ A document names DOM properties, holds its own state and carries its own styles,
 :::::site-section{id="quickstart" props.ground="alt" props.heading="A project from one command" props.lead="Scaffold a project and edit the files in whatever you like. Open the same folder in Studio when you would rather point than type."}
 :::div{style.maxWidth="40rem" style.minWidth="0"}
 ```bash
-bun create @jxsuite my-site
-cd my-site
+bun create @jxsuite my-app
+cd my-app
+bun install
 bun run dev
 ```
 :::

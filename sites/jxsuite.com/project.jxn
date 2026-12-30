@@ -19,6 +19,9 @@ $head {
     link rel=icon href="/favicon.svg"
     meta name=generator content="Jx Suite"
     meta name=viewport content="width=device-width, initial-scale=1"
+    meta property=og:image content="https://jxsuite.com/social-preview.png"
+    meta property=og:image:alt content="The whole web platform in one visual builder: Jx Studio editing a page, with a component's source in front"
+    meta name=twitter:card content=summary_large_image
 }
 
 $media {

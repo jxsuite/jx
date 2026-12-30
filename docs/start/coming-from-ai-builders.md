@@ -32,7 +32,7 @@ A Jx project is plain files on your machine, versioned in your repository, publi
 
 ## Where Jx is different
 
-Two differences stand out here, and neither is the one people expect. Jx builds full applications, not just brochure sites: [database connections](/docs/studio/data/connections), [user accounts and sessions](/docs/studio/data/auth-and-secrets), and [server-side logic](/docs/framework/concepts/timing) all ship, and your secrets stay on the server. The boundary is a rendering one: Jx has no per-request page rendering. Every page is prerendered at build time and interactivity hydrates as islands, so the set of routes is fixed when you build. That fits apps whose pages are known ahead of time; it does not fit one that assembles a different page structure for every visitor on every request.
+Two differences stand out here, and neither is the one people expect. Jx builds full applications, not just brochure sites: [database connections](/docs/studio/data/connections), [user accounts and sessions](/docs/studio/data/auth-and-secrets), and [server-side logic](/docs/framework/concepts/timing) all ship, and your secrets stay on the server. What differs is where rendering happens. Every page is prerendered at build time and interactivity hydrates as islands, so the set of routes is fixed when you build and there is no per-request page rendering. A view that is different for every visitor is drawn in the browser from your tables and server functions.
 
 The other difference is shape. Where Builder.io is a hosted platform your app plugs into, Jx is the opposite: a local tool that holds none of your work on anyone's servers.
 

@@ -5,7 +5,7 @@ description: "What Jx Suite is, how to install Jx Studio, and where to go first,
 
 # Start here
 
-Jx Suite is a visual site builder (**Jx Studio**), a serializable component format (**the Jx framework**), defined by JSON Schema and written as JSON or Jx Notation, and a compiler that prerenders every page. It works on plain files you own and publish with git. Sites that need more than pages get a server tier too: databases, signed-in users, and server functions compile into a small worker alongside the prebuilt output.
+Jx Suite puts the whole web platform in one visual builder. **Jx Studio** is the editor, **the Jx framework** is the document format underneath it, defined by JSON Schema and written as Jx Notation or JSON, and the compiler turns both into finished pages and native custom elements. You can build a website, a store or a full application with it: databases, signed-in users, payments and server functions compile into one small server beside the pages. It works on plain files you own and publish with git.
 
 Pick your path:
 

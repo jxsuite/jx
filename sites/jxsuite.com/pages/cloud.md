@@ -8,7 +8,7 @@ $head:
   - tagName: meta
     attributes:
       property: og:title
-      content: "Jx Cloud: a website builder for your GitHub repositories"
+      content: "Jx Cloud: a visual web builder for your GitHub repositories"
   - tagName: meta
     attributes:
       property: og:description
@@ -31,7 +31,7 @@ $elements:
 :::::div{style.width="100%" style.maxWidth="var(--max-width)" style.margin="0 auto" style.display="grid" style.gridTemplateColumns="5fr 7fr" style.gap="clamp(2rem, 4vw, 4rem)" style.alignItems="center" style.--lg.gridTemplateColumns="1fr"}
 ::::div
 :::h1{style.fontSize="clamp(2.5rem, 5vw, 4.5rem)" style.fontWeight="var(--display-weight)" style.letterSpacing="-0.04em" style.lineHeight="1.02" style.margin="0" style.color="var(--color-text-primary)" style.textWrap="balance"}
-Website builder for your GitHub repositories
+Visual web builder for your GitHub repositories
 :::
 
 :::p{style.fontSize="clamp(1.0625rem, 1.4vw, 1.25rem)" style.color="var(--color-text-secondary)" style.lineHeight="1.5" style.margin="1.5rem 0 2rem" style.maxWidth="42ch"}
@@ -61,7 +61,7 @@ Free for 30 days, then $10 a month per person.
 
 ::fact-item{props.title="Edits with your team, live" props.text="Everyone on a branch works in one shared copy and sees each change as it is made. Each commit is credited to the person who made it."}
 
-::fact-item{props.title="Publishes to your Cloudflare account" props.text="Sites go to Cloudflare Pages on an account you control, as the same static HTML a desktop build produces."}
+::fact-item{props.title="Publishes to your Cloudflare account" props.text="Sites go to Cloudflare Pages on an account you control, as the same output a desktop build produces."}
 
 ::fact-item{props.title="Runs the assistant with no key" props.text="The assistant uses Workers AI on that same Cloudflare account. Cloudflare bills you for what it runs, at its own rates."}
 ::::

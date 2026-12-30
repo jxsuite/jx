@@ -65,7 +65,7 @@ Checksums, older versions and every build are on the [GitHub releases page](http
 :::div{style.marginTop="2rem" style.maxWidth="40rem"}
 ```bash
 bun create @jxsuite my-site
-cd my-site && bun run dev
+cd my-site && bun install && bun run dev
 ```
 :::
 :::::
