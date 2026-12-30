@@ -1,5 +1,22 @@
 # Changelog
 
+## [10.2.1](https://github.com/jxsuite/jx/compare/runtime-v10.2.0...runtime-v10.2.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **compiler:** read a $ref through missing state as nothing, not a TypeError ([#1006](https://github.com/jxsuite/jx/issues/1006)) ([6a37e8d](https://github.com/jxsuite/jx/commit/6a37e8db13f02cb5ebbdc80784dac701821b9ce5))
+* **runtime:** write nothing for a text property bound to a missing value ([#1015](https://github.com/jxsuite/jx/issues/1015)) ([37d5581](https://github.com/jxsuite/jx/commit/37d558117828025e14da3e708b02f583e1235125))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.3.0
+  * devDependencies
+    * @jxsuite/erase bumped to 0.4.3
+
 ## [10.2.0](https://github.com/jxsuite/jx/compare/runtime-v10.1.0...runtime-v10.2.0) (2026-12-22)
 
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.1.2](https://github.com/jxsuite/jx/compare/create-v2.1.1...create-v2.1.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **create:** ship a bin that Node can run, and add --yes ([#1005](https://github.com/jxsuite/jx/issues/1005)) ([4cc241e](https://github.com/jxsuite/jx/commit/4cc241ebb3f279eaf961d1ad83b85b82f544c428))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.3.0
+    * @jxsuite/starters bumped to 6.3.0
+
 ## [2.1.1](https://github.com/jxsuite/jx/compare/create-v2.1.0...create-v2.1.1) (2026-12-22)
 
 

@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/storage-webdav",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "WebDAV for @jxsuite/storage: a directory on Nextcloud, ownCloud, Apache or another WebDAV server, with fetch only",
   "license": "MIT",
   "repository": {

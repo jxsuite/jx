@@ -1,5 +1,33 @@
 # Changelog
 
+## [5.1.0](https://github.com/jxsuite/jx/compare/site-v5.0.2...site-v5.1.0) (2026-12-30)
+
+
+### Features
+
+* **compiler:** add `jx storage optimize` and `jx storage prune` ([346b9bb](https://github.com/jxsuite/jx/commit/346b9bb689350aae45219bb4db74be37c4e070dc))
+* **desktop:** optimize and prune a store from the desktop app ([346b9bb](https://github.com/jxsuite/jx/commit/346b9bb689350aae45219bb4db74be37c4e070dc))
+* **server:** serve a store's optimize and prune requests ([346b9bb](https://github.com/jxsuite/jx/commit/346b9bb689350aae45219bb4db74be37c4e070dc))
+* **site:** read a file's metadata without the whole file ([e696760](https://github.com/jxsuite/jx/commit/e69676016d7e1030b5c0aa75c99d499b7ace2822))
+* **storage:** apply a store image's own focal point ([#1018](https://github.com/jxsuite/jx/issues/1018)) ([e696760](https://github.com/jxsuite/jx/commit/e69676016d7e1030b5c0aa75c99d499b7ace2822))
+* **storage:** make and remove a store's optimized sizes on demand ([#1004](https://github.com/jxsuite/jx/issues/1004)) ([346b9bb](https://github.com/jxsuite/jx/commit/346b9bb689350aae45219bb4db74be37c4e070dc))
+* **studio:** optimize a store's images and remove unused sizes in Settings ([346b9bb](https://github.com/jxsuite/jx/commit/346b9bb689350aae45219bb4db74be37c4e070dc))
+* **studio:** set the focal point of a store's photo in the media library ([e696760](https://github.com/jxsuite/jx/commit/e69676016d7e1030b5c0aa75c99d499b7ace2822))
+
+
+### Bug Fixes
+
+* **compiler:** never evaluate a template found in content ([346b9bb](https://github.com/jxsuite/jx/commit/346b9bb689350aae45219bb4db74be37c4e070dc))
+* **site:** write a page's title as text ([346b9bb](https://github.com/jxsuite/jx/commit/346b9bb689350aae45219bb4db74be37c4e070dc))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 10.2.1
+    * @jxsuite/schema bumped to 9.3.0
+
 ## [5.0.2](https://github.com/jxsuite/jx/compare/site-v5.0.1...site-v5.0.2) (2026-12-22)
 
 

@@ -1,5 +1,30 @@
 # Changelog
 
+## [6.1.0](https://github.com/jxsuite/jx/compare/parser-v6.0.2...parser-v6.1.0) (2026-12-30)
+
+
+### Features
+
+* **parser:** load content collections from an external store ([#995](https://github.com/jxsuite/jx/issues/995)) ([0f78004](https://github.com/jxsuite/jx/commit/0f7800462e784c764843468e97ccca57cbd4806d))
+* **schema:** add the external store contract and the storage extension core ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+* **storage:** make content entries from folders of photos ([0f78004](https://github.com/jxsuite/jx/commit/0f7800462e784c764843468e97ccca57cbd4806d))
+* **studio:** connect and test S3 stores in project settings ([#992](https://github.com/jxsuite/jx/issues/992)) ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+
+
+### Bug Fixes
+
+* **compiler:** fail the build when a remote content source cannot be read ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/markup bumped to 2.0.3
+    * @jxsuite/schema bumped to 9.3.0
+  * devDependencies
+    * @jxsuite/runtime bumped to 10.2.1
+
 ## [6.0.2](https://github.com/jxsuite/jx/compare/parser-v6.0.1...parser-v6.0.2) (2026-12-22)
 
 

@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.3.0](https://github.com/jxsuite/jx/compare/catalog-v0.2.1...catalog-v0.3.0) (2026-12-30)
+
+
+### Features
+
+* **compiler:** build a site's media from an external store ([#994](https://github.com/jxsuite/jx/issues/994)) ([2f12906](https://github.com/jxsuite/jx/commit/2f12906de55ccb1746c550e822f0dcdb2f677976))
+* **schema:** describe stored sizes and store delivery ([2f12906](https://github.com/jxsuite/jx/commit/2f12906de55ccb1746c550e822f0dcdb2f677976))
+* **storage-s3:** publish the S3 storage provider ([2f12906](https://github.com/jxsuite/jx/commit/2f12906de55ccb1746c550e822f0dcdb2f677976))
+* **storage:** add google drive as a storage provider ([#1000](https://github.com/jxsuite/jx/issues/1000)) ([61f4107](https://github.com/jxsuite/jx/commit/61f4107171eb036935b7fa344c53a38f2b208947))
+* **storage:** add webdav as a storage provider ([#1002](https://github.com/jxsuite/jx/issues/1002)) ([b43cae1](https://github.com/jxsuite/jx/commit/b43cae1a0062072e3b24ed3ac491961b7dd36729))
+* **storage:** publish the storage extension ([2f12906](https://github.com/jxsuite/jx/commit/2f12906de55ccb1746c550e822f0dcdb2f677976))
+* **studio:** let a provider narrow or leave out a section's settings ([61f4107](https://github.com/jxsuite/jx/commit/61f4107171eb036935b7fa344c53a38f2b208947))
+
+
+### Bug Fixes
+
+* **server:** give a store an added file's media type by its extension ([61f4107](https://github.com/jxsuite/jx/commit/61f4107171eb036935b7fa344c53a38f2b208947))
+* **storage:** do not retry a request a full server refuses ([b43cae1](https://github.com/jxsuite/jx/commit/b43cae1a0062072e3b24ed3ac491961b7dd36729))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 8.3.0
+
 ## [0.2.1](https://github.com/jxsuite/jx/compare/catalog-v0.2.0...catalog-v0.2.1) (2026-12-22)
 
 
