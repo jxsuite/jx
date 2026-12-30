@@ -2774,6 +2774,9 @@ export function reflectedName(key: string): string {
 /** The properties that are an element's text wherever they exist, and reflect to no attribute. */
 const TEXT_PROPERTIES: ReadonlySet<string> = new Set(["innerHTML", "innerText", "textContent"]);
 
+/** The elements whose `text` is their text. */
+const TEXT_IS_TEXT: ReadonlySet<string> = new Set(["a", "option", "title"]);
+
 /** The elements whose `value` is live text, which no attribute takes away once it is set. */
 const VALUE_IS_LIVE: ReadonlySet<string> = new Set(["input", "output", "textarea"]);
 
@@ -2798,7 +2801,11 @@ function clearProperty(el: HTMLElement, key: string): boolean {
   if (!isString(current) && !isNumber(current)) {
     return false;
   }
-  if (TEXT_PROPERTIES.has(key) || (key === "value" && VALUE_IS_LIVE.has(el.localName))) {
+  if (
+    TEXT_PROPERTIES.has(key) ||
+    (key === "text" && TEXT_IS_TEXT.has(el.localName)) ||
+    (key === "value" && VALUE_IS_LIVE.has(el.localName))
+  ) {
     if (current !== "") {
       target[key] = "";
     }
@@ -2874,7 +2881,8 @@ function bindProperty(
     effect(() => {
       const resolved = resolveRef(refVal.$ref, state);
       if (resolved == null && clearProperty(el, key)) {
-        written = true;
+        // The attribute is gone, so the next value is a first write: an empty string writes `""`.
+        written = false;
         return;
       }
       write(asAsset(resolved));

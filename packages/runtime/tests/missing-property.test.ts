@@ -72,6 +72,22 @@ describe("a property bound to a missing value", () => {
     expect(el.getAttribute("title")).toBe("");
   });
 
+  test("an empty string that follows a missing value is written too", () => {
+    const { el, state } = render({ href: V, tagName: "a", title: V }, "x");
+    state.v = null;
+    state.v = "";
+    expect([el.getAttribute("href"), el.getAttribute("title")]).toEqual(["", ""]);
+  });
+
+  test("empties the text of an element whose `text` is its text", () => {
+    for (const tagName of ["a", "option"]) {
+      const { el, state } = render({ tagName, text: V }, "old");
+      expect(el.textContent).toBe("old");
+      state.v = null;
+      expect(el.textContent).toBe("");
+    }
+  });
+
   test("a boolean property is false", () => {
     const { el, state } = render({ disabled: V, tagName: "button" }, true);
     expect(el.hasAttribute("disabled")).toBe(true);
