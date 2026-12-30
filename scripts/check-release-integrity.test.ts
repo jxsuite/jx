@@ -80,10 +80,10 @@ describe("readTargets", () => {
     const targets = await readTargets();
     expect(targets.length).toBeGreaterThan(0);
     for (const t of targets) {
-      // A component may be hyphenated (`catalog`), so this is not `[a-z]+`. What the
+      // A component may be hyphenated and hold a digit (`storage-s3`), so this is not `[a-z]+`. What the
       // Shape has to guarantee is the `-v<semver>` suffix release-please tags with, because that
       // Is the string `gh release view` is handed.
-      expect(t.tag).toMatch(/^[a-z][a-z-]*-v\d+\.\d+\.\d+/);
+      expect(t.tag).toMatch(/^[a-z][a-z\d-]*-v\d+\.\d+\.\d+/);
     }
   });
 
