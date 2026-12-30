@@ -4,7 +4,7 @@ $head:
   - tagName: meta
     attributes:
       name: description
-      content: "Design pages, write content, add interactivity, accounts and data, and publish. Jx saves all of it as plain JSON, Jx Notation and Markdown you keep."
+      content: "Design pages, write content, add interactivity, accounts, data and payments, and publish. Jx saves all of it as plain files you keep."
   - tagName: meta
     attributes:
       property: og:title
@@ -12,7 +12,7 @@ $head:
   - tagName: meta
     attributes:
       property: og:description
-      content: "Design, content, interactivity, accounts, data and publishing, all saved as plain files."
+      content: "Design, content, interactivity, accounts, data, payments and publishing, all saved as plain files."
   - tagName: meta
     attributes:
       property: og:type
@@ -26,7 +26,7 @@ $elements:
   - $ref: ../components/site-close.json
 ---
 
-:::page-hero{props.heading="Features of Jx Studio and the framework" props.lead="Studio is where you write pages, design them, add the parts that move, and publish. Underneath, Jx turns all of it into plain HTML you can host anywhere."}
+:::page-hero{props.heading="Features of Jx Studio and the framework" props.lead="Studio is where you design, write, add behavior, connect data and publish. Underneath, the Jx framework gives you the whole web platform in one syntax."}
 ::cta-button{props.href="https://studio.jxsuite.com/" props.label="Start a free trial" props.variant="primary"}
 
 ::cta-button{props.href="/download" props.label="Download Studio" props.variant="secondary"}
@@ -49,7 +49,7 @@ $elements:
 ::::
 :::::
 
-:::::site-section{id="content" props.heading="Content lives in files" props.lead="Pages and posts are Markdown and JSON in a folder, so there is no content database to run and no admin panel to secure."}
+:::::site-section{id="content" props.heading="Content lives in files" props.lead="Pages and posts are plain files in a folder, so there is no content database to run and no admin panel to secure."}
 ::::div{style.display="grid" style.gridTemplateColumns="5fr 7fr" style.gap="clamp(2rem, 4vw, 4rem)" style.alignItems="start" style.--lg.gridTemplateColumns="1fr"}
 :::div{style.display="flex" style.flexDirection="column" style.gap="1.75rem"}
 ::fact-item{props.title="Markdown with rich blocks" props.text="Components sit inside Markdown as directives, and the file stays readable."}
@@ -67,38 +67,38 @@ $elements:
 my-site/
 ├── pages/
 │   ├── index.md
-│   ├── about.json
+│   ├── about.jxn
 │   └── blog/
-│       └── [slug].json
+│       └── [slug].jxn
 ├── content/
 │   └── posts/
 │       ├── hello-world.md
 │       └── launch-day.md
 ├── components/
-│   ├── hero.json
-│   └── card.json
+│   ├── hero.jxn
+│   └── card.jxn
 ├── layouts/
-│   └── base.json
-└── project.json
+│   └── base.jxn
+└── project.jxn
 ```
 :::
 ::::
 :::::
 
-:::::site-section{id="interactivity" props.ground="alt" props.heading="Interactive parts ship alone" props.lead="Add a toggle, a filter, a form or a list that fills itself from data. Jx sends the browser only the pieces that move."}
+:::::site-section{id="interactivity" props.ground="alt" props.heading="Anything a browser can do" props.lead="Add a toggle, a live search, an editor or a whole application screen. Jx sends the browser only the parts that move."}
 ::::div{style.display="grid" style.gridTemplateColumns="repeat(4, 1fr)" style.gap="2rem" style.--lg.gridTemplateColumns="1fr 1fr" style.--sm.gridTemplateColumns="1fr"}
-::fact-item{props.title="No JavaScript on static pages" props.text="A page with nothing interactive on it is HTML and CSS."}
+::fact-item{props.title="Your own code" props.text="Functions are ordinary JavaScript or TypeScript, with every browser API and npm package open to them."}
 
 ::fact-item{props.title="Standard custom elements" props.text="A component compiles to the browser's own custom element."}
 
 ::fact-item{props.title="Published reactivity" props.text="State is made reactive by the @vue/reactivity package, unmodified."}
 
-::fact-item{props.title="Built-in pieces" props.text="Fetch data, store choices and handle forms without writing a framework."}
+::fact-item{props.title="Built-in pieces" props.text="Fetch data and handle forms by declaring them in the document."}
 
 ::::
 :::::
 
-:::::site-section{id="accounts" props.heading="Accounts and a database, when you need them" props.lead="Turn on the auth and data extensions and the build writes one small server program beside the pages. Keys and queries stay on the server."}
+:::::site-section{id="accounts" props.heading="Accounts, data and payments" props.lead="Turn on the extensions you need and the build writes one small server beside the pages. Keys and queries stay on the server."}
 ::::div{style.display="grid" style.gridTemplateColumns="repeat(4, 1fr)" style.gap="2rem" style.--lg.gridTemplateColumns="1fr 1fr" style.--sm.gridTemplateColumns="1fr"}
 ::fact-item{props.title="Sign-in" props.text="Email and password or social sign-in, through Better Auth."}
 
@@ -108,18 +108,26 @@ my-site/
 
 ::fact-item{props.title="Server functions" props.text="A function marked for the server runs there, so secrets never reach the browser."}
 
+::fact-item{props.title="Payments" props.text="Checkout through Stripe, Square, PayPal or Authorize.Net, priced on the server."}
+
+::fact-item{props.title="Email" props.text="Send mail from a form through Cloudflare Email Sending."}
+
+::fact-item{props.title="Search and feeds" props.text="Full-text search and Atom or JSON feeds, built from your content."}
+
+::fact-item{props.title="Your own extensions" props.text="Add formats, data providers and server mounts through the hooks the first-party ones use."}
+
 ::::
 :::::
 
-:::::site-section{id="publishing" props.ground="alt" props.heading="One folder to publish" props.lead="One command turns the project into a folder: every page as finished HTML, images sized for each screen, a sitemap and your redirects."}
+:::::site-section{id="publishing" props.ground="alt" props.heading="One command to publish" props.lead="The build writes every page as finished HTML, images sized for each screen, a sitemap, your redirects, and the server if the project has one."}
 ::::div{style.display="grid" style.gridTemplateColumns="repeat(4, 1fr)" style.gap="2rem" style.--lg.gridTemplateColumns="1fr 1fr" style.--sm.gridTemplateColumns="1fr"}
-::fact-item{props.title="Any static host" props.text="GitHub Pages, Cloudflare, Vercel or your own server."}
+::fact-item{props.title="Any host for pages" props.text="GitHub Pages, Cloudflare, Vercel or your own server."}
 
-::fact-item{props.title="Images in modern formats" props.text="The build writes AVIF and WebP at the widths each screen needs."}
+::fact-item{props.title="Images in modern formats" props.text="The build writes AVIF with a JPEG fallback, at the widths each screen needs."}
 
-::fact-item{props.title="Server adapters" props.text="Cloudflare Workers, Cloudflare Pages, Node and Bun, for projects with accounts or data."}
+::fact-item{props.title="Server adapters" props.text="Cloudflare Workers, Cloudflare Pages, Node and Bun, for projects with a server."}
 
-::fact-item{props.title="No server otherwise" props.text="There is no PHP, no container and no database behind a static site."}
+::fact-item{props.title="No server until you add one" props.text="Without accounts, data or server functions there is nothing running to patch."}
 
 ::::
 

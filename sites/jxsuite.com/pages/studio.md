@@ -4,7 +4,7 @@ $head:
   - tagName: meta
     attributes:
       name: description
-      content: "Jx Studio is a visual IDE for designing, editing and publishing websites. It saves plain JSON or Jx Notation and Markdown, on your desktop or in a browser with Jx Cloud."
+      content: "Jx Studio is a visual IDE for building websites and full applications. It saves plain files, on your desktop or in a browser with Jx Cloud."
   - tagName: meta
     attributes:
       property: og:title
@@ -30,11 +30,11 @@ $elements:
 :::::div{style.width="100%" style.maxWidth="var(--max-width)" style.margin="0 auto" style.display="grid" style.gridTemplateColumns="5fr 7fr" style.gap="clamp(2rem, 4vw, 4rem)" style.alignItems="center" style.--lg.gridTemplateColumns="1fr"}
 ::::div
 :::h1{style.fontSize="clamp(2.5rem, 5vw, 4.5rem)" style.fontWeight="var(--display-weight)" style.letterSpacing="-0.04em" style.lineHeight="1.02" style.margin="0" style.color="var(--color-text-primary)" style.textWrap="balance"}
-Visual IDE for the people who build websites
+Visual IDE for the whole web platform
 :::
 
 :::p{style.fontSize="clamp(1.0625rem, 1.4vw, 1.25rem)" style.color="var(--color-text-secondary)" style.lineHeight="1.5" style.margin="1.5rem 0 2rem" style.maxWidth="42ch"}
-Create a project, design on a canvas, edit content in place, wire up interactivity and publish through git. Every change saves as plain JSON or Jx Notation and Markdown.
+Design on a canvas, edit content in place, wire up state, data and server functions, and publish through git. Every change is saved to plain files.
 :::
 
 :::div{style.display="flex" style.gap="0.75rem" style.flexWrap="wrap"}
@@ -98,11 +98,11 @@ Free on the desktop. In a browser tab with Jx Cloud.
 ::::
 :::::
 
-:::::site-section{id="files" props.heading="Your files stay readable" props.lead="Studio reads and writes the JSON and Markdown you would write by hand. Close it and the site is still there."}
+:::::site-section{id="files" props.heading="Your files stay readable" props.lead="Studio reads and writes the files you would write by hand. Close it and the project is still there."}
 ::::div{style.display="grid" style.gridTemplateColumns="repeat(4, 1fr)" style.gap="2rem" style.--lg.gridTemplateColumns="1fr 1fr" style.--sm.gridTemplateColumns="1fr"}
 ::fact-item{props.title="No import step" props.text="Studio opens any Jx project straight from its folder."}
 
-::fact-item{props.title="Standard formats" props.text="Pages and components are JSON. Content is Markdown."}
+::fact-item{props.title="Standard formats" props.text="Pages and components are Jx Notation or JSON. Content is Markdown."}
 
 ::fact-item{props.title="Offline on the desktop" props.text="The desktop app needs no network and no account."}
 

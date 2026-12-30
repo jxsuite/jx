@@ -125,7 +125,7 @@
           "children": [
             {
               "tagName": "code",
-              "textContent": "{\n  \"tagName\": \"my-counter\",\n  \"state\": {\n    \"count\": 0,\n    \"increment\": {\n      \"$expression\": {\n        \"operator\": \"+=\",\n        \"target\": { \"$ref\": \"#/state/count\" },\n        \"value\": 1\n      }\n    },\n    \"reset\": {\n      \"$expression\": {\n        \"operator\": \"=\",\n        \"target\": { \"$ref\": \"#/state/count\" },\n        \"value\": 0\n      }\n    }\n  },\n  \"children\": [\n    { \"tagName\": \"span\",\n      \"textContent\": { \"$ref\": \"#/state/count\" } },\n    { \"tagName\": \"button\", \"textContent\": \"+\",\n      \"onclick\": { \"$ref\": \"#/state/increment\" } },\n    { \"tagName\": \"button\", \"textContent\": \"Reset\",\n      \"onclick\": { \"$ref\": \"#/state/reset\" } }\n  ]\n}"
+              "textContent": "my-counter {\n    state {\n        count 0\n        increment {\n            $expression operator=\"+=\" target=(ref)\"#/state/count\" value=1\n        }\n        reset {\n            $expression operator=\"=\" target=(ref)\"#/state/count\" value=0\n        }\n    }\n    span (ref)\"#/state/count\"\n    button onclick=(ref)\"#/state/increment\" +\n    button onclick=(ref)\"#/state/reset\" Reset\n}"
             }
           ]
         }

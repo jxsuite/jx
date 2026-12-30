@@ -2,24 +2,30 @@
 
 The core packages are the Jx framework itself. [`extensions/*`](../extensions/README.md) extends Jx through the public hooks any third party can use; `packages/*` is what gets extended. The dependency edge between the two is one-way, and it is the rule that defines this directory: see [specs/extensions.md §2](../specs/extensions.md).
 
-| Package                                   | What it is                                                                     |
-| ----------------------------------------- | ------------------------------------------------------------------------------ |
-| [`@jxsuite/schema`](./schema)             | JSON Schema 2020-12 meta-schema generator for Jx documents                     |
-| [`@jxsuite/runtime`](./runtime)           | Serializable reactive web component runtime: no virtual DOM, no diffing        |
-| [`@jxsuite/compiler`](./compiler)         | Static HTML compiler, island detector, site builder, plus the `jx` CLI         |
-| [`@jxsuite/server`](./server)             | Bun dev server: live reload, proxy resolution, Studio backend                  |
-| [`@jxsuite/studio`](./studio)             | The visual builder, as a backend-agnostic browser application                  |
-| [`@jxsuite/desktop`](./desktop)           | Studio packaged as a desktop app on Electron (an app, not a library)           |
-| [`@jxsuite/protocol`](./protocol)         | Studio Backend Protocol: wire types and the canonical route table              |
-| [`@jxsuite/collab`](./collab)             | Co-editing primitives: Y.Doc schema, op bridge, differ, wire envelope          |
-| [`@jxsuite/ai`](./ai)                     | Streaming LLM client, tool registry, reactive chat state                       |
-| [`@jxsuite/create`](./create)             | Project scaffolding behind `bun create @jxsuite`                               |
-| [`@jxsuite/starters`](./starters)         | Starter catalogue: `registry.json` plus one buildable project each             |
-| [`@jxsuite/import`](./import)             | Clone a live website into a Jx project                                         |
-| [`@jxsuite/markup`](./markup)             | HTML → Jx nodes, Markdown → sanitized HTML                                     |
-| [`@jxsuite/formulas`](./formulas)         | Composite pure formulas authored as declarative `$expression` JSON             |
-| [`@jxsuite/ui`](./ui)                     | The UI kit: interface elements authored as Jx documents, their theme and icons |
-| [`@jxsuite/test-support`](./test-support) | Private, test-only: the shared `bun test` preload for happy-dom suites         |
+| Package                                           | What it is                                                                     |
+| ------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [`@jxsuite/schema`](./schema)                     | JSON Schema 2020-12 meta-schema generator for Jx documents                     |
+| [`@jxsuite/runtime`](./runtime)                   | Serializable reactive web component runtime: no virtual DOM, no diffing        |
+| [`@jxsuite/compiler`](./compiler)                 | Static HTML compiler, island detector, site builder, plus the `jx` CLI         |
+| [`@jxsuite/server`](./server)                     | Bun dev server: live reload, proxy resolution, Studio backend                  |
+| [`@jxsuite/studio`](./studio)                     | The visual builder, as a backend-agnostic browser application                  |
+| [`@jxsuite/desktop`](./desktop)                   | Studio packaged as a desktop app on Electron (an app, not a library)           |
+| [`@jxsuite/protocol`](./protocol)                 | Studio Backend Protocol: wire types and the canonical route table              |
+| [`@jxsuite/collab`](./collab)                     | Co-editing primitives: Y.Doc schema, op bridge, differ, wire envelope          |
+| [`@jxsuite/ai`](./ai)                             | Streaming LLM client, tool registry, reactive chat state                       |
+| [`@jxsuite/create`](./create)                     | Project scaffolding behind `bun create @jxsuite`                               |
+| [`@jxsuite/starters`](./starters)                 | Starter catalogue: `registry.json` plus one buildable project each             |
+| [`@jxsuite/import`](./import)                     | Clone a live website into a Jx project                                         |
+| [`@jxsuite/markup`](./markup)                     | HTML → Jx nodes, Markdown → sanitized HTML                                     |
+| [`@jxsuite/formulas`](./formulas)                 | Composite pure formulas authored as declarative `$expression` JSON             |
+| [`@jxsuite/ui`](./ui)                             | The UI kit: interface elements authored as Jx documents, their theme and icons |
+| [`@jxsuite/site`](./site)                         | What a page at a route consists of: routing, layout, context and head          |
+| [`@jxsuite/catalog`](./catalog)                   | The catalogue of first-party extensions a project can turn on                  |
+| [`@jxsuite/erase`](./erase)                       | Erases TypeScript from Jx function bodies                                      |
+| [`@jxsuite/compiler-binding`](./compiler-binding) | The compiler's Rust core as a Node-API addon                                   |
+| [`@jxsuite/content-mapper`](./content-mapper)     | Lets `tsc` and an editor type check the code in a `.jxn` document              |
+| [`jx-vscode`](./vscode)                           | Private: Jx Notation support for VS Code                                       |
+| [`@jxsuite/test-support`](./test-support)         | Private, test-only: the shared `bun test` preload for happy-dom suites         |
 
 ## Rules
 
