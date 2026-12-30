@@ -2745,6 +2745,80 @@ function bindDefinitionHandlers(host: HTMLElement, def: JxElement, state: JxScop
   }
 }
 
+/** The reflected properties whose attribute is not the property's own name in lower case. */
+const REFLECTED_NAMES: ReadonlyMap<string, string> = new Map([
+  ["acceptCharset", "accept-charset"],
+  ["ch", "char"],
+  ["chOff", "charoff"],
+  ["className", "class"],
+  ["defaultValue", "value"],
+  ["encoding", "enctype"],
+  ["htmlFor", "for"],
+  ["httpEquiv", "http-equiv"],
+]);
+
+/**
+ * The attribute a text property reflects to, if it reflects to one. The whole table is
+ * `dom-properties.ts`, which this entry does not carry; a test holds the two equal.
+ *
+ * @param {string} key - The DOM property name
+ * @returns {string}
+ */
+export function reflectedName(key: string): string {
+  return (
+    REFLECTED_NAMES.get(key) ??
+    (/^aria[A-Z]/.test(key) ? `aria-${key.slice(4).toLowerCase()}` : key.toLowerCase())
+  );
+}
+
+/** The properties that are an element's text wherever they exist, and reflect to no attribute. */
+const TEXT_PROPERTIES: ReadonlySet<string> = new Set(["innerHTML", "innerText", "textContent"]);
+
+/** The elements whose `text` is their text. */
+const TEXT_IS_TEXT: ReadonlySet<string> = new Set(["a", "option", "title"]);
+
+/** The elements whose `value` is live text, which no attribute takes away once it is set. */
+const VALUE_IS_LIVE: ReadonlySet<string> = new Set(["input", "output", "textarea"]);
+
+/**
+ * Leave a text or numeric DOM property as if it had never been set (spec.md §8.1). A binding that
+ * reads nothing writes nothing, but the platform's setters convert `undefined` to the word
+ * "undefined" or to `0`, so assigning it is not that. The attribute is removed rather than emptied:
+ * `href=""` is a link to this page, and `title=""` is an empty tooltip.
+ *
+ * @param {HTMLElement} el
+ * @param {string} key - The DOM property name
+ * @returns {boolean} False for a property this does not cover, which the caller assigns: a boolean,
+ *   an object, an expando, or anything on a custom element, whose properties are props (§13.2)
+ */
+function clearProperty(el: HTMLElement, key: string): boolean {
+  const target = elementProperties(el);
+  if (el.localName.includes("-") || Object.hasOwn(el, key)) {
+    return false;
+  }
+  const attribute = reflectedName(key);
+  const current = target[key];
+  if (!isString(current) && !isNumber(current)) {
+    return false;
+  }
+  if (
+    TEXT_PROPERTIES.has(key) ||
+    (key === "text" && TEXT_IS_TEXT.has(el.localName)) ||
+    (key === "value" && VALUE_IS_LIVE.has(el.localName))
+  ) {
+    if (current !== "") {
+      target[key] = "";
+    }
+    // A checkbox's `value` does reflect; a text field's leaves the author's starting value alone.
+    if (el.getAttribute(attribute) === "") {
+      el.removeAttribute(attribute);
+    }
+    return true;
+  }
+  el.removeAttribute(attribute);
+  return true;
+}
+
 /**
  * @param {HTMLElement} el
  * @param {string} key
@@ -2805,7 +2879,13 @@ function bindProperty(
       return;
     }
     effect(() => {
-      write(asAsset(resolveRef(refVal.$ref, state)));
+      const resolved = resolveRef(refVal.$ref, state);
+      if (resolved == null && clearProperty(el, key)) {
+        // The attribute is gone, so the next value is a first write: an empty string writes `""`.
+        written = false;
+        return;
+      }
+      write(asAsset(resolved));
     });
     return;
   }

@@ -46,6 +46,7 @@ import {
   readsBareState,
   refExpression,
   isSingleExpression,
+  litBoundProperty,
   refuseTemplateItems,
   LIT_PART_GUARD,
   NATIVE_SETTER_HELPER,
@@ -1556,7 +1557,7 @@ ${no}
     }
 
     if (isBoundRef(val)) {
-      parts.push(`.${key}="\${${refToExpr(val.$ref)}}"`);
+      parts.push(litBoundProperty(def, key, refToExpr(val.$ref)));
     } else if (isString(val) && val.includes("${")) {
       parts.push(`.${key}="${toLitExpr(val)}"`);
     } else {
@@ -1791,7 +1792,7 @@ function emitMappedArray(arrayDef: JxMappedArray, indent: string) {
     }
 
     if (isBoundRef(val)) {
-      parts.push(`.${key}="\${${refToExpr(val.$ref)}}"`);
+      parts.push(litBoundProperty(mapDef, key, refToExpr(val.$ref)));
     } else if (isString(val) && val.includes("${")) {
       parts.push(`.${key}="${toLitExpr(val)}"`);
     } else {

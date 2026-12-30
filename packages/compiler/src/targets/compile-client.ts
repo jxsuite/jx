@@ -25,6 +25,7 @@ import {
   ATTR_HELPER,
   refuseBodyWithSrc,
   attrHelperSource,
+  boundPropertyForm,
   requestNeedsUrlHelper,
   requestUrlHelperSource,
   caseLoaderSource,
@@ -69,6 +70,7 @@ import {
   pageImportMap,
   refExpression,
   isSingleExpression,
+  litBoundProperty,
   refuseTemplateItems,
   LIT_PART_GUARD,
   PREFORMATTED_TAGS,
@@ -715,9 +717,29 @@ function buildClientNode(
       continue;
     }
     if (isRefObject(val)) {
-      const key = refToBindingKey(val.$ref);
-      bindAttrs.push(`:${camelToKebab(prop)}="${key}"`);
-      addRefBinding(bindings, key, val.$ref);
+      const bound = boundPropertyForm(def, prop);
+      if (bound.form === "property") {
+        const key = refToBindingKey(val.$ref);
+        bindAttrs.push(`:${camelToKebab(prop)}="${key}"`);
+        addRefBinding(bindings, key, val.$ref);
+      } else {
+        // A key of its own: the ref's shared key is also read where a missing value stays missing.
+        const key = `_t${counter.t}`;
+        counter.t += 1;
+        const read = stateRead(val.$ref);
+        if (bound.form === "attribute") {
+          /* A property's setter writes a boolean as its text, whatever the attribute's family, so
+             it is text before the attribute writer sees it. */
+          bindAttrs.push(`:attr.${bound.name}="${key}"`);
+          bindings.set(
+            key,
+            `() => { const v = ${read}; return typeof v === "boolean" ? String(v) : v; }`,
+          );
+        } else {
+          bindAttrs.push(`:${camelToKebab(prop)}="${key}"`);
+          bindings.set(key, `() => ${read} ?? ""`);
+        }
+      }
       needsBind = true;
     } else if (isTemplateString(val)) {
       const key = `_t${counter.t}`;
@@ -1119,7 +1141,7 @@ function emitLitMapTemplate(def: JxMutableNode | null | undefined, preformatted 
       continue;
     }
     if (isRefObject(val)) {
-      attrs += ` .${key}="\${${mapRefToClientExpr(val.$ref)}}"`;
+      attrs += ` ${litBoundProperty(def, key, mapRefToClientExpr(val.$ref))}`;
     } else if (isTemplateString(val)) {
       attrs += ` .${key}="${mapRefsToLit(val)}"`;
     } else {
