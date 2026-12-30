@@ -67,7 +67,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261223.1",
-    "ajv": "^8.20.0",
+    "ajv": "^8.21.0",
     "hono": "^5.0.6"
   },
   "jx": "./jx-extension.json"

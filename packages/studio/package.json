@@ -72,7 +72,7 @@
     "@jxsuite/site": "workspace:^",
     "@jxsuite/ui": "workspace:^",
     "@vue/reactivity": "3.5.48",
-    "ajv": "^8.20.0",
+    "ajv": "^8.21.0",
     "ajv-formats": "^3.0.1",
     "brotli": "^2.2.0",
     "lit-html": "^3.3.3",

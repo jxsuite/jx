@@ -50,9 +50,9 @@
   "dependencies": {
     "@jxsuite/markup": "workspace:^",
     "@jxsuite/schema": "workspace:^",
-    "@shikijs/langs": "^4.8.2",
-    "@shikijs/themes": "^4.8.2",
-    "glob": "^15.0.17",
+    "@shikijs/langs": "^4.8.3",
+    "@shikijs/themes": "^4.8.3",
+    "glob": "^15.0.19",
     "mdast-util-to-string": "^4.0.0",
     "remark-directive": "^4.0.0",
     "remark-frontmatter": "^5.0.0",
@@ -60,7 +60,7 @@
     "remark-parse": "^11.0.0",
     "remark-parse-frontmatter": "^1.0.3",
     "remark-stringify": "^11.0.0",
-    "shiki": "^4.8.2",
+    "shiki": "^4.8.3",
     "unified": "^11.0.5",
     "unist-util-visit": "^5.2.0",
     "yaml": "^2.9.1"
@@ -70,7 +70,7 @@
     "@jxsuite/runtime": "workspace:^",
     "@jxsuite/test-support": "workspace:^",
     "@types/mdast": "^4.0.4",
-    "ajv": "^8.20.0"
+    "ajv": "^8.21.0"
   },
   "jx": "./jx-extension.json"
 }
