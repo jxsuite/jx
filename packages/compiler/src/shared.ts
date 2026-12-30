@@ -3873,9 +3873,9 @@ export function assignStyleHandles(
 /**
  * Give each object under `copy` the style handle its counterpart under `source` holds. A pass that
  * copies a document shape for shape (`erasedDocument`) builds new objects, and a symbol-keyed
- * handle does not survive the copy. A child a style pass gave one while its instance was expanded,
- * and which the page's target then compiles from `$slotted`, would be emitted without its class
- * while its rule stays in the page's stylesheet.
+ * handle does not survive the copy. A slotted child a style pass gave one before `compile()`, and
+ * which the page's target then compiles from `$slotted`, would be emitted without its class while
+ * its rule stays in the page's stylesheet.
  *
  * @param {JxDocumentValue | undefined} source - The document as the style pass left it
  * @param {JxDocumentValue | undefined} copy - Its copy, of the same shape
