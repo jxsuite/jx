@@ -589,6 +589,22 @@ describe("compileStatements — suspension", () => {
     );
   });
 
+  test("a capture into a nested path assigns through the plain accessor", async () => {
+    const value: JxExpressionNode = { operator: "call", target: ref("#/state/load"), value: [] };
+    const source = compileStatements(
+      [{ operator: "=", target: ref("#/state/form/name"), value }],
+      opts,
+    );
+    expect(source).toContain("state.form.name = $jxr;");
+    const state = { form: { name: "" }, load: () => Promise.resolve("Ada") };
+    // SAFETY: the source is an async function expression over `state`, so evaluating it yields one.
+    const run = new Function(`return async (state) => { ${source} }`)() as (
+      scope: typeof state,
+    ) => Promise<void>;
+    await run(state);
+    expect(state.form.name).toBe("Ada");
+  });
+
   test("a capture compiles to await-then-assign", () => {
     const value: JxExpressionNode = { operator: "call", target: ref("#/state/load"), value: [] };
     expect(compileStatements([{ operator: "=", target: ref("#/state/x"), value }], opts)).toBe(

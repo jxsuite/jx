@@ -92,6 +92,7 @@ import {
   objectKey,
   readPath,
   refAccessor,
+  refReader,
   refSegments,
 } from "@jxsuite/runtime/pointer";
 import type { JxScope } from "@jxsuite/runtime/types";
@@ -1807,6 +1808,49 @@ export function resolveStaticValue(value: JxDocumentValue | undefined, scope: Jx
  */
 export function isRefObject(value: unknown): value is JxRef {
   return isRef(value);
+}
+
+/**
+ * The JavaScript expression a `$ref` lowers to in an emitted template: the one lowering of both
+ * compiled targets, dispatching on the scheme as `resolveRef` in `@jxsuite/runtime` does.
+ *
+ * A read answers `undefined` through a missing step, as the interpreter does (spec.md §7.1), so a
+ * list over a `Request` that has not answered is empty rather than a `TypeError` thrown inside the
+ * render effect. A callee keeps the plain accessor, because calling nothing is not a read.
+ *
+ * A prop reaches a component through its state, so `parent#/` reads `state` as `#/state/` does. The
+ * first segment of a `$map/` pointer is the emitted loop variable, which a row may leave empty.
+ *
+ * @param {string} written - The `$ref` as the document holds it
+ * @param {string} statePrefix - The identifier state is bound to, `s` or `state`
+ * @param {{ callee?: boolean }} [position]
+ * @returns {string}
+ */
+export function refExpression(
+  written: string,
+  statePrefix: string,
+  { callee = false }: { callee?: boolean } = {},
+): string {
+  const member = (base: string, path: string, nullableBase = false) =>
+    callee ? refAccessor(base, path) : refReader(base, path, nullableBase);
+  const ref = canonicalMapRef(written);
+  if (ref.startsWith("$map/")) {
+    const [head, ...rest] = refSegments(ref.slice("$map/".length));
+    return member(head ?? "", rest.map((seg) => escapeToken(seg)).join("/"), true);
+  }
+  if (ref.startsWith("#/state/")) {
+    return member(statePrefix, ref.slice("#/state/".length));
+  }
+  if (ref.startsWith("parent#/")) {
+    return member(statePrefix, ref.slice("parent#/".length));
+  }
+  if (ref.startsWith("window#/")) {
+    return member("window", ref.slice("window#/".length));
+  }
+  if (ref.startsWith("document#/")) {
+    return member("document", ref.slice("document#/".length));
+  }
+  return member(statePrefix, ref);
 }
 
 /**

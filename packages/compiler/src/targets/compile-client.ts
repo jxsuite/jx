@@ -67,6 +67,7 @@ import {
   listHelperSource,
   mappedArrayFeatures,
   pageImportMap,
+  refExpression,
   refuseTemplateItems,
   LIT_PART_GUARD,
   PREFORMATTED_TAGS,
@@ -1245,7 +1246,8 @@ function emitClientList(arrayDef: RepeaterSlot): string {
   if (keyed) {
     const pointer = key.$ref;
     const args = [
-      `(${itemsExpr} ?? [])`,
+      // Not `?? []`: a fresh array on every render would read as a new list and never settle.
+      itemsExpr,
       filterExpr,
       sortExpr,
       JSON.stringify(keyPath(pointer)),
@@ -1495,7 +1497,7 @@ function emitClientModule(
     // Runtime's `applyAttributes`, through the same inlined rule — see `attrHelperSource`.
     "          effect(() => {",
     `            const _t = ${ATTR_HELPER}(parts[1], bind[key]());`,
-    "            if (_t === null) { el.removeAttribute(parts[1]); }",
+    "            if (_t === null || _t === undefined) { el.removeAttribute(parts[1]); }",
     "            else { el.setAttribute(parts[1], _t); }",
     "          });",
     "        } else {",
@@ -1590,39 +1592,15 @@ function isNonDeclarationValue(
 }
 
 /**
- * @param {string} ref
- * @returns {string}
- */
-/**
- * Lower a `$ref` to the JS expression that reads it inside a map callback — the mirror of the
- * element target's `refToExpr`/`mapRefToExpr`. Distinct from `refToBindingKey` below, which
- * flattens `/` to `_` to name a binding and would produce nonsense (`state.$map_item`) as an
- * expression.
+ * Lower a `$ref` to the JS expression that reads it inside a map callback, where a `$map` pointer
+ * names the loop variable. Distinct from `refToBindingKey` below, which flattens `/` to `_` to name
+ * a binding and would produce nonsense (`state.$map_item`) as an expression.
  *
  * @param {string} ref
  * @returns {string}
  */
-function mapRefToClientExpr(written: string) {
-  const ref = canonicalMapRef(written);
-  if (ref.startsWith("$map/")) {
-    // The loop variable is an emitted identifier, so its first segment is the base, not a member.
-    const [head, ...rest] = refSegments(ref.slice("$map/".length));
-    return refAccessor(head ?? "", rest.map((seg) => escapeToken(seg)).join("/"));
-  }
-  if (ref.startsWith("#/state/")) {
-    return refAccessor("state", ref.slice("#/state/".length));
-  }
-  // The remaining schemes mirror `refToExpr` in compile-element.ts, as the runtime lowers them.
-  if (ref.startsWith("parent#/")) {
-    return refAccessor("state", ref.slice("parent#/".length));
-  }
-  if (ref.startsWith("window#/")) {
-    return refAccessor("window", ref.slice("window#/".length));
-  }
-  if (ref.startsWith("document#/")) {
-    return refAccessor("document", ref.slice("document#/".length));
-  }
-  return refAccessor("state", ref);
+function mapRefToClientExpr(ref: string) {
+  return refExpression(ref, "state");
 }
 
 /**
@@ -1683,15 +1661,18 @@ function propRefHead(written: string): string | undefined {
 }
 
 /**
- * The read of the state a `$ref` names, for a binding whose value arrives later: a `$switch`
- * discriminant and a repeater's `items`. A server entry or a `Request` is `null` until it answers,
- * so `#/state/contact/status` must read `state.contact?.status` rather than throw on the first run,
- * which inside the hydration loop would end it before any later binding or handler was attached.
- * The path is the ref's own, never its flattened binding key: `contact/status` is two members, not
- * `contact_status`.
+ * The read a `$ref` names, for a binding outside any row: a text, property or attribute binding, a
+ * `$switch` discriminant and a repeater's `items`. A server entry or a `Request` is `null` until it
+ * answers, so `#/state/contact/status` must read `state.contact?.status` rather than throw on the
+ * first run, which inside the hydration loop would end it before any later binding or handler was
+ * attached. The path is the ref's own, never its flattened binding key: `contact/status` is two
+ * members, not `contact_status`.
+ *
+ * No loop variable is in scope here, so a `$map` pointer reads the iteration published on `state`.
  */
-function stateRead(ref: string) {
-  return refReader("state", ref.startsWith("#/state/") ? ref.slice("#/state/".length) : ref);
+function stateRead(written: string) {
+  const ref = canonicalMapRef(written);
+  return ref.startsWith("$map/") ? refReader("state", ref) : refExpression(ref, "state");
 }
 
 /**
@@ -1716,8 +1697,5 @@ function addRefBinding(bindings: Map<string, string>, key: string, ref: string) 
   if (bindings.has(key)) {
     return;
   }
-  bindings.set(
-    key,
-    `() => ${refAccessor("state", ref.startsWith("#/state/") ? ref.slice("#/state/".length) : ref)}`,
-  );
+  bindings.set(key, `() => ${stateRead(ref)}`);
 }

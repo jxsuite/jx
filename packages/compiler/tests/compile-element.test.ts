@@ -1073,7 +1073,7 @@ describe("compileElement — emitMappedArray edge cases", () => {
     expect(content).toContain('href="${item.url}"');
     expect(content).toContain('role="option"');
     expect(content).toContain("aria-selected=\"${index === s.active ? 'true' : 'false'}\"");
-    expect(content).toContain('target="${item.target}"');
+    expect(content).toContain('target="${item?.target}"');
     expect(content).toContain('id="row-${index}"');
     // `state.` is rewritten to the component's `s` alias, as everywhere else in the template.
     expect(content).toContain("class=\"row ${index === s.active ? 'is-active' : ''}\"");
@@ -1118,7 +1118,7 @@ describe("compileElement — refToExpr edge cases", () => {
     });
 
     const { content } = result.files[0]!;
-    expect(content).toContain("item.name");
+    expect(content).toContain("item?.name");
   });
 
   /*
@@ -1139,7 +1139,7 @@ describe("compileElement — refToExpr edge cases", () => {
     });
 
     const { content } = result.files[0]!;
-    expect(content).toContain("s.custom.path");
+    expect(content).toContain("s.custom?.path");
     expect(content).not.toContain("s.custom/path");
   });
 
@@ -1164,7 +1164,7 @@ describe("compileElement — refToExpr edge cases", () => {
     });
 
     const { content } = result.files[0]!;
-    expect(content).toContain("item.title");
+    expect(content).toContain("item?.title");
     expect(content).toContain("item.handler");
     expect(content).not.toContain("s.$map.");
     expect(content).not.toContain("s.$map/");

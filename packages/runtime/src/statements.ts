@@ -15,6 +15,7 @@ import {
   applyAssignment,
   compileExpression,
   compileOperandSource,
+  compileTargetSource,
   evaluateExpression,
   evaluateOperand,
   isAssignmentOperator,
@@ -348,7 +349,7 @@ function compileList(statements: JxStatement[], opts: StatementCompileOpts): str
           );
         } else if (kind?.kind === "capture") {
           lines.push(
-            `${indent}{ let $jxr = ${compileExpression(kind.call, opts)}; if (typeof $jxr?.then === "function") $jxr = await $jxr; ${compileOperandSource(node.target, opts)} ${node.operator} $jxr; }`,
+            `${indent}{ let $jxr = ${compileExpression(kind.call, opts)}; if (typeof $jxr?.then === "function") $jxr = await $jxr; ${compileTargetSource(node.target, opts)} ${node.operator} $jxr; }`,
           );
         } else {
           lines.push(`${indent}${compileExpression(node, opts)};`);

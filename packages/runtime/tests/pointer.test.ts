@@ -138,6 +138,12 @@ describe("refReader", () => {
     expect(refReader("s", "")).toBe("s");
   });
 
+  test("a base that may itself be missing is read optionally from its first member", () => {
+    expect(refReader("item", "owner/login", true)).toBe("item?.owner?.login");
+    expect(refReader("item", "0", true)).toBe('item?.["0"]');
+    expect(refReader("item", "", true)).toBe("item");
+  });
+
   test("reads through a missing intermediate as undefined, as the interpreter does", () => {
     const state = { contact: null, nested: { deep: 42 } };
     for (const path of ["contact/status", "missing/deeper", "nested/deep", "nested/none/x"]) {

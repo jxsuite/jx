@@ -17,7 +17,7 @@ import {
   withCallDepth,
 } from "../src/expression.ts";
 import type { ExpressionTrace } from "../src/expression.ts";
-import type { JxScope } from "../src/types.ts";
+import type { JxScope, JxScopeValue } from "../src/types.ts";
 import type {
   JsonPrimitive,
   JsonValue,
@@ -616,7 +616,7 @@ describe("compileExpression — refs", () => {
   test("event#/ compiles to dotted event access", () => {
     expect(
       compileExpression({ operator: "+", target: ref("event#/target/value"), value: "" }),
-    ).toBe('(event.target.value + "")');
+    ).toBe('(event.target?.value + "")');
   });
 
   test("event param name is configurable", () => {
@@ -635,7 +635,7 @@ describe("compileExpression — refs", () => {
       "(_item + 1)",
     );
     expect(compileExpression({ operator: "+", target: ref("$map/item/a/b"), value: 1 })).toBe(
-      "(_item.a.b + 1)",
+      "(_item?.a?.b + 1)",
     );
     expect(compileExpression({ operator: "+", target: ref("$map/index"), value: 1 })).toBe(
       "(_index + 1)",
@@ -653,13 +653,13 @@ describe("compileExpression — refs", () => {
           statePrefix: "scope",
         },
       ),
-    ).toBe("(scope.a.b + 1)");
+    ).toBe("(scope.a?.b + 1)");
   });
 
   test("parent#/, window#/, document#/ and bare refs", () => {
     expect(compileExpression({ operator: "!", target: ref("parent#/flag") })).toBe("!(state.flag)");
     expect(compileExpression({ operator: "!", target: ref("window#/location/href") })).toBe(
-      "!(window.location.href)",
+      "!(window.location?.href)",
     );
     expect(compileExpression({ operator: "!", target: ref("document#/title") })).toBe(
       "!(document.title)",
@@ -1500,7 +1500,7 @@ describe("call operator — named formulas and blessed globals", () => {
       "(_args.price + 1)",
     );
     expect(compileExpression({ operator: "+", target: ref("$args/user/name"), value: "" })).toBe(
-      '(_args.user.name + "")',
+      '(_args.user?.name + "")',
     );
   });
 
@@ -1511,10 +1511,10 @@ describe("call operator — named formulas and blessed globals", () => {
    */
   test("a segment that is not an identifier takes the bracket branch", () => {
     expect(compileExpression({ operator: "+", target: ref("$args/values/0"), value: 1 })).toBe(
-      '(_args.values["0"] + 1)',
+      '(_args.values?.["0"] + 1)',
     );
     expect(compileExpression({ operator: "+", target: ref("#/state/items/0"), value: 1 })).toBe(
-      '(state.items["0"] + 1)',
+      '(state.items?.["0"] + 1)',
     );
     expect(compileExpression({ operator: "+", target: ref("#/state/user.name"), value: 1 })).toBe(
       '(state["user.name"] + 1)',
@@ -1522,6 +1522,53 @@ describe("call operator — named formulas and blessed globals", () => {
     expect(compileExpression({ operator: "+", target: ref("#/state/a-b"), value: 1 })).toBe(
       '(state["a-b"] + 1)',
     );
+  });
+});
+
+describe("compileExpression — a $ref through state that has not arrived (spec §7.1)", () => {
+  const run = (node: JxExpressionNode, state: JxScope): JxScopeValue =>
+    // SAFETY: a compiled pure expression answers a value read from, or computed over, the scope.
+    new Function("state", `return ${compileExpression(node)}`)(state) as JxScopeValue;
+
+  test("a read answers what the interpreter answers, and does not throw", () => {
+    const scopes: JxScope[] = [{ results: null }, {}, { results: { page: { total: 3 } } }];
+    const nodes: JxExpressionNode[] = [
+      { operator: "===", target: ref("#/state/results/page/total"), value: 3 },
+      { operator: "??", target: ref("#/state/results/page/total"), value: "none" },
+      { operator: "!", target: ref("#/state/results/page") },
+      {
+        initial: "no",
+        operator: "?:",
+        target: ref("parent#/results/page/total"),
+        value: "yes",
+      },
+      { operator: "toFixed", target: ref("#/state/results/page/total"), value: 1 },
+    ];
+    for (const state of scopes) {
+      for (const node of nodes) {
+        expect(run(node, state)).toEqual(evaluateExpression(node, state, null));
+      }
+    }
+  });
+
+  test("an aggregate over a missing list fails at the iteration in both halves", () => {
+    const node: JxExpressionNode = {
+      operator: "map",
+      target: ref("#/state/results/items"),
+      value: { operator: "+", target: ref("$map/item"), value: 1 },
+    };
+    expect(() => run(node, { results: null })).toThrow(TypeError);
+    expect(() => evaluateExpression(node, { results: null }, null)).toThrow(TypeError);
+    expect(run(node, { results: { items: [1, 2] } })).toEqual([2, 3]);
+  });
+
+  test("assignment targets, mutation receivers and callees are never optional", () => {
+    const target = ref("#/state/form/list");
+    expect(compileExpression({ operator: "=", target, value: 1 })).toBe("state.form.list = 1");
+    expect(compileExpression({ operator: "push", target, value: 1 })).toBe(
+      "state.form.list.push(1)",
+    );
+    expect(compileExpression({ operator: "call", target, value: [] })).toBe("state.form.list()");
   });
 });
 
