@@ -2,7 +2,7 @@
  * Site-build-slot-style-handles.test.ts — the children written inside a page-level instance keep
  * their style handles once the page is compiled (PR #830 compiles them in the page's scope).
  *
- * A style pass mints a child's handle while the instance is expanded, before `compile()` copies the
+ * A style pass mints a child's handle after the instance is expanded, before `compile()` copies the
  * document for its erasure. The copy drops the handle, so the child was emitted without its class
  * while its rule stayed in the page's stylesheet. The class must reach the markup, and its rule
  * must name it.
