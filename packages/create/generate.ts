@@ -2,7 +2,7 @@
 
 import { chmod, cp, lstat, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { adapterNeedsWrangler, buildWranglerJsonc, isJsonObject } from "./scaffold";
-import { basename, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 
 import { Buffer } from "node:buffer";
 
@@ -20,9 +20,12 @@ import {
 import { projectFilePath } from "@jxsuite/schema/project-file/node";
 import type { AdapterId } from "@jxsuite/schema/types";
 
-const __dirname = import.meta.dirname;
-const TEMPLATE_DIR = join(__dirname, "template");
-const TEMPLATE_OVERLAYS_DIR = join(__dirname, "templates");
+// Beside this module as source, and one level up from the published CLI's `dist/`.
+const PACKAGE_DIR = existsSync(join(import.meta.dirname, "template"))
+  ? import.meta.dirname
+  : dirname(import.meta.dirname);
+const TEMPLATE_DIR = join(PACKAGE_DIR, "template");
+const TEMPLATE_OVERLAYS_DIR = join(PACKAGE_DIR, "templates");
 
 export interface DesignOptions {
   /** Accent / primary brand color (hex). */

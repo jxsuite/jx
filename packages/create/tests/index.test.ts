@@ -35,6 +35,7 @@ console.log = (...args: unknown[]) => {
   logs.push(args.join(" "));
 };
 
+process.stdin.isTTY = true;
 process.argv = [process.argv[0] ?? "bun", "index.ts", "my-test-site"];
 
 // The entry runs its interactive flow in an exported `ready` promise (not a top-level await), so
