@@ -995,13 +995,11 @@ function recordView(
   | "focusLeft"
   | "focusTop"
   | "focusSet"
-  | "focusState"
 > {
   const none = {
     altText: "",
     focusLeft: "50%",
     focusSet: "no" as const,
-    focusState: "hidden" as const,
     focusTop: "50%",
     focusX: "",
     focusY: "",
@@ -1053,8 +1051,6 @@ function recordView(
     altText: state.record.alt,
     focusLeft: `${focusPercent(focus?.x ?? 0.5)}%`,
     focusSet: focus === null ? "no" : "yes",
-    // A build does not read a store's originals, so a focal point set there would move nothing.
-    focusState: shownWhen(storeFileRef(entry.file) === null),
     focusTop: `${focusPercent(focus?.y ?? 0.5)}%`,
     focusX: focus === null ? "" : focusPercent(focus.x),
     focusY: focus === null ? "" : focusPercent(focus.y),

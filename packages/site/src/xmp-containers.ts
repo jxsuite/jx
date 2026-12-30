@@ -92,6 +92,166 @@ export function extractXmp(bytes: Uint8Array, format: XmpFormat): string | null 
   }
 }
 
+/** A file's bytes from `first` to `last`, both included. */
+export type ReadBytes = (first: number, last: number) => Promise<Uint8Array>;
+
+/** What one read of a file asks for at least: a camera's header fits, so most files need one. */
+const READ_AT_LEAST = 64 * 1024;
+/** The longest piece worth holding. A packet is a few kilobytes. */
+const LONGEST_PIECE = 4 * 1024 * 1024;
+/** Where a search gives up. A file made to be walked one marker at a time is not read to its end. */
+const MOST_READS = 32;
+
+/** A file somewhere else, read a piece at a time. */
+class RemoteFile {
+  readonly size: number;
+  readonly #read: ReadBytes;
+  #held: Uint8Array = new Uint8Array();
+  #heldAt = 0;
+  #reads = 0;
+
+  constructor(size: number, read: ReadBytes) {
+    this.size = size;
+    this.#read = read;
+  }
+
+  /** `length` bytes from `at`, from the last read where it holds them. */
+  async piece(at: number, length: number): Promise<Uint8Array> {
+    if (at + length > this.size || length > LONGEST_PIECE) {
+      throw new XmpContainerError("The file's structure is damaged.");
+    }
+    if (at < this.#heldAt || at + length > this.#heldAt + this.#held.length) {
+      if (this.#reads === MOST_READS) {
+        throw new XmpContainerError("The file has no metadata near its start.");
+      }
+      this.#reads += 1;
+      const end = Math.min(this.size, at + Math.max(length, READ_AT_LEAST));
+      this.#held = await this.#read(at, end - 1);
+      this.#heldAt = at;
+      if (this.#held.length < length) {
+        throw new XmpContainerError("The file ended early.");
+      }
+    }
+    return this.#held.subarray(at - this.#heldAt, at - this.#heldAt + length);
+  }
+}
+
+/**
+ * {@link extractXmp} for a file that is not at hand, without fetching its picture. Each format says
+ * how long its pieces are, so the search steps over the ones that hold no packet. An SVG is text
+ * and is read whole. A PNG's packet is looked for before the image data only, where it is written.
+ *
+ * @param {XmpFormat} format
+ * @param {number} size - The file's length in bytes
+ * @param {ReadBytes} read - A failure to read rejects as it is, and is not an
+ *   {@link XmpContainerError}
+ * @returns {Promise<string | null>}
+ */
+export async function readXmp(
+  format: XmpFormat,
+  size: number,
+  read: ReadBytes,
+): Promise<string | null> {
+  const file = new RemoteFile(size, read);
+  switch (format) {
+    case "jpeg": {
+      return await readJpegXmp(file);
+    }
+    case "png": {
+      return await readPngXmp(file);
+    }
+    case "webp": {
+      return await readWebpXmp(file);
+    }
+    default: {
+      return extractXmp(await file.piece(0, size), "svg");
+    }
+  }
+}
+
+async function readJpegXmp(file: RemoteFile): Promise<string | null> {
+  const start = await file.piece(0, 2);
+  if (start[0] !== 0xff || start[1] !== 0xd8) {
+    throw new XmpContainerError("Not a JPEG file.");
+  }
+  let at = 2;
+  while (at + 4 <= file.size) {
+    const head = await file.piece(at, 4);
+    const [first, marker = 0] = head;
+    if (first !== 0xff) {
+      throw new XmpContainerError("The JPEG's markers are damaged.");
+    }
+    if (marker === 0xff) {
+      // Fill byte.
+      at += 1;
+      continue;
+    }
+    if (marker === 0xda || marker === 0xd9) {
+      break;
+    }
+    const length = 2 + view(head).getUint16(2);
+    if (marker === 0xe1) {
+      const segment = await file.piece(at, length);
+      if (isJpegXmp(segment, { end: length, marker, start: 0 })) {
+        return decode(segment.subarray(4 + JPEG_XMP_HEADER.length));
+      }
+    }
+    at += length;
+  }
+  return null;
+}
+
+async function readPngXmp(file: RemoteFile): Promise<string | null> {
+  const signature = await file.piece(0, PNG_SIGNATURE.length);
+  if (!PNG_SIGNATURE.every((byte, i) => signature[i] === byte)) {
+    throw new XmpContainerError("Not a PNG file.");
+  }
+  let at = PNG_SIGNATURE.length;
+  while (at + 12 <= file.size) {
+    const head = await file.piece(at, 8);
+    const type = ascii(head, 4, 4);
+    if (type === "IDAT" || type === "IEND") {
+      break;
+    }
+    const length = 12 + view(head).getUint32(0);
+    if (type === "iTXt") {
+      const chunk = await file.piece(at, length);
+      const packet = pngChunkXmp(chunk, { dataStart: 8, end: length, start: 0, type });
+      if (packet !== null) {
+        return packet;
+      }
+    }
+    at += length;
+  }
+  return null;
+}
+
+async function readWebpXmp(file: RemoteFile): Promise<string | null> {
+  const riff = await file.piece(0, 12);
+  if (ascii(riff, 0, 4) !== "RIFF" || ascii(riff, 8, 4) !== "WEBP") {
+    throw new XmpContainerError("Not a WebP file.");
+  }
+  const riffEnd = Math.min(file.size, 8 + view(riff).getUint32(4, true));
+  let at = 12;
+  while (at + 8 <= riffEnd) {
+    const head = await file.piece(at, 8);
+    const fourcc = ascii(head, 0, 4);
+    const size = view(head).getUint32(4, true);
+    if (fourcc === "XMP ") {
+      return decode(await file.piece(at + 8, size));
+    }
+    // The first chunk says whether there is a packet, which is after the picture.
+    if (at === 12) {
+      const [flags = 0] = fourcc === "VP8X" ? await file.piece(at + 8, 1) : [];
+      if (!hasFlag(flags, VP8X_XMP)) {
+        return null;
+      }
+    }
+    at += 8 + size + (size % 2);
+  }
+  return null;
+}
+
 /** `bytes` with its packet replaced by `packet` (or given one). */
 export function embedXmp(
   bytes: Uint8Array,

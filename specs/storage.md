@@ -2,9 +2,9 @@
 
 ## Media and Content in an External Store: S3, Google Drive and WebDAV
 
-**Version:** 0.1.0-draft\
-**Status:** Partial\
-**Updated:** 2026-12-26\
+**Version:** 0.1.1\
+**Status:** Implemented\
+**Updated:** 2026-12-30\
 **License:** MIT
 
 Companion to [extensions.md](./extensions.md), whose admission blocks and capability roles this specification builds on. It defines how a project attaches to a store outside its repository, how files in one are named, served and optimized, and how a content collection is read from one.
@@ -166,7 +166,7 @@ The age is the size's own, because a store does not say when an original went aw
 
 ## 7. Build and delivery
 
-> **Status: Partial.** An image's own focal point is not applied yet. `packages/compiler/src/site/store-media.ts`, driven from `site-build.ts`.
+> **Status: Implemented.** `packages/compiler/src/site/store-media.ts` and `store-focus.ts`, driven from `site-build.ts`.
 
 |                               | `delivery: "store"`                                                            | `delivery: "site"`                                                |
 | ----------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
@@ -187,7 +187,7 @@ The age is the size's own, because a store does not say when an original went aw
 - The `publicUrl` origin joins the generated Content-Security-Policy, and gets a `preconnect` through the `head` capability.
 - A second build with nothing changed encodes nothing. It downloads no original of an optimized image either, on any machine, unless `variants` is `"site"`: the originals are then read again on a machine whose `.cache/` is empty.
 - A build that uses more than a few files of one folder lists the folder instead of asking for each.
-- An image's own focal point (`site-architecture.md` §9.2.8) is applied as a local image's is, read from the first bytes of the original so that none is downloaded for it.
+- An image's own focal point (`site-architecture.md` §9.2.8) is applied as a local image's is. It is read with range requests (§5) for the parts of the file that can hold it, so no photo is downloaded for it; an SVG is read whole. In a PNG it is looked for before the image data only. The answer is kept beside the build's image cache for as long as the file's revision is the same, and a store that does not answer fails the build.
 
 ## 8. Content from a store
 
@@ -321,8 +321,9 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.1.1** (2026-12-30) — §7 an image's own focal point is applied to a store's image, read without downloading it; every section is Implemented.
 - **0.1.0-draft** (2026-12-26) — A project attaches to an S3, Google Drive or WebDAV store: the storage section, store URLs, the store contract, the reserved area for optimized sizes, delivery, content collections and Studio.
 
 ---
 
-_`@jxsuite/storage` Specification v0.1.0-draft_
+_`@jxsuite/storage` Specification v0.1.1_

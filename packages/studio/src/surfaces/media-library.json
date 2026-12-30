@@ -2133,220 +2133,205 @@
                           ]
                         },
                         {
+                          "$description": "The picture's focal point, kept in the file as an IPTC Image Region (a one-vertex polygon whose role is the area of interest). A press on the picture sets it; the two fields set it from the keyboard, as percentages across and down; Clear removes it. The marker's position travels as custom properties bound to state in this document's style block.",
                           "tagName": "div",
                           "attributes": {
-                            "part": "focus-slot",
-                            "role": "none"
+                            "part": "focus-group"
                           },
-                          "style": {
-                            "display": "contents"
-                          },
-                          "$switch": {
-                            "$ref": "#/state/focusState"
-                          },
-                          "cases": {
-                            "shown": {
-                              "$description": "The picture's focal point, kept in the file as an IPTC Image Region (a one-vertex polygon whose role is the area of interest). A press on the picture sets it; the two fields set it from the keyboard, as percentages across and down; Clear removes it. The marker's position travels as custom properties bound to state in this document's style block.",
+                          "children": [
+                            {
+                              "tagName": "h4",
+                              "attributes": {
+                                "part": "group-title",
+                                "id": "${state.titleId}-focus"
+                              },
+                              "textContent": "Focal point"
+                            },
+                            {
+                              "tagName": "p",
+                              "attributes": {
+                                "part": "record-note"
+                              },
+                              "textContent": "Pages that crop this picture keep this point in view. Click the picture to set it."
+                            },
+                            {
                               "tagName": "div",
                               "attributes": {
-                                "part": "focus-group"
+                                "part": "focus-frame",
+                                "data-focus-set": "${state.focusSet}"
+                              },
+                              "onclick": {
+                                "$prototype": "Function",
+                                "body": [
+                                  {
+                                    "operator": "call",
+                                    "target": {
+                                      "$ref": "#/state/setFocusAt"
+                                    },
+                                    "value": [
+                                      {
+                                        "$ref": "event#/offsetX"
+                                      },
+                                      {
+                                        "$ref": "event#/currentTarget/clientWidth"
+                                      },
+                                      {
+                                        "$ref": "event#/offsetY"
+                                      },
+                                      {
+                                        "$ref": "event#/currentTarget/clientHeight"
+                                      }
+                                    ]
+                                  }
+                                ]
                               },
                               "children": [
                                 {
-                                  "tagName": "h4",
+                                  "tagName": "img",
                                   "attributes": {
-                                    "part": "group-title",
-                                    "id": "${state.titleId}-focus"
-                                  },
-                                  "textContent": "Focal point"
+                                    "part": "focus-img",
+                                    "src": "${state.previewSrc}",
+                                    "alt": ""
+                                  }
                                 },
                                 {
-                                  "tagName": "p",
+                                  "tagName": "span",
                                   "attributes": {
-                                    "part": "record-note"
+                                    "part": "focus-marker",
+                                    "aria-hidden": "true"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "tagName": "div",
+                              "attributes": {
+                                "part": "focus-fields"
+                              },
+                              "children": [
+                                {
+                                  "tagName": "jx-field",
+                                  "attributes": {
+                                    "part": "focus-x-row"
                                   },
-                                  "textContent": "Pages that crop this picture keep this point in view. Click the picture to set it."
+                                  "$props": {
+                                    "label": "Across (%)"
+                                  },
+                                  "children": [
+                                    {
+                                      "tagName": "jx-number-field",
+                                      "attributes": {
+                                        "part": "focus-x"
+                                      },
+                                      "$props": {
+                                        "size": "sm",
+                                        "label": "Across (%)",
+                                        "min": "0",
+                                        "max": "100",
+                                        "placeholder": "50",
+                                        "value": {
+                                          "$ref": "#/state/focusX"
+                                        },
+                                        "disabled": {
+                                          "$ref": "#/state/recordBusy"
+                                        }
+                                      },
+                                      "onchange": {
+                                        "$prototype": "Function",
+                                        "body": [
+                                          {
+                                            "operator": "call",
+                                            "target": {
+                                              "$ref": "#/state/setFocusAxis"
+                                            },
+                                            "value": [
+                                              "x",
+                                              {
+                                                "$ref": "event#/currentTarget/value"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
                                 },
                                 {
-                                  "tagName": "div",
+                                  "tagName": "jx-field",
                                   "attributes": {
-                                    "part": "focus-frame",
-                                    "data-focus-set": "${state.focusSet}"
+                                    "part": "focus-y-row"
                                   },
+                                  "$props": {
+                                    "label": "Down (%)"
+                                  },
+                                  "children": [
+                                    {
+                                      "tagName": "jx-number-field",
+                                      "attributes": {
+                                        "part": "focus-y"
+                                      },
+                                      "$props": {
+                                        "size": "sm",
+                                        "label": "Down (%)",
+                                        "min": "0",
+                                        "max": "100",
+                                        "placeholder": "50",
+                                        "value": {
+                                          "$ref": "#/state/focusY"
+                                        },
+                                        "disabled": {
+                                          "$ref": "#/state/recordBusy"
+                                        }
+                                      },
+                                      "onchange": {
+                                        "$prototype": "Function",
+                                        "body": [
+                                          {
+                                            "operator": "call",
+                                            "target": {
+                                              "$ref": "#/state/setFocusAxis"
+                                            },
+                                            "value": [
+                                              "y",
+                                              {
+                                                "$ref": "event#/currentTarget/value"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "tagName": "jx-button",
+                                  "attributes": {
+                                    "part": "focus-clear"
+                                  },
+                                  "$props": {
+                                    "variant": "secondary",
+                                    "size": "sm",
+                                    "disabled": {
+                                      "$ref": "#/state/focusCleared"
+                                    }
+                                  },
+                                  "textContent": "Clear",
                                   "onclick": {
                                     "$prototype": "Function",
                                     "body": [
                                       {
                                         "operator": "call",
                                         "target": {
-                                          "$ref": "#/state/setFocusAt"
+                                          "$ref": "#/state/clearFocus"
                                         },
-                                        "value": [
-                                          {
-                                            "$ref": "event#/offsetX"
-                                          },
-                                          {
-                                            "$ref": "event#/currentTarget/clientWidth"
-                                          },
-                                          {
-                                            "$ref": "event#/offsetY"
-                                          },
-                                          {
-                                            "$ref": "event#/currentTarget/clientHeight"
-                                          }
-                                        ]
+                                        "value": []
                                       }
                                     ]
-                                  },
-                                  "children": [
-                                    {
-                                      "tagName": "img",
-                                      "attributes": {
-                                        "part": "focus-img",
-                                        "src": "${state.previewSrc}",
-                                        "alt": ""
-                                      }
-                                    },
-                                    {
-                                      "tagName": "span",
-                                      "attributes": {
-                                        "part": "focus-marker",
-                                        "aria-hidden": "true"
-                                      }
-                                    }
-                                  ]
-                                },
-                                {
-                                  "tagName": "div",
-                                  "attributes": {
-                                    "part": "focus-fields"
-                                  },
-                                  "children": [
-                                    {
-                                      "tagName": "jx-field",
-                                      "attributes": {
-                                        "part": "focus-x-row"
-                                      },
-                                      "$props": {
-                                        "label": "Across (%)"
-                                      },
-                                      "children": [
-                                        {
-                                          "tagName": "jx-number-field",
-                                          "attributes": {
-                                            "part": "focus-x"
-                                          },
-                                          "$props": {
-                                            "size": "sm",
-                                            "label": "Across (%)",
-                                            "min": "0",
-                                            "max": "100",
-                                            "placeholder": "50",
-                                            "value": {
-                                              "$ref": "#/state/focusX"
-                                            },
-                                            "disabled": {
-                                              "$ref": "#/state/recordBusy"
-                                            }
-                                          },
-                                          "onchange": {
-                                            "$prototype": "Function",
-                                            "body": [
-                                              {
-                                                "operator": "call",
-                                                "target": {
-                                                  "$ref": "#/state/setFocusAxis"
-                                                },
-                                                "value": [
-                                                  "x",
-                                                  {
-                                                    "$ref": "event#/currentTarget/value"
-                                                  }
-                                                ]
-                                              }
-                                            ]
-                                          }
-                                        }
-                                      ]
-                                    },
-                                    {
-                                      "tagName": "jx-field",
-                                      "attributes": {
-                                        "part": "focus-y-row"
-                                      },
-                                      "$props": {
-                                        "label": "Down (%)"
-                                      },
-                                      "children": [
-                                        {
-                                          "tagName": "jx-number-field",
-                                          "attributes": {
-                                            "part": "focus-y"
-                                          },
-                                          "$props": {
-                                            "size": "sm",
-                                            "label": "Down (%)",
-                                            "min": "0",
-                                            "max": "100",
-                                            "placeholder": "50",
-                                            "value": {
-                                              "$ref": "#/state/focusY"
-                                            },
-                                            "disabled": {
-                                              "$ref": "#/state/recordBusy"
-                                            }
-                                          },
-                                          "onchange": {
-                                            "$prototype": "Function",
-                                            "body": [
-                                              {
-                                                "operator": "call",
-                                                "target": {
-                                                  "$ref": "#/state/setFocusAxis"
-                                                },
-                                                "value": [
-                                                  "y",
-                                                  {
-                                                    "$ref": "event#/currentTarget/value"
-                                                  }
-                                                ]
-                                              }
-                                            ]
-                                          }
-                                        }
-                                      ]
-                                    },
-                                    {
-                                      "tagName": "jx-button",
-                                      "attributes": {
-                                        "part": "focus-clear"
-                                      },
-                                      "$props": {
-                                        "variant": "secondary",
-                                        "size": "sm",
-                                        "disabled": {
-                                          "$ref": "#/state/focusCleared"
-                                        }
-                                      },
-                                      "textContent": "Clear",
-                                      "onclick": {
-                                        "$prototype": "Function",
-                                        "body": [
-                                          {
-                                            "operator": "call",
-                                            "target": {
-                                              "$ref": "#/state/clearFocus"
-                                            },
-                                            "value": []
-                                          }
-                                        ]
-                                      }
-                                    }
-                                  ]
+                                  }
                                 }
                               ]
                             }
-                          }
+                          ]
                         }
                       ]
                     },

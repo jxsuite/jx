@@ -110,7 +110,7 @@ Choose a store and the grid shows its top folder. Double-click a folder, or pres
 
 Every media picker has the same **Location** choice, and opens where you last looked.
 
-**Upload**, or a drop on the grid, adds to the folder you have open. A photo wider than the store's own limit is made smaller first, and its optimized sizes are made in the background and never listed. You can replace, rename, duplicate, edit and delete a store's files, and write their alt text and tags, as you do for the project's own. A store whose key can only read offers none of this. Focal points aren't available for a store's files yet.
+**Upload**, or a drop on the grid, adds to the folder you have open. A photo wider than the store's own limit is made smaller first, and its optimized sizes are made in the background and never listed. You can replace, rename, duplicate, edit and delete a store's files, and set their alt text, tags and focal point, as you do for the project's own. A store whose key can only read offers none of this.
 
 :::doc-warning
 Your published site may load files straight from the store. Renaming or deleting one then affects the live site at once, and Studio says so before you confirm. A store's files aren't in source control, so there is no way back from Studio.

@@ -71,8 +71,11 @@ function project(media: JsonObject, content: JsonObject = {}) {
 }
 
 const page = () => readFileSync(join(TMP, "dist/index.html"), "utf8");
+/** Whether a request asks for all of a file, and not for the part a focal point would be in. */
+const readsWhole = ({ headers, method }: FakeS3["requests"][number]) =>
+  method === "GET" && !headers.some(([name]) => name === "range");
 const originalsRead = () =>
-  s3.requests.filter(({ method, path }) => method === "GET" && path.endsWith("/deck.jpg"));
+  s3.requests.filter((request) => readsWhole(request) && request.path.endsWith("/deck.jpg"));
 
 /** Everything this machine knows from earlier builds. */
 function forget() {
@@ -132,7 +135,7 @@ test("served from the bucket: sizes are stored once, and a fresh machine reads n
   expect(encode).not.toHaveBeenCalled();
   // A listing is a GET of the bucket itself.
   const transfers = s3.requests.filter(
-    ({ method, path }) => method === "PUT" || (method === "GET" && path !== "/acme"),
+    (request) => request.method === "PUT" || (readsWhole(request) && request.path !== "/acme"),
   );
   expect(transfers).toEqual([]);
 });

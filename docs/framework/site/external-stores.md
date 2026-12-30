@@ -231,7 +231,11 @@ If the store can only be read, the build says so and keeps new sizes in `dist/`.
 
 With `images.service` set to `"cloudflare"`, no sizes are made. Cloudflare resizes the store's public address, so allow that host under _Images > Transformations > Sources_.
 
-A [focal point](/docs/framework/site/images#focal-point) saved in a file isn't read from a store yet. Set `objectPosition` on the image instead.
+### Focal points
+
+A [focal point](/docs/framework/site/images#focal-point) saved in a photo works as it does for the project's own images. The build asks the store for the part of the file that holds it and doesn't download the photo. It remembers the answer beside its image cache until the photo changes.
+
+Setting a focal point in Studio saves the photo again, so its optimized sizes are made again too. The old ones stay until you [remove unused sizes](#remove-sizes-you-no-longer-need).
 
 ## Content from a store
 

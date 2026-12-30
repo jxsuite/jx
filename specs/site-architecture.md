@@ -1465,12 +1465,13 @@ A document compiled on its own — outside a project, with no `images` config to
 
 > **Status: Implemented.** `applyFocalPoint` in `packages/compiler/src/site/image-transform.ts`, reading the file through `@jxsuite/site/xmp-packet`.
 
-A picture can name its own focal point, the point any crop of it should keep in view, in its embedded metadata: an IPTC Image Region (`Iptc4xmpExt:ImageRegion`) holding a one-vertex polygon in relative units whose role is `areaOfInterest` (`studio.md` §22.6, where Studio writes it). For every `<img>` whose `src` names a project file (resolved as §9.2.3 resolves it, mounts first) of a format that can hold XMP (JPEG, PNG, WebP or SVG), the compiler reads that point and sets it as the image's `objectPosition` (`25% 80%`), so `object-fit: cover` crops around it. This runs for every image, independent of `optimize`, and changes nothing else:
+A picture can name its own focal point, the point any crop of it should keep in view, in its embedded metadata: an IPTC Image Region (`Iptc4xmpExt:ImageRegion`) holding a one-vertex polygon in relative units whose role is `areaOfInterest` (`studio.md` §22.6, where Studio writes it). For every `<img>` whose `src` names a project file (resolved as §9.2.3 resolves it, mounts first) or a file in an external store of a format that can hold XMP (JPEG, PNG, WebP or SVG), the compiler reads that point and sets it as the image's `objectPosition` (`25% 80%`), so `object-fit: cover` crops around it. This runs for every image, independent of `optimize`, and changes nothing else:
 
 - The author's own `objectPosition` wins, and a `style` that is not an object is left as written.
-- A bound (`${…}`), remote or `data:` `src` names no file, and gets nothing. Neither does an image in an external store (storage.md §7).
+- A bound (`${…}`), remote or `data:` `src` names no file, and gets nothing.
 - A file with no focal point, a missing file, and one whose metadata does not parse are drawn as they were; a picture whose metadata is damaged is still a picture, not a failed build.
 - Each file is read once per build state, keyed by its path, modified time and size.
+- An image in an external store is asked for its point without being downloaded (`storage.md` §7).
 
 ### 9.3 Referencing Media
 

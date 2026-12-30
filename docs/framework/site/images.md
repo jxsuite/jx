@@ -202,7 +202,7 @@ Individual images can override the global config through ordinary attributes:
 
 A picture can carry its own focal point in its embedded metadata: an IPTC image region holding one point, with the role _area of interest_. Studio's Media workspace writes it (see [Focal point](/docs/studio/projects/media#focal-point)), and so can any tool that writes IPTC image regions.
 
-When an `<img>` references a JPEG, PNG, WebP or SVG file in the project that has one, the build sets the point as the image's `object-position`, for example `25% 80%`. An image drawn with `object-fit: cover` then crops around that point. This happens whether or not `optimize` is on. Your own `objectPosition` on the image always wins, and an image whose `src` is bound, remote or a `data:` URL is left alone.
+When an `<img>` references a JPEG, PNG, WebP or SVG file that has one, in the project or in an [external store](/docs/framework/site/external-stores), the build sets the point as the image's `object-position`, for example `25% 80%`. An image drawn with `object-fit: cover` then crops around that point. This happens whether or not `optimize` is on. Your own `objectPosition` on the image always wins, and an image whose `src` is bound, remote or a `data:` URL is left alone.
 
 ## Caching
 

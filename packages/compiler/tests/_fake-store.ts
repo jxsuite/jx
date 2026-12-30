@@ -6,6 +6,7 @@ import { StoreError, encodeStorePath } from "@jxsuite/schema/asset-store";
 import { isString } from "@jxsuite/schema/guards";
 import type {
   AssetStore,
+  ByteRange,
   DerivedStore,
   StoreEntry,
   StoredVariants,
@@ -21,7 +22,7 @@ export class FakeStore implements AssetStore {
   readonly uploads = false;
   readonly derived: DerivedStore;
   /** Path to contents. */
-  readonly files = new Map<string, string>();
+  readonly files = new Map<string, string | Uint8Array<ArrayBuffer>>();
   readonly sizes = new Map<string, StoredVariants>();
   /** What was asked, as `method path`. */
   readonly calls: string[] = [];
@@ -29,6 +30,8 @@ export class FakeStore implements AssetStore {
   writes = true;
   /** What storing a size fails with. */
   refuses: Error | null = null;
+  /** What reading part of a file fails with. */
+  unreadable: Error | null = null;
   /** What pruning answers. */
   unused: string[] = [];
   pageSize = 1000;
@@ -117,12 +120,22 @@ export class FakeStore implements AssetStore {
     return Promise.resolve(this.#local(path));
   }
 
+  async read(path: string, range?: ByteRange) {
+    this.calls.push(`read ${path}`);
+    if (this.unreadable) {
+      throw this.unreadable;
+    }
+    const { first, last } = range ?? { first: 0, last: Infinity };
+    return await Promise.resolve(
+      new Blob([this.files.get(path) ?? ""]).slice(first, last + 1).stream(),
+    );
+  }
+
   publicUrl(path: string, revision?: string) {
     const url = `https://media.example/site/${encodeStorePath(path)}`;
     return this.delivery === "site" ? null : revision ? `${url}?v=${revision}` : url;
   }
 
-  readonly read = unused;
   readonly write = unused;
   readonly move = unused;
   readonly remove = unused;

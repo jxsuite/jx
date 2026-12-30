@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { XmpContainerError, crc32, embedXmp, extractXmp, xmpFormatOf } from "../src/xmp-containers";
+import {
+  XmpContainerError,
+  crc32,
+  embedXmp,
+  extractXmp,
+  readXmp,
+  xmpFormatOf,
+} from "../src/xmp-containers";
 import { readMediaRecord, writeMediaRecord } from "../src/xmp-packet";
 import { isString } from "@jxsuite/schema/guards";
 import type { XmpFormat } from "../src/xmp-containers";
@@ -330,6 +337,115 @@ describe("SVG", () => {
     expect(() => extractXmp(svg(`<svg a="b`), "svg")).toThrow(/damaged/);
     expect(() => embedXmp(svg("<svg></svg>"), "svg", "<rdf:RDF/>")).toThrow(/no x:xmpmeta/);
     expect(() => extractXmp(Uint8Array.of(0xff), "svg")).toThrow(/UTF-8/);
+  });
+});
+
+describe("readXmp", () => {
+  /** The ranges asked for, and the packet found, reading `file` a piece at a time. */
+  const remote = async (file: Uint8Array, format: XmpFormat) => {
+    const asked: [number, number][] = [];
+    const packet = await readXmp(format, file.length, (first, last) => {
+      asked.push([first, last]);
+      return Promise.resolve(file.slice(first, last + 1));
+    });
+    return { asked, packet };
+  };
+  const packetIn = async (file: Uint8Array, format: XmpFormat) => {
+    const { packet } = await remote(file, format);
+    return packet;
+  };
+  const refused = (file: Uint8Array, format: XmpFormat) =>
+    remote(file, format).then(() => "read", String);
+  const large = new Uint8Array(300_000);
+  const WINDOW = 65_536;
+
+  test("a JPEG's header answers without its picture", async () => {
+    const file = bytes(embedXmp(JPEG, "jpeg", PACKET), large);
+    expect(await remote(file, "jpeg")).toEqual({ asked: [[0, WINDOW - 1]], packet: PACKET });
+    expect(await remote(bytes(JPEG, large), "jpeg")).toEqual({
+      asked: [[0, WINDOW - 1]],
+      packet: null,
+    });
+  });
+
+  test("a JPEG's long segments are stepped over, and a packet across two reads is whole", async () => {
+    const profile = segment(0xe2, new Uint8Array(65_000));
+    const file = bytes(
+      [0xff, 0xd8],
+      profile,
+      profile,
+      [0xff],
+      segment(0xe1, `http://ns.adobe.com/xap/1.0/\0${PACKET}`),
+      SCAN,
+    );
+    const { asked, packet } = await remote(file, "jpeg");
+    expect(packet).toBe(PACKET);
+    expect(asked.length).toBeLessThanOrEqual(3);
+  });
+
+  test("a PNG is read as far as its image data", async () => {
+    const late = bytes(
+      SIGNATURE,
+      chunk("IHDR", "header"),
+      chunk("iTXt", bytes("Comment", [0, 0, 0], "\0\0", "hello")),
+      chunk("IDAT", large),
+      chunk("IEND", ""),
+    );
+    expect(await packetIn(late, "png")).toBeNull();
+    const file = embedXmp(late, "png", PACKET);
+    expect(await remote(file, "png")).toEqual({ asked: [[0, WINDOW - 1]], packet: PACKET });
+    expect(await packetIn(bytes(SIGNATURE), "png")).toBeNull();
+  });
+
+  test("a WebP's packet is found past the picture without reading it", async () => {
+    const file = embedXmp(riff(vp8l(2, 2, true), riffChunk("junk", large)), "webp", PACKET);
+    const { asked, packet } = await remote(file, "webp");
+    const { length } = enc.encode(PACKET);
+    expect(packet).toBe(PACKET);
+    expect(asked).toEqual([
+      [0, WINDOW - 1],
+      [file.length - 8 - length - (length % 2), file.length - 1],
+    ]);
+    // A simple file, and an extended one that says it holds none, end at the first chunk.
+    const simple = riff(vp8l(2, 2, true));
+    expect(await packetIn(simple, "webp")).toBeNull();
+    const plain = riff(riffChunk("VP8X", new Uint8Array(10)), vp8l(2, 2, true));
+    expect(await packetIn(plain, "webp")).toBeNull();
+    // One that says it holds a packet and does not.
+    const missing = riff(riffChunk("VP8X", Uint8Array.of(4, 0, 0, 0, 0, 0, 0, 0, 0, 0)));
+    expect(await packetIn(missing, "webp")).toBeNull();
+  });
+
+  test("an SVG is read whole, up to a limit", async () => {
+    const file = embedXmp(enc.encode("<svg></svg>"), "svg", PACKET);
+    const { asked, packet } = await remote(file, "svg");
+    expect(asked).toEqual([[0, file.length - 1]]);
+    expect(readMediaRecord(packet).alt).toBe("Seedlings");
+    expect(await refused(new Uint8Array(5_000_000), "svg")).toContain("damaged");
+  });
+
+  test("refuses what is not the format, and a file that is damaged or cut short", async () => {
+    expect(await refused(PNG, "jpeg")).toContain("Not a JPEG");
+    expect(await refused(JPEG, "png")).toContain("Not a PNG");
+    expect(await refused(PNG, "webp")).toContain("Not a WebP");
+    expect(await refused(bytes([0xff, 0xd8], [1, 2, 3, 4]), "jpeg")).toContain("markers");
+    expect(await refused(bytes([0xff, 0xd8, 0xff, 0xe1, 0xff, 0xff]), "jpeg")).toContain("damaged");
+    expect(await refused(Uint8Array.of(0xff), "jpeg")).toContain("damaged");
+    const cut = readXmp("jpeg", 500, () => Promise.resolve(Uint8Array.of(0xff)));
+    expect(await cut.catch(String)).toContain("ended early");
+  });
+
+  test("a file made to be walked slowly is given up on", async () => {
+    const segments = Array.from({ length: 80 }, () => segment(0xe2, new Uint8Array(65_000)));
+    expect(await refused(bytes([0xff, 0xd8], ...segments, SCAN), "jpeg")).toContain(
+      "no metadata near its start",
+    );
+  });
+
+  test("a failure to read is the reader's own", async () => {
+    const failure = new Error("offline");
+    const answer = readXmp("png", 100, () => Promise.reject(failure));
+    expect(await answer.catch((error) => error)).toBe(failure);
   });
 });
 
