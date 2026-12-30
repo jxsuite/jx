@@ -696,7 +696,7 @@ describe("compileClient — $ref bindings and attributes", () => {
     };
     const { html, files } = compileClient(doc, { title: "Test" });
     expect(html).toContain(':text-content="user_name"');
-    expect(files[0]!.content).toContain("state.user.name");
+    expect(files[0]!.content).toContain("state.user?.name");
   });
 });
 
@@ -1086,7 +1086,7 @@ describe("compileClient — mapped array advanced features", () => {
     const js = files[0]!.content;
     expect(js).toContain('.value="${item.v}"');
     expect(js).toContain('.title="${"t"}"');
-    expect(js).toContain('.label="${item.l}"');
+    expect(js).toContain('.label="${item?.l}"');
   });
 
   test("a literal row property is bound", () => {
@@ -1345,13 +1345,13 @@ describe("compileClient — $props in a map template", () => {
     // The bind-KEY generator flattens `/` to `_`, which is meaningless as an expression
     // (`state.$map_item`). These need the map callback's own parameters and real member paths.
     expect(propFor("$map/item")).toBe('.p="${item}"');
-    expect(propFor("$map/item/name")).toBe('.p="${item.name}"');
+    expect(propFor("$map/item/name")).toBe('.p="${item?.name}"');
     expect(propFor("$map/index")).toBe('.p="${index}"');
     expect(propFor("#/state/n")).toBe('.p="${state.n}"');
-    expect(propFor("#/state/a/b")).toBe('.p="${state.a.b}"');
+    expect(propFor("#/state/a/b")).toBe('.p="${state.a?.b}"');
     expect(propFor("loose")).toBe('.p="${state.loose}"');
     expect(propFor("parent#/a")).toBe('.p="${state.a}"');
-    expect(propFor("window#/x/y")).toBe('.p="${window.x.y}"');
+    expect(propFor("window#/x/y")).toBe('.p="${window.x?.y}"');
     expect(propFor("document#/title")).toBe('.p="${document.title}"');
   });
 
@@ -1630,7 +1630,7 @@ describe("compileClient — timing server entries", () => {
       { title: "T" },
     );
     const js = files[0]!.content;
-    expect(js).toContain("lang: document.documentElement.lang");
+    expect(js).toContain("lang: document.documentElement?.lang");
     expect(js).toContain("theme: state.theme");
     expect(js).toContain("width: window.innerWidth");
   });
@@ -2025,7 +2025,7 @@ describe("compileClient — style handles (spec.md §9.2)", () => {
       list({ className: { $ref: "$map/item/cls" }, style: { color: "red" }, tagName: "li" }),
       {},
     );
-    expect(files[0]!.content).toContain('class="${item.cls ?? ""} jx-0"');
+    expect(files[0]!.content).toContain('class="${item?.cls ?? ""} jx-0"');
   });
 
   test("a row writes one class attribute: attributes.class, then the handle", () => {
@@ -2236,7 +2236,7 @@ describe("compileClient — a page-level instance's $props (spec.md §13.3)", ()
       },
     ]);
     expect(module).toContain("() => state.a");
-    expect(module).toContain("() => window.x.y");
+    expect(module).toContain("() => window.x?.y");
     expect(module).toContain("() => document.title");
   });
 

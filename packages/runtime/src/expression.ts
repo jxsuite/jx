@@ -31,7 +31,7 @@ import type {
   JxStateDefinition,
 } from "@jxsuite/schema/types";
 import type { JxScope, JxScopeValue } from "./types.ts";
-import { canonicalMapRef, readPath, refAccessor, refSegments } from "./pointer.ts";
+import { canonicalMapRef, readPath, refAccessor, refReader, refSegments } from "./pointer.ts";
 
 /** The published names of the schema's expression types, kept for existing importers. */
 export type {
@@ -1375,11 +1375,18 @@ function compileOperand(operand: JxExpressionOperand | undefined, opts: CompileO
 /**
  * Compile a $ref to its JS equivalent.
  *
+ * A read answers `undefined` through a missing step, as `resolveExprRef` does. An assignment target
+ * or a callee is not a read: `a?.b = x` is a syntax error, and an optional callee would turn a call
+ * the interpreter refuses into nothing.
+ *
  * @param {string} ref
  * @param {CompileOpts} opts
+ * @param {boolean} [read] - `false` for an assignment target or a callee
  * @returns {string}
  */
-function compileRef(written: string, opts: CompileOpts) {
+function compileRef(written: string, opts: CompileOpts, read = true) {
+  const member = (base: string, path: string, nullableBase = false) =>
+    read ? refReader(base, path, nullableBase) : refAccessor(base, path);
   const ref = canonicalMapRef(written);
   const s = opts.statePrefix ?? "state";
   const e = opts.eventParam ?? "event";
@@ -1391,18 +1398,18 @@ function compileRef(written: string, opts: CompileOpts) {
     return "_acc";
   }
   if (ref.startsWith("$args/")) {
-    return refAccessor("_args", ref.slice("$args/".length));
+    return member("_args", ref.slice("$args/".length));
   }
 
   if (ref.startsWith("event#/")) {
-    return refAccessor(e, ref.slice("event#/".length));
+    return member(e, ref.slice("event#/".length));
   }
 
   if (ref.startsWith("$map/")) {
     const parts = ref.split("/");
     const [, key] = parts;
     if (key === "item") {
-      return parts.length > 2 ? refAccessor("_item", parts.slice(2).join("/")) : "_item";
+      return parts.length > 2 ? member("_item", parts.slice(2).join("/"), true) : "_item";
     }
     if (key === "index") {
       return "_index";
@@ -1411,30 +1418,30 @@ function compileRef(written: string, opts: CompileOpts) {
   }
 
   if (ref.startsWith("#/state/")) {
-    return refAccessor(s, ref.slice("#/state/".length));
+    return member(s, ref.slice("#/state/".length));
   }
 
   if (ref.startsWith("parent#/")) {
-    return refAccessor(s, ref.slice("parent#/".length));
+    return member(s, ref.slice("parent#/".length));
   }
   if (ref.startsWith("window#/")) {
-    return refAccessor("window", ref.slice("window#/".length));
+    return member("window", ref.slice("window#/".length));
   }
   if (ref.startsWith("document#/")) {
-    return refAccessor("document", ref.slice("document#/".length));
+    return member("document", ref.slice("document#/".length));
   }
 
   /*
    * An unrecognized scheme is still a path under state. Pasting it raw emitted `s.a/b`, which is
    * not a parse error but a division against an undeclared identifier.
    */
-  return refAccessor(s, ref);
+  return member(s, ref);
 }
 
 /** Compile a writable $ref target to its JS equivalent (for LHS of assignment). */
 function compileTarget(target: JxExpressionOperand, opts: CompileOpts): string {
   if (isRefOperand(target)) {
-    return compileRef(target.$ref, opts);
+    return compileRef(target.$ref, opts, false);
   }
   return compileOperand(target, opts);
 }
@@ -1539,7 +1546,7 @@ export function compileExpression(node: JxExpressionNode, opts: CompileOpts = {}
       return `window.${calleeRef.slice("window#/".length).replaceAll("/", ".")}(${args.join(", ")})`;
     }
     // Fallback: the scope member itself is callable.
-    return `${compileRef(calleeRef, opts)}(${args.join(", ")})`;
+    return `${compileRef(calleeRef, opts, false)}(${args.join(", ")})`;
   }
 
   // ─── Conditional (pure) ───
@@ -1616,7 +1623,10 @@ export function compileExpression(node: JxExpressionNode, opts: CompileOpts = {}
 
   // ─── Aggregates (pure) ───
   if (AGGREGATE_OPS.has(operator)) {
-    const arr: string = compileOperand(target, opts);
+    const source: string = compileOperand(target, opts);
+    /* Parenthesized, an optional chain ends before the method, so a missing source fails at the
+       iteration as the interpreter's does instead of yielding `undefined`. */
+    const arr = isRefOperand(target) && source.includes("?.") ? `(${source})` : source;
     // SAFETY: an aggregate's `value` is its per-item expression node (spec §19.4a), the only shape the schema admits there.
     const itemExpr: string = compileExpression(value as JxExpressionNode, opts);
     if (operator === "reduce") {
@@ -1655,6 +1665,11 @@ export function compileOperandSource(
   opts: CompileOpts = {},
 ): string {
   return compileOperand(operand, opts);
+}
+
+/** Compile an assignment's left-hand side to JS source: never optional, unlike an operand's read. */
+export function compileTargetSource(target: JxExpressionOperand, opts: CompileOpts = {}): string {
+  return compileTarget(target, opts);
 }
 
 export type { CompileOpts, IterCtx };

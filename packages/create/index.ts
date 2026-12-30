@@ -3,6 +3,9 @@
  * Scaffold a new Jx project.
  *
  * Usage: bun create @jxsuite my-site
+ *
+ * Published as `dist/cli.js`, which `bin/create-jxsuite.js` loads: Node refuses to strip types from
+ * a file under `node_modules`, so a bin that names this source crashes wherever Node is installed.
  */
 
 import { createInterface } from "node:readline/promises";
@@ -15,10 +18,20 @@ import { isTemplateId, listTemplates } from "./templates";
 import type { ProjectOptions } from "./generate";
 import type { TemplateId } from "./templates";
 
-// The first non-flag arg is the destination; --template <id> selects a starter (skips the prompt).
-const { dest, template: templateFlag } = parseCliArgs(process.argv.slice(2));
+// The first non-flag arg is the destination; --template <id> selects a starter (skips the prompt);
+// --yes takes the default for everything else.
+const { dest, template: templateFlag, yes = false } = parseCliArgs(process.argv.slice(2));
 if (!dest) {
-  console.error("Usage: bun create @jxsuite <directory> [--template <id>]");
+  console.error("Usage: bun create @jxsuite <directory> [--template <id>] [--yes]");
+  process.exit(1);
+}
+
+// Without a terminal the prompts read end-of-file, and the process used to exit 0 having written
+// Nothing. A script or an agent has to be told instead.
+if (!yes && !stdin.isTTY) {
+  console.error(
+    "Cannot ask for the project details: input is not a terminal. Pass --yes to accept the defaults.",
+  );
   process.exit(1);
 }
 
@@ -31,11 +44,13 @@ const dirName = basename(destPath);
 // `ready` lets the test await the same sequence. The no-arg usage guard stays at module scope so a
 // Bare invocation still exits during evaluation.
 async function main() {
-  const rl = createInterface({ input: stdin, output: stdout });
+  const rl = yes ? null : createInterface({ input: stdin, output: stdout });
+  /** One prompt's answer; blank, which every prompt reads as its default, under `--yes`. */
+  const ask = async (prompt: string) => (rl ? rl.question(prompt) : "");
 
-  const name = (await rl.question(`Project name (${dirName}): `)) || dirName;
-  const description = await rl.question("Description: ");
-  const url = await rl.question("Production URL (https://example.com): ");
+  const name = (await ask(`Project name (${dirName}): `)) || dirName;
+  const description = await ask("Description: ");
+  const url = await ask("Production URL (https://example.com): ");
 
   const starters = listStarters();
   const templates = listTemplates();
@@ -49,7 +64,7 @@ async function main() {
     } else if (starters.some((s) => s.id === templateFlag)) {
       starter = templateFlag;
     }
-  } else {
+  } else if (rl) {
     console.log("\nStart from a template:");
     for (const [i, t] of templates.entries()) {
       console.log(`  ${i + 1}) ${t.name}${i === 0 ? " (default)" : ""}`);
@@ -57,7 +72,7 @@ async function main() {
     for (const [i, s] of starters.entries()) {
       console.log(`  ${i + templates.length + 1}) ${s.name} — ${s.tagline}`);
     }
-    const templateChoice = await rl.question("Template [1]: ");
+    const templateChoice = await ask("Template [1]: ");
     const idx = Math.trunc(Number(templateChoice));
     if (idx >= 2 && idx <= templates.length) {
       template = templates[idx - 1]?.id ?? "blank";
@@ -66,7 +81,8 @@ async function main() {
     }
   }
 
-  console.log(`
+  if (rl) {
+    console.log(`
 Deployment adapter:
   1) static (default)
   2) cloudflare-pages
@@ -74,8 +90,9 @@ Deployment adapter:
   4) bun
   5) cloudflare-workers
 `);
-  const adapterChoice = await rl.question("Adapter [1]: ");
-  rl.close();
+  }
+  const adapterChoice = await ask("Adapter [1]: ");
+  rl?.close();
 
   const adapterMap = new Map<string, NonNullable<ProjectOptions["adapter"]>>([
     ["1", "static"],

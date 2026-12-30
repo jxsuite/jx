@@ -9,9 +9,11 @@
     "directory": "packages/create"
   },
   "bin": {
-    "create-jxsuite": "./index.ts"
+    "create-jxsuite": "./bin/create-jxsuite.js"
   },
   "files": [
+    "bin/",
+    "dist",
     "index.ts",
     "generate.ts",
     "cli-args.ts",
@@ -34,6 +36,8 @@
     "provenance": true
   },
   "scripts": {
+    "prepare": "bun build index.ts --outfile=dist/cli.js --format=esm --target=node",
+    "build": "bun run prepare",
     "test": "bun test --isolate",
     "test:coverage": "bun test --isolate --coverage"
   },

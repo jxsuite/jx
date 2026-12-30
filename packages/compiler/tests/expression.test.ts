@@ -110,7 +110,7 @@ describe("compileExpression — assignment operators", () => {
       value: { $ref: "event#/target/value" },
     };
     expect(compileExpression(node, { eventParam: "e", statePrefix: "s" })).toBe(
-      "s.name = e.target.value",
+      "s.name = e.target?.value",
     );
   });
 
@@ -213,7 +213,7 @@ describe("compileExpression — aggregates", () => {
       },
     };
     expect(compileExpression(node, { statePrefix: "s" })).toBe(
-      "s.cart.reduce((_acc, _item, _index) => (_acc + (_item.price * _item.qty)), 0)",
+      "s.cart.reduce((_acc, _item, _index) => (_acc + (_item?.price * _item?.qty)), 0)",
     );
   });
 });
@@ -225,7 +225,7 @@ describe("compileExpression — $ref schemes", () => {
       target: { $ref: "$map/item/price" },
       value: 0,
     };
-    expect(compileExpression(node, { statePrefix: "s" })).toBe("(_item.price + 0)");
+    expect(compileExpression(node, { statePrefix: "s" })).toBe("(_item?.price + 0)");
   });
 
   test("$map/index", () => {
@@ -240,7 +240,7 @@ describe("compileExpression — $ref schemes", () => {
       value: { $ref: "event#/detail/id" },
     };
     expect(compileExpression(node, { eventParam: "ev", statePrefix: "s" })).toBe(
-      "s.x = ev.detail.id",
+      "s.x = ev.detail?.id",
     );
   });
 
@@ -585,7 +585,7 @@ describe("structured bodies — compileElement", () => {
     const { content } = result.files[0]!;
     expect(content).toContain("this.state.addToCart = async (s, e) => {");
     expect(content).toContain("this.state.cart.push(1);");
-    expect(content).toContain("if ((this.state.cart.length > 2)) {");
+    expect(content).toContain("if ((this.state.cart?.length > 2)) {");
     expect(content).toContain('this?.dispatchEvent(new CustomEvent("cart-full"));');
     expect(content).toContain(
       'this?.dispatchEvent(new CustomEvent("cart-changed", { detail: this.state.cart, bubbles: true }));',

@@ -8,8 +8,9 @@
  * package bundled inside the desktop app.
  */
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 
 import type { StarterInfo } from "@jxsuite/protocol";
 
@@ -19,7 +20,11 @@ import type { StarterInfo } from "@jxsuite/protocol";
  */
 export type { StarterInfo as StarterMeta } from "@jxsuite/protocol";
 
-const STARTERS_DIR = import.meta.dirname;
+// Beside this module, as source and in the desktop bundle. The published create CLI bundles this
+// Module into its own `dist/`, away from the data, so there the installed package says where it is.
+const STARTERS_DIR = existsSync(join(import.meta.dirname, "registry.json"))
+  ? import.meta.dirname
+  : dirname(createRequire(import.meta.url).resolve("@jxsuite/starters/registry.json"));
 
 /** Absolute path to the directory holding the per-starter project trees. */
 export const SITES_DIR = join(STARTERS_DIR, "sites");

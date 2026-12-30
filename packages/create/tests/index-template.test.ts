@@ -28,6 +28,7 @@ void mock.module("../generate", () => ({ generateProject }));
 
 console.log = () => {};
 
+process.stdin.isTTY = true;
 process.argv = [process.argv[0] ?? "bun", "index.ts", "flag-site", "--template", "restaurant"];
 
 const cliModule = await import("../index");

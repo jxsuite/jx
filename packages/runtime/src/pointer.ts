@@ -114,21 +114,24 @@ export function refAccessor(base: string, path: string): string {
  * Same member forms as `refAccessor` (dotted where a segment is an identifier, bracketed and
  * JSON-quoted where it is not), with every step after the first optional. That is what the
  * interpreter's {@link readPath} already answers for a missing intermediate, so a compiled read of
- * state a server call or a fetch fills in later agrees with it while the value is still `null`. The
- * accessor stays as it is for the reads that predate this, because making every compiled read
- * optional is a change to what every compiled site does at runtime (see the equivalence tests).
+ * state a server call or a fetch fills in later agrees with it while the value is still `null`.
+ *
+ * Every compiled read of a `$ref` takes this form. `refAccessor` is for the two positions that are
+ * not reads: an assignment target, where `a?.b = x` is a syntax error, and a callee.
  *
  * @param {string} base - Receiver expression, e.g. `state`
  * @param {string} path
+ * @param {boolean} [nullableBase] - The base is itself a value that may be missing (a loop
+ *   variable, not `state` or `window`), so its first member is read optionally too
  * @returns {string}
  */
-export function refReader(base: string, path: string): string {
+export function refReader(base: string, path: string, nullableBase = false): string {
   let expr = base;
   for (const [index, key] of refSegments(path).entries()) {
-    const optional = index === 0 ? "" : "?.";
+    const optional = index > 0 || nullableBase;
     expr += IDENTIFIER.test(key)
-      ? `${index === 0 ? "." : optional}${key}`
-      : `${optional}[${JSON.stringify(key)}]`;
+      ? `${optional ? "?." : "."}${key}`
+      : `${optional ? "?." : ""}[${JSON.stringify(key)}]`;
   }
   return expr;
 }
