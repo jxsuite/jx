@@ -1,5 +1,32 @@
 # Changelog
 
+## [6.3.0](https://github.com/jxsuite/jx/compare/starters-v6.2.0...starters-v6.3.0) (2026-12-30)
+
+
+### Features
+
+* **parser:** load content collections from an external store ([#995](https://github.com/jxsuite/jx/issues/995)) ([0f78004](https://github.com/jxsuite/jx/commit/0f7800462e784c764843468e97ccca57cbd4806d))
+* **schema:** add the external store contract and the storage extension core ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+* **storage:** make content entries from folders of photos ([0f78004](https://github.com/jxsuite/jx/commit/0f7800462e784c764843468e97ccca57cbd4806d))
+* **studio:** connect and test S3 stores in project settings ([#992](https://github.com/jxsuite/jx/issues/992)) ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+
+
+### Bug Fixes
+
+* **compiler:** fail the build when a remote content source cannot be read ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+* **create:** ship a bin that Node can run, and add --yes ([#1005](https://github.com/jxsuite/jx/issues/1005)) ([4cc241e](https://github.com/jxsuite/jx/commit/4cc241ebb3f279eaf961d1ad83b85b82f544c428))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 8.3.0
+  * devDependencies
+    * @jxsuite/parser bumped to 6.1.0
+    * @jxsuite/runtime bumped to 10.2.1
+    * @jxsuite/schema bumped to 9.3.0
+
 ## [6.2.0](https://github.com/jxsuite/jx/compare/starters-v6.1.0...starters-v6.2.0) (2026-12-22)
 
 

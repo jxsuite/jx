@@ -2,9 +2,9 @@
 
 ## Visual Builder for Jx Documents
 
-**Version:** 0.18.45-draft\
+**Version:** 0.18.49-draft\
 **Status:** Partial\
-**Updated:** 2026-12-25\
+**Updated:** 2026-12-30\
 **License:** MIT
 
 ---
@@ -2821,6 +2821,10 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.18.49-draft** (2026-12-30) — §22.6 a store's picture has a focal point like the project's own.
+- **0.18.48-draft** (2026-12-30) — §9.3, §22.6 uploads and the media verbs work in an external store that allows writes.
+- **0.18.47-draft** (2026-12-30) — §9.3 and §22.6 the media library and pickers have a Location: the project, or an external store browsed by folder; nothing that writes is offered for a store's file.
+- **0.18.46-draft** (2026-12-30) — §20.6: the cloud expands only the core shapes and content collections for the $paths picker.
 - **0.18.45-draft** (2026-12-25) — §4.5 lets a bound text input set the canvas value of a plain string entry.
 - **0.18.44-draft** (2026-12-22) — §20.6: the $paths picker names the working language to its resolvePaths expansion and posts its entry titles with the page's $base; every host queries the same extension capability, the cloud only for a source that needs no authentication.
 - **0.18.43-draft** (2026-12-22) — §5.6 a refused rename prints its reason in a polite line that exists before the refusal.
@@ -3163,4 +3167,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/studio` Specification v0.18.45-draft_
+_`@jxsuite/studio` Specification v0.18.49-draft_

@@ -2,9 +2,9 @@
 
 ## Platform Abstraction, Project Loading, and Component Scoping
 
-**Version:** 0.8.16-draft\
+**Version:** 0.8.20-draft\
 **Status:** Partial\
-**Updated:** 2026-12-22\
+**Updated:** 2026-12-30\
 **License:** MIT
 
 ---
@@ -1174,6 +1174,10 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.8.20-draft** (2026-12-30) — §3.1 the platform's optional mediaStoreUpkeep member.
+- **0.8.19-draft** (2026-12-30) — §3.1 the platform's optional mediaStoreFiles member.
+- **0.8.18-draft** (2026-12-30) — §3.1 the optional listMediaStore member.
+- **0.8.17-draft** (2026-12-30) — §10.1: the session's /paths loads no extension code; it expands the core shapes and contentType, and answers any other discriminator 501.
 - **0.8.16-draft** (2026-12-22) — §10.1: the cloud adapter expands $paths on the session (resolvePaths over /paths), which runs the bundled extension classes' own resolvePaths with no env, so a source needing authentication answers 422 with the reason and secrets management is deferred.
 - **0.8.15-draft** (2026-12-22) — §3.1 and §5.4: resolvePaths is the optional member behind the route-parameter picker, and resolveClass bakes the canvas state a chosen parameter binds.
 - **0.8.14-draft** (2026-12-22) — The Insert palette lists the components the focused document references apart from the rest of the project, under one All Components section when no document is open, and follows the active tab and pane.
@@ -1307,4 +1311,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx Studio Desktop Architecture Specification v0.8.16-draft_
+_Jx Studio Desktop Architecture Specification v0.8.20-draft_

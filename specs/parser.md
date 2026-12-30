@@ -2,9 +2,9 @@
 
 ## Content Formats and the Reference Format-Extension Classes
 
-**Version:** 0.3.12-draft\
+**Version:** 0.3.13-draft\
 **Status:** Partial\
-**Updated:** 2026-12-04\
+**Updated:** 2026-12-30\
 **License:** MIT
 
 ---
@@ -363,6 +363,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.3.13-draft** (2026-12-30) — §9.1 a content type that reads an external store has no asset mount.
 - **0.3.12-draft** (2026-12-04) — §3 and §10: the Markdown class's type is what every Jx server sends for .md once the parser is enabled, and the core table answers where no registry does.
 - **0.3.11-draft** (2026-12-04) — §10 describes mdast as a specification only the parser's own modules exchange, not a library, which is why it is not cited, and points at §1 for remark and unified.
 - **0.3.10-draft** (2026-12-04) — §10: the CommonMark and GFM notes cite the mapping in jx-markdown.md and say that task lists and column alignment reach Jx.
@@ -398,4 +399,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/parser` Specification v0.3.12-draft_
+_`@jxsuite/parser` Specification v0.3.13-draft_

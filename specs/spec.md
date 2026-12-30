@@ -2,9 +2,9 @@
 
 ## Declarative Document Object Model — JSON Edition
 
-**Version:** 0.11.4-draft\
+**Version:** 0.11.6-draft\
 **Status:** Partial\
-**Updated:** 2026-12-22\
+**Updated:** 2026-12-30\
 **License:** MIT
 
 ---
@@ -3305,6 +3305,8 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ## Changelog
 
+- **0.11.6-draft** (2026-12-30) — §8.1: a text or numeric property bound to a $ref that reads nothing leaves no attribute and no text, in the interpreter and in compiled output, where it wrote the word "undefined" or a 0.
+- **0.11.5-draft** (2026-12-30) — §13.4: a component's event handler bound to a project state entry it does not inherit fails the build.
 - **0.11.4-draft** (2026-12-22) — A Request's urlParams, a map of literals, references and templates or one reference to an object or query string, is appended to its url as a query string in both tiers and re-fetches when a value it reads changes, and url itself may be a reference; a compiler-timing Request resolves both against the build-time scope.
 - **0.11.3-draft** (2026-12-21) — §22.7: importing a class file imports its module, whichever side it is written for, so one class's module may import another's; §23.3: a type checker reads a class file as its module.
 - **0.11.2-draft** (2026-12-21) — §11.3: a Request at timing "server" is sent by the server with ${env.X}, ${args.x} and ${steps.name} templates and served as a route, so a third-party API connection is data with no code.
@@ -3501,4 +3503,4 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ---
 
-_Jx Specification v0.11.4-draft — subject to revision_
+_Jx Specification v0.11.6-draft — subject to revision_

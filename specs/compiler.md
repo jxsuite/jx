@@ -2,9 +2,9 @@
 
 ## Static HTML Compiler, Custom Element Emitter, and Island Detector
 
-**Version:** 0.9.3\
+**Version:** 0.9.8\
 **Status:** Implemented\
-**Updated:** 2026-12-21\
+**Updated:** 2026-12-30\
 **License:** MIT
 
 ---
@@ -996,6 +996,11 @@ An earlier revision of this table claimed ~7 kB and ~3 kB (~10 kB total); those 
 
 ## Changelog
 
+- **0.9.8** (2026-12-30) — §2.2 a template's result is never read as a template again in a text child, a style value or a component's prop, as in every other position.
+- **0.9.7** (2026-12-30) — §4.3: a text property bound to a $ref binds its reflected attribute, or its live value with an empty fallback, so a missing value writes nothing.
+- **0.9.6** (2026-12-30) — §4.7: a list row's attributes follow the §4.3 rule in both generated-module targets, so a bound value that resolves to nothing removes the attribute and a boolean is presence or text by its attribute's family.
+- **0.9.5** (2026-12-30) — §4.3 and §4.7: a compiled $ref read is optional past its first step, so a binding or a list over state that has not arrived is empty instead of throwing; a keyed list takes its items pointer without a fresh empty array, which re-rendered forever.
+- **0.9.4** (2026-12-30) — §7.3 and §7.7: images in an external store are answered by StoreMedia.
 - **0.9.3** (2026-12-21) — §12: the document-scripts plugin resolves an import of a class file to its one module, and the worker imports a mount or connector class's own module when it names none.
 - **0.9.2** (2026-12-21) — §6.3: a server entry carries the stateKeys of the entries it serves, and the site worker publishes it under each on the mounts' shared context (jxCtx.actions) before any mount.
 - **0.9.1** (2026-12-21) — §6.1, §6.3: the site worker serves a server Request under its state key, inlining its definition and running it with the compiler's runServerRequest; the page receives none of it.
@@ -1100,4 +1105,4 @@ An earlier revision of this table claimed ~7 kB and ~3 kB (~10 kB total); those 
 
 ---
 
-_`@jxsuite/compiler` Specification v0.9.3_
+_`@jxsuite/compiler` Specification v0.9.8_

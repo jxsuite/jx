@@ -2,9 +2,9 @@
 
 ## File-Based Routing, Content Collections, Layouts, and Static Site Generation
 
-**Version:** 0.9.37-draft\
+**Version:** 0.9.42-draft\
 **Status:** Partial\
-**Updated:** 2026-12-21\
+**Updated:** 2026-12-30\
 **License:** MIT
 
 ---
@@ -2575,6 +2575,11 @@ This spec builds on existing Jx primitives wherever possible:
 
 ## Changelog
 
+- **0.9.42-draft** (2026-12-30) — §9.2.8 an image in an external store gets its own focal point too.
+- **0.9.41-draft** (2026-12-30) — §8.3 the title is written as text, and no text can end a script or style entry early.
+- **0.9.40-draft** (2026-12-30) — §9.2.2 an image wrapped in a `<picture>` keeps its styles, class, id and focal point on the `<img>`, inside a component instance too.
+- **0.9.39-draft** (2026-12-30) — §8.4.4, §9.2.3, §9.2.8 and §14.3.1 name external stores: their images are optimized, their focal points are not read, and their public address joins the policy.
+- **0.9.38-draft** (2026-12-30) — A remote content source that cannot be read fails the build instead of loading as an empty collection.
 - **0.9.37-draft** (2026-12-21) — $site holds a project state entry a registry class lowers as its lowered def, never as written (§10.4).
 - **0.9.36-draft** (2026-12-17) — §10.4 item 4: in Studio a component receives project state on the canvas, as the page-less site context gives it ($site and each project state entry it does not declare, with no $page); the Data panel does not list those entries yet, so its Site section is planned, not built (studio.md §3.6 is Partial); the build-time rule that a built component receives no project state is unchanged, and the §3.1 state row says components get none at build time.
 - **0.9.35-draft** (2026-12-15) — §4.3 Studio's route-parameter picker offers a paged page's numbers and its canvas renders the chosen page's slice with its pagination.

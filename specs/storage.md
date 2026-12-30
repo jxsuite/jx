@@ -2,7 +2,7 @@
 
 ## Media and Content in an External Store: S3, Google Drive and WebDAV
 
-**Version:** 0.1.1\
+**Version:** 0.1.8\
 **Status:** Implemented\
 **Updated:** 2026-12-30\
 **License:** MIT
@@ -321,9 +321,16 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.1.8** (2026-12-30) — §6.2 jx storage optimize and a Settings action make the sizes of images added outside Studio; §6.3 jx storage prune and a Settings action list unused sizes and remove them when confirmed; §9 the routes behind both; §11 a ${ in a store's text is never a template.
+- **0.1.7** (2026-12-30) — §10.3 a WebDAV directory is a storage provider: Basic credentials over https, folders listed whole, no digest, and folders never removed or moved; §2 the four packages are built.
+- **0.1.6** (2026-12-30) — §10.2 Google Drive is a storage provider: a folder shared with a service account, read-only in a personal Drive, always copied into the site; §4 the oldest of two files with one name keeps it, and a longer name keeps working after the older file has gone; §9 the host gives an added file's media type by its extension.
+- **0.1.5** (2026-12-30) — §9 Studio adds files to a store and changes them, over the info, file and move routes; an upload goes where the library looks, else to the store that takes uploads; §6.2 an added image is made no wider than maxWidth and its sizes are made by the host.
+- **0.1.4** (2026-12-30) — §9 Studio lists a declared store in the media library and every picker, one folder and page at a time, and the dev server, project origin and desktop app answer /storage/<store>/<path>, with a stored size for a thumbnail; §5 which hosts read a store.
+- **0.1.3** (2026-12-30) — §8 a content type names a store: documents are loaded from local copies with their media as store URLs, and MediaFolders makes an entry of each photo folder; a cover may be named featured, a photo's name has no extension, index.md may name the folder's images by file name; §5 materialize takes a listed entry.
+- **0.1.2** (2026-12-30) — §4, §6.1 and §7: the site build publishes store URLs, keeps optimized sizes in the store, and serves or copies files as delivery says; a social image is a stored size and not a copied file.
 - **0.1.1** (2026-12-30) — §7 an image's own focal point is applied to a store's image, read without downloading it; every section is Implemented.
 - **0.1.0-draft** (2026-12-26) — A project attaches to an S3, Google Drive or WebDAV store: the storage section, store URLs, the store contract, the reserved area for optimized sizes, delivery, content collections and Studio.
 
 ---
 
-_`@jxsuite/storage` Specification v0.1.1_
+_`@jxsuite/storage` Specification v0.1.8_

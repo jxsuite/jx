@@ -1,5 +1,53 @@
 # Changelog
 
+## [11.3.0](https://github.com/jxsuite/jx/compare/desktop-v11.2.0...desktop-v11.3.0) (2026-12-30)
+
+
+### Features
+
+* **compiler:** add `jx storage optimize` and `jx storage prune` ([346b9bb](https://github.com/jxsuite/jx/commit/346b9bb689350aae45219bb4db74be37c4e070dc))
+* **compiler:** make an added image's sizes for its store at once ([b7d3975](https://github.com/jxsuite/jx/commit/b7d3975b520b39426d7b8876e357b0f558117ad8))
+* **desktop:** list an external store and serve its files ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+* **desktop:** optimize and prune a store from the desktop app ([346b9bb](https://github.com/jxsuite/jx/commit/346b9bb689350aae45219bb4db74be37c4e070dc))
+* **desktop:** read, write, remove and rename the files of a store ([b7d3975](https://github.com/jxsuite/jx/commit/b7d3975b520b39426d7b8876e357b0f558117ad8))
+* **parser:** load content collections from an external store ([#995](https://github.com/jxsuite/jx/issues/995)) ([0f78004](https://github.com/jxsuite/jx/commit/0f7800462e784c764843468e97ccca57cbd4806d))
+* **protocol:** add the optional media store listing route ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+* **schema:** add the external store contract and the storage extension core ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+* **server:** list an external store and serve its files ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+* **server:** read, write, remove and rename the files of a store ([b7d3975](https://github.com/jxsuite/jx/commit/b7d3975b520b39426d7b8876e357b0f558117ad8))
+* **server:** serve a store's optimize and prune requests ([346b9bb](https://github.com/jxsuite/jx/commit/346b9bb689350aae45219bb4db74be37c4e070dc))
+* **storage:** make and remove a store's optimized sizes on demand ([#1004](https://github.com/jxsuite/jx/issues/1004)) ([346b9bb](https://github.com/jxsuite/jx/commit/346b9bb689350aae45219bb4db74be37c4e070dc))
+* **storage:** make content entries from folders of photos ([0f78004](https://github.com/jxsuite/jx/commit/0f7800462e784c764843468e97ccca57cbd4806d))
+* **studio:** add files to an external store and change them ([#998](https://github.com/jxsuite/jx/issues/998)) ([b7d3975](https://github.com/jxsuite/jx/commit/b7d3975b520b39426d7b8876e357b0f558117ad8))
+* **studio:** browse an external store's media in the library and pickers ([#997](https://github.com/jxsuite/jx/issues/997)) ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+* **studio:** connect and test S3 stores in project settings ([#992](https://github.com/jxsuite/jx/issues/992)) ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+* **studio:** optimize a store's images and remove unused sizes in Settings ([346b9bb](https://github.com/jxsuite/jx/commit/346b9bb689350aae45219bb4db74be37c4e070dc))
+
+
+### Bug Fixes
+
+* **compiler:** fail the build when a remote content source cannot be read ([a1fdc86](https://github.com/jxsuite/jx/commit/a1fdc866abdb0c594183f29752987cac71e4d237))
+* **compiler:** never evaluate a template found in content ([346b9bb](https://github.com/jxsuite/jx/commit/346b9bb689350aae45219bb4db74be37c4e070dc))
+* **protocol:** write a renamed store file's URL safe for a CSS url() ([b7d3975](https://github.com/jxsuite/jx/commit/b7d3975b520b39426d7b8876e357b0f558117ad8))
+* **site:** write a page's title as text ([346b9bb](https://github.com/jxsuite/jx/commit/346b9bb689350aae45219bb4db74be37c4e070dc))
+* **studio:** arrow keys in an open select move its list and not the canvas ([ad3b3ac](https://github.com/jxsuite/jx/commit/ad3b3acc6a58608758c7ce31f2952488bd8b3cb7))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 12.3.0
+    * @jxsuite/create bumped to 2.1.2
+    * @jxsuite/protocol bumped to 8.3.0
+    * @jxsuite/schema bumped to 9.3.0
+    * @jxsuite/server bumped to 10.3.0
+    * @jxsuite/starters bumped to 6.3.0
+    * @jxsuite/studio bumped to 15.3.0
+  * devDependencies
+    * @jxsuite/server bumped to 10.3.0
+    * @jxsuite/ui bumped to 0.24.0
+
 ## [11.2.0](https://github.com/jxsuite/jx/compare/desktop-v11.1.0...desktop-v11.2.0) (2026-12-22)
 
 
