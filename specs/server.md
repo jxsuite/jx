@@ -2,9 +2,9 @@
 
 ## Development Server with Live Reload, Proxy Resolution, and Studio API
 
-**Version:** 0.4.26\
+**Version:** 0.4.29\
 **Status:** Implemented\
-**Updated:** 2026-12-21\
+**Updated:** 2026-12-30\
 **License:** MIT
 
 ---
@@ -398,6 +398,9 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.4.29** (2026-12-30) — §3 the routes that make and remove a store's optimized sizes.
+- **0.4.28** (2026-12-30) — §4.1 routes for what a store allows and for reading, writing, removing and renaming its files.
+- **0.4.27** (2026-12-30) — §4.1 the optional external store listing route.
 - **0.4.26** (2026-12-21) — §2: when a mount serves state entries, the dev mount runtime publishes the project's server functions and server Requests on the shared context as actions.
 - **0.4.25** (2026-12-21) — The resolve proxy answers null for a class value that is a function (§3.2).
 - **0.4.24** (2026-12-21) — §2, §3.3: jx dev sends a collected server Request, and the /**jx_server** proxy runs one by its state key, reading the definition from the project's files.
@@ -488,4 +491,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/server` Specification v0.4.26_
+_`@jxsuite/server` Specification v0.4.29_

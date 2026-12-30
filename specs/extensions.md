@@ -2,9 +2,9 @@
 
 ## Extension Packages, Schema Composition, and the Capability Contract
 
-**Version:** 0.5.39-draft\
+**Version:** 0.5.46-draft\
 **Status:** Partial\
-**Updated:** 2026-12-22\
+**Updated:** 2026-12-30\
 **License:** MIT
 
 Supersedes v1 ("Format-Extension Classes and the Capability Contract"). The format-class contract from v1 survives unchanged (§6–§8); v2 adds the package layer around it: extension packages, manifest-driven registration, JSON-Schema composition, project sections, server mounts, and the studio settings vocabulary. The relationships vocabulary has a companion spec: [relationships.md](./relationships.md).
@@ -906,6 +906,13 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.5.46-draft** (2026-12-30) — §9.1 a provider's entrySchema can describe one of its section's keys its own way, or set it to false to leave it out of the entry form.
+- **0.5.45-draft** (2026-12-30) — §7 a format may declare store: true, reading an external store itself and claiming no extension; §8 projectData receives openStore, and such a format's load receives store, loadDocument and excluded.
+- **0.5.44-draft** (2026-12-30) — env and root reach load, projectData, assets, head and emit; a remote source that cannot be read fails the load, and an authoring host may ask for the last copy instead (keepLast) (§7, §8).
+- **0.5.43-draft** (2026-12-30) — §9.1 entry.ui also carries a field's label and the words for its choices.
+- **0.5.42-draft** (2026-12-30) — §8.7 stores: a section owner gives hosts the external stores a project declares; §12 gains kind "storage", section and entrySchema, which composes a provider's own keys into its section's schema.
+- **0.5.41-draft** (2026-12-30) — §9.1 a section's entry form offers the providers that name the section and draws the chosen one's keys; §8 testConnection may answer detail and serves any such section; §12 a storage provider is never imported by the worker.
+- **0.5.40-draft** (2026-12-30) — §8: the cloud session loads no extension code (extensions are project code); it expands only the core shapes and contentType through its bundled parser, and answers any other discriminator, a connector table included, as one it does not expand.
 - **0.5.39-draft** (2026-12-22) — §8 and §5.3: resolvePaths receives the route locale and the host env, a source that throws is a build error naming its route, the studio route-parameter picker expands every registered $paths discriminator through its backend, and the connector registers the table discriminator, dated by updated_at.
 - **0.5.38-draft** (2026-12-22) — §8: extensions define dynamic routes and every platform queries them through the same resolvePaths capability, the cloud only for a source that needs no authentication (secrets management is deferred); the route-parameter picker names the working language after the page's own; and the connector declares which table connections need credentials, refusing them before anything is opened with PathsAccessError (credentials-required, or filesystem-required for SQLite in a Worker).
 - **0.5.37-draft** (2026-12-22) — §13.3: a checkout of a product whose entry has no price answers 409, a commerce event carries the products it bought to the hooks, and Authorize.Net carries each product's id on its line, requires the payer's email and billing address, and reads a captured payment back for them.
@@ -984,4 +991,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx Extensions Specification v0.5.39-draft_
+_Jx Extensions Specification v0.5.46-draft_
