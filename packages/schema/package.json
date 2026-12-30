@@ -4,7 +4,7 @@
     "@webref/css": "^8.8.4",
     "@webref/elements": "^2.9.2",
     "@webref/idl": "^3.88.3",
-    "ajv": "^8.20.0",
+    "ajv": "^8.21.0",
     "ajv-formats": "^3.0.1"
   },
   "description": "JSON Schema 2020-12 meta-schema generator: the authoritative definition of a Jx document",
