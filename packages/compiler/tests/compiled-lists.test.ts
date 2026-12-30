@@ -179,7 +179,9 @@ describe("the client target", () => {
         },
       }),
     ]);
-    expect(source).toContain('<li data-id="${item?.id}">${item?.name}</li>');
+    expect(source).toContain(
+      "<li data-id=\"${__jxAttrText('data-id', item?.id) ?? nothing}\">${item?.name}</li>",
+    );
     expect(source).not.toContain("$map_item");
   });
 

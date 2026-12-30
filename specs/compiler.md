@@ -333,6 +333,8 @@ template() {
 
 The callback binds `item` and `index`, and — when the map's templates reference it — `$map` as well, so the `${$map.item…}`/`${$map.index}` forms named in spec.md §6.6 resolve against the same object the interpreter passes to its template evaluator. Template rewriting applies throughout the map body, `id` and `className` on descendants included.
 
+A row's `attributes` are written by the rule of §4.3, on the row's root element as on every element inside it and in both generated-module targets: a `$ref` or a whole `${…}` goes through `__jxAttrText` with `?? nothing`, so an attribute bound to a field the row does not have is absent, and a presence attribute bound to `false` is absent rather than written as `"false"`, which HTML reads as set (spec.md §8.3).
+
 A handler bound inside the map assigns that object to `state.$map` before invoking, so bodies can read `state.$map.index`/`state.$map.item` per spec.md §10.2. Handlers outside a map are emitted unchanged.
 
 A literal `items` array is written into the module as JSON, and a pointer is read as `(s.rows ?? [])`, or `(s.results?.items ?? [])` for a nested one, so an entry that holds nothing yet is an empty list, as in the interpreter, and not an error thrown inside the render effect after the prerender has been cleared. A template string as `items` is a build error (spec.md §10.1).
