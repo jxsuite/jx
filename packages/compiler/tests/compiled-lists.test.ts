@@ -64,7 +64,7 @@ describe("the element target", () => {
   test("a keyed list renders through __jxKeyed with its key path", async () => {
     const source = await element(list({ ...FILTER, ...KEY }));
     expect(source).toContain(
-      '${__jxKeyed((s.rows ?? []), s.keep, s.order, ["id"], "#/$map/item/id", (item, index) =>',
+      '${__jxKeyed(s.rows, s.keep, s.order, ["id"], "#/$map/item/id", (item, index) =>',
     );
     expect(source).toContain("import { repeat } from 'lit-html/directives/repeat.js';");
     expect(source).toContain(
@@ -111,8 +111,8 @@ describe("the element target", () => {
         },
       }),
     );
-    expect(source).toContain('.title="${item.name}"');
-    expect(source).toContain('.label="${item.name}"');
+    expect(source).toContain('.title="${item?.name}"');
+    expect(source).toContain('.label="${item?.name}"');
     expect(source).not.toContain('["#"]');
   });
 
@@ -160,7 +160,7 @@ describe("the client target", () => {
     ]);
     expect(among).toContain("${__jxListItems(state.rows, state.keep, state.order).map(");
     // A nested list reads its items off the row, not off a flattened state member.
-    expect(among).toContain("${(item.kids ?? []).map((item, index) =>");
+    expect(among).toContain("${(item?.kids ?? []).map((item, index) =>");
   });
 
   test("items at a nested path read state.user.posts", () => {
@@ -179,21 +179,21 @@ describe("the client target", () => {
         },
       }),
     ]);
-    expect(source).toContain('<li data-id="${item.id}">${item.name}</li>');
+    expect(source).toContain('<li data-id="${item?.id}">${item?.name}</li>');
     expect(source).not.toContain("$map_item");
   });
 
   test("a keyed list renders through __jxKeyed with its key path", () => {
     const source = page([list({ ...FILTER, ...KEY })]);
     expect(source).toContain(
-      '${__jxKeyed((state.rows ?? []), state.keep, state.order, ["id"], "#/$map/item/id", (item, index) =>',
+      '${__jxKeyed(state.rows, state.keep, state.order, ["id"], "#/$map/item/id", (item, index) =>',
     );
     expect(source).toContain(
       "import { reactive, effect, stop, shallowRef } from '@vue/reactivity';",
     );
     expect(source).toContain("import { repeat } from 'lit-html/directives/repeat.js';");
     expect(page([list({ items: ["a"], key: { $ref: "$map/item" } })])).toContain(
-      String.raw`__jxKeyed((__jxLiteral("[\"a\"]") ?? []), undefined, undefined, [],`,
+      String.raw`__jxKeyed(__jxLiteral("[\"a\"]"), undefined, undefined, [],`,
     );
   });
 
@@ -201,7 +201,7 @@ describe("the client target", () => {
     const source = page([
       list({ map: { $props: { label: { $ref: "#/$map/item/name" } }, tagName: "x-chip" } }),
     ]);
-    expect(source).toContain('.label="${item.name}"');
+    expect(source).toContain('.label="${item?.name}"');
   });
 
   test("a template string as items is refused", () => {
@@ -381,7 +381,7 @@ describe("buildSite — lists", () => {
 
   test("leaves a list over handler-written state for the client", () => {
     expect(body("todos/index.html")).not.toContain("<li>");
-    expect(read("todos/app.js")).toContain("__jxKeyed((state.rows ?? []),");
+    expect(read("todos/app.js")).toContain("__jxKeyed(state.rows,");
   });
 
   test("a dynamic page's own import map carries the prefix keys, and the subpaths are written", () => {

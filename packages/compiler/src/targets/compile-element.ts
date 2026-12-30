@@ -44,6 +44,7 @@ import {
   mappedArrayFeatures,
   pageImportMap,
   readsBareState,
+  refExpression,
   refuseTemplateItems,
   LIT_PART_GUARD,
   NATIVE_SETTER_HELPER,
@@ -111,13 +112,7 @@ import { isNativeDocumentPath, parseNativeDocument } from "@jxsuite/schema/jxn";
 import { resolveShadowMode } from "../shadow.ts";
 import type { ToggleState } from "../shadow.ts";
 import type { FormatRegistry } from "@jxsuite/schema/format-registry";
-import {
-  canonicalMapRef,
-  escapeToken,
-  objectKey,
-  refAccessor,
-  refSegments,
-} from "@jxsuite/runtime/pointer";
+import { escapeToken, objectKey, refAccessor } from "@jxsuite/runtime/pointer";
 import type {
   JsonPrimitive,
   JxDocument,
@@ -1772,7 +1767,10 @@ function emitMappedArray(arrayDef: JxMappedArray, indent: string) {
   const literal = JSON.stringify(Array.isArray(arrayDef.items) ? arrayDef.items : []);
   let itemsExpr = keyed ? `${LIST_LITERAL_HELPER}(${JSON.stringify(literal)})` : literal;
   if (isRef(arrayDef.items)) {
-    itemsExpr = `(${refToExpr(arrayDef.items.$ref)} ?? [])`;
+    /* A keyed list takes the read as it is: `__jxListItems` answers an empty list for a missing one,
+       and a fresh `[]` on every render would read as a new list, which re-renders without end. */
+    const read = refToExpr(arrayDef.items.$ref);
+    itemsExpr = keyed ? read : `(${read} ?? [])`;
   }
   /* `filter` and `sort` are each a `$ref` to a callable (spec.md §10.3); anything else is ignored,
      as the interpreter ignores it. */
@@ -1790,7 +1788,7 @@ function emitMappedArray(arrayDef: JxMappedArray, indent: string) {
 
   // The map root gets the same attribute treatment as any other element (emitLitNode above);
   // `${item…}`/`${index…}` templates resolve against the map callback's own parameters.
-  const classAttr = litClassAttr(mapDef, toLitExpr, mapRefToExpr);
+  const classAttr = litClassAttr(mapDef, toLitExpr, refToExpr);
   if (mapDef.attributes) {
     for (const [key, val] of Object.entries(mapDef.attributes)) {
       // Written once below, merged with the style handle.
@@ -1798,7 +1796,7 @@ function emitMappedArray(arrayDef: JxMappedArray, indent: string) {
         continue;
       }
       if (isRef(val)) {
-        parts.push(`${key}="\${${mapRefToExpr(val.$ref)}}"`);
+        parts.push(`${key}="\${${refToExpr(val.$ref)}}"`);
       } else if (isString(val) && val.includes("${")) {
         parts.push(`${key}="${toLitExpr(val)}"`);
       } else {
@@ -1836,7 +1834,7 @@ function emitMappedArray(arrayDef: JxMappedArray, indent: string) {
     }
 
     if (isBoundRef(val)) {
-      parts.push(`.${key}="\${${mapRefToExpr(val.$ref)}}"`);
+      parts.push(`.${key}="\${${refToExpr(val.$ref)}}"`);
     } else if (isString(val) && val.includes("${")) {
       parts.push(`.${key}="${toLitExpr(val)}"`);
     } else {
@@ -1847,7 +1845,7 @@ function emitMappedArray(arrayDef: JxMappedArray, indent: string) {
   if (mapDef.$props) {
     for (const [key, val] of Object.entries(mapDef.$props)) {
       if (isRef(val)) {
-        parts.push(`.${key}="\${${mapRefToExpr(val.$ref)}}"`);
+        parts.push(`.${key}="\${${refToExpr(val.$ref)}}"`);
       } else if (isString(val) && val.includes("${")) {
         // `$props: { label: "${$map.item.name}" }` is the ordinary way to pass per-item data to a
         // Component in a list; JSON-quoting it handed over the template source instead.
@@ -1974,58 +1972,13 @@ function isBoundRef(value: JxDocumentValue | undefined): value is JxRef {
 }
 
 /**
- * Convert a $ref string to a JS expression using `s` (this.state alias).
+ * Lower a `$ref` to the JS expression that reads it, with `s` as the `this.state` alias.
  *
  * @param {string} ref
  * @returns {string}
  */
-function refToExpr(written: string) {
-  const ref = canonicalMapRef(written);
-  if (ref.startsWith("#/state/")) {
-    return refAccessor("s", ref.slice("#/state/".length));
-  }
-  if (ref.startsWith("$map/")) {
-    return mapVarAccessor(ref.slice("$map/".length));
-  }
-  /*
-   * The remaining schemes, mirroring `compileRef` in @jxsuite/runtime. They used to fall through to
-   * the state branch, so `parent#/user` emitted `s.parent#/user` — a syntax error. A prop reaches
-   * this element through `state`, so `parent#/` reads from `s` exactly as `#/state/` does.
-   */
-  if (ref.startsWith("parent#/")) {
-    return refAccessor("s", ref.slice("parent#/".length));
-  }
-  if (ref.startsWith("window#/")) {
-    return refAccessor("window", ref.slice("window#/".length));
-  }
-  if (ref.startsWith("document#/")) {
-    return refAccessor("document", ref.slice("document#/".length));
-  }
-  return refAccessor("s", ref);
-}
-
-/**
- * `$map/item/title` reads the loop variable `item`, so its first segment is an emitted identifier
- * rather than a member of some receiver — the one ref form whose base is not fixed.
- *
- * @param {string} path
- * @returns {string}
- */
-function mapVarAccessor(path: string) {
-  const [head, ...rest] = refSegments(path);
-  return refAccessor(head ?? "", rest.map((seg) => escapeToken(seg)).join("/"));
-}
-
-/**
- * @param {string} ref
- * @returns {string}
- */
-function mapRefToExpr(written: string) {
-  const ref = canonicalMapRef(written);
-  if (ref.startsWith("$map/")) {
-    return mapVarAccessor(ref.slice("$map/".length));
-  }
-  return refToExpr(ref);
+function refToExpr(ref: string) {
+  return refExpression(ref, "s");
 }
 
 /**
@@ -2116,9 +2069,8 @@ function holesReadBareState(text: string): boolean {
  */
 function handlerSource(val: JxDocumentValue | undefined, mapCtx: string): string | null {
   if (isBoundRef(val)) {
-    return mapCtx
-      ? `(e) => { ${mapCtx}${refToExpr(val.$ref)}(s, e); }`
-      : `(e) => ${refToExpr(val.$ref)}(s, e)`;
+    const callee = refExpression(val.$ref, "s", { callee: true });
+    return mapCtx ? `(e) => { ${mapCtx}${callee}(s, e); }` : `(e) => ${callee}(s, e)`;
   }
   if (isNonNullObject(val) && "$expression" in val) {
     /* SAFETY: an `on*` binding object carrying `$expression` is a declarative handler, and the

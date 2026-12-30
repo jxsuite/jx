@@ -172,7 +172,7 @@ describe("compileClient — $switch inside a lit region", () => {
 
     expect(js).toContain("ROW-A-BRANCH");
     expect(js).toContain("ROW-B-BRANCH");
-    expect(js).toContain("[String(item.kind)]");
+    expect(js).toContain("[String(item?.kind)]");
   });
 
   test("renders a switch nested in another switch's case", () => {
@@ -212,7 +212,7 @@ describe("compileClient — $switch inside a lit region", () => {
       compile({ children: [listOf(rowSwitch)], state: { rows: [] }, tagName: "ul" }),
     );
 
-    expect(js).toContain("[String(item.kind)] ?? html``");
+    expect(js).toContain("[String(item?.kind)] ?? html``");
   });
 
   test("a row's switch accepts a template-string discriminant", () => {
