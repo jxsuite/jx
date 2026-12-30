@@ -68,7 +68,7 @@ import {
   mappedArrayFeatures,
   pageImportMap,
   refExpression,
-  isWholeTemplate,
+  isSingleExpression,
   refuseTemplateItems,
   LIT_PART_GUARD,
   PREFORMATTED_TAGS,
@@ -1005,7 +1005,7 @@ function emitLitMapTemplate(def: JxMutableNode | null | undefined, preformatted 
         attrs += ` ${k}="\${${ATTR_HELPER}('${k}', ${mapRefToClientExpr(v.$ref)}) ?? nothing}"`;
         continue;
       }
-      if (isString(v) && isWholeTemplate(v)) {
+      if (isString(v) && isSingleExpression(v)) {
         attrs += ` ${k}="\${${ATTR_HELPER}('${k}', ${mapRefsToLit(v).slice(2, -1)}) ?? nothing}"`;
         continue;
       }

@@ -2712,20 +2712,6 @@ export function createDroppedStyleReport(
 }
 
 /**
- * Whether the whole attribute value is ONE `${…}` and nothing else.
- *
- * Only such a value can resolve to a boolean — anything with literal text around the expression is
- * a string by construction — so this is the test for whether the boolean decision has to be
- * deferred to runtime.
- *
- * @param {string} str
- * @returns {boolean}
- */
-export function isWholeTemplate(str: string): boolean {
-  return str.startsWith("${") && str.endsWith("}") && !str.slice(2).includes("${");
-}
-
-/**
  * The name of the boolean-attribute helper the generated modules call.
  *
  * Prefixed and improbable because it lands in the same scope as the author's own bindings.

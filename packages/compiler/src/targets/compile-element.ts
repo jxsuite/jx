@@ -45,7 +45,7 @@ import {
   pageImportMap,
   readsBareState,
   refExpression,
-  isWholeTemplate,
+  isSingleExpression,
   refuseTemplateItems,
   LIT_PART_GUARD,
   NATIVE_SETTER_HELPER,
@@ -1967,7 +1967,7 @@ function attributeParts(attributes: JxElement["attributes"], classWritten: boole
     }
     if (isRef(val)) {
       parts.push(`${key}="\${${ATTR_HELPER}('${key}', ${refToExpr(val.$ref)}) ?? nothing}"`);
-    } else if (isString(val) && isWholeTemplate(val)) {
+    } else if (isString(val) && isSingleExpression(val)) {
       parts.push(
         `${key}="\${${ATTR_HELPER}('${key}', ${toLitExpr(val).slice(2, -1)}) ?? nothing}"`,
       );
@@ -2122,7 +2122,7 @@ function hostAttributeLines(doc: JxDocument): string[] {
     const name = JSON.stringify(key);
     if (isRef(val)) {
       lines.push(...write(name, refToExpr(val.$ref), false));
-    } else if (isString(val) && isWholeTemplate(val)) {
+    } else if (isString(val) && isSingleExpression(val)) {
       const template = toLitExpr(val);
       lines.push(...write(name, template.slice(2, -1), holesReadBareState(template)));
     } else if (isString(val) && val.includes("${")) {
@@ -2158,7 +2158,7 @@ function formValueSource(value: JxDocument["formValue"]): string {
   }
   if (isString(value) && value.includes("${")) {
     const template = toLitExpr(value);
-    const expr = isWholeTemplate(value) ? template.slice(2, -1) : `\`${template}\``;
+    const expr = isSingleExpression(value) ? template.slice(2, -1) : `\`${template}\``;
     return `() => { const s = this.state, state = s; try { return ${expr}; } catch { return null; } }`;
   }
   return `() => ${JSON.stringify(value)}`;

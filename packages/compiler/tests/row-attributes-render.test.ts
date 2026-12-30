@@ -27,6 +27,7 @@ let win: Window;
 const attributes: NonNullable<JxElement["attributes"]> = {
   "aria-current": "${$map.item.current}",
   "aria-hidden": { $ref: "$map/item/off" },
+  "data-braces": "${$map.item.id} files {new}",
   "data-mixed": "row ${$map.item.id}",
   "data-note": { $ref: "$map/item/note" },
   draggable: false,
@@ -67,6 +68,7 @@ const attrsOf = (el: Element): Record<string, string> =>
 const FULL = {
   "aria-current": "page",
   "aria-hidden": "true",
+  "data-braces": "full files {new}",
   "data-mixed": "row full",
   "data-note": "",
   draggable: "false",
@@ -77,6 +79,7 @@ const FULL = {
 };
 const BARE = {
   "aria-hidden": "false",
+  "data-braces": "bare files {new}",
   "data-mixed": "row bare",
   draggable: "false",
   itemscope: "",
