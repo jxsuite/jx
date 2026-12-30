@@ -60,7 +60,9 @@ const doc = (tagName: string): JxDocument => ({
 
 /** The attributes an element holds, by name. */
 const attrsOf = (el: Element): Record<string, string> =>
-  Object.fromEntries([...el.attributes].map((a): [string, string] => [a.name, a.value]).toSorted());
+  Object.fromEntries(
+    [...el.attributes].map((a): [string, string] => [a.name, a.value ?? ""]).toSorted(),
+  );
 
 const FULL = {
   "aria-current": "page",
