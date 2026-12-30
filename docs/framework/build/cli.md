@@ -34,14 +34,17 @@ Jx has two command-line surfaces: `bun create @jxsuite`, which scaffolds a new p
 Scaffold a new Jx project.
 
 ```bash
-bun create @jxsuite <directory> [--template <id>]
+bun create @jxsuite <directory> [--template <id>] [--yes]
 ```
 
 | Flag              | What it does                                                                                                                                                                                                   |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--template <id>` | Skip the template prompt. Accepts a built-in template id (`blank`, `desktop-first`, `mobile-first`, `mobile-app`) or a starter id; built-in ids win over starter ids, and an unknown id falls back to `blank`. |
+| `--yes`, `-y`     | Ask nothing and take the default for everything the flags leave unsaid: the directory's name, the blank template, and the `static` adapter.                                                                    |
 
-The scaffolder then prompts for a project name, description, production URL, a template (when `--template` wasn't given, from the built-in variants plus the starter sites), and a deployment adapter: `static` (default), `cloudflare-pages`, `node`, `bun`, or `cloudflare-workers`.
+Without a terminal to ask in, as in a script or a coding agent's shell, `--yes` is required: the scaffolder exits `1` and says so instead of waiting for answers.
+
+Without `--yes`, the scaffolder then prompts for a project name, description, production URL, a template (when `--template` wasn't given, from the built-in variants plus the starter sites), and a deployment adapter: `static` (default), `cloudflare-pages`, `node`, `bun`, or `cloudflare-workers`.
 
 A blank scaffold produces:
 

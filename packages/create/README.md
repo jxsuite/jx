@@ -6,17 +6,17 @@
 
 `@jxsuite/create` turns an empty directory into a working Jx project. It is two things at once: an interactive CLI, and the library whose `generateProject()` is the single generation engine shared by every creation surface in the monorepo. The CLI imports it directly, and the dev server's Studio API and the packaged desktop backend dynamic-import it (`packages/server/src/studio-api.ts`, `packages/desktop/src/backend/project-session.ts`).
 
-The package publishes **raw TypeScript**: there is no build step, the `create-jxsuite` bin points at `./index.ts`, and every `exports` target is a `.ts` or `.json` source file. Its only runtime dependency is `@jxsuite/starters`.
+The library half publishes **raw TypeScript**: every `exports` target is a `.ts` or `.json` source file. The CLI half is compiled. `prepare` bundles `index.ts` into `dist/cli.js` and the `create-jxsuite` bin loads that, because Node refuses to strip types from a file under `node_modules`: a bin naming `index.ts` crashed for everyone with Node on their PATH. `tests/published-bin.test.ts` runs the published files under Node to hold it.
 
 ## CLI
 
 ```sh
-bun create @jxsuite <directory> [--template <id>]
+bun create @jxsuite <directory> [--template <id>] [--yes]
 ```
 
-The first argument that is not part of `--template` is the destination directory; it is required (a bare invocation prints usage and exits 1). `--template <id>` and `--template=<id>` are both accepted, and no other flag is recognized. An unrecognized one is taken as the destination.
+The first argument that is not part of `--template` is the destination directory; it is required (a bare invocation prints usage and exits 1). `--template <id>` and `--template=<id>` are both accepted. `--yes` (or `-y`) asks nothing and takes every default, and is required when input is not a terminal: without it the CLI exits 1 there. No other flag is recognized. An unrecognized one is taken as the destination.
 
-Everything except the destination is asked interactively. The prompts, in order:
+Without `--yes`, everything except the destination is asked interactively. The prompts, in order:
 
 | Prompt                                   | Default when blank                                    |
 | ---------------------------------------- | ----------------------------------------------------- |
@@ -91,7 +91,7 @@ Every `@jxsuite/*` range a scaffold emits, including a starter clone's rebuilt `
 - **The design quickstart is best-effort on a starter**: an override only lands on a key the starter's style already declares, and `--color-primary-hover` is deliberately left alone. Two of them fall back rather than give up: `text` and `bodyFont` try `--color-text-primary` and `--font-body` first, then the plain `color` / `fontFamily` keys. On a blank scaffold values are written directly. A non-empty `design.media` replaces `$media` wholesale; an empty one is treated as absent.
 - **`design.logo.name` is the only untrusted-input path to the filesystem.** It is flattened to its basename and must match `/\.(svg|png|jpe?g|webp|gif|ico)$/i` or generation throws. That is a security boundary, not a convenience check.
 - **`index.ts` exports `ready`, not a top-level await.** Bun's test runtime drops a dynamically-imported module's top-level-await continuation, so the interactive run is a promise tests can await; the no-arg usage guard stays at module scope so a bare invocation still exits during evaluation.
-- **`template/` and `templates/` resolve from `import.meta.dirname`**, which is why the desktop build stages them to exact paths and `packages/desktop/scripts/verify-bundle.ts` fails the packaged build when they are missing.
+- **`template/` and `templates/` resolve from `import.meta.dirname`**, or one level above it from the compiled CLI's `dist/`, which is why the desktop build stages them to exact paths and `packages/desktop/scripts/verify-bundle.ts` fails the packaged build when they are missing.
 - **`generate.ts` imports `@jxsuite/starters` lazily**, inside the starter path only, so a blank scaffold never loads it; the CLI entry imports `listStarters` eagerly, because the menu needs it. An unknown starter id passed programmatically throws `Unknown starter: "<id>"`.
 
 ## Testing

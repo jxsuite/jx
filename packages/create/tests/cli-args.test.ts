@@ -25,4 +25,9 @@ describe("parseCliArgs", () => {
     expect(parseCliArgs([])).toEqual({});
     expect(parseCliArgs(["--template", "restaurant"])).toEqual({ template: "restaurant" });
   });
+
+  test("reads --yes and -y wherever they appear, and never as the destination", () => {
+    expect(parseCliArgs(["--yes", "my-site"])).toEqual({ dest: "my-site", yes: true });
+    expect(parseCliArgs(["my-site", "-y"])).toEqual({ dest: "my-site", yes: true });
+  });
 });
