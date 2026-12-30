@@ -389,14 +389,21 @@ describe("adding", () => {
 });
 
 describe("changing", () => {
-  test("a selected file has every verb, and no focal point, which a build would not use", async () => {
+  test("a selected file has every verb, and its focal point is saved into the store's file", async () => {
     await openStore();
     pointer(tile(keyed("deck.png")), "click");
     await settle();
     for (const verb of ["replace", "rename", "duplicate", "delete", "edit-image", "alt-field"]) {
       expect([verb, all(verb).length]).not.toEqual([verb, 0]);
     }
-    expect(all("focus-group")).toEqual([]);
+    const across = part("focus-x");
+    Object.assign(across, { value: "25" });
+    across.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    expect(await loadMediaRecord(keyed("deck.png"))).toMatchObject({
+      record: { focus: { x: 0.25, y: 0.5 } },
+    });
+    expect(await bucket.get("deck.png")!.text()).toContain("areaOfInterest");
     pointer(tile(keyed("deck.png")), "contextmenu");
     await settle();
     const menu = layerHost("popover").textContent;

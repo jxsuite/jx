@@ -186,8 +186,6 @@ export interface MediaLibraryView {
   focusLeft: string;
   focusTop: string;
   focusSet: MediaFlag;
-  /** Whether the focal point is offered: a build applies one to the project's own files. */
-  focusState: Shown;
 }
 
 /** What a control asks the flow to do. */
@@ -317,7 +315,6 @@ export function emptyMediaLibraryView(): MediaLibraryView {
     altText: "",
     focusLeft: "50%",
     focusSet: "no",
-    focusState: "hidden",
     focusTop: "50%",
     focusX: "",
     focusY: "",

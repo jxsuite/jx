@@ -7,6 +7,8 @@ import { dirname, join } from "node:path";
 import { StoreError } from "@jxsuite/schema/asset-store";
 import { isString } from "@jxsuite/schema/guards";
 import type { JsonObject } from "@jxsuite/schema/types";
+import { embedXmp } from "@jxsuite/site/xmp-containers";
+import { writeMediaRecord } from "@jxsuite/site/xmp-packet";
 import {
   fakeSource,
   imageMetadata,
@@ -19,9 +21,11 @@ import { FakeStore } from "./_fake-store.ts";
 installFakeBinding();
 
 const { buildSite } = await import("../src/site/site-build.ts");
+const { StoreFocalPoints } = await import("../src/site/store-focus.ts");
 const { StoreMedia } = await import("../src/site/store-media.ts");
 const { variantRecipe, variantWidths } = await import("../src/site/image-optimizer.ts");
-const { _testResetNpmCacheBase, _testSetNpmCacheBase } = await import("../src/site/image-cache.ts");
+const { _testResetNpmCacheBase, _testSetNpmCacheBase, getImageCacheDir } =
+  await import("../src/site/image-cache.ts");
 
 const TMP = mkdtempSync(join(tmpdir(), "jx-store-media-"));
 let count = 0;
@@ -108,7 +112,7 @@ afterAll(() => {
 });
 
 describe("a store that serves its own files", () => {
-  test("an image names stored sizes, and a second build with no cache asks for no bytes", async () => {
+  test("an image names stored sizes, and a second build with no cache downloads no original", async () => {
     store.files.set("spring/deck (1).jpg", "photo");
     page(img("/storage/media/spring/deck%20(1).jpg"));
     await build();
@@ -133,7 +137,12 @@ describe("a store that serves its own files", () => {
     _testSetNpmCacheBase(join(TMP, `cold-${count}`));
     processImage.mockClear();
     await build();
-    expect(store.asked()).toEqual(["stat spring/deck (1).jpg", "find spring/deck (1).jpg"]);
+    expect(store.asked()).toEqual([
+      "stat spring/deck (1).jpg",
+      // Its header alone, for a focal point.
+      "read spring/deck (1).jpg",
+      "find spring/deck (1).jpg",
+    ]);
     expect(processImage).not.toHaveBeenCalled();
     expect(read("index.html")).toBe(html);
   });
@@ -230,7 +239,7 @@ describe("a store that serves its own files", () => {
     page(img("/storage/media/a.jpg"));
     await buildSite(root, { optimizeImages: false });
     expect(read("index.html")).toMatch(/src="https:\/\/media\.example\/site\/a\.jpg\?v=/);
-    expect(store.asked()).toEqual(["stat a.jpg"]);
+    expect(store.asked()).toEqual(["stat a.jpg", "read a.jpg"]);
   });
 
   test("an AVIF is served as it is", async () => {
@@ -271,6 +280,109 @@ describe("a store that serves its own files", () => {
     const asked = store.asked();
     expect(asked.filter((call) => call.startsWith("stat"))).toHaveLength(4);
     expect(asked.filter((call) => call === "list g")).toHaveLength(3);
+  });
+});
+
+describe("an image's own focal point", () => {
+  const focused = (x: number, y: number) =>
+    embedXmp(
+      Uint8Array.of(0xff, 0xd8, 0xff, 0xd9),
+      "jpeg",
+      writeMediaRecord(null, { alt: "", focus: { x, y }, tags: [] }),
+    );
+  const reads = () => store.asked().filter((call) => /^(read|get) /.test(call));
+  const kept = () => join(getImageCacheDir(root), "focal-points.json");
+  const keptPoints = () => JSON.parse(readFileSync(kept(), "utf8"));
+
+  test("is asked of the store once, and never again while the file is the same", async () => {
+    store.files.set("a.jpg", focused(0.25, 0.8));
+    store.files.set("plain.jpg", Uint8Array.of(0xff, 0xd8, 0xff, 0xd9));
+    page(img("/storage/media/a.jpg"), img("/storage/media/a.jpg"), img("/storage/media/plain.jpg"));
+    await build();
+    expect(read("index.html").match(/object-position: 25% 80%/g)).toHaveLength(2);
+    expect(reads().filter((call) => call.startsWith("read"))).toEqual([
+      "read a.jpg",
+      "read plain.jpg",
+    ]);
+    // The sizes are in the store and the points, "none" too, are kept: no byte is asked for.
+    await build();
+    expect(read("index.html")).toContain("object-position: 25% 80%");
+    expect(reads()).toEqual([]);
+
+    // A changed file is asked about again, and what no page uses is dropped.
+    store.files.set("a.jpg", focused(0.5, 0.1));
+    page(img("/storage/media/a.jpg"));
+    await build();
+    expect(read("index.html")).toContain("object-position: 50% 10%");
+    expect(keptPoints()).toEqual([[expect.stringContaining("a.jpg"), { x: 0.5, y: 0.1 }]]);
+  });
+
+  test("applies with the image pass off, and gives way to the author's", async () => {
+    project({ images: { optimize: false } });
+    store.files.set("a.jpg", focused(0.25, 0.8));
+    page(img("/storage/media/a.jpg"), {
+      ...img("/storage/media/a.jpg?v=2"),
+      style: { objectPosition: "top" },
+    });
+    await build();
+    const html = read("index.html");
+    expect(html.match(/object-position: 25% 80%/g)).toHaveLength(1);
+    expect(html).toContain("object-position: top");
+    expect(reads()).toEqual(["read a.jpg"]);
+  });
+
+  test("is nothing for damaged metadata or a format that holds none", async () => {
+    store.files.set("odd.jpg", "not a jpeg");
+    store.files.set(
+      "bad.jpg",
+      embedXmp(Uint8Array.of(0xff, 0xd8, 0xff, 0xd9), "jpeg", "<rdf:RDF><unclosed"),
+    );
+    store.files.set("deck.avif", "avif");
+    page(...["odd.jpg", "bad.jpg", "deck.avif"].map((name) => img(`/storage/media/${name}`)));
+    await build();
+    expect(read("index.html")).not.toContain("object-position");
+    expect(store.asked()).not.toContain("read deck.avif");
+  });
+
+  test("a store that does not answer fails the build", async () => {
+    store.files.set("a.jpg", focused(0.25, 0.8));
+    store.unreadable = new StoreError("unavailable", "The bucket did not answer.");
+    page(img("/storage/media/a.jpg"));
+    const { errors } = await buildSite(root);
+    expect(errors.join("\n")).toContain("The bucket did not answer.");
+  });
+
+  test("a kept file that is not one is not believed, and a failed build forgets nothing", async () => {
+    store.files.set("a.jpg", focused(0.25, 0.8));
+    page(img("/storage/media/a.jpg"));
+    await build();
+    const [[key]] = keptPoints();
+    writeFileSync(kept(), "{");
+    await build();
+    writeFileSync(
+      kept(),
+      JSON.stringify([
+        [key, { x: 7, y: "x" }],
+        ["other", null],
+      ]),
+    );
+    page(img("/storage/media/a.jpg"), img("/storage/media/gone.jpg"));
+    const { errors } = await buildSite(root);
+    expect(errors).toHaveLength(1);
+    expect(read("index.html")).toContain("object-position: 25% 80%");
+    expect(keptPoints()).toEqual([
+      ["other", null],
+      [key, { x: 0.25, y: 0.8 }],
+    ]);
+  });
+
+  test("a file with no revision is asked about in every build", async () => {
+    const points = new StoreFocalPoints(root);
+    store.files.set("a.jpg", focused(0.25, 0.8));
+    const entry = { ...(await store.stat("a.jpg"))!, revision: "" };
+    expect(await points.of(store, entry)).toEqual({ x: 0.25, y: 0.8 });
+    points.save(true);
+    expect(existsSync(kept())).toBe(false);
   });
 });
 
@@ -507,7 +619,7 @@ describe('images.service: "cloudflare"', () => {
     expect(read("index.html")).toMatch(
       /srcset="\/cdn-cgi\/image\/width=320,[^/]+\/https:\/\/media\.example\/site\/a\.jpg\?v=\w+ 320w"/,
     );
-    expect(store.asked()).toEqual(["stat a.jpg"]);
+    expect(store.asked()).toEqual(["stat a.jpg", "read a.jpg"]);
   });
 
   test("a store the site carries is resized from its copy", async () => {

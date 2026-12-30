@@ -41,6 +41,7 @@ import { extractXmp, xmpFormatOf } from "@jxsuite/site/xmp-containers";
 import { readMediaRecord } from "@jxsuite/site/xmp-packet";
 
 import type { AssetMount } from "@jxsuite/schema/asset-paths";
+import type { FocalPoint } from "@jxsuite/site/xmp-packet";
 import type { ImageConfig, ImageManifest, ImageVariant } from "./image-optimizer.ts";
 import type { JxAttributeValue, JxDocument, JxMutableNode, JxStyle } from "@jxsuite/schema/types";
 import type { CacheManifest } from "./image-cache.ts";
@@ -297,7 +298,7 @@ export function resolveImagePath(src: string, projectRoot: string, mounts?: read
 }
 
 /** Focal points already read, keyed by the file's path, modified time and size. */
-const focusCache = new Map<string, string | null>();
+const focusCache = new Map<string, FocalPoint | null>();
 
 /** A fraction as a CSS percentage, to one decimal place. */
 function percent(fraction: number): string {
@@ -305,11 +306,11 @@ function percent(fraction: number): string {
 }
 
 /**
- * The `object-position` a picture's own focal point asks for, or `null` when the file names none,
- * cannot hold one, or cannot be read. A file whose metadata does not parse is a picture, not a
- * broken build: it is drawn as it was before it had a focal point.
+ * A picture's own focal point, or `null` when the file names none, cannot hold one, or cannot be
+ * read. A file whose metadata does not parse is a picture, not a broken build: it is drawn as it
+ * was before it had a focal point.
  */
-function focusPosition(absolute: string): string | null {
+function fileFocus(absolute: string): FocalPoint | null {
   const format = xmpFormatOf(absolute);
   if (format === null) {
     return null;
@@ -325,30 +326,28 @@ function focusPosition(absolute: string): string | null {
   if (cached !== undefined) {
     return cached;
   }
-  let position: string | null = null;
+  let focus: FocalPoint | null = null;
   try {
     const bytes = new Uint8Array(readFileSync(absolute));
-    const { focus } = readMediaRecord(extractXmp(bytes, format));
-    position = focus === null ? null : `${percent(focus.x)} ${percent(focus.y)}`;
+    ({ focus } = readMediaRecord(extractXmp(bytes, format)));
   } catch {
-    position = null;
+    focus = null;
   }
-  focusCache.set(stamp, position);
-  return position;
+  focusCache.set(stamp, focus);
+  return focus;
 }
 
 /**
  * Give an `<img>` its file's focal point as `object-position`. The author's own `objectPosition`
  * wins, a style written as something other than an object is left alone, and a bound, remote or
- * inline `src` names no file to read. Neither does one in an external store, whose original a build
- * does not download to look (specs/storage.md §7).
+ * inline `src` names no file to read. One in an external store is asked of the store, which answers
+ * without the picture being downloaded (specs/storage.md §7).
  */
-function applyFocalPoint(
+async function applyFocalPoint(
   node: JxMutableNode | JxDocument,
   src: JxAttributeValue | undefined,
-  projectRoot: string,
-  mounts: readonly AssetMount[],
-): void {
+  { mounts, projectRoot, stores }: ImagePass,
+): Promise<void> {
   if (!isString(src) || src === "" || src.includes("${")) {
     return;
   }
@@ -363,9 +362,13 @@ function applyFocalPoint(
     return;
   }
   const [path = ""] = src.split(/[?#]/);
-  const position = focusPosition(resolveImagePath(path, projectRoot, mounts));
-  if (position !== null) {
-    node.style = { ...style, objectPosition: position };
+  const stored = await stores?.media.file(src, stores.document);
+  const focus =
+    stores && stored
+      ? await stores.media.focus(stored)
+      : fileFocus(resolveImagePath(path, projectRoot, mounts));
+  if (focus !== null) {
+    node.style = { ...style, objectPosition: `${percent(focus.x)} ${percent(focus.y)}` };
   }
 }
 
@@ -821,13 +824,13 @@ async function transformImgNode(
   pass: ImagePass,
   containerWidth: number | null = null,
 ): Promise<boolean> {
-  const { config, mounts, projectRoot } = pass;
+  const { config } = pass;
   if (!node.attributes) {
     node.attributes = {};
   }
   const attrs = node.attributes;
   liftImageProperties(node, attrs);
-  applyFocalPoint(node, attrs.src, projectRoot, mounts);
+  await applyFocalPoint(node, attrs.src, pass);
 
   const variants = config.optimize
     ? await resolveVariants(

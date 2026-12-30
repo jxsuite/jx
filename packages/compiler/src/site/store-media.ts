@@ -35,12 +35,14 @@ import type {
 } from "@jxsuite/schema/asset-store";
 import { mediaTypeForPath } from "@jxsuite/schema/media-type";
 import type { JxDocument, JxElement } from "@jxsuite/schema/types";
+import type { FocalPoint } from "@jxsuite/site/xmp-packet";
 import { mapCssUrls, mapDocumentUrls, rewriteHtmlUrls } from "./base-path.ts";
 import type { UrlMap } from "./base-path.ts";
 import type { CacheManifest } from "./image-cache.ts";
 import { configHash, qualityFor, variantRecipe, variantWidths } from "./image-optimizer.ts";
 import type { ImageConfig, ImageManifest, ImageVariant } from "./image-optimizer.ts";
 import { resolveManifest } from "./image-transform.ts";
+import { StoreFocalPoints } from "./store-focus.ts";
 
 /** A file a reference names, found in its store. */
 export interface StoreFile {
@@ -99,10 +101,12 @@ export class StoreMedia {
   readonly #broken = new Map<string, { problem: string; documents: Set<string> }>();
   readonly #mentions = new Set<string>();
   readonly #warnings = new Set<string>();
+  readonly #focus: StoreFocalPoints;
 
   constructor(stores: readonly AssetStore[], options: StoreMediaOptions) {
     this.#stores = new Map(stores.map((store) => [store.name, store]));
     this.#options = options;
+    this.#focus = new StoreFocalPoints(options.projectRoot);
   }
 
   /**
@@ -168,6 +172,11 @@ export class StoreMedia {
       this.#images.set(key, image);
     }
     return image;
+  }
+
+  /** The focal point an image's own metadata names, read without downloading the image. */
+  focus({ entry, store }: StoreFile): Promise<FocalPoint | null> {
+    return this.#focus.of(store, entry);
   }
 
   /** Publish every store URL in a finished page. */
@@ -281,6 +290,11 @@ export class StoreMedia {
       copyFileSync(source, target);
     }
     return this.#outputs.size;
+  }
+
+  /** Keep for the next build what this one read of the originals. `complete`: every page compiled. */
+  save(complete: boolean): void {
+    this.#focus.save(complete);
   }
 
   /** What was wrong, for the build to report. */

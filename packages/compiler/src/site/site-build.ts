@@ -1907,6 +1907,7 @@ export async function buildSite(
     log(`Copying ${copied} file(s) from external stores...`);
     const problems = storeMedia.problems();
     errors.push(...problems.errors);
+    storeMedia.save(errors.length === 0);
     for (const message of problems.errors) {
       console.error(message);
     }
