@@ -20,6 +20,8 @@ import {
   reflectedAttribute,
 } from "../src/dom-properties.ts";
 
+import { reflectedName } from "../src/runtime.ts";
+
 import type { Reflection } from "../src/dom-properties.ts";
 
 /** The attribute a property writes, or `null`. */
@@ -256,5 +258,18 @@ describe("the table against @webref", () => {
         seen.add(`${tag} ${property}`);
       }
     }
+  });
+});
+
+describe("reflectedName", () => {
+  test("names the attribute the table gives every text property", () => {
+    const rows = [
+      ...GLOBAL_ROWS.map(([property, reflection]) => ({ property, reflection })),
+      ...ELEMENT_ROWS.map(([property, , reflection]) => ({ property, reflection })),
+    ].filter(({ reflection }) => reflection.kind === "text");
+    expect(rows.length).toBeGreaterThan(100);
+    expect(rows.map(({ property }) => [property, reflectedName(property)])).toEqual(
+      rows.map(({ property, reflection }) => [property, reflection.attribute]),
+    );
   });
 });

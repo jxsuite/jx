@@ -674,8 +674,9 @@ describe("compileClient — $ref bindings and attributes", () => {
       state: { val: "hello" },
       tagName: "div",
     };
-    const { html } = compileClient(doc, { title: "Test" });
-    expect(html).toContain(':value="val"');
+    const { files, html } = compileClient(doc, { title: "Test" });
+    expect(html).toContain(':value="_t0"');
+    expect(files[0]!.content).toContain('_t0: () => state.val ?? ""');
   });
 
   test("template on non-reserved prop creates property binding", () => {
@@ -1086,7 +1087,7 @@ describe("compileClient — mapped array advanced features", () => {
     const js = files[0]!.content;
     expect(js).toContain('.value="${item.v}"');
     expect(js).toContain('.title="${"t"}"');
-    expect(js).toContain('.label="${item?.l}"');
+    expect(js).toContain('label="${item?.l ?? nothing}"');
   });
 
   test("a literal row property is bound", () => {

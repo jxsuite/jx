@@ -44,6 +44,8 @@ Two properties are **protected**: `id` and `tagName` identify the element and ma
 
 A page the build prerenders is HTML, which has attributes rather than properties, so the build writes each property as the attribute the browser reflects it to: `href`, `src`, `alt`, `placeholder` and `type` under their own names, `htmlFor` as `for`, `colSpan` as `colspan`, `ariaLabel` as `aria-label`. A boolean property such as `disabled` follows the [boolean rule](#boolean-values). On a form control, `value`, `checked` and `selected` set the starting value, which is what the property shows until someone edits it. `innerText`, the `text` of an `<option>` and the `value` of a `<textarea>` become the element's text. A property set to the empty string writes an empty attribute, such as `title=""`, in Studio and in a built page alike; leave the property out when you mean no attribute.
 
+A property bound with a `$ref` can have nothing to read yet, for example while a request is loading. A text or number property then writes nothing: the element has no `href` or `title`, and an input's `value` is empty. The attribute appears when the value arrives and goes away if the value does.
+
 Some properties have no attribute at all, such as `indeterminate` on a checkbox or `scrollTop`. The build cannot write those, so they take effect only where the runtime renders the element. A custom element's own properties are the same: pass them as [props](/docs/framework/concepts/props-and-scope). Write an SVG element's attributes under `attributes`.
 
 Set each attribute one way. If a property and `attributes` both set one, `attributes` wins, except for a form control's live value, `checked` and `selected`.

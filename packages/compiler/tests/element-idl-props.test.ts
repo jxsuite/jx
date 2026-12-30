@@ -83,7 +83,8 @@ describe("emitMappedArray — IDL properties inside a map", () => {
     });
 
     // `$map/item` resolves to the callback's own `item` parameter.
-    expect(out).toContain('.value="${item}"');
+    // It reflects, so the attribute is bound: a missing value removes it (spec.md §8.1).
+    expect(out).toContain('value="${item ?? nothing}"');
   });
 
   test("emits a literal property on the map body", () => {

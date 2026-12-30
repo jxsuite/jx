@@ -2143,6 +2143,74 @@ export function propertyAttrText(reflection: Reflection, value: JxScope[string])
   return booleanAttrValue(reflection.attribute, on);
 }
 
+/** The `<input>` types whose `value` is the attribute itself, and never text someone edits. */
+const VALUE_REFLECTS: ReadonlySet<string> = new Set([
+  "button",
+  "checkbox",
+  "hidden",
+  "image",
+  "radio",
+  "reset",
+  "submit",
+]);
+
+/** Whether an `<input>`'s literal type makes its `value` reflect; with no type it is a text field. */
+function valueReflects(def: JxMutableNode): boolean {
+  const type = def.type ?? def.attributes?.type;
+  return isString(type) && VALUE_REFLECTS.has(type.toLowerCase());
+}
+
+/**
+ * How a generated module binds a DOM property to a `$ref`, so that a missing value writes nothing
+ * (spec.md §8.1) as the interpreter's `clearProperty` leaves it. The platform's setters turn
+ * `undefined` into the word "undefined" or into `0`, so such a property is not assigned:
+ *
+ * - `attribute`: it reflects, so the attribute is bound and a missing value removes it;
+ * - `text`: it is live text, or `attributes` names the same attribute, so a missing value is `""`;
+ * - `property`: anything else is assigned as it is. A custom element's properties are props (§13.2).
+ *
+ * @param {JxMutableNode} def - The element
+ * @param {string} key - The DOM property name
+ * @returns {{ form: "attribute"; name: string } | { form: "property" | "text" }}
+ */
+export function boundPropertyForm(
+  def: JxMutableNode,
+  key: string,
+): { form: "attribute"; name: string } | { form: "property" | "text" } {
+  const tag = isString(def.tagName) ? def.tagName : "div";
+  if (tag.includes("-")) {
+    return { form: "property" };
+  }
+  if (isContentProperty(tag, key)) {
+    return { form: "text" };
+  }
+  const reflection = reflectedAttribute(tag, key);
+  if (reflection?.kind !== "text") {
+    return { form: "property" };
+  }
+  const shared = Object.keys(def.attributes ?? {}).some(
+    (name) => name.toLowerCase() === reflection.attribute,
+  );
+  const live = reflection.live && !(key === "value" && valueReflects(def));
+  return live || shared ? { form: "text" } : { form: "attribute", name: reflection.attribute };
+}
+
+/**
+ * A property bound to a `$ref`, as one part of a lit template ({@link boundPropertyForm}).
+ *
+ * @param {JxMutableNode} def - The element
+ * @param {string} key - The DOM property name
+ * @param {string} read - The expression the `$ref` lowers to
+ * @returns {string}
+ */
+export function litBoundProperty(def: JxMutableNode, key: string, read: string): string {
+  const bound = boundPropertyForm(def, key);
+  if (bound.form === "attribute") {
+    return `${bound.name}="\${${read} ?? nothing}"`;
+  }
+  return `.${key}="\${${read}${bound.form === "text" ? ' ?? ""' : ""}}"`;
+}
+
 /** The properties `buildAttrs` has always written, in the order it writes them. */
 const LEADING_PROPERTIES = ["hidden", "tabIndex", "title", "lang", "dir"] as const;
 
