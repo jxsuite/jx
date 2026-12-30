@@ -181,7 +181,14 @@ describe("STUDIO_ROUTES", () => {
     ];
     expect(files.map(({ method }) => method)).toEqual(["GET", "PUT", "DELETE"]);
     expect(new Set(files.map(({ path }) => path)).size).toBe(1);
-    for (const route of [...files, STUDIO_ROUTES.mediaStoreInfo, STUDIO_ROUTES.mediaStoreMove]) {
+    for (const route of [
+      ...files,
+      STUDIO_ROUTES.mediaStoreInfo,
+      STUDIO_ROUTES.mediaStoreMove,
+      STUDIO_ROUTES.mediaStoreOptimize,
+      STUDIO_ROUTES.mediaStoreOptimizing,
+      STUDIO_ROUTES.mediaStorePrune,
+    ]) {
       expect(route.optional).toBe(true);
     }
   });

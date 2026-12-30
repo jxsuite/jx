@@ -32,6 +32,11 @@ export interface DataActionsView {
   /** "Test Connection", or "Testing…" while one is in flight. */
   testLabel: string;
   testDisabled: boolean;
+  /** A store's optimized sizes can be made and removed; no other section has any. */
+  upkeepState: Shown;
+  /** "Optimize images", or how far the pass is while one runs. */
+  optimizeLabel: string;
+  upkeepDisabled: boolean;
   resultState: Shown;
   /** `"true"` or `"false"` — a word, because a document switches and styles on words. */
   resultOk: string;
@@ -46,6 +51,8 @@ export interface DataActionsCallbacks {
   test: () => void;
   push: () => void;
   openGrid: () => void;
+  optimize: () => void;
+  prune: () => void;
 }
 
 export interface DataActionsSurfaceHandle {
@@ -62,6 +69,9 @@ function project(scope: DataActionsScope, view: DataActionsView): void {
   scope.testState = view.testState;
   scope.testLabel = view.testLabel;
   scope.testDisabled = view.testDisabled;
+  scope.upkeepState = view.upkeepState;
+  scope.optimizeLabel = view.optimizeLabel;
+  scope.upkeepDisabled = view.upkeepDisabled;
   scope.resultState = view.resultState;
   scope.resultOk = view.resultOk;
   scope.resultText = view.resultText;
@@ -84,6 +94,9 @@ export function mountDataActionsSurface(
   const scope: DataActionsScope = reactive<DataActionsScope>({
     dataState: "hidden",
     openGrid: actions.openGrid,
+    optimize: actions.optimize,
+    optimizeLabel: "Optimize images",
+    prune: actions.prune,
     push: actions.push,
     resultOk: "false",
     resultState: "hidden",
@@ -93,6 +106,8 @@ export function mountDataActionsSurface(
     testDisabled: false,
     testLabel: "Test Connection",
     testState: "hidden",
+    upkeepDisabled: false,
+    upkeepState: "hidden",
   });
   project(scope, view);
 

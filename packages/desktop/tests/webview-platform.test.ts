@@ -86,6 +86,9 @@ const responses = new Map<string, JsonValue>(
     mediaStoreDelete: null,
     mediaStoreInfo: { capabilities: { copy: true, move: true, write: true }, delivery: "store" },
     mediaStoreMove: { ok: true },
+    mediaStoreOptimize: { running: true },
+    mediaStoreOptimizing: { running: false },
+    mediaStorePrune: { paths: ["_jx/a"] },
     mediaStoreRead: { data: btoa("bytes") },
     mediaStoreWrite: { path: "a.jpg", revision: "2" },
     dataPush: { applied: false, plan: [{ kind: "createTable", summary: "Create" }] },
@@ -642,6 +645,10 @@ describe("chromium desktop platform", () => {
       ok: true,
     });
     await files.remove(at);
+    const upkeep = platform.mediaStoreUpkeep!;
+    expect(await upkeep.optimize("media")).toMatchObject({ running: true });
+    expect(await upkeep.progress("media")).toMatchObject({ running: false });
+    expect(await upkeep.prune({ dryRun: true, store: "media" })).toEqual({ paths: ["_jx/a"] });
     const push = await platform.dataPush!({ dryRun: true });
     expect(push.plan).toHaveLength(1);
     const rows = await platform.dataRows!({ limit: 50, table: "posts" });

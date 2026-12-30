@@ -34,6 +34,7 @@ import type {
   RenameResult,
   KeyValuePatch,
   MediaStoreFiles,
+  MediaStoreUpkeep,
   SecretsSetResponse,
   CloudflareAuth,
   EnvironmentResponse,
@@ -80,12 +81,23 @@ import type { CfProxyEnvelope } from "./cloud";
 import type {
   MediaStoreInfo,
   MediaStoreListRequest,
+  MediaStoreOptimizeProgress,
+  MediaStorePruneResult,
   StoreEntry,
   ResolvePathsRequest,
   ResolvePathsResult,
   StoreListing,
   UploadResult,
 } from "@jxsuite/protocol";
+
+/** A POST whose body is JSON. */
+function jsonPost(body: string): RequestInit {
+  return {
+    body,
+    headers: { "Content-Type": "application/json" },
+    method: "POST",
+  };
+}
 
 /** What `POST /__studio/activate` answers that Studio reads: the project origin's canvas document. */
 interface ActivateReply {
@@ -1187,15 +1199,7 @@ export function createDevServerPlatform() {
         return await readJson<MediaStoreInfo>(res);
       },
       async move(request) {
-        const res = await storeRoute(
-          "move",
-          {},
-          {
-            body: JSON.stringify(request),
-            headers: { "Content-Type": "application/json" },
-            method: "POST",
-          },
-        );
+        const res = await storeRoute("move", {}, jsonPost(JSON.stringify(request)));
         return await readJson<RenameResult>(res);
       },
       async read({ path, store }) {
@@ -1211,6 +1215,22 @@ export function createDevServerPlatform() {
         return res.status === 409 ? null : await readJson<StoreEntry>(res);
       },
     } satisfies MediaStoreFiles,
+
+    /** Upkeep of a store's optimized sizes (`/__studio/storage/{optimize,prune}`). */
+    mediaStoreUpkeep: {
+      async optimize(store) {
+        const res = await storeRoute("optimize", {}, jsonPost(JSON.stringify({ store })));
+        return await readJson<MediaStoreOptimizeProgress>(res);
+      },
+      async progress(store) {
+        const res = await storeRoute("optimize", { store });
+        return await readJson<MediaStoreOptimizeProgress>(res);
+      },
+      async prune(request) {
+        const res = await storeRoute("prune", {}, jsonPost(JSON.stringify(request)));
+        return await readJson<MediaStorePruneResult>(res);
+      },
+    } satisfies MediaStoreUpkeep,
 
     /** Connector connections with configured state, table names, and provider metadata. */
     async dataConnections(): Promise<DataConnectionsResponse> {

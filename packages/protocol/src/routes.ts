@@ -544,6 +544,26 @@ export const STUDIO_ROUTES = {
       "RenameResult (backs mediaStoreFiles.move)",
     "Studio shows a store's files and changes none of them.",
   ),
+  mediaStoreOptimize: route(
+    "POST",
+    "/__studio/storage/optimize",
+    "Start making the optimized sizes a store's images lack {store}, or join the pass already " +
+      "running → MediaStoreOptimizeProgress (backs mediaStoreUpkeep.optimize)",
+    "Settings offers no Optimize images; `jx storage optimize` does the same.",
+  ),
+  mediaStoreOptimizing: route(
+    "GET",
+    "/__studio/storage/optimize",
+    "How far that pass is ?store= → MediaStoreOptimizeProgress (backs mediaStoreUpkeep.progress)",
+    "Settings offers no Optimize images; `jx storage optimize` does the same.",
+  ),
+  mediaStorePrune: route(
+    "POST",
+    "/__studio/storage/prune",
+    "List a store's unused optimized sizes {store, dryRun}, and remove them when dryRun is false " +
+      "→ MediaStorePruneResult (backs mediaStoreUpkeep.prune)",
+    "Settings offers no Remove unused sizes; `jx storage prune` does the same.",
+  ),
 
   // ─── Data surface (connector domain owner console) ───────────────────────
   // These routes intentionally bypass table permission rules — the backend boundary

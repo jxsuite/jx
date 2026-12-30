@@ -239,6 +239,21 @@ void mock.module("../src/site/format-command.ts", () => ({
   },
 }));
 
+export const runStorageCalls: { argv: readonly string[]; cwd: string }[] = [];
+
+let runStorageImpl: () => Promise<boolean> = () => Promise.resolve(true);
+
+export function setRunStorage(impl: typeof runStorageImpl) {
+  runStorageImpl = impl;
+}
+
+void mock.module("../src/site/storage-command.ts", () => ({
+  runStorage: (cwd: string, argv: readonly string[]) => {
+    runStorageCalls.push({ argv, cwd });
+    return runStorageImpl();
+  },
+}));
+
 export const previewCalls: { distDir: string; port: number; projectRoot?: string | undefined }[] =
   [];
 

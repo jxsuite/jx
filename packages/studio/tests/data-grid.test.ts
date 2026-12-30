@@ -311,6 +311,69 @@ describe("data section actions", () => {
     expect(dataSectionActions("storage", true)).toBeNull();
   });
 
+  test("a store's images are optimized from its entry, which then says what was made", async () => {
+    let asked = 0;
+    const pass = { done: 1, failures: [], made: 1, running: true, total: 2 };
+    installDataPlatform({
+      overrides: {
+        mediaStoreUpkeep: {
+          optimize: async () => ({ ...pass, running: false }),
+          progress: async () => pass,
+          prune: async () => {
+            asked += 1;
+            return { paths: [] };
+          },
+        },
+      },
+    });
+    const none = await mountActions("storage", null, true);
+    expect(control(none, "optimize").hasAttribute("disabled")).toBeTrue();
+    control(none, "optimize").dispatchEvent(new Event("click", { bubbles: true }));
+    none.remove();
+    const host = await mountActions("storage", "media", true);
+    control(host, "optimize").click();
+    await flush(3);
+    expect(textOf(host, "result")).toBe("media: Made the optimized sizes of 1 image.");
+    expect(textOf(host, "optimize")).toBe("Optimize images");
+    control(host, "prune").click();
+    await flush(3);
+    expect(asked).toBe(1);
+    expect(textOf(host, "result")).toContain("No unused size");
+    const other = await mountActions("connections", "main");
+    expect(part(other, "optimize")).toBeNull();
+    host.remove();
+    other.remove();
+  });
+
+  test("upkeep that outlives its project reports to nobody", async () => {
+    let finish = () => {};
+    installDataPlatform({
+      overrides: {
+        mediaStoreUpkeep: {
+          optimize: async () => await Promise.reject(new Error("unused")),
+          progress: async () => await Promise.reject(new Error("unused")),
+          prune: async () => {
+            await new Promise<void>((resolve) => {
+              finish = resolve;
+            });
+            return { paths: [] };
+          },
+        },
+      },
+    });
+    const host = await mountActions("storage", "media", true);
+    control(host, "prune").click();
+    await flush(3);
+    expect(control(host, "prune").hasAttribute("disabled")).toBeTrue();
+    resetDataGridState();
+    finish();
+    await flush(3);
+    const fresh = await mountActions("storage", "media", true);
+    expect(part(fresh, "result")).toBeNull();
+    host.remove();
+    fresh.remove();
+  });
+
   test("Test and Push act on the entry selected since the row was mounted", async () => {
     const calls = installDataPlatform();
     const host = await mountActions("connections", null);

@@ -16,8 +16,8 @@ import {
 import type { AssetStore, StoreEntry, StoreErrorCode } from "@jxsuite/schema/asset-store";
 import type { FormatRegistry } from "@jxsuite/schema/format-registry";
 import { storeOpener } from "@jxsuite/compiler/asset-stores";
-import { makeStoreSizes } from "@jxsuite/compiler/store-sizes";
-import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import { makeStoreSizes, optimizeStore, pruneStore } from "@jxsuite/compiler/store-sizes";
+import { isBoolean, isJsonObject, isString } from "@jxsuite/schema/guards";
 import { mediaTypeForPath } from "@jxsuite/schema/media-type";
 import { errorMessage } from "@jxsuite/schema/parse";
 import type { JsonValue } from "@jxsuite/schema/types";
@@ -27,6 +27,9 @@ import type {
   MediaStoreInfo,
   MediaStoreListRequest,
   MediaStoreMoveRequest,
+  MediaStoreOptimizeProgress,
+  MediaStorePruneRequest,
+  MediaStorePruneResult,
   MediaStoreWriteRequest,
   ProblemTypeName,
   StoreListing,
@@ -102,14 +105,25 @@ export async function readMediaStoreFile(projectRoot: string, request: StoreRef)
 /** The images whose sizes are still being made, one after another: encoding fills every core. */
 let sizing: Promise<void> = Promise.resolve();
 
+/** Run one image's encoding after every one asked for before it. */
+function inTurn<Answer>(work: () => Promise<Answer>): Promise<Answer> {
+  const before = sizing;
+  const result = (async () => {
+    await before;
+    return await work();
+  })();
+  sizing = (async () => {
+    await result.catch(() => null);
+  })();
+  return result;
+}
+
 /**
  * Make an added image's sizes once everything added before it has its own. Nobody waits for them:
  * the original is usable already, and a build makes whichever are missing.
  */
 function queueSizes(store: AssetStore, entry: StoreEntry, projectRoot: string): void {
-  const before = sizing;
-  sizing = (async () => {
-    await before;
+  void inTurn(async () => {
     try {
       await makeStoreSizes(store, entry, projectRoot);
     } catch (error) {
@@ -118,12 +132,78 @@ function queueSizes(store: AssetStore, entry: StoreEntry, projectRoot: string): 
           `makes them: ${errorMessage(error)}`,
       );
     }
-  })();
+  });
 }
 
 /** Resolves when every size queued so far is made, for a host that is about to stop. */
 export async function storeSizesMade(): Promise<void> {
   await sizing;
+}
+
+/** The last pass over each store's images since this host started, by project and store. */
+const passes = new Map<string, MediaStoreOptimizeProgress>();
+
+const passKey = (projectRoot: string, store: string) => `${projectRoot}\n${store}`;
+
+/** Go over a store's images, keeping `pass` in step. How it ended is part of the pass. */
+async function runPass(
+  store: AssetStore,
+  projectRoot: string,
+  pass: MediaStoreOptimizeProgress,
+): Promise<void> {
+  try {
+    await optimizeStore(store, projectRoot, {
+      onProgress: (progress) => {
+        Object.assign(pass, progress);
+      },
+      turn: inTurn,
+    });
+  } catch (error) {
+    pass.error = errorMessage(error);
+  }
+  pass.running = false;
+}
+
+/**
+ * Start making the sizes a store's images lack, or join the pass already running. Answers at once,
+ * because a large store takes longer than a request may.
+ */
+export async function optimizeMediaStore(
+  projectRoot: string,
+  name: string,
+): Promise<MediaStoreOptimizeProgress> {
+  const store = await openStore(projectRoot, name);
+  const key = passKey(projectRoot, name);
+  const current = passes.get(key);
+  if (current?.running) {
+    return current;
+  }
+  const pass = { ...NO_PASS, running: true };
+  passes.set(key, pass);
+  void runPass(store, projectRoot, pass);
+  return pass;
+}
+
+const NO_PASS: MediaStoreOptimizeProgress = {
+  done: 0,
+  failures: [],
+  made: 0,
+  running: false,
+  total: 0,
+};
+
+/** How far the last pass over a store's images is. */
+export function mediaStoreProgress(projectRoot: string, name: string): MediaStoreOptimizeProgress {
+  return passes.get(passKey(projectRoot, name)) ?? NO_PASS;
+}
+
+/** Remove the sizes no image of a store has any more, or only list them. */
+export async function pruneMediaStore(
+  projectRoot: string,
+  { dryRun, store: name }: MediaStorePruneRequest,
+): Promise<MediaStorePruneResult> {
+  const store = await openStore(projectRoot, name);
+  return { paths: await pruneStore(store, dryRun) };
 }
 
 /**
@@ -270,6 +350,28 @@ function moveRequestOf(body: JsonValue): MediaStoreMoveRequest | null {
   return isString(from) && isString(store) && isString(to) ? { from, store, to } : null;
 }
 
+/** A request's body, or null when it is not JSON. */
+async function bodyOf(req: Request): Promise<JsonValue> {
+  /* SAFETY: `json()` resolves to exactly the JSON type, and rejects on anything else. */
+  return (await req.json().catch(() => null)) as JsonValue;
+}
+
+/** The rows that change what a store holds beside its files: its optimized sizes. */
+async function answerUpkeep(row: string, req: Request, projectRoot: string): Promise<Response> {
+  const body = await bodyOf(req);
+  const { dryRun, store } = isJsonObject(body) ? body : { dryRun: null, store: null };
+  if (!isString(store)) {
+    return problem("invalidRequest", "Expected store");
+  }
+  if (row === "POST optimize") {
+    return Response.json(await optimizeMediaStore(projectRoot, store));
+  }
+  // Said and not assumed: a request that forgot it must not remove anything.
+  return isBoolean(dryRun)
+    ? Response.json(await pruneMediaStore(projectRoot, { dryRun, store }))
+    : problem("invalidRequest", "Expected dryRun");
+}
+
 /** The rows of `/__studio/storage/*`, once the project they act on is known. */
 async function answer(
   req: Request,
@@ -279,12 +381,13 @@ async function answer(
 ): Promise<Response | null> {
   const row = `${req.method} ${url.pathname.slice(STORAGE_ROUTES.length)}`;
   if (row === "POST move") {
-    /* SAFETY: `json()` resolves to exactly the JSON type, and rejects on anything else. */
-    const body = (await req.json().catch(() => null)) as JsonValue;
-    const request = moveRequestOf(body);
+    const request = moveRequestOf(await bodyOf(req));
     return request === null
       ? problem("invalidRequest", "Expected store, from and to")
       : Response.json(await moveMediaStoreFile(projectRoot, request, () => formats(projectRoot)));
+  }
+  if (row === "POST optimize" || row === "POST prune") {
+    return await answerUpkeep(row, req, projectRoot);
   }
   if (!ROWS.has(row)) {
     return null;
@@ -304,6 +407,9 @@ async function answer(
   }
   if (row === "GET info") {
     return Response.json(await describeMediaStore(projectRoot, store));
+  }
+  if (row === "GET optimize") {
+    return Response.json(mediaStoreProgress(projectRoot, store));
   }
   const path = url.searchParams.get("path");
   if (!path) {
@@ -339,6 +445,7 @@ const ROWS: ReadonlySet<string> = new Set([
   "GET list",
   "GET info",
   "GET file",
+  "GET optimize",
   "PUT file",
   "DELETE file",
 ]);

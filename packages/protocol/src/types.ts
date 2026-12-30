@@ -87,6 +87,35 @@ export interface MediaStoreMoveRequest {
   to: string;
 }
 
+/**
+ * How far making the sizes of a store's images is. A store with no pass, now or since the host
+ * started, answers zeros and `running: false`.
+ */
+export interface MediaStoreOptimizeProgress {
+  running: boolean;
+  /** The images in the store; 0 until it has been read. */
+  total: number;
+  done: number;
+  /** The images whose sizes were missing and are made. */
+  made: number;
+  /** The images whose sizes could not be made. */
+  failures: { path: string; error: string }[];
+  /** Why the pass ended early. */
+  error?: string;
+}
+
+/** `POST /__studio/storage/prune`. */
+export interface MediaStorePruneRequest {
+  store: string;
+  /** Answer what would be removed, and remove nothing. */
+  dryRun: boolean;
+}
+
+/** The paths of the sizes removed, or that would be. */
+export interface MediaStorePruneResult {
+  paths: string[];
+}
+
 // ─── Errors ──────────────────────────────────────────────────────────────────
 
 /**

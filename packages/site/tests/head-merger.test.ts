@@ -514,3 +514,23 @@ describe("unrenderedHeadWarnings (§8.1)", () => {
     ]);
   });
 });
+
+describe("text in a head element", () => {
+  const text = (tagName: string, textContent: string) => renderHead([{ tagName, textContent }]);
+
+  test("a title is text, whatever it holds", () => {
+    const entry = { children: ["Q&A </title><script>"], tagName: "title" };
+    expect(renderHead([entry])).toBe("<title>Q&amp;A &lt;/title>&lt;script></title>");
+  });
+
+  test("a script or a style cannot be ended by what it holds", () => {
+    expect(text("script", 'a && "</script>"')).toBe(String.raw`<script>a && "<\/script>"</script>`);
+    expect(text("script", "<!-- <script>")).toBe(String.raw`<script><\!-- <script></script>`);
+    expect(text("script", "a <!-- b")).toBe("<script>a <!-- b</script>");
+    expect(text("style", "a{} </STYLE>")).toBe(String.raw`<style>a{} <\/STYLE></style>`);
+  });
+
+  test("other elements hold the markup their author wrote", () => {
+    expect(text("noscript", "<style>a{}</style>")).toBe("<noscript><style>a{}</style></noscript>");
+  });
+});

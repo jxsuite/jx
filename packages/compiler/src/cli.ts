@@ -32,6 +32,8 @@ Commands:
   convert <paths…> Move documents and the project file between .json and .jxn, repairing references
   format [paths…]  Format .jxn files and the code they hold (requires @jxsuite/server and Bun)
   db push [root]   Sync data tables, then section owners' steps, to their connections (additive-only)
+  storage optimize [root]  Make the missing optimized sizes of the images in external stores
+  storage prune [root]     List the optimized sizes whose image is gone, and remove them with --yes
 
 Options:
   --verbose      Print detailed build progress
@@ -42,6 +44,8 @@ Options:
   --port <n>     dev/preview: port to listen on (default 3000 / 4173)
   --dry-run      db push: print the statements without executing them
   --connection   db push: restrict to one connection name
+  --store <name> storage: only this store (default: every store the project declares)
+  --yes          storage prune: remove what is listed
   --strict       validate: fail on an overlay or accessibility lint error, not only a schema error
   --to <format>  convert: jxn or json
   --drop-comments convert: convert a .jxn file to .json even though it has comments
@@ -64,6 +68,18 @@ Options:
       process.exit(1);
     }
     return;
+  }
+
+  if (command === "storage") {
+    try {
+      const { runStorage } = await import("./site/storage-command.ts");
+      if (await runStorage(process.cwd(), args.slice(1))) {
+        return;
+      }
+    } catch (error) {
+      console.error(errorMessage(error));
+    }
+    process.exit(1);
   }
 
   // `db push` is a two-word command; normalize it before the flag/positional split.

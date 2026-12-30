@@ -3023,14 +3023,15 @@ function inertTextHtml(resolved: string): string {
 }
 
 /**
- * A resolved attribute value with any `${` split by a zero-width space. An entity cannot be written
- * into an attribute, and a value that kept the sequence would be bound as a template again.
+ * A resolved attribute, prop or style value with any `${` in it split by a zero-width space. An
+ * entity cannot be written into one, and a value that kept the sequence would be evaluated as a
+ * template again. A value that is not a string holds no template and is answered as it is.
  *
- * @param {string} resolved
- * @returns {string}
+ * @param {Value} resolved
+ * @returns {Value | string}
  */
-function inertAttribute(resolved: string): string {
-  return resolved.replaceAll("${", "$\u200B{");
+function inertValue<Value>(resolved: Value): Value | string {
+  return isString(resolved) ? resolved.replaceAll("${", "$\u200B{") : resolved;
 }
 
 /**
@@ -3063,13 +3064,15 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
   for (const [k, v] of Object.entries(template)) {
     // Each branch reads `template[k]` through its declared member, which is the same value as `v`.
     if (k === "children" && Array.isArray(template.children)) {
-      node.children = template.children.map((child) => {
+      node.children = template.children.flatMap((child) => {
         if (isString(child)) {
-          return isTemplateString(child)
-            ? (textChildValue(evaluateMapTemplate(child, scope)) ?? child)
-            : child;
+          const text = isTemplateString(child)
+            ? textChildValue(evaluateMapTemplate(child, scope))
+            : null;
+          // The text is data, so a `${` in it is not a template (compiler.md §2.2).
+          return text === null ? [child] : markLiteral([text]);
         }
-        return expandMapTemplate(child, scope);
+        return [expandMapTemplate(child, scope)];
       });
     } else if (k === "style" && isNonNullObject(template.style)) {
       const style: JxStyle = { ...template.style };
@@ -3077,7 +3080,8 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
         if (isTemplateString(sv)) {
           /* SAFETY: template evaluation yields a substituted scalar for the declaration it was
              written as, and the style compilers interpolate declaration values into CSS text. */
-          style[sk] = (evaluateMapTemplate(sv, scope) as string | number | undefined) ?? sv;
+          const resolved = evaluateMapTemplate(sv, scope) as string | number | undefined;
+          style[sk] = inertValue(resolved) ?? sv;
         }
       }
       node.style = style;
@@ -3088,10 +3092,7 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
           /* SAFETY: the result replaces the attribute value it was written as, and the compile
              targets write attribute values into markup as their string form. */
           const resolved = evaluateMapTemplate(av, scope) as JxAttributeValue | undefined;
-          attrs[ak] =
-            isString(resolved) && resolved.includes("${")
-              ? inertAttribute(resolved)
-              : (resolved ?? av);
+          attrs[ak] = inertValue(resolved) ?? av;
         }
       }
       node.attributes = attrs;
@@ -3108,7 +3109,7 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
              authored at that prop would be. */
           const resolved = evaluateMapTemplate(pv, scope) as JsonValue | undefined;
           // Null = evaluation error → keep template string; undefined = missing data → use null
-          props[pk] = resolved !== null ? (resolved ?? null) : pv;
+          props[pk] = resolved !== null ? (inertValue(resolved) ?? null) : pv;
         }
       }
       node.$props = props;
@@ -3206,8 +3207,8 @@ function resolveDocTemplates(
       if (isTemplateString(v)) {
         /* SAFETY: the result replaces the declaration value it was written as, and the page style
            pass interpolates declaration values into CSS text. */
-        node.style[k] =
-          (evaluateStaticTemplate(v, scope) as string | number | JxStyle | undefined) ?? v;
+        const resolved = evaluateStaticTemplate(v, scope) as string | number | JxStyle | undefined;
+        node.style[k] = inertValue(resolved) ?? v;
       }
     }
   }
@@ -3217,12 +3218,8 @@ function resolveDocTemplates(
         /* SAFETY: the result replaces the attribute value it was written as, and the compile
            targets write attribute values into markup as their string form. */
         const resolved = evaluateStaticTemplate(v, scope) as JxAttributeValue | null;
-        // A resolved value is data: a `${` left in it must not become a template a second time. An
-        // Entity cannot be written into an attribute, so the sequence is split with a zero-width space.
-        node.attributes[k] =
-          isString(resolved) && resolved.includes("${")
-            ? inertAttribute(resolved)
-            : (resolved ?? v);
+        // A resolved value is data: a `${` left in it must not become a template a second time.
+        node.attributes[k] = inertValue(resolved) ?? v;
       }
     }
   }
@@ -3233,7 +3230,8 @@ function resolveDocTemplates(
         /* SAFETY: props leave the build only as JSON (`expandComponents` writes them into
            `data-jx-props` with JSON.stringify), so a result is serialized exactly as a value
            authored at that prop would be. */
-        props[k] = (evaluateStaticTemplate(v, scope) as JsonValue | null) ?? v;
+        const resolved = evaluateStaticTemplate(v, scope) as JsonValue | null;
+        props[k] = inertValue(resolved) ?? v;
       }
     }
   }
@@ -3274,8 +3272,10 @@ function resolveDocTemplates(
         }
         const resolvedText = textChildValue(resolved);
         if (resolvedText !== null) {
-          node.children[i] = resolvedText;
-          i += 1;
+          // The text is data, so a `${` in it is not a template (compiler.md §2.2).
+          const parts = markLiteral([resolvedText]);
+          node.children.splice(i, 1, ...parts);
+          i += parts.length;
           continue;
         }
       }

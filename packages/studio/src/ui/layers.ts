@@ -146,6 +146,8 @@ export interface ConfirmDialogOptions {
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
+  /** Draw a body under the message, such as the list of what the answer is about. */
+  island?: (host: HTMLElement) => void;
 }
 
 /**
@@ -189,6 +191,7 @@ export function showConfirmDialog(
       headline,
       layer: layerHost("dialog"),
       ...messageOptions(message),
+      ...(opts.island && { island: opts.island }),
       onCancel: () => done(false),
       onClosed: () => done(false),
       onConfirm: () => done(true),

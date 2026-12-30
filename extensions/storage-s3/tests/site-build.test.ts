@@ -197,6 +197,88 @@ test("pages come from documents and photo folders in the bucket", async () => {
   expect(read("posts/hello")).toMatch(/https:\/\/media\.example\/_jx\/[^ ]+\/deck-320-/);
 });
 
+test("text from the bucket is text in the page, whatever it looks like", async () => {
+  project({ publicUrl: "https://media.example" }, { projects: content.projects });
+  const bold = "</script></title></style><b data-from='store'>";
+  const run = "${globalThis.fromStore = 'ran'}";
+  s3.put(`site/projects/Deck <b>${run}/1 "<b> ${run}.jpg`);
+  s3.put(`site/projects/Deck <b>${run}/index.md`, `---\ndescription: "${bold}${run}"\n---\n`);
+  const text = "${state.project.data.description}";
+  write("components/store-text.json", {
+    children: [
+      { tagName: "p", textContent: "${state.label}" },
+      { onclick: { $ref: "#/state/grow" }, tagName: "button", textContent: "${state.count}" },
+    ],
+    state: {
+      count: 0,
+      grow: { $prototype: "Function", body: "state.count += 1" },
+      label: "",
+    },
+    tagName: "store-text",
+  });
+  write("components/store-label.json", {
+    children: ["${state.label}", { tagName: "b", textContent: "${state.label}" }],
+    state: { label: "" },
+    tagName: "store-label",
+  });
+  write("pages/projects/[slug].json", {
+    $elements: [
+      { $ref: "../../components/store-text.json" },
+      { $ref: "../../components/store-label.json" },
+    ],
+    $head: [
+      { attributes: { content: text, name: "description" }, tagName: "meta" },
+      {
+        attributes: { type: "application/ld+json" },
+        tagName: "script",
+        textContent: { description: text },
+      },
+    ],
+    $paths: { contentType: "projects" },
+    children: [
+      { tagName: "h1", textContent: "${state.project.data.name}" },
+      { attributes: { title: text }, children: [text], tagName: "p" },
+      { $props: { label: text }, tagName: "store-text" },
+      { $props: { label: { $ref: "#/state/project/data/description" } }, tagName: "store-text" },
+      { $props: { label: text }, tagName: "store-label" },
+      { $props: { label: { $ref: "#/state/project/data/description" } }, tagName: "store-label" },
+      { style: { content: text }, tagName: "i" },
+      {
+        $prototype: "Array",
+        items: { $ref: "#/state/project/data/photos" },
+        map: {
+          children: [
+            { attributes: { alt: "${$map.item.name}", src: "${$map.item.src}" }, tagName: "img" },
+            "${$map.item.name}",
+            { $props: { label: "${$map.item.name}" }, tagName: "store-label" },
+          ],
+          style: { "--photo": "${$map.item.name}" },
+          tagName: "figure",
+        },
+      },
+    ],
+    state: {
+      project: {
+        $prototype: "ContentEntry",
+        contentType: "projects",
+        id: { $ref: "#/$params/slug" },
+      },
+    },
+    tagName: "main",
+    title: text,
+  });
+  const { errors } = await buildSite(TMP);
+  expect(errors).toEqual([]);
+  const [slug = ""] = readdirSync(join(TMP, "dist/projects"));
+  const html = readFileSync(join(TMP, "dist/projects", slug, "index.html"), "utf8");
+  expect(globalThis).not.toHaveProperty("fromStore");
+  expect(html).toContain("&lt;b data-from=");
+  // A script's and a style's text is not markup, and neither is ended early.
+  const markup = html.replaceAll(/<(script|style)\b[\s\S]*?<\/\1>/g, "");
+  expect(markup).not.toContain("<b data-from");
+  expect(markup).not.toContain("</style");
+});
+
 test("content that cannot be read fails the build rather than leaving its pages out", async () => {
   project({ publicUrl: "https://media.example" }, content);
   s3.answers.push(...Array.from({ length: 20 }, () => new Response("", { status: 403 })));

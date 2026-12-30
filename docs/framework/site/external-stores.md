@@ -6,6 +6,7 @@ spec:
   - storage.md#4
   - storage.md#6.1
   - storage.md#6.2
+  - storage.md#6.3
   - storage.md#7
   - storage.md#8
   - storage.md#9
@@ -21,6 +22,7 @@ code:
   - extensions/storage-webdav/src/webdav.ts
   - packages/compiler/src/site/store-media.ts
   - packages/compiler/src/site/store-sizes.ts
+  - packages/compiler/src/site/storage-command.ts
 ---
 
 # External stores
@@ -195,6 +197,35 @@ Images from a store get the same responsive sizes as [any other image](/docs/fra
 | `"site"`          | In `dist/`, made by the build as for local images                                                              |
 
 Stored sizes go in a folder called `_jx` at the root of the store. Leave that folder alone: it's never treated as part of your library, and a published page may be using what is in it. Replacing a photo makes new sizes under new names and leaves the old ones, so an earlier deploy keeps working.
+
+### Make sizes for files you add another way
+
+Studio makes the sizes of photos you add in Studio. For photos that got into the store some other way, the next build makes the sizes it needs, which can make that build slow. To make them all beforehand, open **Settings › Storage**, choose the store and press **Optimize images**, or run:
+
+```bash
+jx storage optimize
+```
+
+Only images that lack a size are downloaded.
+
+### Remove sizes you no longer need
+
+When you replace or delete a photo, its old sizes stay in the store. To clear them out, publish your site, then press **Remove unused sizes** in the same place, or run:
+
+```bash
+jx storage prune
+jx storage prune --yes
+```
+
+The first command only lists what would go. The second removes it. In Studio you see the list and confirm it.
+
+A size goes only when its photo is no longer in the store and the size is more than 30 days old. Nothing ever removes one by itself.
+
+:::doc-warning
+Publish before you remove sizes. A site published before you replaced a photo still shows the old one's sizes, and removing them breaks that picture for visitors. That includes preview deploys of other branches.
+:::
+
+### Stores that keep no sizes
 
 If the store can only be read, the build says so and keeps new sizes in `dist/`.
 

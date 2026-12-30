@@ -52,6 +52,9 @@ import type {
   MediaStoreInfo,
   MediaStoreListRequest,
   MediaStoreMoveRequest,
+  MediaStoreOptimizeProgress,
+  MediaStorePruneRequest,
+  MediaStorePruneResult,
   MediaStoreWriteRequest,
   StoreEntry,
   ResolvePathsRequest,
@@ -331,6 +334,15 @@ export interface MediaStoreFiles {
   remove: (request: StoreRef) => Promise<void>;
   /** Rename a file and rewrite the project's references to it. */
   move: (request: MediaStoreMoveRequest) => Promise<RenameResult>;
+}
+
+/** Upkeep of the optimized sizes an external store keeps, for an author who asks for it. */
+export interface MediaStoreUpkeep {
+  /** Start making the sizes the store's images lack, or join the pass already running. */
+  optimize: (store: string) => Promise<MediaStoreOptimizeProgress>;
+  progress: (store: string) => Promise<MediaStoreOptimizeProgress>;
+  /** Remove the sizes whose image is gone, or with `dryRun` only list them. */
+  prune: (request: MediaStorePruneRequest) => Promise<MediaStorePruneResult>;
 }
 
 export interface StudioPlatform {
@@ -680,6 +692,11 @@ export interface StudioPlatform {
    * Studio shows a store's files and changes none of them.
    */
   mediaStoreFiles?: MediaStoreFiles;
+  /**
+   * Upkeep of a store's optimized sizes (`/__studio/storage/{optimize,prune}`). Optional: a host
+   * with no encoder has none, and Settings then offers neither action.
+   */
+  mediaStoreUpkeep?: MediaStoreUpkeep;
   /**
    * Whether the canvas may run a `timing: "server"` function through the runtime's
    * `/__jx_server__`. Absent means the host's answer is `resolveClass`'s presence, which is true of

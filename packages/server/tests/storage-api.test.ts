@@ -18,6 +18,7 @@ import { createDevServer } from "../src/server.ts";
 import {
   handleStorageApi,
   listMediaStore,
+  optimizeMediaStore,
   serveStoreFile,
   storeSizesMade,
 } from "../src/storage-api.ts";
@@ -74,6 +75,7 @@ export class Shelf {
       },
       materialize: async (entry) => join(FILES, entry.path ?? entry),
       derived: {
+        prune: async ({ dryRun }) => [dryRun ? "_jx/would-go" : "_jx/gone"],
         find: async ({ path }) =>
           path === "photos/a.jpg"
             ? { height: 9, width: 9, variants: [{ path: "large.webp", width: 640 }, { path: "small.webp", width: 320 }] }
@@ -384,4 +386,56 @@ test("sizes that cannot be made are left to the build, and the file stays", asyn
   } finally {
     warned.mockRestore();
   }
+});
+
+const posted = async (path: string, body: JsonObject) =>
+  await asked(path, { body: JSON.stringify(body), method: "POST" });
+
+/** Ask how far a store's pass is until it ends. */
+async function passOf(store: string) {
+  for (;;) {
+    const res = await asked(`optimize?store=${store}`);
+    const pass = await res.json();
+    if (!pass.running) {
+      return pass;
+    }
+    await Bun.sleep(5);
+  }
+}
+
+test("a pass over a store's images starts at once and is asked about until it ends", async () => {
+  const idle = { done: 0, failures: [], made: 0, running: false, total: 0 };
+  expect(await passOf("sized")).toEqual(idle);
+  const started = await posted("optimize", { store: "sized" });
+  expect(await started.json()).toMatchObject({ running: true });
+  // One image listed holds no picture, and the other has been removed since.
+  const ended = await passOf("sized");
+  expect(ended).toMatchObject({ done: 2, made: 0, running: false, total: 2 });
+  expect(ended.failures).toHaveLength(1);
+  expect(ended.failures[0]).toMatchObject({ path: "photos/a.jpg" });
+});
+
+test("a pass already running is joined, and one the store ends says why", async () => {
+  const both = await Promise.all([
+    optimizeMediaStore(PROJECT, "sized"),
+    optimizeMediaStore(PROJECT, "sized"),
+  ]);
+  expect(both[0]).toBe(both[1]!);
+  await passOf("sized");
+  await posted("optimize", { store: "media" });
+  const { error } = await passOf("media");
+  expect(error).toContain('"variants": "site"');
+});
+
+test("unused sizes are listed, and removed only when the request says so", async () => {
+  const wouldGo = await posted("prune", { dryRun: true, store: "media" });
+  expect(await wouldGo.json()).toEqual({ paths: ["_jx/would-go"] });
+  const removed = await posted("prune", { dryRun: false, store: "media" });
+  expect(await removed.json()).toEqual({ paths: ["_jx/gone"] });
+  for (const body of [{ store: "media" }, { dryRun: true }]) {
+    const res = await posted("prune", body);
+    expect(res.status).toBe(400);
+  }
+  const unread = await asked("prune", { body: "not json", method: "POST" });
+  expect(unread.status).toBe(400);
 });

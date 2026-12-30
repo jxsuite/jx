@@ -121,8 +121,11 @@ describe("a mount disposed before it lands", () => {
         testDisabled: false,
         testLabel: "Test Connection",
         testState: "hidden",
+        optimizeLabel: "Optimize images",
+        upkeepDisabled: false,
+        upkeepState: "hidden",
       },
-      { openGrid: NOTHING, push: NOTHING, test: NOTHING },
+      { openGrid: NOTHING, optimize: NOTHING, prune: NOTHING, push: NOTHING, test: NOTHING },
     );
     handle.dispose();
     await handle.ready;
