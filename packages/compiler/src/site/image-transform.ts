@@ -779,8 +779,8 @@ function sizesForContainer(containerWidth: number | null): string | undefined {
  * and `role` then land on the image and not on the `<picture>` around it, and nothing is written
  * twice. The node-level key is always removed. An `attributes` entry the author wrote wins. A
  * literal is lifted as the static emitter would write it (`translate: false` as `"no"`), a `$ref`
- * or a template as written, for the emitter to resolve. `id` and `className` stay on the node,
- * where the style handle joins the class.
+ * or a template as written, for the emitter to resolve. `id` and `className` stay node members,
+ * since the style handle joins the class there; `wrapInPicture` moves them to the inner `<img>`.
  *
  * @param {JxMutableNode | JxDocument} node - The `<img>` node, mutated
  * @param {Record<string, JxAttributeValue>} attrs - The node's `attributes`
@@ -876,9 +876,9 @@ async function transformImgNode(
  * Turn an `<img>` node into a `<picture>` wrapping it, one `<source>` per format.
  *
  * The `<img>` keeps everything that describes the image — `src`, `alt`, dimensions, styles, the
- * loading attributes — and loses `srcset`/`sizes`, which now live on the sources. That is what
- * makes it a real fallback: a browser that matches no `<source>` gets the original file, not a
- * candidate list in a format it just declined.
+ * loading attributes, the author's `className` and `id` — and loses `srcset`/`sizes`, which now
+ * live on the sources. That is what makes it a real fallback: a browser that matches no `<source>`
+ * gets the original file, not a candidate list in a format it just declined.
  *
  * @param {JxMutableNode | JxDocument} node - The `<img>` node, mutated into a `<picture>`
  * @param {PictureSource[]} sources
@@ -897,6 +897,14 @@ function wrapInPicture(
   if (node.style !== undefined) {
     img.style = node.style;
     delete node.style;
+  }
+  if (node.className !== undefined) {
+    img.className = node.className;
+    delete node.className;
+  }
+  if (node.id !== undefined) {
+    img.id = node.id;
+    delete node.id;
   }
 
   const children = sources.map((source): JxMutableNode => {

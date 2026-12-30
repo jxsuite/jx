@@ -90,6 +90,8 @@ The encoder is part of the compiler, so there is no image library to install and
 
 The `<img>` carries no `srcset`, which is what makes it a real fallback. A bare `srcset` says nothing about format, so a browser that can't decode AVIF picks an AVIF candidate anyway and shows nothing; `<source type>` is the only markup that lets it decline. Set `"picture": false` if you'd rather have the flat `<img>` and accept that.
 
+The image's own `style`, `className` and `id` stay on the `<img>`; the `<picture>` around it has none. That holds inside a component's slot too. The `<img>` is no longer a direct child of the element you wrote it in, so style it from an ancestor with `& img` rather than `& > img`.
+
 Its `src` is the largest variant in a universally decodable format (`jpeg` or `png`) when your `formats` include one, and the original file otherwise. `src` is only ever reached by a client that understood neither `srcset` nor any `<source type>`, so it has to stay decodable; but the original is the _unresized_ source, and a resized variant of the same format is strictly better. With `formats: ["avif"]` alone there is nothing safe to point at, so the original stays: a smaller image nobody can decode is not an improvement.
 
 The build also writes the image's own `width` and `height`, which keeps the page from shifting as it loads, unless you set either one yourself. They come from the same pass as the variants, so you write them yourself for an image the pass skips, and for every image when `optimize` is off.
