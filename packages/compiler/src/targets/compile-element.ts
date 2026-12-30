@@ -45,6 +45,7 @@ import {
   pageImportMap,
   readsBareState,
   refExpression,
+  isSingleExpression,
   refuseTemplateItems,
   LIT_PART_GUARD,
   NATIVE_SETTER_HELPER,
@@ -1525,37 +1526,7 @@ ${no}
 
   const classAttr = litClassAttr(def, toLitExpr, refToExpr);
 
-  if (def.attributes) {
-    for (const [key, val] of Object.entries(def.attributes)) {
-      // Written once below, merged with the style handle.
-      if (key === "class" && classAttr !== null) {
-        continue;
-      }
-      /* Every branch here answers the same question the runtime's `applyAttributes` answers, and
-         must answer it the same way or a prerendered page changes meaning as it hydrates (spec.md
-         §8.3). A LITERAL boolean is decided now; a BOUND one cannot be, because its resolved type
-         is not known until the effect runs — so it goes through the emitted helper, whose `null`
-         becomes lit's `nothing` and takes the attribute off. */
-      if (isRef(val)) {
-        parts.push(`${key}="\${${ATTR_HELPER}('${key}', ${refToExpr(val.$ref)}) ?? nothing}"`);
-      } else if (isString(val) && isWholeTemplate(val)) {
-        parts.push(
-          `${key}="\${${ATTR_HELPER}('${key}', ${toLitExpr(val).slice(2, -1)}) ?? nothing}"`,
-        );
-      } else if (isString(val) && val.includes("${")) {
-        /* A template with literal text around it — `"page ${n}"` — is a string by construction, so
-           there is no boolean to decide and wrapping it would only add a call. */
-        parts.push(`${key}="${toLitExpr(val)}"`);
-      } else if (isBoolean(val)) {
-        const text = booleanAttrValue(key, val);
-        if (text !== null) {
-          parts.push(text === "" ? key : `${key}="${text}"`);
-        }
-      } else {
-        parts.push(`${key}="${val}"`);
-      }
-    }
-  }
+  parts.push(...attributeParts(def.attributes, classAttr !== null));
 
   // `id`/`className` take the same template rewriting as every other attribute — inside a map
   // These routinely carry `${$map.item…}`/`${$map.index}`, which emitMappedArray already rewrites
@@ -1789,21 +1760,7 @@ function emitMappedArray(arrayDef: JxMappedArray, indent: string) {
   // The map root gets the same attribute treatment as any other element (emitLitNode above);
   // `${item…}`/`${index…}` templates resolve against the map callback's own parameters.
   const classAttr = litClassAttr(mapDef, toLitExpr, refToExpr);
-  if (mapDef.attributes) {
-    for (const [key, val] of Object.entries(mapDef.attributes)) {
-      // Written once below, merged with the style handle.
-      if (key === "class" && classAttr !== null) {
-        continue;
-      }
-      if (isRef(val)) {
-        parts.push(`${key}="\${${refToExpr(val.$ref)}}"`);
-      } else if (isString(val) && val.includes("${")) {
-        parts.push(`${key}="${toLitExpr(val)}"`);
-      } else {
-        parts.push(`${key}="${val}"`);
-      }
-    }
-  }
+  parts.push(...attributeParts(mapDef.attributes, classAttr !== null));
 
   if (mapDef.id) {
     parts.push(`id="${toLitExpr(String(mapDef.id))}"`);
@@ -1990,17 +1947,44 @@ function toLitExpr(str: string) {
 }
 
 /**
- * Whether the whole attribute value is ONE `${…}` and nothing else.
+ * An element's `attributes` as lit template parts, for a list's row as for any other element.
  *
- * Only such a value can resolve to a boolean — anything with literal text around the expression is
- * a string by construction — so this is the test for whether the boolean decision has to be
- * deferred to runtime.
+ * Every branch answers the same question the runtime's `applyAttributes` answers, and must answer
+ * it the same way or a prerendered page changes meaning as it hydrates (spec.md §8.3). A LITERAL
+ * boolean is decided now; a BOUND value cannot be, because its resolved type is not known until the
+ * effect runs, so it goes through the emitted helper, whose `null` becomes lit's `nothing` and
+ * takes the attribute off, as a value that resolves to nothing does.
  *
- * @param {string} str
- * @returns {boolean}
+ * @param {JxElement["attributes"]} attributes
+ * @param {boolean} classWritten - The caller writes `class` itself, merged with the style handle
+ * @returns {string[]}
  */
-function isWholeTemplate(str: string): boolean {
-  return str.startsWith("${") && str.endsWith("}") && !str.slice(2).includes("${");
+function attributeParts(attributes: JxElement["attributes"], classWritten: boolean): string[] {
+  const parts: string[] = [];
+  for (const [key, val] of Object.entries(attributes ?? {})) {
+    if (key === "class" && classWritten) {
+      continue;
+    }
+    if (isRef(val)) {
+      parts.push(`${key}="\${${ATTR_HELPER}('${key}', ${refToExpr(val.$ref)}) ?? nothing}"`);
+    } else if (isString(val) && isSingleExpression(val)) {
+      parts.push(
+        `${key}="\${${ATTR_HELPER}('${key}', ${toLitExpr(val).slice(2, -1)}) ?? nothing}"`,
+      );
+    } else if (isString(val) && val.includes("${")) {
+      /* A template with literal text around it — `"page ${n}"` — is a string by construction, so
+         there is no boolean to decide and wrapping it would only add a call. */
+      parts.push(`${key}="${toLitExpr(val)}"`);
+    } else if (isBoolean(val)) {
+      const text = booleanAttrValue(key, val);
+      if (text !== null) {
+        parts.push(text === "" ? key : `${key}="${text}"`);
+      }
+    } else {
+      parts.push(`${key}="${val}"`);
+    }
+  }
+  return parts;
 }
 
 /**
@@ -2138,7 +2122,7 @@ function hostAttributeLines(doc: JxDocument): string[] {
     const name = JSON.stringify(key);
     if (isRef(val)) {
       lines.push(...write(name, refToExpr(val.$ref), false));
-    } else if (isString(val) && isWholeTemplate(val)) {
+    } else if (isString(val) && isSingleExpression(val)) {
       const template = toLitExpr(val);
       lines.push(...write(name, template.slice(2, -1), holesReadBareState(template)));
     } else if (isString(val) && val.includes("${")) {
@@ -2174,7 +2158,7 @@ function formValueSource(value: JxDocument["formValue"]): string {
   }
   if (isString(value) && value.includes("${")) {
     const template = toLitExpr(value);
-    const expr = isWholeTemplate(value) ? template.slice(2, -1) : `\`${template}\``;
+    const expr = isSingleExpression(value) ? template.slice(2, -1) : `\`${template}\``;
     return `() => { const s = this.state, state = s; try { return ${expr}; } catch { return null; } }`;
   }
   return `() => ${JSON.stringify(value)}`;

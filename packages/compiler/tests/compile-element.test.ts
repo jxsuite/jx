@@ -1070,10 +1070,12 @@ describe("compileElement — emitMappedArray edge cases", () => {
     });
 
     const { content } = result.files[0]!;
-    expect(content).toContain('href="${item.url}"');
+    expect(content).toContain("href=\"${__jxAttrText('href', item.url) ?? nothing}\"");
     expect(content).toContain('role="option"');
-    expect(content).toContain("aria-selected=\"${index === s.active ? 'true' : 'false'}\"");
-    expect(content).toContain('target="${item?.target}"');
+    expect(content).toContain(
+      "aria-selected=\"${__jxAttrText('aria-selected', index === s.active ? 'true' : 'false') ?? nothing}\"",
+    );
+    expect(content).toContain("target=\"${__jxAttrText('target', item?.target) ?? nothing}\"");
     expect(content).toContain('id="row-${index}"');
     // `state.` is rewritten to the component's `s` alias, as everywhere else in the template.
     expect(content).toContain("class=\"row ${index === s.active ? 'is-active' : ''}\"");

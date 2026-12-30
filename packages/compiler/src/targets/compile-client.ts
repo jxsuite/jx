@@ -68,6 +68,7 @@ import {
   mappedArrayFeatures,
   pageImportMap,
   refExpression,
+  isSingleExpression,
   refuseTemplateItems,
   LIT_PART_GUARD,
   PREFORMATTED_TAGS,
@@ -998,13 +999,18 @@ function emitLitMapTemplate(def: JxMutableNode | null | undefined, preformatted 
       if (mergesClass && k === "class") {
         continue;
       }
-      if (isTemplateString(v)) {
-        attrs += ` ${k}="${mapRefsToLit(v)}"`;
+      /* A bound value's type is not known until it is read, so the emitted helper decides it, and
+         `nothing` takes the attribute off, as the element target does (spec.md §8.3). */
+      if (isRefObject(v)) {
+        attrs += ` ${k}="\${${ATTR_HELPER}('${k}', ${mapRefToClientExpr(v.$ref)}) ?? nothing}"`;
         continue;
       }
-      // A bound attribute reads its pointer, the loop variable included, as the element target does.
-      if (isRefObject(v)) {
-        attrs += ` ${k}="\${${mapRefToClientExpr(v.$ref)}}"`;
+      if (isString(v) && isSingleExpression(v)) {
+        attrs += ` ${k}="\${${ATTR_HELPER}('${k}', ${mapRefsToLit(v).slice(2, -1)}) ?? nothing}"`;
+        continue;
+      }
+      if (isTemplateString(v)) {
+        attrs += ` ${k}="${mapRefsToLit(v)}"`;
         continue;
       }
       /* A boolean is the attribute's PRESENCE or its text depending on the family its NAME puts it
@@ -1338,7 +1344,7 @@ function emitClientModule(
 
   // Lit-html imports (only when arrays are present)
   if (needsLit) {
-    lines.push("import { html, render } from 'lit-html';");
+    lines.push("import { html, nothing, render } from 'lit-html';");
   }
   if (lists.keyed) {
     lines.push(...KEYED_LIST_IMPORTS);
@@ -1350,7 +1356,7 @@ function emitClientModule(
 
   // State — reactive state
   /* The boolean-attribute rule, inlined because this module loads with `@vue/reactivity` and
-     nothing else — see `attrHelperSource`. The hydration script below is its only caller. */
+     nothing else — see `attrHelperSource`. The hydration script below and the row templates call it. */
   lines.push(...src.imports, ...clientClasses.imports, ...src.loaders, "", attrHelperSource());
   if (caseState?.needsLoader) {
     lines.push(caseLoaderSource());
