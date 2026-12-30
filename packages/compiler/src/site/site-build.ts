@@ -2376,13 +2376,10 @@ async function compilePage(
   resolveDocTemplates(layoutDoc, scope, buildResolved);
 
   // Expand registered custom elements (apply $props, pre-render, mark static/prerendered).
-  // Slot children are serialized to HTML strings during expansion — before compileStyles can walk
-  // Them — so their static styles are collected here and injected as a page style block below.
-  const slotCss: SlotCssCollector = {
-    counter: { n: 0 },
-    media: { ...projectConfig.$media, ...layoutDoc.$media },
-    rules: [],
-  };
+  // The page's own style pass does not reach the children written inside an instance, so expansion
+  // Lists them here and their styles are collected below, once the image pass has settled them.
+  const slotMedia = { ...projectConfig.$media, ...layoutDoc.$media };
+  const slotStyled: SlotStyled[] = [];
   // One counter per page, so every `data-jx-slots` id on it is unique (spec.md §8.5).
   const slotIds = { n: 0 };
   /*
@@ -2399,8 +2396,8 @@ async function compilePage(
     liveInstanceTags,
     liveTags,
     scope,
-    slotCss,
     slotIds,
+    slotStyled,
   });
 
   // Strip resolved timing: "compiler" state entries — they're now baked into the tree
@@ -2578,6 +2575,17 @@ async function compilePage(
   // The rest of what the document names, before it is compiled: the page's module says the same.
   await stores?.media.publishDocument(layoutDoc, stores.document);
 
+  /*
+   * The styles of slotted children, collected only now. The image pass turns a styled `<img>` into
+   * a `<picture>` holding it and gives an image its focal point, so a handle minted before it named
+   * the wrapper, and a rule written before it lacked the `object-position`.
+   */
+  const slotRules: string[] = [];
+  const slotCounter = { n: 0 };
+  for (const child of slotStyled) {
+    collectStyles(child, slotRules, slotMedia, "", slotCounter, "jxs", { origin: "slot" });
+  }
+
   // Compile the document using the existing compiler
   const compileOptions: CompileOptions = {
     caseModules,
@@ -2609,8 +2617,8 @@ async function compilePage(
   const result = await compile(layoutDoc, compileOptions);
 
   // Inject CSS rules collected from component slot content
-  if (slotCss.rules.length > 0) {
-    const slotStyle = `<style>\n${escapeStyleText(slotCss.rules.join("\n"))}\n</style>\n</head>`;
+  if (slotRules.length > 0) {
+    const slotStyle = `<style>\n${escapeStyleText(slotRules.join("\n"))}\n</style>\n</head>`;
     result.html = result.html.replace("</head>", literalReplacement(slotStyle));
   }
 
@@ -3404,17 +3412,13 @@ function expandMappedArrayStatic(
   });
 }
 
-/** Collector for CSS rules extracted from component slot content during expansion. */
-interface SlotCssCollector {
-  rules: string[];
-  counter: { n: number };
-  media: Record<string, string>;
-}
+/** A child written inside a component instance, as {@link collectStyles} walks it. */
+type SlotStyled = Parameters<typeof collectStyles>[0];
 
 /** What {@link expandComponents} carries down the page tree. */
 interface ExpandOptions {
-  /** Collects the static styles of slotted children, which are serialized before the style pass. */
-  slotCss?: SlotCssCollector;
+  /** Lists the slotted children placed on the page, in the order their styles are collected. */
+  slotStyled?: SlotStyled[];
   /** Project defaults, read for `defaults.shadow` (spec.md §16.6). */
   defaults?: ProjectConfig["defaults"];
   /** The page's `data-jx-slots` counter. */
@@ -3429,8 +3433,8 @@ interface ExpandOptions {
 
 /**
  * Walk the document tree and expand registered custom elements in-place. Applies $props via
- * preRenderComponentHtml, marks static/prerendered. Slot children get their static styles collected
- * into `slotCss` (each styled one given its `jxs-<n>` handle) before being serialized to HTML.
+ * preRenderComponentHtml, marks static/prerendered. Slot children are listed in `slotStyled`, whose
+ * styles the caller collects (each styled one given its `jxs-<n>` handle) after the image pass.
  *
  * @param {JxElement | string | (JxElement | string)[]} node - A nested array (authored JSON can
  *   carry one among children) is walked member by member
@@ -3442,7 +3446,7 @@ function expandComponents(
   componentDefs: Map<string, JxElement>,
   options: ExpandOptions = {},
 ) {
-  const { defaults, liveTags, slotCss, slotIds, scope, liveInstanceTags } = options;
+  const { defaults, liveTags, slotIds, slotStyled, scope, liveInstanceTags } = options;
   if (!isNonNullObject(node)) {
     return;
   }
@@ -3486,13 +3490,11 @@ function expandComponents(
      */
     /* The children stay nodes on the instance and the markup holds a placeholder for each: the
        target that compiles the page renders them in the page's scope, so a binding among them is
-       bound by the page's module (spec.md §15.2). Their styles are collected here, as before. */
+       bound by the page's module (spec.md §15.2). */
     const slotted: SlottedChild[] = [];
     const renderSlotted = (c: SlottedChild) => {
-      if (slotCss && isNonNullObject(c) && !Array.isArray(c)) {
-        collectStyles(c, slotCss.rules, slotCss.media, "", slotCss.counter, "jxs", {
-          origin: "slot",
-        });
+      if (isNonNullObject(c) && !Array.isArray(c)) {
+        slotStyled?.push(c);
       }
       return slotPlaceholder(slotted, c);
     };

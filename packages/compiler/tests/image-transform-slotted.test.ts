@@ -11,6 +11,8 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { buildSite } from "../src/site/site-build";
+import { embedXmp } from "@jxsuite/site/xmp-containers";
+import { writeMediaRecord } from "@jxsuite/site/xmp-packet";
 import { fakeSource, installFakeBinding } from "./_fake-binding.ts";
 import type { JsonValue } from "@jxsuite/schema/types";
 
@@ -99,5 +101,127 @@ describe("buildSite — images inside a page-level component instance", () => {
     expect(control).toBeDefined();
     expect(control).toContain("<source");
     expect(control).toContain('srcset="');
+  });
+});
+
+// ── A styled image: its rules must select the <img>, slotted or not ──────────────────────────
+
+/** The opening tag of the `<img>` with this alt text. */
+function imgTag(html: string, alt: string): string {
+  return (html.match(/<img\b[^>]*>/g) ?? []).find((tag) => tag.includes(`alt="${alt}"`)) ?? "";
+}
+
+/** The generated style handle in a tag's `class`. */
+function handleOf(tag: string): string {
+  return /class="(?:[^"]* )?(jxs?-\d+)"/.exec(tag)?.[1] ?? "";
+}
+
+/** Every rule keyed on the handle of the image with this alt text, the handle's name taken out. */
+function rulesOf(page: string, alt: string): string[] {
+  const handle = handleOf(imgTag(page, alt));
+  return page
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => new RegExp(`\\.${handle}(?!\\d)`).test(line))
+    .map((line) => line.replaceAll(`.${handle}`, ".H"));
+}
+
+describe("buildSite — the styles of an image inside a component instance", () => {
+  const TMP = resolve(import.meta.dir, "__test-site-image-slotted-style__");
+  const styled = (alt: string, className: string) => ({
+    attributes: { alt, src: "/images/focused.jpg" },
+    className,
+    id: `${className}-id`,
+    style: {
+      ":hover": { opacity: "0.9" },
+      "@media (min-width: 900px)": { maxWidth: "600px" },
+      height: "auto",
+      maxWidth: "440px",
+      objectFit: "cover",
+      width: "100%",
+    },
+    tagName: "img",
+  });
+  const plain = (alt: string) => ({
+    attributes: { alt, src: "/images/focused.jpg" },
+    tagName: "img",
+  });
+  let errors: string[] = [];
+  let html = "";
+
+  beforeAll(async () => {
+    rmSync(TMP, { force: true, recursive: true });
+    Object.assign(fakeSource, { format: "jpeg", height: 1824, width: 3840 });
+    writeJSON(TMP, "project.json", { build: { outDir: "./dist" }, name: "image-slotted-style" });
+    writeJSON(TMP, "components/photo-card.json", {
+      children: [{ children: [{ tagName: "slot" }], tagName: "section" }],
+      tagName: "photo-card",
+    });
+    writeJSON(TMP, "pages/index.json", {
+      $elements: [{ $ref: "../components/photo-card.json" }],
+      $layout: false,
+      children: [
+        {
+          children: [
+            // One child of the instance itself, one deeper, one inside a nested instance.
+            styled("slotted", "slotted"),
+            { children: [plain("slotted plain")], tagName: "div" },
+            { children: [styled("nested", "nested")], tagName: "photo-card" },
+          ],
+          tagName: "photo-card",
+        },
+        styled("control", "control"),
+        plain("control plain"),
+      ],
+      tagName: "div",
+      title: "image-slotted-style",
+    });
+    mkdirSync(resolve(TMP, "public/images"), { recursive: true });
+    writeFileSync(
+      resolve(TMP, "public/images/focused.jpg"),
+      embedXmp(
+        Uint8Array.of(0xff, 0xd8, 0xff, 0xd9),
+        "jpeg",
+        writeMediaRecord(null, { alt: "", focus: { x: 0.25, y: 0.8 }, tags: [] }),
+      ),
+    );
+    ({ errors } = await buildSite(TMP, { verbose: false }));
+    html = readFileSync(resolve(TMP, "dist/index.html"), "utf8");
+  });
+
+  afterAll(() => {
+    rmSync(TMP, { force: true, recursive: true });
+  });
+
+  it("builds every image into a <picture> that carries no attribute of its own", () => {
+    expect(errors).toEqual([]);
+    const tags = [...(html.match(/<picture\b[^>]*>/g) ?? [])];
+    expect(tags).toEqual(Array.from({ length: 5 }, () => "<picture>"));
+  });
+
+  it.each(["control", "slotted", "nested"])(
+    "the %s image's own <img> carries its handle, class and id",
+    (name) => {
+      const tag = imgTag(html, name);
+      expect(handleOf(tag)).not.toBe("");
+      expect(tag).toMatch(new RegExp(`class="(?:[^"]* )?${name}[ "]`));
+      expect(tag).toContain(`id="${name}-id"`);
+    },
+  );
+
+  it.each(["slotted", "nested"])("the %s image is styled by the control's rules", (name) => {
+    const control = rulesOf(html, "control");
+    const sheet = control.join("\n");
+    expect(sheet).toContain("max-width: 440px");
+    expect(sheet).toContain("object-position: 25% 80%");
+    expect(sheet).toContain(".H:hover");
+    expect(sheet).toContain("(min-width: 900px)");
+    expect(rulesOf(html, name)).toEqual(control);
+  });
+
+  it("an image with no style of its own still gets its file's focal point", () => {
+    const control = rulesOf(html, "control plain");
+    expect(control).toEqual([".H { object-position: 25% 80% }"]);
+    expect(rulesOf(html, "slotted plain")).toEqual(control);
   });
 });

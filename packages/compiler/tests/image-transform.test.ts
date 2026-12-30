@@ -197,6 +197,24 @@ describe("image-transform", () => {
       expect(imgOf(doc).style).toEqual({ borderRadius: "8px", width: "100%" });
     });
 
+    // A rule keyed on the author's class or id describes the image, exactly as its `style` does.
+    test("an authored className and id move onto the img, not the picture", async () => {
+      const doc: any = {
+        attributes: { src: "/images/hero.png" },
+        className: "framed",
+        id: "lead",
+        tagName: "img",
+      };
+
+      await transformImageNodes(doc, defaultConfig, TMP, { entries: {}, version: 1 });
+
+      expect(doc.tagName).toBe("picture");
+      expect("className" in doc).toBe(false);
+      expect("id" in doc).toBe(false);
+      expect(imgOf(doc).className).toBe("framed");
+      expect(imgOf(doc).id).toBe("lead");
+    });
+
     // A node with no attributes at all is still a node the transform has to be able to fill in.
     test("an img with no attributes object is given one rather than throwing", async () => {
       const doc: any = { src: "/images/hero.png", tagName: "img" };
@@ -643,7 +661,7 @@ describe("image-transform", () => {
       expect(doc.translate).toBeUndefined();
     });
 
-    test("a bound property is lifted as written, and id and className stay on the node", async () => {
+    test("a bound property is lifted as written, and id and className stay members of an unwrapped img", async () => {
       const doc: any = {
         alt: "${state.alt}",
         className: "hero",
