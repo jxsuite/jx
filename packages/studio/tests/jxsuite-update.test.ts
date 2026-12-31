@@ -334,6 +334,21 @@ describe("applyJxsuiteUpdate", () => {
     expect(problems[0]?.message).toContain("version conflict");
   });
 
+  test("repeated failures are one Problem, which a bump that works takes off", async () => {
+    let ok = false;
+    installMockPlatform({ setPackageVersions: async () => ({ log: "version conflict", ok }) });
+    const outdated = [{ current: "^1.2.0", dev: false, latest: "1.4.0", name: "@jxsuite/parser" }];
+    await applyJxsuiteUpdate(outdated);
+    await applyJxsuiteUpdate(outdated);
+    await flush();
+    expect(problems).toHaveLength(1);
+
+    ok = true;
+    await applyJxsuiteUpdate(outdated);
+    await flush();
+    expect(problems).toEqual([]);
+  });
+
   test("a bump that works takes each updated package's earlier failure off the list", async () => {
     installMockPlatform({ setPackageVersions: async () => ({ ok: true }) });
     for (const name of ["@jxsuite/parser", "@jxsuite/runtime", "hono"]) {

@@ -14,6 +14,9 @@ export const packageFailureKey = (spec: string): string => `packages:${spec.repl
 /** What Update all's own failure is filed under, as it names no package. npm refuses `*` in a name. */
 export const ALL_PACKAGES = "*";
 
+/** The same for Reinstall, which a successful update does not stand in for. */
+export const REINSTALL = "*reinstall";
+
 /** A change that now worked, from any surface, takes the package's earlier failure off the list. */
 export function clearPackageFailure(spec: string): void {
   const key = packageFailureKey(spec);

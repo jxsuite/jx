@@ -383,6 +383,25 @@ describe("renderDependenciesEditor", () => {
     },
   );
 
+  test("repeated failed reinstalls are one Problem, which one that works takes off", async () => {
+    resetNotifications();
+    let ok = false;
+    const c = await setup({
+      ...TWO_DEPS,
+      installDependencies: async () => ({ log: "ERESOLVE could not resolve", ok }),
+    });
+    const reinstall = async () => {
+      pointer(c.querySelector('[part="reinstall"]')!, "click");
+      await flush(4);
+    };
+    await reinstall();
+    await reinstall();
+    expect(problems).toHaveLength(1);
+    ok = true;
+    await reinstall();
+    expect(problems).toEqual([]);
+  });
+
   test("Update all takes each updated package's failure off Problems", async () => {
     resetNotifications();
     let broken = true;

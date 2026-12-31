@@ -29,7 +29,12 @@
  * @docs studio/projects/settings
  */
 
-import { ALL_PACKAGES, clearPackageFailure, packageFailureKey } from "../services/package-problems";
+import {
+  ALL_PACKAGES,
+  REINSTALL,
+  clearPackageFailure,
+  packageFailureKey,
+} from "../services/package-problems";
 import { getPlatform } from "../platform";
 import { notify } from "../services/notify";
 import { removeExtensionPackage } from "./extension-commands";
@@ -236,13 +241,18 @@ async function onReinstall() {
     name: "",
     reason: "Wait for the reinstall to finish",
   };
-  await withBusy(run, async () => {
-    const res = await platform.installDependencies!();
-    if (!res.ok) {
-      throw new Error(res.log ?? "Install failed");
-    }
-    notify.success("Dependencies reinstalled.");
-  });
+  await withBusy(
+    run,
+    async () => {
+      const res = await platform.installDependencies!();
+      if (!res.ok) {
+        throw new Error(res.log ?? "Install failed");
+      }
+      clearPackageFailure(REINSTALL);
+      notify.success("Dependencies reinstalled.");
+    },
+    REINSTALL,
+  );
 }
 
 /**
