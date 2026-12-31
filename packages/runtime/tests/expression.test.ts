@@ -1045,6 +1045,117 @@ describe("evaluateExpression — trace reporting", () => {
     expect([...seen]).toEqual([["initial", 0]]);
   });
 
+  const unpicked: JxExpressionNode = {
+    operator: "filter",
+    target: ref(""),
+    value: { operator: "!", target: null },
+  };
+  const perItem = (value: JxExpressionNode): JxExpressionNode => ({
+    operator: "map",
+    target: ref("#/state/list"),
+    value,
+  });
+
+  test.each<[string, JxExpressionNode]>([
+    ["push", { operator: "push", target: ref(""), value: ref("$map/item") }],
+    ["map", { operator: "map", target: ref(""), value: { operator: "!", target: null } }],
+    ["call", { operator: "call", target: ref(""), value: [] }],
+    ["assignment", { operator: "=", target: ref(""), value: ref("$map/item") }],
+  ])("every item skips a per-item %s without a target", (_name, node) => {
+    const { trace } = collect();
+    expect(evaluateExpression(perItem(node), { list: [1, 2, 3] }, null, undefined, trace)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  test.each<[string, JxExpressionNode]>([
+    ["a pure method", { operator: "toSorted", target: unpicked }],
+    ["math", { operator: "+", target: unpicked, value: 1 }],
+    ["a condition", { operator: "?:", target: true, value: unpicked, initial: [] }],
+    ["a switch", { cases: { a: unpicked }, operator: "switch", target: "a" }],
+  ])("a missing target is followed through %s", (_name, step) => {
+    const { seen, trace } = collect();
+    const node: JxExpressionNode = { operator: "map", target: step, value: unpicked };
+    expect(evaluateExpression(node, {}, null, undefined, trace)).toBeUndefined();
+    expect(seen.has("")).toBe(false);
+  });
+
+  test("a step fed only by a missing target reports no value", () => {
+    const { seen, trace } = collect();
+    const node: JxExpressionNode = {
+      operator: "toReversed",
+      target: { operator: "toSorted", target: unpicked },
+    };
+    expect(evaluateExpression(node, {}, null, undefined, trace)).toBeUndefined();
+    expect([...seen.keys()]).toEqual([]);
+  });
+
+  test.each<[string, string, JxExpressionNode]>([
+    ["a pop", "window#/Object/keys", { operator: "pop", target: ref("") }],
+    ["a division", "window#/JSON/parse", { operator: "/", target: null, value: null }],
+  ])("a call waits for %s with no target", (_name, callee, argument) => {
+    const { trace } = collect();
+    const node: JxExpressionNode = { operator: "call", target: ref(callee), value: [argument] };
+    expect(evaluateExpression(node, {}, null, undefined, trace)).toBeUndefined();
+  });
+
+  test("an argument not picked yet is not the whole state", () => {
+    const { seen, trace } = collect();
+    const node: JxExpressionNode = {
+      operator: "call",
+      target: ref("window#/JSON/parse"),
+      value: [ref("")],
+    };
+    expect(evaluateExpression(node, { n: 1 }, null, undefined, trace)).toBeUndefined();
+    expect([...seen.keys()]).toEqual([]);
+  });
+
+  test("a reduce waits for an initial value that has no target", () => {
+    const { trace } = collect();
+    const node: JxExpressionNode = {
+      initial: unpicked,
+      operator: "reduce",
+      target: ref("#/state/list"),
+      value: { operator: "push", target: ref("$reduce/acc"), value: ref("$map/item") },
+    };
+    expect(evaluateExpression(node, { list: [1, 2] }, null, undefined, trace)).toBeUndefined();
+  });
+
+  test("a called formula that is still being written raises no error", () => {
+    const { trace } = collect();
+    const state: JxScope = {
+      draft: { $expression: { operator: "push", target: ref(""), value: 1 } },
+      list: [1, 2],
+    };
+    const node = perItem({ operator: "call", target: ref("#/state/draft"), value: [] });
+    expect(evaluateExpression(node, state, null, undefined, trace)).toEqual([undefined, undefined]);
+  });
+
+  test("a fallback for a missing target still runs", () => {
+    const { trace } = collect();
+    const node: JxExpressionNode = {
+      operator: "map",
+      target: { operator: "??", target: unpicked, value: ref("#/state/list") },
+      value: { operator: "+", target: ref("$map/item"), value: 1 },
+    };
+    expect(evaluateExpression(node, { list: [1, 2] }, null, undefined, trace)).toEqual([2, 3]);
+  });
+
+  test("a picked target of the wrong kind still throws", () => {
+    const { trace } = collect();
+    const node = perItem({ operator: "push", target: ref("$map/item"), value: 1 });
+    expect(() => evaluateExpression(node, { list: [[], 2] }, null, undefined, trace)).toThrow(
+      "push",
+    );
+  });
+
+  test("without a trace a step without a target still throws", () => {
+    const node = perItem({ operator: "push", target: ref(""), value: 1 });
+    expect(() => evaluateExpression(node, { list: [1] }, null)).toThrow("push");
+  });
+
   test("reporting stops beyond MAX_REPORT_DEPTH but evaluation completes", () => {
     const { seen, trace } = collect();
     let node: JxExpressionNode = { operator: "!", target: ref("#/state/flag") };
