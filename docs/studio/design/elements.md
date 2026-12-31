@@ -50,6 +50,8 @@ Type in the filter box under the tabs to narrow the tab you're on. An element ma
 
 A block clicked while a paragraph, heading, button, label, legend, term, summary, preformatted block, link or other text-level element (a span, bold text) is selected, or something inside one, lands after it, never inside it, and anything clicked while an image or a divider is selected lands after that. If that element is the item of a repeating list or a case of a switch, the new one lands after the whole list or switch. An element placed this way is selected, so the next one you click follows it (a container, such as a list or a `div`, takes the next one inside it). With nothing selected, the element is added at the end of the document. With [several elements selected](/docs/studio/design/layers#select-several-at-once), it lands inside the last one you added to the selection, because inserting is a one-place verb and that is the place you pointed at most recently.
 
+An **Image** arrives with no picture and no alt text: the canvas shows a placeholder, and **Check Accessibility** lists it as missing until you describe it. Choose the picture and write its alt text on the Inspector's **Element** tab.
+
 ## Insert by drag
 
 For an exact placement, drag the card instead:
