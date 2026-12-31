@@ -322,6 +322,23 @@ describe("color section", () => {
     ).toBe("#ff0000");
   });
 
+  test("text the colour field refuses is not saved", async () => {
+    const { container, state } = await setup(baseStyle());
+    await choose(container, "--color-primary");
+    await commit(colorText(detail(container)), "not a colour");
+    expect(style()["--color-primary"]).toBe("#007acc");
+    expect(writeCount(state)).toBe(0);
+    expect(colorText(detail(container)).getAttribute("aria-invalid")).toBe("true");
+  });
+
+  test("one committed colour is one write of the project file", async () => {
+    const { container, state } = await setup(baseStyle());
+    await choose(container, "--color-primary");
+    await commit(colorText(detail(container)), "#ff0000");
+    expect(writeCount(state)).toBe(1);
+    expect(writtenStyle(state)["--color-primary"]).toBe("#ff0000");
+  });
+
   test("delete removes the chosen colour and re-renders without its tile", async () => {
     const { container, state } = await setup(baseStyle());
     const chosen = await choose(container, "--color-accent");
@@ -886,21 +903,21 @@ describe("token reference chips", () => {
 describe("a refused write", () => {
   test("is reported under the title rather than dropped on the floor", async () => {
     const { container } = await setup(baseStyle(), undefined, failing);
-    await commit(colorText(await choose(container, "--color-accent")), "rebeccapurple");
+    await commit(colorText(await choose(container, "--color-accent")), "#663399");
     const alert = container.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain("Could not save project.json");
     /* The predecessor `void`ed the rejection, so a read-only project.json took every edit and kept
        none of them in silence. The edit is still true of the model the canvas is drawn from — what
        failed is the file, and that is what the sentence says. */
-    expect(style()["--color-accent"]).toBe("rebeccapurple");
+    expect(style()["--color-accent"]).toBe("#663399");
   });
 
   test("and the message clears once a write lands", async () => {
     const { container } = await setup(baseStyle(), undefined, failing);
-    await commit(colorText(await choose(container, "--color-accent")), "rebeccapurple");
+    await commit(colorText(await choose(container, "--color-accent")), "#663399");
     expect(container.querySelector('[role="alert"]')).not.toBeNull();
     installMockPlatform();
-    await commit(colorText(detail(container)), "teal");
+    await commit(colorText(detail(container)), "#008080");
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 });
