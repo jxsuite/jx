@@ -95,7 +95,7 @@ The **Element** section and **Component Settings** stay pointed at the _primary_
 
 A page's **[layout](/docs/studio/projects/pages-layouts-components)** puts its own content around yours: a header, a footer, a `<noscript>`. Those regions render dimmed and carry a `LAYOUT · layouts/base.json` chip, so it's clear at a glance which parts aren't coming from the page you're on, and clicking one selects it: the tab shows a read-only **Layout Element** section with the element's tag, its classes, and the layout file it comes from. (The containers that merely _wrap_ your page content stay ordinary, or the whole document would dim.)
 
-Layout content is not editable from the page that uses it, because one page must not silently rewrite the header of every other. **Open Layout →** opens the layout file in the tab with that same element already selected, and from there it's ordinary editable content.
+Layout content is not editable from the page that uses it, because one page must not silently rewrite the header of every other. **Open Layout →** opens the layout file in a pane beside the page, with that same element already selected, and from there it's ordinary editable content.
 
 :::doc-note
 Every field writes a key on the selected element in the open file: attributes into `attributes`, component props into `$props`. The file format is described in **[Components](/docs/framework/concepts/components)**.
