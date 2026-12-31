@@ -904,7 +904,9 @@ function emitElementModuleText(
       const body = rewriteState(isString(def.body) ? def.body : "", "this.state");
       lines.push(
         `    ${refAccessor("this.state", escapeToken(key))} = computed(${asyncPrefix(body)}() => {`,
-       `      ${body}`, "    });");
+        `      ${body}`,
+        "    });",
+      );
     }
   }
 

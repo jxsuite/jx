@@ -1,6 +1,6 @@
 ---
 spec: studio.md
-level: patch
+level: minor
 ---
 
 The canvas reads which state entries a binding uses from its code, function bodies included (§4.5).

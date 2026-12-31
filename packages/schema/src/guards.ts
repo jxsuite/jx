@@ -473,12 +473,23 @@ function regexLiteralEnd(body: string, at: number): number {
 }
 
 /**
- * The scan {@link maskCode} caches. With `spans` it reads `body` as a template string instead of
+ * {@link maskCode} with the insides of regular expression literals blanked as well, for a reader
+ * that would lose its place at the quote in `/'/g`. Not cached.
+ *
+ * @param body - Code, such as a function body or one `${…}` expression.
+ */
+export function maskExpressions(body: string): string {
+  return scanCode(body, undefined, true);
+}
+
+/**
+ * The scan {@link maskCode} caches. With `regexes` it recognises a regular expression literal in
+ * code too ({@link maskExpressions}). With `spans` it reads `body` as a template string instead of
  * code (it starts inside the template), recognises regular expression literals, and records each
  * top-level substitution for {@link templateExpressions} as a pair of offsets: its `$`, then one
  * past its `}`, which is -1 while it is still open.
  */
-function scanCode(body: string, spans?: number[]): string {
+function scanCode(body: string, spans?: number[], regexes = spans !== undefined): string {
   /* UTF-16 units, as `at` counts them. Code points (`[...body]`) made an astral character in a
      string one element for two offsets, so the result came back short and every offset after it,
      which is what a caller splices the body at, was off by one. */
@@ -547,7 +558,7 @@ function scanCode(body: string, spans?: number[]): string {
       inTemplate = true;
       at += 1;
     } else if (
-      spans &&
+      regexes &&
       char === "/" &&
       BEFORE_OPERAND.has(before) &&
       !endsUpdateOperator(body, before, beforeAt) &&

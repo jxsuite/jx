@@ -5,6 +5,7 @@
 import { describe, expect, test } from "bun:test";
 import { compileElement } from "../src/compiler";
 import { buildInitialScope } from "../src/shared";
+import { compileClassJson } from "../src/targets/compile-class";
 import { compileClient } from "../src/targets/compile-client";
 import type { JxDocument } from "@jxsuite/schema/types";
 
@@ -82,5 +83,21 @@ describe("a body that awaits", () => {
       state: { bump: body("state.note = 'await';") },
     });
     expect(result.files[0]!.content).not.toContain("async (");
+  });
+});
+
+describe("a class method that awaits without a space", () => {
+  test("is emitted async", () => {
+    const source = compileClassJson({
+      $prototype: "Class",
+      title: "Loader",
+      $defs: {
+        methods: {
+          go: { role: "method", identifier: "go", body: "return await(this.load());" },
+        },
+      },
+    });
+    expect(source).toContain("async go()");
+    expect(() => parse(source)).not.toThrow();
   });
 });

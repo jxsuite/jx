@@ -40,3 +40,11 @@ describe("compileBody with a body that awaits", () => {
     expect(fn({})).toBe("await");
   });
 });
+
+describe("what is not a Function entry", () => {
+  test("a constructor or an accessor stays synchronous, as a compiled class does", () => {
+    expect(() => compileBody([], "await 1; return 2;", "the getter 'x'", "sync")).toThrow(
+      SyntaxError,
+    );
+  });
+});

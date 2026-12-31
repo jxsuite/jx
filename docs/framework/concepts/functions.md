@@ -10,6 +10,7 @@ spec:
   - spec.md#23.2 # A document's own modules
 code:
   - packages/schema/src/function-role.ts
+  - packages/schema/src/body-analysis.ts
   - packages/schema/defs/function-def.schema.ts
   - packages/schema/src/jxn/virtual-types.ts
   - packages/erase/src/core.ts

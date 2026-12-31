@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bodyAwaits, stateReads } from "../src/body-analysis.ts";
+import { asyncPrefix, bodyAwaits, bodyFunction, stateReads } from "../src/body-analysis.ts";
 import type { JxDocumentValue } from "../types.ts";
 
 /** The keys a value reads, sorted so the order they were found in is not asserted. */
@@ -86,5 +86,60 @@ describe("stateReads", () => {
     ).toEqual(["g", "id", "x"]);
     expect(reads(null)).toEqual([]);
     expect(reads(3)).toEqual([]);
+    expect(reads("${1 + 1}")).toEqual([]);
+  });
+});
+
+describe("the function made of a body", () => {
+  test("is async only where the body awaits", async () => {
+    expect(asyncPrefix("await x;")).toBe("async ");
+    expect(asyncPrefix("return 1;")).toBe("");
+    // SAFETY: the body takes one number and answers a number, at once or later.
+    const later = bodyFunction(["n"], "return (await n) + 1;") as (n: number) => Promise<number>;
+    // SAFETY: as above.
+    const now = bodyFunction(["n"], "return n + 1;") as (n: number) => number;
+    expect(await later(1)).toBe(2);
+    expect(now(1)).toBe(2);
+  });
+
+  test("refuses a body that does not compile", () => {
+    expect(() => bodyFunction([], "return (")).toThrow(SyntaxError);
+  });
+});
+
+describe("stateReads of a structured body", () => {
+  test("reads the pointers of its statements, and a scope handed on as a whole names nothing", () => {
+    expect(
+      reads({ body: [{ operator: "=", target: { $ref: "#/state/total" }, value: 0 }] }),
+    ).toEqual(["total"]);
+    expect(reads({ body: "return helper(state);" })).toEqual([]);
+  });
+});
+
+describe("stateReads of code that could be misread", () => {
+  test("a quote inside a regular expression hides nothing", () => {
+    expect(reads({ body: "const re = /'/g; return state.posts.length;" })).toEqual(["posts"]);
+    expect(reads("${state.title.replace(/'/g, '') + state.posts.length}")).toEqual([
+      "posts",
+      "title",
+    ]);
+  });
+
+  test("a name outside ASCII is read whole", () => {
+    expect(reads("${state.café} ${éstate.no}")).toEqual(["café"]);
+    expect(reads({ body: "const { naïve } = state;" })).toEqual(["naïve"]);
+  });
+
+  test("a pattern with a default, a comment or an await", () => {
+    expect(reads({ body: "const { x = {}, posts } = state;" })).toEqual(["posts", "x"]);
+    expect(reads({ body: "const { /* a, b */ posts } = state;" })).toEqual(["posts"]);
+    expect(reads({ body: "const { posts } = await state;" })).toEqual(["posts"]);
+    expect(reads({ body: "const { a: { deep }, b } = state;" })).toEqual(["a", "b"]);
+  });
+
+  test("a request's body is data, read by its expressions", () => {
+    expect(reads({ $prototype: "Request", url: "/x", body: '{"q":"${state.posts}"}' })).toEqual([
+      "posts",
+    ]);
   });
 });
