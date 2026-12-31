@@ -524,6 +524,18 @@ describe("contrastLine and usedBy", () => {
     }
   });
 
+  test.each([
+    ["a transparent colour", "#00000000", "#ffffff"],
+    ["a half-opaque colour", "rgb(0 0 0 / 50%)", "#ffffff"],
+    ["a translucent background", "#000000", "#ffffff80"],
+  ])("%s gets no verdict, as what shows through it is not known", (_case, value, against) => {
+    expect(contrastLine(value, against, "--bg")).toEqual({
+      contrast: "",
+      contrastIcon: "check",
+      contrastState: "none",
+    });
+  });
+
   test("a colour left unclosed never reaches the stylesheet", async () => {
     const { container } = await setup(baseStyle());
     const chosen = await choose(container, "--color-accent");

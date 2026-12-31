@@ -356,7 +356,8 @@ function counterpart(
 /**
  * How one colour reads against another, as the detail says it: the WCAG 2 contrast ratio and what
  * it passes. `none` when either value is not a colour that can be read (a `var()` that resolves to
- * nothing, a gradient, a word that is no colour).
+ * nothing, a gradient, a word that is no colour), or when either can be seen through: how it reads
+ * then depends on what is behind it.
  */
 export function contrastLine(
   value: string | number | undefined,
@@ -365,7 +366,7 @@ export function contrastLine(
 ): Pick<TokenDetailView, "contrast" | "contrastIcon" | "contrastState"> {
   const one = value === undefined ? null : readColor(String(value));
   const two = against === undefined ? null : readColor(String(against));
-  if (!one || !two) {
+  if (!one || !two || one.a < 1 || two.a < 1) {
     return { contrast: "", contrastIcon: "check", contrastState: "none" };
   }
   const ratio = contrastRatio(one, two);
