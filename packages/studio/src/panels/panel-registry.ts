@@ -26,6 +26,7 @@
  * `shell.ts`. Three places to keep in step, none of which recorded what a panel was FOR.
  */
 
+import { onePerFile } from "../publish/one-per-file";
 import { resolveI18n } from "@jxsuite/schema/locale";
 import { checkPanelPlacement } from "../commands/levels";
 import { emptyContext } from "../commands/context";
@@ -209,7 +210,7 @@ export function panelContext(): CommandContext {
   ctx.project.open = projectState !== null;
   ctx.project.isMultilingual =
     (resolveI18n(projectState?.projectConfig ?? {}).i18n?.locales.length ?? 0) > 1;
-  ctx.git.dirtyCount = shell.git.status?.files.length ?? 0;
+  ctx.git.dirtyCount = onePerFile(shell.git.status?.files ?? []).length;
   ctx.workspace.id = shell.workspace;
   ctx.document.open = activeTab.value !== null;
   return ctx;

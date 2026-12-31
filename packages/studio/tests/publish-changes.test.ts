@@ -383,6 +383,59 @@ describe("publishChanges", () => {
     expect(shell.git.error).toBe("non-fast-forward");
   });
 
+  test("…commits an included file as it is now, not as it was when included", async () => {
+    status([
+      { path: "a.json", staged: true, status: "M" },
+      { path: "a.json", staged: false, status: "M" },
+      { path: "b.json", staged: false, status: "M" },
+    ]);
+    shell.git.commitMessage = "Latest";
+    expect(await pc.publishChanges("live")).toBe(true);
+    const writes = calls.filter(([name]) => name === "gitStage" || name === "gitCommit");
+    expect(writes).toEqual([
+      ["gitStage", ["a.json"]],
+      ["gitCommit", "Latest"],
+    ]);
+  });
+
+  test("…commits nothing when bringing the included files up to date leaves none", async () => {
+    // A new file that was included and then deleted: staging that leaves the index empty.
+    // A commit of an empty index would take every excluded change instead.
+    status([
+      { path: "new.json", staged: true, status: "A" },
+      { path: "new.json", staged: false, status: "D" },
+      { path: "b.json", staged: false, status: "M" },
+    ]);
+    install({
+      gitStage: async () => {
+        status([{ path: "b.json", staged: false, status: "M" }]);
+      },
+    });
+    shell.git.commitMessage = "Latest";
+    expect(await pc.publishChanges("live")).toBe(false);
+    expect(calls.map(([name]) => name)).not.toContain("gitCommit");
+    expect(shell.git.error).toBe("Include at least one change.");
+    expect(shell.git.commitMessage).toBe("Latest");
+  });
+
+  test("…commits nothing when the tree shows nothing included any more", async () => {
+    status([{ path: "a.json", staged: true, status: "M" }]);
+    install({
+      gitStatus: async () => ({
+        ahead: 0,
+        behind: 0,
+        branch: "main",
+        files: [{ path: "a.json", staged: false, status: "M" }],
+        isRepo: true,
+        remotes: ["origin"],
+      }),
+    });
+    shell.git.commitMessage = "Latest";
+    expect(await pc.publishChanges("live")).toBe(false);
+    expect(calls.map(([name]) => name)).not.toContain("gitCommit");
+    expect(shell.git.error).toBe("Include at least one change.");
+  });
+
   test("…stages every change first when asked to take them all", async () => {
     status([
       { path: "a.json", staged: true, status: "M" },

@@ -25,6 +25,7 @@
  * studio.ts, and lets a test state a context without standing up the app.
  */
 
+import { onePerFile } from "../publish/one-per-file";
 import { fileTypeRegistration } from "../services/file-types";
 import { isFunction, isString } from "@jxsuite/schema/guards";
 import { resolveI18n } from "@jxsuite/schema/locale";
@@ -147,7 +148,7 @@ export function createLiveContext(sources: LiveContextSources): () => CommandCon
     const remotes: unknown = shell.git.status?.remotes;
     ctx.git.hasRemote = Array.isArray(remotes) && remotes.length > 0;
     ctx.git.behind = shell.git.status?.behind ?? 0;
-    ctx.git.dirtyCount = shell.git.status?.files.length ?? 0;
+    ctx.git.dirtyCount = onePerFile(shell.git.status?.files ?? []).length;
     ctx.workspace.id = shell.workspace;
 
     ctx.document.open = tab !== null;

@@ -48,7 +48,7 @@ import {
   refreshGitStatus,
   withGitVerb,
 } from "./source-control";
-import type { GitFileStatus } from "../types";
+import type { GitFileStatus, StudioPlatform } from "../types";
 import type { PublishDestination } from "./publish-ids";
 import type { AriaBoolean } from "../ui/surface-states";
 import { ariaBoolean } from "../ui/surface-states";
@@ -226,6 +226,8 @@ export function publishLabel(destination: PublishDestination): string {
   return platformHostsGit() || firstRemote() !== "" ? "Commit and push" : "Commit";
 }
 
+const NOTHING_INCLUDED = "Include at least one change.";
+
 /** The files a publish would take: the included ones, or every change when `includeAll`. */
 function filesToPublish(includeAll: boolean): GitFileStatus[] {
   const files = shell.git.status?.files ?? [];
@@ -251,7 +253,7 @@ export function publishBlocker(destination: PublishDestination, includeAll = fal
     return "There is nothing to publish.";
   }
   if (filesToPublish(includeAll).length === 0) {
-    return "Include at least one change.";
+    return NOTHING_INCLUDED;
   }
   if (!shell.git.commitMessage.trim()) {
     return "Write a summary of the change first.";
@@ -405,6 +407,25 @@ function restoreSummary(message: string): void {
 }
 
 /**
+ * Stage again what was saved after it was included. Including a file stages the version of that
+ * moment, and the commit takes the stage.
+ *
+ * @returns Whether anything is still included. A commit of an empty index takes every change, so
+ *   the caller must not make one.
+ */
+async function restageIncluded(plat: StudioPlatform): Promise<boolean> {
+  const { files } = await plat.gitStatus();
+  const included = new Set(files.filter((file) => file.staged).map((file) => file.path));
+  const later = files.filter((file) => !file.staged && included.has(file.path));
+  if (later.length === 0) {
+    return included.size > 0;
+  }
+  await plat.gitStage(later.map((file) => file.path));
+  const after = await plat.gitStatus();
+  return after.files.some((file) => file.staged);
+}
+
+/**
  * Publish the change set to a destination.
  *
  * @param destination - `live` or `review`; a refused review is never run.
@@ -441,6 +462,12 @@ export async function publishChanges(
         if (unstaged.length > 0) {
           await plat.gitStage(unstaged);
         }
+      } else if (!(await restageIncluded(plat))) {
+        await refreshGitStatus();
+        shell.git.error = NOTHING_INCLUDED;
+        shell.git.loading = false;
+        restoreSummary(message);
+        return false;
       }
       if (destination === "review") {
         await sendForReview(plat, message, () => {

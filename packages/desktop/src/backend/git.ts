@@ -283,7 +283,7 @@ export function createGitOps(
   }
 
   async function gitStage(params: { files: string[] }): Promise<void> {
-    await repoGit("add", "--", ...params.files);
+    await repoGit("--literal-pathspecs", "add", "--", ...params.files);
   }
 
   async function gitUnstage(params: { files: string[] }): Promise<void> {
@@ -292,7 +292,7 @@ export function createGitOps(
       return;
     }
     // `reset` rather than `restore --staged`, which fails before the first commit.
-    await repoGit("reset", "-q", "--", ...params.files);
+    await repoGit("--literal-pathspecs", "reset", "-q", "--", ...params.files);
   }
 
   async function gitCommit(params: { message: string }): Promise<void> {

@@ -14,6 +14,7 @@
  * @docs studio/publish
  */
 
+import { onePerFile } from "./one-per-file";
 import { fileToRoute } from "@jxsuite/site/routes";
 import { comparisonRefusal } from "../panels/git-diff-open";
 import { humanize, pageLabel } from "../panels/site-model";
@@ -252,7 +253,7 @@ export function reviewItems(
   files: readonly GitFileStatus[],
   i18n: ResolvedI18n | null = null,
 ): ReviewItem[] {
-  return files
+  return onePerFile(files)
     .map((file, index) => ({ index, item: reviewItem(file, i18n), rank: rankOf(file.path) }))
     .toSorted((a, b) => a.rank - b.rank || a.index - b.index)
     .map(({ item }) => item);
