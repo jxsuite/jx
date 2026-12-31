@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { listBranches, switchBranch } from "@jxsuite/protocol/git-branches";
 import { pullBranch } from "@jxsuite/protocol/git-pull";
 import { assertRestoreKeepsOtherFiles } from "@jxsuite/server/git-restore";
 import { projectCommitArgs, projectRelativePath, readGitPrefix } from "@jxsuite/protocol/git-scope";
@@ -246,10 +247,9 @@ export function createGitOps(
   async function gitBranches(): Promise<GitBranchesResult> {
     const currentRaw = await repoGit("branch", "--show-current");
     const current = currentRaw.trim();
-    const output = await repoGit("branch", "-a", "--format=%(refname:short)");
-    const branches = output.trim().split("\n").filter(Boolean);
+    const branches = await listBranches((args) => repoGit(...args));
     try {
-      const behind = await repoGit("branch", "--no-merged", "HEAD", "--format=%(refname:short)");
+      const behind = await repoGit("branch", "--no-merged", "HEAD", "--format=%(refname:lstrip=2)");
       return { branches, current, unmerged: behind.split("\n").filter(Boolean) };
     } catch {
       // A repository with no commits, or a detached HEAD, cannot say: leave the answer unknown.
@@ -343,11 +343,12 @@ export function createGitOps(
 
   async function gitFetch(): Promise<void> {
     await requireHttpsRemote();
-    await repoGit("fetch");
+    // A branch deleted on the remote would otherwise stay offered in Branches.
+    await repoGit("fetch", "--prune");
   }
 
   async function gitCheckout(params: { branch: string }): Promise<void> {
-    await repoGit("checkout", params.branch);
+    await switchBranch((args) => repoGit(...args), params.branch);
   }
 
   async function gitCreateBranch(params: { name: string }): Promise<void> {

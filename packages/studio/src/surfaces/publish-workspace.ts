@@ -122,7 +122,7 @@ export interface DeploymentRow {
   openLabel: string;
 }
 
-/** One local branch. */
+/** One branch: a local one, or one only a remote holds. */
 export interface BranchRow {
   key: string;
   name: string;
@@ -296,8 +296,18 @@ export interface PublishWorkspaceSurfaceHandle {
   dispose: () => void;
 }
 
-/** The scope the document reads: the view, and every action but the node callback. */
+/** Where the Branches panel stands: built once its tab has been opened, hidden while it is not. */
+const branchesPanel = (tab: PublishTab, drawn: boolean) => ({
+  branchesDrawn: drawn || tab === "branches",
+  branchesHidden: tab !== "branches",
+});
+
+/**
+ * The scope the document reads: the view, the panel it keeps, and every action but the node
+ * callback.
+ */
 type PublishWorkspaceScope = PublishWorkspaceView &
+  ReturnType<typeof branchesPanel> &
   Omit<PublishWorkspaceActions, "adapterHost" | "environmentHost">;
 
 /** An empty view: what a scope holds before the first projection. */
@@ -404,7 +414,11 @@ export function mountPublishWorkspaceSurface(
 ): PublishWorkspaceSurfaceHandle {
   host.replaceChildren();
   const { adapterHost, environmentHost, ...controls } = actions;
-  const scope = reactive<PublishWorkspaceScope>({ ...emptyPublishWorkspaceView(), ...controls });
+  const scope = reactive<PublishWorkspaceScope>({
+    ...emptyPublishWorkspaceView(),
+    ...branchesPanel(view.tab, false),
+    ...controls,
+  });
   Object.assign(scope, view);
 
   let mounted: SurfaceHandle | null = null;
@@ -448,7 +462,7 @@ export function mountPublishWorkspaceSurface(
     },
     ready,
     update: (next) => {
-      Object.assign(scope, next);
+      Object.assign(scope, next, branchesPanel(next.tab, scope.branchesDrawn));
     },
   };
 }

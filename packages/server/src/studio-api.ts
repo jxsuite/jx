@@ -24,6 +24,7 @@ import {
   missingExtensionsNotice,
 } from "@jxsuite/compiler/format-host";
 import { readBundledProjectSchemas } from "@jxsuite/compiler/schema-command";
+import { listBranches, switchBranch } from "@jxsuite/protocol/git-branches";
 import { pullBranch, PullConflictError } from "@jxsuite/protocol/git-pull";
 import { projectCommitArgs, projectRelativePath, readGitPrefix } from "@jxsuite/protocol/git-scope";
 import { PROJECT_RENAME_PATH, PROJECT_ROOT_PARAM } from "@jxsuite/protocol/project-state-frames";
@@ -1891,19 +1892,10 @@ export async function handleStudioApi(
       }
 
       if (gitCmd === "branches" && req.method === "GET") {
-        const out = await runGit(["branch", "--format=%(refname:short)\t%(HEAD)"]);
-        let current = "";
-        const branches = [];
-        for (const line of out.trim().split("\n")) {
-          if (!line) {
-            continue;
-          }
-          const [name, head] = line.split("\t");
-          branches.push(name!);
-          if (head === "*") {
-            current = name!;
-          }
-        }
+        const branches = await listBranches(runGit);
+        const out = await runGit(["branch", "--format=%(refname:lstrip=2)\t%(HEAD)"]);
+        const head = out.split("\n").find((line) => line.endsWith("\t*"));
+        const current = head?.split("\t")[0] ?? "";
         /* Branches holding commits the current one lacks. A repository with no commits, or a
            detached HEAD, cannot answer, and the member is left out rather than sent empty. */
         let unmerged: string[] | undefined;
@@ -1912,7 +1904,7 @@ export async function handleStudioApi(
             "branch",
             "--no-merged",
             "HEAD",
-            "--format=%(refname:short)",
+            "--format=%(refname:lstrip=2)",
           ]);
           unmerged = behind.split("\n").filter(Boolean);
         } catch {
@@ -2018,7 +2010,8 @@ export async function handleStudioApi(
       }
 
       if (gitCmd === "fetch" && req.method === "POST") {
-        await runGit(["fetch"]);
+        // A branch deleted on the remote would otherwise stay offered in Branches.
+        await runGit(["fetch", "--prune"]);
         return Response.json({ ok: true });
       }
 
@@ -2028,7 +2021,7 @@ export async function handleStudioApi(
         if (!branch || !isString(branch)) {
           return problem("invalidRequest", "Missing branch");
         }
-        await runGit(["checkout", branch]);
+        await switchBranch(runGit, branch);
         return Response.json({ ok: true });
       }
 

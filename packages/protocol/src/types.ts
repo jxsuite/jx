@@ -343,7 +343,8 @@ export interface GitBranchesResult {
   /**
    * The branches other than the current one that hold commits the current branch does not (`git
    * branch --no-merged`). Absent when the host cannot say, which is not the same as empty: a caller
-   * that needs the answer treats an absent list as unknown rather than as none.
+   * that needs the answer treats an absent list as unknown rather than as none. Only local branches
+   * are judged: a remote-only name in `branches` is never listed here.
    */
   unmerged?: string[];
 }
