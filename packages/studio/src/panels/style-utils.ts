@@ -82,15 +82,13 @@ const PROSE_INITIAL =
 /**
  * Initialise cssInitialMap from webdata — call once during bootstrap.
  *
- * A prose initial is not a CSS value, so it reads as the `initial` keyword, which says the same
- * thing in CSS. It has to be a value: the Custom section's add writes this map's entry into the
- * document, and writing an empty one declares nothing.
+ * A prose initial is not a CSS value, so its entry is empty: no placeholder to show.
  */
 export function initCssData(webdata: { cssProps: string[][] }) {
   cssInitialMap = new Map<string, string>();
   for (const [name, initial] of webdata.cssProps) {
     if (name !== undefined && initial !== undefined) {
-      cssInitialMap.set(name, PROSE_INITIAL.test(initial) ? "initial" : initial);
+      cssInitialMap.set(name, PROSE_INITIAL.test(initial) ? "" : initial);
     }
   }
 }
