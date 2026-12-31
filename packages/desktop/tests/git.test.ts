@@ -107,11 +107,22 @@ describe("gitBranches", () => {
     expect(result.branches).toContain(defaultBranch);
   });
 
-  test("lists no remote-tracking ref, which Switch would detach HEAD on", async () => {
+  test("lists a branch that is only on the remote by its own name, and Switch tracks it", async () => {
+    run(["git", "remote", "add", "origin", join(FIXTURES, "no-such-remote")]);
     run(["git", "update-ref", "refs/remotes/origin/elsewhere", "HEAD"]);
-    const result = await gitBranches();
-    run(["git", "update-ref", "-d", "refs/remotes/origin/elsewhere"]);
-    expect(result.branches).toEqual([defaultBranch]);
+    run(["git", "update-ref", `refs/remotes/origin/${defaultBranch}`, "HEAD"]);
+    run(["git", "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/elsewhere"]);
+    const { branches } = await gitBranches();
+    expect(branches.toSorted()).toEqual([defaultBranch, "elsewhere"].toSorted());
+
+    await gitCheckout({ branch: "elsewhere" });
+    expect(run(["git", "symbolic-ref", "--short", "HEAD"])).toBe("elsewhere");
+    expect(run(["git", "rev-parse", "--abbrev-ref", "elsewhere@{upstream}"])).toBe(
+      "origin/elsewhere",
+    );
+    run(["git", "checkout", defaultBranch]);
+    run(["git", "branch", "-D", "elsewhere"]);
+    run(["git", "remote", "remove", "origin"]);
   });
 });
 

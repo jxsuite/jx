@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { listBranches, switchBranch } from "@jxsuite/protocol/git-branches";
 import { pullBranch } from "@jxsuite/protocol/git-pull";
 import { projectCommitArgs, projectRelativePath, readGitPrefix } from "@jxsuite/protocol/git-scope";
 import type {
@@ -245,9 +246,7 @@ export function createGitOps(
   async function gitBranches(): Promise<GitBranchesResult> {
     const currentRaw = await repoGit("branch", "--show-current");
     const current = currentRaw.trim();
-    // Local branches only: checking a remote-tracking ref out detaches HEAD.
-    const output = await repoGit("branch", "--format=%(refname:short)");
-    const branches = output.trim().split("\n").filter(Boolean);
+    const branches = await listBranches((args) => repoGit(...args));
     try {
       const behind = await repoGit("branch", "--no-merged", "HEAD", "--format=%(refname:short)");
       return { branches, current, unmerged: behind.split("\n").filter(Boolean) };
@@ -342,7 +341,7 @@ export function createGitOps(
   }
 
   async function gitCheckout(params: { branch: string }): Promise<void> {
-    await repoGit("checkout", params.branch);
+    await switchBranch((args) => repoGit(...args), params.branch);
   }
 
   async function gitCreateBranch(params: { name: string }): Promise<void> {

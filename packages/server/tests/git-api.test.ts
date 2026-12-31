@@ -326,6 +326,23 @@ describe("git endpoints", () => {
     expect(branchData.current).toBe("main");
   });
 
+  test("a branch that is only on the remote is listed, and checkout tracks it", async () => {
+    git("remote add elsewhere-remote ./no-such-remote");
+    git("update-ref refs/remotes/elsewhere-remote/only-remote HEAD");
+    const listed = await studioGitReq("/__studio/git/branches");
+    const data = /** @type {{ branches: string[] }} */ await listed.json();
+    expect(data.branches).toContain("only-remote");
+
+    await studioGitReq("/__studio/git/checkout", "POST", { branch: "only-remote" });
+    const after = await studioGitReq("/__studio/git/branches");
+    const afterData = /** @type {{ current: string }} */ await after.json();
+    expect(afterData.current).toBe("only-remote");
+
+    git("checkout main");
+    git("branch -D only-remote");
+    git("remote remove elsewhere-remote");
+  });
+
   test("GET branches lists a branch holding commits the current one lacks as unmerged", async () => {
     git("checkout -b unmerged-x");
     git("commit --allow-empty -m side");
