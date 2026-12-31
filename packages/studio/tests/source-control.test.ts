@@ -552,6 +552,48 @@ describe("the verbs", () => {
     expect(problems).toHaveLength(0);
   });
 
+  test("a Push that fails again leaves its own output on the refused push", async () => {
+    problems.push({
+      at: 0,
+      id: "refused",
+      key: "publish.push:/p",
+      message: "refused",
+      severity: "error",
+      tier: "problem",
+    });
+    shell.git.branches = { branches: ["main"], current: "main" };
+    install({ gitPush: () => Promise.reject(new Error("could not reach origin")) });
+    await sc.pushCurrentBranch();
+    expect(notes.at(-1)).toMatchObject({
+      message: "Committed, but the push was refused.",
+      options: { action: "git.push", detail: "could not reach origin", key: "publish.push:/p" },
+    });
+    // The branch's rules refuse it now: the offer is declined, and a Push button would be no use.
+    install({ gitPush: () => Promise.reject(new Error("(protected branch hook declined)")) });
+    await sc.pushCurrentBranch();
+    expect(notes.at(-1)?.options.detail).toBe("(protected branch hook declined)");
+    expect(notes.at(-1)?.options.action).toBeUndefined();
+    // And where the new branch's own push is what failed, that is the output that stands.
+    promptAnswer = "studio/fix";
+    install({
+      gitPush: (opts) =>
+        Promise.reject(
+          new Error(opts?.setUpstream ? "new branch: denied" : "(protected branch hook declined)"),
+        ),
+    });
+    await sc.pushCurrentBranch();
+    expect(notes.at(-1)?.options.detail).toBe("new branch: denied");
+    problems.length = 0;
+  });
+
+  test("a Push that fails with no refused push listed files none", async () => {
+    problems.length = 0;
+    install({ gitPush: () => Promise.reject(new Error("offline")) });
+    await sc.pushCurrentBranch();
+    expect(notes).toEqual([]);
+    expect(shell.git.error).toBe("offline");
+  });
+
   test("a push the branch's rules refuse is offered a branch, and declining says why", async () => {
     install({
       gitPush: () => Promise.reject(new Error("(protected branch hook declined)")),

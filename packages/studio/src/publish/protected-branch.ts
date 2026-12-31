@@ -28,7 +28,7 @@
 import { errorMessage } from "@jxsuite/schema/parse";
 import { getPlatform, hasPlatform } from "../platform";
 import { pushRefusedByRule } from "../platform-errors";
-import { clearProblems, notify } from "../services/notify";
+import { clearProblems, notify, problems } from "../services/notify";
 import { shell } from "../shell";
 import { projectState } from "../store";
 import { showPromptDialog } from "../ui/layers";
@@ -65,6 +65,14 @@ export function reportRefusedPush(detail: string, action?: "git.push"): void {
     key: refusedPushKey(),
     source: "Source Control",
   });
+}
+
+/** A later push failed too: a listed refusal takes its output, and with none listed none is filed. */
+export function restateRefusedPush(detail: string, action?: "git.push"): void {
+  const key = refusedPushKey();
+  if (problems.some((record) => record.key === key)) {
+    reportRefusedPush(detail, action);
+  }
 }
 
 /** A push reached the remote, so the refusal no longer stands. */
