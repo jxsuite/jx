@@ -330,4 +330,16 @@ describe("gitPush from a branch with no upstream", () => {
     const upstream = sh(["rev-parse", "--abbrev-ref", "studio/forked@{upstream}"]);
     expect(upstream.stdout.toString().trim()).toBe("fork/studio/forked");
   });
+
+  test("goes to `remote.pushDefault` when the branch names no remote", async () => {
+    // With one remote, git refuses the plain push although a push remote is set.
+    sh(["remote", "remove", "origin"]);
+    sh(["config", "remote.pushDefault", "fork"]);
+    sh(["checkout", "-b", "studio/default"]);
+    setProjectRoot(work);
+    await gitPush();
+    setProjectRoot(FIXTURES);
+    const upstream = sh(["rev-parse", "--abbrev-ref", "studio/default@{upstream}"]);
+    expect(upstream.stdout.toString().trim()).toBe("fork/studio/default");
+  });
 });

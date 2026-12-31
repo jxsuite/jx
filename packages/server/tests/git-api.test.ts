@@ -556,4 +556,18 @@ describe("push from a branch with no upstream", () => {
       "fork/studio/forked",
     );
   });
+
+  test("goes to `remote.pushDefault` when the branch names no remote", async () => {
+    // With one remote, git refuses the plain push although a push remote is set.
+    run("remote remove origin");
+    run("config remote.pushDefault fork");
+    run("checkout -b studio/default");
+    const url = "http://localhost/__studio/git/push";
+    const request = new Request(url, { body: "{}", method: "POST" });
+    const res = (await handleStudioApi(request, new URL(url), work))!;
+    expect(res.status).toBe(200);
+    expect(run("rev-parse --abbrev-ref studio/default@{upstream}").trim()).toBe(
+      "fork/studio/default",
+    );
+  });
 });

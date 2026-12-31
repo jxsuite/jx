@@ -319,16 +319,26 @@ export function createGitOps(
     }
   }
 
-  /** Push with tracking, to `remote` or to the one the branch already names, else `origin`. */
+  /** The remote git would push `branch` to, read in git's own order, else `origin`. */
+  async function pushDestination(branch: string): Promise<string> {
+    const keys = [`branch.${branch}.pushRemote`, "remote.pushDefault", `branch.${branch}.remote`];
+    for (const key of keys) {
+      const name = await git("config", "--get", key).then(
+        (out) => out.trim(),
+        () => "",
+      );
+      if (name) {
+        return name;
+      }
+    }
+    return "origin";
+  }
+
+  /** Push with tracking, to `remote` or to where git would push the branch. */
   async function pushUpstream(remote?: string): Promise<void> {
     const current = await repoGit("branch", "--show-current");
     const branch = current.trim();
-    const target =
-      remote ??
-      (await git("config", "--get", `branch.${branch}.remote`).then(
-        (out) => out.trim(),
-        () => "origin",
-      ));
+    const target = remote ?? (await pushDestination(branch));
     await requireHttpsRemote(target);
     await repoGit("push", "-u", target, branch || "HEAD");
   }
@@ -342,8 +352,8 @@ export function createGitOps(
     try {
       await repoGit("push");
     } catch (error) {
-      /* A branch never pushed. A repository whose settings give a plain push somewhere to go (a
-         push remote, `push.default`, `push.autoSetupRemote`) never gets here. */
+      /* A branch never pushed. Where the repository's settings let git accept a plain push
+         (`push.autoSetupRemote`, say), it never gets here; a push remote alone does not. */
       if (!errorMessage(error).includes("has no upstream branch")) {
         throw error;
       }
