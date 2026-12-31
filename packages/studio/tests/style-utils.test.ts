@@ -39,6 +39,27 @@ describe("initCssData / getCssInitialMap", () => {
     expect(map.get("unknownProp")).toBeUndefined();
   });
 
+  test("a value the specs give as prose is not a placeholder, and not something to write", () => {
+    initCssData({
+      cssProps: [
+        ["fontFamily", "depends on user agent"],
+        ["textDecoration", "see individual properties"],
+        ["placeItems", "see individual properties"],
+        ["voiceFamily", "implementation-dependent"],
+        ["fontSynthesis", "weight style small-caps position"],
+      ],
+    });
+    const map = getCssInitialMap();
+    // A property with a field of its own shows an empty one.
+    expect(map.get("fontFamily")).toBe("");
+    expect(map.get("textDecoration")).toBe("");
+    // The Custom section writes this value when such a property is added by name.
+    expect(map.get("placeItems")).toBe("initial");
+    expect(map.get("voiceFamily")).toBe("initial");
+    // Keywords that read like a sentence are still the CSS value.
+    expect(map.get("fontSynthesis")).toBe("weight style small-caps position");
+  });
+
   test("re-initialization replaces the previous map", () => {
     initCssData({ cssProps: [["display", "inline"]] });
     initCssData({ cssProps: [["zoom", "1"]] });

@@ -75,12 +75,23 @@ export const cssDefs: Readonly<Record<string, CssMetaEntry>> = cssMeta.$defs;
 
 let cssInitialMap = new Map<string, string>();
 
-/** Initialise cssInitialMap from webdata — call once during bootstrap. */
+/** What the specs write in a property's initial-value slot when there is no value to write. */
+const PROSE_INITIAL =
+  /^(see individual properties|depends on user agent|not defined for shorthand properties|implementation-dependent|n\/a)$/i;
+
+/**
+ * Initialise cssInitialMap from webdata — call once during bootstrap.
+ *
+ * A prose initial is not a CSS value. A property with a field of its own gets an empty one. The
+ * rest are reachable only through the Custom section, whose add writes this map's value into the
+ * document, so they get the `initial` keyword, which says the same thing in CSS.
+ */
 export function initCssData(webdata: { cssProps: string[][] }) {
   cssInitialMap = new Map<string, string>();
   for (const [name, initial] of webdata.cssProps) {
     if (name !== undefined && initial !== undefined) {
-      cssInitialMap.set(name, initial);
+      const fallback = name in cssDefs ? "" : "initial";
+      cssInitialMap.set(name, PROSE_INITIAL.test(initial) ? fallback : initial);
     }
   }
 }
