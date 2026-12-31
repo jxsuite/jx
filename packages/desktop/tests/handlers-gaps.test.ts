@@ -1,6 +1,7 @@
 // oxlint-disable typescript/await-thenable -- bun test .resolves/.rejects matchers are typed `void` but return real Promises at runtime; the await is required.
 import { beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CapabilityInfo, ExtensionCapability } from "@jxsuite/schema/format-registry";
@@ -85,6 +86,8 @@ void mock.module("@jxsuite/compiler/format-host", () => ({
   implementationFile: (path: string) => path,
   importClassImplementation: async () => ({}),
   missingExtensionsNotice: (names: string[]) => `not installed: ${names.join(", ")}`,
+  resolveFromProject: (root: string, specifier: string) =>
+    createRequire(join(root, "package.json")).resolve(specifier),
 }));
 
 const fakeBundles = {
