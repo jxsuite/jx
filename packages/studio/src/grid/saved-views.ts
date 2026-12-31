@@ -161,7 +161,7 @@ export function projectViews(host: ViewHost, at: { x: number; y: number }): Grid
   const drawn = orderedFields(
     columns.map((column) => column.field),
     layout.order,
-  ).map((field) => byField.get(field)!);
+  ).flatMap((field) => byField.get(field) ?? []);
   return {
     columns: drawn.map((column, place) => {
       const first = place === 0;
