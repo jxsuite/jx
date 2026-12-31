@@ -1014,7 +1014,8 @@ describe("a content collection asked for before the project's install", () => {
           root,
         );
 
-      await ask();
+      const early = await ask();
+      expect(await early.text()).not.toContain("cedar");
       installWorkspaceExtension(root, "@jxsuite/parser");
 
       const response = await ask();
