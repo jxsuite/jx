@@ -585,7 +585,7 @@
                       "attributes": {
                         "part": "note",
                         "data-note": "lossy",
-                        "title": "Saving re-serializes frontmatter; YAML comments and key order are not preserved."
+                        "title": "Saving keeps key order and unchanged fields. Changing or clearing a field can drop comments beside it."
                       },
                       "textContent": "rewrites frontmatter"
                     }
