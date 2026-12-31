@@ -55,7 +55,7 @@ import type { CommandArgValues } from "../commands/command-args";
  * says which of the two it is waiting for, because a progress line that implies the former and
  * delivers the latter is the dishonesty §16.4 exists to end.
  */
-export const DEPLOY_POLL = { attempts: 6, baselineMs: 10_000, delayMs: 5000 } as const;
+export const DEPLOY_POLL = { attempts: 6, readMs: 10_000, delayMs: 5000 } as const;
 
 /** Cloudflare's dashboard, for a connected project. */
 export function dashboardUrl(accountId: string, projectName: string): string {
@@ -95,7 +95,7 @@ async function within<T>(work: Promise<T>, ms: number): Promise<T> {
  * @returns Whether the push succeeded — NOT whether the build did, which is Cloudflare's to say.
  */
 export async function runDeploy(
-  options: { attempts?: number; baselineMs?: number; delayMs?: number; summary?: string } = {},
+  options: { attempts?: number; readMs?: number; delayMs?: number; summary?: string } = {},
 ): Promise<boolean> {
   const deploy = currentDeploy();
   // Aborted by the activity's Cancel; the poll loop checks it between attempts.
@@ -116,7 +116,7 @@ export async function runDeploy(
   if (deploy) {
     try {
       // Bounded, so a Cloudflare that stalls cannot hold the push up.
-      before = await within(listDeployments(deploy), options.baselineMs ?? DEPLOY_POLL.baselineMs);
+      before = await within(listDeployments(deploy), options.readMs ?? DEPLOY_POLL.readMs);
     } catch (error) {
       unread = errorMessage(error);
     }
@@ -174,7 +174,7 @@ export async function runDeploy(
     }
     let info;
     try {
-      const rows = await listDeployments(deploy);
+      const rows = await within(listDeployments(deploy), options.readMs ?? DEPLOY_POLL.readMs);
       info = rows.find(
         (row) => !seen.has(row.id) && (!row.branch || !branch || row.branch === branch),
       );

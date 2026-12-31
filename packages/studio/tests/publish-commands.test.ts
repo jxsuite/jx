@@ -343,11 +343,24 @@ describe("runDeploy", () => {
         return reads === 1 ? new Promise(() => {}) : Promise.resolve([DEPLOYMENT_WIRE]);
       },
     });
-    expect(await runDeploy({ attempts: 1, baselineMs: 1, delayMs: 0 })).toBe(true);
+    expect(await runDeploy({ attempts: 1, readMs: 1, delayMs: 0 })).toBe(true);
     expect(state.calls.some((call) => call[0] === "gitPush")).toBe(true);
     expect(activities[0]!.status).toBe(
       "Pushed. Publish › Deploys lists what Cloudflare did with it.",
     );
+  });
+
+  test("a Cloudflare that stalls after the push ends the Deploy", async () => {
+    connect();
+    let reads = 0;
+    installMockPlatform({
+      cfApi: () => {
+        reads += 1;
+        return reads === 1 ? Promise.resolve([]) : new Promise(() => {});
+      },
+    });
+    expect(await runDeploy({ attempts: 2, readMs: 1, delayMs: 0 })).toBe(false);
+    expect(problems.map((problem) => problem.message)).toEqual(["Cloudflare did not answer."]);
   });
 
   test("another branch's deployment is not this push's", async () => {
