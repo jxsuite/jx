@@ -2594,6 +2594,18 @@ describe("a collection's view is its grid's saved record", () => {
     expect(part("view-menu")!.textContent).toContain("By kind");
   });
 
+  test("the View button says whether its panel is up", async () => {
+    await table();
+    const button = () => part("view-menu")!.querySelector<HTMLElement>('[part="control"]')!;
+    expect(button().getAttribute("aria-expanded")).toBe("false");
+    button().click();
+    await flush(3);
+    expect(button().getAttribute("aria-expanded")).toBe("true");
+    button().click();
+    await flush(3);
+    expect(button().getAttribute("aria-expanded")).toBe("false");
+  });
+
   test("a column unticked in the panel leaves the Table", async () => {
     await table();
     part("view-menu")!.querySelector<HTMLElement>('[part="control"]')!.click();

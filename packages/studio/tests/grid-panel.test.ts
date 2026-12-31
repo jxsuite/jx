@@ -721,6 +721,21 @@ describe("saved views", () => {
     clearGridLayout(VIEW_GRID);
   });
 
+  test("the View button says whether its panel is up", async () => {
+    const { wrap } = await mountGrid(viewSource());
+    const expanded = () =>
+      part(wrap, "views")!.querySelector('[part="control"]')!.getAttribute("aria-expanded");
+    expect(expanded()).toBe("false");
+    await openViews(wrap);
+    expect(expanded()).toBe("true");
+    press(wrap, "views");
+    await flush(2);
+    expect(expanded()).toBe("false");
+    press(await openViews(wrap), "reset");
+    await flush(2);
+    expect(expanded()).toBe("false");
+  });
+
   test("the button says View until a view is applied, then names it and flags drift", async () => {
     const { wrap } = await mountGrid(viewSource());
     expect(printedBy(part(wrap, "views")!)).toBe("View");
