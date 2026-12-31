@@ -430,7 +430,7 @@ function viewOf(pane: ImagePane, session: ImageSession): ImageEditorView {
   return {
     alt: `${name}, being edited`,
     aspect: recipe.aspect,
-    aspectHelp: known ? "" : unloaded,
+    loadHint: known ? "" : unloaded,
     aspectOptions: ASPECT_OPTIONS,
     brightness: String(recipe.brightness),
     busy: session.saving || !known,

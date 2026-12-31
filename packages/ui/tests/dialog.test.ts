@@ -134,6 +134,21 @@ describe("jx-dialog", () => {
     expect(heard).toEqual(["confirm"]);
   });
 
+  test("confirm-loading shows the answer as working and swallows another press", async () => {
+    const el = await dialog({ headline: "Add", "confirm-label": "Adding", "confirm-loading": "" });
+    showModal(el);
+    await tick();
+    const heard: string[] = [];
+    el.addEventListener("confirm", () => heard.push("confirm"));
+    const control = buttonIn(el, "confirm")!;
+    expect(control.getAttribute("aria-busy")).toBe("true");
+    expect(control.disabled).toBe(false);
+    control.click();
+    // One dispatched at the jx-button itself passes the inner control's guard.
+    el.querySelector<HTMLElement>('[part="confirm"]')!.click();
+    expect(heard).toEqual([]);
+  });
+
   test("open, the box is a column whose body scrolls and whose header and footer stay put", () => {
     /* The layout itself is the engine's to measure; what this pins is the rule set that produces
        it, because a dialog that scrolled as one drew a second scrollbar beside any list its body
@@ -306,7 +321,7 @@ describe("jx-dialog", () => {
   test("an invoker command off a jx-dialog does nothing, for a listener bound somewhere else", () => {
     // `onCommand` reads `hostOf` off the event's own `currentTarget`; a button with no jx-dialog
     // Ancestor at all is the shape of a listener a surface bound to the wrong element.
-    const state: DialogState = { dismissible: false, open: false };
+    const state: DialogState = { confirmLoading: false, dismissible: false, open: false };
     const stray = document.createElement("button");
     document.body.append(stray);
     const event = Object.assign(new Event("command", { bubbles: true }), { command: "--show" });

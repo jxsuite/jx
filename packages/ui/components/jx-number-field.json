@@ -21,6 +21,7 @@
     "readonly",
     "required",
     "invalid",
+    "hint",
     "stepper",
     "step-up-label",
     "step-down-label",
@@ -93,6 +94,12 @@
       "default": false,
       "attribute": "required",
       "description": "Forwarded to the control, which is the element that validates: an empty required field fails the form's own check."
+    },
+    "hint": {
+      "type": "string",
+      "default": "",
+      "attribute": "hint",
+      "description": "Why a disabled field is off, drawn as the control's native title, on hover and to assistive technology, taking no room in the row. An enabled field draws none."
     },
     "invalid": {
       "type": "boolean",
@@ -363,6 +370,7 @@
             "aria-labelledby": "${state.labelledby || null}",
             "aria-describedby": "${state.describedby || null}",
             "aria-invalid": "${state.invalid ? 'true' : null}",
+            "title": "${state.disabled && state.hint ? state.hint : null}",
             "name": "${state.name || null}",
             "min": "${state.min || null}",
             "max": "${state.max || null}",
@@ -415,7 +423,8 @@
                     "type": "button",
                     "tabindex": "-1",
                     "aria-label": "${state.stepUpLabel}",
-                    "disabled": "${state.disabled || state.readonly}"
+                    "disabled": "${state.disabled || state.readonly}",
+                    "title": "${state.disabled && state.hint ? state.hint : null}"
                   },
                   "onclick": {
                     "$ref": "#/state/onStepUp"
@@ -443,7 +452,8 @@
                     "type": "button",
                     "tabindex": "-1",
                     "aria-label": "${state.stepDownLabel}",
-                    "disabled": "${state.disabled || state.readonly}"
+                    "disabled": "${state.disabled || state.readonly}",
+                    "title": "${state.disabled && state.hint ? state.hint : null}"
                   },
                   "onclick": {
                     "$ref": "#/state/onStepDown"

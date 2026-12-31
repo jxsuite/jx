@@ -253,7 +253,7 @@ These controls are form-associated, so resetting the form they sit in returns ea
 
 ## Number fields
 
-`jx-number-field` wraps a native number input, so the platform supplies the spinbutton role, the announced value, arrow-key stepping and the numeric keypad on a phone. `stepper` adds a pair of buttons. Holding Shift with an arrow key moves ten steps.
+`jx-number-field` wraps a native number input, so the platform supplies the spinbutton role, the announced value, arrow-key stepping and the numeric keypad on a phone. `stepper` adds a pair of buttons. Holding Shift with an arrow key moves ten steps. A `hint` is the field's native tooltip: give a disabled field one that says why it is off.
 
 ```json
 {
@@ -462,7 +462,7 @@ Open it from a button with no script: `{ "tagName": "jx-button", "$props": { "co
 
 The header and the buttons stay put and only the body scrolls, so a long body never pushes the answers off screen. A body that scrolls lists of its own (a picker, say) can make the body a column and let each list scroll inside it, and the dialog then draws no scrollbar of its own. Scrolling stops at the dialog: reaching the end of the body does not start scrolling the page behind it.
 
-**The dialog opens with its confirm button focused**, so a reader who answers the way people answer dialogs, with Enter, gets the primary action. A `destructive` dialog hands that focus to **cancel** instead, because the primary action there destroys something. Without this the browser focuses whichever button comes first in the markup, which for a Save, Discard and Cancel footer is Discard.
+**The dialog opens with its confirm button focused**, so a reader who answers the way people answer dialogs, with Enter, gets the primary action. A `destructive` dialog hands that focus to **cancel** instead, because the primary action there destroys something. Without this the browser focuses whichever button comes first in the markup, which for a Save, Discard and Cancel footer is Discard. While that answer is being acted on, set `confirmLoading`: the button shows as working, keeps focus and ignores another press.
 
 `open` reports what the platform did, mirrored from the dialog's own `toggle`, and is not a way to open one. The parts are `dialog`, `header`, `headline`, `body` and `footer`; `confirm`, `secondary` and `cancel`, each with a `-label` part inside it and a `-slot` box around it; and `overlay-slot`, the box a popover opened from a control inside the dialog must render into, because a modal makes everything outside itself inert and the top layer does not change that. `overlaySlotFor(control)` from `@jxsuite/ui/behaviors/dialog` returns it for the open dialog around a control, or null; mount the panel there before you open it. A panel that already sits inside its control, like a combobox's list, needs nothing.
 

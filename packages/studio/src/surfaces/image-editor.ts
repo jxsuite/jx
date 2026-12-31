@@ -95,7 +95,7 @@ export interface ImageEditorView {
   cannotSave: boolean;
   saving: boolean;
   /** Each button's tooltip (its name, or why it is off), and the ratio picker's help line. */
-  aspectHelp: string;
+  loadHint: string;
   rotateLeftHint: string;
   rotateRightHint: string;
   flipHHint: string;

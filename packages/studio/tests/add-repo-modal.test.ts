@@ -701,7 +701,9 @@ describe("openAddRepoModal", () => {
     pressOpen();
     await flush();
     expect(confirmButton()?.textContent.trim()).toBe("Opening…");
-    expect(confirmButton()?.disabled).toBe(true);
+    // The button is working rather than refused: it keeps focus and says it is busy.
+    expect(confirmButton()?.disabled).toBe(false);
+    expect(confirmButton()?.getAttribute("aria-busy")).toBe("true");
     expect(refreshButton()).toBeNull();
     dialog()!.dispatchEvent(new Event("confirm"));
     // A second repository cannot be chosen mid-adoption either.
