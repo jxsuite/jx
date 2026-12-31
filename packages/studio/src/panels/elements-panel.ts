@@ -32,6 +32,7 @@ import { mutateImportComponent } from "../editor/insert-component";
 import { childList, getNodeAtPath } from "../store";
 import { childIndex, parentElementPath } from "../state";
 import { insertBesidePath } from "../canvas/iframe-drop";
+import { notify } from "../services/notify";
 import { getEffectiveElements } from "../site-context";
 import { mountElementsSurface } from "../surfaces/panel-elements";
 import { mutateInsertNode, transactDoc } from "../tabs/transact";
@@ -272,7 +273,8 @@ function panelValues(source: NavigatorPanelDeps): ElementsValues {
  * Insert a node as the last child of the selected element — what both kinds of card do — and import
  * it when it is a component, as a drag of the same card does (§5.7: insertion has one meaning). A
  * selection that cannot hold it (a paragraph or a heading for a block, an image or a rule for
- * anything) gets it as the next sibling instead.
+ * anything) gets it as the next sibling instead, and the new element is then selected, so that the
+ * next click follows it rather than landing in front of it.
  */
 function insertAtSelection(def: JxMutableNode): void {
   const tab = activeTab.value;
@@ -283,12 +285,19 @@ function insertAtSelection(def: JxMutableNode): void {
   const beside = insertBesidePath(tab.doc.document, selected, displayTagName(def.tagName) || "div");
   const at = beside ? childIndex(beside) : undefined;
   const above = beside && isNumber(at) ? parentElementPath(beside) : null;
+  if (beside && !above) {
+    notify("info", "This element cannot hold that, and there is no place after it.");
+    return;
+  }
   const parentPath = above ?? selected;
   const index =
     above && isNumber(at) ? at + 1 : childList(getNodeAtPath(tab.doc.document, parentPath)).length;
   transactDoc(tab, (tr) => {
     mutateInsertNode(tr, parentPath, index, structuredClone(def));
     mutateImportComponent(tr, def.tagName);
+    if (above) {
+      tr.session.selection = [[...parentPath, "children", index]];
+    }
   });
 }
 
