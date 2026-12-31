@@ -12,6 +12,7 @@
  *
  * @docs framework/concepts/functions
  */
+import { bodyFunction } from "@jxsuite/schema/body-analysis";
 import { isFunctionEntry, isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonValue, JxClassDef, JxDocument } from "@jxsuite/schema/types";
 import type { JxScopeValue } from "./types.ts";
@@ -242,15 +243,21 @@ function javaScriptOf(body: string, where: string): string {
  * @param params - The parameter names.
  * @param body - The body as authored.
  * @param where - Names the body in an error, as `'save'` or `the constructor of Counter`.
+ * @param kind - `"sync"` for a constructor or an accessor, which are not Function entries and are
+ *   never `async`.
  * @throws {SyntaxError} When the body does not compile, naming it, and the call that installs an
  *   eraser when none is.
  */
-export function compileBody(params: readonly string[], body: string, where: string): CompiledBody {
+export function compileBody(
+  params: readonly string[],
+  body: string,
+  where: string,
+  kind: "entry" | "sync" = "entry",
+): CompiledBody {
   const code = javaScriptOf(body, where);
   try {
-    /* SAFETY: `new Function` returns an ordinary function of the named parameters; each caller
-       says what it is called with and what it returns. */
-    return new Function(...params, code) as CompiledBody;
+    /* SAFETY: what a body returns is one more scope value, and each caller says what it is. */
+    return bodyFunction(params, code, kind === "entry") as CompiledBody;
   } catch (error) {
     if (!(error instanceof SyntaxError) || eraser) {
       throw error;

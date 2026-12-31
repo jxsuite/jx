@@ -1,4 +1,11 @@
 {
   "extends": "../../tsconfig.json",
-  "include": ["index.ts", "generate.ts", "cli-args.ts", "wrangler-jsonc.ts", "tests/**/*"]
+  "include": [
+    "index.ts",
+    "generate.ts",
+    "first-commit.ts",
+    "cli-args.ts",
+    "wrangler-jsonc.ts",
+    "tests/**/*"
+  ]
 }

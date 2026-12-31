@@ -972,6 +972,21 @@ export function registerStudioCommands(
 
 // ─── The dispatcher ───────────────────────────────────────────────────────────
 
+/** The element verbs an Outline row answers to from the keyboard. */
+const OUTLINE_ROW_VERBS = new Set(["selection.delete", "selection.duplicate"]);
+
+/** Whether this is one of those verbs' chords, as bound now, pressed in the Outline's tree. */
+function isOutlineRowChord(registry: CommandRegistry, event: KeyboardEvent): boolean {
+  if (!(event.target instanceof Element && event.target.closest(OUTLINE_TREE))) {
+    return false;
+  }
+  const match = registry.keymap.resolveEvent(event, ["canvas"]);
+  return match !== undefined && OUTLINE_ROW_VERBS.has(match.commandId);
+}
+
+/** `surfaces/panel-outline.json`'s tree. */
+const OUTLINE_TREE = '[part="outline"] [part="tree"]';
+
 /**
  * Resolve one keydown through the registry.
  *
@@ -988,6 +1003,10 @@ export function registerStudioCommands(
  * modal stack still wins). `shell.focusRegion` stays `"pane"` after a focus move it did not make,
  * so a press on a toast's button would otherwise resolve against the canvas stack: Enter would run
  * `selection.insertSibling` and its `preventDefault` would cancel the button's own activation.
+ *
+ * In the Outline's tree, the chords bound to Delete and Duplicate resolve against the canvas stack
+ * too: its rows ARE the selection. Only those two, since the arrows, Enter and the rest are the
+ * tree's own, and never while a text field or a modal has the keys.
  */
 function dispatchKey(registry: CommandRegistry, event: KeyboardEvent): string | undefined {
   /* Bare Escape with a popover up is the platform's, which closes the popover as the key's default
@@ -1004,8 +1023,11 @@ function dispatchKey(registry: CommandRegistry, event: KeyboardEvent): string | 
     return undefined;
   }
   const ctx = registry.context();
-  const scopes =
+  let scopes =
     inToastLayer(event.target) && !ctx.modal.open ? (["global"] as const) : keyScopeStack(ctx);
+  if (!ctx.modal.open && !ctx.caret.active && isOutlineRowChord(registry, event)) {
+    scopes = ["canvas", "global"];
+  }
   const commandId = registry.handleKeyEvent(event, scopes);
   if (commandId) {
     event.preventDefault();
