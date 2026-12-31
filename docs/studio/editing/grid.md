@@ -106,7 +106,7 @@ Saving with rows marked for deletion permanently deletes those entry files. Stud
 A collection grid shows one row per entry file and one column per field of the collection's content type, plus any extra fields found in the entries. The **Path** column stays pinned at the left. The pages grid does the same for every Markdown page under `pages/`, with title and description first. Editing a cell edits that entry's **[frontmatter](/docs/studio/editing/frontmatter)**; collections themselves are defined in **[Content types](/docs/studio/projects/content-types)**.
 
 :::doc-note
-Saving a collection or pages row keeps the order of the fields, and the exact text of the ones you did not change, comments included. A field you changed is written fresh.
+Saving a collection or pages row keeps the order of the fields, and the exact text of the ones you did not change, comments included. A field you changed is written fresh. This needs frontmatter written one key per line. If the block is written in braces, saving rewrites all of it, and comments inside it are lost.
 :::
 
 A collection whose entries are JSON files (`format: "json"`) opens here too: each entry's fields are the document's own properties, and a save writes the file back in the layout it was read in, with no frontmatter to rewrite. An entry the grid cannot read is left out of the rows and named in Problems, never dropped silently.
