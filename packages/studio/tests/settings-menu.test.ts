@@ -546,7 +546,8 @@ describe("the submenu", () => {
     expect(subKeys()).toEqual(["overview", "contexts"]);
     // The caret cannot be left on a row that is gone.
     expect(subItems()).toHaveLength(2);
-    expect(subItems().some((el) => el === document.activeElement)).toBe(true);
+    const rows: readonly (Element | null)[] = subItems();
+    expect(rows.includes(document.activeElement)).toBe(true);
   });
 
   test("the menu closing unsubscribes — a later registration touches nothing", async () => {

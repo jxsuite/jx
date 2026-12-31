@@ -695,7 +695,8 @@ const LINK_MODES = ["warn", "error", "ignore"] as const;
 
 /** Whether a `links` option names one of the {@link LINK_MODES}; it is project.json data. */
 function isLinkMode(value: JsonValue): value is LinkMode {
-  return LINK_MODES.some((mode) => mode === value);
+  const linkModes: readonly unknown[] = LINK_MODES;
+  return linkModes.includes(value);
 }
 
 /** Every key a content type's definition means something by. */
@@ -762,8 +763,9 @@ function nearestOption(key: string): string | undefined {
 function compileTypeRules(name: string, def: ContentTypeDef): TypeRules {
   const at = `Content type "${name}"`;
   try {
+    const knownKeys: readonly string[] = KNOWN_TYPE_KEYS;
     for (const key of Object.keys(def)) {
-      if (KNOWN_TYPE_KEYS.some((known) => known === key) || key === "$comment") {
+      if (knownKeys.includes(key) || key === "$comment") {
         continue;
       }
       const suggestion = nearestOption(key);
