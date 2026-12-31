@@ -7,10 +7,11 @@
  * `discover` capability lists entry files and its `load` capability parses each into
  * ContentLoaderEntry[].
  *
- * There are no implicit format defaults: a content type either names a format class provided by an
- * enabled extension via its `format` key, or its source extension must match a registered format. A
- * type that names a `store` reads from it (store-source.ts). Remote http(s) sources require an
- * explicit `format` whose class declares `format.remote: true`.
+ * A content type either names a format class provided by an enabled extension via its `format` key,
+ * or each file's extension picks one: a file source's own, and in a folder source every file that
+ * is `.json` or that a content format claims. There is no default for a file nothing claims. A type
+ * that names a `store` reads from it (store-source.ts). Remote http(s) sources require an explicit
+ * `format` whose class declares `format.remote: true`.
  *
  * Runs with `timing: ["compiler", "server"]` only (node `fs` on the code path, like
  * Markdown.discover).
@@ -1410,6 +1411,14 @@ function directiveOptionsOf(def: ContentTypeDef): FormatLoadOptions["directiveOp
     : undefined;
 }
 
+/** What a folder source naming no `format` reads: JSON, and every loadable content format. */
+function folderExtensions(registry: FormatRegistry): string[] {
+  const claimed = registry
+    .documentExtensions("content")
+    .filter((ext) => registry.byExtension(ext, "load"));
+  return [".json", ...claimed];
+}
+
 /** The format class a type names, or undefined when it names none; "json" is native. */
 function namedFormat(
   name: string,
@@ -1534,30 +1543,56 @@ async function loadContentType(
   // Derive the format from the source extension when no explicit format is named
   if (!entry && ext) {
     entry = registry.byExtension(ext, "load");
+    if (!entry) {
+      throw unknownFormatError(source, ext);
+    }
   }
-  if (!entry) {
-    throw unknownFormatError(
-      source,
-      ext || `content type "${name}" (directory sources need an explicit "format")`,
+  /** The one format every file is read by; a folder that names none is read file by file. */
+  const named = entry;
+
+  // Discover entry files, via the class when there is one, then load each
+  let discovered: string[];
+  if (named) {
+    const discoverOptions: FormatDiscoverOptions = { baseDir: projectRoot };
+    if (!rules.exclude.empty) {
+      discoverOptions.exclude = contentTypeDef.exclude;
+    }
+    discovered = named.capabilities.discover
+      ? await named.call("discover", source, discoverOptions)
+      : [resolvedSource];
+  } else {
+    // A walk of nothing is empty, which would publish an empty collection for a misspelled source
+    if (statSync(resolvedSource, { throwIfNoEntry: false })?.isDirectory() !== true && !mirror) {
+      const problem =
+        `Content type "${name}": source "${source}" is not a folder. Check its spelling, or name a ` +
+        `"format" if it is a file without an extension.`;
+      // A language nothing has been translated into yet has no folder, and that is not a mistake
+      if (locale === undefined) {
+        throw new Error(problem);
+      }
+      console.warn(problem);
+    }
+    const readable = new Set(folderExtensions(registry));
+    discovered = walkFiles(
+      resolvedSource,
+      (file) => readable.has(extname(file).toLowerCase()),
+      rules.exclude,
     );
   }
-
-  // Discover entry files via the class, then load each
-  const discoverOptions: FormatDiscoverOptions = { baseDir: projectRoot };
-  if (!rules.exclude.empty) {
-    discoverOptions.exclude = contentTypeDef.exclude;
-  }
-  const discovered = entry.capabilities.discover
-    ? await entry.call("discover", source, discoverOptions)
-    : [resolvedSource];
   const files = discovered.filter((file) => !isExcluded(file));
 
   const fileExtensions = files.map((file) => extname(file).toLowerCase());
-  const format = entry;
   /** One file's load, with or without its body. */
-  const loadFile = (filePath: string, withoutBody: boolean) => {
+  const loadFile = async (filePath: string, withoutBody: boolean) => {
     const rel = relOf(filePath);
-    return format.call("load", filePath, {
+    const fileExt = extname(filePath).toLowerCase();
+    // JSON is native, so a `.json` file beside other documents needs no class
+    const format =
+      named ?? (fileExt === ".json" ? undefined : registry.byExtension(fileExt, "load"));
+    if (!format) {
+      return loadJSONEntries(filePath);
+    }
+    return await format.call("load", filePath, {
       directiveOptions,
       schema,
       ...(sourceRoot !== undefined && { sourceRoot }),
@@ -1592,10 +1627,11 @@ async function loadContentType(
   }
 
   await learnReferences(loaded, mirror, schema);
+  const claimedExtensions = named?.extensions ?? registry.documentExtensions("content");
   return finishEntries(
     loaded,
     finishContext({
-      entryExtensions: new Set([...entry.extensions, ...fileExtensions]),
+      entryExtensions: new Set([...claimedExtensions, ...fileExtensions]),
       sourceRoot,
       ...(deferBody === true && {
         onDeferred,
@@ -1745,18 +1781,13 @@ async function loadStoreType(
     );
   }
 
-  if (!format && def.format !== "json" && extname(written) === "") {
-    throw unknownFormatError(
-      label,
-      `content type "${name}" (directory sources need an explicit "format")`,
-    );
-  }
   let offline = remote.keepLast === true;
   const copied = await keepingLast(name, label, remote, lastMirrors, key, async () => {
     const { source, store } = await open();
     const documents = await mirrorDocuments({
       exclude: rules.exclude,
-      extensions: format?.extensions ?? [".json"],
+      extensions:
+        format?.extensions ?? (def.format === "json" ? [".json"] : folderExtensions(formats)),
       key: [name, locale],
       root,
       source,

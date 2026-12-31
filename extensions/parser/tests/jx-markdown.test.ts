@@ -76,7 +76,7 @@ describe("mdKey", () => {
 
   test("passes through non-reserved $ keys", () => {
     expect(mdKey("$schema")).toBe("$schema");
-    expect(mdKey("$id")).toBe("$id");
+    expect(mdKey("$id")).toBe("--id");
   });
 
   test("passes through non-$ keys", () => {
@@ -758,5 +758,18 @@ tagName: my-comp
     expect(link).toBeDefined();
     expect(link.children).toBeDefined();
     expect(childList(link).length).toBeGreaterThan(0);
+  });
+});
+
+describe("element annotations and dot paths", () => {
+  test("--id is the $id annotation", () => {
+    const doc = transpileJxMarkdown(':::div{--id="hero"}\n:::\n');
+    expect(doc.children).toEqual([{ $id: "hero", tagName: "div" }]);
+  });
+
+  test("collapseDotPaths writes keyword segments unprefixed", () => {
+    expect(collapseDotPaths({ $props: { $ref: "#/state/a" } })).toEqual({
+      "props.ref": "#/state/a",
+    });
   });
 });

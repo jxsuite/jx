@@ -1,6 +1,7 @@
 import { errorMessage } from "@jxsuite/schema/parse";
 import { spawn } from "node:child_process";
 import { pullBranch } from "@jxsuite/protocol/git-pull";
+import { assertRestoreKeepsOtherFiles } from "@jxsuite/server/git-restore";
 import { projectCommitArgs, projectRelativePath, readGitPrefix } from "@jxsuite/protocol/git-scope";
 import type {
   GitBranchesResult,
@@ -286,7 +287,12 @@ export function createGitOps(
   }
 
   async function gitUnstage(params: { files: string[] }): Promise<void> {
-    await repoGit("restore", "--staged", "--", ...params.files);
+    // With no paths, `reset` would unstage everything.
+    if (params.files.length === 0) {
+      return;
+    }
+    // `reset` rather than `restore --staged`, which fails before the first commit.
+    await repoGit("reset", "-q", "--", ...params.files);
   }
 
   async function gitCommit(params: { message: string }): Promise<void> {
@@ -398,7 +404,15 @@ export function createGitOps(
   }
 
   async function gitDiscard(params: { files: string[] }): Promise<void> {
-    await repoGit("checkout", "--", ...params.files);
+    // `checkout HEAD --` with no paths is a checkout of the commit, which detaches HEAD.
+    if (params.files.length === 0) {
+      return;
+    }
+    const staged = await repoGit("ls-files", "-z");
+    assertRestoreKeepsOtherFiles(session.projectRoot ?? "", params.files, staged);
+    // From the last commit, not the index: Review changes stages every change it shows.
+    // Literal: a route file such as `[slug].json` is a name, not a pattern.
+    await repoGit("--literal-pathspecs", "checkout", "HEAD", "--", ...params.files);
   }
 
   async function gitInit(): Promise<void> {

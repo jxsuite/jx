@@ -62,9 +62,12 @@ import {
   debouncedStyleCommit,
   getNodeAtPath,
   isNestedSelector,
+  projectState,
   updateUi,
 } from "../store";
-import { activeTab } from "../workspace/workspace";
+import { activeTab, workspace } from "../workspace/workspace";
+import { projectConfigDocument } from "../tabs/project-config";
+import { projectConfigPath } from "../tabs/tab";
 import { primarySelection, unifyValues } from "../tabs/selection";
 import { shell } from "../shell";
 import { selectorsForNode } from "../utils/element-selectors";
@@ -85,7 +88,8 @@ import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import { showPromptDialog } from "../ui/layers";
 import { INPUT_DEBOUNCE } from "../ui/timing";
 import { parseMediaEntries, schemeOfQuery } from "../utils/canvas-media";
-import { getEffectiveMedia, getEffectiveStyle } from "../site-context";
+import { getEffectiveMedia, getEffectiveStyle, updateSiteConfig } from "../site-context";
+import { pushProjectStylesToCanvas } from "../style/live-preview";
 import { computeInheritedSources } from "../utils/inherited-style";
 import { tagAncestorSources } from "../style/tag-inheritance";
 import { loadUsages, peekUsages, usageFiles } from "../services/references";
@@ -947,10 +951,10 @@ function fontOptions(entry: CssMetaEntry): StyleOptionView[] {
 /**
  * What the font field WRITES. A token name becomes the reference that points at it; free text —
  * `Georgia, serif` — is the value itself; and the empty string clears. A name that is a preset's
- * and no token yet is minted into the document's own style first, so the token exists before
- * anything references it — but only on a COMMIT, never on the debounced edit that follows each
- * keystroke: a reader halfway through typing `--font-slab-serif` has not asked for a token, and one
- * minted early would be left behind when they finished typing something else.
+ * and no token yet is minted into the project's style first, so the token exists before anything
+ * references it — but only on a COMMIT, never on the debounced edit that follows each keystroke: a
+ * reader halfway through typing `--font-slab-serif` has not asked for a token, and one minted early
+ * would be left behind when they finished typing something else.
  */
 function commitFont(
   entry: CssMetaEntry,
@@ -966,10 +970,45 @@ function commitFont(
   if (mint && getEffectiveStyle(activeTab.value?.doc.document.style)[name] === undefined) {
     const preset = fontPresets(entry).find((p) => friendlyNameToVar(p.title, "--font-") === name);
     if (preset) {
-      transactDoc(activeTab.value, (t) => mutateUpdateStyle(t, [], name, preset.value));
+      mintFontToken(name, preset.value);
     }
   }
   onCommit(toTokenRef(name));
+}
+
+/** Token saves in pick order, so a second pick builds on the config the first one landed. */
+let _fontSaves: Promise<void> = Promise.resolve();
+
+/**
+ * Declare a picked preset where the whole project reads it: `project.json`'s `style`. A file with
+ * no project around it keeps the token itself, and so does `project.json`'s own tab, whose document
+ * style IS the project's.
+ */
+function mintFontToken(name: string, stack: string): void {
+  const tab = activeTab.value;
+  if (!projectState?.projectConfig || isProjectStylesheet(tab?.documentPath ?? "")) {
+    transactDoc(tab, (t) => mutateUpdateStyle(t, [], name, stack));
+    return;
+  }
+  _fontSaves = _fontSaves.then(() => saveFontToken(name, stack));
+}
+
+/**
+ * Save the token the way the Variables view saves one. A `project.json` tab with unsaved edits
+ * takes it into that buffer instead, as an element style edit made there would, for Save to write.
+ */
+async function saveFontToken(name: string, stack: string): Promise<void> {
+  if (workspace.tabs.get(projectConfigPath())?.doc.dirty) {
+    transactDoc(projectConfigDocument(), (t) => mutateUpdateStyle(t, [], name, stack));
+  } else {
+    try {
+      await updateSiteConfig({ style: { ...projectState?.projectConfig?.style, [name]: stack } });
+    } catch {
+      // `commitProjectConfig` has already filed the Problem.
+      return;
+    }
+  }
+  pushProjectStylesToCanvas();
 }
 
 /** A blank row, so every `$switch` case reads a path that exists whatever the row draws. */
