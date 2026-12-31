@@ -67,6 +67,7 @@ import { mountExpressionEditor } from "../ui/expression-editor";
 import { fieldCommits } from "../ui/field-input";
 import { CODE_DEBOUNCE } from "../ui/timing";
 import { mountStatementEditor } from "./statement-editor";
+import { notify } from "../services/notify";
 import { inspectorStatementsRegion } from "../ui/regions";
 import { livePreviewExpression } from "../services/live-preview";
 import {
@@ -91,7 +92,12 @@ import {
   mapSignalsFor,
   setInspectorSection,
 } from "./properties-panel";
-import { extensionStateClasses, isCustomElementDoc, mountEntrySettings } from "./signals-panel";
+import {
+  defCategory,
+  extensionStateClasses,
+  isCustomElementDoc,
+  mountEntrySettings,
+} from "./signals-panel";
 import type { ExtensionStateClass } from "./signals-panel";
 import { openLogicTarget } from "./formula-workspace";
 import { emptyLogicView, mountLogicSurface } from "../surfaces/logic-panel";
@@ -245,6 +251,8 @@ interface FieldPlan {
   extraSignals: SurfaceOption[] | null;
   literalDefault: JsonValue | undefined;
   stateDefs: readonly string[];
+  /** Says why a finished entry was not saved. */
+  refuse?: (text: string) => void;
   /** Fills the row's control host when the active rung is a formula. */
   paint?: (host: HTMLElement) => void;
 }
@@ -470,8 +478,23 @@ export function projectLogicPanel(): LogicView {
   if (isMapNode) {
     view.hasRepeater = true;
     view.repeaterOpen = isInspectorSectionOpen("__repeater", true);
-    const commit = (name: string) => (v?: JsonValue) =>
-      transactDoc(activeTab.value, (t) => mutateUpdateProperty(t, selection, name, v || undefined));
+    /* Filter and Sort are each a `$ref` to a function (spec.md §10.3), so typed text is the name of
+       one: a Function entry, or a formula that declares parameters. */
+    const functionNames = Object.entries(defs).flatMap(([defName, d]) =>
+      defCategory(d) === "function" || (isJsonObject(d) && d.$expression && d.parameters)
+        ? [defName]
+        : [],
+    );
+    const commit = (name: string) => (v?: JsonValue) => {
+      let next = v || undefined;
+      if (isString(v) && v.trim()) {
+        if (!functionNames.includes(v.trim())) {
+          return;
+        }
+        next = { $ref: stateRef(v.trim()) };
+      }
+      transactDoc(activeTab.value, (t) => mutateUpdateProperty(t, selection, name, next));
+    };
     const optional = (name: RepeaterCallbackKey, label: string) =>
       addField(fields, `prop|${key}|${name}`, name, {
         caps: name === "filter" ? "repeaterFilter" : "repeaterSort",
@@ -481,7 +504,15 @@ export function projectLogicPanel(): LogicView {
         onChange: commit(name),
         onClear: () =>
           transactDoc(activeTab.value, (t) => mutateUpdateProperty(t, selection, name)),
-        stateDefs,
+        refuse: (text) => {
+          if (text.trim() && !functionNames.includes(text.trim())) {
+            notify(
+              "warn",
+              `${label} takes the name of a function in this document. “${text.trim()}” is not one.`,
+            );
+          }
+        },
+        stateDefs: functionNames,
         value: node[name],
       });
     view.repeaterFields = [
@@ -957,6 +988,9 @@ export function bindLogicPanelHost(el: HTMLElement | null): void {
         const plan = plans.fields.get(key);
         if (plan) {
           typing.commit(`field:${key}`, value, (v) => writeField(plan, v));
+          if (plan.mode === "literal") {
+            plan.refuse?.(value);
+          }
         }
       },
       setHandlerRef: (key, value) => {
