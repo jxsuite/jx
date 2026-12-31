@@ -90,6 +90,7 @@ Attributes use the HTML-like `{key="value"}` syntax. Three characters can't star
 | -------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `prototype`, `ref`, `component`, `props`, `switch`, `elements` | `$prototype`, `$ref`, `$component`, `$props`, `$switch`, `$elements`     |
 | `--title`, `--description`                                     | `$title`, `$description` (element annotations, dropped from HTML output) |
+| `--id`                                                         | `$id`, the element ID Studio's Element section sets                      |
 | `style.hover.color` (see below)                                | `style[":hover"].color`                                                  |
 
 Every other key keeps its name. A few land on the element itself, the same way on every element, HTML or custom: `style`, `children`, a `switch`'s `cases`, `textContent`, `innerText`, `innerHTML`, the `$` keywords, event handlers (any key starting with `on`, such as `onclick.ref="#/state/open"`), and `id`, `className`, `hidden`, `tabIndex`, `lang` and `dir`. A bare `hidden` hides the element, as it does in HTML. Everything else is an HTML attribute and goes into the element's `attributes` object: `href`, `src`, `alt`, `title`, `aria-*`, `data-*`, `slot`, and any attribute a custom element reads. Write each name the way HTML spells it (`for`, `colspan`). On a form control, `value`, `checked` and `selected` set the starting value, as they do in HTML, so a binding stops updating a text field once someone types in it. Keep a live form field in a JSON component.
@@ -231,6 +232,8 @@ Both formats produce the same document, and Studio edits both transparently, so 
 | Components with significant prose      | Components with many state functions       |
 | Landing pages, marketing content       | Deeply nested element hierarchies          |
 | Quick prototyping                      | Components with complex `$prototype` usage |
+
+Studio saves a Markdown file so that it reopens as the same document. A few shapes come back in Markdown's own form: text typed straight into a loose list item returns inside a paragraph, a number returns as text, and a web address or email address in text returns as a link. Others have no Markdown spelling at all: a style rule keyed by a selector such as `.child` or `& li`, an at-rule such as `@media (min-width: 40em)` or `@font-face`, a list value, or a property set to `false`. Studio will not save an element carrying one, and it names the key, so keep that element in a JSON component.
 
 Two hard limits to know: there is no runtime `.md` format (files always transpile to JSON first), and event-handler bodies or computed expressions live in frontmatter `state` definitions, never inline in the directive body.
 
