@@ -137,6 +137,8 @@ export interface AddRepoView {
   canConfirm: boolean;
   /** An adoption is in flight. */
   busy: boolean;
+  /** Why the other controls wait on that adoption; `""` when none is in flight. */
+  busyReason: string;
 }
 
 export interface AddRepoSurfaceOptions {
@@ -213,8 +215,9 @@ interface AddRepoFlags {
   hasDetail: boolean;
   /** Whether the folder field's text is refused. */
   folderInvalid: boolean;
-  /** Refresh cannot re-ask while the answer is still coming, or while an adoption runs. */
+  /** Refresh is loading while its own listing runs, and refused while an adoption does. */
   refreshDisabled: boolean;
+  refreshHint: string;
   /** The confirm button's state, the inverse of `canConfirm`. */
   confirmDisabled: boolean;
 }
@@ -271,7 +274,8 @@ function derive(view: AddRepoView): Omit<AddRepoView, "rows" | "locations"> & Ad
         ? "listed"
         : (`empty-${view.emptyState}` as const),
     locations,
-    refreshDisabled: view.loading || view.busy,
+    refreshDisabled: view.busy && !view.loading,
+    refreshHint: view.busy && !view.loading ? view.busyReason : "",
     rows,
   };
 }

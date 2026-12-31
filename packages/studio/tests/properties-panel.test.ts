@@ -2175,6 +2175,15 @@ describe("attribute dynamic slots", () => {
     }
   });
 
+  test("a locked chip says which one source can supply the field", async () => {
+    // With no signal to point at, a flag has only the fixed rung.
+    openDoc({ children: [{ tagName: "p" }], tagName: "div" }, ["children", 0]);
+    const c = await renderPanel();
+    const source = row(c, "hidden").querySelector('[part="source"]')!;
+    expect(source.querySelector('[part="control"]')!.hasAttribute("disabled")).toBe(true);
+    expect(hintOf(source)).toBe("Only the Fixed value source can supply this field");
+  });
+
   test("boolean attribute rows carry the mode chip and bind via ref", async () => {
     openDoc(
       {

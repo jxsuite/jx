@@ -311,6 +311,7 @@ function openViewPopover(
   if (panel.views?.isOpen()) {
     panel.views.close();
     panel.views = null;
+    panel.bump();
     return;
   }
   const rect = rectOf(anchor);
@@ -320,6 +321,7 @@ function openViewPopover(
   const close = () => {
     panel.views?.close();
     panel.views = null;
+    panel.bump();
   };
 
   /** Persist one facet, put it on screen, and refresh both the panel and the toolbar. */
@@ -346,6 +348,7 @@ function openViewPopover(
       },
       dismissed: () => {
         panel.views = null;
+        panel.bump();
       },
       reset: () => {
         resetGridLayout(gridId);
@@ -656,7 +659,7 @@ export function renderGridMode(surface: CanvasSurface, tab: Tab) {
       void engine.buffer.dirtyCount();
       void local.views;
 
-      panel.surface?.update(projectPanel(engine));
+      panel.surface?.update({ ...projectPanel(engine), viewsOpen: panel.views !== null });
       panel.views?.update(projectViews(engine, panel.viewsAt));
 
       // Create the engine once the columns exist and the host div is in the DOM.

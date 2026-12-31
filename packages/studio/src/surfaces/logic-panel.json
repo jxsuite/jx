@@ -377,7 +377,13 @@
                                       "size": "sm",
                                       "quiet": true,
                                       "haspopup": "menu",
+                                      "expanded": {
+                                        "$ref": "$map/item/sourceOpen"
+                                      },
                                       "label": "${$map.item.sourceHint}",
+                                      "hint": {
+                                        "$ref": "$map/item/sourceTip"
+                                      },
                                       "disabled": {
                                         "$ref": "$map/item/sourceLocked"
                                       }
@@ -532,6 +538,9 @@
                                       "size": "sm",
                                       "quiet": true,
                                       "label": "${$map.item.clearTitle}",
+                                      "hint": {
+                                        "$ref": "$map/item/clearHint"
+                                      },
                                       "disabled": {
                                         "$ref": "$map/item/clearLocked"
                                       }
@@ -700,7 +709,13 @@
                                       "size": "sm",
                                       "quiet": true,
                                       "haspopup": "menu",
+                                      "expanded": {
+                                        "$ref": "$map/item/sourceOpen"
+                                      },
                                       "label": "${$map.item.sourceHint}",
+                                      "hint": {
+                                        "$ref": "$map/item/sourceTip"
+                                      },
                                       "disabled": {
                                         "$ref": "$map/item/sourceLocked"
                                       }
@@ -855,6 +870,9 @@
                                       "size": "sm",
                                       "quiet": true,
                                       "label": "${$map.item.clearTitle}",
+                                      "hint": {
+                                        "$ref": "$map/item/clearHint"
+                                      },
                                       "disabled": {
                                         "$ref": "$map/item/clearLocked"
                                       }
@@ -1223,6 +1241,9 @@
                                     "$props": {
                                       "size": "sm",
                                       "haspopup": "menu",
+                                      "expanded": {
+                                        "$ref": "$map/item/nameOpen"
+                                      },
                                       "label": "${$map.item.nameTitle}"
                                     },
                                     "onclick": {
@@ -1262,6 +1283,9 @@
                                       "size": "sm",
                                       "quiet": true,
                                       "haspopup": "menu",
+                                      "expanded": {
+                                        "$ref": "$map/item/handlerOpen"
+                                      },
                                       "label": "${$map.item.sourceHint}"
                                     },
                                     "onclick": {

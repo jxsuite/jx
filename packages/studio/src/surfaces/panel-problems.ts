@@ -50,6 +50,8 @@ export interface ProblemRowView {
   actionDisabled: boolean;
   /** The command's tooltip: its title, or its title with the reason it is refused. */
   actionTitle: string;
+  /** Why the button is off, or "" while it may run. */
+  actionHint: string;
   /** The dismiss button's accessible name, which has to name the row it dismisses. */
   dismissLabel: string;
 }

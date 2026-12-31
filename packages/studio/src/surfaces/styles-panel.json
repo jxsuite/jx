@@ -702,7 +702,6 @@
                       "$props": {
                         "size": "sm",
                         "quiet": true,
-                        "haspopup": "dialog",
                         "hint": "Open Project Settings on Contexts, where color schemes are declared"
                       },
                       "onclick": {

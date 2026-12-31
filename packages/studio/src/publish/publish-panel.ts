@@ -39,7 +39,12 @@ import type { CfConnection } from "../types";
 import { layerHost } from "../ui/layers";
 import { normalizeProjectDir } from "../utils/project-dir";
 import { openPublishSurface } from "../surfaces/publish";
-import type { PublishForm, PublishSurfaceHandle, PublishView } from "../surfaces/publish";
+import type {
+  PublishForm,
+  PublishOperation,
+  PublishSurfaceHandle,
+  PublishView,
+} from "../surfaces/publish";
 import type { CfAccount, ConnectOptions, PagesDeploymentInfo } from "./pages-service";
 import {
   connectDeploy,
@@ -54,9 +59,14 @@ let _connection: CfConnection | null | "loading" = "loading";
 let _accounts: CfAccount[] = [];
 let _deployment: PagesDeploymentInfo | null = null;
 let _error = "";
-let _busy = false;
+let _running: PublishOperation | null = null;
 /** Whether the reader has asked to replace a token that is already stored. */
 let _replacing = false;
+/**
+ * Whether the reader has the panel up. An operation that finishes after a close must not bring it
+ * back.
+ */
+let _open = false;
 let _form: PublishForm = { accountId: "", branch: "main", owner: "", projectName: "", repo: "" };
 
 function currentConfig(): ProjectConfig | null {
@@ -109,7 +119,7 @@ function viewOf(): PublishView {
   const connection = _connection === "loading" ? null : _connection;
   return {
     accounts: _accounts.map((account) => ({ label: account.name, value: account.id })),
-    busy: _busy,
+    running: _running,
     connected: connection?.connected === true,
     deploy: deployView(),
     deployment: _deployment
@@ -132,8 +142,11 @@ function viewOf(): PublishView {
   };
 }
 
-/** Bring the panel up to date, opening it if it is not up. */
+/** Bring the panel up to date, opening it if it is wanted and not up. */
 function paint(): void {
+  if (!_open) {
+    return;
+  }
   if (_handle) {
     _handle.update(viewOf());
     return;
@@ -231,7 +244,10 @@ function openAccounts(): void {
  * was already navigating away.
  */
 async function hostedConnect(): Promise<void> {
-  _busy = true;
+  if (_running !== null) {
+    return;
+  }
+  _running = "connect";
   _error = "";
   paint();
   try {
@@ -249,7 +265,7 @@ async function hostedConnect(): Promise<void> {
   } catch (error) {
     _error = error instanceof Error ? error.message : String(error);
   }
-  _busy = false;
+  _running = null;
   // The assistant's gate reads the same grant through /models, so a reconnect it does not hear
   // About leaves it insisting the connection is dead.
   resetModelCache();
@@ -258,7 +274,7 @@ async function hostedConnect(): Promise<void> {
 
 async function submitConnect(): Promise<void> {
   const config = currentConfig();
-  if (!config) {
+  if (!config || _running !== null) {
     return;
   }
   if (!_form.projectName || !_form.owner || !_form.repo || !_form.accountId) {
@@ -266,7 +282,7 @@ async function submitConnect(): Promise<void> {
     paint();
     return;
   }
-  _busy = true;
+  _running = "submit";
   _error = "";
   paint();
   try {
@@ -286,16 +302,16 @@ async function submitConnect(): Promise<void> {
   } catch (error) {
     _error = error instanceof Error ? error.message : String(error);
   }
-  _busy = false;
+  _running = null;
   paint();
 }
 
 async function disconnect(): Promise<void> {
   const config = currentConfig();
-  if (!config) {
+  if (!config || _running !== null) {
     return;
   }
-  _busy = true;
+  _running = "disconnect";
   paint();
   try {
     await writeDeployConfig(config, null);
@@ -303,7 +319,7 @@ async function disconnect(): Promise<void> {
   } catch (error) {
     _error = error instanceof Error ? error.message : String(error);
   }
-  _busy = false;
+  _running = null;
   paint();
 }
 
@@ -315,6 +331,7 @@ async function disconnect(): Promise<void> {
  * what makes the second pass a no-op rather than a loop.
  */
 function close(): void {
+  _open = false;
   const handle = _handle;
   _handle = null;
   handle?.close();
@@ -334,8 +351,9 @@ export function seedPublishConnected(options: {
   _deployment = options.deployment;
   noteDeployment(options.deployment);
   _error = "";
-  _busy = false;
+  _running = null;
   _replacing = false;
+  _open = true;
   paint();
 }
 
@@ -347,7 +365,6 @@ export function openPublishPanel(): void {
   _accounts = [];
   _deployment = null;
   _error = "";
-  _busy = false;
   _replacing = false;
   _form = {
     accountId: "",
@@ -356,6 +373,7 @@ export function openPublishPanel(): void {
     projectName: currentDeploy()?.projectName ?? deriveSlug(config?.name ?? ""),
     repo,
   };
+  _open = true;
   paint();
   void loadConnection();
 }

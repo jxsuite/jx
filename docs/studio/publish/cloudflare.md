@@ -58,6 +58,8 @@ After connecting, the panel becomes a status view:
 - The latest deployment's stage and status (for example _deploy: success_), with a **preview** link to that exact build.
 - **Refresh** re-checks; **Disconnect** removes the connection (your Pages project and site stay up; only the link from Studio is removed).
 
+Studio runs one sign-in, project setup or disconnect at a time. While one is in progress, the buttons that would start another are disabled and say what they are waiting for.
+
 There is no publish button here, because publishing is automatic: once a provider is connected, **Publish live** in **[Review changes](/docs/studio/publish/source-control)** commits, pushes and asks Cloudflare what it built. Right after connecting, the panel shows _No deployments yet_. Your next publish starts the first one.
 
 **Publish › Deploys** follows it from then on: the live address and the latest production deployment, a deploy that is running with its steps, every deployment Cloudflare reports, and the branch previews, the deployments built from a branch other than production. Each row says its state in words: **Live** for the production deployment serving the site, **Replaced** for an older one, **Ready** for a finished preview, and **Building…**, **Failed** or **Canceled** otherwise; hover the word for the stage and status Cloudflare reported. The list is read when you open Deploys, when you click its **Refresh**, and again after a deploy finishes.

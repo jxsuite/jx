@@ -268,6 +268,10 @@ interface MediaLibraryScope
   hasTags: boolean;
   /** Whether Clear has nothing to remove, or must wait for a write. */
   focusCleared: boolean;
+  /** Why Clear is off, the help line of the fields a write holds, and each remove button's tooltip. */
+  focusClearHint: string;
+  recordHint: string;
+  tags: (MediaTagChip & { removeHint: string })[];
   /** The add field's commit: the tag is added, and the field emptied for the next. */
   addTag: (field: { value: string }) => void;
 }
@@ -344,6 +348,10 @@ function project(scope: MediaLibraryScope, view: MediaLibraryView): void {
   scope.hasUsageFiles = view.usageFiles.length > 0;
   scope.hasTags = view.tags.length > 0;
   scope.focusCleared = view.focusSet !== "yes" || view.recordBusy;
+  const wait = view.recordBusy ? "Wait for the save to finish" : "";
+  scope.focusClearHint = wait || (view.focusSet === "yes" ? "" : "No focal point is set");
+  scope.recordHint = wait;
+  scope.tags = view.tags.map((chip) => ({ ...chip, removeHint: wait || chip.removeLabel }));
 }
 
 /** The `part` a definition declares, or `""`. */
@@ -388,9 +396,12 @@ export function mountMediaLibrarySurface(
       field.value = "";
       addTag(value);
     },
+    focusClearHint: "",
     focusCleared: true,
     hasTags: false,
     hasUsageFiles: false,
+    recordHint: "",
+    tags: [],
   });
   project(scope, view);
 

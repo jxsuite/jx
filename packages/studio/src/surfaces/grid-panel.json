@@ -239,6 +239,12 @@
                     "size": "sm",
                     "disabled": {
                       "$ref": "#/state/saveDisabled"
+                    },
+                    "loading": {
+                      "$ref": "#/state/saving"
+                    },
+                    "hint": {
+                      "$ref": "#/state/saveHint"
                     }
                   },
                   "onclick": {
@@ -269,7 +275,9 @@
                     "size": "sm",
                     "quiet": true,
                     "label": "Refresh",
-                    "hint": "Reload from source",
+                    "hint": {
+                      "$ref": "#/state/refreshHint"
+                    },
                     "disabled": {
                       "$ref": "#/state/refreshDisabled"
                     }
@@ -324,7 +332,9 @@
                         "size": "sm",
                         "quiet": true,
                         "label": "Add Row",
-                        "hint": "Add a row (saved on Save)",
+                        "hint": {
+                          "$ref": "#/state/addHint"
+                        },
                         "disabled": {
                           "$ref": "#/state/editDisabled"
                         }
@@ -372,7 +382,9 @@
                         "size": "sm",
                         "quiet": true,
                         "label": "Delete Rows",
-                        "hint": "Mark selected rows for deletion",
+                        "hint": {
+                          "$ref": "#/state/deleteHint"
+                        },
                         "disabled": {
                           "$ref": "#/state/editDisabled"
                         }
@@ -407,7 +419,9 @@
                     "size": "sm",
                     "quiet": true,
                     "label": "Fill Down",
-                    "hint": "Fill the selected range down from its first row (Ctrl/Cmd-D)",
+                    "hint": {
+                      "$ref": "#/state/fillHint"
+                    },
                     "disabled": {
                       "$ref": "#/state/editDisabled"
                     }
@@ -440,7 +454,9 @@
                     "size": "sm",
                     "quiet": true,
                     "label": "Replace",
-                    "hint": "Find & replace across text cells",
+                    "hint": {
+                      "$ref": "#/state/replaceHint"
+                    },
                     "disabled": {
                       "$ref": "#/state/editDisabled"
                     }
@@ -478,7 +494,10 @@
                     "quiet": true,
                     "label": "${state.viewLabel}",
                     "hint": "Saved views, columns, sort and grouping",
-                    "haspopup": "dialog"
+                    "haspopup": "dialog",
+                    "expanded": {
+                      "$ref": "#/state/viewsOpen"
+                    }
                   },
                   "onclick": {
                     "$prototype": "Function",
@@ -619,7 +638,9 @@
                             "size": "sm",
                             "quiet": true,
                             "label": "Previous page",
-                            "hint": "Previous page",
+                            "hint": {
+                              "$ref": "#/state/prevHint"
+                            },
                             "disabled": {
                               "$ref": "#/state/prevDisabled"
                             }
@@ -659,7 +680,9 @@
                             "size": "sm",
                             "quiet": true,
                             "label": "Next page",
-                            "hint": "Next page",
+                            "hint": {
+                              "$ref": "#/state/nextHint"
+                            },
                             "disabled": {
                               "$ref": "#/state/nextDisabled"
                             }

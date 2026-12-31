@@ -24,7 +24,7 @@ import { commandControl } from "../commands/projection";
 import { runActiveReported } from "../commands/run-reported";
 import { activities, activityRowView, isFinished } from "../panels/activity-panel";
 import { openUrlExternally } from "../canvas/preview-navigate";
-import { effect, effectScope } from "../reactivity";
+import { effect, effectScope, reactive } from "../reactivity";
 import { disposeDeploySection, renderDeploySection } from "../settings/project-sections";
 import {
   disposeEnvironmentSection,
@@ -79,14 +79,13 @@ import {
   readGitDiff,
   refreshGitStatus,
   relativeDate,
-  canDiscard,
+  discardRefusal,
 } from "./source-control";
 import type { EffectScope } from "@vue/reactivity";
 import type { CanvasSurface } from "../canvas/canvas-surface";
 import type { ShellPublish } from "../shell";
 import type { Tab } from "../tabs/tab";
 import type { GitFileStatus, GitStatusResult } from "../types";
-import type { CommandControlView } from "../commands/projection";
 import type { PagesDeploymentInfo } from "./pages-service";
 import type { PublishCheck } from "./publish-changes";
 import type { PublishTab } from "./publish-ids";
@@ -103,6 +102,7 @@ import type {
   ReviewItemRow,
   ReviewNoticeView,
   SetupStepState,
+  SourceControl,
   SourceControls,
 } from "../surfaces/publish-workspace";
 import { ariaBoolean, listedWhen } from "../ui/surface-states";
@@ -287,8 +287,10 @@ export function currentReviewItem(): ReviewItem | null {
 
 /** One change as the list draws it, every control named after the thing it acts on. */
 function reviewItemRow(item: ReviewItem, selected: string | null): ReviewItemRow {
+  const refusal = discardRefusal(item.path);
   return {
-    cannotDiscard: !canDiscard(item.path),
+    cannotDiscard: refusal !== "",
+    discardHint: refusal || `Discard changes to ${item.label}`,
     discardLabel: `Discard changes to ${item.label}`,
     includeLabel: `Include ${item.label} in this publish`,
     included: item.included,
@@ -394,6 +396,7 @@ function commandRows(ids: readonly string[]): CommandButtonRow[] {
     return [
       {
         disabled: reason !== undefined,
+        hint: reason ? `${command.title}: requires ${reason}` : "",
         id,
         label: command.title,
         title: reason ? `${command.title}: requires ${reason}` : command.title,
@@ -406,6 +409,7 @@ function commandRows(ids: readonly string[]): CommandButtonRow[] {
 function checkRow(check: PublishCheck): PublishCheckRow {
   const base = {
     actionDisabled: false,
+    actionHint: "",
     actionLabel: "",
     actionTitle: "",
     hasAction: false,
@@ -427,6 +431,7 @@ function checkRow(check: PublishCheck): PublishCheckRow {
     ? {
         ...base,
         actionDisabled: row.disabled,
+        actionHint: row.hint,
         actionLabel: row.label,
         actionTitle: row.title,
         hasAction: true,
@@ -651,19 +656,35 @@ function incomingLabel(behind: number): string {
 /** A disabled control names its reason (studio-ui-guidelines.md §10); while git runs, that is why. */
 const BUSY_REASON = "Wait for the current git operation to finish.";
 
+/** What the controls here started and are still waiting on: command ids, or `publish`. */
+const _started = reactive(new Set<string>());
+
+/** Name a control that spins until its own `work` settles. */
+function start(id: string, work: Promise<unknown>): void {
+  _started.add(id);
+  void work.finally(() => {
+    _started.delete(id);
+  });
+}
+
 /**
  * Every source-control control, projected from its record.
  *
  * Read inside the mount's effect, so the registry holder (a `shallowRef`) and the gates (which read
  * `shell.git.status`) are both tracked. `busy` folds into `disabled`, with {@link BUSY_REASON} as
- * the hint, here, because the adapter decides and the document binds values. A count is state, so
- * it joins the label, not the title.
+ * the hint, here, because the adapter decides and the document binds values. The control that
+ * started the operation is off too, and spins. A count is state, so it joins the label, not the
+ * title.
  */
 function sourceControls(busy: boolean, status: GitStatusResult | null): SourceControls {
   const registry = activeRegistry();
-  const control = (id: string, suffix = ""): CommandControlView => {
+  const control = (id: string, suffix = ""): SourceControl => {
     const view = commandControl(registry, id, suffix);
-    return busy ? { ...view, disabled: true, hint: BUSY_REASON } : view;
+    const loading = _started.has(id) || (id === "git.pull" && shell.git.pulling);
+    if (loading || busy) {
+      return { ...view, disabled: true, hint: BUSY_REASON, loading, reason: BUSY_REASON };
+    }
+    return { ...view, loading, reason: view.disabled ? view.hint : "" };
   };
   return {
     clone: control("git.clone"),
@@ -674,6 +695,21 @@ function sourceControls(busy: boolean, status: GitStatusResult | null): SourceCo
     push: control("git.push", status?.ahead ? ` (${status.ahead} ahead)` : ""),
     refresh: control("git.refresh"),
   };
+}
+
+/** Why the primary button is off, for the states where there is no blocker sentence too. */
+function primaryRefusal(
+  mood: PublishWorkspaceView["mood"],
+  blocker: string,
+  destination: PublishWorkspaceView["destination"],
+): string {
+  if (shell.git.loading) {
+    return BUSY_REASON;
+  }
+  if (mood === "loading") {
+    return "Wait for the git status to finish loading.";
+  }
+  return blocker || publishBlocker(destination);
 }
 
 /**
@@ -710,6 +746,8 @@ export function publishWorkspaceView(
   const count = files.length;
   const items = layout === "home" ? [] : currentReviewItems();
   const review = { items, selected: selectedReviewItem(items, shell.publish.selected) };
+  const publishing = _started.has("publish");
+  const primaryOff = !publishing && (mood !== "repo" || blocker !== "");
   return {
     ...deploysState(),
     ...hostView(),
@@ -723,14 +761,21 @@ export function publishWorkspaceView(
       ? "Each branch opens in its own session, so switching reloads Studio on that branch."
       : "",
     branchSummary: current ? `On ${current}` : "",
-    branches: branches.map((name): BranchRow => ({
-      current: name === current,
-      key: name,
-      name,
-      note: remote ? syncLabel() : "Local only",
-      switchLabel: hosted ? "Switch and reload" : "Switch",
-      switchName: hosted ? `Switch to ${name} and reload` : `Switch to ${name}`,
-    })),
+    branches: branches.map((name): BranchRow => {
+      const switching = _started.has(`git.checkout:${name}`);
+      const switchDisabled = git.loading || switching;
+      return {
+        current: name === current,
+        key: name,
+        name,
+        note: remote ? syncLabel() : "Local only",
+        switchDisabled,
+        switchHint: switchDisabled ? BUSY_REASON : "",
+        switching,
+        switchLabel: hosted ? "Switch and reload" : "Switch",
+        switchName: hosted ? `Switch to ${name} and reload` : `Switch to ${name}`,
+      };
+    }),
     branchesEmpty:
       mood === "no-repo"
         ? "This project is not tracked by git yet."
@@ -783,11 +828,12 @@ export function publishWorkspaceView(
     panelId: `${idBase}-body`,
     previews: previews.map((row) => deploymentRow(row, liveId)),
     previewsState: listedWhen(previews.length > 0),
-    primaryDisabled: mood !== "repo" || blocker !== "",
+    primaryDisabled: primaryOff,
+    primaryHint: primaryOff ? primaryRefusal(mood, blocker, destination) : "",
     primaryLabel: publishLabel(destination),
+    publishing,
     incomingLabel: incomingLabel(git.status?.behind ?? 0),
     incomingState: remote && git.status?.behind ? "some" : "none",
-    pulling: git.pulling,
     refusal,
     region,
     remoteState: remote ? "remote" : "local",
@@ -880,16 +926,19 @@ function actionsFor(paneId: string): PublishWorkspaceActions {
       renderEnvironmentSection(element);
     },
     checkout: (name) => {
-      void runActiveReported("git.checkout", { branch: name }, "Publish");
+      start(`git.checkout:${name}`, runActiveReported("git.checkout", { branch: name }, "Publish"));
     },
     clone: () => {
-      void runActiveReported("git.clone", undefined, "Publish");
+      start("git.clone", runActiveReported("git.clone", undefined, "Publish"));
     },
     /* Every source-control verb is a record and runs AS one, so a refusal (Create GitHub Repository on a
        project git does not track) is the record's, and no button here reaches past it
        (`studio-ui-guidelines.md` §12.5). */
     createRepository: () => {
-      void runActiveReported("git.createGithubRepository", undefined, "Publish");
+      start(
+        "git.createGithubRepository",
+        runActiveReported("git.createGithubRepository", undefined, "Publish"),
+      );
     },
     discard: (path) => {
       void runActiveReported("git.discard", { path }, "Publish");
@@ -904,10 +953,10 @@ function actionsFor(paneId: string): PublishWorkspaceActions {
       void runActiveReported(included ? "git.stageAll" : "git.unstageAll", undefined, "Publish");
     },
     initRepository: () => {
-      void runActiveReported("git.init", undefined, "Publish");
+      start("git.init", runActiveReported("git.init", undefined, "Publish"));
     },
     newBranch: () => {
-      void runActiveReported("git.createBranch", undefined, "Publish");
+      start("git.createBranch", runActiveReported("git.createBranch", undefined, "Publish"));
     },
     openUrl: (url) => {
       if (url) {
@@ -923,16 +972,16 @@ function actionsFor(paneId: string): PublishWorkspaceActions {
       }
     },
     publish: () => {
-      void publishChanges(effectiveDestination(shell.publish.destination));
+      start("publish", publishChanges(effectiveDestination(shell.publish.destination)));
     },
     pull: () => {
-      void runActiveReported("git.pull", undefined, "Publish");
+      start("git.pull", runActiveReported("git.pull", undefined, "Publish"));
     },
     push: () => {
-      void runActiveReported("git.push", undefined, "Publish");
+      start("git.push", runActiveReported("git.push", undefined, "Publish"));
     },
     refresh: () => {
-      void runActiveReported("git.refresh", undefined, "Publish");
+      start("git.refresh", runActiveReported("git.refresh", undefined, "Publish"));
     },
     reloadDeployments: () => {
       void loadDeployments();

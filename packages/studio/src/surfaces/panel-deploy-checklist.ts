@@ -65,6 +65,8 @@ export interface DeployChecklistView {
   /** The command's tooltip: its title, or its title with the reason it is refused. */
   actionTitle: string;
   actionDisabled: boolean;
+  /** Why the button is off, or "" while it may run. */
+  actionHint: string;
 }
 
 /** What the surface needs from the checklist: one projection, and the one decision it can ask for. */
@@ -102,6 +104,7 @@ function write(scope: DeployChecklistScope, view: DeployChecklistView): void {
   scope.actionLabel = view.actionLabel;
   scope.actionTitle = view.actionTitle;
   scope.actionDisabled = view.actionDisabled;
+  scope.actionHint = view.actionHint;
 }
 
 /** Whether the document this mounted is still standing in `container`. */
@@ -130,6 +133,7 @@ export function mountDeployChecklistSurface(
   _container = container;
   const scope: DeployChecklistScope = reactive<DeployChecklistScope>({
     actionDisabled: false,
+    actionHint: "",
     actionLabel: "",
     actionTitle: "",
     hasAction: false,

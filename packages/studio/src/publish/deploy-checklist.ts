@@ -103,8 +103,14 @@ export function currentDeploy(): DeployConfig | undefined {
  * {@link observedDeployment} hands back the record Cloudflare answered with rather than a proxy of
  * it — `asked` is the flag anything tracks, and the info is read whole or not at all.
  */
-const _seen = shallowReactive<{ asked: boolean; observed: PagesDeploymentInfo | null }>({
+const _seen = shallowReactive<{
+  asked: boolean;
+  observed: PagesDeploymentInfo | null;
+  /** The latest deployment a Deploy ended on without Cloudflare reporting a newer one. */
+  latestKnownId: string | null;
+}>({
   asked: false,
+  latestKnownId: null,
   observed: null,
 });
 
@@ -112,6 +118,16 @@ const _seen = shallowReactive<{ asked: boolean; observed: PagesDeploymentInfo | 
 export function noteDeployment(info: PagesDeploymentInfo | null): void {
   _seen.observed = info;
   _seen.asked = true;
+}
+
+/**
+ * Record the latest deployment known after a Deploy that Cloudflare reported nothing new for.
+ *
+ * The row says so for as long as this is the latest one observed, a later read of it included.
+ */
+export function noteLatestKnownDeployment(info: PagesDeploymentInfo): void {
+  _seen.latestKnownId = info.id;
+  noteDeployment(info);
 }
 
 /** The observed deployment, or null. */
@@ -123,6 +139,7 @@ export function observedDeployment(): PagesDeploymentInfo | null {
 export function forgetDeployment(): void {
   _seen.observed = null;
   _seen.asked = false;
+  _seen.latestKnownId = null;
 }
 
 function repoStep(): DeployStep {
@@ -257,17 +274,23 @@ function deployedStep(): DeployStep {
     };
   }
   const { observed } = _seen;
+  const latestKnown = observed.id === _seen.latestKnownId;
+  const caveat = latestKnown
+    ? " Cloudflare has not reported a newer one since the last Deploy."
+    : "";
   return observed.status === "success"
     ? {
         command: "publish.deploy",
-        detail: `${observed.environment} — ${observed.url}`,
+        detail: latestKnown
+          ? `Latest known: ${observed.environment} — ${observed.url}.${caveat}`
+          : `${observed.environment} — ${observed.url}`,
         id: "deployed",
         label: "Deploy",
         state: "done",
       }
     : {
         command: "publish.deploy",
-        detail: `Last deployment ${observed.stage}: ${observed.status}.`,
+        detail: `Last deployment ${observed.stage}: ${observed.status}.${caveat}`,
         id: "deployed",
         label: "Deploy",
         state: "todo",
@@ -353,8 +376,17 @@ function stepView(step: DeployStep): DeployStepRowView {
  */
 function actionView(
   step: DeployStep | null,
-): Pick<DeployChecklistView, "actionDisabled" | "actionLabel" | "actionTitle" | "hasAction"> {
-  const none = { actionDisabled: false, actionLabel: "", actionTitle: "", hasAction: false };
+): Pick<
+  DeployChecklistView,
+  "actionDisabled" | "actionHint" | "actionLabel" | "actionTitle" | "hasAction"
+> {
+  const none = {
+    actionDisabled: false,
+    actionHint: "",
+    actionLabel: "",
+    actionTitle: "",
+    hasAction: false,
+  };
   if (!step) {
     return none;
   }
@@ -366,6 +398,7 @@ function actionView(
   const reason = registry.disabledReason(step.command);
   return {
     actionDisabled: reason !== undefined,
+    actionHint: reason ? `${command.title} — requires ${reason}` : "",
     actionLabel: command.title,
     actionTitle: reason ? `${command.title} — requires ${reason}` : command.title,
     hasAction: true,
@@ -383,6 +416,7 @@ export function deployChecklistView(): DeployChecklistView {
   if (!projectState) {
     return {
       actionDisabled: false,
+      actionHint: "",
       actionLabel: "",
       actionTitle: "",
       hasAction: false,

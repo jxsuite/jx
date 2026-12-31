@@ -132,7 +132,10 @@
                       "hint": {
                         "$ref": "$map/item/name"
                       },
-                      "haspopup": "dialog"
+                      "haspopup": "dialog",
+                      "expanded": {
+                        "$ref": "$map/item/open"
+                      }
                     },
                     "onclick": {
                       "$ref": "#/state/openChip"
@@ -215,7 +218,7 @@
               "$ref": "#/state/toggleLabel"
             },
             "hint": {
-              "$ref": "#/state/toggleLabel"
+              "$ref": "#/state/toggleHint"
             },
             "disabled": {
               "$ref": "#/state/toggleDisabled"

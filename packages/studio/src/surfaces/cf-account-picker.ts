@@ -85,8 +85,12 @@ interface CfAccountPickerFlags {
 interface CfAccountPickerScopeRow extends CfAccount {
   /** This row's own button text — "Selecting…" while it is the one being committed. */
   label: string;
-  /** Every row is disabled while any commit is in flight: one answer at a time. */
-  busy: boolean;
+  /** This row is the one being committed. */
+  loading: boolean;
+  /** Another row is being committed: one answer at a time. */
+  disabled: boolean;
+  /** Why it is disabled; `""` while it is not. */
+  hint: string;
 }
 
 interface CfAccountPickerScope extends CfAccountPickerView, CfAccountPickerFlags {
@@ -97,7 +101,9 @@ interface CfAccountPickerScope extends CfAccountPickerView, CfAccountPickerFlags
 
 /** The view plus the flags and rows the document renders from. */
 function derive(view: CfAccountPickerView): CfAccountPickerView & CfAccountPickerFlags {
-  const busy = view.choosing !== "";
+  const chosen = view.accounts.find((account) => account.id === view.choosing);
+  const reason =
+    view.choosing === "" ? "" : `Wait for selecting ${chosen?.name ?? "the account"} to finish`;
   return {
     ...view,
     failureMessage: `Cloudflare could not be reached: ${view.failure}`,
@@ -109,12 +115,18 @@ function derive(view: CfAccountPickerView): CfAccountPickerView & CfAccountPicke
         : view.failure !== ""
           ? "failed"
           : "empty",
-    rows: view.accounts.map((account) => ({
-      busy,
-      id: account.id,
-      label: view.choosing === account.id ? "Selecting…" : "Use this account",
-      name: account.name,
-    })),
+    rows: view.accounts.map((account) => {
+      const loading = view.choosing === account.id;
+      const disabled = reason !== "" && !loading;
+      return {
+        disabled,
+        hint: disabled ? reason : "",
+        id: account.id,
+        label: loading ? "Selecting…" : "Use this account",
+        loading,
+        name: account.name,
+      };
+    }),
   };
 }
 

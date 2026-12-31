@@ -163,7 +163,7 @@ export interface PaneContextView {
 
 /** What a control can ask the pane to do. Every one of them is a decision the flow owns. */
 export interface PaneContextActions {
-  openPresetMenu: (anchor: HTMLElement) => void;
+  openPresetMenu: (anchor: HTMLElement, expanded?: (open: boolean) => void) => void;
   /** Leave the view for the workspace home (`pane.backToHome`). */
   goBack: () => void;
   chooseEditor: (kind: string) => void;
@@ -221,6 +221,8 @@ interface PopoverState {
   resolvingX: number;
   resolvingY: number;
   resolvingOpen: boolean;
+  /** Whether the derive-presets menu is open, for its opener's `aria-expanded`. */
+  presetOpen: boolean;
 }
 
 interface PaneContextScope extends PaneContextView, PaneContextActions, PopoverState {
@@ -386,6 +388,12 @@ export function mountPaneContextSurface(
     openResolving: (anchor: HTMLElement) => {
       togglePanel("resolving", anchor);
     },
+    openPresetMenu: (anchor: HTMLElement) => {
+      actions.openPresetMenu(anchor, (open) => {
+        scope.presetOpen = open;
+      });
+    },
+    presetOpen: false,
     resolvingOpen: false,
     resolvingPopoverId: `${uid}-resolving`,
     resolvingX: 0,

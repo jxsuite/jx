@@ -23,6 +23,7 @@ import {
   testFile,
   topDialog,
 } from "./harness";
+import { hintOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { identities } from "@jxsuite/test-support/inspect-dom";
 import { isString } from "@jxsuite/schema/guards";
@@ -1903,6 +1904,7 @@ describe("a file's own alt text and tags", () => {
     const frame = part("focus-frame");
     expect(frame.dataset.focusSet).toBe("no");
     expect(part<HTMLElement & { disabled: boolean }>("focus-clear").disabled).toBe(true);
+    expect(hintOf(part("focus-clear"))).toBe("No focal point is set");
 
     Object.defineProperty(frame, "clientWidth", { configurable: true, value: 200 });
     Object.defineProperty(frame, "clientHeight", { configurable: true, value: 100 });
@@ -2019,6 +2021,11 @@ describe("a file's own alt text and tags", () => {
     commit(part("alt-field"), "First");
     await settle();
     expect(part<HTMLElement & { disabled: boolean }>("alt-field").disabled).toBe(true);
+    for (const name of ["alt-field", "tag-add"]) {
+      expect(part(name).textContent).toContain("Wait for the save to finish");
+    }
+    expect(hintOf(part("tag-remove"))).toBe("Wait for the save to finish");
+    expect(hintOf(part("focus-clear"))).toBe("Wait for the save to finish");
     commit(part("tag-add"), "Ignored");
     release();
     await settle(10);

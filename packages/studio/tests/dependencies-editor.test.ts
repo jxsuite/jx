@@ -231,6 +231,44 @@ describe("renderDependenciesEditor", () => {
     expect(received.map((u) => u.name).toSorted()).toEqual(["@jxsuite/compiler", "hono"]);
   });
 
+  test("a run in flight says why the others are refused, and loads its own button", async () => {
+    let finish: (value: { ok: boolean }) => void = () => {};
+    const c = await setup({
+      ...TWO_DEPS,
+      setPackageVersions: () =>
+        new Promise<{ ok: boolean }>((resolve) => {
+          finish = resolve;
+        }),
+    });
+    const control = (part: string): HTMLButtonElement =>
+      c.querySelector<HTMLButtonElement>(`[part="${part}"] [part="control"]`)!;
+    const inRow = (name: string, part: string): HTMLButtonElement =>
+      row(c, name)!.querySelector<HTMLButtonElement>(`[part="${part}"] [part="control"]`)!;
+    pointer(row(c, "hono")!.querySelector('[part="update"]')!, "click");
+    await flush(4);
+
+    const reason = "Wait for updating hono to finish";
+    // The button that started it is loading, not disabled.
+    expect(inRow("hono", "update").getAttribute("aria-busy")).toBe("true");
+    expect(inRow("hono", "update").disabled).toBe(false);
+    for (const button of [
+      control("add-button"),
+      control("update-all"),
+      control("reinstall"),
+      inRow("hono", "remove"),
+      inRow("@jxsuite/compiler", "update"),
+    ]) {
+      expect(button.disabled).toBe(true);
+      expect(button.getAttribute("title")).toBe(reason);
+    }
+    expect(c.querySelector('[part="add-field"] [part="help"]')?.textContent.trim()).toBe(reason);
+
+    finish({ ok: true });
+    await flush(4);
+    expect(control("reinstall").disabled).toBe(false);
+    expect(inRow("hono", "update").getAttribute("aria-busy")).toBeNull();
+  });
+
   test("remove calls removePackage", async () => {
     let removed: string | undefined;
     const c = await setup({

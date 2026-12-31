@@ -671,6 +671,9 @@
                     },
                     "disabled": {
                       "$ref": "#/state/undecoded"
+                    },
+                    "help": {
+                      "$ref": "#/state/aspectHelp"
                     }
                   },
                   "onchange": {
@@ -725,7 +728,9 @@
                     "quiet": true,
                     "icon": "arrows-clockwise",
                     "label": "Rotate left",
-                    "hint": "Rotate left",
+                    "hint": {
+                      "$ref": "#/state/rotateLeftHint"
+                    },
                     "mirror": true,
                     "disabled": {
                       "$ref": "#/state/busy"
@@ -754,7 +759,9 @@
                     "quiet": true,
                     "icon": "arrows-clockwise",
                     "label": "Rotate right",
-                    "hint": "Rotate right",
+                    "hint": {
+                      "$ref": "#/state/rotateRightHint"
+                    },
                     "disabled": {
                       "$ref": "#/state/busy"
                     }
@@ -782,7 +789,9 @@
                     "quiet": true,
                     "icon": "flip-horizontal",
                     "label": "Flip horizontally",
-                    "hint": "Flip horizontally",
+                    "hint": {
+                      "$ref": "#/state/flipHHint"
+                    },
                     "disabled": {
                       "$ref": "#/state/busy"
                     }
@@ -810,7 +819,9 @@
                     "quiet": true,
                     "icon": "flip-vertical",
                     "label": "Flip vertically",
-                    "hint": "Flip vertically",
+                    "hint": {
+                      "$ref": "#/state/flipVHint"
+                    },
                     "disabled": {
                       "$ref": "#/state/busy"
                     }
@@ -838,7 +849,9 @@
                     "quiet": true,
                     "icon": "arrow-u-up-left",
                     "label": "Undo",
-                    "hint": "Undo",
+                    "hint": {
+                      "$ref": "#/state/undoHint"
+                    },
                     "disabled": {
                       "$ref": "#/state/cannotUndo"
                     }
@@ -866,7 +879,9 @@
                     "quiet": true,
                     "icon": "arrow-u-up-right",
                     "label": "Redo",
-                    "hint": "Redo",
+                    "hint": {
+                      "$ref": "#/state/redoHint"
+                    },
                     "disabled": {
                       "$ref": "#/state/cannotRedo"
                     }
@@ -1311,6 +1326,9 @@
                     "variant": "secondary",
                     "disabled": {
                       "$ref": "#/state/clean"
+                    },
+                    "hint": {
+                      "$ref": "#/state/resetHint"
                     }
                   },
                   "onclick": {
@@ -1345,6 +1363,9 @@
                     },
                     "loading": {
                       "$ref": "#/state/saving"
+                    },
+                    "hint": {
+                      "$ref": "#/state/saveHint"
                     }
                   },
                   "onclick": {

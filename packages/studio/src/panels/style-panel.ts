@@ -2168,12 +2168,14 @@ function openRowMenu(
   label: string,
   choices: StyleChoice[],
   run: (value: string) => void,
+  expanded?: (open: boolean) => void,
 ): void {
   closeRowMenu();
   if (!trigger || choices.length === 0) {
     return;
   }
   _menu = openMenu({
+    ...(expanded && { expanded }),
     label,
     onClosed: (closed) => {
       if (_menu === closed) {
@@ -2252,17 +2254,21 @@ const ACTIONS: StylePanelActions = {
     actions.edit(value);
   },
   openNested: (key) => rowActions(key)?.open?.(),
-  pickChoice: (key, anchor) => {
+  pickChoice: (key, anchor, expanded) => {
     const actions = rowActions(key);
     if (!actions?.choose || !actions.choices) {
       return;
     }
     const { choose } = actions;
-    openRowMenu(anchor instanceof HTMLElement ? anchor : null, "Values", actions.choices, (value) =>
-      choose(value),
+    openRowMenu(
+      anchor instanceof HTMLElement ? anchor : null,
+      "Values",
+      actions.choices,
+      (value) => choose(value),
+      expanded,
     );
   },
-  pickSource: (key, anchor) => {
+  pickSource: (key, anchor, expanded) => {
     const source = rowActions(key)?.source;
     if (!source) {
       return;
@@ -2290,6 +2296,7 @@ const ACTIONS: StylePanelActions = {
           ),
         );
       },
+      expanded,
     );
   },
   pressButton: (key, value) => {

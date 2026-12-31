@@ -31,12 +31,20 @@ export interface DataActionsView {
   testState: Shown;
   /** "Test Connection", or "Testing…" while one is in flight. */
   testLabel: string;
+  testBusy: boolean;
   testDisabled: boolean;
+  /** Why the button cannot act; empty while it can. The same holds for the two below. */
+  testHint: string;
   /** A store's optimized sizes can be made and removed; no other section has any. */
   upkeepState: Shown;
   /** "Optimize images", or how far the pass is while one runs. */
   optimizeLabel: string;
-  upkeepDisabled: boolean;
+  optimizeBusy: boolean;
+  optimizeDisabled: boolean;
+  optimizeHint: string;
+  pruneBusy: boolean;
+  pruneDisabled: boolean;
+  pruneHint: string;
   resultState: Shown;
   /** `"true"` or `"false"` — a word, because a document switches and styles on words. */
   resultOk: string;
@@ -68,10 +76,17 @@ function project(scope: DataActionsScope, view: DataActionsView): void {
   scope.dataState = view.dataState;
   scope.testState = view.testState;
   scope.testLabel = view.testLabel;
+  scope.testBusy = view.testBusy;
   scope.testDisabled = view.testDisabled;
+  scope.testHint = view.testHint;
   scope.upkeepState = view.upkeepState;
   scope.optimizeLabel = view.optimizeLabel;
-  scope.upkeepDisabled = view.upkeepDisabled;
+  scope.optimizeBusy = view.optimizeBusy;
+  scope.optimizeDisabled = view.optimizeDisabled;
+  scope.optimizeHint = view.optimizeHint;
+  scope.pruneBusy = view.pruneBusy;
+  scope.pruneDisabled = view.pruneDisabled;
+  scope.pruneHint = view.pruneHint;
   scope.resultState = view.resultState;
   scope.resultOk = view.resultOk;
   scope.resultText = view.resultText;
@@ -103,10 +118,17 @@ export function mountDataActionsSurface(
     resultText: "",
     resultTitle: "",
     test: actions.test,
+    testBusy: false,
     testDisabled: false,
+    testHint: "",
     testLabel: "Test Connection",
     testState: "hidden",
-    upkeepDisabled: false,
+    optimizeBusy: false,
+    optimizeDisabled: false,
+    optimizeHint: "",
+    pruneBusy: false,
+    pruneDisabled: false,
+    pruneHint: "",
     upkeepState: "hidden",
   });
   project(scope, view);

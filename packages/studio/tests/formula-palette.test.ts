@@ -317,3 +317,24 @@ describe("formula palette — the highlight is one id", () => {
     expect(projections).toBeGreaterThan(projected);
   });
 });
+
+describe("formula palette — expanded", () => {
+  test("hears true when the panel shows and false on every close path", async () => {
+    const heard: boolean[] = [];
+    const show = async () => {
+      openFormulaPalette({ entries: ENTRIES, expanded: (state) => heard.push(state), onPick });
+      await flush();
+    };
+
+    await show();
+    closeFormulaPalette();
+    await show();
+    await keydown("Escape");
+    await show();
+    overlay()!.dispatchEvent(new MouseEvent("click", { bubbles: false }));
+    await flush();
+
+    expect(heard.filter(Boolean)).toHaveLength(3);
+    expect(heard.at(-1)).toBe(false);
+  });
+});

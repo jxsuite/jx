@@ -170,6 +170,11 @@ describe("the Locales section", () => {
     // Nothing to choose between, said to the control rather than only drawn.
     expect(picker(container, "default").disabled).toBe(true);
     expect(picker(container, "routing").disabled).toBe(true);
+    for (const part of ["default", "routing"]) {
+      expect(container.querySelector(`[part="${part}"] [part="help"]`)?.textContent.trim()).toBe(
+        "Add a language first",
+      );
+    }
   });
 
   test("Add appends the canonical tag to the live config and to project.json", async () => {

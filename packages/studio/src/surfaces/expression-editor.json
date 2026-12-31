@@ -377,6 +377,9 @@
                               "quiet": true,
                               "icon": "brackets-curly",
                               "haspopup": "dialog",
+                              "expanded": {
+                                "$ref": "$map/item/browseOpen"
+                              },
                               "label": {
                                 "$ref": "$map/item/title"
                               }

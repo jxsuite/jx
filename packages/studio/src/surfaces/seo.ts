@@ -140,7 +140,7 @@ export interface SeoSurfaceOptions {
   /** The Upload control on a media row. */
   onUpload: (key: string) => void;
   /** The Browse control on a media row, with the button it was pressed on as the menu's anchor. */
-  onBrowse: (key: string, anchor: HTMLElement) => void;
+  onBrowse: (key: string, anchor: HTMLElement, expanded: (open: boolean) => void) => void;
   /** A type was picked in a group's type picker; `""` is the picker's "None". */
   onSetType: (type: string) => void;
   /** A provenance chip that leads somewhere was pressed. */
@@ -171,6 +171,8 @@ interface SeoFieldRow extends SeoFieldView {
 /** One editable row with the flags the document branches on. */
 interface SeoEditRow extends SeoEditRowView {
   hasThumb: boolean;
+  /** Whether this row's media browser is showing. */
+  browseOpen: boolean;
 }
 
 /** One group with its rows already flagged. */
@@ -228,7 +230,7 @@ function lineState(text: string): LineState {
 }
 
 /** The view's flags and rows, in the shape the document reads. */
-function derive(view: SeoView): SeoFlags & { documentLabel: string } {
+function derive(view: SeoView, browsing = ""): SeoFlags & { documentLabel: string } {
   return {
     documentLabel: view.documentLabel,
     fields: view.fields.map((field) => ({ ...field, valueState: lineState(field.value) })),
@@ -241,7 +243,11 @@ function derive(view: SeoView): SeoFlags & { documentLabel: string } {
       typeValue: group.typeChoice?.value ?? "",
       key: group.key,
       note: group.note,
-      rows: group.rows.map((row) => ({ ...row, hasThumb: row.thumb !== "" })),
+      rows: group.rows.map((row) => ({
+        ...row,
+        browseOpen: row.key === browsing,
+        hasThumb: row.thumb !== "",
+      })),
       title: group.title,
     })),
     serpCrumb: view.crumb,
@@ -289,11 +295,20 @@ export function openSeoSurface(options: SeoSurfaceOptions): SeoSurfaceHandle {
     options.onClosed();
   };
 
+  /* The row whose media browser is open, so a repaint under it does not report it closed. */
+  let browsing = "";
   const scope: SeoScope = reactive<SeoScope>({
     ...derive(options.view),
     browse: (key: string, anchor: EventTarget | null) => {
       if (anchor instanceof HTMLElement) {
-        options.onBrowse(key, anchor);
+        options.onBrowse(key, anchor, (open) => {
+          browsing = open ? key : "";
+          for (const group of scope.groups) {
+            for (const row of group.rows) {
+              row.browseOpen = row.key === browsing;
+            }
+          }
+        });
       }
     },
     closed: finish,
@@ -358,7 +373,7 @@ export function openSeoSurface(options: SeoSurfaceOptions): SeoSurfaceHandle {
     host: slot,
     ready,
     update(view) {
-      Object.assign(scope, derive(view));
+      Object.assign(scope, derive(view, browsing));
     },
   };
 }

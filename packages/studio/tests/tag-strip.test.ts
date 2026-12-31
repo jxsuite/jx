@@ -7,6 +7,7 @@
  * chip shows are the frame's; the command a chip runs is a record that notes what it was run with.
  */
 import { flush, resetStudioState, resetWorkspaceWithTab } from "./harness";
+import { hintOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { createCommandRegistry } from "../src/commands/registry";
 import { makeContext } from "../src/commands/context";
@@ -59,6 +60,7 @@ void mock.module("../src/canvas/iframe-host", () => ({
 }));
 
 const { paintTagStrip, resetTagStrips, stripRuns } = await import("../src/panels/tag-strip");
+const { takeTagPopoverHint } = await import("../src/panels/tag-popover-door");
 const { disposeDetachedTagStrips, unmountTagStrip } = await import("../src/surfaces/tag-strip");
 const { boundTagsOf } = await import("../src/editor/dynamic-tags");
 
@@ -220,6 +222,24 @@ describe("the strip in the Inspector", () => {
     ]);
   });
 
+  test("the pressed chip says its popover is open, and keeps saying it through a repaint", async () => {
+    await paint();
+    const chip = () => host.querySelectorAll<HTMLElement>('[part="chip"] [part="control"]')[1]!;
+    chip().click();
+    await flush(4);
+    const hint = takeTagPopoverHint();
+
+    hint?.expanded?.(true);
+    await flush(4);
+    expect(chip().getAttribute("aria-expanded")).toBe("true");
+    await paint("Written by ${state.author ?? ''} on ${state.date}");
+    expect(chip().getAttribute("aria-expanded")).toBe("true");
+
+    hint?.expanded?.(false);
+    await flush(4);
+    expect(chip().getAttribute("aria-expanded")).toBe("false");
+  });
+
   test("the characters are one press away, and a commit there stores the template", async () => {
     await paint();
     expect(host.querySelector('[part="raw"]')).toBeNull();
@@ -267,6 +287,9 @@ describe("the strip in the Inspector", () => {
     await flush(8);
     expect(drawn()).toBe("{Author=Ada}");
     expect(control("raw-toggle").hasAttribute("disabled")).toBe(true);
+    expect(hintOf(host.querySelector('[part="raw-toggle"]'))).toBe(
+      "This is linked data, so edit it from its chip",
+    );
   });
 
   test("a strip whose box another control cleared is mounted again, and one that left the page is let go", async () => {

@@ -28,6 +28,7 @@ import {
 import type { DialogButton } from "./harness";
 
 import { beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { hintOf } from "./kit-readers";
 import { notifyModule } from "./notify-mock";
 import type { NotifyCall } from "./notify-mock";
 import { FakeTabulator, tabulatorMockModule } from "./tabulator-mock";
@@ -427,6 +428,19 @@ describe("renderGridMode", () => {
     expect(FakeTabulator.instances.at(-1)!.destroyed).toBeFalse();
   });
 
+  test("a control that cannot act says why, and Save is busy while it saves", async () => {
+    const { controller, wrap } = await mountGrid(stubSource("grid://collection/reasons"));
+    expect(hintOf(part(wrap, "save"))).toBe("No edits to save");
+
+    controller.state.saving = true;
+    await flush(2);
+    expect(control(wrap, "save").hasAttribute("disabled")).toBeFalse();
+    expect(control(wrap, "save").getAttribute("aria-busy")).toBe("true");
+    for (const name of ["refresh", "add-row", "delete-rows", "fill-down", "replace"]) {
+      expect(hintOf(part(wrap, name))).toBe("Wait for the save to finish");
+    }
+  });
+
   test("Save reflects the dirty count and triggers controller.save", async () => {
     const source = stubSource();
     const { controller, wrap } = await mountGrid(source);
@@ -542,6 +556,8 @@ describe("renderGridMode", () => {
     const { wrap } = await mountGrid(source);
 
     expect(control(wrap, "prev").hasAttribute("disabled")).toBeTrue();
+    expect(hintOf(part(wrap, "prev"))).toBe("This is the first page");
+    expect(hintOf(part(wrap, "next"))).toBe("Next page");
     expect(text(part(wrap, "pager")!)).toContain("1–50");
 
     press(wrap, "next");
@@ -553,6 +569,17 @@ describe("renderGridMode", () => {
     press(wrap, "prev");
     await flush(2);
     expect(queries.at(-1)).toEqual({ limit: 50, offset: 0 });
+  });
+
+  test("a page button's reason never names a save, which does not turn it off", async () => {
+    const source = stubSource("grid://data/main/pages");
+    source.capabilities = { delete: true, insert: true, remotePaging: true, remoteSort: true };
+    const { controller, wrap } = await mountGrid(source);
+
+    controller.state.saving = true;
+    await flush(2);
+    expect(hintOf(part(wrap, "prev"))).toBe("This is the first page");
+    expect(hintOf(part(wrap, "next"))).toBe("This is the last page");
   });
 
   test("a local source has no pager at all", async () => {
@@ -860,6 +887,7 @@ describe("saved views", () => {
     const { controller, wrap } = await mountGrid(viewSource());
     const panel = await openViews(wrap);
     expect(select(panel, "sort-dir").hasAttribute("disabled")).toBeTrue();
+    expect(part(panel, "sort-dir")!.textContent).toContain("Choose a column to sort by");
     pick(panel, "sort-dir", "desc");
     await flush(3);
     expect(controller.state.query.dir).toBeUndefined();

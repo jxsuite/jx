@@ -374,6 +374,7 @@ describe("the library", () => {
     pointer(part("more"), "click");
     await settle();
     expect(text("more")).toBe("Reading…");
+    expect(part("more").querySelector('[part="control"]')!.getAttribute("aria-busy")).toBe("true");
     // A second press while it reads asks nothing more.
     readMoreOf({ dir: "photos", store: "media" });
     held.get("media/photos p2")!();

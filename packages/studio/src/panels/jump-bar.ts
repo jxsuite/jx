@@ -418,6 +418,7 @@ function projectStep(
     control: live ? "button" : "readout",
     current: last,
     disabled: live && registry!.disabledReason(id!) !== undefined,
+    expanded: "false",
     hasChoices: registry !== null && segment.choices.length > 1,
     key: stepKey(segment),
     kind: segment.kind,
@@ -469,7 +470,7 @@ export function dismissJumpMenu(): void {
  * The menu hangs ABOVE the chevron. The bar is the window's floor, so there is nothing below it;
  * `place` is the same answer in coordinates, for an engine that cannot anchor a popover.
  */
-function openChoices(segment: JumpSegment, anchor: HTMLElement | null): void {
+function openChoices(key: string, segment: JumpSegment, anchor: HTMLElement | null): void {
   const registry = activeRegistry();
   if (!registry) {
     return;
@@ -491,6 +492,9 @@ function openChoices(segment: JumpSegment, anchor: HTMLElement | null): void {
   }));
   const options: OpenMenuOptions = {
     label: `Go to a sibling of ${segment.label}`,
+    expanded: (open) => {
+      _bar?.surface.expanded(key, open);
+    },
     onClosed: (closed) => {
       if (_menu === closed) {
         _menu = null;
@@ -577,7 +581,7 @@ export function attachJumpBarHost(host: HTMLElement | null): void {
       choose: (key, anchor) => {
         const segment = _bar?.segments.get(key);
         if (segment) {
-          openChoices(segment, anchor);
+          openChoices(key, segment, anchor);
         }
       },
       run: (key) => {

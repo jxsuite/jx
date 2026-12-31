@@ -615,13 +615,14 @@ export function syncLogicView(): void {
 }
 
 const ACTIONS: LogicWorkspaceActions = {
-  browseCatalog(anchor) {
+  browseCatalog(anchor, expanded) {
     const held = _resolved;
     if (!held) {
       return;
     }
     openFormulaPalette({
       anchor,
+      ...(expanded && { expanded }),
       entries: formulaCatalog(held.stateEntries),
       onPick: (entry) =>
         applyCatalogPick(entry, writeSelected, {

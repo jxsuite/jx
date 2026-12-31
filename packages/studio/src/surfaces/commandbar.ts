@@ -215,6 +215,7 @@ interface CommandBarScope {
   /** The quick-publish chevron beside the Publish tab: `publish.quick`, drawn when registered. */
   quickVisible: boolean;
   quickDisabled: boolean;
+  quickOpen: boolean;
   quickTooltip: string;
   settingsVisible: boolean;
   settingsOpen: boolean;
@@ -932,13 +933,14 @@ function openStudioMenu(opener: HTMLElement): void {
   }
   const scope = state();
   const handle = openMenu({
+    expanded: (open) => {
+      scope.menuOpen = open;
+    },
     label: "Studio menu",
     onClosed: (closed) => {
-      if (_menu !== closed) {
-        return;
+      if (_menu === closed) {
+        _menu = null;
       }
-      _menu = null;
-      scope.menuOpen = false;
     },
     opener,
     place: () => {
@@ -954,7 +956,6 @@ function openStudioMenu(opener: HTMLElement): void {
     },
   });
   _menu = handle;
-  scope.menuOpen = true;
 }
 
 // ─── The scope ────────────────────────────────────────────────────────────────
@@ -982,9 +983,9 @@ function state(): CommandBarScope {
         return;
       }
       openSettingsMenu(anchor, {
-        rerender: () => {
+        expanded: (open) => {
           if (_state) {
-            _state.settingsOpen = isSettingsMenuOpen();
+            _state.settingsOpen = open;
           }
         },
       });
@@ -1021,6 +1022,7 @@ function state(): CommandBarScope {
     languageValue: "",
     languageVisible: false,
     quickDisabled: true,
+    quickOpen: false,
     quickTooltip: "",
     quickVisible: false,
     workspace: "",
@@ -1052,6 +1054,7 @@ function project(): void {
     scope.workspacesVisible && registry?.get(quick) !== undefined && registry.isVisible(quick);
   scope.quickDisabled = !scope.quickVisible || !registry?.isEnabled(quick);
   scope.quickTooltip = registry && scope.quickVisible ? commandTooltip(registry, quick) : "";
+  scope.quickOpen = shell.publish.quickOpen;
   /* The working language: drawn while its record is, which is what `isMultilingual` gates, so a
      monolingual project has no control and no language to scope to. */
   scope.languageVisible =

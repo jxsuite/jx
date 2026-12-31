@@ -250,6 +250,9 @@
                             "size": "sm",
                             "disabled": {
                               "$ref": "#/state/actionDisabled"
+                            },
+                            "hint": {
+                              "$ref": "#/state/actionHint"
                             }
                           },
                           "attributes": {

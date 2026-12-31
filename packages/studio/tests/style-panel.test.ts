@@ -2297,3 +2297,20 @@ describe("the surface's own seam", () => {
     handle.dispose();
   });
 });
+
+describe("style panel: an open menu is reported by its row", () => {
+  test("a row's source button reports its menu open and then closed", async () => {
+    setupTab({ display: "block" });
+    const c = await renderPanel();
+    const state = () =>
+      sourceChip(row(c, "display"))!
+        .querySelector("[aria-expanded]")
+        ?.getAttribute("aria-expanded");
+    expect(state()).toBe("false");
+    const rows = await openList(sourceChip(row(c, "display")));
+    expect(state()).toBe("true");
+    click(rows[0]);
+    await settle();
+    expect(state()).toBe("false");
+  });
+});

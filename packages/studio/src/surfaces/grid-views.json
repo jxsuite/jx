@@ -469,6 +469,9 @@
             "disabled": {
               "$ref": "#/state/sortDirDisabled"
             },
+            "help": {
+              "$ref": "#/state/sortDirHelp"
+            },
             "options": {
               "$ref": "#/state/dirOptions"
             },

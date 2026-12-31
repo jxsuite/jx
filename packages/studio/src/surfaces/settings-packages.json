@@ -110,6 +110,9 @@
             },
             "disabled": {
               "$ref": "#/state/busy"
+            },
+            "help": {
+              "$ref": "#/state/busyReason"
             }
           },
           "oninput": {
@@ -161,7 +164,13 @@
           "$props": {
             "size": "sm",
             "disabled": {
-              "$ref": "#/state/busy"
+              "$ref": "#/state/addButton/disabled"
+            },
+            "loading": {
+              "$ref": "#/state/addButton/loading"
+            },
+            "hint": {
+              "$ref": "#/state/addButton/hint"
             }
           },
           "onclick": {
@@ -211,7 +220,13 @@
               "$props": {
                 "size": "sm",
                 "disabled": {
-                  "$ref": "#/state/busy"
+                  "$ref": "#/state/updateAllButton/disabled"
+                },
+                "loading": {
+                  "$ref": "#/state/updateAllButton/loading"
+                },
+                "hint": {
+                  "$ref": "#/state/updateAllButton/hint"
                 }
               },
               "onclick": {
@@ -244,7 +259,13 @@
             "size": "sm",
             "quiet": true,
             "disabled": {
-              "$ref": "#/state/busy"
+              "$ref": "#/state/reinstallButton/disabled"
+            },
+            "loading": {
+              "$ref": "#/state/reinstallButton/loading"
+            },
+            "hint": {
+              "$ref": "#/state/reinstallButton/hint"
             }
           },
           "onclick": {
@@ -443,9 +464,14 @@
                                   "size": "sm",
                                   "quiet": true,
                                   "label": "Update ${$map.item.name} to ${$map.item.upgrade}",
-                                  "hint": "Update ${$map.item.name} to ${$map.item.upgrade}",
+                                  "hint": {
+                                    "$ref": "$map/item/updateButton/hint"
+                                  },
                                   "disabled": {
-                                    "$ref": "#/state/busy"
+                                    "$ref": "$map/item/updateButton/disabled"
+                                  },
+                                  "loading": {
+                                    "$ref": "$map/item/updateButton/loading"
                                   }
                                 },
                                 "onclick": {
@@ -477,9 +503,14 @@
                               "size": "sm",
                               "quiet": true,
                               "label": "Remove ${$map.item.name}",
-                              "hint": "Remove ${$map.item.name}",
+                              "hint": {
+                                "$ref": "$map/item/removeButton/hint"
+                              },
                               "disabled": {
-                                "$ref": "#/state/busy"
+                                "$ref": "$map/item/removeButton/disabled"
+                              },
+                              "loading": {
+                                "$ref": "$map/item/removeButton/loading"
                               }
                             },
                             "onclick": {

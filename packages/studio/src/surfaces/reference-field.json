@@ -65,6 +65,9 @@
             },
             "disabled": {
               "$ref": "#/state/disabled"
+            },
+            "help": {
+              "$ref": "#/state/help"
             }
           },
           "onchange": {

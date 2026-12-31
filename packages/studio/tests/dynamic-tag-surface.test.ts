@@ -6,6 +6,7 @@
  * projection directly, so the placement rules can be asserted against a panel of a known height.
  */
 import { flush, stubRect } from "./harness";
+import { hintOf } from "./kit-readers";
 import { afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { emptyDynamicTagView, mountDynamicTag } from "../src/surfaces/dynamic-tag";
 
@@ -263,6 +264,9 @@ describe("Advanced", () => {
     const apply = panel().querySelector<HTMLElement>('[part="apply"] [part="control"]');
     expect(field?.value).toBe("state.x");
     // Clean: Apply has nothing to apply.
+    expect(hintOf(panel().querySelector('[part="apply"]'))).toBe(
+      "Change the expression to apply it",
+    );
     apply?.click();
     expect(applied).toEqual([]);
     field!.value = "state.y";

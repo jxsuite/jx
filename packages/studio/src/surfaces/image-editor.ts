@@ -94,6 +94,16 @@ export interface ImageEditorView {
   clean: boolean;
   cannotSave: boolean;
   saving: boolean;
+  /** Each button's tooltip (its name, or why it is off), and the ratio picker's help line. */
+  aspectHelp: string;
+  rotateLeftHint: string;
+  rotateRightHint: string;
+  flipHHint: string;
+  flipVHint: string;
+  undoHint: string;
+  redoHint: string;
+  resetHint: string;
+  saveHint: string;
 }
 
 /** What a control can ask the editor to do. Every one is a decision the flow owns. */

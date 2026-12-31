@@ -803,7 +803,7 @@
                                             "size": "sm",
                                             "quiet": true,
                                             "label": "${$map.item.sourceName}",
-                                            "hint": "${$map.item.sourceName}",
+                                            "hint": "${$map.item.sourceHint}",
                                             "disabled": {
                                               "$ref": "$map/item/sourceLocked"
                                             }

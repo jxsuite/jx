@@ -48,6 +48,12 @@
             "size": "sm",
             "disabled": {
               "$ref": "#/state/testDisabled"
+            },
+            "loading": {
+              "$ref": "#/state/testBusy"
+            },
+            "hint": {
+              "$ref": "#/state/testHint"
             }
           },
           "onclick": {
@@ -179,7 +185,13 @@
             "variant": "secondary",
             "size": "sm",
             "disabled": {
-              "$ref": "#/state/upkeepDisabled"
+              "$ref": "#/state/optimizeDisabled"
+            },
+            "loading": {
+              "$ref": "#/state/optimizeBusy"
+            },
+            "hint": {
+              "$ref": "#/state/optimizeHint"
             }
           },
           "onclick": {
@@ -225,7 +237,13 @@
             "variant": "secondary",
             "size": "sm",
             "disabled": {
-              "$ref": "#/state/upkeepDisabled"
+              "$ref": "#/state/pruneDisabled"
+            },
+            "loading": {
+              "$ref": "#/state/pruneBusy"
+            },
+            "hint": {
+              "$ref": "#/state/pruneHint"
             }
           },
           "onclick": {
