@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -15,6 +15,7 @@ import {
   importImplementation,
   missingExtensionsNotice,
   probeExtension,
+  resolveFromProject,
   unknownFormatError,
 } from "../src/site/format-host";
 import { installWorkspaceExtension } from "@jxsuite/test-support/install-extension";
@@ -654,5 +655,46 @@ describe("missingExtensionsNotice", () => {
     const two = missingExtensionsNotice(["a", "b"]);
     expect(two).toContain('"a", "b"');
     expect(two).toContain("they are not loaded");
+  });
+});
+
+describe("an extension installed after the first look", () => {
+  test("resolves without restarting the process", () => {
+    const root = mkdtempSync(join(tmpdir(), "jx-late-install-"));
+    try {
+      writeFileSync(join(root, "package.json"), "{}");
+      expect(probeExtension(root, "@late/ext").project).toBeFalse();
+
+      const pkg = join(root, "node_modules", "@late", "ext");
+      mkdirSync(pkg, { recursive: true });
+      writeFileSync(
+        join(pkg, "package.json"),
+        JSON.stringify({ exports: { "./jx-extension.json": "./jx-extension.json" } }),
+      );
+      writeFileSync(join(pkg, "jx-extension.json"), "{}");
+
+      expect(probeExtension(root, "@late/ext").project).toBeTrue();
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+});
+
+describe("specifiers that need no install", () => {
+  test("an absolute path and the project's own name still resolve", () => {
+    const root = mkdtempSync(join(tmpdir(), "jx-self-resolve-"));
+    try {
+      writeFileSync(
+        join(root, "package.json"),
+        JSON.stringify({ exports: { "./thing.json": "./thing.json" }, name: "my-site" }),
+      );
+      const file = join(root, "thing.json");
+      writeFileSync(file, "{}");
+
+      expect(resolveFromProject(root, file)).toBe(realpathSync(file));
+      expect(resolveFromProject(root, "my-site/thing.json")).toBe(realpathSync(file));
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
   });
 });

@@ -22,6 +22,7 @@ import {
   buildExtensionsPayload,
   buildInstalledExtensionRegistry,
   missingExtensionsNotice,
+  resolveFromProject,
 } from "@jxsuite/compiler/format-host";
 import { readBundledProjectSchemas } from "@jxsuite/compiler/schema-command";
 import { pullBranch, PullConflictError } from "@jxsuite/protocol/git-pull";
@@ -1695,8 +1696,7 @@ export async function handleStudioApi(
         // Npm/bare specifier — the project's own install, never the server's
         // (specs/extensions.md §3): before the project's install this answers "not resolvable".
         const projectRoot = activeProjectRoot || root;
-        const { createRequire } = await import("node:module");
-        moduleAbsPath = createRequire(resolve(projectRoot, "package.json")).resolve(src);
+        moduleAbsPath = resolveFromProject(projectRoot, src);
       }
     } catch (error) {
       return Response.json({

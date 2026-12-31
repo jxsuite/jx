@@ -983,3 +983,45 @@ describe("resolveProjectPaths", () => {
     }
   });
 });
+
+describe("a content collection asked for before the project's install", () => {
+  test("answers its entries once the extension is there", async () => {
+    const root = mkdtempSync(join(tmpdir(), "jx-late-content-"));
+    try {
+      mkdirSync(join(root, "content"));
+      writeFileSync(join(root, "content", "homes.csv"), "slug,price\ncedar,425000\n");
+      writeFileSync(join(root, "package.json"), "{}");
+      writeFileSync(
+        join(root, "project.json"),
+        JSON.stringify({
+          content: {
+            homes: { format: "Csv", schema: { type: "object" }, source: "./content/homes.csv" },
+          },
+          extensions: ["@jxsuite/parser"],
+        }),
+      );
+      const ask = () =>
+        handleResolve(
+          new Request("http://localhost/__jx_resolve__", {
+            body: JSON.stringify({
+              $prototype: "ContentCollection",
+              $src: "@jxsuite/parser/ContentCollection.class.json",
+              contentType: "homes",
+            }),
+            method: "POST",
+          }),
+          root,
+          root,
+        );
+
+      const early = await ask();
+      expect(await early.text()).not.toContain("cedar");
+      installWorkspaceExtension(root, "@jxsuite/parser");
+
+      const response = await ask();
+      expect(await response.json()).toMatchObject([{ id: "cedar" }]);
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+});
