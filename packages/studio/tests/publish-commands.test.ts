@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { isString } from "@jxsuite/schema/guards";
 
 const { activities, resetActivities } = await import("../src/panels/activity-panel");
+const { projectState } = await import("../src/store");
 const { problems, resetNotifications, toasts } = await import("../src/services/notify");
 const { forgetDeployment, observedDeployment } = await import("../src/publish/deploy-checklist");
 const { dashboardUrl, publishCommands, registerPublishCommands, runDeploy } =
@@ -364,5 +365,24 @@ describe("runDeploy", () => {
     expect(cancelActivity(activities[0]!.id)).toBe(true);
     expect(await promise).toBe(false);
     expect(activities[0]!.state).toBe("cancelled");
+  });
+});
+
+describe("a refused push left in Problems", () => {
+  test("goes when a Deploy's push gets through, for this project only", async () => {
+    connect();
+    installMockPlatform({ cfApi: () => Promise.resolve([]) });
+    for (const root of [projectState?.projectRoot ?? "", "/other"]) {
+      problems.push({
+        at: 0,
+        id: root,
+        key: `publish.push:${root}`,
+        message: "refused",
+        severity: "error",
+        tier: "problem",
+      });
+    }
+    await runDeploy({ attempts: 1, delayMs: 0 });
+    expect(problems.map((problem) => problem.id)).toEqual(["/other"]);
   });
 });

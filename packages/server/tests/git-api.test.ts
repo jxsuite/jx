@@ -83,7 +83,7 @@ describe("parseGitStatus", () => {
     expect(result.files).toEqual([{ path: "new.js", staged: true, status: "R" }]);
   });
 
-  test("reads NUL-terminated records: verbatim non-ASCII paths, rename origin skipped", () => {
+  test("reads NUL-terminated records: verbatim non-ASCII paths, rename origin carried", () => {
     const out = [
       "# branch.head main",
       "1 .M N... 100644 100644 100644 abc123 def456 content/products/72” Grapple.md",
@@ -96,7 +96,7 @@ describe("parseGitStatus", () => {
     expect(result.branch).toBe("main");
     expect(result.files).toEqual([
       { path: "content/products/72” Grapple.md", staged: false, status: "M" },
-      { path: "pages/new name.md", staged: true, status: "R" },
+      { from: "pages/old.md", path: "pages/new name.md", staged: true, status: "R" },
       { path: "content/products/Extra Augers 12”,16”.md", staged: false, status: "U" },
     ]);
   });
@@ -478,6 +478,83 @@ describe("git endpoints", () => {
     expect(git("show :swap2")).toBe("new work");
   });
 
+  /** Commit `old`, then move it to `next` as a rename in the stage. */
+  const renamed = (old: string, next: string) => {
+    writeFileSync(join(GIT_FIXTURE, old), `${old} line one\nline two\nline three\nline four\n`);
+    git("add -A");
+    git(`commit -m ${old}`);
+    git(`mv ${old} ${next}`);
+  };
+  const textOf = (path: string) => Bun.file(join(GIT_FIXTURE, path)).text();
+  const rowsFor = async (path: string) => {
+    const res = await studioGitReq("/__studio/git/status");
+    const data: GitStatusResult = await res.json();
+    return data.files.filter((f) => f.path === path);
+  };
+  const discard = (path: string) =>
+    studioGitReq("/__studio/git/discard", "POST", { files: [path] });
+
+  test("status carries a renamed file's old name, and discard restores it", async () => {
+    renamed("before.md", "after.md");
+    expect(await rowsFor("after.md")).toEqual([
+      { from: "before.md", path: "after.md", staged: true, status: "R" },
+    ]);
+    const res = await discard("after.md");
+    expect(res.status).toBe(200);
+    expect(await textOf("before.md")).toStartWith("before.md line one");
+    expect(await Bun.file(join(GIT_FIXTURE, "after.md")).exists()).toBe(false);
+    expect(await rowsFor("after.md")).toEqual([]);
+    expect(await rowsFor("before.md")).toEqual([]);
+  });
+
+  test("discard of an edited rename restores the old name and keeps the new file", async () => {
+    renamed("draft.md", "final.md");
+    const edited = `${await textOf("final.md")}a new paragraph\n`;
+    writeFileSync(join(GIT_FIXTURE, "final.md"), edited);
+    const res = await discard("final.md");
+    expect(res.status).toBe(200);
+    expect(await textOf("draft.md")).toStartWith("draft.md line one");
+    expect(await textOf("final.md")).toBe(edited);
+  });
+
+  test("discard keeps a renamed file whose lines were reordered", async () => {
+    // Git scores a reorder R100: similarity ignores the order of lines
+    renamed("sorted.md", "resorted.md");
+    const text = await textOf("resorted.md");
+    const lines = text.split("\n").filter(Boolean);
+    const reordered = `${lines.toReversed().join("\n")}\n`;
+    writeFileSync(join(GIT_FIXTURE, "resorted.md"), reordered);
+    git("add -A");
+    const res = await discard("resorted.md");
+    expect(res.status).toBe(200);
+    expect(await textOf("sorted.md")).toStartWith("sorted.md line one");
+    expect(await textOf("resorted.md")).toBe(reordered);
+  });
+
+  test("discard keeps a similar new page git paired with a delete", async () => {
+    writeFileSync(join(GIT_FIXTURE, "gone.md"), "shared heading\nshared paragraph\nold end\n");
+    git("add -A");
+    git("commit -m gone");
+    rmSync(join(GIT_FIXTURE, "gone.md"));
+    writeFileSync(join(GIT_FIXTURE, "other.md"), "shared heading\nshared paragraph\nnew work\n");
+    git("add -A");
+    const [row] = await rowsFor("other.md");
+    expect(row?.from).toBe("gone.md");
+    const res = await discard("other.md");
+    expect(res.status).toBe(200);
+    expect(await textOf("gone.md")).toBe("shared heading\nshared paragraph\nold end\n");
+    expect(await textOf("other.md")).toBe("shared heading\nshared paragraph\nnew work\n");
+  });
+
+  test("discard of a rename refuses to overwrite a file now at the old name", async () => {
+    renamed("taken.md", "moved.md");
+    writeFileSync(join(GIT_FIXTURE, "taken.md"), "unrelated");
+    const res = await discard("moved.md");
+    expect(res.status).not.toBe(200);
+    expect(await textOf("taken.md")).toBe("unrelated");
+    expect(await textOf("moved.md")).toStartWith("taken.md line one");
+  });
+
   test("POST push fails without remote (500)", async () => {
     const res = await studioGitReq("/__studio/git/push", "POST");
     expect(res.status).toBe(500);
@@ -610,6 +687,39 @@ describe("a project inside a folder another repository ignores", () => {
     const data: GitStatusResult = await res.json();
     expect(data.isRepo).toBe(true);
     expect(data.files.map((file) => file.path)).toContain("project.json");
+  });
+});
+
+// ── A rename from elsewhere in the repository into the project ──────────────
+
+describe("a rename from outside the project into it", () => {
+  const OUTER = resolve(import.meta.dir, "_git_moved_in_fixture");
+  const SITE = join(OUTER, "site");
+  const run = (cmd: string) => execSync(`git ${cmd}`, { cwd: OUTER });
+
+  beforeAll(() => {
+    rmSync(OUTER, { force: true, recursive: true });
+    mkdirSync(SITE, { recursive: true });
+    run("init -q -b main");
+    run("config user.email test@test.com");
+    run("config user.name Test");
+    writeFileSync(join(OUTER, "outside.md"), "one\ntwo\nthree\n");
+    writeFileSync(join(SITE, "project.json"), "{}");
+    run("add -A");
+    run("commit -q -m first");
+    run("mv outside.md site/inside.md");
+  });
+
+  afterAll(() => {
+    rmSync(OUTER, { force: true, recursive: true });
+  });
+
+  test("carries no old name, which the project has no path for", async () => {
+    const url = new URL("http://localhost/__studio/git/status");
+    const res = await handleStudioApi(new Request(url), url, SITE);
+    const data: GitStatusResult = await res!.json();
+    expect(data.files.map((file) => file.path)).toEqual(["inside.md"]);
+    expect(data.files[0]).not.toHaveProperty("from");
   });
 });
 

@@ -320,6 +320,8 @@ export interface GitFileStatus {
   path: string;
   /** Whether this change is in the index. Absent reads as unstaged. */
   staged?: boolean;
+  /** The name a staged rename had in the last commit, relative to the project root. */
+  from?: string;
 }
 
 export interface GitStatusResult {

@@ -37,7 +37,7 @@ import { beginActivity } from "../panels/activity-panel";
 import { currentDeploy, noteDeployment } from "./deploy-checklist";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { pushRefusedByRule } from "../platform-errors";
-import { offerBranchForRefusedPush } from "./protected-branch";
+import { clearRefusedPush, offerBranchForRefusedPush } from "./protected-branch";
 import { refreshGitStatus, withGitVerb } from "./source-control";
 import { latestDeployment } from "./pages-service";
 import { activeRegistry } from "../commands/active-registry";
@@ -95,6 +95,7 @@ export async function runDeploy(
   activity.step("Push to the remote");
   try {
     await getPlatform().gitPush({ setUpstream: true });
+    clearRefusedPush();
     activity.log("Pushed the current branch.");
   } catch (error) {
     // Logged BEFORE the failure: `fail()` snapshots the log into the Problem's `detail`, so a line

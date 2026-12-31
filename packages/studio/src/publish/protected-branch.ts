@@ -28,8 +28,9 @@
 import { errorMessage } from "@jxsuite/schema/parse";
 import { getPlatform, hasPlatform } from "../platform";
 import { pushRefusedByRule } from "../platform-errors";
-import { notify } from "../services/notify";
+import { clearProblems, notify, problems } from "../services/notify";
 import { shell } from "../shell";
+import { projectState } from "../store";
 import { showPromptDialog } from "../ui/layers";
 import { slugify } from "../files/new-file-name";
 
@@ -51,6 +52,38 @@ export function githubRepoOf(output: string): string | null {
     }
   }
   return null;
+}
+
+/** One per project, so a push in another one does not take it down. */
+const refusedPushKey = (): string => `publish.push:${projectState?.projectRoot ?? ""}`;
+
+/** Keep a refused push in Problems: the panel's own line goes at the next status read. */
+export function reportRefusedPush(detail: string, action?: "git.push"): void {
+  notify("error", "Committed, but the push was refused.", {
+    ...(action && { action }),
+    detail,
+    key: refusedPushKey(),
+    source: "Source Control",
+  });
+}
+
+/**
+ * A later push failed too: a listed refusal takes its output, and with none listed none is filed.
+ * It never gains a Push button it was filed without. A branch with no upstream is not why the
+ * commit is unsent, so that failure leaves the refusal as it was.
+ */
+export function restateRefusedPush(detail: string, action?: "git.push"): void {
+  const key = refusedPushKey();
+  const listed = problems.find((record) => record.key === key);
+  if (listed && !/has no upstream branch/i.test(detail)) {
+    reportRefusedPush(detail, listed.action === "git.push" ? action : undefined);
+  }
+}
+
+/** A push reached the remote, so the refusal no longer stands. */
+export function clearRefusedPush(): void {
+  const key = refusedPushKey();
+  clearProblems((record) => record.key === key);
 }
 
 /**
@@ -102,6 +135,8 @@ export function refusalSentence(branch: string): string {
 export interface RefusedPushOptions {
   refresh: () => Promise<void>;
   summary?: string;
+  /** Told why the new branch's own push failed. */
+  failed?: (reason: string) => void;
 }
 
 /**
@@ -149,10 +184,12 @@ export async function offerBranchForRefusedPush(
   try {
     await plat.gitCreateBranch(head);
     await plat.gitPush({ setUpstream: true });
+    clearRefusedPush();
   } catch (pushError) {
     // Re-read first: the branch may exist now, and a status read clears the error it would show.
     await refresh();
     shell.git.error = errorMessage(pushError);
+    options.failed?.(errorMessage(pushError));
     return false;
   }
   await openPullRequest({
