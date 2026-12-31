@@ -438,6 +438,15 @@ function closeByBraceDepth(template: string, start: number): number {
 /** The characters after which a `/` starts a regular expression literal, not a division. */
 const BEFORE_OPERAND = new Set("(,=:[!&|?{;+-*%<>~^");
 
+/** A keyword an operand follows, so that a `/` after it starts a regular expression. */
+const KEYWORD_BEFORE_OPERAND =
+  /(?<![\w$.])(?:return|typeof|case|delete|void|throw|new|else|do|yield|await|of|in)$/;
+
+/** Whether the word ending at `at` is one of those keywords. */
+function endsKeyword(body: string, at: number): boolean {
+  return at >= 0 && KEYWORD_BEFORE_OPERAND.test(body.slice(Math.max(0, at - 6), at + 1));
+}
+
 /**
  * Whether `before`, the operator character read at `at`, is the second half of `++` or `--`. A `/`
  * after one of those divides (`a++ / 2`): read as a regular expression it ran to the next `/` on
@@ -560,7 +569,7 @@ function scanCode(body: string, spans?: number[], regexes = spans !== undefined)
     } else if (
       regexes &&
       char === "/" &&
-      BEFORE_OPERAND.has(before) &&
+      (BEFORE_OPERAND.has(before) || endsKeyword(body, beforeAt)) &&
       !endsUpdateOperator(body, before, beforeAt) &&
       regexLiteralEnd(body, at) > 0
     ) {

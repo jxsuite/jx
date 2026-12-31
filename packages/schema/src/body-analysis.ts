@@ -11,10 +11,16 @@ import type { JxDocumentValue } from "../types.ts";
 /** A function made from a body: each caller says what it is called with and what it answers. */
 export type MadeBody = (...args: never[]) => void;
 
-// SAFETY: a function compiled from that source returns an async arrow.
-const anyAsync = new Function("return async () => {}") as () => () => Promise<void>;
-// SAFETY: the constructor of any async arrow is AsyncFunction, which is called as Function is.
-const AsyncFunction = anyAsync().constructor as FunctionConstructor;
+/**
+ * `AsyncFunction`, asked for when a body first awaits: compiling anything at import would break a
+ * page whose content security policy forbids it and that compiles no body.
+ */
+function asyncFunction(): FunctionConstructor {
+  // SAFETY: a function compiled from that source returns an async arrow.
+  const make = new Function("return async () => {}") as () => () => Promise<void>;
+  // SAFETY: the constructor of any async arrow is AsyncFunction, which is called as Function is.
+  return make().constructor as FunctionConstructor;
+}
 
 /** The word as an operator could be written: not a member (`a.await`) and not a key (`await:`). */
 const AWAIT = /(?<![\w$.])await(?![\w$]|\s*:)/g;
@@ -42,7 +48,7 @@ export function bodyAwaits(body: string): boolean {
   if (!body.includes("await")) {
     return false;
   }
-  return !parses(Function, body.replaceAll(AWAIT, "await await")) && parses(AsyncFunction, body);
+  return !parses(Function, body.replaceAll(AWAIT, "await await")) && parses(asyncFunction(), body);
 }
 
 /** `async ` in front of the function made of a body that awaits, and nothing otherwise. */
@@ -54,7 +60,7 @@ export const asyncPrefix = (body: string): "" | "async " => (bodyAwaits(body) ? 
  * @throws {SyntaxError} When the body does not compile.
  */
 export function bodyFunction(params: readonly string[], body: string, mayAwait = true): MadeBody {
-  const Kind = mayAwait && bodyAwaits(body) ? AsyncFunction : Function;
+  const Kind = mayAwait && bodyAwaits(body) ? asyncFunction() : Function;
   /* SAFETY: both constructors return an ordinary function of exactly the named parameters; each
      caller says what it is called with and what it returns. */
   return new Kind(...params, body) as MadeBody;
@@ -75,7 +81,7 @@ const MEMBER = new RegExp(
 );
 
 /** What stands between a destructuring pattern and the `state` it takes apart. */
-const TAKEN_FROM = /\}\s*=\s*(?:await\s+)?$/;
+const TAKEN_FROM = /\}\s*(?::[\w$\s.,<>[\]|&]*)?=\s*(?:await\s+)?$/;
 
 /** One property of such a pattern: the key is what comes before a rename or a default. */
 const PROPERTY = new RegExp(String.raw`^(?:(["'])((?:(?!\1).)*)\1|(${NAME}))`, "u");

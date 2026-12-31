@@ -137,6 +137,11 @@ describe("stateReads of code that could be misread", () => {
     expect(reads({ body: "const { a: { deep }, b } = state;" })).toEqual(["a", "b"]);
   });
 
+  test("a regular expression after a keyword, and a typed pattern", () => {
+    expect(reads({ body: "return /'/.test(state.q) && state.posts;" })).toEqual(["posts", "q"]);
+    expect(reads({ body: "const { posts }: Scope<Row> = state;" })).toEqual(["posts"]);
+  });
+
   test("a request's body is data, read by its expressions", () => {
     expect(reads({ $prototype: "Request", url: "/x", body: '{"q":"${state.posts}"}' })).toEqual([
       "posts",

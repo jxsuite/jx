@@ -268,5 +268,5 @@ function resolveBody(body: string | string[] | undefined) {
 function isMethodAsync(method: JxClassMethodDef | JxClassCtorDef) {
   const body = Array.isArray(method.body) ? method.body.join("\n") : (method.body ?? "");
   // The text test stands beside the parser's: a body that uses `super` cannot be parsed alone.
-  return bodyAwaits(body) || body.includes("await ");
+  return /(?<![.\w$])await(?=[\s(])/.test(body) || bodyAwaits(body);
 }

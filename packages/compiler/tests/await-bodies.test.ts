@@ -87,13 +87,14 @@ describe("a body that awaits", () => {
 });
 
 describe("a class method that awaits without a space", () => {
-  test("is emitted async", () => {
+  test.each(["return await(this.load());", "return await(super.load());"])("%s", (text) => {
     const source = compileClassJson({
       $prototype: "Class",
       title: "Loader",
+      extends: { $ref: "./Base.class.json" },
       $defs: {
         methods: {
-          go: { role: "method", identifier: "go", body: "return await(this.load());" },
+          go: { role: "method", identifier: "go", body: text },
         },
       },
     });
