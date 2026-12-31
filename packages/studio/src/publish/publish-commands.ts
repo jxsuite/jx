@@ -38,6 +38,7 @@ import { currentDeploy, noteDeployment, noteLatestKnownDeployment } from "./depl
 import { errorMessage } from "@jxsuite/schema/parse";
 import { pushRefusedByRule } from "../platform-errors";
 import { clearRefusedPush, offerBranchForRefusedPush } from "./protected-branch";
+import { clearSyncProblem } from "./sync-problem";
 import { refreshGitStatus, withGitVerb } from "./source-control";
 import { listDeployments } from "./pages-service";
 import { shell } from "../shell";
@@ -175,6 +176,7 @@ export async function runDeploy(
   try {
     await getPlatform().gitPush({ setUpstream: true });
     clearRefusedPush();
+    await clearSyncProblem();
     activity.log("Pushed the current branch.");
   } catch (error) {
     // Logged BEFORE the failure: `fail()` snapshots the log into the Problem's `detail`, so a line

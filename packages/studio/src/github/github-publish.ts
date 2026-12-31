@@ -32,6 +32,7 @@ import { authenticateGithub, getGithubToken, nativeGithubAuth } from "./github-a
 import { beginActivity } from "../panels/activity-panel";
 import { getPlatform } from "../platform";
 import { clearRefusedPush } from "../publish/protected-branch";
+import { clearSyncProblem } from "../publish/sync-problem";
 import { notify } from "../services/notify";
 import type { RepoOptions } from "../surfaces/github-publish";
 import type { GithubRepositoryResult } from "./github-auth";
@@ -228,6 +229,7 @@ export async function createGithubRepository({ projectName }: { projectName: str
   try {
     await platform.gitPush({ setUpstream: true });
     clearRefusedPush();
+    await clearSyncProblem();
   } catch (error) {
     activity.log(errorMessage(error));
     activity.fail("The repository was created, but the push failed.", {

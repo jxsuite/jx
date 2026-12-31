@@ -54,6 +54,7 @@ import {
   refreshGitStatus,
   withGitVerb,
 } from "./source-control";
+import { clearSyncProblem } from "./sync-problem";
 import type { FsEvent, GitFileStatus, StudioPlatform } from "../types";
 import type { PublishDestination } from "./publish-ids";
 import type { AriaBoolean } from "../ui/surface-states";
@@ -520,6 +521,7 @@ export async function publishChanges(
         } else if (!platformHostsGit() && firstRemote() !== "") {
           await plat.gitPush();
           clearRefusedPush();
+          await clearSyncProblem();
         }
       }
       await refreshGitStatus();
@@ -637,6 +639,7 @@ export async function publishAsBranch(
          failure: the status says the branch is behind, and Pull says why. */
       try {
         await plat.gitPull();
+        await clearSyncProblem();
       } catch {
         // Reported by the next Pull, where it can be acted on.
       }

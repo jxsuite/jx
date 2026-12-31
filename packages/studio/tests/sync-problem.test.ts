@@ -1,47 +1,69 @@
 /**
  * The Problem a failed sync on open leaves behind ("The project could not be synced with its
- * remote"), and what takes it off the list: a push or a pull that gets through.
+ * remote"), and what takes it off the list: a plain push or a pull of the branch that failed.
  */
 import { installMockPlatform, resetStudioState } from "./harness";
-import { beforeEach, describe, expect, test } from "bun:test";
-import { autoSyncProjectOnOpen } from "../src/packages/pull-package-sync";
-import { publishChanges } from "../src/publish/publish-changes";
-import { pullRemote, pushCurrentBranch } from "../src/publish/source-control";
-import { problems, resetNotifications } from "../src/services/notify";
-import { resetProjectShell, shell } from "../src/shell";
-import type { GitStatusResult } from "../src/types";
+import { beforeEach, describe, expect, mock, test } from "bun:test";
+import type { GitStatusResult, StudioPlatform } from "../src/types";
 
-/** A branch nobody has pushed: it has a remote to sync with and no upstream to pull from. */
-const STATUS: GitStatusResult = {
-  ahead: 0,
-  behind: 0,
-  branch: "main",
-  files: [{ path: "pages/index.json", staged: true, status: "M" }],
-  isRepo: true,
-  remotes: ["origin"],
-};
+let promptAnswer = "";
+// Every other export stays real: modules this one loads draw through the layers too.
+const realLayers = await import("../src/ui/layers");
+void mock.module("../src/ui/layers.js", () => ({
+  ...realLayers,
+  showPromptDialog: async () => promptAnswer,
+}));
+
+const { autoSyncProjectOnOpen } = await import("../src/packages/pull-package-sync");
+const { publishAsBranch, publishChanges } = await import("../src/publish/publish-changes");
+const { runDeploy } = await import("../src/publish/publish-commands");
+const { pullRemote, pushCurrentBranch } = await import("../src/publish/source-control");
+const { problems, resetNotifications } = await import("../src/services/notify");
+const { resetProjectShell, shell } = await import("../src/shell");
 
 const UNSYNCED = "The project could not be synced with its remote.";
 const listed = () => problems.map((problem) => problem.message);
 
+let branch = "main";
 let pullFailure: Error | null = null;
 
-beforeEach(async () => {
-  resetProjectShell();
-  resetStudioState({ name: "Demo", projectConfig: { name: "Demo" }, projectRoot: "/p" });
-  resetNotifications();
+/** A branch nobody has pushed: it has a remote to sync with and no upstream to pull from. */
+const status = (): GitStatusResult => ({
+  ahead: 0,
+  behind: 0,
+  branch,
+  files: [{ path: "pages/index.json", staged: true, status: "M" }],
+  isRepo: true,
+  remotes: ["origin"],
+});
+
+function install(overrides: Partial<StudioPlatform> = {}) {
   installMockPlatform({
-    gitBranches: async () => ({ branches: ["main"], current: "main" }),
+    createPullRequest: async () => ({ number: 1, url: "u" }),
+    gitBranches: async () => ({ branches: ["main"], current: branch }),
+    gitCreateBranch: async (name) => {
+      branch = name;
+    },
     gitPull: async () => {
       if (pullFailure) {
         throw pullFailure;
       }
     },
-    gitStatus: async () => STATUS,
+    gitStatus: async () => status(),
+    ...overrides,
   });
+}
+
+beforeEach(async () => {
+  branch = "main";
+  resetProjectShell();
+  resetStudioState({ name: "Demo", projectConfig: { name: "Demo" }, projectRoot: "/p" });
+  resetNotifications();
+  install();
   pullFailure = new Error("There is no tracking information for the current branch.");
   await autoSyncProjectOnOpen();
-  shell.git.status = STATUS;
+  shell.git.status = status();
+  shell.git.branches = { branches: ["main"], current: "main" };
   shell.git.commitMessage = "First publish";
 });
 
@@ -49,6 +71,7 @@ describe("a sync that failed on open", () => {
   test.each([
     ["Push", pushCurrentBranch],
     ["Commit and push", () => publishChanges("live")],
+    ["a deploy's push", () => runDeploy()],
     [
       "Pull Updates",
       () => {
@@ -59,17 +82,52 @@ describe("a sync that failed on open", () => {
   ])("is no longer a Problem once %s gets through", async (_verb, run) => {
     expect(listed()).toEqual([UNSYNCED]);
     await run();
-    expect(listed()).toEqual([]);
+    expect(listed()).not.toContain(UNSYNCED);
+  });
+
+  test("…nor once a publish to a new branch has pulled this one up to date", async () => {
+    install({
+      gitCommitBranch: async (opts) => ({ branch: opts.branch, kept: [], moved: [], sha: "c9" }),
+      gitHosted: true,
+    });
+    pullFailure = null;
+    promptAnswer = "studio/update";
+    expect(await publishAsBranch("Update", ["pages/index.json"])).toBe(true);
+    expect(listed()).not.toContain(UNSYNCED);
   });
 
   test("stays listed when the push is refused", async () => {
-    installMockPlatform({
+    install({
       gitPush: async () => {
         throw new Error("connection refused");
       },
-      gitStatus: async () => STATUS,
     });
     await pushCurrentBranch();
+    expect(listed()).toContain(UNSYNCED);
+  });
+
+  test("stays listed when Send for review pushes a branch of its own, and when that one is pushed or pulled", async () => {
+    expect(await publishChanges("review")).toBe(true);
+    expect(branch).toBe("studio/first-publish");
+    expect(listed()).toContain(UNSYNCED);
+    await pushCurrentBranch();
+    expect(listed()).toContain(UNSYNCED);
+    pullFailure = null;
+    await pullRemote();
+    expect(listed()).toContain(UNSYNCED);
+  });
+
+  test("stays listed when a refused push is moved to a new branch", async () => {
+    install({
+      gitPush: async (opts) => {
+        if (!opts?.setUpstream) {
+          throw new Error("push declined due to repository rule violations");
+        }
+      },
+    });
+    promptAnswer = "studio/moved";
+    await pushCurrentBranch();
+    expect(branch).toBe("studio/moved");
     expect(listed()).toContain(UNSYNCED);
   });
 });

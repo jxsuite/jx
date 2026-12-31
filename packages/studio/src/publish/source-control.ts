@@ -53,10 +53,10 @@ import { createGithubRepository } from "../github/github-publish";
 import { pullWithPackageSync } from "../packages/pull-package-sync";
 import {
   clearRefusedPush,
-  clearSyncProblem,
   offerBranchForRefusedPush,
   restateRefusedPush,
 } from "./protected-branch";
+import { clearSyncProblem } from "./sync-problem";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import {
   argsSchema,
@@ -555,6 +555,7 @@ export async function pushCurrentBranch(): Promise<void> {
     try {
       await plat.gitPush();
       clearRefusedPush();
+      await clearSyncProblem();
       await refreshGitStatus();
     } catch (error) {
       shell.git.loading = false;
@@ -608,7 +609,7 @@ export async function pullRemote(): Promise<void> {
     await withGitVerb(async () => {
       try {
         await pullWithPackageSync();
-        clearSyncProblem();
+        await clearSyncProblem();
         await refreshGitStatus();
         notify.success("Pulled the latest changes.", { key: "git.pull" });
       } catch (error) {
